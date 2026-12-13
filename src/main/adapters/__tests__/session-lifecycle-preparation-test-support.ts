@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { SupportedModelId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS, type Settings, type ThinkingLevel } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -11,6 +11,12 @@ import {
   type CreateAgentKernelSessionInput,
   type ForkAgentKernelSessionInput,
 } from '../../ports/agent-kernel-service'
+import {
+  type ProviderCapabilities,
+  type ProviderModelCapabilities,
+  ProviderService,
+  type ProviderServiceShape,
+} from '../../ports/provider-service'
 import { ThinkingLevelDefaultService } from '../../ports/thinking-level-default-service'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
 import { SettingsService } from '../../services/settings-service'
@@ -23,6 +29,8 @@ export function makeLifecyclePreparationLayer(
   settingsOverrides: Partial<Settings> = {},
   /** Pi's default thinking level, where a new Session starts. */
   defaultThinkingLevel: ThinkingLevel = 'medium',
+  /** The models Pi reports available; a default outside them is skipped (ADR 0074). */
+  availableModels: readonly string[] = [],
 ) {
   const sqlite = SqliteClient.layer({ filename, prepareCacheSize: SQLITE_PREPARE_CACHE_SIZE })
   const schema = Layer.effectDiscard(
@@ -53,6 +61,13 @@ export function makeLifecyclePreparationLayer(
           project_path TEXT NOT NULL,
           kind TEXT NOT NULL,
           working_path TEXT NOT NULL
+        )
+      `)
+      // A spawn or fork reads where its source works: a Chat's Workers share its Chat folder.
+      yield* sql.unsafe(`
+        CREATE TABLE session_workspace_bindings (
+          session_id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL
         )
       `)
       yield* sql.unsafe(`
@@ -149,6 +164,20 @@ export function makeLifecyclePreparationLayer(
       initialize: () => Effect.void,
       flushForTests: () => Effect.void,
     }),
+    Layer.succeed(
+      ProviderService,
+      fromPartial<ProviderServiceShape>({
+        getAll: () =>
+          Effect.succeed([
+            fromPartial<ProviderCapabilities>({
+              id: 'test',
+              models: availableModels.map((id) =>
+                fromPartial<ProviderModelCapabilities>({ id, available: true }),
+              ),
+            }),
+          ]),
+      }),
+    ),
     Layer.succeed(ThinkingLevelDefaultService, {
       getDefault: () => Effect.succeed(defaultThinkingLevel),
       getConfiguredDefault: () => Effect.succeed(defaultThinkingLevel),

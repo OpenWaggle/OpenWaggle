@@ -23,7 +23,7 @@
  *   exit 0 and print the reason: transient runner failure; exit 1: anything else
  */
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const NOTARYTOOL_FAILURE = 'Failed to notarize via notarytool'
 /**
@@ -113,8 +113,7 @@ const REASON_MESSAGES: Record<TransientMacosBuildFailure, string> = {
   'disk-image-device': 'hdiutil hit a runner device error while building the DMG',
 }
 
-const entryPath = process.argv[1]
-if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+if (isInvokedDirectly(import.meta.url)) {
   const logPath = process.argv[LOG_PATH_INDEX]
   if (!logPath) {
     process.stderr.write('Usage: node scripts/macos-build-failure.ts <electron-builder log>\n')

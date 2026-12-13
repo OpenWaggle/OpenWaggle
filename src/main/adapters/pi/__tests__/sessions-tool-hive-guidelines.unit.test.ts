@@ -227,6 +227,7 @@ describe('Hive tool guidance for new work after acceptance', () => {
     expect(overview).toMatch(
       /After delegation_accept, a message, start, follow_up, or replace that starts a Run on that Worker reopens its Delegation \(working\).*wakes you when idle/,
     )
+    expect(overview).toMatch(/a report that Run sends you wakes you once it ends/)
     expect(overview).toMatch(
       /new work after accepting your Delegation, it is working again: give the result with delegation_submit or as your final reply/,
     )
@@ -244,7 +245,14 @@ describe('Hive tool guidance for new work after acceptance', () => {
     })(fromPartial<ExtensionAPI>({ registerTool }))
 
     const text = await hiveHelpText(registerTool.mock.calls[0]?.[0])
-    expect(text).toMatch(/A report alone never wakes your parent/)
+    expect(text).toMatch(/A report alone never wakes your parent then/)
+    expect(text).toMatch(
+      /Run identity shows delegationState accepted or ready_for_review .*the report wakes them once your Run ends/,
+    )
+    expect(text).toMatch(
+      /It never steers or reopens a Run, and it starts one only on the idle parent or Queen/,
+    )
+    expect(text).not.toMatch(/must not start|never starts or steers/)
     expect(text).not.toMatch(/After delegation_accept/)
   })
 })

@@ -88,6 +88,42 @@ describe('classifyErrorMessage', () => {
     })
   })
 
+  describe('connection-corrupted', () => {
+    // The exact text of #442 and #504 (Electron 43), and what Electron 45 and Node's OpenSSL 3
+    // produce when a proxy flips one byte of a TLS record mid-response.
+    it.each([
+      [
+        '1219772222304:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/src/crypto/fipsmodule/cipher/e_aes.cc.inc:861:\n',
+        'BoringSSL in Electron 43 (#504)',
+      ],
+      [
+        '1202591829504:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/src/crypto/fipsmodule/cipher/e_aes.cc.inc:862:\n',
+        'BoringSSL in Electron 45',
+      ],
+      [
+        'C0A1EDED01000000:error:0A000119:SSL routines:tls_get_more_records:decryption failed or bad record mac:../deps/openssl/openssl/ssl/record/methods/tls_common.c:874:\n',
+        'OpenSSL 3 in Node',
+      ],
+    ])(
+      'classifies a TLS record that failed its integrity check as retryable (%s, %s)',
+      (message) => {
+        const info = classifyErrorMessage(message)
+
+        expect(info.code).toBe('connection-corrupted')
+        expect(info.retryable).toBe(true)
+        expect(info.userMessage).not.toBe('Something went wrong')
+        expect(info.suggestion).toMatch(/try again/i)
+      },
+    )
+
+    it('leaves a local decryption with the wrong key alone', () => {
+      // node:crypto with a wrong key has no error-queue prefix: that is not a network failure.
+      expect(
+        classifyErrorMessage('error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT').code,
+      ).toBe('unknown')
+    })
+  })
+
   describe('pi-session-file-deleted', () => {
     it('shows the whole message for a Session whose Pi file was deleted, even with a path that looks like another error', () => {
       const message =

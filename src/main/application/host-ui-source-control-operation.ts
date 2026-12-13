@@ -63,7 +63,7 @@ export function dispatchHostUiSourceControlOperation(
   return match(channel)
     .with('git:change-request:panel', () =>
       requireHostUiArgCount(args, THREE_ARGUMENTS).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           decoded(
             () => decodeSessionRequestArguments(...threeArguments(args)),
             (value) =>
@@ -74,7 +74,7 @@ export function dispatchHostUiSourceControlOperation(
     )
     .with('git:change-request:merge-candidate', () =>
       requireHostUiArgCount(args, THREE_ARGUMENTS).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           decoded(
             () => decodeSessionMergeArguments(...threeArguments(args)),
             (value) =>
@@ -85,7 +85,7 @@ export function dispatchHostUiSourceControlOperation(
     )
     .with('git:change-request:merge-confirmed', () =>
       requireHostUiArgCount(args, THREE_ARGUMENTS).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           decoded(
             () => decodeSessionMergeArguments(...threeArguments(args)),
             (value) =>
@@ -96,7 +96,7 @@ export function dispatchHostUiSourceControlOperation(
     )
     .with('git:session:verify-working-path', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           decoded(
             () => decodeSessionWorkingPathArguments(args[0], args[1]),
             (value) => verifySessionGitWorkingPath(value.sessionId, value.workingPath),
@@ -106,7 +106,7 @@ export function dispatchHostUiSourceControlOperation(
     )
     .with('source-control:patch-settings', () =>
       requireHostUiArgCount(args, 1).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           decoded(
             () => decodeUnknownOrThrow(sourceControlSettingsPatchSchema, args[0]),
             (patch) =>
@@ -115,7 +115,7 @@ export function dispatchHostUiSourceControlOperation(
                 catch: (error) => error,
               }).pipe(
                 Effect.as({ ok: true } as const),
-                Effect.catchAll((error) =>
+                Effect.catch((error) =>
                   Effect.succeed({
                     ok: false,
                     error: error instanceof Error ? error.message : String(error),
@@ -128,7 +128,7 @@ export function dispatchHostUiSourceControlOperation(
     )
     .with('git:session:record-outputs', () =>
       requireHostUiArgCount(args, TWO_ARGUMENTS).pipe(
-        Effect.zipRight(
+        Effect.andThen(
           decoded(
             () => decodeSessionGitOutputsArguments(args[0], args[1]),
             (value) => recordSessionGitOutputsOperation(value.sessionId, value.payload),

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
+import { installScriptFixture, PI_EXTENSION } from '../../../test-support/script-fixtures'
 import {
   run,
   runSql,
@@ -88,20 +89,9 @@ describe('Forking a discovered Pi session', () => {
     await selectFakeModel()
     const probe = path.join(fixture.root, 'fork-events.log')
     const extensions = path.join(fixture.project, '.pi', 'extensions')
-    await fs.mkdir(extensions, { recursive: true })
-    await fs.writeFile(
-      path.join(extensions, 'fork-probe.ts'),
-      [
-        "import { appendFileSync } from 'node:fs'",
-        'type Context = { sessionManager: { getSessionFile: () => string | undefined; getSessionId: () => string } }',
-        'type Handler = (event: { reason?: string; previousSessionFile?: string }, ctx: Context) => void',
-        'export default function (pi: { on: (event: string, handler: Handler) => void }) {',
-        `  const log = (line: string) => appendFileSync(${JSON.stringify(probe)}, line + '\\n')`,
-        "  pi.on('session_before_fork', (_event, ctx) => log('before ' + ctx.sessionManager.getSessionFile()))",
-        "  pi.on('session_start', (event, ctx) => log(['start', event.reason, event.previousSessionFile, ctx.sessionManager.getSessionFile(), ctx.sessionManager.getSessionId()].join(' ')))",
-        '}',
-      ].join('\n'),
-    )
+    await installScriptFixture(PI_EXTENSION.forkProbe, path.join(extensions, 'fork-probe.ts'), {
+      log: probe,
+    })
     const { cli, sessionId } = await discoveredSession(fixture)
     const before = await fs.readFile(cli.file, 'utf8')
 
@@ -117,21 +107,7 @@ describe('Forking a discovered Pi session', () => {
   it("keeps what extensions append at the fork's session start in the fork's file", async () => {
     await selectFakeModel()
     const extensions = path.join(fixture.project, '.pi', 'extensions')
-    await fs.mkdir(extensions, { recursive: true })
-    await fs.writeFile(
-      path.join(extensions, 'fork-append.ts'),
-      [
-        'type Api = {',
-        '  on: (event: string, handler: (event: { reason?: string }) => void) => void',
-        '  appendEntry: (customType: string, data?: unknown) => void',
-        '}',
-        'export default function (pi: Api) {',
-        "  pi.on('session_start', (event) => {",
-        "    if (event.reason === 'fork') pi.appendEntry('fork-probe', { seen: true })",
-        '  })',
-        '}',
-      ].join('\n'),
-    )
+    await installScriptFixture(PI_EXTENSION.forkAppend, path.join(extensions, 'fork-append.ts'))
     const { cli, sessionId } = await discoveredSession(fixture)
     const before = await fs.readFile(cli.file, 'utf8')
 

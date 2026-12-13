@@ -56,3 +56,14 @@ export function buildDeterministicTitle(text: string) {
   }
   return truncateTitle(normalized)
 }
+
+/**
+ * The Provisional title a new Session's first message gives it, or null for a message with no
+ * text, one of attachments alone, so the Session keeps the default title until the Title model
+ * names it, as a project Session started by one does (`assignSessionTitleFromUserText`).
+ */
+export function provisionalTitleFromFirstMessage(text: string) {
+  return text.trim()
+    ? { title: buildDeterministicTitle(text), source: 'provisional' as const }
+    : null
+}

@@ -1,25 +1,25 @@
 import type { RepositoryPath } from '@shared/types/brand'
-import { SessionId } from '@shared/types/brand'
+import type { KeptChatFolder } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
-import {
-  SESSION_QUERY_CONTRACT_VERSION,
-  SESSION_QUERY_DISCOVERY_LIMIT,
-} from '@shared/types/session-query'
-import { loadInBatches } from '@shared/utils/batches'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { api } from '@/shared/lib/ipc'
+import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { openProjectInDraft } from './open-project-in-draft'
 import { clearComposerDraftsForSessions, errorMessage } from './sidebar-action-utils'
+import { announceKeptChatFolders } from './sidebar-kept-chat-folders'
+import {
+  listProjectRemovalSessions,
+  listProjectSessionSummaries,
+} from './sidebar-project-removal-sessions'
 import {
   deleteProjectSessionsChildrenFirst,
   deleteRemovedProjectSession,
 } from './sidebar-project-session-deletion'
 
 type Navigate = ReturnType<typeof useNavigate>
-const SESSION_HYDRATION_BATCH_SIZE = 100
 const SESSION_MUTATION_CONCURRENCY = 8
 
 async function runWithConcurrency<T>(
@@ -45,32 +45,6 @@ async function runWithConcurrency<T>(
   }
 }
 
-async function listProjectSessionSummaries(path: string) {
-  const ids: SessionId[] = []
-  for (const archived of [false, true]) {
-    let cursor: string | undefined
-    do {
-      const response = await api.querySessionControl({
-        contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-        requestId: crypto.randomUUID(),
-        query: {
-          operation: 'list',
-          projectPath: path,
-          archived,
-          limit: SESSION_QUERY_DISCOVERY_LIMIT,
-          ...(cursor ? { cursor } : {}),
-        },
-      })
-      if (response.outcome.operation !== 'list' || !('sessions' in response.outcome)) {
-        throw new Error('Project Session listing returned an unexpected response.')
-      }
-      ids.push(...response.outcome.sessions.map((session) => SessionId(session.sessionId)))
-      cursor = response.outcome.nextCursor
-    } while (cursor)
-  }
-  return loadInBatches(ids, SESSION_HYDRATION_BATCH_SIZE, (batch) => api.listSessionsByIds(batch))
-}
-
 export interface SidebarProjectActionDeps {
   readonly activeSessionId: string | null
   readonly displayProjectName: (path: string) => string
@@ -86,6 +60,8 @@ export interface SidebarProjectActionDeps {
   readonly setProjectDisplayName: (path: string, name: string) => Promise<void>
   readonly setProjectPath: (path: string) => Promise<void>
   readonly showToast: (message: string) => void
+  /** A toast that stays until dismissed, with one action. */
+  readonly showPersistentToast: (data: ToastData) => void
   readonly startDraftSession: (projectPath: string | null) => void
   /** Leave every session without creating a new draft session. */
   readonly clearActiveSession: () => void
@@ -180,26 +156,56 @@ async function archiveProjectSessions(deps: SidebarProjectActionDeps, path: stri
   }
 }
 
-/** Once the removal is done, the drafts it would not carry are forgotten, carried or not. */
+/** What the removal's deletions leave to do once it is over, whether it finished or not. */
+interface RemovalAftermath {
+  readonly releaseDrafts: (() => void)[]
+  /** Chat folders the Trash refused, which stayed where they were (ADR 0076). */
+  readonly keptChatFolders: KeptChatFolder[]
+}
+
+/**
+ * Once the removal is done, the drafts it would not carry are forgotten, carried or not, and the
+ * Chat folders its deletions kept are named, as the row Delete names them.
+ */
 async function removeProject(deps: SidebarProjectActionDeps, path: string) {
-  const releaseDrafts: (() => void)[] = []
+  const aftermath: RemovalAftermath = { releaseDrafts: [], keptChatFolders: [] }
   try {
-    await removeProjectWith(deps, path, releaseDrafts)
+    await removeProjectWith(deps, path, aftermath)
   } finally {
-    for (const releaseDraft of releaseDrafts) releaseDraft()
+    for (const releaseDraft of aftermath.releaseDrafts) releaseDraft()
+    announceKeptChatFolders(deps, aftermath.keptChatFolders)
   }
+}
+
+/**
+ * The Chat folders that deleting the project's Sessions moves to the Trash: those of Sessions moved
+ * here from Chats, which keep the folder they started in, outside the project (ADR 0076). A count
+ * that fails leaves the sentence out.
+ */
+async function movedChatFoldersSentence(sessions: readonly SessionSummary[]) {
+  const owned = await api
+    .countOwnedChatFolders(sessions.map((session) => session.id))
+    .catch(() => 0)
+  if (owned === 0) return ''
+  return owned === 1
+    ? ' The chat folder of 1 session moved here from Chats moves to the Trash.'
+    : ` The chat folders of ${owned.toLocaleString()} sessions moved here from Chats move to the Trash.`
 }
 
 async function removeProjectWith(
   deps: SidebarProjectActionDeps,
   path: string,
-  releaseDrafts: (() => void)[],
+  aftermath: RemovalAftermath,
 ) {
-  const projectSessions = await listProjectSessionSummaries(path)
+  // A Chat moved here counts the Workers it left in its Chat folder, which go with it.
+  const removal = await listProjectRemovalSessions(path)
+  const projectSessions = removal.all
   const sessionCount = projectSessions.length
+  const chatFolders =
+    sessionCount > 0 ? await movedChatFoldersSentence(removal.projectSessions) : ''
   const confirmed = await api.showConfirm(
     `Remove ${deps.displayProjectName(path)} and delete its ${sessionCount} session${sessionCount === 1 ? '' : 's'}?`,
-    `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently. Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
+    `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently.${chatFolders} Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
   )
   if (!confirmed) return
 
@@ -207,7 +213,8 @@ async function removeProjectWith(
   try {
     // Discovery stops listing the project's `pi` sessions before the Sessions to delete are read.
     await api.beginProjectRemoval(path)
-    const currentSessions = await listProjectSessionSummaries(path)
+    const current = await listProjectRemovalSessions(path)
+    const currentSessions = current.all
     if (
       currentSessions.length !== projectSessionIds.size ||
       currentSessions.some((session) => !projectSessionIds.has(String(session.id)))
@@ -221,8 +228,13 @@ async function removeProjectWith(
       activeRuns.filter((run) => projectSessionIds.has(String(run.sessionId))),
       (run) => api.cancelAgent(run.sessionId),
     )
-    await deleteProjectSessionsChildrenFirst(currentSessions, (id) =>
-      deleteRemovedProjectSession(id, releaseDrafts),
+    await deleteProjectSessionsChildrenFirst(
+      current.projectSessions,
+      async (id) => {
+        const kept = await deleteRemovedProjectSession(id, aftermath.releaseDrafts)
+        aftermath.keptChatFolders.push(...kept)
+      },
+      current.workersOutsideProject,
     )
     // A Session created in the project meanwhile was not confirmed for deletion; keep the project.
     if ((await listProjectSessionSummaries(path)).length > 0) {

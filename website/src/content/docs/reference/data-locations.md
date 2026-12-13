@@ -30,6 +30,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `session-host/` | Also the Session Host's ownership files and access profile credentials, and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
 | `logs/` | Log files on Windows and Linux, and on macOS when `OPENWAGGLE_USER_DATA_DIR` is set. See [Logs](#logs) |
 | `mcp/` | MCP secrets and sign-ins, encrypted, and the tool catalogs of your MCP servers. Each build keeps its own, because builds encrypt with different keys |
+| `web-search-keys.json` | The keys you added in **Settings > Web search**, encrypted like MCP secrets. Each build keeps its own |
 | `extensions/<extension ID>/` | Global extension packages. See [Build an extension](/docs/extending/openwaggle-extensions) |
 | `visualizations/<session ID>/` | The HTML of each session's inline visualizations |
 | `session-resources/` | Copies of files and images listed in a session's **Sources & outputs** |
@@ -60,7 +61,7 @@ The session database is not a full backup. Provider credentials live in Pi's `au
 | Windows | `logs\` in the app data folder | `logs\` in the app data folder |
 | Linux | `logs/` in the app data folder | `logs/` in the app data folder |
 
-The desktop app writes `openwaggle-YYYY-MM-DD.log` and the Session Host writes `openwaggle-host-YYYY-MM-DD.log`. Each line starts with its time in UTC, such as `16:54:22.855Z`, and the date in the file name is the UTC date too. With `OPENWAGGLE_USER_DATA_DIR` set, both logs go to `logs/` in that folder.
+The desktop app writes `openwaggle-YYYY-MM-DD.log` and the Session Host writes `openwaggle-host-YYYY-MM-DD.log`. Each line starts with its time in UTC, such as `16:54:22.855Z`, and the date in the file name is the UTC date too. With `OPENWAGGLE_USER_DATA_DIR` set to a folder other than the default one, both logs go to `logs/` in that folder. On macOS, earlier 1.0.0 betas from 1.0.0-beta.14 on wrote the Session Host log to `~/Library/Application Support/openwaggle/logs/` instead, so look there for older Session Host logs.
 
 When agent work fails, the error display can open the desktop app's log folder. Review logs for secrets and private project details before you share them.
 
@@ -76,6 +77,10 @@ Pi, the agent engine inside OpenWaggle, keeps its files in `~/.pi/agent/`, or in
 | `mcp.json` | Pi's MCP servers for all projects |
 | `waggle-presets.json` | Your Waggle presets |
 | `sessions/` | Pi session files, one folder per working directory |
+| `web-search-cache/` | The pages [web search](/docs/using-openwaggle/web-search) read, so the agent can go back to a long page. It uses a page for an hour, and deletes older pages when a session starts or when it reads another page. Only your user account can read them |
+| `duckduckgo-cooldown.json` | The time until which web search leaves DuckDuckGo alone after a robot check. Only your user account can read it |
+
+Without `PI_CODING_AGENT_DIR`, two things move the last two rows. If `XDG_CONFIG_HOME` is set in the Session Host's environment, they are in `$XDG_CONFIG_HOME/pi/`. Whichever folder that leaves, if it has no `web-search.json` for the `pi-web-access` package and `~/.pi/` has one, they are in `~/.pi/`. `PI_WEB_ACCESS_CACHE_ROOT` moves `web-search-cache/` alone, into the folder it names.
 
 Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by the `sessionDir` setting in the project's `.pi/settings.json` or Pi's global `settings.json`. OpenWaggle stores its new sessions there too, so `pi --resume` finds them. See [Pi runtime](/docs/developer-workflow/pi-runtime).
 
@@ -89,11 +94,18 @@ Session files move to the folder named by `PI_CODING_AGENT_SESSION_DIR`, or by t
 | `mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
 | `agents/` | Your agent definitions |
 | `worktrees/` | Managed worktrees. See [Managed worktrees](#managed-worktrees) |
+| `chats/` | One folder for each chat. See [Chat folders](#chat-folders) |
 | `cache/tesseract/` | The text-recognition cache for image attachments |
 
 ## Managed worktrees
 
-OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Environment** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
+OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Workspace** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
+
+## Chat folders
+
+OpenWaggle creates a folder for each [chat](/docs/using-openwaggle/chats) when you send its first message, at `~/.openwaggle/chats/<date>-<first words>-<code>`, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. The date is the local date, the words are up to six from the first message, and the code is the start of the session ID. The name never changes. The words keep only the letters a to z, without accents, and the digits. A first message with none of them, such as one that is only attachments or is written in another script, gets `chat` in their place, as in `2026-12-04-chat-3f9a2c1d`. On macOS and Linux, each chat's folder, and the `chats` folder when OpenWaggle creates it, can be opened only by your user account. The folder holds copies of the files you attach in the chat and the files the agent makes there.
+
+Archiving a chat keeps its folder. Deleting the chat moves the folder to the Trash, or the Recycle Bin on Windows, and so does deleting a session you moved from a chat to a project. A chat's workers work in the same folder and never delete it. Pi's session file for a chat is in Pi's `sessions/` folder, under the chat's folder as its working directory.
 
 ## Temporary files
 
@@ -107,6 +119,8 @@ Each session gets a private scratch folder for temporary files, and an evidence 
 `<temp>` is your temporary folder. On macOS and Linux it is `/tmp` when a path under your own temporary folder would be too long for a Unix socket, which is usual on macOS. On Windows it is `%TEMP%`, and the folder is named `ow-scratch` without a user ID. `<profile>` is a short code for the app data folder, so two profiles never share these folders. `<session>` is a short code for the session.
 
 OpenWaggle points `TMPDIR`, `TMP` and `TEMP` at the scratch folder for the agent's shell tools, and `OPENWAGGLE_EVIDENCE_DIR` at the evidence folder. It deletes the scratch folder when you archive or delete the session. It keeps the evidence folder after archiving, and removes it once nothing has been added to it for a week. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions).
+
+[Web search](/docs/using-openwaggle/web-search) writes the text of PDFs it reads to `pi-web-pdf/`, and clones GitHub repositories into `pi-github-repos/`, both in the Session Host's temporary folder: `$TMPDIR` or `/tmp` on macOS and Linux, `%TEMP%` on Windows. Only your user account can read the PDF text and the clones. If another user of the computer already has a `pi-web-pdf` folder there, OpenWaggle writes the PDF text to a folder named `pi-web-pdf-` and a random ending instead. If another user already has a `pi-github-repos` folder there, OpenWaggle does not clone, and reads the repository from GitHub without a local copy.
 
 ## The Session Host's socket
 
@@ -138,7 +152,40 @@ OpenWaggle keeps compiled code between launches so the app starts faster. AppIma
 | Linux | `~/.local/lib/openwaggle/OpenWaggle.AppImage`, with a desktop entry in `~/.local/share/applications/openwaggle.desktop` | `~/.local/bin/openwaggle` |
 | Windows | Where the installer puts it | Registered by the installer |
 
+A Homebrew install uses the same `/Applications/OpenWaggle.app`. The app writes `~/.local/bin/openwaggle` when it opens, whichever way you installed it, so Homebrew never installs a command of its own. See [Homebrew uninstall](#homebrew-uninstall).
+
 The install script saves an update channel in `install-update-channel`, in `~/Library/Application Support/openwaggle/` on macOS or `$XDG_CONFIG_HOME/openwaggle/` (`~/.config/openwaggle/`) on Linux. It saves the channel `OPENWAGGLE_CHANNEL` names, or the default when there is no installed channel to keep. A re-run that keeps the installed app's channel writes nothing. See [Installation](/docs/getting-started/installation).
+
+## Homebrew uninstall
+
+`brew uninstall openwaggle` removes `/Applications/OpenWaggle.app` and no other file. `brew uninstall --zap openwaggle` also removes these paths:
+
+| Path | Contents |
+| --- | --- |
+| `~/Library/Application Support/openwaggle/` | The [app data folder](#app-data-folder): the session database, settings and the rest of [What is in the app data folder](#what-is-in-the-app-data-folder) |
+| `~/Library/Logs/openwaggle/` | [Logs](#logs) |
+| `~/Library/Caches/OpenWaggle/` | The [startup cache](#startup-cache) |
+| `~/Library/Caches/openwaggle-updater/` | Updates the app downloaded |
+| `~/Library/Caches/com.openwaggle.app/` | The macOS update installer's download cache |
+| `~/Library/Caches/com.openwaggle.app.ShipIt/` | The macOS update installer's state and logs |
+| `~/Library/Preferences/com.openwaggle.app.plist` | The app's macOS preferences |
+| `~/Library/Saved Application State/com.openwaggle.app.savedState/` | Saved window state |
+| `~/Library/HTTPStorages/com.openwaggle.app/` | The app's HTTP storage |
+| `~/.openwaggle/cache/` | The text-recognition cache |
+| `~/.local/bin/openwaggle` | The `openwaggle` command, only when OpenWaggle wrote it. Another program at that path stays |
+
+`--zap` keeps these:
+
+| Path | Why it stays |
+| --- | --- |
+| `~/.openwaggle/worktrees/` | A managed worktree can hold changes you haven't committed |
+| `~/.openwaggle/chats/` | The files you attached and the agent made in chats |
+| `~/.openwaggle/agents/` | Agent definitions you wrote |
+| `~/.openwaggle/mcp.json` | MCP servers you added |
+| `~/.openwaggle/mcp/` | The MCP Registry cache, backups of `mcp.json`, and `mcp.log` |
+| `~/.pi/` | The `pi` command shares it. Pi's session files keep each session's transcript |
+
+`--zap` removes only the paths in the first table. An app data folder you set with `OPENWAGGLE_USER_DATA_DIR` stays, and so does a Dev build's folder. See [Uninstall with Homebrew](/docs/getting-started/installation#uninstall-with-homebrew).
 
 ## Project folders
 

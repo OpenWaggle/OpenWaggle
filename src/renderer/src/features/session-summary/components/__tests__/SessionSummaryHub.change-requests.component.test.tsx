@@ -22,6 +22,7 @@ function mockStatus(overrides: Partial<VcsStatus>) {
   useCombinedVcsStatus.mockReturnValue({
     local: null,
     localState: 'loaded',
+    localProblem: null,
     remote: null,
     remoteState: 'loaded',
     status: { ...hubVcsStatus(), ...overrides },

@@ -15,6 +15,13 @@ const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const MIME_TYPE_PATTERN =
   /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*(?:\s*;\s*[a-z0-9!#$&^_.+-]+=(?:[a-z0-9!#$&^_.+-]+|"[^"]*"))*$/iu
 const DEFAULT_MIME_TYPE = 'application/octet-stream'
+/**
+ * The longest content type served as given. RFC 6838 caps a type and a subtype at 127 characters
+ * each, and this protocol serves Session Host images (`image/gif`, `jpeg`, `png` or `webp`). A
+ * longer value is served as `DEFAULT_MIME_TYPE`; matching one of millions of parameters overflowed
+ * V8's regular expression stack, and the request failed.
+ */
+const MAX_MIME_TYPE_LENGTH = 255
 
 interface RegisteredSessionResourceContent {
   readonly controller: AbortController
@@ -206,7 +213,9 @@ export function isSessionResourceDownloadNavigation(
 }
 
 function safeMimeType(mimeType: string) {
-  return !CONTROL_CHARACTER_PATTERN.test(mimeType) && MIME_TYPE_PATTERN.test(mimeType)
+  return mimeType.length <= MAX_MIME_TYPE_LENGTH &&
+    !CONTROL_CHARACTER_PATTERN.test(mimeType) &&
+    MIME_TYPE_PATTERN.test(mimeType)
     ? mimeType.toLowerCase()
     : DEFAULT_MIME_TYPE
 }

@@ -116,7 +116,9 @@ export async function captureFirstTurnPrefix(options: CaptureFirstTurnOptions) {
     docsBundlePath: PACKAGED_DOCS_BUNDLE_PATH,
     mcpPool,
   })
+  // A Run's services, web search included, as `createPiProjectModelRuntime` builds them.
   const services = await createPiRuntimeServices(options.projectPath, {
+    webAccess: true,
     extensionFactories: [...composition.extensionFactories],
     trustedExtensionFactories: [...composition.trustedExtensionFactories],
     systemPromptAppendices: [...composition.systemPromptAppendices],

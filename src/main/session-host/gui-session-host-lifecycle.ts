@@ -1,6 +1,7 @@
 import { LOCAL_SESSION_CURRENT_REVISION } from '@shared/types/local-session-protocol'
 import { configureGuiSessionCommandClient } from '../application/gui-session-command-router'
 import { createLogger } from '../logger'
+import { configureGuiMachineConnection } from './gui-machine-client'
 import {
   moveLegacySessionStoreIfNeeded,
   prepareGuiSessionHostStartup,
@@ -59,6 +60,8 @@ async function attachToRemoteSessionHost(input: {
     await probeLocalSessionHost({ ...client, clientKind: 'gui' })
     if (input.isStopping()) return null
     configureGuiSessionCommandClient(client)
+    // Opens on first use, so attaching adds no connection until machine work needs one.
+    configureGuiMachineConnection(client)
     setGuiAttachedToRemoteSessionHost(true)
     return startRemoteSessionHostRendererBridge(client)
   } catch (error) {
@@ -188,6 +191,7 @@ export async function prepareGuiSessionHostLifecycle(input: {
         await stopBridge?.()
       } finally {
         configureGuiSessionCommandClient(null)
+        configureGuiMachineConnection(null)
         setGuiAttachedToRemoteSessionHost(false)
         // Detached first, so nothing in this app can start a new Host while the old one stops.
         if (options.releaseHostForUpdate) {

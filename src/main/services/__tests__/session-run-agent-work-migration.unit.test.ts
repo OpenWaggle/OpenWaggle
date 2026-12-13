@@ -5,10 +5,12 @@ import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-
 import { SESSION_RUN_AGENT_WORK_MIGRATION } from '../session-run-agent-work-migration'
 
 describe('Session Run agent work migration', () => {
-  it('is the newest migration this binary supports, after 88', () => {
+  it('is migration 89, which this binary supports', () => {
     expect(SESSION_RUN_AGENT_WORK_MIGRATION.id).toBe(89)
-    expect(APP_MIGRATIONS.at(-1)).toBe(SESSION_RUN_AGENT_WORK_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(SESSION_RUN_AGENT_WORK_MIGRATION.id)
+    expect(APP_MIGRATIONS).toContain(SESSION_RUN_AGENT_WORK_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      SESSION_RUN_AGENT_WORK_MIGRATION.id,
+    )
   })
 
   // A Run from before counts as the person's, as it did when it started.

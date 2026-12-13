@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   isFollowUpEditCommand,
+  isRunStartModelCommand,
   requiredLocalSessionCommandRevision,
 } from '@shared/schemas/local-session-command-revision'
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
@@ -38,6 +39,9 @@ function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
   }
   if (payload.contract === 'desktop-service-v1') {
     return 'The connected Session Host does not support desktop services.'
+  }
+  if (isRunStartModelCommand(payload)) {
+    return "The connected Session Host does not support changing a Session's model from a message or start."
   }
   if (payload.contract === 'session-control-v2') {
     return payload.request.command.operation === 'queue-adopt'

@@ -7,6 +7,9 @@ import { SCHEDULES_WITHHELD_REASON } from './sessions-tool-schedule-guidelines'
 /** Scheduled task actions share this prefix; a denial says why a Session lacks them. */
 export const SCHEDULE_ACTION_PREFIX = 'schedule_'
 
+/** How a Heartbeat Run reports its own outcome, with or without a schedule capability. */
+export const HEARTBEAT_OUTCOME_ACTION = 'schedule_outcome'
+
 const REQUIRED_CAPABILITIES = new Map<string, readonly SessionCapability[]>([
   ['create', ['sessions:create']],
   ['fork', ['sessions:create', 'sessions:read']],
@@ -80,6 +83,11 @@ export interface SessionsToolActionGrant {
   /** The Session's derived grant; undefined for a Session that has none (all actions). */
   readonly capabilities: readonly SessionCapability[] | undefined
   readonly modelMultiAgentEnabled: boolean
+  /**
+   * This Run is a Heartbeat's. It may report its own outcome without a schedule capability: the
+   * Host accepts that only from the Run's Session (ADR 0057), and a Worker never gets one.
+   */
+  readonly heartbeatRun?: boolean
 }
 
 export type SessionsToolActionPermission =
@@ -99,6 +107,9 @@ export function sessionsToolActionPermission(action: string, grant: SessionsTool
     return { permitted: false, reason: 'unknown-action' } satisfies SessionsToolActionPermission
   }
   if (grant.capabilities === undefined) {
+    return { permitted: true } satisfies SessionsToolActionPermission
+  }
+  if (action === HEARTBEAT_OUTCOME_ACTION && grant.heartbeatRun === true) {
     return { permitted: true } satisfies SessionsToolActionPermission
   }
   if ((action === 'launch' || action === 'spawn') && !grant.modelMultiAgentEnabled) {

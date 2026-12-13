@@ -19,7 +19,6 @@
  *
  * Usage: `bun scripts/usage-stats-snapshot.ts [--dry-run]`
  */
-import { pathToFileURL } from 'node:url'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import {
   type SnapshotNpmPackage,
@@ -37,6 +36,7 @@ import {
 } from './usage-stats-snapshot-endpoint'
 import { getJson, type JsonRead, readOptionalJson } from './usage-stats-snapshot-reads'
 import { namedGroups } from '@shared/utils/regex-named-groups'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export const SNAPSHOT_REPOSITORY = 'OpenWaggle/OpenWaggle'
 export const SNAPSHOT_NPM_PACKAGES = [
@@ -304,7 +304,7 @@ async function main() {
   })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error)
     process.exitCode = 1

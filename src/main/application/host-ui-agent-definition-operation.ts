@@ -1,4 +1,4 @@
-import { Schema, safeDecodeUnknown } from '@shared/schema'
+import { Schema, safeDecodeUnknown, unknownField } from '@shared/schema'
 import { isRecord } from '@shared/utils/validation'
 import * as Effect from 'effect/Effect'
 import { loadAgentDefinitionSemanticCatalog } from '../agent-definition-semantic-catalog-loader'
@@ -16,7 +16,7 @@ export interface HostUiAgentDefinitionOperationDependencies {
 
 /** A command with the source paths the user selected; the command is decoded by its operation. */
 const agentDefinitionInputSchema = Schema.Struct({
-  command: Schema.Unknown,
+  command: unknownField,
   selectedSourcePaths: Schema.Array(Schema.String),
 })
 

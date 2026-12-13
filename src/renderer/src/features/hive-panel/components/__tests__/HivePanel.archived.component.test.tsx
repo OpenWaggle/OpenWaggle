@@ -49,7 +49,7 @@ describe('HivePanel archived group', () => {
     )
     const actions = sessionActionsStub()
     registerSidebarSessionActions(actions)
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     expect(
       await screen.findByRole('button', { name: 'Open session actions for live' }),
@@ -101,7 +101,7 @@ describe('HivePanel archived group', () => {
           <Button variant="unstyled" onClick={() => setSessionId('other-queen')}>
             Switch Hive
           </Button>
-          <HivePanel sessionId={sessionId} onClose={vi.fn()} />
+          <HivePanel sessionId={sessionId} sessionInHive onClose={vi.fn()} />
         </>
       )
     }
@@ -133,7 +133,7 @@ describe('HivePanel archived group', () => {
       ]),
     )
     registerSidebarSessionActions(sessionActionsStub())
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Archived · 1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Open session actions for archived' }))

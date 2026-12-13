@@ -1,6 +1,6 @@
-import fs from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { installScriptFixture, PI_EXTENSION } from '../../../test-support/script-fixtures'
 import { createSession, sendMessage } from './pi-session-created.test-support'
 import { run, setUpPiDiscoveryFixture } from './pi-session-discovery.test-support'
 import { FAKE_PROVIDER_MODEL, setUpFakePiProvider } from './pi-session-fake-provider.test-support'
@@ -32,15 +32,7 @@ setUpFakePiProvider(fixture)
 
 async function installQaExtension() {
   const extensions = path.join(fixture.root, 'pi-agent', 'extensions')
-  await fs.mkdir(extensions, { recursive: true })
-  await fs.writeFile(
-    path.join(extensions, 'qa.ts'),
-    [
-      'export default function (pi) {',
-      "  pi.registerCommand('qa-hello', { description: 'QA hello', handler: async () => {} })",
-      '}',
-    ].join('\n'),
-  )
+  await installScriptFixture(PI_EXTENSION.qaCommand, path.join(extensions, 'qa.ts'))
 }
 
 async function listed(sessionId: string | null, projectPath?: string) {

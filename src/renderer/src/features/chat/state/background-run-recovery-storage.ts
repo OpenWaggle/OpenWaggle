@@ -4,6 +4,7 @@ import { agentSendPayloadSchema, toAgentSendPayload } from '@shared/schemas/vali
 import { toWaggleConfig, waggleConfigSchema } from '@shared/schemas/waggle'
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
+import { isPopOutWindow } from '@/shared/lib/window-role'
 import type { FirstSendRecovery } from './background-run-store'
 
 /**
@@ -30,12 +31,12 @@ const persistedFirstSendSchema = Schema.Struct({
 
 /** Entries decode one by one, so one entry this renderer cannot read never costs the others. */
 const persistedRecoverySchema = Schema.Struct({
-  version: Schema.Literal(LEGACY_RECOVERY_STORAGE_VERSION, RECOVERY_STORAGE_VERSION),
+  version: Schema.Literals([LEGACY_RECOVERY_STORAGE_VERSION, RECOVERY_STORAGE_VERSION]),
   launches: Schema.Array(Schema.Unknown),
   recoveries: Schema.Array(Schema.Unknown),
 })
 
-function decodeEach<A, I>(entries: readonly unknown[], schema: Schema.Schema<A, I>) {
+function decodeEach<A, I>(entries: readonly unknown[], schema: Schema.Codec<A, I>) {
   return entries.flatMap((entry) => {
     const decoded = safeDecodeUnknown(schema, entry)
     return decoded.success ? [decoded.data] : []
@@ -53,6 +54,16 @@ function storage() {
   } catch {
     return null
   }
+}
+
+/**
+ * Only the main window writes the recovery data. First sends happen there, and the blob is
+ * written whole from a window's own copy, so a write from a Session pop-out's copy would remove
+ * or revert the main window's (`docs/specs/session-pop-out.md`, "State shared between windows").
+ * The pop-out still reads it.
+ */
+function writableStorage() {
+  return isPopOutWindow() ? null : storage()
 }
 
 function compactRecoveryPayload(recovery: FirstSendRecovery) {
@@ -86,7 +97,7 @@ export function loadRecoverableBackgroundRuns() {
     if (!raw) return empty
     const decoded = safeDecodeUnknown(persistedRecoverySchema, JSON.parse(raw))
     if (!decoded.success) {
-      target.removeItem(key)
+      writableStorage()?.removeItem(key)
       return empty
     }
     return {
@@ -110,13 +121,13 @@ export function loadRecoverableBackgroundRuns() {
       ),
     } satisfies RecoverableBackgroundRuns
   } catch {
-    target.removeItem(key)
+    writableStorage()?.removeItem(key)
     return empty
   }
 }
 
 export function persistRecoverableBackgroundRuns(input: RecoverableBackgroundRuns) {
-  const target = storage()
+  const target = writableStorage()
   if (!target) return
   // The legacy copy has been migrated into memory; leaving it would resurrect stale recoveries.
   target.removeItem(LEGACY_BACKGROUND_RUN_RECOVERY_STORAGE_KEY)

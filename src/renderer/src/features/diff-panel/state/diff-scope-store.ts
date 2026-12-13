@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 
 /** Diff scope shown for a thread: branch-vs-base, working tree, or a single turn. */
 export type DiffScopeSelection =
@@ -38,21 +39,6 @@ interface DiffScopeState {
 function normalizeBaseRef(baseRef: string | null) {
   const normalized = baseRef?.trim()
   return normalized ? normalized : null
-}
-
-/** Memory-backed storage so the store is safe to construct without a DOM (tests). */
-function resolveStorage() {
-  if (typeof window !== 'undefined') return window.localStorage
-  const memory = new Map<string, string>()
-  return {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => {
-      memory.set(key, value)
-    },
-    removeItem: (key) => {
-      memory.delete(key)
-    },
-  } satisfies StateStorage
 }
 
 export const useDiffScopeStore = create<DiffScopeState>()(
@@ -144,7 +130,7 @@ export const useDiffScopeStore = create<DiffScopeState>()(
     {
       name: 'openwaggle:diff-scope:v1',
       version: 1,
-      storage: createJSONStorage(resolveStorage),
+      storage: createJSONStorage(mainWindowStorage),
       partialize: (state) => ({
         byThreadKey: state.byThreadKey,
         branchBaseRefByThreadKey: state.branchBaseRefByThreadKey,

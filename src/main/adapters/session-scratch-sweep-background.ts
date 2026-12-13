@@ -1,9 +1,13 @@
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import { appPaths } from '../desktop-shell/app-paths'
 import { createLogger } from '../logger'
+import {
+  cleanupTempAttachments,
+  configureHostAttachmentRegistry,
+} from '../utils/attachment-temp-files'
 import { sweepOrphanedModelDownloads } from '../utils/model-download-temp-sweep'
 import { sessionScratchRoot } from '../utils/session-scratch-directory'
 import { sweepSessionScratchDirectories } from '../utils/session-scratch-sweep'
@@ -46,17 +50,18 @@ export function sweepOrphanedModelDownloadsOnce(
 }
 
 function warnUnlessInterrupted(message: string) {
-  return Effect.catchAllCause((cause: Cause.Cause<unknown>) =>
+  return Effect.catchCause((cause: Cause.Cause<unknown>) =>
     Effect.sync(() => {
-      if (Cause.isInterruptedOnly(cause)) return
+      if (Cause.hasInterruptsOnly(cause)) return
       logger.warn(message, { cause: Cause.pretty(cause) })
     }),
   )
 }
 
 /**
- * The Host's disk sweeps once it serves clients: stale Session scratch directories, then orphaned
- * model downloads. Each failure is logged alone.
+ * The Host's disk sweeps once it serves clients: stale Session scratch directories, orphaned
+ * model downloads, then temporary attachment copies older than a day (the Host is their only
+ * writer, ADR 0079). Each failure is logged alone.
  */
 export const runSessionScratchSweepBackground = Effect.forkScoped(
   Effect.gen(function* () {
@@ -65,6 +70,10 @@ export const runSessionScratchSweepBackground = Effect.forkScoped(
     )
     yield* sweepOrphanedModelDownloadsOnce().pipe(
       warnUnlessInterrupted('Orphaned model download sweep failed'),
+    )
+    yield* Effect.sync(configureHostAttachmentRegistry)
+    yield* Effect.tryPromise(() => cleanupTempAttachments()).pipe(
+      warnUnlessInterrupted('Temporary attachment cleanup failed'),
     )
   }),
 )

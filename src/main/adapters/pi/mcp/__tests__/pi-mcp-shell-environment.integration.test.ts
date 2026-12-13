@@ -8,21 +8,7 @@ import {
 import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connection-pool'
 import { withShellResolvedClientSecrets } from '../pi-mcp-server-oauth'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** A server that reports two variables of its own environment. */
-const SERVER = `
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'env', version: '1' } } })
-  } else if (message.method === 'tools/call') {
-    const text = JSON.stringify({ token: process.env.TOKEN, inherited: process.env.OW_ONLY_IN_LOGIN_SHELL })
-    send({ id: message.id, result: { content: [{ type: 'text', text }] } })
-  }
-})
-`
+import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 /** The login shell defines a variable the app's own environment does not have. */
 async function loginShellWith(variables: Readonly<Record<string, string>>) {
@@ -52,7 +38,7 @@ describe(`MCP \${NAME} values from the user's login shell`, () => {
       name: 'env',
       config: {
         command: process.execPath,
-        args: ['-e', SERVER],
+        args: mcpStdioServerArgs('environment'),
         env: { TOKEN: `Bearer \${OW_ONLY_IN_LOGIN_SHELL}` },
       },
       source: 'test',

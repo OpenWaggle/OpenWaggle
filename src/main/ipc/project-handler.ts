@@ -1,12 +1,11 @@
-import fs from 'node:fs/promises'
 import * as Effect from 'effect/Effect'
-import { listGrantsForProject } from '../application/agent-authorization-grants'
+import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
+import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { browserWindowFromWebContents, showMessageBox, showOpenDialog } from '../desktop-ui'
 import { takeOpenProjectRequest } from '../open-project-requests'
 import type { OpenDialogRequest } from '../ports/desktop-shell/dialogs'
 import { takeOpenSessionLinkRequest } from '../session-link-requests'
-import { validateProjectPath } from './project-path-validation'
-import { hostHandle, typedHandle } from './typed-ipc'
+import { hostHandle, relayingHandle, typedHandle } from './typed-ipc'
 
 function createProjectFolderDialogOptions() {
   return {
@@ -16,7 +15,7 @@ function createProjectFolderDialogOptions() {
 }
 
 export function registerProjectHandlers() {
-  typedHandle('project:select-folder', (event) =>
+  relayingHandle('project:select-folder', (event) =>
     Effect.gen(function* () {
       const ownerWindow = browserWindowFromWebContents(event.sender)
       const dialogOptions = createProjectFolderDialogOptions()
@@ -28,9 +27,16 @@ export function registerProjectHandlers() {
 
       const pickedPath = result.filePaths[0] ?? null
       if (!pickedPath) return null
-      // Store the canonical path so later project-model reads, writes, and removals all key the
-      // same identity even when the user picked the folder through a symlink.
-      return yield* Effect.promise(() => fs.realpath(pickedPath).catch(() => pickedPath))
+      // The Session Host resolves the canonical path on its own disk, so later project-model reads,
+      // writes and removals all key the same identity even for a folder picked through a symlink.
+      const canonical = yield* Effect.promise(() =>
+        invokeConfiguredHostUi('project:canonicalize-path', [pickedPath]),
+      )
+      if (!canonical.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+      if (typeof canonical.result !== 'string') {
+        return yield* Effect.fail(new Error('Session Host returned an invalid project path.'))
+      }
+      return canonical.result
     }),
   )
 
@@ -43,23 +49,20 @@ export function registerProjectHandlers() {
 
   hostHandle('project-config:remove-project-model')
 
-  typedHandle('authorization-grants:list', (_event, projectPath: string) =>
-    Effect.gen(function* () {
-      const validatedProjectPath = yield* validateProjectPath(projectPath)
-      if (!validatedProjectPath) return []
-      const grants = yield* Effect.promise(() => listGrantsForProject(validatedProjectPath))
-      return [...grants]
-    }),
-  )
+  hostHandle('authorization-grants:list')
 
   hostHandle('authorization-grants:grant')
 
   hostHandle('authorization-grants:revoke')
 
-  typedHandle('dialog:confirm', (_event, message: string, detail?: string) =>
+  // On the window that asked: on macOS a sheet, which leaves the main process running, where a
+  // confirm with no window runs a modal loop that holds it until answered, and the Session
+  // Host's desktop lease lapses meanwhile. On Windows and Linux it is modal to that window only.
+  typedHandle('dialog:confirm', (event, message: string, detail?: string) =>
     Effect.gen(function* () {
+      const ownerWindow = browserWindowFromWebContents(event.sender)
       const result = yield* Effect.promise(() =>
-        showMessageBox(null, {
+        showMessageBox(ownerWindow, {
           type: 'warning',
           buttons: ['Cancel', 'Confirm'],
           defaultId: 0,

@@ -69,7 +69,9 @@ function item(name: string) {
 
 async function renderHive(members: readonly SessionSummary[] = threeLevelHive) {
   listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage(members))
-  const view = renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+  const view = renderWithQueryClient(
+    <HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />,
+  )
   await screen.findByRole('treeitem', { name: /Session: queen\b/u })
   return view
 }
@@ -104,6 +106,8 @@ describe('HivePanel tree view', () => {
       ],
     ])
     expect(item('a')).toHaveAttribute('aria-expanded', 'true')
+    // A row opens its Session on click: the pointer cursor, not the text cursor over its title.
+    expect(item('a')).toHaveClass('cursor-pointer', 'select-none')
     expect(item('a')).toHaveAttribute('aria-setsize', '2')
     expect(item('b2')).toHaveAttribute('aria-posinset', '2')
     expect(item('b2')).not.toHaveAttribute('aria-expanded')
@@ -189,7 +193,7 @@ describe('HivePanel tree view', () => {
     listHiveTreeSessionCatalogPage
       .mockResolvedValueOnce(hivePage([child('late-child', 'late-parent', 5)], 'cursor-1'))
       .mockResolvedValueOnce(hivePage([child('late-parent', 'queen', 1)]))
-    renderWithQueryClient(<HivePanel sessionId="queen" onClose={vi.fn()} />)
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
 
     const orphan = await screen.findByRole('treeitem', { name: /Session: late-child\b/u })
     expect(orphan).toHaveAttribute('aria-level', '2')

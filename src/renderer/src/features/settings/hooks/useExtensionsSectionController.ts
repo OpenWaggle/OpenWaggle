@@ -30,11 +30,7 @@ import {
 } from './extensions-section-controller-model'
 
 async function refreshProviderModelsAfterExtensionMutation() {
-  const settingsSnapshot = usePreferencesStore.getState().settings
-  const updatedSettings = await useProviderStore.getState().loadProviderModels(settingsSnapshot)
-  if (updatedSettings) {
-    usePreferencesStore.setState({ settings: updatedSettings })
-  }
+  await useProviderStore.getState().loadProviderModels(usePreferencesStore.getState().settings)
 }
 
 export function useExtensionsSectionController(projectPaths: readonly string[]) {

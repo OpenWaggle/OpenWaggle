@@ -14,4 +14,6 @@ export type BootShellShape = Pick<AppPathsShape, 'applyBuildIdentity' | 'appRoot
   Pick<AppLifecycleShape, 'version' | 'isPackaged' | 'exit' | 'commandLine'> &
   Pick<SystemIntegrationShape, 'setActivationPolicy'>
 
-export class BootShell extends Context.Tag('@openwaggle/BootShell')<BootShell, BootShellShape>() {}
+export class BootShell extends Context.Service<BootShell, BootShellShape>()(
+  '@openwaggle/BootShell',
+) {}

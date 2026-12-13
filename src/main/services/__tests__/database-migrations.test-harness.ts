@@ -1,6 +1,6 @@
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../sqlite-client'
 import * as Effect from 'effect/Effect'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../database-constants'
 import { runMigrations } from '../database-migration-runner'

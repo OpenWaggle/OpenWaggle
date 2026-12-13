@@ -8,6 +8,7 @@ import {
   worktreePlanKey,
 } from '@/features/git'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useComposerProjectPathFrom } from '../state/composer-project-path'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
 interface UseComposerSendGateInput {
@@ -20,24 +21,26 @@ interface UseComposerSendGateInput {
 
 /**
  * Wires the composer context strip (WS1b) and gates send: a worktree-mode first
- * send is blocked (with a toast) until a Worktree base ref is resolvable.
+ * send is blocked (with a toast) until a Worktree base ref is resolvable. A Chat has
+ * no checkout (ADR 0076), so nothing is planned or blocked for one; what is open says
+ * whether it is a Chat, not the saved project the chat route clears in the background.
  */
 export function useComposerSendGate(input: UseComposerSendGateInput) {
-  const projectPath = usePreferencesStore((s) => s.settings.projectPath)
-  const defaultEnvironmentMode = usePreferencesStore(
-    (s) => s.settings.defaultSessionEnvironmentMode,
-  )
+  const savedProjectPath = usePreferencesStore((s) => s.settings.projectPath)
+  const projectPath = useComposerProjectPathFrom(savedProjectPath)
+  const defaultWorkspaceKind = usePreferencesStore((s) => s.settings.defaultWorkspaceKind)
   const strip = useSessionContextRow({
     sessionId: input.activeSessionId,
     projectPath,
     isFirstMessage: input.isFirstMessage,
     session: input.session,
-    defaultEnvironmentMode,
+    defaultWorkspaceKind,
   })
   // Both blocking outcomes stop a send. 'worktree-missing' additionally offers recover-or-switch
   // actions in the context row, so the user is not stuck.
   const sendBlockedReason =
-    strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing'
+    projectPath !== null &&
+    (strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing')
       ? strip.sendPlan.reason
       : null
   const guardedSend = (payload: AgentSendPayload) => {
@@ -49,7 +52,7 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
     // (created inside onSend) is born with the user's pre-send choice.
     if (input.activeSessionId === null && projectPath) {
       stashDraftWorktreePlan(projectPath, {
-        envMode: strip.envMode,
+        workspaceKind: strip.workspaceKind,
         baseRef: strip.baseRef,
         startFromOrigin: strip.startFromOrigin,
       })

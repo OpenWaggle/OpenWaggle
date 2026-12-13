@@ -83,7 +83,7 @@ async function runOnce(sessionId: string) {
       model: FAKE_PROVIDER_MODEL,
       signal: new AbortController().signal,
       onEvent: () => undefined,
-    }).pipe(Effect.either),
+    }).pipe(Effect.result),
   )
 }
 
@@ -101,7 +101,8 @@ describe('A discovered Session whose Pi file was deleted outside OpenWaggle', ()
 
     const result = await runOnce(sessionId)
 
-    const failure = result._tag === 'Left' ? String(result.left) : JSON.stringify(result.right)
+    const failure =
+      result._tag === 'Failure' ? String(result.failure) : JSON.stringify(result.success)
     expect(failure).toMatch(/Pi session file was deleted/)
     expect(await exists(cli.file)).toBe(false)
     const siblings = await fs.readdir(path.dirname(cli.file))
@@ -181,7 +182,8 @@ describe('A discovered Session whose Pi file was deleted outside OpenWaggle', ()
     expect(keptUpdates()).toHaveLength(1)
     // Its Run is still refused, with a message that does not promise a removal.
     const refused = await runOnce(forked.sessionId)
-    const failure = refused._tag === 'Left' ? String(refused.left) : JSON.stringify(refused.right)
+    const failure =
+      refused._tag === 'Failure' ? String(refused.failure) : JSON.stringify(refused.success)
     expect(failure).toMatch(/Pi session file was deleted/)
     expect(failure).not.toMatch(/removes the Session|delete the Session/)
     expect(failure).toMatch(/Restore the file to continue it/)

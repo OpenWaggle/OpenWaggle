@@ -1,5 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode, VcsChangeRequest } from '@shared/types/git'
+import type { WorkspaceKind, VcsChangeRequest } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { resolveDefaultWorktreeBaseRef, type WorktreeSendPlan } from '../lib/worktree-send-plan'
 import type { WorktreePlanOverride } from '../state/worktree-plan-store'
@@ -10,22 +10,22 @@ export interface UseSessionContextRowInput {
   readonly isFirstMessage: boolean
   readonly session: Pick<
     SessionDetail,
-    'environmentMode' | 'worktreePath' | 'worktreeBaseRef' | 'worktreeStartFromOrigin'
+    'workspaceKind' | 'worktreePath' | 'worktreeBaseRef' | 'worktreeStartFromOrigin'
   > | null
-  readonly defaultEnvironmentMode: SessionEnvironmentMode
+  readonly defaultWorkspaceKind: WorkspaceKind
 }
 
 export interface SessionContextRowCoreState {
   readonly visible: boolean
   readonly editable: boolean
-  readonly envMode: SessionEnvironmentMode
+  readonly workspaceKind: WorkspaceKind
   readonly baseRef: string | null
   readonly worktreePath: string | null
   readonly startFromOrigin: boolean
   readonly branchNames: readonly string[]
   readonly changeRequests: readonly VcsChangeRequest[]
   readonly sendPlan: WorktreeSendPlan
-  readonly setEnvMode: (mode: SessionEnvironmentMode) => void
+  readonly setWorkspaceKind: (mode: WorkspaceKind) => void
   readonly setBaseRef: (baseRef: string) => void
   readonly setStartFromOrigin: (startFromOrigin: boolean) => void
   readonly loadChangeRequests: () => Promise<void>
@@ -37,13 +37,13 @@ export interface SessionContextRowCoreState {
 export function resolveEffectivePlan(
   override: WorktreePlanOverride | undefined,
   session: UseSessionContextRowInput['session'],
-  defaultEnvironmentMode: SessionEnvironmentMode,
+  defaultWorkspaceKind: WorkspaceKind,
   currentBranch: string | null,
 ) {
   const defaultBaseRef =
     session?.worktreeBaseRef ?? resolveDefaultWorktreeBaseRef({ currentBranch })
   return {
-    envMode: override?.envMode ?? session?.environmentMode ?? defaultEnvironmentMode,
+    workspaceKind: override?.workspaceKind ?? session?.workspaceKind ?? defaultWorkspaceKind,
     baseRef: override?.baseRef !== undefined ? override.baseRef : defaultBaseRef,
     startFromOrigin: override?.startFromOrigin ?? session?.worktreeStartFromOrigin ?? false,
   }

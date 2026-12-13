@@ -39,7 +39,6 @@ export interface McpImportServiceShape {
   >
 }
 
-export class McpImportService extends Context.Tag('@openwaggle/McpImportService')<
-  McpImportService,
-  McpImportServiceShape
->() {}
+export class McpImportService extends Context.Service<McpImportService, McpImportServiceShape>()(
+  '@openwaggle/McpImportService',
+) {}

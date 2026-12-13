@@ -56,12 +56,12 @@ describe('FilesystemSessionResourceStore session confinement', () => {
         Effect.gen(function* () {
           const store = yield* SessionResourceStore
           return yield* store.read(linkedPath)
-        }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+        }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
       )
 
       expect(result).toMatchObject({
-        _tag: 'Left',
-        left: { _tag: 'SessionResourceStoreError', operation: 'read' },
+        _tag: 'Failure',
+        failure: { _tag: 'SessionResourceStoreError', operation: 'read' },
       })
       await fs.rm(outside, { force: true })
     },
@@ -100,12 +100,12 @@ describe('FilesystemSessionResourceStore session confinement', () => {
           Effect.gen(function* () {
             const store = yield* SessionResourceStore
             return yield* store.read(stored.path)
-          }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+          }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
         )
 
         expect(result).toMatchObject({
-          _tag: 'Left',
-          left: { _tag: 'SessionResourceStoreError', operation: 'read' },
+          _tag: 'Failure',
+          failure: { _tag: 'SessionResourceStoreError', operation: 'read' },
         })
       } finally {
         open.mockRestore()
@@ -190,12 +190,12 @@ describe('FilesystemSessionResourceStore session confinement', () => {
         Effect.gen(function* () {
           const store = yield* SessionResourceStore
           return yield* store.remove(path.join(linkedSessionDirectory, 'victim.png'))
-        }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+        }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
       )
 
       expect(result).toMatchObject({
-        _tag: 'Left',
-        left: { _tag: 'SessionResourceStoreError', operation: 'remove' },
+        _tag: 'Failure',
+        failure: { _tag: 'SessionResourceStoreError', operation: 'remove' },
       })
       await expect(fs.readFile(victim, 'utf8')).resolves.toBe('outside data')
       await fs.rm(outsideDirectory, { recursive: true, force: true })

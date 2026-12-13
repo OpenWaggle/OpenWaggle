@@ -17,9 +17,15 @@ const report = {
   createdAt: 1000,
 } as const
 
+/** Pi's session entries; reports are read on the current branch, as a model request is. */
+function sessionEntries(entries: readonly SessionEntry[]) {
+  return { getEntries: () => [...entries], getBranch: () => [...entries] }
+}
+
 describe('Pi peer-agent report extension', () => {
   it('injects pending reports as one provenance-labelled custom context message', async () => {
     let sessionStart: ((entries: readonly SessionEntry[]) => unknown) | undefined
+    let turnStart: (() => unknown) | undefined
     const entries: SessionEntry[] = []
     const sendMessage = vi.fn(() => {
       entries.push({
@@ -43,15 +49,18 @@ describe('Pi peer-agent report extension', () => {
       fromPartial<ExtensionAPI>({
         on: vi.fn((event: unknown, handler: unknown) => {
           if (event === 'session_start' && typeof handler === 'function') {
-            sessionStart = (entries) =>
-              handler({}, { sessionManager: { getEntries: () => [...entries] } })
+            sessionStart = (entries) => handler({}, { sessionManager: sessionEntries(entries) })
           }
+          if (event === 'turn_start' && typeof handler === 'function') turnStart = () => handler()
         }),
         sendMessage,
       }),
     )
 
     sessionStart?.(entries)
+    // Delivered once a model request includes it, not when it is appended.
+    expect(delivered).not.toHaveBeenCalled()
+    turnStart?.()
 
     expect(sendMessage).toHaveBeenCalledWith(
       {
@@ -68,6 +77,7 @@ describe('Pi peer-agent report extension', () => {
 
   it('reconciles a report persisted before its outbox acknowledgement without reinjecting it', async () => {
     let sessionStart: ((entries: readonly SessionEntry[]) => unknown) | undefined
+    let turnStart: (() => unknown) | undefined
     const sendMessage = vi.fn()
     const delivered = vi.fn()
     const extension = createPeerAgentReportExtension({
@@ -79,9 +89,9 @@ describe('Pi peer-agent report extension', () => {
       fromPartial<ExtensionAPI>({
         on: vi.fn((event: unknown, handler: unknown) => {
           if (event === 'session_start' && typeof handler === 'function') {
-            sessionStart = (entries) =>
-              handler({}, { sessionManager: { getEntries: () => [...entries] } })
+            sessionStart = (entries) => handler({}, { sessionManager: sessionEntries(entries) })
           }
+          if (event === 'turn_start' && typeof handler === 'function') turnStart = () => handler()
         }),
         sendMessage,
       }),
@@ -99,6 +109,7 @@ describe('Pi peer-agent report extension', () => {
         details: { reportIds: ['report-worker'] },
       },
     ])
+    turnStart?.()
 
     expect(sendMessage).not.toHaveBeenCalled()
     expect(delivered).toHaveBeenCalledWith(['report-worker'])
@@ -107,7 +118,7 @@ describe('Pi peer-agent report extension', () => {
 
   it('delivers a report to a live run as safe-boundary custom context without triggering a turn', async () => {
     let sessionStart: ((entries: readonly SessionEntry[]) => unknown) | undefined
-    let agentEnd: (() => unknown) | undefined
+    let turnStart: (() => unknown) | undefined
     const entries: SessionEntry[] = []
     const sendMessage = vi.fn()
     const delivered = vi.fn()
@@ -121,9 +132,9 @@ describe('Pi peer-agent report extension', () => {
         on: vi.fn((event: unknown, handler: unknown) => {
           if (event === 'session_start' && typeof handler === 'function') {
             sessionStart = (currentEntries) =>
-              handler({}, { sessionManager: { getEntries: () => [...currentEntries] } })
+              handler({}, { sessionManager: sessionEntries(currentEntries) })
           }
-          if (event === 'agent_end' && typeof handler === 'function') agentEnd = () => handler()
+          if (event === 'turn_start' && typeof handler === 'function') turnStart = () => handler()
         }),
         sendMessage,
       }),
@@ -148,7 +159,7 @@ describe('Pi peer-agent report extension', () => {
       display: true,
       details: { reportIds: ['report-worker'] },
     })
-    agentEnd?.()
+    turnStart?.()
     expect(delivered).toHaveBeenCalledWith(['report-worker'])
     extension.close()
     expect(deliverPeerAgentReports('run-live', [report])).toBe(false)
@@ -173,8 +184,7 @@ describe('Pi peer-agent report extension', () => {
       fromPartial<ExtensionAPI>({
         on: vi.fn((event: unknown, handler: unknown) => {
           if (event === 'session_start' && typeof handler === 'function') {
-            sessionStart = (entries) =>
-              handler({}, { sessionManager: { getEntries: () => [...entries] } })
+            sessionStart = (entries) => handler({}, { sessionManager: sessionEntries(entries) })
           }
         }),
         sendMessage: vi.fn((message: { content: string }) => {
@@ -218,7 +228,7 @@ describe('Pi peer-agent report extension', () => {
       fromPartial<ExtensionAPI>({
         on: vi.fn((event: unknown, handler: unknown) => {
           if (event === 'session_start' && typeof handler === 'function') {
-            sessionStart = () => handler({}, { sessionManager: { getEntries: () => [] } })
+            sessionStart = () => handler({}, { sessionManager: sessionEntries([]) })
           }
         }),
         sendMessage: vi.fn((message: { content: string }) => {
@@ -246,7 +256,7 @@ describe('Pi peer-agent report extension', () => {
       fromPartial<ExtensionAPI>({
         on: vi.fn((event: unknown, handler: unknown) => {
           if (event === 'session_start' && typeof handler === 'function') {
-            sessionStart = () => handler({}, { sessionManager: { getEntries: () => [] } })
+            sessionStart = () => handler({}, { sessionManager: sessionEntries([]) })
           }
         }),
         sendMessage,

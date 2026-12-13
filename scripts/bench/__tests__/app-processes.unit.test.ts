@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   appMemory,
+  AppProcessTracker,
+  electronDistribution,
+  type ProcessRow,
   parsePosixProcesses,
   parseWindowsProcesses,
   processRole,
@@ -83,5 +86,116 @@ describe('the app processes', () => {
     ['/usr/lib/webkit2gtk-4.1/WebKitWebProcess 12', 'webview'],
   ] as const)('names %s a %s process', (command, role) => {
     expect(processRole(command, [APP])).toBe(role)
+  })
+})
+
+describe('an app followed by ancestry', () => {
+  const CHECKOUT = '/work/checkout'
+  const ELECTRON = `${CHECKOUT}/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron`
+  const HOST = `${ELECTRON} ${CHECKOUT} session-host-internal`
+  const window = { pid: 10, ppid: 5, rssBytes: 100, command: `${ELECTRON} ${CHECKOUT}` }
+  const renderer = { pid: 11, ppid: 10, rssBytes: 10, command: `${ELECTRON} --type=renderer` }
+  const host = { pid: 12, ppid: 10, rssBytes: 50, command: HOST }
+  const hostShell = { pid: 13, ppid: 12, rssBytes: 5, command: '/bin/zsh -il' }
+  // Not the app's: a shell working in the checkout, and the checkout's development app, which
+  // runs the same Electron with the same arguments.
+  const others = [
+    { pid: 30, ppid: 1, rssBytes: 1, command: `/bin/zsh -c cd ${CHECKOUT} && bun run check` },
+    { pid: 31, ppid: 30, rssBytes: 1, command: `${ELECTRON} ${CHECKOUT}` },
+    { pid: 32, ppid: 31, rssBytes: 1, command: HOST },
+  ]
+
+  function following(rows: readonly ProcessRow[]) {
+    const table = { rows }
+    const tracker = new AppProcessTracker(() => table.rows)
+    const pids = () =>
+      tracker
+        .observe()
+        .map((row) => row.pid)
+        .sort((a, b) => a - b)
+    return { table, tracker, pids }
+  }
+
+  it('takes the launched process and what it started, not what names its directory', () => {
+    const { tracker, pids } = following([window, renderer, host, hostShell, ...others])
+    tracker.follow(10)
+
+    expect(pids()).toEqual([10, 11, 12, 13])
+  })
+
+  it('keeps the Host and its children once the window that started it has quit', () => {
+    const { table, tracker, pids } = following([window, renderer, host, hostShell, ...others])
+    tracker.follow(10)
+    tracker.observe()
+
+    // The window and its renderer are gone; the Host is launchd's child now.
+    table.rows = [{ ...host, ppid: 1 }, hostShell, ...others]
+
+    expect(pids()).toEqual([12, 13])
+  })
+
+  it('does not find a Host it never saw under the window', () => {
+    const { tracker, pids } = following([{ ...host, ppid: 1 }, hostShell, ...others])
+    tracker.follow(10)
+
+    expect(pids()).toEqual([])
+  })
+
+  it('forgets a process whose id another process was given', () => {
+    const { table, tracker, pids } = following([window, host])
+    tracker.follow(10)
+    tracker.observe()
+
+    table.rows = [{ pid: 12, ppid: 1, rssBytes: 1, command: '/usr/bin/unrelated' }]
+
+    expect(pids()).toEqual([])
+  })
+
+  it('gives a cleanup the processes last seen when the process table cannot be read', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const table: { rows: readonly ProcessRow[] | null } = { rows: [window, host, ...others] }
+    const tracker = new AppProcessTracker(() => {
+      if (table.rows === null) throw new Error('ps: spawn failed')
+      return table.rows
+    })
+    tracker.follow(10)
+    tracker.observe()
+    table.rows = null
+
+    expect(() => tracker.observe()).toThrow('ps: spawn failed')
+    expect(tracker.observeOrLast().map((row) => row.pid)).toEqual([10, 12])
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('ps: spawn failed'))
+    logged.mockRestore()
+  })
+
+  it('follows a second launch beside what is left of the first', () => {
+    const { table, tracker, pids } = following([window, host])
+    tracker.follow(10)
+    tracker.observe()
+
+    table.rows = [
+      { ...host, ppid: 1 },
+      { ...window, pid: 40 },
+      { ...renderer, pid: 41, ppid: 40 },
+    ]
+    tracker.follow(40)
+    tracker.follow(undefined)
+
+    expect(pids()).toEqual([12, 40, 41])
+  })
+})
+
+describe('where an unpackaged app runs from', () => {
+  const ELECTRON = '/work/checkout/node_modules/electron/dist'
+
+  it('is the Electron bundle on macOS, which holds the helper apps too', () => {
+    expect(electronDistribution(`${ELECTRON}/Electron.app/Contents/MacOS/Electron`, 'darwin')).toBe(
+      `${ELECTRON}/Electron.app`,
+    )
+  })
+
+  it('is the directory of the binary on Linux and Windows', () => {
+    expect(electronDistribution(`${ELECTRON}/electron`, 'linux')).toBe(ELECTRON)
+    expect(electronDistribution(`${ELECTRON}/electron.exe`, 'win32')).toBe(ELECTRON)
   })
 })

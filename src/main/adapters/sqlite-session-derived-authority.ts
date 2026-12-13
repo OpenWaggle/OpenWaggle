@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import { SESSION_CAPABILITIES, type SessionCapability } from '@shared/types/session-capability'
 import * as Effect from 'effect/Effect'

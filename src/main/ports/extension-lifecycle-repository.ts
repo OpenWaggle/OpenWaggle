@@ -22,6 +22,7 @@ export interface ExtensionLifecycleRepositoryShape {
   ) => EffectType<void, ExtensionLifecycleRepositoryError>
 }
 
-export class ExtensionLifecycleRepository extends Context.Tag(
-  '@openwaggle/ExtensionLifecycleRepository',
-)<ExtensionLifecycleRepository, ExtensionLifecycleRepositoryShape>() {}
+export class ExtensionLifecycleRepository extends Context.Service<
+  ExtensionLifecycleRepository,
+  ExtensionLifecycleRepositoryShape
+>()('@openwaggle/ExtensionLifecycleRepository') {}

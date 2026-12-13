@@ -40,21 +40,19 @@ const SIDE_OWNER = terminalSidePanelLayoutKey(OWNER)
 const terminals = () => useTerminalStore.getState().groups
 
 /** The part of the persisted Workspace panel layout these cases read. */
-const persistedWorkspacePanelSchema = Schema.parseJson(
+const persistedWorkspacePanelSchema = Schema.fromJsonString(
   Schema.Struct({
-    state: Schema.optionalWith(
+    state: Schema.optionalKey(
       Schema.Struct({
-        groups: Schema.optionalWith(
-          Schema.Record({
-            key: Schema.String,
-            value: Schema.Struct({
-              maximized: Schema.optionalWith(Schema.Boolean, { exact: true }),
+        groups: Schema.optionalKey(
+          Schema.Record(
+            Schema.String,
+            Schema.Struct({
+              maximized: Schema.optionalKey(Schema.Boolean),
             }),
-          }),
-          { exact: true },
+          ),
         ),
       }),
-      { exact: true },
     ),
   }),
 )
@@ -167,6 +165,19 @@ describe('useTerminalCommands focused layout routing', () => {
     act(() => result.current.newTerminal())
     expect(terminals()[SIDE_OWNER]?.tabs).toHaveLength(2)
     expect(terminals()[OWNER]).toBeUndefined()
+  })
+
+  // A New chat draft has no folder until its first message (ADR 0076). The saved project ('/repo')
+  // can still name the project the person left while the chat route clears it.
+  it('opens no terminal in the previous project from a New chat draft', () => {
+    useChatStore.setState({ draftSession: { projectPath: null } })
+    const { result } = renderCommands()
+
+    act(() => result.current.toggleTerminal())
+    act(() => result.current.newTerminal())
+    act(() => result.current.newSideTerminal())
+
+    expect(terminals()).toEqual({})
   })
 
   it('reports why the Right panel cannot be maximized, and maximizes it otherwise', () => {

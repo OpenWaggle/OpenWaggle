@@ -124,7 +124,7 @@ describe('new-worktree post-persistence launch hook', () => {
       onSetupPending,
     })
     await ensureSessionWorktreeProjectPath(session(), { onSetupPending })
-    await ensureSessionWorktreeProjectPath(session({ environmentMode: 'local' }), {
+    await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'local' }), {
       onSetupPending,
     })
 

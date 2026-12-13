@@ -8,7 +8,7 @@ import { registerPiBundledOAuthFlows } from './pi-bundled-oauth'
  * The Host registers them when its runtime loads, but the desktop window builds no Host runtime
  * (A-F5): it reaches Pi only through adapters like this one, so the registration lives here.
  */
-export function createPiModelRuntime() {
+export function createPiModelRuntime(options?: Parameters<typeof ModelRuntime.create>[0]) {
   registerPiBundledOAuthFlows()
-  return ModelRuntime.create()
+  return ModelRuntime.create(options)
 }

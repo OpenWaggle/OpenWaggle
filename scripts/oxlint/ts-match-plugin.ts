@@ -44,7 +44,7 @@ const preferMatchOverElseIfRule: Rule = {
   },
 }
 
-export const tsMatchPlugin: Plugin = {
+const tsMatchPlugin: Plugin = {
   meta: {
     name: 'ts-match',
   },

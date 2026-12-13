@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Effect, Either } from 'effect'
+import { Effect, Result } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createFilesystemMcpConfigurationService } from '../filesystem-mcp-configuration-service'
 
@@ -40,10 +40,10 @@ describe('removing a global MCP server', () => {
     service.onChange((filePath) => notified.push(filePath))
 
     const result = await Effect.runPromise(
-      Effect.either(service.removeServer({ projectPath: path.join(root, 'a'), name: 'x' })),
+      Effect.result(service.removeServer({ projectPath: path.join(root, 'a'), name: 'x' })),
     )
 
-    expect(Either.isRight(result)).toBe(true)
+    expect(Result.isSuccess(result)).toBe(true)
     expect(JSON.parse(readFileSync(globalFile, 'utf8'))).toEqual({ mcpServers: {} })
     // Warm connections are closed and Settings refreshes for the file that did change.
     expect(notified).toEqual([globalFile])

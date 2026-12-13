@@ -1,4 +1,5 @@
-import { createEnvelope, createStackParser, makeSession, ServerRuntimeClient } from '@sentry/core'
+import { createEnvelope, createStackParser, makeSession } from '@sentry/core'
+import { ServerRuntimeClient } from '@sentry/core/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const delivered = vi.hoisted(() => {

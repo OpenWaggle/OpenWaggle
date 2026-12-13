@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import * as Statement from '@effect/sql/Statement'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as Statement from 'effect/sql/Statement'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -44,7 +44,7 @@ describe('SQLite phrase search evidence query plan', () => {
         `
         yield* refreshSessionTranscriptTerms(sql, ['worker'])
         let queryStatement: Statement.Statement<unknown> | undefined
-        const rows = yield* Statement.withTransformer(
+        const rows = yield* Effect.provideService(
           loadLexicalDiscoveryRows(sql, undefined, {
             contractVersion: SESSION_QUERY_CONTRACT_VERSION,
             requestId: 'phrase-query-plan',
@@ -56,6 +56,7 @@ describe('SQLite phrase search evidence query plan', () => {
               limit: 10,
             },
           }),
+          Statement.CurrentTransformer,
           (statement) => {
             queryStatement = statement
             return Effect.succeed(statement)

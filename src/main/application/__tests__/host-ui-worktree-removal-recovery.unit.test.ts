@@ -19,7 +19,7 @@ function recover(pending: Parameters<typeof recoverPendingManagedWorktreeRemoval
     recoverPendingManagedWorktreeRemovals(pending).pipe(
       Effect.provideService(
         SessionWorkspaceResourceRepository,
-        fromPartial<SessionWorkspaceResourceRepository['Type']>({
+        fromPartial<SessionWorkspaceResourceRepository['Service']>({
           finalizeManagedWorktreeRemoval: (finalization: unknown) =>
             Effect.sync(() => finalizeRemoval(finalization)),
         }),
@@ -82,7 +82,7 @@ describe('Worktree removals the Host lost', () => {
       },
     ])
 
-    expect(results.map((result) => result.outcome._tag)).toEqual(['Left', 'Right'])
+    expect(results.map((result) => result.outcome._tag)).toEqual(['Failure', 'Success'])
     expect(finalizeRemoval).toHaveBeenCalledOnce()
     expect(finalizeRemoval).toHaveBeenCalledWith({
       resourceId: 'worktree-removal:synthetic',

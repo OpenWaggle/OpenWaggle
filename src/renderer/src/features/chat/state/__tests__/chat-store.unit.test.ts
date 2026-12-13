@@ -179,6 +179,46 @@ describe('useChatStore unit', () => {
       expect(mockApi.getSessionDetail).not.toHaveBeenCalled()
     })
 
+    it.each([
+      {
+        deleted: 'another Session',
+        deletedId: SessionId('delete-other'),
+        treeRefreshes: [[SessionId('delete-open')]],
+        catalogLoads: 0,
+      },
+      {
+        deleted: 'the open Session',
+        deletedId: SessionId('delete-open'),
+        treeRefreshes: [],
+        catalogLoads: 1,
+      },
+    ])(
+      'after deleting $deleted, refreshes the open tree with the catalog only while one is open (issue 547)',
+      async ({ deletedId, treeRefreshes, catalogLoads }) => {
+        const openId = SessionId('delete-open')
+        const sessionStore = useSessionStore.getState()
+        const loadSessions = vi.fn(async () => undefined)
+        const refreshSessionsAndTree = vi.fn(async () => undefined)
+        useSessionStore.setState({ loadSessions, refreshSessionsAndTree })
+        try {
+          useChatStore.getState().upsertSession(makeSessionDetail(openId))
+          useChatStore.getState().upsertSession(makeSessionDetail(SessionId('delete-other')))
+          useChatStore.setState({ activeSessionId: openId })
+          mockApi.deleteSession.mockResolvedValueOnce(undefined)
+
+          await useChatStore.getState().deleteSession(deletedId)
+
+          expect(refreshSessionsAndTree.mock.calls).toEqual(treeRefreshes)
+          expect(loadSessions).toHaveBeenCalledTimes(catalogLoads)
+        } finally {
+          useSessionStore.setState({
+            loadSessions: sessionStore.loadSessions,
+            refreshSessionsAndTree: sessionStore.refreshSessionsAndTree,
+          })
+        }
+      },
+    )
+
     it('drops the render snapshot of a deleted session', async () => {
       const id = SessionId('delete-session-id')
       useChatStore.getState().upsertSession(makeSessionDetail(id))

@@ -19,7 +19,7 @@ export interface SessionQueryRepositoryShape {
   }) => Effect.Effect<SessionQueryResponse, SessionQueryRepositoryError>
 }
 
-export class SessionQueryRepository extends Context.Tag('@openwaggle/SessionQueryRepository')<
+export class SessionQueryRepository extends Context.Service<
   SessionQueryRepository,
   SessionQueryRepositoryShape
->() {}
+>()('@openwaggle/SessionQueryRepository') {}

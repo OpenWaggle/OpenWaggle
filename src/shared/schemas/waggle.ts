@@ -8,7 +8,7 @@ import {
   WAGGLE_INHERIT_MODEL,
   WAGGLE_STOP_CONDITIONS,
 } from '@openwaggle/waggle-core'
-import { Schema, type SchemaType } from '@shared/schema'
+import { Schema, type SchemaType, SchemaCheck } from '@shared/schema'
 import { SupportedModelId, supportedModelIdSchema, wagglePresetIdSchema } from '@shared/types/brand'
 import {
   createWaggleModelBinding,
@@ -28,16 +28,16 @@ function validateWaggleModelBinding(value: string) {
     : `model must be ${WAGGLE_INHERIT_MODEL} or a provider/model id.`
 }
 
-export const waggleAgentColorSchema = Schema.Literal(...WAGGLE_AGENT_COLORS)
-export const waggleCollaborationModeSchema = Schema.Literal(...WAGGLE_COLLABORATION_MODES)
-export const waggleStopConditionSchema = Schema.Literal(...WAGGLE_STOP_CONDITIONS)
+export const waggleAgentColorSchema = Schema.Literals(WAGGLE_AGENT_COLORS)
+export const waggleCollaborationModeSchema = Schema.Literals(WAGGLE_COLLABORATION_MODES)
+export const waggleStopConditionSchema = Schema.Literals(WAGGLE_STOP_CONDITIONS)
 
 /**
  * A slot's model as the wire carries it: the inherited model or a provider-qualified model id. It
  * decodes to a plain string because the Session control and Session Host protocol schemas are still
  * annotated with their wire types; `toWaggleConfig` brands it at the main-process boundary.
  */ export const waggleModelBindingSchema = sessionInputIdSchema.pipe(
-  Schema.filter(validateWaggleModelBinding),
+  Schema.check(Schema.makeFilter(validateWaggleModelBinding)),
 )
 
 /** A persisted Waggle message's turn metadata: the single source of `WaggleMessageMetadata`. */
@@ -45,12 +45,12 @@ export const waggleMetadataSchema = Schema.Struct({
   agentIndex: Schema.Number,
   agentLabel: sessionInputItemTextSchema,
   agentColor: waggleAgentColorSchema,
-  agentModel: Schema.optionalWith(sessionInputIdSchema.pipe(Schema.fromBrand(SupportedModelId)), {
-    exact: true,
-  }),
+  agentModel: Schema.optionalKey(
+    sessionInputIdSchema.pipe(Schema.fromBrand('SupportedModelId', SupportedModelId)),
+  ),
   turnNumber: Schema.Number,
   /** Unique ID for this waggle session. Groups turns that belong to the same waggle run. */
-  sessionId: Schema.optionalWith(sessionInputIdSchema, { exact: true }),
+  sessionId: Schema.optionalKey(sessionInputIdSchema),
 })
 
 export const waggleAgentSlotSchema = Schema.Struct({
@@ -63,19 +63,19 @@ export const waggleAgentSlotSchema = Schema.Struct({
 export const waggleStopConfigSchema = Schema.Struct({
   primary: waggleStopConditionSchema,
   maxTurnsSafety: Schema.Number.pipe(
-    Schema.int(),
-    Schema.greaterThanOrEqualTo(MIN_WAGGLE_MAX_TURNS_SAFETY),
-    Schema.lessThanOrEqualTo(MAX_WAGGLE_MAX_TURNS_SAFETY),
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(MIN_WAGGLE_MAX_TURNS_SAFETY)),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_WAGGLE_MAX_TURNS_SAFETY)),
   ),
 })
 
 export const waggleConfigSchema = Schema.Struct({
   mode: waggleCollaborationModeSchema,
-  agents: Schema.Tuple(waggleAgentSlotSchema, waggleAgentSlotSchema),
+  agents: Schema.Tuple([waggleAgentSlotSchema, waggleAgentSlotSchema]),
   stop: waggleStopConfigSchema,
 })
 
-export const waggleInvocationSourceSchema = Schema.Literal('user', 'agent')
+export const waggleInvocationSourceSchema = Schema.Literals(['user', 'agent'])
 
 export const waggleInvocationMetadataSchema = Schema.Struct({
   presetId: sessionInputIdSchema,
@@ -99,10 +99,10 @@ export const waggleHandoffRequestSchema = Schema.Struct({
  * wire schema above with the binding (and a preset's id) branded; `toWaggleConfig` and its
  * siblings make one from the other.
  */
-const brandedWaggleModelBindingSchema = Schema.Union(
+const brandedWaggleModelBindingSchema = Schema.Union([
   Schema.Literal(WAGGLE_INHERIT_MODEL),
   supportedModelIdSchema,
-)
+])
 
 export const waggleAgentSlotDomainSchema = Schema.Struct({
   ...waggleAgentSlotSchema.fields,
@@ -111,7 +111,7 @@ export const waggleAgentSlotDomainSchema = Schema.Struct({
 
 export const waggleConfigDomainSchema = Schema.Struct({
   ...waggleConfigSchema.fields,
-  agents: Schema.Tuple(waggleAgentSlotDomainSchema, waggleAgentSlotDomainSchema),
+  agents: Schema.Tuple([waggleAgentSlotDomainSchema, waggleAgentSlotDomainSchema]),
 })
 
 export const waggleInvocationDomainSchema = Schema.Struct({

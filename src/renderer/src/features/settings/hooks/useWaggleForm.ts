@@ -8,6 +8,7 @@ import {
   useSaveWagglePresetMutation,
   wagglePresetsQueryOptions,
 } from '@/queries/waggle-presets'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import {
   buildWaggleConfig,
   configMatchesPreset,
@@ -22,10 +23,6 @@ import {
 export type { WaggleFormAction } from './waggle-form-state'
 
 const SLICE_ARG_2 = 60
-
-function describeWaggleError(error: unknown, fallback: string) {
-  return error instanceof Error && error.message.trim() ? error.message : fallback
-}
 
 export interface WaggleFormHook {
   readonly formState: WaggleFormState
@@ -69,7 +66,7 @@ export function useWaggleForm() {
   const activePreset = presets.find((p) => p.id === activePresetId)
   const isModified = activePreset ? !configMatchesPreset(currentConfig, activePreset) : false
   const queryError = wagglePresetsQuery.error
-    ? describeWaggleError(wagglePresetsQuery.error, 'Failed to load Waggle presets.')
+    ? ipcFailureMessage(wagglePresetsQuery.error, 'Failed to load Waggle presets.')
     : null
   const displayedError = error ?? queryError
 
@@ -93,7 +90,7 @@ export function useWaggleForm() {
     } catch (saveError) {
       dispatchPreset({
         type: 'set-error',
-        error: describeWaggleError(saveError, 'Failed to save Waggle preset.'),
+        error: ipcFailureMessage(saveError, 'Failed to save Waggle preset.'),
       })
     }
   }
@@ -118,7 +115,7 @@ export function useWaggleForm() {
     } catch (saveError) {
       dispatchPreset({
         type: 'set-error',
-        error: describeWaggleError(saveError, 'Failed to create Waggle preset.'),
+        error: ipcFailureMessage(saveError, 'Failed to create Waggle preset.'),
       })
     }
   }
@@ -134,7 +131,7 @@ export function useWaggleForm() {
     } catch (deleteError) {
       dispatchPreset({
         type: 'set-error',
-        error: describeWaggleError(deleteError, 'Failed to delete Waggle preset.'),
+        error: ipcFailureMessage(deleteError, 'Failed to delete Waggle preset.'),
       })
     }
   }

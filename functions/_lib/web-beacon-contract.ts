@@ -7,12 +7,17 @@
 export const WEB_BEACON_PATH = '/api/v1/web'
 export const WEB_PRODUCTION_HOSTNAME = 'openwaggle.ai'
 
-/** What a tracked download link points at; the link itself is never sent. */
+/**
+ * What a tracked download link points at, or which install command a docs Copy button copied;
+ * the link and the command themselves are never sent.
+ */
 export const WEB_DOWNLOAD_TARGETS = [
   'github_releases',
   'release_asset',
   'install_script',
   'installation_page',
+  'install_command',
+  'homebrew_command',
 ] as const
 export type WebDownloadTarget = (typeof WEB_DOWNLOAD_TARGETS)[number]
 

@@ -107,7 +107,7 @@ async function reconcilePersistedFirstSends(
         }
 
         const launch = nextLaunches.get(sessionId)
-        if (session.environmentMode === 'worktree' || launch) {
+        if (session.workspaceKind === 'worktree' || launch) {
           nextLaunches.set(sessionId, interruptedFirstSendLaunch(launch))
         } else {
           nextRecoveries.delete(sessionId)
@@ -144,7 +144,7 @@ function reconcileTerminalRecoveryState(input: {
   if (!launchIsUnchanged || !recoveryIsUnchanged) return null
   if (
     input.recoveryAtCompletion &&
-    (input.session.environmentMode === 'worktree' || input.launchAtCompletion)
+    (input.session.workspaceKind === 'worktree' || input.launchAtCompletion)
   ) {
     launches.set(input.id, interruptedFirstSendLaunch(input.launchAtCompletion))
     return { launches, recoveries }

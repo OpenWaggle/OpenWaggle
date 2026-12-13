@@ -33,6 +33,7 @@ export interface SessionDelegationRepositoryShape {
   }) => Effect.Effect<string | undefined, SessionControlRepositoryError>
 }
 
-export class SessionDelegationRepository extends Context.Tag(
-  '@openwaggle/SessionDelegationRepository',
-)<SessionDelegationRepository, SessionDelegationRepositoryShape>() {}
+export class SessionDelegationRepository extends Context.Service<
+  SessionDelegationRepository,
+  SessionDelegationRepositoryShape
+>()('@openwaggle/SessionDelegationRepository') {}

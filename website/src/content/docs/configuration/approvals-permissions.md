@@ -6,14 +6,14 @@ section: "Customize"
 kind: "guide"
 ---
 
-The access mode decides whether the agent asks you before it takes a protected action, such as running a project action, opening the browser preview or calling an MCP tool. **Ask for Approval** shows you each request first, and is the mode to start with while you learn how the agent works. **YOLO (Full Access)** lets those actions run without asking. Neither mode is a read-only mode or an operating-system sandbox, and **Ask for Approval** does not stop for every file edit.
+The access mode decides whether the agent asks you before it takes a protected action, such as running a project action, opening the browser preview or calling an MCP tool. **Ask for Approval** shows you each request first, and is the mode to start with while you learn how the agent works. **YOLO (Full Access)** lets those actions run without asking. Neither mode is a read-only mode or an operating-system sandbox, and **Ask for Approval** does not stop for every file edit. A [chat](/docs/using-openwaggle/chats) is not a sandbox either: its agent can read and change your files, run commands and reach the network exactly as in a project.
 
 ## Choose an access mode
 
 OpenWaggle ships with **YOLO (Full Access)** as the default, so change it if you want approval requests.
 
 1. Open **Settings > Permissions**.
-2. Set **Default access mode** to **Ask for Approval**. Every project and session that has not chosen its own mode uses it.
+2. Set **Default access mode** to **Ask for Approval**. Every project, chat and session that has not chosen its own mode uses it.
 3. To give one repository a different mode, pick it in the project picker. Then, under **Selected project**, choose its mode, or **Use default** to go back to the default.
 
 ![Settings > Permissions for the OpenWaggle project, with Default access mode set to YOLO (Full Access), Selected project on Use default, and no saved approvals](/screenshots/settings-permissions.png)
@@ -80,5 +80,9 @@ When setup fails, the first agent turn in the new worktree waits. **Continue any
 An instruction such as "don't edit files" is advice to the model. Nothing enforces it. Review changes in the diff, work on a separate branch or worktree, and keep backups that fit the task.
 
 The terminal is an ordinary shell. Commands and tools can read anything their process can, including credentials in environment variables. MCP servers also run with your user's access. In **Ask for Approval** mode every MCP tool call asks first. Agent access to the browser has its own switch in **Settings > Browser**.
+
+A [chat](/docs/using-openwaggle/chats) has no project, and it is not a sandbox either. Its folder is where the agent puts its files, not a limit. The agent in a chat can read and change files anywhere your user account can, run commands and reach the network, exactly as it can in a project. The access menu beside the message box shows the chat's mode, and you change it there, as in any session. A new chat starts with your **Default access mode**.
+
+[Web search](/docs/using-openwaggle/web-search) is not a protected action either. In both modes the agent searches and reads web pages without asking. Turn it off in **Settings > Web search**.
 
 See [Security and privacy](/docs/configuration/security-privacy) for how OpenWaggle handles your data, and [MCP connections](/docs/configuration/mcp) for outside tools.

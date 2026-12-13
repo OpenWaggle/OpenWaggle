@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../../logger'
@@ -68,7 +69,13 @@ export function refreshFirstRunBranch(
   executionPath: string,
   onProgress?: (progress: WorktreeLaunchProgress) => void,
 ) {
-  if (input.session.environmentMode === 'worktree' || input.session.messages.length !== 0) {
+  if (
+    input.session.workspaceKind === 'worktree' ||
+    input.session.messages.length !== 0 ||
+    // A Chat has no checkout; its folder may still sit inside a repository, such as a home folder
+    // kept in Git, which a pull must never touch (ADR 0076).
+    isChatSession(input.session)
+  ) {
     return Effect.void
   }
   return Effect.tryPromise({
@@ -119,7 +126,7 @@ export function refreshFirstRunBranch(
         }
       }),
     ),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Branch sync before the first run failed', {
           sessionId: input.session.id,

@@ -33,6 +33,11 @@ import {
 } from '../host-ui-session-operation-dispatcher'
 
 const EXPECTED_SESSION_CHANNELS = [
+  'sessions:create-chat',
+  'sessions:chat-folder-contents',
+  'sessions:chat-folder-files',
+  'sessions:owned-chat-folder-count',
+  'sessions:move-to-project',
   'sessions:search-tree',
   'sessions:turn-diff-files:list',
   'sessions:query-archived-items',
@@ -145,6 +150,10 @@ describe('Host-backed Session GUI operation dispatcher', () => {
         },
       }),
     )
+  })
+
+  it('leaves resource attach to the attachments area of revision 35', () => {
+    expect(isHostBackedSessionGuiChannel('sessions:resources:prepare-attachment')).toBe(false)
   })
 
   it('covers the complete Session subset of the shared Host UI protocol', () => {

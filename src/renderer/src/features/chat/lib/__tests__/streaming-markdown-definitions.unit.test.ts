@@ -73,6 +73,7 @@ describe('streaming Markdown with reference definitions', () => {
     expect(tail).toEqual({
       kind: 'open-fence',
       start: text.indexOf('```'),
+      blankLinesBefore: 0,
       language: 'ts',
       code: lines.join('\n'),
     })

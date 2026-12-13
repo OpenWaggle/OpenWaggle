@@ -68,7 +68,7 @@ export function newPiSessionDirectory(session: SessionDetail, runDirectory: stri
   // name it yet: worktree mode alone says the Run is in one.
   const inWorktree =
     project &&
-    (session.environmentMode === 'worktree' ||
+    (session.workspaceKind === 'worktree' ||
       (worktree !== undefined && worktree !== '' && resolve(worktree) === resolve(runDirectory)))
   return resolvePiSessionDirectory(inWorktree ? project : runDirectory)
 }

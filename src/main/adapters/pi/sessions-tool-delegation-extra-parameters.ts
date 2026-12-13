@@ -10,7 +10,8 @@ import {
   sessionsToolProjectPath,
 } from './sessions-tool-catalog-parameters'
 
-const evidence = Type.Array(
+/** The evidence a Worker submits or a reviewer records with a verification. */
+export const delegationEvidenceParameter = Type.Array(
   Type.Object({
     kind: Type.Union([
       Type.Literal('observed-command'),
@@ -36,7 +37,7 @@ export const delegationVerifyParameter = Type.Object({
     Type.Literal('inconclusive'),
   ]),
   summary: Type.String({ minLength: 1 }),
-  evidence: Type.Optional(evidence),
+  evidence: Type.Optional(delegationEvidenceParameter),
 })
 
 export const delegationsConflictsParameter = Type.Object({

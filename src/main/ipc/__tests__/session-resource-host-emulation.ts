@@ -1,6 +1,7 @@
 /*
- * The window reads Session resource bytes and thumbnails from the Session Host (A-F5). Here the
- * Host's own operations answer them, against a test's stores. The harness mocks the window's
+ * The window reads Session resource bytes and thumbnails from the Session Host (A-F5), and the
+ * Host prepares a resource as an attachment (ADR 0079). Here the Host's own operations answer
+ * them, against a test's stores. The harness mocks the window's
  * router to call `relaySessionResourceHostRequest`: a `vi.mock` here would register after the
  * handlers under test had loaded the real router.
  */
@@ -30,6 +31,23 @@ export function relaySessionResourceHostRequest(channel: string, args: readonly 
 
 export function emulateSessionResourceHost(layer: Layer.Layer<SessionResourceHostServices>) {
   relay = async (channel, args) => {
+    if (channel === 'attachments:discard') {
+      const { dispatchHostUiAttachmentsOperation } =
+        await import('../../application/host-ui-attachments-dispatcher')
+      const discard = fromAny<Effect.Effect<unknown>, unknown>(
+        dispatchHostUiAttachmentsOperation(channel, args, { negotiatedRevision: undefined }),
+      )
+      return { handled: true, result: await Effect.runPromise(discard) }
+    }
+    if (channel === 'sessions:resources:prepare-attachment') {
+      const { dispatchHostUiAttachmentsOperation } =
+        await import('../../application/host-ui-attachments-dispatcher')
+      const operation = fromAny<
+        Effect.Effect<unknown, unknown, SessionResourceHostServices>,
+        unknown
+      >(dispatchHostUiAttachmentsOperation(channel, args, { negotiatedRevision: undefined }))
+      return { handled: true, result: await Effect.runPromise(Effect.provide(operation, layer)) }
+    }
     if (
       channel !== 'sessions:resources:host-content' &&
       channel !== 'sessions:resources:thumbnail'

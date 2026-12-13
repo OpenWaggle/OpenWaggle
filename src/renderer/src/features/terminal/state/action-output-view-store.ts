@@ -1,4 +1,4 @@
-import { Schema, safeDecodeUnknown } from '@shared/schema'
+import { Schema, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -50,11 +50,13 @@ interface ActionOutputViewState {
 }
 
 const storedViewSchema = Schema.Struct({
-  ownerKey: Schema.String.pipe(Schema.minLength(1)),
-  projectPath: Schema.String.pipe(Schema.minLength(1)),
-  actionId: Schema.String.pipe(Schema.minLength(1)),
+  ownerKey: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+  projectPath: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+  actionId: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
   label: Schema.String,
-  runIds: Schema.Array(Schema.String.pipe(Schema.minLength(1))).pipe(Schema.minItems(1)),
+  runIds: Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))).pipe(
+    Schema.check(SchemaCheck.minItems(1)),
+  ),
 })
 
 function sanitizeStoredViews(value: unknown) {

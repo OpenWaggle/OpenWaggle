@@ -34,6 +34,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       partial.compactionThresholdPercent,
     ),
     sessionTitleModel: nextSetting(current.sessionTitleModel, partial.sessionTitleModel),
+    chatInstructions: nextSetting(current.chatInstructions, partial.chatInstructions),
     recentProjects: nextSetting(current.recentProjects, partial.recentProjects),
     skillTogglesByProject: nextSetting(
       current.skillTogglesByProject,
@@ -48,6 +49,11 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.selectedModelsByProject,
       partial.selectedModelsByProject,
     ),
+    providerRestrictions: nextSetting(current.providerRestrictions, partial.providerRestrictions),
+    providerRestrictionsByPath: nextSetting(
+      current.providerRestrictionsByPath,
+      partial.providerRestrictionsByPath,
+    ),
     projectPathAliases: nextSetting(current.projectPathAliases, partial.projectPathAliases),
     defaultAuthorizationMode: nextSetting(
       current.defaultAuthorizationMode,
@@ -59,10 +65,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.extensionPanelShortcutBindings,
       partial.extensionPanelShortcutBindings,
     ),
-    defaultSessionEnvironmentMode: nextSetting(
-      current.defaultSessionEnvironmentMode,
-      partial.defaultSessionEnvironmentMode,
-    ),
+    defaultWorkspaceKind: nextSetting(current.defaultWorkspaceKind, partial.defaultWorkspaceKind),
     browserLinkTarget: nextSetting(current.browserLinkTarget, partial.browserLinkTarget),
     browserProfiles: nextSetting(current.browserProfiles, partial.browserProfiles),
     browserDefaultProfileId: nextSetting(
@@ -93,6 +96,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.enableAgentBrowserAccess,
       partial.enableAgentBrowserAccess,
     ),
+    webSearch: nextSetting(current.webSearch, partial.webSearch),
   }
 }
 

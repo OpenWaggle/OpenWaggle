@@ -14,22 +14,32 @@ import {
   handleStoreError,
   isSameSessionId,
   mergeSummary,
-  optionalSessionId,
   refreshSessionStoreForSession,
   removeSummary,
   toSessionId,
   toSummary,
 } from './chat-store-helpers'
+import {
+  reloadCatalogWithoutMissingSession,
+  removeMissingSession,
+} from './chat-store-missing-session'
 import { createSessionModelActions, withPendingSessionModel } from './chat-store-session-model'
+import {
+  joinSessionDetailPrefetch,
+  keepSessionDetail,
+  prefetchSessionDetail,
+} from './chat-store-session-prefetch'
 import { beginSessionRead, markSessionMutation } from './chat-store-session-reads'
 import { revalidateCachedSession } from './chat-store-session-revalidation'
 import { applySessionTitle } from './chat-store-title-actions'
+import type { createChatDraftActions } from './chat-store-chat-draft'
 import type { ChatActions, ChatState } from './chat-store-types'
 import {
   draftMaterializationGeneration,
   invalidateDraftMaterialization,
   recordDraftMaterialization,
 } from './draft-session-materialization'
+import { draftSessionAllowed, sessionSelectionAllowed } from './session-selection-guard'
 
 type ChatSet = (partial: Partial<ChatState> | ((state: ChatState) => Partial<ChatState>)) => void
 type ChatGet = () => ChatState
@@ -134,12 +144,14 @@ async function createSession(
 }
 
 function setActiveSession(id: SessionId | null, set: ChatSet, get: ChatGet) {
+  if (!sessionSelectionAllowed(id)) return
   if (id !== get().activeSessionId) invalidateDraftMaterialization()
   if (!id || get().missingSessionIds.has(id)) {
     set({ activeSessionId: null, activeSession: null, draftSession: null })
     return
   }
 
+  keepSessionDetail(id)
   const cached = get().sessionById.get(id) ?? null
   set({ activeSessionId: id, activeSession: cached, draftSession: null })
   if (!cached) {
@@ -157,16 +169,20 @@ async function refreshSession(
   get: ChatGet,
   options: { readonly opening?: boolean } = {},
 ) {
+  // Opening shares a hovered row's read still in flight; any other refresh reads anew.
+  const prefetched = options.opening ? joinSessionDetailPrefetch(id) : null
   const read = beginSessionRead(id)
   try {
-    const session = await api.getSessionDetail(id)
+    // A failed prefetch is the hover's, not the open's: the open reads again and reports its own.
+    const session = await (prefetched?.catch(() => api.getSessionDetail(id)) ??
+      api.getSessionDetail(id))
     if (!read.isLatest()) return
     const wasActiveSession = isSameSessionId(get().activeSessionId, id)
     if (!session) {
       // Before the view leaves it, so the text written in it goes to New session.
       if (wasActiveSession) carryRemovedSessionDraft(id, customBranchSummaryDraft(id))
       removeMissingSession(id, set)
-      refreshMissingSessionTree(wasActiveSession)
+      reloadCatalogWithoutMissingSession()
       return
     }
     get().upsertSession(session)
@@ -207,32 +223,6 @@ async function setSessionAuthorizationMode(
   }
 }
 
-function removeMissingSession(id: SessionId, set: ChatSet) {
-  markSessionMutation(id)
-  set((state) => {
-    const sessionById = new Map(state.sessionById)
-    const missingSessionIds = new Set(state.missingSessionIds)
-    sessionById.delete(id)
-    missingSessionIds.add(id)
-    return {
-      sessionById,
-      missingSessionIds,
-      sessions: removeSummary(state.sessions, id),
-      ...(state.activeSessionId === id
-        ? { activeSessionId: null, activeSession: null, draftSession: null }
-        : {}),
-    }
-  })
-}
-
-function refreshMissingSessionTree(wasActiveSession: boolean) {
-  if (wasActiveSession) {
-    void useSessionStore.getState().refreshSessionTree(null)
-    return
-  }
-  void useSessionStore.getState().loadSessions()
-}
-
 function upsertSession(session: SessionDetail, set: ChatSet) {
   markSessionMutation(session.id)
   set((state) => {
@@ -258,11 +248,16 @@ async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
   removeMissingSession(id, set)
 
   try {
-    await api.deleteSession(id)
+    const result = await api.deleteSession(id)
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
-    void useSessionStore.getState().refreshSessionsAndTree(optionalSessionId(get().activeSessionId))
+    const activeSessionId = get().activeSessionId
+    const sessions = useSessionStore.getState()
+    // The open Session reloads with the catalog; with none open there is no tree to read.
+    if (activeSessionId) void sessions.refreshSessionsAndTree(toSessionId(activeSessionId))
+    else void sessions.loadSessions()
+    return result
   } catch (err) {
     set({
       sessions: previous.sessions,
@@ -288,6 +283,7 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
     createSession: (projectPath, worktreePlan, thinkingLevel) =>
       createSession(projectPath, set, get, worktreePlan, thinkingLevel),
     startDraftSession: (projectPath = null) => {
+      if (!draftSessionAllowed()) return
       invalidateDraftMaterialization()
       const state = get()
       const previousProjectPath =
@@ -295,15 +291,10 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
       prepareDraftWorktreePlan(previousProjectPath, projectPath)
       set({ activeSessionId: null, activeSession: null, draftSession: { projectPath } })
     },
-    setDraftSelectedModel: (model) =>
-      set((state) =>
-        state.draftSession && !state.draftSession.isMaterializing
-          ? { draftSession: { ...state.draftSession, selectedModel: model } }
-          : {},
-      ),
     setActiveSessionId: (id) => get().setActiveSession(id),
     setActiveSession: (id) => setActiveSession(id, set, get),
     refreshSession: (id) => refreshSession(id, set, get),
+    prefetchSessionDetail: (id) => prefetchSessionDetail(id, set, get),
     setSessionAuthorizationMode: (id, authorizationMode) =>
       setSessionAuthorizationMode(id, authorizationMode, set, get),
     ...createSessionModelActions(set, get),
@@ -312,5 +303,5 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
     applySessionTitle: (id, title) => applySessionTitle(id, title, set),
     updateSessionTitle: (id, title) => updateSessionTitle(id, title, set, get),
     clearError: () => set({ error: null }),
-  } satisfies ChatActions
+  } satisfies Omit<ChatActions, keyof ReturnType<typeof createChatDraftActions>>
 }

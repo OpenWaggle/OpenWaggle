@@ -49,15 +49,19 @@ Each entry in `checks.failed` has the job `id`, `attempts`, `retriesLeft` and a 
 
 ## Comments
 
-Every open item gets the same treatment, person or bot. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
+Handle each open item, from a person or a bot, with the first rule below that fits. Each entry has `kind` (`thread`, `comment` or `review`), `author`, `body`, `path` and `line` for threads, `outdated`, the replies so far, and `reply`, which says how to answer it.
 
-- Correct: fix it in this round's push, on this PR. A correct finding from a person, and any bot finding above P3, is never deferred.
-- A bot's P3 or nit after the first fix push: give it a disposition instead of another push, the same rule `/ready` uses. Fix it only if it is a real defect. Otherwise reply with the disposition: accepted with a one-line reason, or tracked in a GitHub issue.
-- Needs a product or design decision: ask the maintainer with your recommendation and leave the item open until they answer.
+An outdated thread first: check whether the code it points at still has the problem. If it does not, reply with the evidence. If it does, handle it with the rules below like any other item.
+
 - Wrong, or already done: reply with the evidence (file, line, commit, test).
-- Outdated thread: check whether the code it points at still has the problem, then fix or reply.
+- Needs a product or design decision, meaning two or more valid behaviors and users would notice the difference: when an ADR, a doc, a `CONTEXT.md` entry or existing behavior settles it, follow that source and name it in the reply. Otherwise ask the maintainer with your recommendation and leave the item open until they answer. File an issue for it only if the maintainer says to.
 - A question: answer it. Nothing to do (praise, FYI): a one-line acknowledgement.
-- Replies change the picture: follow the latest word from the author or a maintainer over the original request.
+- Polish, as `/ready` defines it: a P3 or an unlabeled nit that is not a real defect. Real defects are wrong behavior, a missing test for behavior the PR adds or changes, a doc, memory note or comment that is wrong, and a broken link. From a bot: accept it with a one-line reason and push nothing for it. From a person: fix it when the fix meets `/ready`'s conditions for a cheap fix. Otherwise reply with a one-line reason and leave the thread open for that person or the maintainer to resolve.
+- A correct finding that is not polish: handle it with the `/ready` rules (`.agents/skills/ready/SKILL.md`, Convergence step 3). Fix it in this round's push when it is in scope or cheap. Give a cheap out-of-scope fix its own commit and add it under **Also fixed** in the PR body, as `/ready` says. File an issue only for something already on `main`, in code the PR does not touch, that is not cheap to fix, and reply with the issue link. When an in-scope fix is too large for this PR, ask the maintainer with the options and your recommendation, and leave the item open. The PR is already ready, so a fix gets no new review round unless the maintainer asks for one.
+
+Pushes for bot P3s: a P3 from a bot that is a real defect, handled by the last rule, goes in the round's push with the other fixes, or alone when there are none. If bot P3s alone have caused two pushes in a row since the PR left draft, ask the maintainer before a third. Count those pushes from your earlier replies on the PR, which name the commit each fix went into.
+
+Replies change the picture: follow the latest word from the author or a maintainer over the original request.
 
 After the push that carries the fixes, reply to each handled item and leave it unresolved. A thread whose latest comment is your babysit reply counts as handled and moves to `answeredThreads` until the maintainer resolves it. Any later reply opens it again. Conversation comments and review bodies have no threads: your reply names them with the marker in `reply.marker`, and one reply can name several.
 

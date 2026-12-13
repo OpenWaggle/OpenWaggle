@@ -37,7 +37,6 @@ export interface ActionRunServiceShape {
   readonly recoverAfterHostLoss: Effect<void, Error>
 }
 
-export class ActionRunService extends Context.Tag('@openwaggle/ActionRunService')<
-  ActionRunService,
-  ActionRunServiceShape
->() {}
+export class ActionRunService extends Context.Service<ActionRunService, ActionRunServiceShape>()(
+  '@openwaggle/ActionRunService',
+) {}

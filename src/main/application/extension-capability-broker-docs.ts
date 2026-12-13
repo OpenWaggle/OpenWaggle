@@ -157,7 +157,7 @@ function normalizeDocsListProjectPaths(
           payload: { projectPaths: [allowedProjectPath] },
         } satisfies DocsListPayloadValidation)
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.succeed<DocsListPayloadValidation>({
         _tag: 'invalid',
         issues: [error.message],

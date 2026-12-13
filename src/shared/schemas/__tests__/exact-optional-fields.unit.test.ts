@@ -26,11 +26,11 @@ interface ExactFieldCase {
   readonly withUndefined: unknown
 }
 
-function decodes<A, I>(schema: Schema.Schema<A, I>) {
+function decodes<A, I>(schema: Schema.Codec<A, I>) {
   return (value: unknown) => safeDecodeUnknown(schema, value).success
 }
 
-function exactField<A, I>(name: string, schema: Schema.Schema<A, I>, valid: object, field: string) {
+function exactField<A, I>(name: string, schema: Schema.Codec<A, I>, valid: object, field: string) {
   const result: ExactFieldCase = {
     name: `${name}.${field}`,
     decodes: decodes(schema),

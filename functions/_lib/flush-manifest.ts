@@ -4,27 +4,38 @@
  * tombstoned. A flush that finds a manifest finishes it before selecting anything new.
  */
 import { usageStatisticsEpochDay } from '../../src/shared/usage-statistics/validation'
-import { bufferExpiration, bufferKeyDay, flushedKey, parseBufferEntry } from './buffer-entry'
+import { flushedKey, parseBufferEntry } from './buffer-entry'
 import type { KeyValueStore } from './cloudflare'
 import { EndpointError } from './exception-report'
 import { inKvBatches, MAX_SELECTED_ENTRIES } from './flush-budget'
-import type { ReadEntry } from './flush-selection'
+import { type FlushGroup, groupExpiration, sameGroup } from './flush-periods'
+import { keyGroup, type ReadEntry } from './flush-selection'
 import { isRecord, parseJsonText } from './http'
 
 export const FLUSH_MANIFEST_KEY = 'flush-manifest:v1'
 const MANIFEST_VERSION = 1
 
+/** The set of a day's buffer entries, or of a week's or month's period entries. */
 export interface FlushManifest {
-  readonly day: string
+  readonly group: FlushGroup
   readonly keys: readonly string[]
 }
 
-function isManifestKeys(value: unknown, day: string): value is readonly string[] {
+/** The group every key belongs to, starting on `day`, or `undefined` when they differ. */
+function manifestGroup(value: unknown, day: string) {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_SELECTED_ENTRIES) {
-    return false
+    return undefined
   }
-  const keys: readonly unknown[] = value
-  return keys.every((key) => typeof key === 'string' && bufferKeyDay(key) === day)
+  const items: readonly unknown[] = value
+  const keys = items.filter((key) => typeof key === 'string')
+  const [first] = keys
+  const group = first === undefined ? undefined : keyGroup(first)
+  if (group === undefined || group.start !== day || keys.length !== items.length) return undefined
+  const same = keys.every((key) => {
+    const other = keyGroup(key)
+    return other !== undefined && sameGroup(other, group)
+  })
+  return same ? { group, keys } : undefined
 }
 
 /** The pending manifest, if any. An unreadable one stops the flush rather than being guessed. */
@@ -35,10 +46,11 @@ export async function readFlushManifest(store: KeyValueStore) {
   const value = parsed.ok && isRecord(parsed.value) ? parsed.value : {}
   const { v, day, keys } = value
   const validDay = typeof day === 'string' && usageStatisticsEpochDay(day) !== undefined
-  if (v !== MANIFEST_VERSION || !validDay || !isManifestKeys(keys, day)) {
+  const manifest = v === MANIFEST_VERSION && validDay ? manifestGroup(keys, day) : undefined
+  if (manifest === undefined) {
     throw new EndpointError(`${FLUSH_MANIFEST_KEY} in STATS_KV is unreadable`)
   }
-  return { day, keys } satisfies FlushManifest
+  return manifest satisfies FlushManifest
 }
 
 /** Records the set about to be published, expiring with its entries. */
@@ -46,8 +58,8 @@ export async function writeFlushManifest(store: KeyValueStore, manifest: FlushMa
   try {
     await store.put(
       FLUSH_MANIFEST_KEY,
-      JSON.stringify({ v: MANIFEST_VERSION, day: manifest.day, keys: manifest.keys }),
-      { expiration: bufferExpiration(manifest.day) },
+      JSON.stringify({ v: MANIFEST_VERSION, day: manifest.group.start, keys: manifest.keys }),
+      { expiration: groupExpiration(manifest.group) },
     )
     return true
   } catch {
@@ -69,7 +81,7 @@ export async function readManifestEntries(store: KeyValueStore, manifest: FlushM
   const entries: ReadEntry[] = []
   for (const { key, text, tombstone } of reads) {
     const entry =
-      text === null || tombstone !== null ? undefined : parseBufferEntry(text, manifest.day)
+      text === null || tombstone !== null ? undefined : parseBufferEntry(text, manifest.group.start)
     if (entry !== undefined) entries.push({ key, entry })
   }
   const present = reads.filter(({ text }) => text !== null).map(({ key }) => key)

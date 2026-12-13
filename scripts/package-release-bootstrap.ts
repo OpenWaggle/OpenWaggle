@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url'
 import { createDefaultBootstrapDependencies } from './package-release-bootstrap-adapters'
 import { redactBootstrapDiagnostic } from './package-release-bootstrap-commands'
 import { executeBootstrap } from './package-release-bootstrap-execute'
@@ -8,6 +7,7 @@ import type {
   PackageReleaseBootstrapInput,
   PackageReleaseBootstrapResult,
 } from './package-release-bootstrap-types'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export type {
   BootstrapCommandRequest,
@@ -75,8 +75,7 @@ async function main() {
   if (!result.ok) process.exitCode = FAILURE_EXIT_CODE
 }
 
-const currentModulePath = fileURLToPath(import.meta.url)
-if (process.argv[1] === currentModulePath) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(`[blocker] ${redactBootstrapDiagnostic(String(error))}`)
     process.exitCode = FAILURE_EXIT_CODE

@@ -67,7 +67,7 @@ export function inspectManagedCopy(
     if (!location) return null
     const readable = yield* store.inspect(location.managedPath).pipe(
       Effect.as(true),
-      Effect.catchAll(() => Effect.succeed(false)),
+      Effect.catch(() => Effect.succeed(false)),
     )
     return { managedPath: location.managedPath, readable }
   })
@@ -79,5 +79,5 @@ export function removeReplacedCopy(
   currentPath: string,
 ) {
   if (!previousPath || previousPath === currentPath) return Effect.void
-  return store.remove(previousPath).pipe(Effect.catchAll(() => Effect.void))
+  return store.remove(previousPath).pipe(Effect.catch(() => Effect.void))
 }

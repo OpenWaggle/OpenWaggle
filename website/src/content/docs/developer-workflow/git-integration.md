@@ -40,7 +40,7 @@ The panel header names the checkout it shows, next to **Changes**. `Worktree · 
 
 The tabs at the top of the panel pick what you are reviewing:
 
-- **Working tree** shows uncommitted changes in the session's checkout, from `git diff HEAD`. A new file that Git does not track yet appears once you stage it.
+- **Working tree** shows uncommitted changes in the session's checkout, from `git diff HEAD`, and the files Git does not track yet as new files. Files your `.gitignore` excludes stay out, and an untracked folder lists each file in it. If your Git settings set `status.showUntrackedFiles` to `no`, untracked files stay out of the list, the change counts, **Stage all** and **Revert all**.
 - **Branch** shows what this branch changed since it split from a base branch. Use it to review everything a pull request would contain.
 - **Turns** shows the changes from one agent turn, when OpenWaggle saved a snapshot for that turn. The menu lists each turn with its `+` and `−` counts.
 
@@ -80,6 +80,21 @@ On the default branch itself, the branch and its base are the same commit, so **
 
 Pick a file in the changed-file tree. The tree groups files by folder and shows a status letter, such as `A` for added, `M` for modified or `D` for deleted, with the added and removed line counts. Drag its edge to resize it, or focus the edge and use `ArrowLeft` and `ArrowRight`.
 
+Some files are listed without their lines. The note in the tree, and on the file's card in the diff, says why:
+
+| Note | What it means |
+| --- | --- |
+| **Too large to show** | The file is larger than about 8 MB, or its lines would pass the roughly 8 million characters the panel shows at once. |
+| **Binary** | Git sees no lines in the file, such as an image, and your Git settings set no text conversion (`textconv`) for that kind of file. |
+| **Could not be read** | The file went away before Git read it, OpenWaggle has no permission to read it, a Git filter it needs failed (such as Git LFS not being installed), Git could not read the untracked files, or its name is not valid UTF-8. |
+| **Nested repository** | The folder is a Git repository of its own, which **Revert all** keeps. |
+
+A file that is **Too large to show** still shows its line counts, the same counts as the panel header. A small change to a large file can show low counts, such as +1 −1.
+
+The **Working tree** tab lists up to 1,000 untracked files. Past that, a line under the tree says how many more there are, such as "25 more untracked files not listed". The change count in the panel header and the commit dialog still include them, and **Revert all** still deletes them. If Git cannot list the untracked files at all, the tree shows tracked changes only and says "Untracked files could not be listed".
+
+A file you move or rename without Git shows as a deleted file and a new untracked one, as in the commit dialog. A change to so many files that their list alone would be too large shows "This diff is too large to display" instead of a partial list.
+
 Switch between unified and side-by-side views, and turn on line wrapping for long lines. Added lines are green and removed lines are red, with Git's usual three lines of context around each change. Choose the syntax colors in **Settings > Appearance**.
 
 ## Send review comments to the agent
@@ -116,9 +131,9 @@ From the **Working tree** tab, the bottom bar also has:
 - **Stage all**, which stages every modified, added, deleted and untracked path in the repository.
 - **Revert all**, which puts tracked and staged files back to `HEAD` and deletes untracked files. It cannot be undone, so OpenWaggle asks first:
 
-  > This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If either would obstruct restoring HEAD, nothing is changed. This cannot be undone.
+  > This resets all tracked and staged changes to HEAD and permanently deletes untracked files and folders. Ignored files and nested Git repositories are kept. If a file, folder or nested repository that Git does not track is in the way of a tracked file Revert all has to restore, nothing is changed. This cannot be undone.
 
-  Ignored files and nested Git repositories, including submodules, survive a revert. If putting back `HEAD` would mean destroying one of them, the revert stops and changes nothing.
+  Ignored files and nested Git repositories, including submodules, survive a revert. If a file or folder that Git does not track is in the way of a tracked file, the revert changes nothing and names it. Move or delete it, then click **Revert all** again.
 
 ## Commit with the commit dialog
 
@@ -150,9 +165,25 @@ The right end of the row above the message box shows the run target, the branch 
 
 Before the first message, click the branch to open the picker. Type in **Search branches** to filter local and remote branches. Selecting a branch checks it out in your current checkout, or, for a new worktree, picks the worktree's base without checking anything out.
 
-After the session starts, that control is read-only. Use the branch row in **Session Summary > Environment** to check out another branch, create one from a name you type, or choose **Copy branch name**.
+After the session starts, that control is read-only. Use the branch row in **Session Summary > Workspace** to check out another branch, create one from a name you type, or choose **Copy branch name**.
 
 To rename or delete a branch, or set its upstream, use the [built-in terminal](/docs/developer-workflow/built-in-terminal) or ask the agent to run the Git command. The branch picker does not do these.
+
+## When Git takes too long
+
+OpenWaggle stops a Git command that runs too long, so a hook or a prompt that never returns cannot hold the repository for every other session. Each limit counts one Git command, with the hooks it runs.
+
+| Git work | Limit |
+| --- | --- |
+| Commit, also inside **Commit & push** | 15 minutes |
+| Checkout, new branch, **Stage all**, **Revert all**, worktree create and remove | 5 minutes |
+| Status, diffs and branch lists | 2 minutes |
+| Push and pull | 2 minutes |
+| Remote status | 1 minute |
+
+When a limit passes, OpenWaggle stops Git, the hooks it is running and their children, and the action fails within a few seconds with `Git did not finish within 15 minutes`, or 5 minutes for the other changes. Git may have made the commit before it was stopped, for example while a `post-commit` hook ran, so check the last commit before you try again. A process that a hook started in the background and left behind keeps running, and OpenWaggle does not wait for it. A commit whose hook leaves one behind still finishes about a second after Git does. The usual cause is a hook waiting for input, a credential or GPG prompt with nobody to answer it, or a Git LFS filter. Run the same command in the [built-in terminal](/docs/developer-workflow/built-in-terminal) to see what it waits for. A hook that needs longer than 15 minutes has to run outside OpenWaggle.
+
+When the Session Host stops, for example after `openwaggle host stop`, a running Git command gets 30 seconds to finish. After that OpenWaggle stops it, and the action says the Session Host was stopping.
 
 ## Run other Git commands
 

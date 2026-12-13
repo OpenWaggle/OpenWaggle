@@ -47,17 +47,17 @@ function OAuthAnswerField({
   onSubmit,
 }: {
   readonly prompt: OAuthInputPrompt
-  readonly onSubmit: (answer: string) => void
+  /** Whether the answer reached the sign-in; a refused one stays in the field to send again. */
+  readonly onSubmit: (answer: string) => Promise<boolean>
 }) {
   const [value, setValue] = useState('')
   const inputId = useId()
   // A text question may be answered with nothing; a code or secret may not.
   const canSubmit = value.trim().length > 0 || prompt.allowEmpty === true
 
-  function submit() {
+  async function submit() {
     if (!canSubmit) return
-    onSubmit(value.trim())
-    setValue('')
+    if (await onSubmit(value.trim())) setValue('')
   }
 
   return (
@@ -72,7 +72,7 @@ function OAuthAnswerField({
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') submit()
+            if (e.key === 'Enter') void submit()
           }}
           placeholder={prompt.placeholder}
           monospace
@@ -81,7 +81,7 @@ function OAuthAnswerField({
         <Button
           variant="primary"
           size="md"
-          onClick={submit}
+          onClick={() => void submit()}
           disabled={!canSubmit}
           className="text-xs"
         >
@@ -100,7 +100,7 @@ export function OAuthManualCodePrompt({
 }: {
   readonly provider: string
   readonly oauthStatus: OAuthFlowStatus
-  readonly submitAuthCode: (provider: string, code: string) => Promise<void>
+  readonly submitAuthCode: (provider: string, code: string) => Promise<boolean>
 }) {
   const awaiting = oauthStatus.type === 'awaiting-code' ? oauthStatus : undefined
   return (
@@ -111,9 +111,7 @@ export function OAuthManualCodePrompt({
       {awaiting?.prompt && (
         <OAuthAnswerField
           prompt={awaiting.prompt}
-          onSubmit={(answer) => {
-            void submitAuthCode(provider, answer)
-          }}
+          onSubmit={(answer) => submitAuthCode(provider, answer)}
         />
       )}
     </div>

@@ -29,11 +29,14 @@ const config: DoctorConfig = {
     /*
      * Generated trees and per-session worktrees. Scanning them reports findings for
      * build output and for copies of the repository, neither of which is source.
+     * `.tmp/` is scratch: `bun run perf:ab` keeps a built checkout of the base commit
+     * under `.tmp/perf-gate/base`.
      */
     files: [
       '.codex/worktrees/**',
       '.openwaggle/worktrees/**',
       '.pi/worktrees/**',
+      '.tmp/**',
       '.typecheck/**',
       'dist/**',
       'out/**',
@@ -98,27 +101,6 @@ const config: DoctorConfig = {
         rules: ['deslop/unused-file'],
       },
       {
-        /*
-         * `@effect/workflow` and `@effect/cluster` are declared to satisfy peer
-         * requirements, not to be imported: `@effect/platform-node` (used) pulls in
-         * `@effect/platform-node-shared`, which peers `@effect/cluster ^0.60.1`,
-         * which in turn peers `@effect/workflow ^0.19.0`. Satisfying a peer is not
-         * an import, so import-graph analysis reports them as unused.
-         *
-         * Verified by removing both and reinstalling (with pnpm, before Bun): it pulled newer
-         * transitive copies (cluster 0.60.2 / workflow 0.19.1) which demanded newer
-         * @effect/platform, rpc, sql and effect, turning one pre-existing unmet peer
-         * into four. Removal makes the tree worse, so this cannot be fixed in code.
-         *
-         * Note this override is necessarily rule-wide: package.json is the only file
-         * `unused-dev-dependency` can fire on. If the @effect ecosystem versions are
-         * ever realigned, re-test by removing both and reading `bun install`'s
-         * peer-dependency warnings.
-         */
-        files: ['package.json'],
-        rules: ['deslop/unused-dev-dependency'],
-      },
-      {
         // `String.prototype.includes`, not `Array.prototype.includes`: these do
         // substring matching (a free-text tree-filter query, error-message fragment
         // matching, and a search needle inside a transcript node's folded text). A Set
@@ -180,6 +162,12 @@ const config: DoctorConfig = {
           'src/main/application/__tests__/session-host-event-serialization.unit.test.ts',
           'src/main/adapters/pi/__tests__/provider-tool-payload.test-utils.ts',
         ],
+        rules: ['react-doctor/no-json-parse-stringify-clone'],
+      },
+      {
+        // The Git handler tests pass each argument and answer through JSON as the Host UI
+        // frame carries it, so a value JSON cannot carry fails there as it would on the wire.
+        files: ['src/main/ipc/__tests__/git-handler.test-harness.ts'],
         rules: ['react-doctor/no-json-parse-stringify-clone'],
       },
       {
@@ -319,8 +307,19 @@ const config: DoctorConfig = {
         files: [
           'src/main/application/explicit-waggle-command-service.ts',
           'src/main/session-host/gui-desktop-service-bridge.ts',
-          'src/main/session-host/local-session-connection.ts',
+          'src/main/session-host/local-session-connection-command.ts',
           'src/main/desktop-shell-environment.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
+        // Event loop slices: the workspace file index, its gitignore filter and its search walk
+        // up to 100,000 paths in the Session Host, and give the Host's event loop a turn every
+        // few milliseconds so the Runs it streams meanwhile keep going (ADR 0079).
+        files: [
+          'src/main/adapters/workspace-file-ignore.ts',
+          'src/main/adapters/workspace-file-index.ts',
+          'src/main/adapters/workspace-file-search.ts',
         ],
         rules: ['react-doctor/async-await-in-loop'],
       },
@@ -335,10 +334,12 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
-        // Ordered streams: decoded frames are handled in arrival order, a frame's slices
+        // Ordered streams: decoded frames are handled in arrival order (also on the desktop
+        // app's machine connection), a frame's slices
         // are written to the socket in order behind backpressure, CLI records are written to
         // stdout in order, and terminal input is written in the order it was typed.
         files: [
+          'src/main/session-host/gui-machine-connection.ts',
           'src/main/session-host/local-session-connection-input.ts',
           'src/main/session-host/local-session-server-frame.ts',
           'src/main/sessions-cli-export.ts',

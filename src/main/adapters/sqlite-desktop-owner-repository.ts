@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { desktopOwnerRecordSchema } from '@shared/schemas/desktop-owner'
 import { Effect, Layer } from 'effect'

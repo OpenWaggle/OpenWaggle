@@ -43,7 +43,7 @@ export interface McpRegistryServiceShape {
   ) => Effect.Effect<McpRegistryEntry, McpConfigurationError>
 }
 
-export class McpRegistryService extends Context.Tag('@openwaggle/McpRegistryService')<
+export class McpRegistryService extends Context.Service<
   McpRegistryService,
   McpRegistryServiceShape
->() {}
+>()('@openwaggle/McpRegistryService') {}

@@ -27,12 +27,18 @@ export function MarkdownCodeBlock({
   className,
   highlight = true,
   theme,
+  sourceLines,
+  sourceLive = false,
 }: {
   readonly children: ReactNode
   readonly language?: string
   readonly className?: string
   readonly highlight?: boolean
   readonly theme?: string
+  /** The Markdown lines the block came from, for a transcript quote (`data-source-lines`). */
+  readonly sourceLines?: string
+  /** The block is still streaming (`data-source-live`). */
+  readonly sourceLive?: boolean
 }) {
   const [copied, setCopied] = useState(false)
   const source = textContent(children).replace(/\n$/, '')
@@ -49,8 +55,14 @@ export function MarkdownCodeBlock({
         'markdown-code-block group relative rounded-lg border border-border bg-bg-secondary/60',
         className,
       )}
+      data-source-lines={sourceLines}
+      data-source-live={sourceLive ? 'true' : undefined}
     >
-      <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
+      {/* The language and Copy button are chrome: a copied selection leaves them out. */}
+      <div
+        className="flex items-center justify-between border-b border-border px-3 py-1.5"
+        data-copy-skip=""
+      >
         <span className="font-mono text-xs text-text-muted">{language ?? 'text'}</span>
         <Button
           variant="unstyled"

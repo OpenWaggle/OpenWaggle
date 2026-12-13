@@ -49,4 +49,4 @@ export function persistOrganizationMutation(
     updated_at = ${now} WHERE id = ${command.sessionId}`
 }
 
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'

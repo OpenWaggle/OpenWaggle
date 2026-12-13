@@ -47,6 +47,7 @@ vi.mock('../session-manager', () => ({
   createSessionManagerForSession: runtimeMocks.createSessionManagerForSession,
   resolveSessionWorkingPath: runtimeMocks.resolveSessionWorkingPath,
   requireSessionProjectPath: runtimeMocks.resolveSessionWorkingPath,
+  sessionRootPath: runtimeMocks.resolveSessionWorkingPath,
 }))
 
 const SESSION_ID = SessionId('session-runtime')

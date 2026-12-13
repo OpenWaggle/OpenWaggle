@@ -10,11 +10,16 @@ import { useUIStore } from '../ui-store'
 const mocks = vi.hoisted(() => ({
   getIssue: vi.fn<() => Promise<string | null>>(),
   recover: vi.fn<() => Promise<DesktopNativeRecoveryOutcome>>(),
+  changed: new Array<() => void>(),
 }))
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     getDesktopNativeAdmissionIssue: mocks.getIssue,
     recoverDesktopNativeAdmission: mocks.recover,
+    onDesktopNativeAdmissionChanged: (listener: () => void) => {
+      mocks.changed.push(listener)
+      return () => undefined
+    },
   },
 }))
 
@@ -32,9 +37,43 @@ beforeEach(() => {
   useDesktopNativeAdmissionStore.setState({ loading: 'idle', notice: { kind: 'hidden' } })
   mocks.getIssue.mockReset().mockResolvedValue(null)
   mocks.recover.mockReset().mockResolvedValue({ outcome: 'recovered' })
+  mocks.changed.length = 0
 })
 
 describe('desktop native admission notice', () => {
+  it('shows the notice when GUI main says it changed after the first read', async () => {
+    renderNotice()
+    await waitFor(() => expect(useDesktopNativeAdmissionStore.getState().loading).toBe('done'))
+    expect(screen.queryByText(ISSUE)).not.toBeInTheDocument()
+    mocks.getIssue.mockResolvedValue(ISSUE)
+
+    // The Session Host came back after stopping with terminals in doubt.
+    act(() => {
+      for (const listener of mocks.changed) listener()
+    })
+
+    expect(await screen.findByText(ISSUE)).toBeInTheDocument()
+    expect(screen.getByRole('button', RECOVER)).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('keeps a recovery in progress when the notice is read again', async () => {
+    mocks.getIssue.mockResolvedValue(ISSUE)
+    const result = Promise.withResolvers<DesktopNativeRecoveryOutcome>()
+    mocks.recover.mockReturnValue(result.promise)
+    renderNotice()
+    fireEvent.click(await screen.findByRole('button', RECOVER))
+
+    act(() => {
+      for (const listener of mocks.changed) listener()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(screen.getByRole('button', { name: 'Recovering…' })).toBeInTheDocument()
+    await act(async () => result.resolve({ outcome: 'recovered' }))
+  })
+
   it('renders nothing for a healthy desktop and reads the status once', async () => {
     const { container } = renderNotice()
     act(() => useDesktopNativeAdmissionStore.getState().load())

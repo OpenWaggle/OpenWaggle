@@ -9,44 +9,11 @@ import {
   SENDER,
 } from './workspace-files-handler.test-harness'
 
-describe('workspace file entry, editor and watch handlers', () => {
-  it('invalidates Git state after every entry mutation', async () => {
-    await expect(
-      invoke('workspace-files:create-entry', {
-        projectPath: PROJECT_PATH,
-        path: 'src/new.ts',
-        kind: 'file',
-      }),
-    ).resolves.toEqual({ path: 'src/new.ts' })
-    await expect(
-      invoke('workspace-files:move-entry', {
-        projectPath: PROJECT_PATH,
-        path: 'src/new.ts',
-        targetPath: 'src/moved.ts',
-      }),
-    ).resolves.toEqual({ path: 'src/moved.ts' })
-    await expect(
-      invoke('workspace-files:duplicate-entry', {
-        projectPath: PROJECT_PATH,
-        path: 'src/moved.ts',
-        targetPath: 'src/copy.ts',
-      }),
-    ).resolves.toEqual({ path: 'src/copy.ts' })
-    await expect(
-      invoke('workspace-files:trash-entry', { projectPath: PROJECT_PATH, path: 'src/copy.ts' }),
-    ).resolves.toEqual({ path: 'src/copy.ts' })
-
-    expect(harness.invalidated).toEqual([
-      canonicalProject,
-      canonicalProject,
-      canonicalProject,
-      canonicalProject,
-    ])
-    expect(harness.calls.map(([method]) => method)).toEqual([
-      'createEntry',
-      'moveEntry',
-      'duplicateEntry',
-      'trashEntry',
+describe('workspace file editor, reveal and watch handlers of the window', () => {
+  it('lists supported editors without requiring a workspace path', async () => {
+    await expect(invoke('workspace-files:list-external-editors')).resolves.toEqual([
+      { id: 'vscode', label: 'Visual Studio Code' },
+      { id: 'zed', label: 'Zed' },
     ])
   })
 
@@ -86,46 +53,62 @@ describe('workspace file entry, editor and watch handlers', () => {
     expect(harness.calls).toEqual([['openAbsoluteFile', input]])
   })
 
-  it('watches and unwatches the canonical project for the calling window', async () => {
-    await expect(invoke('workspace-files:watch', PROJECT_PATH)).resolves.toBe(canonicalProject)
-    await invoke('workspace-files:unwatch', PROJECT_PATH)
-
-    expect(harness.watched).toEqual([[canonicalProject, SENDER]])
-    expect(harness.unwatched).toEqual([[canonicalProject, SENDER.id]])
-  })
-
-  it('searches an owner-approved root that is absent from the GUI database', async () => {
-    const ownerRoot = await fs.realpath(path.dirname(PROJECT_PATH))
-    harness.hostAuthorization = { handled: true, result: ownerRoot }
-
-    await invoke('workspace-files:search', ownerRoot, 'src/main.ts', 10)
+  it('reveals an entry of the canonical project', async () => {
+    await invoke('workspace-files:reveal-entry', PROJECT_PATH, 'src/a.ts')
 
     expect(harness.calls).toEqual([
-      ['searchFiles', { projectPath: ownerRoot, query: 'src/main.ts', limit: 10 }],
+      ['revealEntry', { projectPath: canonicalProject, path: 'src/a.ts' }],
     ])
   })
 
-  it('does not search a stale local root when the owner denies access', async () => {
+  it.each<[string, unknown[]]>([
+    ['open-external', [{ projectPath: PROJECT_PATH, path: 'a.ts', editor: 'vscode', line: 0 }]],
+    ['open-external', [{ projectPath: PROJECT_PATH, path: 'a.ts', editor: 'not-a-real-editor' }]],
+    ['open-absolute-external', [{ path: '/tmp/a.ts', editor: 'vscode', column: -1 }]],
+    ['reveal-entry', [PROJECT_PATH, '']],
+  ])('refuses a malformed %s request before touching the workspace', async (channel, args) => {
+    await expect(invoke(`workspace-files:${channel}`, ...args)).rejects.toThrow()
+    expect(harness.calls).toEqual([])
+  })
+
+  it('opens a file in an owner-approved root that is absent from the GUI database', async () => {
+    const ownerRoot = await fs.realpath(path.dirname(PROJECT_PATH))
+    harness.hostAuthorization = { handled: true, result: ownerRoot }
+
+    await invoke('workspace-files:reveal-entry', ownerRoot, 'src/main.ts')
+
+    expect(harness.calls).toEqual([
+      ['revealEntry', { projectPath: ownerRoot, path: 'src/main.ts' }],
+    ])
+  })
+
+  it('does not open a stale local root when the owner denies access', async () => {
     harness.hostDenies = true
 
-    await expect(invoke('workspace-files:search', PROJECT_PATH, 'src/main.ts', 10)).rejects.toThrow(
+    await expect(invoke('workspace-files:reveal-entry', PROJECT_PATH, 'a.ts')).rejects.toThrow(
       'Host denied access',
     )
     expect(harness.calls).toEqual([])
   })
 
-  it.each([
-    ['read', [path.dirname(PROJECT_PATH), 'outside.ts']],
-    ['watch', [path.dirname(PROJECT_PATH)]],
-    [
-      'open-external',
-      [{ projectPath: path.dirname(PROJECT_PATH), path: 'a.ts', editor: 'vscode' }],
-    ],
-  ])('refuses %s in an unregistered project root', async (channel, args) => {
-    await expect(invoke(`workspace-files:${channel}`, ...args)).rejects.toThrow(
-      'Project path is not authorized',
-    )
+  it('refuses to open a file in an unregistered project root', async () => {
+    await expect(
+      invoke('workspace-files:open-external', {
+        projectPath: path.dirname(PROJECT_PATH),
+        path: 'a.ts',
+        editor: 'vscode',
+      }),
+    ).rejects.toThrow('Project path is not authorized')
     expect(harness.calls).toEqual([])
-    expect(harness.watched).toEqual([])
+  })
+
+  it('watches and unwatches a folder for the calling window through the watch relay', async () => {
+    await expect(invoke('workspace-files:watch', PROJECT_PATH)).resolves.toBe(
+      `${PROJECT_PATH}/canonical`,
+    )
+    await invoke('workspace-files:unwatch', PROJECT_PATH)
+
+    expect(harness.watched).toEqual([[SENDER, PROJECT_PATH]])
+    expect(harness.unwatched).toEqual([[SENDER.id, PROJECT_PATH]])
   })
 })

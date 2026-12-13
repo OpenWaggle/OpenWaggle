@@ -14,13 +14,13 @@ export type ModelRequestPrefix = Schema.Schema.Type<typeof modelRequestSchema>
 
 const textPartSchema = Schema.Struct({ text: Schema.String })
 const systemMessageSchema = Schema.Struct({
-  role: Schema.Literal('system', 'developer'),
+  role: Schema.Literals(['system', 'developer']),
   content: unknownField,
 })
 /** One proxy log record: the POSTed request and its arrival order. */
 const proxyRecordSchema = Schema.Struct({
   command: Schema.Literal('POST'),
-  request: Schema.Unknown,
+  request: unknownField,
   seq: unknownField,
 })
 

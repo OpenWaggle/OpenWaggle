@@ -309,6 +309,22 @@ describe('Settings > MCP servers', () => {
     await screen.findByRole('list', { name: 'MCP servers' })
     expect(api.removeMcpServer).toHaveBeenCalledWith({ projectPath: PROJECT, name: 'broken' })
     expect(screen.queryByRole('button', { name: /^Open broken / })).not.toBeInTheDocument()
+    // The removed server's page took the focused button with it; focus lands on the list.
+    expect(screen.getByRole('heading', { name: 'Servers' })).toHaveFocus()
+  })
+
+  it('announces the removal question, focuses its answer, and returns focus on Cancel', async () => {
+    renderPanel()
+    await openServer('broken')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Remove broken from Pi, all projects?')
+    expect(screen.getByRole('button', { name: 'Remove server' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveFocus()
+    expect(api.removeMcpServer).not.toHaveBeenCalled()
   })
 
   it('never talks about trust, sandboxes, grants, or a global MCP switch', async () => {

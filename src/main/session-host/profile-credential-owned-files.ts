@@ -1,78 +1,27 @@
-import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type { FileHandle } from 'node:fs/promises'
 import fs from 'node:fs/promises'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
+import path from 'node:path'
 import { getSafeChildEnv } from '../env'
+import { spawnChildScript } from '../utils/child-script-spawn'
 import {
   abortValidatedChild,
   releaseValidatedChild,
   waitForChildExit,
 } from '../utils/validated-child-process'
+import {
+  OWNED_FILE_MISSING_EXIT_CODE,
+  type OwnedFileJob,
+  PROFILE_CREDENTIAL_OWNED_FILE_NAME,
+} from './profile-credential-owned-file-job'
 
 const filesystemConstants = process.getBuiltinModule('node:fs').constants
 const OPEN_DIRECTORY_NO_FOLLOW =
   filesystemConstants.O_RDONLY |
   (filesystemConstants.O_DIRECTORY ?? 0) |
   (filesystemConstants.O_NOFOLLOW ?? 0)
-const OWNED_FILE_MISSING_EXIT_CODE = 44
-
-const OWNED_FILE_HELPER = `
-const fs = require('node:fs');
-const crypto = require('node:crypto');
-const [operation, name, expectedDirectory, prefix, suffix, expectedIdentity, displaced] = process.argv.slice(1);
-const identity = (stats) => String(stats.dev) + ':' + String(stats.ino);
-const fileIdentity = (descriptor, stats) => identity(stats) + ':' + crypto.createHash('sha256').update(fs.readFileSync(descriptor)).digest('hex');
-const readFlags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0);
-const stats = fs.statSync('.');
-if (identity(stats) !== expectedDirectory) process.exit(73);
-process.stdout.write('ready');
-process.stdin.once('data', () => {
-  try {
-    let result = '';
-    if (operation === 'write') {
-      fs.writeFileSync(name, fs.readFileSync(3), { flag: 'wx', mode: 0o600 });
-    } else if (operation === 'read') {
-      const descriptor = fs.openSync(name, readFlags);
-      try {
-        const entry = fs.fstatSync(descriptor);
-        if (!entry.isFile()) process.exit(74);
-        const content = fs.readFileSync(descriptor);
-        result = Buffer.from(JSON.stringify({ content: content.toString('base64'), identity: identity(entry) + ':' + crypto.createHash('sha256').update(content).digest('hex') })).toString('base64');
-      } finally { fs.closeSync(descriptor); }
-    } else if (operation === 'unlink') {
-      fs.renameSync(name, displaced);
-      const entry = fs.lstatSync(displaced);
-      let actualIdentity;
-      if (entry.isFile() && !entry.isSymbolicLink()) {
-        let descriptor;
-        try {
-          descriptor = fs.openSync(displaced, readFlags);
-          const descriptorEntry = fs.fstatSync(descriptor);
-          if (descriptorEntry.isFile()) actualIdentity = fileIdentity(descriptor, descriptorEntry);
-        } catch {}
-        finally { if (descriptor !== undefined) fs.closeSync(descriptor); }
-      }
-      if (!entry.isFile() || entry.isSymbolicLink() || actualIdentity !== expectedIdentity) {
-        if (fs.existsSync(name)) process.exitCode = 77;
-        else { fs.linkSync(displaced, name); fs.unlinkSync(displaced); process.exitCode = 74; }
-        return;
-      }
-      fs.unlinkSync(displaced);
-    } else if (operation === 'list') {
-      result = Buffer.from(JSON.stringify(fs.readdirSync('.').filter((entry) => entry.startsWith(prefix) && entry.endsWith(suffix)))).toString('base64');
-    }
-    process.stdout.write('\\nresult=' + result);
-  } catch (error) {
-    if (error && error.code === 'ENOENT') process.exitCode = 44;
-    else {
-      process.stderr.write(error instanceof Error ? error.message : String(error));
-      process.exitCode = 75;
-    }
-  }
-});
-process.stdin.resume();
-`
+/** The owned-file entry the main build emits beside the main bundle (profile-credential-owned-file-entry.ts). */
+const OWNED_FILE_ENTRY = path.join(__dirname, PROFILE_CREDENTIAL_OWNED_FILE_NAME)
 
 function spawnOwnedFileHelper(
   input: {
@@ -87,22 +36,20 @@ function spawnOwnedFileHelper(
   },
   directoryIdentity: string,
 ) {
-  return spawn(
-    childScriptRuntime.executable(),
-    [
-      '-e',
-      OWNED_FILE_HELPER,
-      input.operation,
-      input.name ?? 'unused',
-      directoryIdentity,
-      input.prefix ?? '',
-      input.suffix ?? '',
-      input.expectedIdentity ?? 'missing',
-      input.displacedName ?? 'unused',
-    ],
+  return spawnChildScript(
+    OWNED_FILE_ENTRY,
+    {
+      operation: input.operation,
+      name: input.name ?? 'unused',
+      expectedDirectory: directoryIdentity,
+      prefix: input.prefix ?? '',
+      suffix: input.suffix ?? '',
+      expectedIdentity: input.expectedIdentity ?? 'missing',
+      displaced: input.displacedName ?? 'unused',
+    } satisfies OwnedFileJob,
     {
       cwd: input.directory,
-      env: childScriptRuntime.environment(getSafeChildEnv()),
+      env: getSafeChildEnv(),
       stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle?.fd ?? 'ignore'],
     },
   )

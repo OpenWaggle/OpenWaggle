@@ -9,6 +9,8 @@ import type {
 export interface TerminalInputDispatchSnapshot {
   readonly waiting: boolean
   readonly error: string | null
+  /** The Session Host runs no shell for the terminal: the pane reattaches to learn how it ended. */
+  readonly shellGone: boolean
   readonly queuedChunks: number
 }
 

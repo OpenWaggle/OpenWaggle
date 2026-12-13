@@ -1,4 +1,4 @@
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import {
   draftWorktreePlanKey,
   PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY,
@@ -17,7 +17,7 @@ export interface DraftWorktreePlanSnapshot {
  */
 export function stashDraftWorktreePlan(
   projectPath: string,
-  plan: { envMode: SessionEnvironmentMode; baseRef: string | null; startFromOrigin: boolean },
+  plan: { workspaceKind: WorkspaceKind; baseRef: string | null; startFromOrigin: boolean },
 ) {
   const store = useWorktreePlanStore.getState()
   store.takeOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY)

@@ -21,7 +21,7 @@ export function runsNoun(activeRuns: number) {
   return activeRuns === 1 ? '1 agent run' : `${activeRuns} agent runs`
 }
 
-function runsPhrase(activeRuns: number) {
+export function runsPhrase(activeRuns: number) {
   return `${runsNoun(activeRuns)} ${activeRuns === 1 ? 'is' : 'are'}`
 }
 

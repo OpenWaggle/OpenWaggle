@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../sqlite-client'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { runMigrations } from '../database-migration-runner'
@@ -205,7 +205,7 @@ describe('Session Host migration identity compatibility', () => {
         yield* sql.unsafe(
           "CREATE TRIGGER reject_move BEFORE UPDATE ON _migrations WHEN old.id = 28 BEGIN SELECT RAISE(ABORT, 'injected failure'); END",
         )
-        expect((yield* Effect.either(repairSessionHostMigrationLedger))._tag).toBe('Left')
+        expect((yield* Effect.result(repairSessionHostMigrationLedger))._tag).toBe('Failure')
         expect(yield* sql`SELECT id, name FROM _migrations ORDER BY id`).toEqual(oldHiveRows)
       }),
     )

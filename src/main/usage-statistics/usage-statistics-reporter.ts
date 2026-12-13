@@ -96,7 +96,7 @@ function persist(
   dependencies.file.update(change)
   return Effect.tryPromise(() => dependencies.file.flush()).pipe(
     Effect.as(true),
-    Effect.catchAll(() => Effect.succeed(false)),
+    Effect.catch(() => Effect.succeed(false)),
   )
 }
 
@@ -119,7 +119,7 @@ function deliverDay(
     }
     // A transport defect may come after the request left: its outcome is unknown.
     const delivery = yield* dependencies.send(input.request).pipe(
-      Effect.catchAllDefect(() =>
+      Effect.catchDefect(() =>
         Effect.succeed<UsageStatisticsDelivery>({
           outcome: 'unknown',
           reason: 'transport defect',
@@ -164,10 +164,14 @@ export function reportCompletedUsageStatisticsDays(
     const context = yield* dependencies.context()
     if (!context) return { status: 'unsupported' } as const
     const days = reportableUsageStatisticsDays({ state: dependencies.file.read(), guiDays, today })
+    // Only `install.onboarding` carries the onboarding answer, so it is read only while unsent.
+    const heardFrom = dependencies.file.read().install.onboardingReported
+      ? undefined
+      : dependencies.readGuiHeardFrom()
     let sentDays = 0
     for (const day of days) {
       if (!dependencies.isEnabled()) return { status: 'disabled' } as const
-      const report = dayReport(dependencies.file.read(), guiDays, day)
+      const report = dayReport(dependencies.file.read(), guiDays, day, heardFrom)
       const events = withinRequestLimit(acceptedEvents(report, today), context)
       if (events.length === 0) {
         yield* persist(dependencies, (state) => closeUsageStatisticsDay(state, day, null))
@@ -204,7 +208,7 @@ export function runUsageStatisticsReporter(
 ) {
   return Effect.gen(function* () {
     yield* abandonInterruptedUsageStatisticsDay(dependencies).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() =>
           logger.warn('Could not close an interrupted Usage statistics day', {
             cause: String(cause),
@@ -215,7 +219,7 @@ export function runUsageStatisticsReporter(
     let consecutiveFailures = 0
     while (true) {
       const outcome = yield* reportCompletedUsageStatisticsDays(dependencies).pipe(
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           Effect.sync(() => {
             logger.warn('Usage statistics report failed', { cause: String(cause) })
             return { status: 'retry', sentDays: 0, reason: 'report failed' } as const

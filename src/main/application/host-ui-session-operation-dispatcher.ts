@@ -1,5 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import { SupportedModelId } from '@shared/types/brand'
+import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { IpcInvokeArgs, IpcInvokeReturn } from '@shared/types/ipc'
 import * as Effect from 'effect/Effect'
@@ -38,10 +39,21 @@ import {
   listTurnDiffFiles,
   searchSessionTree,
 } from './host-ui-session-data-operations'
+import { readChatFolderFiles } from './host-ui-chat-folder-files'
+import { moveChatToProjectFromDesktop } from './host-ui-chat-move-operation'
+import {
+  countOwnedChatFolders,
+  createChat,
+  readChatFolderContents,
+} from './host-ui-chat-operations'
+import {
+  archiveSessionWithHive,
+  deleteSession,
+  unarchiveSessionWithHive,
+} from './host-ui-hive-removal-operations'
 import {
   beginProjectRemoval,
   createSession,
-  deleteSession,
   dismissInterruptedRun,
   forkSession,
   mutateLocalUiSession,
@@ -74,6 +86,7 @@ import {
   dispatchHostUiSessionResourceOperation,
   type HostUiSessionResourceChannel,
   isHostUiSessionResourceChannel,
+  isSessionChannelOutsideMachineAreas,
 } from './host-ui-session-resource-operation-dispatcher'
 import { regenerateSessionTitleOperation } from './host-ui-session-title-operation'
 
@@ -81,7 +94,10 @@ const TWO_ARGUMENTS = 2
 const THREE_ARGUMENTS = 3
 const FOUR_ARGUMENTS = 4
 
-export type HostBackedSessionGuiChannel = Extract<HostBackedGuiChannel, `sessions:${string}`>
+export type HostBackedSessionGuiChannel = Exclude<
+  Extract<HostBackedGuiChannel, `sessions:${string}`>,
+  HostUiRevision35Channel
+>
 
 type SessionOperationServices =
   | SessionProjectionRepository
@@ -114,9 +130,14 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
   return match(channel)
     .with('sessions:get-detail', () => getSessionDetail(args))
     .with('sessions:create', () => createSession(args))
+    .with('sessions:create-chat', () => createChat(args))
+    .with('sessions:move-to-project', () => moveChatToProjectFromDesktop(args))
     .with('sessions:fork-to-new', () => forkSession(args, 'before'))
     .with('sessions:clone-to-new', () => forkSession(args, 'at'))
     .with('sessions:dismiss-interrupted-run', () => dismissInterruptedRun(args))
+    .with('sessions:chat-folder-contents', () => readChatFolderContents(args))
+    .with('sessions:chat-folder-files', () => readChatFolderFiles(args))
+    .with('sessions:owned-chat-folder-count', () => countOwnedChatFolders(args))
     .with('sessions:delete', () => deleteSession(args))
     .with('sessions:begin-project-removal', () => beginProjectRemoval(args))
     .with('sessions:archive', () => organizeFromArgs(args, 'archive'))
@@ -163,10 +184,9 @@ function organizeFromArgs(args: readonly unknown[], operation: 'archive' | 'unar
   return Effect.gen(function* () {
     yield* requireArgCount(args, 1)
     const sessionId = yield* validateSessionId(args[0])
-    yield* organizeSession(
-      { operation, sessionId },
-      operation === 'archive' ? 'session-archived' : 'session-unarchived',
-    )
+    yield* operation === 'archive'
+      ? archiveSessionWithHive(sessionId)
+      : unarchiveSessionWithHive(sessionId)
   })
 }
 
@@ -268,7 +288,7 @@ function getTurnDiffFiles(args: readonly unknown[]) {
 export function isHostBackedSessionGuiChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostBackedSessionGuiChannel {
-  return channel.startsWith('sessions:')
+  return isSessionChannelOutsideMachineAreas(channel)
 }
 
 export function dispatchHostBackedSessionGuiOperation<C extends HostUiSessionResourceChannel>(

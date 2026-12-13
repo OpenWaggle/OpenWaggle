@@ -9,10 +9,6 @@ export function toSessionId(id: SessionId) {
   return SessionId(String(id))
 }
 
-export function optionalSessionId(id: SessionId | null) {
-  return id ? toSessionId(id) : null
-}
-
 export function isSameSessionId(left: SessionId | null, right: SessionId) {
   return left !== null && String(left) === String(right)
 }

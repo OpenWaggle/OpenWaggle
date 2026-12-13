@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tsMatchPlugin } from '../ts-match-plugin.ts'
+import tsMatchPlugin from '../ts-match-plugin.ts'
 import { lintWithRule } from './lint-rule.ts'
 
 function lint(code: string, ruleName: string) {

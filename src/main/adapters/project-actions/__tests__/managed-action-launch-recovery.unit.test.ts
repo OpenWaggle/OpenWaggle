@@ -35,7 +35,11 @@ it('keeps a spawned action reachable when saving its running status fails', asyn
     started,
   )
   expect(await fixture.runs.start(input('running-save'))).toEqual(started)
-  await expect.poll(() => fixture.records.get(started.id)?.status).toBe('running')
+  // The retry runs after the runs' 1 s metadata flush, and Vitest 5's poll fails at its deadline
+  // (1 s by default) instead of accepting a late pass.
+  await expect
+    .poll(() => fixture.records.get(started.id)?.status, { timeout: 5_000 })
+    .toBe('running')
 
   await fixture.runs.stop(fixture.workspace.workspaceId, started.id)
   expect(fixture.processes[0]?.isStopped()).toBe(true)

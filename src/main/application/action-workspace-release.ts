@@ -29,7 +29,7 @@ export function withSessionActionRelease<A, E, R>(
         }
       })
       const cleanupDeleted = Effect.suspend(() => actions.cleanupDeletedWorkspaces).pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.sync(() => {
             logger.warn('Deferred action history cleanup after Session deletion', {
               sessionId,
@@ -39,21 +39,21 @@ export function withSessionActionRelease<A, E, R>(
         ),
       )
       const releaseServicesAfter = Effect.gen(function* () {
-        const release = yield* stopServicesIfUnbound.pipe(Effect.either)
-        if (release._tag === 'Left') {
+        const release = yield* stopServicesIfUnbound.pipe(Effect.result)
+        if (release._tag === 'Failure') {
           logger.warn('Committed Workspace release; retrying action service shutdown', {
             workspaceId: workspace.id,
-            error: release.left.message,
+            error: release.failure.message,
           })
-          yield* Effect.forkDaemon(
+          yield* Effect.forkDetach(
             Effect.gen(function* () {
               let retryDelay = SERVICE_RELEASE_RETRY_MS
               while (true) {
                 yield* Effect.sleep(retryDelay)
                 const retry = yield* actions
                   .withWorkspaceMutation(workspace.id, stopServicesIfUnbound)
-                  .pipe(Effect.either)
-                if (retry._tag === 'Right') return
+                  .pipe(Effect.result)
+                if (retry._tag === 'Success') return
                 retryDelay = Math.min(
                   retryDelay * SERVICE_RELEASE_BACKOFF_MULTIPLIER,
                   SERVICE_RELEASE_MAX_RETRY_MS,

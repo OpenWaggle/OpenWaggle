@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
 import { useNativeActions } from '../hooks/useNativeActions'
 import { useWorkspacePreparation } from '../hooks/useWorkspacePreparation'
+import { catalogErrorSentence } from '../lib/catalog-error-sentence'
 import { useActionPanelStore } from '../state/action-panel-store'
 
 function cleanupAlertMessage(
@@ -91,8 +92,7 @@ export function WorkspaceCleanupFailure(props: {
     <div className="space-y-3 border-t border-border p-4">
       {preparation.catalogError ? (
         <p role="alert" className="text-xs text-error-text">
-          Current project configuration: {preparation.catalogError} Cleanup uses the saved workspace
-          snapshot.
+          {catalogErrorSentence(preparation, 'Cleanup uses the saved workspace snapshot.')}
         </p>
       ) : null}
       <p role="alert" className="text-xs text-error-text">

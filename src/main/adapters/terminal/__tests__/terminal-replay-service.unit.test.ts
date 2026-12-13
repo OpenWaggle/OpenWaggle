@@ -1,7 +1,13 @@
 import { Buffer } from 'node:buffer'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLD_REPLAY_STATE_BOUNDARY, PREVIOUS_TERMINAL_SESSION_SEPARATOR } from '../terminal-replay'
+import { Terminal } from '@xterm/xterm'
+import { stripTerminalReplaySequences } from '../terminal-history-sanitizer'
+import {
+  COLD_REPLAY_STATE_BOUNDARY,
+  coldTerminalReplay,
+  PREVIOUS_TERMINAL_SESSION_SEPARATOR,
+} from '../terminal-replay'
 import {
   feed,
   OUTPUT_FLUSH_MS,
@@ -18,6 +24,21 @@ import {
   teardownTerminalServiceActionsTest,
   workDirA,
 } from './terminal-service-actions-test-harness'
+
+const BANNER = '── Previous terminal session ──'
+
+/** The rows a pane's xterm shows after it wrote `data`, without the blank rows below them. */
+async function renderedRows(data: string) {
+  const terminal = new Terminal({ cols: 40, rows: 10, scrollback: 100 })
+  await new Promise<void>((resolve) => terminal.write(data, resolve))
+  const buffer = terminal.buffer.active
+  const rows = Array.from({ length: buffer.length }, (_, index) =>
+    (buffer.getLine(index)?.translateToString(true) ?? '').trimEnd(),
+  )
+  terminal.dispose()
+  while (rows.at(-1) === '') rows.pop()
+  return rows
+}
 
 describe('terminal replay service integration', () => {
   beforeEach(setupTerminalServiceActionsTest)
@@ -36,8 +57,80 @@ describe('terminal replay service integration', () => {
     )
     expect(hot.history).toBe(cold.history)
     expect(hot.history.split('Previous terminal session')).toHaveLength(2)
-    await expect(service.history.read(TERMINAL_KEY)).resolves.toBe('previous output\n')
+    // The saved history marks where the new shell began, for the next cold replay.
+    await service.history.flush()
+    await expect(service.history.read(TERMINAL_KEY)).resolves.toBe(
+      stripTerminalReplaySequences(cold.history),
+    )
     expect(spawn).toHaveBeenCalledOnce()
+  })
+
+  // Round 5 QA (P4-4): the replay after a second Host stop lost the first banner, and the new
+  // shell's first prompt (which starts with a carriage return) overwrote the old last prompt row.
+  it('keeps each earlier banner and last prompt row in a replay of a replay', async () => {
+    service.history.append(TERMINAL_KEY, 'old % ')
+    await service.history.flush()
+    await open(workDirA)
+    await settle()
+    feed(0, '\r\x1b[Jnew % echo hi\r\nhi\r\nnew % ')
+    await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
+    await service.history.flush()
+
+    // What the next Host replays once this one stopped.
+    const saved = await service.history.read(TERMINAL_KEY)
+    // xterm parses on a real timer.
+    vi.useRealTimers()
+
+    expect(await renderedRows(coldTerminalReplay(saved))).toEqual([
+      'old %',
+      BANNER,
+      'new % echo hi',
+      'hi',
+      'new %',
+      BANNER,
+    ])
+  })
+
+  it('marks a restarted shell in the saved history too', async () => {
+    await open(workDirA)
+    await settle()
+    feed(0, 'hello')
+    await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
+    ptys[0]?.emitExit(7)
+    await settle()
+
+    await open(workDirA)
+    await service.history.flush()
+
+    // Reading saved history drops the state resets; the banner and the line break stay.
+    await expect(service.history.read(TERMINAL_KEY)).resolves.toBe(
+      `hello\r\n\x1b[0m${PREVIOUS_TERMINAL_SESSION_SEPARATOR}`,
+    )
+  })
+
+  // The shell's last output ends with a line break and then only sequences a replay drops.
+  it('adds no blank row above the banner of a restarted shell whose output ended in marks', async () => {
+    await open(workDirA)
+    await settle()
+    feed(0, 'old % exit\r\n\x1b[?2004l\x1b]133;D;0\x07')
+    await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
+    ptys[0]?.emitExit(0)
+    await settle()
+    await open(workDirA)
+    feed(1, 'new % ')
+    await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
+    await service.history.flush()
+
+    const saved = await service.history.read(TERMINAL_KEY)
+    // xterm parses on a real timer.
+    vi.useRealTimers()
+
+    expect(await renderedRows(coldTerminalReplay(saved))).toEqual([
+      'old % exit',
+      BANNER,
+      'new %',
+      BANNER,
+    ])
   })
 
   it('drops a live program palette probe from a hot reattach snapshot (#385)', async () => {

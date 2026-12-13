@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResource } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'

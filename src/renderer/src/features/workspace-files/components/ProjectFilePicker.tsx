@@ -2,7 +2,6 @@ import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import { useQuery } from '@tanstack/react-query'
 import { File, Search } from 'lucide-react'
 import { type KeyboardEvent, useDeferredValue, useEffect, useRef, useState } from 'react'
-import { useActiveWorkingPath } from '@/features/git/hooks'
 import { workspaceFilesQueryOptions } from '@/queries/workspace-files'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -10,9 +9,32 @@ import { CommandDialog } from '@/shared/ui/CommandDialog'
 import { TextInput } from '@/shared/ui/TextInput'
 import { useUIStore } from '@/shell/ui-store'
 import { useOpenWorkspaceFile } from '../hooks'
+import { NEW_CHAT_FILES_NOTICE, useWorkspaceSearchFolder } from '../hooks/useWorkspaceSearchFolder'
 
+/** The picker's words for a project, or for a Chat's own folder (ADR 0076). */
+function filePickerCopy(chat: boolean, projectPath: string | null) {
+  if (chat) {
+    return {
+      description: "This chat's folder",
+      placeholder: "Search this chat's files…",
+      label: "Search this chat's files",
+      noFolder: NEW_CHAT_FILES_NOTICE,
+      indexing: "Indexing this chat's files…",
+    }
+  }
+  return {
+    description: projectPath ? projectName(projectPath) : 'No active project',
+    placeholder: 'Search project files…',
+    label: 'Search project files',
+    noFolder: 'Open a project to search its files.',
+    indexing: 'Indexing project files…',
+  }
+}
+
+/** Go to file: the open project's files, or a Chat's own (ADR 0076). */
 export function ProjectFilePicker() {
-  const projectPath = useActiveWorkingPath()
+  const { path: projectPath, chat } = useWorkspaceSearchFolder()
+  const copy = filePickerCopy(chat, projectPath)
   const close = useUIStore((state) => state.closeCommandSurface)
   const openWorkspaceFile = useOpenWorkspaceFile()
   const [query, setQuery] = useState('')
@@ -63,7 +85,7 @@ export function ProjectFilePicker() {
   return (
     <CommandDialog
       title="Go to file"
-      description={projectPath ? projectName(projectPath) : 'No active project'}
+      description={copy.description}
       onClose={close}
       footer={
         <>
@@ -84,16 +106,16 @@ export function ProjectFilePicker() {
             setSelectedIndex(0)
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search project files…"
-          aria-label="Search project files"
+          placeholder={copy.placeholder}
+          aria-label={copy.label}
           className="h-12 px-0 text-sm"
         />
       </div>
       <div className="max-h-(--workspace-results-height) overflow-y-auto p-1.5 [--workspace-results-height:52vh]">
         {!projectPath ? (
-          <EmptyState text="Open a project to search its files." />
+          <EmptyState text={copy.noFolder} />
         ) : filesQuery.isLoading ? (
-          <EmptyState text="Indexing project files…" />
+          <EmptyState text={copy.indexing} />
         ) : filesQuery.error ? (
           <EmptyState text={filesQuery.error.message} error />
         ) : files.length === 0 ? (

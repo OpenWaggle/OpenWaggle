@@ -191,9 +191,9 @@ describe('useTranscriptSection after a Run replaced the transcript', () => {
     const oldAnswer = sessionNode('old-answer', 'old-user', 'assistant', 'First answer', 1)
     const newUser = sessionNode('new-user', null, 'user', 'Second', 2)
     const newAnswer = sessionNode('new-answer', 'new-user', 'assistant', 'Second answer', 3)
-    useSessionStore.setState({
-      activeWorkspace: workspaceWithPath([oldUser, oldAnswer], oldAnswer.id),
-    })
+    // The chat route showed the Session's workspace before the Run.
+    getSessionWorkspace.mockResolvedValueOnce(workspaceWithPath([oldUser, oldAnswer], oldAnswer.id))
+    await useSessionStore.getState().showSessionWorkspace(SESSION_ID)
     getSessionWorkspace.mockResolvedValue(
       workspaceWithPath([oldUser, oldAnswer, newUser, newAnswer], newAnswer.id, 10),
     )

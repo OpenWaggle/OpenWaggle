@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SESSION_LIFECYCLE_OPERATIONS } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
 import {

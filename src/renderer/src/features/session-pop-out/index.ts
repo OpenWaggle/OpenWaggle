@@ -1,0 +1,7 @@
+export { PopOutSessionButton } from './components/PopOutSessionButton'
+export { usePopOutSession } from './hooks/usePopOutSession'
+export { useMainWindowSessionPopOut } from './hooks/useSessionPopOutGuards'
+export { guardMainWindowNavigation } from './lib/main-window-guards'
+export { cancelPopOutNavigation, type PopOutPosition } from './lib/pop-out-redirect'
+export { receiveReturnedSessionDrafts } from './lib/session-drafts'
+export { useIsSessionPoppedOut } from './state/session-pop-out-store'

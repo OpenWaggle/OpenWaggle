@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck, unknownField } from '@shared/schema'
 import { access, readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import path from 'node:path'
@@ -24,11 +24,14 @@ import { listSafariProfiles } from './safari-profile-discovery'
 
 /** The profile list Chromium keeps in `Local State`: one entry per profile directory. */
 const localStateProfilesSchema = Schema.Struct({
-  profile: Schema.Struct({ info_cache: Schema.Unknown }),
+  profile: Schema.Struct({ info_cache: unknownField }),
 })
 const profileInfoSchema = Schema.Struct({ name: Schema.String })
 const cookieCountRowSchema = Schema.Struct({
-  count: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  count: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.nonNegative()),
+  ),
 })
 
 function isRecord(value: unknown): value is Record<string, unknown> {

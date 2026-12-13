@@ -9,7 +9,7 @@ import type {
   McpSignInResultView,
 } from '@shared/types/mcp-configuration-operations'
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   mcpConfigurationQueryOptions,
   mcpQueryKeys,
@@ -33,10 +33,27 @@ function useCheckingServers(projectPath: string | null) {
   return new Set(names.filter((name): name is string => typeof name === 'string'))
 }
 
+/**
+ * Reads every server's state again when the window regains focus: a sign-in made in a terminal
+ * (`pi mcp login`) or another window shows as soon as the user switches back. Reading states
+ * starts no server.
+ */
+function useStatusesFreshOnFocus(projectPath: string | null) {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: mcpQueryKeys.statuses(projectPath) })
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [queryClient, projectPath])
+}
+
 /** The merged configuration and what is known about each server's state. */
 export function useMcpConfiguration(projectPath: string | null) {
   const configuration = useQuery(mcpConfigurationQueryOptions(projectPath))
   const statuses = useQuery(mcpServerStatusesQueryOptions(projectPath))
+  useStatusesFreshOnFocus(projectPath)
   const checking = useCheckingServers(projectPath)
   const known = new Map((statuses.data ?? []).map((status) => [status.name, status]))
   const rows = sortMcpServersByAttention(

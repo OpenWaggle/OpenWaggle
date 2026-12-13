@@ -155,7 +155,7 @@ export function reservePreparedExplicitWaggleWriter(input: {
         terminalStatus: 'interrupted',
         lease: input.lease,
         ...(successorToken ? { successorToken } : {}),
-      }).pipe(Effect.zipRight(Effect.fail(pendingWaggleCancellationError())))
+      }).pipe(Effect.andThen(Effect.fail(pendingWaggleCancellationError())))
     }
     const writer = yield* Effect.try(() =>
       reserveWaggleSessionWriter(
@@ -237,8 +237,8 @@ export function executePreparedExplicitWaggle(
           lease: input.lease,
         }),
       }).pipe(
-        Effect.catchAllCause((cause) =>
-          Effect.sync(reservation.release).pipe(Effect.zipRight(Effect.failCause(cause))),
+        Effect.catchCause((cause) =>
+          Effect.sync(reservation.release).pipe(Effect.andThen(Effect.failCause(cause))),
         ),
       )
       leaseTransferred = true

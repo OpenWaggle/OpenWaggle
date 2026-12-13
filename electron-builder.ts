@@ -19,6 +19,7 @@ import { resolveMacSigning } from './scripts/mac-signing'
 import { packagedRuntimePackages } from './scripts/packaged-runtime-packages'
 import { SUPPORTED_PLATFORM_FLOOR } from './scripts/supported-platform-floor'
 import { mainExternalPackages } from './scripts/vite/main-externals'
+import { UNPACKED_MAIN_ENTRY_FILES } from './scripts/vite/main-worker-entries'
 
 /**
  * electron-builder configuration as a function (see docs/adr/0032). The Build
@@ -86,6 +87,8 @@ const config = {
     // Pi's workers beside the main bundle and the wasm they run (codemode QuickJS, image Photon).
     'out/main/codemode-worker.js',
     'out/main/image-resize-worker.js',
+    // Main entries the user's own Node runs (the MCP package-runner probe), which cannot read app.asar.
+    ...UNPACKED_MAIN_ENTRY_FILES,
     '**/node_modules/quickjs-wasi/**',
     '**/node_modules/@silvia-odwyer/photon-node/**',
   ],
@@ -160,8 +163,9 @@ const config = {
     // APPLE_* credentials; dev builds stay unsigned. RC and Stable fail closed without both.
     ...resolveMacSigning(identity.channel),
     icon: icons.mac,
-    // LSMinimumSystemVersion: the oldest macOS that can launch the app, below the supported 13.4
-    // floor so an auto-updated macOS 12 install still opens (scripts/supported-platform-floor.ts).
+    // LSMinimumSystemVersion: the oldest macOS that can launch the app (Electron's floor), below the
+    // supported 13.4 so an auto-updated install between the two still opens. The update metadata
+    // carries the same floor (scripts/supported-platform-floor.ts, prepare-update-channel-metadata.ts).
     minimumSystemVersion: SUPPORTED_PLATFORM_FLOOR.macos.launchVersion,
     // Keep artifact filenames keyed to the lowercase package name (not the
     // channel-specific productName) so install.sh and release verification match.
@@ -169,6 +173,12 @@ const config = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.plist',
     target: ['dmg', 'zip'],
+    // The Session Host and `openwaggle` commands run this bundle's executable too. As an agent
+    // app (no Dock tile) they start outside the Dock; otherwise macOS adds a second OpenWaggle
+    // tile while the Host starts. The desktop app joins the Dock itself (joinDockAsDesktopApp).
+    extendInfo: {
+      LSUIElement: true,
+    },
   },
   // Sign the DMG itself; the dmg-builder patch then notarizes and staples it (an unsigned build
   // skips both). Before 1.0.0-rc.1 only the app inside the DMG was signed and notarized.

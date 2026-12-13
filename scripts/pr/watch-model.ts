@@ -80,6 +80,8 @@ export interface PullRequestState {
   readonly state: string
   readonly statusContexts: readonly StatusContext[]
   readonly threads: readonly ReviewThread[]
+  /** Check runs GitHub listed without their fields: each exists, in a state this poll cannot tell. */
+  readonly unreadCheckRuns: number
   readonly url: string
   readonly viewer: string
 }

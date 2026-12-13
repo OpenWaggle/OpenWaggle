@@ -76,7 +76,7 @@ export class DesktopNotificationObserver {
 
   handle(envelope: SessionHostEventEnvelope) {
     return this.decide(envelope).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.logWarning('A Desktop notification decision failed', cause),
       ),
     ) satisfies Effect.Effect<void>
@@ -100,7 +100,7 @@ export class DesktopNotificationObserver {
     candidate: DesktopNotificationCandidate,
     show: (session: DesktopNotificationSessionFacts) => Effect.Effect<void, unknown>,
   ) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const session = yield* this.dependencies.facts.session(sessionId)
       if (!session || session.archived || session.parentSessionId !== null) return
       const run = yield* this.dependencies.facts.run(sessionId, runId)
@@ -158,7 +158,7 @@ export class DesktopNotificationObserver {
     }
     const request = hivePendingRequestOf(interaction)
     if (request === null) return Effect.void
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const session = yield* this.dependencies.facts.session(sessionId)
       if (!session || session.archived) return
       // Needs you notifies for every Session, Workers included, whoever started the Run.
@@ -212,7 +212,7 @@ export class DesktopNotificationObserver {
         ? Effect.void
         : this.readyToRead.ended(sessionId, runId, candidate)
     return ended.pipe(
-      Effect.zipRight(
+      Effect.andThen(
         Effect.suspend(() => this.afterSettlement(payload, candidate, continuing, occurredAt)),
       ),
     )
@@ -260,14 +260,14 @@ export class DesktopNotificationObserver {
           preview,
           occurredAt,
         }),
-    ).pipe(Effect.zipRight(this.readyToRead.settle(sessionId, occurredAt, runId)))
+    ).pipe(Effect.andThen(this.readyToRead.settle(sessionId, occurredAt, runId)))
     return effect
   }
 
   /** A root Session's Run completed: Ready to read now, or once its Hive settles (ADR 0065). */
   private onCompleted(completed: CompletedRootRun) {
     const { sessionId, runId, occurredAt } = completed
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const { facts } = this.dependencies
       const session = yield* facts.session(sessionId)
       // A Worker's Run reaches its parent; it may still be the last Run its Hive waited for,

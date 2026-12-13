@@ -46,6 +46,7 @@ export interface SessionExportArtifactWriterShape {
   ) => Effect.Effect<boolean, SessionExportArtifactError>
 }
 
-export class SessionExportArtifactWriter extends Context.Tag(
-  '@openwaggle/SessionExportArtifactWriter',
-)<SessionExportArtifactWriter, SessionExportArtifactWriterShape>() {}
+export class SessionExportArtifactWriter extends Context.Service<
+  SessionExportArtifactWriter,
+  SessionExportArtifactWriterShape
+>()('@openwaggle/SessionExportArtifactWriter') {}

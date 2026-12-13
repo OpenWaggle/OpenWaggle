@@ -11,7 +11,7 @@ describe('resolveWorktreeSendPlan', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: true,
-        envMode: 'local',
+        workspaceKind: 'local',
         hasWorktree: false,
         baseRef: null,
       }),
@@ -22,7 +22,7 @@ describe('resolveWorktreeSendPlan', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: true,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: true,
         baseRef: null,
       }),
@@ -33,7 +33,7 @@ describe('resolveWorktreeSendPlan', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: false,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: false,
         baseRef: null,
       }),
@@ -44,7 +44,7 @@ describe('resolveWorktreeSendPlan', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: true,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: false,
         baseRef: 'main',
       }),
@@ -55,7 +55,7 @@ describe('resolveWorktreeSendPlan', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: true,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: false,
         baseRef: '  develop  ',
       }),
@@ -66,7 +66,7 @@ describe('resolveWorktreeSendPlan', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: true,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: false,
         baseRef: '   ',
       }),
@@ -94,7 +94,7 @@ describe('resolveDefaultWorktreeBaseRef', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: false,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: true,
         baseRef: 'main',
         worktreeExists: false,
@@ -106,7 +106,7 @@ describe('resolveDefaultWorktreeBaseRef', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: false,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: true,
         baseRef: 'main',
       }),
@@ -117,7 +117,7 @@ describe('resolveDefaultWorktreeBaseRef', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: false,
-        envMode: 'worktree',
+        workspaceKind: 'worktree',
         hasWorktree: true,
         baseRef: 'main',
         worktreeExists: true,
@@ -130,7 +130,7 @@ describe('resolveDefaultWorktreeBaseRef', () => {
     expect(
       resolveWorktreeSendPlan({
         isFirstMessage: false,
-        envMode: 'local',
+        workspaceKind: 'local',
         hasWorktree: true,
         baseRef: 'main',
         worktreeExists: false,

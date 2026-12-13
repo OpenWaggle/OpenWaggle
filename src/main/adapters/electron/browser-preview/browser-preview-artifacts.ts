@@ -9,16 +9,16 @@ import type {
 } from '@shared/types/browser-preview-controls'
 import { BROWSER_PREVIEW_CAPTURE_LIMITS } from '@shared/types/browser-preview-controls'
 import type { NativeImage, Rectangle, WebContents } from 'electron'
-import { app, clipboard, nativeImage } from 'electron'
+import { app, nativeImage } from 'electron'
 import {
   type BrowserPreviewAnnotationAttachmentInput,
   prepareBrowserPreviewAnnotationAttachment,
 } from './browser-preview-annotation-attachment'
 import { BrowserPreviewArtifactStorage } from './browser-preview-artifact-storage'
+import { electronClipboard } from '../electron-clipboard'
 import { captureBrowserPreviewPage } from './browser-preview-capture'
 import { assertBrowserPreviewContentsAvailable } from './browser-preview-quarantine'
 import { showItemInFolder } from '../../../desktop-ui'
-import { rememberPreparedAttachment } from '../../../utils/attachment-registry'
 
 const ARTIFACT_DIRECTORY_NAME = 'browser-preview-artifacts'
 const PNG_MIME_TYPE = 'image/png'
@@ -231,14 +231,13 @@ export class BrowserPreviewArtifactStore {
     if (!stats.isFile() || stats.size !== screenshot.sizeBytes) {
       throw new Error('Browser preview annotation screenshot changed before it was attached.')
     }
-    const attachment = await this.prepareAnnotation({
+    // The Session Host prepared and holds it; the window records nothing (ADR 0079).
+    return this.prepareAnnotation({
       origin: 'browser-preview',
       path: resolvedPath,
       browserAnnotationText: browserPreviewAnnotationText(payload),
       browserPreview: annotationAttachmentMetadata(payload),
     })
-    await rememberPreparedAttachment(attachment, attachment.path)
-    return attachment
   }
 
   async revealArtifact(artifactPath: string) {
@@ -249,7 +248,9 @@ export class BrowserPreviewArtifactStore {
     const resolvedPath = await this.storage.resolveOwnedArtifact(artifactPath)
     const image = nativeImage.createFromPath(resolvedPath)
     if (image.isEmpty()) throw new Error('Browser preview screenshot could not be decoded.')
-    clipboard.writeImage(image)
+    if ((await electronClipboard.writeImage(image.toPNG())) === 'undecodable') {
+      throw new Error('Browser preview screenshot could not be decoded.')
+    }
   }
 }
 

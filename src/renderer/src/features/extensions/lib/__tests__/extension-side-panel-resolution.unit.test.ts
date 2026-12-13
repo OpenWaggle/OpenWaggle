@@ -138,6 +138,27 @@ describe('resolveExtensionSidePanelContribution', () => {
     })
   })
 
+  // #547: a Session switch opens a remembered panel by its ids, as the rail would open it.
+  it('opens the usable package of a panel targeted by its ids alone', () => {
+    const blockedEntry = sidePanelEntry({
+      packagePath: '/tmp/user-data/extensions/sample-extension',
+      contentHash: 'global-hash',
+      eligibility: { ...sidePanelEntry().eligibility, trusted: false },
+    })
+    const projectEntry = sidePanelEntry({ contentHash: 'project-hash' })
+
+    const resolution = resolveExtensionSidePanelContribution({
+      registry: registry([blockedEntry, projectEntry]),
+      target: { extensionId: 'sample-extension', sidePanelId: 'sample.side-panel' },
+      requestedProjectPaths: [PROJECT_PATH],
+    })
+
+    expect(resolution).toMatchObject({
+      status: 'available',
+      contribution: { entry: projectEntry },
+    })
+  })
+
   it('blocks side panel entries that are not eligible for the active project', () => {
     const resolution = resolveExtensionSidePanelContribution({
       registry: registry([

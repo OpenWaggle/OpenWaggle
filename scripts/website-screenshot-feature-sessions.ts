@@ -164,7 +164,7 @@ async function seedMissingWorktreeSession(
     projectPath: project.projectPath,
     updatedAt: minutesAgo(now, WORKTREE_ANSWER_MINUTES_AGO),
     executionModel: ANTHROPIC_OPUS,
-    environmentMode: 'worktree',
+    workspaceKind: 'worktree',
     worktreePath,
     messages: [
       {

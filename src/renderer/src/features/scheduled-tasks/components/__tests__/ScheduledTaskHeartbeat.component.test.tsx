@@ -79,6 +79,9 @@ describe('A gated Heartbeat in the Scheduled panel', () => {
     expect(screen.getByText('Idle runs').nextElementSibling?.textContent).toBe(
       '1 in a row · pauses itself after 3',
     )
+    expect(screen.getByText('Runs').nextElementSibling?.textContent).toBe(
+      'Into its Session when it is idle',
+    )
   })
 
   it('approves a held Wake check, naming the exact command', async () => {

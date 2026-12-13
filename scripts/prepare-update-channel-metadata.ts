@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { BuildChannel } from '../src/shared/types/build-identity'
 import { updaterFeedChannel, type UpdateChannel } from '../src/shared/types/update-channel'
+import { SUPPORTED_PLATFORM_FLOOR } from './supported-platform-floor'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 type ReleasePlatform = 'mac' | 'linux' | 'windows'
 type ReleaseFeedChannel = UpdateChannel | 'rc'
@@ -31,6 +32,23 @@ function metadataFilename(channel: ReleaseFeedChannel, platform: ReleasePlatform
   return `${feedName}${suffix}.yml`
 }
 
+const MINIMUM_SYSTEM_VERSION_KEY = /^minimumSystemVersion:/mu
+
+/**
+ * electron-builder writes no `minimumSystemVersion` into the macOS feed. electron-updater skips an
+ * update whose `minimumSystemVersion` is above `os.release()`, so a Mac older than the launch floor
+ * keeps the version it has instead of installing one that will not open.
+ */
+async function addMacosLaunchFloor(file: string) {
+  const metadata = await fs.readFile(file, 'utf8')
+  if (MINIMUM_SYSTEM_VERSION_KEY.test(metadata)) {
+    throw new Error(`${path.basename(file)} already sets minimumSystemVersion.`)
+  }
+  const separator = metadata.endsWith('\n') ? '' : '\n'
+  const kernelVersion = JSON.stringify(SUPPORTED_PLATFORM_FLOOR.macos.launchKernelVersion)
+  await fs.writeFile(file, `${metadata}${separator}minimumSystemVersion: ${kernelVersion}\n`)
+}
+
 export async function prepareUpdateChannelMetadata(input: {
   readonly directory: string
   readonly buildChannel: BuildChannel
@@ -40,6 +58,7 @@ export async function prepareUpdateChannelMetadata(input: {
   const sourceName = metadataFilename(releaseChannel, input.platform)
   const source = path.join(input.directory, sourceName)
   await fs.access(source)
+  if (input.platform === 'mac') await addMacosLaunchFloor(source)
   const written = [sourceName]
   for (const channel of eligibleChannels(releaseChannel)) {
     const targetName = metadataFilename(channel, input.platform)
@@ -70,7 +89,7 @@ async function main() {
   })
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

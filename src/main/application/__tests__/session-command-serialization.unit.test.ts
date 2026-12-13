@@ -117,7 +117,7 @@ describe('Session command serialization', () => {
       withSessionCommandSerialization(
         sessionId,
         Effect.gen(function* () {
-          const child = yield* Effect.fork(
+          const child = yield* Effect.forkChild(
             releaseSessionCommandSerializationWhile({
               sessionId,
               effect: Effect.promise(async () => {
@@ -128,11 +128,11 @@ describe('Session command serialization', () => {
           )
           yield* Effect.promise(() => childSteppedAside.promise)
           // The parent still holds the Session: another command must keep waiting.
-          const otherFiber = yield* Effect.fork(
+          const otherFiber = yield* Effect.forkChild(
             withSessionCommandSerialization(sessionId, Effect.succeed(true)),
           )
           yield* Effect.sleep('20 millis')
-          const otherRan = yield* Fiber.poll(otherFiber)
+          const otherRan = otherFiber.pollUnsafe()
           finishChild.resolve()
           yield* Fiber.join(child)
           return otherRan
@@ -140,7 +140,7 @@ describe('Session command serialization', () => {
       ),
     )
     const otherRan = await holder
-    expect(otherRan._tag).toBe('None')
+    expect(otherRan).toBeUndefined()
   })
 
   it('releases the serialization when the stepped-aside effect fails', async () => {
@@ -170,7 +170,7 @@ describe('Session command serialization', () => {
         sessionId,
         releaseSessionCommandSerializationWhile({
           sessionId,
-          effect: Effect.sync(() => steppedAside.resolve()).pipe(Effect.zipRight(Effect.never)),
+          effect: Effect.sync(() => steppedAside.resolve()).pipe(Effect.andThen(Effect.never)),
         }),
       ),
     )
@@ -232,7 +232,7 @@ describe('Session command serialization', () => {
     )
     const outerAdmitted = Effect.runFork(withSessionCommandSerialization(outer, Effect.void))
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect((await Effect.runPromise(Fiber.poll(outerAdmitted)))._tag).toBe('None')
+    expect(outerAdmitted.pollUnsafe()).toBeUndefined()
     resume.resolve()
     await holder
     await Effect.runPromise(Fiber.join(outerAdmitted))

@@ -58,6 +58,7 @@ describe('provider catalog scope', () => {
       providerModels: [],
       catalogScope: 'available',
       catalogHydrated: false,
+      loadedCatalog: null,
       isLoading: false,
       loadError: null,
     })

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import {
   SCHEDULED_TASKS_CONTRACT_VERSION,

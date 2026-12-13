@@ -6,6 +6,7 @@ export interface SessionReportDeliveryServiceShape {
   }) => Effect.Effect<boolean>
 }
 
-export class SessionReportDeliveryService extends Context.Tag(
-  '@openwaggle/SessionReportDeliveryService',
-)<SessionReportDeliveryService, SessionReportDeliveryServiceShape>() {}
+export class SessionReportDeliveryService extends Context.Service<
+  SessionReportDeliveryService,
+  SessionReportDeliveryServiceShape
+>()('@openwaggle/SessionReportDeliveryService') {}

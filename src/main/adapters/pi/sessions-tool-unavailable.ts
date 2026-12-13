@@ -20,11 +20,15 @@ export function scheduledTasksUnavailableNote(grant: SessionsToolActionGrant) {
   const read = !lacks(grant, 'schedules:read')
   const manage = !lacks(grant, 'schedules:manage')
   if (read && manage) return undefined
+  // A Heartbeat Run reports its own outcome with neither (`SessionsToolActionGrant.heartbeatRun`).
+  const outcome = grant.heartbeatRun === true
   if (!read && !manage) {
-    return `Scheduled tasks are not available to this Session: it has no schedules:read or schedules:manage, so the hive tool offers it no schedule_* action. ${SCHEDULES_WITHHELD}`
+    return outcome
+      ? `Scheduled tasks are not available to this Session: it has no schedules:read or schedules:manage, so the hive tool offers it no schedule_* action but schedule_outcome for this Heartbeat Run. ${SCHEDULES_WITHHELD}`
+      : `Scheduled tasks are not available to this Session: it has no schedules:read or schedules:manage, so the hive tool offers it no schedule_* action. ${SCHEDULES_WITHHELD}`
   }
   if (read) {
-    return `This Session has schedules:read but no schedules:manage: it can list and read Scheduled tasks, but cannot add, change, run or delete them, or report a Heartbeat outcome. ${SCHEDULES_WITHHELD}`
+    return `This Session has schedules:read but no schedules:manage: it can list and read Scheduled tasks, but cannot add, change, run or delete them${outcome ? '' : ', or report a Heartbeat outcome'}. ${SCHEDULES_WITHHELD}`
   }
   return `This Session has schedules:manage but no schedules:read: it cannot list or read Scheduled tasks or their runs. ${SCHEDULES_WITHHELD}`
 }

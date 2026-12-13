@@ -44,30 +44,41 @@ function controlRequest(
   } satisfies LocalSessionCommandPayload
 }
 
-function messageInput(input: { readonly text: string; readonly thinking?: string }) {
+function messageInput(input: {
+  readonly text: string
+  readonly model?: string
+  readonly thinking?: string
+}) {
   const thinkingLevel = sessionsToolThinkingLevel(input.thinking)
   return {
     text: input.text,
     attachmentIds: [],
+    ...(input.model === undefined ? {} : { modelId: input.model }),
     ...(thinkingLevel ? { thinkingLevel } : {}),
   }
 }
 
 /**
  * follow_up, steer, and replace act on an active Run or queue for one, so they never set the
- * Session thinking level or a Run authorization override. The flat provider schema still lists
- * those properties for other actions, so refuse them here with the Host's codes instead of
- * dropping them silently.
+ * Session model or thinking level or a Run authorization override. The tool accepts properties
+ * an action does not declare, so refuse them here with the Host's codes instead of dropping them
+ * silently.
  */
 /** The run settings an idle-only action refuses, read from the action's arguments. */
 // explicit undefined: Pi hands over the tool call's in-process arguments, which may hold undefined
 const runSettingsSchema = Schema.Struct({
+  model: Schema.optional(Schema.Unknown),
   thinking: Schema.optional(Schema.Unknown),
   authorization: Schema.optional(Schema.Unknown),
 })
 
 function refuseRunSettings(input: object, action: string) {
-  const { thinking, authorization } = decodeUnknownOrThrow(runSettingsSchema, input)
+  const { model, thinking, authorization } = decodeUnknownOrThrow(runSettingsSchema, input)
+  if (model !== undefined) {
+    throw new Error(
+      `model_requires_idle_session: ${action} does not accept model. The Session model can change only when no Run is active; pass model to message or start on an idle Session.`,
+    )
+  }
   if (thinking !== undefined) {
     throw new Error(
       `thinking_level_requires_idle_session: ${action} does not accept thinking. The Session thinking level can change only when no Run is active; pass thinking to message or start on an idle Session.`,

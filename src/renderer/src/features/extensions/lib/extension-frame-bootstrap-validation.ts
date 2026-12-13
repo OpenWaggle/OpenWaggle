@@ -1,11 +1,17 @@
 import { EXTENSION_FRAME_MESSAGE_CHANNEL } from '@shared/constants/extension-frame'
 import type { OpenWaggleExtensionSyntaxHighlightResult } from '@shared/extension-sdk'
-import { getParseIssuePaths, safeDecodeUnknown, Schema } from '@shared/schema'
+import {
+  getParseIssuePaths,
+  safeDecodeUnknown,
+  Schema,
+  unknownField,
+  SchemaParse,
+} from '@shared/schema'
 import { extensionInvokeDeclaredResultSchema } from '@shared/schemas/extension-broker'
 import { extensionFrameConfigSchema } from '@shared/schemas/extension-frame'
 import type { ExtensionInvokeResult } from '@shared/types/extension-broker'
 import type { ExtensionFrameConfig } from '@shared/types/extension-frame'
-import * as Either from 'effect/Either'
+import * as Result from 'effect/Result'
 import type { OpenWaggleFederatedModule } from './extension-federated-module'
 
 type ExtensionFrameResultType = 'invoke-result' | 'syntax-highlight-result'
@@ -42,11 +48,11 @@ export function isFederatedModule(value: unknown): value is OpenWaggleFederatedM
   )
 }
 
-const optionalString = Schema.optionalWith(Schema.String, { exact: true })
+const optionalString = Schema.optionalKey(Schema.String)
 
-const syntaxHighlightResultSchema: Schema.Schema<OpenWaggleExtensionSyntaxHighlightResult> =
+const syntaxHighlightResultSchema: Schema.Codec<OpenWaggleExtensionSyntaxHighlightResult> =
   Schema.Struct({
-    status: Schema.Literal('highlighted', 'plain-text'),
+    status: Schema.Literals(['highlighted', 'plain-text']),
     language: Schema.String,
     foreground: optionalString,
     background: optionalString,
@@ -57,7 +63,7 @@ const syntaxHighlightResultSchema: Schema.Schema<OpenWaggleExtensionSyntaxHighli
           content: Schema.String,
           color: optionalString,
           backgroundColor: optionalString,
-          fontStyle: Schema.optionalWith(Schema.Number, { exact: true }),
+          fontStyle: Schema.optionalKey(Schema.Number),
         }),
       ),
     ),
@@ -68,26 +74,26 @@ const parentEnvelope = {
   frameId: Schema.String,
 }
 
-const parentControlMessageSchema = Schema.Union(
+const parentControlMessageSchema = Schema.Union([
   Schema.Struct({ ...parentEnvelope, type: Schema.Literal('dispose') }),
   Schema.Struct({
     ...parentEnvelope,
     type: Schema.Literal('configure'),
     config: extensionFrameConfigSchema,
   }),
-)
+])
 
 // A result's envelope decodes before the result, so a result that fails its own decode still
 // names the call it settles; dropped whole, it would leave the extension's await hanging.
 const parentResultMessageSchema = Schema.Struct({
   ...parentEnvelope,
-  type: Schema.Literal('invoke-result', 'syntax-highlight-result'),
+  type: Schema.Literals(['invoke-result', 'syntax-highlight-result']),
   requestId: Schema.String,
-  result: Schema.Unknown,
+  result: unknownField,
 })
 
-const decodeInvokeResult = Schema.decodeUnknownEither(extensionInvokeDeclaredResultSchema)
-const decodeSyntaxHighlightResult = Schema.decodeUnknownEither(syntaxHighlightResultSchema)
+const decodeInvokeResult = SchemaParse.decodeUnknownResult(extensionInvokeDeclaredResultSchema)
+const decodeSyntaxHighlightResult = SchemaParse.decodeUnknownResult(syntaxHighlightResultSchema)
 
 function invalidResult(input: {
   readonly resultType: ExtensionFrameResultType
@@ -107,15 +113,15 @@ function decodedResultMessage(message: Schema.Schema.Type<typeof parentResultMes
   const { requestId } = message
   if (message.type === 'invoke-result') {
     const decoded = decodeInvokeResult(message.result)
-    const result: ExtensionFrameParentMessage = Either.isRight(decoded)
-      ? { type: 'invoke-result', requestId, result: decoded.right }
-      : invalidResult({ resultType: message.type, requestId, error: decoded.left })
+    const result: ExtensionFrameParentMessage = Result.isSuccess(decoded)
+      ? { type: 'invoke-result', requestId, result: decoded.success }
+      : invalidResult({ resultType: message.type, requestId, error: decoded.failure })
     return result
   }
   const decoded = decodeSyntaxHighlightResult(message.result)
-  const result: ExtensionFrameParentMessage = Either.isRight(decoded)
-    ? { type: 'syntax-highlight-result', requestId, result: decoded.right }
-    : invalidResult({ resultType: message.type, requestId, error: decoded.left })
+  const result: ExtensionFrameParentMessage = Result.isSuccess(decoded)
+    ? { type: 'syntax-highlight-result', requestId, result: decoded.success }
+    : invalidResult({ resultType: message.type, requestId, error: decoded.failure })
   return result
 }
 

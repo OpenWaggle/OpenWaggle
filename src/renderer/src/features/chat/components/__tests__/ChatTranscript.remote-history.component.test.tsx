@@ -1,6 +1,7 @@
 import { SessionBranchId, SessionId } from '@shared/types/brand'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { windowedWorkspace } from '../../lib/__tests__/prompt-rail.fixtures'
 import type { ChatRow } from '../../lib/types-chat-row'
 import type { ChatTranscriptSectionState } from '../../model'
 import { ChatTranscript } from '../ChatTranscript'
@@ -69,6 +70,17 @@ function section(rows: ChatRow[], overrides: Partial<ChatTranscriptSectionState>
   return state
 }
 
+/** Older history on the Host, with a workspace that names no prompt above the window. */
+function history() {
+  return {
+    workspace: windowedWorkspace([['old-node', 'assistant_message']], 0),
+    earlierNodeIds: () => [],
+    hasEarlier: true,
+    loadEarlier: vi.fn(),
+    loadThrough: vi.fn(),
+  }
+}
+
 const rows = Array.from({ length: 5 }, (_, index) => row(`msg-${String(index)}`))
 
 describe('ChatTranscript remote history (B5)', () => {
@@ -80,14 +92,14 @@ describe('ChatTranscript remote history (B5)', () => {
       'openwaggle:transcript-reading-positions:v2',
       JSON.stringify([['session-remote:session-remote:main', { key: 'message:old-node', top: 0 }]]),
     )
-    const remoteHistory = { hasEarlier: true, loadEarlier: vi.fn(), loadThrough: vi.fn() }
+    const remoteHistory = history()
     render(<ChatTranscript section={section(rows, { remoteHistory })} />)
 
     expect(remoteHistory.loadThrough).toHaveBeenCalledWith('old-node')
   })
 
   it('offers the Host’s older page once every loaded row is mounted', () => {
-    const remoteHistory = { hasEarlier: true, loadEarlier: vi.fn(), loadThrough: vi.fn() }
+    const remoteHistory = history()
     render(<ChatTranscript section={section(rows, { sessionCreatedAt: 0, remoteHistory })} />)
 
     expect(screen.queryByText(/^Start of session/)).not.toBeInTheDocument()

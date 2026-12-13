@@ -2,6 +2,8 @@
 
 Status: accepted for the toolchain, the standards and the desktop shell ports. The Electrobun shell move is deferred to a follow-up (see "Deferred to a follow-up").
 
+Amended 2026-12-07: the Session Host uses these ports through adapters that do not import Electron, so it can run as a standalone program ([ADR 0079](0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md)).
+
 OpenWaggle's checks are slow, noisy and spread across overlapping tools: a green `pnpm check` takes 434s of serial CI time and prints about 23k tokens of output, and agents must learn Biome, ESLint, oxlint, Prettier, tsx and pnpm conventions with different suppression syntaxes. Agents do most of the work in this repository, so every second of feedback and every token of output is a recurring cost. We decided to move the repository to Bun and its tools before `1.0.0` and to put the Electron desktop shell behind ports. Moving the shell itself to Electrobun is deferred: after `1.0.0` it would break Covered surfaces (user data location, update path, supported platform minimums) and need a `2.0.0`, so a separate decision says whether it ships before then.
 
 ## Decision

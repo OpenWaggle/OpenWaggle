@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { parseJsonUnknown } from '@shared/schema'
 import { quotePosixShellArgument } from '@shared/utils/shell-argument'
 import { expect, it } from 'vitest'
+import { CHILD_SCRIPT } from '../../../test-support/script-fixtures'
 
 it.skipIf(process.platform === 'win32')(
   'round trips argument boundaries and shell metacharacters without executing them',
@@ -16,12 +17,7 @@ it.skipIf(process.platform === 'win32')(
       'line\nbreak',
       'glob*',
     ]
-    const command = [
-      process.execPath,
-      '-e',
-      'console.log(JSON.stringify(process.argv.slice(1)))',
-      ...args,
-    ]
+    const command = [process.execPath, CHILD_SCRIPT.printArguments, ...args]
       .map(quotePosixShellArgument)
       .join(' ')
     expect(

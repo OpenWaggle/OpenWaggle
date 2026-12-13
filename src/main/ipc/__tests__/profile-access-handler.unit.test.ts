@@ -1,19 +1,27 @@
 import * as Effect from 'effect/Effect'
-import * as Fiber from 'effect/Fiber'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
-import { mocks, resetProfileAccessMocks } from './profile-access-handler.harness'
+import {
+  mocks,
+  profileAccessOperation,
+  resetProfileAccessMocks,
+} from './profile-access-handler.harness'
 import { required } from '../../test-support/required'
 
-const { registerProfileAccessHandlers } = await import('../profile-access-handler')
+const handler = profileAccessOperation
 
-describe('profile access IPC', () => {
+describe('access-profiles:manage in the Session Host', () => {
   beforeEach(resetProfileAccessMocks)
 
-  it('routes profile management through the authoritative Session Host', async () => {
+  it('is relayed by the window, which stages no credential itself (ADR 0079)', async () => {
+    const { registerProfileAccessHandlers } = await import('../profile-access-handler')
     registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
+    expect(mocks.hostHandle).toHaveBeenCalledWith('access-profiles:manage')
+    expect(mocks.stage).not.toHaveBeenCalled()
+  })
+
+  it('runs profile management in the Host as the desktop user', async () => {
     await Effect.runPromise(handler({}, { operation: 'list' }))
 
     expect(mocks.dispatch).toHaveBeenCalledWith({
@@ -30,8 +38,6 @@ describe('profile access IPC', () => {
 
   it('preserves a staged create credential when the Host outcome is unknown', async () => {
     mocks.dispatch.mockReturnValue(Effect.fail(new Error(`Lost response: ${'A'.repeat(43)}`)))
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler(
@@ -86,8 +92,6 @@ describe('profile access IPC', () => {
         },
       }),
     )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler(
@@ -130,8 +134,6 @@ describe('profile access IPC', () => {
     ['transport failure', Effect.fail(new Error(`Lost response: ${'A'.repeat(43)}`))],
   ])('preserves rotation recovery after %s without claiming creation', async (_name, dispatch) => {
     mocks.dispatch.mockReturnValue(dispatch)
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler(
@@ -170,8 +172,6 @@ describe('profile access IPC', () => {
       },
     }
     mocks.dispatch.mockReturnValue(Effect.succeed({ contract: 'local-access-v1', response }))
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     expect(
       await Effect.runPromise(handler({}, { operation: 'rotate', profileName: 'reviewer' })),
@@ -180,25 +180,9 @@ describe('profile access IPC', () => {
     expect(mocks.commit).not.toHaveBeenCalled()
   })
 
-  it('retains the protected credential when an in-flight IPC operation is interrupted', async () => {
-    const dispatched = vi.fn()
-    mocks.dispatch.mockReturnValue(Effect.sync(dispatched).pipe(Effect.andThen(Effect.never)))
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
-    const fiber = Effect.runFork(handler({}, { operation: 'rotate', profileName: 'reviewer' }))
-
-    await vi.waitFor(() => expect(dispatched).toHaveBeenCalledOnce())
-    await Effect.runPromise(Fiber.interrupt(fiber))
-
-    expect(mocks.discard).not.toHaveBeenCalled()
-    expect(mocks.commit).not.toHaveBeenCalled()
-  })
-
   it('preserves the original error for operations with no staged credential', async () => {
     const failure = new Error('Host unavailable')
     mocks.dispatch.mockReturnValue(Effect.fail(failure))
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     expect(await Effect.runPromise(handler({}, { operation: 'list' }).pipe(Effect.flip))).toBe(
       failure,
@@ -215,8 +199,6 @@ describe('profile access IPC', () => {
         response: profileMutationResponse('rotate', 'profile-rotated'),
       }),
     )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler({}, { operation: 'rotate', profileName: 'reviewer' }).pipe(Effect.flip),
@@ -236,8 +218,6 @@ describe('profile access IPC', () => {
         response: profileMutationResponse('revoke', 'profile-revoked'),
       }),
     )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler({}, { operation: 'revoke', profileName: 'reviewer' }).pipe(Effect.flip),
@@ -262,8 +242,6 @@ describe('profile access IPC', () => {
         response: profileMutationResponse('create', 'profile-created'),
       }),
     )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler(

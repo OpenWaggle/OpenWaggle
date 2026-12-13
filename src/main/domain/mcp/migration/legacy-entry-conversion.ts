@@ -60,8 +60,8 @@ interface LegacyEntryFields {
 
 const legacyOAuthSchema = Schema.Struct({
   type: Schema.Literal('oauth'),
-  clientMetadataUrl: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  scopes: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  clientMetadataUrl: Schema.optionalKey(Schema.Unknown),
+  scopes: Schema.optionalKey(Schema.Unknown),
 })
 
 export interface LiveExposure {

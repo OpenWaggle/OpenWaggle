@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import { parseJsonUnknown } from '@shared/schema'
 import * as Effect from 'effect/Effect'

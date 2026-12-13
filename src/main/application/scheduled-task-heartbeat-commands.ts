@@ -82,9 +82,11 @@ function notScheduled() {
 }
 
 /**
- * A Heartbeat Run reports its Run outcome (#388). Only that Run's own Session may, so one Session
- * cannot pause another's Heartbeat by claiming its Run. `done` pauses the Heartbeat now; `idle`
- * and `acted` count when the Run ends, once, whichever way the outcome was decided.
+ * A Heartbeat Run reports its Run outcome (#388). Only that Run's agent may, or the local user, so
+ * one Session cannot pause another's Heartbeat by claiming its Run, and an agent cannot report on
+ * another Run of its Session. It needs no schedule capability, which a Worker never has
+ * (`requiredCapability`). `done` pauses the Heartbeat now; `idle` and `acted` count when the Run
+ * ends, once, whichever way the outcome was decided.
  */
 export function reportHeartbeatOutcome(principal: ScheduledTaskPrincipal, command: ReportCommand) {
   return Effect.gen(function* () {
@@ -96,7 +98,10 @@ export function reportHeartbeatOutcome(principal: ScheduledTaskPrincipal, comman
       return notScheduled()
     }
     const agent = parseSessionAgentCallerId(principal.caller.callerId)
-    if (!principal.localUser && agent?.sessionId !== run.sessionId) return notScheduled()
+    const ownRun =
+      agent?.sessionId === run.sessionId &&
+      durableSessionRunId(agent.runId) === durableSessionRunId(command.runId)
+    if (!principal.localUser && !ownRun) return notScheduled()
     const note = command.note?.trim()
     yield* repository.recordRunOutcome(run.id, {
       value: command.outcome,

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
 import { jsonValueSchema } from '@shared/schemas/validation'

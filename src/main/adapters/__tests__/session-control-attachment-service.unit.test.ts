@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
@@ -33,14 +33,14 @@ describe('Session Control prepared attachment storage', () => {
           sessionId: 'session-a',
           ownerCallerId: 'gui:local-user',
         })
-        const replay = yield* Effect.either(
+        const replay = yield* Effect.result(
           service.resolve({
             attachmentIds: [prepared.id],
             sessionId: 'session-b',
             ownerCallerId: 'gui:local-user',
           }),
         )
-        const wrongOwner = yield* Effect.either(
+        const wrongOwner = yield* Effect.result(
           service.resolve({
             attachmentIds: [prepared.id],
             sessionId: 'session-a',
@@ -88,8 +88,8 @@ describe('Session Control prepared attachment storage', () => {
     expect(result.prepared.contentSha256).toBe(originalHash)
     expect(result.resolved[0]?.contentSha256).toBe(originalHash)
     expect(Object.keys(result.prepared)).not.toContain('immutableSourceBase64')
-    expect(result.replay._tag).toBe('Left')
-    expect(result.wrongOwner._tag).toBe('Left')
+    expect(result.replay._tag).toBe('Failure')
+    expect(result.wrongOwner._tag).toBe('Failure')
     expect(result.countBeforeDelete).toBe(1)
     expect(result.countAfterDelete).toBe(0)
   })
@@ -116,7 +116,7 @@ describe('Session Control prepared attachment storage', () => {
           ownerCallerId: 'gui:local-user',
           requestId: 'replacement',
         })
-        const quota = yield* Effect.either(
+        const quota = yield* Effect.result(
           service.prepare({
             baseDirectory: input.root,
             entries: [{ path: input.source }],
@@ -139,7 +139,35 @@ describe('Session Control prepared attachment storage', () => {
 
     expect(result.rows).not.toContainEqual({ id: result.expiredId })
     expect(result.replacement).toHaveLength(1)
-    expect(result.quota._tag).toBe('Left')
+    expect(result.quota._tag).toBe('Failure')
+  })
+
+  it('refuses past the global store with a reason that holds for every caller', async () => {
+    const input = await fixture()
+    const refused = await Effect.runPromise(
+      Effect.gen(function* () {
+        const service = yield* SessionControlAttachmentService
+        const prepare = (requestId: string, ownerCallerId: string) =>
+          service.prepare({
+            baseDirectory: input.root,
+            entries: [{ path: input.source }],
+            ownerCallerId,
+            requestId,
+          })
+        yield* prepare('desktop', 'gui:local-user')
+        return yield* Effect.flip(prepare('cli', 'local-user:cli'))
+      }).pipe(
+        Effect.provide(
+          testLayer(input.databasePath, {
+            maxStoredBytesGlobal: Buffer.from('immutable evidence').toString('base64').length,
+          }),
+        ),
+      ),
+    )
+
+    expect(refused.message).toBe(
+      'OpenWaggle is holding as many attachments as it can. Remove some unsent ones to make room. OpenWaggle also clears an unsent attachment 24 hours after it was added.',
+    )
   })
 
   it('reuses a content-bound capability for an idempotent preparation retry', async () => {

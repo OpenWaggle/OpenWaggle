@@ -39,7 +39,7 @@ export function testCredentials(providerId: string, apiKey: string, projectPath?
       })
       .pipe(
         Effect.map(() => ({ success: true })),
-        Effect.catchAll((err) =>
+        Effect.catch((err) =>
           Effect.succeed({
             success: false,
             error: err.message || 'Provider returned an error while testing credentials',

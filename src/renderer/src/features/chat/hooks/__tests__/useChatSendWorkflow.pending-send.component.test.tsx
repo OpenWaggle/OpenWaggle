@@ -89,6 +89,35 @@ describe('useChatSendWorkflow pending send', () => {
     expect(followBranchHead).toHaveBeenCalledOnce()
   })
 
+  it('holds a retried turn like a composer send, sent as plain text', async () => {
+    const beginPendingSend = vi.fn()
+    const handleSend = vi.fn(() => {
+      expect(beginPendingSend).toHaveBeenLastCalledWith({ afterUserMessageId: 'failed-user' })
+      return Promise.resolve()
+    })
+    const messages = [{ id: 'failed-user', role: 'user' as const, parts: [] }]
+    const params = sendWorkflowParams({ handleSend, messages, beginPendingSend })
+    const { result } = renderHook(() => useChatSendWorkflow(params))
+
+    await act(() => result.current.retryText('/compact the plan'))
+
+    expect(handleSend).toHaveBeenCalledWith(payload('/compact the plan'))
+    expect(params.branchSummary.materializeDraftBranchForSend).not.toHaveBeenCalled()
+  })
+
+  it('clears the retried send when it is refused', async () => {
+    const params = sendWorkflowParams({
+      handleSend: vi.fn().mockRejectedValue(new MessageNotDelivered('refused', 'No model.')),
+    })
+    const { result } = renderHook(() => useChatSendWorkflow(params))
+
+    await expect(act(() => result.current.retryText('Hello'))).rejects.toBeInstanceOf(
+      MessageNotDelivered,
+    )
+    const begun = vi.mocked(params.beginPendingSend).mock.calls[0]?.[0]
+    expect(params.clearPendingSend).toHaveBeenCalledWith(begun)
+  })
+
   it('keeps the routed node when the send is refused', async () => {
     const followBranchHead = vi.fn()
     const params = sendWorkflowParams({

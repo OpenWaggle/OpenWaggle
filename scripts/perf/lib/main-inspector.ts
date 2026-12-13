@@ -1,10 +1,19 @@
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from '../../support/object-fields'
+import { defineMainNameHelper } from './main-process-ipc'
 
 /** A minimal Chrome DevTools Protocol client for a Node inspector (the Electron main process). */
 export interface CdpClient {
   readonly send: (method: string, params?: object) => Promise<unknown>
-  readonly evaluate: (expression: string) => Promise<unknown>
+  /**
+   * Calls `fn` in the inspected process with `args` as data (`Runtime.callFunctionOn`) and returns
+   * its JSON value. `fn` is sent as its own source, so it may use only its parameters and that
+   * process's globals.
+   */
+  readonly call: <Args extends readonly unknown[]>(
+    fn: (...args: Args) => unknown,
+    ...args: Args
+  ) => Promise<unknown>
   readonly close: () => void
 }
 
@@ -13,8 +22,13 @@ const INSPECTOR_POLL_MS = 50
 const inspectorTargetSchema = Schema.Struct({ webSocketDebuggerUrl: Schema.String })
 /** A CDP message that answers a request: its `id`. */
 const cdpResponseSchema = Schema.Struct({ id: Schema.Number })
-/** A `Runtime.evaluate` response: the remote object, or the exception it threw. */
-const evaluateResponseSchema = Schema.Struct({
+/** The event `Runtime.enable` sends for each execution context, the main one included. */
+const executionContextCreatedSchema = Schema.Struct({
+  method: Schema.Literal('Runtime.executionContextCreated'),
+  params: Schema.Struct({ context: Schema.Struct({ id: Schema.Number }) }),
+})
+/** A `Runtime.callFunctionOn` response: the remote object, or the exception it threw. */
+const callResponseSchema = Schema.Struct({
   result: Schema.Struct({
     result: unknownField,
     exceptionDetails: unknownField,
@@ -50,8 +64,14 @@ export async function connectInspector(port: number, timeoutMs: number) {
   })
   let nextId = 0
   const pending = new Map<number, (value: unknown) => void>()
+  // Held in an object because the message listener, not this function's flow, sets it.
+  const contexts: { main?: number } = {}
   socket.addEventListener('message', (event) => {
     const message: unknown = JSON.parse(String(event.data))
+    if (Schema.is(executionContextCreatedSchema)(message)) {
+      contexts.main ??= message.params.context.id
+      return
+    }
     if (!Schema.is(cdpResponseSchema)(message)) return
     pending.get(message.id)?.(message)
     pending.delete(message.id)
@@ -62,53 +82,29 @@ export async function connectInspector(port: number, timeoutMs: number) {
       pending.set(nextId, resolve)
       socket.send(JSON.stringify({ id: nextId, method, params }))
     })
-  const evaluate = async (expression: string) => {
-    const response = await send('Runtime.evaluate', {
-      expression,
+  // Enabling Runtime reports the existing contexts before it answers; it is disabled again at once
+  // so the inspected process does not send its console calls over the socket while it is measured.
+  await send('Runtime.enable')
+  const executionContextId = contexts.main
+  await send('Runtime.disable')
+  if (executionContextId === undefined) throw new Error('The inspector reported no context.')
+  const call = async <Args extends readonly unknown[]>(
+    fn: (...args: Args) => unknown,
+    ...args: Args
+  ) => {
+    const response = await send('Runtime.callFunctionOn', {
+      functionDeclaration: fn.toString(),
+      executionContextId,
+      arguments: args.map((value) => ({ value })),
       awaitPromise: true,
       returnByValue: true,
     })
-    const result = objectFields(evaluateResponseSchema, response)?.result
+    const result = objectFields(callResponseSchema, response)?.result
     if (result?.exceptionDetails) {
-      throw new Error(`Main-process evaluation failed: ${JSON.stringify(result.exceptionDetails)}`)
+      throw new Error(`Main-process call failed: ${JSON.stringify(result.exceptionDetails)}`)
     }
     return objectFields(remoteObjectSchema, result?.result)?.value
   }
-  return { send, evaluate, close: () => socket.close() }
+  await call(defineMainNameHelper)
+  return { send, call, close: () => socket.close() }
 }
-
-/**
- * Wraps every `ipcMain.handle` handler and every renderer `send` of the main process so each
- * invoke records its channel, duration and response size (JSON characters), and each pushed
- * event its channel and payload size. Read with `IPC_LOG_READ`, reset with `IPC_LOG_RESET`.
- */
-export const IPC_LOG_INSTALL = `(() => {
-  if (globalThis.__owIpc) return true
-  const { ipcMain, webContents } = process.mainModule.require('electron')
-  const log = { invokes: [], sends: {} }
-  globalThis.__owIpc = log
-  const size = (value) => { try { return JSON.stringify(value)?.length ?? 0 } catch { return -1 } }
-  const handlers = ipcMain._invokeHandlers
-  for (const [channel, handler] of handlers) {
-    handlers.set(channel, async (event, ...args) => {
-      const startedAt = performance.now()
-      const result = await handler(event, ...args)
-      log.invokes.push({ channel, startedAt, ms: performance.now() - startedAt, bytes: size(result) })
-      return result
-    })
-  }
-  for (const contents of webContents.getAllWebContents()) {
-    const send = contents.send.bind(contents)
-    contents.send = (channel, ...args) => {
-      const entry = (log.sends[channel] ??= { count: 0, bytes: 0 })
-      entry.count += 1
-      entry.bytes += size(args)
-      return send(channel, ...args)
-    }
-  }
-  return true
-})()`
-
-export const IPC_LOG_READ = 'JSON.stringify(globalThis.__owIpc ?? null)'
-export const IPC_LOG_RESET =
-  '(() => { if (globalThis.__owIpc) { globalThis.__owIpc.invokes = []; globalThis.__owIpc.sends = {} } return true })()'

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import * as Schedule from 'effect/Schedule'
@@ -34,7 +34,7 @@ export function recordingExecutor(
 
 export function waitFor(condition: () => boolean) {
   return Effect.suspend(() => (condition() ? Effect.void : Effect.fail('pending' as const))).pipe(
-    Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo('5 seconds'))),
+    Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo({ duration: '5 seconds' }))),
   )
 }
 

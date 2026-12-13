@@ -1,8 +1,11 @@
 import type { McpServerEntry } from '@earendil-works/pi-coding-agent'
 import { resolveConfigValueOrThrow } from '@earendil-works/pi-coding-agent'
 import { piLiteral } from '../../../domain/mcp/config/mcp-pi-literal'
+import { createLogger } from '../../../logger'
 import { mcpValueEnvironment } from '../../../mcp-shell-environment'
 import { getOpenWaggleMcpCredentials } from './openwaggle-mcp-credentials'
+
+const logger = createLogger('mcp-credentials')
 
 /** The URL a server signs in for, when it uses OAuth (Pi's rule). */
 export function mcpOAuthUrl(entry: McpServerEntry) {
@@ -39,10 +42,23 @@ export function mcpOAuthSettings(entry: McpServerEntry) {
   }
 }
 
-/** Whether OpenWaggle holds a sign-in for an OAuth server; read from the store only. */
-export function mcpSignedIn(entry: McpServerEntry) {
+/**
+ * Whether OpenWaggle holds a sign-in for an OAuth server; read from the store only. Undefined,
+ * like a server without OAuth, while the store cannot be read: a keychain that does not answer
+ * leaves this one server's sign-in unknown instead of failing every server's status.
+ */
+export async function mcpSignedIn(entry: McpServerEntry) {
   const url = mcpOAuthUrl(entry)
-  return url ? getOpenWaggleMcpCredentials().tokens(entry.name, url) !== undefined : undefined
+  if (!url) return undefined
+  try {
+    return (await getOpenWaggleMcpCredentials().readTokens(entry.name, url)) !== undefined
+  } catch (error) {
+    logger.warn('Could not read the MCP sign-in', {
+      server: entry.name,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return undefined
+  }
 }
 
 /**

@@ -29,7 +29,7 @@ import {
   removeScratchDirectories,
   scratchDirectory,
 } from './published-json-schemas.test-harness'
-import { Schema } from '@shared/schema'
+import { Schema, unknownField, SchemaParse } from '@shared/schema'
 
 /** The exported Heartbeat of a task created from `input`: omitted settings stay omitted. */
 function exportedHeartbeat(input: HeartbeatSettingsInput) {
@@ -84,16 +84,13 @@ const vscodeSchemaAssociation: ExampleKind = {
 
 /** Pi's `models.json`: the models each provider lists, by provider name. */
 const modelsFileSchema = Schema.Struct({
-  providers: Schema.Record({
-    key: Schema.String,
-    value: Schema.Struct({
-      models: Schema.optionalWith(Schema.Array(Schema.Struct({ id: Schema.Unknown })), {
-        exact: true,
-      }),
+  providers: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      models: Schema.optionalKey(Schema.Array(Schema.Struct({ id: unknownField }))),
     }),
-  }),
+  ),
 })
-const readArgumentsSchema = Schema.Struct({ path: Schema.String })
 const scheduledTasksExportSchema = Schema.Struct({ type: Schema.Literal('scheduled-tasks') })
 
 /** A `$schema` an example names must be the published schema for that file. */
@@ -113,7 +110,7 @@ const actionsFile: ExampleKind = {
 }
 
 /** The top-level keys OpenWaggle reads from `.openwaggle/settings.json`, and `$schema`. */
-const SETTINGS_KEYS = new Set(['$schema', ...Object.keys(projectSettingsFileSchema.fields)])
+const SETTINGS_KEYS = new Set(['$schema', ...Object.keys(projectSettingsFileSchema.schema.fields)])
 
 const settingsFile: ExampleKind = {
   name: '.openwaggle/settings.json',
@@ -177,7 +174,7 @@ const piModelsFile: ExampleKind = {
       refreshOnCreate: false,
     })
     expect(runtime.getError()).toBeUndefined()
-    const { providers } = Schema.decodeUnknownSync(modelsFileSchema)(value)
+    const { providers } = SchemaParse.decodeUnknownSync(modelsFileSchema)(value)
     for (const [provider, config] of Object.entries(providers)) {
       for (const { id } of config.models ?? []) {
         expect(
@@ -267,34 +264,6 @@ describe('JSON examples in the configuration docs', () => {
       }
     })
   }
-})
-
-describe('the codemode docs example', () => {
-  it('is a script that reads files in parallel and prints only a summary', async () => {
-    const [script] = (await fencedBlocks('using-openwaggle/codemode.md')).filter(
-      (block) => block.language === 'js',
-    )
-    if (!script) throw new Error('codemode.md has no js example.')
-    const reads: string[] = []
-    const printed: string[] = []
-    const tools = {
-      // Pi's read tool takes one object; `path` is its only required argument.
-      read: async (args: unknown) => {
-        if (!Schema.is(readArgumentsSchema)(args)) throw new Error('read needs { path }.')
-        const filePath = args.path
-        reads.push(filePath)
-        return `import x from 'y'\nthrow new Error('${filePath}')\nreturn 1\n`
-      },
-    }
-    // Codemode runs the script as the body of an async function with these globals.
-    const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor
-    const run: unknown = new AsyncFunction('tools', 'text', script.code)
-    if (typeof run !== 'function') throw new Error('The script did not compile.')
-    await run(tools, (value: string) => printed.push(value))
-    expect(reads.length).toBeGreaterThan(1)
-    expect(printed).toHaveLength(reads.length)
-    expect(printed[0]).toContain('2: throw new Error')
-  })
 })
 
 describe('published schema URLs in the docs', () => {

@@ -4,6 +4,8 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { queryKeys } from '@/queries/query-keys'
 import { createSidebarSessionActions } from '../sidebar-session-actions'
 
+const NOTHING_KEPT = { keptChatFolders: [] }
+
 const mocks = vi.hoisted(() => ({
   archiveSession: vi.fn(),
   showConfirm: vi.fn(),
@@ -38,6 +40,7 @@ it('shows the deletion reason without transport details and does not navigate aw
     queryClient: new QueryClient(),
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
+    showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => {
       throw new Error(`Error invoking remote method 'sessions:delete': Error: ${reason}`)
@@ -77,8 +80,9 @@ it('refreshes a committed archive after cleanup fails and preserves that error i
     queryClient,
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
+    showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
-    deleteSession: vi.fn(),
+    deleteSession: vi.fn(async () => NOTHING_KEPT),
     loadChatSessions,
     loadSessionTrees,
     refreshSessionWorkspace: vi.fn(),
@@ -101,6 +105,44 @@ it('refreshes a committed archive after cleanup fails and preserves that error i
   queryClient.clear()
 })
 
+// A Queen's archive or deletion can fail after some of her Workers already went (#563).
+it.each(['archive', 'delete'] as const)(
+  'reads the session lists again when the Host %s fails part way',
+  async (action) => {
+    const id = SessionId('queen')
+    mocks.archiveSession.mockRejectedValue(new Error('1 Worker could not be archived.'))
+    const loadChatSessions = vi.fn(async () => undefined)
+    const loadSessionTrees = vi.fn(async () => undefined)
+    const actions = createSidebarSessionActions({
+      activeSessionId: null,
+      removalNavigation: navigation({ activeSessionId: null, visibleSessionIds: [id] }),
+      matchingActiveSessionTree: null,
+      matchingActiveWorkspace: null,
+      navigate: vi.fn(),
+      projectPath: '/project',
+      queryClient: new QueryClient(),
+      selectedModel: SupportedModelId('openai/gpt-5'),
+      showToast: vi.fn(),
+      showPersistentToast: vi.fn(),
+      clearTransientDraftContext: vi.fn(),
+      deleteSession: async () => {
+        throw new Error('1 Worker could not be deleted.')
+      },
+      loadChatSessions,
+      loadSessionTrees,
+      refreshSessionWorkspace: vi.fn(),
+      togglePin: vi.fn(),
+    })
+
+    actions[action](id)
+
+    await vi.waitFor(() => expect(loadChatSessions).toHaveBeenCalledOnce())
+    expect(loadSessionTrees).toHaveBeenCalledOnce()
+    expect(mocks.archiveWorkspaceOwner).not.toHaveBeenCalled()
+    expect(mocks.deleteWorkspaceOwner).not.toHaveBeenCalled()
+  },
+)
+
 function navigation(input: {
   readonly activeSessionId: SessionId | null
   readonly visibleSessionIds: readonly SessionId[]
@@ -119,7 +161,7 @@ function navigation(input: {
 
 function archiveActions(
   input: Parameters<typeof navigation>[0] & {
-    readonly deleteSession?: (id: SessionId) => Promise<void>
+    readonly deleteSession?: (id: SessionId) => Promise<unknown>
   },
 ) {
   const navigate = vi.fn()
@@ -135,8 +177,12 @@ function archiveActions(
     queryClient: new QueryClient(),
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
+    showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
-    deleteSession: input.deleteSession ?? vi.fn(async () => undefined),
+    deleteSession: async (id) => {
+      await input.deleteSession?.(id)
+      return NOTHING_KEPT
+    },
     loadChatSessions: async () => {},
     loadSessionTrees: async () => {},
     refreshSessionWorkspace: async () => {},

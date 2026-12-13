@@ -4,6 +4,7 @@ import type { LocalVcsStatus, RemoteVcsStatus } from '@shared/types/git'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { combineVcsStatus } from '../lib/combine-vcs-status'
 import { subscribeVcsStatusInvalidation } from '../lib/vcs-status-invalidation'
 
 const logger = createRendererLogger('git')
@@ -41,6 +42,7 @@ interface MutableRef<T> {
 async function loadLocalStatus(
   input: LoadGuard & {
     readonly setLocal: (status: LocalVcsStatus | null) => void
+    readonly setProblem: (problem: string | null) => void
     readonly loadedPath: MutableRef<WorkingPath | null>
     readonly loadedRef: MutableRef<string | null>
   },
@@ -51,7 +53,13 @@ async function loadLocalStatus(
     if (requestedPath.current !== workingPath || requestId.current !== thisRequest) {
       return 'stale' as const
     }
+    // The Host names a deleted Session folder; no retry brings it back.
+    input.setProblem(!result.ok && result.code === 'folder-missing' ? result.message : null)
     if (!result.ok) {
+      if (result.code === 'folder-missing') {
+        input.setLocal(null)
+        return 'settled-failure' as const
+      }
       if (result.code === 'not-a-repo') {
         input.setLocal(null)
         return 'settled-failure' as const
@@ -80,6 +88,7 @@ function delay(milliseconds: number) {
 async function loadLocalStatusWithRetry(
   input: LoadGuard & {
     readonly setLocal: (status: LocalVcsStatus | null) => void
+    readonly setProblem: (problem: string | null) => void
     readonly loadedPath: MutableRef<WorkingPath | null>
     readonly loadedRef: MutableRef<string | null>
   },
@@ -183,6 +192,8 @@ export function useCombinedVcsStatus(
   refreshToken: string | number = 0,
 ) {
   const [local, setLocalValue] = useState<LocalVcsStatus | null>(null)
+  /** The Host's sentence when the folder itself is gone (`folder-missing`). */
+  const [localProblem, setLocalProblem] = useState<string | null>(null)
   const [localState, setLocalState] = useState<LocalVcsLoadState>(
     workingPath ? 'loading' : 'unavailable',
   )
@@ -241,6 +252,7 @@ export function useCombinedVcsStatus(
       requestId,
       thisRequest,
       setLocal,
+      setProblem: setLocalProblem,
       loadedPath,
       loadedRef,
     })
@@ -282,34 +294,7 @@ export function useCombinedVcsStatus(
 
   const status = local ? combineVcsStatus(local, remote) : null
 
-  return { status, local, localState, remote, remoteState, refresh }
-}
-
-const EMPTY_REMOTE: RemoteVcsStatus = {
-  hasUpstream: false,
-  aheadCount: 0,
-  behindCount: 0,
-  aheadOfDefaultCount: null,
-  changeRequest: null,
-  changeRequestAttention: null,
-  changeRequestAccount: null,
-}
-
-/**
- * Local status plus the remote half. Remote refs are the lowest-precedence way to decide a
- * provider, so the remote probe's provider and host only fill in what the offline answer left
- * null. A stale remote half kept through a failed revalidation never overrides a newer local
- * decision such as the user's own choice.
- */
-function combineVcsStatus(local: LocalVcsStatus, remote: RemoteVcsStatus | null) {
-  const { sourceControlProvider, sourceControlHost, ...remoteFields } = remote ?? EMPTY_REMOTE
-  return {
-    ...local,
-    ...remoteFields,
-    sourceControlProvider: local.sourceControlProvider ?? sourceControlProvider ?? null,
-    sourceControlHost:
-      local.sourceControlHost?.provider == null && sourceControlHost
-        ? sourceControlHost
-        : local.sourceControlHost,
-  }
+  // A load in progress or a later answer replaces it.
+  const shownProblem = localState === 'unavailable' ? localProblem : null
+  return { status, local, localState, localProblem: shownProblem, remote, remoteState, refresh }
 }

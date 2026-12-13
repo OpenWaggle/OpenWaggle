@@ -1,5 +1,9 @@
 import { SessionId } from '@shared/types/brand'
-import type { ExtensionPanelShortcutBindings, ShortcutRules } from '@shared/types/shortcuts'
+import type {
+  ExtensionPanelShortcutBindings,
+  ShortcutCommand,
+  ShortcutRules,
+} from '@shared/types/shortcuts'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
@@ -12,9 +16,10 @@ import {
   useSessionHiveInvalidation,
   useSessionResourceInvalidation,
 } from '@/features/session-summary'
+import { usePopOutSession } from '@/features/session-pop-out'
 import { copySessionLink } from '@/features/sessions/commands'
 import {
-  useProject,
+  useOpenProjectPath,
   useSessionProjectPath,
   useSessionStatusMonitor,
   useSessions,
@@ -40,6 +45,7 @@ import {
 } from './right-panel/right-panel-shortcut-handlers'
 import type { ExtensionPanelShortcut } from './unified-shortcut-resolver'
 import { useSessionHostRefresh } from './useSessionHostRefresh'
+import { useSharedDefaultModelRefresh } from './useSharedDefaultModelRefresh'
 import {
   type BuiltInShortcutHandlers,
   useUnifiedShortcutCapture,
@@ -106,10 +112,16 @@ function useAvailableExtensionPanelShortcuts(projectPath: string | null, session
   )
 }
 
+const SESSION_COMMANDS: ReadonlySet<ShortcutCommand> = new Set([
+  'session.copyLink',
+  'session.popOut',
+])
+
 /**
- * Without a shown Session there is no link to copy, so its rule is left out: the chord then
- * reaches the focused field, including a page in the browser preview, which only claims the
- * chords these rules register. A stable list keeps the preview bindings from being re-sent.
+ * Without a shown Session there is no link to copy and nothing to pop out, so those rules are left
+ * out: the chord then reaches the focused field, including a page in the browser preview, which
+ * only claims the chords these rules register. A stable list keeps the preview bindings from being
+ * re-sent.
  */
 function useActiveShortcutRules(shortcutRules: ShortcutRules, viewedSessionId: string | null) {
   const hasViewedSession = viewedSessionId !== null
@@ -117,9 +129,25 @@ function useActiveShortcutRules(shortcutRules: ShortcutRules, viewedSessionId: s
     () =>
       hasViewedSession
         ? shortcutRules
-        : shortcutRules.filter((rule) => rule.command !== 'session.copyLink'),
+        : shortcutRules.filter((rule) => !SESSION_COMMANDS.has(rule.command)),
     [hasViewedSession, shortcutRules],
   )
+}
+
+/** Copy session link and Pop out act on the shown Session; without one their rules are left out. */
+function sessionShortcutHandlers(
+  viewedSessionId: string | null,
+  popOut: (sessionId: SessionId) => Promise<void>,
+) {
+  return {
+    'session.copyLink': () => {
+      if (viewedSessionId) copySessionLink(viewedSessionId)
+    },
+    // The main window never shows the popped-out Session, so here the command pops out.
+    'session.popOut': () => {
+      if (viewedSessionId) void popOut(SessionId(viewedSessionId))
+    },
+  }
 }
 
 function previewShortcutHandlers(
@@ -153,7 +181,7 @@ function previewShortcutHandlers(
 export function useWorkspaceLifecycle() {
   useSessionResourceInvalidation()
   useSessionHiveInvalidation()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const {
     activeSessionId,
     activeSession,
@@ -184,10 +212,11 @@ export function useWorkspaceLifecycle() {
   const loadSyntaxResources = useSyntaxThemeCatalogStore((state) => state.load)
   const { toggleDiff, toggleSessionTree } = useDiffRouteNavigation()
   const viewedSessionId = useViewedSessionId()
+  const popOut = usePopOutSession()
   const activeShortcutRules = useActiveShortcutRules(shortcutRules, viewedSessionId)
-  function startDraftSessionRoute() {
+  function startDraftSessionRoute(draftProjectPath: string | null) {
     closeCommandSurface()
-    startDraftSession(projectPath)
+    startDraftSession(draftProjectPath)
     void navigate({ to: '/' })
   }
 
@@ -217,9 +246,14 @@ export function useWorkspaceLifecycle() {
     void loadSyntaxResources(workingPath)
   }, [loadSyntaxResources, workingPath])
   useGitRefresh({ workingPath, repositoryPath, refreshGitStatus, refreshGitBranches })
+  useSharedDefaultModelRefresh(activeSessionId === null)
 
   useEffect(() => {
-    void refreshSessionTree(activeSessionId ? SessionId(String(activeSessionId)) : null)
+    // With no Session there is no tree to read. The chat route clears the view itself, and the
+    // chat store's Session is still null on the first commit after a reload, while the route
+    // already reads the routed one (#547).
+    if (!activeSessionId) return
+    void refreshSessionTree(SessionId(String(activeSessionId)))
   }, [activeSessionId, refreshSessionTree])
 
   useSessionStatusMonitor()
@@ -244,7 +278,9 @@ export function useWorkspaceLifecycle() {
         commandSurface === 'commands' ? closeCommandSurface() : openCommandSurface('commands'),
       'filePicker.toggle': () =>
         commandSurface === 'files' ? closeCommandSurface() : openCommandSurface('files'),
-      'chat.new': startDraftSessionRoute,
+      'chat.new': () => startDraftSessionRoute(projectPath),
+      // A draft with no project is a new Chat (ADR 0076).
+      'chats.new': () => startDraftSessionRoute(null),
       'terminal.toggle': terminalCommands.toggleTerminal,
       'terminal.new': terminalCommands.newTerminal,
       'terminal.split': terminalCommands.splitTerminal,
@@ -260,9 +296,7 @@ export function useWorkspaceLifecycle() {
       ...previewShortcutHandlers(terminalOwner.ownerKey, showToast),
       'sessionTree.toggle': toggleSurfaceOr('session-tree', toggleSessionTree),
       'request.focus': focusPendingRequest,
-      'session.copyLink': () => {
-        if (viewedSessionId) copySessionLink(viewedSessionId)
-      },
+      ...sessionShortcutHandlers(viewedSessionId, popOut),
     },
     onRunProjectAction: (action) => void runProjectAction(action),
     onToggleExtensionPanel: (id) => toggleOnChatPage(id, showToast),

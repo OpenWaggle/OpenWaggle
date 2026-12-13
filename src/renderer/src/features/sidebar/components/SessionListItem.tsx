@@ -1,10 +1,13 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useState } from 'react'
+import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { useSessionTitleRename } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
+import { directWorkerCount } from '../lib/session-lineage'
 import { NO_QUEEN_WORKER_ATTENTION, type QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
@@ -15,6 +18,7 @@ import {
   SessionRowMenuTrigger,
   SessionRowTitle,
 } from './SessionRowParts'
+import { SessionRowPopOutButton } from './SessionRowPopOutButton'
 import {
   SessionDragGripSlot,
   SessionPinButton,
@@ -147,6 +151,20 @@ function useRowContextMenu() {
   }
 }
 
+function sessionRowMenuState(session: SessionSummary, isPinned: boolean) {
+  const chat = isChatSession(session)
+  return {
+    isPinned,
+    directWorkerCount: directWorkerCount(session),
+    chat,
+    title: session.title,
+    // A Chat's Worker shares its folder and stays there; only the Chat itself moves (ADR 0076).
+    ...(chat && session.lineage?.role !== 'worker'
+      ? { movableChat: { title: session.title } }
+      : {}),
+  }
+}
+
 /**
  * A session row: status glyph, then a title line and a detail line.
  *
@@ -170,6 +188,8 @@ export function SessionListItem({
   const status = useSessionRowStatus(sessionId, session)
   const menu = useRowContextMenu()
   const rename = useSessionTitleRename(sessionId, session.title)
+  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
+  const prefetch = useSessionPrefetchIntent({ sessionId, projectPath: session.projectPath })
   const pinned = resolvePinnedMeta(pinnedRow)
   const hiveMeta = resolveHiveRowMeta({
     session,
@@ -216,6 +236,10 @@ export function SessionListItem({
         rowProps?.className,
       )}
       onContextMenu={menu.openAtPointer}
+      onPointerEnter={prefetch.onPointerEnter}
+      onPointerLeave={prefetch.onPointerLeave}
+      onFocus={prefetch.onFocus}
+      onBlur={prefetch.onBlur}
     >
       <SessionBranchDisclosureButton disclosure={branchDisclosure} />
       {pinned.isPinnedRow ? <SessionDragGripSlot draggable={pinned.draggable} /> : null}
@@ -256,6 +280,7 @@ export function SessionListItem({
               actions.togglePin(sessionId)
             }}
           />
+          <SessionRowPopOutButton session={session} actions={actions} />
           <SessionRowMenuTrigger session={session} onClick={menu.openUnderButton} />
         </SessionRowHoverActions>
       )}
@@ -264,7 +289,7 @@ export function SessionListItem({
         open={menu.menuOpen}
         position={menu.menuPos}
         sessionId={sessionId}
-        isPinned={isPinned}
+        state={sessionRowMenuState(session, isPinned)}
         actions={actions}
         commands={{ rename: rename.start, moveUp: pinned.onMoveUp, moveDown: pinned.onMoveDown }}
         onClose={menu.close}

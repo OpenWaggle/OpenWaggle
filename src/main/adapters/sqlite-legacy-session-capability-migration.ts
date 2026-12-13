@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { Schema } from '@shared/schema'
 import { isLocalUserCallerId } from '@shared/utils/local-user-caller'
 import * as Cause from 'effect/Cause'
@@ -26,7 +26,9 @@ interface StoredGrantRow {
   readonly definition_chose: number
 }
 
-const decodeStringList = Schema.decodeUnknownOption(Schema.parseJson(Schema.Array(Schema.String)))
+const decodeStringList = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(Schema.String)),
+)
 
 function stringList(json: string | null) {
   return json === null ? undefined : Option.getOrUndefined(decodeStringList(json))
@@ -156,9 +158,9 @@ export const migrateLegacySessionCapabilityGrants = restoreSessionCapabilityGran
       : Effect.void,
   ),
   Effect.asVoid,
-  Effect.catchAllCause((cause) =>
+  Effect.catchCause((cause) =>
     Effect.sync(() => {
-      if (Cause.isInterruptedOnly(cause)) return
+      if (Cause.hasInterruptsOnly(cause)) return
       logger.warn(
         'Legacy Session capability migration failed; it will retry at the next Host start',
         { cause: Cause.pretty(cause) },

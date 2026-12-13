@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_QUERY_MAX_RESPONSE_BYTES } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
 import { SESSION_QUERY_SQL_READ_BUDGET_BYTES } from './session-query-byte-pagination'

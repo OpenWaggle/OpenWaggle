@@ -56,7 +56,7 @@ describe('published JSON Schemas', () => {
 
   it('describe every top-level settings key the runtime reads, with open objects open', async () => {
     expect((await publishedPropertyNames(SETTINGS)).sort()).toEqual(
-      ['$schema', ...Object.keys(projectSettingsFileSchema.fields)].sort(),
+      ['$schema', ...Object.keys(projectSettingsFileSchema.schema.fields)].sort(),
     )
     for (const key of SETTINGS_OPEN_OBJECT_KEYS) {
       const nested = { [key]: { anything: [1, { deep: true }] } }

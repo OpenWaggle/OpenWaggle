@@ -1,5 +1,6 @@
 import type { SessionTreeNode } from '@shared/types/session'
 import { useEffect, useRef } from 'react'
+import { useRightSidebarAutoFocus } from '@/shared/ui/right-sidebar-auto-focus'
 
 interface SessionTreeFocusSyncInput {
   readonly clampedFocusIndex: number
@@ -10,6 +11,8 @@ interface SessionTreeFocusSyncInput {
 
 export function useSessionTreeFocusSync(input: SessionTreeFocusSyncInput) {
   const hasFocusedTreeRowRef = useRef(false)
+  // The first time, the tree takes focus only when the user opened it, not a Session switch.
+  const mayTakeFocus = useRightSidebarAutoFocus()
 
   useEffect(() => {
     const node = input.visibleNodes[input.clampedFocusIndex]
@@ -25,7 +28,9 @@ export function useSessionTreeFocusSync(input: SessionTreeFocusSyncInput) {
       return
     }
 
+    const firstFocus = !hasFocusedTreeRowRef.current
     hasFocusedTreeRowRef.current = true
+    if (firstFocus && !mayTakeFocus) return
     input.rowRefs.current.get(String(node.id))?.focus()
-  }, [input.visibleNodes, input.clampedFocusIndex, input.rowRefs, input.treeRowsRef])
+  }, [input.visibleNodes, input.clampedFocusIndex, input.rowRefs, input.treeRowsRef, mayTakeFocus])
 }

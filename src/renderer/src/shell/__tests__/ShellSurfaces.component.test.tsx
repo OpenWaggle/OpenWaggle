@@ -130,11 +130,12 @@ describe('shell surfaces', () => {
       expect(screen.getByText('Route content')).toBeInTheDocument()
       expect(await screen.findByText('Terminal panel')).toBeInTheDocument()
       expect(await screen.findByText('Feedback modal')).toBeInTheDocument()
-      // The monitors run on every route: background Runs are restored and updates announced.
+      // The monitors run on every route: background Runs are restored.
       expect(shellMocks.workspaceLifecycle).toHaveBeenCalled()
       expect(shellMocks.listActiveRuns).toHaveBeenCalled()
-      act(() => shellMocks.updateStatus.current?.({ type: 'downloaded', version: '9.9.9' }))
-      expect(await screen.findByText('Update v9.9.9 ready')).toBeInTheDocument()
+      // Updates show in the sidebar footer (SidebarUpdateButton). The shell no longer listens
+      // for them, so no update toast floats over the right panel.
+      expect(shellMocks.updateStatus.current).toBeNull()
     },
   )
 

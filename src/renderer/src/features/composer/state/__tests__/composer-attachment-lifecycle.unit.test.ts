@@ -26,7 +26,7 @@ const viewerImage: PreparedAttachment = {
   extractedText: '',
 }
 
-describe('composer Session resource attachment lifecycle', () => {
+describe('composer attachment lifecycle', () => {
   beforeEach(() => {
     useComposerStore.getState().reset()
     discardPreparedAttachment.mockClear()
@@ -78,12 +78,14 @@ describe('composer Session resource attachment lifecycle', () => {
     revokeObjectUrl.mockRestore()
   })
 
-  it('discards abandoned viewer images on replacement but never ordinary user files', () => {
+  // The Host releases its unbound row for every origin, so a removed chip stops counting against
+  // the attachment quota; it deletes a file only when it wrote the copy itself (ADR 0079).
+  it('discards every abandoned attachment on replacement, the person’s files included', () => {
     const file: PreparedAttachment = { ...viewerImage, id: 'user-file', origin: 'user-file' }
     useComposerStore.getState().addAttachments([viewerImage, file])
     useComposerStore.getState().replaceAttachments([])
 
-    expect(discardPreparedAttachment).toHaveBeenCalledExactlyOnceWith(viewerImage)
+    expect(discardPreparedAttachment.mock.calls).toEqual([[viewerImage], [file]])
   })
 
   it('does not scan or discard attachments when only the text changes', () => {

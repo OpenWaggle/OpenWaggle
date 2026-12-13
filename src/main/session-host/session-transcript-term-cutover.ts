@@ -1,13 +1,13 @@
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 import { sessionTranscriptSearchContentSql } from '../services/session-transcript-search-content-sql'
 import type { HostSqliteDatabase } from './host-sqlite-database'
 import { queryCutoverRow } from './session-host-cutover-database'
 
 /** A row the cutover reads; its columns are checked where it is used. */
 const nodeCursorRowSchema = Schema.Struct({
-  session_id: Schema.Unknown,
-  created_order: Schema.Unknown,
-  node_id: Schema.Unknown,
+  session_id: unknownField,
+  created_order: unknownField,
+  node_id: unknownField,
 })
 const nodeCursorSchema = Schema.Struct({
   session_id: Schema.String,

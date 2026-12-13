@@ -24,7 +24,11 @@ import {
   parsePackageRunnerCommand,
   probeCommand,
 } from './mcp-package-runner-launch'
-import { execProbe, type PackageRunnerProbe } from './mcp-package-runner-probe'
+import {
+  execProbe,
+  PACKAGE_RUNNER_PROBE_SCRIPT,
+  type PackageRunnerProbe,
+} from './mcp-package-runner-probe'
 
 /** Whether the package is installed in a project above `cwd`: a runner uses that copy. */
 function installedNear(cwd: string, packageName: string) {
@@ -79,6 +83,8 @@ const ProbeOutputSchema = Schema.Struct({ path: Schema.String, node: Schema.Stri
 export interface PackageRunnerBypassOptions {
   readonly store?: PackageBinStore
   readonly probe?: PackageRunnerProbe
+  /** The probe entry the runner's `node` runs; the one the main build emitted by default. */
+  readonly probeScript?: string
   readonly now?: () => number
   readonly onProbeFailed?: (error: unknown, launch: PackageRunnerLaunch) => void
 }
@@ -204,7 +210,11 @@ export class PackageRunnerBypass {
 
   private resolveInBackground(key: string, launch: PackageRunnerLaunch, input: StdioLaunch) {
     if (this.probing.has(key)) return
-    const probe = probeCommand(input.command, launch)
+    const probe = probeCommand(
+      input.command,
+      launch,
+      this.options.probeScript ?? PACKAGE_RUNNER_PROBE_SCRIPT,
+    )
     const work = this.probe({ ...probe, cwd: input.cwd, env: input.env })
       .then(async (stdout) => {
         const parsed = safeDecodeUnknown(

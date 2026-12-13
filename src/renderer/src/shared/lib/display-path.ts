@@ -1,3 +1,9 @@
+import {
+  containsWorktreeRoot,
+  removeWorktreePrefixes,
+  replaceWorktreeRoots,
+} from './openwaggle-worktree-path'
+
 const DISPLAY_ROOT_TERMINATORS = new Set([
   '',
   ' ',
@@ -33,11 +39,6 @@ const DISPLAY_ROOT_PREFIX_TERMINATORS = new Set([
   ':',
 ])
 const ESCAPE_PARITY_DIVISOR = 2
-
-const OPENWAGGLE_WORKTREE_PREFIX =
-  /(?:[a-z]:)?(?:[\\/][^\\/\s"'`<>|]+)*[\\/]\.openwaggle[\\/]worktrees[\\/][^\\/\r\n"'`<>|]+[\\/][^\\/\s"'`<>|]+[\\/]+/giu
-const OPENWAGGLE_WORKTREE_ROOT =
-  /(?:[a-z]:)?(?:[\\/][^\\/\s"'`<>|]+)*[\\/]\.openwaggle[\\/]worktrees[\\/][^\\/\r\n"'`<>|]+[\\/][^\\/\s"'`<>|]+(?=$|[\s"'`<>|)\]},:;!?])/giu
 
 function normalizePath(path: string) {
   const normalized = path
@@ -131,14 +132,10 @@ export function formatDisplayPath(path: string, roots: readonly (string | null |
     const relative = pathRelativeToRoot(path, root)
     if (relative !== null) return relative
   }
-  const inferred = normalizePath(path).replace(OPENWAGGLE_WORKTREE_PREFIX, '')
-  if (inferred !== normalizePath(path)) return inferred || '.'
-  if (OPENWAGGLE_WORKTREE_ROOT.test(normalizePath(path))) {
-    OPENWAGGLE_WORKTREE_ROOT.lastIndex = 0
-    return '.'
-  }
-  OPENWAGGLE_WORKTREE_ROOT.lastIndex = 0
-  return path
+  const normalized = normalizePath(path)
+  const inferred = removeWorktreePrefixes(normalized)
+  if (inferred !== normalized) return inferred || '.'
+  return containsWorktreeRoot(normalized) ? '.' : path
 }
 
 function replaceRootVariantInText(text: string, root: string) {
@@ -199,7 +196,7 @@ export function formatDisplayPathsInText(
   for (const root of displayRoots(roots)) {
     result = replaceRootInText(result, root)
   }
-  return result.replace(OPENWAGGLE_WORKTREE_PREFIX, '').replace(OPENWAGGLE_WORKTREE_ROOT, '.')
+  return replaceWorktreeRoots(removeWorktreePrefixes(result))
 }
 
 function isEscaped(text: string, index: number) {

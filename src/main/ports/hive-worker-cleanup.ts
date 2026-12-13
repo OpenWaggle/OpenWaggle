@@ -26,7 +26,6 @@ export interface HiveWorkerCleanupShape {
  * it up with `Effect.serviceOption`, so runtimes and tests that do not provide it keep their
  * behavior.
  */
-export class HiveWorkerCleanup extends Context.Tag('@openwaggle/HiveWorkerCleanup')<
-  HiveWorkerCleanup,
-  HiveWorkerCleanupShape
->() {}
+export class HiveWorkerCleanup extends Context.Service<HiveWorkerCleanup, HiveWorkerCleanupShape>()(
+  '@openwaggle/HiveWorkerCleanup',
+) {}

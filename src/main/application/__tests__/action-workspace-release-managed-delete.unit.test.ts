@@ -23,7 +23,7 @@ describe('managed worktree Session deletion', () => {
         SessionId('session'),
         Effect.sync(() => {
           events.push('validate:dirty')
-        }).pipe(Effect.zipRight(Effect.fail(new Error('Worktree has uncommitted changes.')))),
+        }).pipe(Effect.andThen(Effect.fail(new Error('Worktree has uncommitted changes.')))),
         'before',
         'delete',
       ).pipe(
@@ -100,7 +100,7 @@ describe('managed worktree Session deletion', () => {
         Effect.sync(() => {
           events.push('commit-delete')
           activeBindings = 0
-        }).pipe(Effect.zipRight(Effect.fail(new Error('Worktree cleanup failed.')))),
+        }).pipe(Effect.andThen(Effect.fail(new Error('Worktree cleanup failed.')))),
         'before',
         'delete',
       ).pipe(

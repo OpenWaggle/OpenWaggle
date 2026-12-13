@@ -24,7 +24,11 @@ const WORKER_CAPABILITIES: readonly SessionCapability[] = [
   'delegations:review',
 ]
 
-function register(capabilities?: readonly SessionCapability[], modelMultiAgentEnabled = true) {
+function register(
+  capabilities?: readonly SessionCapability[],
+  modelMultiAgentEnabled = true,
+  heartbeatRun = false,
+) {
   let tool: ToolDefinition | undefined
   createSessionsToolExtension({
     sessionId: 'session-worker',
@@ -32,6 +36,7 @@ function register(capabilities?: readonly SessionCapability[], modelMultiAgentEn
     workingDirectory: '/repo',
     projectPath: '/repo',
     modelMultiAgentEnabled,
+    ...(heartbeatRun ? { heartbeatRun: true } : {}),
     ...(capabilities ? { sessionCapabilities: capabilities } : {}),
   })(
     fromPartial<ExtensionAPI>({
@@ -133,7 +138,7 @@ describe('Hive tool capability gating', () => {
     expect(text).not.toMatch(/start for an idle Session|\bstart accepts|Sending start/)
     expect(text).toMatch(/Use spawn for a new Worker Session/)
     expect(text).toMatch(
-      /spawn accepts thinking as the new Session's starting level and authorization/,
+      /spawn accepts model and thinking as the new Session's starting model and level and authorization/,
     )
     expect(text).toMatch(/follow_up for durable work after its current Run/)
     expect(text).toMatch(/steer to append to one exact active Run/)
@@ -232,6 +237,33 @@ describe('Hive tool capability gating', () => {
     })
     expect(() => prepare(tool, { action: 'schedule_list' })).toThrow(
       /capability_denied: the hive action schedule_list requires schedules:read; this Session has no schedules:read\. A Worker never gets them\./,
+    )
+  })
+
+  it('lets a Worker’s Heartbeat Run report its outcome and nothing else about schedules', async () => {
+    const tool = register(WORKER_CAPABILITIES, true, true)
+    const text = await guidance(tool)
+
+    // The Host takes report-outcome only from the Heartbeat Run's own Session (ADR 0057).
+    expect(text).toMatch(/^- schedule_outcome\(/m)
+    expect(text.match(/^- schedule_/gm)).toEqual(['- schedule_'])
+    expect(text).toMatch(
+      /offers it no schedule_\* action but schedule_outcome for this Heartbeat Run/,
+    )
+    expect(text).toMatch(/skip schedule_update: end it with schedule_outcome done/)
+    expect(tool.promptGuidelines?.join('\n')).toMatch(/skip schedule_update/)
+    expect(prepare(tool, { action: 'schedule_outcome', outcome: 'acted' })).toEqual({
+      action: 'schedule_outcome',
+      outcome: 'acted',
+    })
+    expect(() => prepare(tool, { action: 'schedule_update', scheduleTaskId: 'task' })).toThrow(
+      /capability_denied: the hive action schedule_update requires schedules:manage/,
+    )
+    // A Run the Heartbeat did not start gets no schedule_outcome, and a Session that can pause
+    // its Heartbeat with schedule_update is not told to skip it.
+    expect(await guidance(register(WORKER_CAPABILITIES))).not.toMatch(/^- schedule_outcome\(/m)
+    expect(await guidance(register(desktopRootCapabilities(), true, true))).not.toMatch(
+      /skip schedule_update/,
     )
   })
 

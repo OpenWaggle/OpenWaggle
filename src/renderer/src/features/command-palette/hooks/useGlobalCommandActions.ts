@@ -1,6 +1,8 @@
+import { SessionId } from '@shared/types/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks'
-import { isSessionModelActionable } from '@/features/chat/lib'
+import { prefetchSession, sessionModelActionableAfterReload } from '@/features/chat/lib'
+import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
 import { useProject, useSessions, useViewedSessionId } from '@/features/sessions/hooks'
@@ -14,7 +16,10 @@ import type { CoreCommandActions } from '../lib/global-command-core-items'
 
 export function useGlobalCommandActions() {
   const navigate = useNavigate()
-  const { projectPath, selectFolder, setProjectPath } = useProject()
+  const { projectPath: savedProjectPath, selectFolder, setProjectPath } = useProject()
+  // What is open decides Chat or project: the chat route clears the saved project for a Chat in
+  // the background, so it can still name the project the person left (ADR 0076).
+  const projectPath = useComposerProjectPathFrom(savedProjectPath)
   const { refreshSessionWorkspace } = useSessions()
   const {
     sessions,
@@ -55,6 +60,10 @@ export function useGlobalCommandActions() {
     const session = sessions.find((candidate) => String(candidate.id) === id)
     if (session) setActiveSession(session.id)
     void navigate({ to: '/sessions/$sessionId', params: { sessionId: id } })
+  }
+
+  function prefetchSessionById(id: string, path: string | null) {
+    prefetchSession({ sessionId: SessionId(id), projectPath: path })
   }
 
   function newSession(path: string | null) {
@@ -135,12 +144,13 @@ export function useGlobalCommandActions() {
       showToast('Open a session first.', 'error')
       return
     }
-    if (!isSessionModelActionable(activeSessionId, sessionModel)) {
+    const model = await sessionModelActionableAfterReload(activeSessionId, sessionModel)
+    if (!model) {
       showToast('Select a model before compacting.', 'error')
       return
     }
     try {
-      await api.compactSession(activeSessionId, sessionModel)
+      await api.compactSession(activeSessionId, model)
       await Promise.all([refreshSession(activeSessionId), refreshSessionWorkspace(activeSessionId)])
       showToast('Session compacted.', 'success')
     } catch (error) {
@@ -174,6 +184,7 @@ export function useGlobalCommandActions() {
     openFeedbackModal,
     requestSessionCommand,
     routeToSession,
+    prefetchSession: prefetchSessionById,
     selectProject,
     setProjectPath,
     toggleSidebar,

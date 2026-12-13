@@ -97,7 +97,7 @@ export class ReadyToReadAfterWorkers {
    * agent started or stopped tells the person nothing, so their held request keeps waiting.
    */
   ended(sessionId: string, runId: string, candidate: DesktopNotificationCandidate | null) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       if (!this.held.has(sessionId)) return
       const run = yield* this.dependencies.facts.run(sessionId, runId)
       const stoppedBy = run?.interruptedByCallerId ?? null
@@ -112,7 +112,7 @@ export class ReadyToReadAfterWorkers {
 
   /** Whether the person's settings let the root's failure notify them. */
   private failureNotifies(sessionId: string, candidate: DesktopNotificationCandidate) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const session = yield* this.dependencies.facts.session(sessionId)
       if (!session) return true
       return yield* this.dependencies.ledger.permits(candidate, {
@@ -124,7 +124,7 @@ export class ReadyToReadAfterWorkers {
 
   /** The origin and settings checks passed for `run`, a completed Run of the root `session`. */
   completed(session: DesktopNotificationSessionFacts, run: CompletedRootRun) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const work = yield* this.dependencies.facts.hiveActivity(run.sessionId, run.runId)
       const timing = readyToReadTiming(work, { hiveWake: run.hiveWake })
       // The held notification already announced this request; a wake serving it adds nothing.
@@ -158,7 +158,7 @@ export class ReadyToReadAfterWorkers {
 
   /** A Run settled somewhere in a Hive: its root's held Ready to read may now be due. */
   settle(sessionId: string, occurredAt: number, settledRunId: string) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       if (this.held.size === 0) return
       const rootSessionId = yield* this.dependencies.facts.hiveRootSessionId(sessionId)
       yield* this.settleRoot(rootSessionId, occurredAt, settledRunId)
@@ -192,7 +192,7 @@ export class ReadyToReadAfterWorkers {
    * Workers still ran does not count as having read it.
    */
   settleRoot(rootSessionId: string, occurredAt: number, settledRunId: string) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const held = this.held.get(rootSessionId)
       if (!held) return
       const { facts } = this.dependencies
@@ -210,7 +210,7 @@ export class ReadyToReadAfterWorkers {
   }
 
   private sweepRoot(rootSessionId: string, at: number, runLimitFull: boolean) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const held = this.held.get(rootSessionId)
       if (!held) return
       const work = yield* this.dependencies.facts.hiveActivity(rootSessionId, null)
@@ -232,7 +232,7 @@ export class ReadyToReadAfterWorkers {
   }
 
   private showHeld(rootSessionId: string, held: HeldReadyToRead, at: number) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       // The sweep and the event observer run side by side; only one of them shows a held entry.
       if (this.held.get(rootSessionId) !== held) return
       this.held.delete(rootSessionId)

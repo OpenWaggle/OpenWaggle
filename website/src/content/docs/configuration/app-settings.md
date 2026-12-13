@@ -18,6 +18,8 @@ In **Connections**, expand **API Key Providers** to save a key or **OAuth Provid
 
 Turning a model on only adds it to the selector. A session that already uses another model, for example one you continue from the `pi` CLI, keeps that model as long as its provider is signed in, the same way `pi --resume` does. If the session's model is gone, such as a virtual model whose extension you removed, the session continues on the model that answered last and the run says so. If the provider is not signed in or the project does not have the model, sending a message tells you which model is missing and where to connect it. A model you turned on from one project's extensions stays on when you open another project, but it shows only where that project's model list has it.
 
+**Default model** chooses the model new sessions start on, for all projects or for one project, and shows which one each project uses. See [Choose the model new sessions start on](/docs/providers/overview#choose-the-model-new-sessions-start-on).
+
 **Title model** chooses which model writes [session titles](/docs/using-openwaggle/chat-and-tools#session-titles). **Automatic** uses the cheapest model from each session's own provider. Choosing a specific model sends each session's opening message to that model's provider. The [Settings reference](/docs/reference/settings#connections) lists exactly what each choice sends.
 
 ## Choose how much the agent can do alone
@@ -33,6 +35,10 @@ In **Agents**, **Agent-created Workers** lets an agent start other sessions to s
 A project's `.openwaggle/settings.json` can set its own values for **Agent-created Workers** and **Workers per parent**, and the file wins. If an older version saved per-project values in the app, **Saved project overrides** shows them and **Clear saved value** removes them. Clearing does not change a project file. See [Per-project configuration](/docs/configuration/per-project-config).
 
 Below the limits, pick a project to read its agent definitions, and turn each one on or off for new sessions. OpenWaggle has no built-in roles and no editor for them. You write the Markdown files in your project. See [Agent definitions](/docs/extending/agent-definitions).
+
+## Give every chat the same instructions
+
+**General > Chats > Chat instructions** is text that the agent of every [chat](/docs/using-openwaggle/chats) reads after OpenWaggle's own instructions, such as the language to answer in. Sessions in a project don't get it. OpenWaggle saves it when you click away from the box or leave Settings.
 
 ## Control compaction and the agent's tools
 
@@ -57,13 +63,15 @@ Until you change these two here, they follow `defaultTools` and `cacheWarming` i
 
 Changing the channel saves it and checks for an update straight away. It never installs an older version. Until the first Stable release is out, Stable has nothing to install and says you are up to date. The app and `openwaggle update` share the channel setting.
 
-Click **Check now** to check again. A downloaded update installs only when you click **Restart to update**. Quitting the app the normal way does not install it. Before restarting, OpenWaggle checks again that the update fits your channel.
+Click **Check now** to check again. While an update downloads or waits to install, a button appears at the right of the sidebar footer, next to **Usage & Cost**. Its icon shows the state: a ring that fills as the update downloads, a highlighted button with an up arrow when it is ready, a clock with the number of runs it is waiting for, a warning when the install failed, and a spinner while it installs. Hover it to read the state, or click it for details and the button that installs the update. While the sidebar is hidden, a dot on the **Show sidebar** button at the top left says the sidebar has an update to show. The dot is red when an install failed.
+
+A downloaded update installs only when you click **Restart to update**, in the sidebar or in Settings. Quitting the app the normal way does not install it. Before restarting, OpenWaggle checks again that the update fits your channel.
 
 The [changelog](https://openwaggle.ai/changelog/) lists what changed in each release.
 
-If agent runs are still working when you click **Restart to update**, OpenWaggle asks what to do. **Restart when idle** waits and installs as soon as no run is active, and the status line says how many runs it is waiting for. **Restart now** stops the runs and installs. **Cancel** leaves the runs going and installs nothing.
+If agent runs are still working when you click **Restart to update**, OpenWaggle asks what to do. **Restart when idle** waits and installs as soon as no run is active, and the status line and the sidebar button say how many runs it is waiting for. **Restart now** stops the runs and installs. **Cancel** leaves the runs going and installs nothing.
 
-While the update installs, OpenWaggle stops its background Session Host and quits. It reopens on its own once the update is in place, usually within a few seconds. If you open it yourself before then, the install fails. On macOS an update cannot install while another OpenWaggle process is running, such as `openwaggle mcp serve` used by another agent or `openwaggle hive wait` in a terminal. When an update did not install, OpenWaggle tells you why shortly after it next opens, once the update is ready again. Close the other process and click **Restart to update** again.
+While the update installs, OpenWaggle stops its background Session Host and quits. It reopens on its own once the update is in place, usually within a few seconds. If you open it yourself before then, the install fails. On macOS an update cannot install while another OpenWaggle process is running, such as `openwaggle mcp serve` used by another agent or `openwaggle hive wait` in a terminal. When an update did not install, the sidebar button shows a warning shortly after OpenWaggle next opens, once the update is ready again. Click it to see why, or read the **Latest version** line in **General > About & Updates**. Close the other process and click **Restart to update** again.
 
 See [Installation](/docs/getting-started/installation) for installing and updating from the command line.
 
@@ -86,6 +94,10 @@ The `openwaggle` command comes with the app. On macOS and Linux, opening the pac
 In **Browser**, **Let agents open and drive the preview browser** decides whether agents get the browser tools at all. It is separate from where links open.
 
 **New preview tabs use** picks the browser profile new tabs start with. **Default** and the profiles you add keep cookies and site data. **Incognito** keeps them only in memory. Before you let an agent use a profile, check what the logins you imported into it allow. The other defaults are **Viewport**, **Zoom**, **Appearance**, **Recording** and **Show agent-opened previews**. See [Browser preview](/docs/developer-workflow/browser-preview) and [Security and privacy](/docs/configuration/security-privacy).
+
+## Set up web search
+
+**Web search** turns the agent's web search on or off for every session, and chooses where searches go. Under **Search with**, **Automatic** uses OpenAI's search when the session's model runs on a ChatGPT sign-in, and otherwise Exa, then DuckDuckGo when Exa is at its limit or down. Pick another service, or add a key with **Add key**. **Advanced** holds the order **Automatic** tries services in, your own search service, PDFs, GitHub links, video and summaries. See [Web search](/docs/using-openwaggle/web-search).
 
 ## Save project commands and shortcuts
 

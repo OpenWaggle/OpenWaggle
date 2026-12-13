@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown } from '@shared/schema'
 import { THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
 import * as Cause from 'effect/Cause'
@@ -196,9 +196,9 @@ export const migrateLegacyThinkingLevels = Effect.gen(function* () {
     logger.info('Restored Session thinking levels from their Pi entries', { restored })
   }
 }).pipe(
-  Effect.catchAllCause((cause) =>
+  Effect.catchCause((cause) =>
     Effect.sync(() => {
-      if (Cause.isInterruptedOnly(cause)) return
+      if (Cause.hasInterruptsOnly(cause)) return
       logger.warn('Legacy thinking level migration failed; it will retry at the next Host start', {
         cause: Cause.pretty(cause),
       })

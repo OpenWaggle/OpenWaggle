@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { hiveNextActor } from '@shared/domain/hive-next-actor'
 import type { HivePendingRequest } from '@shared/types/hive-next-actor'
 import * as Effect from 'effect/Effect'

@@ -26,7 +26,7 @@ describe('usage statistics flush loop', () => {
 
     expect(requests.filter((request) => request.url === FLUSH_URL)).toHaveLength(2)
     expect(lines.at(-1)).toBe(
-      'Flushed 57 buffered entries in 2 calls; 3 wait for more entries of their day.',
+      'Flushed 57 buffered entries in 2 calls; 3 wait for more entries of their day or for their week or month to end.',
     )
   })
 
@@ -47,7 +47,7 @@ describe('usage statistics flush loop', () => {
     await runUsageStatsSnapshot({ ...options, dryRun: false })
 
     expect(lines.at(-1)).toBe(
-      'Flushed 5 buffered entries in 1 calls; 2 wait for more entries of their day.',
+      'Flushed 5 buffered entries in 1 calls; 2 wait for more entries of their day or for their week or month to end.',
     )
   })
 

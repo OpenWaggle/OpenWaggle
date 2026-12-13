@@ -11,7 +11,7 @@
  *   node scripts/app-release-notes.ts write --version 1.0.0 --output notes.md
  */
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 export const CHANGELOG_PATH = 'CHANGELOG.md'
 export const UNRELEASED_HEADING = '## [Unreleased]'
@@ -295,8 +295,7 @@ function runCli() {
   throw new Error(`Unsupported app release notes command: ${String(command)}.`)
 }
 
-const entryPath = process.argv[1]
-if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+if (isInvokedDirectly(import.meta.url)) {
   try {
     runCli()
   } catch (error) {

@@ -9,6 +9,7 @@ import { PINNED_SESSION_REPOSITORY_STUB } from '../../../ports/__tests__/session
 import { ActionRunService } from '../../../ports/action-run-service'
 import { GitWorktreeService } from '../../../ports/git-worktree-service'
 import {
+  NOTHING_KEPT,
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
 } from '../../../ports/session-projection-repository'
@@ -56,14 +57,16 @@ vi.mock('../../typed-ipc', async () => {
   }
 })
 
-vi.mock('../worktree-service', () => ({
+vi.mock('../../../services/git/worktree-service', () => ({
   createGitWorktree: mocks.createGitWorktree,
   listGitWorktrees: vi.fn(),
   removeGitWorktree: vi.fn(),
 }))
 
 vi.mock('../../../services/git-status-cache', () => ({
+  getOrLoadCachedGitStatus: vi.fn(),
   invalidateGitStatusCache: mocks.invalidateGitStatusCache,
+  subscribeGitStatusInvalidation: vi.fn(),
 }))
 
 vi.mock('../../../services/git/session-branch-resolution', () => ({
@@ -73,12 +76,12 @@ vi.mock('../../../services/git/session-branch-resolution', () => ({
 const SessionProjectionLayer = Layer.succeed(
   SessionProjectionRepository,
   SessionProjectionRepository.of({
-    get: () => Effect.dieMessage('not used'),
+    get: () => Effect.die(new Error('not used')),
     getOptional: () => Effect.succeed(null),
     list: () => Effect.succeed([]),
     listDetails: () => Effect.succeed([]),
-    create: () => Effect.dieMessage('not used'),
-    delete: () => Effect.void,
+    create: () => Effect.die(new Error('not used')),
+    delete: () => Effect.succeed(NOTHING_KEPT),
     archive: () => Effect.void,
     unarchive: () => Effect.void,
     listArchived: () => Effect.succeed([]),
@@ -109,7 +112,7 @@ async function invokeCreate(payload: unknown) {
           SessionProjectionLayer,
           Layer.succeed(
             ActionRunService,
-            fromPartial<ActionRunService['Type']>({
+            fromPartial<ActionRunService['Service']>({
               stopWorkspaceRuns: () =>
                 Effect.sync(() => {
                   operationOrder.push('stop-actions')
@@ -136,13 +139,13 @@ async function invokeCreate(payload: unknown) {
           Layer.succeed(GitWorktreeService, {
             create: (projectPath, input) =>
               Effect.promise(() => mocks.createGitWorktree(projectPath, input)),
-            remove: () => Effect.dieMessage('not used'),
-            validateRemoval: () => Effect.dieMessage('not used'),
-            inspectLinkedWorktree: () => Effect.dieMessage('not used'),
-            list: () => Effect.dieMessage('not used'),
-            countUnpublishedCommits: () => Effect.dieMessage('not used'),
-            countUncommittedChanges: () => Effect.dieMessage('not used'),
-            applicationCheckout: () => Effect.dieMessage('not used'),
+            remove: () => Effect.die(new Error('not used')),
+            validateRemoval: () => Effect.die(new Error('not used')),
+            inspectLinkedWorktree: () => Effect.die(new Error('not used')),
+            list: () => Effect.die(new Error('not used')),
+            countUnpublishedCommits: () => Effect.die(new Error('not used')),
+            countUncommittedChanges: () => Effect.die(new Error('not used')),
+            applicationCheckout: () => Effect.die(new Error('not used')),
           }),
         ),
       ),

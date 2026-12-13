@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useGit } from '@/features/git/hooks'
-import { useProject, useSessions } from '@/features/sessions/hooks'
+import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { useUIStore } from '@/shell/ui-store'
@@ -56,9 +56,12 @@ function resolveActiveSessionState(
 export function useSidebarState() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const showToast = useUIStore((s) => s.showToast)
+  const showPersistentToast = useUIStore((s) => s.showPersistentToast)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const project = useProject()
+  // None while a Chat is open, whatever the saved project still names (ADR 0076).
+  const openProjectPath = useOpenProjectPath()
   const recentProjects = usePreferencesStore((s) => s.settings.recentProjects)
   const projectDisplayNames = usePreferencesStore((s) => s.settings.projectDisplayNames)
   const defaultModel = usePreferencesStore((s) => s.settings.selectedModel)
@@ -158,6 +161,11 @@ export function useSidebarState() {
     sessions: sessions.sessions,
     sortMode: pinnedSortMode,
   }).filter((row) => visibleSessionIds.has(String(row.session.id)))
+
+  function displayProjectName(path: string) {
+    return projectDisplayNames[path]?.trim() || projectName(path)
+  }
+
   /*
    * Workers live in the Hive panel (ADR 0051): an unpinned Worker is hidden from its project
    * group, but a status filter or search that matches one lists it flat, naming its parent.
@@ -172,6 +180,7 @@ export function useSidebarState() {
     // Project-wide actions act on the project, not on what the filter happens to show.
     allSessions: sessions.sessions,
     excludeUnpinnedWorkers: !narrowed,
+    projectLabel: displayProjectName,
   })
   // A Queen's second line reports hidden Workers that need the user (ADR 0051).
   const workerAttention = useMemo(
@@ -194,10 +203,6 @@ export function useSidebarState() {
     if (id === null) return null
     return hiveHomeQueenId(sessions.sessions.find((session) => String(session.id) === String(id)))
   }, [activeSession.activeSessionId, sessions.sessions])
-
-  function displayProjectName(path: string) {
-    return projectDisplayNames[path]?.trim() || projectName(path)
-  }
 
   return {
     activeBranchId: activeSession.activeBranchId,
@@ -228,6 +233,7 @@ export function useSidebarState() {
     pinnedSortMode,
     preferences: { removeProjectReferences, selectedModel, defaultModel, setProjectDisplayName },
     project,
+    openProjectPath,
     projectExpandedByPath,
     sessionGroups,
     sessions,
@@ -239,6 +245,7 @@ export function useSidebarState() {
     setSortMenuOpen,
     setSortMode,
     showToast,
+    showPersistentToast,
     sidebarOpen,
     sortMenuOpen,
     sortMode,

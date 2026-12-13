@@ -37,10 +37,10 @@ function nextEntryId(taken: ReadonlySet<string>) {
 
 /** The fields of a Pi session line a rekey reads; the line keeps every other field it has. */
 const sessionEntryLineSchema = Schema.Struct({
-  type: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  type: Schema.optionalKey(Schema.Unknown),
   id: Schema.String,
-  customType: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  data: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  customType: Schema.optionalKey(Schema.Unknown),
+  data: Schema.optionalKey(Schema.Unknown),
 })
 
 const isEntryLine = Schema.is(sessionEntryLineSchema)

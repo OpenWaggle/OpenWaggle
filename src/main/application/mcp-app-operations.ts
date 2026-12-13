@@ -19,10 +19,10 @@ import { SessionProjectionRepository } from '../ports/session-projection-reposit
  */
 const appServerFields = {
   // Accepted for older renderers; the Session's own project is used.
-  projectPath: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
-  sessionId: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
+  projectPath: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  sessionId: Schema.optionalKey(Schema.NullOr(Schema.String)),
   serverInstanceId: Schema.String,
-  serverConfigHash: Schema.optionalWith(Schema.String, { exact: true }),
+  serverConfigHash: Schema.optionalKey(Schema.String),
 }
 
 const catalogInputSchema = Schema.Struct(appServerFields)
@@ -32,10 +32,10 @@ const readResourceInputSchema = Schema.Struct({ ...appServerFields, uri: Schema.
 const callToolInputSchema = Schema.Struct({
   ...appServerFields,
   toolName: Schema.String,
-  arguments: Schema.Record({ key: Schema.String, value: mcpConfigValueSchema }),
+  arguments: Schema.Record(Schema.String, mcpConfigValueSchema),
 })
 
-function decode<A, I>(schema: Schema.Schema<A, I>, raw: unknown) {
+function decode<A, I>(schema: Schema.Codec<A, I>, raw: unknown) {
   return Effect.try({
     try: () => decodeUnknownOrThrow(schema, raw),
     catch: () => new Error('Invalid MCP App request.'),

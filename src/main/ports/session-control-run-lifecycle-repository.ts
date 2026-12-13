@@ -67,6 +67,11 @@ export type SessionControlRunSettlementResult =
         readonly sourceRunId: RunId
         readonly state: 'ready_for_review' | 'needs_attention'
       }
+      /**
+       * The parent and Queen this Worker Run reported to, whose reports no Run has read yet, when
+       * the Worker's result is already in: they are asked for a Hive wake now that it ended.
+       */
+      readonly reportWakeTargets?: readonly SessionId[]
       readonly scheduled?: {
         readonly followUpId: FollowUpId
         readonly runId: RunId
@@ -141,6 +146,7 @@ export interface SessionControlRunLifecycleRepositoryShape {
   >
 }
 
-export class SessionControlRunLifecycleRepository extends Context.Tag(
-  '@openwaggle/SessionControlRunLifecycleRepository',
-)<SessionControlRunLifecycleRepository, SessionControlRunLifecycleRepositoryShape>() {}
+export class SessionControlRunLifecycleRepository extends Context.Service<
+  SessionControlRunLifecycleRepository,
+  SessionControlRunLifecycleRepositoryShape
+>()('@openwaggle/SessionControlRunLifecycleRepository') {}

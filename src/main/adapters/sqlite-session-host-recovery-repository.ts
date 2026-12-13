@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'

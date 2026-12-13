@@ -27,15 +27,11 @@ const BASE64_PAYLOAD_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
 const BASE64URL_PAYLOAD_PATTERN = /^[A-Za-z0-9_-]+={0,2}$/
 const BASE64_WHITESPACE_PATTERN = /\s+/g
 const BASE64_LINE_BREAK_PATTERN = /\r?\n/g
-/**
- * The payload stops at the first character outside the base64 and base64url alphabets, so prose
- * after a URI survives. A wrapped payload continues only onto lines that are entirely base64 and
- * at least 16 characters long, so a following line of prose is kept too.
- */
-const DATA_URI_PATTERN =
-  /data:([a-z]+\/[a-z0-9.+-]+)(?:;[a-z0-9=.-]+)*;base64,[A-Za-z0-9+/_-]+(?:\r?\n[A-Za-z0-9+/_-]{16,}(?=={0,2}(?:\r?\n|$)))*={0,2}/gi
+const DATA_URI_SCHEME_PATTERN = /data:/gi
 const DATA_URI_MARKER_PATTERN = /;base64,/i
-const IMAGE_DATA_URI_PREFIX_PATTERN = /^data:([a-z]+\/[a-z0-9.+-]+)(?:;[a-z0-9=.-]+)*;base64,/i
+const BASE64_FLAG = 'base64'
+const MAX_DATA_URI_PADDING = 2
+const MIN_WRAPPED_LINE_CHARACTERS = 16
 const BASE64_QUANTUM = 4
 const UPPERCASE_PATTERN = /[A-Z]/
 const LOWERCASE_PATTERN = /[a-z]/
@@ -72,14 +68,119 @@ function isOpaqueBase64(value: string) {
   )
 }
 
+/*
+ * Data URIs are parsed by hand, in linear time. A regular expression that repeats a group per
+ * wrapped line or parameter overflows V8's regular expression stack past about 5 MiB of payload
+ * on Electron's Node, though not on Bun (#604). The parse only matches runs of one character
+ * class in place (sticky), which V8 matches in a loop at any length.
+ */
+const LETTER_RUN = /[A-Za-z]*/y
+const SUBTYPE_RUN = /[A-Za-z0-9.+-]*/y
+const PARAMETER_RUN = /[A-Za-z0-9=.-]*/y
+const PAYLOAD_RUN = /[A-Za-z0-9+/_-]*/y
+const PADDING_RUN = /=*/y
+
+/** Where the run of `run`'s characters that starts at `start` ends. */
+function endOfRun(value: string, start: number, run: RegExp) {
+  run.lastIndex = start
+  return start + (run.exec(value)?.[0].length ?? 0)
+}
+
+/** Where the line break at `index` ends (`\n` or `\r\n`), or -1 when there is none. */
+function endOfLineBreak(value: string, index: number) {
+  if (value.startsWith('\n', index)) return index + '\n'.length
+  return value.startsWith('\r\n', index) ? index + '\r\n'.length : -1
+}
+
+/**
+ * The header of a base64 data URI that starts at `start` (`data:type/subtype`, any `;parameter`,
+ * then `;base64,`, case-insensitively): its MIME type and where the payload starts, or null.
+ */
+function dataUriHeader(value: string, start: number) {
+  if (value.slice(start, start + 'data:'.length).toLowerCase() !== 'data:') return null
+  const typeStart = start + 'data:'.length
+  const typeEnd = endOfRun(value, typeStart, LETTER_RUN)
+  if (typeEnd === typeStart || value[typeEnd] !== '/') return null
+  const subtypeEnd = endOfRun(value, typeEnd + 1, SUBTYPE_RUN)
+  if (subtypeEnd === typeEnd + 1) return null
+  let index = subtypeEnd
+  while (value[index] === ';') {
+    const parameterEnd = endOfRun(value, index + 1, PARAMETER_RUN)
+    if (parameterEnd === index + 1) return null
+    const parameter = value.slice(index + 1, parameterEnd)
+    if (value[parameterEnd] === ',' && parameter.toLowerCase() === BASE64_FLAG) {
+      return { mimeType: value.slice(typeStart, subtypeEnd), payloadStart: parameterEnd + 1 }
+    }
+    index = parameterEnd
+  }
+  return null
+}
+
+/**
+ * Whether the wrapped line of payload characters ending at `end` ends the payload's lines: up to
+ * two padding characters, then a line break or the end of the text.
+ */
+function endsWrappedLine(value: string, end: number) {
+  const padding = endOfRun(value, end, PADDING_RUN) - end
+  if (padding > MAX_DATA_URI_PADDING) return false
+  return end + padding === value.length || endOfLineBreak(value, end + padding) !== -1
+}
+
+/** Where the wrapped payload line after the payload ending at `end` ends, or -1 when none. */
+function wrappedLineEnd(value: string, end: number) {
+  const lineStart = endOfLineBreak(value, end)
+  if (lineStart === -1) return -1
+  const lineEnd = endOfRun(value, lineStart, PAYLOAD_RUN)
+  return lineEnd - lineStart >= MIN_WRAPPED_LINE_CHARACTERS && endsWrappedLine(value, lineEnd)
+    ? lineEnd
+    : -1
+}
+
+/**
+ * Where a base64 data URI's payload that starts at `start` ends. The payload stops at the first
+ * character outside the base64 and base64url alphabets, so prose after a URI survives. A wrapped
+ * payload continues only onto lines that are entirely base64 and at least 16 characters long, so a
+ * following line of prose is kept too. Up to two padding characters end it.
+ */
+function dataUriPayloadEnd(value: string, start: number) {
+  let end = endOfRun(value, start, PAYLOAD_RUN)
+  if (end === start) return -1
+  let next = wrappedLineEnd(value, end)
+  while (next !== -1) {
+    end = next
+    next = wrappedLineEnd(value, end)
+  }
+  let padding = 0
+  while (padding < MAX_DATA_URI_PADDING && value[end] === '=') {
+    end += 1
+    padding += 1
+  }
+  return end
+}
+
+function replaceDataUris(value: string) {
+  let replaced = ''
+  let copiedUpTo = 0
+  DATA_URI_SCHEME_PATTERN.lastIndex = 0
+  for (
+    let scheme = DATA_URI_SCHEME_PATTERN.exec(value);
+    scheme !== null;
+    scheme = DATA_URI_SCHEME_PATTERN.exec(value)
+  ) {
+    const header = dataUriHeader(value, scheme.index)
+    const end = header ? dataUriPayloadEnd(value, header.payloadStart) : -1
+    if (!header || end === -1) continue
+    replaced += `${value.slice(copiedUpTo, scheme.index)}[${header.mimeType.toLowerCase()} data URI omitted: ${String(end - scheme.index)} characters]`
+    copiedUpTo = end
+    DATA_URI_SCHEME_PATTERN.lastIndex = end
+  }
+  return copiedUpTo === 0 ? value : `${replaced}${value.slice(copiedUpTo)}`
+}
+
 function replaceStringPayloads(value: string) {
   if (isOpaqueBase64(value)) return omittedMarker('base64', value.length)
   if (!DATA_URI_MARKER_PATTERN.test(value)) return value
-  return value.replace(
-    DATA_URI_PATTERN,
-    (dataUri, mimeType: string) =>
-      `[${mimeType.toLowerCase()} data URI omitted: ${String(dataUri.length)} characters]`,
-  )
+  return replaceDataUris(value)
 }
 
 interface ImageState {
@@ -89,11 +190,11 @@ interface ImageState {
 
 /** Some servers send a data URI instead of bare base64; its MIME type then wins. */
 function imagePayload(data: string, mimeType: unknown) {
-  const dataUri = IMAGE_DATA_URI_PREFIX_PATTERN.exec(data)
-  const declaredMimeType = dataUri?.[1] ?? (typeof mimeType === 'string' ? mimeType : null)
+  const dataUri = dataUriHeader(data, 0)
+  const declaredMimeType = dataUri?.mimeType ?? (typeof mimeType === 'string' ? mimeType : null)
   return {
     mimeType: declaredMimeType ? normalizeMcpImageMimeType(declaredMimeType) : null,
-    payload: (dataUri ? data.slice(dataUri[0].length) : data).replace(
+    payload: (dataUri ? data.slice(dataUri.payloadStart) : data).replace(
       BASE64_WHITESPACE_PATTERN,
       '',
     ),

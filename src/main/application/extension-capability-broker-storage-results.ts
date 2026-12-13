@@ -102,7 +102,7 @@ function catchStorageFailure<R>(
   input: StorageRouteInput,
 ) {
   return effect.pipe(
-    Effect.catchAll((cause) =>
+    Effect.catch((cause) =>
       storageOperationFailure({
         invocation: input.invocation,
         timestamp: input.timestamp,

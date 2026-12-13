@@ -9,7 +9,7 @@ aliases: "session hub, hub, session resources"
 
 The Session Summary is a panel on the right side of a conversation. It shows where the session works, its Git branch and changes, its project actions and scheduled tasks, its Hive, and the files, links and images that went into the conversation or came out of it. Use it to find something from the session without scrolling back through every message, or to commit and open a pull request from the session's own checkout. In OpenWaggle's code and design documents it is called the Session Hub, and the app calls it the Session Summary.
 
-![The Session Summary card of a Queen session, with Environment, two scheduled heartbeats, the Hive row, Outputs and Sources](/screenshots/session-summary.png)
+![The Session Summary card of a Queen session, with the workspace section, two scheduled heartbeats, the Hive row, Outputs and Sources](/screenshots/session-summary.png)
 
 ## Open and hide the Summary
 
@@ -19,7 +19,7 @@ The Summary appears once a session has something to show. For an ordinary sessio
 
 It opens by itself unless you hid it for that session. OpenWaggle remembers, for each session, whether you left the Summary open and which of its sections you expanded. When it opens by itself, the conversation and message box move left or get narrower so they never sit under it. They move back when you hide it.
 
-In a narrow window, where the chat area is less than 752 pixels wide (about 1,110 pixels of window with the sidebar open), the Summary does not open by itself. Opening it there is temporary, and it floats over the conversation. Press `Escape` or click outside it to dismiss it, and your choice for wide windows stays as it was. Resizing the window does not clear your message draft, its command chips, or interactive visualizations.
+In a narrow window, where the chat area is less than 752 pixels wide at the default **Interface scale** (about 1,110 pixels of window with the sidebar open), or wider at a larger scale, the Summary does not open by itself. Opening it there is temporary, and it floats over the conversation. Press `Escape` or click outside it to dismiss it, and your choice for wide windows stays as it was. Resizing the window does not clear your message draft, its command chips, or interactive visualizations.
 
 A few things take the Summary's place:
 
@@ -35,11 +35,11 @@ Sections appear only when they have something to show, in this order. **Sources*
 
 | Section | What it shows |
 | --- | --- |
-| **Environment** | The working directory, branch and changes, **Commit or push**, and the pull or merge request for the current branch. |
+| **Workspace** | The working directory, branch and changes, **Commit or push**, and the pull or merge request for the current branch. |
 | **Actions** | Running and recent [project actions](/docs/configuration/project-actions), such as a development server. |
 | **Scheduled** | The Heartbeats that run in this session, or the Launch schedule that started it. |
-| **Workspace preparation** | Setup progress and output for the session's workspace, with retry and review controls. |
-| **Pull requests** or **Merge requests** | Other requests this session created. The title starts with **Other** when the current branch's request is already in **Environment**. |
+| **Workspace setup** | The setup command for the session's workspace, its progress and output, with retry and review controls. |
+| **Pull requests** or **Merge requests** | Other requests this session created. The title starts with **Other** when the current branch's request is already in **Workspace**. |
 | Extension sections | Sections that [OpenWaggle extensions](/docs/extending/openwaggle-extensions) add, before and after **Hive** and at the end. |
 | **Hive** | The session's place in its Hive, and how many of its direct workers need you. |
 | **Outputs** | Files, images, sites, commits and requests the session recorded as its results. |
@@ -51,13 +51,15 @@ The Summary does not show agent access or context usage. Those stay beside the m
 
 ## Check where the session works
 
-Read **Environment** before you run Git commands yourself. It names the checkout the session uses, so you know which files the agent changes.
+Read **Workspace** before you run Git commands yourself. It names the checkout the session uses, so you know which files the agent changes.
 
 - **Changes** shows the added and removed line counts. Click it to open the [diff panel](/docs/developer-workflow/git-integration#open-the-diff-panel).
-- The next row reads **Local** for a session in your current checkout or **Worktree** for a session with its own worktree. Click it to see the working directory. You can't change it here after the first message.
+- The next row is the session's workspace kind. It reads **Local** for a session in your current checkout or **Worktree** for a session with its own worktree. Click it to see the working directory under **Workspace kind**. You can't change the kind here after the first message.
 - The branch row opens a branch picker. Type in **Search branches** to find a local or remote branch and check it out, choose **Create** followed by the name you typed to make a new branch, or choose **Copy branch name**. Checking out a branch changes the files of every session that shares this checkout.
 - **Commit or push** opens the commit and push panel, described next.
 - The **+** at the top of the section has **Toggle terminal**, **Open working folder** and **Copy working path**.
+
+In a [chat](/docs/using-openwaggle/chats), the working directory is the chat's folder, and **Open working folder** and **Copy working path** use it.
 
 See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees) for choosing between your checkout and a worktree.
 
@@ -76,7 +78,7 @@ Committing here never opens a pull request. That is a separate action, described
 
 ## Open a pull or merge request
 
-When the session's remote is on GitHub or GitLab, **Environment** has a **Create PR** or **Create MR** row. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). Once the request exists, the row reads **View PR** or **View MR** and opens the request inspector, where you can see checks and reviews and merge.
+When the session's remote is on GitHub or GitLab, **Workspace** has a **Create PR** or **Create MR** row. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). Once the request exists, the row reads **View PR** or **View MR** and opens the request inspector, where you can see checks and reviews and merge.
 
 OpenWaggle creates requests through the `gh` or `glab` command-line tool, signed in to the remote's host. If the row says something is missing, such as the CLI or a sign-in, it offers the fix. [Pull and merge requests](/docs/developer-workflow/pull-requests) covers creating, inspecting and merging requests, where they open, and how OpenWaggle recognizes GitHub and GitLab hosts and accounts.
 
@@ -84,7 +86,7 @@ OpenWaggle creates requests through the `gh` or `glab` command-line tool, signed
 
 **Actions** lists the project actions running or recently run in this session's workspace. Select a row to see its output and controls in the right sidebar. Starting an action that is already running opens its current run instead of starting a second copy, so use **Restart** when you want a fresh one. These runs are separate from the tabs in your [built-in terminal](/docs/developer-workflow/built-in-terminal).
 
-**Workspace preparation** shows the setup for the session's workspace: its progress, the output it kept, and any change waiting for your review. A new managed worktree must finish its configured setup before the agent's first turn. If setup fails, read **Setup output**, then choose **Retry setup** or **Continue anyway**. **Stop setup** stops an attempt that is still running. A session in your existing checkout runs setup only when you choose **Run setup**. When the project's setup has changed since the worktree was made, the section offers the newer version. See [setting up new worktrees](/docs/configuration/project-actions#set-up-new-worktrees).
+**Workspace setup** shows the setup for the session's workspace: the command it runs, its progress, the output it kept, and any change waiting for your review. A new managed worktree must finish its configured setup before the agent's first turn. If setup fails, read **Setup output**, then choose **Retry setup** or **Continue anyway**. **Stop setup** stops an attempt that is still running. A session in your existing checkout runs setup only when you choose **Run setup**. When the project's setup has changed since the worktree was made, the section offers the newer version. The section is hidden when neither the project nor the workspace has a setup. The Project Actions panel shows the same section. See [setting up new worktrees](/docs/configuration/project-actions#set-up-new-worktrees).
 
 ## Check scheduled tasks
 
@@ -111,7 +113,7 @@ A source is something the session used: a file you attached, a project file you 
 OpenWaggle records them as the conversation happens. Not everything counts:
 
 - A URL that appears in ordinary text is not a source.
-- A file the agent changed is not an output unless the session recorded it as one. **Environment > Changes** shows every change in the checkout, recorded or not.
+- A file the agent changed is not an output unless the session recorded it as one. **Workspace > Changes** shows every change in the checkout, recorded or not.
 
 The Summary shows up to six outputs and three sources, with the total beside each section's title. Click an image to open it in the image viewer. Click anything else to open the resource browser with that item selected, or click **Show all** to see everything.
 
@@ -188,6 +190,6 @@ Older sessions fill in their lists in batches in the background. You can use the
 - If there is no Summary at all, send the session's first message, or close the right sidebar and click **Open Session Summary**. Running a project action also needs a session that already exists.
 - If there is no pull request row, or a disabled one, the remote must be on GitHub or GitLab, with `gh` or `glab` signed in to that host. **Settings > Connections > Source control** shows which provider OpenWaggle chose for the host and why. On a detached `HEAD`, create or check out a branch first. A new branch needs at least one commit, or local changes selected under **Commit and push local changes**, before you can open a request.
 - If a pull request exists but is missing from **Outputs**, use **Retry adding PR to Outputs** (**MR** on GitLab) in the creation panel when it offers it.
-- If a changed file is missing from **Outputs**, check **Environment > Changes**. Only files the session recorded appear as outputs.
+- If a changed file is missing from **Outputs**, check **Workspace > Changes**. Only files the session recorded appear as outputs.
 - If a link is missing from **Sources**, it may have been a URL in ordinary text, which the session does not record.
 - If a section shows an error, use its **Retry**. For an image, use **Retry image** in the viewer.

@@ -1,6 +1,6 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
-import { useProject } from '@/features/sessions/hooks'
 import { useMentionDetection } from '../../hooks/useMentionDetection'
+import { useMentionFileRoot } from '../../hooks/useMentionFileRoot'
 import { useMentionKeyboard } from '../../hooks/useMentionKeyboard'
 import { useMentionSelection } from '../../hooks/useMentionSelection'
 import { useMentionSuggestions } from '../../hooks/useMentionSuggestions'
@@ -8,7 +8,7 @@ import { MentionTypeaheadDropdown } from '../mentions/MentionTypeaheadDropdown'
 
 export function MentionTypeaheadPlugin() {
   const [editor] = useLexicalComposerContext()
-  const { projectPath } = useProject()
+  const projectPath = useMentionFileRoot()
   const detection = useMentionDetection(editor)
   const suggestionState = useMentionSuggestions({
     projectPath,

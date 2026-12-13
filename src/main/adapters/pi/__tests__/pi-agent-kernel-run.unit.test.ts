@@ -130,6 +130,34 @@ describe('runPiAgentKernel', () => {
     )
   })
 
+  it("tells a Session moved from Chats, in its directories section, where the chat's files are", async () => {
+    runMocks.runPiSession.mockResolvedValue(EMPTY_RUN_RESULT)
+    const chatFolder = '/home/.openwaggle/chats/2026-12-04-why-is-login-slow-c4a7'
+    const moved = kernelRunInput('session-moved', {
+      session: {
+        movedFromChat: { chatFolderPath: chatFolder, projectPath: '/repo', movedAt: 1 },
+      },
+    })
+
+    await Effect.runPromise(runPiAgentKernel(moved, kernelRunDependencies(undefined)))
+    await Effect.runPromise(
+      runPiAgentKernel(kernelRunInput('session-project'), kernelRunDependencies(undefined)),
+    )
+
+    const appendices = runMocks.runPiSession.mock.calls.map((call) =>
+      call[0] && typeof call[0] === 'object' && 'systemPromptAppendices' in call[0]
+        ? call[0].systemPromptAppendices
+        : undefined,
+    )
+    expect(appendices[0]).toEqual([
+      [
+        '## Files from before this Session moved to its project',
+        `This Session started as a chat and was moved to this project. Files it created before the move are still in its chat folder, ${JSON.stringify(chatFolder)}, and were not copied here. Read them there when you need them.`,
+      ].join('\n'),
+    ])
+    expect(appendices[1]).toEqual([])
+  })
+
   it('injects the scoped Sessions extension into Waggle runs', async () => {
     runMocks.runPiWaggle.mockResolvedValue(EMPTY_RUN_RESULT)
     const waggle = fromPartial<AgentKernelWaggleRunOptions>({

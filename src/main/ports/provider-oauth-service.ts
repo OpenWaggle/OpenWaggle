@@ -34,7 +34,7 @@ export interface ProviderOAuthServiceShape {
   readonly getAccountInfo: (provider: OAuthProvider) => Effect.Effect<OAuthAccountInfo, Error>
 }
 
-export class ProviderOAuthService extends Context.Tag('@openwaggle/ProviderOAuthService')<
+export class ProviderOAuthService extends Context.Service<
   ProviderOAuthService,
   ProviderOAuthServiceShape
->() {}
+>()('@openwaggle/ProviderOAuthService') {}

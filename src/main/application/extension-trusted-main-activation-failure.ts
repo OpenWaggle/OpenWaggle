@@ -47,7 +47,7 @@ export function recordTrustedMainActivationFailure(input: {
     })
 
     yield* lifecycleRepository.upsert(nextLifecycle).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         logger.warn('extension-trusted-main', 'Failed to persist trusted main activation failure', {
           extensionId: input.extensionPackage.id,
           error: describeTrustedMainActivationError(error),
@@ -68,7 +68,7 @@ export function recordTrustedMainActivationFailureResult(input: {
   readonly now: number
 }) {
   return recordTrustedMainActivationFailure(input).pipe(
-    Effect.catchAllCause(() => Effect.void),
+    Effect.catchCause(() => Effect.void),
     Effect.as(trustedMainFailureResult(input)),
   )
 }

@@ -1,3 +1,4 @@
+import type { WorkspaceKind } from './git'
 import type { JsonValue } from './json'
 
 export interface InlineVisualizationReference {
@@ -37,7 +38,7 @@ export interface InlineVisualizationDownloadInput {
 export interface InlineVisualizationSourceOwner {
   readonly id: string
   readonly projectPath: string | null
-  readonly environmentMode?: 'local' | 'worktree'
+  readonly workspaceKind?: WorkspaceKind
   readonly worktreePath?: string | null
 }
 

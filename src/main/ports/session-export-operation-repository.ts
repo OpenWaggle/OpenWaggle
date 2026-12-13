@@ -116,6 +116,7 @@ export interface SessionExportOperationRepositoryShape {
   readonly completeRecoveryPage: Effect.Effect<void>
 }
 
-export class SessionExportOperationRepository extends Context.Tag(
-  '@openwaggle/SessionExportOperationRepository',
-)<SessionExportOperationRepository, SessionExportOperationRepositoryShape>() {}
+export class SessionExportOperationRepository extends Context.Service<
+  SessionExportOperationRepository,
+  SessionExportOperationRepositoryShape
+>()('@openwaggle/SessionExportOperationRepository') {}

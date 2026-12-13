@@ -26,11 +26,10 @@ export function interruptRunWithBoundedSettlement(target: AgentRunInterruptionIn
     Effect.flatMap((service) => service.interrupt(target)),
     // Session Control dispatch runs interrupts uninterruptibly; only this wait may be cut short.
     Effect.interruptible,
-    Effect.timeoutTo({
+    Effect.timeoutOrElse({
       duration: Duration.millis(RUN_INTERRUPTION_SETTLEMENT_WAIT_MS),
-      onSuccess: (result) => result,
       // A Run that is still settling was live, so its abort was accepted.
-      onTimeout: () => ({ accepted: true }) as const,
+      orElse: () => Effect.succeed({ accepted: true } as const),
     }),
   )
 }

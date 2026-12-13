@@ -13,7 +13,7 @@ export interface ExtensionManagerServiceShape {
   ) => EffectType<readonly DiscoveredExtensionPackage[], ExtensionDiscoveryError>
 }
 
-export class ExtensionManagerService extends Context.Tag('@openwaggle/ExtensionManagerService')<
+export class ExtensionManagerService extends Context.Service<
   ExtensionManagerService,
   ExtensionManagerServiceShape
->() {}
+>()('@openwaggle/ExtensionManagerService') {}

@@ -156,7 +156,7 @@ function createDiscoveredSession<R>(
     const attached = yield* attachFile(session, sessionId, title.source).pipe(
       Effect.onError((cause) =>
         removeUnadoptedSession(sessionId).pipe(
-          Effect.zipRight(Cause.isInterrupted(cause) ? Effect.void : forget),
+          Effect.andThen(Cause.hasInterrupts(cause) ? Effect.void : forget),
           Effect.ignore,
         ),
       ),
@@ -263,7 +263,7 @@ export function discoverPiSessions<R>(options: {
       if (listed.length >= MAX_SESSIONS_LISTED_PER_PASS) break
       if (!(yield* isStillListed(session.projectPath, scope.sessionProjectPaths))) continue
       const sessionId = yield* createDiscoveredSession(session, options.createSession, now).pipe(
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           Effect.sync(() => {
             logger.warn('Could not list a Pi session', {
               piSessionFile: session.piSessionFile,
@@ -297,7 +297,7 @@ export { removeUnattachedDiscoveredSessions }
 export function runPiSessionDiscoveryBackground<R>(createSession: DiscoveredSessionCreator<R>) {
   const logFailure = (cause: Cause.Cause<unknown>) =>
     Effect.sync(() => {
-      if (Cause.isInterruptedOnly(cause)) return
+      if (Cause.hasInterruptsOnly(cause)) return
       logger.warn('Pi session discovery failed', { cause: Cause.pretty(cause) })
     })
   // Each pass waits until a client has been attached a moment, and while none is (A-F9), and
@@ -305,12 +305,12 @@ export function runPiSessionDiscoveryBackground<R>(createSession: DiscoveredSess
   const whenAllowed = awaitHostBackgroundTurn
   return Effect.forkScoped(
     whenAllowed.pipe(
-      Effect.zipRight(removeUnattachedDiscoveredSessions()),
-      Effect.catchAllCause(logFailure),
-      Effect.zipRight(
+      Effect.andThen(removeUnattachedDiscoveredSessions()),
+      Effect.catchCause(logFailure),
+      Effect.andThen(
         whenAllowed.pipe(
-          Effect.zipRight(discoverPiSessions({ createSession })),
-          Effect.catchAllCause(logFailure),
+          Effect.andThen(discoverPiSessions({ createSession })),
+          Effect.catchCause(logFailure),
           Effect.repeat(Schedule.spaced(DISCOVERY_INTERVAL_MS)),
         ),
       ),

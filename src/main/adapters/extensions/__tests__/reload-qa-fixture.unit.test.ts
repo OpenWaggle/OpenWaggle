@@ -3,26 +3,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installExtensionQaFixture } from '../../../../../scripts/extension-qa-fixtures'
 import { discoverExtensionPackages } from '../discovery'
 
 const RELOAD_QA_EXTENSION_ID = 'openwaggle-reload-qa'
 
 let tmpRoot = ''
 
-async function copyReloadQaFixture(projectPath: string) {
-  const fixtureSourcePath = path.join(
-    process.cwd(),
-    'fixtures',
-    'extensions',
+async function installReloadQaFixture(projectPath: string) {
+  await installExtensionQaFixture(
     RELOAD_QA_EXTENSION_ID,
+    path.join(projectPath, ...OPENWAGGLE_EXTENSION.PROJECT_ROOT_SEGMENTS, RELOAD_QA_EXTENSION_ID),
   )
-  const fixtureTargetPath = path.join(
-    projectPath,
-    ...OPENWAGGLE_EXTENSION.PROJECT_ROOT_SEGMENTS,
-    RELOAD_QA_EXTENSION_ID,
-  )
-  await fs.mkdir(path.dirname(fixtureTargetPath), { recursive: true })
-  await fs.cp(fixtureSourcePath, fixtureTargetPath, { recursive: true })
 }
 
 describe('reload QA extension fixture', () => {
@@ -38,7 +30,7 @@ describe('reload QA extension fixture', () => {
 
   it('discovers without diagnostics', async () => {
     const projectPath = path.join(tmpRoot, 'project')
-    await copyReloadQaFixture(projectPath)
+    await installReloadQaFixture(projectPath)
 
     const packages = await discoverExtensionPackages({
       projectPath,

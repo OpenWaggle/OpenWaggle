@@ -2,8 +2,12 @@
  * Comment stripping for the repository standards checks.
  *
  * These rules match text rather than parsing it, so comments have to come out first: a rule that
- * flags its own documentation is unusable.
+ * flags its own documentation is unusable. A JavaScript or TypeScript file is parsed and exactly its
+ * comments are blanked; a text pass would read the `/*` in a glob string such as `'src/**'` as a
+ * comment opener and drop the code up to the next comment's end, hiding it from every rule. Other
+ * files, and a file that does not parse, take the line-based pass below.
  */
+import { parseSync } from 'vite'
 /**
  * Drop a trailing `//` comment, leaving code intact.
  *
@@ -55,13 +59,32 @@ function templateLiteralLineFlags(lines: readonly string[]) {
  * Several rules strip the same file one after another; the block-comment pass is the slowest part
  * of the whole standards check, so the last result is reused.
  */
-let lastContents: string | undefined
+let lastKey: string | undefined
 let lastStripped = ''
 
-export function withoutCommentLines(contents: string) {
-  if (contents === lastContents) return lastStripped
-  lastStripped = stripComments(contents)
-  lastContents = contents
+const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/u
+
+/** `contents` with each comment parsed from it blanked, newlines kept; undefined if it does not parse. */
+function withoutParsedComments(contents: string, file: string) {
+  if (!CODE_FILE.test(file)) return undefined
+  const parsed = parseSync(file, contents)
+  if (parsed.errors.length > 0) return undefined
+  let stripped = ''
+  let next = 0
+  for (const comment of parsed.comments) {
+    stripped += contents.slice(next, comment.start)
+    stripped += contents.slice(comment.start, comment.end).replace(/[^\n]/g, ' ')
+    next = comment.end
+  }
+  return stripped + contents.slice(next)
+}
+
+/** `contents` of `file` without its comments, for rules that match text. */
+export function withoutCommentLines(contents: string, file = 'source.ts') {
+  const key = `${file}\0${contents}`
+  if (key === lastKey) return lastStripped
+  lastStripped = withoutParsedComments(contents, file) ?? stripComments(contents)
+  lastKey = key
   return lastStripped
 }
 

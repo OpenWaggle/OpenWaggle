@@ -18,7 +18,6 @@ export interface DocsBundleServiceShape {
   ) => EffectType<FirstPartyDocsTopicSummary | null, DocsBundleError>
 }
 
-export class DocsBundleService extends Context.Tag('@openwaggle/DocsBundleService')<
-  DocsBundleService,
-  DocsBundleServiceShape
->() {}
+export class DocsBundleService extends Context.Service<DocsBundleService, DocsBundleServiceShape>()(
+  '@openwaggle/DocsBundleService',
+) {}

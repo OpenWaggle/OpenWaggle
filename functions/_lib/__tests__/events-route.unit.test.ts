@@ -162,6 +162,32 @@ describe('POST /api/v1/events', () => {
     expect(JSON.stringify(entry)).not.toContain('my secret prompt')
   })
 
+  it('stores the onboarding answer as one value and refuses a value outside the list', async () => {
+    const onboarding = (heardFrom: string) => ({
+      name: 'install.onboarding',
+      day: YESTERDAY,
+      properties: {
+        provider_within_first_day: true,
+        run_within_first_day: false,
+        project_within_first_day: true,
+        heard_from: heardFrom,
+      },
+    })
+    const answered = await send(eventsBody([onboarding('hacker_news')]))
+    const refusedStore = new MemoryKeyValueStore()
+    const freeText = await send(eventsBody([onboarding('my-blog')]), { store: refusedStore })
+
+    expect(answered.result).toMatchObject({ outcome: 'accepted', accepted: 1, rejected: 0 })
+    expect(onlyEntry(answered.store).entry.c).toContainEqual([
+      'install.onboarding',
+      'heard_from',
+      'hacker_news',
+      1,
+    ])
+    expect(freeText.result).toMatchObject({ accepted: 0, rejected: 1, field: 'heard_from' })
+    expect(refusedStore.writes).toEqual([])
+  })
+
   it('stores nothing for a request without an accepted event', async () => {
     const store = new MemoryKeyValueStore()
     const { result, response } = await send(

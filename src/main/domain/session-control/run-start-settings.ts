@@ -1,4 +1,5 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import type { SupportedModelId } from '@shared/types/brand'
 import type { ThinkingLevel } from '@shared/types/settings'
 import type { SessionRunAvailability } from './message-submission'
 
@@ -8,6 +9,8 @@ import type { SessionRunAvailability } from './message-submission'
  * Run, never to a Follow-up message, so a command that would queue, steer, or replace is refused.
  */
 export interface RunStartSettings {
+  /** Becomes the Session model when the Run starts, as if chosen in the Session. */
+  readonly modelId?: SupportedModelId
   /** Becomes the Session thinking level when the Run starts, as if chosen in the Session. */
   readonly thinkingLevel?: ThinkingLevel
   /** Applies to this Run and its descendants only; never persisted as the Session's mode. */
@@ -15,11 +18,13 @@ export interface RunStartSettings {
 }
 
 export type RunStartSettingsRejection =
+  | 'model_requires_idle_session'
   | 'thinking_level_requires_idle_session'
   | 'run_authorization_override_requires_idle_session'
 
 /** The refusal for settings sent on a command that does not start a Run, if it names any. */
 export function refuseRunStartSettings(settings: RunStartSettings | undefined) {
+  if (settings?.modelId !== undefined) return 'model_requires_idle_session' as const
   if (settings?.thinkingLevel !== undefined) return 'thinking_level_requires_idle_session' as const
   if (settings?.runAuthorizationOverride !== undefined) {
     return 'run_authorization_override_requires_idle_session' as const
@@ -34,6 +39,7 @@ export function withRunStartSettings<Intent extends object>(
 ) {
   return {
     ...intent,
+    ...(settings?.modelId !== undefined ? { modelId: settings.modelId } : {}),
     ...(settings?.thinkingLevel !== undefined ? { thinkingLevel: settings.thinkingLevel } : {}),
     ...(settings?.runAuthorizationOverride !== undefined
       ? { runAuthorizationOverride: settings.runAuthorizationOverride }

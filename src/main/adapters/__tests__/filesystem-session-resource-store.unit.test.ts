@@ -69,11 +69,11 @@ describe('FilesystemSessionResourceStore', () => {
       Effect.gen(function* () {
         const store = yield* SessionResourceStore
         yield* store.inspect(result.path)
-      }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+      }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
     )
     expect(missing).toMatchObject({
-      _tag: 'Left',
-      left: { operation: 'inspect' },
+      _tag: 'Failure',
+      failure: { operation: 'inspect' },
     })
   })
 
@@ -114,12 +114,12 @@ describe('FilesystemSessionResourceStore', () => {
           fileName: 'image.png',
           bytes: new Uint8Array([1, 2, 3]),
         })
-      }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+      }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
     )
 
     expect(result).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionResourceStoreError', operation: 'storeBytes' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionResourceStoreError', operation: 'storeBytes' },
     })
     await expect(fs.readdir(sessionDirectory)).resolves.toEqual([targetName])
   })
@@ -218,12 +218,12 @@ describe('FilesystemSessionResourceStore', () => {
           expectedSizeBytes: 4,
           maxSizeBytes: 8,
         })
-      }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+      }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
     )
 
     expect(result).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionResourceStoreError', operation: 'storeFile' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionResourceStoreError', operation: 'storeFile' },
     })
     await expect(fs.readdir(sessionDirectory('session-1'))).resolves.toEqual([])
   })
@@ -247,12 +247,12 @@ describe('FilesystemSessionResourceStore', () => {
           expectedSha256: createHash('sha256').update(preparedBytes).digest('hex'),
           maxSizeBytes: preparedBytes.byteLength,
         })
-      }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+      }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
     )
 
     expect(result).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionResourceStoreError', operation: 'storeFile' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionResourceStoreError', operation: 'storeFile' },
     })
     await expect(fs.readdir(sessionDirectory('session-1'))).resolves.toEqual([])
   })
@@ -272,12 +272,12 @@ describe('FilesystemSessionResourceStore', () => {
           expectedSizeBytes: 9,
           maxSizeBytes: 8,
         })
-      }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+      }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
     )
 
     expect(result).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionResourceStoreError', operation: 'storeFile' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionResourceStoreError', operation: 'storeFile' },
     })
     await expect(fs.readdir(sessionDirectory('session-1'))).resolves.toEqual([])
   })
@@ -290,12 +290,12 @@ describe('FilesystemSessionResourceStore', () => {
       Effect.gen(function* () {
         const store = yield* SessionResourceStore
         return yield* store.read(outside)
-      }).pipe(Effect.either, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
+      }).pipe(Effect.result, Effect.provide(makeFilesystemSessionResourceStoreLayer(tmpRoot))),
     )
 
     expect(result).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionResourceStoreError', operation: 'read' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionResourceStoreError', operation: 'read' },
     })
 
     await fs.rm(outside, { force: true })

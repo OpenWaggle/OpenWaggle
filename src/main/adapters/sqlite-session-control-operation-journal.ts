@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { parseJsonUnknown } from '@shared/schema'

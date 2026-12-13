@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { INSTALL_SCRIPT_PATH } from '../../../../functions/_lib/request-log'
 import {
   INSTALL_COMMAND,
   INSTALL_SCRIPT_URL,
@@ -9,7 +10,11 @@ import {
 import { docsPageFiles } from './docs-page-files'
 
 const SHORTCUT_PATH = new URL(INSTALL_SCRIPT_URL).pathname
-const SHORTCUT_PATHS = [SHORTCUT_PATH, `${SHORTCUT_PATH}/`, `${SHORTCUT_PATH}.sh`]
+/**
+ * The Pages Functions that serve the shortcut. Pages routes `functions/install.ts` at `/install`
+ * and `/install/`, and `functions/install.sh.ts` at `/install.sh`.
+ */
+const SHORTCUT_FUNCTIONS = ['install.sh.ts', 'install.ts']
 
 function redirectRules() {
   return readFileSync(new URL('../../../public/_redirects', import.meta.url), 'utf8')
@@ -25,9 +30,20 @@ function read(relative: string) {
 
 describe('the openwaggle.ai/install shortcut', () => {
   // `curl -fsSL https://openwaggle.ai/install | bash` must reach the script, never a page.
-  it('redirects /install, /install/ and /install.sh to the raw installer on main', () => {
+  // functions/_lib/__tests__/install-script.unit.test.ts checks the redirect itself.
+  it('is served by the install Functions, under the path their log line names', () => {
+    expect(INSTALL_SCRIPT_PATH).toBe(SHORTCUT_PATH)
+    for (const file of SHORTCUT_FUNCTIONS) {
+      expect(existsSync(new URL(`../../../../functions/${file}`, import.meta.url)), file).toBe(true)
+    }
+    // Pages ignores a _redirects rule for a path a Function serves; these answer only when
+    // Functions fail open, and must then send the same redirect.
     expect(redirectRules().filter(([source]) => source?.startsWith(SHORTCUT_PATH))).toEqual(
-      SHORTCUT_PATHS.map((source) => [source, RAW_INSTALL_SCRIPT_URL, '302']),
+      ['/install', '/install/', '/install.sh'].map((source) => [
+        source,
+        RAW_INSTALL_SCRIPT_URL,
+        '302',
+      ]),
     )
   })
 
@@ -69,11 +85,13 @@ describe('the openwaggle.ai/install shortcut', () => {
       encoding: 'utf8',
     })
     expect(pages.filter((page) => page.startsWith('install'))).toEqual([])
-    // Pages Functions run before _redirects; only the API has any.
+    // Only the API and the shortcut's own Functions; a root `_middleware` would run first.
     const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
       encoding: 'utf8',
     })
-    expect(functions.filter((entry) => !entry.startsWith('_'))).toEqual(['api'])
+    expect(functions.filter((entry) => entry !== '_lib').sort()).toEqual(
+      ['api', ...SHORTCUT_FUNCTIONS].sort(),
+    )
     expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/install(?:\.sh)?\/?['"]/u)
   })
 })

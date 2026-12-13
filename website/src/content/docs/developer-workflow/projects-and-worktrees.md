@@ -6,11 +6,11 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-A project is a folder you open in OpenWaggle, and a session is a conversation about work in that project. Before a session's first message, you choose where it works: in the folder you opened, or in a separate Git worktree that OpenWaggle creates for it. Use your current checkout for a small change on the branch you already have. Use a worktree when you want the agent's edits kept apart from your own, or several agents working at once without touching each other's files.
+A project is a folder you open in OpenWaggle, and a session is a conversation about work in that project. Before a session's first message, you choose where it works: in the folder you opened, or in a separate Git worktree that OpenWaggle creates for it. Use your current checkout for a small change on the branch you already have. Use a worktree when you want the agent's edits kept apart from your own, or several agents working at once without touching each other's files. A [chat](/docs/using-openwaggle/chats) belongs to no project and works in its own folder, so it has no checkout or worktree to choose.
 
 ## Choose where a session works
 
-The row above the message box has two controls. The left one picks the environment, **Current checkout** or **New worktree**. The right one picks the branch. They are separate, so changing the environment never changes the branch you chose.
+The row above the message box has two controls. The left one picks the workspace kind, **Current checkout** or **New worktree**. The right one picks the branch. They are separate, so changing the workspace kind never changes the branch you chose.
 
 Both are editable until you send the first message, and read-only after that. To work somewhere else, start another session. An agent or the CLI can still move a session with `handoff`. New sessions start with the default from **Settings > Worktrees**, which is **Current checkout** unless you change it.
 
@@ -51,7 +51,7 @@ Until a base branch is picked, sending stops with:
 
 When the base is a local branch, OpenWaggle first tries to fetch it from `origin`. It starts from `origin/<branch>` when your local branch is the same as it or behind it. A local branch that is ahead or has diverged keeps its own tip, unless the session was started with `--start-from-origin` from the CLI or the agent's `hive` tool. If the fetch fails, OpenWaggle uses the branches it already has, so you do not need a network connection. OpenWaggle uses a remote branch you picked, such as `origin/main`, as it is.
 
-OpenWaggle creates each worktree in a folder outside your project, on a branch named `ow/session-<workspace ID>`. Its folder is named after the same workspace ID. The workspace ID is not the session ID, and several sessions can share one workspace. Worktrees that already exist keep the names they were created with. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where the folders live, and **Session Summary > Environment** shows a session's real path and branch.
+OpenWaggle creates each worktree in a folder outside your project, on a branch named `ow/session-<workspace ID>`. Its folder is named after the same workspace ID. The workspace ID is not the session ID, and several sessions can share one workspace. Worktrees that already exist keep the names they were created with. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where the folders live, and **Session Summary > Workspace** shows a session's real path and branch.
 
 See [Push a session branch](/docs/developer-workflow/git-integration#push-a-session-branch) for where the branch goes when you push it.
 
@@ -86,11 +86,11 @@ Expand **Worktree created** to see what each step did, such as the branch it fet
 
 A project can have setup commands, such as installing dependencies, that run in each new worktree after Git creates it. The conversation shows this step as **Running project setup**. Setup must succeed before the agent's first turn.
 
-If setup fails or is waiting for your review, open **Session Summary > Workspace preparation**. Read the output, then choose **Retry setup**, **Check the setup**, or **Continue anyway**. A session in your existing checkout runs setup only when you choose **Run setup** there. Keep development servers as project actions, not setup commands. The Project actions guide explains [how to configure setup](/docs/configuration/project-actions#set-up-new-worktrees).
+If setup fails or is waiting for your review, open the **Workspace setup** section at the top of the Project Actions panel, or in Session Summary. Read the output, then choose **Retry setup**, **Check the setup**, or **Continue anyway**. A session in your existing checkout runs setup only when you choose **Run setup** there. Keep development servers as project actions, not setup commands. The Project actions guide explains [how to configure setup](/docs/configuration/project-actions#set-up-new-worktrees).
 
 ## Check where work is happening
 
-After the first message, open the **Session Summary** and look at **Environment**. The diff panel, Git actions and new terminals all use that session's working directory.
+After the first message, open the **Session Summary** and look at **Workspace**. The diff panel, Git actions and new terminals all use that session's working directory.
 
 A terminal you opened before the worktree existed stays in your original checkout, labeled **Original checkout**. Open a new terminal for the worktree, or choose **Restart in worktree** to stop that shell and start it again in the worktree.
 

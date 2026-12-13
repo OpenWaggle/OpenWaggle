@@ -22,6 +22,7 @@ export interface ThinkingLevelDefaultServiceShape {
   readonly setDefault: (level: ThinkingLevel) => Effect.Effect<void, Error>
 }
 
-export class ThinkingLevelDefaultService extends Context.Tag(
-  '@openwaggle/ThinkingLevelDefaultService',
-)<ThinkingLevelDefaultService, ThinkingLevelDefaultServiceShape>() {}
+export class ThinkingLevelDefaultService extends Context.Service<
+  ThinkingLevelDefaultService,
+  ThinkingLevelDefaultServiceShape
+>()('@openwaggle/ThinkingLevelDefaultService') {}

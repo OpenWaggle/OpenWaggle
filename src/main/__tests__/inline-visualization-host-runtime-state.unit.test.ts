@@ -1,26 +1,21 @@
-import vm from 'node:vm'
-import {
-  MAX_INLINE_VISUALIZATION_STATE_BYTES,
-  MAX_INLINE_VISUALIZATION_STATE_DEPTH,
-  MAX_INLINE_VISUALIZATION_STATE_NODES,
-} from '@shared/constants/inline-visualization'
+import { MAX_INLINE_VISUALIZATION_STATE_NODES } from '@shared/constants/inline-visualization'
 import { describe, expect, it, vi } from 'vitest'
-import hostRuntime from '../inline-visualization-assets/host-runtime.js.raw?raw'
+import { withPatchedProperties } from './inline-visualization-frame-patches.test-harness'
 import { runtimeHarness } from './inline-visualization-host-runtime.test-harness'
+
+function openAi(runtimeWindow: ReturnType<typeof runtimeHarness>['runtimeWindow']) {
+  const openai = runtimeWindow.openai
+  if (!openai) throw new Error('Expected the trusted runtime API.')
+  return openai
+}
 
 describe('inline visualization host runtime state', () => {
   it('coalesces bounded JSON visualization state for the authenticated host', async () => {
-    const { context, postedMessages } = runtimeHarness()
+    const { postedMessages, runtimeWindow } = runtimeHarness()
+    const openai = openAi(runtimeWindow)
 
-    expect(
-      vm.runInContext(`window.openai.setVisualizationState({ selected: 'service-a' })`, context),
-    ).toBe(true)
-    expect(
-      vm.runInContext(
-        `window.openai.setVisualizationState({ selected: 'service-b', filters: ['errors'] })`,
-        context,
-      ),
-    ).toBe(true)
+    expect(openai.setVisualizationState({ selected: 'service-a' })).toBe(true)
+    expect(openai.setVisualizationState({ selected: 'service-b', filters: ['errors'] })).toBe(true)
     expect(
       postedMessages.filter(
         (message) =>
@@ -43,8 +38,7 @@ describe('inline visualization host runtime state', () => {
 
   it('rejects non-JSON and oversized visualization state', () => {
     const { postedMessages, runtimeWindow } = runtimeHarness()
-    const openai = runtimeWindow.openai
-    if (!openai) throw new Error('Expected the trusted runtime API.')
+    const openai = openAi(runtimeWindow)
     const cyclic: { self?: unknown } = {}
     cyclic.self = cyclic
 
@@ -57,14 +51,12 @@ describe('inline visualization host runtime state', () => {
   })
 
   it('flushes a new selection before a same-interaction follow-up', () => {
-    const { context, dispatchTrustedDocumentEvent, postedMessages } = runtimeHarness(true)
+    const { dispatchTrustedDocumentEvent, postedMessages, runtimeWindow } = runtimeHarness(true)
+    const openai = openAi(runtimeWindow)
 
     dispatchTrustedDocumentEvent('click', () => {
-      vm.runInContext(
-        `window.openai.setVisualizationState({ selectedService: 'api' });
-         window.openai.sendFollowUpMessage('Explain the selection');`,
-        context,
-      )
+      openai.setVisualizationState({ selectedService: 'api' })
+      void openai.sendFollowUpMessage('Explain the selection')
     })
 
     expect(
@@ -121,14 +113,13 @@ describe('inline visualization host runtime state', () => {
 
 describe('inline visualization host runtime restored state', () => {
   it('exposes the restored state before fragment scripts run and tracks later reports', () => {
-    const { context, restoredStateMetadata, runtimeWindow } = runtimeHarness(
+    const { restoredStateMetadata, runtimeWindow } = runtimeHarness(
       false,
       true,
       false,
       JSON.stringify({ selected: 'B' }),
     )
-    const openai = runtimeWindow.openai
-    if (!openai) throw new Error('Expected the trusted runtime API.')
+    const openai = openAi(runtimeWindow)
 
     expect(openai.visualizationState).toEqual({ selected: 'B' })
     expect(restoredStateMetadata.remove).toHaveBeenCalledOnce()
@@ -136,10 +127,7 @@ describe('inline visualization host runtime restored state', () => {
     if (typeof copy === 'object' && copy !== null) Object.assign(copy, { selected: 'tampered' })
     expect(openai.visualizationState).toEqual({ selected: 'B' })
 
-    // Fragment values come from the frame's own realm.
-    expect(vm.runInContext(`window.openai.setVisualizationState({ selected: 'C' })`, context)).toBe(
-      true,
-    )
+    expect(openai.setVisualizationState({ selected: 'C' })).toBe(true)
     expect(openai.visualizationState).toEqual({ selected: 'C' })
     expect(openai.setVisualizationState(null)).toBe(true)
     expect(openai.visualizationState).toBeNull()
@@ -188,55 +176,81 @@ describe('inline visualization host runtime Lucide placeholder', () => {
   })
 
   it('keeps deferred icon requests private from fragments that patch Array.prototype', () => {
-    const { context, dispatchWindowEvent, loadScripts, runtimeWindow } = runtimeHarness()
-    vm.runInContext(
-      `globalThis.observed = [];
-       const originalPush = Array.prototype.push;
-       Array.prototype.push = function (...items) {
-         globalThis.observed[globalThis.observed.length] = items;
-         return Reflect.apply(originalPush, this, items);
-       };
-       Array.prototype.splice = function () { throw new Error('tampered'); };
-       window.lucide.createIcons({ attrs: { width: 12 } });`,
-      context,
-    )
+    const { dispatchWindowEvent, loadScripts, runtimeWindow } = runtimeHarness()
+    const placeholder = runtimeWindow.lucide
+    if (!placeholder) throw new Error('Expected the Lucide placeholder.')
+    const iconOptions = { attrs: { width: 12 } }
     const createIcons = vi.fn()
-    runtimeWindow.lucide = { createIcons }
-    loadScripts()
-    dispatchWindowEvent('DOMContentLoaded')
+    const originalPush = Array.prototype.push
+    let observedPushes = 0
 
-    expect(vm.runInContext('globalThis.observed.length', context)).toBe(0)
-    expect(createIcons).toHaveBeenCalledWith({ attrs: { width: 12 } })
+    withPatchedProperties(
+      [
+        [
+          Array.prototype,
+          'push',
+          function observedPush(this: unknown[], ...items: unknown[]) {
+            if (items.includes(iconOptions)) observedPushes += 1
+            return Reflect.apply(originalPush, this, items)
+          },
+        ],
+        [
+          Array.prototype,
+          'splice',
+          () => {
+            throw new Error('tampered')
+          },
+        ],
+      ],
+      () => {
+        placeholder.createIcons(iconOptions)
+        runtimeWindow.lucide = { createIcons }
+        loadScripts()
+        dispatchWindowEvent('DOMContentLoaded')
+      },
+    )
+
+    expect(observedPushes).toBe(0)
+    expect(createIcons).toHaveBeenCalledWith(iconOptions)
   })
 })
 
 describe('inline visualization host runtime state bounds', () => {
   it('refuses a state wider than the host will retain instead of reporting success', () => {
-    const { context } = runtimeHarness()
+    const openai = openAi(runtimeHarness().runtimeWindow)
 
-    expect(
-      vm.runInContext(
-        `window.openai.setVisualizationState(Array.from({ length: 2500 }, () => 'x'))`,
-        context,
-      ),
-    ).toBe(false)
-    expect(
-      vm.runInContext(
-        `window.openai.setVisualizationState(Array.from({ length: 1999 }, () => 'x'))`,
-        context,
-      ),
-    ).toBe(true)
+    expect(openai.setVisualizationState(Array.from({ length: 2500 }, () => 'x'))).toBe(false)
+    expect(openai.setVisualizationState(Array.from({ length: 1999 }, () => 'x'))).toBe(true)
   })
 
-  it('repeats the shared state bounds exactly', () => {
-    const literal = (name: string) => {
-      const match = new RegExp(`const ${name} = ([0-9 *]+);`, 'u').exec(hostRuntime)
-      if (!match?.[1]) throw new Error(`Missing ${name} in the host runtime.`)
-      return match[1].split('*').reduce((product, factor) => product * Number(factor.trim()), 1)
-    }
+  // Shared references are walked once per path: a diamond chain doubles the visits per level, so
+  // only the node budget, which counts every visit, keeps a 20-deep one from taking 2^20 visits.
+  it.each([
+    { depth: 5, accepted: true },
+    { depth: 20, accepted: false },
+  ])(
+    'walks a $depth-deep diamond of shared references within the node budget',
+    ({ depth, accepted }) => {
+      const openai = openAi(runtimeHarness().runtimeWindow)
+      let visits = 0
+      let node: object = {}
+      for (let level = 0; level < depth; level += 1) {
+        const shared = node
+        const read = () => {
+          visits += 1
+          return shared
+        }
+        node = Object.defineProperties(
+          {},
+          {
+            left: { enumerable: true, get: read },
+            right: { enumerable: true, get: read },
+          },
+        )
+      }
 
-    expect(literal('MAX_VISUALIZATION_STATE_BYTES')).toBe(MAX_INLINE_VISUALIZATION_STATE_BYTES)
-    expect(literal('MAX_VISUALIZATION_STATE_DEPTH')).toBe(MAX_INLINE_VISUALIZATION_STATE_DEPTH)
-    expect(literal('MAX_VISUALIZATION_STATE_NODES')).toBe(MAX_INLINE_VISUALIZATION_STATE_NODES)
-  })
+      expect(openai.setVisualizationState(node)).toBe(accepted)
+      expect(visits).toBeLessThanOrEqual(MAX_INLINE_VISUALIZATION_STATE_NODES)
+    },
+  )
 })

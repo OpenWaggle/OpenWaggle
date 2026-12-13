@@ -24,7 +24,7 @@ export const contextUsageSnapshotSchema = Schema.Struct({
   /** Percentage of context window used, or null when token usage is unknown. */
   percent: Schema.NullOr(Schema.Number),
   /** The Session's token and cost totals, when it has any. */
-  session: Schema.optionalWith(sessionUsageSummarySchema, { exact: true }),
+  session: Schema.optionalKey(sessionUsageSummarySchema),
 })
 
 export const contextCompactionResultSchema = Schema.Struct({

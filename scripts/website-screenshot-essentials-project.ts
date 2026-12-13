@@ -28,7 +28,10 @@ const PACKAGE_JSON = {
   },
 }
 
-/** Deterministic stand-ins for a test runner, linter, build and dev server; no dependencies. */
+/**
+ * Deterministic stand-ins for a test runner, linter, build and dev server; no dependencies. File
+ * content of the demo project, which the app runs through its Project actions on screen.
+ */
 const SCRIPT_FILES: Readonly<Record<string, string>> = {
   'scripts/test.mjs': [
     'const lines = [',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applicationCliArguments } from '../../application-cli-arguments'
+import { applicationCliArguments, HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
 import { sessionHostLaunchCommand } from '../local-session-host-launcher'
 
 describe('Session Host inherited Linux sandbox policy', () => {
@@ -15,8 +15,8 @@ describe('Session Host inherited Linux sandbox policy', () => {
     expect(sessionHostLaunchCommand(launch)).toEqual({
       command: '/opt/electron',
       args: isPackaged
-        ? ['--no-sandbox', 'session-host-internal']
-        : ['--no-sandbox', '/workspace/OpenWaggle', 'session-host-internal'],
+        ? [HOST_EXPOSE_GC_SWITCH, '--no-sandbox', 'session-host-internal']
+        : [HOST_EXPOSE_GC_SWITCH, '--no-sandbox', '/workspace/OpenWaggle', 'session-host-internal'],
     })
   })
 
@@ -32,7 +32,7 @@ describe('Session Host inherited Linux sandbox policy', () => {
 
     expect(sessionHostLaunchCommand(launch)).toEqual({
       command: '/opt/OpenWaggle.AppImage',
-      args: ['--no-sandbox', 'session-host-internal'],
+      args: [HOST_EXPOSE_GC_SWITCH, '--no-sandbox', 'session-host-internal'],
     })
   })
 
@@ -63,7 +63,7 @@ describe('Session Host inherited Linux sandbox policy', () => {
           executablePath: '/opt/electron',
           appPath: '/workspace/OpenWaggle',
         }).args,
-      ).toEqual(['/workspace/OpenWaggle', 'session-host-internal'])
+      ).toEqual([HOST_EXPOSE_GC_SWITCH, '/workspace/OpenWaggle', 'session-host-internal'])
     },
   )
 
@@ -76,6 +76,9 @@ describe('Session Host inherited Linux sandbox policy', () => {
       parentNoSandbox: true,
     }
 
-    expect(sessionHostLaunchCommand(launch).args).toEqual(['session-host-internal'])
+    expect(sessionHostLaunchCommand(launch).args).toEqual([
+      HOST_EXPOSE_GC_SWITCH,
+      'session-host-internal',
+    ])
   })
 })

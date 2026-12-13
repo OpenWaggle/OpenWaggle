@@ -144,7 +144,7 @@ export function deferArchiveUntilRunEnds<E, R>(input: {
       publishControlResponse(response)
       return 'archived' as const
     }).pipe(
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.warn('A Session could not archive itself after its Run ended', {
             sessionId,
@@ -159,7 +159,7 @@ export function deferArchiveUntilRunEnds<E, R>(input: {
     )
   const archiveAfterRun = (token: symbol, releaseLiveness: () => void) =>
     Effect.promise(() => waitForSessionRunEnd(sessionId, runId)).pipe(
-      Effect.zipRight(withSessionCommandSerialization(sessionId, archiveIfStillWanted(token))),
+      Effect.andThen(withSessionCommandSerialization(sessionId, archiveIfStillWanted(token))),
       // Hive cleanup keeps a Worker with a pending self-archive. When it did not happen, a
       // finished Worker gets the cleanup pass it was kept from, outside the serialization that an
       // inline pass takes itself.
@@ -169,7 +169,7 @@ export function deferArchiveUntilRunEnds<E, R>(input: {
           ? Effect.void
           : Effect.interruptible(requestHiveWorkerCleanup(sessionId)),
       ),
-      Effect.catchAllCause((cause) =>
+      Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.warn('A deferred self-archive failed', {
             sessionId,
@@ -193,7 +193,7 @@ export function deferArchiveUntilRunEnds<E, R>(input: {
         pendingSelfArchives.set(sessionId, runs.set(runId, token))
         // Forked inside this uninterruptible region, the daemon is uninterruptible too, like every
         // archive Session Control dispatches. Nothing interrupts it; its waits end on their own.
-        yield* Effect.forkDaemon(archiveAfterRun(token, releaseLiveness))
+        yield* Effect.forkDetach(archiveAfterRun(token, releaseLiveness))
       }
       return {
         contractVersion: input.request.contractVersion,

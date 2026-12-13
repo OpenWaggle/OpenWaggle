@@ -29,7 +29,7 @@ function executeHandler() {
   const handler = call?.[1]
   if (typeof handler !== 'function') throw new Error('Expected scheduled-tasks:execute handler')
   return (...args: unknown[]) =>
-    Effect.runPromise(Effect.either(Effect.suspend(() => handler({}, ...args))))
+    Effect.runPromise(Effect.result(Effect.suspend(() => handler({}, ...args))))
 }
 
 function dispatchedRequest() {
@@ -63,7 +63,7 @@ describe('scheduled-tasks:execute IPC handler', () => {
     respondWith({ effect: 'listed', tasks: [] })
     const result = await executeHandler()({ operation: 'list' }, 'key-1')
 
-    expect(result).toMatchObject({ _tag: 'Right', right: { effect: 'listed', tasks: [] } })
+    expect(result).toMatchObject({ _tag: 'Success', success: { effect: 'listed', tasks: [] } })
     expect(dispatchedRequest()).toEqual({
       caller: { callerId: 'gui:local-user' },
       payload: {
@@ -91,8 +91,8 @@ describe('scheduled-tasks:execute IPC handler', () => {
   it('rejects a malformed renderer command before reaching the Host', async () => {
     const result = await executeHandler()({ operation: 'run-now' })
 
-    expect(result._tag).toBe('Left')
-    expect(String(result._tag === 'Left' ? result.left : '')).toContain(
+    expect(result._tag).toBe('Failure')
+    expect(String(result._tag === 'Failure' ? result.failure : '')).toContain(
       'Invalid Scheduled tasks command',
     )
     expect(dispatchLocalSessionCommandMock).not.toHaveBeenCalled()
@@ -102,7 +102,7 @@ describe('scheduled-tasks:execute IPC handler', () => {
     respondWith({ effect: 'listed', tasks: [] }, 'session-control-v2')
     const result = await executeHandler()({ operation: 'list' })
 
-    expect(result._tag).toBe('Left')
+    expect(result._tag).toBe('Failure')
   })
 
   it('rejects a response for another request', async () => {
@@ -119,6 +119,6 @@ describe('scheduled-tasks:execute IPC handler', () => {
     )
     const result = await executeHandler()({ operation: 'list' })
 
-    expect(result._tag).toBe('Left')
+    expect(result._tag).toBe('Failure')
   })
 })

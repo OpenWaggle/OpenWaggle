@@ -8,12 +8,23 @@ export interface ClipboardContractHarness {
   readonly encodedImage: Uint8Array
   /** Whether the system clipboard now holds an image. */
   readonly holdsImage: () => boolean
+  /** The HTML the system clipboard holds, or null when it holds none. */
+  readonly heldHtml: () => string | null
 }
 
 export const clipboardContract = definePortContract<ClipboardContractHarness>('Clipboard', {
   'reads back the text it wrote': async ({ subject }) => {
-    subject.writeText('copied from OpenWaggle')
-    expect(subject.readText()).toBe('copied from OpenWaggle')
+    await subject.writeText('copied from OpenWaggle')
+    expect(await subject.readText()).toBe('copied from OpenWaggle')
+  },
+
+  'writes rich text as HTML, with its plain text for plain-text destinations': async ({
+    subject,
+    heldHtml,
+  }) => {
+    await subject.writeRichText({ text: 'Gate: pass', html: '<p><strong>Gate</strong>: pass</p>' })
+    expect(await subject.readText()).toBe('Gate: pass')
+    expect(heldHtml()).toBe('<p><strong>Gate</strong>: pass</p>')
   },
 
   'reads back the image it wrote, and answers null when it holds none': async ({
@@ -21,10 +32,10 @@ export const clipboardContract = definePortContract<ClipboardContractHarness>('C
     encodedImage,
     holdsImage,
   }) => {
-    expect(subject.readImage()).toBeNull()
-    subject.writeImage(encodedImage)
+    expect(await subject.readImage()).toBeNull()
+    await subject.writeImage(encodedImage)
     expect(holdsImage()).toBe(true)
-    const read = subject.readImage()
+    const read = await subject.readImage()
     expect(read?.mimeType).toBe('image/png')
     expect(read?.bytes.byteLength).toBeGreaterThan(0)
   },
@@ -34,9 +45,9 @@ export const clipboardContract = definePortContract<ClipboardContractHarness>('C
     encodedImage,
     holdsImage,
   }) => {
-    expect(subject.writeImage(Uint8Array.from([1, 2, 3]))).toBe('undecodable')
+    expect(await subject.writeImage(Uint8Array.from([1, 2, 3]))).toBe('undecodable')
     expect(holdsImage()).toBe(false)
-    expect(subject.writeImage(encodedImage)).toBe('written')
+    expect(await subject.writeImage(encodedImage)).toBe('written')
     expect(holdsImage()).toBe(true)
   },
 })

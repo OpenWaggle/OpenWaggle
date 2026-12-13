@@ -118,6 +118,7 @@ export function prState(overrides: Partial<PullRequestState> = {}) {
     state: 'OPEN',
     statusContexts: [],
     threads: [],
+    unreadCheckRuns: 0,
     url: 'https://github.com/o/r/pull/1',
     viewer: VIEWER,
     ...overrides,

@@ -8,6 +8,7 @@ import {
   useGuiStartupStatus,
   useStaticStartupFrameUntil,
 } from '@/features/app-startup'
+import { useProviderCatalogRecovery } from '@/features/providers/hooks'
 import { usePreferences, useSettingsSetup } from '@/features/settings/hooks'
 import { router, useInitialRouteLoadSettled } from '@/router'
 import { formatDisplayPathsInText } from '@/shared/lib/display-path'
@@ -83,6 +84,7 @@ function AppSettingsErrorView({
 
 export function App() {
   const retrySettings = useSettingsSetup()
+  useProviderCatalogRecovery()
 
   const { isLoaded, loadError } = usePreferences()
   const initialRouteLoadSettled = useInitialRouteLoadSettled()

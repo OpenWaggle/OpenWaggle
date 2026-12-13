@@ -1,8 +1,13 @@
 import type { ActionInvocation } from '@shared/types/action-definitions'
+import { SESSION_FOLDER_MISSING_CODE } from '@shared/domain/session-worktree-messages'
 import type { PreparationPhase, WorkspacePreparation } from '@shared/types/workspace-preparation'
 import { enqueueProjectConfigWrite } from '../../config/project-config-write-queue'
 import { preparationReview } from '../../domain/preparation-review-context'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
+import {
+  isMissingPathError,
+  missingSessionFolderSentence,
+} from '../../services/git/missing-session-folder'
 import { PreparationCancellation } from './preparation-cancellation'
 import type { PreparationDependencies } from './preparation-dependencies'
 
@@ -50,6 +55,12 @@ export class ManagedWorkspacePreparation {
       return preparationProjection(state, await this.deps.catalog(workspace))
     } catch (error) {
       // Current definitions only inform update availability. Execution uses the reviewed snapshot.
+      const missing = isMissingPathError(error)
+        ? await missingSessionFolderSentence(workspace.workspacePath)
+        : null
+      if (missing) {
+        return preparationProjection(state, null, missing, SESSION_FOLDER_MISSING_CODE)
+      }
       return preparationProjection(
         state,
         null,
@@ -277,7 +288,7 @@ export class ManagedWorkspacePreparation {
     }
     if (state.setup.status !== 'succeeded' && state.setup.status !== 'skipped') {
       throw new Error(
-        `Workspace setup is ${state.setup.status}. Open Workspace preparation to retry, review, or Continue anyway.`,
+        `Workspace setup is ${state.setup.status}. Open Workspace setup in Project Actions or Session Summary to retry, review, or Continue anyway.`,
       )
     }
   }

@@ -28,18 +28,15 @@ afterEach(async () => {
   )
 })
 
-/** The identity of a Pi request from a fresh project runtime. */
+/** The identity of a Pi request once a fresh project runtime is built. */
 async function runtimeRequestIdentity() {
-  const services = await createPiRuntimeServices(await temporaryProject())
-  return piRequestIdentity(services.settingsManager)
+  await createPiRuntimeServices(await temporaryProject())
+  return piRequestIdentity()
 }
 
 describe('provider attribution registration', () => {
-  beforeEach(() => {
-    // Pi's own install telemetry on, so only OpenWaggle's attribution can remove Pi's labels.
-    vi.stubEnv('PI_TELEMETRY', '1')
-  })
-
+  // Since Pi 1.7.0 Pi attributes every request to pi, so only OpenWaggle's attribution removes
+  // Pi's labels.
   afterEach(() => {
     setClientIdentityTransform(undefined)
   })

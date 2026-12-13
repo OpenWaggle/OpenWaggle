@@ -52,7 +52,7 @@ No `openwaggle hive` or `openwaggle access` flag takes inline JSON any more. The
 From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`, `agents`, `mcp`, `recovery`, `status` and `host` commands, and of `update --check --json`, is covered by semver, and so are the error kinds, exit codes and watch records. A few parts of it change once now, so scripts written against the betas may need an update.
 
 - The envelope's `command` is the whole command after `openwaggle`, for example `"command":"hive list"`, `"schedules list"`, `"host stop"` or `"access profiles list"`. Before, `hive` and `schedules` printed only the action, such as `"list"`, `host` printed `"host-stop"` and `"host-start"`, `host status` printed `"status"`, and `mcp registry search`, `get` and `add` printed `"mcp registry"`.
-- `openwaggle schedules export` prints `{"schemaVersion":1,"type":"scheduled-tasks","tasks":[…]}` instead of a bare array, with or without `--json`. `schedules import` reads both, for all of 1.x, and refuses an export from a newer OpenWaggle with a message to update. `schedules import --json` always answers with an array, also for one task.
+- `openwaggle schedules export` prints `{"schemaVersion":2,"type":"scheduled-tasks","tasks":[…]}` instead of a bare array, with or without `--json`. Version 2 added Launch schedules that start a new chat. `schedules import` reads the bare array and both versions, for all of 1.x, and refuses an export from a newer OpenWaggle with a message to update. `schedules import --json` always answers with an array, also for one task.
 - A `hive watch --jsonl` or `hive exports-watch --jsonl` event record is now `{"kind":"event","cursor":…,"timestamp":…,"event":{"kind":…,"sessionId":…}}`, beside the `cursor` and `resync-required` records. Before, an event record had no `kind` and carried the event in `payload`, and a resync record named itself in `status` instead of `kind`. `openwaggle run --jsonl` prints its events as the same `event` records. Skip record kinds you do not know. The bodies of `session-transport` and `session-waggle-transport` events follow Pi and can change in any release, so read stable state with `hive read` or `hive status`.
 - A watch that ends with a `resync-required` record exits with 9, the new `resync_required` error kind, instead of 1.
 - The Session Host now names the kind of every refusal. Rejected outcomes and query errors carry `kind` beside `code`, the CLI exits with that kind's code, and every `openwaggle_hive` MCP tool error for a refusal, by the Session Host or by the server's own grants and scope, starts with the code and its kind, such as `target_scope_denied (authorization): …`. Some refusals exit differently than in the betas. For example, a missing delegation `reason` or an empty report is now a usage error (exit 2) instead of a conflict (6), and `parent_required` and `worker_required` are authorization errors (4). The full list is in [Hive CLI](https://openwaggle.ai/docs/developer-workflow/hive-cli#exit-codes-that-changed-before-10).
@@ -67,6 +67,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - If an update did not install, OpenWaggle tells you the next time it opens. On macOS, when OpenWaggle was still running during the install, the message says so and names the usual causes: reopening the app too soon, or an `openwaggle` command such as `openwaggle mcp serve`.
 - Updates download only the parts of the app that changed, after the first update following a manual install.
 - On Intel Macs, image processing, the clipboard and browser cookie import work. The 1.0.0 betas shipped only the Apple silicon builds of those components.
+- OpenWaggle no longer opens on macOS 12, because Electron 45 needs macOS 13. macOS 12 was already below the supported 13.4. A Mac on macOS 12 is not offered the update and keeps the version it has.
 - macOS builds are signed and notarized. The Dock icon now fits macOS's rounded-square shape instead of sitting on a grey tile.
 - The install script now runs from a short address, `curl -fsSL https://openwaggle.ai/install | bash`, instead of its `raw.githubusercontent.com` address, which still works. Running it again keeps your update channel; set `OPENWAGGLE_CHANNEL` to switch. Versions up to 1.0.0-beta.37 can't report their channel, so a re-run over one of them saves the default channel instead; set `OPENWAGGLE_CHANNEL` that one time to stay on another. The script no longer installs a version older than the one you have, and stops with status 2 before it downloads anything, as `openwaggle update --version` does.
 - The install script opens OpenWaggle when it finishes, unless you are on SSH, in CI, without a display, or pass `--no-launch`. Before it replaces an installed app, it asks about running agent work the same way Restart to update does.
@@ -113,6 +114,17 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Each session gets its own scratch folder, so agents in two sessions no longer overwrite each other's temporary files.
 - Agents can look up and read the OpenWaggle documentation installed with the app.
 
+### Chats and web search
+
+[Chats](https://openwaggle.ai/docs/using-openwaggle/chats) are new. New chat in the sidebar starts a session with no project, for questions and tasks that are not about a codebase.
+
+- A chat is not a sandbox. Its agent has the same access to your computer as a session in a project: it can read and change files, run commands and reach the network. The access pill in the composer shows that access and changes it.
+- Each chat works in a folder of its own under `~/.openwaggle/chats/`. Files you attach are copied there, and the Files button in the header lists what is in it. Deleting a chat moves that folder to the Trash. Archiving keeps it.
+- Move to project… turns a chat into a session of a project, once. Its files stay in the chat's folder.
+- A chat can have Workers and Scheduled tasks. A Launch schedule can start a new chat each time instead of a session in a project.
+- [Web search](https://openwaggle.ai/docs/using-openwaggle/web-search) is on by default, in chats and in project sessions. The agent can search the web and read pages from the first message. Each search sends your question to a search service: OpenAI when your model runs on a ChatGPT sign-in, otherwise Exa, then DuckDuckGo when Exa is at its limit or down. Turn it off, choose another service or add a key in Settings > Web search.
+- OpenWaggle ships its own web search, so a `pi-web-access` package you installed for the `pi` command is not loaded in OpenWaggle, and its `web-search.json` is not read.
+
 ### Scheduled tasks
 
 [Scheduled tasks](https://openwaggle.ai/docs/using-openwaggle/scheduled-tasks) are new. A Heartbeat sends a prompt into an existing session on a schedule, and only while that session is idle. A Launch schedule starts a new session in a project each time, with its own model, thinking level and workspace.
@@ -140,7 +152,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 
 ### Pi, MCP and providers
 
-- OpenWaggle runs on Pi 1.4.0.
+- OpenWaggle runs on Pi 1.7.0.
 - Sessions you started with the `pi` command line in a project's folder are listed with that project's sessions and get titles the same way. Before you continue one that `pi` used last, OpenWaggle asks whether to continue in OpenWaggle or keep running in `pi`. Pi extension commands show in the slash menu.
 - MCP servers run through Pi's built-in MCP support. OpenWaggle reads `~/.pi/agent/mcp.json`, `~/.openwaggle/mcp.json`, and the project's `.mcp.json`, `.pi/mcp.json` and `.openwaggle/mcp.json`. Existing OpenWaggle MCP settings are migrated once, with a backup.
 - MCP now works as it does in `pi`. Adding a project trusts the MCP servers its files configure. The Global MCP switch, the per-server trust step and the MCP sandbox are gone, so local servers run with your user's permissions. In Ask for Approval mode every MCP tool call still asks first. In YOLO mode, the default, they run without asking.
@@ -184,6 +196,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Deleting a large session takes seconds instead of minutes, and sessions with very long transcripts can now be deleted. The "could not load durable Follow-ups" banner retries on its own.
 - Opening a large session no longer closes the app's other connections to the Session Host.
 - Retrying an `openwaggle access profiles create` or `rotate` command after restarting your Mac no longer fails with "The credential destination directory changed after installation".
+- A slow or locked system keychain no longer freezes OpenWaggle while an MCP server connects, an MCP sign-in is saved, or an access profile's stored credential is read. The keychain is now read in the background.
 
 ### Privacy
 
@@ -196,6 +209,127 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - Linux AppImages are not signed.
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
+
+## [1.0.0-beta.54] - 2026-12-10
+
+### Features
+
+- **session-host:** the Session Host owns git, files, terminals and sign-in ([#599](https://github.com/OpenWaggle/OpenWaggle/pull/599))
+- **stats:** measure campaigns with weekly totals, install script counts and a heard-from question ([#609](https://github.com/OpenWaggle/OpenWaggle/pull/609))
+
+### Fixes
+
+- **chat:** make the Files popover in a Chat clickable and accept hive attachment lists sent as JSON text ([#608](https://github.com/OpenWaggle/OpenWaggle/pull/608))
+- **main:** stop the Session Host showing a second Dock icon and blocking reopen on macOS ([#606](https://github.com/OpenWaggle/OpenWaggle/pull/606))
+
+## [1.0.0-beta.53] - 2026-12-08
+
+### Features
+
+- **chat:** quote part of an agent reply in the composer ([#593](https://github.com/OpenWaggle/OpenWaggle/pull/593))
+- install OpenWaggle on macOS with Homebrew ([#594](https://github.com/OpenWaggle/OpenWaggle/pull/594))
+
+### Fixes
+
+- **hive:** let agents switch a Session's model from start and message ([#601](https://github.com/OpenWaggle/OpenWaggle/pull/601))
+- **main:** play notification sounds and focus the main window while a browser picture-in-picture window or popup is open ([#600](https://github.com/OpenWaggle/OpenWaggle/pull/600))
+
+## [1.0.0-beta.52] - 2026-12-06
+
+### Features
+
+- **chat:** add chats with no project and built-in web search ([#580](https://github.com/OpenWaggle/OpenWaggle/pull/580))
+- **chat:** add a prompt rail to jump between your messages in a session ([#578](https://github.com/OpenWaggle/OpenWaggle/pull/578))
+
+### Fixes
+
+- **hive:** wake the Queen for an accepted worker's reports and let its heartbeat report outcomes ([#576](https://github.com/OpenWaggle/OpenWaggle/pull/576))
+- **chat:** show a running compaction in a long Session's windowed transcript ([#574](https://github.com/OpenWaggle/OpenWaggle/pull/574))
+- **renderer:** copy and paste through the desktop clipboard bridge ([#573](https://github.com/OpenWaggle/OpenWaggle/pull/573))
+- **pi:** store only project Pi settings that differ from .pi/settings.json ([#569](https://github.com/OpenWaggle/OpenWaggle/pull/569))
+
+### Performance
+
+- **main:** load undici, the MCP, Anthropic and AWS SDKs and Pi's terminal UI on first use ([#589](https://github.com/OpenWaggle/OpenWaggle/pull/589))
+- **main:** load the OpenAI and Google SDKs and highlight.js languages on first use ([#588](https://github.com/OpenWaggle/OpenWaggle/pull/588))
+
+## [1.0.0-beta.51] - 2026-12-02
+
+### Features
+
+- **providers:** add Amazon Ergo 1.0 to the Amazon Bedrock models ([#566](https://github.com/OpenWaggle/OpenWaggle/pull/566))
+- **models:** deliberate default model per project, personal or shared ([#548](https://github.com/OpenWaggle/OpenWaggle/pull/548))
+
+### Fixes
+
+- **hive:** archiving or deleting a Queen takes her whole Hive ([#563](https://github.com/OpenWaggle/OpenWaggle/pull/563))
+- run no JavaScript from strings and track only TypeScript sources ([#559](https://github.com/OpenWaggle/OpenWaggle/pull/559))
+- **attachments:** read text from images in the packaged app ([#537](https://github.com/OpenWaggle/OpenWaggle/pull/537))
+- **renderer:** bound the Session prefetches and let only an open take them ([#555](https://github.com/OpenWaggle/OpenWaggle/pull/555))
+- **renderer:** open remembered right panels in the session switch, with their own reasons ([#554](https://github.com/OpenWaggle/OpenWaggle/pull/554))
+- **models:** tidy default-model edge cases from the #548 review ([#558](https://github.com/OpenWaggle/OpenWaggle/pull/558))
+- **hive:** keep a large Hive's panel through a Host resync and prefetch members in their own project ([#552](https://github.com/OpenWaggle/OpenWaggle/pull/552))
+- **source-control:** scope the remembered change request and report failed fork lookups as unknown ([#550](https://github.com/OpenWaggle/OpenWaggle/pull/550))
+- **diff-panel:** quote the patch on screen, keep diffs settled across a thread key change, and bound the remembered diffs ([#551](https://github.com/OpenWaggle/OpenWaggle/pull/551))
+- stop flashing on Session switch and panel refresh, and keep each Session's panel and focus ([#538](https://github.com/OpenWaggle/OpenWaggle/pull/538))
+
+## [1.0.0-beta.50] - 2026-11-30
+
+### Fixes
+
+- retry provider responses damaged in transit and include the Session Host log in bug reports ([#534](https://github.com/OpenWaggle/OpenWaggle/pull/534))
+
+## [1.0.0-beta.49] - 2026-11-30
+
+### Features
+
+- **sidebar:** show update status as a sidebar footer button and make toasts opaque ([#531](https://github.com/OpenWaggle/OpenWaggle/pull/531))
+
+## [1.0.0-beta.48] - 2026-11-30
+
+### Fixes
+
+- **deps:** upgrade to Electron 45, Effect 4, Pi 1.7 and every dependency's latest release ([#520](https://github.com/OpenWaggle/OpenWaggle/pull/520))
+- **project-actions:** show Workspace setup in the panel and read worktree actions from the main checkout ([#524](https://github.com/OpenWaggle/OpenWaggle/pull/524))
+
+## [1.0.0-beta.47] - 2026-11-28
+
+### Features
+
+- **sidebar:** choose the sort order for projects and sessions ([#518](https://github.com/OpenWaggle/OpenWaggle/pull/518))
+
+### Fixes
+
+- **providers:** hold existing sessions to provider restrictions and stop the only switch blocking everything ([#517](https://github.com/OpenWaggle/OpenWaggle/pull/517))
+- **sidebar:** sort projects A->Z when the name sort is selected ([#516](https://github.com/OpenWaggle/OpenWaggle/pull/516))
+- **composer:** keep long queued messages from taking over the chat ([#514](https://github.com/OpenWaggle/OpenWaggle/pull/514))
+- **session-host:** stop the nightly canaries failing on Windows file locks, model downloads and macOS capacity ([#513](https://github.com/OpenWaggle/OpenWaggle/pull/513))
+
+## [1.0.0-beta.46] - 2026-11-21
+
+### Fixes
+
+- **pi:** upgrade Pi runtime to 1.6.0 ([#508](https://github.com/OpenWaggle/OpenWaggle/pull/508))
+- **linux:** pass the display backend switches through to the Session Host ([#500](https://github.com/OpenWaggle/OpenWaggle/pull/500))
+
+## [1.0.0-beta.45] - 2026-11-19
+
+### Features
+
+- **providers:** restrict which providers a project's sessions may use ([#503](https://github.com/OpenWaggle/OpenWaggle/pull/503))
+
+## [1.0.0-beta.44] - 2026-11-18
+
+### Features
+
+- **release:** write each release's changelog in its release PR and publish it at /changelog ([#488](https://github.com/OpenWaggle/OpenWaggle/pull/488))
+
+### Fixes
+
+- **composer:** rank exact skill matches first in the slash menu ([#502](https://github.com/OpenWaggle/OpenWaggle/pull/502))
+- **attachments:** prepare a pasted image through the Session Host so it sends ([#495](https://github.com/OpenWaggle/OpenWaggle/pull/495))
+- **sessions:** fork a Session worktree from the picked base ref ([#489](https://github.com/OpenWaggle/OpenWaggle/pull/489))
+- **composer:** send skill references as Pi's /skill: command ([#487](https://github.com/OpenWaggle/OpenWaggle/pull/487))
 
 ## [1.0.0-beta.43] - 2026-11-17
 

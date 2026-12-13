@@ -9,6 +9,11 @@ export interface WidthAcceptanceContext {
 
 export interface RightSidebarLayoutProps {
   readonly children: ReactNode
+  /**
+   * What the panel belongs to (a Session). Opening moves focus into the panel, except when the
+   * panel opens in the same commit as this key changes: a Session switch leaves focus where it is.
+   */
+  readonly focusScopeKey?: string | null
   /** Docked-only full-width mode. The main surface stays mounted and inert. */
   readonly maximized?: boolean
   readonly open: boolean

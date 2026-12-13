@@ -44,17 +44,16 @@ describe('makePtyRunner', () => {
     )
   })
 
-  it('rejects quarantined native admission at the spawn boundary and cleans prepared shell files', async () => {
+  // Terminals a stopped Host left in doubt pause only archive, delete and worktree removal;
+  // new terminals keep working (ADR 0079, ADR 0049).
+  it('spawns while the window desktop admission is quarantined', async () => {
     spawnMock.mockReturnValue(fakePty())
     assertNativeAdmissionMock.mockImplementation(() => {
       throw new Error('Native ownership is quarantined')
     })
-    await expect(makeRunner().spawn(SPAWN_REQUEST)).resolves.toMatchObject({
-      ok: false,
-      error: expect.objectContaining({ message: 'Native ownership is quarantined' }),
-    })
-    expect(spawnMock).not.toHaveBeenCalled()
-    expect(integrationCleanupMock).toHaveBeenCalledOnce()
+    await expect(makeRunner().spawn(SPAWN_REQUEST)).resolves.toMatchObject({ ok: true })
+    expect(spawnMock).toHaveBeenCalledOnce()
+    expect(assertNativeAdmissionMock).not.toHaveBeenCalled()
   })
 
   it.each([null, {}, { processInfos: () => [] }])(

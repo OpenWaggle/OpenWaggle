@@ -57,10 +57,7 @@ describe('Pi Visualize skill', () => {
       fs.stat(path.join(path.dirname(skillPath), 'assets', 'lucide.js')),
     ).resolves.toMatchObject({ mode: expect.any(Number) })
     await expect(
-      fs.stat(path.join(path.dirname(skillPath), 'assets', 'floating-ui-core.js')),
-    ).resolves.toMatchObject({ mode: expect.any(Number) })
-    await expect(
-      fs.stat(path.join(path.dirname(skillPath), 'assets', 'floating-ui-dom.js')),
+      fs.stat(path.join(path.dirname(skillPath), 'assets', 'visualize-kit.js')),
     ).resolves.toMatchObject({ mode: expect.any(Number) })
   })
 
@@ -121,11 +118,15 @@ describe('Pi Visualize skill', () => {
     expect(output).toContain('&lt;button id=&quot;probe&quot;&gt;Probe&lt;/button&gt;')
     expect(output).toContain("default-src 'none'")
     expect(output).toContain('worker-src blob:')
-    expect(output).toContain('codex-visualization-tabs')
+    // The kit, built from its typed module with Floating UI bundled, runs after Lucide.
+    expect(output).toContain('id=&quot;codex-visualization-kit&quot;')
+    expect(output.indexOf('codex-visualization-lucide')).toBeLessThan(
+      output.indexOf('codex-visualization-kit'),
+    )
+    expect(output).toContain('codex-visualization-tooltip-')
+    expect(output).toContain('data-tooltip-placement')
     expect(output).toContain('@license lucide v')
     expect(output).toContain('Lucide Icons and Contributors')
-    expect(output).toContain('FloatingUICore')
-    expect(output).toContain('FloatingUIDOM')
     expect(output).toContain('Floating UI contributors')
     expect(output).not.toContain('https://unpkg.com/lucide@')
     expect(output).not.toContain('https://unpkg.com/@floating-ui/')

@@ -4,7 +4,7 @@ import { sqliteIntegerSchema } from '../../adapters/sqlite-row-schema'
 import { sessionBranchStateRowSchema } from '../sessions/types'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type { WaggleConfig } from '@shared/types/waggle'
 
 export type { SessionActiveRunRow, SessionBranchRow } from '../sessions/types'
@@ -18,13 +18,14 @@ export const sessionRowSchema = Schema.Struct({
   project_path: nullableStringSchema,
   title: Schema.String,
   /** Read where a caller needs the title's provenance, such as the Run preflight. */
-  title_source: Schema.optionalWith(nullableStringSchema, { exact: true }),
+  title_source: Schema.optionalKey(nullableStringSchema),
   archived: sqliteIntegerSchema,
   waggle_config_json: nullableStringSchema,
   created_at: sqliteIntegerSchema,
   updated_at: sqliteIntegerSchema,
   last_active_node_id: nullableStringSchema,
   last_active_branch_id: nullableStringSchema,
+  /** The Workspace kind; the column keeps its name from before ADR 0080. */
   environment_mode: nullableStringSchema,
   worktree_path: nullableStringSchema,
   worktree_base_ref: nullableStringSchema,
@@ -33,9 +34,17 @@ export const sessionRowSchema = Schema.Struct({
   execution_model_id: nullableStringSchema,
   execution_thinking_level: nullableStringSchema,
   /** 1 when the Session uses a discovered Pi session file (ADR 0051). */
-  pi_adopted: Schema.optionalWith(sqliteIntegerSchema, { exact: true }),
+  pi_adopted: Schema.optionalKey(sqliteIntegerSchema),
   /** The working directory a discovered Pi session ran in (ADR 0051). */
-  pi_cwd: Schema.optionalWith(nullableStringSchema, { exact: true }),
+  pi_cwd: Schema.optionalKey(nullableStringSchema),
+  /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0076). */
+  chat_folder_path: Schema.optionalKey(nullableStringSchema),
+  /** For a Chat moved to a project (ADR 0076): the project, when, and where in its transcript. */
+  moved_to_project_path: Schema.optionalKey(nullableStringSchema),
+  moved_at: Schema.optionalKey(Schema.NullOr(sqliteIntegerSchema)),
+  moved_after_node_created_order: Schema.optionalKey(Schema.NullOr(sqliteIntegerSchema)),
+  /** The Chat folder the Session owns, wherever it works now (ADR 0076). */
+  owned_chat_folder_path: Schema.optionalKey(nullableStringSchema),
 })
 export type SessionRow = SchemaType<typeof sessionRowSchema>
 
@@ -62,8 +71,8 @@ const sessionNodeShapeFields = {
   session_id: Schema.String,
   parent_id: nullableStringSchema,
   pi_entry_type: Schema.String,
-  kind: Schema.Literal(...SESSION_NODE_KINDS),
-  role: Schema.NullOr(Schema.Literal('user', 'assistant', 'system')),
+  kind: Schema.Literals(SESSION_NODE_KINDS),
+  role: Schema.NullOr(Schema.Literals(['user', 'assistant', 'system'])),
   timestamp_ms: Schema.Number,
   branch_hint_id: nullableStringSchema,
   path_depth: sqliteIntegerSchema,
@@ -111,8 +120,8 @@ export interface CreateSessionInput {
   readonly projectPath: string
   readonly piSessionId: string
   readonly piSessionFile?: string
-  /** Environment mode the session is born with (defaults to 'local' when omitted). */
-  readonly environmentMode?: SessionEnvironmentMode
+  /** Workspace kind the session is born with (defaults to 'local' when omitted). */
+  readonly workspaceKind?: WorkspaceKind
   /** Authorization mode the session is born with (defaults to YOLO when omitted). */
   readonly authorizationMode?: AgentAuthorizationMode
   /** The Session a fork or clone copies; it keeps that Session's MCP off when it was off. */

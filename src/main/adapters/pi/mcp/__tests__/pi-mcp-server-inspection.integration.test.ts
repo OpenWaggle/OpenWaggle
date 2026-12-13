@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CHILD_SCRIPT, mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 vi.mock('electron', () => ({ safeStorage: { isEncryptionAvailable: () => false }, shell: {} }))
 
@@ -13,19 +14,6 @@ const { McpSessionConnectionPool } = await import('../../../mcp/pool/mcp-session
 const { mcpServerIdentity } = await import('../../../mcp/pool/mcp-server-identity')
 const { FakeUpstream, flush, initializeRequest } =
   await import('../../../mcp/pool/__tests__/fake-upstream')
-
-const SERVER = `
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  if (message.method === 'tools/list') send({ id: message.id, result: { tools: [
-    { name: 'search', description: 'Search', inputSchema: { type: 'object' } },
-    { name: 'show', inputSchema: { type: 'object' }, _meta: { ui: { resourceUri: 'ui://fixture/show' } } },
-  ] } })
-})
-`
 
 let root: string
 let roots: { homeDir: string; piAgentDir: string }
@@ -51,7 +39,7 @@ describe('MCP server inspection for Settings', () => {
     configure({
       fixture: {
         command: process.execPath,
-        args: ['-e', SERVER],
+        args: mcpStdioServerArgs('search-and-app'),
         exposure: 'deferred',
         toolExposure: { show: 'direct' },
       },
@@ -73,10 +61,7 @@ describe('MCP server inspection for Settings', () => {
   it('reports a disabled server without starting it, and a failing one with its stderr', async () => {
     configure({
       off: { command: 'never-run', enabled: false },
-      broken: {
-        command: process.execPath,
-        args: ['-e', "console.error('missing API key'); process.exit(1)"],
-      },
+      broken: { command: process.execPath, args: [CHILD_SCRIPT.fail, 'missing API key'] },
     })
 
     const off = await inspectMcpServer({ projectPath: null, name: 'off' }, roots)
@@ -94,7 +79,7 @@ describe('MCP server inspection when a value cannot be resolved', () => {
     configure({
       env: {
         command: process.execPath,
-        args: ['-e', SERVER],
+        args: mcpStdioServerArgs('search-and-app'),
         env: { KEY: `\${OW_NOT_SET_ANYWHERE}` },
       },
       vault: {
@@ -133,7 +118,8 @@ describe('MCP server state for Settings without connecting', () => {
     configure({
       fixture: {
         command: process.execPath,
-        args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(started)}, '')`],
+        args: mcpStdioServerArgs('whoami'),
+        env: { MCP_FIXTURE_STARTS: started },
       },
       off: { command: 'never-run', enabled: false },
     })
@@ -149,12 +135,14 @@ describe('MCP server state for Settings without connecting', () => {
   })
 
   it('shows the last check, with exposure from the current configuration', async () => {
-    configure({ fixture: { command: process.execPath, args: ['-e', SERVER] } })
+    configure({
+      fixture: { command: process.execPath, args: mcpStdioServerArgs('search-and-app') },
+    })
     await inspectMcpServer({ projectPath: null, name: 'fixture' }, roots)
     configure({
       fixture: {
         command: process.execPath,
-        args: ['-e', SERVER],
+        args: mcpStdioServerArgs('search-and-app'),
         toolExposure: { search: 'hidden' },
       },
     })
@@ -177,7 +165,7 @@ describe('MCP server state for Settings without connecting', () => {
   })
 
   it('shows a Session’s warm connection and the tools its Run listed, sending it nothing', async () => {
-    const config = { command: process.execPath, args: ['-e', SERVER] }
+    const config = { command: process.execPath, args: mcpStdioServerArgs('search-and-app') }
     configure({ fixture: config })
     const sessions = pool()
     const upstream = new FakeUpstream((request) =>

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { FollowUpId, ReportCorrelationId, ReportId, RunId, SessionId } from '@shared/types/brand'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
@@ -162,7 +162,7 @@ export function reacceptWorker(runId: string) {
 export function waitForSessionIdle(sessionId: string) {
   return Effect.suspend(() =>
     hasAnyActiveRun(SessionId(sessionId)) ? Effect.fail('busy' as const) : Effect.void,
-  ).pipe(Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo('5 seconds'))))
+  ).pipe(Effect.retry(Schedule.spaced('10 millis').pipe(Schedule.upTo({ duration: '5 seconds' }))))
 }
 
 export function archiveStateJournal(sql: SqlClient.SqlClient, sessionId: string) {

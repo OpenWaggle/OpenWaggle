@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { Effect, Layer } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { DesktopOwnerRepository } from '../../ports/desktop-owner-repository'
@@ -56,18 +56,22 @@ describe('durable desktop owner cleanup receipt', () => {
     await withRepository(
       Effect.gen(function* () {
         const repository = yield* DesktopOwnerRepository
-        expect((yield* Effect.either(repository.markClosed('missing', 'missing')))._tag).toBe(
-          'Left',
+        expect((yield* Effect.result(repository.markClosed('missing', 'missing')))._tag).toBe(
+          'Failure',
         )
         yield* repository.activate({ guiInstanceId: 'gui-1', hostInstanceId: 'host-1' })
         yield* repository.activate({ guiInstanceId: 'gui-1', hostInstanceId: 'host-2' })
-        expect((yield* Effect.either(repository.markClosed('gui-1', 'host-1')))._tag).toBe('Left')
-        expect((yield* Effect.either(repository.markClosed('gui-2', 'host-2')))._tag).toBe('Left')
+        expect((yield* Effect.result(repository.markClosed('gui-1', 'host-1')))._tag).toBe(
+          'Failure',
+        )
+        expect((yield* Effect.result(repository.markClosed('gui-2', 'host-2')))._tag).toBe(
+          'Failure',
+        )
         expect(
-          yield* Effect.either(
+          yield* Effect.result(
             repository.activate({ guiInstanceId: 'gui-2', hostInstanceId: 'host-2' }),
           ),
-        ).toMatchObject({ _tag: 'Left' })
+        ).toMatchObject({ _tag: 'Failure' })
         expect(yield* repository.get()).toEqual({
           guiInstanceId: 'gui-1',
           hostInstanceId: 'host-2',
@@ -83,15 +87,15 @@ describe('durable desktop owner cleanup receipt', () => {
         const repository = yield* DesktopOwnerRepository
         const stale = { guiInstanceId: 'gui-crashed', hostInstanceId: 'host-old' }
         const next = { guiInstanceId: 'gui-new', hostInstanceId: 'host-new' }
-        expect((yield* Effect.either(repository.replaceStale(stale, next)))._tag).toBe('Left')
+        expect((yield* Effect.result(repository.replaceStale(stale, next)))._tag).toBe('Failure')
         yield* repository.activate(stale)
         const wrong = { guiInstanceId: 'gui-crashed', hostInstanceId: 'host-other' }
-        expect((yield* Effect.either(repository.replaceStale(wrong, next)))._tag).toBe('Left')
+        expect((yield* Effect.result(repository.replaceStale(wrong, next)))._tag).toBe('Failure')
         expect(yield* repository.get()).toEqual({ ...stale, state: 'active' })
         yield* repository.replaceStale(stale, next)
         expect(yield* repository.get()).toEqual({ ...next, state: 'active' })
         yield* repository.markClosed('gui-new', 'host-new')
-        expect((yield* Effect.either(repository.replaceStale(next, stale)))._tag).toBe('Left')
+        expect((yield* Effect.result(repository.replaceStale(next, stale)))._tag).toBe('Failure')
       }),
     )
   })

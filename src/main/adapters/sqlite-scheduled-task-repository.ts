@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {
@@ -117,16 +117,22 @@ function rewriteRecord(
       updated_at = ${record.updatedAt}
     WHERE id = ${record.id} AND updated_at = ${expectedUpdatedAt}
     RETURNING id
-  `.pipe(Effect.tap((rows) => (rows.length > 0 ? writeHeartbeatColumns(sql, record) : Effect.void)))
+  `.pipe(
+    Effect.tap((rows) =>
+      Effect.gen(function* () {
+        if (rows.length > 0) yield* writeHeartbeatColumns(sql, record)
+      }),
+    ),
+  )
 }
 
 function makeRepository(sql: SqlClient.SqlClient) {
   return ScheduledTaskRepository.of({
     insert: (record) =>
       writeRecord(sql, record).pipe(
-        Effect.zipRight(writeHeartbeatColumns(sql, record)),
+        Effect.andThen(writeHeartbeatColumns(sql, record)),
         sql.withTransaction,
-        Effect.zipRight(selectTask(sql, record.id)),
+        Effect.andThen(selectTask(sql, record.id)),
         Effect.flatMap((stored) =>
           stored ? Effect.succeed(stored) : Effect.fail(new Error('Inserted task vanished.')),
         ),

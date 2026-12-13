@@ -20,6 +20,18 @@ Specification changes (delegation-propose-amendment, delegation-amend): --object
   --proposal <id> applies the proposal as proposed and takes no changes. These commands read
   the Delegation first, so they also need delegations:read`
 
+/** Where the Session's settings and a Run's authorization may be set, and what refuses them. */
+const RUN_SETTINGS_NOTES = `Specialization (create, launch, spawn): --agent <name> [--model <provider/model>] [--thinking <level>]
+Session model and thinking (message, start): --model <provider/model> and --thinking <level> set
+  the Session model and thinking level, only when the Session is idle and the command starts a
+  Run; refused while a Run is active (model_requires_idle_session,
+  thinking_level_requires_idle_session), so follow-up, steer, and replace never accept them. A
+  model the project's provider restrictions refuse fails with model_provider_restricted, and one
+  the project does not list with model_not_found
+Run authorization (launch, spawn, message, start): --authorization <mode> or --yolo, for that one Run;
+  message and start accept it only when they start a Run on an idle Session
+  (run_authorization_override_requires_idle_session)`
+
 /**
  * `openwaggle hive` help. Every subcommand is the Hive tool action of the same name with `_`
  * written as `-` (ADR 0053), so `follow_up` is `hive follow-up` and `delegation_accept` is
@@ -44,9 +56,10 @@ Usage:
     [--title <title>] [--workspace share-parent|local|new-worktree] [--attach <path>]...
     [--deliverable <text>]... [--accept <criterion>]... [--resource <reference>]...
     [--authorization ask-for-approval|yolo] [--yolo] [--interaction-timeout-ms <ms>]
-  openwaggle hive message <session-id> --text <message> [--attach <path>]... [--thinking <level>] [--yolo]
-  openwaggle hive start <session-id> --text <message> [--attach <path>]... [--thinking <level>] [--yolo]
-    [--interaction-timeout-ms <ms>]
+  openwaggle hive message <session-id> --text <message> [--attach <path>]...
+    [--model <provider/model>] [--thinking <level>] [--yolo]
+  openwaggle hive start <session-id> --text <message> [--attach <path>]...
+    [--model <provider/model>] [--thinking <level>] [--yolo] [--interaction-timeout-ms <ms>]
   openwaggle hive follow-up <session-id> --text <message> [--attach <path>]...
   openwaggle hive steer <session-id> --text <message> --expected-run <run-id> [--attach <path>]...
   openwaggle hive replace <session-id> --text <message> --expected-run <run-id> [--attach <path>]...
@@ -129,13 +142,7 @@ ${STRUCTURED_INPUT_NOTES}
 Output: human-readable by default; --json for one response; --jsonl for streams
 Authentication: --profile <name> [--credential-stdin|--profile-credential-file <path>]
 Mutation replay: --idempotency-key <key> on mutation commands
-Specialization (create, launch, spawn): --agent <name> [--model <provider/model>] [--thinking <level>]
-Session thinking (message, start): --thinking <level> sets the Session thinking level, only when the
-  Session is idle and the command starts a Run; refused while a Run is active
-  (thinking_level_requires_idle_session), so follow-up, steer, and replace never accept it
-Run authorization (launch, spawn, message, start): --authorization <mode> or --yolo, for that one Run;
-  message and start accept it only when they start a Run on an idle Session
-  (run_authorization_override_requires_idle_session)
+${RUN_SETTINGS_NOTES}
 New Worktree (create, launch, fork, spawn, handoff):
   --workspace new-worktree [--base-ref <ref>] [--start-from-origin]
 Catalog (list, search, delegations-list, delegations-conflicts): this project and its worktrees by

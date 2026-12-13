@@ -24,7 +24,10 @@ function tsconfigAliasPrefixes() {
 
 function resolveRelative(importer: string, specifier: string) {
   const base = path.resolve(path.dirname(importer), specifier)
-  const resolved = RESOLVABLE_EXTENSIONS.map((extension) => `${base}${extension}`).find(
+  // The extension SDK's ESM sources import `./x.js` for `./x.ts`, which jiti resolves as tsc does.
+  const candidates = RESOLVABLE_EXTENSIONS.map((extension) => `${base}${extension}`)
+  if (base.endsWith('.js')) candidates.push(`${base.slice(0, -'.js'.length)}.ts`)
+  const resolved = candidates.find(
     (candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
   )
   if (resolved === undefined) throw new Error(`cannot resolve ${specifier} from ${importer}`)

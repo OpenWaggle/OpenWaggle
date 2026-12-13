@@ -7,7 +7,7 @@ import type { WorkerPoolOptions } from '@pierre/diffs/react'
 const PIERRE_AST_CACHE_ENTRIES = 64
 
 function createPierreWorker() {
-  return new Worker(new URL('@pierre/diffs/worker/worker.js', import.meta.url), { type: 'module' })
+  return new Worker(new URL('./pierre-diffs.worker.ts', import.meta.url), { type: 'module' })
 }
 
 /**

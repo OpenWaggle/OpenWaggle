@@ -7,7 +7,7 @@ import {
 } from './sqlite-delegation-query-model'
 import { decodeSessionQueryCursor } from './sqlite-session-query-support'
 
-const delegationHistoryKindSchema = Schema.Literal(...DELEGATION_HISTORY_KINDS)
+const delegationHistoryKindSchema = Schema.Literals(DELEGATION_HISTORY_KINDS)
 
 /** How far each history kind reached when the first page was read. */
 const historyHighWaterSchema = Schema.Struct({

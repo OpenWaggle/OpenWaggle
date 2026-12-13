@@ -64,7 +64,7 @@ function validateProjectPaths(projectPaths: readonly string[] | undefined) {
   const effect: Effect.Effect<readonly string[], Error> = Effect.forEach(
     projectPaths,
     (projectPath) =>
-      validateProjectPath(projectPath).pipe(Effect.catchAll(() => Effect.succeed(undefined))),
+      validateProjectPath(projectPath).pipe(Effect.catch(() => Effect.succeed(undefined))),
   ).pipe(
     Effect.map((validatedProjectPaths) =>
       dedupeProjectPaths(validatedProjectPaths.filter(presentString)),
@@ -73,7 +73,7 @@ function validateProjectPaths(projectPaths: readonly string[] | undefined) {
   return effect
 }
 
-function decodeSchema<A, I>(schema: Schema.Schema<A, I>, value: unknown) {
+function decodeSchema<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
   const decoded = safeDecodeUnknown(schema, value)
   if (!decoded.success) return Effect.fail(new Error(decoded.issues.join('; ')))
   return Effect.succeed(decoded.data)

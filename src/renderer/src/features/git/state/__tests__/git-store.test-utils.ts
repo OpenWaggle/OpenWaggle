@@ -10,6 +10,7 @@ export const GIT_STORE_RESET_STATE = {
   statusByWorkingPath: {},
   branches: null,
   branchesRepositoryPath: null,
+  branchListsByRepositoryPath: {},
   isLoadingBranches: false,
   branchesError: null,
   isCommitting: false,

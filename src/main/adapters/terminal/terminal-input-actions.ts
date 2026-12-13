@@ -34,13 +34,15 @@ function queuePreOpenInput(
   identity?: TerminalInputIdentity,
   intent?: TerminalInputIntent,
 ) {
+  // Input for a shell that no open is replacing tells the view its shell is gone, so it reattaches
+  // (ADR 0079); while an open replaces it, input for the old shell is from an older view.
+  if (!context.inFlightOpens.has(key)) return rejectedInput('terminal-not-open', identity)
   if (identity?.incarnation !== undefined) return rejectedInput('stale-generation', identity)
   const acceptedBytes = Buffer.byteLength(data, 'utf8')
   if (acceptedBytes === 0) return rejectedInput('empty', identity)
   if (acceptedBytes > terminalInputByteLimit(intent)) {
     return rejectedInput('input-too-large', identity)
   }
-  if (!context.inFlightOpens.has(key)) return rejectedInput('terminal-not-open', identity)
   const pending = context.pendingInputByKey.get(key) ?? {
     parts: [],
     bytes: 0,

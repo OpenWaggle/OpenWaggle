@@ -3,6 +3,7 @@ $schema: https://openwaggle.ai/schemas/agent-definition-v1.schema.json
 schemaVersion: 1
 name: standards-reviewer
 description: Use for an independent review of a diff or PR against OpenWaggle's standards (.agents/standards.md). Reviews with fresh context, reports P0-P3 findings that cite the lint rule, check or standards section they break, and never edits, commits or pushes.
+model: anthropic/claude-sonnet-5-5
 reasoning: high
 tools: [read, bash, grep, find, ls, hive]
 skills: [code-review, ts-match, pi-integration]

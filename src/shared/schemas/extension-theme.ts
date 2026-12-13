@@ -5,42 +5,40 @@ import type {
 } from '@shared/extension-theme'
 import { Schema } from '@shared/schema'
 
-const colorThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['color']> = Schema.Struct(
-  {
-    background: Schema.String,
-    surface: Schema.String,
-    surfaceRaised: Schema.String,
-    surfaceHover: Schema.String,
-    surfaceActive: Schema.String,
-    border: Schema.String,
-    borderStrong: Schema.String,
-    text: Schema.String,
-    textSubtle: Schema.String,
-    textMuted: Schema.String,
-    textDim: Schema.String,
-    accent: Schema.String,
-    accentDim: Schema.String,
-    success: Schema.String,
-    danger: Schema.String,
-    dangerText: Schema.String,
-    warning: Schema.String,
-    info: Schema.String,
-    infoText: Schema.String,
-    review: Schema.String,
-    plan: Schema.String,
-    progress: Schema.String,
-    neutral: Schema.String,
-  },
-)
+const colorThemeGroupSchema: Schema.Codec<OpenWaggleExtensionThemeTokens['color']> = Schema.Struct({
+  background: Schema.String,
+  surface: Schema.String,
+  surfaceRaised: Schema.String,
+  surfaceHover: Schema.String,
+  surfaceActive: Schema.String,
+  border: Schema.String,
+  borderStrong: Schema.String,
+  text: Schema.String,
+  textSubtle: Schema.String,
+  textMuted: Schema.String,
+  textDim: Schema.String,
+  accent: Schema.String,
+  accentDim: Schema.String,
+  success: Schema.String,
+  danger: Schema.String,
+  dangerText: Schema.String,
+  warning: Schema.String,
+  info: Schema.String,
+  infoText: Schema.String,
+  review: Schema.String,
+  plan: Schema.String,
+  progress: Schema.String,
+  neutral: Schema.String,
+})
 
-const typeScaleEntrySchema: Schema.Schema<
+const typeScaleEntrySchema: Schema.Codec<
   OpenWaggleExtensionThemeTokens['typography']['typeScale']['xs']
 > = Schema.Struct({
   fontSize: Schema.String,
   lineHeight: Schema.String,
 })
 
-const typographyThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['typography']> =
+const typographyThemeGroupSchema: Schema.Codec<OpenWaggleExtensionThemeTokens['typography']> =
   Schema.Struct({
     sansFamily: Schema.String,
     monoFamily: Schema.String,
@@ -54,12 +52,12 @@ const typographyThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['
     }),
   })
 
-const spacingThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['spacing']> =
+const spacingThemeGroupSchema: Schema.Codec<OpenWaggleExtensionThemeTokens['spacing']> =
   Schema.Struct({
     unit: Schema.String,
   })
 
-const radiusThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['radius']> =
+const radiusThemeGroupSchema: Schema.Codec<OpenWaggleExtensionThemeTokens['radius']> =
   Schema.Struct({
     xs: Schema.String,
     sm: Schema.String,
@@ -71,7 +69,7 @@ const radiusThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['radi
     fourXl: Schema.String,
   })
 
-const shadowThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['shadow']> =
+const shadowThemeGroupSchema: Schema.Codec<OpenWaggleExtensionThemeTokens['shadow']> =
   Schema.Struct({
     twoXs: Schema.String,
     xs: Schema.String,
@@ -82,14 +80,12 @@ const shadowThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['shad
     twoXl: Schema.String,
   })
 
-const focusThemeGroupSchema: Schema.Schema<OpenWaggleExtensionThemeTokens['focus']> = Schema.Struct(
-  {
-    ring: Schema.String,
-    shadow: Schema.String,
-  },
-)
+const focusThemeGroupSchema: Schema.Codec<OpenWaggleExtensionThemeTokens['focus']> = Schema.Struct({
+  ring: Schema.String,
+  shadow: Schema.String,
+})
 
-export const extensionThemeTokensSchema: Schema.Schema<OpenWaggleExtensionThemeTokens> =
+export const extensionThemeTokensSchema: Schema.Codec<OpenWaggleExtensionThemeTokens> =
   Schema.Struct({
     color: colorThemeGroupSchema,
     typography: typographyThemeGroupSchema,
@@ -99,11 +95,11 @@ export const extensionThemeTokensSchema: Schema.Schema<OpenWaggleExtensionThemeT
     focus: focusThemeGroupSchema,
   })
 
-export const extensionThemeCssVariablesSchema: Schema.Schema<OpenWaggleExtensionThemeCssVariables> =
+export const extensionThemeCssVariablesSchema: Schema.Codec<OpenWaggleExtensionThemeCssVariables> =
   extensionThemeTokensSchema
 
-export const extensionThemeSchema: Schema.Schema<OpenWaggleExtensionTheme> = Schema.Struct({
-  colorScheme: Schema.Literal('dark', 'light', 'high-contrast-dark', 'high-contrast-light'),
+export const extensionThemeSchema: Schema.Codec<OpenWaggleExtensionTheme> = Schema.Struct({
+  colorScheme: Schema.Literals(['dark', 'light', 'high-contrast-dark', 'high-contrast-light']),
   tokens: extensionThemeTokensSchema,
   cssVariables: extensionThemeCssVariablesSchema,
 })

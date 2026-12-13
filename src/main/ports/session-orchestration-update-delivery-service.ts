@@ -9,6 +9,7 @@ export interface SessionOrchestrationUpdateDeliveryServiceShape {
   }) => Effect.Effect<boolean>
 }
 
-export class SessionOrchestrationUpdateDeliveryService extends Context.Tag(
-  '@openwaggle/SessionOrchestrationUpdateDeliveryService',
-)<SessionOrchestrationUpdateDeliveryService, SessionOrchestrationUpdateDeliveryServiceShape>() {}
+export class SessionOrchestrationUpdateDeliveryService extends Context.Service<
+  SessionOrchestrationUpdateDeliveryService,
+  SessionOrchestrationUpdateDeliveryServiceShape
+>()('@openwaggle/SessionOrchestrationUpdateDeliveryService') {}

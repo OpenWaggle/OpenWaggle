@@ -2,11 +2,13 @@ import path from 'node:path'
 import { isRecord } from './records'
 import type { Violation } from './violation'
 import { Schema } from '@shared/schema'
+import { isGitHubCommitPin } from '../support/github-commit-pin'
 import { objectFields, unknownField } from '../support/object-fields'
 
 /**
- * Every direct dependency OpenWaggle installs is pinned to an exact version, so an upgrade shows
- * up in a manifest diff and `bun update` cannot move it (docs/dependency-updates.md). Only the
+ * Every direct dependency OpenWaggle installs is pinned to an exact version, or to one GitHub
+ * commit (`isGitHubCommitPin`), so an upgrade shows up in a manifest diff and `bun update` cannot
+ * move it (docs/dependency-updates.md). Only the
  * repository's own manifests and the workspace catalogs of the root package.json are checked:
  * fixture packages are test inputs, peer dependencies state what a published package accepts from
  * its host, and the root `overrides` hold deliberate vulnerability floors.
@@ -38,7 +40,7 @@ function manifestViolations(file: string, contents: string) {
     for (const [name, version] of Object.entries(dependencies)) {
       if (
         typeof version === 'string' &&
-        (EXACT_VERSION.test(version) || PINNED_PROTOCOL.test(version))
+        (EXACT_VERSION.test(version) || PINNED_PROTOCOL.test(version) || isGitHubCommitPin(version))
       ) {
         continue
       }

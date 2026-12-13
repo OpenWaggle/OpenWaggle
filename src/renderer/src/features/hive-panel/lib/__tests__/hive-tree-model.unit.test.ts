@@ -16,6 +16,7 @@ function member(
   return {
     id: SessionId(id),
     title: id,
+    projectPath: null,
     lineage: {
       role: 'worker',
       parentSessionId: SessionId('root'),
@@ -38,6 +39,7 @@ const ids = (rows: readonly { readonly session: HiveSession }[]) =>
 const root: HiveSession = {
   id: SessionId('root'),
   title: 'root',
+  projectPath: null,
   lineage: { role: 'queen', directWorkerCount: 4, activeDirectWorkerCount: 2 },
 }
 

@@ -4,6 +4,7 @@ import {
   DIFF_RIGHT_SIDEBAR_REQUEST,
   extensionRightSidebarRequest,
   HIVE_RIGHT_SIDEBAR_REQUEST,
+  routePanelShown,
   SESSION_TREE_RIGHT_SIDEBAR_REQUEST,
   useRightSidebarCoordinator,
   workspaceFileRightSidebarRequest,
@@ -13,8 +14,6 @@ import type { RightSidebarPanel } from '@/shell'
 interface ExtensionPanelIdentity {
   readonly extensionId: string
   readonly sidePanelId: string
-  readonly packagePath?: string
-  readonly contentHash?: string
 }
 
 interface WorkspaceFileIdentity {
@@ -52,15 +51,7 @@ export function coordinateChangeRequestPanel(open: boolean) {
 }
 
 export function coordinateExtensionPanel(open: boolean, target: ExtensionPanelIdentity) {
-  coordinateRoutePanel(
-    open,
-    extensionRightSidebarRequest(
-      target.extensionId,
-      target.sidePanelId,
-      target.packagePath,
-      target.contentHash,
-    ),
-  )
+  coordinateRoutePanel(open, extensionRightSidebarRequest(target.extensionId, target.sidePanelId))
 }
 
 export function coordinateWorkspaceFilePanel(open: boolean, target?: WorkspaceFileIdentity) {
@@ -86,25 +77,58 @@ export function routePanelRequestKey(
         : null,
     )
     .with({ kind: 'extension-side-panel' }, (target) =>
-      extensionRightSidebarRequest(
-        target.extensionId,
-        target.sidePanelId,
-        target.packagePath,
-        target.contentHash,
-      ),
+      extensionRightSidebarRequest(target.extensionId, target.sidePanelId),
     )
     .exhaustive()
 }
 
+/** The chat route surface's state: which panels its search asks for. */
+interface ChatRightSidebarRequest {
+  readonly changeRequestUrl?: string | null
+  readonly diffOpen: boolean
+  readonly extensionSidePanel: unknown
+  readonly resourcesTarget: unknown
+  readonly sessionTreeOpen: boolean
+  readonly hiveOpen: boolean
+  readonly workspaceFile: { readonly path: string; readonly line: number | null } | null
+}
+
+function chatRightSidebarRequested(state: ChatRightSidebarRequest) {
+  return (
+    (state.changeRequestUrl !== null && state.changeRequestUrl !== undefined) ||
+    state.diffOpen ||
+    state.resourcesTarget !== null ||
+    state.sessionTreeOpen ||
+    state.hiveOpen ||
+    state.extensionSidePanel !== null ||
+    state.workspaceFile !== null
+  )
+}
+
+/**
+ * The request the chat route surface claims for `state`, showing `panel`, or null when its search
+ * asks for no panel. It must equal `routePanelRequestFromSearch` for the same search, which
+ * `RightSidebarClaimProvider` derives; `-route-panel-request-agreement.unit.test.ts` pins that.
+ */
+export function chatRoutePanelRequestKey(state: ChatRightSidebarRequest, panel: RightSidebarPanel) {
+  return chatRightSidebarRequested(state) ? routePanelRequestKey(panel, state.workspaceFile) : null
+}
+
+/**
+ * Whether the route's panel holds the right side, decided during render: a Session switch or a new
+ * panel request moves the claim in the same commit, so the panel never closes for a frame between
+ * the old Session's claim and the new one's. The effect then moves the stored claim in one update.
+ */
 export function useRoutePanelClaim(requestKey: string | null, scopeKey: string | null) {
   const activeClaim = useRightSidebarCoordinator((state) => state.activeClaim)
+  const shown = useRightSidebarCoordinator((state) =>
+    routePanelShown(state, { requestKey, scopeKey }),
+  )
 
   useEffect(() => {
-    if (requestKey === null) return
-    if (scopeKey !== null && scopeKey.length === 0) return
-    useRightSidebarCoordinator.getState().claimRoute(requestKey, scopeKey)
-    return () => useRightSidebarCoordinator.getState().releaseRoute(requestKey, scopeKey)
+    useRightSidebarCoordinator.getState().bindRoute({ requestKey, scopeKey })
   }, [requestKey, scopeKey])
+  useEffect(() => () => useRightSidebarCoordinator.getState().unbindRoute(), [])
 
   // Commands can reclaim an already-requested route panel from a workspace
   // panel. Bind that transient claim to this route without stealing other claims.
@@ -119,10 +143,5 @@ export function useRoutePanelClaim(requestKey: string | null, scopeKey: string |
     }
   }, [activeClaim, requestKey, scopeKey])
 
-  return (
-    requestKey !== null &&
-    activeClaim?.kind === 'route' &&
-    activeClaim.requestKey === requestKey &&
-    activeClaim.scopeKey === scopeKey
-  )
+  return shown
 }

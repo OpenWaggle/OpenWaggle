@@ -1,7 +1,6 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { PersistSessionSnapshotInput } from '../../ports/session-repository'
-import { unwrapFiberFailure } from '../../utils/describe-error'
 import {
   type PiSessionFileState,
   readPiProjectionFreshnessWithSql,
@@ -71,13 +70,12 @@ export async function persistExternalPiSnapshot(
     try {
       return await persistIfCurrent(input, now)
     } catch (error) {
-      const conflict = unwrapFiberFailure(error)
-      if (!repairEntryIds || !(conflict instanceof SessionNodeIdConflictError)) throw error
+      if (!repairEntryIds || !(error instanceof SessionNodeIdConflictError)) throw error
       const repaired = await repairEntryIds(
         input,
-        new Set(conflict.conflicts.map((entry) => entry.nodeId)),
+        new Set(error.conflicts.map((entry) => entry.nodeId)),
       )
-      if (!repaired) throw conflict
+      if (!repaired) throw error
       return persistIfCurrent({ ...input, ...repaired }, now)
     }
   })

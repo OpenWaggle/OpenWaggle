@@ -4,9 +4,7 @@ import {
   type DesktopMutationScope,
   type DesktopServiceCommand,
 } from '@shared/types/desktop-service'
-import * as Effect from 'effect/Effect'
 import { desktopCommandTouchesFence } from '../application/desktop-service-policy'
-import type { TerminalServiceShape } from '../ports/terminal-service'
 
 interface HeldFence {
   readonly record: DesktopFenceRecord
@@ -23,8 +21,11 @@ function sameFence(left: DesktopFenceRecord, right: DesktopFenceRecord) {
   )
 }
 
+/**
+ * The window's half of a Host desktop fence: its browser tabs. Terminals run in the Session Host
+ * since revision 35, which fences them itself (ADR 0079).
+ */
 export function makeGuiDesktopMutationFences(input: {
-  readonly terminal: TerminalServiceShape
   readonly acquireBrowserMutationFence: (scope: DesktopMutationScope) => Promise<() => void>
   readonly drainBrowser: (record: DesktopFenceRecord) => Promise<void>
 }) {
@@ -46,18 +47,11 @@ export function makeGuiDesktopMutationFences(input: {
     let browserReleaseFailed = false
     const finished = (async () => {
       const releaseBrowser = await input.acquireBrowserMutationFence(record.scope)
-      const terminalOutcome = await (async () => {
+      const drainOutcome = await (async () => {
         await input.drainBrowser(record)
-        await Effect.runPromise(
-          input.terminal.runWithMutationFence(
-            record.scope,
-            Effect.promise(() => {
-              acquiredNativeFence = true
-              acquired.resolve()
-              return release.promise
-            }),
-          ),
-        )
+        acquiredNativeFence = true
+        acquired.resolve()
+        await release.promise
       })().then(
         () => ({ ok: true as const }),
         (error: unknown) => ({ ok: false as const, error }),
@@ -66,16 +60,16 @@ export function makeGuiDesktopMutationFences(input: {
         releaseBrowser()
       } catch (error) {
         browserReleaseFailed = true
-        if (!terminalOutcome.ok) {
+        if (!drainOutcome.ok) {
           throw new AggregateError(
-            [terminalOutcome.error, error],
+            [drainOutcome.error, error],
             'Native desktop fence settlement failed.',
             { cause: error },
           )
         }
         throw error
       }
-      if (!terminalOutcome.ok) throw terminalOutcome.error
+      if (!drainOutcome.ok) throw drainOutcome.error
     })().catch((error: unknown) => {
       acquired.reject(error)
       if (acquiredNativeFence || browserReleaseFailed) throw error

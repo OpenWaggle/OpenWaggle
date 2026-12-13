@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import {
   callerProfileId,
@@ -44,7 +44,7 @@ function sessionAuthorityChanged(sql: SqlClient.SqlClient, sessionId: string) {
     // An unreadable snapshot fails closed as changed authority. Letting the decode error escape
     // failed the whole Run settlement, so the target Session never started its next Run.
     const snapshot = yield* loadSessionAuthoritySnapshot(sql, sessionId).pipe(
-      Effect.catchAllDefect((defect) =>
+      Effect.catchDefect((defect) =>
         Effect.sync(() => {
           logger.warn('Session authority snapshot is unreadable; treating it as changed', {
             sessionId,
@@ -98,7 +98,7 @@ function sessionAuthorityChanged(sql: SqlClient.SqlClient, sessionId: string) {
         return false
       },
       catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-    }).pipe(Effect.catchAll(() => Effect.succeed(true)))
+    }).pipe(Effect.catch(() => Effect.succeed(true)))
   })
 }
 

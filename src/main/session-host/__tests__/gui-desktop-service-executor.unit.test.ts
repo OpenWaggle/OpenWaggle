@@ -132,7 +132,7 @@ describe('GUI desktop executor ownership and durable fences', () => {
     await instance.executor.reconcile([releasedFence])
   })
 
-  it('fails attachment when the actual terminal fence cannot be acquired', async () => {
+  it('fails attachment when the actual browser fence cannot be acquired', async () => {
     const instance = executorHarness({
       acquireGate: Effect.fail(new Error('native admission rejected')),
     })
@@ -211,7 +211,7 @@ describe('GUI desktop executor ownership and durable fences', () => {
       browser: {
         click: () =>
           Effect.sync(() => started.resolve()).pipe(
-            Effect.zipRight(Effect.never),
+            Effect.andThen(Effect.never),
             Effect.onInterrupt(() => Effect.sync(interrupted)),
           ),
       },

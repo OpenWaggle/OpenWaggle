@@ -20,7 +20,7 @@ describe('SessionSummaryExpandedPanel', () => {
           sessionId: 'session-1',
           transient: false,
           sections: [
-            { id: 'environment', label: 'Environment', content: <div>Environment content</div> },
+            { id: 'workspace', label: 'Workspace', content: <div>Workspace content</div> },
             { id: 'sources', label: 'Sources', content: <div>Sources content</div> },
           ],
         }}
@@ -32,7 +32,7 @@ describe('SessionSummaryExpandedPanel', () => {
     expect(panel).toHaveClass('w-75', 'rounded-3xl', 'overflow-hidden')
     expect(screen.queryByRole('button', { name: 'Collapse Session Summary' })).toBeNull()
     expect(screen.getAllByText(/content$/).map((element) => element.textContent)).toEqual([
-      'Environment content',
+      'Workspace content',
       'Sources content',
     ])
   })

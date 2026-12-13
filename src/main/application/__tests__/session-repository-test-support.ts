@@ -23,6 +23,7 @@ export const emptySessionCatalogMethods = {
   listArchivedItemRefs: () => Effect.succeed({ refs: [], total: 0 }),
   readArchivedItemStates: () => Effect.succeed(new Map()),
   setArchiveTimes: () => Effect.void,
+  listHiveSubtree: () => Effect.succeed([]),
   listResourceProjectionPage: () =>
     Effect.succeed({ nodes: [], throughCreatedOrder: null, hasMore: false }),
   getResourceProjectionNodes: () => Effect.succeed([]),
@@ -41,6 +42,7 @@ export const emptySessionCatalogMethods = {
   | 'listArchivedItemRefs'
   | 'readArchivedItemStates'
   | 'setArchiveTimes'
+  | 'listHiveSubtree'
   | 'listResourceProjectionPage'
   | 'getResourceProjectionNodes'
   | 'getNodeMutationRevision'

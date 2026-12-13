@@ -154,7 +154,7 @@ describe('runtimeKeyOf', () => {
 describe('terminalOwnerContext', () => {
   it('binds a session to its id and resolves local mode to the opened checkout', () => {
     const context = terminalOwnerContext(
-      { id: SessionId('session-1'), environmentMode: 'local', projectPath: '/repo' },
+      { id: SessionId('session-1'), workspaceKind: 'local', projectPath: '/repo' },
       '/opened',
     )
 
@@ -169,7 +169,7 @@ describe('terminalOwnerContext', () => {
     const context = terminalOwnerContext(
       {
         id: SessionId('session-2'),
-        environmentMode: 'worktree',
+        workspaceKind: 'worktree',
         worktreePath: '/repo/.worktrees/session-2',
         projectPath: '/repo',
       },
@@ -185,7 +185,7 @@ describe('terminalOwnerContext', () => {
 
   it('falls back to the opened project when the session has no project path', () => {
     const context = terminalOwnerContext(
-      { id: SessionId('session-3'), environmentMode: 'local', projectPath: null },
+      { id: SessionId('session-3'), workspaceKind: 'local', projectPath: null },
       '/opened',
     )
 

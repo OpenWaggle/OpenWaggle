@@ -25,6 +25,7 @@ export interface SessionHostRecoveryRepositoryShape {
   ) => Effect.Effect<SessionHostRecoveryResult, SessionHostRecoveryRepositoryError>
 }
 
-export class SessionHostRecoveryRepository extends Context.Tag(
-  '@openwaggle/SessionHostRecoveryRepository',
-)<SessionHostRecoveryRepository, SessionHostRecoveryRepositoryShape>() {}
+export class SessionHostRecoveryRepository extends Context.Service<
+  SessionHostRecoveryRepository,
+  SessionHostRecoveryRepositoryShape
+>()('@openwaggle/SessionHostRecoveryRepository') {}

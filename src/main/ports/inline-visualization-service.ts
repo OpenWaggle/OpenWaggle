@@ -23,6 +23,7 @@ export interface InlineVisualizationServiceShape {
   }) => EffectType<InlineVisualizationReadResult>
 }
 
-export class InlineVisualizationService extends Context.Tag(
-  '@openwaggle/InlineVisualizationService',
-)<InlineVisualizationService, InlineVisualizationServiceShape>() {}
+export class InlineVisualizationService extends Context.Service<
+  InlineVisualizationService,
+  InlineVisualizationServiceShape
+>()('@openwaggle/InlineVisualizationService') {}

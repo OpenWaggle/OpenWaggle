@@ -7,7 +7,7 @@
 
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type {
   PinnedSession,
   PinnedSessionMove,
@@ -26,6 +26,17 @@ import type { SessionProjectionRepositoryError } from '../errors'
  */
 export type SessionDeletionOptions = SessionDeleteOptions
 
+/**
+ * What a deletion left on disk. The Chat folder the Session owned moves to the Trash (ADR 0076);
+ * when the Trash refused it, or another Session still works in it, it stays where it was.
+ */
+export interface SessionDeletionOutcome {
+  readonly keptChatFolderPath: string | null
+}
+
+/** A deletion that left nothing behind. */
+export const NOTHING_KEPT: SessionDeletionOutcome = { keptChatFolderPath: null }
+
 export interface SessionProjectionRepositoryShape {
   readonly get: (id: SessionId) => Effect.Effect<SessionDetail, SessionProjectionRepositoryError>
   readonly getOptional: (
@@ -42,7 +53,7 @@ export interface SessionProjectionRepositoryShape {
     readonly projectPath: string
     readonly piSessionId: string
     readonly piSessionFile?: string
-    readonly environmentMode?: SessionEnvironmentMode
+    readonly workspaceKind?: WorkspaceKind
     readonly authorizationMode?: AgentAuthorizationMode
     /** The Session a fork or clone copies; it keeps that Session's MCP off when it was off. */
     readonly copyMcpSwitchFrom?: SessionId
@@ -50,7 +61,7 @@ export interface SessionProjectionRepositoryShape {
   readonly delete: (
     id: SessionId,
     options?: SessionDeletionOptions,
-  ) => Effect.Effect<void, SessionProjectionRepositoryError>
+  ) => Effect.Effect<SessionDeletionOutcome, SessionProjectionRepositoryError>
   /** Resume crash-interrupted Session deletions before the Host starts accepting clients. */
   readonly recoverPendingDeletions?: () => Effect.Effect<void>
   readonly archive: (id: SessionId) => Effect.Effect<void, SessionProjectionRepositoryError>
@@ -124,6 +135,7 @@ export interface SessionProjectionRepositoryShape {
   ) => Effect.Effect<void, SessionProjectionRepositoryError>
 }
 
-export class SessionProjectionRepository extends Context.Tag(
-  '@openwaggle/SessionProjectionRepository',
-)<SessionProjectionRepository, SessionProjectionRepositoryShape>() {}
+export class SessionProjectionRepository extends Context.Service<
+  SessionProjectionRepository,
+  SessionProjectionRepositoryShape
+>()('@openwaggle/SessionProjectionRepository') {}

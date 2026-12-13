@@ -25,7 +25,6 @@ export interface NetworkFetchShape {
   readonly guardExtensionEgress: (policy: ShellNetworkEgressPolicy) => void
 }
 
-export class NetworkFetch extends Context.Tag('@openwaggle/NetworkFetch')<
-  NetworkFetch,
-  NetworkFetchShape
->() {}
+export class NetworkFetch extends Context.Service<NetworkFetch, NetworkFetchShape>()(
+  '@openwaggle/NetworkFetch',
+) {}

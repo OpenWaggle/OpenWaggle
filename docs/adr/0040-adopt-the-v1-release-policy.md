@@ -10,6 +10,8 @@ Amended 2026-11-09: The Sessions/Delegations/Access CLIs are the Hive and Access
 
 Amended 2026-11-17: Release PRs write every release's `CHANGELOG.md` entry, and Stable no longer waits for a hand-written one ([ADR 0070](0070-release-prs-write-the-changelog.md)).
 
+Amended 2026-12-07: The standalone Session Host blocks `1.0.0-rc.1` ([ADR 0079](0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md); see the Amendment below).
+
 Refines ADR 0032 (Coexisting Build Identities and Channel-Keyed Updates). Supersedes the release-intent design in PRD issue #90.
 
 OpenWaggle had published only prerelease builds (`0.x-alpha.N`), and its docs disagreed about the target: the release docs planned a Stable `0.4.0`, while PRD #90 planned a governed `1.0.0` train with custom release-intent files. We are shipping v1, so we fixed the policy that the release workflow, updater, and docs must follow. The full rules live in `docs/release-and-versioning.md`.
@@ -59,3 +61,7 @@ The Decision lists "the Sessions/Delegations/Access CLIs" as a Covered surface. 
 "The last RC tag" in the promotion guard now means the last published RC: the newest `vX.Y.Z-rc.N` tag with a published GitHub release. The release workflow pushes the tag before the builds run, so a tag can exist for a build that never shipped (`v1.0.0-beta.33` through `beta.35`). Comparing Stable with such a tag would let it promote content that no RC user ran. The workflow reads the release list from the GitHub API and fails closed when it cannot. `THIRD_PARTY_NOTICES.md` also counts as app content although it is a top-level Markdown file, because the app ships it.
 
 Later minors and patches may still release straight to Stable, but only when they have no RC tags. A minor or patch with `X.Y.Z-rc.N` tags and no published RC fails the guard, so an RC train whose builds never shipped cannot drop its freeze unnoticed. Publish an RC, or delete the stray tags to release without one.
+
+## Amendment (2026-12-07): the standalone Session Host is a v1 blocker
+
+[ADR 0079](0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md) moves stored credentials off Electron `safeStorage` and changes how the Session Host starts. Both touch user data and the update path, so doing it after `1.0.0` would need a `2.0.0`. The standalone Host therefore has to ship in a Beta build before `1.0.0-rc.1`, and `docs/release-and-versioning.md` lists it with the other blockers. The standalone build is supported on Linux x64 at the app's stated minimum. Its Linux ARM64 build is a preview and not a supported platform. The rest of remote access ([ADR 0080](0080-clients-reach-environments-over-the-network-in-stages.md), [ADR 0081](0081-openwaggle-portal-is-a-closed-hosted-service-that-introduces-clients-to-environments.md)) is post-v1 and ships as minor releases. Its Compatibility window joins the Compatibility promise when an Environment can first be reached over the network.

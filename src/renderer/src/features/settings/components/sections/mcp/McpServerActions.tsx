@@ -122,12 +122,15 @@ export function McpRemoveServer({
 }: ServerActionProps & { readonly onRemoved: () => void }) {
   const actions = useMcpConfigurationActions(projectPath)
   const [confirming, setConfirming] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
   if (!confirming) {
     return (
       <Button
         variant="ghost"
         size="xs"
         leftIcon={<Trash2 className="size-3" />}
+        // Cancel puts focus back where the question was asked.
+        autoFocus={cancelled}
         onClick={() => setConfirming(true)}
       >
         Remove
@@ -137,12 +140,13 @@ export function McpRemoveServer({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-error-text">
+        <span role="alert" className="text-xs text-error-text">
           Remove {server.name} from <McpFileName fileId={server.source.fileId} />?
         </span>
         <Button
           variant="danger"
           size="xs"
+          autoFocus
           disabled={actions.pending}
           onClick={() => {
             void actions.removeServer(server.name).then((removed) => {
@@ -152,7 +156,14 @@ export function McpRemoveServer({
         >
           Remove server
         </Button>
-        <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={() => {
+            setConfirming(false)
+            setCancelled(true)
+          }}
+        >
           Cancel
         </Button>
       </div>

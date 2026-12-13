@@ -165,7 +165,7 @@ describe('usePiSessionContinuationGate', () => {
   })
 
   it('never asks in a Session OpenWaggle created and wrote last', async () => {
-    const created = Struct.omit(session(), 'piEntryNodeIdPrefix')
+    const created = Struct.omit(session(), ['piEntryNodeIdPrefix'])
     const { send } = renderGate(created)
 
     await waitFor(() => expect(send).toHaveBeenCalledWith(PAYLOAD))

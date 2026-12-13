@@ -5,6 +5,7 @@ import {
   sourceControlHostsQueryOptions,
   useSourceControlQueryFreshness,
 } from '@/queries/source-control'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { ChangeRequestOpenDestinationSetting } from './ChangeRequestOpenDestinationSetting'
 import { SourceControlAddHostForm } from './SourceControlAddHostForm'
@@ -38,7 +39,7 @@ export function SourceControlSection() {
       <div className="overflow-hidden rounded-lg border border-border bg-bg">
         {hosts.isError ? (
           <p role="alert" className="px-5 py-3 text-xs text-error-text">
-            Could not load source control hosts: {hosts.error.message}
+            Could not load source control hosts: {ipcErrorMessage(hosts.error)}
           </p>
         ) : null}
         {hosts.isLoading ? (

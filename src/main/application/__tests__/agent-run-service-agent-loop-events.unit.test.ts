@@ -36,7 +36,7 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
   list: () => Effect.succeed([]),
   listDetails: () => Effect.succeed([]),
   create: () => Effect.succeed(runServiceSession),
-  delete: () => Effect.void,
+  delete: () => Effect.succeed({ keptChatFolderPath: null }),
   archive: () => Effect.void,
   unarchive: () => Effect.void,
   listArchived: () => Effect.succeed([]),
@@ -127,7 +127,7 @@ const TestLayer = Layer.mergeAll(
   Layer.succeed(ProviderService, {
     get: () => Effect.succeed(undefined),
     getAll: () => Effect.succeed([]),
-    getProviderForModel: () => Effect.dieMessage('getProviderForModel is not used'),
+    getProviderForModel: () => Effect.die(new Error('getProviderForModel is not used')),
     isKnownModel: () => Effect.succeed(true),
   }),
   Layer.succeed(SettingsService, {

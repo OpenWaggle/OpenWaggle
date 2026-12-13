@@ -124,14 +124,16 @@ describe('published extension manifest JSON Schema', () => {
   })
 
   it.each([
-    ['a missing required field', { ...minimalManifest, sdk: undefined }],
+    [
+      'a missing required field',
+      Object.fromEntries(Object.entries(minimalManifest).filter(([key]) => key !== 'sdk')),
+    ],
     ['another manifest version', { ...minimalManifest, manifestVersion: 2 }],
     ['an unknown install source', { ...minimalManifest, install: { source: 'download' } }],
     ['an over-long name', { ...minimalManifest, name: 'x'.repeat(121) }],
   ])('rejects %s, as OpenWaggle does', async (_case, manifest) => {
-    const value = JSON.parse(JSON.stringify(manifest))
-    expect(validateExtensionManifest(value).success).toBe(false)
-    expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, value)).not.toEqual([])
+    expect(validateExtensionManifest(manifest).success).toBe(false)
+    expect(await publishedSchemaErrors(EXTENSION_MANIFEST_SCHEMA_FILE, manifest)).not.toEqual([])
   })
 
   // The string rules are filters in OpenWaggle and patterns in the JSON Schema; each sample must

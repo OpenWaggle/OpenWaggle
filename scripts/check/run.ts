@@ -21,7 +21,6 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import { performance } from 'node:perf_hooks'
-import { pathToFileURL } from 'node:url'
 import { parseRunArguments, type RunOptions } from './arguments'
 import { planAll, planChanged, type PlannedStep, selectSteps } from './plan'
 import { listChangedFiles } from './repository-files'
@@ -42,6 +41,7 @@ import { executeSteps, runningChildren } from './scheduler'
 import { validateStepGraph } from './step-model'
 import { GATES, STEPS } from './steps'
 import { scriptEnv } from '../support/env'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const INTERRUPTED_EXIT_CODE = 130
 const JSON_INDENT = 2
@@ -157,7 +157,7 @@ export async function runGate(argv: readonly string[]) {
   return ok ? 0 : 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   runGate(process.argv.slice(SCRIPT_ARGUMENTS_START)).then(
     (code) => {
       process.exitCode = code

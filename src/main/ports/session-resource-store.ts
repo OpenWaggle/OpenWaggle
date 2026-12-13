@@ -53,7 +53,7 @@ export interface SessionResourceStoreShape {
   readonly removeSession: (sessionId: SessionId) => Effect.Effect<void, SessionResourceStoreError>
 }
 
-export class SessionResourceStore extends Context.Tag('@openwaggle/SessionResourceStore')<
+export class SessionResourceStore extends Context.Service<
   SessionResourceStore,
   SessionResourceStoreShape
->() {}
+>()('@openwaggle/SessionResourceStore') {}

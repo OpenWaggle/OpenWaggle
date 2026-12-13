@@ -153,7 +153,7 @@ function archiveEligibleWorker(workerSessionId: SessionId) {
       // fence, which would briefly hold admission for the user's terminals and previews.
       const precheck = yield* keepWhenBusy(
         requireNoLiveDesktopState(workerSessionId).pipe(
-          Effect.zipRight(requireNoServiceToStop(workerSessionId)),
+          Effect.andThen(requireNoServiceToStop(workerSessionId)),
           Effect.as({ status: 'clear' } as const),
         ),
       )
@@ -164,7 +164,7 @@ function archiveEligibleWorker(workerSessionId: SessionId) {
               withSessionDesktopRemoval(
                 workerSessionId,
                 requireNoServiceToStop(workerSessionId).pipe(
-                  Effect.zipRight(
+                  Effect.andThen(
                     repository.archiveIfStillEligible({ candidate: current, envelope }),
                   ),
                 ),
@@ -213,7 +213,7 @@ export function reconcileHiveWorkerCleanupPass(sessionId: SessionId) {
     const keptByDesktop: SessionId[] = []
     for (const candidate of candidates) {
       const result = yield* archiveEligibleWorker(candidate.workerSessionId).pipe(
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           Effect.sync(() => {
             logger.warn('Hive cleanup could not archive a finished Worker', {
               workerSessionId: candidate.workerSessionId,

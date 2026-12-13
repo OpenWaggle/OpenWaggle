@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type { SessionControlMutationOutcome } from '@shared/types/session-control'
 import type { DelegationSpecificationInput } from '@shared/types/session-lifecycle'

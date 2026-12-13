@@ -102,9 +102,19 @@ export function resolveExtensionSidePanelContribution({
     } satisfies ExtensionSidePanelResolution
   }
 
-  const entry = extensionSidePanelEntries.find(
+  const candidates = extensionSidePanelEntries.filter(
     (candidate) => candidate.contributionId === sidePanelId,
   )
+  // A target named by its ids alone (a Session switch, #547) opens the package that can run here,
+  // as the Panel rail would; otherwise the first, which says why it cannot.
+  const entry =
+    candidates.find(
+      (candidate) =>
+        !isBlockedExtensionEntry(candidate, requestedProjectPaths) &&
+        candidate.runtime !== undefined &&
+        candidate.execution !== undefined &&
+        candidate.entryPath !== undefined,
+    ) ?? candidates[0]
   if (!entry) {
     return {
       status: 'not-found',

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runMigrations } from '../database-migration-runner'
@@ -132,11 +132,11 @@ describe('Session Summary migration ledger compatibility', () => {
         yield* sql.unsafe(`CREATE TRIGGER reject_ledger_update BEFORE UPDATE ON _migrations
         WHEN OLD.id = 30 BEGIN SELECT RAISE(ABORT, 'Ledger write failed'); END`)
         const before = yield* sql`SELECT * FROM _migrations ORDER BY id`
-        const outcome = yield* Effect.either(runMigrations())
+        const outcome = yield* Effect.result(runMigrations())
         const after = yield* sql`SELECT * FROM _migrations ORDER BY id`
         yield* sql`DROP TRIGGER reject_ledger_update`
         yield* runMigrations()
-        return { before, after, failed: outcome._tag === 'Left' }
+        return { before, after, failed: outcome._tag === 'Failure' }
       }),
     )
     expect(result.failed).toBe(true)
@@ -149,9 +149,9 @@ describe('Session Summary migration ledger compatibility', () => {
         yield* legacySummaryDatabase(sql)
         yield* sql`INSERT INTO _migrations VALUES (45, 'unrelated-migration', 'preserve-me')`
         const before = yield* sql`SELECT * FROM _migrations ORDER BY id`
-        const outcome = yield* Effect.either(runMigrations())
+        const outcome = yield* Effect.result(runMigrations())
         const after = yield* sql`SELECT * FROM _migrations ORDER BY id`
-        return { before, after, failed: outcome._tag === 'Left' }
+        return { before, after, failed: outcome._tag === 'Failure' }
       }),
     )
     expect(result.failed).toBe(true)
@@ -164,9 +164,9 @@ describe('Session Summary migration ledger compatibility', () => {
         yield* applyMigrations(sql, 25)
         yield* sql`INSERT INTO _migrations VALUES (26, 'unrelated-migration', 'preserve-me')`
         const before = yield* sql`SELECT * FROM _migrations ORDER BY id`
-        const outcome = yield* Effect.either(runMigrations())
+        const outcome = yield* Effect.result(runMigrations())
         const after = yield* sql`SELECT * FROM _migrations ORDER BY id`
-        return { before, after, failed: outcome._tag === 'Left' }
+        return { before, after, failed: outcome._tag === 'Failure' }
       }),
     )
     expect(result.failed).toBe(true)

@@ -16,7 +16,7 @@ interface RunTargetTriggerProps {
 /**
  * The one control that answers "which ref does my next send run on?".
  *
- * It deliberately shows the resolved ref for the current environment mode: the
+ * It deliberately shows the resolved ref for the current Workspace kind: the
  * checked-out branch when running in place, the chosen base ref when a worktree
  * will be created. Showing the same branch string in two places is what made the
  * old two-control row ambiguous.

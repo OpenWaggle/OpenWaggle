@@ -9,9 +9,16 @@ import * as Effect from 'effect/Effect'
 import { type Mock, vi } from 'vitest'
 import { SessionProjectionRepositoryError } from '../../errors'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
-import { type AgentKernelRunInput, AgentKernelService } from '../../ports/agent-kernel-service'
+import {
+  type AgentKernelRunInput,
+  type AgentKernelRunResult,
+  AgentKernelService,
+} from '../../ports/agent-kernel-service'
 import { ProviderService } from '../../ports/provider-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { type PersistSessionSnapshotInput, SessionRepository } from '../../ports/session-repository'
 import { SettingsService } from '../../services/settings-service'
 import { EmptyExtensionRuntimeLayer } from './extension-runtime-test-layer'
@@ -68,7 +75,11 @@ const assistantMessage: Message = {
 }
 
 /** What the Run reads: the Session, and the models its project's catalog lacks. */
-export const harnessState = { session, modelsNotInCatalog: new Set<string>() }
+export const harnessState = {
+  session,
+  modelsNotInCatalog: new Set<string>(),
+  providerRestrictions: DEFAULT_SETTINGS.providerRestrictions,
+}
 
 const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
   get: () => Effect.sync(() => harnessState.session),
@@ -76,7 +87,7 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
   list: () => Effect.succeed([]),
   listDetails: () => Effect.succeed([]),
   create: () => Effect.succeed(session),
-  delete: () => Effect.void,
+  delete: () => Effect.succeed(NOTHING_KEPT),
   archive: () => Effect.void,
   unarchive: () => Effect.void,
   listArchived: () => Effect.succeed([]),
@@ -97,15 +108,16 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
 
 const TestSettingsLayer = Layer.succeed(SettingsService, {
   get: () =>
-    Effect.succeed({
+    Effect.sync(() => ({
       ...DEFAULT_SETTINGS,
       selectedModel,
+      providerRestrictions: harnessState.providerRestrictions,
       skillTogglesByProject: {
         [projectPath]: {
           'code-review': false,
         },
       },
-    }),
+    })),
   update: () => Effect.void,
   initialize: () => Effect.void,
   flushForTests: () => Effect.void,
@@ -249,7 +261,7 @@ const TestAgentKernelLayer = Layer.succeed(AgentKernelService, {
               },
             ],
           },
-        }
+        } satisfies AgentKernelRunResult
       },
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     }),
@@ -279,6 +291,7 @@ export const TestLayer = Layer.mergeAll(
 export function resetWaggleRunServiceMocks() {
   harnessState.session = session
   harnessState.modelsNotInCatalog.clear()
+  harnessState.providerRestrictions = DEFAULT_SETTINGS.providerRestrictions
   runMock.mockReset()
   persistSnapshotMock.mockReset()
   getTreeMock.mockReset()

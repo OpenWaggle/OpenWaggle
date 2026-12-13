@@ -11,6 +11,7 @@ import type { ToolCallViewModel } from './ToolCallBlock'
 import {
   ToolRowFailureMark,
   ToolRowIcon,
+  ToolRowLimitNotice,
   type ToolRowStatus,
   toolRowLabelClassName,
 } from './ToolRowStatus'
@@ -36,32 +37,35 @@ export function ToolCallHeader({
   const actionText = useChatDisplayText(view.actionText)
   const status = toolRowStatus(view, result)
   return (
-    <div className="flex items-center gap-2">
-      <Button
-        variant="unstyled"
-        type="button"
-        aria-expanded={expanded}
-        aria-label={toolHeaderLabel(actionText, view, status, expanded)}
-        onClick={onToggleExpanded}
-        className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-sm transition-colors"
-      >
-        <ToolRowIcon kind={view.kind} status={status} />
-        <span className={cn('truncate', toolRowLabelClassName(status))}>{actionText}</span>
-        {status === 'failed' && <ToolRowFailureMark />}
-        <ToolDiffSummary view={view} />
-        {duration > 0 && !view.isRunning && (
-          <span className="text-xs text-text-muted shrink-0">{formatDuration(duration)}</span>
-        )}
-        <ChevronRight
-          className={cn(
-            'ml-auto size-3 text-text-muted shrink-0 transition-transform',
-            'invisible group-hover/tool:visible',
-            expanded && 'visible rotate-90',
+    <>
+      {view.limit?.answered && <ToolRowLimitNotice text={view.limit.text} />}
+      <div className="flex items-center gap-2">
+        <Button
+          variant="unstyled"
+          type="button"
+          aria-expanded={expanded}
+          aria-label={toolHeaderLabel(actionText, view, status, expanded)}
+          onClick={onToggleExpanded}
+          className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-sm transition-colors"
+        >
+          <ToolRowIcon kind={view.kind} status={status} />
+          <span className={cn('truncate', toolRowLabelClassName(status))}>{actionText}</span>
+          {status === 'failed' && <ToolRowFailureMark />}
+          <ToolDiffSummary view={view} />
+          {duration > 0 && !view.isRunning && (
+            <span className="text-xs text-text-muted shrink-0">{formatDuration(duration)}</span>
           )}
-        />
-      </Button>
-      {addon}
-    </div>
+          <ChevronRight
+            className={cn(
+              'ml-auto size-3 text-text-muted shrink-0 transition-transform',
+              'invisible group-hover/tool:visible',
+              expanded && 'visible rotate-90',
+            )}
+          />
+        </Button>
+        {addon}
+      </div>
+    </>
   )
 }
 
@@ -84,6 +88,7 @@ function toolHeaderLabel(
 function toolRowStatus(view: ToolCallViewModel, result: ToolCallResultPayload | undefined) {
   if (view.isRunning) return 'running' as const
   if (result && view.isError) return 'failed' as const
+  if (view.limit && !view.limit.answered) return 'limited' as const
   if (view.hasConcreteResult && result) return 'done' as const
   return 'requested' as const
 }

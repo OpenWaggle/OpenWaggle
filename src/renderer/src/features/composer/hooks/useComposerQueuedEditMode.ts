@@ -10,6 +10,7 @@ import { isOpenQueuedMessageEdit, type QueuedMessageEdit } from '../state/queued
 import { attachmentLimitReason } from './composer-submission-support'
 import { readComposerDraft } from './queued-message-edit-drafts'
 import { isUnchangedEdit } from './queued-message-edit-transitions'
+import { useAdoptHandedOverQueuedMessageEdit } from './useAdoptHandedOverQueuedMessageEdit'
 import { useAdoptHeldQueuedMessageEdit, useQueuedMessageEdit } from './useQueuedMessageEdit'
 
 export interface ComposerQueuedEditMode {
@@ -31,7 +32,8 @@ export interface ComposerQueuedEditMode {
 
 /**
  * Follow-up edit mode as the composer sees it: whether the visible draft is being edited, and the
- * save / cancel / Escape actions. Also re-adopts an orphan hold, once per mounted composer.
+ * save / cancel / Escape actions. Also re-adopts an orphan hold, and one another window handed
+ * over, once per mounted composer.
  */
 export function useComposerQueuedEditMode(
   sessionId: SessionId | null,
@@ -39,6 +41,7 @@ export function useComposerQueuedEditMode(
 ) {
   const queuedEdit = useQueuedMessageEdit(sessionId, onToast)
   useAdoptHeldQueuedMessageEdit(sessionId)
+  useAdoptHandedOverQueuedMessageEdit(sessionId)
   const input = useComposerStore((state) => state.input)
   const attachments = useComposerStore((state) => state.attachments)
   const here = queuedEdit.isVisible ? queuedEdit.edit : null

@@ -1,3 +1,4 @@
+export { useOpenProjectPath } from './useOpenProjectPath'
 export { useProject } from './useProject'
 export { useSessionNav } from './useSessionNav'
 export { useSessionProjectPath } from './useSessionProjectPath'

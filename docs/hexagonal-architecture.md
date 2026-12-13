@@ -15,14 +15,14 @@ Pure business logic. Zero infrastructure imports. Zero vendor imports. Zero side
 - `shared/domain/scheduled-tasks/` — Scheduled task schedules: interval and RRULE evaluation, next and missed occurrences, jitter, and the editor's next-run preview. Shared so the Host and the renderer compute the same times.
 
 **Rules:**
-- MUST NOT import from Pi SDK, `electron`, `node:fs`, `node:child_process`, `@effect/sql`
+- MUST NOT import from Pi SDK, `electron`, `node:fs`, `node:child_process`, `effect/sql`
 - MUST NOT import from `src/main/store/`
 - MAY import from `effect` (it is the language, not infrastructure)
 - MAY import from `src/shared/types/`, `src/shared/constants/`
 
 ### Ports (`src/main/ports/`)
 
-Effect `Context.Tag` service definitions. Interfaces that the domain and application layers depend on. Implemented by adapters.
+Effect `Context.Service` definitions. Interfaces that the domain and application layers depend on. Implemented by adapters.
 
 **Current ports:**
 - `AgentKernelService` — Pi-backed agent runtime
@@ -145,11 +145,11 @@ Shared types that cross the IPC boundary. Zero vendor imports.
 
 ## Effect Runtime
 
-All ports are `Context.Tag` services. All adapters are `Layer` implementations. The `AppLayer` in `src/main/runtime.ts` composes all layers. An excerpt of `AppLayer`:
+All ports are `Context.Service` classes. All adapters are `Layer` implementations. The `AppLayer` in `src/main/runtime.ts` composes all layers. An excerpt of `AppLayer`:
 
 ```typescript
 const AppLayer = Layer.mergeAll(
-  NodeContext.layer,
+  NodeServices.layer,
   AppLogger.Live,
   AppDatabaseLive,
   SettingsService.Live,
@@ -190,7 +190,7 @@ Run: `bun run lint` or `bun run check`
 ## Adding New Features
 
 ### New port
-1. Create `src/main/ports/my-service.ts` with `Context.Tag` + shape interface
+1. Create `src/main/ports/my-service.ts` with a `Context.Service` class and its shape interface
 2. Create `src/main/adapters/my-service-live.ts` implementing the port
 3. Register the Live layer in `src/main/runtime.ts` AppLayer
 4. Consume via `yield* MyService` in application services or handlers

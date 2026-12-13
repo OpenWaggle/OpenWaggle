@@ -24,8 +24,8 @@ export function useScheduledTasksPanelTitle(scope: {
 }) {
   const storedView = useScheduledTasksNavigationStore((state) => state.panel)
   const names = useScheduledTaskIndexStore((state) => state.names)
-  const projects = useScheduledTaskIndexStore((state) => state.projects)
-  const view = shownScheduledTasksView(storedView, projects, scope)
+  const places = useScheduledTaskIndexStore((state) => state.places)
+  const view = shownScheduledTasksView(storedView, places, scope)
   const nameOf = (taskId: string) => names[taskId] ?? 'Scheduled task'
   const toList = () => showScheduledTasksView('panel', { kind: 'list' })
   if (view.kind === 'list') return { label: PANEL_LABEL } satisfies ScheduledTasksPanelTitle

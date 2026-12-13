@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown } from '@shared/schema'
 import { isRecord } from '@shared/utils/validation'
 import * as Effect from 'effect/Effect'

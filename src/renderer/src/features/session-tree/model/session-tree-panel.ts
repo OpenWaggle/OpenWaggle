@@ -57,6 +57,8 @@ export interface SessionTreePanelFilters {
 }
 
 export interface SessionTreePanelContent {
+  /** Why the routed Session's tree could not be read, while it has none to show. */
+  readonly loadFailure: string | null
   readonly rowActions: SessionTreeRowActions
   readonly rowRefs: SessionTreeRowRefs['rowRefs']
   readonly scrollContainerRef: RefObject<HTMLDivElement | null>
@@ -67,6 +69,8 @@ export interface SessionTreePanelContent {
   readonly view: SessionTreeRowsView | null
   readonly onScrollToTreeBottom: () => void
   readonly onTreeScroll: () => void
+  /** Reads the routed Session's workspace again after `loadFailure`. */
+  readonly onRetryLoad: () => void
 }
 
 export interface SessionTreePanelController {

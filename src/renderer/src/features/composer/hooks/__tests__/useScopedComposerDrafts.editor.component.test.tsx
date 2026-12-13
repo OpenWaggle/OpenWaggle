@@ -1,11 +1,11 @@
-import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
+import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer'
 import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin'
 import { SessionBranchId, SessionId } from '@shared/types/brand'
 import type { SessionWorkspace } from '@shared/types/session'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import type { LexicalEditor } from 'lexical'
+import { defineExtension, type LexicalEditor } from 'lexical'
 import { createRef, type RefObject } from 'react'
 import { beforeEach, expect, it } from 'vitest'
 import { useBranchSummaryStore } from '@/features/chat/state'
@@ -38,6 +38,13 @@ const workspace: SessionWorkspace = {
   transcriptPath: [],
 }
 
+/** Lexical's default `onError` for an extension rethrows, which fails the test on an editor error. */
+const PENDING_DRAFT_TEST_EXTENSION = defineExtension({
+  name: '@openwaggle/test/pending-draft',
+  namespace: 'pending-draft-test',
+  nodes: [WaggleMentionNode],
+})
+
 function ScopedEditor({
   editorRef,
   sessionId = SESSION_ID,
@@ -47,15 +54,7 @@ function ScopedEditor({
 }) {
   useScopedComposerDrafts(sessionId)
   return (
-    <LexicalComposer
-      initialConfig={{
-        namespace: 'pending-draft-test',
-        nodes: [WaggleMentionNode],
-        onError: (error) => {
-          throw error
-        },
-      }}
-    >
+    <LexicalExtensionComposer extension={PENDING_DRAFT_TEST_EXTENSION} contentEditable={null}>
       <PlainTextPlugin
         contentEditable={<ContentEditable aria-label="Draft" />}
         placeholder={null}
@@ -63,7 +62,7 @@ function ScopedEditor({
       />
       <SyncPlugin />
       <EditorRefPlugin editorRef={editorRef} />
-    </LexicalComposer>
+    </LexicalExtensionComposer>
   )
 }
 

@@ -32,7 +32,8 @@ export function ComposerHeader({
   })
 
   return (
-    <div className="px-4 pt-3">
+    // Nothing to show takes no room in a short chat.
+    <div className="px-4 pt-3 chat-short:empty:pt-0">
       <AutoTextAttachmentChips
         pendingTextAttachmentChips={attachments.pendingTextAttachmentChips}
         attachments={attachments.attachments}

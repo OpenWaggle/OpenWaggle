@@ -19,7 +19,8 @@ export function CommandPaletteList({
   const entries = buildCommandPaletteEntries(items)
 
   return (
-    <div ref={listRef} className="max-h-100 overflow-y-auto">
+    // Its height follows the window's (globals.css), so a 400 px pop-out keeps its composer in view.
+    <div ref={listRef} data-command-list="" className="overflow-y-auto">
       {items.length === 0 ? <CommandPaletteEmptyState /> : null}
       {entries.map((entry) => {
         if (entry.type === 'section') {

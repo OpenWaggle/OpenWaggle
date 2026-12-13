@@ -1,7 +1,5 @@
-import * as Cause from 'effect/Cause'
-import * as Runtime from 'effect/Runtime'
 import { LocalSessionAuthenticationError, LocalSessionCommandAuthorizationError } from '../errors'
-import { unwrapFiberFailure, userFacingErrorDetail } from '../utils/describe-error'
+import { isInterruptedRunRejection, userFacingErrorDetail } from '../utils/describe-error'
 import { describeLocalSessionServerError } from './local-session-server-frame'
 
 const AUTHORIZATION_REASONS = {
@@ -20,12 +18,6 @@ const CANCELLED_MESSAGE = 'Session command was cancelled.'
  * caller whether a profile name exists or was revoked.
  */
 export const LOCAL_SESSION_AUTHENTICATION_FAILED_MESSAGE = 'Local Session authentication failed.'
-
-function isInterruptedOnly(error: unknown) {
-  return (
-    Runtime.isFiberFailure(error) && Cause.isInterruptedOnly(error[Runtime.FiberFailureCauseId])
-  )
-}
 
 function isAuthenticationFailure(failure: unknown) {
   return (
@@ -55,11 +47,10 @@ function describeAuthorizationFailure(failure: LocalSessionCommandAuthorizationE
  * provider transcripts. The Hive tool and the Host's command error frames both use it.
  */
 export function sessionCommandFailureMessage(error: unknown) {
-  if (isInterruptedOnly(error)) return CANCELLED_MESSAGE
-  const failure = unwrapFiberFailure(error)
-  if (isAuthenticationFailure(failure)) return LOCAL_SESSION_AUTHENTICATION_FAILED_MESSAGE
-  if (failure instanceof LocalSessionCommandAuthorizationError) {
-    return describeAuthorizationFailure(failure)
+  if (isInterruptedRunRejection(error)) return CANCELLED_MESSAGE
+  if (isAuthenticationFailure(error)) return LOCAL_SESSION_AUTHENTICATION_FAILED_MESSAGE
+  if (error instanceof LocalSessionCommandAuthorizationError) {
+    return describeAuthorizationFailure(error)
   }
   return userFacingErrorDetail(describeLocalSessionServerError(error))
 }

@@ -23,8 +23,8 @@ export function schedulesCliUsage() {
   return `OpenWaggle Scheduled tasks
 
 A Scheduled task delivers a prompt on a schedule: a Heartbeat sends it into one existing
-Session, a Launch schedule starts a new Session in a project each time. The Session Host runs
-them while it is running and the machine is awake.
+Session, a Launch schedule starts a new Session in a project, or a new chat, each time. The
+Session Host runs them while it is running and the machine is awake.
 
 Usage:
   openwaggle schedules list [--project <path>] [--session <session>]
@@ -36,6 +36,8 @@ Usage:
   openwaggle schedules create launch <project-path> --name <name> <schedule> [prompt...]
     [--workspace new-worktree|local] [--model <id>] [--thinking <level>] [--agent <name>]
     [--archive-finished]
+  openwaggle schedules create launch --new-chat --name <name> <schedule> [prompt...]
+    [--model <id>] [--thinking <level>] [--agent <app-wide name>] [--archive-finished]
   openwaggle schedules update <task-id> [--name <name>] [<schedule>] [prompt...]
   openwaggle schedules approve-wake-check <task-id>   Approve the Heartbeat's current Wake check
   openwaggle schedules pause <task-id>
@@ -81,7 +83,14 @@ const TASK_OPTIONS = [
   'max-runs',
   'notify',
 ] as const
-const LAUNCH_OPTIONS = ['workspace', 'model', 'thinking', 'agent', 'archive-finished'] as const
+const LAUNCH_OPTIONS = [
+  'workspace',
+  'model',
+  'thinking',
+  'agent',
+  'archive-finished',
+  'new-chat',
+] as const
 const UPDATE_OPTIONS = [...TASK_OPTIONS, ...HEARTBEAT_CLI_OPTIONS]
 const OPTIONS_BY_COMMAND: Readonly<Record<string, readonly string[]>> = {
   help: [],
@@ -109,6 +118,7 @@ const BOOLEAN_OPTIONS = new Set([
   'json',
   'paused',
   'archive-finished',
+  'new-chat',
   ...HEARTBEAT_CLI_FLAGS,
 ])
 const ARGUMENTS_BY_COMMAND = {
@@ -117,7 +127,7 @@ const ARGUMENTS_BY_COMMAND = {
   export: { minimum: 0, maximum: 0 },
   show: { minimum: 1, maximum: 1 },
   runs: { minimum: 1, maximum: 1 },
-  create: { minimum: 2 },
+  create: { minimum: 1 },
   update: { minimum: 1 },
   'approve-wake-check': { minimum: 1, maximum: 1 },
   pause: { minimum: 1, maximum: 1 },

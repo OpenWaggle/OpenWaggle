@@ -15,6 +15,7 @@ import {
   TERMINAL_ID,
   TERMINAL_KEY,
   teardownTerminalServiceActionsTest,
+  testSurface,
   workDirA,
 } from './terminal-service-actions-test-harness'
 
@@ -36,7 +37,7 @@ describe('makeNodePtyTerminalService close coordination', () => {
         { kind: 'owner', ownerKey: OWNER },
         service.closeAllForOwner(OWNER, false).pipe(
           Effect.tap(() => Effect.sync(() => mutationReached.resolve())),
-          Effect.zipRight(Effect.promise(() => finishMutation.promise)),
+          Effect.andThen(Effect.promise(() => finishMutation.promise)),
         ),
       ),
     )
@@ -62,7 +63,7 @@ describe('makeNodePtyTerminalService close coordination', () => {
         { kind: 'path', directoryPath: workDirA },
         service.closeAllUnderPath(workDirA, false).pipe(
           Effect.tap(() => Effect.sync(() => mutationReached.resolve())),
-          Effect.zipRight(Effect.promise(() => finishMutation.promise)),
+          Effect.andThen(Effect.promise(() => finishMutation.promise)),
         ),
       ),
     )
@@ -84,7 +85,7 @@ describe('makeNodePtyTerminalService close coordination', () => {
     await vi.advanceTimersByTimeAsync(OUTPUT_FLUSH_MS)
     expect(service.records.get(TERMINAL_KEY)?.inFlightOutput).not.toBeNull()
 
-    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, 42))
+    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, testSurface(42)))
 
     expect(service.records.get(TERMINAL_KEY)?.inFlightOutput).toBeNull()
   })

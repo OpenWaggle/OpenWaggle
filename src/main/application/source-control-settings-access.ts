@@ -5,38 +5,35 @@ import type { SettingsServiceShape } from '../services/settings-service'
 import { createSerialSourceControlSettingsAccess } from '../services/source-control/source-control-settings-patch'
 import { invokeConfiguredHostUi } from './gui-session-command-router'
 
-const settingsUpdateResultSchema = Schema.Union(
+const settingsUpdateResultSchema = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
   Schema.Struct({ ok: Schema.Literal(false), error: Schema.String }),
-)
+])
 
 /** Settings snapshots the Host returns are full Settings; only the fields read here are checked. */
 const hostSettingsSchema = Schema.Struct({
-  changeRequestOpenDestination: Schema.NullOr(Schema.Literal('inspector', 'website')),
-  changeRequestOpenDestinationByProject: Schema.Record({
-    key: Schema.String,
-    value: Schema.Literal('inspector', 'website'),
-  }),
-  sourceControlHostProviders: Schema.Record({
-    key: Schema.String,
-    value: Schema.Literal('github', 'gitlab', 'unsupported'),
-  }),
-  sourceControlDetectedHostProviders: Schema.Record({
-    key: Schema.String,
-    value: Schema.Literal('github', 'gitlab'),
-  }),
-  sourceControlRepositoryAccounts: Schema.Record({ key: Schema.String, value: Schema.String }),
-  sourceControlChangeRequestRepositories: Schema.Record({
-    key: Schema.String,
-    value: Schema.String,
-  }),
-  sourceControlProjectDeclarations: Schema.Record({
-    key: Schema.String,
-    value: Schema.Struct({
-      approved: Schema.Record({ key: Schema.String, value: Schema.Literal('github', 'gitlab') }),
-      declined: Schema.Record({ key: Schema.String, value: Schema.Literal('github', 'gitlab') }),
+  changeRequestOpenDestination: Schema.NullOr(Schema.Literals(['inspector', 'website'])),
+  changeRequestOpenDestinationByProject: Schema.Record(
+    Schema.String,
+    Schema.Literals(['inspector', 'website']),
+  ),
+  sourceControlHostProviders: Schema.Record(
+    Schema.String,
+    Schema.Literals(['github', 'gitlab', 'unsupported']),
+  ),
+  sourceControlDetectedHostProviders: Schema.Record(
+    Schema.String,
+    Schema.Literals(['github', 'gitlab']),
+  ),
+  sourceControlRepositoryAccounts: Schema.Record(Schema.String, Schema.String),
+  sourceControlChangeRequestRepositories: Schema.Record(Schema.String, Schema.String),
+  sourceControlProjectDeclarations: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      approved: Schema.Record(Schema.String, Schema.Literals(['github', 'gitlab'])),
+      declined: Schema.Record(Schema.String, Schema.Literals(['github', 'gitlab'])),
     }),
-  }),
+  ),
 })
 
 /**

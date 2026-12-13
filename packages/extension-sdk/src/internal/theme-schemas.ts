@@ -1,3 +1,4 @@
+import { withExcessPropertiesRefused } from './schema-fields.js'
 import * as Schema from 'effect/Schema'
 import {
   EXTENSION_THEME_COLOR_KEYS,
@@ -12,9 +13,9 @@ import {
 /** An object with exactly these keys, each holding a value of `value`. */
 function exactKeys<const TKey extends string, TValue, TEncoded>(
   keys: readonly [TKey, ...TKey[]],
-  value: Schema.Schema<TValue, TEncoded>,
+  value: Schema.Codec<TValue, TEncoded>,
 ) {
-  return Schema.Record({ key: Schema.Literal(...keys), value })
+  return Schema.Record(Schema.Literals(keys), value)
 }
 
 const themeTokensSchema = Schema.Struct({
@@ -34,12 +35,10 @@ const themeTokensSchema = Schema.Struct({
 })
 
 /** Every token group holds exactly its declared keys; the theme itself may carry more fields. */
-const exactThemeTokensSchema = themeTokensSchema.annotations({
-  parseOptions: { onExcessProperty: 'error' },
-})
+const exactThemeTokensSchema = withExcessPropertiesRefused(themeTokensSchema)
 
 export const extensionThemeSchema = Schema.Struct({
-  colorScheme: Schema.Literal('dark', 'light', 'high-contrast-dark', 'high-contrast-light'),
+  colorScheme: Schema.Literals(['dark', 'light', 'high-contrast-dark', 'high-contrast-light']),
   tokens: exactThemeTokensSchema,
   cssVariables: exactThemeTokensSchema,
 })

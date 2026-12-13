@@ -98,6 +98,15 @@ function createPreparedWorktreeRemover({
     )
 }
 
+/**
+ * Moves a deleted Chat's folder to the Trash through the OsShell port (ADR 0064), as a workspace
+ * entry is. Loaded on use: its binding reaches Electron, which this module never needs.
+ */
+async function trashChatFolder(folderPath: string) {
+  const { osShell } = await import('../desktop-shell/os-shell')
+  await osShell.trashItem(folderPath)
+}
+
 export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
   const actions = yield* ActionRunService
   const preparation = yield* WorkspacePreparationService
@@ -122,6 +131,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
       restoreCheckpointRefs: restoreSessionTurnCheckpointRefs,
       listTranscriptFiles: (location: SessionTranscriptLocation) =>
         Effect.runPromise(transcriptFiles.listTranscriptFiles(location)),
+      trashChatFolder,
     }
 
     async function archiveWorkspaceUnlessVisualizationRetained(
@@ -192,7 +202,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
           repoOp('setWorktreePlan', () =>
             store.setSessionWorktreePlan(
               id,
-              plan.environmentMode,
+              plan.workspaceKind,
               plan.baseRef,
               plan.startFromOrigin,
             ),
@@ -238,4 +248,4 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
       } satisfies SessionProjectionRepositoryShape),
     )
   })
-}).pipe(Layer.unwrapEffect)
+}).pipe(Layer.unwrap)

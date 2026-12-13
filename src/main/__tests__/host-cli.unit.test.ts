@@ -189,6 +189,10 @@ describe('openwaggle host stop', () => {
     const test = dependencies({ probes: ['running'] })
 
     expect(await runHostCli(['stop', '--timeout-ms', '10'], test.value)).toBe(2)
+    expect(await runHostCli(['stop', '--if-idle'], test.value)).toBe(2)
+    expect(stderr).toHaveBeenLastCalledWith(
+      'error [usage]: --if-idle requires --update; a plain stop never asks about active Runs, it lets them finish.\n',
+    )
     expect(await runHostCli(['stop', 'now'], test.value)).toBe(2)
     expect(await runHostCli(['restart'], test.value)).toBe(2)
     expect(test.execute).not.toHaveBeenCalled()
@@ -262,6 +266,26 @@ describe('host stop --update', () => {
     expect(JSON.parse(output.join(''))).toMatchObject({
       command: 'host stop',
       result: { state: 'stopped', activeRuns: 0 },
+    })
+  })
+
+  it('with --if-idle, never asks and leaves a Host with active Runs running', async () => {
+    const output: string[] = []
+    const chooseRunHandling = vi.fn(async () => 'now' as const)
+    const { value } = dependencies({
+      probes: ['running'],
+      output,
+      updateStop: () => ({ ...updateStop('cancelled')(), chooseRunHandling }),
+    })
+
+    await expect(runHostCli(['stop', '--update', '--if-idle'], value)).resolves.toBe(6)
+    await expect(runHostCli(['stop', '--if-idle', '--update', '--json'], value)).resolves.toBe(6)
+
+    expect(chooseRunHandling).not.toHaveBeenCalled()
+    expect(output[0]).toBe('1 agent run is still working, so the Session Host keeps running.\n')
+    expect(JSON.parse(output[1] ?? '')).toMatchObject({
+      command: 'host stop',
+      result: { state: 'cancelled', activeRuns: 1 },
     })
   })
 

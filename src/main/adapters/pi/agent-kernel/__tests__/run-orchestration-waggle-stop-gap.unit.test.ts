@@ -39,6 +39,7 @@ vi.mock('../session-manager', () => ({
   createSessionManagerForSession: runMocks.createSessionManagerForSession,
   resolveSessionWorkingPath: runMocks.resolveSessionWorkingPath,
   requireSessionProjectPath: runMocks.resolveSessionWorkingPath,
+  sessionRootPath: runMocks.resolveSessionWorkingPath,
 }))
 /**
  * A Waggle Run whose Stop is pressed after its first turn settles, in the gap before the next

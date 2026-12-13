@@ -14,6 +14,7 @@ import {
   type ProjectLocation,
   projectLocations,
 } from '../pi-session-project-paths'
+import { makeAsyncEventLoopSlicer } from '../../../utils/event-loop-slice'
 import { parseSessionFile } from './pi-usage-cost-parse'
 
 /**
@@ -59,6 +60,8 @@ export interface CreatePiUsageCostScannerOptions {
   readonly costEstimator?: UsageCostEstimator
   /** Roots under which a session counts as temporary rather than project-bound. */
   readonly temporaryRoots?: readonly string[]
+  /** The longest a scan runs before it lets other work run; `EVENT_LOOP_SLICE_BUDGET_MS`. */
+  readonly eventLoopSliceMs?: number
 }
 
 interface SessionCacheEntry {
@@ -96,8 +99,24 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
   let knownProjectLocations: readonly ProjectLocation[] = []
   let knownProjectsSource = ''
 
-  const collectSessions: PiUsageCostScanner['collectSessions'] = async (input) => {
+  /** The scan in progress; another waits for it, then finds the files it parsed cached. */
+  let scanning: Promise<unknown> = Promise.resolve()
+
+  /**
+   * One scan at a time: the view asks for its totals and its session list together, and two
+   * scans side by side would each parse every file the cache does not hold.
+   */
+  const collectSessions: PiUsageCostScanner['collectSessions'] = (input) => {
+    const scan = scanning.then(() => scanSessions(input))
+    scanning = scan.catch(() => undefined)
+    return scan
+  }
+
+  const scanSessions: PiUsageCostScanner['collectSessions'] = async (input) => {
     const startedAt = Date.now()
+    // The Session Host scans on the event loop every Run's stream shares, so it lets other work
+    // run at least every slice, between files and between the lines of a large one.
+    const pause = makeAsyncEventLoopSlicer(options.eventLoopSliceMs)
     const sessionsRoot = options.sessionsRoot ?? path.join(getAgentDir(), 'sessions')
     const files = await listSessionFiles(sessionsRoot)
     knownProjectLocations = await syncKnownProjectLocations(input.knownProjects)
@@ -105,6 +124,8 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     let scannedFilesCached = 0
     const sessions: UsageCostScanSession[] = []
     for (const file of files) {
+      const paused = pause()
+      if (paused) await paused
       const fileStat = await stat(file)
       // Records are written before the last file write, so a file modified
       // before the window starts cannot contain in-window records.
@@ -117,7 +138,7 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
         continue
       }
 
-      const parsed = await parseSessionFile(file, estimateCost)
+      const parsed = await parseSessionFile(file, estimateCost, pause)
       const session = {
         ...parsed,
         resolvedProjectPath: await resolveProjectIdentity(parsed.cwd),

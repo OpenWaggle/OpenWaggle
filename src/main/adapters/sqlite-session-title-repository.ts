@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { assertSessionTitle } from '@shared/session-title'
 import { isSessionTitleSource, type SessionTitleSource } from '@shared/session-title-source'
 import { SessionId, SupportedModelId } from '@shared/types/brand'

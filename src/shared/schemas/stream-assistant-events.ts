@@ -8,9 +8,9 @@ import { jsonValueSchema } from './validation'
 
 export const agentTransportErrorInfoSchema = Schema.Struct({
   message: Schema.String,
-  code: Schema.optionalWith(Schema.String, { exact: true }),
-  name: Schema.optionalWith(Schema.String, { exact: true }),
-  stack: Schema.optionalWith(Schema.String, { exact: true }),
+  code: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.String),
+  stack: Schema.optionalKey(Schema.String),
 })
 
 const contentIndex = { contentIndex: Schema.Number }
@@ -54,21 +54,21 @@ export const agentAssistantToolCallStartEventSchema = Schema.Struct({
   ...contentIndex,
   toolCallId: Schema.String,
   toolName: Schema.String,
-  input: Schema.optionalWith(jsonValueSchema, { exact: true }),
+  input: Schema.optionalKey(jsonValueSchema),
 })
 
 /**
- * Sent when a streaming tool call's parsed input changed. `delta` is the raw argument text
- * since the previous `toolcall_delta` of this call, and `input` the whole input so far. Raw
- * text after the last change is not sent as a delta: `toolcall_end` carries the exact final
- * input.
+ * Sent when a streaming tool call's input is worth sending: Pi re-parsed it, or the raw text
+ * held back so far filled the listener's bound. `delta` is the raw argument text since the
+ * previous `toolcall_delta` of this call, and `input` the whole input so far. Raw text after the
+ * last emit is not sent as a delta: `toolcall_end` carries the exact final input.
  */
 export const agentAssistantToolCallDeltaEventSchema = Schema.Struct({
   type: Schema.Literal('toolcall_delta'),
   ...contentIndex,
   toolCallId: Schema.String,
   delta: Schema.String,
-  input: Schema.optionalWith(jsonValueSchema, { exact: true }),
+  input: Schema.optionalKey(jsonValueSchema),
 })
 
 export const agentAssistantToolCallEndEventSchema = Schema.Struct({
@@ -81,16 +81,16 @@ export const agentAssistantToolCallEndEventSchema = Schema.Struct({
 
 export const agentAssistantDoneEventSchema = Schema.Struct({
   type: Schema.Literal('done'),
-  reason: Schema.Literal('stop', 'length', 'toolUse'),
+  reason: Schema.Literals(['stop', 'length', 'toolUse']),
 })
 
 export const agentAssistantErrorEventSchema = Schema.Struct({
   type: Schema.Literal('error'),
-  reason: Schema.Literal('aborted', 'error'),
+  reason: Schema.Literals(['aborted', 'error']),
   error: agentTransportErrorInfoSchema,
 })
 
-export const agentAssistantMessageEventSchema = Schema.Union(
+export const agentAssistantMessageEventSchema = Schema.Union([
   agentAssistantTextStartEventSchema,
   agentAssistantTextDeltaEventSchema,
   agentAssistantTextEndEventSchema,
@@ -102,4 +102,4 @@ export const agentAssistantMessageEventSchema = Schema.Union(
   agentAssistantToolCallEndEventSchema,
   agentAssistantDoneEventSchema,
   agentAssistantErrorEventSchema,
-)
+])

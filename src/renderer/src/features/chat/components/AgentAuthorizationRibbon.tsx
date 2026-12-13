@@ -3,13 +3,78 @@ import type {
   AgentLoopConfirmInteraction,
   AgentLoopInteractionResponse,
 } from '@shared/types/agent-loop-interaction'
-import { ChevronDown, LockKeyhole } from 'lucide-react'
-import { type FocusEvent, type KeyboardEvent, useRef, useState } from 'react'
+import { type Ref, useState } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
-import { allowScopeChoices, ribbonTargetLine } from '../lib/agent-authorization-ribbon-model'
+import { DockedCardActions, type DockedCardLayout } from '@/shared/ui/DockedCardActions'
 import { restoreFocusBeforeRequest } from '../lib/pending-request-focus'
+import { AllowScopeMenu } from './AllowScopeMenu'
+import { RibbonDetails } from './AuthorizationRibbonDetails'
+import { RibbonIdentity } from './AuthorizationRibbonIdentity'
 import { useChatDisplayText } from './ChatDisplayPathContext'
+
+type AuthorizationRequest = AgentLoopConfirmInteraction & {
+  readonly scopeKey: AgentAuthorizationScopeKey
+}
+
+/** The request's answer in flight, from `useResponseSubmission`. */
+export interface RibbonResponse {
+  readonly busy: boolean
+  readonly error: string | null
+  readonly submit: (response: AgentLoopInteractionResponse) => void
+}
+
+/** The three decisions: never one stray click from a standing grant (`AllowScopeMenu`). */
+function RibbonDecisions({
+  interaction,
+  projectName,
+  response,
+  layout,
+}: {
+  readonly interaction: AuthorizationRequest
+  readonly projectName: string | null
+  readonly response: RibbonResponse
+  readonly layout: DockedCardLayout
+}) {
+  const { busy, submit } = response
+  return (
+    // Wraps when it cannot fit; a coarse pointer leaves room between rows for touch-sized hit areas.
+    // Pinned, the row spans the card so its ground covers what scrolls under it. The decisions go to
+    // the right as in any narrow chat, or start the row when the fold toggle ends it.
+    <DockedCardActions
+      className={cn(
+        'gap-2 pointer-coarse:gap-x-3 pointer-coarse:gap-y-4',
+        // A margin, not padding: Details' hit area above may reach into it, not under the row.
+        layout.pinned && 'mt-2 pointer-coarse:mt-4',
+        layout.pinned && layout.toggle === null && 'justify-end',
+      )}
+      layout={layout}
+    >
+      <Button
+        disabled={busy}
+        onClick={() => submit({ kind: 'confirm', accepted: false })}
+        size="xs"
+        variant="ghost"
+      >
+        Continue without
+      </Button>
+      <AllowScopeMenu
+        busy={busy}
+        projectName={projectName}
+        scopeKey={interaction.scopeKey}
+        submit={submit}
+      />
+      <Button
+        disabled={busy}
+        onClick={() => submit({ kind: 'confirm', accepted: true })}
+        size="xs"
+        variant="accent"
+      >
+        Allow once
+      </Button>
+    </DockedCardActions>
+  )
+}
 
 /**
  * The decision row for an authorization request.
@@ -21,224 +86,87 @@ import { useChatDisplayText } from './ChatDisplayPathContext'
  *
  * `Allow…` holds the scopes rather than putting them in the button row, so a standing approval is
  * never one stray click away and always states what it covers.
+ *
+ * In a small chat its decisions come last and stay pinned at the dock's bottom, above the folded
+ * queue's line where that pins too, while the identity and Details scroll above them: the card is a column, and the identity's row lets its children
+ * into it (`contents`). Details and an error come before the decisions there, in the page as on
+ * screen, so Tab reaches them in the order they show; elsewhere they follow the row, as before. The
+ * decisions keep their place in the page at every size, so a chat that turns small does not close
+ * the Allow choices; Details' state is held here, so it stays open when it moves.
  */
-function RibbonIdentity({
-  interaction,
-  scopeKey,
-  queuedCount,
-}: {
-  readonly interaction: AgentLoopConfirmInteraction
-  readonly scopeKey: AgentAuthorizationScopeKey
-  readonly queuedCount: number
-}) {
-  const requester = useChatDisplayText(scopeKey.requester)
-  const title = useChatDisplayText(interaction.title)
-  const targetLine = useChatDisplayText(ribbonTargetLine(scopeKey))
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      <LockKeyhole className="size-3.5 shrink-0 text-accent" />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold tracking-widest text-accent uppercase">
-            Needs decision
-          </span>
-          <span className="rounded bg-bg-tertiary px-1.5 py-0.5 font-mono text-xs text-text-tertiary">
-            {requester}
-          </span>
-          {queuedCount > 0 ? (
-            <span className="text-xs text-text-muted tabular-nums">1/{queuedCount + 1}</span>
-          ) : null}
-        </div>
-        <p
-          className="mt-0.5 truncate text-xs font-medium text-text-primary"
-          id={`authorization-${interaction.interactionId}`}
-        >
-          {title}
-        </p>
-        <p className="mt-0.5 truncate text-xs text-text-muted">{targetLine}</p>
-      </div>
-    </div>
-  )
-}
-
-function AllowScopeMenu({
-  scopeKey,
-  projectName,
-  busy,
-  submit,
-}: {
-  readonly scopeKey: AgentAuthorizationScopeKey
-  readonly projectName: string | null
-  readonly busy: boolean
-  readonly submit: (response: AgentLoopInteractionResponse) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  // Escape closes the menu and stops there, so the section handler does not also return the caret on
-  // the same keystroke. Without this the menu stayed mounted, floating over the transcript with
-  // "Always allow…" armed, while focus moved back to the composer: one stray click away from writing
-  // a persistent grant, which is the exact thing holding the scopes behind `Allow…` was meant to
-  // prevent.
-  function closeOnEscape(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== 'Escape' || !open) return
-    event.stopPropagation()
-    setOpen(false)
-  }
-
-  // Handlers sit on the controls rather than a wrapping div so the menu closes whenever focus
-  // genuinely leaves it, including a click elsewhere on the page.
-  function closeOnBlur(event: FocusEvent<HTMLButtonElement>) {
-    if (containerRef.current?.contains(event.relatedTarget)) return
-    setOpen(false)
-  }
-
-  return (
-    <div className="relative" ref={containerRef}>
-      <Button
-        aria-expanded={open}
-        disabled={busy}
-        onBlur={closeOnBlur}
-        onClick={() => setOpen((current) => !current)}
-        onKeyDown={closeOnEscape}
-        size="xs"
-        variant="secondary"
-      >
-        <span className="inline-flex items-center gap-1">
-          Allow…
-          <ChevronDown className="size-3" />
-        </span>
-      </Button>
-      {open ? (
-        // A group of buttons, not `role="menu"`. Declaring the ARIA menu pattern without arrow-key
-        // navigation or a focus move into the menu told screen-reader users a menu had opened and
-        // then gave them none of the behaviour it promises.
-        <fieldset
-          className="absolute right-0 bottom-full z-20 mb-1 w-max max-w-80 overflow-hidden rounded-lg border border-border bg-bg-secondary shadow-xl shadow-bg/40"
-          disabled={busy}
-        >
-          <legend className="sr-only">Approval scope</legend>
-          {allowScopeChoices(scopeKey, projectName).map((choice) => (
-            <Button
-              align="start"
-              className="w-full rounded-none px-3 py-2 text-left text-xs"
-              disabled={busy}
-              key={choice.scope}
-              onBlur={closeOnBlur}
-              onClick={() => {
-                setOpen(false)
-                submit({ kind: 'confirm', accepted: true, scope: choice.scope })
-              }}
-              onKeyDown={closeOnEscape}
-              variant="ghost"
-            >
-              {choice.label}
-            </Button>
-          ))}
-        </fieldset>
-      ) : null}
-    </div>
-  )
-}
-
-function RibbonDetails({ message }: { readonly message: string }) {
-  const [open, setOpen] = useState(false)
-  const displayMessage = useChatDisplayText(message)
-
-  return (
-    <>
-      <Button
-        aria-expanded={open}
-        className="mt-2 gap-1 text-xs text-text-muted"
-        onClick={() => setOpen((current) => !current)}
-        size="xs"
-        variant="ghost"
-      >
-        <ChevronDown className={`size-3 ${open ? '' : '-rotate-90'}`} />
-        Details
-      </Button>
-      {open ? (
-        <div className="mt-2 max-w-full min-w-0 rounded-lg border border-border/65 bg-bg/70 p-3">
-          {/* The payload lives here, never in the label. Pre-wrapped because every consent body is
-              built as several lines, and capped so a large one scrolls instead of pushing the
-              composer off screen. */}
-          <PlainTextBlock reason="prose" className="max-h-40 max-w-full min-w-0 bg-transparent p-0">
-            {displayMessage}
-          </PlainTextBlock>
-        </div>
-      ) : null}
-    </>
-  )
-}
-
 export function AgentAuthorizationRibbon({
+  ref,
   interaction,
-  scopeKey,
   projectName,
   queuedCount,
-  busy,
-  error,
-  submit,
+  response,
+  layout,
 }: {
-  readonly interaction: AgentLoopConfirmInteraction
-  readonly scopeKey: AgentAuthorizationScopeKey
+  readonly ref?: Ref<HTMLElement>
+  readonly interaction: AuthorizationRequest
   readonly projectName: string | null
   readonly queuedCount: number
-  readonly busy: boolean
-  readonly error: string | null
-  readonly submit: (response: AgentLoopInteractionResponse) => void
+  readonly response: RibbonResponse
+  readonly layout: DockedCardLayout
 }) {
-  const displayError = useChatDisplayText(error ?? '')
+  const displayError = useChatDisplayText(response.error ?? '')
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const details = interaction.message ? (
+    <RibbonDetails
+      message={interaction.message}
+      open={detailsOpen}
+      onToggle={() => setDetailsOpen((open) => !open)}
+    />
+  ) : null
+  const error = displayError ? (
+    <p className="mt-2 text-xs leading-5 text-error wrap-anywhere" role="alert">
+      {displayError}
+    </p>
+  ) : null
   return (
     <section
+      ref={ref}
       aria-labelledby={`authorization-${interaction.interactionId}`}
       // No `aria-live` here: this section is mounted together with its content, so a live region on
       // it announces nothing. `PoliteAnnouncer` carries the announcement from a region that is
       // always present.
-      className="border-b border-border/60 px-4 py-2.5"
+      // Pinned, the heading carries the card's top padding, so it keeps it while it is pinned.
+      className={cn(
+        'border-b border-border/60 px-4',
+        layout.pinned ? 'flex flex-col' : 'pt-2.5',
+        layout.toggle === null ? 'pb-2.5' : 'pb-1',
+      )}
       data-authorization-ribbon="true"
       data-request-ribbon="true"
+      onFocus={layout.onFocus}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
         restoreFocusBeforeRequest()
       }}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <RibbonIdentity interaction={interaction} queuedCount={queuedCount} scopeKey={scopeKey} />
-        <div className="flex items-center gap-2">
-          <Button
-            disabled={busy}
-            onClick={() => submit({ kind: 'confirm', accepted: false })}
-            size="xs"
-            variant="ghost"
-          >
-            Continue without
-          </Button>
-          <AllowScopeMenu
-            busy={busy}
-            projectName={projectName}
-            scopeKey={scopeKey}
-            submit={submit}
-          />
-          <Button
-            disabled={busy}
-            onClick={() => submit({ kind: 'confirm', accepted: true })}
-            size="xs"
-            variant="accent"
-          >
-            Allow once
-          </Button>
-        </div>
+      <div
+        // `cn` does not merge classes, and `flex` comes after `contents` in the stylesheet, so the
+        // two display utilities are never given together.
+        className={layout.pinned ? 'contents' : 'flex flex-wrap items-center gap-x-3 gap-y-2'}
+      >
+        <RibbonIdentity
+          interaction={interaction}
+          layout={layout}
+          queuedCount={queuedCount}
+          scopeKey={interaction.scopeKey}
+        />
+        {layout.pinned ? details : null}
+        {layout.pinned ? error : null}
+        <RibbonDecisions
+          interaction={interaction}
+          layout={layout}
+          projectName={projectName}
+          response={response}
+        />
       </div>
-
-      {interaction.message ? <RibbonDetails message={interaction.message} /> : null}
-
-      {displayError ? (
-        <p className="mt-2 text-xs leading-5 text-error wrap-anywhere" role="alert">
-          {displayError}
-        </p>
-      ) : null}
+      {layout.pinned ? null : details}
+      {layout.pinned ? null : error}
     </section>
   )
 }

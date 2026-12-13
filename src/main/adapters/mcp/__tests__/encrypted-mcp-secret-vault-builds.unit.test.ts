@@ -9,12 +9,12 @@ import {
 
 function keyed(key: string) {
   return {
-    isEncryptionAvailable: () => true,
-    encryptString: (value: string) => Buffer.from(`${key}:${value}`),
-    decryptString: (value: Buffer) => {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value: string) => Buffer.from(`${key}:${value}`),
+    decryptStringAsync: async (value: Buffer) => {
       const text = value.toString()
       if (!text.startsWith(`${key}:`)) throw new Error('Error while decrypting the ciphertext.')
-      return text.slice(key.length + 1)
+      return { result: text.slice(key.length + 1) }
     },
   }
 }

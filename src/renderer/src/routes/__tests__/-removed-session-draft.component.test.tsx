@@ -133,7 +133,7 @@ describe('An open Session the Host removed', () => {
       useScopedComposerDrafts(activeSessionId)
     })
     act(() => useComposerStore.getState().setInput('Never mind'))
-    vi.mocked(api.deleteSession).mockResolvedValue(undefined)
+    vi.mocked(api.deleteSession).mockResolvedValue({ keptChatFolders: [] })
 
     await act(async () => {
       await useChatStore.getState().deleteSession(ID)

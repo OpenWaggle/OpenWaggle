@@ -39,6 +39,7 @@ export function WorkspaceLanguageMenu({
       open={open}
       onOpenChange={setOpen}
       placement="top-end"
+      escapeClipping
       role="dialog"
       ariaLabel="Choose file language"
       className="w-72 p-2"
@@ -58,7 +59,6 @@ export function WorkspaceLanguageMenu({
       <div className="mb-2 flex items-center gap-1.5 rounded border border-border px-2">
         <Search className="size-3.5 text-text-muted" />
         <TextInput
-          autoFocus
           variant="transparent"
           inputSize="sm"
           value={query}

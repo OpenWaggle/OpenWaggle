@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SessionControlAttachmentService } from '../../../ports/session-control-attachment-service'
@@ -119,7 +119,7 @@ describe('Attachments of Undelivered steering messages', () => {
               ${'pending'}, ${null}, ${1000}, ${1000}
             )
           `.pipe(
-            Effect.zipRight(
+            Effect.andThen(
               sql`UPDATE session_runs SET status = ${'stopping'} WHERE id = ${'run-next'}`,
             ),
           ),

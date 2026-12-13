@@ -104,7 +104,11 @@ export function sessionChangeRequestMergeCandidate(
   })
 }
 
-/** Revalidate everything after confirmation, then merge against the exact head commit. */
+/**
+ * Revalidate everything after confirmation, then merge against the exact head commit. Runs to the
+ * end even when the desktop app that asked goes away: an interrupted merge would release the lock
+ * while the provider's merge still runs (ADR 0079).
+ */
 export function mergeConfirmedSessionChangeRequest(
   sessionId: SessionId,
   workingPath: string,
@@ -127,5 +131,5 @@ export function mergeConfirmedSessionChangeRequest(
       const verified = verifiedDetails(bound, merged)
       return verified satisfies MergeChangeRequestResult
     }),
-  )
+  ).pipe(Effect.uninterruptible)
 }

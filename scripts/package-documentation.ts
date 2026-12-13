@@ -1,6 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type {
   PackageDocumentationDefinition,
   VersionedPackageDocumentationDefinition,
@@ -32,6 +31,7 @@ import {
   readIfPresent,
 } from './package-documentation-api-page'
 import { renderPackageReadme } from './package-documentation-renderer'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const ARGUMENT_START_INDEX = 2
 const FAILURE_EXIT_CODE = 1
@@ -277,7 +277,7 @@ async function runCli() {
   for (const changedFile of result.changedFiles) console.log(`Updated ${changedFile}.`)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runCli()
 }
 

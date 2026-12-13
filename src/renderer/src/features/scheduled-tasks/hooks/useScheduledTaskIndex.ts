@@ -1,3 +1,4 @@
+import { placeInScope } from '../lib/scheduled-tasks-view'
 import { useScheduledTaskIndexStore } from '../state/scheduled-task-index-store'
 
 /** Name of the Launch schedule that started this Session, if one did. */
@@ -10,10 +11,24 @@ export function useScheduledTasksNeedAttention() {
   return useScheduledTaskIndexStore((state) => state.attentionCount > 0)
 }
 
-/** Whether a task in this project needs attention, for the Right panel rail marker. */
-export function useProjectScheduledTasksNeedAttention(projectPath: string | null) {
+/**
+ * Whether a task the Right panel's Scheduled surface lists needs attention, for its rail marker,
+ * by the rule the panel lists them with (`placeInScope`): a Heartbeat into this Session, wherever it
+ * was created, so one a moved Chat kept counts; a task of the project; in a Chat, a Launch schedule
+ * that starts a new chat. With neither a Chat nor a project the panel lists nothing.
+ */
+export function useScheduledTasksPanelNeedsAttention(scope: {
+  readonly sessionId: string | null
+  readonly projectPath: string | null
+  readonly chat: boolean
+}) {
+  const projectPath = scope.chat ? null : scope.projectPath
   return useScheduledTaskIndexStore(
-    (state) => projectPath !== null && state.attentionProjectPaths.includes(projectPath),
+    (state) =>
+      (scope.chat || projectPath !== null) &&
+      state.attentionPlaces.some((place) =>
+        placeInScope(place, { projectPath, sessionId: scope.sessionId }),
+      ),
   )
 }
 

@@ -1,4 +1,4 @@
-import { redactSensitiveText } from '../../utils/redact'
+import { redactSensitiveText } from '@shared/utils/redact'
 
 /** `scheme://user:secret@` inside any text; a username alone can be a token. */
 const URL_USERINFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/giu

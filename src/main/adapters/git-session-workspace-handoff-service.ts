@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown, Schema } from '@shared/schema'
 import type { SessionHandoffWorkspaceSelection } from '@shared/types/session-organization'
 import { Option } from 'effect'

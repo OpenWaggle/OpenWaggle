@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as Cause from 'effect/Cause'
@@ -30,9 +30,9 @@ export function forTask<R>(
 ) {
   return effect.pipe(
     Effect.asVoid,
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       // An interruption stops the whole sweep instead of being logged as this task's failure.
-      Cause.isInterruptedOnly(cause)
+      Cause.hasInterruptsOnly(cause)
         ? Effect.interrupt
         : Effect.sync(() =>
             logger.warn('Scheduled task step failed', {
@@ -156,7 +156,7 @@ export function archiveFinishedLaunches(
                   command: { operation: 'archive', sessionId: run.sessionId },
                 },
               },
-            }).pipe(Effect.catchAll(() => Effect.void))
+            }).pipe(Effect.catch(() => Effect.void))
           }
         }),
       )

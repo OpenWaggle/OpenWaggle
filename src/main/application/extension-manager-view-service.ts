@@ -73,7 +73,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
               lifecycle,
             }) satisfies LifecycleLookup,
         ),
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.succeed({
             extensionPackage: appendExtensionDiagnostic(
               extensionPackage,
@@ -110,7 +110,7 @@ function loadProjectOverride(
             diagnostics: [],
           }) satisfies ProjectOverrideLookup,
       ),
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.succeed({
           projectOverride: unavailableProjectOverrideToView(projectPath),
           diagnostics: [

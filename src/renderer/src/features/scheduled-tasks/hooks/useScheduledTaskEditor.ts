@@ -11,6 +11,7 @@ import {
 } from '../lib/task-draft'
 import { machineTimeZone } from '../lib/task-format'
 import { useCreateScheduledTask, useUpdateScheduledTask } from './useScheduledTaskMutations'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 export type ScheduledTaskEditorTarget =
   | {
@@ -18,6 +19,8 @@ export type ScheduledTaskEditorTarget =
       readonly kind?: ScheduledTaskKind
       readonly sessionId?: string
       readonly projectPath?: string
+      /** Opened in a Chat: into this chat, or a new chat each time (ADR 0076). */
+      readonly chat?: boolean
     }
   | { readonly mode: 'edit'; readonly task: ScheduledTask }
 
@@ -28,6 +31,7 @@ function initialDraft(target: ScheduledTaskEditorTarget) {
     timeZone: machineTimeZone(),
     ...(target.sessionId ? { sessionId: target.sessionId } : {}),
     ...(target.projectPath ? { projectPath: target.projectPath } : {}),
+    ...(target.chat ? { chat: true } : {}),
   })
 }
 
@@ -79,7 +83,7 @@ export function useScheduledTaskEditor(
     create.mutate(input.value, { onSuccess: (task) => onSaved(task, true) })
   }
 
-  const hostError = mutation.error instanceof Error ? mutation.error.message : null
+  const hostError = mutation.error instanceof Error ? ipcErrorMessage(mutation.error) : null
   return {
     draft,
     isEdit: target.mode === 'edit',

@@ -135,13 +135,13 @@ describe('two-line session row', () => {
     })
 
     it('marks a worktree session', () => {
-      renderRow(session({ environmentMode: 'worktree', worktreePath: WORKTREE }))
+      renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }))
 
       expect(screen.getByRole('img', { name: 'Runs in its own worktree' })).toBeInTheDocument()
     })
 
     it('does not mark a local-mode session as a worktree', () => {
-      renderRow(session({ environmentMode: 'local', worktreePath: WORKTREE }))
+      renderRow(session({ workspaceKind: 'local', worktreePath: WORKTREE }))
 
       expect(
         screen.queryByRole('img', { name: 'Runs in its own worktree' }),
@@ -221,9 +221,9 @@ describe('two-line session row', () => {
       ).toBeInTheDocument()
     })
 
-    /** No Globe: a remote environment mode does not exist. See ADR 0020. */
+    /** No Globe: a remote Workspace kind does not exist. See ADR 0020. */
     it('never shows a remote indicator', () => {
-      renderRow(session({ environmentMode: 'worktree' }))
+      renderRow(session({ workspaceKind: 'worktree' }))
 
       expect(screen.queryByRole('img', { name: /[Rr]emote/ })).not.toBeInTheDocument()
     })

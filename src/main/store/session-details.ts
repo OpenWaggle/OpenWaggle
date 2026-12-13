@@ -2,6 +2,10 @@ export {
   hydrateSessionMessage,
   hydrateStructuralSessionMessage,
 } from './session-details/message-hydration'
+export {
+  forgetChatFolderWorkspace,
+  readDeletedSessionChatFolder,
+} from './session-details/chat-folder-workspace'
 export { persistSessionSnapshot } from './session-details/persist-snapshot'
 export { createSession } from './session-details/session-creation'
 export {

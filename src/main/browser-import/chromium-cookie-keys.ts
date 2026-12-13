@@ -6,6 +6,7 @@ import {
   runCredentialHelper,
   windowsPowerShellExecutable,
 } from './browser-credential-helper'
+import { isCanonicalBase64 } from '../utils/canonical-base64'
 import { BrowserImportError, browserImportError } from './browser-import-errors'
 
 const KEY_SALT = 'saltysalt'
@@ -13,7 +14,6 @@ const CBC_KEY_BYTES = 16
 const WINDOWS_KEY_BYTES = 32
 const MAC_KEY_ITERATIONS = 1_003
 const LINUX_KEY_ITERATIONS = 1
-const BASE64_GROUP_LENGTH = 4
 const LINUX_FALLBACK_PASSPHRASE = 'peanuts'
 const DPAPI_PREFIX = Buffer.from('DPAPI')
 const WINDOWS_DPAPI_SCRIPT =
@@ -106,15 +106,8 @@ async function readLinuxSecret(
 }
 
 function decodeStrictBase64(value: string) {
-  if (
-    value.length === 0 ||
-    value.length % BASE64_GROUP_LENGTH !== 0 ||
-    !/^(?:[A-Za-z\d+/]{4})*(?:[A-Za-z\d+/]{2}==|[A-Za-z\d+/]{3}=)?$/u.test(value)
-  ) {
-    return undefined
-  }
-  const decoded = Buffer.from(value, 'base64')
-  return decoded.toString('base64') === value ? decoded : undefined
+  if (value.length === 0 || !isCanonicalBase64(value)) return undefined
+  return Buffer.from(value, 'base64')
 }
 
 export function decodeWindowsWrappedKey(contents: string) {

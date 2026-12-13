@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionControlReportTarget } from '@shared/types/session-collaboration'
 import * as Effect from 'effect/Effect'
 

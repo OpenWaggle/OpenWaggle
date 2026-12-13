@@ -13,7 +13,6 @@ import { dispatchConfiguredGuiSessionCommand } from './gui-session-command-route
 import { dispatchHostUiRequest } from './host-ui-request-dispatcher'
 import { acquirePreparedLocalSessionMutation } from './local-session-admitted-mutation'
 import {
-  authorizeLocalSessionCommand,
   profileAuthorityForCapabilities,
   refreshNamedProfileCaller,
 } from './local-session-command-authorization'
@@ -25,11 +24,11 @@ import type {
 } from './local-session-mutation-admission'
 import { dispatchObservedLocalSessionQuery } from './local-session-observed-query'
 import { dispatchOwnerLocalSessionCommand } from './local-session-owned-command'
-import { manageLocalSessionProfiles } from './local-session-profile-management'
 import {
   executeLocalUiSessionCommand,
   prepareLocalGuiAttachments,
 } from './local-ui-session-service'
+import { dispatchLocalAccessCommand } from './local-access-command'
 import { dispatchLocalUpdateCommand } from './local-update-command'
 import { executeScheduledTasksRequest } from './scheduled-task-commands'
 import {
@@ -43,6 +42,10 @@ import {
 } from './session-control-command-service'
 import { publishControlResponse } from './session-control-event-projection'
 import { executeSessionLifecycleCommand } from './session-lifecycle-command-service'
+import {
+  publishRunStartModelChange,
+  refuseUnusableRunStartModel,
+} from './session-control-run-start-model'
 import {
   publishLifecycleResponse,
   refreshAdmissionBeforeIdleLifecycleProjection,
@@ -108,9 +111,10 @@ export function dispatchAdmittedSessionControlCommand(input: {
 }) {
   const sessionId = input.payload.request.command.sessionId
   const executeCommand = Effect.gen(function* () {
-    yield* bindSessionControlAttachments(input.caller, input.payload)
     const settings = yield* SettingsService
     const snapshot = yield* settings.get()
+    yield* refuseUnusableRunStartModel(input.payload, snapshot)
+    yield* bindSessionControlAttachments(input.caller, input.payload)
     const authority = profileAuthorityForCapabilities(
       input.caller,
       requiredSessionControlCapabilities(input.payload.request.command),
@@ -123,6 +127,7 @@ export function dispatchAdmittedSessionControlCommand(input: {
       request: input.payload.request,
     })
     publishControlResponse(response)
+    publishRunStartModelChange(input.payload, response)
     return { contract: 'session-control-v2', response } as const
   })
   if (isSessionControlInterruption(input.payload.request.command)) {
@@ -183,13 +188,7 @@ function dispatchNonHostUiLocalSessionCommandImplementation(
       })
     }
     if (commandPayload.contract === 'local-access-v1') {
-      yield* authorizeLocalSessionCommand({ caller, payload: commandPayload })
-      const response = yield* manageLocalSessionProfiles({
-        caller,
-        request: commandPayload.request,
-        now: Date.now(),
-      })
-      return { contract: 'local-access-v1', response } as const
+      return yield* dispatchLocalAccessCommand({ caller, payload: commandPayload })
     }
     if (
       commandPayload.contract !== 'session-control-v2' &&

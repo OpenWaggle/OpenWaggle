@@ -1,5 +1,5 @@
 import { RepositoryPath } from '@shared/types/brand'
-import type { SessionEnvironmentMode, VcsChangeRequest } from '@shared/types/git'
+import type { WorkspaceKind, VcsChangeRequest } from '@shared/types/git'
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { sessionWorktreeBranch } from '@shared/utils/worktree'
@@ -41,7 +41,7 @@ function mergePlanOverrides(
  * them.
  */
 export function useSessionContextRow(input: UseSessionContextRowInput) {
-  const { sessionId, projectPath, isFirstMessage, session, defaultEnvironmentMode } = input
+  const { sessionId, projectPath, isFirstMessage, session, defaultWorkspaceKind } = input
   const hasWorktree = Boolean(session?.worktreePath?.trim())
   // Sessions are created lazily on first send, so before that key the plan on a
   // draft key derived from the project; the send path flushes it onto the new
@@ -105,15 +105,15 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     }
   }, [recordedWorktreePath])
 
-  const { envMode, baseRef, startFromOrigin } = resolveEffectivePlan(
+  const { workspaceKind, baseRef, startFromOrigin } = resolveEffectivePlan(
     override,
     session,
-    defaultEnvironmentMode,
+    defaultWorkspaceKind,
     branches.currentBranch,
   )
 
   const persist = (next: {
-    envMode: SessionEnvironmentMode
+    workspaceKind: WorkspaceKind
     baseRef: string | null
     startFromOrigin: boolean
   }) => {
@@ -130,7 +130,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
             operation: 'handoff',
             sessionId,
             workspace:
-              next.envMode === 'local'
+              next.workspaceKind === 'local'
                 ? { mode: 'local' }
                 : {
                     mode: 'new-worktree',
@@ -150,23 +150,23 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     )
   }
 
-  const setEnvMode = (mode: SessionEnvironmentMode) => {
+  const setWorkspaceKind = (mode: WorkspaceKind) => {
     if (!sessionKey) return
-    writeOverride({ envMode: mode })
-    persist({ envMode: mode, baseRef, startFromOrigin })
+    writeOverride({ workspaceKind: mode })
+    persist({ workspaceKind: mode, baseRef, startFromOrigin })
   }
 
   const setBaseRef = (nextBaseRef: string) => {
     if (!sessionKey) return
     const normalized = nextBaseRef.trim() || null
     writeOverride({ baseRef: normalized })
-    persist({ envMode, baseRef: normalized, startFromOrigin })
+    persist({ workspaceKind, baseRef: normalized, startFromOrigin })
   }
 
   const setStartFromOrigin = (next: boolean) => {
     if (!sessionKey) return
     writeOverride({ startFromOrigin: next })
-    persist({ envMode, baseRef, startFromOrigin: next })
+    persist({ workspaceKind, baseRef, startFromOrigin: next })
   }
 
   const loadChangeRequests = async () => {
@@ -194,7 +194,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
      * branch - a tree this session never runs in - and would fail or leave partial state when
      * that checkout is dirty.
      */
-    const adoption: ChangeRequestAdoption = envMode === 'worktree' ? 'fetch' : 'checkout'
+    const adoption: ChangeRequestAdoption = workspaceKind === 'worktree' ? 'fetch' : 'checkout'
     const reference = adoption === 'fetch' ? (selected?.url ?? headRef) : headRef
     try {
       const result = await api.checkoutChangeRequest(
@@ -217,7 +217,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
 
   const sendPlan = resolveWorktreeSendPlan({
     isFirstMessage,
-    envMode,
+    workspaceKind,
     hasWorktree,
     baseRef,
     ...(worktreeExists === undefined ? {} : { worktreeExists }),
@@ -250,7 +250,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   const switchToLocalMode = () => {
     // Running in the opened checkout is a real change of isolation, so it is recorded
     // on the session rather than only reflected in this row.
-    const next = { envMode: 'local' as const, baseRef, startFromOrigin }
+    const next = { workspaceKind: 'local' as const, baseRef, startFromOrigin }
     writeOverride(next)
     persist(next)
   }
@@ -263,7 +263,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
      */
     visible: sessionKey !== '',
     editable: isFirstMessage && !hasWorktree && sendPlan.kind !== 'worktree-missing',
-    envMode,
+    workspaceKind,
     baseRef,
     worktreePath: recordedWorktreePath,
     startFromOrigin,
@@ -271,7 +271,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     branchStatus: branches.status,
     changeRequests,
     sendPlan,
-    setEnvMode,
+    setWorkspaceKind,
     setBaseRef,
     setStartFromOrigin,
     loadChangeRequests,

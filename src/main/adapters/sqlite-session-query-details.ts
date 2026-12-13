@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import { isFollowUpQueuePauseReason } from '@shared/types/session-control-queue'
@@ -19,6 +19,7 @@ import {
 } from './sqlite-session-query-support'
 import { type QueueListEditContext, queueListEditFields } from './sqlite-session-queue-edit-fields'
 import { queueListSources } from './sqlite-session-queue-sources'
+import type { WorkspaceResourceKind } from '@shared/types/workspace-resource'
 
 export function readSession(sql: SqlClient.SqlClient, request: SessionQueryRequest) {
   const sessionId = 'sessionId' in request.query ? request.query.sessionId : ''
@@ -26,7 +27,7 @@ export function readSession(sql: SqlClient.SqlClient, request: SessionQueryReque
     const rows = yield* sql<
       SessionQuerySummaryRow & {
         workspace_id: string
-        workspace_kind: 'local' | 'managed-worktree'
+        workspace_kind: WorkspaceResourceKind
         working_path: string
         lifecycle_state: string
         state_revision: number

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { childProcessFixture } from '../../test-support/child-process-fixtures'
 import { prepareLiveQaCliExecutable } from '../live-session-cli-executable'
 import {
   launchGui,
@@ -19,7 +20,7 @@ import {
   type ProcessIdentity,
   processExists,
   processGroupExists,
-  processTreeScript,
+  processTreeArguments,
   waitForExit,
   waitForProcessIdentity,
 } from './process-tree-test-support'
@@ -51,6 +52,22 @@ describe('live Session orchestration support', { timeout: 12_000 }, () => {
     })
   })
 
+  it('reports the stdout error envelope next to the noise on stderr when a command fails', async () => {
+    const failure = runProcess(
+      process.execPath,
+      [
+        childProcessFixture('print-and-exit.ts'),
+        'dbus noise',
+        '{"type":"error","kind":"conflict"}',
+        '6',
+      ],
+      {},
+    )
+
+    await expect(failure).rejects.toThrow('dbus noise')
+    await expect(failure).rejects.toThrow('"kind":"conflict"')
+  })
+
   it('prefers the Linux AppImage when unpacked build output also exists', () => {
     expect(
       selectPackagedExecutable(
@@ -77,10 +94,7 @@ describe('live Session orchestration support', { timeout: 12_000 }, () => {
       let identity: ProcessIdentity | undefined
       let cleanupProven = false
       try {
-        const gui = await launchGui(process.execPath, {}, [
-          '-e',
-          processTreeScript(readinessPath, true),
-        ])
+        const gui = await launchGui(process.execPath, {}, processTreeArguments(readinessPath, true))
         identity = await waitForProcessIdentity(readinessPath)
         await waitForExit(gui.child)
 
@@ -105,7 +119,7 @@ describe('live Session orchestration support', { timeout: 12_000 }, () => {
       const releaseCleanup = Promise.withResolvers<void>()
       const processResult = runProcess(
         process.execPath,
-        ['-e', 'setInterval(() => undefined, 1000)'],
+        [childProcessFixture('idle.ts')],
         {},
         {
           timeoutMs: 50,

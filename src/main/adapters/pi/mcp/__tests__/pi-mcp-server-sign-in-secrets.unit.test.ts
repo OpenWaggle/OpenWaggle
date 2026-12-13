@@ -45,7 +45,7 @@ vi.mock('../../../mcp/encrypted-mcp-secret-vault-service', () => ({
   mcpVaultSecretStamps: () => mocks.vault,
 }))
 vi.mock('../openwaggle-mcp-credentials', () => ({
-  getOpenWaggleMcpCredentials: () => ({ remove: mocks.remove }),
+  getOpenWaggleMcpCredentials: () => ({ removeSignIn: mocks.remove }),
 }))
 
 const { createPiMcpServerRuntimeService } = await import('../pi-mcp-server-runtime-service')

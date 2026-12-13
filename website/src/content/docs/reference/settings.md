@@ -13,6 +13,7 @@ Settings apply to the whole app unless the table says otherwise. A section with 
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
+| **Chat instructions** | Any text | Empty | What the agent of every chat reads after OpenWaggle's own instructions. Sessions in a project don't get it. Under **Chats**. |
 | **Open web links in** | **System browser**, **OpenWaggle** | **System browser** | Where web links open. Terminal links and detected local ports use it too. |
 | **Automatic compaction threshold** | 1 to 100 % | 80 % | Compacts before the next model request once context reaches this share of the model's window. |
 | **Pi sessions** | **Ask**, **OpenWaggle**, **pi** (per project) | **Ask** | What happens when you send in a session the `pi` CLI used last. Kept in your app settings, not in the project. |
@@ -52,6 +53,23 @@ The usage statistics switch is off and locked in a Dev build, during an automate
 The zoom steps are 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400 and 500 %.
 
 **Profiles** lists the built-in **Default** and **Incognito** profiles and the ones you add. Default and your own profiles keep logins and site data. OpenWaggle clears Incognito when it quits. You can add up to 24 profiles, each with a name of up to 48 characters. **Import from** copies cookies from a browser installed on your computer into a profile. See [Browser preview](/docs/developer-workflow/browser-preview).
+
+## Web search
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Web search** | On, off | On | Gives every chat and session the web search tools, from the next message. |
+| **Search with** | **Automatic**, or one service | **Automatic** | Where every search goes. A service that needs a key can be picked once its key is saved. |
+| **Order for Automatic** | The usable services, each checked or not, in order | Exa, then DuckDuckGo, both checked | The services **Automatic** tries, in order, when one reaches its limit or is down. |
+| **Your own search service** | A name and an `https://` address | None | Adds a search service of your own. |
+| **PDFs** | **Read on this computer**, **Datalab (needs a key)**, **Gemini (needs a key)** | **Read on this computer** | Where a PDF is turned into text. |
+| **Pages that refuse a visit** | On, off | Off | Lets a hosted reader fetch a page that blocks a direct visit. |
+| **GitHub links** | On, off | On | Clones the repository to read its files. |
+| **YouTube and video** | On, off | On | Has Gemini answer questions about a video, when Gemini has a key or a browser sign-in. |
+| **Browser sign-in for Gemini** | On, off | Off | Uses the Google sign-in in your browser. Reads that browser's cookies. |
+| **Summaries** | On, off | Off | Has a small model summarize results first, on your model's credits. |
+
+With **Automatic**, OpenAI's own search comes first when the session's model runs on a ChatGPT sign-in. Any other model, including one on an OpenAI API key or on Azure, starts with the first checked service in **Order for Automatic**. Once **OpenAI** is checked there, **Automatic** tries it only at its place, for every model, with any OpenAI sign-in or key. **Add key** beside a service saves its key, encrypted, in `web-search-keys.json` in the app data folder. **Order for Automatic** and the settings below it are under **Advanced**. See [Web search](/docs/using-openwaggle/web-search).
 
 ## Project actions
 
@@ -121,7 +139,7 @@ Below the limits, pick a project to read its agent definitions and turn each one
 
 ## Scheduled tasks
 
-Lists scheduled tasks for **All projects** or one project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
+Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks that belong to no project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
 
 ## Permissions
 
@@ -160,7 +178,13 @@ Lists archived sessions and branches, with **Search**, filters for **Project**, 
 | **Source control** | Hosts, each with a provider and accounts | None | Which hosts use GitHub or GitLab, through the `gh` and `glab` CLIs. **Add host…** adds one. |
 | **Open pull and merge requests in** | **OpenWaggle**, **Provider website** | **OpenWaggle** | Where a click on a pull or merge request opens. Cmd or Ctrl-click opens the other one. |
 | **Available Models** | A checkbox per model | None | Which models appear in the model selector. |
+| **Default model** > **All projects** | Any enabled model | The model you picked before this setting existed, or **No default set** | The model a new session starts on when nothing else names one. |
+| **Default model** > **Only me** | Any enabled model, or **None** | **None** | A project's default for you only. Outranks **Shared**. |
+| **Default model** > **Shared** | Any enabled model, or **None** | **None** | A project's default for everyone, saved as `defaultModel` in its `.openwaggle/settings.json`. Outranks **All projects**. |
+| **Provider Restrictions** | Per provider: **Inherited**, **Allowed**, **Blocked**; an **Only allowed providers** switch per scope | All providers allowed | Which providers each project's sessions may use. The app-wide scope covers every project; a folder scope covers every project inside it. Turning the switch on keeps every provider the scope allows at that moment, and you block the rest one by one. Each scope collapses to a one-line summary. See [Per-project configuration](/docs/configuration/per-project-config#providers). |
 | **Title model** | **Automatic**, **Off**, or any enabled model | **Automatic** | Which model writes session titles. |
+
+**In use** shows the model a new session in that project starts on and which default chose it. A default is skipped with the reason **not available to you** when Pi does not list it for you in that project, or **refused by this project's providers** when the project's provider restrictions block it. When no default can run, the first enabled model of an allowed provider is used. When no enabled model belongs to an allowed provider, a new session keeps the **All projects** model. When that model is missing too, or the project's provider restrictions block it, **In use** reads **No model available · No enabled model from an allowed provider**, and a new session there cannot start until you enable a model from an allowed provider. **Remove** clears a project's **Only me** and **Shared** defaults, and asks first when it would clear a **Shared** one.
 
 A key test sends one short prompt and gives up after 15 seconds. See [API keys](/docs/providers/api-key-auth) and [Browser sign-in](/docs/providers/oauth-auth). For source control hosts and accounts, see [Pull and merge requests](/docs/developer-workflow/pull-requests#how-openwaggle-recognizes-a-host).
 

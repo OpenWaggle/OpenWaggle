@@ -130,8 +130,11 @@ describe('package smoke tarball assertions', () => {
           'CHANGELOG.md',
           'LICENSE',
           'README.md',
+          'dist-cjs/esm-import.mjs',
           'dist-cjs/index.js',
           'dist-cjs/package.json',
+          'dist/esm-import.d.mts',
+          'dist/esm-import.mjs',
           'dist/extension.js',
           'dist/index.d.ts',
           'dist/index.js',
@@ -196,6 +199,7 @@ describe('package smoke tarball assertions', () => {
     ]
     const disallowedFiles = [
       'dist-cjs/index.d.ts',
+      'dist-cjs/index.d.mts',
       'dist-cjs/package-lock.json',
       'dist-cjs/test.js',
       'dist-cjs/test-helper.spec.js',
@@ -214,6 +218,7 @@ describe('package smoke tarball assertions', () => {
       'dist/source.ts',
       'dist/test.js',
       'dist/test-helper.test.js',
+      'dist/test-helper.test.mjs',
       'dist/unit.js',
       'dist/unit.unit.js',
       'fixtures/package-smoke.ts',

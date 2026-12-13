@@ -15,6 +15,8 @@ interface ProcessReply {
 
 interface FeedbackHarness {
   handlers: Map<string, (...args: unknown[]) => unknown>
+  /** What the Session Host answers to `feedback:get-host-diagnostics`; by default nothing. */
+  hostDiagnostics: (args: readonly unknown[]) => Promise<unknown>
   logPath: string
   /** What each spawned command answers, keyed by `command args…`; unknown commands fail. */
   replies: Map<string, ProcessReply>
@@ -23,6 +25,7 @@ interface FeedbackHarness {
 
 const hoistedHarness = vi.hoisted<FeedbackHarness>(() => ({
   handlers: new Map(),
+  hostDiagnostics: () => Promise.resolve({ handled: false }),
   logPath: '',
   replies: new Map(),
   spawned: [],
@@ -43,6 +46,12 @@ vi.mock('node:child_process', () => ({
       return
     }
     callback(null, reply.stdout ?? '', reply.stderr ?? '')
+  },
+}))
+vi.mock('../../application/gui-session-command-router', () => ({
+  invokeConfiguredHostUi: (channel: string, args: readonly unknown[]) => {
+    if (channel !== 'feedback:get-host-diagnostics') throw new Error(`Unexpected ${channel}`)
+    return hoistedHarness.hostDiagnostics(args)
   },
 }))
 vi.mock('../../runtime', () => ({
@@ -100,6 +109,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   hoistedHarness.handlers.clear()
+  hoistedHarness.hostDiagnostics = () => Promise.resolve({ handled: false })
   hoistedHarness.replies.clear()
   hoistedHarness.spawned.length = 0
   hoistedHarness.logPath = ''

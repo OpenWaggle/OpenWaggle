@@ -13,9 +13,9 @@
 import { spawn } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { countO200kTokens } from '../perf/first-turn-prefix/prefix-tokens'
 import { CHECK_OUTPUT_DIRECTORY } from './report'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const BUDGET_FILE = path.join(import.meta.dirname, 'output-budget.json')
 export const OUTPUT_TOKENS_FILE = `${CHECK_OUTPUT_DIRECTORY}/output-tokens.json`
@@ -100,7 +100,7 @@ async function main(args: readonly string[]) {
   return verdict.ok ? 0 : 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main(process.argv.slice(SCRIPT_ARGUMENTS_START)).then(
     (code) => {
       process.exitCode = code

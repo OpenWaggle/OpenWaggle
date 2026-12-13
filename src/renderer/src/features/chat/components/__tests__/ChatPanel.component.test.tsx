@@ -95,9 +95,11 @@ describe('ChatPanel', () => {
     expect(screen.queryByText('Build a coding game in this repo')).not.toBeInTheDocument()
     expect(screen.queryByText('Draft a one-page summary of this app')).not.toBeInTheDocument()
     expect(screen.queryByText('Create a refactor plan for this codebase')).not.toBeInTheDocument()
+    // Safe centring: taller than its chat (the heard-from question in a short window), it starts
+    // at the top, where scrolling reaches, instead of overflowing above the scroll's start.
     expect(screen.getByRole('region', { name: 'Welcome' })).toHaveClass(
       'flex-1',
-      'items-center',
+      'items-center-safe',
       'justify-center',
     )
   })
@@ -115,18 +117,12 @@ describe('ChatPanel', () => {
     expect(projectPickerButton).toHaveClass('gap-1.5', 'text-2xl', 'font-light')
   })
 
-  it('opens the folder picker directly from the empty-state CTA', () => {
-    const onOpenProject = vi.fn().mockResolvedValue(undefined)
-    renderPanel({
-      projectPath: null,
-      recentProjects: ['/test/other-project'],
-      onOpenProject,
-    })
+  it('opens on a new Chat with no folder prompt when no project is open (ADR 0076)', () => {
+    renderPanel({ projectPath: null, recentProjects: ['/test/other-project'] })
 
-    fireEvent.click(screen.getByRole('button', { name: /select a project folder to get started/i }))
-
-    expect(onOpenProject).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText('Select folder…')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'What can I help with?' })).toBeInTheDocument()
+    expect(screen.queryByText(/select a project folder/i)).toBeNull()
+    expect(screen.queryByTitle('Open project picker')).toBeNull()
   })
 
   it('keeps the active-project menu available when a project is already selected', () => {

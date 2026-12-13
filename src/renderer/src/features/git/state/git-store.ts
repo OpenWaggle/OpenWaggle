@@ -1,18 +1,21 @@
-import { match } from '@diegogbrisa/ts-match'
 import type { RepositoryPath, WorkingPath } from '@shared/types/brand'
 import type {
   GitBranchCheckoutPayload,
   GitBranchCreatePayload,
   GitBranchListResult,
-  GitBranchMutationFailure,
   GitBranchMutationResult,
-  GitCommitFailure,
   GitCommitPayload,
   GitCommitResult,
   GitStatusSummary,
 } from '@shared/types/git'
 import { create } from 'zustand'
 import { api } from '@/shared/lib/ipc'
+import { prefetchBranchList } from './git-branch-prefetch'
+import {
+  getErrorMessage,
+  resolveGitBranchMutationResult,
+  resolveGitCommitResult,
+} from './git-store-results'
 
 /** Status for one working tree. Keyed by Working path so sessions do not overwrite each other. */
 export interface GitWorkingTreeStatus {
@@ -40,12 +43,19 @@ interface GitState {
    */
   branches: GitBranchListResult | null
   branchesRepositoryPath: RepositoryPath | null
+  /**
+   * The last branch list read for each repository. A Session in another project shows its list
+   * at once while the slot above follows it, instead of "Loading branches…".
+   */
+  branchListsByRepositoryPath: Readonly<Record<string, GitBranchListResult>>
   isLoadingBranches: boolean
   branchesError: string | null
   isCommitting: boolean
   isBranchActionRunning: boolean
   refreshStatus: (workingPath: WorkingPath | null) => Promise<void>
   refreshBranches: (repositoryPath: RepositoryPath | null) => Promise<void>
+  /** Reads a repository's branch list into the cache, ahead of opening a Session in it. */
+  prefetchBranches: (repositoryPath: RepositoryPath) => void
   commit: (workingPath: WorkingPath, payload: GitCommitPayload) => Promise<GitCommitResult>
   checkoutBranch: (
     workingPath: WorkingPath,
@@ -91,69 +101,11 @@ export function selectWorkingTreeStatus(
   return state.statusByWorkingPath[workingPath] ?? EMPTY_WORKING_TREE_STATUS
 }
 
-function getErrorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message.trim().length > 0 ? error.message : fallback
-}
-
-function gitCommitFailureFromError(error: unknown) {
-  return {
-    ok: false,
-    code: 'unknown',
-    message: getErrorMessage(error, 'Commit failed.'),
-  } satisfies GitCommitFailure
-}
-
-function gitBranchFailureFromError(error: unknown) {
-  const failure: GitBranchMutationFailure = {
-    ok: false,
-    code: 'unknown',
-    message: getErrorMessage(error, 'Branch operation failed.'),
-  }
-  return failure
-}
-
-async function resolveGitCommitResult(
-  resultPromise: Promise<GitCommitResult>,
-  onSuccess: () => Promise<unknown>,
-) {
-  const result = await match
-    .promise(resultPromise)
-    .with({ ok: true }, async (commitResult) => {
-      await onSuccess()
-      return commitResult
-    })
-    .with({ ok: false }, (commitResult) => commitResult)
-    .safeExhaustive()
-
-  return match(result)
-    .with({ ok: true }, ({ value }) => value)
-    .with({ ok: false }, ({ error }) => gitCommitFailureFromError(error))
-    .exhaustive()
-}
-
-async function resolveGitBranchMutationResult(
-  resultPromise: Promise<GitBranchMutationResult>,
-  onSuccess: () => Promise<unknown>,
-) {
-  const result = await match
-    .promise(resultPromise)
-    .with({ ok: true }, async (branchResult) => {
-      await onSuccess()
-      return branchResult
-    })
-    .with({ ok: false }, (branchResult) => branchResult)
-    .safeExhaustive()
-
-  return match(result)
-    .with({ ok: true }, ({ value }) => value)
-    .with({ ok: false }, ({ error }) => gitBranchFailureFromError(error))
-    .exhaustive()
-}
-
 export const useGitStore = create<GitState>((set, get) => ({
   statusByWorkingPath: {},
   branches: null,
   branchesRepositoryPath: null,
+  branchListsByRepositoryPath: {},
   isLoadingBranches: false,
   branchesError: null,
   isCommitting: false,
@@ -191,7 +143,10 @@ export const useGitStore = create<GitState>((set, get) => ({
     }
 
     set((state) => ({
-      branches: state.branchesRepositoryPath === repositoryPath ? state.branches : null,
+      branches:
+        state.branchesRepositoryPath === repositoryPath
+          ? state.branches
+          : (state.branchListsByRepositoryPath[repositoryPath] ?? null),
       branchesRepositoryPath: repositoryPath,
       isLoadingBranches: true,
       branchesError: null,
@@ -199,7 +154,15 @@ export const useGitStore = create<GitState>((set, get) => ({
     try {
       const branches = await api.listGitBranches(repositoryPath)
       if (isStaleBranchesRequest(requestId)) return
-      set({ branches, isLoadingBranches: false, branchesError: null })
+      set((state) => ({
+        branches,
+        isLoadingBranches: false,
+        branchesError: null,
+        branchListsByRepositoryPath: {
+          ...state.branchListsByRepositoryPath,
+          [repositoryPath]: branches,
+        },
+      }))
     } catch (err) {
       if (isStaleBranchesRequest(requestId)) return
       set({
@@ -207,6 +170,10 @@ export const useGitStore = create<GitState>((set, get) => ({
         branchesError: getErrorMessage(err, 'Failed to load Git branches.'),
       })
     }
+  },
+
+  prefetchBranches(repositoryPath: RepositoryPath) {
+    prefetchBranchList(repositoryPath, get, set)
   },
 
   async commit(workingPath: WorkingPath, payload: GitCommitPayload) {

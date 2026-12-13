@@ -15,9 +15,6 @@ function stalledKeychain() {
   return {
     calls,
     encryption: {
-      isEncryptionAvailable: () => true,
-      encryptString: (value: string) => Buffer.from(value),
-      decryptString: (value: Buffer) => value.toString(),
       isAsyncEncryptionAvailable: () => {
         calls('isAsyncEncryptionAvailable')
         return never<boolean>()
@@ -40,9 +37,6 @@ function keychainThatDoesNotDecrypt() {
   return {
     sealed,
     encryption: {
-      isEncryptionAvailable: () => true,
-      encryptString: sealed,
-      decryptString: (value: Buffer) => value.toString().replace('sealed:', ''),
       isAsyncEncryptionAvailable: async () => true,
       encryptStringAsync: async (value: string) => sealed(value),
       decryptStringAsync: () => never<{ result: string }>(),

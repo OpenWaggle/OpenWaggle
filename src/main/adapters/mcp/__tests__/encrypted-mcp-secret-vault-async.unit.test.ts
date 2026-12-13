@@ -5,20 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEncryptedMcpSecretVault } from '../encrypted-mcp-secret-vault-service'
 
 /**
- * Electron's safeStorage, where every synchronous call is the main-thread keychain read that can
- * stall for minutes: reading the vault must only use the asynchronous API. Electron 43's
+ * Electron's safeStorage with only the asynchronous calls. The synchronous ones, deprecated in
+ * Electron 45, read the keychain on the main thread and can stall it for minutes. Electron's
  * `decryptStringAsync` opens values `encryptString` sealed (same `v10` format).
  */
 const keychainOffMainThread = vi.hoisted(() => ({
-  isEncryptionAvailable: () => {
-    throw new Error('synchronous keychain call')
-  },
-  encryptString: (_value: string) => {
-    throw new Error('synchronous keychain call')
-  },
-  decryptString: (_value: Buffer) => {
-    throw new Error('synchronous keychain call')
-  },
   isAsyncEncryptionAvailable: async () => true,
   encryptStringAsync: async (value: string) => Buffer.from(`sealed:${value}`),
   decryptStringAsync: async (value: Buffer) => {
@@ -54,7 +45,7 @@ describe('the MCP secret vault without the synchronous keychain API', () => {
   })
 
   it('uses the asynchronous keychain calls through the production SecureStorage', async () => {
-    // Without them the port answers only the synchronous calls, which here throw.
+    // The mocked module has no synchronous calls, so any use of them fails.
     const vault = createEncryptedMcpSecretVault(path.join(root, 'vault.json'))
 
     await vault.set('TOKEN', 'value')

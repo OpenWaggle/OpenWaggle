@@ -14,7 +14,7 @@ import { ThinkingLevelDefaultService } from '../ports/thinking-level-default-ser
 export function captureRunContinuationServices() {
   return Effect.gen(function* () {
     let context = Context.empty()
-    const add = <I, S>(tag: Context.Tag<I, S>, service: Option.Option<S>) => {
+    const add = <I, S>(tag: Context.Key<I, S>, service: Option.Option<S>) => {
       if (Option.isSome(service)) context = Context.add(context, tag, service.value)
     }
     add(PiSessionDiscoveryRepository, yield* Effect.serviceOption(PiSessionDiscoveryRepository))

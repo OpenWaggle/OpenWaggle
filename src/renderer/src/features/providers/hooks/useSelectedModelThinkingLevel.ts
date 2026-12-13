@@ -2,7 +2,6 @@ import type { ModelDisplayInfo, SupportedModelId } from '@shared/types/llm'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { clampThinkingLevel } from '@shared/utils/thinking-levels'
 import { useProviderStore } from '@/features/providers/state/provider-store'
-import { usePreferencesStore } from '@/features/settings/state'
 
 interface SelectedModelThinkingLevelInput {
   readonly providerModels: readonly {
@@ -73,16 +72,16 @@ export function resolveSelectedModelThinkingLevel(input: SelectedModelThinkingLe
 
 /**
  * How `requestedThinkingLevel` (the Session thinking level) applies to the selected model: Pi
- * clamps it to the levels the model supports when a Run starts.
+ * clamps it to the levels the model supports when a Run starts. `selectedModel` is the model the
+ * composer's next prompt uses (`useComposerModel`), or null when it has none.
  */
 export function useSelectedModelThinkingLevel(
-  selectedModelOverride: SupportedModelId | null | undefined,
+  selectedModel: SupportedModelId | null,
   requestedThinkingLevel: ThinkingLevel,
   fallbackModel?: SupportedModelId,
 ) {
-  const preferredModel = usePreferencesStore((state) => state.settings.selectedModel)
   const providerModels = useProviderStore((state) => state.providerModels)
-  if (selectedModelOverride === null) {
+  if (selectedModel === null) {
     const level: SelectedModelThinkingLevel = {
       requestedThinkingLevel,
       effectiveThinkingLevel: requestedThinkingLevel,
@@ -92,7 +91,6 @@ export function useSelectedModelThinkingLevel(
     }
     return level
   }
-  const selectedModel = selectedModelOverride ?? preferredModel
 
   return resolveSelectedModelThinkingLevel({
     providerModels,

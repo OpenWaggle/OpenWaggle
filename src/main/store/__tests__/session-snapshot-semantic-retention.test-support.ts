@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { ProjectedSessionNodeInput } from '../../ports/session-repository'
 import { runStoreEffect } from '../store-runtime'

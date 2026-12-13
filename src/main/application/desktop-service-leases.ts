@@ -22,7 +22,15 @@ interface DesktopLease {
   draining: boolean
 }
 
+/** How long a lease lives without a poll or heartbeat, and how long a poll waits for commands. */
+export interface DesktopLeaseTiming {
+  readonly leaseTimeoutMs: number
+  readonly pollTimeoutMs: number
+}
+
 interface DesktopServiceLeasesInput {
+  /** Tests only: shorter than `DESKTOP_SERVICE_LIMITS`, so a lease can lapse in a short test. */
+  readonly timing?: DesktopLeaseTiming
   readonly getHostInstanceId: () => string
   readonly fences: DesktopFenceRepositoryShape
   readonly owners: DesktopOwnerRepositoryShape
@@ -68,7 +76,9 @@ export class DesktopServiceLeases {
 
   current() {
     if (this.closed) throw desktopUnavailableError()
-    if (this.lease && Date.now() - this.lease.lastSeen > DESKTOP_SERVICE_LIMITS.leaseTimeoutMs) {
+    const leaseTimeoutMs =
+      this.input.timing?.leaseTimeoutMs ?? DESKTOP_SERVICE_LIMITS.leaseTimeoutMs
+    if (this.lease && Date.now() - this.lease.lastSeen > leaseTimeoutMs) {
       this.revoke()
     }
     return this.lease
@@ -201,7 +211,9 @@ export class DesktopServiceLeases {
         await this.input.queue.wait(
           signal,
           revision,
-          owner.draining ? DRAINING_POLL_TIMEOUT_MS : DESKTOP_SERVICE_LIMITS.pollTimeoutMs,
+          owner.draining
+            ? DRAINING_POLL_TIMEOUT_MS
+            : (this.input.timing?.pollTimeoutMs ?? DESKTOP_SERVICE_LIMITS.pollTimeoutMs),
         )
         signal.throwIfAborted()
         this.require(leaseId, true)

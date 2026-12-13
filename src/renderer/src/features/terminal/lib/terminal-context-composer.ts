@@ -1,6 +1,4 @@
-import { ATTACHMENT } from '@shared/constants/resource-limits'
-import { useComposerStore } from '@/features/composer/state'
-import { api } from '@/shared/lib/ipc'
+import { appendContextAttachmentToComposer } from '@/features/composer/lib'
 import {
   buildTerminalContextPayload,
   type TerminalContextPayload,
@@ -43,22 +41,10 @@ function attachmentName(payload: TerminalContextPayload) {
 export async function appendTerminalContextToComposer(selection: TerminalContextSelection) {
   const payload = buildTerminalContextPayload([selection])
   if (payload === null) return null
-  const composer = useComposerStore.getState()
-  if (composer.attachments.length >= ATTACHMENT.MAX_COUNT) {
-    throw new Error(
-      `Remove an attachment before adding terminal context (maximum ${String(ATTACHMENT.MAX_COUNT)}).`,
-    )
-  }
-  const draftContextKey = composer.activeDraftContextKey
-  const prepared = await api.prepareAttachmentFromText(
-    payload.xml,
-    crypto.randomUUID(),
-    attachmentName(payload),
-  )
-  const currentComposer = useComposerStore.getState()
-  if (currentComposer.activeDraftContextKey !== draftContextKey) {
-    throw new Error('The active draft changed before terminal context was attached.')
-  }
-  currentComposer.addAttachments([prepared])
+  await appendContextAttachmentToComposer({
+    text: payload.xml,
+    name: attachmentName(payload),
+    subject: 'terminal context',
+  })
   return payload
 }

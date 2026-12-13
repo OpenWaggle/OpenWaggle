@@ -50,8 +50,8 @@ interface Handshake {
 const handshakes: Handshake[] = []
 /** The `tls.connect` options that name the peer. */
 const connectOptionsSchema = Schema.Struct({
-  servername: Schema.optionalWith(Schema.String, { exact: true }),
-  host: Schema.optionalWith(Schema.String, { exact: true }),
+  servername: Schema.optionalKey(Schema.String),
+  host: Schema.optionalKey(Schema.String),
 })
 const originalConnect = tls.connect
 vi.spyOn(tls, 'connect').mockImplementation((...args: Parameters<typeof tls.connect>) => {

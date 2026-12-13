@@ -8,16 +8,26 @@ import {
 } from '@/features/session-summary'
 import { terminalOwnerContext } from '@/features/terminal'
 import { useRightPanelMaximizeStore } from '@/shared/lib/right-panel-maximize'
-import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
+import { routePanelScopeKey } from '@/shared/lib/route-panel-request'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { RightSidebarLayout } from '@/shared/ui/RightSidebarLayout'
+import {
+  RightSidebarAutoFocusContext,
+  usePanelAutoFocusAllowed,
+} from '@/shared/ui/right-sidebar-auto-focus'
 import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
-import { CHAT_MIN_WIDTH, useUIStore } from '@/shell'
+import { CHAT_MIN_WIDTH, type RightSidebarPanel, useRightSidebarClaim, useUIStore } from '@/shell'
 import { useChatRouteEffects } from './-chat-route-effects'
 import { useChatRouteSurfaceActions } from './-chat-route-surface-actions'
-import { routePanelRequestKey, useRoutePanelClaim } from './-right-sidebar-coordination'
+import { chatRoutePanelRequestKey, useRoutePanelClaim } from './-right-sidebar-coordination'
 import { isExtensionRightSidebarPanel, resolveChatRightSidebarPanel } from './-right-sidebar-panel'
 import type { ChatExtensionSidePanelTarget } from './-route-search'
+
+// The Session pop-out takes the Session route's panel navigation from here, not from the actions
+// module: reaching this module too keeps the welcome route, the Session route and the pop-out on
+// one chunk of route code, where a pop-out that reached only part of it split it in two (one more
+// request before every chat is ready).
+export { useChatSessionSidebarActions } from './-chat-route-surface-actions'
 
 // The route's right sidebar (diff, files, Hive, Session tree, resources, change requests,
 // extension panels) renders only while it is open, so its panels load on first open instead of
@@ -67,7 +77,12 @@ export interface ChatRightSidebarRouteState {
   readonly resourcesTarget: SessionResourceBrowserTarget | null
   readonly sessionTreeOpen: boolean
   readonly hiveOpen: boolean
-  readonly workspaceFile: { readonly path: string; readonly line: number | null } | null
+  readonly workspaceFile: {
+    readonly path: string
+    readonly line: number | null
+    /** The folder the file is in when it is not the Session's own (a moved Chat's, ADR 0076). */
+    readonly root?: string | null
+  } | null
 }
 
 export interface ChatRightSidebarRouteActions {
@@ -108,18 +123,6 @@ interface ChatRouteSurfaceProps {
   readonly rightSidebarActions: ChatRightSidebarRouteActions
 }
 
-function isChatRightSidebarOpen(state: ChatRightSidebarRouteState) {
-  return (
-    (state.changeRequestUrl !== null && state.changeRequestUrl !== undefined) ||
-    state.diffOpen ||
-    state.resourcesTarget !== null ||
-    state.sessionTreeOpen ||
-    state.hiveOpen ||
-    state.extensionSidePanel !== null ||
-    state.workspaceFile !== null
-  )
-}
-
 function shouldAcceptDiffWidth(input: {
   readonly nextWidth: number
   readonly panel: HTMLDivElement
@@ -151,6 +154,40 @@ function restoreInlineWidth(element: HTMLElement, previousWidth: string) {
   element.style.removeProperty('width')
 }
 
+/** Opens or closes the route panel the sidebar shows, through that panel's own route action. */
+function changeRoutePanelOpen(
+  open: boolean,
+  panel: RightSidebarPanel,
+  handlers: ChatRouteSurfaceHandlers,
+  rightSidebar: ChatRightSidebarRouteState,
+) {
+  if (panel === 'change-request') {
+    handlers.handleChangeRequestOpenChange(open, rightSidebar.changeRequestUrl ?? undefined)
+    return
+  }
+  if (panel === 'diff') {
+    handlers.handleDiffOpenChange(open)
+    return
+  }
+  if (panel === 'file') {
+    handlers.handleWorkspaceFileOpenChange(open)
+    return
+  }
+  if (panel === 'resources') {
+    handlers.handleResourcesTargetChange(open ? DEFAULT_SESSION_RESOURCE_BROWSER_TARGET : null)
+    return
+  }
+  if (isExtensionRightSidebarPanel(panel)) {
+    handlers.handleExtensionSidePanelOpenChange(open, panel)
+    return
+  }
+  if (panel === 'hive') {
+    handlers.handleHiveOpenChange(open)
+    return
+  }
+  handlers.handleSessionTreeOpenChange(open)
+}
+
 export function ChatRouteSurface({
   workspace,
   rightSidebar,
@@ -163,22 +200,21 @@ export function ChatRouteSurface({
     handleChangeRequestOpenChange,
     handleDiffOpenChange,
     handleExtensionSidePanelOpenChange,
-    handleHiveOpenChange,
     handleResourcesTargetChange,
     handleSessionTreeOpenChange,
-    handleWorkspaceFileOpenChange,
   } = handlers
   const renderedRightSidebarPanel = resolveChatRightSidebarPanel(
     rightSidebar,
     lastRightSidebarPanel,
   )
-  const routePanelRequested = isChatRightSidebarOpen(rightSidebar)
-  const routePanelKey = routePanelRequested
-    ? routePanelRequestKey(renderedRightSidebarPanel, rightSidebar.workspaceFile)
-    : null
-  const routePanelScope =
-    workspace.sessionId ?? (terminalOwnerContext(null, sections.diff.workingPath).ownerKey || null)
+  const routePanelKey = chatRoutePanelRequestKey(rightSidebar, renderedRightSidebarPanel)
+  // RightSidebarClaimProvider derives the same scope, so both name one Session or draft.
+  const routePanelScope = routePanelScopeKey(
+    workspace.sessionId,
+    terminalOwnerContext(null, sections.diff.repositoryPath).ownerKey,
+  )
   const routePanelOpen = useRoutePanelClaim(routePanelKey, routePanelScope)
+  const panelAutoFocus = usePanelAutoFocusAllowed(routePanelScope, routePanelKey)
   const routePanelMaximized = useRightPanelMaximizeStore(
     (state) => state.target?.maximized === true,
   )
@@ -187,10 +223,9 @@ export function ChatRouteSurface({
     projectPath: sections.diff.workingPath,
     sessionId: workspace.sessionId,
   })
-  const workspaceSidebarOpen = useRightSidebarCoordinator(
-    (state) =>
-      state.activeClaim?.kind === 'workspace' && state.activeClaim.ownerKey === routePanelScope,
-  )
+  const { claim: rightSidebarClaim } = useRightSidebarClaim()
+  const workspaceSidebarOpen =
+    rightSidebarClaim?.kind === 'workspace' && rightSidebarClaim.ownerKey === routePanelScope
   const rightSidebarOpen = routePanelOpen || workspaceSidebarOpen
   const activePathNodeIds = new Set(
     sections.transcript.activePathNodeIds ??
@@ -211,50 +246,29 @@ export function ChatRouteSurface({
     >
       <PanelErrorBoundary name="Chat" className="flex min-w-0 flex-1 overflow-hidden">
         <RightSidebarLayout
+          focusScopeKey={routePanelScope}
           maximized={routePanelMaximized}
           open={routePanelOpen}
           sizing={RIGHT_SIDEBAR_SIZING}
-          onOpenChange={(open) => {
-            if (renderedRightSidebarPanel === 'change-request') {
-              handleChangeRequestOpenChange(open, rightSidebar.changeRequestUrl ?? undefined)
-              return
-            }
-            if (renderedRightSidebarPanel === 'diff') {
-              handleDiffOpenChange(open)
-              return
-            }
-            if (renderedRightSidebarPanel === 'file') {
-              handleWorkspaceFileOpenChange(open)
-              return
-            }
-            if (renderedRightSidebarPanel === 'resources') {
-              handleResourcesTargetChange(open ? DEFAULT_SESSION_RESOURCE_BROWSER_TARGET : null)
-              return
-            }
-            if (isExtensionRightSidebarPanel(renderedRightSidebarPanel)) {
-              handleExtensionSidePanelOpenChange(open, renderedRightSidebarPanel)
-              return
-            }
-            if (renderedRightSidebarPanel === 'hive') {
-              handleHiveOpenChange(open)
-              return
-            }
-            handleSessionTreeOpenChange(open)
-          }}
+          onOpenChange={(open) =>
+            changeRoutePanelOpen(open, renderedRightSidebarPanel, handlers, rightSidebar)
+          }
           shouldAcceptWidth={shouldAcceptDiffWidth}
           sidebar={
-            <ChatRouteSidebarSlot
-              input={{
-                activePathNodeIds,
-                handlers,
-                panel: renderedRightSidebarPanel,
-                rightSidebar,
-                rightSidebarOpen: routePanelOpen,
-                sections,
-                sidePanelQuery,
-                workspace,
-              }}
-            />
+            <RightSidebarAutoFocusContext value={panelAutoFocus}>
+              <ChatRouteSidebarSlot
+                input={{
+                  activePathNodeIds,
+                  handlers,
+                  panel: renderedRightSidebarPanel,
+                  rightSidebar,
+                  rightSidebarOpen: routePanelOpen,
+                  sections,
+                  sidePanelQuery,
+                  workspace,
+                }}
+              />
+            </RightSidebarAutoFocusContext>
           }
         >
           <ChatPanelContent

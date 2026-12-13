@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../../../services/sqlite-client'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { decodeLocalSessionCommandPayloadForRevision } from '@shared/schemas/local-session-protocol'
 import { agentSendPayloadSchema } from '@shared/schemas/validation'
@@ -27,7 +27,6 @@ import {
 } from '../../../../session-host/local-session-paths'
 import { ensureLocalUserCredential } from '../../../../session-host/local-user-credential'
 import {
-  configurePreparedAttachmentRegistry,
   resetPreparedAttachmentRegistryForTests,
   resolvePreparedAttachmentCapability,
 } from '../../../../utils/attachment-registry'
@@ -67,7 +66,6 @@ it('sends a browser annotation with a real Host capability and immutable provena
       },
     })
     configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
-    configurePreparedAttachmentRegistry(path.join(root, 'gui'))
     const png = Buffer.from([1, 2, 3])
     const screenshotImage = fromPartial<NativeImage>({
       isEmpty: () => false,
@@ -86,7 +84,10 @@ it('sends a browser annotation with a real Host capability and immutable provena
     const annotation = await artifacts.prepareAnnotationAttachment(annotationPayload(), screenshot)
     if (!annotation) throw new Error('Expected a prepared annotation.')
     expect(annotation.id).not.toBe(screenshot.id)
-    await expect(resolvePreparedAttachmentCapability(annotation)).resolves.toEqual(annotation)
+    // The Session Host holds the capability; the window has no registry to write (ADR 0079).
+    await expect(resolvePreparedAttachmentCapability(annotation)).rejects.toThrow(
+      'The prepared attachment registry is not configured.',
+    )
     const changed = await artifacts.prepareAnnotationAttachment(
       annotationPayload('Use a different layout.'),
       screenshot,
@@ -110,12 +111,12 @@ it('sends a browser annotation with a real Host capability and immutable provena
         }
         const result = yield* service.resolve(input)
         expect(
-          (yield* Effect.either(service.resolve({ ...input, sessionId: 'session-b' })))._tag,
-        ).toBe('Left')
+          (yield* Effect.result(service.resolve({ ...input, sessionId: 'session-b' })))._tag,
+        ).toBe('Failure')
         expect(
-          (yield* Effect.either(service.resolve({ ...input, ownerCallerId: 'profile:other' })))
+          (yield* Effect.result(service.resolve({ ...input, ownerCallerId: 'profile:other' })))
             ._tag,
-        ).toBe('Left')
+        ).toBe('Failure')
         return result[0]
       }),
     )

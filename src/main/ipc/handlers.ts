@@ -6,6 +6,7 @@ import { registerBackgroundStartHandlers } from './background-start-handler'
 import { registerBrowserPreviewHandlers } from './browser-preview-handler'
 import { registerComposerHandlers } from './composer-handler'
 import { registerDesktopNotificationsHandlers } from './desktop-notifications-handler'
+import { registerWebSearchHandlers } from './web-search-handler'
 import { registerDocsHandlers } from './docs-handler'
 import { registerExtensionBrokerHandlers } from './extension-broker-handler'
 import { registerExtensionFrameHandlers } from './extension-frame-handler'
@@ -32,11 +33,18 @@ import { registerSyntaxThemeHandlers } from './syntax-themes-handler'
 import { registerTerminalHandlers } from './terminal-handler'
 import { registerUpdaterHandlers } from './updater-handler'
 import { registerUsageCostHandlers } from './usage-cost-handler'
+import { registerUsageStatisticsHandlers } from './usage-statistics-handler'
 import { registerVoiceHandlers } from './voice-handler'
 import { registerWaggleHandlers } from './waggle-handler'
 import { registerWagglePresetsHandlers } from './waggle-presets-handler'
 import { registerWorkspaceFileHandlers } from './workspace-files-handler'
 
+export {
+  handOverParkedFollowUpEditHolds,
+  parkFollowUpEditHolds,
+  releaseParkedFollowUpEditHolds,
+  windowPageCheck,
+} from './session-control-handler'
 export { cleanupTerminals } from './terminal-handler'
 
 export function registerAllIpcHandlers() {
@@ -64,6 +72,7 @@ export function registerAllIpcHandlers() {
   registerProjectHandlers()
   registerProvidersHandlers()
   registerUsageCostHandlers()
+  registerUsageStatisticsHandlers()
   registerScheduledTasksHandlers()
   registerBackgroundStartHandlers()
   registerTerminalHandlers()
@@ -77,5 +86,6 @@ export function registerAllIpcHandlers() {
   registerComposerHandlers()
   registerDocsHandlers()
   registerDesktopNotificationsHandlers()
+  registerWebSearchHandlers()
   registerWorkspaceFileHandlers()
 }

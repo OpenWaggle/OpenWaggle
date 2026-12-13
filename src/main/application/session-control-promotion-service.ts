@@ -1,4 +1,3 @@
-import { matchBy } from '@diegogbrisa/ts-match'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { AgentSteerDeliveryReceipt } from '@shared/types/agent'
 import { FollowUpId, RunId } from '@shared/types/brand'
@@ -15,6 +14,7 @@ import {
   followUpAttachmentOwner,
   type SessionControlIntentSnapshot,
 } from '../domain/session-control/message-aggregate'
+import { steeringRunSnapshot } from '../domain/session-control/steering'
 import { SessionControlOperationPendingError } from '../errors'
 import { type AgentSteeringInput, AgentSteeringService } from '../ports/agent-steering-service'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
@@ -109,10 +109,10 @@ function completeClaimedPromotion(input: {
           ownerCallerId: followUpAttachmentOwner(input.intent),
         }),
       ),
-      Effect.either,
+      Effect.result,
     )
     const steering =
-      attachments._tag === 'Left'
+      attachments._tag === 'Failure'
         ? ({ accepted: false, code: 'attachment_resolution_failed' } as const)
         : yield* stepAsideWhileSteering(
             input.operation.request.command.sessionId,
@@ -123,13 +123,13 @@ function completeClaimedPromotion(input: {
                     input.expectedRunId,
                     input.followUpId,
                     input.intent,
-                    attachments.right,
+                    attachments.success,
                   ),
                 ),
               ),
             ),
           ).pipe(
-            Effect.catchAll(() =>
+            Effect.catch(() =>
               Effect.succeed({ accepted: false, code: 'steering_failed' } as const),
             ),
           )
@@ -208,20 +208,7 @@ export function promoteSessionFollowUp(input: PromoteSessionFollowUpInput) {
         const plan = planFollowUpPromotion({
           requestedRunId: expectedRunId,
           followUpId,
-          run: matchBy(state.run, 'state')
-            .with('idle', () => ({ state: 'idle' }) as const)
-            .with('starting', (run) => ({
-              state: 'active',
-              runId: run.runId,
-              acceptsSteering: false,
-            }))
-            .with('active', (run) => ({
-              state: 'active',
-              runId: run.runId,
-              acceptsSteering: true,
-            }))
-            .with('stopping', (run) => ({ state: 'stopping', runId: run.runId }))
-            .exhaustive(),
+          run: steeringRunSnapshot(state.run),
           followUpQueue: {
             items: state.followUpQueue.items.map((item) => item.id),
             heldItems: state.followUpQueue.items

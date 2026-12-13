@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Schema } from 'effect'
@@ -12,6 +13,7 @@ import {
   readRepositoryDependencyConfig,
   type RootWorkspaceConfig,
 } from './support/bun-workspace'
+import { isInvokedDirectly } from './support/direct-invocation'
 const PI_CATALOG = 'pi-runtime'
 const PI_PACKAGES = [
   'pi-agent-core',
@@ -24,6 +26,13 @@ const PI_PACKAGES = [
 ] as const
 /** The matched release: since Pi 1.2.0, exactly the catalog packages. */
 const PI_RELEASE_SET = PI_PACKAGES
+/**
+ * Pi packages the matched release pulls in that OpenWaggle does not pin in the catalog. Since
+ * 1.5.0, `pi-ai` depends on `@earendil-works/pi-schema` at an exact version that ships with the
+ * release but can be published again on its own, so it stays out of the matched set and still
+ * needs its own release-age entry while the release is young.
+ */
+const PI_RELEASE_COMPANION_PACKAGES = ['pi-schema'] as const
 /**
  * Packages earlier Pi releases included that Pi 1.2.0 removed (`pi-client`, `pi-protocol`,
  * `pi-server`) or stopped depending on (`chord`). Nothing may pin or resolve them any more.
@@ -56,15 +65,15 @@ function packageRef(packageName: string) {
   return `@earendil-works/${packageName}`
 }
 
-const dependencyMapSchema = Schema.Record({ key: Schema.String, value: Schema.String })
+const dependencyMapSchema = Schema.Record(Schema.String, Schema.String)
 const packageManifestSchema = Schema.Struct({
-  dependencies: Schema.optionalWith(dependencyMapSchema, { exact: true }),
-  devDependencies: Schema.optionalWith(dependencyMapSchema, { exact: true }),
+  dependencies: Schema.optionalKey(dependencyMapSchema),
+  devDependencies: Schema.optionalKey(dependencyMapSchema),
 })
 
 function manifestDependencies(manifestText: string, field: 'dependencies' | 'devDependencies') {
   const manifest: unknown = JSON.parse(manifestText)
-  const dependencies = Schema.decodeUnknownSync(packageManifestSchema)(manifest)[field]
+  const dependencies = SchemaParse.decodeUnknownSync(packageManifestSchema)(manifest)[field]
   if (!dependencies) throw new Error(`Package manifest is missing ${field}.`)
   return dependencies
 }
@@ -243,11 +252,16 @@ export function collectPiRuntimeAlignmentProblems(input: PiRuntimeAlignmentInput
   problems.push(...piWasmPackageProblems(input))
   problems.push(...extensionHostPackageProblems(input))
 
-  const expectedAgeEntries = new Set(
-    PI_RELEASE_SET.filter((packageName) => versionsFor(input.lockfile, packageName).size > 0).map(
-      (packageName) => `${packageRef(packageName)}@${version}`,
+  const expectedAgeEntries = new Set([
+    ...PI_RELEASE_SET.filter(
+      (packageName) => versionsFor(input.lockfile, packageName).size > 0,
+    ).map((packageName) => `${packageRef(packageName)}@${version}`),
+    ...PI_RELEASE_COMPANION_PACKAGES.flatMap((packageName) =>
+      [...versionsFor(input.lockfile, packageName)].map(
+        (resolved) => `${packageRef(packageName)}@${resolved}`,
+      ),
     ),
-  )
+  ])
   problems.push(...releaseAgeExclusionProblems(input, version, expectedAgeEntries))
 
   for (const packageName of PI_RELEASE_SET) {
@@ -294,7 +308,7 @@ async function main() {
   )
 }
 
-if (process.argv[1]?.endsWith('check-pi-runtime-alignment.ts')) {
+if (isInvokedDirectly(import.meta.url)) {
   main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

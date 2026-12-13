@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, unknownField } from '@shared/schema'
 import { sessionExportManifestSchema } from '@shared/schemas/session-export-operation'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import { sessionExportMarkdownHeading } from '@shared/utils/session-export-markdown'
@@ -21,9 +21,9 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 /** The members of an export page outcome the CLI writes. */
 const exportPageSchema = Schema.Struct({
-  manifest: Schema.Unknown,
+  manifest: unknownField,
   records: Schema.Array(Schema.Unknown),
-  nextCreatedOrder: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  nextCreatedOrder: Schema.optionalKey(Schema.Unknown),
 })
 
 function exportPage(value: unknown) {

@@ -1,57 +1,51 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STARTUP_APPEARANCE_SCRIPT_HASH } from '../../src/main/security/web-security-policy'
-import { inlineScriptHashes, inlineScriptHashFailures } from '../renderer-inline-scripts'
+import { builtRendererPageFailures, inlineScriptCount } from '../renderer-inline-scripts'
 
 const SOURCE_PAGE = readFileSync(path.resolve(__dirname, '../../src/renderer/index.html'), 'utf8')
+const STARTUP_SCRIPT = 'startup-interface-scale.js'
 
 /** What electron-vite writes: the entry becomes a bundled module script with a hashed name. */
-function builtPage(inlineScript: string) {
+function builtPage(head = `<script src="./${STARTUP_SCRIPT}"></script>`) {
   return [
     '<!doctype html><html><head>',
-    `<script>${inlineScript}</script>`,
+    head,
     '<script type="module" crossorigin src="./assets/index-abc123.js"></script>',
     '</head><body></body></html>',
   ].join('')
 }
 
-function sourceInlineScript() {
-  return /<script>([\s\S]*?)<\/script>/u.exec(SOURCE_PAGE)?.[1] ?? ''
+function failuresOf(html: string, startupScriptWritten = true) {
+  return builtRendererPageFailures({
+    html,
+    page: 'out/renderer/index.html',
+    startupScript: STARTUP_SCRIPT,
+    startupScriptWritten,
+  })
 }
 
-describe('the built renderer page against its CSP hash', () => {
-  it('accepts a build that keeps the inline script as written', () => {
-    expect(
-      inlineScriptHashFailures({
-        html: builtPage(sourceInlineScript()),
-        page: 'out/renderer/index.html',
-        allowedHash: STARTUP_APPEARANCE_SCRIPT_HASH,
-      }),
-    ).toEqual([])
+describe('the built renderer page against its CSP', () => {
+  it('holds no inline script in the source page', () => {
+    expect(inlineScriptCount(SOURCE_PAGE)).toBe(0)
   })
 
-  it('fails a build that rewrote the inline script, which the CSP would then block', () => {
-    const rewritten = sourceInlineScript().replace('try{', 'try {')
-
-    const failures = inlineScriptHashFailures({
-      html: builtPage(rewritten),
-      page: 'out/renderer/index.html',
-      allowedHash: STARTUP_APPEARANCE_SCRIPT_HASH,
-    })
-    expect(failures).toHaveLength(1)
-    expect(failures[0]).toContain('STARTUP_APPEARANCE_SCRIPT_HASH')
+  it('accepts a build that loads the startup script it wrote, by path', () => {
+    expect(failuresOf(builtPage())).toEqual([])
   })
 
-  it('fails a build that adds an inline script, and ignores bundled ones', () => {
-    const html = builtPage(sourceInlineScript()).replace(
-      '</head>',
-      '<script>void 0</script></head>',
-    )
-
-    expect(inlineScriptHashes(builtPage(sourceInlineScript()))).toHaveLength(1)
+  it('fails a build that inlines a script, which the CSP would block', () => {
     expect(
-      inlineScriptHashFailures({ html, page: 'page', allowedHash: STARTUP_APPEARANCE_SCRIPT_HASH }),
-    ).toEqual(['page has 2 inline scripts; the CSP allows exactly one.'])
+      failuresOf(builtPage(`<script src="./${STARTUP_SCRIPT}"></script><script>1</script>`)),
+    ).toEqual(['out/renderer/index.html has 1 inline scripts; the CSP allows none.'])
+  })
+
+  it('fails a build that drops the startup script or does not write it', () => {
+    expect(failuresOf(builtPage(''))).toEqual([
+      `out/renderer/index.html does not load ./${STARTUP_SCRIPT} with a <script src>.`,
+    ])
+    expect(failuresOf(builtPage(), false)).toEqual([
+      `The build did not write ${STARTUP_SCRIPT} beside out/renderer/index.html.`,
+    ])
   })
 })

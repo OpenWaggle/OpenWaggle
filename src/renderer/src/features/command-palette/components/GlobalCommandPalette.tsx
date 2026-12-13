@@ -20,21 +20,19 @@ import { TextInput } from '@/shared/ui/TextInput'
 import { useCommandListHighlight } from '../hooks/useCommandListHighlight'
 import { useGlobalCommandActions } from '../hooks/useGlobalCommandActions'
 import { useGlobalExtensionActions } from '../hooks/useGlobalExtensionActions'
+import { usePopOutCommandItems } from '../hooks/usePopOutCommandItems'
 import { nextEnabledCommandIndex } from '../lib/command-palette-navigation'
 import {
   createExtensionCommandItems,
   resolveExtensionCommandInvocationScope,
 } from '../lib/extension-command-items'
-import {
-  createCoreCommandItems,
-  createRecentProjectItems,
-  createRecentSessionItems,
-} from '../lib/global-command-core-items'
+import { createCoreCommandItems, createRecentProjectItems } from '../lib/global-command-core-items'
 import {
   createPanelCommandItems,
   type RightPanelSurfaceDisabledReason,
   showPanelSurface,
 } from '../lib/global-command-panel-items'
+import { createRecentSessionItems } from '../lib/recent-session-items'
 import type { CommandPaletteItem } from '../model'
 import { CommandPaletteListbox } from './CommandPaletteListbox'
 
@@ -75,9 +73,25 @@ function handlePaletteKeyDown(
   }
 }
 
+/** The open Session's project actions, each a command that runs it (not the preference's). */
+function useProjectActionItems(
+  shortcutRules: Parameters<typeof createProjectActionCommandItems>[1],
+  close: () => void,
+) {
+  const actionProjectPath = useSessionProjectPath()
+  const projectActions = useProjectActions(actionProjectPath).data ?? []
+  const runProjectAction = useRunProjectAction(actionProjectPath)
+  return createProjectActionCommandItems(projectActions, shortcutRules, (action) => {
+    close()
+    void runProjectAction(action)
+  })
+}
+
 interface GlobalCommandPaletteProps {
   /** Why a Right panel surface cannot be shown now; supplied by the Right panel owner. */
   readonly panelDisabledReason?: RightPanelSurfaceDisabledReason
+  /** The open Session is a Chat, which offers no project surfaces (ADR 0076). */
+  readonly chat?: boolean
   /**
    * The checkout the Panel rail asks about (a worktree Session's working path), so the palette
    * lists the same extension panels as the rail. Defaults to the project path.
@@ -88,14 +102,14 @@ interface GlobalCommandPaletteProps {
 export function GlobalCommandPalette({
   panelDisabledReason,
   panelProjectPath,
+  chat = false,
 }: GlobalCommandPaletteProps = {}) {
   const { actions, close, projectPath, sessionId, sessions, settings, viewedSessionId } =
     useGlobalCommandActions()
   const extensionActions = useGlobalExtensionActions({ projectPath, sessionId })
-  const actionProjectPath = useSessionProjectPath()
-  const projectActions = useProjectActions(actionProjectPath).data ?? []
-  const runProjectAction = useRunProjectAction(actionProjectPath)
+  const projectActionItems = useProjectActionItems(settings.shortcutRules, close)
   const runningTerminalCounts = useRunningTerminalCounts()
+  const popOutItems = usePopOutCommandItems(viewedSessionId, settings, actions.finish)
   const [query, setQuery] = useState('')
   const { data: extensionContributions = null } = useQuery(
     extensionContributionsQueryOptions(projectPath ? [projectPath] : [], { sessionId }),
@@ -118,6 +132,7 @@ export function GlobalCommandPalette({
       (panel) => panel.openable || panel.cannotRunYet,
     ),
     ...(panelDisabledReason === undefined ? {} : { disabledReason: panelDisabledReason }),
+    chat,
     showSurface: (id: RightPanelSurfaceId, panel) => {
       close()
       showPanelSurface(id, panel, {
@@ -126,19 +141,18 @@ export function GlobalCommandPalette({
       })
     },
   })
-  const projectActionItems = createProjectActionCommandItems(
-    projectActions,
-    settings.shortcutRules,
-    (action) => {
-      close()
-      void runProjectAction(action)
-    },
-  )
   const items = [
-    ...createCoreCommandItems(projectPath, settings, actions, {
-      sessionId: viewedSessionId,
-      openablePanelIds: openableExtensionSidePanelSurfaceIds(panelContributions),
-    }),
+    ...createCoreCommandItems(
+      projectPath,
+      settings,
+      actions,
+      {
+        sessionId: viewedSessionId,
+        openablePanelIds: openableExtensionSidePanelSurfaceIds(panelContributions),
+      },
+      { chat },
+    ),
+    ...popOutItems,
     ...panelItems,
     ...projectActionItems,
     ...createRecentProjectItems(settings, sessions, actions),

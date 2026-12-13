@@ -1,9 +1,10 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { assertSessionTitle, SESSION_TITLE_MAX_LENGTH } from '@shared/session-title'
 import { DEFAULT_SESSION_TITLE, type SessionTitleSource } from '@shared/session-title-source'
 import { SessionId } from '@shared/types/brand'
+import { isCreateChatCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
-import { buildDeterministicTitle } from '../agent/title-generator'
+import { buildDeterministicTitle, provisionalTitleFromFirstMessage } from '../agent/title-generator'
 import { isAgentWorkRun } from '../domain/session-control/person-started-run'
 import { SessionLifecycleRepositoryError } from '../errors'
 import type { SessionLifecycleRepositoryShape } from '../ports/session-lifecycle-repository'
@@ -20,6 +21,7 @@ import {
 import { persistSessionSnapshotWithSql } from '../store/session-details/persist-snapshot'
 import { copySessionMcpSwitch } from '../store/session-details/session-creation'
 import { sessionAgentSourceId } from './session-lifecycle-execution-profile'
+import { recordChatFolderOwnership } from './sqlite-session-chat-folder-ownership'
 import type { LifecycleWorkspaceRow } from './sqlite-session-lifecycle-support'
 import { persistSessionReportReferences } from './sqlite-session-report-reference-catalog'
 
@@ -76,14 +78,14 @@ function mcpSwitchSourceSessionId(command: ExecuteInput['request']['command'], c
 function persistSessionMetadata(
   sql: SqlClient.SqlClient,
   input: ExecuteInput,
-  projectPath: string,
+  projectPath: string | null,
   workspace: LifecycleWorkspaceRow,
   authorityOriginCallerId: string,
   authorityScope: ExecuteInput['callerAuthorityScope'],
 ) {
   const command = input.request.command
   const explicitTitle = lifecycleTitleFromCommand(command)
-  const environmentMode = workspace.kind === 'managed-worktree' ? 'worktree' : 'local'
+  const workspaceKind = workspace.kind === 'managed-worktree' ? 'worktree' : 'local'
   const worktreePath =
     workspace.kind === 'managed-worktree' && workspace.lifecycle_state === 'ready'
       ? workspace.working_path
@@ -100,7 +102,7 @@ function persistSessionMetadata(
       ) VALUES (
         ${input.session.sessionId}, ${input.session.piSessionId},
         ${input.session.piSessionFile ?? null}, ${projectPath}, ${title}, ${titleSource}, ${0},
-        ${input.now}, ${input.now}, ${branchId}, ${environmentMode}, ${worktreePath},
+        ${input.now}, ${input.now}, ${branchId}, ${workspaceKind}, ${worktreePath},
         ${workspace.worktree_base_ref}, ${workspace.worktree_start_from_origin},
         ${null}
       )
@@ -136,6 +138,7 @@ function persistSessionMetadata(
       INSERT INTO session_workspace_bindings (session_id, workspace_id, bound_at)
       VALUES (${input.session.sessionId}, ${workspace.id}, ${input.now})
     `
+    yield* recordChatFolderOwnership(sql, input, workspace)
     yield* sql`
       INSERT INTO session_execution_profiles (
         session_id, profile_json, resolved_agent_snapshot_json,
@@ -150,7 +153,7 @@ function persistSessionMetadata(
         },
         ${authorityOriginCallerId},
         ${
-          authorityScope
+          authorityScope && projectPath !== null
             ? encodeSessionAuthoritySnapshot({
                 scope: authorityScope,
                 projectPath,
@@ -210,6 +213,10 @@ function lifecycleTitleFromCommand(command: ExecuteInput['request']['command']) 
   if (command.operation === 'launch' && command.title === undefined) {
     return { title: buildDeterministicTitle(command.objective), source: 'provisional' }
   }
+  // So does a Chat, created with the message its folder is named from (ADR 0076).
+  if (isCreateChatCommand(command) && command.title === undefined) {
+    return provisionalTitleFromFirstMessage(command.chat.firstMessage)
+  }
   return command.title === undefined
     ? null
     : { title: assertSessionTitle(command.title), source: 'manual' }
@@ -245,7 +252,7 @@ function defaultLifecycleTitle(
 export function persistLifecycleSession(
   sql: SqlClient.SqlClient,
   input: ExecuteInput,
-  projectPath: string,
+  projectPath: string | null,
   workspace: LifecycleWorkspaceRow,
   authorityOriginCallerId: string,
   authorityScope?: ExecuteInput['callerAuthorityScope'],

@@ -23,7 +23,7 @@ export const PACKAGE_BIN_PINNED_TTL_MS = 7 * PACKAGE_BIN_UNPINNED_TTL_MS
 const SHEBANG_BYTES = 256
 
 const PackageJsonSchema = Schema.Struct({
-  bin: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  bin: Schema.optionalKey(Schema.Unknown),
 })
 
 export function readJson(text: string) {

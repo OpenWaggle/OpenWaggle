@@ -2,6 +2,12 @@ import type {
   ChangeRequestResult,
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
+import type {
+  SourceControlAttention,
+  SourceControlHostState,
+  SourceControlProviderInfo,
+  VcsChangeRequest,
+} from '@shared/types/git'
 import {
   sourceControlRepositoryKey,
   sourceControlRepositoryReference,
@@ -91,6 +97,11 @@ export interface CurrentChangeRequest {
   /** The provider bound to the repository that holds the change request. */
   readonly provider: SourceControlProvider
   readonly repository: SourceControlRepositoryIdentity
+  /**
+   * The remote had no request and a repository it was forked from could not be asked (a timeout,
+   * a rate limit): "no request" is then not an answer, and a request found before may still be open.
+   */
+  readonly forkLookupFailed: boolean
 }
 
 /**
@@ -110,10 +121,12 @@ export async function findCurrentChangeRequest(
     result: own,
     provider: sourceControl.provider,
     repository: sourceControl.repository,
+    forkLookupFailed: false,
   }
   if (own.ok || own.code !== 'no-change-request') return fallback
   const origin = sourceControl.repository
   const settings = await access.read()
+  let forkLookupFailed = false
   for (const target of await forkTargets(sourceControl, workingPath, access, resolveUpstream)) {
     const targetKey = sourceControlRepositoryKey(target)
     const provider = createProvider(
@@ -127,14 +140,113 @@ export async function findCurrentChangeRequest(
       owner: origin.owner,
       repository: `${origin.owner}/${origin.repository}`,
     })
-    if (!result.ok) continue
+    if (!result.ok) {
+      forkLookupFailed ||= result.code === 'unknown'
+      continue
+    }
     const originKey = sourceControlRepositoryKey(origin)
     const reference = sourceControlRepositoryReference(target)
     if (settings.sourceControlChangeRequestRepositories[originKey] !== reference) {
       await access.patch({ sourceControlChangeRequestRepositories: { [originKey]: reference } })
     }
-    const request: CurrentChangeRequest = { result, provider, repository: target }
+    const request: CurrentChangeRequest = {
+      result,
+      provider,
+      repository: target,
+      forkLookupFailed: false,
+    }
     return request
   }
-  return fallback
+  return { ...fallback, forkLookupFailed }
+}
+
+/** The open change request part of the VCS remote status. */
+export interface OpenChangeRequestState {
+  readonly changeRequest: VcsChangeRequest | null
+  readonly changeRequestAttention: SourceControlAttention | null
+  readonly changeRequestAccount: string | null
+  readonly sourceControlProvider?: SourceControlProviderInfo
+  readonly sourceControlHost?: SourceControlHostState
+}
+
+export const NO_OPEN_CHANGE_REQUEST: OpenChangeRequestState = {
+  changeRequest: null,
+  changeRequestAttention: null,
+  changeRequestAccount: null,
+}
+
+type ProbedHost = Pick<OpenChangeRequestState, 'sourceControlProvider' | 'sourceControlHost'>
+
+/**
+ * What a lookup said. `answered` and `found` are sure; the other two failed for a passing reason:
+ * `failed` asked nothing for sure (a timeout, a rate limit, a dropped connection), and
+ * `fork-failed` heard "no request" from the remote's own repository but could not ask the
+ * repository it was forked from or its `upstream` remote.
+ */
+export type ChangeRequestLookup =
+  | { readonly kind: 'answered'; readonly state: OpenChangeRequestState }
+  | {
+      readonly kind: 'found'
+      readonly state: OpenChangeRequestState
+      /** The primary remote's repository. */
+      readonly origin: SourceControlRepositoryIdentity
+      /** The repository the request lives in: the origin, its fork parent or `upstream`. */
+      readonly holder: SourceControlRepositoryIdentity
+    }
+  | {
+      readonly kind: 'failed'
+      readonly state: OpenChangeRequestState
+      readonly probed: ProbedHost
+      /** The primary remote's repository, when it was resolved before the lookup failed. */
+      readonly origin: SourceControlRepositoryIdentity | null
+    }
+  | {
+      readonly kind: 'fork-failed'
+      readonly state: OpenChangeRequestState
+      readonly probed: ProbedHost
+      readonly origin: SourceControlRepositoryIdentity
+    }
+
+/** Classifies a finished lookup of the current branch's change request. */
+export function changeRequestLookupFor(
+  origin: SourceControlRepositoryIdentity,
+  current: CurrentChangeRequest,
+  attention: SourceControlAttention | null,
+  probed: ProbedHost,
+) {
+  if (current.result.ok) {
+    const lookup: ChangeRequestLookup = {
+      kind: 'found',
+      state: {
+        changeRequest: current.result.changeRequest,
+        changeRequestAttention: null,
+        changeRequestAccount: current.provider.account(),
+        ...probed,
+      },
+      origin,
+      holder: current.repository,
+    }
+    return lookup
+  }
+  const state: OpenChangeRequestState = {
+    ...NO_OPEN_CHANGE_REQUEST,
+    changeRequestAttention: attention,
+    ...probed,
+  }
+  /*
+   * A fix the user must make, "no request", and a request outside the approved repository are
+   * answers. An unexplained failure, or "no request" from a remote whose fork parent could not be
+   * asked, failed in passing.
+   */
+  const code = current.result.code
+  if (attention === null && code === 'unknown') {
+    const lookup: ChangeRequestLookup = { kind: 'failed', state, probed, origin }
+    return lookup
+  }
+  if (attention === null && code === 'no-change-request' && current.forkLookupFailed) {
+    const lookup: ChangeRequestLookup = { kind: 'fork-failed', state, probed, origin }
+    return lookup
+  }
+  const lookup: ChangeRequestLookup = { kind: 'answered', state }
+  return lookup
 }

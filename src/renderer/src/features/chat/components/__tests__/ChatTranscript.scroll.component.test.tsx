@@ -267,8 +267,8 @@ describe('ChatTranscript pinned-turn scroll behavior', () => {
     expect(scroller?.className).toContain('[overflow-anchor:none]')
   })
 
-  it('follows growth its content ResizeObserver reports between commits', async () => {
-    // A token re-renders only its bubble (B2); the content column's observer must see it grow.
+  it('follows growth its rows ResizeObserver reports between commits', async () => {
+    // A token re-renders only its bubble (B2); the observer on the rows must see them grow.
     class RecordingResizeObserver {
       readonly targets: Element[] = []
       readonly callback: ResizeObserverCallback
@@ -297,20 +297,20 @@ describe('ChatTranscript pinned-turn scroll behavior', () => {
       />,
     )
     const scroller = container.querySelector('[role="log"]')
-    const content = container.querySelector('[data-chat-transcript-container]')
-    if (!(scroller instanceof HTMLElement) || !(content instanceof HTMLElement)) {
+    const rows = container.querySelector('[data-chat-transcript-container]')?.firstElementChild
+    if (!(scroller instanceof HTMLElement) || !(rows instanceof HTMLElement)) {
       throw new Error('Chat scroller not found')
     }
-    expect(content.className.split(' ')).toContain('shrink-0')
+    expect(rows.parentElement?.className.split(' ')).toContain('shrink-0')
     const layout = configureScrollableElement(scroller)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(REQUEST_ANIMATION_FRAME_DELAY_MS)
     })
 
     layout.setNaturalScrollHeight(1200)
-    const contentObserver = observers.find((observer) => observer.targets.includes(content))
-    if (contentObserver === undefined) throw new Error('Content observer not found')
-    act(() => contentObserver.callback([], contentObserver))
+    const rowsObserver = observers.find((observer) => observer.targets.includes(rows))
+    if (rowsObserver === undefined) throw new Error('Rows observer not found')
+    act(() => rowsObserver.callback([], rowsObserver))
 
     expect(layout.getScrollTop()).toBe(700)
   })

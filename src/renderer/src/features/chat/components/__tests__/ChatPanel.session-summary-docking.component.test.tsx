@@ -90,6 +90,33 @@ describe('ChatPanel Session Summary docking', () => {
     expect(chatPanel.style.getPropertyValue('--session-summary-reserve')).toBe('332px')
   })
 
+  it('needs room for the Summary at the interface scale in use, 125%', async () => {
+    const chatPanel = await renderSentSession()
+    act(() => {
+      document.documentElement.style.fontSize = '125%'
+    })
+    try {
+      // A 752px Session pop-out: room for the Summary at 100%, not at 125%.
+      resizeChatPanel(chatPanel, 752)
+      expect(chatPanel).toHaveAttribute('data-session-summary-space', 'constrained')
+      expect(summary()).toBeNull()
+
+      resizeChatPanel(chatPanel, 1_200)
+      expect(chatPanel).toHaveAttribute('data-session-summary-space', 'available')
+      // The 100% layout's reserve at 960px (1,200 / 1.25) is the whole 332px footprint: 415px.
+      expect(chatPanel.style.getPropertyValue('--session-summary-reserve')).toBe('415px')
+
+      // Back at 100%, 752px fits it again.
+      act(() => {
+        document.documentElement.style.fontSize = ''
+      })
+      resizeChatPanel(chatPanel, 752)
+      expect(chatPanel).toHaveAttribute('data-session-summary-space', 'available')
+    } finally {
+      document.documentElement.style.fontSize = ''
+    }
+  })
+
   it('docks the Summary again after a narrow resize, and hides it on request', async () => {
     const chatPanel = await renderSentSession()
     resizeChatPanel(chatPanel, DEFAULT_WINDOW_CHAT_WIDTH_PX)

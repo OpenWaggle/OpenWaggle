@@ -77,7 +77,7 @@ export function executeSessionDelegationMutation(input: {
     if (workerSessionId && !response.replayed) {
       yield* delivery
         .deliverPendingSpecificationsToActiveRun({ workerSessionId })
-        .pipe(Effect.catchAll(() => Effect.succeed(false)))
+        .pipe(Effect.catch(() => Effect.succeed(false)))
     }
     // A reopen or revision request sends a cleanup-archived Worker back to work: show it again.
     yield* restoreHiveWorkerAfterDelegationReview({

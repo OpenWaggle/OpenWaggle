@@ -30,21 +30,21 @@ describe('adding a migrated sign-in to the merged sign-in states', () => {
     ).toBeUndefined()
   })
 
-  it('fails, so it is tried again, when the sign-in could only be kept in memory', () => {
+  it('fails, so it is tried again, when the sign-in could only be kept in memory', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'ow-mcp-migrated-oauth-'))
     const storePath = path.join(root, 'oauth-states.json')
     const backend = createMcpOAuthStateBackend({
       piAuthPath: path.join(root, 'mcp-auth.json'),
       storePath,
       encryption: {
-        isEncryptionAvailable: () => false,
-        encryptString: (value) => Buffer.from(value),
-        decryptString: (value) => value.toString(),
+        isAsyncEncryptionAvailable: async () => false,
+        encryptStringAsync: async (value) => Buffer.from(value),
+        decryptStringAsync: async (value) => ({ result: value.toString() }),
       },
     })
 
     try {
-      expect(() => writeMigratedOAuthState(backend, KEY, { tokens: {} })).toThrow(
+      await expect(writeMigratedOAuthState(backend, KEY, { tokens: {} })).rejects.toThrow(
         'encryption is unavailable',
       )
       expect(existsSync(storePath)).toBe(false)

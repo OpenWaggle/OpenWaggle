@@ -1,21 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getSafeChildEnv } from '../../../../env'
+import { CHILD_SCRIPT, PACKAGE_RUNNER_SCRIPT } from '../../../../test-support/script-fixtures'
 import { createExecProbe } from '../mcp-package-runner-probe'
-
-/**
- * A stand-in for `npx` that hangs: it starts a child (as npx starts `node`, or an install) that
- * outlives it unless its tree is stopped, writes that child's pid, and never answers.
- */
-const HANGING_RUNNER = `
-const { spawn } = require('node:child_process')
-const { writeFileSync } = require('node:fs')
-const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
-writeFileSync(process.argv[2], String(child.pid))
-setInterval(() => {}, 1000)
-`
 
 const PROBE_TIMEOUT_MS = 1_000
 const EXIT_POLL_MS = 50
@@ -67,15 +56,13 @@ describe('package runner probe timeout', () => {
   it('stops everything the hung probe started, not only its root process', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'ow-runner-probe-'))
     directories.push(directory)
-    const runner = path.join(directory, 'hanging-runner.js')
     const pidFile = path.join(directory, 'grandchild.pid')
-    writeFileSync(runner, HANGING_RUNNER)
 
     const probe = createExecProbe({ timeoutMs: PROBE_TIMEOUT_MS })
     await expect(
       probe({
         command: process.execPath,
-        args: [runner, pidFile],
+        args: [PACKAGE_RUNNER_SCRIPT.hanging, pidFile],
         cwd: directory,
         env: probeEnvironment(),
       }),
@@ -94,7 +81,7 @@ describe('package runner probe timeout', () => {
     await expect(
       probe({
         command: process.execPath,
-        args: ['-e', 'process.stdout.write("resolved")'],
+        args: [CHILD_SCRIPT.print, 'resolved'],
         cwd: directory,
         env: probeEnvironment(),
       }),
@@ -107,9 +94,8 @@ describe('package runner probe timeout', () => {
    * `EINVALIDTAGNAME` instead). The probe reported only "exited with code 1", so the Host log
    * showed no reason; the runner's stderr carried it.
    *
-   * The child builds the `>` with `String.fromCharCode(62)` and sets `exitCode` instead of exiting:
-   * `windowsCommandLine` escapes a literal `>` as `^>` inside the quoted argument, and a pipe on
-   * POSIX is async, so a small write just before `process.exit` could be lost.
+   * The stand-in writes the reason itself rather than taking it as an argument: `windowsCommandLine`
+   * escapes a literal `>` as `^>` inside the quoted argument.
    */
   it("names the runner's own reason when the probe exits with a failure", async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'ow-runner-probe-'))
@@ -119,10 +105,7 @@ describe('package runner probe timeout', () => {
     await expect(
       probe({
         command: process.execPath,
-        args: [
-          '-e',
-          'process.stderr.write("npm error Override without name: @scope/pkg" + String.fromCharCode(62) + "dep\\n"); process.exitCode = 1',
-        ],
+        args: [PACKAGE_RUNNER_SCRIPT.overrideWithoutName],
         cwd: directory,
         env: probeEnvironment(),
       }),

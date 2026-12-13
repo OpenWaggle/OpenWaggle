@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useComposerStore } from '@/features/composer/state'
 import { useTerminalStore } from '../../state/terminal-store'
+import { attachResult } from './terminal-attach-result'
 import {
   getTerminalPaneMocks,
   OWNER,
@@ -103,6 +104,8 @@ describe('TerminalPane lifecycle and visible actions', () => {
 
   it('renders the exit banner and restarts with the active input generation', async () => {
     useTerminalStore.setState({ exits: { [RUNTIME_KEY]: 3 } })
+    // The pane mounts on the terminal whose shell exited: the Host has no shell running for it.
+    mocks.openTerminal.mockResolvedValueOnce({ ...attachResult(), running: false, exitCode: 3 })
     renderPane()
 
     expect(await screen.findByText('Shell exited (code 3)')).toBeInTheDocument()

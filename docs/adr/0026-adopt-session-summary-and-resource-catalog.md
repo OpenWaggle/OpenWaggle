@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Amended 2026-11-10: the Summary is shown by default and a docked Summary moves the conversation aside (see the Amendment below, #439).
+Amended 2026-11-10: the Summary is shown by default and a docked Summary moves the conversation aside (see the Amendment below, #439). Amended 2026-12-02: the desktop app deletes a Queen's Workers before her (ADR 0030 Amendment of that date).
 
 OpenWaggle will add a Codex-style Session Summary backed by a durable, session-owned resource catalog. Pi remains the runtime/session authority; SQLite and managed files provide the product read model needed to render Sources, Outputs, and images after restart.
 
@@ -79,7 +79,7 @@ The app also spreads persistent session context across the composer, header, dif
 - Merge actions are provider-neutral at the renderer boundary. Main verifies the Session working path and exact repository-owned request identity, requires native confirmation, then revalidates identity, merge availability, and the expected head commit before an SHA-guarded `gh` or `glab` merge.
 - Hive shows only the opened Session's immediate parent and direct Workers, groups Workers as Active, Review, Done, and Archived, and keeps the agreed per-session expansion behavior. A submitted Worker waiting for its parent to accept or request revision is in Review, not Active.
 - The hosted-task admission path records a new child Session's origin Session and caller profile once, then advances its delegation state through working, accepted, needs-attention, or cancelled. Session-list projection derives Queen/Worker roles and direct/active counts from those rows, including archived Workers; it never infers Hive data from renderer fixtures or task JSON alone.
-- Permanent deletion preserves that lineage: a Queen with any direct Worker, including a completed or archived Worker, cannot be deleted until those Workers are deleted. Whole-project removal deletes Hive leaves before their parents.
+- Permanent deletion preserves that lineage: a Queen with any direct Worker, including a completed or archived Worker, cannot be deleted until those Workers are deleted. Whole-project removal deletes Hive leaves before their parents. (Amended 2026-12-02: the desktop app's Delete deletes the Workers under a Session first, deepest first, so deleting a Queen deletes her Hive. The Host's refusal stands.)
 
 ### Sources, Outputs, and images share navigation
 

@@ -2,6 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import { create } from 'zustand'
 import { createChatActions } from './chat-store-actions'
+import { createChatDraftActions } from './chat-store-chat-draft'
 import type { ChatState } from './chat-store-types'
 import { usePendingSendStore } from './pending-send-store'
 
@@ -16,6 +17,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   activeSession: null,
   error: null,
   ...createChatActions(set, get),
+  ...createChatDraftActions(set, get),
 }))
 
 /*

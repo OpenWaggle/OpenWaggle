@@ -10,6 +10,7 @@ import {
   createSessionCatalogState,
   type SessionCatalogState,
 } from './session-catalog-store-actions'
+import type { WorkspaceReadFailure } from './session-workspace-read-failure'
 import { createSessionWorkspaceReads } from './session-workspace-reads'
 
 function retitleSummaries(
@@ -53,9 +54,19 @@ export interface SessionState extends SessionCatalogState {
   activeWorkspace: SessionWorkspace | null
   draftBranch: DraftBranchState | null
   error: string | null
-  refreshSessionTree: (sessionId: SessionId | null) => Promise<void>
+  /**
+   * The last workspace read that failed, by Session, so a view of that Session can say so rather
+   * than wait for a workspace that is not coming. Cleared by the next read that lands.
+   */
+  workspaceReadFailure: WorkspaceReadFailure | null
+  /**
+   * Refreshes a Session's tree: the view's Session through its workspace, any other alone. It
+   * never changes which Session the view shows; only `showSessionWorkspace` does (#547).
+   */
+  refreshSessionTree: (sessionId: SessionId) => Promise<void>
+  /** Reads the view's Session's workspace again; any other Session's tree alone (#547). */
   refreshSessionWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   /**
@@ -66,6 +77,11 @@ export interface SessionState extends SessionCatalogState {
     sessionId: SessionId | null,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
+  /**
+   * Reads a Session's workspace ahead of its open, for the open's read to use. Never changes the
+   * shown workspace; skipped for the shown Session and while its read is in flight.
+   */
+  prefetchSessionWorkspace: (sessionId: SessionId) => void
   /** Reads the next older page of the shown transcript window from the Host (ADR 0036). */
   loadEarlierTranscript: (sessionId: SessionId) => Promise<void>
   /** Reads the shown transcript window back to `nodeId`, for a saved reading position. */
@@ -79,9 +95,9 @@ export interface SessionState extends SessionCatalogState {
    * `updatedAt`, so a title change never moves the Session in the sidebar.
    */
   applySessionTitle: (sessionId: SessionId, title: string) => void
-  refreshSessionsAndTree: (sessionId: SessionId | null) => Promise<void>
+  refreshSessionsAndTree: (sessionId: SessionId) => Promise<void>
   refreshSessionsAndWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   clearError: () => void
@@ -93,6 +109,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   activeWorkspace: null,
   draftBranch: null,
   error: null,
+  workspaceReadFailure: null,
 
   ...createSessionWorkspaceReads(set, get),
 

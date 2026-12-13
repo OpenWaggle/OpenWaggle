@@ -29,6 +29,13 @@ export const ATTACHMENT = {
   MAX_ARCHIVE_ENTRY_COUNT: 2_048,
   /** Max decoded image pixels accepted for OCR */
   MAX_IMAGE_PIXELS: 40_000_000,
+  /**
+   * Max pixels of a HEIC image decoded to a JPEG attachment: sharp's default `limitInputPixels`
+   * (16383 x 16383), which the JPEG encode of the decoded pixels applies anyway. The decode worker
+   * checks it from the image's dimensions, before libheif allocates 4 bytes per pixel, so only an
+   * image that could never convert is refused, and a 48 MP phone photo still converts.
+   */
+  MAX_HEIC_IMAGE_PIXELS: 268_402_689,
   /** Max pixels passed to Tesseract after safe image normalization */
   MAX_OCR_IMAGE_PIXELS: 8_000_000,
   /** Max wall-clock time, including queueing, allowed for one rich-text extraction */

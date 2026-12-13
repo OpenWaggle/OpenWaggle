@@ -1,6 +1,5 @@
 import type { SessionHostEventEnvelope } from '@shared/types/session-host-event'
 import * as Effect from 'effect/Effect'
-import * as Runtime from 'effect/Runtime'
 import { isDesktopAppConnected } from '../application/desktop-notifications/desktop-app-presence'
 import { DesktopNotificationLedger } from '../application/desktop-notifications/desktop-notification-ledger'
 import { DesktopNotificationObserver } from '../application/desktop-notifications/desktop-notification-observer'
@@ -40,8 +39,8 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
   const facts = yield* DesktopNotificationFacts
   const hostPresenter = yield* DesktopNotificationHostPresenter
   const settings = yield* SettingsService
-  const runtime = yield* Effect.runtime()
-  const runFork = Runtime.runFork(runtime)
+  const services = yield* Effect.context()
+  const runFork = Effect.runForkWith(services)
   const ledger = new DesktopNotificationLedger({
     facts,
     readSettings: () => settings.get(),
@@ -89,7 +88,7 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
           const { sessionHostRunCeiling } = yield* settings.get()
           yield* observer.settleHeldReadyToRead(Date.now(), active >= sessionHostRunCeiling)
         }).pipe(
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.logWarning('Held Ready to read could not be re-checked', cause),
           ),
         )
@@ -99,7 +98,7 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
   )
   yield* Effect.forkScoped(
     Effect.sleep(HOST_LOSS_ANNOUNCE_DELAY_MS).pipe(
-      Effect.zipRight(hostState.notifyRunsInterruptedByHostLoss(hostStartedAt)),
+      Effect.andThen(hostState.notifyRunsInterruptedByHostLoss(hostStartedAt)),
     ),
   )
 

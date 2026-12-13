@@ -1,6 +1,6 @@
 import { assertMatching, P } from '@diegogbrisa/ts-match'
-import type * as SqlClient from '@effect/sql/SqlClient'
-import * as Statement from '@effect/sql/Statement'
+import type * as SqlClient from 'effect/sql/SqlClient'
+import * as Statement from 'effect/sql/Statement'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import Database from 'better-sqlite3'
 import * as Effect from 'effect/Effect'
@@ -15,8 +15,9 @@ export function captureNativeRanking(
 ) {
   return Effect.gen(function* () {
     let captured: Statement.Statement<unknown> | undefined
-    const rows = yield* Statement.withTransformer(
+    const rows = yield* Effect.provideService(
       loadLexicalDiscoveryRows(sql, authority, request),
+      Statement.CurrentTransformer,
       (statement) => {
         captured = statement
         return Effect.succeed(statement)
@@ -81,8 +82,9 @@ export function legacyDiscoveryRanking(sql: SqlClient.SqlClient, request: Discov
       ORDER BY score, metadata.c0 LIMIT 501
     ),
   `.compile()
-  return Statement.withTransformer(
+  return Effect.provideService(
     loadLexicalDiscoveryRows(sql, undefined, request),
+    Statement.CurrentTransformer,
     (statement) => {
       const [query, parameters] = statement.compile()
       const start = query.indexOf('discovery_ranked_sessions AS MATERIALIZED')

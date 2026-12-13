@@ -43,7 +43,7 @@ vi.mock('../../../mcp/config/mcp-runtime-config', () => ({
 vi.mock('../openwaggle-mcp-credentials', () => ({
   getOpenWaggleMcpCredentials: () => ({
     forServer: () => ({ load: () => undefined, save: () => undefined }),
-    tokens: () => undefined,
+    readTokens: async () => undefined,
   }),
 }))
 

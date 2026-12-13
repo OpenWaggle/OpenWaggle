@@ -1,7 +1,9 @@
 import { lookup } from 'node:dns/promises'
 import { BlockList, isIP, type LookupFunction } from 'node:net'
 import type { FetchLike } from '@modelcontextprotocol/client'
-import { Agent, Dispatcher1Wrapper } from 'undici'
+import type { Dispatcher1Wrapper } from 'undici'
+import { loadUndici } from '../../undici/undici'
+import type { UndiciModule } from '../../undici/undici-module'
 import {
   assertSecureMcpProtocol,
   isAllowedMcpHostname,
@@ -179,14 +181,15 @@ export function createPinnedMcpLookup(target: ValidatedMcpNetworkTarget) {
 }
 
 function dispatcherFor(
+  undici: UndiciModule,
   target: ValidatedMcpNetworkTarget,
   dispatchers: Map<string, Dispatcher1Wrapper>,
 ) {
   const key = `${target.hostname.toLowerCase()}\0${target.address}\0${String(target.family)}`
   const existing = dispatchers.get(key)
   if (existing) return existing
-  const dispatcher = new Dispatcher1Wrapper(
-    new Agent({
+  const dispatcher = new undici.Dispatcher1Wrapper(
+    new undici.Agent({
       allowH2: false,
       connect: {
         lookup: createPinnedMcpLookup(target),
@@ -243,15 +246,19 @@ export function createSecureMcpFetch(input: {
   const dispatchers = new Map<string, Dispatcher1Wrapper>()
   const requests = new McpFetchRequests()
   // Closing can end a request, or a body still streaming, that would otherwise wait out a host.
-  const pinnedFetch: PinnedFetch = (url, init, target) =>
-    requests.send(init, (signal) => {
+  // undici loads before the request is sent, so a close meanwhile still refuses it, and the
+  // request's dispatcher exists by the time a close looks for the ones to end.
+  const pinnedFetch: PinnedFetch = async (url, init, target) => {
+    const undici = await loadUndici()
+    return requests.send(init, (signal) => {
       const requestInit: DispatcherRequestInit = {
         ...init,
         signal,
-        dispatcher: dispatcherFor(target, dispatchers),
+        dispatcher: dispatcherFor(undici, target, dispatchers),
       }
       return fetch(url, requestInit)
     })
+  }
 
   return Object.assign(
     async (urlInput: Parameters<FetchLike>[0], requestInit: RequestInit = {}) => {

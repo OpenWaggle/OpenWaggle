@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { SessionId, SessionNodeId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
-import * as Either from 'effect/Either'
+import * as Result from 'effect/Result'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSession, sendMessage } from './pi-session-created.test-support'
 import {
@@ -62,9 +62,9 @@ async function renameFolderAway(file: string) {
   return folder
 }
 
-function errorMessageOf(result: Either.Either<unknown, unknown>) {
-  if (Either.isRight(result)) return undefined
-  return result.left instanceof Error ? result.left.message : String(result.left)
+function errorMessageOf(result: Result.Result<unknown, unknown>) {
+  if (Result.isSuccess(result)) return undefined
+  return result.failure instanceof Error ? result.failure.message : String(result.failure)
 }
 
 async function refusedOperations(sessionId: SessionId) {
@@ -76,11 +76,11 @@ async function refusedOperations(sessionId: SessionId) {
   return {
     sent,
     compacted: errorMessageOf(
-      await run(Effect.either(compactAgentSession({ sessionId, model: FAKE_PROVIDER_MODEL }))),
+      await run(Effect.result(compactAgentSession({ sessionId, model: FAKE_PROVIDER_MODEL }))),
     ),
     navigated: errorMessageOf(
       await run(
-        Effect.either(
+        Effect.result(
           navigateAgentSessionTree({
             sessionId,
             model: FAKE_PROVIDER_MODEL,

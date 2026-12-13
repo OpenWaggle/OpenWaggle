@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import * as Semaphore from 'effect/Semaphore'
 import { describe, expect, it } from 'vitest'
 import { ActionRunService } from '../../ports/action-run-service'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
@@ -72,7 +73,7 @@ describe('action lifetime follows active Workspace bindings', () => {
         SessionId('session'),
         Effect.sync(() => {
           events.push('commit')
-        }).pipe(Effect.zipRight(Effect.fail(new Error('Pi cleanup failed')))),
+        }).pipe(Effect.andThen(Effect.fail(new Error('Pi cleanup failed')))),
         'before',
         'delete',
       ).pipe(
@@ -140,7 +141,7 @@ describe('action lifetime follows active Workspace bindings', () => {
   })
 
   it('reacquires the current workspace fence when a preceding handoff changes the binding', async () => {
-    const oldFence = Effect.unsafeMakeSemaphore(1)
+    const oldFence = Semaphore.makeUnsafe(1)
     const handoffStarted = Promise.withResolvers<void>()
     const completeHandoff = Promise.withResolvers<void>()
     const bindingRead = Promise.withResolvers<void>()
@@ -182,7 +183,7 @@ describe('action lifetime follows active Workspace bindings', () => {
             withWorkspaceMutation: <A, E, R>(id: string, effect: Effect.Effect<A, E, R>) => {
               const admitted = Effect.sync(() => {
                 events.push(`fence:${id}`)
-              }).pipe(Effect.zipRight(effect))
+              }).pipe(Effect.andThen(effect))
               return id === 'old' ? oldFence.withPermits(1)(admitted) : admitted
             },
             stopWorkspaceRuns: (id: string) =>
@@ -232,7 +233,7 @@ describe('action lifetime follows active Workspace bindings', () => {
               withWorkspaceMutation: <A, E, R>(_id: string, effect: Effect.Effect<A, E, R>) =>
                 Effect.sync(() => {
                   events.push('lock')
-                }).pipe(Effect.zipRight(effect)),
+                }).pipe(Effect.andThen(effect)),
               stopWorkspaceServices: () =>
                 Effect.sync(() => {
                   events.push('stop')

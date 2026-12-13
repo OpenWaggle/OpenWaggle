@@ -5,6 +5,10 @@ thinking levels, expired provider credentials (AWS SSO and shared AWS files), an
 installation identifiers.
 Load when touching provider auth, `features/providers`, model or thinking-level selection.
 
+## Damaged TLS records from the provider (#442, #504, November 2026)
+
+- A run that ends with raw `<digits>:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/.../e_aes.cc.inc:86x:` (#442, #504, Bedrock after the Mac slept) is a TLS record from the provider that failed its AEAD check: Node's TLS wrap prints the BoringSSL error queue with a thread-id prefix (`code: ERR_SSL_BAD_DECRYPT`). Reproduce it on Electron's BoringSSL with `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron` running an https client behind a TCP proxy that flips one byte of a server record after the handshake; Node's OpenSSL 3 says `decryption failed or bad record mac`. A local `node:crypto` wrong-key decrypt reads `error:1e000065:...` without the prefix. It is classified `connection-corrupted` (retryable) and the pi-ai patch makes Pi retry it. Sentry reports from that machine were renderer unhandled rejections scrubbed to `Error: unknown` with no stack, so the GitHub report's logs were the only evidence.
+
 ## Expired provider credentials, refused Title models, empty legacy files (#357, October 2026)
 
 - AWS SSO expiry ("Token is expired. To refresh this SSO session run 'aws sso login'...") ended Runs
@@ -28,8 +32,9 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   next request uses the new key. The pi-ai patch gives each new client `credentialDefaultProvider:
   defaultProvider({ ...init, ignoreCache: true })`: the files are read again whenever a client
   resolves credentials, so once per client for static keys and on each refresh (about hourly) for
-  SSO or assume-role, never per request; `packageExtensions` in package.json adds
-  `@aws-sdk/credential-provider-node` to pi-ai with the Bedrock client's range, and
+  SSO or assume-role, never per request; pi-ai 1.7.0 pins `@aws-sdk/credential-provider-node`
+  below the version its Bedrock client resolves, so the root `overrides` pin it to the client's version under
+  `@earendil-works/pi-ai` (until 1.6.0 a `packageExtensions` entry added it), and
   `pi-bedrock-rotated-credentials.unit.test.ts` checks both resolve to one copy. A retry that also
   fails on its credentials (expired or refused) drops the clients again, before the Run sees the
   failure; that saves the next request a failed attempt and the 2 s retry. Dropping is Host-wide
@@ -44,23 +49,118 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 
 - Provider auth UI is method-based. Keep provider-level availability separate from API-key configured state and OAuth connected state.
 
+## Provider sign-in runs in the Session Host (revision 35, ADR 0079)
+
+- `auth:*` are Host UI channels (`host-ui-machine-channels/provider-sign-in.ts`); the window relays them with `hostHandle`. The flows are `src/main/auth/provider-sign-in-flows.ts`, the Host operations `provider-sign-in-operations.ts`. A status goes out as the sessionless `provider-sign-in-status` event, which GUI main relays on `auth:oauth-status`. The sign-in page and a device code's page are a `client-request` (`requestClientAction`, purpose `provider-sign-in`); with no desktop app connected nothing opens, and the status still carries the link. `provider-connected` is recorded by the Host's recorder.
+- `auth:start-oauth` stays open for the whole sign-in over its per-call Host UI connection (host-ui-v1 has no response timeout). When that connection closes (the app quit), the Host interrupts the call and the flow stops, as it did when the app's process ended; without that a reopened app found "A sign-in attempt is already in progress" until Pi's callback wait ran out.
+- No channel reads the current status, so `auth:get-account-infos`, which every window calls when it loads, publishes the last status of each sign-in still in progress. A window opened during a sign-in then shows its prompt and **Copy sign-in link**.
+- The expiry checks (`startAuthLifecycle`) run in the Host while a desktop app holds the unscoped subscription (`isDesktopAppConnected`, polled each second): the first check 15 s after one connects, stopped 2 s after the last leaves, so a Host started by a Scheduled task never builds a Pi model runtime for them. `auth:get-account-info(s)` are read-only channels although Pi's `getAuth` may refresh an expired token: a repeat is harmless.
+- While the Host drains for an update or `host stop --wait`, its settling channels (`HOST_UI_REVISION_35_PROVIDER_SIGN_IN_SETTLING_CHANNELS`) still run: `auth:submit-code` and `auth:cancel-oauth` end a sign-in that holds the drain open, and `auth:set-api-key`, `auth:disconnect`, `web-search:save-key` and `web-search:remove-key` are one short write. A new `auth:start-oauth` is refused with `host_draining`, since it would hold the drain open; this is the one change from when sign-in ran in the window. Settings shows the Host's reason without Electron's IPC prefix ("The Session Host is stopping … try again once it has stopped.").
+- A draining Host still refuses `providers:get-models` (it loads Pi resources), so the catalog read that follows a key write fails then. `auth:set-api-key` answers the provider's `ProviderCredentialState`, read from the model runtime that wrote `auth.json` (no extension loaded: an extension provider's environment key is missed until the catalog reloads), and `updateApiKey` puts it in the row before reloading. A catalog load that fails in a way waiting heals (`sessionHostFailureHealsByWaiting`) keeps a list the store already holds without setting `loadError`, so Connections does not show "Failed to load providers" over a working list. Only when the held list is the one the load asked for (`loadedCatalog`: scope and project of the last successful load): the startup `available` list held when Settings first asks for `all`, or another project's list, still sets `loadError`, and `ensureFullProviderCatalog` asks again until an `all` list has loaded. Without that, Connections opened first during a drain showed only the runnable providers, with no error and no Retry.
+- Cancel and a closed caller differ: cancel logs the provider out, even when Pi saved a credential after it; a caller that went away (the app quit) only stops waiting, so a credential Pi still saved stays. A submitted answer sets the sign-in's latest status back to in-progress, so a window opened after it does not ask again.
+
+## Pi services are read once provider availability settles (Pi 1.7.0, #603)
+
+- `createAgentSessionServices` awaits `modelRuntime.refresh()`, but the fire-and-forget refresh that `registerProvider` and `registerNativeProvider` start can claim a later availability sequence (each refresh awaits a `models.json` read first). The awaited pass then applies nothing, and the snapshot still lacks a provider that Pi did not mark configured early: a native extension provider whose key comes from `auth.apiKey.resolve`, with no stored credential. Read at once, the catalog listed the provider as signed out without its models, and the composer refused the send with "<Model> needs a sign-in to <provider>". Built-in providers are not affected; the QA faux provider (`OPENWAGGLE_AUTOMATION_PI_EXTENSIONS`) was, about 1 launch in 10 to 40.
+- Every OpenWaggle services build goes through `createSettledAgentSessionServices` (`pi-settled-session-services.ts`): it wraps `modelRuntime.refresh` before Pi sees the runtime, and after `createAgentSessionServices` returns it waits for every refresh still running, and for those they start, up to `PI_PROVIDER_AVAILABILITY_SETTLE_TIMEOUT_MS` (3 s). The wait is usually 0 ms (p95 0.14 ms, max 0.75 ms over 100 builds). A build that ran out of time logs a warning and reports `availabilitySettled: false`: the catalog then shows the slow provider signed out, and `ProviderServiceLive`'s cache does not keep it, so the next read builds again.
+- The window's catalog is reloaded only when a setting, sign-in or extension changes, so a send (`sessionModelSendError`) reads the catalog again before refusing a model, and so do compacting, a branch switch from the sidebar or the tree, and a branch summary (`sessionModelActionableAfterReload`). A tree selection made while that read runs drops the earlier one. That read waits for the newest catalog load to settle (`newestCatalogLoadSettled`, `provider-catalog-loads.ts`), not only its own: a load returns early once a newer one (a recovery or resync reload) replaces it, and the check then read the catalog it was meant to replace and refused a model once.
+- A window also reads its catalog again on focus while it needs to (`useCatalogRereadOnFocus` in
+  `ComposerModelPicker`, `rereadProviderCatalog`): its last load failed, or the composer's model is
+  missing from its catalog or unavailable, as after a sign-in in the other window or the `pi` CLI.
+  A window whose catalog runs its model never reads (a read that misses the Host's 10 s cache builds
+  a Pi runtime; read on every focus, a Run streaming in the other window showed gaps over 200 ms
+  (up to 540 ms) in 3 of 10 one-minute runs, none in 10 without). The re-read shares one read in flight, skips before the
+  first load settles and while a load runs, gives way to a load started meanwhile
+  (`catalogLoadsStartedCount`), and writes the store only when the read differs from the held list
+  (JSON compare, 0.1 ms on 555 models) or replaces a failed load; a failed re-read keeps the list.
+  `pi-provider-catalog-availability.unit.test.ts` checks the catalog of a keyless provider an
+  extension registers, end to end; it does not catch removing the wait (0 of 15 runs), the gated
+  test does.
+- `pi-settled-session-services.unit.test.ts` holds the race in order with gates (the extension's provider refresh held, then the awaited pass's key lookup held until the newer pass has started); removing the wait fails it every time. To count the race without the gates, build the catalog 40 times in 6 parallel processes with an inline extension that registers such a provider and read `getProviderAuthStatus` right after each build.
+
 ## Filed under "Access Modes And Authorization Memory"
 
-- The selected model is app-DB state, never repo state. `.openwaggle/settings.json` lives inside the
-  user's repository, so a personal model pick committed there leaks machine-specific provider config;
-  it is stored as `selectedModelsByProject` in the SQLite `settings_store` instead, and the project
-  file writer strips any legacy `preferences.model` on write. `authorizationMode` stays repo-local by
-  design; `thinkingLevel` is never a project preference (it is Session state, see below).
+- Default models are deliberate (ADR 0074). `Settings.selectedModel` is the app-wide **Default
+  model**; `selectedModelsByProject` (SQLite `settings_store`, keyed by `canonicalProjectPath`)
+  holds only personal **Project default models**, set in Settings > Connections > Default model;
+  the shared one is the top-level `defaultModel` in `.openwaggle/settings.json`, parsed leniently
+  (`parseProjectDefaultModel`: an invalid value is logged and dropped, the file still loads;
+  `getProjectPreferences` flags it `sharedDefaultModelInvalid` so Settings shows it to clear, and
+  Session start never applies it), in the project folder's own file, like `providers` (not
+  `projectSettingsKey`, which sends a monorepo package to the repository root, nor
+  `resolveOwningProjectPath`, which would split it from the `providers` it is checked against).
+  The write (`setProjectDefaultModel` through `project-config:set-preferences`
+  `sharedDefaultModel`) and the Settings read use the validated real path; Session start reads the
+  lifecycle project path; both name the same file. Clearing it when absent writes nothing. A write
+  touching both stores writes the file first, so a malformed file fails before the personal
+  change; a personal-only clear skips the folder check, so a deleted folder's row can be cleared.
+  The renderer resolves `projectPathAliases` before reading `selectedModelsByProject`. Never nest
+  it in `providers` or reuse `preferences.model`: older builds reject the former and
+  migrate-then-strip the latter. Composer picks never write a default (no
+  Session open: `setDraftSelectedModel(model, projectPath)` starts the draft); the provider-store
+  catalog load and `loadProjectPreferences` never persist a model. One resolver,
+  `resolveDefaultModel` (`@shared/utils/default-model-resolution`): personal, shared, app-wide,
+  built-in, skipping a model whose provider the restriction refuses or that Pi does not report
+  available (`projectModelAvailability`, a ProviderService `getAll(projectPath)` read; a failed
+  or empty read treats all as available, like the renderer's `catalogAvailability`); Enabled
+  models never disqualify a default. `ProviderServiceLive` keeps each catalog 10 s
+  (`createProviderCatalogCache` in `pi-provider-service.ts`, not its own module, which put
+  `main.startup.modules` over its budget; building a catalog builds a Pi runtime, 35-120 ms),
+  keyed by project path, the OpenWaggle extension selection, and the mtime and size of Pi's `auth.json`,
+  `models.json` and `settings.json` plus the project's `.pi/` and `.openwaggle/settings.json`: a
+  sign-in happens in the Host (Settings, from revision 35) or the `pi` CLI, and the file stamp, not
+  an event, is what lets a cached catalog see it at once. A catalog built before Pi's provider
+  availability settled is not kept (#603). Used only when no specialization, Agent definition or parent
+  model exists, in `resolveSessionModels`, and by the
+  renderer (`projectDefaultModel`) for the composer and the Settings **In use** column. Each In use
+  row resolves with its own project's catalog (`projectProviderModelsQueryOptions`,
+  `providers:get-models` with the `available` scope, keyed by the signed-in providers so a sign-in
+  reads them again), since project extensions can add providers; the open project's row reuses the
+  provider store's catalog. Not a Host-resolved field on `project-config:get-preferences`: the
+  window awaits that read at startup (`loadSettings`) and would then wait for a Pi catalog, and a
+  second argument would need a Host UI revision. The composer's `projectSharedDefaultModel` is
+  read again whenever a draft is shown and on window focus while one is
+  (`useSharedDefaultModelRefresh`), so a `git pull` that changes `defaultModel` reaches the label
+  the Host applies; `loadProjectPreferences` drops a read overtaken by a newer read (a project
+  switch reads again, so a late read of the previous project never lands). A shared write bumps
+  its own counter, so a read it overtook keeps the write's shared default but still applies its
+  `providers`. A read that throws (an unreadable file) leaves the provider store as it was for the
+  same project, and clears it for a different one (never another project's values); a missing
+  file (`null`) clears it. **Remove** asks in the row before it clears a shared value, as an alert
+  with focus on the confirm button, back on Remove after Cancel, and on the section heading once
+  the row is gone; a failed removal leaves focus where it was. MCP's server Remove does the same,
+  landing on the Servers heading. **None** in the Shared column and a personal-only Remove do not
+  ask. Closing the project clears its file-side settings from the provider store. When no
+  default resolves, `projectDefaultModel` reports `derived`: `enabled-model`, `app-wide` (no
+  allowed enabled model, so the Host keeps the app-wide one), or `none` (empty, or refused by the
+  restriction: the Host fails the launch). In use reads "No model available · No enabled model
+  from an allowed provider" for `none`; the composer reads "Select model"; an empty All projects
+  select shows a disabled "No default set" option (the built-in `DEFAULT_MODEL_REF` is `''`). The
+  upgrade clears `selectedModelsByProject` once (`clearImplicitProjectDefaultModels`, marker
+  `projectDefaultModelsCleared`, not a ledger migration); `preferences.model` is no longer read and
+  the file writer still strips it. `authorizationMode` stays repo-local; `thinkingLevel` is never
+  a project preference (it is Session state, see below).
 - A Session's model lives in its execution profile (`session_execution_profiles.profile_json` `$.modelId`)
-  and changes only through the Host-owned `sessions:set-model` channel, which refuses
-  (`session_run_active`) while a Run is starting, active, or stopping. Classic and Waggle Runs read it
+  and changes through the Host-owned `sessions:set-model` channel, which refuses
+  (`session_run_active`) while a Run is starting, active, or stopping, or through a `message` or
+  `start` that starts a Run on an idle Session with `input.modelId` (Local Session revision 34; the
+  Hive tool's and MCP's `model`, the CLI's `--model`), written by `persistRunStartSettings` in the
+  transaction that admits the Run, exactly like a `thinkingLevel`. Before this only the
+  thinking level could be set that way: the Hive tool accepted a `model` on `start`/`message` but
+  dropped it silently, so a parent could not move a Worker off a provider that failed its Run
+  (OpenRouter 402) without cancelling it and spawning a new one. A queued `message`, `follow_up`,
+  `steer` and `replace` refuse a model (`model_requires_idle_session`).
+  The first Run in a discovered Pi Session nobody opened projects it and continues with the Pi
+  file's model (ADR 0051), which would overwrite the model the message set: the executor passes
+  `intent.modelId` as `RunStartChoice.modelId`, so `continueWithPiSessionSettings` keeps it and
+  only clamps the file's thinking level to it (`pi-session-discovered-run-settings.integration`). Classic and Waggle Runs read it
   once at Run start, so a switch reaches only the next Run, including queued follow-ups. The
   renderer records each Run's model from `agent_start.model` (`runModelBySessionId`) to explain the pending
   pick above the composer and keep the context meter on the running model. That map survives an
   `agent_end` with `willRetry` (the Run continues on the same model through the auto-retry wait) and is
   cleared on a terminal `agent_end`, a failed or cancelled `auto_retry_end`, or run completion. Sends and enqueues await
   `settledSessionModelWrites` first, because the Host, not the send payload, picks the model. A Session
-  pick never rewrites the project's preferred model for new Sessions.
+  pick never rewrites a default model.
 - The Session thinking level follows the model (ADR 0044 notes): `$.thinkingLevel` in the execution
   profile, set through `sessions:set-thinking-level`, read and clamped at Run start, and recorded by Pi
   as `thinking_level_change`. Messages, queued Follow-ups, and `AgentSendPayload` carry no thinking
@@ -68,7 +168,7 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   checks the active Run in the same transaction as the write, so a model or thinking change is
   refused (`session_run_active`) while a Run is starting, active, or stopping, but allowed while
   the queue waits. A `message`/`start` level is written with the Run's admission
-  (`persistRunStartThinkingLevel`, same transaction as the starting Run). A desktop pick also
+  (`persistRunStartSettings`, same transaction as the starting Run). A desktop pick also
   persists Pi's global default and publishes the sessionless `default-thinking-level-changed` Host
   event; a caller's `thinking` on create/launch/spawn or an idle-start `message`/`start` never does,
   and extensions cannot set it (the broker refuses `thinkingLevel` in settings patches). A new
@@ -114,3 +214,42 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 - `sessions:set-thinking-level` publishes `session-list-changed` as soon as the Session write
   commits, then writes Pi's default; a failed default write is logged and never reported as a failed
   Session change (`default-thinking-level-changed` is published only on success).
+
+## Provider restrictions bind every surface that resolves a model (November 2026, ADR 0071)
+
+`resolveProviderRestriction` (`@shared/utils/provider-restriction`) is the one resolver, used by
+the main process, the renderer and the Settings form. Scope values are
+`Record<providerId, boolean>` with the reserved `only` key carrying a non-empty id list that
+closes the scope to exactly those providers; nearest containing path scope wins per provider, the
+project file's `providers` key outranks all app scopes, and `projectPathAliases` keep a moved scope
+matching. A model the caller named (GUI `specialization.modelId` — the desktop app passes its
+pick explicitly at create — an Agent definition's `model`, CLI/MCP `--model`) is refused at the
+lifecycle choke point (`session-lifecycle-model-enforcement.ts`, operation
+`enforce-provider-restriction`); a derived one (global/project default, spawn inheritance, fork's
+source model) re-derives to the first enabled model of an allowed provider, so cross-scope spawns
+keep working. The Title model falls back to Automatic. The renderer resolves the composer's model for a new Session with the same default resolver and
+restriction (`project-model-selection.ts` `projectDefaultModel`), because the GUI's pick is named
+and would otherwise be refused; it never persists that result.
+Never write a restriction into `enabledModels`: the picker is the intersection only.
+
+Existing Sessions are held to the restriction too (ADR 0071, amended November 2026): a Session's
+stored model counts as named. `sessionModelProviderRefusal` (`project-provider-restriction.ts`)
+checks it, and the last-answering-model fallback a gone model would continue on, in the classic
+Run preflight (`agent-run/preflight.ts`, outcome `invalid-model`, code `provider-restricted`),
+in `compactAgentSession` and a summarizing `navigateAgentSessionTree` (never fork, clone or a
+plain navigation: no model call, and a fork's model is derived) and, for agents inheriting the
+Session model, in `resolveWaggleRunModels`. `sessions:set-model` refuses through
+`sessionModelSwitchRefusal`, and so does a `message` or `start` naming a model
+(`refuseUnusableRunStartModel` in `dispatchAdmittedSessionControlCommand`, before attachments
+bind and before admission, failing with `SessionModelChangeRefusedError` code
+`model_provider_restricted` and the sentence naming the provider), then refuses a model the project's catalog does not list (`ProviderService.isKnownModel`, `model_not_found`): `isSessionModelRunnable` would let that Run fall back to the model that answered last, the one the caller wanted to leave. The schema also requires a canonical `provider/model` ref, as `sessionModelArgumentSchema` does for the picker. The check is outside the
+admission transaction; the Run preflight checks the stored model again at Run start. Titles go through `titleRequestWithinProviderRestrictions`: Automatic
+follows the Session model, so a refused Session model gets an allowed explicit Title model standing
+in for it, or no title. The lifecycle choke point alone missed every existing Session, so an
+unarchived or long-lived Session kept billing a provider its project had since refused. A folder
+`only` list closes that folder alone: keeping providers to one folder needs an app-wide block too
+(the diagnosis found a user with only the folder scope). In Settings, turning `only` on seeds the
+list from `effect.restriction` (what the scope resolves to now); seeding from explicit `true`
+entries alone closed an untouched scope to `only: []`, refusing every provider.
+- Settings > Connections never drops a refused provider action (QA round 2 of #599). A failed API key save or clear keeps the editor open with the key in the field and an alert under it (`KeyEditor`); a refused sign-in code, cancel or disconnect shows an alert in the provider's row (`OAuthProviderRow.attempt`), and a refused code stays in its field. The row alert lasts only while the sign-in state and connection it was refused in last, and a new sign-in clears it, so a refused cancel does not sit next to "Connected" once that sign-in finishes. All read the Host's sentence through `ipcFailureMessage`. Before, each was a `void` promise with no catch. `ConnectionsSection.host-refusal.component.test.tsx` covers them with the real Electron error text.
+- A response's `metadata.selectedModel` is the nearest `model_change` on its branch (`createEntryModelSelection`). Pi appends `model_change` for a new file and, at a prompt, only when the selection or the recorded model is virtual (`_recordModelSelection`; `getBranchSelection` takes a physical response as its own selection). So after a switch between two physical models (`message`/`start --model`, or the desktop picker) the field keeps naming the old model while `message.model` names the new one. Its only reader, the composer's routed-model label, ignores physical selections. Matching Pi needs the catalog in the projection to tell a virtual `model_change`.

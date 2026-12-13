@@ -13,7 +13,7 @@ import {
   parseExtensionSlashCommand,
   parseSessionCopyCommand,
 } from '@/features/composer/commands'
-import { discardSessionResourceAttachments } from '@/features/composer/state'
+import { discardPreparedAttachments } from '@/features/composer/state'
 import { invokeBoundExtension } from '@/features/extensions'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
@@ -106,7 +106,12 @@ async function invokeExtensionSlashCommand(
 
   const scope = extensionSlashCommandScope(params)
   if (!scope) {
-    params.showToast('Select a project before running extension slash commands.')
+    // A Session with no project is a Chat (ADR 0076), which no project can be chosen for.
+    params.showToast(
+      params.activeSessionId
+        ? 'Extension slash commands run only in a project.'
+        : 'Select a project before running extension slash commands.',
+    )
     return
   }
 
@@ -189,7 +194,7 @@ export function useChatSendWorkflow(params: ChatSendWorkflowParams) {
     sendWithWaggle: async (payload: AgentSendPayload) => {
       const composerRetainsDraft = useBranchSummaryStore.getState().prompt?.mode === 'custom'
       if (await handleSendCommand(params, payload.text)) {
-        if (!composerRetainsDraft) discardSessionResourceAttachments(payload.attachments)
+        if (!composerRetainsDraft) discardPreparedAttachments(payload.attachments)
         return
       }
       const followBranchHead = params.activeSessionId
@@ -222,6 +227,21 @@ export function useChatSendWorkflow(params: ChatSendWorkflowParams) {
         if (payload.waggle?.config && params.activeSessionId) {
           params.stopWaggleCollaboration(params.activeSessionId)
         }
+        throw error
+      }
+    },
+    /**
+     * A failed turn's Retry sends its text again as a plain message, with none of the composer's
+     * commands or draft branch. It is held near the top like a composer send (ADR 0036): without
+     * it, the transcript kept the reader's place at the error row the Retry press landed in.
+     */
+    retryText: async (content: string) => {
+      const pendingSend = pendingSendAfter(params.messages)
+      params.beginPendingSend(pendingSend)
+      try {
+        await params.handleSend({ text: content, attachments: [] })
+      } catch (error) {
+        params.clearPendingSend(pendingSend)
         throw error
       }
     },

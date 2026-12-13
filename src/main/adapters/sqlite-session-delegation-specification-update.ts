@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { DelegationSpecificationInput } from '@shared/types/session-lifecycle'
 
 export function enqueueDelegationSpecificationUpdate(

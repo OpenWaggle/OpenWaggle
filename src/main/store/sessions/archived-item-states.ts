@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { type ArchivedItemRef, archivedItemKey } from '@shared/types/archived-items'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'

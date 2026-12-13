@@ -1,4 +1,5 @@
-import { open } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { StringDecoder } from 'node:string_decoder'
 import type { UsageCostSessionOrigin } from '@shared/types/usage-cost'
 import {
   USAGE_COST_TOOLS_MODEL_ID,
@@ -27,7 +28,25 @@ const OPENWAGGLE_CUSTOM_TYPE_PREFIX = 'openwaggle-'
 const MAX_TITLE_LENGTH = 120
 const WHITESPACE_RUN = /\s+/gu
 
-export async function parseSessionFile(file: string, estimateCost: UsageCostEstimator) {
+/** Returns a promise when the caller should let the event loop run before going on. */
+export type UsageCostScanPause = () => Promise<void> | undefined
+
+/** Large enough that a big file takes few reads, small enough that one chunk decodes quickly. */
+const READ_CHUNK_BYTES = 256 * 1024
+
+function neverPause() {
+  return undefined
+}
+
+/**
+ * Parses one Pi session file. The Session Host parses on its own event loop, which every Run's
+ * stream shares, so the file is read in chunks and `pause` lets other work run between lines.
+ */
+export async function parseSessionFile(
+  file: string,
+  estimateCost: UsageCostEstimator,
+  pause: UsageCostScanPause = neverPause,
+) {
   const state: ParseState = {
     sessionId: null,
     name: null,
@@ -40,7 +59,9 @@ export async function parseSessionFile(file: string, estimateCost: UsageCostEsti
   }
   const records: UsageCostRecord[] = []
 
-  for (const line of await readLines(file)) {
+  for await (const line of completeLines(file)) {
+    const paused = pause()
+    if (paused) await paused
     const entry = parsePiSessionObjectLine(line)
     if (entry === null) continue
     absorbEntry(state, entry)
@@ -261,14 +282,22 @@ function parseTimestampMs(value: string | undefined) {
 }
 
 /** Complete lines of a file; a partially written last line is dropped. */
-async function readLines(file: string) {
-  const handle = await open(file, 'r')
-  try {
-    const content = await handle.readFile({ encoding: 'utf8' })
-    const lines = content.split('\n')
-    if (lines.length > 0) lines.pop()
-    return lines
-  } finally {
-    await handle.close()
+async function* completeLines(file: string) {
+  const decoder = new StringDecoder('utf8')
+  // The start of a line that runs past the chunks read so far.
+  let pieces: string[] = []
+  for await (const chunk of createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) {
+    if (!(chunk instanceof Buffer)) continue
+    const text = decoder.write(chunk)
+    let start = 0
+    let end = text.indexOf('\n')
+    while (end !== -1) {
+      pieces.push(text.slice(start, end))
+      yield pieces.join('')
+      pieces = []
+      start = end + 1
+      end = text.indexOf('\n', start)
+    }
+    if (start < text.length) pieces.push(text.slice(start))
   }
 }

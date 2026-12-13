@@ -6,12 +6,13 @@
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import * as Effect from 'effect/Effect'
+import { SessionHostUnreachableError } from '../session-host/session-host-unreachable-error'
 import { dispatchConfiguredGuiSessionCommand } from './gui-session-command-router'
 
-export class GuiSessionCommandNotAttachedError extends Error {
+export class GuiSessionCommandNotAttachedError extends SessionHostUnreachableError {
+  override readonly name = 'GuiSessionCommandNotAttachedError'
   constructor() {
     super('This window is not attached to the Session Host.')
-    this.name = 'GuiSessionCommandNotAttachedError'
   }
 }
 

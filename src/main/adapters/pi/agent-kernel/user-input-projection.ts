@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { AgentSession, SessionEntry } from '@earendil-works/pi-coding-agent'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
-import { Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
+import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import type { MessageScheduledTaskOrigin } from '@shared/types/agent'
@@ -20,22 +20,22 @@ export const OPENWAGGLE_USER_INPUT_CUSTOM_TYPE = 'openwaggle-user-input'
  */
 const projectedAttachmentSchema = Schema.Struct({
   ...preparedAttachmentSchema.fields,
-  extractedText: Schema.String.pipe(Schema.maxLength(ATTACHMENT.MAX_SIZE_BYTES)),
+  extractedText: Schema.String.pipe(Schema.check(SchemaCheck.maxLength(ATTACHMENT.MAX_SIZE_BYTES))),
 })
 
 const userInputProjectionSchema = Schema.Struct({
   version: Schema.Literal(1),
   parts: Schema.Array(
-    Schema.Union(
+    Schema.Union([
       Schema.Struct({ type: Schema.Literal('text'), text: Schema.String }),
       Schema.Struct({ type: Schema.Literal('attachment'), attachment: projectedAttachmentSchema }),
-    ),
+    ]),
   ),
-  durableTextSha256: Schema.optionalWith(Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)), {
-    exact: true,
-  }),
+  durableTextSha256: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[a-f0-9]{64}$/))),
+  ),
   /** The Scheduled task whose run sent this message, recorded by the Host (ADR 0057). */
-  scheduledTask: Schema.optionalWith(messageScheduledTaskOriginSchema, { exact: true }),
+  scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
 })
 
 interface ProjectionSession {

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from '../Button'
+import { Popover } from '../Popover'
 import { RightSidebarSheet } from '../RightSidebarSheet'
 
 function sheet(open: boolean, onOpenChange: (open: boolean) => void) {
@@ -56,5 +58,70 @@ describe('RightSidebarSheet', () => {
 
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(viewerAction).toHaveFocus()
+  })
+
+  // A menu drawn in the top layer is still inside the sheet's DOM, and its Escape belongs to it:
+  // the Files editor's language menu at a narrow window closed the whole panel with it.
+  it('leaves Escape to a menu open inside it', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <RightSidebarSheet open onOpenChange={onOpenChange}>
+        <Popover
+          open
+          onOpenChange={vi.fn()}
+          escapeClipping
+          role="menu"
+          trigger={<Button>Menu trigger</Button>}
+        >
+          <Button role="menuitem">Menu item</Button>
+        </Popover>
+      </RightSidebarSheet>,
+    )
+    const item = screen.getByRole('menuitem', { name: 'Menu item' })
+    item.focus()
+
+    fireEvent.keyDown(item, { key: 'Escape' })
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  // A menu inside a dialog inside the panel: one layer for each Escape. The menu closes first,
+  // then the dialog (its own native cancel; jsdom has none), and only then the sheet.
+  it('leaves each Escape to the innermost layer: a menu in a dialog in the sheet', () => {
+    const onOpenChange = vi.fn()
+    function NestedLayers() {
+      const [menuOpen, setMenuOpen] = useState(true)
+      return (
+        <RightSidebarSheet open onOpenChange={onOpenChange}>
+          <Button>Panel action</Button>
+          <dialog open aria-label="Nested dialog">
+            <Button>Dialog action</Button>
+            <Popover
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              escapeClipping
+              role="menu"
+              trigger={<Button>Menu trigger</Button>}
+            >
+              <Button role="menuitem">Menu item</Button>
+            </Popover>
+          </dialog>
+        </RightSidebarSheet>
+      )
+    }
+    render(<NestedLayers />)
+
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Menu item' }), { key: 'Escape' })
+
+    expect(screen.queryByRole('menuitem', { name: 'Menu item' })).not.toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Dialog action' }), { key: 'Escape' })
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Panel action' }), { key: 'Escape' })
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
   })
 })

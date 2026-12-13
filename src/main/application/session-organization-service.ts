@@ -44,49 +44,49 @@ function executeExistingWorkspaceHandoff(input: {
   return Effect.gen(function* () {
     const repository = yield* SessionOrganizationRepository
     const handoff = yield* SessionWorkspaceHandoffService
-    const admitted = yield* repository.admitExistingHandoff(input).pipe(Effect.either)
-    if (admitted._tag === 'Left') {
+    const admitted = yield* repository.admitExistingHandoff(input).pipe(Effect.result)
+    if (admitted._tag === 'Failure') {
       yield* handoff.complete(input.preparedHandoff, false)
-      return yield* Effect.fail(admitted.left)
+      return yield* Effect.fail(admitted.failure)
     }
-    const admission = admitted.right
+    const admission = admitted.success
     if (admission.status === 'completed') {
       yield* handoff.complete(input.preparedHandoff, false)
       return admission.response
     }
 
-    const applied = yield* handoff.apply(input.preparedHandoff).pipe(Effect.either)
-    if (applied._tag === 'Left') {
-      const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.either)
+    const applied = yield* handoff.apply(input.preparedHandoff).pipe(Effect.result)
+    if (applied._tag === 'Failure') {
+      const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result)
       const response = yield* repository.abortExistingHandoff({
         ...input,
         handoff: admission.handoff,
-        targetRestored: rollback._tag === 'Right',
+        targetRestored: rollback._tag === 'Success',
       })
-      if (rollback._tag === 'Right') yield* handoff.complete(input.preparedHandoff, false)
+      if (rollback._tag === 'Success') yield* handoff.complete(input.preparedHandoff, false)
       return response
     }
 
     const completed = yield* repository
       .completeExistingHandoff({ ...input, handoff: admission.handoff })
-      .pipe(Effect.either)
-    if (completed._tag === 'Right') {
+      .pipe(Effect.result)
+    if (completed._tag === 'Success') {
       yield* handoff.complete(input.preparedHandoff, true)
       yield* repository.completeHandoffCleanup(input)
-      return completed.right
+      return completed.success
     }
 
-    const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.either)
+    const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result)
     const aborted = yield* repository
       .abortExistingHandoff({
         ...input,
         handoff: admission.handoff,
-        targetRestored: rollback._tag === 'Right',
+        targetRestored: rollback._tag === 'Success',
       })
-      .pipe(Effect.either)
-    if (aborted._tag === 'Left') return yield* Effect.fail(completed.left)
-    if (rollback._tag === 'Right') yield* handoff.complete(input.preparedHandoff, false)
-    return aborted.right
+      .pipe(Effect.result)
+    if (aborted._tag === 'Failure') return yield* Effect.fail(completed.failure)
+    if (rollback._tag === 'Success') yield* handoff.complete(input.preparedHandoff, false)
+    return aborted.success
   })
 }
 
@@ -128,7 +128,7 @@ export function organizeSession(input: {
         )
       : input.request.command.operation === 'unarchive'
         ? refuseRestoreWhileRemovalFenced(SessionId(input.request.command.sessionId)).pipe(
-            Effect.zipRight(organizeSessionWithoutArchive(input)),
+            Effect.andThen(organizeSessionWithoutArchive(input)),
             Effect.tap((response) =>
               Effect.sync(() => {
                 if (!response.replayed && response.outcome.effect === 'session-unarchived') {
@@ -154,13 +154,13 @@ function organizeSessionWithoutArchive(input: {
         callerId: input.callerId,
         request: { ...input.request, command: input.request.command },
       })
-      .pipe(Effect.either)
+      .pipe(Effect.result)
     const failure =
-      preparation._tag === 'Left' ? classifyPreparationFailure(preparation.left) : undefined
+      preparation._tag === 'Failure' ? classifyPreparationFailure(preparation.failure) : undefined
     if (failure?.kind === 'failed') {
       return yield* Effect.fail(failure.error)
     }
-    const preparedHandoff = preparation._tag === 'Right' ? preparation.right : undefined
+    const preparedHandoff = preparation._tag === 'Success' ? preparation.success : undefined
     const preparationRejectionCode = failure?.kind === 'rejected' ? failure.code : undefined
     if (preparedHandoff?.transfer === 'deferred-existing') {
       return yield* executeExistingWorkspaceHandoff({
@@ -194,7 +194,7 @@ export function recoverPendingSessionHandoffs(
   pendingHandoffs: SessionHostRecoveryResult['pendingHandoffs'],
 ) {
   return Effect.forEach(pendingHandoffs, (pending) =>
-    recoverPendingHandoff(pending, HANDOFF_RECOVERY_RETRY_COUNT).pipe(Effect.either),
+    recoverPendingHandoff(pending, HANDOFF_RECOVERY_RETRY_COUNT).pipe(Effect.result),
   )
 }
 
@@ -236,11 +236,11 @@ function recoverPendingHandoff(
     })
   })
   return recovery.pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       retriesRemaining <= 0
         ? Effect.fail(error)
         : Effect.sleep(HANDOFF_RECOVERY_RETRY_DELAY_MS).pipe(
-            Effect.zipRight(recoverPendingHandoff(pending, retriesRemaining - 1)),
+            Effect.andThen(recoverPendingHandoff(pending, retriesRemaining - 1)),
           ),
     ),
   )

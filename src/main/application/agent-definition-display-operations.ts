@@ -1,4 +1,4 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import { listAgentDefinitions, previewAgentDefinition } from '../agents/agent-definition-catalog'
 import { agentDefinitionEnabled } from '../agents/agent-definition-discovery'
@@ -7,7 +7,7 @@ import { SessionRepository } from '../ports/session-repository'
 import { SettingsService } from '../services/settings-service'
 import { authorizeAgentDefinitionUiCommand } from './agent-definition-ui-authority'
 
-const agentNameSchema = Schema.String.pipe(Schema.minLength(1))
+const agentNameSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 function authorizedProject(rawProjectPath: string) {
   return Effect.gen(function* () {

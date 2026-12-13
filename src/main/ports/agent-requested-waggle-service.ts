@@ -37,6 +37,7 @@ export interface AgentRequestedWaggleServiceShape {
   }) => Effect.Effect<boolean, Error>
 }
 
-export class AgentRequestedWaggleService extends Context.Tag(
-  '@openwaggle/AgentRequestedWaggleService',
-)<AgentRequestedWaggleService, AgentRequestedWaggleServiceShape>() {}
+export class AgentRequestedWaggleService extends Context.Service<
+  AgentRequestedWaggleService,
+  AgentRequestedWaggleServiceShape
+>()('@openwaggle/AgentRequestedWaggleService') {}

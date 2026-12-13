@@ -25,10 +25,10 @@ export function formatWorktreePathForDisplay(worktreePath: string) {
  * repository path is rebranded as the working path — same string, correct role.
  */
 export function resolveSessionWorkingDir(
-  session: Pick<SessionSummary, 'environmentMode' | 'worktreePath'> | null,
+  session: Pick<SessionSummary, 'workspaceKind' | 'worktreePath'> | null,
   openedProjectPath: string | null,
 ) {
-  if (session?.environmentMode === 'worktree' && session.worktreePath) {
+  if (session?.workspaceKind === 'worktree' && session.worktreePath) {
     return WorkingPath(session.worktreePath)
   }
   return openedProjectPath === null ? null : WorkingPath(openedProjectPath)
@@ -86,4 +86,25 @@ export function sessionWorktreeBranch(sessionId: string) {
  */
 export function legacySessionWorktreeBranch(sessionId: string) {
   return sessionWorktreeBranchForId(sessionId.slice(0, LEGACY_SESSION_WORKTREE_SHORT_ID_LENGTH))
+}
+
+/**
+ * Whether two paths name the same working tree: equal once separators and trailing slashes are
+ * normalised, or one nested inside the other (a project opened at a subfolder of its checkout).
+ * Main's Git status cache and the renderer's diff memory match a `git:working-tree-changed`
+ * broadcast with it.
+ *
+ * Purely textual: it resolves no symlinks and folds no case, so `/tmp` and `/private/tmp`, or
+ * `/Repo` and `/repo`, are different trees. That holds because main broadcasts the same path
+ * string the renderer passed to the Git call that changed the tree.
+ */
+export function isSameWorkingTree(a: string, b: string) {
+  const left = normalizeTreePath(a)
+  const right = normalizeTreePath(b)
+  if (left === right) return true
+  return left.startsWith(`${right}/`) || right.startsWith(`${left}/`)
+}
+
+function normalizeTreePath(value: string) {
+  return value.replace(/\\/g, '/').replace(/\/+$/, '')
 }

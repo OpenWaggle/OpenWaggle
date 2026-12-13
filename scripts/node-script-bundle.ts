@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import { basename, dirname, extname, posix, win32 } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { bunExecutable, nodeRuntime } from './support/node-runtime'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 /**
  * Some scripts must run on Node.js or Electron rather than Bun: the native load probe loads
@@ -92,7 +92,7 @@ async function main(args: readonly string[]) {
   console.log(await buildNodeScript(process.cwd(), first))
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main(process.argv.slice(FIRST_ARGUMENT_INDEX)).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1

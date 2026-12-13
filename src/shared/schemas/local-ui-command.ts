@@ -1,9 +1,10 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { SessionNodeId } from '@shared/types/brand'
 import {
   sessionInputIdSchema,
   sessionInputItemTextSchema,
+  sessionInputPathSchema,
   sessionInputTextSchema,
 } from './session-input'
 import { sessionDeleteOptionsSchema } from './session-operation-requests'
@@ -16,26 +17,25 @@ import { sessionDeleteOptionsSchema } from './session-operation-requests'
  * request types they carry, `SessionNavigateTreeOptions` and `SessionTreeUiStatePatch`, are.
  */
 const navigateTreeOptionsSchema = Schema.Struct({
-  summarize: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  customInstructions: Schema.optionalWith(sessionInputTextSchema, { exact: true }),
+  summarize: Schema.optionalKey(Schema.Boolean),
+  customInstructions: Schema.optionalKey(sessionInputTextSchema),
 })
 
 const treeUiStatePatchSchema = Schema.Struct({
-  expandedNodeIds: Schema.optionalWith(
-    Schema.Array(sessionInputIdSchema.pipe(Schema.fromBrand(SessionNodeId))).pipe(
-      Schema.maxItems(SESSION_INPUT_LIMITS.expandedTreeNodeItems),
+  expandedNodeIds: Schema.optionalKey(
+    Schema.Array(sessionInputIdSchema.pipe(Schema.fromBrand('SessionNodeId', SessionNodeId))).pipe(
+      Schema.check(SchemaCheck.maxItems(SESSION_INPUT_LIMITS.expandedTreeNodeItems)),
     ),
-    { exact: true },
   ),
-  branchesSidebarCollapsed: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  branchesSidebarCollapsed: Schema.optionalKey(Schema.Boolean),
   /** Durable read receipt for terminal Run state. */
-  lastVisitedAt: Schema.optionalWith(Schema.Number.pipe(Schema.int(), Schema.nonNegative()), {
-    exact: true,
-  }),
+  lastVisitedAt: Schema.optionalKey(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
+  ),
 })
 
 /** A `local-ui-v1` command: a desktop-window change to one Session's pins, tree or lifetime. */
-export const localUiCommandSchema = Schema.Union(
+export const localUiCommandSchema = Schema.Union([
   Schema.Struct({ operation: Schema.Literal('pin'), sessionId: sessionInputIdSchema }),
   Schema.Struct({ operation: Schema.Literal('unpin'), sessionId: sessionInputIdSchema }),
   Schema.Struct({
@@ -66,7 +66,7 @@ export const localUiCommandSchema = Schema.Union(
     sessionId: sessionInputIdSchema,
     model: sessionInputIdSchema,
     targetNodeId: sessionInputIdSchema,
-    options: Schema.optionalWith(navigateTreeOptionsSchema, { exact: true }),
+    options: Schema.optionalKey(navigateTreeOptionsSchema),
   }),
   Schema.Struct({
     operation: Schema.Literal('rename-branch'),
@@ -89,4 +89,10 @@ export const localUiCommandSchema = Schema.Union(
     sessionId: sessionInputIdSchema,
     patch: treeUiStatePatchSchema,
   }),
-)
+  Schema.Struct({
+    /** Moves a Chat to a project the person picked, once (ADR 0076). */
+    operation: Schema.Literal('move-to-project'),
+    sessionId: sessionInputIdSchema,
+    projectPath: sessionInputPathSchema,
+  }),
+])

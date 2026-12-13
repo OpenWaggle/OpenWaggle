@@ -1,21 +1,24 @@
+import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { OPENWAGGLE_EXTENSION, OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
 import { extensionContributionIdSchema, extensionIdSchema } from './manifest-primitives.js'
 
-const nonEmptyStringSchema = Schema.String.pipe(Schema.minLength(1))
+const nonEmptyStringSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 const EXTENSION_TOPIC_PREFIX = 'extension:'
 
 export const firstPartyDocTopicSchema = nonEmptyStringSchema.pipe(
-  Schema.filter(
-    (value) =>
-      !value.startsWith(EXTENSION_TOPIC_PREFIX) ||
-      'Extension docs topics must be resolved through extension docs discovery.',
+  Schema.check(
+    Schema.makeFilter(
+      (value) =>
+        !value.startsWith(EXTENSION_TOPIC_PREFIX) ||
+        'Extension docs topics must be resolved through extension docs discovery.',
+    ),
   ),
 )
 
 export const extensionDocsDiscoverPayloadSchema = Schema.Struct({
-  projectPaths: Schema.optionalWith(Schema.Array(nonEmptyStringSchema), { exact: true }),
-  includeExtensions: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  projectPaths: Schema.optionalKey(Schema.Array(nonEmptyStringSchema)),
+  includeExtensions: Schema.optionalKey(Schema.Boolean),
 })
 
 export const extensionDocsResolveTopicPayloadSchema = Schema.Struct({
@@ -23,19 +26,19 @@ export const extensionDocsResolveTopicPayloadSchema = Schema.Struct({
 })
 
 export const docsDiscoveryDiagnosticSchema = Schema.Struct({
-  severity: Schema.Literal('warning', 'error'),
+  severity: Schema.Literals(['warning', 'error']),
   code: nonEmptyStringSchema,
   message: nonEmptyStringSchema,
-  path: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+  path: Schema.optionalKey(nonEmptyStringSchema),
 })
 
 export const firstPartyDocsTopicSummarySchema = Schema.Struct({
   topic: firstPartyDocTopicSchema,
-  source: Schema.Literal('openwaggle', 'pi'),
+  source: Schema.Literals(['openwaggle', 'pi']),
   group: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
-  description: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
-  section: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+  description: Schema.optionalKey(nonEmptyStringSchema),
+  section: Schema.optionalKey(nonEmptyStringSchema),
   order: Schema.Number,
   path: nonEmptyStringSchema,
   bundlePath: nonEmptyStringSchema,
@@ -46,12 +49,12 @@ export const firstPartyDocsTopicSummarySchema = Schema.Struct({
 })
 
 export const extensionDocsPackageScopeViewSchema = Schema.Struct({
-  kind: Schema.Literal(
+  kind: Schema.Literals([
     OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND,
     OPENWAGGLE_EXTENSION.SCOPE.PROJECT_KIND,
-  ),
+  ]),
   label: nonEmptyStringSchema,
-  projectPath: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+  projectPath: Schema.optionalKey(nonEmptyStringSchema),
 })
 
 export const extensionDocsProvenanceSchema = Schema.Struct({
@@ -63,15 +66,15 @@ export const extensionDocsProvenanceSchema = Schema.Struct({
   manifestPath: nonEmptyStringSchema,
   path: nonEmptyStringSchema,
   packageContentHash: Schema.NullOr(nonEmptyStringSchema),
-  trust: Schema.Literal('trusted', 'untrusted', 'unknown'),
-  lifecycle: Schema.Literal('enabled', 'disabled', 'unavailable'),
+  trust: Schema.Literals(['trusted', 'untrusted', 'unknown']),
+  lifecycle: Schema.Literals(['enabled', 'disabled', 'unavailable']),
 })
 
 export const extensionDocsTopicSummarySchema = Schema.Struct({
   topic: nonEmptyStringSchema,
   localTopic: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
-  description: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+  description: Schema.optionalKey(nonEmptyStringSchema),
   path: nonEmptyStringSchema,
   aliases: Schema.Array(nonEmptyStringSchema),
   keywords: Schema.Array(nonEmptyStringSchema),

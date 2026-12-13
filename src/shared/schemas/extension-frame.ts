@@ -4,7 +4,9 @@ import { isNetworkOrigin } from './extension-network-origin'
 import { extensionThemeSchema } from './extension-theme'
 import { jsonValueSchema } from './validation'
 
-const extensionNetworkOriginSchema = Schema.String.pipe(Schema.filter(isNetworkOrigin))
+const extensionNetworkOriginSchema = Schema.String.pipe(
+  Schema.check(Schema.makeFilter(isNetworkOrigin)),
+)
 
 /*
  * The extension frame requests and mount config; each schema is the one source of its type in
@@ -14,7 +16,7 @@ const extensionNetworkOriginSchema = Schema.String.pipe(Schema.filter(isNetworkO
 export const extensionFrameRegisterInputSchema = Schema.Struct({
   frameId: Schema.String,
   bootstrapUrl: Schema.String,
-  networkOrigins: Schema.optionalWith(Schema.Array(extensionNetworkOriginSchema), { exact: true }),
+  networkOrigins: Schema.optionalKey(Schema.Array(extensionNetworkOriginSchema)),
 })
 
 export const extensionFrameUnregisterInputSchema = Schema.Struct({
@@ -22,7 +24,7 @@ export const extensionFrameUnregisterInputSchema = Schema.Struct({
   registrationId: Schema.String,
 })
 
-export const extensionFrameMountContextSchema: Schema.Schema<ExtensionFrameMountContext> =
+export const extensionFrameMountContextSchema: Schema.Codec<ExtensionFrameMountContext> =
   Schema.Struct({
     extension: Schema.Struct({
       id: Schema.String,
@@ -38,12 +40,12 @@ export const extensionFrameMountContextSchema: Schema.Schema<ExtensionFrameMount
       family: Schema.String,
       execution: Schema.String,
       // Exact, as OpenWaggleExtensionSurfaceContext declares it: a JSON payload or no key at all.
-      payload: Schema.optionalWith(jsonValueSchema, { exact: true }),
+      payload: Schema.optionalKey(jsonValueSchema),
     }),
     packagePath: Schema.String,
     projectPaths: Schema.Array(Schema.String),
     // A Struct drops undeclared keys, so a surface resolved for a Session keeps its id only here.
-    sessionId: Schema.optionalWith(Schema.String, { exact: true }),
+    sessionId: Schema.optionalKey(Schema.String),
     theme: extensionThemeSchema,
   })
 

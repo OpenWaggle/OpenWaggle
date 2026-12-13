@@ -147,7 +147,7 @@ export function removePreparedWorktree<E, R>(
                   removed:
                     Exit.isSuccess(exit) && (exit.value.ok || exit.value.code === 'not-found'),
                 })
-                .pipe(Effect.zipRight(actions.cleanupDeletedWorkspaces), Effect.orDie),
+                .pipe(Effect.andThen(actions.cleanupDeletedWorkspaces), Effect.orDie),
       ),
     )
     const result = yield* options.actionFenceHeld

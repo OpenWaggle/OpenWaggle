@@ -15,7 +15,9 @@ const syntaxMocks = vi.hoisted(() => ({
     }),
   ),
 }))
-const writeTextMock = vi.fn()
+const copyToClipboard = vi.hoisted(() => vi.fn())
+
+vi.mock('@/shared/lib/ipc', () => ({ api: { copyToClipboard } }))
 
 vi.mock('@/shared/hooks/useSyntaxTheme', () => ({
   useSyntaxTheme: () => ({ shikiTheme: 'dark-plus' }),
@@ -32,11 +34,7 @@ describe('SourceView virtualization', () => {
 
   beforeEach(() => {
     syntaxMocks.highlight.mockClear()
-    writeTextMock.mockReset()
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: writeTextMock },
-    })
+    copyToClipboard.mockReset()
   })
 
   it('mounts only an overscanned window and replaces it as the user scrolls', async () => {
@@ -183,7 +181,7 @@ describe('SourceView virtualization', () => {
 
     expect(screen.queryByText('copy line 9999')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Copy complete source' }))
-    expect(writeTextMock).toHaveBeenCalledWith(source)
+    expect(copyToClipboard).toHaveBeenCalledWith(source)
   })
 
   it('retains compatible tokens while a theme replacement is pending', async () => {
@@ -207,14 +205,14 @@ describe('SourceView virtualization', () => {
     const view = render(
       <SourceView source="const" language="typescript" theme="dark-plus" ariaLabel="Themed" />,
     )
-    await waitFor(() =>
-      expect(screen.getByText('const')).toHaveStyle({ color: 'var(--color-error)' }),
-    )
+    // The token's own color: jsdom 31 resolves `var()` in computed styles, and no theme is loaded.
+    const tokenColor = () => screen.getByText('const').style.color
+    await waitFor(() => expect(tokenColor()).toBe('var(--color-error)'))
 
     view.rerender(
       <SourceView source="const" language="typescript" theme="light-plus" ariaLabel="Themed" />,
     )
-    expect(screen.getByText('const')).toHaveStyle({ color: 'var(--color-error)' })
+    expect(tokenColor()).toBe('var(--color-error)')
 
     resolveReplacement({
       status: 'highlighted',
@@ -223,9 +221,7 @@ describe('SourceView virtualization', () => {
       lines: [[{ content: 'const', color: 'var(--color-accent)' }]],
       elapsedMs: 1,
     })
-    await waitFor(() =>
-      expect(screen.getByText('const')).toHaveStyle({ color: 'var(--color-accent)' }),
-    )
+    await waitFor(() => expect(tokenColor()).toBe('var(--color-accent)'))
   })
 
   it('shows a highlighting skeleton on the first paint and swaps only when tokens are ready', async () => {

@@ -29,7 +29,7 @@ function booleanOr(fallback: boolean) {
 
 /** Each category's value when it decodes, else that category's default. */
 function perCategory<A, I>(
-  value: Schema.Schema<A, I>,
+  value: Schema.Codec<A, I>,
   fallback: Readonly<Record<DesktopNotificationCategory, NoInfer<A>>>,
 ) {
   const decode = Schema.decodeUnknownOption(

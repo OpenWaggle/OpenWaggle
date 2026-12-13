@@ -2,7 +2,7 @@
  * Validates one `mcpServers` entry the way Pi's `validateMcpServerConfig` does, plus OpenWaggle's
  * legacy transports and vault secret references (see `mcp-server-config.ts`).
  */
-import { decodeUnknownOrThrow, Schema, type SchemaType } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, type SchemaType, SchemaCheck } from '@shared/schema'
 import { validateMcpOAuthConfig } from './mcp-oauth-config'
 import {
   isJsonRecord,
@@ -27,26 +27,30 @@ import {
  * checks one at a time so its error names the member, as Pi's does. Other members are dropped.
  */
 const mcpServerEntryFieldsSchema = Schema.Struct({
-  exposure: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  toolExposure: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  enabled: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  description: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  timeout: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  type: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  url: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  headers: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  oauth: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  auth: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  command: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  args: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  env: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  cwd: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  exposure: Schema.optionalKey(Schema.Unknown),
+  toolExposure: Schema.optionalKey(Schema.Unknown),
+  enabled: Schema.optionalKey(Schema.Unknown),
+  description: Schema.optionalKey(Schema.Unknown),
+  timeout: Schema.optionalKey(Schema.Unknown),
+  type: Schema.optionalKey(Schema.Unknown),
+  url: Schema.optionalKey(Schema.Unknown),
+  headers: Schema.optionalKey(Schema.Unknown),
+  oauth: Schema.optionalKey(Schema.Unknown),
+  auth: Schema.optionalKey(Schema.Unknown),
+  command: Schema.optionalKey(Schema.Unknown),
+  args: Schema.optionalKey(Schema.Unknown),
+  env: Schema.optionalKey(Schema.Unknown),
+  cwd: Schema.optionalKey(Schema.Unknown),
 })
 
 type McpServerEntryFields = SchemaType<typeof mcpServerEntryFieldsSchema>
 
-const secretReferenceSchema = Schema.Struct({ secret: Schema.String.pipe(Schema.minLength(1)) })
-const providerAuthSchema = Schema.Struct({ provider: Schema.String.pipe(Schema.minLength(1)) })
+const secretReferenceSchema = Schema.Struct({
+  secret: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+})
+const providerAuthSchema = Schema.Struct({
+  provider: Schema.String.pipe(Schema.check(SchemaCheck.minLength(1))),
+})
 
 interface Failure {
   readonly ok: false

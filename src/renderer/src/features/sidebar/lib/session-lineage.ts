@@ -42,3 +42,8 @@ export function sessionLineagePresentation(session: SessionSummary) {
   }
   return null
 }
+
+/** The Session's direct Workers, archived ones included; 0 for a Session outside a Hive. */
+export function directWorkerCount(session: Pick<SessionSummary, 'lineage'>) {
+  return session.lineage?.directWorkerCount ?? 0
+}

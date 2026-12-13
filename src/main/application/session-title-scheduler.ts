@@ -4,8 +4,8 @@ import type {
   SessionLifecycleResponse,
 } from '@shared/types/session-lifecycle'
 import type { SessionTitleRegenerationResult } from '@shared/types/session-title'
+import type * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
-import * as Runtime from 'effect/Runtime'
 import type { SessionTitleContextAttachment } from '../domain/session-title/session-title-context'
 import type { SessionProjectionRepository } from '../ports/session-projection-repository'
 import type { SessionTitleGenerator } from '../ports/session-title-generator'
@@ -26,11 +26,11 @@ type SessionTitleWorkContext =
  * so a slow or failing Title model can never delay a stream or cost a durable turn (ADR 0037).
  * Outside the Host nothing is installed and requests are ignored.
  */
-let titleRuntime: Runtime.Runtime<SessionTitleWorkContext> | null = null
+let titleContext: Context.Context<SessionTitleWorkContext> | null = null
 
 export const installSessionTitleWorker = Effect.gen(function* () {
-  titleRuntime = yield* Effect.runtime<SessionTitleWorkContext>()
-  Runtime.runFork(titleRuntime)(recoverSessionTitleWork)
+  titleContext = yield* Effect.context<SessionTitleWorkContext>()
+  Effect.runForkWith(titleContext)(recoverSessionTitleWork)
 })
 
 /** Generate a title for a Session that still has its default or Provisional title. */
@@ -41,8 +41,8 @@ export function requestInitialSessionTitle(input: {
   readonly model?: SupportedModelId | null
   readonly settleOnFailure?: boolean
 }) {
-  if (!titleRuntime) return
-  Runtime.runFork(titleRuntime)(generateInitialSessionTitle(input))
+  if (!titleContext) return
+  Effect.runForkWith(titleContext)(generateInitialSessionTitle(input))
 }
 
 /**
@@ -82,20 +82,20 @@ export function requestLifecycleTitle(
 
 /** Run an owed Title refinement once the first turn has answered. */
 export function requestSessionTitleRefinement(sessionId: SessionId) {
-  if (!titleRuntime) return
-  Runtime.runFork(titleRuntime)(refineSessionTitle(sessionId))
+  if (!titleContext) return
+  Effect.runForkWith(titleContext)(refineSessionTitle(sessionId))
 }
 
 export function runSessionTitleRegeneration(sessionId: SessionId) {
-  if (!titleRuntime) {
+  if (!titleContext) {
     return Promise.resolve({
       outcome: 'failed',
       message: 'Title regeneration is not available until the Session Host is running.',
     }) satisfies Promise<SessionTitleRegenerationResult>
   }
-  return Runtime.runPromise(titleRuntime)(
+  return Effect.runPromiseWith(titleContext)(
     regenerateSessionTitle(sessionId).pipe(
-      Effect.catchAllCause(() =>
+      Effect.catchCause(() =>
         Effect.succeed({
           outcome: 'failed',
           message: 'The title could not be regenerated.',

@@ -9,7 +9,6 @@ import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Option from 'effect/Option'
-import * as Runtime from 'effect/Runtime'
 import { requiredSessionQueryCapabilities } from '../domain/session-control/session-capability-authorization'
 import { SessionAuthorizationTargetRepositoryError } from '../errors'
 import type { LocalSessionProfileRepository } from '../ports/local-session-profile-repository'
@@ -64,13 +63,13 @@ async function observationAuthorityFromExit(
   exit: Exit.Exit<LocalSessionProfileAuthority | undefined, unknown>,
 ) {
   if (Exit.isSuccess(exit)) return exit.value
-  const failure = Cause.failureOption(exit.cause)
+  const failure = Cause.findErrorOption(exit.cause)
   if (Option.isSome(failure)) throw failure.value
   throw Cause.squash(exit.cause)
 }
 
 function abortSignalEffect(signal: AbortSignal) {
-  return Effect.async<never, Error>((resume) => {
+  return Effect.callback<never, Error>((resume) => {
     const abort = () => {
       const reason: unknown = signal.reason
       resume(
@@ -126,10 +125,10 @@ export function dispatchSessionWaitQuery(
       return yield* Effect.fail(new Error('Expected a long-running Session query.'))
     }
     const service = yield* SessionWaitService
-    const runtime = yield* Effect.runtime<
+    const services = yield* Effect.context<
       LocalSessionProfileRepository | SessionAuthorizationTargetRepository | SettingsService
     >()
-    const runAuthorization = Runtime.runPromiseExit(runtime)
+    const runAuthorization = Effect.runPromiseExitWith(services)
     const resolveObservationAuthority = () =>
       runAuthorization(authorizeSessionQueryObservation(caller, payload, resolveLiveCaller)).then(
         observationAuthorityFromExit,

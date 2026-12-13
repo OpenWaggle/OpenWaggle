@@ -7,7 +7,10 @@ const mockInstallUpdate = vi.fn()
 const mockGetUpdateStatus = vi.fn()
 const mockAppGetVersion = vi.fn((_arg?: string) => '0.1.0')
 const mockListActiveRuns = vi.fn<() => unknown[]>(() => [])
+const mockHostChannels: string[] = []
 const mockShowMessageBoxOptions: { readonly message?: string }[] = []
+const mockShowMessageBoxOwners: unknown[] = []
+const senderWindows = new Map<unknown, DesktopWindow>()
 const mockShowMessageBox = vi.fn(() => Promise.resolve({ response: 2 }))
 const mockInterruptSessionRun = vi.fn((_sessionId: string) => Effect.void)
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
@@ -42,14 +45,18 @@ vi.mock('../../update-status', () => ({
 }))
 
 vi.mock('../../application/gui-session-command-router', () => ({
-  invokeConfiguredHostUi: () => Promise.resolve({ handled: true, result: mockListActiveRuns() }),
+  invokeConfiguredHostUi: (channel: string) => {
+    mockHostChannels.push(channel)
+    return Promise.resolve({ handled: true, result: mockListActiveRuns() })
+  },
 }))
 vi.mock('../../application/host-ui-agent-operation', () => ({
   listHostUiActiveActivities: () => Effect.succeed([]),
 }))
 vi.mock('../../desktop-ui', () => ({
-  getAllBrowserWindows: () => [],
-  showMessageBox: (_window: unknown, options: { readonly message?: string }) => {
+  browserWindowFromWebContents: (surface: unknown) => senderWindows.get(surface) ?? null,
+  showMessageBox: (owner: unknown, options: { readonly message?: string }) => {
+    mockShowMessageBoxOwners.push(owner)
     mockShowMessageBoxOptions.push(options)
     return mockShowMessageBox()
   },
@@ -68,6 +75,9 @@ vi.mock('../../logger', () => ({
   }),
 }))
 
+import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import { registerMainWindow } from '../../app-windows'
+import type { DesktopWindow } from '../../ports/desktop-shell/desktop-windows'
 import { registerUpdaterHandlers } from '../updater-handler'
 
 describe('updater-handler', () => {
@@ -119,6 +129,7 @@ describe('updater-handler', () => {
       mockListActiveRuns.mockReturnValue([])
       mockShowMessageBox.mockClear()
       mockInterruptSessionRun.mockClear()
+      senderWindows.clear()
     })
 
     it('installs without asking when no agent run is active', async () => {
@@ -168,6 +179,60 @@ describe('updater-handler', () => {
 
       expect(mockInterruptSessionRun).toHaveBeenCalledWith('session-1')
       expect(mockInstallUpdate).toHaveBeenCalledOnce()
+    })
+
+    // ADR 0079: quick actions keep working while an update waits for a Run, because this wait
+    // only counts Runs. It sends the Host no stop, so the Host does not drain until the install.
+    it('on Restart when idle only asks the Session Host for its active runs, every 3 s, until none is left', async () => {
+      vi.useFakeTimers()
+      try {
+        const run = { activity: 'agent-run', sessionId: 'session-1' }
+        mockListActiveRuns
+          .mockReturnValueOnce([run])
+          .mockReturnValueOnce([run])
+          .mockReturnValueOnce([run])
+          .mockReturnValue([])
+        mockShowMessageBox.mockResolvedValueOnce({ response: 0 })
+        mockHostChannels.length = 0
+        registerUpdaterHandlers()
+
+        await handlers.get('updater:install')?.({})
+        await vi.advanceTimersByTimeAsync(0)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(2)
+
+        await vi.advanceTimersByTimeAsync(2_999)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(2)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(3)
+        expect(mockInstallUpdate).not.toHaveBeenCalled()
+
+        await vi.advanceTimersByTimeAsync(3_000)
+        expect(mockListActiveRuns).toHaveBeenCalledTimes(4)
+        expect(mockInstallUpdate).toHaveBeenCalledOnce()
+        expect(mockInterruptSessionRun).not.toHaveBeenCalled()
+        expect(new Set(mockHostChannels)).toEqual(new Set(['agent:list-active-runs']))
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // On the window that pressed it: a sheet on macOS, which does not hold the main process.
+    // Before, the focused window or else the main window; and earlier still whichever window
+    // Electron listed first, such as a Browser preview picture-in-picture viewer.
+    it.each([
+      { asker: 'a window', hasWindow: true },
+      { asker: 'a page with no window', hasWindow: false },
+    ])('asks on the window of $asker, not the main window', async ({ hasWindow }) => {
+      const asking = fakeDesktopWindow()
+      registerMainWindow(fakeDesktopWindow().window)
+      const sender = asking.window.webContents
+      if (hasWindow) senderWindows.set(sender, asking.window)
+      mockListActiveRuns.mockReturnValue([{ activity: 'agent-run', sessionId: 'session-1' }])
+      registerUpdaterHandlers()
+
+      await handlers.get('updater:install')?.({ sender })
+
+      expect(mockShowMessageBoxOwners.at(-1)).toBe(hasWindow ? asking.window : null)
     })
   })
 

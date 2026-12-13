@@ -12,6 +12,7 @@ export const SHORTCUT_COMMANDS = [
   'commandPalette.toggle',
   'filePicker.toggle',
   'chat.new',
+  'chats.new',
   'terminal.toggle',
   'terminal.new',
   'terminal.split',
@@ -37,6 +38,7 @@ export const SHORTCUT_COMMANDS = [
   'rightPanel.resources',
   'rightPanel.hive',
   'session.copyLink',
+  'session.popOut',
 ] as const
 
 export type ShortcutCommand = SchemaType<typeof shortcutCommandSchema>

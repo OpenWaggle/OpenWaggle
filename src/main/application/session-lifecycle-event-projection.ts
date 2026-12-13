@@ -39,7 +39,7 @@ export function refreshAdmissionBeforeStartedLifecycleProjection(
     return Effect.void
   }
   return Effect.sync(() => beforeRefresh?.()).pipe(
-    Effect.zipRight(Effect.promise(() => refreshLocalSessionProfileAdmissions())),
+    Effect.andThen(Effect.promise(() => refreshLocalSessionProfileAdmissions())),
   )
 }
 
@@ -54,6 +54,6 @@ export function refreshAdmissionBeforeIdleLifecycleProjection(
     return Effect.void
   }
   return Effect.sync(() => beforeRefresh?.()).pipe(
-    Effect.zipRight(Effect.promise(() => refreshLocalSessionProfileAdmissions())),
+    Effect.andThen(Effect.promise(() => refreshLocalSessionProfileAdmissions())),
   )
 }

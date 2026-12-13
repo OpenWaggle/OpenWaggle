@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown } from '@shared/schema'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
@@ -119,9 +119,9 @@ export const migrateLegacyProviderReferences = Effect.gen(function* () {
     logger.info('Moved stored model references to renamed Pi providers', renamed)
   }
 }).pipe(
-  Effect.catchAllCause((cause) =>
+  Effect.catchCause((cause) =>
     Effect.sync(() => {
-      if (Cause.isInterruptedOnly(cause)) return
+      if (Cause.hasInterruptsOnly(cause)) return
       logger.warn('Legacy provider rename migration failed; it will retry at the next Host start', {
         cause: Cause.pretty(cause),
       })

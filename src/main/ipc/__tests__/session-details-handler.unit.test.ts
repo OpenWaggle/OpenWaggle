@@ -98,7 +98,7 @@ describe('registerSessionDetailsHandlers', () => {
       await getInvokeHandler('sessions:create')?.(
         {},
         projectPath,
-        { environmentMode: 'worktree', baseRef: 'main', startFromOrigin: true },
+        { workspaceKind: 'worktree', baseRef: 'main', startFromOrigin: true },
         SupportedModelId('openai/gpt-5.4'),
       )
 

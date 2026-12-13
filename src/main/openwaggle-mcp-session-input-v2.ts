@@ -24,7 +24,7 @@ const sessionInputOperationSchemasV2 = [
 ] as const
 
 /** Every operation's input, discriminated by `operation`. */
-export const sessionInputSchemaV2 = Schema.Union(...sessionInputOperationSchemasV2)
+export const sessionInputSchemaV2 = Schema.Union(sessionInputOperationSchemasV2)
 
 const acceptedSessionInputV2 = standardSchemaWithJson(sessionInputSchemaV2)
 
@@ -35,10 +35,10 @@ const acceptedSessionInputV2 = standardSchemaWithJson(sessionInputSchemaV2)
  */
 export function advertisedSessionInputSchemaV2(grants: ReadonlySet<SessionCapability>) {
   const advertised = sessionInputOperationSchemasV2.filter((schema) =>
-    mcpSessionOperationGrantedV2(schema.fields.operation.literals[0], grants),
+    mcpSessionOperationGrantedV2(schema.fields.operation.literal, grants),
   )
   if (advertised.length === 0) throw new Error('The Hive MCP tool has no operation to advertise.')
-  return Schema.Union(...advertised)
+  return Schema.Union(advertised)
 }
 
 /**

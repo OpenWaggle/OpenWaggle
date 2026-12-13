@@ -156,17 +156,21 @@ export class LocalSessionOutboundByteBudget {
       options.maxBytes === undefined
         ? undefined
         : this.encodeBounded(value, owner, options.maxBytes)
-    if (bounded) return bounded
+    if (bounded?.lease) return bounded.lease
     await this.encoderTurn.acquire(signal)
     try {
       await this.waitForRoom(signal, arrivedAt, arrivedLiveAt)
-      return this.encodeReserved(value, signal, owner, arrivedAt)
+      // A frame larger than its bound keeps the payload it was encoded to, so it is not encoded twice.
+      return this.encodeReserved(value, signal, owner, arrivedAt, bounded?.payload)
     } finally {
       this.encoderTurn.release()
     }
   }
 
-  /** Undefined when the bound does not fit now or the frame encodes to more than it. */
+  /**
+   * The lease of a frame that fits its bound now. A frame that encodes to more than its bound
+   * returns its payload instead; nothing returns when the bound itself does not fit now.
+   */
   private encodeBounded(
     value: unknown,
     owner: LocalSessionOutboundOwner | undefined,
@@ -185,9 +189,9 @@ export class LocalSessionOutboundByteBudget {
     if (payload.byteLength > maxBytes) {
       // Larger than its bound: it waits for room like any frame.
       this.releaseBytes(maxBytes)
-      return undefined
+      return { payload }
     }
-    return this.leaseFor(payload, owner, maxBytes, this.wallNow())
+    return { lease: this.leaseFor(payload, owner, maxBytes, this.wallNow()) }
   }
 
   private hasRoom() {
@@ -260,11 +264,12 @@ export class LocalSessionOutboundByteBudget {
     signal: AbortSignal,
     owner: LocalSessionOutboundOwner | undefined,
     arrivedAt: number,
+    encoded?: Buffer,
   ) {
     this.retainBytes(MAX_OUTBOUND_ENCODING_RESERVATION_BYTES)
     let payload: Buffer
     try {
-      payload = encodeLocalSessionPayload(value)
+      payload = encoded ?? encodeLocalSessionPayload(value)
       if (signal.aborted) throw encodingAborted()
     } catch (error) {
       this.releaseBytes(MAX_OUTBOUND_ENCODING_RESERVATION_BYTES)

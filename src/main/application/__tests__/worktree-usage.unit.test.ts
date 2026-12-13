@@ -10,6 +10,7 @@ import {
   SessionWorkspaceResourceRepository,
   type WorkspaceOccupant,
 } from '../../ports/session-workspace-resource-repository'
+import { DesktopServiceBroker } from '../../ports/desktop-service-broker'
 import { TerminalService } from '../../ports/terminal-service'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
 import { removeHostUiWorktree } from '../host-ui-worktree-operation'
@@ -93,7 +94,7 @@ function layer(
   return Layer.mergeAll(
     Layer.succeed(
       GitWorktreeService,
-      fromPartial<GitWorktreeService['Type']>({
+      fromPartial<GitWorktreeService['Service']>({
         list: () =>
           Effect.succeed({
             worktrees: Object.values(WORKTREES).map((worktreePath, index) => ({
@@ -111,14 +112,14 @@ function layer(
     ),
     Layer.succeed(
       SessionWorkspaceResourceRepository,
-      fromPartial<SessionWorkspaceResourceRepository['Type']>({
+      fromPartial<SessionWorkspaceResourceRepository['Service']>({
         listWorkspaceOccupants: () => Effect.succeed(OCCUPANTS),
         admitManagedWorktreeRemoval: options.admitManagedWorktreeRemoval,
       }),
     ),
     Layer.succeed(
       ActionRunService,
-      fromPartial<ActionRunService['Type']>({
+      fromPartial<ActionRunService['Service']>({
         list: (workspaceId: string) =>
           Effect.succeed(
             workspaceId === 'workspace-action'
@@ -129,8 +130,15 @@ function layer(
     ),
     Layer.succeed(
       TerminalService,
-      fromPartial<TerminalService['Type']>({
+      fromPartial<TerminalService['Service']>({
         getActivitySnapshot: () => Effect.succeed(snapshot),
+      }),
+    ),
+    Layer.succeed(
+      DesktopServiceBroker,
+      fromPartial<DesktopServiceBroker['Service']>({
+        runWithMutationFence: <A, E, R>(_scope: unknown, operation: Effect.Effect<A, E, R>) =>
+          operation,
       }),
     ),
   )

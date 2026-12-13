@@ -1,5 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import {
+  interfaceScaleFactor,
+  observeInterfaceScale,
+} from '@/shared/lib/appearance-preferences-runtime'
 import { CHAT_MIN_WIDTH } from '@/shell'
 import {
   SESSION_SUMMARY_FOOTPRINT_PX,
@@ -15,6 +19,10 @@ import {
  *
  * The measurement reads the panel's border box. Moving the frames does not change it, so docking
  * never feeds back into this decision.
+ *
+ * The Summary and the conversation are sized in `rem`, so at an interface scale above 100% they
+ * take that much more room (a 752px pop-out at 125% covered its send button). The footprint and
+ * the reserve scale with it; the chat's minimum width is the window's, in px.
  */
 export function useSessionSummarySpace(rightSidebarOpen: boolean) {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -29,12 +37,13 @@ export function useSessionSummarySpace(rightSidebarOpen: boolean) {
       setHasSpace(true)
       return
     }
+    const scale = interfaceScaleFactor()
     // Set on the element, not through state: a resize moves the frames without rendering the chat.
     container.style.setProperty(
       SESSION_SUMMARY_RESERVE_PROPERTY,
-      `${String(sessionSummaryReservePx(width))}px`,
+      `${String(sessionSummaryReservePx(width / scale) * scale)}px`,
     )
-    setHasSpace(width - SESSION_SUMMARY_FOOTPRINT_PX >= CHAT_MIN_WIDTH)
+    setHasSpace(width - SESSION_SUMMARY_FOOTPRINT_PX * scale >= CHAT_MIN_WIDTH)
   }, [rightSidebarOpen])
 
   useLayoutEffect(() => {
@@ -50,7 +59,12 @@ export function useSessionSummarySpace(rightSidebarOpen: boolean) {
      */
     const observer = new ResizeObserver(() => flushSync(measure))
     observer.observe(element, { box: 'border-box' })
-    return () => observer.disconnect()
+    // A scale change resizes what is in the panel, not the panel.
+    const stopObservingScale = observeInterfaceScale(measure)
+    return () => {
+      observer.disconnect()
+      stopObservingScale()
+    }
   }, [measure])
 
   return { panelRef, hasSpace }

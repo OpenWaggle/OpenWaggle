@@ -1,5 +1,5 @@
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type {
   LocalSessionCallerIdentity,
   LocalSessionProfileScope,

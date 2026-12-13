@@ -174,7 +174,7 @@ describe('WorkspaceTerminal draft materialization authority', () => {
     // The Session's worktree lands while its tabs are still moving: a new owner effect runs.
     act(() =>
       useChatStore.setState({
-        activeSession: { ...SESSION, environmentMode: 'worktree', worktreePath: '/repo/tree' },
+        activeSession: { ...SESSION, workspaceKind: 'worktree', worktreePath: '/repo/tree' },
       }),
     )
     expect(await screen.findByText(DRAFT)).toBeInTheDocument()

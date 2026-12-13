@@ -17,6 +17,23 @@ export class FakeNativeImage {
   }
 }
 
+/** Electron's W3C-shaped `ClipboardItem`: MIME-typed entries read back lazily as Blobs. */
+export class FakeClipboardItem {
+  readonly entries: Readonly<Record<string, Blob | string>>
+
+  constructor(entries: Readonly<Record<string, Blob | string>>) {
+    this.entries = entries
+  }
+  get types() {
+    return Object.keys(this.entries)
+  }
+  async getType(type: string) {
+    const entry = this.entries[type]
+    if (entry === undefined) throw new Error(`No clipboard entry for ${type}.`)
+    return typeof entry === 'string' ? new Blob([entry], { type }) : entry
+  }
+}
+
 export interface FakeMenuItem {
   readonly label?: string
   readonly click?: () => void

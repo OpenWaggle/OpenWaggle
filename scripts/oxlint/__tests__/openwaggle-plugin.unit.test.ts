@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openwagglePlugin } from '../openwaggle-plugin.ts'
+import openwagglePlugin from '../openwaggle-plugin.ts'
 import { type JsonValue, lintWithRule } from './lint-rule.ts'
 
 function lint(

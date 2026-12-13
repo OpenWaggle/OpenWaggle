@@ -1,4 +1,4 @@
-import { safeDecodeUnknown } from '@shared/schema'
+import { type DecodingSchema, safeDecodeUnknown } from '@shared/schema'
 import {
   browserPreviewArtifactPathSchema,
   browserPreviewIdAndAppearanceSchema,
@@ -10,11 +10,10 @@ import {
 } from '@shared/schemas/browser-preview'
 import { browserPreviewRecordingRequestResponseSchema } from '@shared/schemas/browser-preview-recording-request'
 import * as Effect from 'effect/Effect'
-import type { Schema as EffectSchema } from 'effect/Schema'
 import { browserPreviewViews } from '../desktop-shell/browser-preview-views'
 import { typedHandle } from './typed-ipc'
 
-function decode<T, I>(schema: EffectSchema<T, I>, value: unknown) {
+function decode<T>(schema: DecodingSchema<T>, value: unknown) {
   const decoded = safeDecodeUnknown(schema, value)
   return decoded.success
     ? Effect.succeed(decoded.data)

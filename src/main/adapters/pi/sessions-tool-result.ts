@@ -79,9 +79,9 @@ interface PagedOutcome {
 
 /** The fields of a hive result, its `response` and its items that paging reads. */
 const resultFieldsSchema = Schema.Struct({
-  response: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  outcome: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  items: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  response: Schema.optionalKey(Schema.Unknown),
+  outcome: Schema.optionalKey(Schema.Unknown),
+  items: Schema.optionalKey(Schema.Unknown),
   createdOrder: lenientOptional(Schema.Number),
 })
 

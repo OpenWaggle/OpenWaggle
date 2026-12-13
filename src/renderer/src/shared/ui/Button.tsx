@@ -28,7 +28,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const BUTTON_BASE_CLASS =
-  // No focus ring: focus shows as a bar on the leading edge, from the global :focus-visible rule.
+  // No focus ring: the global :focus and :focus-visible rule draws no focus decoration anywhere
+  // (maintainer's decision, `.agents/memory/renderer.md`).
   'inline-flex shrink-0 items-center gap-1.5 font-medium transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50'
 const BUTTON_UNSTYLED_BASE_CLASS = 'disabled:cursor-not-allowed disabled:opacity-50'
 

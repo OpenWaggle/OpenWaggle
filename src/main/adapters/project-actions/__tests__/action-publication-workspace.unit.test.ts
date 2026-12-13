@@ -13,18 +13,24 @@ import {
   projectPath,
   root,
   rows,
-  scope,
   shared,
   workspaces,
 } from './action-catalog.test-harness'
 
 installActionCatalogFixture()
 
+/**
+ * The Session works in a worktree-like folder, but a shared definition is published into the
+ * project that owns it (ADR 0073), so the journal and every identity check below concern the
+ * project folder. Returns that folder.
+ */
+const sessionPath = () => join(root, 'worktree')
+const sessionScope = () => ({ projectPath, workspacePath: sessionPath() })
+
 async function interruptPublication() {
-  const workspacePath = join(root, 'worktree')
-  await mkdir(workspacePath)
-  const workspace = { projectPath, workspacePath }
-  workspaces.set(workspacePath, { id: 'original', ready: true })
+  await mkdir(sessionPath())
+  const workspace = sessionScope()
+  workspaces.set(projectPath, { id: 'original', ready: true })
   const initial = await catalog.read(workspace)
   const personal = await catalog.edit(workspace, initial.revision, {
     type: 'save-action',
@@ -40,12 +46,12 @@ async function interruptPublication() {
       storage: 'project',
     }),
   ).rejects.toThrow('Simulated crash before publishing')
-  return workspacePath
+  return projectPath
 }
 
 async function expectRetainedDraft(workspacePath: string) {
   const before = structuredClone(rows.get(projectPath))
-  const recovered = await createActionCatalog(persistence).read(scope())
+  const recovered = await createActionCatalog(persistence).read(sessionScope())
   expect(rows.get(projectPath)).toEqual(before)
   expect(recovered.actions).toEqual([{ source: 'local', definition: action }])
   expect(recovered.pendingPublication).toMatchObject({
@@ -63,7 +69,7 @@ async function expectRetainedDraft(workspacePath: string) {
 describe('publication workspace identity', () => {
   it('resumes a journal before the file write when the same workspace still exists', async () => {
     const workspacePath = await interruptPublication()
-    await createActionCatalog(persistence).read(scope())
+    await createActionCatalog(persistence).read(sessionScope())
     expect(rows.get(projectPath)?.state.pending).toBeNull()
     expect(await readFile(join(workspacePath, '.openwaggle/actions.json'), 'utf8')).toContain(
       'pnpm test',
@@ -89,42 +95,63 @@ describe('publication workspace identity', () => {
         },
       },
     })
-    await createActionCatalog(persistence).read(scope())
+    await createActionCatalog(persistence).read(sessionScope())
     expect(rows.get(projectPath)?.state.pending).toBeNull()
     expect(await readFile(join(workspacePath, '.openwaggle/actions.json'), 'utf8')).toContain(
       'pnpm test',
     )
   })
 
-  it('keeps a missing workspace absent and exposes its drafts through the project catalog', async () => {
+  it('keeps a missing project folder absent and its drafts in local storage', async () => {
     const workspacePath = await interruptPublication()
+    const before = structuredClone(rows.get(projectPath))
     await rm(workspacePath, { recursive: true })
-    const recovered = await expectRetainedDraft(workspacePath)
+    await expect(catalog.read(sessionScope())).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(rows.get(projectPath)).toEqual(before)
     await expect(lstat(workspacePath)).rejects.toMatchObject({ code: 'ENOENT' })
-    const discarded = await catalog.edit(scope(), recovered.revision, {
+  })
+
+  it('exposes retained drafts through the project catalog and lets them be discarded', async () => {
+    const workspacePath = await interruptPublication()
+    await rename(workspacePath, join(root, 'original-project'))
+    await mkdir(workspacePath)
+    const recovered = await expectRetainedDraft(workspacePath)
+    const discarded = await catalog.edit(sessionScope(), recovered.revision, {
       type: 'discard-publication',
     })
     expect(discarded.pendingPublication).toBeUndefined()
     expect(discarded.actions).toEqual(recovered.actions)
   })
 
-  it.each(['directory', 'symlink'] as const)(
-    'does not publish into a replacement %s at the saved path',
-    async (replacement) => {
-      const workspacePath = await interruptPublication()
-      const moved = join(root, 'original-worktree')
-      await rename(workspacePath, moved)
-      if (replacement === 'directory') await mkdir(workspacePath)
-      else await symlink(moved, workspacePath, 'dir')
-      await expectRetainedDraft(workspacePath)
-      await expect(lstat(join(workspacePath, '.openwaggle/actions.json'))).rejects.toMatchObject({
-        code: 'ENOENT',
-      })
-      await expect(lstat(join(moved, '.openwaggle/actions.json'))).rejects.toMatchObject({
-        code: 'ENOENT',
-      })
-    },
-  )
+  it('does not publish into a replacement directory at the saved path', async () => {
+    const workspacePath = await interruptPublication()
+    const moved = join(root, 'original-project')
+    await rename(workspacePath, moved)
+    await mkdir(workspacePath)
+    await expectRetainedDraft(workspacePath)
+    await expect(lstat(join(workspacePath, '.openwaggle/actions.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+    await expect(lstat(join(moved, '.openwaggle/actions.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+  })
+
+  it('does not publish through a symlink that replaced the saved path', async () => {
+    const workspacePath = await interruptPublication()
+    const moved = join(root, 'original-project')
+    await rename(workspacePath, moved)
+    await symlink(moved, workspacePath, 'dir')
+    const before = structuredClone(rows.get(projectPath))
+    // The project is the folder the link resolves to: a different one, with its own storage row.
+    const resolved = await createActionCatalog(persistence).read(sessionScope())
+    expect(resolved.actions).toEqual([])
+    expect(resolved.pendingPublication).toBeUndefined()
+    expect(rows.get(projectPath)).toEqual(before)
+    await expect(lstat(join(moved, '.openwaggle/actions.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+  })
 
   it.each(['deleted', 'releasing', 'replaced'] as const)(
     'retains drafts when the resource is %s but its directory remains',
@@ -146,10 +173,14 @@ describe('publication workspace identity', () => {
 
   it('does not complete a journal against matching content in a replacement checkout', async () => {
     const workspacePath = await interruptPublication()
-    await rename(workspacePath, join(root, 'previous-worktree'))
+    await rename(workspacePath, join(root, 'previous-project'))
     await mkdir(workspacePath)
     await shared({ ...EMPTY_ACTION_MANIFEST, actions: [action] }, workspacePath)
-    await expectRetainedDraft(workspacePath)
+    const before = structuredClone(rows.get(projectPath))
+    const recovered = await createActionCatalog(persistence).read(sessionScope())
+    // The replacement's own file is read as shared configuration, but the journal stays open.
+    expect(rows.get(projectPath)).toEqual(before)
+    expect(recovered.pendingPublication).toMatchObject({ projectDraft: { actions: [action] } })
   })
 
   it('retains an older journal that cannot prove the original workspace identity', async () => {

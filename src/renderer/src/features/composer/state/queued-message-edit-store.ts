@@ -15,6 +15,12 @@ export type QueuedMessageEdit =
       readonly phase: 'beginning'
       readonly followUpId: string
       readonly contextKey: string
+      /**
+       * A hold another window handed over with the Session's drafts (a Session pop-out). The
+       * composer adopts it as it mounts; until then the draft at `contextKey` already holds the
+       * edit and the stash holds the draft it set aside.
+       */
+      readonly adoptHoldId?: string
     }
   | {
       readonly phase: 'editing' | 'saving' | 'cancelling'

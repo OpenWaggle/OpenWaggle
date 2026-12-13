@@ -2,7 +2,8 @@ import type { RepositoryPath, SessionId } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
+import { sessionSelectionAllowed, useBranchSummaryStore, useChatStore } from '@/features/chat/state'
+import { usePopOutSession } from '@/features/session-pop-out'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
@@ -20,6 +21,8 @@ function visibleSectionSessionIds(state: ReturnType<typeof useSidebarState>) {
   const activeId = String(useChatStore.getState().activeSessionId ?? '')
   const pinned = state.pinnedRows.map((row) => row.session.id)
   if (pinned.some((id) => String(id) === activeId)) return pinned
+  const chats = state.sessionGroups.chats.map((session) => session.id)
+  if (chats.some((id) => String(id) === activeId)) return chats
   const group = state.sessionGroups.projects.find((candidate) =>
     candidate.sessions.some((session) => String(session.id) === activeId),
   )
@@ -40,7 +43,9 @@ function createDomainActions(
       getActiveSessionId: () => useChatStore.getState().activeSessionId,
       hasDraftSession: () => useChatStore.getState().draftSession !== null,
       getVisibleSessionIds: () => visibleSectionSessionIds(state),
+      // A Session this window may not show, as one popped out, is no neighbour to land on.
       isSessionListed: (id: SessionId) =>
+        sessionSelectionAllowed(id) &&
         useChatStore
           .getState()
           .sessions.some((session) => String(session.id) === String(id) && !session.archived),
@@ -63,6 +68,7 @@ function createDomainActions(
     refreshSessionWorkspace: state.sessions.refreshSessionWorkspace,
     selectedModel: state.preferences.selectedModel,
     showToast: state.showToast,
+    showPersistentToast: state.showPersistentToast,
     togglePin: (sessionId: SessionId) => {
       const store = usePinnedSessionsStore.getState()
       const isPinned = store.pins.some((pin) => String(pin.sessionId) === String(sessionId))
@@ -91,7 +97,7 @@ function createDomainActions(
     loadChatSessions: state.chat.loadSessions,
     loadSessionTrees: state.sessions.loadSessions,
     navigate: state.navigate,
-    projectPath: state.project.projectPath,
+    projectPath: state.openProjectPath,
     queryClient,
     refreshGit,
     removeProjectReferences: state.preferences.removeProjectReferences,
@@ -99,6 +105,7 @@ function createDomainActions(
     setProjectDisplayName: state.preferences.setProjectDisplayName,
     setProjectPath: state.project.setProjectPath,
     showToast: state.showToast,
+    showPersistentToast: state.showPersistentToast,
     startDraftSession: state.chat.startDraftSession,
     clearActiveSession: () => useChatStore.getState().setActiveSession(null),
     getActiveSessionId: () => {
@@ -112,13 +119,17 @@ function createDomainActions(
 
 function buildControllerOutput(
   state: ReturnType<typeof useSidebarState>,
-  actions: ReturnType<typeof createDomainActions>,
+  actions: ReturnType<typeof createDomainActions> & {
+    readonly session: { readonly popOut: (id: SessionId) => void }
+  },
   clearTransientDraftContext: () => void,
 ) {
   return {
     ...state,
     draftBranch: state.sessions.draftBranch,
     draftSessionProjectPath: state.chat.draftSession?.projectPath ?? null,
+    /** A new Chat is open: a draft with no project (ADR 0076). */
+    draftChat: state.chat.draftSession?.projectPath === null,
     handleArchiveBranch: actions.branch.archive,
     handleArchiveProjectSessions: actions.project.archiveSessions,
     handleArchiveSession: actions.session.archive,
@@ -126,7 +137,13 @@ function buildControllerOutput(
     handleDeleteSession: actions.session.delete,
     handleNewSession: () => {
       clearTransientDraftContext()
-      state.chat.startDraftSession(state.project.projectPath)
+      // In the open project; with a Chat open there is none, so it starts a Chat.
+      state.chat.startDraftSession(state.openProjectPath)
+      void state.navigate({ to: '/' })
+    },
+    handleNewChat: () => {
+      clearTransientDraftContext()
+      state.chat.startDraftSession(null)
       void state.navigate({ to: '/' })
     },
     handleOpenProject: actions.project.openProject,
@@ -145,6 +162,7 @@ function buildControllerOutput(
     handleSelectSession: actions.session.select,
     handleToggleBranches: actions.branch.toggle,
     handleTogglePinnedSession: actions.session.togglePin,
+    handlePopOutSession: actions.session.popOut,
     handleToggleProjectCollapsed: (path: string) => {
       state.toggleProjectExpanded(path)
     },
@@ -161,7 +179,7 @@ function buildControllerOutput(
       )
       void usePinnedSessionsStore.getState().movePin(sessionId, neighbours)
     },
-    projectPath: state.project.projectPath,
+    projectPath: state.openProjectPath,
   }
 }
 
@@ -169,6 +187,7 @@ export function useSidebarController() {
   const state = useSidebarState()
   const queryClient = useQueryClient()
   const loadPins = usePinnedSessionsStore((s) => s.loadPins)
+  const popOut = usePopOutSession()
 
   useEffect(() => {
     void loadPins()
@@ -196,13 +215,18 @@ export function useSidebarController() {
     await state.sessions.refreshSessionTree(sessionId)
   }
 
-  const actions = createDomainActions(
+  const domainActions = createDomainActions(
     state,
     clearTransientDraftContext,
     refreshGit,
     refreshAfterSessionMutation,
     queryClient,
   )
+  // The header button's path, so a Session is handed over once however it pops out.
+  const actions = {
+    ...domainActions,
+    session: { ...domainActions.session, popOut: (id: SessionId) => void popOut(id) },
+  }
   // Hive panel rows reuse these exact handlers (ADR 0051); registration is a side effect of the
   // Sidebar owning the domain actions, so the registry never creates a second source of truth.
   useRegisterSidebarSessionActions(actions.session)

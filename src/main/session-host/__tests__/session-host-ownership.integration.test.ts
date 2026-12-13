@@ -5,16 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSafeChildEnv } from '../../env'
+import { SESSION_HOST_SCRIPT } from '../../test-support/script-fixtures'
 import { acquireSessionHostOwnership, type SessionHostOwnership } from '../session-host-ownership'
-
-const BLOCKED_OWNER_PROCESS = `
-  import(process.argv[1]).then(async ({ acquireSessionHostOwnership }) => {
-    const ownership = await acquireSessionHostOwnership(process.argv[2]);
-    process.stdout.write('owned\\n');
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
-    await ownership.release();
-  }).catch((error) => { process.stderr.write(String(error)); process.exitCode = 1; });
-`
 
 describe('Session Host ownership', () => {
   let temporaryRoot = ''
@@ -22,16 +14,10 @@ describe('Session Host ownership', () => {
   const children: ChildProcess[] = []
 
   async function startBlockedOwner(targetPath: string) {
-    const child = spawn(
-      process.execPath,
-      [
-        '-e',
-        BLOCKED_OWNER_PROCESS,
-        new URL('../session-host-ownership.ts', import.meta.url).href,
-        targetPath,
-      ],
-      { env: getSafeChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] },
-    )
+    const child = spawn(process.execPath, [SESSION_HOST_SCRIPT.blockedOwner, targetPath], {
+      env: getSafeChildEnv(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     children.push(child)
     await new Promise<void>((resolve, reject) => {
       let stderr = ''

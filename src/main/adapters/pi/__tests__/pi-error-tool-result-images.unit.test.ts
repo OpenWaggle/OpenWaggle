@@ -92,16 +92,16 @@ async function capturePayload(
 
 const anthropicBlockSchema = Schema.Struct({
   type: Schema.String,
-  text: Schema.optionalWith(Schema.String, { exact: true }),
-  is_error: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  content: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  text: Schema.optionalKey(Schema.String),
+  is_error: Schema.optionalKey(Schema.Boolean),
+  content: Schema.optionalKey(Schema.Unknown),
 })
 type AnthropicBlock = SchemaType<typeof anthropicBlockSchema>
 const anthropicPayloadSchema = Schema.Struct({
   messages: Schema.Array(
     Schema.Struct({
       role: Schema.String,
-      content: Schema.Union(Schema.String, Schema.Array(anthropicBlockSchema)),
+      content: Schema.Union([Schema.String, Schema.Array(anthropicBlockSchema)]),
     }),
   ),
 })
@@ -125,14 +125,13 @@ const bedrockPayloadSchema = Schema.Struct({
     Schema.Struct({
       content: Schema.Array(
         Schema.Struct({
-          text: Schema.optionalWith(Schema.String, { exact: true }),
-          image: Schema.optionalWith(Schema.Unknown, { exact: true }),
-          toolResult: Schema.optionalWith(
+          text: Schema.optionalKey(Schema.String),
+          image: Schema.optionalKey(Schema.Unknown),
+          toolResult: Schema.optionalKey(
             Schema.Struct({
               status: Schema.String,
-              content: Schema.Array(Schema.Record({ key: Schema.String, value: Schema.Unknown })),
+              content: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
             }),
-            { exact: true },
           ),
         }),
       ),

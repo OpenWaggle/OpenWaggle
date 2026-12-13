@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import * as Statement from '@effect/sql/Statement'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as Statement from 'effect/sql/Statement'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadLexicalDiscoveryRows } from '../sqlite-session-lexical-search'
@@ -38,8 +38,9 @@ describe('Native discovery ranking', () => {
         const sql = yield* SqlClient.SqlClient
         yield* seedNativeRankingSessions(sql)
         let executed: Statement.Statement<unknown> | undefined
-        const rows = yield* Statement.withTransformer(
+        const rows = yield* Effect.provideService(
           loadLexicalDiscoveryRows(sql, undefined, nativeRankingRequest()),
+          Statement.CurrentTransformer,
           (statement) => {
             executed = statement
             return Effect.succeed(statement)

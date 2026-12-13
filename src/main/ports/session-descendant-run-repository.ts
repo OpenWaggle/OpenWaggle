@@ -13,6 +13,7 @@ export interface SessionDescendantRunRepositoryShape {
   }) => Effect.Effect<readonly ActiveDescendantRun[], SessionControlRepositoryError>
 }
 
-export class SessionDescendantRunRepository extends Context.Tag(
-  '@openwaggle/SessionDescendantRunRepository',
-)<SessionDescendantRunRepository, SessionDescendantRunRepositoryShape>() {}
+export class SessionDescendantRunRepository extends Context.Service<
+  SessionDescendantRunRepository,
+  SessionDescendantRunRepositoryShape
+>()('@openwaggle/SessionDescendantRunRepository') {}

@@ -5,8 +5,8 @@
  * the browser sees it.
  */
 import type { McpServerEntry } from '@earendil-works/pi-coding-agent'
-import { openExternal } from '../../../desktop-ui'
 import { createLogger } from '../../../logger'
+import { openHostBrowserPage } from '../../../session-host/host-browser-page'
 import {
   checkMcpAuthorizationUrl,
   type McpAuthorizationOrigin,
@@ -68,10 +68,13 @@ async function originForPage(href: string, servers: readonly McpServerEntry[]) {
   return undefined
 }
 
-/** Checks a sign-in page and opens it in the browser; rejects without opening anything unsafe. */
+/**
+ * Checks a sign-in page and opens it in the browser, through a connected desktop app when there is
+ * one; rejects without opening anything unsafe.
+ */
 export async function openMcpSignInPage(href: string, origin: McpAuthorizationOrigin) {
   const page = checkMcpAuthorizationUrl(href, origin)
-  await openExternal(page.href)
+  await openHostBrowserPage(page.href, 'mcp-sign-in')
   return page
 }
 
@@ -115,7 +118,7 @@ export async function showSignInPage(entry: McpServerEntry, href: string) {
     } satisfies McpSignInPageOutcome
   }
   try {
-    await openExternal(page.href)
+    await openHostBrowserPage(page.href, 'mcp-sign-in')
     return { kind: 'opened' } satisfies McpSignInPageOutcome
   } catch {
     return { kind: 'not-opened', href: page.href } satisfies McpSignInPageOutcome

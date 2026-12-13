@@ -7,6 +7,7 @@ import {
   webContentsFromId,
 } from './fake-electron-pages'
 import {
+  FakeClipboardItem,
   FakeMenu,
   FakeNativeImage,
   FakeNotification,
@@ -29,7 +30,11 @@ export function fakeElectron() {
   const app = new FakeApp()
   const powerMonitor = new EventEmitter()
   const autoUpdater = new EventEmitter()
-  const clipboardState: { text: string; image: FakeNativeImage | null } = { text: '', image: null }
+  const clipboardState: { text: string; html: string | null; image: FakeNativeImage | null } = {
+    text: '',
+    html: null,
+    image: null,
+  }
   const safeStorageState = { available: true }
   const handed: string[] = []
   const shellState = { handed, beeps: 0 }
@@ -48,6 +53,11 @@ export function fakeElectron() {
   }
   const fetched: string[] = []
   const netState = { fetched }
+  const workArea = { x: 0, y: 25, width: 1440, height: 875 }
+  const screenState = {
+    displays: [{ id: 1, workArea }],
+    primaryId: 1,
+  }
 
   function ownerAndOptions(first: unknown, second: unknown) {
     return first instanceof FakeBrowserWindow
@@ -77,23 +87,50 @@ export function fakeElectron() {
     Menu: FakeMenu,
     Notification: FakeNotification,
     webContents: { fromId: webContentsFromId },
+    screen: {
+      getPrimaryDisplay: () =>
+        screenState.displays.find((display) => display.id === screenState.primaryId) ??
+        screenState.displays[0],
+      getAllDisplays: () => [...screenState.displays],
+    },
     nativeImage: {
       createFromBuffer: (buffer: Buffer) => new FakeNativeImage(buffer),
       createFromBitmap: (buffer: Buffer) =>
         new FakeNativeImage(Uint8Array.from([...PNG_SIGNATURE, ...buffer])),
     },
+    ClipboardItem: FakeClipboardItem,
+    // Electron 44's W3C-shaped clipboard: every read and write is asynchronous.
     clipboard: {
-      readText: () => clipboardState.text,
-      // Electron always answers a NativeImage here, empty when the clipboard holds no image.
-      readImage: () => clipboardState.image ?? new FakeNativeImage(new Uint8Array()),
-      writeText: (text: string) => void (clipboardState.text = text),
-      writeImage: (image: FakeNativeImage) => void (clipboardState.image = image),
+      readText: async () => clipboardState.text,
+      writeText: async (text: string) => {
+        clipboardState.text = text
+        clipboardState.html = null
+      },
+      read: async () => {
+        const entries: Record<string, Blob | string> = { 'text/plain': clipboardState.text }
+        if (clipboardState.image) {
+          entries['image/png'] = new Blob([new Uint8Array(clipboardState.image.toPNG())], {
+            type: 'image/png',
+          })
+        }
+        return [new FakeClipboardItem(entries)]
+      },
+      write: async (items: readonly FakeClipboardItem[]) => {
+        for (const item of items) {
+          const png = item.entries['image/png']
+          if (png instanceof Blob) {
+            clipboardState.image = new FakeNativeImage(new Uint8Array(await png.arrayBuffer()))
+          }
+          const text = item.entries['text/plain']
+          if (typeof text === 'string') clipboardState.text = text
+          const html = item.entries['text/html']
+          clipboardState.html = typeof html === 'string' ? html : null
+        }
+      },
     },
+    // Only the asynchronous calls: OpenWaggle never uses the synchronous ones Electron 45
+    // deprecates, and a call to one fails here.
     safeStorage: {
-      isEncryptionAvailable: () => safeStorageState.available,
-      encryptString: seal,
-      decryptString: open,
-      // Electron 43 seals in the same format on another thread.
       isAsyncEncryptionAvailable: async () => safeStorageState.available,
       encryptStringAsync: async (plainText: string) => seal(plainText),
       decryptStringAsync: async (encrypted: Buffer) => ({
@@ -173,11 +210,15 @@ export function fakeElectron() {
     autoUpdater,
     clipboardState,
     safeStorageState,
+    /** What Electron's synchronous `encryptString` sealed, as OpenWaggle before Electron 45 did. */
+    sealedByOlderVersion: seal,
     shellState,
     dialogState,
     protocolState,
     ipcState,
     netState,
+    /** The displays, each with its work area, and which one is primary. */
+    screenState,
     lastPopup,
     notifications: FakeNotification,
     menus: FakeMenu,

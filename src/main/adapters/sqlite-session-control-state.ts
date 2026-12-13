@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { FollowUpId, RunId, SessionId } from '@shared/types/brand'
 import { isFollowUpQueuePauseReason } from '@shared/types/session-control-queue'
 import * as Effect from 'effect/Effect'
@@ -12,7 +12,7 @@ import { monotonicNowMs } from '../utils/monotonic-clock'
 import { persistFollowUpEditHolds, withFollowUpEditLeaseState } from './sqlite-follow-up-edit-holds'
 import { decodeFollowUpIntent, decodeRunIntent } from './sqlite-session-control-intent'
 import { persistRun } from './sqlite-session-control-run-row'
-import { persistRunStartThinkingLevel } from './sqlite-session-run-start-settings'
+import { persistRunStartSettings } from './sqlite-session-run-start-settings'
 
 const POSITION_INCREMENT = 1
 /** The retired Follow-up authorization block's attention reason; such a Follow-up loads as pending. */
@@ -219,7 +219,7 @@ export function persistSessionControlState(
 ) {
   return Effect.gen(function* () {
     const activeRunId = yield* persistRun(sql, state, now)
-    yield* persistRunStartThinkingLevel(sql, state, now)
+    yield* persistRunStartSettings(sql, state, now)
     yield* persistFollowUps(sql, state, now)
     yield* persistFollowUpEditHolds(sql, state, monotonicNowMs())
     yield* sql`

@@ -1,9 +1,14 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import type { SessionSummary } from '@shared/types/session'
+import { projectName } from '@/shared/lib/format'
+import {
+  compareSessionsForSort,
+  orderSidebarProjectPaths,
+  type SidebarSessionSortMode,
+} from './sidebar-sort'
 
 const EMPTY_UPDATED_AT = 0
 const EMPTY_CREATED_AT = 0
-
-export type SidebarSessionSortMode = 'recent' | 'oldest' | 'name'
 
 export interface SidebarProjectGroup {
   readonly projectPath: string
@@ -29,6 +34,10 @@ export interface SidebarProjectGroup {
 
 export interface SidebarProjectGroups {
   readonly projects: readonly SidebarProjectGroup[]
+  /** Chats, which belong to no project (ADR 0076), unpinned and in the sort order. */
+  readonly chats: readonly SessionSummary[]
+  /** Chats listed under Pinned instead, so an empty Chats section can say where they went. */
+  readonly pinnedChatCount: number
 }
 
 interface BuildSidebarProjectGroupsInput {
@@ -58,6 +67,11 @@ interface BuildSidebarProjectGroupsInput {
    * tests keep the unfiltered behaviour.
    */
   readonly excludeUnpinnedWorkers?: boolean
+  /**
+   * The name the sidebar shows for a project, a rename included. The name sort orders projects by
+   * it, so the list reads A->Z as displayed. Defaults to the folder name.
+   */
+  readonly projectLabel?: (projectPath: string) => string
 }
 
 function normalizedProjectPath(path: string | null) {
@@ -66,17 +80,7 @@ function normalizedProjectPath(path: string | null) {
 }
 
 function sortSessions(sessions: readonly SessionSummary[], sortMode: SidebarSessionSortMode) {
-  const next = [...sessions]
-  next.sort((left, right) => {
-    if (sortMode === 'oldest') {
-      return left.updatedAt - right.updatedAt
-    }
-    if (sortMode === 'name') {
-      return left.title.localeCompare(right.title)
-    }
-    return right.updatedAt - left.updatedAt
-  })
-  return next
+  return [...sessions].sort(compareSessionsForSort(sortMode))
 }
 
 function latestUpdatedAt(sessions: readonly SessionSummary[]) {
@@ -122,6 +126,7 @@ export function buildSidebarProjectGroups({
   pinnedSessionIds = [],
   allSessions,
   excludeUnpinnedWorkers = false,
+  projectLabel = projectName,
 }: BuildSidebarProjectGroupsInput) {
   const sessionsByProject = new Map<string, SessionSummary[]>()
 
@@ -136,12 +141,6 @@ export function buildSidebarProjectGroups({
     sessionsByProject.set(projectPath, projectSessions)
   }
 
-  const sessionProjectPaths = [...sessionsByProject.keys()].sort((left, right) => {
-    const leftCreatedAt = firstSessionCreatedAt(sessionsByProject.get(left) ?? [])
-    const rightCreatedAt = firstSessionCreatedAt(sessionsByProject.get(right) ?? [])
-    return rightCreatedAt - leftCreatedAt
-  })
-
   const sessionlessProjectPaths: string[] = []
   for (const projectPath of recentProjects) {
     if (!sessionsByProject.has(projectPath)) {
@@ -153,7 +152,15 @@ export function buildSidebarProjectGroups({
     addUniqueProjectPath(sessionlessProjectPaths, normalizedCurrentProjectPath)
   }
 
-  const projectPaths = [...sessionProjectPaths, ...sessionlessProjectPaths]
+  // The sort orders the projects as well as the sessions inside them (#516).
+  const projectPaths = orderSidebarProjectPaths({
+    sessionProjectPaths: [...sessionsByProject.keys()],
+    sessionlessProjectPaths,
+    mode: sortMode,
+    projectLabel,
+    firstSessionCreatedAt: (projectPath) =>
+      firstSessionCreatedAt(sessionsByProject.get(projectPath) ?? []),
+  })
   const pinned = new Set(pinnedSessionIds.map(String))
 
   // Keyed by the same normalisation the visible grouping uses, so a project resolves identically.
@@ -166,15 +173,19 @@ export function buildSidebarProjectGroups({
     else bucket.push(session)
   }
 
+  // Pinned Chats are hoisted, and Workers left to the Hive panel, as in a project group.
+  const listed = (session: SessionSummary) =>
+    !pinned.has(String(session.id)) &&
+    !(excludeUnpinnedWorkers && session.lineage?.role === 'worker')
+
   return {
+    chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),
+    pinnedChatCount: sessions.filter(
+      (session) => isChatSession(session) && pinned.has(String(session.id)),
+    ).length,
     projects: projectPaths.map((projectPath) => {
       const projectSessions = sessionsByProject.get(projectPath) ?? []
-      const unpinnedSessions = projectSessions.filter(
-        (session) =>
-          !pinned.has(String(session.id)) &&
-          // Workers belong to the Hive panel; only a narrowed sidebar lists them flat.
-          !(excludeUnpinnedWorkers && session.lineage?.role === 'worker'),
-      )
+      const unpinnedSessions = projectSessions.filter(listed)
       return {
         projectPath,
         sessions: sortSessions(unpinnedSessions, sortMode),

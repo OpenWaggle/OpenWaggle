@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
 import * as Effect from 'effect/Effect'
@@ -41,18 +41,18 @@ interface ExtensionLifecycleRow {
 const extensionDiagnosticsSchema = Schema.mutable(
   Schema.Array(
     Schema.Struct({
-      severity: Schema.Literal(...OPENWAGGLE_EXTENSION.DIAGNOSTIC.SEVERITIES),
-      code: Schema.Literal(...OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODES),
+      severity: Schema.Literals(OPENWAGGLE_EXTENSION.DIAGNOSTIC.SEVERITIES),
+      code: Schema.Literals(OPENWAGGLE_EXTENSION.DIAGNOSTIC.CODES),
       message: Schema.String,
-      path: Schema.optionalWith(Schema.String, { exact: true }),
+      path: Schema.optionalKey(Schema.String),
     }),
   ),
 )
 const stringArraySchema = Schema.mutable(Schema.Array(Schema.String))
-const buildStatusSchema = Schema.Literal(...OPENWAGGLE_EXTENSION.BUILD_RUN_STATUSES)
-const reloadStatusSchema = Schema.Literal(...OPENWAGGLE_EXTENSION.RELOAD_STATUSES)
+const buildStatusSchema = Schema.Literals(OPENWAGGLE_EXTENSION.BUILD_RUN_STATUSES)
+const reloadStatusSchema = Schema.Literals(OPENWAGGLE_EXTENSION.RELOAD_STATUSES)
 
-function decodeJsonField<A, I>(schema: Schema.Schema<A, I>, raw: string, fieldName: string) {
+function decodeJsonField<A, I>(schema: Schema.Codec<A, I>, raw: string, fieldName: string) {
   const parsed = parseJsonUnknown(raw)
   const decoded = safeDecodeUnknown(schema, parsed)
   if (!decoded.success) {

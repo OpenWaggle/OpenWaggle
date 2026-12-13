@@ -15,7 +15,7 @@ export function cleanupQueuedSessionResources(sessionId: SessionId) {
     const store = yield* SessionResourceStore
     yield* withSessionResourceLock(
       sessionId,
-      store.removeSession(sessionId).pipe(Effect.zipRight(cleanup.complete(sessionId))),
+      store.removeSession(sessionId).pipe(Effect.andThen(cleanup.complete(sessionId))),
     )
   })
 }
@@ -32,7 +32,7 @@ export function cleanupPendingSessionResources() {
       yield* Effect.forEach(
         pending,
         ({ sessionId }) =>
-          cleanupQueuedSessionResources(sessionId).pipe(Effect.catchAll(() => Effect.void)),
+          cleanupQueuedSessionResources(sessionId).pipe(Effect.catch(() => Effect.void)),
         { concurrency: 1, discard: true },
       )
       if (pending.length < SESSION_RESOURCE_CLEANUP_BATCH_SIZE) return

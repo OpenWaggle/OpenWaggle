@@ -1,3 +1,4 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import { RepositoryPath, SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
@@ -15,6 +16,11 @@ interface ChatRouteEffectsParams {
   readonly diffOpen: boolean
   readonly nodeId: string | null
   readonly sessionId: string | null
+  /**
+   * What happens when the routed Session is gone; the main window goes home. A stable function:
+   * the Session pop-out closes instead, and must not send the main window anywhere.
+   */
+  readonly onRouteSessionMissing?: () => void
 }
 
 function sessionIdFromRoute(sessionId: string) {
@@ -39,6 +45,7 @@ interface StoreFollowsRouteInput {
   readonly hasActiveSession: boolean
   readonly hasDraftSession: boolean
   readonly navigate: ReturnType<typeof useNavigate>
+  readonly onRouteSessionMissing: (() => void) | undefined
   readonly routeSessionId: SessionId | null
   readonly routeSessionMissing: boolean
 }
@@ -50,6 +57,7 @@ function useStoreFollowsRoute({
   hasActiveSession,
   hasDraftSession,
   navigate,
+  onRouteSessionMissing,
   routeSessionId,
   routeSessionMissing,
 }: StoreFollowsRouteInput) {
@@ -90,7 +98,8 @@ function useStoreFollowsRoute({
 
     if (routeSessionMissing) {
       setActiveSession(null)
-      void navigate({ to: '/', replace: true })
+      if (onRouteSessionMissing) onRouteSessionMissing()
+      else void navigate({ to: '/', replace: true })
       return
     }
 
@@ -110,6 +119,7 @@ function useStoreFollowsRoute({
     hasActiveSession,
     hasDraftSession,
     navigate,
+    onRouteSessionMissing,
     routeSessionId,
     routeSessionMissing,
     routerStatus,
@@ -122,6 +132,7 @@ export function useChatRouteEffects({
   diffOpen,
   nodeId,
   sessionId,
+  onRouteSessionMissing,
 }: ChatRouteEffectsParams) {
   const navigate = useNavigate()
   const routeSessionId = sessionId ? sessionIdFromRoute(sessionId) : null
@@ -148,6 +159,7 @@ export function useChatRouteEffects({
     hasActiveSession,
     hasDraftSession,
     navigate,
+    onRouteSessionMissing,
     routeSessionId,
     routeSessionMissing,
   })
@@ -194,10 +206,22 @@ export function useChatRouteEffects({
   useRouteWorkspace(routeSessionTreeId, routeBranchId, routeNodeId)
 
   const routeProjectPath = routeSessionDetail?.projectPath ?? null
-  const nextProjectPath = draftSession?.projectPath ?? routeProjectPath ?? projectPath
+  // A Chat belongs to no project (ADR 0076): opening one, or a new one, leaves the open project.
+  const chatOpen = draftSession
+    ? draftSession.projectPath === null
+    : routeSessionDetail !== null && isChatSession(routeSessionDetail)
+  const nextProjectPath = chatOpen
+    ? null
+    : (draftSession?.projectPath ?? routeProjectPath ?? projectPath)
   const workingPath = resolveSessionWorkingDir(activeSession, nextProjectPath)
 
   useEffect(() => {
+    if (chatOpen && projectPath !== null) {
+      void setProjectPath(null).catch((error: unknown) => {
+        logger.warn('Failed to leave the open project for a Chat', { error: String(error) })
+      })
+      return
+    }
     if (draftSession === null && routeProjectPath !== null && routeProjectPath !== projectPath) {
       // The route fires this action with `void`, so a transient Settings IPC failure would
       // otherwise float as an unhandled renderer rejection (Sentry issue OPENWAGGLE-6). The
@@ -206,7 +230,7 @@ export function useChatRouteEffects({
         logger.warn('Failed to follow the routed Session project', { error: String(error) })
       })
     }
-  }, [draftSession, projectPath, routeProjectPath, setProjectPath])
+  }, [chatOpen, draftSession, projectPath, routeProjectPath, setProjectPath])
 
   useEffect(() => {
     // Status follows the active session's working tree (its worktree in worktree mode);

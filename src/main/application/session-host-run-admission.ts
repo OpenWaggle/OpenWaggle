@@ -1,3 +1,4 @@
+import { SESSION_HOST_STOPPING_MESSAGE } from '@shared/domain/session-host-unreachable'
 import * as Effect from 'effect/Effect'
 import { tryGetSessionHostEventRuntime } from '../session-host/session-host-events'
 
@@ -6,9 +7,7 @@ export class SessionHostDrainingError extends Error {
   readonly retryable = true
 
   constructor() {
-    super(
-      'The Session Host is stopping and is no longer accepting new work; try again once it has stopped.',
-    )
+    super(SESSION_HOST_STOPPING_MESSAGE)
     this.name = 'SessionHostDrainingError'
   }
 }

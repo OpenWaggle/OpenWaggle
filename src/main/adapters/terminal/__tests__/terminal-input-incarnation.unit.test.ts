@@ -14,6 +14,7 @@ import {
   teardownTerminalServiceActionsTest,
   TERMINAL_ID,
   TERMINAL_KEY,
+  testSurface,
   workDirA,
 } from './terminal-service-actions-test-harness'
 import { terminalKeys } from './terminal-service-observations'
@@ -50,7 +51,7 @@ describe('terminal native input incarnation', () => {
     await expect(
       Effect.runPromise(service.write(OWNER, TERMINAL_ID, 'accepted', identity)),
     ).resolves.toMatchObject({ status: 'written' })
-    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, 42))
+    await Effect.runPromise(service.detachTerminal(OWNER, TERMINAL_ID, testSurface(42)))
     expect(await openIncarnation()).toBe(incarnation)
     expect(spawn).toHaveBeenCalledOnce()
     const restarted = await Effect.runPromise(
@@ -98,6 +99,23 @@ describe('terminal native input incarnation', () => {
       Effect.runPromise(service.write(OWNER, TERMINAL_ID, 'gap', { ...identity, sequence: 2 })),
     ).resolves.toMatchObject({ status: 'rejected', reason: 'sequence-gap' })
     expect(ptys[1]?.write).toHaveBeenCalledExactlyOnceWith('new command')
+  })
+
+  it('tells a view its shell is gone when the terminal is closed and nothing reopens it', async () => {
+    const oldIncarnation = await openIncarnation()
+    await Effect.runPromise(service.closeAllForOwner(OWNER, false))
+    const oldIdentity = { generation, incarnation: oldIncarnation, sequence: 0 }
+
+    // As after the Session Host restarted under the pane: the view reattaches instead of
+    // reporting input from an older view.
+    await expect(
+      Effect.runPromise(service.write(OWNER, TERMINAL_ID, 'typed', oldIdentity)),
+    ).resolves.toEqual({
+      status: 'rejected',
+      acceptedBytes: 0,
+      reason: 'terminal-not-open',
+      identity: oldIdentity,
+    })
   })
 
   it('rejects a tagged stale write while a replacement open has not created its record', async () => {

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { sessionExportBranchSelectionIsValid } from '@shared/session-export-selection'
 import type { SessionQueryRequest } from '@shared/types/session-query'
@@ -133,7 +133,7 @@ function exportErrorResponse(
 function renderExportNodePage(
   request: ExportRequest,
   baseOutcome: ReturnType<typeof exportBaseOutcome>,
-  nodePage: Effect.Effect.Success<ReturnType<typeof readExportNodes>>,
+  nodePage: Effect.Success<ReturnType<typeof readExportNodes>>,
 ) {
   const tooLarge = () =>
     exportErrorResponse(
@@ -183,7 +183,7 @@ function resolveExportSelectionOutcome(
             error: { ...sessionHostRefusal('branch_not_found'), message: error.message },
           }),
     ),
-    Effect.either,
+    Effect.result,
   )
 }
 
@@ -232,8 +232,9 @@ function readSessionExportPage(
       exportSelectedPaths,
       exportMaterializationOperationId,
     )
-    if (selection._tag === 'Left') return selection.left
-    const { branchScope, selectedBranchId, selectedHeadNodeId, branchHeadNodeId } = selection.right
+    if (selection._tag === 'Failure') return selection.failure
+    const { branchScope, selectedBranchId, selectedHeadNodeId, branchHeadNodeId } =
+      selection.success
     const readStrategy = exportNodeReadStrategy({
       tree: branchScope === 'tree',
       selectedBranchId,

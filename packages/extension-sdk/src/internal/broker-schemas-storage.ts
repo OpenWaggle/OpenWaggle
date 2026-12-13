@@ -1,3 +1,4 @@
+import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { OPENWAGGLE_EXTENSION, OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
 import { nonEmptyStringSchema } from './broker-schemas-core.js'
@@ -13,17 +14,19 @@ import {
 } from './manifest-primitives.js'
 
 const extensionStorageKeySchema = Schema.String.pipe(
-  Schema.filter((value) => value.trim().length > 0 || 'Must not be empty.'),
-  Schema.filter(
-    (value) => value === value.trim() || 'Must not have leading or trailing whitespace.',
+  Schema.check(Schema.makeFilter((value) => value.trim().length > 0 || 'Must not be empty.')),
+  Schema.check(
+    Schema.makeFilter(
+      (value) => value === value.trim() || 'Must not have leading or trailing whitespace.',
+    ),
   ),
-  Schema.maxLength(OPENWAGGLE_EXTENSION.STORAGE.KEY_MAX_LENGTH),
+  Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.STORAGE.KEY_MAX_LENGTH)),
 )
 
-export const extensionStorageScopeSelectorSchema = Schema.Literal(
-  ...OPENWAGGLE_EXTENSION.STORAGE.SCOPE_KINDS,
+export const extensionStorageScopeSelectorSchema = Schema.Literals(
+  OPENWAGGLE_EXTENSION.STORAGE.SCOPE_KINDS,
 )
-export const extensionStorageKindSchema = Schema.Literal(...OPENWAGGLE_EXTENSION.STORAGE.KINDS)
+export const extensionStorageKindSchema = Schema.Literals(OPENWAGGLE_EXTENSION.STORAGE.KINDS)
 
 export const extensionStorageGetPayloadSchema = Schema.Struct({
   storageKind: extensionStorageKindSchema,
@@ -54,10 +57,10 @@ export const extensionStorageProjectScopeSchema = Schema.Struct({
   projectPath: nonEmptyStringSchema,
 })
 
-export const extensionStorageScopeSchema = Schema.Union(
+export const extensionStorageScopeSchema = Schema.Union([
   extensionStorageGlobalScopeSchema,
   extensionStorageProjectScopeSchema,
-)
+])
 
 const extensionStorageResultFields = {
   extensionId: extensionIdSchema,

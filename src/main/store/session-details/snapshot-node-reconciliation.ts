@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type {
   PersistSessionSnapshotInput,
@@ -232,7 +232,7 @@ export function reconcileSnapshotNodes(input: NodeReconciliationInput) {
     // A duplicate or negative order would corrupt orders rather than fail loudly; name the node.
     const orderProblem = describeUnparkableOrder(input.nodes)
     if (orderProblem) {
-      yield* Effect.dieMessage(`reconcileSnapshotNodes (${input.sessionId}): ${orderProblem}`)
+      yield* Effect.die(new Error(`reconcileSnapshotNodes (${input.sessionId}): ${orderProblem}`))
     }
 
     // A Run's snapshot can write hundreds of nodes, each through the search triggers.

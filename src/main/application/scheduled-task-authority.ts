@@ -3,18 +3,24 @@ import type {
   LocalSessionAuthorityLimits,
   LocalSessionProfileScope,
 } from '@shared/types/local-session-profile'
-import type {
-  HeartbeatSettingsInput,
-  ScheduledTaskPatch,
-  ScheduledTaskTarget,
+import {
+  type HeartbeatSettingsInput,
+  isNewChatLaunchTarget,
+  type ScheduledTaskPatch,
+  type ScheduledTaskTarget,
 } from '@shared/types/scheduled-task'
 import * as Effect from 'effect/Effect'
+import { isLocalUserCallerId } from '@shared/utils/local-user-caller'
+import { listAppWideAgentDefinitions } from '../agents/agent-definition-catalog'
 import {
   type ScheduledTaskRecord,
   ScheduledTaskRepository,
 } from '../ports/scheduled-task-repository'
 import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
-import { intersectReachableAuthorityLimits } from './local-session-authority-limits'
+import {
+  intersectReachableAuthorityLimits,
+  localUserWithinLimits,
+} from './local-session-authority-limits'
 import { rejectedOutcome } from './scheduled-task-heartbeat-settings'
 import { LOCAL_USER_TASK_OWNER, type ScheduledTaskPrincipal } from './scheduled-task-principal'
 import { authorizeScheduledTaskTarget } from './scheduled-task-target-authorization'
@@ -91,6 +97,26 @@ export function changedHeartbeatBoundaryRefusal(
   })
 }
 
+/**
+ * A Launch schedule with no project starts each Chat in a new, empty Chat folder, so only an
+ * app-wide Agent definition can specialize it (ADR 0076). It is checked when the task is saved, as
+ * a run would otherwise fail on it each time.
+ */
+function newChatAgentDefinitionRefusal(target: ScheduledTaskTarget) {
+  if (!isNewChatLaunchTarget(target) || !target.agentDefinitionName) return Effect.succeed(null)
+  const name = target.agentDefinitionName
+  return Effect.tryPromise(() => listAppWideAgentDefinitions()).pipe(
+    Effect.orElseSucceed(() => []),
+    Effect.map((definitions) =>
+      definitions.some((definition) => definition.name === name && !definition.loadError)
+        ? null
+        : `A new chat each run can use only an app-wide Agent definition, and ${JSON.stringify(
+            name,
+          )} is not one. Choose an app-wide Agent definition, leave it out, or launch in a project that has it.`,
+    ),
+  )
+}
+
 /** The refusal for a Launch schedule a catalog-wide agent aims at a project OpenWaggle does not know. */
 export const UNKNOWN_LAUNCH_PROJECT_MESSAGE =
   'An agent can only schedule launches in a project that already has a Session or Workspace in OpenWaggle.'
@@ -116,7 +142,9 @@ function agentTargetRefusal(principal: ScheduledTaskPrincipal, target: Scheduled
     const repository = yield* ScheduledTaskRepository
     if (target.kind === 'launch') {
       const scope = principal.caller.baseProfileScope ?? principal.caller.profileAuthority?.scope
-      if (!launchNeedsKnownProject(principal.creator, scope)) return null
+      if (target.projectPath === null || !launchNeedsKnownProject(principal.creator, scope)) {
+        return null
+      }
       if (yield* repository.projectKnown(target.projectPath)) return null
       return { code: 'target_not_found', message: UNKNOWN_LAUNCH_PROJECT_MESSAGE } as const
     }
@@ -218,6 +246,25 @@ export function runsAsAfterUpdate(
   })
 }
 
+/**
+ * Who must be able to send the target's run request by hand. A Session agent never makes a Chat
+ * itself, but a task it creates runs as the person it acts for, held to the agent's own limits,
+ * and may start one for them: that caller is checked for a new chat each run (ADR 0076).
+ */
+function probeCaller(principal: ScheduledTaskPrincipal, target: ScheduledTaskTarget) {
+  if (!isNewChatLaunchTarget(target) || principal.creator.kind !== 'session-agent') {
+    return principal.caller
+  }
+  if (!isLocalUserCallerId(principal.creatorCallerId)) return principal.caller
+  return localUserWithinLimits(
+    {
+      callerId: principal.creatorCallerId,
+      ...(principal.workingDirectory ? { workingDirectory: principal.workingDirectory } : {}),
+    },
+    principal.authorityLimits,
+  )
+}
+
 /** The target's project, after checking the caller could send its run request by hand. */
 export function admitTarget(principal: ScheduledTaskPrincipal, target: ScheduledTaskTarget) {
   return Effect.gen(function* () {
@@ -228,14 +275,20 @@ export function admitTarget(principal: ScheduledTaskPrincipal, target: Scheduled
       if (resolved._tag === 'None') {
         return rejectedOutcome('target_not_found', 'That Session was not found.')
       }
-      projectPath = resolved.value.projectPath
+      // A Chat has no project (ADR 0076).
+      projectPath = resolved.value.projectPath ?? null
     }
-    const authorization = yield* authorizeScheduledTaskTarget(principal.caller, target)
+    const authorization = yield* authorizeScheduledTaskTarget(
+      probeCaller(principal, target),
+      target,
+    )
     if (!authorization.authorized) {
       return rejectedOutcome(authorization.code, authorization.message)
     }
     const refusal = yield* agentTargetRefusal(principal, target)
     if (refusal) return rejectedOutcome(refusal.code, refusal.message)
+    const definitionRefusal = yield* newChatAgentDefinitionRefusal(target)
+    if (definitionRefusal) return rejectedOutcome('invalid_target', definitionRefusal)
     return { effect: 'admitted', projectPath } as const
   })
 }

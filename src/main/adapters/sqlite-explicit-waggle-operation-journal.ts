@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import { parseJsonUnknown, Schema } from '@shared/schema'
 import { waggleSendReportSchema } from '@shared/schemas/local-session-command-response'

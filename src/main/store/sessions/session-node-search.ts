@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { type SessionId, SessionNodeId } from '@shared/types/brand'
 import type {
   SessionTreeSearchCursor,

@@ -33,6 +33,19 @@ describe('session-summary-ui-store', () => {
     expect(localStorage.getItem('openwaggle:session-summary:session-a:panel')).toBe('false')
   })
 
+  // Closed in a Session pop-out, it stays closed when the Session returns.
+  it('reads the panel again when the Session shows, as the other window may have closed it', () => {
+    const store = useSessionSummaryUIStore.getState()
+    store.syncPanel('session-a', WIDE_CONTEXT)
+    localStorage.setItem('openwaggle:session-summary:session-a:panel', 'false')
+
+    useSessionSummaryUIStore.getState().syncPanel('session-a', WIDE_CONTEXT)
+
+    expect(
+      isSessionSummaryPanelVisible(useSessionSummaryUIStore.getState().panels['session-a']),
+    ).toBe(false)
+  })
+
   it('lets a header toggle force the floating panel open without enough automatic space', () => {
     useSessionSummaryUIStore.getState().syncPanel('session-a', {
       ...WIDE_CONTEXT,
@@ -126,6 +139,21 @@ describe('session-summary-ui-store', () => {
       forcedOpen: false,
     })
     expect(localStorage.getItem('openwaggle:session-summary:session-a:panel')).toBeNull()
+  })
+
+  // A write refused (quota) while reads work left the older value in storage.
+  it('keeps the choice in memory when storage reads but refuses the write', () => {
+    localStorage.setItem('openwaggle:session-summary:session-a:panel', 'true')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded')
+    })
+    const store = useSessionSummaryUIStore.getState()
+    store.syncPanel('session-a', WIDE_CONTEXT)
+    store.closePanel('session-a')
+
+    useSessionSummaryUIStore.getState().syncPanel('session-a', WIDE_CONTEXT)
+
+    expect(useSessionSummaryUIStore.getState().panels['session-a']?.expanded).toBe(false)
   })
 
   it('keeps controls usable when localStorage access fails', () => {

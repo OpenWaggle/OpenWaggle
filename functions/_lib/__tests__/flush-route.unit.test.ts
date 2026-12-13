@@ -21,8 +21,8 @@ import {
 
 const EARLIER = '2026-09-30'
 /** Seven full UTC days, the day itself included, have ended by today, 2026-10-02. */
-const SEVEN_DAYS_OLD = '2026-09-25'
-const SIX_DAYS_OLD = '2026-09-26'
+const TWO_DAYS_OLD = '2026-09-30'
+const ONE_DAY_OLD = YESTERDAY
 
 describe('POST /api/v1/flush', () => {
   it("adds a day's entries up and sends only the totals, in one batch", async () => {
@@ -113,10 +113,10 @@ describe('POST /api/v1/flush', () => {
     expect(requests).toEqual([])
   })
 
-  it('sends a small day anyway once it is seven complete UTC days old', async () => {
+  it('sends a small day anyway once it is two complete UTC days old', async () => {
     const store = new MemoryKeyValueStore()
-    await bufferRequests(store, 2, SEVEN_DAYS_OLD)
-    await bufferRequests(store, 2, SIX_DAYS_OLD)
+    await bufferRequests(store, 2, TWO_DAYS_OLD)
+    await bufferRequests(store, 2, ONE_DAY_OLD)
 
     const first = await flush(store)
     expect(first.body).toEqual({
@@ -129,7 +129,7 @@ describe('POST /api/v1/flush', () => {
     })
     const records = aggregatedRecords(first.requests)
     expect(records.find((record) => record.properties.field === '_count')).toMatchObject({
-      timestamp: `${SEVEN_DAYS_OLD}T12:00:00Z`,
+      timestamp: `${TWO_DAYS_OLD}T12:00:00Z`,
       properties: { count: 2 },
     })
     expect((await flush(store)).body).toMatchObject({ processed: 0, held: 2 })
@@ -138,7 +138,7 @@ describe('POST /api/v1/flush', () => {
 
   it('never splits an aged day so that fewer than five of its entries go alone', async () => {
     const store = new MemoryKeyValueStore()
-    await bufferRequests(store, 51, SEVEN_DAYS_OLD)
+    await bufferRequests(store, 51, TWO_DAYS_OLD)
 
     expect((await flush(store)).body).toMatchObject({ processed: 46, remaining: 5 })
     expect((await flush(store)).body).toMatchObject({ processed: 5, remaining: 0 })
@@ -233,10 +233,10 @@ describe('POST /api/v1/flush', () => {
 })
 
 describe('flush selection', () => {
-  it('counts a day as aged from the seventh day after it', () => {
+  it('counts a day as aged from the second day after it', () => {
     const today = epochDay(NOW)
-    expect(isAgedDay(SEVEN_DAYS_OLD, today)).toBe(true)
-    expect(isAgedDay(SIX_DAYS_OLD, today)).toBe(false)
+    expect(isAgedDay(TWO_DAYS_OLD, today)).toBe(true)
+    expect(isAgedDay(ONE_DAY_OLD, today)).toBe(false)
     expect(isAgedDay('not-a-day', today)).toBe(false)
   })
 

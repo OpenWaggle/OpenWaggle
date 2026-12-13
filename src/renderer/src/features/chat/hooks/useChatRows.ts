@@ -26,9 +26,11 @@ export function useChatRows(inputs: {
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   firstSendPending?: boolean
   compactionStatus?: AgentCompactionStatus | null
+  compactionAnchorMessages?: readonly UIMessage[]
   turnDurationsByAnchorMessageId: ReadonlyMap<string, number> | undefined
   expandedTurnKeys?: ReadonlySet<string>
   extensionStatus?: Parameters<typeof buildChatRows>[0]['extensionStatus']
+  movedFromChat?: Parameters<typeof buildChatRows>[0]['movedFromChat']
 }) {
   return buildChatRows({
     messages: inputs.messages,
@@ -49,10 +51,14 @@ export function useChatRows(inputs: {
     ...(inputs.worktreeLaunch === undefined ? {} : { worktreeLaunch: inputs.worktreeLaunch }),
     ...(inputs.firstSendPending === undefined ? {} : { firstSendPending: inputs.firstSendPending }),
     ...(inputs.compactionStatus === undefined ? {} : { compactionStatus: inputs.compactionStatus }),
+    ...(inputs.compactionAnchorMessages === undefined
+      ? {}
+      : { compactionAnchorMessages: inputs.compactionAnchorMessages }),
     ...(inputs.turnDurationsByAnchorMessageId === undefined
       ? {}
       : { turnDurationsByAnchorMessageId: inputs.turnDurationsByAnchorMessageId }),
     ...(inputs.expandedTurnKeys === undefined ? {} : { expandedTurnKeys: inputs.expandedTurnKeys }),
     ...(inputs.extensionStatus === undefined ? {} : { extensionStatus: inputs.extensionStatus }),
+    ...(inputs.movedFromChat === undefined ? {} : { movedFromChat: inputs.movedFromChat }),
   })
 }

@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
+import { childProcessFixture } from '../../test-support/child-process-fixtures'
 
 const PROCESS_READINESS_TIMEOUT_MS = 5_000
 const PROCESS_READINESS_POLL_INTERVAL_MS = 10
@@ -69,16 +70,16 @@ export async function waitForProcessIdentity(filePath: string) {
   throw new Error(`Timed out waiting for process readiness at ${filePath}.`)
 }
 
-export function processTreeScript(readinessPath: string, exitRootAfterReady: boolean) {
-  const descendantScript = 'setInterval(() => undefined, 1000)'
+/**
+ * Arguments that start tests/fixtures/child-process/process-tree.ts: it starts a descendant, writes
+ * their identity to `readinessPath`, then exits or stays alive.
+ */
+export function processTreeArguments(readinessPath: string, exitRootAfterReady: boolean) {
   return [
-    `const fs = require('node:fs')`,
-    `const { spawn } = require('node:child_process')`,
-    `const descendant = spawn(${JSON.stringify(process.execPath)}, ['-e', ${JSON.stringify(descendantScript)}], { stdio: 'ignore' })`,
-    `if (descendant.pid === undefined) throw new Error('Descendant PID unavailable')`,
-    `fs.writeFileSync(${JSON.stringify(readinessPath)}, JSON.stringify({ descendantPid: descendant.pid, processGroupId: process.pid }))`,
-    exitRootAfterReady ? 'process.exit(0)' : 'setInterval(() => undefined, 1000)',
-  ].join(';')
+    childProcessFixture('process-tree.ts'),
+    readinessPath,
+    exitRootAfterReady ? 'exit' : 'stay',
+  ]
 }
 
 export function forceStopProcessTree(identity: ProcessIdentity | undefined) {

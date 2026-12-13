@@ -1,5 +1,5 @@
 import { clearInterval, setInterval } from 'node:timers'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_AUTHORITY_REVISION_TABLE } from '../services/session-authority-revision-schema'
 
@@ -145,7 +145,7 @@ function readAuthorityRevision(sql: SqlClient.SqlClient) {
       )
       .pipe(
         Effect.map((rows) => rows[0]?.revision ?? 0),
-        Effect.catchAll(() => Effect.succeed(null)),
+        Effect.catch(() => Effect.succeed(null)),
       ),
   )
 }

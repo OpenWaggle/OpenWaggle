@@ -168,10 +168,9 @@ export interface PiSessionFilesShape {
   }) => Effect.Effect<PiSessionFileRead, Error>
 }
 
-export class PiSessionFiles extends Context.Tag('@openwaggle/PiSessionFiles')<
-  PiSessionFiles,
-  PiSessionFilesShape
->() {}
+export class PiSessionFiles extends Context.Service<PiSessionFiles, PiSessionFilesShape>()(
+  '@openwaggle/PiSessionFiles',
+) {}
 
 /** Every lifecycle create discovery sends has an idempotency key that starts with this. */
 export const PI_SESSION_DISCOVERY_IDEMPOTENCY_PREFIX = 'pi-session-discovery:'
@@ -308,6 +307,7 @@ export interface PiSessionDiscoveryRepositoryShape {
   ) => Effect.Effect<boolean, SessionProjectionRepositoryError>
 }
 
-export class PiSessionDiscoveryRepository extends Context.Tag(
-  '@openwaggle/PiSessionDiscoveryRepository',
-)<PiSessionDiscoveryRepository, PiSessionDiscoveryRepositoryShape>() {}
+export class PiSessionDiscoveryRepository extends Context.Service<
+  PiSessionDiscoveryRepository,
+  PiSessionDiscoveryRepositoryShape
+>()('@openwaggle/PiSessionDiscoveryRepository') {}

@@ -1,11 +1,5 @@
-import { SessionId } from '@shared/types/brand'
-import { useInfiniteQuery } from '@tanstack/react-query'
 import type { HiveSession } from '@/queries/session-hive-contract'
-import {
-  hiveTreeMembers,
-  hiveTreeRoot,
-  sessionHiveTreeQueryOptions,
-} from '@/queries/session-hive-tree'
+import { hiveTreeMembers, hiveTreeRoot, useSessionHiveTreeQuery } from '@/queries/session-hive-tree'
 import { useToolRowSessionId } from './ToolRowSessionContext'
 
 const NO_SESSIONS: readonly HiveSession[] = []
@@ -17,10 +11,7 @@ const NO_SESSIONS: readonly HiveSession[] = []
  */
 export function useSessionsToolHive() {
   const sessionId = useToolRowSessionId()
-  const query = useInfiniteQuery({
-    ...sessionHiveTreeQueryOptions(SessionId(sessionId ?? '')),
-    enabled: sessionId !== null,
-  })
+  const query = useSessionHiveTreeQuery(sessionId)
   const pages = query.data?.pages
   if (!pages) return NO_SESSIONS
   const root = hiveTreeRoot(pages)

@@ -1,4 +1,5 @@
 import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
+import type { ProviderInfo } from '@shared/types/llm'
 import type { SessionDetail, SessionTree, SessionWorkspace } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -20,6 +21,8 @@ const ipc = vi.hoisted(() => ({
   getPiTreeFilterMode: vi.fn(),
   navigateSessionTree: vi.fn(),
   getSessionWorkspace: vi.fn(),
+  getSettings: vi.fn(),
+  getProviderModels: vi.fn(),
   navigate: vi.fn(),
 }))
 
@@ -29,6 +32,8 @@ vi.mock('@/shared/lib/ipc', async () => ({
     getPiTreeFilterMode: ipc.getPiTreeFilterMode,
     navigateSessionTree: ipc.navigateSessionTree,
     getSessionWorkspace: ipc.getSessionWorkspace,
+    getSettings: ipc.getSettings,
+    getProviderModels: ipc.getProviderModels,
   }),
 }))
 
@@ -118,7 +123,7 @@ afterEach(() => {
 describe('useSessionTreePanelController', () => {
   it('derives panel content from the active workspace and persists expansion changes', async () => {
     const onClose = vi.fn()
-    const { result } = renderHook(() => useSessionTreePanelController(onClose))
+    const { result } = renderHook(() => useSessionTreePanelController(onClose, String(SESSION_ID)))
 
     expect(result.current.header.onClose).toBe(onClose)
     expect(result.current.content.tree?.session.id).toBe(SESSION_ID)
@@ -140,7 +145,7 @@ describe('useSessionTreePanelController', () => {
 
   it('names a failed expansion write in a toast', async () => {
     ipc.updateSessionTreeUiState.mockRejectedValue(new Error('disk full'))
-    const { result } = renderHook(() => useSessionTreePanelController(vi.fn()))
+    const { result } = renderHook(() => useSessionTreePanelController(vi.fn(), String(SESSION_ID)))
 
     act(() => result.current.content.rowActions.toggleNodeExpanded(rootRow(result.current)))
 
@@ -164,7 +169,7 @@ describe('useSessionTreePanelController', () => {
     },
   ])('switches to a selected branch head on $name', async ({ activeSession, model }) => {
     useChatStore.setState({ activeSession: fromPartial<SessionDetail>(activeSession) })
-    const { result } = renderHook(() => useSessionTreePanelController(vi.fn()))
+    const { result } = renderHook(() => useSessionTreePanelController(vi.fn(), String(SESSION_ID)))
 
     act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
 
@@ -182,11 +187,89 @@ describe('useSessionTreePanelController', () => {
         executionModel: SESSION_MODEL,
       }),
     })
-    const { result } = renderHook(() => useSessionTreePanelController(vi.fn()))
+    const { result } = renderHook(() => useSessionTreePanelController(vi.fn(), String(SESSION_ID)))
 
     act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
 
     expect(useUIStore.getState().toastMessage).toBe('Select a model before switching branches.')
     expect(ipc.navigateSessionTree).not.toHaveBeenCalled()
+  })
+  // #603: the window's catalog can show a provider signed out that Pi signed in since.
+  describe("a model the window's catalog shows signed out", () => {
+    const anthropic = (available: boolean) =>
+      fromPartial<ProviderInfo>({
+        provider: 'anthropic',
+        displayName: 'Anthropic',
+        auth: { configured: available },
+        models: available
+          ? [fromPartial({ id: SESSION_MODEL, name: 'Claude Opus 4', available: true })]
+          : [],
+      })
+
+    beforeEach(() => {
+      ipc.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+      useProviderStore.setState({ providerModels: [anthropic(false)], catalogHydrated: true })
+      useChatStore.setState({
+        activeSession: fromPartial<SessionDetail>({
+          id: SESSION_ID,
+          executionModel: SESSION_MODEL,
+        }),
+      })
+    })
+
+    it('reads the catalog again and switches once it lists the model', async () => {
+      ipc.getProviderModels.mockResolvedValue([anthropic(true)])
+      const { result } = renderHook(() =>
+        useSessionTreePanelController(vi.fn(), String(SESSION_ID)),
+      )
+
+      act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
+
+      await waitFor(() =>
+        expect(ipc.navigateSessionTree).toHaveBeenCalledWith(
+          SESSION_ID,
+          SESSION_MODEL,
+          CHILD_NODE.id,
+          { summarize: false },
+        ),
+      )
+      expect(ipc.getProviderModels).toHaveBeenCalledTimes(1)
+    })
+
+    it('refuses when the catalog read again still shows it signed out', async () => {
+      ipc.getProviderModels.mockResolvedValue([anthropic(false)])
+      const { result } = renderHook(() =>
+        useSessionTreePanelController(vi.fn(), String(SESSION_ID)),
+      )
+
+      act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
+
+      await waitFor(() =>
+        expect(useUIStore.getState().toastMessage).toBe(
+          'Select a model before switching branches.',
+        ),
+      )
+      expect(ipc.navigateSessionTree).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when another node was selected while the catalog was read', async () => {
+      const catalog = Promise.withResolvers<ProviderInfo[]>()
+      ipc.getProviderModels.mockReturnValue(catalog.promise)
+      const { result } = renderHook(() =>
+        useSessionTreePanelController(vi.fn(), String(SESSION_ID)),
+      )
+
+      act(() => result.current.content.rowActions.selectNode(CHILD_NODE))
+      await waitFor(() => expect(ipc.getProviderModels).toHaveBeenCalled())
+      act(() => result.current.content.rowActions.selectNode(ROOT_NODE))
+      await act(async () => catalog.resolve([anthropic(true)]))
+
+      expect(ipc.navigateSessionTree).not.toHaveBeenCalledWith(
+        SESSION_ID,
+        SESSION_MODEL,
+        CHILD_NODE.id,
+        expect.anything(),
+      )
+    })
   })
 })

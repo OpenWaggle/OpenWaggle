@@ -29,10 +29,16 @@ export function useTranscriptViewport(positionKey: string, hasRows: boolean) {
   }, [hasRows, session])
 
   useLayoutEffect(() => {
-    const { scroller, content } = session
-    if (!scroller || !content || typeof ResizeObserver === 'undefined') return
+    const { scroller, rows } = session
+    if (!scroller || !rows || typeof ResizeObserver === 'undefined') return
+    /*
+     * The rows, not the content column: the layout writes the end space at the column's foot from
+     * this callback. An observed box that changes in its own callback is reported again in the same
+     * frame, and Chromium logs "ResizeObserver loop completed with undelivered notifications" while
+     * every reply grows into the space a sent turn holds.
+     */
     const observer = new ResizeObserver(() => session.resized())
-    observer.observe(content)
+    observer.observe(rows)
     observer.observe(scroller)
     return () => observer.disconnect()
   }, [session])

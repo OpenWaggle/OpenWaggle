@@ -6,6 +6,14 @@ import type { ResolvedPackageBin } from '../mcp-package-runner-bins'
 
 const directories: string[] = []
 
+/**
+ * The package-runner probe entry's TypeScript source, for a test whose runner really runs it: no
+ * main build has emitted the probe beside the source, and the runner's Node 24 strips the types.
+ */
+export const PROBE_ENTRY_SOURCE = path.resolve(
+  'src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts',
+)
+
 /** Removes every folder the fixtures made; call it in `afterEach`. */
 export function removeScratchDirectories() {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })

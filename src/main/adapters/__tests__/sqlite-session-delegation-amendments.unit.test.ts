@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
   type SessionControlDelegationMutationRequest,

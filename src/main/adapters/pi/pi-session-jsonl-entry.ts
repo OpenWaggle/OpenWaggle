@@ -32,7 +32,7 @@ export type PiSessionUsage = SchemaType<typeof piSessionUsageSchema>
 
 const piSessionMessageSchema = Schema.Struct({
   role: lenientOptional(Schema.String),
-  content: lenientOptional(Schema.Union(Schema.String, lenientArray(piContentPartSchema))),
+  content: lenientOptional(Schema.Union([Schema.String, lenientArray(piContentPartSchema)])),
   timestamp: lenientOptional(Schema.Finite),
   provider: lenientOptional(Schema.String),
   model: lenientOptional(Schema.String),
@@ -65,7 +65,7 @@ export type PiSessionEntry = SchemaType<typeof piSessionEntrySchema>
  * leniently, so the entry is the one the lenient schema gives either way. Each field list
  * satisfies the lenient type's keys, so a field added to one schema has to be added to the other.
  */
-const exact = <A, I>(schema: Schema.Schema<A, I>) => Schema.optionalWith(schema, { exact: true })
+const exact = <A, I>(schema: Schema.Codec<A, I>) => Schema.optionalKey(schema)
 
 const piContentPartStrictSchema = Schema.Struct({
   type: exact(Schema.String),
@@ -87,7 +87,7 @@ const piSessionUsageStrictSchema = Schema.Struct({
 
 const piSessionMessageStrictSchema = Schema.Struct({
   role: exact(Schema.String),
-  content: exact(Schema.Union(Schema.String, Schema.Array(piContentPartStrictSchema))),
+  content: exact(Schema.Union([Schema.String, Schema.Array(piContentPartStrictSchema)])),
   timestamp: exact(Schema.Finite),
   provider: exact(Schema.String),
   model: exact(Schema.String),

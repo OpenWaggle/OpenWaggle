@@ -93,6 +93,11 @@ export function installBrowserPreviewPopupPolicy(
     }
     popup.webContents.on('will-navigate', preventUnsafeNavigation)
     popup.webContents.on('will-redirect', preventUnsafeNavigation)
+    // A page that asks to stay in `beforeunload` would cancel every close, the close button,
+    // `dispose` and Quit included, without a prompt (dialogs are off). The preview page ignores it
+    // too (`browser-preview-events.ts`).
+    const ignoreBeforeUnload = (event: Event) => event.preventDefault()
+    popup.webContents.on('will-prevent-unload', ignoreBeforeUnload)
     popup.once('closed', () => {
       removeContextMenu()
       popups.delete(popup)
@@ -100,6 +105,7 @@ export function installBrowserPreviewPopupPolicy(
         popup.webContents.removeListener('before-input-event', onInput)
         popup.webContents.removeListener('will-navigate', preventUnsafeNavigation)
         popup.webContents.removeListener('will-redirect', preventUnsafeNavigation)
+        popup.webContents.removeListener('will-prevent-unload', ignoreBeforeUnload)
       }
     })
   }

@@ -159,6 +159,22 @@ it('loads only the Pi extension files a QA run names explicitly during automatio
   }
 })
 
+it('names the QA extension files in the app-wide catalog too, which a Chat reads', async () => {
+  const fixtureRoot = await temporaryTestDirectory('openwaggle-pi-qa-global-')
+  const fixturePath = await writeProviderExtension(fixtureRoot, 'automation-qa-global-provider')
+  Object.assign(env, { OPENWAGGLE_AUTOMATION_PI_EXTENSIONS: fixturePath })
+
+  try {
+    expect(createOpenWaggleGlobalPiResourceLoaderOptions()).toEqual({
+      noExtensions: true,
+      additionalExtensionPaths: [fixturePath],
+      extensionsOverride: expect.any(Function),
+    })
+  } finally {
+    Reflect.deleteProperty(env, 'OPENWAGGLE_AUTOMATION_PI_EXTENSIONS')
+  }
+})
+
 it('ignores the QA extension files outside automation', async () => {
   const projectPath = await temporaryTestDirectory('openwaggle-pi-not-automation-')
   // Outside the project and the Pi agent directory, so only the QA variable could load it.

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_DISCOVERY_WINDOW_LIMIT } from './session-discovery-window-store'
 import type { DiscoverySearchRequest } from './sqlite-session-discovery-window'

@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
 import { isAppDatabaseClientIsolated } from '../../services/database-access-mode'

@@ -79,7 +79,7 @@ describe('useSendMessage Waggle ownership', () => {
       useSendMessage({
         activeSessionId: null,
         model: MODEL,
-        projectPath: '/project',
+        openProjectPath: '/project',
         createSession: vi.fn().mockResolvedValue(SESSION_A),
         sendMessage: vi.fn().mockResolvedValue(undefined),
         sendWaggleMessage: vi.fn().mockResolvedValue(undefined),
@@ -102,7 +102,7 @@ describe('useSendMessage Waggle ownership', () => {
       useSendMessage({
         activeSessionId: null,
         model: MODEL,
-        projectPath: '/project',
+        openProjectPath: '/project',
         createSession: vi.fn().mockResolvedValue(SESSION_A),
         sendMessage: vi.fn().mockResolvedValue(undefined),
         sendWaggleMessage: vi.fn().mockResolvedValue(undefined),

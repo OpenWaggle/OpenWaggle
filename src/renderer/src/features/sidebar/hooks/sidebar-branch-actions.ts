@@ -7,7 +7,7 @@ import type {
   SessionWorkspaceSelection,
 } from '@shared/types/session'
 import type { useNavigate } from '@tanstack/react-router'
-import { isSessionModelActionable } from '@/features/chat/lib'
+import { sessionModelActionableAfterReload } from '@/features/chat/lib'
 import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state'
 import { api } from '@/shared/lib/ipc'
@@ -24,7 +24,7 @@ interface SidebarBranchActionDeps {
   readonly navigate: Navigate
   readonly refreshAfterSessionMutation: (sessionId: SessionId) => Promise<void>
   readonly refreshSessionWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   /** The global settings default — the fallback for a historical session without a profile. */
@@ -77,8 +77,11 @@ async function switchSessionBranch(
     const detail =
       useChatStore.getState().sessionById.get(targetSessionId) ??
       (await api.getSessionDetail(targetSessionId))
-    const targetModel = detail?.executionModel ?? deps.defaultModel
-    if (!isSessionModelActionable(detail, targetModel)) {
+    const targetModel = await sessionModelActionableAfterReload(
+      detail,
+      detail?.executionModel ?? deps.defaultModel,
+    )
+    if (!targetModel) {
       deps.showToast('Select a model before switching branches.')
       return
     }

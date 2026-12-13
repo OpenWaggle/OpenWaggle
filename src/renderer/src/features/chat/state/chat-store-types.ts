@@ -1,10 +1,12 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionDetail, SessionSummary, SessionWorktreePlan } from '@shared/types/session'
 import type { ThinkingLevel } from '@shared/types/settings'
 
 export interface DraftSessionState {
+  /** The draft's project; with none it is a new Chat, which belongs to no project (ADR 0076). */
   readonly projectPath: string | null
   readonly selectedModel?: SupportedModelId
   readonly isMaterializing?: boolean
@@ -27,10 +29,23 @@ export interface ChatState {
     thinkingLevel?: ThinkingLevel,
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
-  setDraftSelectedModel: (model: SupportedModelId) => void
+  /** Opens an empty Chat that asks for no project folder (ADR 0076). */
+  startDraftChat: () => void
+  /** Creates the Chat draft's Chat, its folder named from its first message. */
+  createChat: (firstMessage: string, thinkingLevel?: ThinkingLevel) => Promise<SessionId>
+  /**
+   * Picks the upcoming Session's model. With no Session or draft open it starts the draft for
+   * `projectPath`, so the pick never becomes a default (ADR 0074).
+   */
+  setDraftSelectedModel: (model: SupportedModelId, projectPath?: string | null) => void
   setActiveSessionId: (id: SessionId | null) => void
   setActiveSession: (id: SessionId | null) => void
   refreshSession: (id: SessionId) => Promise<void>
+  /**
+   * Reads a Session's detail into the cache before it is opened, sharing the read with an open
+   * that starts meanwhile. Never changes the active Session or anything shown.
+   */
+  prefetchSessionDetail: (id: SessionId) => void
   /** `null` clears the session override so the session inherits again. */
   setSessionAuthorizationMode: (
     id: SessionId,
@@ -42,7 +57,8 @@ export interface ChatState {
    */
   setSessionModel: (id: SessionId, model: SupportedModelId) => Promise<void>
   upsertSession: (session: SessionDetail) => void
-  deleteSession: (id: SessionId) => Promise<void>
+  /** Deletes the Session, with the Workers under it, and says which Chat folders stayed. */
+  deleteSession: (id: SessionId) => Promise<SessionDeletionResult>
   /** Patch the title locally without reloading, so an optimistic rename can be reverted. */
   applySessionTitle: (id: SessionId, title: string) => void
   /** Apply a committed title, then refresh the Session catalog from the Host. */

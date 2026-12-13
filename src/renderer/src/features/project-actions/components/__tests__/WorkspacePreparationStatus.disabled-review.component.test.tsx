@@ -89,7 +89,11 @@ describe('Workspace preparation with a disabled shared setup', () => {
     useActionPanelStore.setState({ request: null, drafts: {} })
     renderWithQueryClient(
       <>
-        <WorkspacePreparationStatus scope={{ projectPath: '/repo', sessionId: 'session' }} />
+        <WorkspacePreparationStatus
+          scope={{ projectPath: '/repo', sessionId: 'session' }}
+          surface="summary"
+          worktree
+        />
         <PanelHost />
       </>,
     )
@@ -148,7 +152,11 @@ describe('Workspace preparation with a disabled shared setup', () => {
     useActionPanelStore.setState({ request: null, drafts: {} })
     renderWithQueryClient(
       <>
-        <WorkspacePreparationStatus scope={{ projectPath: '/repo', sessionId: 'session' }} />
+        <WorkspacePreparationStatus
+          scope={{ projectPath: '/repo', sessionId: 'session' }}
+          surface="summary"
+          worktree
+        />
         <PanelHost />
       </>,
     )

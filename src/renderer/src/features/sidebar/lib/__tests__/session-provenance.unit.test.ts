@@ -75,7 +75,7 @@ describe('buildSessionProvenance', () => {
 
   it('marks a worktree session', () => {
     const kinds = buildSessionProvenance({
-      session: session({ environmentMode: 'worktree' }),
+      session: session({ workspaceKind: 'worktree' }),
       gitBranch: null,
       terminalCount: 0,
     }).map((indicator) => indicator.kind)
@@ -85,7 +85,7 @@ describe('buildSessionProvenance', () => {
 
   it('does not mark a local-mode session as a worktree', () => {
     const kinds = buildSessionProvenance({
-      session: session({ environmentMode: 'local', worktreePath: '/tmp/leftover' }),
+      session: session({ workspaceKind: 'local', worktreePath: '/tmp/leftover' }),
       gitBranch: null,
       terminalCount: 0,
     }).map((indicator) => indicator.kind)
@@ -170,7 +170,7 @@ describe('buildSessionProvenance', () => {
   it('orders indicators branch, worktree, branches, terminals', () => {
     const kinds = buildSessionProvenance({
       session: session({
-        environmentMode: 'worktree',
+        workspaceKind: 'worktree',
         branches: [branch('main'), branch('alt'), branch('third')],
       }),
       gitBranch: 'release/1.6.2',

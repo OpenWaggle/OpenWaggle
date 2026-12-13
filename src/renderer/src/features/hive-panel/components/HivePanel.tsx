@@ -1,9 +1,5 @@
 import { SessionId } from '@shared/types/brand'
-import {
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-  useInfiniteQuery,
-} from '@tanstack/react-query'
+import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Bot, ChessQueen, X } from 'lucide-react'
 import { useSessionStatusStore } from '@/features/sessions/state'
@@ -11,9 +7,11 @@ import {
   type HiveTreePage,
   hiveTreeMembers,
   hiveTreeRoot,
-  sessionHiveTreeQueryOptions,
+  useSessionHiveTreeQuery,
 } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
+import { RIGHT_PANEL_NEEDS_A_HIVE } from '@/shared/lib/right-panel-catalog'
+import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
 import { type HiveAgentCount, hiveAgentCounts } from '../lib/hive-agent-presentation'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
@@ -24,6 +22,12 @@ import { HiveTreeView } from './HiveTreeView'
 
 export interface HivePanelProps {
   readonly sessionId: string | null
+  /**
+   * Whether the Session is in a Hive, by the rule the Panel rail uses (its summary's lineage). It
+   * decides where the panel applies; the tree read only fills the rows (#547). Null while it is
+   * not known yet (the Session is in no catalog and its tree has not landed): the panel loads.
+   */
+  readonly sessionInHive: boolean | null
   readonly onClose: () => void
 }
 
@@ -38,11 +42,8 @@ type HiveTreeQuery = UseInfiniteQueryResult<InfiniteData<HiveTreePage>>
  * Opening a member from it navigates with the panel still requested, so the user can move across
  * the Hive without the panel closing.
  */
-export function HivePanel({ sessionId, onClose }: HivePanelProps) {
-  const query = useInfiniteQuery({
-    ...sessionHiveTreeQueryOptions(SessionId(sessionId ?? '')),
-    enabled: sessionId !== null,
-  })
+export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps) {
+  const query = useSessionHiveTreeQuery(sessionId, sessionInHive === true)
   const root = hiveTreeRoot(query.data?.pages)
   const members = hiveTreeMembers(query.data?.pages)
   // Live statuses keep a parked request and a starting Run current between Hive reads.
@@ -54,11 +55,36 @@ export function HivePanel({ sessionId, onClose }: HivePanelProps) {
   const partial = query.hasNextPage
 
   function openSession(target: string) {
-    void navigate({
-      to: '/sessions/$sessionId',
-      params: { sessionId: target },
-      search: (previous) => ({ ...previous, panel: 'hive' as const }),
+    // Moving across the Hive keeps this panel open rather than the member's remembered one.
+    navigateKeepingRequestedPanel(() => {
+      void navigate({
+        to: '/sessions/$sessionId',
+        params: { sessionId: target },
+        search: (previous) => ({ ...previous, panel: 'hive' as const }),
+      })
     })
+  }
+
+  // A Session switch opens a remembered Hive panel at once (#547); where it cannot apply, it says so.
+  const outsideHive = sessionId === null || sessionInHive === false
+  if (outsideHive || query.isPending) {
+    return (
+      <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
+        <HivePanelHeader memberCount={0} partial={false} onClose={onClose} />
+        {outsideHive ? (
+          <p className="px-4 py-6 text-center text-xs text-text-tertiary">
+            {RIGHT_PANEL_NEEDS_A_HIVE}
+          </p>
+        ) : (
+          <output
+            aria-label="Loading Hive"
+            className="px-4 py-6 text-center text-xs text-text-tertiary"
+          >
+            Loading Hive…
+          </output>
+        )}
+      </section>
+    )
   }
 
   return (

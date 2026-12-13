@@ -4,6 +4,8 @@ export const DEFAULT_SHORTCUT_BINDINGS = {
   'commandPalette.toggle': { key: 'K', mod: true },
   'filePicker.toggle': { key: 'P', mod: true },
   'chat.new': { key: 'N', mod: true },
+  // A new Chat, which belongs to no project (ADR 0076); Mod+N stays on New session.
+  'chats.new': { key: 'N', mod: true, alt: true },
   'terminal.toggle': { key: 'J', mod: true },
   'terminal.new': { key: 'N', mod: true },
   'terminal.split': { key: 'D', mod: true },
@@ -35,6 +37,8 @@ export const DEFAULT_SHORTCUT_BINDINGS = {
   'rightPanel.hive': null,
   // Codex's Copy chat deep link chord. It works in a focused terminal too, as Codex binds it.
   'session.copyLink': { key: 'L', mod: true, alt: true },
+  // Session pop-out (decision 16): no default; `Mod+Shift+P` is VS Code's command palette chord.
+  'session.popOut': null,
 } satisfies ShortcutBindings
 
 /** T3's relevant defaults in the same precedence order, followed by OpenWaggle-only commands. */
@@ -71,6 +75,7 @@ export const DEFAULT_SHORTCUT_RULES: ShortcutRules = [
     shortcut: { key: 'O', mod: true, shift: true },
     when: '!terminalFocus',
   },
+  { command: 'chats.new', shortcut: { key: 'N', mod: true, alt: true }, when: '!terminalFocus' },
   {
     command: 'sessionTree.toggle',
     shortcut: { key: 'Y', mod: true, shift: true },

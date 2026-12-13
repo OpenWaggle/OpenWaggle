@@ -8,11 +8,13 @@ kind: "guide"
 
 The right panel shows one panel at a time beside the conversation: Changes, Project Actions, Scheduled (the project's [scheduled tasks](/docs/using-openwaggle/scheduled-tasks)), Browser, Files, the Session Tree, Resources, the Hive panel, or a panel from an extension. The panel rail on its right edge is how you move between them.
 
+Changes and Project Actions act on a project, so a [chat](/docs/using-openwaggle/chats) doesn't offer them, on the rail, in All panels or by shortcut. In a chat, Files shows the chat's folder.
+
 ## Show and hide the panel
 
 Click the panel button at the right end of the header, or press `Cmd+Option+B` on macOS or `Ctrl+Alt+B` on Windows and Linux. The panel opens on whatever it showed last in this session. In a session where you haven't opened it yet, it opens on the panel you used most recently anywhere.
 
-Each session remembers its own panel. If one session has Changes open and another has the panel closed, switching between them brings each back as you left it. Each session also remembers whether its panel is maximized. Use the maximize button in a panel's header, or the **Maximize right panel** command. The panel's width and the rail's layout are the same in every session. Settings pages hide the panel, and it comes back as you left it when you return to a session.
+Each session remembers its own panel. If one session has Changes open and another has the panel closed, switching between them brings each back as you left it. If the panel a session remembers can't work there, it still opens and says why, for example **Only for Sessions in a Hive**, or that an extension panel is not available because you removed its extension. Each session also remembers whether its panel is maximized. Use the maximize button in a panel's header, or the **Maximize right panel** command. The panel's width and the rail's layout are the same in every session. Settings pages hide the panel, and it comes back as you left it when you return to a session.
 
 ## Use the rail
 

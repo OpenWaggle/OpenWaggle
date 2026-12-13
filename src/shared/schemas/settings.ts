@@ -2,18 +2,19 @@ import { Schema } from '@shared/schema'
 import { SESSION_TITLE_MODEL_AUTOMATIC, SESSION_TITLE_MODEL_OFF } from '@shared/session-title-model'
 import { supportedModelIdSchema } from '@shared/types/brand'
 import { settingsWireFields } from './settings-fields'
+import * as Struct from 'effect/Struct'
 
 /** Runtime contract shared by IPC patches and persisted settings decoding. */
-export const settingsUpdateSchema = Schema.partialWith(Schema.Struct(settingsWireFields), {
-  exact: true,
-})
+export const settingsUpdateSchema = Schema.Struct(settingsWireFields).mapFields(
+  Struct.map(Schema.optionalKey),
+)
 
 /** Title model: Automatic, Off, or the model that generates Session titles. */
-export const sessionTitleModelSettingSchema = Schema.Union(
+export const sessionTitleModelSettingSchema = Schema.Union([
   Schema.Literal(SESSION_TITLE_MODEL_AUTOMATIC),
   Schema.Literal(SESSION_TITLE_MODEL_OFF),
   supportedModelIdSchema,
-)
+])
 
 /**
  * The Settings document the settings service resolves and the renderer reads: every persisted

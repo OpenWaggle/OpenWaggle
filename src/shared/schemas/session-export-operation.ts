@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { sessionExportBranchSelectionIsValid } from '@shared/session-export-selection'
 import { SESSION_EXPORT_SCHEMA_VERSION } from '@shared/types/session-export'
 import {
@@ -15,8 +15,12 @@ import { SESSION_QUERY_MAX_WAIT_MS } from '@shared/types/session-wait'
 import { sessionHostEventCursorSchema } from './session-host-event-cursor'
 import { sessionInputIdSchema } from './session-input'
 
-const boundedPath = Schema.String.pipe(Schema.maxLength(SESSION_QUERY_MAX_PATH_LENGTH))
-const boundedCursor = Schema.String.pipe(Schema.maxLength(SESSION_QUERY_MAX_CURSOR_LENGTH))
+const boundedPath = Schema.String.pipe(
+  Schema.check(SchemaCheck.maxLength(SESSION_QUERY_MAX_PATH_LENGTH)),
+)
+const boundedCursor = Schema.String.pipe(
+  Schema.check(SchemaCheck.maxLength(SESSION_QUERY_MAX_CURSOR_LENGTH)),
+)
 
 export const exportResourceInputSchema = Schema.Struct({
   kind: Schema.Literal('workspace-file'),
@@ -24,10 +28,10 @@ export const exportResourceInputSchema = Schema.Struct({
 })
 
 export const exportResourcesSchema = Schema.Array(exportResourceInputSchema).pipe(
-  Schema.maxItems(SESSION_EXPORT_RESOURCE_LIMIT),
+  Schema.check(SchemaCheck.maxItems(SESSION_EXPORT_RESOURCE_LIMIT)),
 )
 
-export const sessionExportBranchScopeSchema = Schema.Literal('active-branch', 'tree')
+export const sessionExportBranchScopeSchema = Schema.Literals(['active-branch', 'tree'])
 
 export const sessionExportManifestSchema = Schema.Struct({
   schemaVersion: Schema.Literal(SESSION_EXPORT_SCHEMA_VERSION),
@@ -37,42 +41,64 @@ export const sessionExportManifestSchema = Schema.Struct({
   activeBranchId: Schema.NullOr(Schema.String),
   selectedBranchId: Schema.NullOr(Schema.String),
   snapshot: Schema.Struct({
-    nodeHighWaterMark: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-    stateRevision: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-    queueRevision: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-    capturedAt: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+    nodeHighWaterMark: Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.nonNegative()),
+    ),
+    stateRevision: Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.nonNegative()),
+    ),
+    queueRevision: Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.nonNegative()),
+    ),
+    capturedAt: Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.nonNegative()),
+    ),
     /**
      * Monotonic guard against node mutation or deletion during paginated foreground exports.
      * Optional so schema-v1 artifacts written before node-mutation pinning remain readable.
      */
-    nodeMutationRevision: Schema.optionalWith(
-      Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-      { exact: true },
+    nodeMutationRevision: Schema.optionalKey(
+      Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
     ),
     /**
      * Present for active-branch exports created by snapshot-aware clients. Optional so schema-v1
      * artifacts written before branch-head pinning remain readable.
      */
-    selectedHeadNodeId: Schema.optionalWith(Schema.String, { exact: true }),
+    selectedHeadNodeId: Schema.optionalKey(Schema.String),
   }),
   activeRunId: Schema.NullOr(Schema.String),
   activeTurnIncomplete: Schema.Boolean,
   queue: Schema.Struct({
-    state: Schema.Literal('running', 'paused'),
-    pendingCount: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-    bodyScope: Schema.Literal('included', 'omitted-by-choice'),
-    omittedBodyCount: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+    state: Schema.Literals(['running', 'paused']),
+    pendingCount: Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.nonNegative()),
+    ),
+    bodyScope: Schema.Literals(['included', 'omitted-by-choice']),
+    omittedBodyCount: Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.nonNegative()),
+    ),
     items: Schema.Array(
       Schema.Struct({
         followUpId: Schema.String,
-        position: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-        createdAt: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-        deliveryState: Schema.Literal('pending', 'needs_attention'),
-        attentionReason: Schema.optionalWith(
-          Schema.Literal('profile_revoked', 'authority_changed'),
-          { exact: true },
+        position: Schema.Number.pipe(
+          Schema.check(SchemaCheck.int()),
+          Schema.check(SchemaCheck.nonNegative()),
         ),
-        intent: Schema.optionalWith(Schema.Unknown, { exact: true }),
+        createdAt: Schema.Number.pipe(
+          Schema.check(SchemaCheck.int()),
+          Schema.check(SchemaCheck.nonNegative()),
+        ),
+        deliveryState: Schema.Literals(['pending', 'needs_attention']),
+        attentionReason: Schema.optionalKey(
+          Schema.Literals(['profile_revoked', 'authority_changed']),
+        ),
+        intent: Schema.optionalKey(Schema.Unknown),
       }),
     ),
   }),
@@ -81,20 +107,22 @@ export const sessionExportManifestSchema = Schema.Struct({
 export const exportCreateCommandSchema = Schema.Struct({
   operation: Schema.Literal('export-create'),
   sessionId: sessionInputIdSchema,
-  format: Schema.Literal(...SESSION_EXPORT_FORMATS),
+  format: Schema.Literals(SESSION_EXPORT_FORMATS),
   destinationPath: boundedPath,
   /** Canonical root injected by a scoped adapter; never populated from user-facing CLI flags. */
-  destinationRoot: Schema.optionalWith(boundedPath, { exact: true }),
-  overwriteExisting: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  branchScope: Schema.optionalWith(sessionExportBranchScopeSchema, { exact: true }),
-  branchId: Schema.optionalWith(sessionInputIdSchema, { exact: true }),
-  includeQueueBodies: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  resources: Schema.optionalWith(exportResourcesSchema, { exact: true }),
+  destinationRoot: Schema.optionalKey(boundedPath),
+  overwriteExisting: Schema.optionalKey(Schema.Boolean),
+  branchScope: Schema.optionalKey(sessionExportBranchScopeSchema),
+  branchId: Schema.optionalKey(sessionInputIdSchema),
+  includeQueueBodies: Schema.optionalKey(Schema.Boolean),
+  resources: Schema.optionalKey(exportResourcesSchema),
 }).pipe(
-  Schema.filter(
-    (command) =>
-      sessionExportBranchSelectionIsValid(command.branchScope, command.branchId) ||
-      'A Session branch can be selected only for an active-branch export.',
+  Schema.check(
+    Schema.makeFilter(
+      (command) =>
+        sessionExportBranchSelectionIsValid(command.branchScope, command.branchId) ||
+        'A Session branch can be selected only for an active-branch export.',
+    ),
   ),
 )
 
@@ -104,7 +132,7 @@ export const exportCancelCommandSchema = Schema.Struct({
   exportOperationId: sessionInputIdSchema,
 })
 
-export const exportOperationStatusSchema = Schema.Literal(...SESSION_EXPORT_OPERATION_STATUSES)
+export const exportOperationStatusSchema = Schema.Literals(SESSION_EXPORT_OPERATION_STATUSES)
 
 export const exportOperationErrorSchema = Schema.Struct({
   code: Schema.String,
@@ -130,30 +158,35 @@ export const exportCancelOutcomeSchema = Schema.Struct({
 export const exportListQuerySchema = Schema.Struct({
   operation: Schema.Literal('exports-list'),
   sessionId: sessionInputIdSchema,
-  limit: Schema.Number.pipe(Schema.int(), Schema.between(1, SESSION_EXPORT_OPERATION_QUERY_LIMIT)),
-  cursor: Schema.optionalWith(boundedCursor, { exact: true }),
-  statuses: Schema.optionalWith(
-    Schema.Array(exportOperationStatusSchema).pipe(
-      Schema.minItems(1),
-      Schema.maxItems(SESSION_EXPORT_OPERATION_STATUSES.length),
-    ),
-    { exact: true },
+  limit: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.between(1, SESSION_EXPORT_OPERATION_QUERY_LIMIT)),
   ),
-  includeQueueBodies: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  cursor: Schema.optionalKey(boundedCursor),
+  statuses: Schema.optionalKey(
+    Schema.Array(exportOperationStatusSchema).pipe(
+      Schema.check(SchemaCheck.minItems(1)),
+      Schema.check(SchemaCheck.maxItems(SESSION_EXPORT_OPERATION_STATUSES.length)),
+    ),
+  ),
+  includeQueueBodies: Schema.optionalKey(Schema.Boolean),
 })
 
 export const exportReadQuerySchema = Schema.Struct({
   operation: Schema.Literal('exports-read'),
   sessionId: sessionInputIdSchema,
   exportOperationId: sessionInputIdSchema,
-  includeQueueBodies: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  includeQueueBodies: Schema.optionalKey(Schema.Boolean),
 })
 
 export const exportWaitQuerySchema = Schema.Struct({
   operation: Schema.Literal('exports-wait'),
   sessionId: sessionInputIdSchema,
   exportOperationId: sessionInputIdSchema,
-  timeoutMs: Schema.Number.pipe(Schema.int(), Schema.between(0, SESSION_QUERY_MAX_WAIT_MS)),
-  after: Schema.optionalWith(sessionHostEventCursorSchema, { exact: true }),
-  includeQueueBodies: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  timeoutMs: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.between(0, SESSION_QUERY_MAX_WAIT_MS)),
+  ),
+  after: Schema.optionalKey(sessionHostEventCursorSchema),
+  includeQueueBodies: Schema.optionalKey(Schema.Boolean),
 })

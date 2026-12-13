@@ -47,9 +47,23 @@ function setSessionModel(id: SessionId, model: SupportedModelId, set: ChatSet, g
   })
 }
 
+/** The upcoming Session's model; with nothing open it starts the draft (ADR 0074). */
+function draftWithModel(state: ChatState, model: SupportedModelId, projectPath: string | null) {
+  if (state.draftSession) {
+    return state.draftSession.isMaterializing
+      ? {}
+      : { draftSession: { ...state.draftSession, selectedModel: model } }
+  }
+  return state.activeSessionId === null
+    ? { draftSession: { projectPath, selectedModel: model } }
+    : {}
+}
+
 export function createSessionModelActions(set: ChatSet, get: ChatGet) {
   return {
     setSessionModel: (id: SessionId, model: SupportedModelId) =>
       setSessionModel(id, model, set, get),
+    setDraftSelectedModel: (model: SupportedModelId, projectPath: string | null = null) =>
+      set((state) => draftWithModel(state, model, projectPath)),
   }
 }

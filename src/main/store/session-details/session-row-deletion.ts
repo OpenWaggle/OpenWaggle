@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { SESSION_LEXICAL_DISCOVERY_DEFERRAL_TABLE } from '../../services/session-host-discovery-search-schema'
@@ -97,13 +97,13 @@ export function deleteSessionRow(
 export function assertSessionDeleteSatisfiesForeignKeys(sql: SqlClient.SqlClient, id: SessionId) {
   return Effect.gen(function* () {
     yield* sql.unsafe('SAVEPOINT session_deletion_preflight')
-    const deletion = yield* Effect.either(deleteSessionRow(sql, id))
+    const deletion = yield* Effect.result(deleteSessionRow(sql, id))
     yield* sql.unsafe('ROLLBACK TO SAVEPOINT session_deletion_preflight')
     yield* sql.unsafe('RELEASE SAVEPOINT session_deletion_preflight')
-    if (deletion._tag === 'Left') {
+    if (deletion._tag === 'Failure') {
       throw new Error(
         'Session deletion was refused because related durable state still depends on it.',
-        { cause: deletion.left },
+        { cause: deletion.failure },
       )
     }
   })

@@ -59,7 +59,6 @@ export interface AppLifecycleShape {
   readonly disableHardwareAcceleration: () => void
 }
 
-export class AppLifecycle extends Context.Tag('@openwaggle/AppLifecycle')<
-  AppLifecycle,
-  AppLifecycleShape
->() {}
+export class AppLifecycle extends Context.Service<AppLifecycle, AppLifecycleShape>()(
+  '@openwaggle/AppLifecycle',
+) {}

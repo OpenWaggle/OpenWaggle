@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { appLifecycle } from '../../desktop-shell/app-lifecycle'
@@ -24,7 +24,7 @@ function attempt<T>(operation: () => Promise<T>) {
   return Effect.tryPromise({ try: operation, catch: runError })
 }
 
-export const HostActionRunServiceLive = Layer.scoped(
+export const HostActionRunServiceLive = Layer.effect(
   ActionRunService,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
@@ -66,7 +66,7 @@ export const HostActionRunServiceLive = Layer.scoped(
             input.workspace.workspaceId,
             admission
               .requireActive(input.workspace)
-              .pipe(Effect.zipRight(attempt(() => runs.start(input)))),
+              .pipe(Effect.andThen(attempt(() => runs.start(input)))),
           )
           .pipe(
             Effect.tap(() =>
@@ -85,7 +85,7 @@ export const HostActionRunServiceLive = Layer.scoped(
       recoverAfterHostLoss: attempt(() => {
         recovery ??= persistence.interruptAfterHostLoss()
         return recovery
-      }).pipe(Effect.zipRight(cleanupHistory)),
+      }).pipe(Effect.andThen(cleanupHistory)),
     }
   }),
 )

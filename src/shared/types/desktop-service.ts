@@ -1,5 +1,4 @@
 import type { DesktopBrowserCommand, DesktopBrowserResult } from './desktop-browser-service'
-import type { DesktopTerminalCommand, DesktopTerminalResult } from './desktop-terminal-service'
 
 export const DESKTOP_SERVICE_LIMITS = {
   pendingCommands: 64,
@@ -27,7 +26,6 @@ export interface DesktopFenceRecord {
 
 export type DesktopServiceCommand =
   | DesktopBrowserCommand
-  | DesktopTerminalCommand
   | {
       readonly service: 'fence'
       readonly operation: 'acquire'
@@ -44,7 +42,6 @@ export interface DesktopBrowserOwnerInspection {
 
 export type DesktopServiceResult =
   | DesktopBrowserResult
-  | DesktopTerminalResult
   | { readonly service: 'fence'; readonly operation: 'acquire'; readonly value: null }
   | { readonly service: 'browser'; readonly operation: 'deleteOwner'; readonly value: null }
   | {

@@ -15,9 +15,10 @@ import { FOLLOW_UP_EDIT_HOLD_LEASE_MS } from '../domain/session-control/follow-u
 import { FollowUpEditHoldRepository } from '../ports/follow-up-edit-hold-repository'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
-import { SessionRepository } from '../ports/session-repository'
+import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { dismissInterruptedAgentRun } from './agent-run-service'
+import { moveChatToProject } from './chat-project-move'
 import { navigateAgentSessionTree } from './agent-session-service'
 import { withSessionDesktopRemoval } from './session-desktop-removal'
 import { deleteSessionWithVisualizations } from './session-visualization-deletion'
@@ -35,7 +36,7 @@ function requireLocalUser(caller: LocalSessionCallerIdentity, operation: string)
 }
 
 function updateTreeUiState(
-  sessionRepository: SessionRepository['Type'],
+  sessionRepository: SessionRepositoryShape,
   sessionId: SessionId,
   command: Extract<LocalUiPayload['request']['command'], { operation: 'update-tree-ui-state' }>,
 ) {
@@ -171,10 +172,15 @@ function executeLocalUiMutation(command: Exclude<LocalUiCommand, RenewFollowUpEd
       .with('update-tree-ui-state', (update) =>
         updateTreeUiState(sessionRepository, sessionId, update),
       )
+      .with('move-to-project', ({ projectPath }) =>
+        moveChatToProject({ sessionId, projectPath }).pipe(
+          Effect.as({ effect: 'moved-to-project' as const }),
+        ),
+      )
       .with('delete', ({ removingProject, requireArchived }) => {
         const stillArchived = requireArchived ? requireStillArchived(sessionId) : Effect.void
         return stillArchived.pipe(
-          Effect.zipRight(
+          Effect.andThen(
             withSessionDesktopRemoval(
               sessionId,
               deleteSessionWithVisualizations(sessionId, {
@@ -185,7 +191,10 @@ function executeLocalUiMutation(command: Exclude<LocalUiCommand, RenewFollowUpEd
               stillArchived,
             ),
           ),
-          Effect.as({ effect: 'session-deleted' as const }),
+          Effect.map(({ keptChatFolderPath }) => ({
+            effect: 'session-deleted' as const,
+            ...(keptChatFolderPath === null ? {} : { keptChatFolderPath }),
+          })),
         )
       })
       .exhaustive()
@@ -243,6 +252,9 @@ export function executeLocalUiSessionCommand(input: {
         effect: outcome.effect,
         sessionId,
         ...('navigation' in outcome ? { navigation: outcome.navigation } : {}),
+        ...('keptChatFolderPath' in outcome
+          ? { keptChatFolderPath: outcome.keptChatFolderPath }
+          : {}),
       },
     }
     return result
@@ -276,6 +288,7 @@ export function prepareLocalGuiAttachments(input: {
       entries: input.payload.request.entries.map(attachmentPreparationEntry),
       ownerCallerId: input.caller.callerId,
       requestId: input.payload.request.requestId,
+      ...(input.payload.request.forChat ? { forChat: true } : {}),
     })
     return {
       contract: 'local-attachments-v1',

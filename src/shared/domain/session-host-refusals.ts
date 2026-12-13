@@ -37,6 +37,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   lineage_target_missing: 'not_found',
   session_profile_not_found: 'not_found',
   task_not_found: 'not_found',
+  // A `message` or `start` named a model the Session's project does not list.
+  model_not_found: 'not_found',
   // An `access profiles` command names a profile that does not exist.
   target_profile_not_found: 'not_found',
   'interaction-not-found': 'not_found',
@@ -45,6 +47,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   submission_not_found: 'not_found',
   delegation_amendment_proposal_not_found: 'not_found',
   delegation_dependency_not_found: 'not_found',
+  // A Chat is moved to a project OpenWaggle does not know (ADR 0076).
+  project_not_found: 'not_found',
 
   // Authorization: the caller may not do this.
   capability_denied: 'authorization',
@@ -67,6 +71,8 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   worker_message_denied: 'authorization',
   follow_up_adopt_requires_desktop_user: 'authorization',
   follow_up_edit_requires_desktop_user: 'authorization',
+  // Machine frames act on this computer's files, processes and credentials (ADR 0079).
+  machine_work_requires_desktop_user: 'authorization',
   // The caller's own authority changed since it was granted, for example its parent's grant.
   authority_changed: 'authorization',
 
@@ -145,6 +151,10 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   run_not_streaming: 'conflict',
   run_authorization_override_requires_idle_session: 'conflict',
   thinking_level_requires_idle_session: 'conflict',
+  model_requires_idle_session: 'conflict',
+  // The project's provider restrictions refuse the model a caller asked a Session to switch to
+  // (ADR 0071).
+  model_provider_restricted: 'conflict',
   session_run_active: 'conflict',
   steering_capacity_reached: 'conflict',
   host_run_ceiling_reached: 'conflict',
@@ -160,6 +170,7 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   cursor_expired: 'conflict',
   cursor_mismatch: 'conflict',
   subscription_limit_exceeded: 'conflict',
+  machine_lane_backpressure: 'conflict',
   target_ambiguous: 'conflict',
   target_is_source: 'conflict',
   targets_empty: 'conflict',
@@ -185,10 +196,15 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   delegation_amendment_proposal_stale: 'conflict',
   delegation_dependency_exists: 'conflict',
   session_not_idle: 'conflict',
+  // Only a Chat moves to a project, once, and a Chat's Workers stay in its folder (ADR 0076).
+  session_not_a_chat: 'conflict',
+  chat_worker_not_movable: 'conflict',
   workspace_unavailable: 'conflict',
   workspace_base_ref_mismatch: 'conflict',
   pi_session_file_unusable: 'conflict',
   session_worktree_missing: 'conflict',
+  // Terminals a stopped Host or an older desktop app left may still run there (ADR 0079).
+  terminals_in_doubt: 'conflict',
   profile_name_exists: 'conflict',
   // `access profiles update` or `rotate` names a revoked profile.
   target_profile_revoked: 'conflict',

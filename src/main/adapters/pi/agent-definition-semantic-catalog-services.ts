@@ -31,7 +31,7 @@ export async function loadAgentDefinitionPiProjectServices(
 ) {
   const enabledPackages = await Effect.runPromise(
     listRuntimeEnabledPackages(projectPath, extensionSelectionServices).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn('Failed to resolve OpenWaggle extension runtime allowlist', {
             projectPath,

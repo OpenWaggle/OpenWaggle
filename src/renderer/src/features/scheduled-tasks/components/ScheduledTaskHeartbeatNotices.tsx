@@ -10,6 +10,7 @@ import {
   heartbeatHasNoEnd,
   WAKE_CHECK_APPROVAL_TEXT,
 } from '../lib/task-format'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function Notice({
   icon,
@@ -73,7 +74,7 @@ function WakeCheckApprovalNotice({ task }: { readonly task: ScheduledTask }) {
       </PlainTextBlock>
       {approve.error ? (
         <p role="alert" className="text-error-text">
-          {approve.error.message}
+          {ipcErrorMessage(approve.error)}
         </p>
       ) : null}
     </Notice>

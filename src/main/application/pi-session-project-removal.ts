@@ -20,9 +20,9 @@ export function beginPiSessionProjectRemoval(projectPath: string) {
  * until its removal finishes, so it neither lists the file again meanwhile nor adds Sessions to a
  * project the removal is checking.
  */
-export function deleteSessionForProjectRemoval<E, R>(
+export function deleteSessionForProjectRemoval<A, E, R>(
   sessionId: SessionId,
-  deletion: Effect.Effect<void, E, R>,
+  deletion: Effect.Effect<A, E, R>,
 ) {
   return Effect.gen(function* () {
     const repository = yield* Effect.serviceOption(PiSessionDiscoveryRepository)
@@ -30,6 +30,6 @@ export function deleteSessionForProjectRemoval<E, R>(
       ? yield* repository.value.getProjectionState(sessionId).pipe(Effect.orElseSucceed(() => null))
       : null
     if (state?.projectPath) pausePiSessionDiscovery(state.projectPath)
-    yield* deletion
+    return yield* deletion
   })
 }

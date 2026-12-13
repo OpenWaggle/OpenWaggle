@@ -24,8 +24,8 @@ my-project/
         openwaggle.extension.json
         package.json
         src/
-          settings.js
-          side-panel.js
+          settings.ts
+          side-panel.ts
         modules/
           settings.js
           side-panel.js
@@ -48,7 +48,7 @@ Write the manifest first. This one adds a settings section, a side panel, and a 
   "sdk": {
     "openwaggle": ">=0.1.0 <0.2.0"
   },
-  "sourceFiles": ["package.json", "src/settings.js", "src/side-panel.js"],
+  "sourceFiles": ["package.json", "src/settings.ts", "src/side-panel.ts"],
   "builtArtifacts": ["package.json", "modules/settings.js", "modules/side-panel.js"],
   "install": {
     "source": "prebuilt"
@@ -107,10 +107,12 @@ The `$schema` line is optional. It points your editor at the manifest's JSON Sch
 
 The manifest is the whole contract. OpenWaggle reads it before it runs any of your code, and anything it does not declare, whether a contribution, capability, file, network origin, runtime requirement, or build step, is not available at run time.
 
-Then build or copy the entry modules listed in `builtArtifacts`. Each visual entry module exports a `mount(context)` function. It adds its UI to `context.root` and can return a cleanup function:
+Then build the entry modules listed in `builtArtifacts`. OpenWaggle loads them in the app window as JavaScript, so compile each TypeScript source into the file its `entry` names. Each visual entry module exports a `mount(context)` function. It adds its UI to `context.root` and can return a cleanup function:
 
-```js
-export async function mount(context) {
+```ts
+import type { OpenWaggleExtensionMountContext } from '@openwaggle/extension-sdk'
+
+export async function mount(context: OpenWaggleExtensionMountContext) {
   const root = document.createElement('section')
   root.textContent = `Mounted ${context.contribution.id}`
   context.root.append(root)
@@ -464,13 +466,13 @@ The GitHub Issues Overview fixture exercises the extension lifecycle and the SDK
 - a custom desktop question and a transcript tool renderer
 - the fallback when the custom renderer is off or missing
 
-Development fixtures live in `fixtures/extensions/`. They are for tests, demos, and local QA, and never ship in the app. To copy the fixture packages into the current checkout's `.openwaggle/extensions/` folder for QA, run:
+Development fixtures live in `fixtures/extensions/`. They are for tests, demos, and local QA, and never ship in the app. Their code is TypeScript. Pi loads a Pi extension's `.ts` file as it is, but the app window loads only JavaScript, so the repository keeps no `modules/` folder. To install the fixture packages into the current checkout's `.openwaggle/extensions/` folder for QA, run:
 
 ```bash
 bun run extension:qa:install
 ```
 
-This is a development helper, not a packaging step.
+The command copies each package and compiles its `src/*.ts` files into the `modules/*.js` files its manifest lists in `builtArtifacts`. This is a development helper, not a packaging step.
 
 ### Run the extension host tests
 

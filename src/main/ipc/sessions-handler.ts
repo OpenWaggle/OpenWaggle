@@ -1,4 +1,5 @@
 import { registerSessionCatalogHandlers } from './session-catalog-handler'
+import { sessionPopOutRemovalHooks } from './session-removal-pop-out-hooks'
 import { hostHandle } from './typed-ipc'
 
 export function registerSessionsHandlers() {
@@ -6,8 +7,8 @@ export function registerSessionsHandlers() {
   hostHandle('sessions:list-archived-branches')
   hostHandle('sessions:query-archived-items')
   hostHandle('sessions:list-archived-item-refs')
-  hostHandle('sessions:set-archived-items')
-  hostHandle('sessions:delete-archived-sessions')
+  hostHandle('sessions:set-archived-items', sessionPopOutRemovalHooks.setArchivedItems)
+  hostHandle('sessions:delete-archived-sessions', sessionPopOutRemovalHooks.deleteArchivedSessions)
   hostHandle('sessions:get-tree')
   hostHandle('sessions:get-workspace')
   hostHandle('sessions:search-tree')

@@ -79,7 +79,7 @@ export interface McpConfigurationServiceShape {
   readonly onChange: (listener: (filePath: string) => void) => () => void
 }
 
-export class McpConfigurationService extends Context.Tag('@openwaggle/McpConfigurationService')<
+export class McpConfigurationService extends Context.Service<
   McpConfigurationService,
   McpConfigurationServiceShape
->() {}
+>()('@openwaggle/McpConfigurationService') {}

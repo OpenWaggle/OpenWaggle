@@ -67,7 +67,7 @@ describe('Pi session discovery', () => {
     expect(detail?.messages).toEqual([])
     // Created like a desktop Session: bound to the project's Workspace, with its own queue.
     const { runStoreEffect } = await import('../../../store/store-runtime')
-    const SqlClient = await import('@effect/sql/SqlClient')
+    const SqlClient = await import('effect/sql/SqlClient')
     const rows = await runStoreEffect(
       Effect.flatMap(
         SqlClient.SqlClient,
@@ -104,7 +104,7 @@ describe('Pi session discovery', () => {
 
     // The deleted Session's row is gone before its Pi file is.
     const { runStoreEffect } = await import('../../../store/store-runtime')
-    const SqlClient = await import('@effect/sql/SqlClient')
+    const SqlClient = await import('effect/sql/SqlClient')
     await runStoreEffect(
       Effect.flatMap(
         SqlClient.SqlClient,

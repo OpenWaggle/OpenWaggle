@@ -11,9 +11,11 @@ async function fixture(available = true) {
   roots.push(root)
   const filePath = path.join(root, 'vault.json')
   const encryption = {
-    isEncryptionAvailable: () => available,
-    encryptString: (value: string) => Buffer.from(`encrypted:${value}`, 'utf8'),
-    decryptString: (value: Buffer) => value.toString('utf8').replace(/^encrypted:/, ''),
+    isAsyncEncryptionAvailable: async () => available,
+    encryptStringAsync: async (value: string) => Buffer.from(`encrypted:${value}`, 'utf8'),
+    decryptStringAsync: async (value: Buffer) => ({
+      result: value.toString('utf8').replace(/^encrypted:/, ''),
+    }),
   }
   const vault = createEncryptedMcpSecretVault(filePath, encryption)
   return {

@@ -1,7 +1,8 @@
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
+import { WORKSPACE_FILES_CHANGED_PATH_LIMIT } from '@shared/utils/workspace-files-changed'
 import { createLogger } from '../logger'
-import type { RendererSurface } from '../ports/desktop-shell/renderer-surfaces'
-import { invalidateWorkspaceFileIndex } from './filesystem-workspace-file-service'
+import type { WorkspaceFileWatchSubscriber } from '../ports/workspace-file-service'
+import { invalidateWorkspaceFileIndex } from './workspace-file-index'
 import {
   type BackendEvents,
   chokidarBackend,
@@ -15,12 +16,13 @@ import {
 } from './workspace-file-watcher-backends'
 import { WorkspaceGitIgnoreFilter } from './workspace-git-ignore-filter'
 
-const WATCH_BATCH_PATH_LIMIT = 1_000
 const logger = createLogger('workspace-file-watcher')
+
+type WorkspaceSubscribers = Map<string, WorkspaceFileWatchSubscriber>
 
 interface WorkspaceWatcher {
   readonly backend: WatchBackend
-  readonly subscribers: Map<number, RendererSurface>
+  readonly subscribers: WorkspaceSubscribers
   readonly changedPaths: Set<string>
   readonly gitIgnore: WorkspaceGitIgnoreFilter | undefined
   timeout: NodeJS.Timeout | null
@@ -29,7 +31,7 @@ interface WorkspaceWatcher {
 
 const watchers = new Map<string, WorkspaceWatcher>()
 const pendingWatchers = new Map<string, Promise<WorkspaceWatcher>>()
-const subscribersByProject = new Map<string, Map<number, RendererSurface>>()
+const subscribersByProject = new Map<string, WorkspaceSubscribers>()
 
 let watchPlatform: NodeJS.Platform = process.platform
 
@@ -52,11 +54,8 @@ async function flush(projectRoot: string, entry: WorkspaceWatcher) {
   const payload: WorkspaceFilesChangedEvent = { workingPath: projectRoot, paths, overflow }
   invalidateWorkspaceFileIndex(projectRoot)
   for (const [id, subscriber] of entry.subscribers) {
-    if (subscriber.isDestroyed()) {
-      entry.subscribers.delete(id)
-    } else {
-      subscriber.send('workspace-files:changed', payload)
-    }
+    if (subscriber.isClosed()) entry.subscribers.delete(id)
+    else subscriber.deliver(payload)
   }
 }
 
@@ -74,7 +73,7 @@ function queueChange(projectRoot: string, entry: WorkspaceWatcher, changedPath: 
   ) {
     return
   }
-  if (entry.changedPaths.size < WATCH_BATCH_PATH_LIMIT) entry.changedPaths.add(relative)
+  if (entry.changedPaths.size < WORKSPACE_FILES_CHANGED_PATH_LIMIT) entry.changedPaths.add(relative)
   else entry.overflow = true
   scheduleFlush(projectRoot, entry)
 }
@@ -99,7 +98,7 @@ async function closeWatcher(entry: WorkspaceWatcher) {
   entry.backend.stopErrors()
 }
 
-async function createWatcher(projectRoot: string, subscribers: Map<number, RendererSurface>) {
+async function createWatcher(projectRoot: string, subscribers: WorkspaceSubscribers) {
   const gitIgnore = await WorkspaceGitIgnoreFilter.create(projectRoot)
   const pending: { entry?: WorkspaceWatcher } = {}
   const events: BackendEvents = {
@@ -141,16 +140,17 @@ async function createWatcher(projectRoot: string, subscribers: Map<number, Rende
   return entry
 }
 
-export async function watchWorkspaceFiles(projectRoot: string, subscriber: RendererSurface) {
+/** Adds `subscriber` to the root's watcher, starting the watcher for its first subscriber. */
+export async function watchWorkspaceFiles(
+  projectRoot: string,
+  subscriber: WorkspaceFileWatchSubscriber,
+) {
   let subscribers = subscribersByProject.get(projectRoot)
   if (!subscribers) {
     subscribers = new Map()
     subscribersByProject.set(projectRoot, subscribers)
   }
   subscribers.set(subscriber.id, subscriber)
-  subscriber.once('destroyed', () => {
-    void unwatchWorkspaceFiles(projectRoot, subscriber.id)
-  })
   if (watchers.has(projectRoot)) return
   let pending = pendingWatchers.get(projectRoot)
   let ownsPending = false
@@ -182,7 +182,8 @@ export async function watchWorkspaceFiles(projectRoot: string, subscriber: Rende
   watchers.set(projectRoot, entry)
 }
 
-export async function unwatchWorkspaceFiles(projectRoot: string, subscriberId: number) {
+/** Removes a subscriber, closing the root's watcher when it was the last one. */
+export async function unwatchWorkspaceFiles(projectRoot: string, subscriberId: string) {
   const subscribers = subscribersByProject.get(projectRoot)
   subscribers?.delete(subscriberId)
   const entry = watchers.get(projectRoot)

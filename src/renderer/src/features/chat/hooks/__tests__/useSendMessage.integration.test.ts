@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { AgentSendPayload } from '@shared/types/agent'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { WaggleConfig } from '@shared/types/waggle'
@@ -61,6 +62,19 @@ describe('createSendHandlers', () => {
       expect(deps.createSession).toHaveBeenCalledWith('/test/project', undefined, 'medium')
       expect(deps.sendMessageToSession).toHaveBeenCalledWith('new-session', payload, null)
       expect(deps.sendMessage).not.toHaveBeenCalled()
+    })
+
+    it('with no project: creates a Chat named from the message and sends it there', async () => {
+      const createChat = vi.fn<NonNullable<SendDeps['createChat']>>()
+      createChat.mockResolvedValue(SessionId('new-chat'))
+      const deps = makeDeps({ activeSessionId: null, projectPath: null, createChat })
+      const payload: AgentSendPayload = { text: 'Split the rent', attachments: [] }
+
+      await createSendHandlers(deps).handleSend(payload)
+
+      expect(createChat).toHaveBeenCalledWith('Split the rent', 'medium')
+      expect(deps.sendMessageToSession).toHaveBeenCalledWith('new-chat', payload, null)
+      expect(deps.createSession).not.toHaveBeenCalled()
     })
 
     it('rejects first-message sends when no project is selected', async () => {
@@ -148,6 +162,18 @@ describe('createSendHandlers', () => {
       expect(deps.sendMessageToSession).toHaveBeenCalledWith('new-session', payload, config)
       expect(deps.startWaggleCollaboration).toHaveBeenCalledWith('new-session', config)
       expect(deps.sendWaggleMessage).not.toHaveBeenCalled()
+    })
+
+    it('refuses Waggle in a new Chat before creating one, since Waggle needs a project', async () => {
+      const createChat = vi.fn<NonNullable<SendDeps['createChat']>>()
+      const deps = makeDeps({ activeSessionId: null, projectPath: null, createChat })
+      const payload: AgentSendPayload = { text: 'waggle', attachments: [] }
+      const config = fromPartial<WaggleConfig>({ mode: 'sequential' })
+
+      await expect(createSendHandlers(deps).handleSendWaggle(payload, config)).rejects.toThrow(
+        'Waggle needs a project. Choose one to start Waggle.',
+      )
+      expect(createChat).not.toHaveBeenCalled()
     })
   })
 })

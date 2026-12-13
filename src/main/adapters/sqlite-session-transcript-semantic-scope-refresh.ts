@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
 import type { TranscriptSemanticStoragePolicy } from './sqlite-session-transcript-semantic-maintenance'
@@ -79,7 +79,7 @@ export function reusableTranscriptSemanticScopes(input: {
         nodeLimit: input.policy.perSessionNodeLimit,
       })
       if (complete) reusable.push(candidate)
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
     return reusable
   })

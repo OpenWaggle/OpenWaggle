@@ -1,7 +1,7 @@
 import lifecycleFs from 'node:fs/promises'
 import lifecycleOs from 'node:os'
 import lifecyclePath from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

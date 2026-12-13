@@ -39,23 +39,28 @@ export function destinationMetadata(
   return metadata
 }
 
-export function credentialContent(destination: ProfileCredentialDestination, credential: string) {
-  if (destination.kind === 'file') return Buffer.from(`${credential}\n`, 'utf8')
-  if (!secureStorage.isEncryptionAvailable()) {
+async function assertCredentialStoreAvailable() {
+  if (!(await secureStorage.isAsyncEncryptionAvailable())) {
     throw new Error('The platform credential store is unavailable on this machine.')
   }
-  return secureStorage.encryptString(credential)
 }
 
-export function decodeCredentialContent(
+export async function credentialContent(
+  destination: ProfileCredentialDestination,
+  credential: string,
+) {
+  if (destination.kind === 'file') return Buffer.from(`${credential}\n`, 'utf8')
+  await assertCredentialStoreAvailable()
+  return secureStorage.encryptStringAsync(credential)
+}
+
+export async function decodeCredentialContent(
   destination: ProfileCredentialDestination,
   content: Buffer,
 ) {
   if (destination.kind === 'file') return content.toString('utf8').trim()
-  if (!secureStorage.isEncryptionAvailable()) {
-    throw new Error('The platform credential store is unavailable on this machine.')
-  }
-  return secureStorage.decryptString(content)
+  await assertCredentialStoreAvailable()
+  return (await secureStorage.decryptStringAsync(content)).result
 }
 
 export function credentialFingerprint(credential: string) {
@@ -101,7 +106,7 @@ export async function recoverInstalledCredential(input: {
   if (!isSameReceiptDirectory(receipt.directory, targetFile)) {
     throw new Error('The credential destination directory changed after installation.')
   }
-  const credential = decodeCredentialContent(input.destination, targetFile.content)
+  const credential = await decodeCredentialContent(input.destination, targetFile.content)
   validateProfileCredential(credential)
   if (credentialFingerprint(credential) !== receipt.fingerprint) {
     throw new CliError(

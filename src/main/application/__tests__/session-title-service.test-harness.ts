@@ -136,7 +136,7 @@ const TestGenerator = Layer.succeed(
         world().requests.push(request)
         world().duringGeneration?.()
         const reply = world().replies.shift()
-        if (reply === undefined) return Effect.dieMessage('No scripted Title model reply')
+        if (reply === undefined) return Effect.die(new Error('No scripted Title model reply'))
         if (reply === HANG) return Effect.never
         return reply instanceof SessionTitleGenerationError
           ? Effect.fail(reply)

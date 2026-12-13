@@ -1,5 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
+import { MaxOpsBeforeYield } from 'effect/Scheduler'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createPiCliSession,
@@ -64,7 +65,7 @@ describe('Checking whether a discovered Session can be deleted', () => {
           ),
         ],
         { concurrency: 'unbounded', discard: true },
-      ).pipe(Effect.withMaxOpsBeforeYield(32)),
+      ).pipe(Effect.provideService(MaxOpsBeforeYield, 32)),
     )
     const rows = await runSql(
       (sql) => sql<{ readonly key: string }>`

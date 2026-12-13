@@ -1,4 +1,5 @@
 import type { TerminalInputIdentity, TerminalWriteResult } from '@shared/types/terminal'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import {
   deleteTerminalInputStateIfUnused,
   emitTerminalInputState,
@@ -107,6 +108,7 @@ function rejectWrite(
   if (state.openVersion !== openVersion) return
   if (result.reason === 'terminal-not-open') {
     state.open = false
+    state.shellGone = true
     state.remotePendingBytes = 0
   }
   setTerminalInputError(state, 'transport', inputError(result.reason), {
@@ -150,12 +152,12 @@ async function writeHead(
     queued.settle?.({
       status: 'rejected',
       reason: 'transport',
-      error: error instanceof Error ? error.message : 'Terminal input could not be sent.',
+      error: ipcFailureMessage(error, 'Terminal input could not be sent.'),
     })
     setTerminalInputError(
       state,
       'transport',
-      error instanceof Error ? error.message : 'Terminal input could not be sent.',
+      ipcFailureMessage(error, 'Terminal input could not be sent.'),
       { blocked: true, waiting: state.remotePendingBytes > 0 },
     )
     return

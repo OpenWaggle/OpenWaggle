@@ -29,7 +29,6 @@ describe('Session embedding child environment', () => {
     stubWindowsEnvironment()
     const embeddingChildEnv = await loadEmbeddingChildEnv()
     expect(embeddingChildEnv('win32')).toMatchObject({
-      ELECTRON_RUN_AS_NODE: '1',
       SystemRoot: 'C:\\Windows',
       TEMP: 'C:\\Users\\me\\AppData\\Local\\Temp',
       TMP: 'C:\\Users\\me\\AppData\\Local\\Temp',
@@ -44,7 +43,7 @@ describe('Session embedding child environment', () => {
     const posix = embeddingChildEnv('darwin')
     expect(posix).not.toHaveProperty('LOCALAPPDATA')
     expect(posix).not.toHaveProperty('SystemRoot')
-    expect(posix).toHaveProperty('ELECTRON_RUN_AS_NODE', '1')
+    expect(posix).toHaveProperty('PATH')
     expect(Object.values(embeddingChildEnv('win32'))).not.toContain('sk-secret')
     expect(Object.values(posix)).not.toContain('sk-secret')
   })

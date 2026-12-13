@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 import {
   PI_WAGGLE_MODE_STATE_CUSTOM_TYPE,
   parsePiWaggleModeState,
@@ -25,7 +25,7 @@ function getNodePath(input: {
 
 const modeStateContentSchema = Schema.Struct({
   customType: Schema.Literal(PI_WAGGLE_MODE_STATE_CUSTOM_TYPE),
-  data: Schema.Unknown,
+  data: unknownField,
 })
 
 function modeStateFromNode(node: ProjectedSessionNodeInput) {

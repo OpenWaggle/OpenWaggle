@@ -41,6 +41,7 @@ const { apiMock, navigateMock, routerState } = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
+  useRouter: () => ({ state: { location: { pathname: routerState.pathname, search: {} } } }),
   useRouterState: (options: {
     readonly select: (state: { readonly location: { readonly pathname: string } }) => string
   }) => options.select({ location: { pathname: routerState.pathname } }),
@@ -133,10 +134,7 @@ function resetStores(session = makeSession()) {
     completedAt: new Map(),
     lastVisitedAt: new Map(),
   })
-  useUIStore.setState({
-    ...useUIStore.getInitialState(),
-    sidebarOpen: true,
-  })
+  useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
 }
 
@@ -145,7 +143,7 @@ describe('Sidebar project actions', () => {
     vi.clearAllMocks()
     routerState.pathname = '/'
     apiMock.archiveSession.mockResolvedValue(undefined)
-    apiMock.deleteSession.mockResolvedValue(undefined)
+    apiMock.deleteSession.mockResolvedValue({ keptChatFolders: [] })
     apiMock.closeBrowserPreview.mockResolvedValue(undefined)
     apiMock.getGitStatus.mockResolvedValue(null)
     apiMock.getProjectPreferences.mockResolvedValue(null)
@@ -281,6 +279,7 @@ describe('Sidebar project actions', () => {
     })
     apiMock.deleteSession.mockImplementation(async () => {
       callOrder.push('delete')
+      return { keptChatFolders: [] }
     })
     mockProjectSessions([makeSession(), makeArchivedSession()])
     apiMock.listActiveRuns.mockResolvedValueOnce([

@@ -8,8 +8,7 @@ import {
 } from './attachment-extraction-mocks.test-support'
 import {
   attachmentsLoggerMock,
-  loadAttachmentHandlers,
-  registeredHandler,
+  hostOperation,
   registerFile,
   resetAttachmentHandlerMocks,
   showMessageBoxMock,
@@ -21,28 +20,18 @@ interface ExtractedAttachmentPreview {
 }
 
 async function prepareFiles(files: readonly string[]) {
-  const handler = registeredHandler('attachments:prepare')
-  if (!handler) {
-    throw new Error('attachments:prepare handler was not registered')
-  }
-
-  return fromAny<ExtractedAttachmentPreview[], unknown>(await handler({}, '/tmp/repo', files))
+  const prepare = await hostOperation('attachments:prepare')
+  return fromAny<ExtractedAttachmentPreview[], unknown>(await prepare('/tmp/repo', files))
 }
 
-describe('registerAttachmentHandlers extraction', () => {
-  let registerAttachmentHandlers: Awaited<
-    ReturnType<typeof loadAttachmentHandlers>
-  >['registerAttachmentHandlers']
-
+describe('Session Host attachment extraction', () => {
   beforeEach(async () => {
-    resetAttachmentHandlerMocks()
-    ;({ registerAttachmentHandlers } = await loadAttachmentHandlers())
+    await resetAttachmentHandlerMocks()
   })
 
   it('prepares text attachments with extracted text and no binary source', async () => {
     registerFile('/tmp/repo/notes.txt', 'Hello from notes')
 
-    registerAttachmentHandlers()
     const result = await prepareFiles(['/tmp/repo/notes.txt'])
 
     expect(result).toHaveLength(1)
@@ -66,7 +55,6 @@ describe('registerAttachmentHandlers extraction', () => {
     async (_format, file, extractor, kind, text) => {
       registerFile(file, Buffer.from('fake-bytes'))
 
-      registerAttachmentHandlers()
       const result = await prepareFiles([file])
 
       expect(extractor).toHaveBeenCalledOnce()
@@ -86,7 +74,6 @@ describe('registerAttachmentHandlers extraction', () => {
       registerFile(file, Buffer.from('fake-bytes'))
       extractor.mockRejectedValueOnce(new Error(`${extractorName} exploded`))
 
-      registerAttachmentHandlers()
       const result = await prepareFiles([file])
 
       expect(result[0]).toMatchObject({ kind, extractedText: '' })
@@ -104,7 +91,6 @@ describe('registerAttachmentHandlers extraction', () => {
   it('extracts text from RTF attachments', async () => {
     registerFile('/tmp/repo/spec.rtf', '{\\rtf1\\ansi Hello\\par world}')
 
-    registerAttachmentHandlers()
     const result = await prepareFiles(['/tmp/repo/spec.rtf'])
 
     expect(result[0]).toMatchObject({ kind: 'text', extractedText: 'Hello\nworld' })

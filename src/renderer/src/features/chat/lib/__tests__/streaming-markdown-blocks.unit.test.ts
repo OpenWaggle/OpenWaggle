@@ -1,11 +1,11 @@
 import type { Root } from 'hast'
-import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
 import { completedMarkdownBlocks, splitStreamingMarkdown } from '../streaming-markdown-blocks'
 import { withReferenceDefinitions } from '../streaming-markdown-definitions'
+import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
 function blockTexts(text: string) {
   return splitStreamingMarkdown(text).blocks.map((block) => block.text)
@@ -104,6 +104,7 @@ describe('splitStreamingMarkdown', () => {
     expect(splitStreamingMarkdown('````ts\none\n```\n\nstill fenced').tail).toEqual({
       kind: 'open-fence',
       start: 0,
+      blankLinesBefore: 0,
       language: 'ts',
       code: 'one\n```\n\nstill fenced',
     })
@@ -126,8 +127,25 @@ describe('splitStreamingMarkdown', () => {
     const text = `Some code:\n\`\`\`typescript title="a.ts"\n${lines.join('\n')}`
     expect(splitStreamingMarkdown(text)).toEqual({
       blocks: [{ start: 0, text: 'Some code:\n' }],
-      tail: { kind: 'open-fence', start: 11, language: 'typescript', code: lines.join('\n') },
+      tail: {
+        kind: 'open-fence',
+        start: 11,
+        blankLinesBefore: 0,
+        language: 'typescript',
+        code: lines.join('\n'),
+      },
       definitions: '',
+    })
+  })
+
+  it('counts the blank lines between the completed blocks and an open fence', () => {
+    const text = 'Intro para.\n\n\n\n```ts\nconst a = 1'
+    expect(splitStreamingMarkdown(text).tail).toEqual({
+      kind: 'open-fence',
+      start: 'Intro para.\n\n'.length,
+      blankLinesBefore: 2,
+      language: 'ts',
+      code: 'const a = 1',
     })
   })
 
@@ -144,6 +162,7 @@ describe('splitStreamingMarkdown', () => {
     expect(splitStreamingMarkdown('```').tail).toEqual({
       kind: 'open-fence',
       start: 0,
+      blankLinesBefore: 0,
       language: null,
       code: '',
     })
@@ -160,7 +179,7 @@ describe('splitStreamingMarkdown', () => {
  * that prefix does (PR #391 review R2 P2-1: loose lists, item paragraphs and code in items rendered
  * differently while streaming).
  */
-const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype)
+const processor = unified().use(remarkParse).use(remarkGfmParse).use(remarkRehype)
 
 /** A document's top-level nodes without source positions or the line breaks between them. */
 function parse(markdown: string) {

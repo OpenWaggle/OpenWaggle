@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown } from '@shared/schema'
 import { decodeLocalSessionProfileScope } from '@shared/schemas/local-session-profile'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'

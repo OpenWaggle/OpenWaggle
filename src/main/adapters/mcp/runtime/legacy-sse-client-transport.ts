@@ -1,10 +1,6 @@
 import type { Transport } from '@modelcontextprotocol/client'
-
-/**
- * The SDK marks this export deprecated and OpenWaggle keeps it on purpose, so it is looked up by
- * its export name instead of bound as a symbol (`typescript/no-deprecated` would refuse that).
- */
-const LEGACY_SSE_TRANSPORT_EXPORT = 'SSEClientTransport'
+import { loadMcpClientSdk } from '../sdk/mcp-client-sdk'
+import { LEGACY_SSE_TRANSPORT_EXPORT } from '../sdk/mcp-client-sdk-module-file'
 
 type LegacySseConstructor = new (url: URL, options: object) => Transport
 
@@ -18,7 +14,7 @@ function isLegacySseConstructor(value: unknown): value is LegacySseConstructor {
  * explicit compatibility contract for pre-Streamable-HTTP MCP servers.
  */
 export async function createLegacySseClientTransport(url: URL, options: object) {
-  const clientModule = await import('@modelcontextprotocol/client')
+  const clientModule = await loadMcpClientSdk()
   const transportConstructor: unknown = Reflect.get(clientModule, LEGACY_SSE_TRANSPORT_EXPORT)
   if (!isLegacySseConstructor(transportConstructor)) {
     throw new Error(

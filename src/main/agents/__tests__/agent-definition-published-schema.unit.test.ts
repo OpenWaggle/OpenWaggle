@@ -1,9 +1,9 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, unknownField } from '@shared/schema'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { SESSION_CAPABILITIES } from '@shared/types/session-capability'
 import { THINKING_LEVELS } from '@shared/types/settings'
-import { JSONSchema } from 'effect'
+import { makeJsonSchema } from '@shared/effect-json-schema'
 import { describe, expect, it } from 'vitest'
 import { AGENT_DEFINITION_NAME_PATTERN, isAgentDefinitionName } from '../agent-definition-name'
 import { agentDefinitionFrontmatterSchema, parseAgentDefinition } from '../agent-definition-parser'
@@ -44,13 +44,13 @@ async function publishedSchema() {
 
 /** The published top-level properties these tests check. */
 const publishedPropertiesSchema = Schema.Struct({
-  name: Schema.Unknown,
-  description: Schema.Unknown,
-  model: Schema.Unknown,
-  reasoning: Schema.Unknown,
-  sessionCapabilities: Schema.Unknown,
+  name: unknownField,
+  description: unknownField,
+  model: unknownField,
+  reasoning: unknownField,
+  sessionCapabilities: unknownField,
 })
-const publishedDefinitionsSchema = Schema.Struct({ nameList: Schema.Unknown })
+const publishedDefinitionsSchema = Schema.Struct({ nameList: unknownField })
 
 function publishedProperties(schema: unknown) {
   return decodeUnknownOrThrow(publishedPropertiesSchema, keywords(schema).properties)
@@ -287,10 +287,8 @@ describe('published Agent definition schema', () => {
   it('matches the parser keyword by keyword: names, required fields, types, enums and limits', async () => {
     const published = await publishedSchema()
     // The published schema describes the documents people write, so compare the parser's input
-    // side, which `JSONSchema.make` describes.
-    const generated = record(
-      JSONSchema.make(agentDefinitionFrontmatterSchema, { target: 'jsonSchema2020-12' }),
-    )
+    // side, which `makeJsonSchema` describes.
+    const generated = record(makeJsonSchema(agentDefinitionFrontmatterSchema, 'jsonSchema2020-12'))
 
     expect(contractOf(published, published)).toEqual(contractOf(generated, generated))
 

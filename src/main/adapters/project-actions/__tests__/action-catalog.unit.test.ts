@@ -35,7 +35,7 @@ describe('native action catalog', () => {
     expect((await catalog.read({ projectPath: other, workspacePath: other })).actions).toEqual([])
   })
 
-  it('shares personal definitions across the project’s worktrees while reading shared definitions from each branch', async () => {
+  it('shares personal definitions across the project’s workspaces and never reads a workspace’s own shared file', async () => {
     const initial = await catalog.read(scope())
     await catalog.edit(scope(), initial.revision, {
       type: 'save-action',
@@ -52,8 +52,8 @@ describe('native action catalog', () => {
       other,
     )
     const branchCatalog = await catalog.read({ projectPath, workspacePath: other })
+    // The project's shared file decides, not the workspace's copy (ADR 0073).
     expect(branchCatalog.actions.map(({ definition, source }) => [definition.id, source])).toEqual([
-      ['branch-task', 'project'],
       ['test', 'local'],
     ])
     expect((await catalog.read(scope())).actions.map(({ definition }) => definition.id)).toEqual([

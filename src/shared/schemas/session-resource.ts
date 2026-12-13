@@ -1,4 +1,4 @@
-import { Schema } from '../schema'
+import { Schema, SchemaCheck } from '../schema'
 import { sessionInputIdSchema } from './session-input'
 
 const MAX_ID_LENGTH = 256
@@ -31,24 +31,24 @@ function isSupportedChangeRequestUrl(value: string) {
 }
 
 export const sessionResourceSessionIdSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(MAX_ID_LENGTH),
-  Schema.filter(isSafeOpaqueId),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_ID_LENGTH)),
+  Schema.check(Schema.makeFilter(isSafeOpaqueId)),
 )
 
 export const sessionResourceIdSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(MAX_ID_LENGTH),
-  Schema.filter(isSafeOpaqueId),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_ID_LENGTH)),
+  Schema.check(Schema.makeFilter(isSafeOpaqueId)),
 )
 
-export const sessionResourceCatalogViewSchema = Schema.Literal(
+export const sessionResourceCatalogViewSchema = Schema.Literals([
   'all',
   'sources',
   'outputs',
   'images',
   'change-requests',
-)
+])
 
 /**
  * A Session node or branch id: an opaque id, or one under a discovered Pi session's prefix,
@@ -60,11 +60,11 @@ function isSessionNodeOrBranchId(value: string) {
 }
 
 export const sessionResourceNodeIdSchema = sessionInputIdSchema.pipe(
-  Schema.filter(isSessionNodeOrBranchId),
+  Schema.check(Schema.makeFilter(isSessionNodeOrBranchId)),
 )
 
 export const sessionResourceNodeIdsSchema = Schema.Array(sessionResourceNodeIdSchema).pipe(
-  Schema.maxItems(MAX_TARGET_NODE_IDS),
+  Schema.check(SchemaCheck.maxItems(MAX_TARGET_NODE_IDS)),
 )
 
 /** The Session workspace path currently rendered in chat. */
@@ -75,21 +75,20 @@ export const sessionResourceRouteSelectionSchema = Schema.Struct({
 
 export const sessionResourceCatalogPageRequestSchema = Schema.Struct({
   view: sessionResourceCatalogViewSchema,
-  cursor: Schema.optionalWith(
-    Schema.NullOr(Schema.String.pipe(Schema.maxLength(MAX_CATALOG_CURSOR_LENGTH))),
-    { exact: true },
+  cursor: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_CATALOG_CURSOR_LENGTH))),
+    ),
   ),
   limit: Schema.Number.pipe(
-    Schema.int(),
-    Schema.greaterThanOrEqualTo(1),
-    Schema.lessThanOrEqualTo(MAX_CATALOG_PAGE_SIZE),
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(1)),
+    Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_CATALOG_PAGE_SIZE)),
   ),
-  selection: Schema.optionalWith(Schema.NullOr(sessionResourceRouteSelectionSchema), {
-    exact: true,
-  }),
+  selection: Schema.optionalKey(Schema.NullOr(sessionResourceRouteSelectionSchema)),
 })
 
-export const sessionResourceKindSchema = Schema.Literal(
+export const sessionResourceKindSchema = Schema.Literals([
   'image',
   'file',
   'link',
@@ -98,34 +97,35 @@ export const sessionResourceKindSchema = Schema.Literal(
   'site',
   'commit',
   'change-request',
-)
+])
 
 export const sessionResourceKindOrNullSchema = Schema.NullOr(sessionResourceKindSchema)
 
 export const sessionResourceTargetLimitSchema = Schema.Number.pipe(
-  Schema.int(),
-  Schema.greaterThanOrEqualTo(1),
-  Schema.lessThanOrEqualTo(MAX_TARGET_NODE_IDS),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.greaterThanOrEqualTo(1)),
+  Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_TARGET_NODE_IDS)),
 )
 
 export const sessionResourceNodePageRequestSchema = Schema.Struct({
   nodeIds: sessionResourceNodeIdsSchema,
   kind: sessionResourceKindOrNullSchema,
-  cursor: Schema.optionalWith(
-    Schema.NullOr(Schema.String.pipe(Schema.maxLength(MAX_CATALOG_CURSOR_LENGTH))),
-    { exact: true },
+  cursor: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_CATALOG_CURSOR_LENGTH))),
+    ),
   ),
   limit: sessionResourceTargetLimitSchema,
 })
 
 export const recordSessionChangeRequestInputSchema = Schema.Struct({
   title: Schema.String.pipe(
-    Schema.minLength(1),
-    Schema.maxLength(MAX_TITLE_LENGTH),
-    Schema.filter(isTrimmedNonEmpty),
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(MAX_TITLE_LENGTH)),
+    Schema.check(Schema.makeFilter(isTrimmedNonEmpty)),
   ),
   url: Schema.String.pipe(
-    Schema.maxLength(MAX_URL_LENGTH),
-    Schema.filter(isSupportedChangeRequestUrl),
+    Schema.check(SchemaCheck.maxLength(MAX_URL_LENGTH)),
+    Schema.check(Schema.makeFilter(isSupportedChangeRequestUrl)),
   ),
 })

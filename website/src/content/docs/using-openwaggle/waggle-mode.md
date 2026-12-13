@@ -57,6 +57,8 @@ Each turn starts with its number, the agent's label and its model, in that agent
 
 Read the result yourself. Two agents agreeing does not prove a change is correct, and every turn uses your provider's allowance or billing.
 
+Waggle needs a project. A [chat](/docs/using-openwaggle/chats) doesn't offer **Start Waggle** in its **+** menu, and sending a Waggle preset there fails with a message to choose a project.
+
 ## Stop a Waggle
 
 Choose the **×** at the end of the Waggle bar (**Stop & dismiss Waggle**) to stop it without waiting for the turn limit. Stopping works like stopping any run.

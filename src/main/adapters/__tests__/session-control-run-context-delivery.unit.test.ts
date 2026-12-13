@@ -24,10 +24,10 @@ function repositoryWithAcknowledgement(
   acknowledgement: SessionReportRepositoryShape['markDelivered'],
 ) {
   return {
-    execute: () => Effect.dieMessage('not used'),
+    execute: () => Effect.die(new Error('not used')),
     listPending: () => Effect.succeed([]),
     markDelivered: acknowledgement,
-    observeWaitCondition: () => Effect.dieMessage('not used'),
+    observeWaitCondition: () => Effect.die(new Error('not used')),
   } satisfies SessionReportRepositoryShape
 }
 

@@ -4,7 +4,7 @@
  * Deleting a Session drops its row by foreign key cascade; archiving keeps it, so an unarchived
  * Session still has MCP off.
  */
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from './store-runtime'
 

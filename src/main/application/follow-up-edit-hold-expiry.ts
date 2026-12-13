@@ -39,9 +39,9 @@ function releaseExpiredHold(hold: ExpiredFollowUpEditHold) {
       },
     },
   }).pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
-        if (Cause.isInterruptedOnly(cause)) return
+        if (Cause.hasInterruptsOnly(cause)) return
         logger.warn('An expired Follow-up edit hold could not resume its queue', {
           sessionId: hold.sessionId,
           cause: Cause.pretty(cause),
@@ -60,9 +60,9 @@ export const releaseExpiredFollowUpEditHolds = Effect.gen(function* () {
 
 export const runFollowUpEditHoldExpiryBackground = Effect.forkScoped(
   releaseExpiredFollowUpEditHolds.pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
-        if (Cause.isInterruptedOnly(cause)) return
+        if (Cause.hasInterruptsOnly(cause)) return
         logger.warn('Follow-up edit hold sweep failed', { cause: Cause.pretty(cause) })
       }),
     ),

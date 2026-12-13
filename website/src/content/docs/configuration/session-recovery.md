@@ -26,6 +26,10 @@ If a run ends with **Provider credentials expired**, renew the credentials and s
 
 When an Amazon Bedrock request fails on expired credentials, OpenWaggle tries it once more after 2 seconds before it ends the run. That way a token another request refreshed in the meantime still works. The retry reads your AWS credentials and config files again, so temporary keys that a login tool such as saml2aws replaced while OpenWaggle was running work without a restart. If AWS refuses an access key you have already replaced, for example after a key rotation, that request fails and your next message uses the new key.
 
+### The provider's response was damaged on the way
+
+A run that ends with **The provider's response was damaged on the way** lost part of the provider's reply in transit. The reply failed its encryption check, so OpenWaggle discarded it. This usually follows a network change, such as your computer waking from sleep or a VPN reconnecting, or software that inspects HTTPS traffic. OpenWaggle retries the request on a new connection first, with the same automatic retries it uses for other network errors, and shows the error only when every retry failed. Send your message again. If it keeps happening on one network, check your VPN, proxy or security software.
+
 ## Answer a session that is waiting
 
 Open the session and look above the message box for **Waiting for you** or an approval request. The agent may need an answer, a choice or your permission before it can go on.
@@ -69,20 +73,22 @@ For a worktree no session uses any more, **Remove** in **Settings > Worktrees** 
 
 Closing or restarting the desktop window does not stop agent work. The Session Host, OpenWaggle's background service, keeps it running. Reopen the app and select the session to see how it is going.
 
-The Session Host runs agent runs and managed project actions. Terminal shells and browser previews belong to the desktop app and stop when you quit it:
+The Session Host runs agent runs, managed project actions and terminal shells. Browser previews belong to the desktop app. Quitting the app stops its previews and asks the Session Host to stop the terminals:
 
 ```mermaid
 flowchart LR
   subgraph desktop["Desktop app: stops when you quit"]
-    term["Interactive terminal shells"]
     preview["Browser previews"]
   end
   subgraph host["Session Host: runs while it has work"]
     runs["Agent runs"]
     actions["Managed project actions"]
+    term["Interactive terminal shells"]
   end
   desktop <-->|"reconnects when you reopen the app"| host
 ```
+
+If the app closes without quitting, the Session Host keeps the terminal shells for 10 minutes, so a reopened app finds them still running.
 
 When no desktop app or other client is connected and no work is left, the Session Host exits after 5 minutes by default. An enabled scheduled task keeps it running.
 
@@ -92,7 +98,7 @@ Quitting the desktop window does not stop the Session Host. The database recover
 
 ## Archive a session when desktop tools are paused
 
-If archiving a session fails with "An attached OpenWaggle desktop is required", and a banner says **Desktop tools are paused**, the last OpenWaggle window closed without confirming that its terminals and previews had stopped. Check that nothing you started from its terminals is still running, then choose **Recover desktop tools** on the banner. See [Recover after the app closes](/docs/developer-workflow/built-in-terminal#recover-after-the-app-closes).
+If archiving a session fails, and a banner says **Desktop tools are paused**, terminals may still be running from before OpenWaggle stopped unexpectedly, or the last window closed without confirming that its previews had stopped. Archiving then fails with "Terminals of this session may still be running" or "An attached OpenWaggle desktop is required". Check that nothing you started from those terminals is still running, then choose **Recover desktop tools** on the banner. See [Recover after the app closes](/docs/developer-workflow/built-in-terminal#recover-after-the-app-closes).
 
 ## Collect details before asking for help
 

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { SessionSemanticDiscoveryStoragePolicy } from '../domain/session-semantic-discovery-storage-policy'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'

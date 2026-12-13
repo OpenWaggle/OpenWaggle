@@ -31,7 +31,6 @@ export interface WebSecurityShape {
   readonly maintainCaches: () => void
 }
 
-export class WebSecurity extends Context.Tag('@openwaggle/WebSecurity')<
-  WebSecurity,
-  WebSecurityShape
->() {}
+export class WebSecurity extends Context.Service<WebSecurity, WebSecurityShape>()(
+  '@openwaggle/WebSecurity',
+) {}

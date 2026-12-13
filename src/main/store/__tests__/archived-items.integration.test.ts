@@ -151,6 +151,20 @@ describe('queryArchivedItems', () => {
     expect(highlighted).toEqual(['legacy', 'bypasses'])
   })
 
+  it('marks what a long transcript excerpt leaves out with an ellipsis', async () => {
+    const words = Array.from({ length: 40 }, (_, index) => `filler${String(index)}`)
+    const long = await seedSession({
+      key: 'long',
+      title: 'Long transcript',
+      projectPath: '/work/openwaggle',
+      transcript: [[...words, 'markerexcerpt', ...words].join(' ')],
+    })
+    await archiveSeededSession(long, NOW - HOUR)
+    const page = await queryArchivedItems({ text: 'markerexcerpt', limit: 10 }, NOW)
+
+    expect(page.items[0]?.snippet?.text).toMatch(/^\u2026.*\bmarkerexcerpt\b.*\u2026$/u)
+  })
+
   it('ranks title matches above transcript matches', async () => {
     await seedArchive()
     const page = await queryArchivedItems({ text: 'refresh', limit: 10 }, NOW)

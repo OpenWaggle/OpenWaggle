@@ -39,4 +39,4 @@ export interface AppPathsShape {
   readonly setWebProfileData: (directory: string) => void
 }
 
-export class AppPaths extends Context.Tag('@openwaggle/AppPaths')<AppPaths, AppPathsShape>() {}
+export class AppPaths extends Context.Service<AppPaths, AppPathsShape>()('@openwaggle/AppPaths') {}

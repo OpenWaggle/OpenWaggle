@@ -130,7 +130,7 @@ export async function inspectMcpServer(
 }
 
 async function connectAndList(entry: McpServerEntry, transport: McpTransportKind, cwd: string) {
-  const signedInState = mcpSignedIn(entry)
+  const signedInState = await mcpSignedIn(entry)
   const base = {
     name: entry.name,
     ...(signedInState === undefined ? {} : { signedIn: signedInState }),
@@ -263,7 +263,7 @@ async function signIn(pool: McpConnectionPool, input: McpServerScopeInput) {
 async function signOut(pool: McpConnectionPool, input: McpServerScopeInput) {
   const { entry, forgetCatalog } = await findServer(input, defaultMcpServerRuntimeRoots(), 'unread')
   const url = mcpOAuthUrl(entry)
-  if (url) getOpenWaggleMcpCredentials().remove(entry.name, url)
+  if (url) await getOpenWaggleMcpCredentials().removeSignIn(entry.name, url)
   const identity = mcpServerIdentity(entry.name, entry.config)
   await pool.closeServerIdentity(identity)
   forgetKnownMcpServerState(identity)

@@ -9,6 +9,7 @@ import {
   reconcileDesktopNotifications,
 } from '../desktop-notification-presenter'
 import { createLogger } from '../logger'
+import { closeDeletedSessionPopOut } from '../session-pop-out-access'
 import { broadcastToWindows } from '../utils/broadcast'
 import { startEventLoopStallMonitor } from '../utils/event-loop-stall-monitor'
 import {
@@ -38,6 +39,7 @@ import {
   type RemoteSessionHostRendererBridgeDependencies,
   runRemoteSessionHostRendererPump,
 } from './session-host-renderer-recovery'
+import { relaySessionlessMachineEvent } from './session-host-sessionless-relay'
 
 const logger = createLogger('session-host/renderer-bridge')
 
@@ -143,6 +145,8 @@ export function relaySessionHostEvent(
   delivery: SessionHostEventEnvelope,
   options: { readonly streamBufferAlreadyProjected?: boolean } = {},
 ) {
+  // Machine work's own events go to the window channels they always used, not the Host stream.
+  if (relaySessionlessMachineEvent(delivery.payload)) return
   if (delivery.payload.kind === 'session-worktree-launch') {
     const sessionId = SessionId(delivery.payload.sessionId)
     upsertStreamBufferRunIdentity(sessionId, delivery.payload.model, delivery.payload.mode)
@@ -198,8 +202,17 @@ export function relaySessionHostEvent(
   if (delivery.payload.kind === 'session-state-changed') {
     relaySettlement(delivery.payload, options)
   }
-  presentDesktopNotificationEvent(delivery.payload)
+  relayToDesktopApp(delivery.payload)
   broadcastToWindows('session-host:event', delivery)
+}
+
+/** What the desktop app itself does with an event: notifications, and pop-outs of deleted Sessions. */
+function relayToDesktopApp(payload: SessionHostEventPayload) {
+  // A Session deleted anywhere closes its pop-out (decision 20).
+  if (payload.kind === 'session-list-changed' && payload.change === 'deleted') {
+    closeDeletedSessionPopOut(SessionId(payload.sessionId))
+  }
+  presentDesktopNotificationEvent(payload)
 }
 
 export function startSessionHostRendererBridge(runtime: LocalSessionHostRuntime) {

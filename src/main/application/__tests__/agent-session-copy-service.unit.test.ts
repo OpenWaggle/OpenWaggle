@@ -4,7 +4,10 @@ import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
 import { AgentKernelService } from '../../ports/agent-kernel-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import {
   attributeCopiedVisualizationSources,
@@ -42,7 +45,7 @@ const TestSessionProjectionLayer = Layer.succeed(SessionProjectionRepository, {
       createProjectionMock(input)
       return forkedSession
     }),
-  delete: () => Effect.void,
+  delete: () => Effect.succeed(NOTHING_KEPT),
   archive: () => Effect.void,
   unarchive: () => Effect.void,
   listArchived: () => Effect.succeed([]),
@@ -235,7 +238,7 @@ describe('agent session copy commands', () => {
       piSessionId: 'pi-session-forked',
       piSessionFile: '/tmp/pi-session-forked.jsonl',
       // Inherited from the source session, so the fork keeps its isolation.
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       // And its MCP switch: a fork of a Session with MCP off starts with MCP off.
       copyMcpSwitchFrom: 'session-1',
     })

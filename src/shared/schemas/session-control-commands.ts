@@ -1,6 +1,7 @@
 import { MAX_NODE_TIMER_DELAY_MS } from '@shared/constants/time'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
+import { parseModelRef } from '@shared/types/llm'
 import { MAX_FOLLOW_UP_QUEUE_LISTED_ITEMS } from '@shared/types/session-control-returned-steers'
 import { THINKING_LEVELS } from '@shared/types/settings'
 import { agentLoopResponseSchema } from './agent-loop-interaction'
@@ -9,19 +10,24 @@ import { sessionInputIdSchema, sessionInputTextSchema } from './session-input'
 import { inlineVisualizationContextSchema } from './validation'
 import { waggleInvocationSchema } from './waggle'
 
-const queueRevisionSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
+const queueRevisionSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
 
 export const steeringInputSchema = Schema.Struct({
   text: sessionInputTextSchema,
   attachmentIds: sessionAttachmentIdsSchema,
-  visualizationContext: Schema.optionalWith(inlineVisualizationContextSchema, { exact: true }),
+  visualizationContext: Schema.optionalKey(inlineVisualizationContextSchema),
 })
 
 const uniqueFollowUpIdsSchema = Schema.Array(sessionInputIdSchema).pipe(
-  Schema.maxItems(MAX_FOLLOW_UP_QUEUE_LISTED_ITEMS),
-  Schema.filter(
-    (followUpIds) =>
-      new Set(followUpIds).size === followUpIds.length || 'Follow-up IDs must be unique.',
+  Schema.check(SchemaCheck.maxItems(MAX_FOLLOW_UP_QUEUE_LISTED_ITEMS)),
+  Schema.check(
+    Schema.makeFilter(
+      (followUpIds) =>
+        new Set(followUpIds).size === followUpIds.length || 'Follow-up IDs must be unique.',
+    ),
   ),
 )
 
@@ -31,19 +37,30 @@ const uniqueFollowUpIdsSchema = Schema.Array(sessionInputIdSchema).pipe(
  */
 export const followUpInputSchema = Schema.Struct({
   ...steeringInputSchema.fields,
-  waggle: Schema.optionalWith(waggleInvocationSchema, { exact: true }),
+  waggle: Schema.optionalKey(waggleInvocationSchema),
 })
+
+/** A canonical `provider/model` reference, as the desktop model picker sends (`sessions:set-model`). */
+const modelReferenceSchema = sessionInputIdSchema.pipe(
+  Schema.check(
+    Schema.makeFilter((model) => parseModelRef(model) !== null, {
+      message: 'modelId must be a canonical provider/model reference.',
+    }),
+  ),
+)
 
 /**
  * Input of a command that may start a Run on an idle Session (`message`, `start`).
  *
- * `thinkingLevel` sets the Session thinking level for that Run and later ones, as if chosen in the
- * Session. It is accepted only when the command starts a Run on an idle Session; a `message` that
- * would be queued instead is refused with `thinking_level_requires_idle_session`.
+ * `modelId` and `thinkingLevel` set the Session model and thinking level for that Run and later
+ * ones, as if chosen in the Session. They are accepted only when the command starts a Run on an
+ * idle Session; a `message` that would be queued instead is refused with
+ * `model_requires_idle_session` or `thinking_level_requires_idle_session`.
  */
 export const messageInputSchema = Schema.Struct({
   ...followUpInputSchema.fields,
-  thinkingLevel: Schema.optionalWith(Schema.Literal(...THINKING_LEVELS), { exact: true }),
+  modelId: Schema.optionalKey(modelReferenceSchema),
+  thinkingLevel: Schema.optionalKey(Schema.Literals(THINKING_LEVELS)),
 })
 
 export const steerCommandSchema = Schema.Struct({
@@ -55,39 +72,37 @@ export const steerCommandSchema = Schema.Struct({
 
 /**
  * Starts a Run when the Session is idle and its queue will not deliver on its own; otherwise it
- * queues a Follow-up. `runAuthorizationOverride` and `input.thinkingLevel` are allowed only when it
- * starts a Run; a message that would be queued with either is refused.
+ * queues a Follow-up. `runAuthorizationOverride`, `input.modelId` and `input.thinkingLevel` are
+ * allowed only when it starts a Run; a message that would be queued with any of them is refused.
  */
 export const messageCommandSchema = Schema.Struct({
   operation: Schema.Literal('message'),
   sessionId: sessionInputIdSchema,
-  runAuthorizationOverride: Schema.optionalWith(Schema.Literal(...AGENT_AUTHORIZATION_MODES), {
-    exact: true,
-  }),
+  runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
   input: messageInputSchema,
 })
 
 export const startCommandSchema = Schema.Struct({
   operation: Schema.Literal('start'),
   sessionId: sessionInputIdSchema,
-  runAuthorizationOverride: Schema.optionalWith(Schema.Literal(...AGENT_AUTHORIZATION_MODES), {
-    exact: true,
-  }),
-  interactionTimeoutMs: Schema.optionalWith(
-    Schema.Number.pipe(Schema.int(), Schema.between(0, MAX_NODE_TIMER_DELAY_MS)),
-    { exact: true },
+  runAuthorizationOverride: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
+  interactionTimeoutMs: Schema.optionalKey(
+    Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.between(0, MAX_NODE_TIMER_DELAY_MS)),
+    ),
   ),
   input: messageInputSchema,
 })
 
-/** A Follow-up message never carries a thinking level or a Run authorization override. */
+/** A Follow-up message never carries a model, a thinking level or a Run authorization override. */
 export const followUpCommandSchema = Schema.Struct({
   operation: Schema.Literal('follow-up'),
   sessionId: sessionInputIdSchema,
   input: followUpInputSchema,
 })
 
-/** Replacement acts on an active Run, so it carries no thinking level or authorization override. */
+/** Replacement acts on an active Run, so it carries no model, thinking level or authorization override. */
 export const replaceCommandSchema = Schema.Struct({
   operation: Schema.Literal('replace'),
   sessionId: sessionInputIdSchema,
@@ -183,18 +198,18 @@ export const queueEditCancelCommandSchema = Schema.Struct({
 })
 
 export const interactionResponseCommandSchema = Schema.Struct({
-  operation: Schema.Literal('request-respond', 'approval-respond'),
+  operation: Schema.Literals(['request-respond', 'approval-respond']),
   sessionId: sessionInputIdSchema,
   runId: sessionInputIdSchema,
   interactionId: sessionInputIdSchema,
-  kind: Schema.Literal('confirm', 'select', 'input', 'editor', 'notify', 'custom'),
+  kind: Schema.Literals(['confirm', 'select', 'input', 'editor', 'notify', 'custom']),
   response: agentLoopResponseSchema,
 })
 
 export const authorizationSetCommandSchema = Schema.Struct({
   operation: Schema.Literal('authorization-set'),
   sessionId: sessionInputIdSchema,
-  authorizationMode: Schema.NullOr(Schema.Literal(...AGENT_AUTHORIZATION_MODES)),
+  authorizationMode: Schema.NullOr(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
 })
 
 /** Names one Follow-up edit hold (ADR 0044). */

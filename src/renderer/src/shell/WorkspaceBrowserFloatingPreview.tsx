@@ -5,16 +5,16 @@ import {
 } from '@/features/browser-preview'
 import { BrowserPreviewFloatingPanel } from '@/features/browser-preview/components'
 import { useChat } from '@/features/chat/hooks'
-import { isSessionSummaryPanelVisible, useSessionSummaryUIStore } from '@/features/session-summary'
-import { useProject } from '@/features/sessions/hooks'
+import { isSessionSummaryPanelShown, useSessionSummaryUIStore } from '@/features/session-summary'
+import { useOpenProjectPath } from '@/features/sessions/hooks'
 import { terminalOwnerContext } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
-import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import { useUIStore } from './ui-store'
 import { confirmBrowserTabsClose } from './workspace-browser-close'
 import type { WorkspacePanelSurface } from './workspace-panel-model'
 import type { BrowserPreviewTabState } from './workspace-panel-store'
 import { useWorkspacePanelStore } from './workspace-panel-store'
+import { useRightSidebarClaim } from './RightSidebarClaim'
 
 interface WorkspaceFloatingVisibilityInput {
   readonly activeClaim: { readonly kind: string; readonly ownerKey?: string } | null
@@ -60,16 +60,15 @@ function isMaterializedTab(
 /** Renders the active Session's floating preview over chat, never over its duplicate panel view. */
 export function WorkspaceBrowserFloatingPreview() {
   const { activeSession } = useChat()
-  const { projectPath } = useProject()
+  const projectPath = useOpenProjectPath()
   const ownerKey = terminalOwnerContext(activeSession, projectPath).ownerKey
   const floating = useBrowserPreviewFloatingStore((state) =>
     selectBrowserPreviewFloating(state.byOwnerKey, ownerKey),
   )
   const group = useWorkspacePanelStore((state) => state.groups[ownerKey])
-  const activeClaim = useRightSidebarCoordinator((state) => state.activeClaim)
-  const summaryVisible = useSessionSummaryUIStore((state) =>
-    isSessionSummaryPanelVisible(state.panels[ownerKey]),
-  )
+  const activeClaim = useRightSidebarClaim().claim
+  const summaryPanel = useSessionSummaryUIStore((state) => state.panels[ownerKey])
+  const summaryVisible = isSessionSummaryPanelShown(ownerKey, summaryPanel)
   const inspectorVisible = activeClaim?.kind === 'route' && activeClaim.scopeKey === ownerKey
   const showToast = useUIStore((state) => state.showToast)
   const candidate = group?.browserTabs.find((tab) => tab.id === floating?.previewId)

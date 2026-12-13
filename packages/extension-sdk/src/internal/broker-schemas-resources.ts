@@ -1,3 +1,4 @@
+import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { OPENWAGGLE_EXTENSION_BROKER } from '../constants.js'
 import { extensionContributionIdSchema, extensionIdSchema } from './manifest-primitives.js'
@@ -8,8 +9,8 @@ const RESOURCE_CURSOR_MAX_LENGTH = 8192
 const RESOURCE_LIST_MAX_LIMIT = 100
 
 const resourceTextSchema = Schema.String.pipe(
-  Schema.filter((value) => value.trim() === value && value.length > 0),
-  Schema.maxLength(RESOURCE_TEXT_MAX_LENGTH),
+  Schema.check(Schema.makeFilter((value) => value.trim() === value && value.length > 0)),
+  Schema.check(SchemaCheck.maxLength(RESOURCE_TEXT_MAX_LENGTH)),
 )
 
 function isSafeHttpsLocator(value: string) {
@@ -21,7 +22,7 @@ function isSafeHttpsLocator(value: string) {
   }
 }
 
-export const extensionSessionResourceKindSchema = Schema.Literal(
+export const extensionSessionResourceKindSchema = Schema.Literals([
   'image',
   'file',
   'link',
@@ -30,31 +31,31 @@ export const extensionSessionResourceKindSchema = Schema.Literal(
   'site',
   'commit',
   'change-request',
-)
-export const extensionSessionResourceRoleSchema = Schema.Literal('source', 'output')
+])
+export const extensionSessionResourceRoleSchema = Schema.Literals(['source', 'output'])
 export const extensionSessionResourcePublishPayloadSchema = Schema.Struct({
   key: extensionContributionIdSchema,
   title: resourceTextSchema,
-  kind: Schema.Literal('image', 'link'),
+  kind: Schema.Literals(['image', 'link']),
   role: extensionSessionResourceRoleSchema,
   locator: Schema.String.pipe(
-    Schema.maxLength(RESOURCE_LOCATOR_MAX_LENGTH),
-    Schema.filter(isSafeHttpsLocator),
+    Schema.check(SchemaCheck.maxLength(RESOURCE_LOCATOR_MAX_LENGTH)),
+    Schema.check(Schema.makeFilter(isSafeHttpsLocator)),
   ),
 })
 
 export const extensionSessionResourcesListPayloadSchema = Schema.Struct({
-  cursor: Schema.optionalWith(
-    Schema.NullOr(Schema.String.pipe(Schema.maxLength(RESOURCE_CURSOR_MAX_LENGTH))),
-    { exact: true },
-  ),
-  limit: Schema.optionalWith(
-    Schema.Number.pipe(
-      Schema.int(),
-      Schema.greaterThanOrEqualTo(1),
-      Schema.lessThanOrEqualTo(RESOURCE_LIST_MAX_LIMIT),
+  cursor: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.pipe(Schema.check(SchemaCheck.maxLength(RESOURCE_CURSOR_MAX_LENGTH))),
     ),
-    { exact: true },
+  ),
+  limit: Schema.optionalKey(
+    Schema.Number.pipe(
+      Schema.check(SchemaCheck.int()),
+      Schema.check(SchemaCheck.greaterThanOrEqualTo(1)),
+      Schema.check(SchemaCheck.lessThanOrEqualTo(RESOURCE_LIST_MAX_LIMIT)),
+    ),
   ),
 })
 
@@ -79,8 +80,13 @@ export const extensionSessionResourcesListResultSchema = Schema.Struct({
   ...resultBase,
   method: Schema.Literal(OPENWAGGLE_EXTENSION_BROKER.METHOD.LIST_RESOURCES),
   resources: Schema.Array(extensionSessionResourceViewSchema),
-  total: Schema.Number.pipe(Schema.int(), Schema.greaterThanOrEqualTo(0)),
-  nextCursor: Schema.NullOr(Schema.String.pipe(Schema.maxLength(RESOURCE_CURSOR_MAX_LENGTH))),
+  total: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThanOrEqualTo(0)),
+  ),
+  nextCursor: Schema.NullOr(
+    Schema.String.pipe(Schema.check(SchemaCheck.maxLength(RESOURCE_CURSOR_MAX_LENGTH))),
+  ),
 })
 
 export const extensionSessionResourcePublishResultSchema = Schema.Struct({

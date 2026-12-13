@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { spawnSync } from 'node:child_process'
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
@@ -20,7 +21,7 @@ const FILE_FAILED = /^(?<file>[\w./@-]+\.test\.tsx?) \(file failed\)$/
 const UNHANDLED_ERRORS = /\bunhandled errors?\b/i
 
 const PackageScriptsSchema = Schema.Struct({
-  scripts: Schema.Record({ key: Schema.String, value: Schema.String }),
+  scripts: Schema.Record(Schema.String, Schema.String),
 })
 
 function tail(filePath: string) {
@@ -122,7 +123,7 @@ function rerunFailedTestFiles(
 
 /** Runs every step of the `test` script, so each tier runs even when an earlier one failed. */
 function runTestSteps() {
-  const { scripts } = Schema.decodeUnknownSync(PackageScriptsSchema)(
+  const { scripts } = SchemaParse.decodeUnknownSync(PackageScriptsSchema)(
     parseJson(readFileSync('package.json', 'utf8')),
   )
   const maxWorkers = process.env.VITEST_MAX_WORKERS || GATE_TEST_WORKERS

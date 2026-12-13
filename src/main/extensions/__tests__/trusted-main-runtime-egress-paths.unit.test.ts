@@ -5,12 +5,11 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { removeTemporaryEntries } from '../../test-support/temporary-test-directory'
 import {
-  activate,
-  BUILTIN_CASES,
-  BUN_CASES,
-  RAW_SOCKET,
-  RUNS_ON_BUN,
-} from './trusted-main-egress-cases'
+  type BunEgressCase,
+  type TrustedMainEgressCase,
+  trustedMainEgress,
+} from '../../test-support/trusted-main-fixtures'
+import { BUILTIN_CASES, BUN_CASES, RAW_SOCKET, RUNS_ON_BUN } from './trusted-main-egress-cases'
 import { activateTrustedMainPackage, writeTrustedMainPackage } from './trusted-main-test-package'
 import { listenLocalHttpsServer } from './trusted-main-test-server'
 
@@ -23,11 +22,17 @@ describe('trusted main extension network egress paths', () => {
   let rawPort = 0
   let rawConnections = 0
 
-  function writePackage(input: { readonly source: string; readonly origins: readonly string[] }) {
+  /** A package whose entry tries the egress case, through the case's own module. */
+  function writePackage(input: {
+    readonly egressCase: TrustedMainEgressCase | BunEgressCase
+    readonly url?: string
+    readonly origins: readonly string[]
+  }) {
     return writeTrustedMainPackage({
       root: tmpRoot,
       networkOrigins: input.origins,
-      mainModuleSource: input.source.replaceAll('RAW_PORT', String(rawPort)),
+      ...trustedMainEgress(input.egressCase),
+      values: { rawPort, ...(input.url === undefined ? {} : { url: input.url }) },
     })
   }
 
@@ -61,7 +66,7 @@ describe('trusted main extension network egress paths', () => {
   for (const egressCase of [...BUILTIN_CASES, ...(RUNS_ON_BUN ? BUN_CASES : [])]) {
     it(`denies egress through ${egressCase.name}`, async () => {
       const extensionPackage = await writePackage({
-        source: egressCase.source,
+        egressCase: egressCase.name,
         origins: ['https://api.github.com'],
       })
 
@@ -77,17 +82,8 @@ describe('trusted main extension network egress paths', () => {
     try {
       const extensionPackage = await writePackage({
         origins: [origin],
-        source: activate(
-          `await new Promise((resolve, reject) => {
-            const req = request(${JSON.stringify(`${origin}/allowed`)}, { rejectUnauthorized: false }, (response) => {
-              response.resume()
-              response.on('end', resolve)
-            })
-            req.on('error', reject)
-            req.end()
-          })`,
-          "import { request } from 'node:https'",
-        ),
+        egressCase: 'an HTTPS request to the url',
+        url: `${origin}/allowed`,
       })
 
       await activateTrustedMainPackage(extensionPackage)
@@ -102,21 +98,8 @@ describe('trusted main extension network egress paths', () => {
     try {
       const extensionPackage = await writePackage({
         origins: [server.origin],
-        source: activate(
-          `await new Promise((resolve, reject) => {
-            const req = request(${JSON.stringify(`${server.origin}/allowed`)}, { rejectUnauthorized: false }, (response) => {
-              response.resume()
-              try {
-                connect(raw).on('error', reject).on('connect', resolve)
-              } catch (error) {
-                reject(error)
-              }
-            })
-            req.on('error', reject)
-            req.end()
-          })`,
-          "import { request } from 'node:https'\nimport { connect } from 'node:net'",
-        ),
+        egressCase: 'a socket the response callback of an HTTPS request to the url opens',
+        url: `${server.origin}/allowed`,
       })
 
       await expect(activateTrustedMainPackage(extensionPackage)).rejects.toThrow(RAW_SOCKET)

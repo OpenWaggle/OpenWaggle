@@ -45,6 +45,22 @@ describe('StreamingText', () => {
     )
   })
 
+  it.each([
+    ['settled', false],
+    ['streaming', true],
+  ])('renders %s Markdown without its syntax nodes as DOM attributes', (_case, isStreaming) => {
+    const { container } = render(
+      <StreamingText
+        text={'Run `bun test` now, see [docs](https://example.com).\n\nThen `bun run lint`.'}
+        isStreaming={isStreaming}
+      />,
+    )
+
+    expect(container.querySelectorAll('code')).toHaveLength(2)
+    expect(container.querySelector('a')).not.toBeNull()
+    expect(container.querySelector('[node]')).toBeNull()
+  })
+
   it('mounts a delimiter-free own-line reference emitted from the visible skill template', () => {
     const path = '/Users/diego/.codex/visualizations/thread-1/settle.html'
 

@@ -1,6 +1,6 @@
 import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import { sessionBranchRowSchema } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionBranchId, SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'

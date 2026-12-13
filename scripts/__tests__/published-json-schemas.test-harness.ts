@@ -188,7 +188,7 @@ export async function patternOf(fileName: string, pointer: readonly string[]) {
 
 const patternNodeSchema = Schema.Struct({ pattern: Schema.String })
 /** A published object schema: its `properties`, keyed by setting name. */
-const objectSchemaDocument = Schema.Struct({ properties: Schema.Object })
+const objectSchemaDocument = Schema.Struct({ properties: Schema.ObjectKeyword })
 
 /** The property names a published object schema declares. */
 export async function publishedPropertyNames(fileName: string) {

@@ -4,10 +4,12 @@ import type {
 } from '@shared/types/workspace-files'
 import { useState } from 'react'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import { useWorkspaceFileEditing } from '../hooks/useWorkspaceFileEditing'
 import { WorkspaceFileEditorContent } from './WorkspaceFileEditorContent'
-import { WorkspaceFileEditorToolbar, workspaceEncodingLabel } from './WorkspaceFileEditorToolbar'
+import { workspaceEncodingLabel } from './WorkspaceEncodingMenu'
+import { WorkspaceFileEditorToolbar } from './WorkspaceFileEditorToolbar'
 
 export function WorkspaceFileEditor({
   projectPath,
@@ -26,7 +28,7 @@ export function WorkspaceFileEditor({
     try {
       await action()
     } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), 'error')
+      showToast(ipcErrorMessage(error), 'error')
     }
   }
 
@@ -42,7 +44,7 @@ export function WorkspaceFileEditor({
     try {
       await editing.reopenWithEncoding(encoding, discardDraft)
     } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), 'error')
+      showToast(ipcErrorMessage(error), 'error')
     }
   }
 
@@ -50,7 +52,7 @@ export function WorkspaceFileEditor({
     try {
       await editing.saveWithEncoding(encoding)
     } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), 'error')
+      showToast(ipcErrorMessage(error), 'error')
     }
   }
 

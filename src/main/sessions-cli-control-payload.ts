@@ -28,11 +28,15 @@ function messageInput(text: string, arguments_: ParsedArguments) {
   return {
     text,
     attachmentIds: [],
+    ...optionEntry(arguments_, 'model', 'modelId'),
     ...(resolvedThinkingLevel ? { thinkingLevel: resolvedThinkingLevel } : {}),
   }
 }
 
-/** A message for a Run that is active or queued: no thinking level (see the option contract). */
+/**
+ * A message for a Run that is active or queued: no model or thinking level (see the option
+ * contract).
+ */
 function followUpInput(text: string) {
   return { text, attachmentIds: [] }
 }

@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   LOCAL_SESSION_CAPABILITIES,
   LOCAL_SESSION_PROTOCOL_NAME,
@@ -64,13 +64,19 @@ const [
   worktreeInventoryCapability,
   desktopNotificationsCapability,
   refusalKindsCapability,
+  chatsCapability,
+  runStartModelCapability,
+  machineWorkCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
-  Schema.Number.pipe(Schema.int(), Schema.positive()),
-).pipe(Schema.minItems(1), Schema.maxItems(MAX_NEGOTIATION_REVISIONS))
+  Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.positive())),
+).pipe(
+  Schema.check(SchemaCheck.minItems(1)),
+  Schema.check(SchemaCheck.maxItems(MAX_NEGOTIATION_REVISIONS)),
+)
 
-const currentCapabilitySchema = Schema.Tuple(
+const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(subscribeCapability),
   Schema.Literal(replayCapability),
   Schema.Literal(mutateCapability),
@@ -110,9 +116,12 @@ const currentCapabilitySchema = Schema.Tuple(
   Schema.Literal(worktreeInventoryCapability),
   Schema.Literal(desktopNotificationsCapability),
   Schema.Literal(refusalKindsCapability),
-)
+  Schema.Literal(chatsCapability),
+  Schema.Literal(runStartModelCapability),
+  Schema.Literal(machineWorkCapability),
+])
 
-export const localSessionNegotiationResultSchema = Schema.Union(
+export const localSessionNegotiationResultSchema = Schema.Union([
   Schema.Struct({
     accepted: Schema.Literal(true),
     protocol: Schema.Literal(LOCAL_SESSION_PROTOCOL_NAME),
@@ -141,4 +150,4 @@ export const localSessionNegotiationResultSchema = Schema.Union(
       }),
     ),
   }),
-)
+])

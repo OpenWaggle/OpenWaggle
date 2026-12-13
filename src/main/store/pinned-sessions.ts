@@ -10,7 +10,7 @@
  *   the row stays and the renderer hides it while the session is archived.
  */
 
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { PinnedSessionMove } from '@shared/types/session'
 import * as Effect from 'effect/Effect'

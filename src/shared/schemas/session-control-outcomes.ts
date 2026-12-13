@@ -1,5 +1,5 @@
 import { SESSION_HOST_ERROR_KINDS } from '@shared/domain/session-host-refusals'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import { SESSION_CONTROL_MUTATION_OPERATIONS } from '@shared/types/session-control'
 import { FOLLOW_UP_QUEUE_PAUSE_REASONS } from '@shared/types/session-control-queue'
@@ -15,17 +15,20 @@ import {
 import { exportCancelOutcomeSchema, exportCreateOutcomeSchema } from './session-export-operation'
 import { sessionOrganizationOutcomeSchemas } from './session-organization'
 
-export const stateRevisionSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
+export const stateRevisionSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
 
-export const steeringReceiptSchema = Schema.Union(
+export const steeringReceiptSchema = Schema.Union([
   Schema.Struct({
     delivery: Schema.Literal('queued'),
-    durableTextSha256: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{64}$/)),
+    durableTextSha256: Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[a-f0-9]{64}$/))),
     minimumCreatedOrder: stateRevisionSchema,
   }),
   Schema.Struct({ delivery: Schema.Literal('handled') }),
   Schema.Struct({ delivery: Schema.Literal('unavailable') }),
-)
+])
 
 export const messageStartedRunOutcomeSchema = Schema.Struct({
   operation: Schema.Literal('message'),
@@ -41,11 +44,9 @@ export const followUpQueuedOutcomeSchema = Schema.Struct({
   sessionId: Schema.String,
   followUpId: Schema.String,
   /** Absent only in outcomes recorded before 1.0.0-rc.1. */
-  queueState: Schema.optionalWith(Schema.Literal('running', 'paused'), { exact: true }),
+  queueState: Schema.optionalKey(Schema.Literals(['running', 'paused'])),
   /** Why a paused queue holds the Follow-up, when the Host recorded it. */
-  pauseReason: Schema.optionalWith(Schema.Literal(...FOLLOW_UP_QUEUE_PAUSE_REASONS), {
-    exact: true,
-  }),
+  pauseReason: Schema.optionalKey(Schema.Literals(FOLLOW_UP_QUEUE_PAUSE_REASONS)),
   queueRevision: stateRevisionSchema,
   stateRevision: stateRevisionSchema,
 })
@@ -64,11 +65,9 @@ export const messageQueuedFollowUpOutcomeSchema = Schema.Struct({
   sessionId: Schema.String,
   followUpId: Schema.String,
   /** Absent only in outcomes recorded before 1.0.0-rc.1. */
-  queueState: Schema.optionalWith(Schema.Literal('running', 'paused'), { exact: true }),
+  queueState: Schema.optionalKey(Schema.Literals(['running', 'paused'])),
   /** Why a paused queue holds the Follow-up, when the Host recorded it. */
-  pauseReason: Schema.optionalWith(Schema.Literal(...FOLLOW_UP_QUEUE_PAUSE_REASONS), {
-    exact: true,
-  }),
+  pauseReason: Schema.optionalKey(Schema.Literals(FOLLOW_UP_QUEUE_PAUSE_REASONS)),
   queueRevision: stateRevisionSchema,
   stateRevision: stateRevisionSchema,
 })
@@ -99,20 +98,20 @@ export const interruptionRequestedOutcomeSchema = Schema.Struct({
 })
 
 export const interactionResolvedOutcomeSchema = Schema.Struct({
-  operation: Schema.Literal('request-respond', 'approval-respond'),
+  operation: Schema.Literals(['request-respond', 'approval-respond']),
   effect: Schema.Literal('interaction-resolved'),
   sessionId: Schema.String,
   runId: Schema.String,
   interactionId: Schema.String,
-  status: Schema.Literal('pending', 'resolved', 'cancelled', 'errored'),
+  status: Schema.Literals(['pending', 'resolved', 'cancelled', 'errored']),
 })
 
 export const authorizationUpdatedOutcomeSchema = Schema.Struct({
   operation: Schema.Literal('authorization-set'),
   effect: Schema.Literal('authorization-updated'),
   sessionId: Schema.String,
-  authorizationMode: Schema.NullOr(Schema.Literal(...AGENT_AUTHORIZATION_MODES)),
-  effectiveAuthorizationMode: Schema.Literal(...AGENT_AUTHORIZATION_MODES),
+  authorizationMode: Schema.NullOr(Schema.Literals(AGENT_AUTHORIZATION_MODES)),
+  effectiveAuthorizationMode: Schema.Literals(AGENT_AUTHORIZATION_MODES),
 })
 
 export const descendantInterruptionsRequestedOutcomeSchema = Schema.Struct({
@@ -159,13 +158,13 @@ export const acceptedReportOutcomeSchema = Schema.Struct({
   deliveryStates: Schema.Array(
     Schema.Struct({
       sessionId: Schema.String,
-      status: Schema.Literal('pending', 'delivered'),
+      status: Schema.Literals(['pending', 'delivered']),
     }),
   ),
 })
 
 export const queueUpdatedOutcomeSchema = Schema.Struct({
-  operation: Schema.Literal(
+  operation: Schema.Literals([
     'queue-adopt',
     'queue-edit-cancel',
     'queue-edit-save',
@@ -173,15 +172,15 @@ export const queueUpdatedOutcomeSchema = Schema.Struct({
     'queue-reorder',
     'queue-resume',
     'queue-withdraw',
-  ),
+  ]),
   effect: Schema.Literal('queue-updated'),
   sessionId: Schema.String,
-  queueState: Schema.Literal('running', 'paused'),
+  queueState: Schema.Literals(['running', 'paused']),
   queueRevision: stateRevisionSchema,
   /** The Follow-ups still queued after the change, in delivery order. */
   remainingFollowUpIds: Schema.Array(Schema.String),
   /** `queue-withdraw` only: the Follow-ups this call removed. */
-  withdrawnFollowUpIds: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  withdrawnFollowUpIds: Schema.optionalKey(Schema.Array(Schema.String)),
   stateRevision: stateRevisionSchema,
 })
 
@@ -190,20 +189,20 @@ export const queueUpdatedOutcomeSchema = Schema.Struct({
  * the same way resumption does (for example withdrawing or saving a held head).
  */
 export const queueResumeStartedRunOutcomeSchema = Schema.Struct({
-  operation: Schema.Literal(
+  operation: Schema.Literals([
     'queue-resume',
     'queue-withdraw',
     'queue-reorder',
     'queue-adopt',
     'queue-edit-save',
     'queue-edit-cancel',
-  ),
+  ]),
   effect: Schema.Literal('started-run'),
   sessionId: Schema.String,
   runId: Schema.String,
   followUpId: Schema.String,
   /** `queue-withdraw` only: the Follow-ups this call removed. */
-  withdrawnFollowUpIds: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  withdrawnFollowUpIds: Schema.optionalKey(Schema.Array(Schema.String)),
   queueRevision: stateRevisionSchema,
   stateRevision: stateRevisionSchema,
 })
@@ -223,15 +222,15 @@ export const followUpEditHeldOutcomeSchema = Schema.Struct({
 })
 
 export const rejectedMutationOutcomeSchema = Schema.Struct({
-  operation: Schema.Literal(...SESSION_CONTROL_MUTATION_OPERATIONS),
+  operation: Schema.Literals(SESSION_CONTROL_MUTATION_OPERATIONS),
   effect: Schema.Literal('rejected'),
   sessionId: Schema.String,
   code: Schema.String,
   /** The kind of refusal, from the Session Host's refusal table (ADR 0063). */
-  kind: Schema.Literal(...SESSION_HOST_ERROR_KINDS),
+  kind: Schema.Literals(SESSION_HOST_ERROR_KINDS),
 })
 
-export const sessionControlMutationOutcomeSchema = Schema.Union(
+export const sessionControlMutationOutcomeSchema = Schema.Union([
   delegationUpdatedOutcomeSchema,
   delegationClaimsUpdatedOutcomeSchema,
   delegationConflictAcknowledgedOutcomeSchema,
@@ -259,4 +258,4 @@ export const sessionControlMutationOutcomeSchema = Schema.Union(
   queueResumeStartedRunOutcomeSchema,
   followUpEditHeldOutcomeSchema,
   rejectedMutationOutcomeSchema,
-)
+])

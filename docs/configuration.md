@@ -18,7 +18,7 @@ your-project/
   .mcp.json           # Standard project MCP config
 ```
 
-Pi's project-local `.pi/settings.json` can also be read by the Pi settings loader. Both real settings files are local runtime configuration and should remain untracked. If a team needs shared defaults, commit an explicit non-secret template/default file instead of a live settings file. `.openwaggle/settings.json` is the user-facing OpenWaggle namespace and wins when both provide the same Pi setting.
+OpenWaggle also reads Pi's project-local `.pi/settings.json` (except `defaultThinkingLevel`), including the project Pi packages that `pi install -l` lists under `packages`. Pi installs and loads those packages in each checkout's `.pi/git` or `.pi/npm` with no trust prompt, because OpenWaggle builds its `SettingsManager` without `projectTrusted`. A team commits `.pi/settings.json` when it lists shared packages, and keeps personal Pi settings out of it. `.openwaggle/settings.json` keeps personal choices (access mode, approvals) and is committed only to share `defaultModel` or `providers`. Its `pi` object is deep-merged over `.pi/settings.json` and wins when both provide the same Pi setting; arrays such as `packages` replace the whole list.
 
 OpenWaggle also injects project resource roots into Pi in `.openwaggle > .pi > .agents` order for skills, extensions, prompts, and themes. These implicit roots are stripped again when Pi persists settings so `.openwaggle/settings.json` stays focused on real user/project preferences.
 

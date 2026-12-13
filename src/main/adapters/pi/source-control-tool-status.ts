@@ -5,6 +5,8 @@ import {
   sourceControlCliForProvider,
   sourceControlRepositoryKey,
 } from '@shared/types/source-control'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import type { CurrentChangeRequest } from '../../services/source-control/fork-change-requests'
 import type { SourceControlRemoteResolution } from '../../services/source-control/source-control-remote-resolution'
 import type { SourceControlSettingsAccess } from '../../services/source-control/source-control-settings-access'
 import type { WorkingTreeSourceControl } from '../../services/source-control/working-tree-source-control'
@@ -65,13 +67,26 @@ async function lookUpChangeRequest(
     }
   }
   const attention = backend.attentionForFailure(current.result, sourceControl.info)
-  const unexplained = !attention && current.result.code !== 'no-change-request'
-  return {
-    ...NO_LOOKUP,
-    branch,
-    attention,
-    error: unexplained ? redactSourceControlText(current.result.message) : null,
+  return { ...NO_LOOKUP, branch, attention, error: lookupError(current, attention, sourceControl) }
+}
+
+/**
+ * Why the change request is unknown, or null when the lookup answered. "No request" from a fork
+ * whose parent or `upstream` could not be asked is not an answer: the request may live there,
+ * and reporting none invited a duplicate create (issue #541).
+ */
+function lookupError(
+  current: CurrentChangeRequest,
+  attention: SourceControlAttention | null,
+  sourceControl: WorkingTreeSourceControl,
+) {
+  if (attention || current.result.ok) return null
+  if (current.result.code !== 'no-change-request') {
+    return redactSourceControlText(current.result.message)
   }
+  if (!current.forkLookupFailed) return null
+  const { singular } = getChangeRequestTerminology(sourceControl.info.id)
+  return `The original repository could not be checked, so a ${singular} may already exist there. Check before creating one.`
 }
 
 /** What the remote resolution says, with credentials removed from the remote URL. */

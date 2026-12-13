@@ -62,12 +62,21 @@ Release automation is GitHub-based:
 - CI runs typecheck, lint, and tests on PRs and pushes to `main`.
 - Release workflow derives version bumps from Conventional Commit-style release-eligible commits.
 - Release workflow opens a generated version PR, reruns GitHub's approval-required PR-associated CI for the exact head, and leaves the green PR open for a maintainer. Strict-base drift updates the branch and repeats CI, but automation never merges the PR. A maintainer's protected merge starts a second run that verifies the exact version-only commit and associated same-repository release PR, creates only its tag, then builds platform artifacts, uploads them and their checksums to a draft GitHub Release, verifies the draft (`scripts/verify-release-assets.ts`), and only then publishes it. Preparation runs coalesce, but publication runs use the immutable merge SHA as their concurrency key so a later `main` push cannot replace a queued release. Reruns resume only compatible existing branch, PR, merge, and tag state; conflicting durable state fails closed.
+- After a release is published, an `Announce on Discord` job posts it to the community server: app versions to `#releases` (only Stable pings the opt-in **Release pings** role), package versions to `#package-releases` from `package-release.yml`. It fails on its own without touching the release, and a rerun never posts twice. See "Release announcements" in `docs/release-and-versioning.md`.
 
 The `0.3.0-alpha.44` recovery is intentionally exceptional: an earlier blocked direct push left that tag pointing to an unreachable commit. The reconciliation commit records `0.3.0-alpha.44` on `main` with a non-version `chore(release):` subject so no tag or build runs. Preserve the orphan tag; the next generated version PR must advance to `0.3.0-alpha.45`.
 
 macOS artifacts are Developer ID signed and notarized. Without the signing secrets the release workflow refuses an RC or Stable version in the version job, before any release PR or tag exists, and `build-macos` checks again before it builds. Windows and Linux artifacts are unsigned, and Windows signing is post-v1. See `docs/release-and-versioning.md` for the platform trust rules.
 
 Supported platforms are a covered surface with stated minimums: macOS 13.4, Windows 10 x64, and Linux x64 with glibc 2.35. `scripts/supported-platform-floor.ts` holds the thresholds, and `scripts/check-native-platform-floor.ts` runs after every release and nightly build and fails when a packaged native binary needs a newer OS. Keep the Linux build on `ubuntu-22.04` and `LSMinimumSystemVersion` at 12.0. See "Supported platform minimums" in `docs/release-and-versioning.md` for the exception that lets a minimum rise in a minor version.
+
+## Package Managers
+
+OpenWaggle is in two package managers and no others ([ADR 0078](../adr/0078-package-managers-are-an-own-homebrew-tap-and-winget-from-1-0.md); details in "Package Managers" in `docs/release-and-versioning.md`):
+
+- **Homebrew, macOS only.** One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap): `brew install openwaggle/tap/openwaggle`, with `--adopt` over an existing install. An hourly workflow in the tap reads the published releases, checks each DMG against `SHA256SUMS.txt`, and commits the bump with the tap's own `GITHUB_TOKEN`. Nothing in `release.yml` or its validators changes for it, and no repository holds a secret that writes to another. The cask follows `install.sh`'s default channel, sets `auto_updates true`, has no `binary` stanza, and refuses uninstall, reinstall and upgrade while agent runs are active (`status --json`, then `host stop --update --if-idle`). Nothing installs a version older than the installed app: the cask refuses such a reinstall, and such an upgrade on Homebrew before 7.0.17, which skips it by itself; uninstall and `--zap` still work. A plain `brew upgrade` (Homebrew 6.0.0+) still replaces the app when its bundle version is older than the cask's; from 7.0.17 `--greedy` and naming the cask compare the bundle too, and only `reinstall` follows Homebrew's recorded version. The checks are a `generated_script` run by `uninstall early_script:` (Homebrew 6.0.13+), because Homebrew 7.0.0 deprecated Ruby flight blocks.
+- **winget, from `1.0.0` Stable, no prereleases.** At `1.0.0` the maintainer submits the manifest by hand with `komac` and signs Microsoft's CLA on that pull request. After that the community bot opens each new version; if it lags or stops, submit by hand again. Do not add a `komac` workflow: it needs a long-lived personal access token.
+- **Not offered:** Scoop (it never runs `installer.nsh`, so no `openwaggle.cmd` or `PATH` entry), Homebrew on Linux, the AUR and nixpkgs. User docs do not mention winget until `1.0.0` is in it.
 
 ## When To Load The Release Skill
 
@@ -80,6 +89,7 @@ Load `.agents/skills/release/SKILL.md` before changing:
 - installer packaging
 - alpha/beta/stable channel behavior
 - signing, notarization, or platform distribution
+- package managers (the Homebrew tap, winget)
 
 ## Release Notes
 

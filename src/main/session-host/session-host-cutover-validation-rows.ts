@@ -1,17 +1,17 @@
-import { Schema, type SchemaType } from '@shared/schema'
+import { Schema, type SchemaType, unknownField } from '@shared/schema'
 
 /** Rows `session-host-cutover-validation.ts` reads from the target database. */
-export const integrityRowSchema = Schema.Struct({ integrity_check: Schema.Unknown })
-export const schemaRevisionRowSchema = Schema.Struct({ schema_revision: Schema.Unknown })
+export const integrityRowSchema = Schema.Struct({ integrity_check: unknownField })
+export const schemaRevisionRowSchema = Schema.Struct({ schema_revision: unknownField })
 
 /** The semantic discovery state row; each column is compared with what the target expects. */
 export const semanticStateRowSchema = Schema.Struct({
-  status: Schema.Unknown,
-  model_id: Schema.Unknown,
-  model_revision: Schema.Unknown,
-  dimensions: Schema.Unknown,
-  prepared_count: Schema.Unknown,
-  pending_count: Schema.Unknown,
+  status: unknownField,
+  model_id: unknownField,
+  model_revision: unknownField,
+  dimensions: unknownField,
+  prepared_count: unknownField,
+  pending_count: unknownField,
 })
 
 export type SemanticStateRow = SchemaType<typeof semanticStateRowSchema>

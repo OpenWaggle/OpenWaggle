@@ -144,6 +144,7 @@ const PROVENANCE_LABELS: Readonly<Record<TerminalContextProvenance, string>> = {
   'original-checkout': 'Original checkout',
   'opened-checkout': 'Checkout',
   'draft-checkout': 'Draft checkout',
+  'chat-folder': 'Chat folder',
 }
 
 interface TerminalPaneIdentityProps {

@@ -51,11 +51,11 @@ const persistedInteractionResolvedEventSchema = Schema.Struct({
 })
 
 const decodeAgentLoopEvent = Schema.decodeUnknownOption(
-  Schema.Union(
+  Schema.Union([
     persistedCustomEventSchema,
     persistedInteractionRequestEventSchema,
     persistedInteractionResolvedEventSchema,
-  ),
+  ]),
 )
 
 export function parseAgentLoopEvent(event: unknown) {

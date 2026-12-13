@@ -17,7 +17,7 @@ function detail(overrides: Partial<SessionDetail> = {}) {
 
 function decorate(session: SessionDetail | null, origin: PiSessionPromptOrigin | null) {
   const read: string[] = []
-  const files = fromPartial<PiSessionFiles['Type']>({
+  const files = fromPartial<PiSessionFiles['Service']>({
     lastPromptOrigin: (file: string) =>
       Effect.sync(() => {
         read.push(file)

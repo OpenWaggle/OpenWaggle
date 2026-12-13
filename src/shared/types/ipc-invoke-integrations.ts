@@ -1,5 +1,9 @@
 import type { UsageStatisticsEnvironmentBlock } from '../usage-statistics/enablement'
-import type { AgentSendPayload, AgentSendReport, PreparedAttachment } from './agent'
+import type {
+  UsageStatisticsHeardFromAnswer,
+  UsageStatisticsHeardFromQuestion,
+} from '../usage-statistics/heard-from'
+import type { AgentSendPayload, AgentSendReport } from './agent'
 import type { OAuthAccountInfo, OAuthProvider } from './auth'
 import type { ActiveRunInfo, BackgroundRunSnapshot } from './background-run'
 import type { SessionId, WagglePresetId } from './brand'
@@ -12,10 +16,11 @@ import type {
   GhCliStatus,
 } from './feedback'
 import type { GuiStartupStatus } from './gui-startup'
+import type { IpcAttachmentInvokeChannelMap } from './ipc-invoke-attachments'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
 import type { IpcTerminalInvokeChannelMap } from './ipc-invoke-terminal'
 import type { IpcWorkspaceFileInvokeChannelMap } from './ipc-invoke-workspace-files'
-import type { SupportedModelId } from './llm'
+import type { ProviderCredentialState, SupportedModelId } from './llm'
 import type { DesktopNativeRecoveryOutcome } from './openwaggle-desktop-api'
 import type { AgentPhaseState } from './phase'
 import type {
@@ -34,25 +39,11 @@ import type { WaggleConfig, WagglePreset } from './waggle'
 // Each entry defines: [channel name, args tuple, return type]
 
 export interface IpcIntegrationInvokeChannelMap
-  extends IpcWorkspaceFileInvokeChannelMap, IpcGitInvokeChannelMap, IpcTerminalInvokeChannelMap {
-  'attachments:prepare': {
-    args: [projectPath: string, paths: string[]]
-    return: PreparedAttachment[]
-  }
-  'attachments:prepare-from-text': {
-    /** `name`: the composer's label; the prompt file is named after it, and so is the attachment. */
-    args: [text: string, operationId: string, name?: string]
-    return: PreparedAttachment
-  }
-  /** A pasted image has no file on disk, so its bytes are the attachment (ADR 0068). */
-  'attachments:prepare-image-from-bytes': {
-    args: [bytes: Uint8Array, fileName: string, mimeType: string]
-    return: PreparedAttachment
-  }
-  'attachments:discard': {
-    args: [attachment: PreparedAttachment]
-    return: undefined
-  }
+  extends
+    IpcAttachmentInvokeChannelMap,
+    IpcWorkspaceFileInvokeChannelMap,
+    IpcGitInvokeChannelMap,
+    IpcTerminalInvokeChannelMap {
   'agent:get-phase': {
     args: [sessionId: SessionId]
     return: AgentPhaseState | null
@@ -131,6 +122,15 @@ export interface IpcIntegrationInvokeChannelMap
     args: []
     return: UsageStatisticsEnvironmentBlock | null
   }
+  /** Whether the Welcome screen asks "How did you hear about OpenWaggle?" now. */
+  'app:get-usage-statistics-heard-from-question': {
+    args: []
+    return: UsageStatisticsHeardFromQuestion
+  }
+  'app:answer-usage-statistics-heard-from': {
+    args: [answer: UsageStatisticsHeardFromAnswer]
+    return: undefined
+  }
   'app:recover-native-admission': {
     args: []
     return: DesktopNativeRecoveryOutcome
@@ -173,7 +173,7 @@ export interface IpcIntegrationInvokeChannelMap
   }
   'auth:set-api-key': {
     args: [provider: string, apiKey: string]
-    return: undefined
+    return: ProviderCredentialState
   }
   // Waggle presets
   'waggle-presets:list': {

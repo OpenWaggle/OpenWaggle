@@ -45,7 +45,7 @@ export function validateBrokerProjectPath(projectPath: string) {
       }
       return result
     }),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.succeed<ProjectPathValidationResult>({
         _tag: 'invalid',
         message: error.message,

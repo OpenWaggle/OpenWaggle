@@ -55,7 +55,14 @@ export function installBrowserPreviewContextMenu(contents: WebContents, window: 
       template.push({ type: 'separator' })
     }
     if (isBrowserPreviewUrl(params.linkURL)) {
-      template.push({ label: 'Copy Link', click: act(() => clipboard.writeText(params.linkURL)) })
+      template.push({
+        label: 'Copy Link',
+        click: act(() => {
+          clipboard.writeText(params.linkURL).catch((error: unknown) => {
+            logger.warn('Could not copy preview link', describeError(error))
+          })
+        }),
+      })
       template.push({ type: 'separator' })
     }
     if (params.mediaType === 'image') {

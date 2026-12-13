@@ -113,6 +113,8 @@ function testLayer(prepare: SessionControlAttachmentServiceShape['prepare']) {
       listLiveDerivedAuthorities: () => Effect.succeed([]),
     }),
     Layer.succeed(SessionControlAttachmentService, {
+      assertCapacity: () => Effect.void,
+      discardUnbound: () => Effect.void,
       prepare,
       bind: () => Effect.die('A downgraded attachment must not be bound.'),
       resolve: () => Effect.die('A downgraded attachment must not be resolved.'),

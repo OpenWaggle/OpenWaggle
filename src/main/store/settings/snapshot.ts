@@ -9,6 +9,7 @@ import {
   resolveNextBrowserSettings,
   resolveStoredBrowserSettings,
 } from './browser-settings-snapshot'
+import * as chatAndWebSearchSettings from './chat-and-web-search-settings-snapshot'
 import { resolveNextDiffAndAppearanceSettings } from './diff-appearance-settings-snapshot'
 import { sanitizeExtensionPanelShortcutBindings } from './extension-panel-shortcut-sanitizer'
 import {
@@ -17,7 +18,7 @@ import {
   SETTINGS_KEY_COMPACTION_THRESHOLD_PERCENT,
   SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE,
   SETTINGS_KEY_DEFAULT_MODEL,
-  SETTINGS_KEY_DEFAULT_SESSION_ENVIRONMENT_MODE,
+  SETTINGS_KEY_DEFAULT_WORKSPACE_KIND,
   SETTINGS_KEY_DIFF_SYNTAX_THEME,
   SETTINGS_KEY_DIFF_VIEW,
   SETTINGS_KEY_DIFF_WRAP_LINES,
@@ -37,10 +38,10 @@ import {
 import { resolveNextPiRuntimeSettings, resolveStoredPiRuntimeSettings } from './pi-runtime-settings'
 import { resolveRightPanelRailVisibleWhenClosed } from './right-panel-settings-sanitizer'
 import {
-  isValidSessionEnvironmentMode,
+  isValidWorkspaceKind,
   resolveCompactionThresholdPercent,
   resolveDefaultAuthorizationMode,
-  resolveDefaultSessionEnvironmentMode,
+  resolveDefaultWorkspaceKind,
   resolveDiffSyntaxTheme,
   resolveDiffView,
   resolveDiffWrapLines,
@@ -65,6 +66,7 @@ import {
   resolveStoredProjectPathAliases,
   resolveStoredSelectedModels,
 } from './selected-models-snapshot'
+import * as providerRestrictionSettings from './provider-restrictions-settings'
 import {
   resolveNextSessionHostSettings,
   resolveStoredSessionHostSettings,
@@ -109,7 +111,6 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
   )
   const selectedModel = resolveSelectedModel(
     getStoredValue(storedSettings, SETTINGS_KEY_DEFAULT_MODEL),
-    enabledModels,
   )
   const projectDisplayNames = sanitizeProjectDisplayNames(
     getStoredValue(storedSettings, SETTINGS_KEY_PROJECT_DISPLAY_NAMES) ??
@@ -134,8 +135,8 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
   const extensionPanelShortcutBindings = sanitizeExtensionPanelShortcutBindings(
     getStoredValue(storedSettings, SETTINGS_KEY_EXTENSION_PANEL_SHORTCUT_BINDINGS),
   )
-  const defaultSessionEnvironmentMode = resolveDefaultSessionEnvironmentMode(
-    getStoredValue(storedSettings, SETTINGS_KEY_DEFAULT_SESSION_ENVIRONMENT_MODE),
+  const defaultWorkspaceKind = resolveDefaultWorkspaceKind(
+    getStoredValue(storedSettings, SETTINGS_KEY_DEFAULT_WORKSPACE_KIND),
   )
   const defaultAuthorizationMode = resolveDefaultAuthorizationMode(
     getStoredValue(storedSettings, SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE),
@@ -175,11 +176,12 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
       agentDefinitionTogglesByProject,
       projectDisplayNames,
       ...resolveStoredSelectedModels(storedSettings),
+      ...providerRestrictionSettings.resolveStoredProviderRestrictionSettings(storedSettings),
       ...resolveStoredProjectPathAliases(storedSettings),
       shortcutRules,
       shortcutBindings,
       extensionPanelShortcutBindings,
-      defaultSessionEnvironmentMode,
+      defaultWorkspaceKind,
       defaultAuthorizationMode,
       diffSyntaxTheme,
       syntaxThemeSelections,
@@ -190,6 +192,7 @@ export function buildSettingsSnapshot(storedSettings: Readonly<Record<string, un
       compactionThresholdPercent,
       ...resolveStoredPiRuntimeSettings(storedSettings),
       ...resolveStoredSessionTitleSettings(storedSettings),
+      ...chatAndWebSearchSettings.resolveStoredSettings(storedSettings),
       appearancePreferences,
       ...browserSettings,
       ...resolveStoredSourceControlSettings(storedSettings),
@@ -210,8 +213,10 @@ export function buildNextSettingsSnapshot(current: Settings, partial: Partial<Se
         : current.compactionThresholdPercent,
     ...resolveNextPiRuntimeSettings(current, partial),
     ...resolveNextSessionTitleSettings(current, partial),
+    ...chatAndWebSearchSettings.resolveNextSettings(current, partial),
     ...resolveNextDiffAndAppearanceSettings(current, partial),
     ...resolveNextSelectedModels(current, partial),
+    ...providerRestrictionSettings.resolveNextProviderRestrictionSettings(current, partial),
     ...resolveNextProjectPathAliases(current, partial),
     ...resolveNextBrowserSettings(current, partial),
     ...usageStatisticsSettings.resolveNextUsageStatisticsSettings(current, partial),
@@ -228,7 +233,7 @@ function resolveNextCoreSettings(current: Settings, partial: Partial<Settings>) 
   const selectedModel = resolveUpdatedSetting(
     partial.selectedModel,
     current.selectedModel,
-    (value) => resolveSelectedModel(value, enabledModels),
+    resolveSelectedModel,
   )
   const favoriteModels = resolveUpdatedSetting(
     partial.favoriteModels,
@@ -272,10 +277,10 @@ function resolveNextCoreSettings(current: Settings, partial: Partial<Settings>) 
     current.extensionPanelShortcutBindings,
     sanitizeExtensionPanelShortcutBindings,
   )
-  const defaultSessionEnvironmentMode = resolveValidatedSetting(
-    partial.defaultSessionEnvironmentMode,
-    current.defaultSessionEnvironmentMode,
-    isValidSessionEnvironmentMode,
+  const defaultWorkspaceKind = resolveValidatedSetting(
+    partial.defaultWorkspaceKind,
+    current.defaultWorkspaceKind,
+    isValidWorkspaceKind,
   )
   const defaultAuthorizationMode = resolveUpdatedSetting(
     partial.defaultAuthorizationMode,
@@ -295,7 +300,7 @@ function resolveNextCoreSettings(current: Settings, partial: Partial<Settings>) 
     shortcutRules,
     shortcutBindings,
     extensionPanelShortcutBindings,
-    defaultSessionEnvironmentMode,
+    defaultWorkspaceKind,
     defaultAuthorizationMode,
   }
 }

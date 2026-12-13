@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   safeStorage: {
-    isEncryptionAvailable: () => true,
-    encryptString: (value: string) => Buffer.from(value, 'utf8').map((byte) => byte ^ 0xa5),
-    decryptString: (value: Buffer) =>
-      Buffer.from(value.map((byte) => byte ^ 0xa5)).toString('utf8'),
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value: string) =>
+      Buffer.from(value, 'utf8').map((byte) => byte ^ 0xa5),
+    decryptStringAsync: async (value: Buffer) => ({
+      result: Buffer.from(value.map((byte) => byte ^ 0xa5)).toString('utf8'),
+    }),
   },
 }))
 
@@ -221,7 +223,7 @@ describe('profile credential pending destination scope', () => {
     const legacyPath = legacyPendingPath(root, 'old-cli')
     await fs.rename(file.recoveryLocation, legacyPath)
     const original = await fs.readFile(legacyPath)
-    const decrypt = vi.spyOn(secureStorage, 'decryptString')
+    const decrypt = vi.spyOn(secureStorage, 'decryptStringAsync')
     const credential = generateProfileCredential()
     const store = await stageProfileCredential({
       destination: { kind: 'credential-store', stateRoot: root },

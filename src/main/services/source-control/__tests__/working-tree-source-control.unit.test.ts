@@ -197,6 +197,24 @@ describe('finding the current branch change request', () => {
     expect(forkParent).toHaveBeenCalledTimes(2)
   })
 
+  it('reports a fork parent that could not be asked, so "no request" is not taken as an answer', async () => {
+    const origin = provider({ forkParent: async () => ({ ok: true, parent: PARENT }) })
+    const timedOut: ChangeRequestResult = { ok: false, code: 'unknown', message: 'timed out' }
+    const { access } = memoryAccess()
+
+    const found = await findCurrentChangeRequest(
+      sourceControlFor(origin),
+      '/work',
+      'fix',
+      access,
+      async () => null,
+      () => provider({ findChangeRequestForForkHead: async () => timedOut }),
+    )
+
+    expect(found.result).toEqual(NO_REQUEST)
+    expect(found.forkLookupFailed).toBe(true)
+  })
+
   it('does not look elsewhere when the remote failed for another reason', async () => {
     const forkParent = vi.fn(async () => ({ ok: true, parent: PARENT }) as const)
     const failure: ChangeRequestResult = { ok: false, code: 'cli-missing', message: 'gh missing' }

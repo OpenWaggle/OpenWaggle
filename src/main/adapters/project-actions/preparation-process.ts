@@ -59,7 +59,7 @@ async function readCapturedEnvironment(
     }
     if (format === 'json') {
       return decodeUnknownOrThrow(
-        Schema.Record({ key: Schema.String, value: Schema.String }),
+        Schema.Record(Schema.String, Schema.String),
         parseJsonUnknown(source),
       )
     }

@@ -24,7 +24,9 @@ export interface AppLoggerService {
   ) => Effect.Effect<void>
 }
 
-export class AppLogger extends Context.Tag('@openwaggle/AppLogger')<AppLogger, AppLoggerService>() {
+export class AppLogger extends Context.Service<AppLogger, AppLoggerService>()(
+  '@openwaggle/AppLogger',
+) {
   static readonly Live = Layer.succeed(this, {
     debug: (namespace, message, data) =>
       Effect.sync(() => createLogger(namespace).debug(message, data)),

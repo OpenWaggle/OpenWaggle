@@ -42,7 +42,7 @@ function renderPanel(onOpenChangeRequest: ((url: string) => void) | null = vi.fn
         title: 'Session',
         projectPath: '/repo',
         messages: [],
-        environmentMode: 'local',
+        workspaceKind: 'local',
         createdAt: 1,
         updatedAt: 1,
       }}

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -76,7 +76,7 @@ describe('SQLite Session export path checkpoint repair', () => {
         UPDATE session_export_path_index_states SET topology_revision = 1
         WHERE session_id = ${'worker'}
       `
-        const repair = yield* Effect.fork(ensureCurrentExportPathCheckpoints(sql, 'worker'))
+        const repair = yield* Effect.forkChild(ensureCurrentExportPathCheckpoints(sql, 'worker'))
         let progress = { building_created_order: -1, indexed_topology_revision: 0 }
         while (progress.building_created_order < 0) {
           const states = yield* sql<typeof progress>`
@@ -84,9 +84,10 @@ describe('SQLite Session export path checkpoint repair', () => {
           FROM session_export_path_index_states WHERE session_id = ${'worker'}
         `
           progress = states[0] ?? progress
-          if (progress.building_created_order < 0) yield* Effect.yieldNow()
+          if (progress.building_created_order < 0) yield* Effect.yieldNow
         }
-        const interrupted = yield* Fiber.interrupt(repair)
+        yield* Fiber.interrupt(repair)
+        const interrupted = yield* Fiber.await(repair)
         const checkpointsBefore = yield* sql<{ readonly count: number }>`
         SELECT COUNT(*) AS count FROM session_export_path_checkpoints
         WHERE session_id = ${'worker'} AND topology_revision = 1

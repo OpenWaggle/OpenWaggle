@@ -1,16 +1,19 @@
 import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
+import { isMatching, P } from '@diegogbrisa/ts-match'
 import { BASE_TEN } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE, FEEDBACK } from '@shared/constants/resource-limits'
-import type { FeedbackPayload, FeedbackSubmitResult } from '@shared/types/feedback'
+import type {
+  FeedbackPayload,
+  FeedbackSubmitResult,
+  SessionHostDiagnostics,
+} from '@shared/types/feedback'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
+import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { getSourceControlCliEnv } from '../env'
 import { createLogger, getLogFilePath, sessionHostLogPathFor } from '../logger'
 import { userFacingErrorDetail } from '../utils/describe-error'
-import { redactSensitiveText } from '../utils/redact'
+import { collectDiagnostics, readLogTail, redactForReport } from '../utils/feedback-report-sources'
 import { typedHandle } from './typed-ipc'
 
 const logger = createLogger('ipc:feedback')
@@ -37,57 +40,100 @@ function execFilePromise(command: string, args: string[], options?: { env?: Node
   })
 }
 
-function humanOsName() {
-  const platform = process.platform
-  if (platform === 'darwin') return `macOS ${os.release()}`
-  if (platform === 'win32') return `Windows ${os.release()}`
-  if (platform === 'linux') return `Linux ${os.release()}`
-  return `${platform} ${os.release()}`
+/** How long a report waits for the Session Host's half before it reads the Host log itself. */
+const HOST_DIAGNOSTICS_TIMEOUT_MS = 5_000
+
+const hostDiagnosticsPattern = {
+  os: P.string,
+  appVersion: P.string,
+  electronVersion: P.string,
+  nodeVersion: P.string,
+  arch: P.string,
+  logName: P.string,
+  recentLogs: P.string,
 }
 
-function collectDiagnostics() {
-  return {
-    os: humanOsName(),
-    appVersion: appLifecycle.version(),
-    electronVersion: process.versions.electron,
-    nodeVersion: process.versions.node,
-    arch: process.arch,
+/**
+ * The Session Host's versions and recent log lines, from the Host itself (ADR 0079). Undefined
+ * when it does not answer in time, so a report about a stuck or stopped Host still works.
+ */
+async function readHostDiagnostics(lineCount: number) {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), HOST_DIAGNOSTICS_TIMEOUT_MS)
+  })
+  const answer = invokeConfiguredHostUi('feedback:get-host-diagnostics', [lineCount]).then(
+    (remote) => (remote.handled ? remote.result : undefined),
+    (error: unknown) => {
+      logger.warn('Session Host diagnostics were not available for a feedback report', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return undefined
+    },
+  )
+  try {
+    const result = await Promise.race([answer, timeout])
+    return isMatching(hostDiagnosticsPattern, result) ? result : undefined
+  } finally {
+    clearTimeout(timer)
   }
 }
 
-async function readLogTail(filePath: string, lineCount: number) {
-  try {
-    const content = await readFile(filePath, 'utf8')
-    return content.split('\n').slice(-lineCount).join('\n')
-  } catch {
-    return ''
+/**
+ * Without an answer from the Session Host, its log beside the window's, read here as before
+ * ADR 0079: the same folder holds both when the Host runs on this computer.
+ */
+async function readLocalHostLog(guiLogPath: string, lineCount: number) {
+  const hostLogPath = sessionHostLogPathFor(guiLogPath)
+  if (hostLogPath === guiLogPath) return { logName: '', recentLogs: '' }
+  return {
+    logName: path.basename(hostLogPath),
+    recentLogs: await readLogTail(hostLogPath, lineCount),
   }
 }
 
 /** Recent GUI and Session Host log lines; run failures are recorded by the Host (ADR 0037). */
-async function readRecentLogs(lineCount: number) {
+async function readRecentLogs(
+  lineCount: number,
+  host: Pick<SessionHostDiagnostics, 'logName' | 'recentLogs'> | undefined,
+) {
   const logPath = getLogFilePath()
   if (!logPath) return ''
 
-  const hostLogPath = sessionHostLogPathFor(logPath)
-  const [guiLines, hostLines] = await Promise.all([
+  const [guiLines, hostLog] = await Promise.all([
     readLogTail(logPath, lineCount),
-    hostLogPath === logPath ? Promise.resolve('') : readLogTail(hostLogPath, lineCount),
+    host ?? readLocalHostLog(logPath, lineCount),
   ])
-  const combined = hostLines
-    ? `${guiLines}\n--- Session Host (${path.basename(hostLogPath)}) ---\n${hostLines}`
+  const combined = hostLog.recentLogs
+    ? `${guiLines}\n--- Session Host (${hostLog.logName}) ---\n${hostLog.recentLogs}`
     : guiLines
-  return redactSensitiveText(combined)
+  return redactForReport(combined)
+}
+
+/** The parts of a report that come from the Session Host, fetched once per report. */
+interface ReportSources {
+  readonly host: SessionHostDiagnostics | undefined
+}
+
+async function readReportSources(payload: FeedbackPayload) {
+  const needsHost = payload.includeSystemInfo || payload.includeLogs
+  const sources: ReportSources = {
+    host: needsHost
+      ? await readHostDiagnostics(payload.includeLogs ? FEEDBACK.DEFAULT_LOG_LINE_COUNT : 0)
+      : undefined,
+  }
+  return sources
 }
 
 function buildDescriptionSection(payload: FeedbackPayload) {
   return `## Description\n\n${payload.description || '_No description provided._'}`
 }
 
-function buildSystemInfoSection(payload: FeedbackPayload) {
+function buildSystemInfoSection(payload: FeedbackPayload, sources: ReportSources) {
   if (!payload.includeSystemInfo) return undefined
 
   const info = collectDiagnostics()
+  const host = sources.host
   return [
     '## System Info',
     '',
@@ -98,6 +144,11 @@ function buildSystemInfoSection(payload: FeedbackPayload) {
     `| Electron | ${info.electronVersion} |`,
     `| Node.js | ${info.nodeVersion} |`,
     `| Arch | ${info.arch} |`,
+    ...(host
+      ? [
+          `| Session Host | ${host.appVersion} on ${host.os} ${host.arch}, Node.js ${host.nodeVersion} |`,
+        ]
+      : []),
   ].join('\n')
 }
 
@@ -128,8 +179,8 @@ function buildErrorContextSection(payload: FeedbackPayload) {
     '<details><summary>Raw error</summary>',
     '',
     '```',
-    // The detail can carry provider output or paths; it is redacted again at the submission boundary.
-    userFacingErrorDetail(ctx.message),
+    // The detail can carry provider output or paths, so it gets the same redaction as the logs.
+    redactForReport(userFacingErrorDetail(ctx.message)),
     '```',
     '',
     '</details>',
@@ -153,16 +204,16 @@ function buildLastMessageSection(payload: FeedbackPayload) {
   ].join('\n')
 }
 
-async function buildLogsSection(payload: FeedbackPayload) {
+async function buildLogsSection(payload: FeedbackPayload, sources: ReportSources) {
   if (!payload.includeLogs) return undefined
 
-  const logs = await readRecentLogs(FEEDBACK.DEFAULT_LOG_LINE_COUNT)
+  const logs = await readRecentLogs(FEEDBACK.DEFAULT_LOG_LINE_COUNT, sources.host)
   if (!logs) return undefined
 
   return [
     '## Recent Logs',
     '',
-    '<details><summary>Last 100 lines (redacted)</summary>',
+    `<details><summary>Last ${FEEDBACK.DEFAULT_LOG_LINE_COUNT} distinct lines of each log (secrets and home folder removed)</summary>`,
     '',
     '```',
     logs,
@@ -177,12 +228,13 @@ function appendMarkdownSection(sections: string[], section: string | undefined) 
 }
 
 async function buildMarkdownBody(payload: FeedbackPayload) {
+  const sources = await readReportSources(payload)
   const sections = [buildDescriptionSection(payload)]
-  appendMarkdownSection(sections, buildSystemInfoSection(payload))
+  appendMarkdownSection(sections, buildSystemInfoSection(payload, sources))
   appendMarkdownSection(sections, buildModelInfoSection(payload))
   appendMarkdownSection(sections, buildErrorContextSection(payload))
   appendMarkdownSection(sections, buildLastMessageSection(payload))
-  appendMarkdownSection(sections, await buildLogsSection(payload))
+  appendMarkdownSection(sections, await buildLogsSection(payload, sources))
 
   return sections.join('\n\n')
 }
@@ -214,7 +266,7 @@ export function registerFeedbackHandlers() {
   typedHandle('feedback:collect-diagnostics', () => Effect.sync(() => collectDiagnostics()))
 
   typedHandle('feedback:get-recent-logs', (_event, lineCount) =>
-    Effect.promise(() => readRecentLogs(lineCount)),
+    Effect.promise(async () => readRecentLogs(lineCount, await readHostDiagnostics(lineCount))),
   )
 
   typedHandle('feedback:generate-markdown', (_event, payload) =>
@@ -262,7 +314,7 @@ export function registerFeedbackHandlers() {
         ...(issueUrl ? { issueUrl } : {}),
       } satisfies FeedbackSubmitResult
     }).pipe(
-      Effect.catchAll((errorMessage) =>
+      Effect.catch((errorMessage) =>
         Effect.sync(() => {
           logger.error('failed to create feedback issue', { error: errorMessage })
           return { success: false, error: errorMessage } satisfies FeedbackSubmitResult

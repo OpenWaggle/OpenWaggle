@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { assertMatching } from '@diegogbrisa/ts-match'
+import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
@@ -39,5 +39,25 @@ describe('desktop app release workflow native platform floor', () => {
     // v1.0.0-beta.33 through beta.35 were tagged but never published.
     const parsed: unknown = parse(WORKFLOW)
     assertMatching({ jobs: { 'build-macos': { 'runs-on': 'macos-15' } } }, parsed)
+  })
+
+  it('verifies the macOS installers on the image that builds them', () => {
+    // On macos-latest the v1.0.0-beta.53 check waited for a runner until GitHub cancelled it.
+    const parsed: unknown = parse(WORKFLOW)
+    assertMatching(
+      {
+        jobs: {
+          'build-macos': { 'runs-on': P.string },
+          'verify-installers': {
+            strategy: { matrix: { include: P.array({ platform: P.string }) } },
+          },
+        },
+      },
+      parsed,
+    )
+    const macos = parsed.jobs['verify-installers'].strategy.matrix.include.filter(
+      (entry) => entry.platform === 'macos',
+    )
+    expect(macos).toMatchObject([{ os: parsed.jobs['build-macos']['runs-on'] }])
   })
 })

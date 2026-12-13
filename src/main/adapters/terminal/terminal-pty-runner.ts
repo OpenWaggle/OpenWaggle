@@ -2,7 +2,6 @@ import { errorCode } from '@shared/utils/node-error'
 import { TERMINAL } from '@shared/constants/resource-limits'
 import type * as NodePtyModule from 'node-pty'
 import type { IPty } from 'node-pty'
-import { assertDesktopNativeAdmission } from '../../desktop-native-admission'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import { getInteractiveTerminalEnv } from '../../env'
 import { createLogger } from '../../logger'
@@ -185,8 +184,8 @@ export function makePtyRunner(options: PtyRunnerOptions) {
       let spawned: IPty | null = null
       let closeDescriptor: (() => void) | null = null
       try {
+        // New terminals keep working while terminals of a stopped Host are in doubt (ADR 0079).
         assertLaunchNotCanceled(request)
-        assertDesktopNativeAdmission()
         spawned = pty.spawn(candidate.command, [...launch.args], {
           name: 'xterm-256color',
           cols: Math.max(MIN_SPAWN_COLS, Math.min(TERMINAL.MAX_COLS, request.cols)),

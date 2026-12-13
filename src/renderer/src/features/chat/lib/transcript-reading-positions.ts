@@ -70,3 +70,21 @@ export function rememberReadingPosition(
   positions.delete(key)
   positions.set(key, position)
 }
+
+/**
+ * The saved position of one Session branch, read from storage each time: another app window (a
+ * Session pop-out) may have saved it since this one last read.
+ */
+export function storedReadingPosition(key: string) {
+  return loadReadingPositions().get(key) ?? null
+}
+
+/**
+ * Saves one Session branch's position into what storage holds now, so a window writes only the
+ * key it changed and never puts back another window's older positions.
+ */
+export function storeReadingPosition(key: string, position: SavedReadingPosition) {
+  const positions = loadReadingPositions()
+  rememberReadingPosition(positions, key, position)
+  saveReadingPositions(positions)
+}

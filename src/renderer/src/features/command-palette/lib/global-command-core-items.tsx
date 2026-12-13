@@ -22,8 +22,6 @@ import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import type { CommandPaletteItem } from '../model'
 import { createTerminalCommandItems } from './global-command-terminal-items'
 
-const RECENT_SESSION_LIMIT = 12
-
 const logger = createRendererLogger('command-palette')
 
 export interface CoreCommandActions {
@@ -36,6 +34,8 @@ export interface CoreCommandActions {
   readonly openFeedbackModal: () => void
   readonly requestSessionCommand: (command: 'clone-session' | 'fork-session') => void
   readonly routeToSession: (id: string) => void
+  /** Reads a Session ahead of opening it, for a highlighted Session item. */
+  readonly prefetchSession: (id: string, projectPath: string | null) => void
   readonly selectProject: (mode: 'new' | 'open') => Promise<void>
   readonly setProjectPath: (path: string) => Promise<void>
   readonly toggleSidebar: () => void
@@ -50,16 +50,57 @@ export interface CoreCommandActions {
   readonly navigateTo: (target: 'extensions' | 'settings' | 'skills' | 'waggle') => void
 }
 
+/** Whether the open Session is a Chat, whose files are in its own folder (ADR 0076). */
+export interface CoreCommandWorkspace {
+  readonly chat: boolean
+}
+
+const NOT_A_CHAT: CoreCommandWorkspace = { chat: false }
+
+/** Go to file and the content search: the open project's files, or a Chat's own. */
+function createFileSearchItems(
+  settings: Settings,
+  actions: CoreCommandActions,
+  workspace: CoreCommandWorkspace,
+) {
+  const { chat } = workspace
+  return [
+    {
+      id: 'go-to-file',
+      label: 'Go to file',
+      description: chat
+        ? "Fuzzy search files in this chat's folder"
+        : 'Fuzzy search files in the active project',
+      icon: <Files className="size-3.5" />,
+      section: chat ? 'Chat' : 'Project',
+      trailing: formatShortcutBinding(settings.shortcutBindings['filePicker.toggle']),
+      action: () => actions.openCommandSurface('files'),
+    },
+    {
+      id: 'search-project-contents',
+      label: chat ? 'Search chat contents' : 'Search project contents',
+      description: chat
+        ? "Find matching lines across this chat's files"
+        : 'Find matching lines across project files',
+      icon: <FileSearch className="size-3.5" />,
+      section: chat ? 'Chat' : 'Project',
+      action: () => actions.openCommandSurface('content'),
+    },
+  ] satisfies CommandPaletteItem[]
+}
+
 function createProjectItems(
   projectPath: string | null,
   settings: Settings,
   actions: CoreCommandActions,
+  workspace: CoreCommandWorkspace,
 ) {
   return [
     {
       id: 'new-session',
       label: 'New session',
-      description: projectPath ? 'Start in the active project' : 'Start a draft session',
+      // With no project open, New session starts a Chat (ADR 0076).
+      description: projectPath ? 'Start in the active project' : 'Start a chat',
       icon: <MessageSquarePlus className="size-3.5" />,
       section: 'Create',
       trailing: formatShortcutBinding(settings.shortcutBindings['chat.new']),
@@ -67,29 +108,13 @@ function createProjectItems(
     },
     {
       id: 'new-session-other-project',
-      label: 'New session in another project',
+      label: workspace.chat ? 'New session in a project' : 'New session in another project',
       description: 'Choose a project and start with an empty composer',
       icon: <FolderOpen className="size-3.5" />,
       section: 'Create',
       action: () => void actions.selectProject('new'),
     },
-    {
-      id: 'go-to-file',
-      label: 'Go to file',
-      description: 'Fuzzy search files in the active project',
-      icon: <Files className="size-3.5" />,
-      section: 'Project',
-      trailing: formatShortcutBinding(settings.shortcutBindings['filePicker.toggle']),
-      action: () => actions.openCommandSurface('files'),
-    },
-    {
-      id: 'search-project-contents',
-      label: 'Search project contents',
-      description: 'Find matching lines across project files',
-      icon: <FileSearch className="size-3.5" />,
-      section: 'Project',
-      action: () => actions.openCommandSurface('content'),
-    },
+    ...createFileSearchItems(settings, actions, workspace),
     {
       id: 'open-project',
       label: 'Open project',
@@ -242,9 +267,10 @@ export function createCoreCommandItems(
   settings: Settings,
   actions: CoreCommandActions,
   sessionLink: SessionLinkCommandContext = NO_SESSION_LINK,
+  workspace: CoreCommandWorkspace = NOT_A_CHAT,
 ) {
   return [
-    ...createProjectItems(projectPath, settings, actions),
+    ...createProjectItems(projectPath, settings, actions, workspace),
     ...createSessionItems(actions),
     ...createSessionLinkItems(sessionLink, settings, actions),
     ...createViewAndOpenItems(settings, actions),
@@ -280,33 +306,4 @@ export function createRecentProjectItems(
       })
     },
   }))
-}
-
-export function createRecentSessionItems(
-  sessions: readonly SessionSummary[],
-  actions: CoreCommandActions,
-  runningTerminalCounts: ReadonlyMap<string, number> = new Map(),
-) {
-  return [...sessions]
-    .sort((left, right) => right.updatedAt - left.updatedAt)
-    .slice(0, RECENT_SESSION_LIMIT)
-    .map((session) => {
-      const runningTerminalCount = runningTerminalCounts.get(String(session.id)) ?? 0
-      return {
-        id: `session:${String(session.id)}`,
-        label: session.title || 'Untitled session',
-        description: projectName(session.projectPath),
-        icon: <Command className="size-3.5" />,
-        section: 'Recent sessions',
-        ...(runningTerminalCount > 0
-          ? {
-              trailingBadge:
-                runningTerminalCount === 1
-                  ? '1 terminal running'
-                  : `${String(runningTerminalCount)} terminals running`,
-            }
-          : {}),
-        action: () => actions.finish(() => actions.routeToSession(String(session.id))),
-      }
-    })
 }

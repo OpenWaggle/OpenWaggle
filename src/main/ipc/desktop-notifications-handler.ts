@@ -1,18 +1,22 @@
+import { SchemaParse } from '@shared/schema'
 import { desktopNotificationSessionIdSchema } from '@shared/schemas/desktop-notification'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import { getSettingsOperation } from '../application/settings-operations'
+import { windowRoleOf } from '../app-windows'
+import { setWindowViewingSession } from '../desktop-notification-audience'
 import {
   desktopNotificationPermissionStatus,
   requestDesktopNotificationPermission,
   sendTestDesktopNotification,
-  setDesktopNotificationViewingSession,
 } from '../desktop-notification-presenter'
 import { openSystemNotificationSettings } from '../desktop-ui'
 import { SettingsService } from '../services/settings-service'
 import { hostHandle, typedHandle, typedOn } from './typed-ipc'
 
-const decodeViewingSession = Schema.decodeUnknown(Schema.NullOr(desktopNotificationSessionIdSchema))
+const decodeViewingSession = SchemaParse.decodeUnknownEffect(
+  Schema.NullOr(desktopNotificationSessionIdSchema),
+)
 
 /** Settings → Notifications and the desktop app's side of Desktop notifications (ADR 0062). */
 export function registerDesktopNotificationsHandlers() {
@@ -43,10 +47,13 @@ export function registerDesktopNotificationsHandlers() {
   typedHandle('desktop-notifications:open-system-settings', () =>
     Effect.promise(() => openSystemNotificationSettings()).pipe(Effect.as(undefined)),
   )
-  typedOn('desktop-notifications:set-viewing-session', (_event, rawSessionId: unknown) =>
-    decodeViewingSession(rawSessionId).pipe(
-      Effect.map(setDesktopNotificationViewingSession),
-      Effect.orElse(() => Effect.void),
-    ),
-  )
+  // Each window reports its own Session; the focus rule reads the focused window's. Only a
+  // renderer window reports, checked before anything it sent is decoded.
+  typedOn('desktop-notifications:set-viewing-session', (event, rawSessionId: unknown) => {
+    if (windowRoleOf(event.sender) === null) return Effect.void
+    return decodeViewingSession(rawSessionId).pipe(
+      Effect.map((sessionId) => setWindowViewingSession(event.sender, sessionId)),
+      Effect.catch(() => Effect.void),
+    )
+  })
 }

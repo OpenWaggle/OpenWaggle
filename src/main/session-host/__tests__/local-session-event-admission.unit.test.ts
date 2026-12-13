@@ -28,7 +28,39 @@ const WORKTREE_EVENT: SessionHostEventEnvelope = {
   },
 }
 
+const SIGN_IN_STATUS_EVENT: SessionHostEventEnvelope = {
+  cursor: { hostInstanceId: 'host', sequence: 3 },
+  timestamp: 3,
+  payload: {
+    kind: 'provider-sign-in-status',
+    status: {
+      type: 'awaiting-code',
+      deviceCode: { userCode: 'ABCD-EFGH', verificationUri: 'https://example.com/device' },
+    },
+  },
+}
+
 describe('Local Session event admission', () => {
+  // `openwaggle hive watch` with no ids printed sign-in links and device codes.
+  it('sends sign-in status, open-URL requests and git progress to the desktop app only', () => {
+    const desktop = createLocalSessionEventAdmissionFilter(() => ({ callerId: 'gui:local-user' }))
+    const cli = createLocalSessionEventAdmissionFilter(() => ({ callerId: 'local-user:test' }))
+    const discovery: SessionHostEventEnvelope = {
+      ...SIGN_IN_STATUS_EVENT,
+      payload: { kind: 'semantic-discovery-readiness-changed', readiness: { status: 'ready' } },
+    }
+
+    expect(desktop(SIGN_IN_STATUS_EVENT)).toBe(true)
+    expect(cli(SIGN_IN_STATUS_EVENT)).toBe(false)
+    expect(cli(discovery)).toBe(true)
+    expect(
+      createLocalSessionEventAdmissionFilter(
+        () => ({ callerId: 'gui:local-user' }),
+        ['session'],
+      )(SIGN_IN_STATUS_EVENT),
+    ).toBe(false)
+  })
+
   it('filters worktree events from the previous protocol revision', () => {
     const caller = () => ({ callerId: 'local-user:test', eventAdmissionSessionIds: [] })
 

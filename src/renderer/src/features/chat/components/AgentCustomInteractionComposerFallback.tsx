@@ -52,7 +52,9 @@ export function AgentCustomInteractionComposerFallback({
   }
 
   return (
-    <div className="mb-2 grid min-w-0 grid-cols-1 gap-2">
+    // A card in the dock, opened (`docked-card-reveal.ts`): a request or the queue beside it starts
+    // at its top.
+    <div className="mb-2 grid min-w-0 grid-cols-1 gap-2" data-docked-card-part="">
       {custom.map((interaction) => (
         <AgentInteractionCard
           key={interaction.interactionId}

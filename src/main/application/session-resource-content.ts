@@ -40,7 +40,7 @@ function inspectManagedContent(location: SessionResourceContentLocation) {
   return SessionResourceStore.pipe(
     Effect.flatMap((store) => store.inspect(location.managedPath)),
     Effect.as(location),
-    Effect.catchAll(() => Effect.succeed(null)),
+    Effect.catch(() => Effect.succeed(null)),
   )
 }
 
@@ -59,7 +59,7 @@ function readManagedThumbnail(location: SessionResourceContentLocation) {
       thumbnail.mimeType,
       thumbnail.bytes,
     )
-  }).pipe(Effect.catchAll(() => Effect.succeed(null)))
+  }).pipe(Effect.catch(() => Effect.succeed(null)))
 }
 
 function materializeRemoteImage(
@@ -98,7 +98,7 @@ function materializeRemoteImage(
           updatedAt: Date.now(),
         }),
       ),
-      Effect.tapError(() => store.remove(stored.path).pipe(Effect.catchAll(() => Effect.void))),
+      Effect.tapError(() => store.remove(stored.path).pipe(Effect.catch(() => Effect.void))),
     )
     yield* removeReplacedCopy(store, previousLocation?.managedPath, stored.path)
     return {
@@ -147,7 +147,7 @@ export function readSessionResourceContentBytes(sessionId: SessionId, resourceId
       if (!location) return null
       const bytes = yield* SessionResourceStore.pipe(
         Effect.flatMap((store) => store.read(location.managedPath)),
-        Effect.catchAll(() => Effect.succeed(null)),
+        Effect.catch(() => Effect.succeed(null)),
       )
       return bytes ? { ...location, bytes } : null
     }),
@@ -167,7 +167,7 @@ export function openSessionResourceContentStream(sessionId: SessionId, resourceI
         if (existing) {
           const body = yield* store
             .openReadStream(existing.managedPath)
-            .pipe(Effect.catchAll(() => Effect.succeed(null)))
+            .pipe(Effect.catch(() => Effect.succeed(null)))
           if (body) return { ...existing, body }
         }
         const resource = yield* repository.findById(sessionId, resourceId, 'images')
@@ -178,7 +178,7 @@ export function openSessionResourceContentStream(sessionId: SessionId, resourceI
         if (!materialized) return null
         const body = yield* store
           .openReadStream(materialized.managedPath)
-          .pipe(Effect.catchAll(() => Effect.succeed(null)))
+          .pipe(Effect.catch(() => Effect.succeed(null)))
         return body ? { ...materialized, body } : null
       }),
     ),

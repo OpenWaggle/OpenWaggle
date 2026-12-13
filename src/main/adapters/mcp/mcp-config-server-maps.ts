@@ -8,7 +8,7 @@ import { Option } from 'effect'
  * OpenWaggle files used. Each is keyed by server name; the entries are JSON that the reader of
  * each entry decodes. A map that is not an object reads as absent, as the readers always did.
  */
-const serverMapSchema = Schema.Record({ key: Schema.String, value: jsonValueSchema })
+const serverMapSchema = Schema.Record(Schema.String, jsonValueSchema)
 
 const configServerMapsSchema = Schema.Struct({
   mcpServers: lenientOptional(serverMapSchema),
@@ -26,7 +26,7 @@ export function mcpConfigServerMaps(config: unknown) {
 }
 
 const mcpServersFieldSchema = Schema.Struct({
-  mcpServers: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  mcpServers: Schema.optionalKey(Schema.Unknown),
 })
 const decodeMcpServersField = Schema.decodeUnknownOption(mcpServersFieldSchema)
 

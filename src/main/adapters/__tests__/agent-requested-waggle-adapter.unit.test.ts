@@ -212,7 +212,7 @@ describe('agent-requested Waggle adapter', () => {
 
   it('aborts through the shared run registry and reports the terminal event', async () => {
     const runWaggle = vi.fn((runInput: WaggleRunInput) =>
-      Effect.async<WaggleRunResult>((resume) => {
+      Effect.callback<WaggleRunResult>((resume) => {
         runInput.signal.addEventListener(
           'abort',
           () => resume(Effect.succeed({ outcome: 'aborted' })),

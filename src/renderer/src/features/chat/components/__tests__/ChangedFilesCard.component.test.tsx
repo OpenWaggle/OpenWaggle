@@ -181,4 +181,14 @@ describe('ChangedFilesCard', () => {
     await waitFor(() => expect(mockGetTurnDiffFiles).toHaveBeenCalled())
     expect(screen.queryByTestId('changed-files-card')).not.toBeInTheDocument()
   })
+
+  // At 320px the deletion count was under the button.
+  it('makes Open diff its icon alone in a card under 20rem, still named', async () => {
+    mockGetTurnDiffFiles.mockResolvedValue([{ path: 'src/a.ts', additions: 3, deletions: 1 }])
+    renderCard()
+
+    const open = await screen.findByRole('button', { name: 'Open diff' })
+    expect(screen.getByText('Open diff')).toHaveClass('@max-xs/changed-files:sr-only')
+    expect(open).toHaveAttribute('title', 'Open diff')
+  })
 })

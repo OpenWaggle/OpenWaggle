@@ -91,7 +91,7 @@ export function invokesExtensionCommand(input: {
   if (name === undefined) return Effect.succeed(false)
   return sessionExtensionCommands(input.session, input.model).pipe(
     Effect.map((commands) => commands.some((command) => command.name === name)),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Could not list the extension commands a message may invoke', {
           sessionId: input.session.id,

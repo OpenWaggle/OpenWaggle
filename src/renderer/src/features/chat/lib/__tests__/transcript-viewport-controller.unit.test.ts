@@ -25,6 +25,40 @@ describe('TranscriptViewportController', () => {
     expect(viewport.scrollTop).toBe(viewport.maxScrollTop())
   })
 
+  // A Session pop-out resized while a reply streams, its window grown and shrunk in steps, each
+  // step with more of the reply.
+  const RESIZE_STEPS = [440, 500, 600, 700, 900, 700, 600, 500, 440, 400]
+
+  it('stays at the live end through a resize while a reply streams', () => {
+    const viewport = fakeViewport(rows(10), 400)
+    const controller = new TranscriptViewportController(viewport.geometry)
+    controller.applyLayout()
+
+    RESIZE_STEPS.forEach((height, step) => {
+      viewport.setRows([...rows(10), ['reply', 100 + 30 * step]])
+      viewport.setClientHeight(height)
+      controller.applyLayout()
+      expect(viewport.scrollTop).toBe(viewport.maxScrollTop())
+    })
+    expect(controller.isFollowing).toBe(true)
+  })
+
+  it('keeps a reader who scrolled up on their row through a resize while a reply streams', () => {
+    const viewport = fakeViewport([...rows(10), ['reply', 100]], 400)
+    const controller = new TranscriptViewportController(viewport.geometry)
+    viewport.userScrollTo(300)
+    controller.handleScroll()
+    const before = viewport.rowTop('row-4')
+
+    RESIZE_STEPS.forEach((height, step) => {
+      viewport.setRows([...rows(10), ['reply', 130 + 30 * step]])
+      viewport.setClientHeight(height)
+      controller.applyLayout()
+      expect(viewport.rowTop('row-4')).toBe(before)
+    })
+    expect(controller.isFollowing).toBe(false)
+  })
+
   it('holds the reading position when earlier rows are inserted above it', () => {
     const viewport = fakeViewport(rows(10))
     const controller = new TranscriptViewportController(viewport.geometry)

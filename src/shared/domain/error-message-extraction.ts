@@ -6,15 +6,14 @@ export interface ExtractedError {
 }
 
 const innerErrorSchema = Schema.Struct({
-  error: Schema.optionalWith(
+  error: Schema.optionalKey(
     Schema.Struct({
-      message: Schema.optionalWith(Schema.String, { exact: true }),
-      status: Schema.optionalWith(Schema.String, { exact: true }),
-      type: Schema.optionalWith(Schema.String, { exact: true }),
+      message: Schema.optionalKey(Schema.String),
+      status: Schema.optionalKey(Schema.String),
+      type: Schema.optionalKey(Schema.String),
     }),
-    { exact: true },
   ),
-  message: Schema.optionalWith(Schema.String, { exact: true }),
+  message: Schema.optionalKey(Schema.String),
 })
 
 type InnerErrorData = typeof innerErrorSchema.Type

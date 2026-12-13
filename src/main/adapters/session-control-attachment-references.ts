@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown } from '@shared/schema'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as Effect from 'effect/Effect'

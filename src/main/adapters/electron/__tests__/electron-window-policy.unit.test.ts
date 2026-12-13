@@ -38,6 +38,7 @@ const electronMocks = vi.hoisted(() => {
   }
 
   return {
+    app: { focus: vi.fn() },
     BaseWindow,
     BrowserWindow,
     Menu,
@@ -78,8 +79,8 @@ import {
   showItemInFolder,
   showMessageBox,
   showNativeNotification,
-  trashItem,
 } from '../../../desktop-ui'
+import { osShell } from '../../../desktop-shell/os-shell'
 import {
   createBaseWindow,
   createBrowserWindow,
@@ -105,7 +106,9 @@ describe('automation desktop UI policy', () => {
     expect(() => showErrorBox('Shutdown failed', 'A terminal remains alive')).toThrow(
       AutomationDesktopUiError,
     )
-    await expect(trashItem('/tmp/openwaggle')).rejects.toBeInstanceOf(AutomationDesktopUiError)
+    await expect(osShell.trashItem('/tmp/openwaggle')).rejects.toBeInstanceOf(
+      AutomationDesktopUiError,
+    )
     await expect(showMessageBox(null, { message: 'Continue?' })).rejects.toBeInstanceOf(
       AutomationDesktopUiError,
     )

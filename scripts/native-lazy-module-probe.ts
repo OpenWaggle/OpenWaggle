@@ -1,0 +1,75 @@
+/**
+ * packaged-app:smoke's check of the main bundle's lazy modules (scripts/vite/main-lazy-modules.ts):
+ * the packaged Electron, run as Node, requires each from the main directory inside `app.asar`, as
+ * the main bundle does when it first needs one. A file that is in the archive but does not load
+ * there would otherwise show only as a Session with no web search, no extension loaded from a
+ * file, a Run on an OpenAI, Google, Anthropic or Amazon Bedrock model that fails, or highlighting
+ * that never learns more than 21 languages.
+ */
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../src/main/adapters/pi/highlight/highlight-languages-module-file'
+import { JITI_MODULE_FILE_NAME } from '../src/main/adapters/pi/jiti/jiti-module-file'
+import { OPENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/openai/openai-module-file'
+import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/google-genai/google-genai-module-file'
+import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
+import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
+import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
+import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/anthropic-module-file'
+import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
+import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../src/main/adapters/pi/interactive/pi-interactive-module-file'
+
+/** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
+export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000
+
+/**
+ * Each lazy module file and the function its loader in the main bundle reads from it. The probe is
+ * bundled to run in the packaged app, so it cannot read the build's list itself; a unit test keeps
+ * the two equal.
+ */
+export const LAZY_MODULE_PROBE_EXPORTS = [
+  { fileName: WEB_ACCESS_MODULE_FILE_NAME, exportName: 'loadWebAccess' },
+  { fileName: JITI_MODULE_FILE_NAME, exportName: 'createJiti' },
+  { fileName: OPENAI_MODULE_FILE_NAME, exportName: 'default' },
+  { fileName: GOOGLE_GENAI_MODULE_FILE_NAME, exportName: 'GoogleGenAI' },
+  { fileName: HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME, exportName: 'registerHighlightLanguages' },
+  { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
+  { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
+  { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
+  { fileName: ANTHROPIC_MODULE_FILE_NAME, exportName: 'default' },
+  { fileName: AWS_SDK_MODULE_FILE_NAME, exportName: 'BedrockRuntimeClient' },
+  { fileName: PI_INTERACTIVE_MODULE_FILE_NAME, exportName: 'loadPiInteractive' },
+] as const
+
+const requireFile = createRequire(import.meta.url)
+
+function loadedModule(file: string) {
+  try {
+    const loaded: unknown = requireFile(file)
+    return loaded
+  } catch (error) {
+    throw new Error(
+      `Main lazy module ${file} did not load: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    )
+  }
+}
+
+/**
+ * Requires every lazy module in `mainDirectory`, which runs its top level (for jiti, all of
+ * Babel's setup), and checks it exposes the function its loader reads.
+ */
+export function assertMainLazyModulesLoad(mainDirectory: string) {
+  for (const { fileName, exportName } of LAZY_MODULE_PROBE_EXPORTS) {
+    const file = path.join(mainDirectory, fileName)
+    const loaded = loadedModule(file)
+    if (
+      typeof loaded !== 'object' ||
+      loaded === null ||
+      typeof Reflect.get(loaded, exportName) !== 'function'
+    ) {
+      throw new Error(`Main lazy module ${file} has no ${exportName} function.`)
+    }
+  }
+}

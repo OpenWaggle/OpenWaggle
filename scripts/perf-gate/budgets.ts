@@ -15,7 +15,6 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   formatPerfBudgetFile,
   PERF_BUDGET_FRAGMENTS_ENV,
@@ -29,6 +28,7 @@ import { PERF_BUDGET_METRICS } from './budget-metrics'
 import { BUILD_SOURCE } from './build-budget-metrics'
 import { measureBuild, PERF_BUILD_ENV } from './build-metrics'
 import { measurePackageClosure } from './package-closure'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const FIRST_ARGUMENT = 2
 const BUILD_GROUP = 'build'
@@ -122,7 +122,7 @@ export function main(argv: readonly string[]) {
   throw new Error('Usage: see the header of scripts/perf-gate/budgets.ts.')
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(FIRST_ARGUMENT))
   } catch (error) {

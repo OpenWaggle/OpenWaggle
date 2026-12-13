@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { TriangleAlert, X } from 'lucide-react'
 import type { ToolKind } from '@/features/chat/lib/tool-kind'
 import { cn } from '@/shared/lib/cn'
 import { ToolKindIcon } from './ToolKindIcon'
@@ -6,9 +6,10 @@ import { ToolKindIcon } from './ToolKindIcon'
 /**
  * Where a tool row's call stands. A row shows its kind's icon whatever the status, as T3 Code's
  * work log does: running shimmers the label, and failed tints the icon and adds a trailing mark.
- * A finished call needs no mark of its own.
+ * A finished call needs no mark of its own. A limited call finished without the service it needed,
+ * as a web search whose services all reached their limit: it shows a warning in place of its icon.
  */
-export type ToolRowStatus = 'running' | 'done' | 'failed' | 'requested'
+export type ToolRowStatus = 'running' | 'done' | 'failed' | 'requested' | 'limited'
 
 type ToolRowSize = 'sm' | 'md'
 
@@ -19,6 +20,7 @@ const ICON_TONE: Record<ToolRowStatus, string> = {
   done: 'text-text-muted',
   failed: 'text-error/80',
   requested: 'text-text-muted',
+  limited: 'text-warning',
 }
 
 const LABEL_TONE: Record<ToolRowStatus, string> = {
@@ -26,6 +28,7 @@ const LABEL_TONE: Record<ToolRowStatus, string> = {
   done: 'text-text-muted',
   failed: 'text-text-muted',
   requested: '',
+  limited: 'text-warning',
 }
 
 export function toolRowLabelClassName(status: ToolRowStatus) {
@@ -41,14 +44,28 @@ export function ToolRowIcon({
   readonly status: ToolRowStatus
   readonly size?: ToolRowSize
 }) {
-  const icon = (
-    <ToolKindIcon kind={kind} className={cn(ICON_SIZE[size], 'shrink-0', ICON_TONE[status])} />
-  )
+  const className = cn(ICON_SIZE[size], 'shrink-0', ICON_TONE[status])
+  const icon =
+    status === 'limited' ? (
+      <TriangleAlert aria-hidden="true" data-tool-row-limit="" className={className} />
+    ) : (
+      <ToolKindIcon kind={kind} className={className} />
+    )
   if (status !== 'running') return icon
   return (
     <span role="status" aria-label="Running" className="inline-flex shrink-0">
       {icon}
     </span>
+  )
+}
+
+/** The line above a row whose call found a service at its limit but finished with another. */
+export function ToolRowLimitNotice({ text }: { readonly text: string }) {
+  return (
+    <div data-tool-limit-notice="" className="flex items-center gap-2 py-0.5 text-sm text-warning">
+      <TriangleAlert aria-hidden="true" className={cn(ICON_SIZE.md, 'shrink-0')} />
+      <span className="truncate">{text}</span>
+    </div>
   )
 }
 

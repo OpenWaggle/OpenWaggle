@@ -41,7 +41,7 @@ export interface GitWorktreeServiceShape {
   readonly applicationCheckout: () => Effect.Effect<string | null>
 }
 
-export class GitWorktreeService extends Context.Tag('@openwaggle/GitWorktreeService')<
+export class GitWorktreeService extends Context.Service<
   GitWorktreeService,
   GitWorktreeServiceShape
->() {}
+>()('@openwaggle/GitWorktreeService') {}

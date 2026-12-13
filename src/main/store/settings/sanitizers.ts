@@ -1,5 +1,5 @@
 import { BASE_TEN, PERCENT_BASE } from '@shared/constants/math'
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { lenientStringRecordSchema } from '@shared/schemas/lenient'
 import { lenientWithFallback } from '@shared/schemas/lenient-exact'
 import { settingsWireFields } from '@shared/schemas/settings-fields'
@@ -30,6 +30,7 @@ import {
   type SyntaxThemeSelections,
 } from '@shared/types/syntax'
 import { dropAddedDefaultsTakenByTheUser } from './shortcut-binding-defaults'
+import * as SchemaTransformation from 'effect/SchemaTransformation'
 
 export function isObjectRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -38,7 +39,7 @@ export function isObjectRecord(value: unknown): value is Readonly<Record<string,
 const fields = settingsWireFields
 
 /** A stored value when it decodes with the setting's own schema, else that setting's default. */
-function storedOr<A, I>(schema: Schema.Schema<A, I>, fallback: NoInfer<A>) {
+function storedOr<A, I>(schema: Schema.Codec<A, I>, fallback: NoInfer<A>) {
   const decode = Schema.decodeUnknownOption(schema)
   return (raw: unknown) => Option.getOrElse(decode(raw), () => fallback)
 }
@@ -47,11 +48,11 @@ export function resolveProjectPath(raw: unknown) {
   return storedOr(fields.projectPath, DEFAULT_SETTINGS.projectPath)(raw)
 }
 
-export const isValidSessionEnvironmentMode = Schema.is(fields.defaultSessionEnvironmentMode)
+export const isValidWorkspaceKind = Schema.is(fields.defaultWorkspaceKind)
 
-export const resolveDefaultSessionEnvironmentMode = storedOr(
-  fields.defaultSessionEnvironmentMode,
-  DEFAULT_SETTINGS.defaultSessionEnvironmentMode,
+export const resolveDefaultWorkspaceKind = storedOr(
+  fields.defaultWorkspaceKind,
+  DEFAULT_SETTINGS.defaultWorkspaceKind,
 )
 
 export const resolveDefaultAuthorizationMode = storedOr(
@@ -70,8 +71,8 @@ const MAX_SYNTAX_THEME_ID_LENGTH = 240
 
 /** A theme id is kept trimmed; a blank or overlong one leaves that variant at its default. */
 const syntaxThemeIdSchema = Schema.Trim.pipe(
-  Schema.minLength(1),
-  Schema.filter((value) => value.length <= MAX_SYNTAX_THEME_ID_LENGTH),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(Schema.makeFilter((value) => value.length <= MAX_SYNTAX_THEME_ID_LENGTH)),
 )
 
 function syntaxThemeId(variant: SyntaxAppearanceVariant) {
@@ -101,14 +102,18 @@ export const isValidDiffView = Schema.is(fields.diffView)
 export const resolveDiffView = storedOr(fields.diffView, DEFAULT_SETTINGS.diffView)
 
 /** Persisted as a string by the key-value store before it held JSON values. */
-const storedBooleanSchema = Schema.Union(
+const storedBooleanSchema = Schema.Union([
   Schema.Boolean,
-  Schema.transform(Schema.Literal('true', 'false'), Schema.Boolean, {
-    strict: true,
-    decode: (value) => value === 'true',
-    encode: (value) => (value ? 'true' : 'false'),
-  }),
-)
+  Schema.Literals(['true', 'false']).pipe(
+    Schema.decodeTo(
+      Schema.Boolean,
+      SchemaTransformation.transform({
+        decode: (value) => value === 'true',
+        encode: (value) => (value ? 'true' : 'false'),
+      }),
+    ),
+  ),
+])
 
 export const resolveDiffWrapLines = storedOr(storedBooleanSchema, DEFAULT_SETTINGS.diffWrapLines)
 
@@ -153,22 +158,16 @@ export function resolveEnabledModels(raw: unknown) {
     : [...DEFAULT_SETTINGS.enabledModels]
 }
 
-export function resolveSelectedModel(raw: unknown, enabledModels: readonly SupportedModelId[]) {
-  if (typeof raw !== 'string') {
-    return DEFAULT_SETTINGS.selectedModel
-  }
-
+/**
+ * The app-wide Default model. A `provider/model` reference is kept even when it is not an enabled
+ * model: Enabled models curate the picker, not a deliberate default (ADR 0074).
+ */
+export function resolveSelectedModel(raw: unknown) {
+  if (typeof raw !== 'string') return DEFAULT_SETTINGS.selectedModel
   const normalizedModel = raw.trim()
-  if (!normalizedModel) {
-    return DEFAULT_SETTINGS.selectedModel
-  }
-
-  if (parseModelRef(normalizedModel)) {
-    const model = SupportedModelId(normalizedModel)
-    return enabledModels.includes(model) ? model : DEFAULT_SETTINGS.selectedModel
-  }
-
-  return DEFAULT_SETTINGS.selectedModel
+  return parseModelRef(normalizedModel)
+    ? SupportedModelId(normalizedModel)
+    : DEFAULT_SETTINGS.selectedModel
 }
 
 export function sanitizeFavoriteModels(models: readonly string[]) {
@@ -250,24 +249,27 @@ export function sanitizeProjectDisplayNames(raw: unknown) {
  * A stored binding: its key trimmed and within the limit, each modifier absent or a boolean. Only
  * the modifiers that are on are kept.
  */
-export const storedShortcutBindingSchema = Schema.transform(
-  Schema.Struct({
-    ...shortcutBindingSchema.fields,
-    key: Schema.Trim.pipe(Schema.minLength(1), Schema.maxLength(SHORTCUT_RULE_LIMITS.KEY_LENGTH)),
-  }),
-  Schema.typeSchema(shortcutBindingSchema),
-  {
-    strict: true,
-    decode: ({ key, mod, ctrl, shift, alt, meta }) => ({
-      key,
-      ...(mod === true ? { mod: true } : {}),
-      ...(ctrl === true ? { ctrl: true } : {}),
-      ...(shift === true ? { shift: true } : {}),
-      ...(alt === true ? { alt: true } : {}),
-      ...(meta === true ? { meta: true } : {}),
+export const storedShortcutBindingSchema = Schema.Struct({
+  ...shortcutBindingSchema.fields,
+  key: Schema.Trim.pipe(
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(SchemaCheck.maxLength(SHORTCUT_RULE_LIMITS.KEY_LENGTH)),
+  ),
+}).pipe(
+  Schema.decodeTo(
+    Schema.toType(shortcutBindingSchema),
+    SchemaTransformation.transform({
+      decode: ({ key, mod, ctrl, shift, alt, meta }) => ({
+        key,
+        ...(mod === true ? { mod: true } : {}),
+        ...(ctrl === true ? { ctrl: true } : {}),
+        ...(shift === true ? { shift: true } : {}),
+        ...(alt === true ? { alt: true } : {}),
+        ...(meta === true ? { meta: true } : {}),
+      }),
+      encode: (binding) => binding,
     }),
-    encode: (binding) => binding,
-  },
+  ),
 )
 
 const decodeStoredShortcutBinding = Schema.decodeUnknownOption(storedShortcutBindingSchema)
@@ -283,11 +285,9 @@ const decodeStoredShortcutRules = Schema.decodeUnknownOption(
     Schema.Struct({
       command: shortcutCommandSchema,
       shortcut: storedShortcutBindingSchema,
-      when: Schema.optionalWith(Schema.Trim.pipe(Schema.compose(shortcutWhenSchema)), {
-        exact: true,
-      }),
+      when: Schema.optionalKey(Schema.Trim.pipe(Schema.decodeTo(shortcutWhenSchema))),
     }),
-  ).pipe(Schema.maxItems(SHORTCUT_RULE_LIMITS.RULES)),
+  ).pipe(Schema.check(SchemaCheck.maxItems(SHORTCUT_RULE_LIMITS.RULES))),
 )
 
 /** Validates the canonical ordered rule array without rejecting intentional overlaps. */

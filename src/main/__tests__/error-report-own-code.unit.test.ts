@@ -1,4 +1,5 @@
-import { createStackParser, nodeStackLineParser } from '@sentry/core'
+import { createStackParser } from '@sentry/core'
+import { nodeStackLineParser } from '@sentry/core/server'
 import {
   isOwnErrorReportCodeLocation,
   scrubErrorReportCodeLocation,

@@ -12,6 +12,7 @@ export interface DesktopNotificationHostPresenterShape {
   readonly withdraw: (notificationId: string) => void
 }
 
-export class DesktopNotificationHostPresenter extends Context.Tag(
-  '@openwaggle/DesktopNotificationHostPresenter',
-)<DesktopNotificationHostPresenter, DesktopNotificationHostPresenterShape>() {}
+export class DesktopNotificationHostPresenter extends Context.Service<
+  DesktopNotificationHostPresenter,
+  DesktopNotificationHostPresenterShape
+>()('@openwaggle/DesktopNotificationHostPresenter') {}

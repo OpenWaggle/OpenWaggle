@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -131,7 +131,7 @@ describe('Session worktree authority', () => {
           sessionId: firstSessionId,
           runId: 'run-after-birth',
           workingDirectory: newWorkingPath,
-        }).pipe(Effect.either)
+        }).pipe(Effect.result)
         return { rows, workspace: workspaces[0], block, caller }
       }),
     )
@@ -154,9 +154,9 @@ describe('Session worktree authority', () => {
     }
     expect(result.workspace).toEqual({ lifecycle_state: 'ready', working_path: newWorkingPath })
     expect(result.block).toBeUndefined()
-    expect(result.caller._tag).toBe('Right')
-    if (result.caller._tag === 'Right') {
-      expect(result.caller.right.workingDirectory).toBe(newWorkingPath)
+    expect(result.caller._tag).toBe('Success')
+    if (result.caller._tag === 'Success') {
+      expect(result.caller.success.workingDirectory).toBe(newWorkingPath)
     }
   })
 

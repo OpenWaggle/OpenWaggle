@@ -36,16 +36,18 @@ const RESOURCE_RESULT_ERROR = 'Extension broker returned an invalid session reso
 
 /** A resource result for the Session the request named, and no other. */
 function forSession<TValue extends { readonly sessionId: string }, TEncoded>(
-  schema: Schema.Schema<TValue, TEncoded>,
+  schema: Schema.Codec<TValue, TEncoded>,
   sessionId: string,
 ) {
   return schema.pipe(
-    Schema.filter(
-      (value) =>
-        value.sessionId === sessionId || {
-          path: ['sessionId'],
-          message: 'Must be the Session the request named.',
-        },
+    Schema.check(
+      Schema.makeFilter(
+        (value) =>
+          value.sessionId === sessionId || {
+            path: ['sessionId'],
+            issue: 'Must be the Session the request named.',
+          },
+      ),
     ),
   )
 }

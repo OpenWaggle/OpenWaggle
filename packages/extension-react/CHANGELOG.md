@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.3](https://github.com/OpenWaggle/OpenWaggle/compare/extension-react-v0.2.2...extension-react-v0.2.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** upgrade to Electron 45, Effect 4, Pi 1.7 and every dependency's latest release ([#520](https://github.com/OpenWaggle/OpenWaggle/issues/520)) ([d0700f2](https://github.com/OpenWaggle/OpenWaggle/commit/d0700f281905b6f8155373a1850b48ed2566bcde))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @openwaggle/extension-sdk bumped to 0.3.2
+
 ## [0.2.2](https://github.com/OpenWaggle/OpenWaggle/compare/extension-react-v0.2.1...extension-react-v0.2.2) (2026-11-16)
 
 

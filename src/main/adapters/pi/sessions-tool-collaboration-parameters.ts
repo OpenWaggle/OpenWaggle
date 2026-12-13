@@ -1,7 +1,10 @@
 import { SESSION_COLLABORATION_COLLECTION_LIMIT } from '@shared/session-collaboration-collections'
 import { SESSION_REPORT_REFERENCE_MAX_LENGTH } from '@shared/session-report-reference'
 import { Type } from 'typebox'
-import { delegationVerifyParameter } from './sessions-tool-delegation-extra-parameters'
+import {
+  delegationEvidenceParameter,
+  delegationVerifyParameter,
+} from './sessions-tool-delegation-extra-parameters'
 
 const uniqueStrings = Type.Array(Type.String(), {
   maxItems: SESSION_COLLABORATION_COLLECTION_LIMIT,
@@ -44,23 +47,7 @@ export const sessionsToolCollaborationParameters = [
     action: Type.Literal('delegation_submit'),
     delegationId: Type.String(),
     summary: Type.String({ minLength: 1 }),
-    evidence: Type.Optional(
-      Type.Array(
-        Type.Object({
-          kind: Type.Union([
-            Type.Literal('observed-command'),
-            Type.Literal('workspace-diff'),
-            Type.Literal('artifact'),
-            Type.Literal('source-reference'),
-            Type.Literal('asserted-note'),
-          ]),
-          summary: Type.String(),
-          reference: Type.Optional(Type.String()),
-          provenance: Type.Optional(Type.Record(Type.String(), Type.String())),
-        }),
-        { maxItems: SESSION_COLLABORATION_COLLECTION_LIMIT, uniqueItems: true },
-      ),
-    ),
+    evidence: Type.Optional(delegationEvidenceParameter),
   }),
   Type.Object({
     action: Type.Literal('delegation_state'),

@@ -18,8 +18,9 @@ import path from 'node:path'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '../src/shared/schema'
 
 /**
- * Bundled packages the attachment parser worker resolves from `node_modules` when it loads
- * (src/main/utils/attachment-parser-worker.ts), so a package without them fails to parse.
+ * Packages loaded from `node_modules` on first use, so a package without them fails to parse: the
+ * attachment parser worker's (src/main/utils/attachment-parser.ts), and `unpdf` for the web search
+ * fork's PDF reading too (WEB_ACCESS_LAZY_MODULE in scripts/vite/main-lazy-modules.ts).
  */
 export const RUNTIME_RESOLVED_PACKAGES = ['jszip', 'mammoth', 'unpdf'] as const
 
@@ -53,20 +54,22 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  * Each package's entry points are what Node resolves from a CommonJS `require` or a dynamic
  * `import()` of the bare name; the rest are builds for browsers, bundlers or other module systems.
  *
- * - lucide: `main` is the CommonJS build. The UMD build is inlined into the main bundle at build
- *   time (src/main/inline-visualization-protocol.ts) and Node ignores the ESM `module` field.
+ * - lucide: the app loads only the minified UMD build, from `node_modules` on first use
+ *   (src/main/inline-visualization-assets/lucide-runtime.ts): as a script for inline
+ *   visualizations and the visualize skill, and with `require` for extension panel icons. Nothing
+ *   requires the bare name, so the CommonJS `main`, the ESM build and the unminified UMD never load.
  * - transformers.js: the embedding process loads the file `require.resolve` returns
  *   (`transformers.node.cjs`, src/main/adapters/session-embedding-process.ts) and the voice
  *   handler the file `import()` resolves (`transformers.node.mjs`, src/main/ipc/voice-handler.ts);
  *   the rest are web and minified builds, the ONNX web runtime's loader and the TypeScript sources.
  * - underscore: mammoth requires the package, whose Node `require` export is `underscore-node.cjs`.
  * - zlibjs: only tesseract.js's browser worker requires it (`bin/node-zlib.js` is its `main`).
- * - tesseract.js-core: the attachment parser asks for the LSTM engine (`OEM.LSTM_ONLY`,
- *   src/main/utils/attachment-parser-worker.ts), so tesseract.js loads one of the `*-lstm` cores; the
- *   legacy-engine cores and the browser builds with their WASM inlined (`*.wasm.js`) never load.
+ * - tesseract.js-core: the attachment parser's tesseract.js worker entry loads only the LSTM-only
+ *   cores (src/main/utils/ocr-tesseract-worker.ts, #497); the full-engine cores and the browser
+ *   builds with their WASM inlined (`*.wasm.js`) never load.
  * - playwright-core: Browser preview attaches over CDP; `lib/vite` holds the trace viewer,
  *   recorder and HTML report web apps of Playwright's own tooling.
- * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-image-conversion.ts)
+ * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-decode-worker-entry.ts)
  *   requires `heic-decode/lib.js` with libheif's plain emscripten loader,
  *   `libheif-js/libheif-wasm/libheif.js`, and hands it `libheif.wasm` read as a file. Neither
  *   package's entry point loads: `heic-decode`'s `index.js` and `libheif-js`'s `wasm-bundle.js`
@@ -75,7 +78,7 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  *   pruned; what ships is what the worker loads, plus each package's license and manifest.
  */
 export const PACKAGE_UNLOADED_FILES: Readonly<Record<string, readonly string[]>> = {
-  lucide: ['dist/esm', 'dist/umd'],
+  lucide: ['dist/cjs', 'dist/esm', 'dist/umd/!(lucide.min.js)'],
   '@huggingface/transformers': [
     'src',
     'types',
@@ -104,23 +107,19 @@ export interface PackageManifest {
   readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional?: boolean }>>
 }
 
-const dependencyMap = Schema.optionalWith(
-  Schema.Record({ key: Schema.String, value: Schema.String }),
-  { exact: true },
-)
+const dependencyMap = Schema.optionalKey(Schema.Record(Schema.String, Schema.String))
 /** The dependency fields of a `package.json`; the rest is not read. */
 const packageManifestSchema = Schema.Struct({
   dependencies: dependencyMap,
   optionalDependencies: dependencyMap,
   peerDependencies: dependencyMap,
-  peerDependenciesMeta: Schema.optionalWith(
-    Schema.Record({
-      key: Schema.String,
-      value: Schema.Struct({
-        optional: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  peerDependenciesMeta: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        optional: Schema.optionalKey(Schema.Boolean),
       }),
-    }),
-    { exact: true },
+    ),
   ),
 })
 

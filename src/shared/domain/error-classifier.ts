@@ -1,4 +1,5 @@
 import type { AgentErrorCode } from '../types/errors'
+import { isCorruptedConnectionError } from './corrupted-connection-error'
 import { extractInnerErrorMessage } from './error-message-extraction'
 import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
 import {
@@ -59,6 +60,12 @@ export const ERROR_CODE_META: Record<AgentErrorCode, ErrorCodeMeta> = {
     userMessage: 'Provider connection failed',
     suggestion:
       'Check that the provider is reachable. Long pauses may require a higher Pi HTTP idle timeout.',
+    retryable: true,
+  },
+  'connection-corrupted': {
+    userMessage: "The provider's response was damaged on the way",
+    suggestion:
+      'Part of the reply failed its encryption check, so it was discarded. This usually follows a network change, such as the computer waking from sleep or a VPN reconnecting, or software that inspects HTTPS traffic. Try again.',
     retryable: true,
   },
   'session-not-found': {
@@ -248,6 +255,10 @@ const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
   {
     code: 'pi-session-file-deleted',
     matches: (lower) => lower.includes(PI_SESSION_FILE_PROBLEM.toLowerCase()),
+  },
+  {
+    code: 'connection-corrupted',
+    matches: isCorruptedConnectionError,
   },
   {
     code: 'insufficient-credits',

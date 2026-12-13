@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import * as Effect from 'effect/Effect'
@@ -150,9 +150,9 @@ function dispatchFiring(
       ...(dispatch.context ? { context: dispatch.context } : {}),
     })
     const settlement = yield* assertScheduledLaunchProjectKnown(sql, record, caller, payload).pipe(
-      Effect.zipRight(dispatchScheduledTaskCommand({ caller, payload })),
+      Effect.andThen(dispatchScheduledTaskCommand({ caller, payload })),
       Effect.map(settlementOfDispatch),
-      Effect.catchAll((error) => Effect.succeed(settlementOfFailure(error))),
+      Effect.catch((error) => Effect.succeed(settlementOfFailure(error))),
     )
     yield* repository.settleRun(
       firing.run.id,

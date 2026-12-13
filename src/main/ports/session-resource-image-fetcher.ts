@@ -13,6 +13,7 @@ export interface SessionResourceImageFetcherShape {
   ) => Effect.Effect<FetchedSessionResourceImage, SessionResourceImageFetchError>
 }
 
-export class SessionResourceImageFetcher extends Context.Tag(
-  '@openwaggle/SessionResourceImageFetcher',
-)<SessionResourceImageFetcher, SessionResourceImageFetcherShape>() {}
+export class SessionResourceImageFetcher extends Context.Service<
+  SessionResourceImageFetcher,
+  SessionResourceImageFetcherShape
+>()('@openwaggle/SessionResourceImageFetcher') {}

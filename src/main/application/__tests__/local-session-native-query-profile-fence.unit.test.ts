@@ -132,7 +132,7 @@ function queryLayer(input: {
   readonly blockTarget: boolean
   readonly blocked: () => void
 }) {
-  const block = () => Effect.sync(input.blocked).pipe(Effect.zipRight(Effect.never))
+  const block = () => Effect.sync(input.blocked).pipe(Effect.andThen(Effect.never))
   return Layer.mergeAll(
     Layer.succeed(SessionAuthorizationTargetRepository, {
       resolve: (sessionId) =>
@@ -154,6 +154,8 @@ function queryLayer(input: {
       waitForExport: () => Effect.die('Waiting is not used in this test.'),
     }),
     Layer.succeed(SessionControlAttachmentService, {
+      assertCapacity: () => Effect.void,
+      discardUnbound: () => Effect.void,
       prepare: () => Effect.die('Attachments are not used in this test.'),
       bind: () => Effect.die('Attachments are not used in this test.'),
       resolve: () => Effect.die('Attachments are not used in this test.'),

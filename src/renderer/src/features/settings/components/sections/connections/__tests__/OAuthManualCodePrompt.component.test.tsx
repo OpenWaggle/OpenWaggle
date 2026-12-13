@@ -6,7 +6,7 @@ import { OAuthManualCodePrompt } from '../OAuthManualCodePrompt'
 const COPILOT_PROMPT = 'GitHub Enterprise URL/domain (blank for github.com)'
 
 function renderPrompt(oauthStatus: OAuthFlowStatus) {
-  const submitAuthCode = vi.fn(async () => undefined)
+  const submitAuthCode = vi.fn(async () => true)
   render(
     <OAuthManualCodePrompt
       provider="github-copilot"

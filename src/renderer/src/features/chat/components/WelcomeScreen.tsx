@@ -2,6 +2,7 @@ import { ChevronDown, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 // The startup frame's inlined mark, already decoded, so the launch screen's mark never blinks.
 import openwaggleMark from '@/assets/openwaggle-mark.png?inline'
+import { HeardFromQuestion } from '@/features/onboarding'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -32,10 +33,12 @@ export function WelcomeScreen({
     void onSelectProjectPath?.(path)
   }
 
+  // `items-center-safe`: centred while it fits, from its top once it is taller than the chat (the
+  // heard-from question in a short window), so its overflow is all below, where scrolling reaches.
   return (
     <section
       aria-label="Welcome"
-      className="mx-auto flex min-h-full w-full max-w-180 flex-1 items-center justify-center px-5 py-10"
+      className="mx-auto flex min-h-full w-full max-w-180 flex-1 items-center-safe justify-center px-5 py-10"
     >
       <div className="flex flex-col items-center text-center">
         <img src={openwaggleMark} alt="OpenWaggle logo" className="size-20 object-contain" />
@@ -102,22 +105,10 @@ export function WelcomeScreen({
             </div>
           </div>
         ) : (
-          <div className="mt-5 space-y-2">
-            <h2 className={WELCOME_KICKER_CLASS}>Let&apos;s build</h2>
-            <Button
-              variant="unstyled"
-              type="button"
-              onClick={() => {
-                onOpenProject?.()
-              }}
-              className="inline-flex max-w-sm items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm text-text-tertiary transition-colors hover:border-border-light hover:text-text-secondary"
-              title="Open project picker"
-            >
-              <FolderOpen className="size-4 shrink-0" />
-              <span>Select a project folder to get started</span>
-            </Button>
-          </div>
+          // With no project the draft is a new Chat, which asks for no folder (ADR 0076).
+          <h2 className={`mt-5 ${WELCOME_KICKER_CLASS}`}>What can I help with?</h2>
         )}
+        <HeardFromQuestion />
       </div>
     </section>
   )

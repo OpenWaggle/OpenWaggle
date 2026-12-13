@@ -37,6 +37,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 // The palette navigates the app route tree, which a component test does not build.
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
+  useRouter: () => ({ state: { location: { pathname: '/', search: {} } } }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
     select({ location: { pathname: '/' } }),
 }))

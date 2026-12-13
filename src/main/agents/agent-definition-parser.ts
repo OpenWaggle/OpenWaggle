@@ -7,8 +7,8 @@ import type {
 } from '@shared/types/agent-definition'
 import { SESSION_CAPABILITIES } from '@shared/types/session-capability'
 import { THINKING_LEVELS } from '@shared/types/settings'
-import { formatParseError } from '@shared/schema'
-import { Either, Schema } from 'effect'
+import { formatParseError, SchemaParse } from '@shared/schema'
+import { Result, Schema } from 'effect'
 import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml'
 import {
   boundedArray,
@@ -79,10 +79,8 @@ export const agentDefinitionFrontmatterSchema = Schema.Struct({
 const piFrontmatterSchema = Schema.Struct({
   name: agentName,
   description,
-  model: Schema.optionalWith(modelId, { exact: true }),
-  tools: Schema.optionalWith(Schema.Union(Schema.String, Schema.Array(Schema.String)), {
-    exact: true,
-  }),
+  model: Schema.optionalKey(modelId),
+  tools: Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
 })
 
 const resolvedSnapshotSchema = Schema.Struct({
@@ -94,15 +92,15 @@ const resolvedSnapshotSchema = Schema.Struct({
 })
 
 /** Decodes like the published schema: an undeclared key is refused, every issue named by path. */
-function decodeFrontmatter<A, I>(schema: Schema.Schema<A, I>, value: unknown) {
-  const decoded = Schema.decodeUnknownEither(schema, {
+function decodeFrontmatter<A, I>(schema: Schema.Codec<A, I>, value: unknown) {
+  const decoded = SchemaParse.decodeUnknownResult(schema, {
     errors: 'all',
     onExcessProperty: 'error',
   })(value)
-  if (Either.isLeft(decoded)) {
-    throw new Error(`Invalid Agent definition: ${formatParseError(decoded.left).join('; ')}`)
+  if (Result.isFailure(decoded)) {
+    throw new Error(`Invalid Agent definition: ${formatParseError(decoded.failure).join('; ')}`)
   }
-  return decoded.right
+  return decoded.success
 }
 
 function assertStandardYamlTag(node: object) {

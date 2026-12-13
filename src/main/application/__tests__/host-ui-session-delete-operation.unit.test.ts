@@ -1,7 +1,8 @@
 import { SessionId } from '@shared/types/brand'
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SessionRepository } from '../../ports/session-repository'
 
 const { dispatchLocalSessionCommandMock } = vi.hoisted(() => ({
   dispatchLocalSessionCommandMock: vi.fn(),
@@ -28,7 +29,13 @@ import { isPiSessionDiscoveryPaused } from '../pi-session-discovery-pauses'
 const SESSION_ID = SessionId('session-1')
 
 function dispatch(channel: 'sessions:delete' | 'sessions:begin-project-removal', args: unknown[]) {
-  const effect = dispatchHostBackedSessionGuiOperation(channel, args)
+  // A Session with no Workers: its deletion is the one Host command.
+  const effect = dispatchHostBackedSessionGuiOperation(channel, args).pipe(
+    Effect.provideService(
+      SessionRepository,
+      SessionRepository.of(fromPartial({ listHiveSubtree: () => Effect.succeed([]) })),
+    ),
+  )
   return Effect.runPromise(fromAny<Effect.Effect<unknown, unknown>, typeof effect>(effect))
 }
 

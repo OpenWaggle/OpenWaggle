@@ -62,7 +62,7 @@ describe('Waggle dead-code scope', () => {
 
 function report(overrides: Record<string, unknown> = {}) {
   return {
-    schema_version: 10,
+    schema_version: 11,
     unused_files: [],
     unused_exports: [],
     unused_types: [],
@@ -71,6 +71,7 @@ function report(overrides: Record<string, unknown> = {}) {
     unused_dependencies: [],
     type_only_dependencies: [],
     test_only_dependencies: [],
+    unused_tagged_errors: [],
     ...overrides,
   }
 }
@@ -98,6 +99,10 @@ describe('waggleDeadCodeFindings', () => {
         test_only_dependencies: [
           { path: 'packages/pi-waggle/package.json', package_name: 'left-pad' },
         ],
+        unused_tagged_errors: [
+          { path: 'packages/waggle-core/src/state.ts', name: 'WaggleStateError' },
+          { path: 'src/main/errors.ts', name: 'ValidationIssuesError' },
+        ],
         circular_dependencies: [{ files: ['packages/pi-waggle/src/loop.ts'] }],
       }),
       scope,
@@ -108,6 +113,11 @@ describe('waggleDeadCodeFindings', () => {
       { kind: 'unused_exports', path: 'packages/pi-waggle/src/loop.ts', name: 'unusedHelper' },
       { kind: 'unused_class_members', path: 'packages/waggle-core/src/state.ts', name: 'reset' },
       { kind: 'test_only_dependencies', path: 'packages/pi-waggle/package.json', name: 'left-pad' },
+      {
+        kind: 'unused_tagged_errors',
+        path: 'packages/waggle-core/src/state.ts',
+        name: 'WaggleStateError',
+      },
     ])
   })
 
@@ -147,8 +157,8 @@ describe('waggleDeadCodeFindings', () => {
     expect(() => waggleDeadCodeFindings([], scope)).toThrow(
       'fallow did not return a JSON report object.',
     )
-    expect(() => waggleDeadCodeFindings(report({ schema_version: 11 }), scope)).toThrow(
-      'fallow report schema 11 is not 10',
+    expect(() => waggleDeadCodeFindings(report({ schema_version: 12 }), scope)).toThrow(
+      'fallow report schema 12 is not 11',
     )
     const { unused_exports: _removed, ...withoutExports } = report()
     expect(() => waggleDeadCodeFindings(withoutExports, scope)).toThrow(

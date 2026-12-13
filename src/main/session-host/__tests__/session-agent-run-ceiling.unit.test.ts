@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { requestedWaggleRunId } from '../../domain/session-control/root-session-project-reach'
@@ -203,7 +203,7 @@ describe('runInitiatorCeiling', () => {
     await expect(
       withCatalog(runs, (sql) =>
         sql`UPDATE session_runs SET intent_json = ${'not json'} WHERE id = ${'r'}`.pipe(
-          Effect.zipRight(sessionAgentCallerBoundary(sql, 'session-agent:s:r')),
+          Effect.andThen(sessionAgentCallerBoundary(sql, 'session-agent:s:r')),
         ),
       ),
     ).resolves.toEqual({ authorizationCeiling: 'ask-for-approval', revoked: false })

@@ -31,8 +31,8 @@ export const extensionBranchViewSchema = Schema.Struct({
   archived: Schema.Boolean,
 })
 
-export const extensionStateSelectorSchema = Schema.Literal(
-  ...OPENWAGGLE_EXTENSION_BROKER.STATE_SELECTORS,
+export const extensionStateSelectorSchema = Schema.Literals(
+  OPENWAGGLE_EXTENSION_BROKER.STATE_SELECTORS,
 )
 
 export const extensionStateReadPayloadSchema = Schema.Struct({
@@ -55,7 +55,7 @@ export const extensionStateReadResultSchema = Schema.Struct({
 
 function selectedStateResultSchema<TValue>(input: {
   readonly selector: (typeof OPENWAGGLE_EXTENSION_BROKER.STATE_SELECTORS)[number]
-  readonly value: Schema.Schema<TValue>
+  readonly value: Schema.Codec<TValue>
 }) {
   return Schema.Struct({
     extensionId: extensionIdSchema,
@@ -93,13 +93,13 @@ export const extensionStateModelPreferencesReadResultSchema = selectedStateResul
   value: extensionModelPrefsSchema,
 })
 
-export const extensionStateSelectedReadResultSchema = Schema.Union(
+export const extensionStateSelectedReadResultSchema = Schema.Union([
   extensionStateCurrentProjectReadResultSchema,
   extensionStateCurrentSessionReadResultSchema,
   extensionStateCurrentBranchReadResultSchema,
   extensionStateRecentProjectsReadResultSchema,
   extensionStateModelPreferencesReadResultSchema,
-)
+])
 
 export const extensionActionSelectProjectPayloadSchema = Schema.Struct({
   projectPath: nonEmptyStringSchema,
@@ -117,15 +117,15 @@ export const extensionActionSelectProjectResultSchema = Schema.Struct({
 
 export const extensionSettingsViewSchema = Schema.Struct({
   modelPreferences: extensionModelPrefsSchema,
-  projectDisplayNames: Schema.Record({ key: Schema.String, value: Schema.String }),
+  projectDisplayNames: Schema.Record(Schema.String, Schema.String),
 })
 
 export const extensionModelPreferencesSettingsPatchSchema = Schema.Struct({
-  selectedModel: Schema.optionalWith(Schema.String, { exact: true }),
-  favoriteModels: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  enabledModels: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  selectedModel: Schema.optionalKey(Schema.String),
+  favoriteModels: Schema.optionalKey(Schema.Array(Schema.String)),
+  enabledModels: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Accepted for SDK compatibility and ignored: extensions cannot change the thinking level. */
-  thinkingLevel: Schema.optionalWith(Schema.String, { exact: true }),
+  thinkingLevel: Schema.optionalKey(Schema.String),
 })
 
 export const extensionSettingsGetModelPreferencesPayloadSchema = Schema.Struct({
@@ -137,10 +137,10 @@ export const extensionSettingsGetProjectDisplayNamePayloadSchema = Schema.Struct
   projectPath: nonEmptyStringSchema,
 })
 
-export const extensionSettingsGetPayloadSchema = Schema.Union(
+export const extensionSettingsGetPayloadSchema = Schema.Union([
   extensionSettingsGetModelPreferencesPayloadSchema,
   extensionSettingsGetProjectDisplayNamePayloadSchema,
-)
+])
 
 export const extensionSettingsUpdateModelPreferencesPayloadSchema = Schema.Struct({
   key: Schema.Literal(OPENWAGGLE_EXTENSION_BROKER.SETTING_KEY.MODEL_PREFERENCES),
@@ -153,21 +153,18 @@ export const extensionSettingsUpdateProjectDisplayNamePayloadSchema = Schema.Str
   value: Schema.NullOr(Schema.String),
 })
 
-export const extensionSettingsUpdateSettingPayloadSchema = Schema.Union(
+export const extensionSettingsUpdateSettingPayloadSchema = Schema.Union([
   extensionSettingsUpdateModelPreferencesPayloadSchema,
   extensionSettingsUpdateProjectDisplayNamePayloadSchema,
-)
+])
 
 export const extensionSettingsUpdatePayloadSchema = Schema.Struct({
-  selectedModel: Schema.optionalWith(Schema.String, { exact: true }),
-  favoriteModels: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  enabledModels: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  selectedModel: Schema.optionalKey(Schema.String),
+  favoriteModels: Schema.optionalKey(Schema.Array(Schema.String)),
+  enabledModels: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Accepted for SDK compatibility and ignored: extensions cannot change the thinking level. */
-  thinkingLevel: Schema.optionalWith(Schema.String, { exact: true }),
-  projectDisplayNames: Schema.optionalWith(
-    Schema.Record({ key: Schema.String, value: Schema.String }),
-    { exact: true },
-  ),
+  thinkingLevel: Schema.optionalKey(Schema.String),
+  projectDisplayNames: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
 })
 
 export const extensionSettingsGetResultSchema = Schema.Struct({
@@ -197,10 +194,10 @@ export const extensionSettingsProjectDisplayNameValueSchema = Schema.Struct({
   value: Schema.NullOr(Schema.String),
 })
 
-export const extensionSettingsSelectedValueSchema = Schema.Union(
+export const extensionSettingsSelectedValueSchema = Schema.Union([
   extensionSettingsModelPreferencesValueSchema,
   extensionSettingsProjectDisplayNameValueSchema,
-)
+])
 
 export const extensionSettingsGetSettingResultSchema = Schema.Struct({
   extensionId: extensionIdSchema,

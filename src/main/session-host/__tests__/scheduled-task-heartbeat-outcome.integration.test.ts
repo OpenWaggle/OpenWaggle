@@ -1,3 +1,4 @@
+import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -168,6 +169,53 @@ describe('Heartbeat Run outcomes and Auto-pause (#388)', () => {
     expect(
       await scheduledTasks({ operation: 'report-outcome', runId: 'run-unknown', outcome: 'idle' }),
     ).toMatchObject({ effect: 'rejected', code: 'run_not_scheduled', kind: 'conflict' })
+  })
+
+  it('takes the outcome from the agent of the Heartbeat Run’s own Session, with no schedule capability', async () => {
+    const hooks = await installHeartbeatHooks({ executions: [] })
+    release = hooks.release
+    const { task, sessionId } = await heartbeat()
+    await fireIntoRun(task.id, sessionId, 'run-watch')
+    // A Worker's agent: a Queen put the Heartbeat on it, and a Worker never gets schedules:*.
+    const agentOf = (session: string) => {
+      const caller: LocalSessionCallerIdentity = {
+        callerId: `session-agent:${session}:run-watch`,
+        workingDirectory: fixture.project,
+        profileAuthority: {
+          profileId: `session-agent:${session}`,
+          profileName: 'Worker',
+          capabilities: ['sessions:read', 'sessions:report', 'delegations:contribute'],
+          scope: { all: true },
+          authorizationCeiling: 'yolo',
+        },
+      }
+      return caller
+    }
+    const otherSessionId = await createIdleSession(fixture.project)
+
+    expect(
+      await scheduledTasks(
+        { operation: 'report-outcome', runId: 'run-watch', outcome: 'acted' },
+        agentOf(otherSessionId),
+      ),
+    ).toMatchObject({ effect: 'rejected', code: 'run_not_scheduled' })
+    expect(
+      await scheduledTasks(
+        { operation: 'report-outcome', runId: 'run-watch', outcome: 'done', note: 'Test 2 passed' },
+        agentOf(sessionId),
+      ),
+    ).toMatchObject({
+      effect: 'outcome-recorded',
+      run: { outcome: { value: 'done', source: 'reported', note: 'Test 2 passed' } },
+      task: { enabled: false, heartbeat: { autoPause: { reason: 'done' } } },
+    })
+    // Every other operation still needs its capability.
+    expect(
+      await scheduledTasks(
+        { operation: 'update', taskId: task.id, patch: { enabled: true } },
+        agentOf(sessionId),
+      ),
+    ).toMatchObject({ effect: 'rejected', code: 'capability_denied' })
   })
 
   it('keeps a Resume the user gave while the Run that reported done was still running', async () => {

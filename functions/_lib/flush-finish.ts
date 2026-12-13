@@ -2,10 +2,11 @@
  * The ends of a flush: retiring what it published, and the lease that keeps two flushes from
  * publishing over each other.
  */
-import { bufferExpiration, flushedKey } from './buffer-entry'
+import { flushedKey } from './buffer-entry'
 import type { KeyValueStore } from './cloudflare'
 import { EndpointError } from './exception-report'
 import { attempt, inKvBatches } from './flush-budget'
+import { type FlushGroup, groupExpiration } from './flush-periods'
 
 export const FLUSH_LEASE_KEY = 'flush-lease:v1'
 /** Longer than any flush call runs; KV's minimum expiry is a minute. */
@@ -58,8 +59,12 @@ export interface RetireResult {
  * Retires published entries: each is deleted, and only when the delete fails is a tombstone
  * written, so the next flush skips the entry instead of sending it again.
  */
-export async function retireEntries(store: KeyValueStore, day: string, keys: readonly string[]) {
-  const expiration = bufferExpiration(day)
+export async function retireEntries(
+  store: KeyValueStore,
+  group: FlushGroup,
+  keys: readonly string[],
+) {
+  const expiration = groupExpiration(group)
   const results = await inKvBatches(keys, async (key) => {
     if (await attempt(() => store.delete(key))) return { deleted: true, retired: true }
     const tombstoned = await attempt(() => store.put(flushedKey(key), '1', { expiration }))

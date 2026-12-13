@@ -22,15 +22,23 @@ function packageContentHash(extensionPackage: DiscoveredExtensionPackage) {
   return extensionPackage.contentHash
 }
 
-/** Writes a project with one trusted main extension whose entry is `mainModuleSource`. */
+/**
+ * Writes a project with one trusted main extension whose entry is a copy of the `main` fixture
+ * module, with `values` beside it in `dist/values.json` and `modules` copied into `dist/` under
+ * their names, all built artifacts. `trustedMainEgress` gives the entry and modules of an egress
+ * case.
+ */
 export async function writeTrustedMainPackage(input: {
   readonly root: string
-  readonly mainModuleSource: string
+  readonly main: string
+  readonly values?: object
+  readonly modules?: readonly { readonly name: string; readonly source: string }[]
   readonly networkOrigins?: readonly string[]
 }) {
   const projectPath = path.join(input.root, 'project')
   const packagePath = path.join(projectPath, '.openwaggle', 'extensions', 'sample-extension')
-  const trustedMainPath = 'dist/main.mjs'
+  const trustedMainPath = 'dist/main.mts'
+  const valuesPath = 'dist/values.json'
   const manifest = {
     manifestVersion: 1,
     id: 'sample-extension',
@@ -38,7 +46,11 @@ export async function writeTrustedMainPackage(input: {
     version: '1.0.0',
     sdk: { openwaggle: '>=0.1.0 <0.2.0' },
     sourceFiles: ['src/index.ts'],
-    builtArtifacts: [trustedMainPath],
+    builtArtifacts: [
+      trustedMainPath,
+      ...(input.values === undefined ? [] : [valuesPath]),
+      ...(input.modules ?? []).map((module) => `dist/${module.name}`),
+    ],
     trusted: { main: trustedMainPath },
     ...(input.networkOrigins !== undefined ? { network: { origins: input.networkOrigins } } : {}),
   }
@@ -48,7 +60,14 @@ export async function writeTrustedMainPackage(input: {
     `${JSON.stringify(manifest, null, 2)}\n`,
   )
   await writeText(path.join(packagePath, 'src', 'index.ts'), 'export const source = true\n')
-  await writeText(path.join(packagePath, trustedMainPath), input.mainModuleSource)
+  await fs.mkdir(path.join(packagePath, 'dist'), { recursive: true })
+  await fs.copyFile(input.main, path.join(packagePath, trustedMainPath))
+  if (input.values !== undefined) {
+    await writeText(path.join(packagePath, valuesPath), JSON.stringify(input.values))
+  }
+  for (const module of input.modules ?? []) {
+    await fs.copyFile(module.source, path.join(packagePath, 'dist', module.name))
+  }
 
   const packages = await discoverExtensionPackages({
     projectPath,

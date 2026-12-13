@@ -65,8 +65,12 @@ export const RepositoryPath = Brand.nominal<RepositoryPath>()
  * Schemas that decode a string into its branded id, so a type inferred from a schema carries the
  * brand without a cast.
  */
-export const sessionIdSchema = Schema.String.pipe(Schema.fromBrand(SessionId))
-export const supportedModelIdSchema = Schema.String.pipe(Schema.fromBrand(SupportedModelId))
-export const wagglePresetIdSchema = Schema.String.pipe(Schema.fromBrand(WagglePresetId))
-export const messageIdSchema = Schema.String.pipe(Schema.fromBrand(MessageId))
-export const toolCallIdSchema = Schema.String.pipe(Schema.fromBrand(ToolCallId))
+export const sessionIdSchema = Schema.String.pipe(Schema.fromBrand('SessionId', SessionId))
+export const supportedModelIdSchema = Schema.String.pipe(
+  Schema.fromBrand('SupportedModelId', SupportedModelId),
+)
+export const wagglePresetIdSchema = Schema.String.pipe(
+  Schema.fromBrand('WagglePresetId', WagglePresetId),
+)
+export const messageIdSchema = Schema.String.pipe(Schema.fromBrand('MessageId', MessageId))
+export const toolCallIdSchema = Schema.String.pipe(Schema.fromBrand('ToolCallId', ToolCallId))

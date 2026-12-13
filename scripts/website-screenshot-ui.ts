@@ -125,8 +125,13 @@ interface WindowSize {
 }
 
 async function setWindowSize(context: CaptureContext, size: WindowSize) {
+  // The main window, the first one the app opened: with a Session pop-out open, the first window
+  // Electron lists may be the pop-out.
   await context.app.evaluate(async ({ BrowserWindow }, bounds) => {
-    BrowserWindow.getAllWindows()[0]?.setBounds(bounds)
+    BrowserWindow.getAllWindows()
+      .filter((window) => !window.webContents.getURL().includes('window=pop-out'))
+      .toSorted((first, second) => first.id - second.id)[0]
+      ?.setBounds(bounds)
   }, size)
   await context.page.waitForFunction(
     ({ width, height }) => window.innerWidth === width && window.innerHeight === height,

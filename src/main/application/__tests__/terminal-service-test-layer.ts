@@ -1,5 +1,6 @@
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
+import { TerminalEventSink } from '../../ports/terminal-event-sink'
 import { TerminalService } from '../../ports/terminal-service'
 
 /** Minimal no-op TerminalService for handler tests that never drive terminals. */
@@ -44,5 +45,20 @@ export const NoopTerminalServiceLayer = Layer.succeed(
     detachTerminal: () => Effect.void,
     detachSurface: () => Effect.void,
     closeAll: () => Effect.void,
+    hasLiveTerminals: () => false,
+  }),
+)
+
+/** A terminal event sink no connection ever reads. */
+export const NoopTerminalEventSinkLayer = Layer.succeed(
+  TerminalEventSink,
+  TerminalEventSink.of({
+    emit: () => Effect.succeed(0),
+    attach: () => Effect.void,
+    detach: () => Effect.succeed(false),
+    move: () => Effect.void,
+    detachSurface: () => Effect.succeed([]),
+    bindConnection: () => Effect.void,
+    publishActivity: () => undefined,
   }),
 )

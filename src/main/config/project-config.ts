@@ -11,14 +11,14 @@ import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import { createLogger } from '../logger'
 import {
   type ParsedProjectSettingsFile,
-  type ProjectPreferences,
   type ProjectPreferencesUpdate,
   parseProjectConfig,
+  parseProjectDefaultModel,
   scopedAuthorizationGrant,
 } from './project-config-parsing'
 import { enqueueProjectConfigWrite } from './project-config-write-queue'
 
-export type { ProjectPreferences, ProjectPreferencesUpdate }
+export type { ProjectPreferencesUpdate }
 
 const JSON_INDENT_SPACES = 2
 const OPENWAGGLE_CONFIG_DIR = '.openwaggle'
@@ -139,32 +139,9 @@ export async function ensureProjectSettingsFile(projectPath: string) {
 }
 
 /**
- * Hook the application layer installs at startup: durably captures a retired legacy preference
- * into its new store before the file write strips it. The config module stays store-free; the
- * hook keeps "migrate, then strip" lossless for every project-config writer.
+ * Removes the retired `preferences.model` (ADR 0074): a project's shared default is the top-level
+ * `defaultModel`, and older builds turned this key into a personal value, so it is dropped unread.
  */
-type LegacyPreferenceMigrator = (projectPath: string, value: string) => Promise<void>
-let legacyPreferenceMigrator: LegacyPreferenceMigrator | null = null
-
-export function installLegacyPreferenceMigrator(migrator: LegacyPreferenceMigrator | null) {
-  legacyPreferenceMigrator = migrator
-}
-
-async function migrateRetiredLegacyPreference(projectPath: string, value: string) {
-  if (!legacyPreferenceMigrator) return true
-  try {
-    await legacyPreferenceMigrator(projectPath, value)
-    return true
-  } catch (error) {
-    logger.warn('Failed to migrate a retired project preference before stripping it', {
-      projectPath,
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return false
-  }
-}
-
-/** Removes retired preference keys whose values now live elsewhere; only after a safe migration. */
 function stripRetiredPreferences(next: ParsedProjectSettingsFile) {
   if (next.preferences?.model === undefined) return next
   const { model: _legacyModel, ...rest } = next.preferences
@@ -177,7 +154,6 @@ function stripRetiredPreferences(next: ParsedProjectSettingsFile) {
 
 async function updateProjectSettingsFile(
   configPath: string,
-  projectPath: string,
   updater: (current: ParsedProjectSettingsFile) => ParsedProjectSettingsFile,
 ) {
   const current =
@@ -186,14 +162,9 @@ async function updateProjectSettingsFile(
       logLabel: '.openwaggle/settings.json',
     })) ?? decodeUnknownOrThrow(projectSettingsFileSchema, {})
 
-  // The selected model moved to the app DB. Capture a legacy file value before this rewrite
-  // strips it, so no project-config writer can lose the user's override.
-  const legacyModel = current.preferences?.model
-  const migrationSucceeded =
-    legacyModel === undefined || (await migrateRetiredLegacyPreference(projectPath, legacyModel))
-
-  const updated = decodeUnknownOrThrow(projectSettingsFileSchema, updater(current))
-  const next = migrationSucceeded ? stripRetiredPreferences(updated) : updated
+  const next = stripRetiredPreferences(
+    decodeUnknownOrThrow(projectSettingsFileSchema, updater(current)),
+  )
 
   const serialized = `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`
   const tempPath = getConfigTempPath(configPath)
@@ -216,7 +187,7 @@ export async function updateProjectConfig(
   const configPath = getProjectSettingsPath(projectPath)
   const next = await enqueueProjectConfigWrite(configPath, async () => {
     await ensureSettingsFile(projectPath, configPath)
-    return updateProjectSettingsFile(configPath, projectPath, updater)
+    return updateProjectSettingsFile(configPath, updater)
   })
   return parseProjectConfig(next)
 }
@@ -262,6 +233,39 @@ export async function setProjectPreferences(
 
     const { preferences: _previous, ...rest } = current
     return Object.keys(next).length > 0 ? { ...rest, preferences: next } : rest
+  })
+}
+
+/**
+ * Sets the project's shared default model (ADR 0074), the top-level `defaultModel`, or removes it
+ * with `null`. The caller passes the project folder, whose file every reader of the project's
+ * `providers` scope and `defaultModel` uses; the value is committed with the project.
+ */
+export async function setProjectDefaultModel(projectPath: string, model: string | null) {
+  const defaultModel = model === null ? null : parseProjectDefaultModel(model)
+  if (defaultModel === undefined) {
+    throw new Error(`A shared default model must be a provider/model reference, not "${model}".`)
+  }
+  if (defaultModel === null) return clearProjectDefaultModel(projectPath)
+  await updateProjectConfig(projectPath, (current) => {
+    const { defaultModel: _previous, ...rest } = current
+    return { ...rest, defaultModel }
+  })
+}
+
+/**
+ * Removes `defaultModel`, touching the file only when it has one: clearing what is not there must
+ * neither create `.openwaggle/settings.json` in the repository nor rewrite it.
+ */
+async function clearProjectDefaultModel(projectPath: string) {
+  const configPath = getProjectSettingsPath(projectPath)
+  await enqueueProjectConfigWrite(configPath, async () => {
+    const current = await readValidatedProjectSettings(configPath, {
+      strict: true,
+      logLabel: '.openwaggle/settings.json',
+    })
+    if (current?.defaultModel === undefined) return
+    await updateProjectSettingsFile(configPath, ({ defaultModel: _previous, ...rest }) => rest)
   })
 }
 

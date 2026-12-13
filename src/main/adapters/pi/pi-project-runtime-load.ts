@@ -35,7 +35,7 @@ export function loadWithProjectExtensions<Result>(input: {
     const { projectPath, extensionSelectionServices } = input
     const enabledPackages = projectPath
       ? yield* listRuntimeEnabledPackages(projectPath, extensionSelectionServices).pipe(
-          Effect.catchAll((error) =>
+          Effect.catch((error) =>
             Effect.sync(() => {
               logger.warn('Failed to resolve OpenWaggle extension runtime allowlist', {
                 projectPath,

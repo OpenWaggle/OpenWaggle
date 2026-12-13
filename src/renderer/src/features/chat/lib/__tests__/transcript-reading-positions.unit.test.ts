@@ -6,7 +6,10 @@ import {
   readingPositionKey,
   rememberReadingPosition,
   saveReadingPositions,
+  storedReadingPosition,
+  storeReadingPosition,
 } from '../transcript-reading-positions'
+import { savedReadingPosition } from '../transcript-viewport-session'
 
 describe('transcript reading positions', () => {
   afterEach(() => localStorage.clear())
@@ -26,6 +29,30 @@ describe('transcript reading positions', () => {
       ['s1:main', { key: 'message:m1', top: 42 }],
       ['s2:main', null],
     ])
+  })
+
+  // The main window and a Session pop-out both save positions.
+  it('saves only the position a window changed, keeping what another window saved since', () => {
+    storeReadingPosition('main-window:main', { key: 'message:a', top: 10 })
+    // The pop-out saves its Session's position; the main window had read storage before that.
+    storeReadingPosition('popped-out:main', { key: 'message:b', top: 20 })
+    storeReadingPosition('main-window:main', { key: 'message:c', top: 30 })
+
+    expect([...loadReadingPositions()]).toEqual([
+      ['popped-out:main', { key: 'message:b', top: 20 }],
+      ['main-window:main', { key: 'message:c', top: 30 }],
+    ])
+  })
+
+  it('opens a Session where another window last left it, after this one first read', () => {
+    expect(savedReadingPosition('popped-out:main')).toBeNull()
+    // The pop-out's renderer writes storage; this window's viewport reads it as it mounts.
+    localStorage.setItem(
+      'openwaggle:transcript-reading-positions:v2',
+      JSON.stringify([['popped-out:main', { key: 'message:b', top: 20 }]]),
+    )
+    expect(savedReadingPosition('popped-out:main')).toEqual({ key: 'message:b', top: 20 })
+    expect(storedReadingPosition('popped-out:main')).toEqual({ key: 'message:b', top: 20 })
   })
 
   it('drops malformed entries rather than failing', () => {

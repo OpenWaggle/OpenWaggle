@@ -47,7 +47,8 @@ export function CommandPaletteListbox({
         id={listboxId}
         role="listbox"
         aria-label={label}
-        className="max-h-100 overflow-y-auto"
+        data-command-list=""
+        className="overflow-y-auto"
       >
         {groupCommandPaletteItems(items).map((group) => {
           if (group.label === undefined) return group.entries.map(renderOption)

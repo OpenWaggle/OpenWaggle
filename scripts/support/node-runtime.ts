@@ -60,18 +60,14 @@ export function pathWithoutBunNode(
 function readNodeRuntime() {
   let output: string
   try {
-    output = execFileSync(
-      'node',
-      ['-p', 'JSON.stringify([process.execPath, process.versions.node])'],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: pathWithoutBunNode(scriptEnv().PATH ?? '', process.execPath),
-        },
-        stdio: ['ignore', 'pipe', 'inherit'],
+    output = execFileSync('node', [path.join(import.meta.dirname, 'node-runtime-report.mts')], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: pathWithoutBunNode(scriptEnv().PATH ?? '', process.execPath),
       },
-    )
+      stdio: ['ignore', 'pipe', 'inherit'],
+    })
   } catch (error) {
     throw new Error(
       `This script needs Node.js on PATH (see engines.node in package.json): ${error instanceof Error ? error.message : String(error)}`,
@@ -80,7 +76,7 @@ function readNodeRuntime() {
   }
   const parsed: unknown = JSON.parse(output)
   if (!Array.isArray(parsed) || typeof parsed[0] !== 'string' || typeof parsed[1] !== 'string') {
-    throw new Error('node -p did not report its executable path and version.')
+    throw new Error('node-runtime-report.mts did not report its executable path and version.')
   }
   return { execPath: parsed[0], version: parsed[1] }
 }

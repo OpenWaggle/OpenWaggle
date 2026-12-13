@@ -112,7 +112,7 @@ interface LogicalChunk {
   readonly payload: Buffer
 }
 
-const safeIntegerSchema = Schema.Number.pipe(Schema.filter(Number.isSafeInteger))
+const safeIntegerSchema = Schema.Number.pipe(Schema.check(Schema.makeFilter(Number.isSafeInteger)))
 
 const chunkEnvelopeSchema = Schema.Struct({
   [LOGICAL_CHUNK_KEY]: Schema.Struct({

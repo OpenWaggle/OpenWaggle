@@ -10,7 +10,7 @@ export interface DesktopFenceRepositoryShape {
   readonly removeReleased: (token: string, hostInstanceId: string) => Effect.Effect<void, Error>
 }
 
-export class DesktopFenceRepository extends Context.Tag('@openwaggle/DesktopFenceRepository')<
+export class DesktopFenceRepository extends Context.Service<
   DesktopFenceRepository,
   DesktopFenceRepositoryShape
->() {}
+>()('@openwaggle/DesktopFenceRepository') {}

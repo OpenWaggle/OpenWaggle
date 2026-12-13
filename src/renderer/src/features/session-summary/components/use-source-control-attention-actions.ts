@@ -72,7 +72,7 @@ export function useSourceControlAttentionActions(input: SourceControlAttentionAc
       await input.onRecheck()
     } catch (cause) {
       logger.warn('Source-control re-check failed', { error: String(cause) })
-      setError(cause instanceof Error ? cause.message : 'Could not check again.')
+      setError(ipcFailureMessage(cause, 'Could not check again.'))
     } finally {
       setChecking(false)
     }
@@ -97,7 +97,7 @@ export function useSourceControlAttentionActions(input: SourceControlAttentionAc
       void recheck()
       return true
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save this choice.')
+      setError(ipcFailureMessage(cause, 'Could not save this choice.'))
       return false
     } finally {
       setSaving(false)

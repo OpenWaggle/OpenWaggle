@@ -5,7 +5,7 @@ export interface SkillDiagnosticServiceShape {
   readonly getVisualizeDiagnostic: () => Effect.Effect<SkillDiscoveryItem | null>
 }
 
-export class SkillDiagnosticService extends Context.Tag('@openwaggle/SkillDiagnosticService')<
+export class SkillDiagnosticService extends Context.Service<
   SkillDiagnosticService,
   SkillDiagnosticServiceShape
->() {}
+>()('@openwaggle/SkillDiagnosticService') {}

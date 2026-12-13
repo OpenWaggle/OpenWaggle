@@ -1,18 +1,14 @@
 import type { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
-import { getAllBrowserWindows } from '../desktop-ui'
+import { rendererWindows } from '../app-windows'
 import type { RendererSurface } from '../ports/desktop-shell/renderer-surfaces'
 import { AgentEventDelivery, type AgentEventTarget } from './agent-event-delivery'
 
 const agentEvents = new AgentEventDelivery()
 const trackedContents = new WeakSet<RendererSurface>()
 
-function liveWindows() {
-  return getAllBrowserWindows().filter((win) => !win.isDestroyed())
-}
-
 function agentEventTargets() {
-  return liveWindows().map((win) => {
+  return rendererWindows().map((win) => {
     const { webContents } = win
     return {
       id: webContents.id,
@@ -24,13 +20,14 @@ function agentEventTargets() {
 }
 
 /**
- * Forward a message to all non-destroyed renderer windows. Streamed deltas still on their way
+ * Forward a message to every live renderer window (`app-windows.ts`); other windows, such as a
+ * Browser preview picture-in-picture viewer, get nothing. Streamed deltas still on their way
  * (`broadcastAgentEvent`) are sent first, so no window sees a message ahead of an earlier delta.
  */
 export function broadcastToWindows(channel: string, ...args: unknown[]) {
   try {
     agentEvents.flushAll(agentEventTargets())
-    for (const win of liveWindows()) {
+    for (const win of rendererWindows()) {
       win.webContents.send(channel, ...args)
     }
   } catch {
@@ -38,7 +35,7 @@ export function broadcastToWindows(channel: string, ...args: unknown[]) {
   }
 }
 
-/** Sends an `agent:event` to every window, coalescing streamed deltas (D8). */
+/** Sends an `agent:event` to every renderer window, coalescing streamed deltas (D8). */
 export function broadcastAgentEvent(payload: {
   readonly sessionId: SessionId
   readonly event: AgentTransportEvent

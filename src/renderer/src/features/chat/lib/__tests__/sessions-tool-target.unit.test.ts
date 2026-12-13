@@ -6,10 +6,16 @@ import { findHiveSession, sessionsToolTarget, sessionsToolTargetId } from '../se
 const LINEAGE = { directWorkerCount: 0, activeDirectWorkerCount: 0 }
 
 const HIVE: readonly HiveSession[] = [
-  { id: SessionId('q'), title: 'Queen work', lineage: { ...LINEAGE, role: 'queen' } },
+  {
+    id: SessionId('q'),
+    title: 'Queen work',
+    projectPath: null,
+    lineage: { ...LINEAGE, role: 'queen' },
+  },
   {
     id: SessionId('w1'),
     title: 'Review tool icons',
+    projectPath: null,
     lineage: { ...LINEAGE, role: 'worker', agentDefinitionName: 'reviewer' },
   },
 ]

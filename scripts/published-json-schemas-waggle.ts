@@ -1,3 +1,4 @@
+import { SchemaCheck } from '@shared/schema'
 import { wagglePresetSchema } from '@shared/schemas/waggle'
 import { Schema } from 'effect'
 import {
@@ -31,10 +32,9 @@ function agentSlotOverlay(index: number) {
 /** The file around the presets, as `@openwaggle/pi-waggle` reads and writes it. */
 function wagglePresetsFileSchema() {
   return Schema.Struct({
-    wagglePresets: Schema.optionalWith(Schema.Array(wagglePresetSchema), { exact: true }),
-    hiddenBuiltInPresetIds: Schema.optionalWith(
-      Schema.Array(Schema.String.pipe(Schema.minLength(1))),
-      { exact: true },
+    wagglePresets: Schema.optionalKey(Schema.Array(wagglePresetSchema)),
+    hiddenBuiltInPresetIds: Schema.optionalKey(
+      Schema.Array(Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))),
     ),
   })
 }

@@ -18,6 +18,7 @@ export interface AgentRunInterruptionServiceShape {
   ) => Effect.Effect<AgentRunInterruptionResult>
 }
 
-export class AgentRunInterruptionService extends Context.Tag(
-  '@openwaggle/AgentRunInterruptionService',
-)<AgentRunInterruptionService, AgentRunInterruptionServiceShape>() {}
+export class AgentRunInterruptionService extends Context.Service<
+  AgentRunInterruptionService,
+  AgentRunInterruptionServiceShape
+>()('@openwaggle/AgentRunInterruptionService') {}

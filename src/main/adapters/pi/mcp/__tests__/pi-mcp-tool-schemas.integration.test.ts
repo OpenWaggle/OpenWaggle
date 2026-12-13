@@ -16,28 +16,7 @@ import { providerToolPayloads } from '../../__tests__/provider-tool-payload.test
 import { providerToolSchemaViolations } from '../../provider-tool-parameter-schema'
 import { openWaggleMcpConnectionHooks } from '../mcp-session-context'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** A stdio MCP server with one tool whose input schema is a root `anyOf`, as some servers send. */
-const SERVER = `
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-const union = {
-  anyOf: [
-    { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
-    { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-  ],
-}
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'union', version: '1' } } })
-  } else if (message.method === 'tools/list') {
-    send({ id: message.id, result: { tools: [{ name: 'find', inputSchema: union }] } })
-  } else if (message.method === 'tools/call') {
-    send({ id: message.id, result: { content: [{ type: 'text', text: JSON.stringify(message.params.arguments) }] } })
-  }
-})
-`
+import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 const pools: McpSessionConnectionPool[] = []
 const dirs: string[] = []
@@ -64,7 +43,10 @@ async function registeredFindTool() {
   dirs.push(agentDir)
   const pool = new McpSessionConnectionPool({ hooks: openWaggleMcpConnectionHooks })
   pools.push(pool)
-  const entry = { name: 'union', config: { command: process.execPath, args: ['-e', SERVER] } }
+  const entry = {
+    name: 'union',
+    config: { command: process.execPath, args: mcpStdioServerArgs('union') },
+  }
   let tools: ExtensionAPI['getAllTools'] = () => []
   const resourceLoader = new DefaultResourceLoader({
     cwd: agentDir,

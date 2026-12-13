@@ -20,7 +20,7 @@ const hostImageContentSchema = Schema.Struct({
   resourceId: Schema.String,
   fileName: Schema.String,
   mimeType: Schema.String.pipe(
-    Schema.filter((mimeType) => mimeType.toLowerCase().startsWith('image/')),
+    Schema.check(Schema.makeFilter((mimeType) => mimeType.toLowerCase().startsWith('image/'))),
   ),
   dataBase64: Schema.String,
 })

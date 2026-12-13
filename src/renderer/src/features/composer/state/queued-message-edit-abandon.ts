@@ -35,17 +35,19 @@ function releaseHold(sessionId: string, followUpId: string, holdId: string) {
  * the branch holding the edit was archived): releases their holds and forgets them. Returns the
  * stash keys to clear with the drafts, since there is no draft left to restore them into.
  *
- * An edit still `beginning` is only forgotten: `begin` sees that and releases the hold it gets.
+ * An edit still `beginning` is only forgotten: `begin` sees that and releases the hold it gets. A
+ * hold handed over by another window and not adopted yet is released like an open edit's.
  */
 export function abandonQueuedMessageEdits(matchesContext: (contextKey: string) => boolean) {
   const { edits, setEdit } = useQueuedMessageEditStore.getState()
   const stashKeys: string[] = []
   for (const [sessionId, edit] of Object.entries(edits)) {
     if (!matchesContext(edit.contextKey)) continue
-    if (isOpenQueuedMessageEdit(edit)) {
+    const holdId = isOpenQueuedMessageEdit(edit) ? edit.based.holdId : edit.adoptHoldId
+    if (holdId !== undefined) {
       // Before forgetting it: adoption must not re-open it while the release is on its way.
-      markHoldAbandoned(edit.based.holdId)
-      releaseHold(sessionId, edit.followUpId, edit.based.holdId)
+      markHoldAbandoned(holdId)
+      releaseHold(sessionId, edit.followUpId, holdId)
     }
     setEdit(sessionId, null)
     stashKeys.push(queuedMessageEditStashKey(sessionId))

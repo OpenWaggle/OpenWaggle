@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { extensionQaFixtureSourcePath } from '../../../../../scripts/extension-qa-fixtures'
 
 const GITHUB_ISSUES_EXTENSION_ID = 'openwaggle-github-issues-overview'
 const CONFIG_KEY = 'github.issues.config'
@@ -63,14 +64,12 @@ interface FixturePiTool {
   }>
 }
 
+/**
+ * A module's TypeScript source. The install builds `src/<name>.ts` into the `modules/<name>.js` the
+ * renderer loads; `github-issues-fixture.unit.test.ts` loads the built modules.
+ */
 function fixtureModulePath(relativePath: string) {
-  return path.join(
-    process.cwd(),
-    'fixtures',
-    'extensions',
-    GITHUB_ISSUES_EXTENSION_ID,
-    relativePath,
-  )
+  return path.join(extensionQaFixtureSourcePath(GITHUB_ISSUES_EXTENSION_ID), relativePath)
 }
 
 function isFixtureModule(value: unknown): value is FixtureModule {
@@ -220,7 +219,7 @@ describe('GitHub Issues Overview extension runtime fixture', () => {
     const fetchMock = vi.fn<typeof fetch>(async () => githubIssuesResponse())
     vi.stubGlobal('fetch', fetchMock)
     const { context, openExternalMock, stateStore } = createContext()
-    const sidePanelModule = await importFixtureModule('modules/side-panel.js')
+    const sidePanelModule = await importFixtureModule('src/side-panel.ts')
 
     await sidePanelModule.mount(context)
 
@@ -273,7 +272,7 @@ describe('GitHub Issues Overview extension runtime fixture', () => {
       vi.fn<typeof fetch>(async () => githubIssuesResponse()),
     )
     const { context } = createContext()
-    const sidePanelModule = await importFixtureModule('modules/side-panel.js')
+    const sidePanelModule = await importFixtureModule('src/side-panel.ts')
     await sidePanelModule.mount(context)
 
     const toolContext: FixtureMountContext = {
@@ -289,7 +288,7 @@ describe('GitHub Issues Overview extension runtime fixture', () => {
         },
       },
     }
-    const toolModule = await importFixtureModule('modules/tool-card.js')
+    const toolModule = await importFixtureModule('src/tool-card.ts')
 
     await toolModule.mount(toolContext)
 
@@ -302,7 +301,7 @@ describe('GitHub Issues Overview extension runtime fixture', () => {
     vi.useFakeTimers({ now: new Date('2026-06-04T12:00:00Z') })
     const fetchMock = vi.fn<typeof fetch>(async () => githubIssuesResponse())
     vi.stubGlobal('fetch', fetchMock)
-    const tool = await importPiTool('pi/extensions/github-issues-tool.js')
+    const tool = await importPiTool('pi/extensions/github-issues-tool.ts')
 
     const result = await tool.execute('tool-call-1', {
       owner: 'OpenWaggle',

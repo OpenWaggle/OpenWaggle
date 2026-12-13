@@ -47,6 +47,7 @@ vi.mock('../session-manager', () => ({
   createSessionManagerForSession: runMocks.createSessionManagerForSession,
   resolveSessionWorkingPath: runMocks.resolveSessionWorkingPath,
   requireSessionProjectPath: runMocks.resolveSessionWorkingPath,
+  sessionRootPath: runMocks.resolveSessionWorkingPath,
 }))
 vi.mock('../../../../config/project-config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../config/project-config')>()),

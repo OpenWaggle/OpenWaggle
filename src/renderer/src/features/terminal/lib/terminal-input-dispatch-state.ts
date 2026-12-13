@@ -39,6 +39,8 @@ export interface TerminalInputState {
   readiness: TerminalReadinessSnapshot | null
   waiting: boolean
   blocked: boolean
+  /** The Session Host runs no shell for this terminal any more, and nothing reopens it. */
+  shellGone: boolean
   error: string | null
   errorKind: TerminalInputErrorKind | null
 }
@@ -77,6 +79,7 @@ export function createTerminalInputState(ownerKey: string, terminalId: string, g
     readiness: null,
     waiting: false,
     blocked: false,
+    shellGone: false,
     error: null,
     errorKind: null,
   }
@@ -87,6 +90,7 @@ export function terminalInputSnapshot(state: TerminalInputState) {
   return {
     waiting: state.waiting,
     error: state.error,
+    shellGone: state.shellGone,
     queuedChunks: terminalInputQueueLength(state.queue),
   }
 }

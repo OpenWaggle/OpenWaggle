@@ -19,7 +19,7 @@ export interface ExtensionBuildRunnerShape {
   ) => EffectType<ExtensionBuildRunResult, ExtensionBuildRunnerError>
 }
 
-export class ExtensionBuildRunner extends Context.Tag('@openwaggle/ExtensionBuildRunner')<
+export class ExtensionBuildRunner extends Context.Service<
   ExtensionBuildRunner,
   ExtensionBuildRunnerShape
->() {}
+>()('@openwaggle/ExtensionBuildRunner') {}

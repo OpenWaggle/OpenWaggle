@@ -13,7 +13,10 @@ export const sessionSummaryRowSchema = Schema.Struct({
   updated_at: sqliteIntegerSchema,
   last_active_node_id: nullableStringSchema,
   last_active_branch_id: nullableStringSchema,
-  /** Resolves each session's working path, for per-session git state in lists. */
+  /**
+   * The Workspace kind (`workspaceKind`), for per-session git state in lists. The column keeps
+   * its name from before ADR 0080; the row mappers translate it.
+   */
   environment_mode: nullableStringSchema,
   worktree_path: nullableStringSchema,
 })
@@ -34,7 +37,7 @@ export type SessionBranchRow = SchemaType<typeof sessionBranchRowSchema>
 
 export const sessionBranchStateRowSchema = Schema.Struct({
   branch_id: Schema.String,
-  future_mode: Schema.Literal('standard', 'waggle'),
+  future_mode: Schema.Literals(['standard', 'waggle']),
   waggle_config_json: nullableStringSchema,
   last_active_at: sqliteIntegerSchema,
   ui_state_json: Schema.String,
@@ -53,7 +56,7 @@ export type SessionTreeUiStateRow = SchemaType<typeof sessionTreeUiStateRowSchem
 
 export const sessionLatestRunRowSchema = Schema.Struct({
   session_id: Schema.String,
-  status: Schema.Literal(
+  status: Schema.Literals([
     'starting',
     'active',
     'stopping',
@@ -62,7 +65,7 @@ export const sessionLatestRunRowSchema = Schema.Struct({
     'interrupted',
     'interrupted-by-host-loss',
     'interrupted-by-interaction-timeout',
-  ),
+  ]),
   updated_at: sqliteIntegerSchema,
 })
 export type SessionLatestRunRow = SchemaType<typeof sessionLatestRunRowSchema>

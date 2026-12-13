@@ -1,6 +1,6 @@
 import { PERCENT_BASE } from '@shared/constants/math'
 import { PI_SESSION_CONTINUATION_CHOICES } from '@shared/pi-session-continuation'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { appearancePreferencesSchema } from '@shared/schemas/appearance-preferences'
 import {
   browserPreviewAppearanceSchema,
@@ -11,7 +11,7 @@ import {
 import { browserProfileIdSchema, browserProfilesSchema } from '@shared/schemas/browser-profile'
 import { parseSessionTitleModelSetting } from '@shared/session-title-model'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
-import { SESSION_ENVIRONMENT_MODES } from '@shared/types/git'
+import { WORKSPACE_KINDS } from '@shared/types/git'
 import {
   BROWSER_LINK_TARGETS,
   DIFF_SYNTAX_THEMES,
@@ -20,21 +20,29 @@ import {
 } from '@shared/types/settings'
 import { UPDATE_CHANNELS } from '@shared/types/update-channel'
 import { desktopNotificationSettingsSchema } from './desktop-notification'
+import { providerRestrictionScopeSchema } from './provider-restriction-scope'
 import {
   extensionPanelShortcutBindingsSchema,
   shortcutBindingsSchema,
   shortcutRulesSchema,
 } from './settings-shortcuts'
 import { sourceControlSettingsFields } from './settings-source-control'
+import { webSearchSettingsSchema } from './web-search'
 import { automaticWorktreeRemovalSettingsSchema } from './worktree-inventory'
 
-const positiveIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.positive())
-const nonNegativeIntegerSchema = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
-const stringRecordSchema = Schema.Record({ key: Schema.String, value: Schema.String })
-const togglesByProjectSchema = Schema.Record({
-  key: Schema.String,
-  value: Schema.Record({ key: Schema.String, value: Schema.Boolean }),
-})
+const positiveIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.positive()),
+)
+const nonNegativeIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
+const stringRecordSchema = Schema.Record(Schema.String, Schema.String)
+const togglesByProjectSchema = Schema.Record(
+  Schema.String,
+  Schema.Record(Schema.String, Schema.Boolean),
+)
 
 /** Syntax theme selection for every present and future app appearance variant. */
 export const syntaxThemeSelectionsSchema = Schema.Struct({
@@ -46,9 +54,11 @@ export const syntaxThemeSelectionsSchema = Schema.Struct({
 
 /** A Title model as a patch carries it: Automatic, Off, or a provider/model reference. */
 export const sessionTitleModelInputSchema = Schema.String.pipe(
-  Schema.filter((value) => parseSessionTitleModelSetting(value) !== null, {
-    message: () => 'Title model must be automatic, off, or a provider/model reference.',
-  }),
+  Schema.check(
+    Schema.makeFilter((value) => parseSessionTitleModelSetting(value) !== null, {
+      message: 'Title model must be automatic, off, or a provider/model reference.',
+    }),
+  ),
 )
 
 /**
@@ -63,7 +73,7 @@ export const settingsWireFields = {
   enabledModels: Schema.Array(Schema.String),
   projectPath: Schema.NullOr(Schema.String),
   /** Release channel followed by both desktop and CLI update checks. */
-  updateChannel: Schema.Literal(...UPDATE_CHANNELS),
+  updateChannel: Schema.Literals(UPDATE_CHANNELS),
   /** Whether this install sends anonymous Usage statistics and error reports (ADR 0046). */
   usageStatisticsEnabled: Schema.Boolean,
   /** Automatic worktree removal (ADR 0060): off by default, app-wide. */
@@ -73,30 +83,46 @@ export const settingsWireFields = {
   /** Whether every Session offers Pi's codemode tool, which runs scripts that call several tools. */
   codemodeEnabled: Schema.Boolean,
   /** When Pi keeps provider prompt caches warm (Pi's `cacheWarming`). */
-  cacheWarming: Schema.Literal(...PI_CACHE_WARMING_MODES),
+  cacheWarming: Schema.Literals(PI_CACHE_WARMING_MODES),
   /** Context-window usage percentage at which Pi automatically compacts. */
-  compactionThresholdPercent: Schema.Number.pipe(Schema.int(), Schema.between(1, PERCENT_BASE)),
+  compactionThresholdPercent: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.between(1, PERCENT_BASE)),
+  ),
   /** Title model: Automatic, Off, or the model that generates Session titles. */
   sessionTitleModel: sessionTitleModelInputSchema,
+  /** Chat instructions (ADR 0076): added after the opening in every Chat; empty adds nothing. */
+  chatInstructions: Schema.String,
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
   /** Named Agent definitions are enabled by default; false disables that name for one project. */
   agentDefinitionTogglesByProject: togglesByProjectSchema,
   projectDisplayNames: stringRecordSchema,
-  /** Per-project selected model refs. Stored in the app DB, never in the repo's project settings file. An empty value is a tombstone: the user explicitly cleared the override. */
+  /**
+   * Personal Project default models (ADR 0074), keyed by canonical project path and set only in
+   * Settings. Stored in the app DB; the shared default is `defaultModel` in the project's file.
+   */
   selectedModelsByProject: stringRecordSchema,
+  /**
+   * App-wide provider restrictions: a provider's boolean choice, or the reserved `only` list
+   * that permits exactly the named providers. Restricts which providers a project's Sessions
+   * may use (CONTEXT.md, "Provider restriction").
+   */
+  providerRestrictions: providerRestrictionScopeSchema,
+  /** Path scopes of provider restrictions by canonical absolute path, nearest containing wins. */
+  providerRestrictionsByPath: Schema.Record(Schema.String, providerRestrictionScopeSchema),
   /** Aliased project paths recorded before canonicalization: alias -> canonical target. Lets removals resolve identities after the aliased path stops existing. */
   projectPathAliases: stringRecordSchema,
   /** Default authorization mode applied to new sessions unless a project default overrides it. */
-  defaultAuthorizationMode: Schema.Literal(...AGENT_AUTHORIZATION_MODES),
-  /** Default Session environment mode applied to new sessions (ADR 0010). */
-  defaultSessionEnvironmentMode: Schema.Literal(...SESSION_ENVIRONMENT_MODES),
+  defaultAuthorizationMode: Schema.Literals(AGENT_AUTHORIZATION_MODES),
+  /** Default Workspace kind applied to new sessions (ADR 0010). */
+  defaultWorkspaceKind: Schema.Literals(WORKSPACE_KINDS),
   /** Syntax theme for diff code text (ADR 0016). */
-  diffSyntaxTheme: Schema.Literal(...DIFF_SYNTAX_THEMES),
+  diffSyntaxTheme: Schema.Literals(DIFF_SYNTAX_THEMES),
   /** Syntax theme selection for every present and future app appearance variant. */
   syntaxThemeSelections: syntaxThemeSelectionsSchema,
   /** Diff view layout: unified or split. */
-  diffView: Schema.Literal(...DIFF_VIEWS),
+  diffView: Schema.Literals(DIFF_VIEWS),
   /** Wrap long diff lines instead of scrolling horizontally. */
   diffWrapLines: Schema.Boolean,
   /** Keep the Panel rail on the window's right edge while the Right panel is closed (ADR 0043). */
@@ -104,10 +130,7 @@ export const settingsWireFields = {
   /** Default maximum number of active direct Worker Runs for one parent Session. */
   sessionHostParentConcurrencyLimit: positiveIntegerSchema,
   /** Optional project-specific parent concurrency limits keyed by canonical project path. */
-  sessionHostParentConcurrencyLimitsByProject: Schema.Record({
-    key: Schema.String,
-    value: positiveIntegerSchema,
-  }),
+  sessionHostParentConcurrencyLimitsByProject: Schema.Record(Schema.String, positiveIntegerSchema),
   /**
    * App-global maximum number of active Runs of agents' work: every Run of a Worker or of a root
    * agents created, launched or forked, and an agent's Run in a Session the person made. The
@@ -120,17 +143,17 @@ export const settingsWireFields = {
   /** Whether OpenWaggle-hosted agents receive launch and spawn operations by default. */
   multiAgentEnabled: Schema.Boolean,
   /** Optional project overrides for model-initiated launch and spawn capability. */
-  multiAgentEnabledByProject: Schema.Record({ key: Schema.String, value: Schema.Boolean }),
+  multiAgentEnabledByProject: Schema.Record(Schema.String, Schema.Boolean),
   /**
    * The Pi continuation choice this person remembered per project (ADR 0051); a project without
    * one asks. Kept in the app's own settings, never in a project's settings file.
    */
-  piSessionContinuationByProject: Schema.Record({
-    key: Schema.String,
-    value: Schema.Literal(...PI_SESSION_CONTINUATION_CHOICES),
-  }),
+  piSessionContinuationByProject: Schema.Record(
+    Schema.String,
+    Schema.Literals(PI_SESSION_CONTINUATION_CHOICES),
+  ),
   /** Default destination for http(s) links opened from Session surfaces. */
-  browserLinkTarget: Schema.Literal(...BROWSER_LINK_TARGETS),
+  browserLinkTarget: Schema.Literals(BROWSER_LINK_TARGETS),
   /** User-created persistent browser profiles; built-ins are resolved at runtime. */
   browserProfiles: browserProfilesSchema,
   /** Storage profile used when opening a new in-app browser tab. */
@@ -147,6 +170,8 @@ export const settingsWireFields = {
   browserAutoShowFloatingPreview: Schema.Boolean,
   /** Whether Pi sessions receive the collaborative browser tools and instructions. */
   enableAgentBrowserAccess: Schema.Boolean,
+  /** Settings > Web search (ADR 0077): on by default, app-wide. Keys are not here. */
+  webSearch: webSearchSettingsSchema,
   /** User overrides layered above the active Appearance package defaults. */
   appearancePreferences: appearancePreferencesSchema,
   ...sourceControlSettingsFields,

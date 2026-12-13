@@ -5,6 +5,7 @@ import * as EffectModule from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NoopActionRunServiceLayer } from '../../../application/__tests__/action-run-service-test-layer'
 import { NoopWorkspacePreparationLayer } from '../../../application/__tests__/workspace-preparation-test-layer'
+import { DesktopServiceBroker } from '../../../ports/desktop-service-broker'
 import { GitWorktreeService } from '../../../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../../../ports/session-workspace-resource-repository'
 import { TerminalService } from '../../../ports/terminal-service'
@@ -41,13 +42,15 @@ vi.mock('../../typed-ipc', async () => {
   }
 })
 
-vi.mock('../worktree-service', () => ({
+vi.mock('../../../services/git/worktree-service', () => ({
   createGitWorktree: vi.fn(),
   listGitWorktrees: vi.fn(),
   removeGitWorktree: mocks.removeGitWorktree,
 }))
 
 vi.mock('../../../services/git-status-cache', () => ({
+  getOrLoadCachedGitStatus: vi.fn(),
+  subscribeGitStatusInvalidation: vi.fn(),
   invalidateGitStatusCache: (path?: string) => {
     mocks.statusInvalidations.push(path)
   },
@@ -109,6 +112,7 @@ const RecordingTerminalServiceLayer = Layer.succeed(
     detachTerminal: () => EffectModule.void,
     detachSurface: () => EffectModule.void,
     closeAll: () => EffectModule.void,
+    hasLiveTerminals: () => false,
   }),
 )
 
@@ -138,13 +142,23 @@ async function invokeRemove(payload: unknown) {
         NoopActionRunServiceLayer,
         NoopWorkspacePreparationLayer,
         RecordingTerminalServiceLayer,
+        // The desktop's fence covers its browser tabs; terminals are fenced in the Host.
+        Layer.succeed(
+          DesktopServiceBroker,
+          fromPartial<DesktopServiceBroker['Service']>({
+            runWithMutationFence: <A, E, R>(
+              _scope: unknown,
+              operation: EffectModule.Effect<A, E, R>,
+            ) => operation,
+          }),
+        ),
         Layer.succeed(GitWorktreeService, {
-          create: () => EffectModule.dieMessage('not used'),
+          create: () => EffectModule.die(new Error('not used')),
           remove: (projectPath, input) =>
             EffectModule.promise(() => mocks.removeGitWorktree(projectPath, input)),
           validateRemoval: () =>
             EffectModule.succeed({ ok: true, message: 'safe', path: WORKTREE_PATH }),
-          inspectLinkedWorktree: () => EffectModule.dieMessage('not used'),
+          inspectLinkedWorktree: () => EffectModule.die(new Error('not used')),
           list: () => EffectModule.succeed({ worktrees: [] }),
           countUnpublishedCommits: () => EffectModule.succeed(null),
           countUncommittedChanges: () => EffectModule.succeed(null),
@@ -152,7 +166,7 @@ async function invokeRemove(payload: unknown) {
         }),
         Layer.succeed(
           SessionWorkspaceResourceRepository,
-          fromPartial<SessionWorkspaceResourceRepository['Type']>({
+          fromPartial<SessionWorkspaceResourceRepository['Service']>({
             listManagedWorktreeRemovalCandidates: () => EffectModule.succeed([]),
             admitManagedWorktreeRemoval: () =>
               EffectModule.succeed({

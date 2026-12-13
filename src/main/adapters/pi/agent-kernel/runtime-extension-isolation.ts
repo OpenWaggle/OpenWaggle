@@ -2,6 +2,7 @@ import { matchBy } from '@diegogbrisa/ts-match'
 import type { ExtensionFactory, InlineExtension } from '@earendil-works/pi-coding-agent'
 import { DEFAULT_COMPACTION_THRESHOLD_PERCENT } from '@shared/types/settings'
 import { loadWithRuntimeFailureIsolation } from '../../../extensions/runtime-load-isolation'
+import type { PiChatPromptOptions } from '../chat-system-prompt'
 import {
   getRuntimeEnabledPackagePiResourceRoots,
   type RuntimeEnabledOpenWaggleExtensionPackage,
@@ -35,6 +36,7 @@ export interface PiProjectRuntimeIsolationOptions {
   readonly extensionFactories?: readonly InlineExtension[]
   readonly trustedExtensionFactories?: readonly ExtensionFactory[]
   readonly systemPromptAppendices?: readonly string[]
+  readonly chat?: PiChatPromptOptions
   readonly visualizationDirectory?: string
 }
 
@@ -141,6 +143,7 @@ export async function createPiProjectModelRuntimeWithoutOpenWaggleExtensions(
     ...(options.visualizationDirectory
       ? { visualizationDirectory: options.visualizationDirectory }
       : {}),
+    ...(options.chat ? { chat: options.chat } : {}),
   })
 }
 
@@ -186,6 +189,7 @@ export async function createIsolatedPiProjectRuntime(input: {
         ...(input.options.visualizationDirectory
           ? { visualizationDirectory: input.options.visualizationDirectory }
           : {}),
+        ...(input.options.chat ? { chat: input.options.chat } : {}),
       })
       return {
         runtime: rejectMatchingOpenWaggleExtensionLoadErrors({

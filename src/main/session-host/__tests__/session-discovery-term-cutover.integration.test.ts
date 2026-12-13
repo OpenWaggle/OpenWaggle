@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import * as Statement from '@effect/sql/Statement'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as Statement from 'effect/sql/Statement'
+import * as SqliteClient from '../../services/sqlite-client'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
@@ -102,10 +102,14 @@ describe('Session discovery native term cutover', () => {
           },
         ])
         const statements: string[] = []
-        yield* Statement.withTransformer(runAppDatabaseMigrations, (statement) => {
-          statements.push(statement.compile()[0])
-          return Effect.succeed(statement)
-        })
+        yield* Effect.provideService(
+          runAppDatabaseMigrations,
+          Statement.CurrentTransformer,
+          (statement) => {
+            statements.push(statement.compile()[0])
+            return Effect.succeed(statement)
+          },
+        )
         expect(statements.some((statement) => statement.includes('fts5vocab'))).toBe(false)
         expect(
           yield* sql`SELECT * FROM _migrations WHERE id = ${SESSION_HOST_DISCOVERY_TERM_MIGRATION_ID}`,

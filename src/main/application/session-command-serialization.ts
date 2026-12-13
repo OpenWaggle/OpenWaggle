@@ -1,24 +1,19 @@
 import * as Effect from 'effect/Effect'
-import * as FiberRef from 'effect/FiberRef'
+import * as Semaphore from 'effect/Semaphore'
+import { makeFiberLocal } from '../utils/fiber-local'
 
 interface SessionSemaphoreEntry {
-  readonly semaphore: Effect.Semaphore
+  readonly semaphore: Semaphore.Semaphore
   users: number
 }
 
 const sessionSemaphores = new Map<string, SessionSemaphoreEntry>()
 
-const emptyHeldSerializations: ReadonlyMap<string, Effect.Semaphore> = new Map()
+const emptyHeldSerializations: ReadonlyMap<string, Semaphore.Semaphore> = new Map()
 /** The Session serializations this fiber holds, so a holder can step aside from its own. */
-const heldSessionCommandSerializations = FiberRef.unsafeMake<ReadonlyMap<string, Effect.Semaphore>>(
-  emptyHeldSerializations,
-  {
-    // A child fiber may outlive the serialized command; it must not step aside from a permit that
-    // its parent owns and releases.
-    fork: () => emptyHeldSerializations,
-    join: (parent) => parent,
-  },
-)
+// Not inherited: a child fiber may outlive the serialized command, and it must not step aside
+// from a permit that its parent owns and releases.
+const heldSessionCommandSerializations = makeFiberLocal(emptyHeldSerializations)
 
 function acquireSessionSemaphore(sessionId: string) {
   return Effect.sync(() => {
@@ -27,7 +22,7 @@ function acquireSessionSemaphore(sessionId: string) {
       existing.users += 1
       return existing
     }
-    const created = { semaphore: Effect.runSync(Effect.makeSemaphore(1)), users: 1 }
+    const created = { semaphore: Effect.runSync(Semaphore.make(1)), users: 1 }
     sessionSemaphores.set(sessionId, created)
     return created
   })
@@ -54,11 +49,10 @@ export function withSessionCommandSerialization<A, E, R>(
   return Effect.acquireUseRelease(
     acquireSessionSemaphore(sessionId),
     (entry) =>
-      FiberRef.get(heldSessionCommandSerializations).pipe(
+      heldSessionCommandSerializations.get.pipe(
         Effect.flatMap((held) =>
-          Effect.locally(
+          heldSessionCommandSerializations.locally(
             effect,
-            heldSessionCommandSerializations,
             new Map(held).set(sessionId, entry.semaphore),
           ),
         ),
@@ -84,7 +78,7 @@ export function releaseSessionCommandSerializationWhile<A, E, R>(input: {
   readonly sessionId: string
   readonly effect: Effect.Effect<A, E, R>
 }) {
-  return FiberRef.get(heldSessionCommandSerializations).pipe(
+  return heldSessionCommandSerializations.get.pipe(
     Effect.flatMap((held) => {
       const semaphore = held.get(input.sessionId)
       if (!semaphore) return input.effect
@@ -94,7 +88,7 @@ export function releaseSessionCommandSerializationWhile<A, E, R>(input: {
         Effect.gen(function* () {
           yield* semaphore.release(1)
           const exit = yield* Effect.exit(
-            restore(Effect.locally(input.effect, heldSessionCommandSerializations, withoutSession)),
+            restore(heldSessionCommandSerializations.locally(input.effect, withoutSession)),
           )
           yield* semaphore.take(1)
           return yield* exit

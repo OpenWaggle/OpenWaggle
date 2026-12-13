@@ -193,6 +193,14 @@ When a save clashes with an edit made outside OpenWaggle, Settings keeps both dr
 
 If the file is missing a key or has one OpenWaggle does not know, OpenWaggle does not guess. **Settings > Project actions** shows the error, and none of the project's actions work, your own included, until you fix the file. Each field is described in [The actions.json file](/docs/configuration/project-actions-reference#the-actionsjson-file). The file has a JSON Schema, but do not add a `"$schema"` key, which counts as an unknown key. To get completion in your editor, link the schema to the file as shown in [Get completion in your editor](/docs/configuration/per-project-config#json-schemas-for-editors).
 
+## Which folder a project's actions come from
+
+A Git repository's main checkout and all of its worktrees are one project. Every worktree lists the actions, setup and cleanup that Settings shows for the main checkout. The shared ones come from `.openwaggle/actions.json` in the main checkout, including changes you have not committed yet. A copy of that file on a worktree's branch is ignored, and saving a shared action from a worktree session writes the main checkout's file.
+
+A script an action runs still comes from the session's own workspace. A branch that changes a `package.json` script runs its version, and an action whose script the branch removed is unavailable there.
+
+A subfolder you open as its own project, such as one package of a monorepo, has its own actions and setup. So does a folder outside Git. One project's actions, setup and cleanup never appear or run in another project.
+
 ## Set up new worktrees
 
 Setup is a command that prepares a new worktree before the agent starts, for example by installing dependencies. It is separate from the actions you run yourself. Configure it in **Settings > Project actions > Workspace preparation**:
@@ -207,7 +215,11 @@ A shared setup needs each teammate's review before it runs on their computer, an
 
 When you create a managed worktree, setup must finish before the agent's first turn starts. If it fails or you stop it, that turn pauses and offers **Retry setup** or **Continue anyway**. **Stop setup** stops the attempt that is running before the workspace is released for other work.
 
-Opening an existing checkout, or sending a message in it, does not run setup. To run it there, go to the **Workspace preparation** section of Session Summary, pick a profile if there is more than one, and choose **Run setup**.
+Setup is not a project action, so it has its own **Workspace setup** section at the top of the Project Actions panel, above your actions. Session Summary shows the same section. It names the command setup runs, its status and its output. When the project has no setup, the panel says **Nothing runs when OpenWaggle creates a worktree for this project.** and **Set up new worktrees** opens the same panel as **Configure**.
+
+Opening an existing checkout, or sending a message in it, does not run setup. To run it there, use the **Workspace setup** section, pick a profile if there is more than one, and choose **Run setup**.
+
+A worktree created before the project had a setup has nothing to run. Its section says **This worktree was created without setup.**, shows the project's setup command, and offers **Use the project’s setup**. Choosing it copies the project's setup into the worktree. Nothing runs until you choose **Run setup**.
 
 When setup succeeds, OpenWaggle keeps the environment changes it exported, for that workspace only. Later agent commands and action runs get them, and variables the setup removed stay removed for later actions, cleanup and the agent's commands. Processes already running do not. A failed setup passes on no environment changes. Keep development servers as actions that keep running, not as setup commands that never finish.
 
@@ -215,7 +227,7 @@ When setup succeeds, OpenWaggle keeps the environment changes it exported, for t
 
 Profiles let different kinds of work use different setups. They stay out of sight until you need one. Choose **Add another setup profile** in the same section. Once a project has more than one, Settings shows a **Setup profile** picker, and the panel names the profile it edits. When you create a managed worktree in that project, you choose its profile.
 
-A worktree keeps a copy of its profile's setup and cleanup as they were when it was created. Editing the profile later does not change that worktree. Session Summary shows **A newer profile version is available** when there is one. **Adopt updated profile** replaces the worktree's copy, clears its prepared environment, and asks for setup again. A worktree whose copy you already reviewed can still run it, even after the project's profile has changed.
+A worktree keeps a copy of its profile's setup and cleanup as they were when it was created. Editing the profile later does not change that worktree. The **Workspace setup** section shows **A newer profile version is available** when there is one. **Adopt updated profile** replaces the worktree's copy, clears its prepared environment, and asks for setup again. A worktree whose copy you already reviewed can still run it, even after the project's profile has changed.
 
 The copy holds the commands and script references, not the scripts themselves. Changes inside those scripts still affect what runs.
 

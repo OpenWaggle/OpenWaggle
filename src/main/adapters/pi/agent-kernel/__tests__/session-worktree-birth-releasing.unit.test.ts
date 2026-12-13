@@ -56,7 +56,7 @@ describe('a Run in a worktree that Settings is removing (ADR 0060)', () => {
 
     await expect(
       ensureSessionWorktreeProjectPath(
-        session({ environmentMode: 'worktree', worktreePath: '/wt/feature' }),
+        session({ workspaceKind: 'worktree', worktreePath: '/wt/feature' }),
       ),
     ).rejects.toThrow(/Workspace is releasing/)
     expect(mocks.adoptSessionWorktreeForSetup).not.toHaveBeenCalled()

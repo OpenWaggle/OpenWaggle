@@ -67,6 +67,10 @@ function installLiveSink(
     customType: CUSTOM_TYPE,
     buildMessage: reportMessage,
     onDelivered,
+    // Delivered means a model request saw it, as for Worker results: a report that reaches the
+    // Session during its final turn stays pending, so its next Run reads it, and a report that
+    // may wake it (`sqlite-hive-report-wake.ts`) still does once this Run settles.
+    acknowledgeWhen: 'model-request',
   })
   const sink: LiveReportSink = {
     deliver: delivery.deliver,

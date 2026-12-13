@@ -22,12 +22,13 @@ import {
 import { fromPartial } from '@total-typescript/shoehorn'
 import { Type } from 'typebox'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CHILD_SCRIPT, mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 import { forOpenWaggleMcpSurface } from '../mcp-openwaggle-surface'
 
 /** A stdio MCP server that never answers, so it is still connecting when the prompt starts. */
-const SILENT_SERVER = "require('node:readline').createInterface({ input: process.stdin })"
+const SILENT_SERVER = mcpStdioServerArgs('silent')
 /** A stdio MCP server that exits before answering, so it fails to connect. */
-const BROKEN_SERVER = 'process.exit(1)'
+const BROKEN_SERVER = [CHILD_SCRIPT.print, '', '1']
 
 const cleanups: (() => Promise<void> | void)[] = []
 
@@ -35,13 +36,13 @@ afterEach(async () => {
   while (cleanups.length > 0) await cleanups.pop()?.()
 })
 
-function mcpExtension(name = 'slow', script = SILENT_SERVER) {
+function mcpExtension(name = 'slow', args = SILENT_SERVER) {
   return createMcpExtension({
     loadConfig: () => ({
       servers: [
         {
           name,
-          config: { command: process.execPath, args: ['-e', script], exposure: 'direct' },
+          config: { command: process.execPath, args, exposure: 'direct' },
           source: 'test',
           scope: 'global',
         },

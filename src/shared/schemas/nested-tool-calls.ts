@@ -6,13 +6,13 @@ export const nestedToolCallRecordSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   /** Omitted when over Pi's size limits; `argsBytes` then gives their size. */
-  args: Schema.optionalWith(jsonObjectSchema, { exact: true }),
-  argsBytes: Schema.optionalWith(Schema.Number, { exact: true }),
+  args: Schema.optionalKey(jsonObjectSchema),
+  argsBytes: Schema.optionalKey(Schema.Number),
   /** `unfinished`: the call was still running when the calling tool finished. */
-  status: Schema.Literal('ok', 'error', 'unfinished'),
-  durationMs: Schema.optionalWith(Schema.Number, { exact: true }),
+  status: Schema.Literals(['ok', 'error', 'unfinished']),
+  durationMs: Schema.optionalKey(Schema.Number),
   /** Error text, truncated by Pi. */
-  error: Schema.optionalWith(Schema.String, { exact: true }),
+  error: Schema.optionalKey(Schema.String),
 })
 
 /**
@@ -27,5 +27,5 @@ export const nestedToolCallsSchema = Schema.Struct({
    * Calls left out past the maximum, counted by OpenWaggle's live record. Pi's own record does
    * not count them: it is only marked incomplete.
    */
-  droppedCalls: Schema.optionalWith(Schema.Number, { exact: true }),
+  droppedCalls: Schema.optionalKey(Schema.Number),
 })

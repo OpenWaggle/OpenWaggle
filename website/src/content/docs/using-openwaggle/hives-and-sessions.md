@@ -50,12 +50,14 @@ The **Hive** panel lists every session in the Hive, from the Queen down. Open it
 
 ![The Hive panel beside a Queen session, listing its workers as a tree with each one's workspace and state](/screenshots/hive-sessions.png)
 
-The panel is a table with three columns. **Session** is the title, **Workspace** is the checkout or worktree the session runs in, and **State** says where its work stands. Each worker sits under the session that created it, and a parent shows how many workers it has.
+The panel is a table with three columns. **Session** is the title, **Workspace** is the checkout or worktree the session runs in, or **Chat folder** in a chat, and **State** says where its work stands. Each worker sits under the session that created it, and a parent shows how many workers it has.
 
 - Click a row to open that session. The panel stays open, so you can move around the Hive. While a worker is open, its Queen's row in the sidebar keeps a second highlight.
 - Collapse a parent with its arrow. A collapsed parent still shows how many of its workers need you and, in a muted color, how many wait for an agent. The panel remembers what you collapsed.
 - Archived workers are hidden and counted on their parent. Turn on **Show archived** to see them.
 - With the keyboard, the arrow keys move through the tree and open or close a parent, and Enter opens a session.
+
+A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
 The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. A pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. The sidebar's status filters and search still find workers, listed flat with their parent named.
 
@@ -99,7 +101,7 @@ If the worker is busy, your message waits above the message box as a follow-up, 
 
 Switching between sessions never stops a run. A worker's Session Summary works as soon as it is created, even before it sends its first message.
 
-To pass a finding along without starting new work, ask a worker to report it to its parent. A report reaches the other session as a note and never starts or steers a run. If the parent is idle, it reads the report at its next run.
+To pass a finding along without starting new work, ask a worker to report it to its parent. A report reaches the other session as a note and never steers a run. If the parent is idle, it reads the report at its next run. A worker whose result the parent already has is the exception, as [Review and accept results](#review-and-accept-results) describes.
 
 If a worker's result needs fixing, you can also tell the Queen what to change, and its agent asks the worker for a new revision. The [Hive reference](/docs/reference/hive#send-messages-and-control-runs) lists every message action and the queue rules.
 
@@ -111,7 +113,9 @@ The parent does not have to stay busy while its workers run. If it has finished 
 
 A worker that ends its run with a reply but forgets to submit still has that reply kept as its result. A worker that asked for help keeps waiting for an answer, even if its last reply was text.
 
-A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report never wakes the parent, so a worker sends its answer as its result, not only as a report.
+A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report from a worker on new work never wakes the parent, so the worker sends its answer as its result, not only as a report.
+
+A worker can keep running after its result is in, for example on a Heartbeat that watches a ticket. Those runs do not reopen its delegation, so they have no result to send. When such a run reports news to the worker's parent or Queen, OpenWaggle starts a run on that session once the worker's run ends, if it is idle. A run that reports nothing leaves the parent alone.
 
 The Queen's summary is where your review starts, not where it ends. Before you rely on it, read the worker transcripts, the changed files and the test results. The [Hive reference](/docs/reference/hive#delegation-states) lists every delegation state and how a result moves between them.
 
@@ -121,9 +125,11 @@ By default a worker works in the same checkout as its parent. It reads and chang
 
 For edits that should not collide, ask for each worker to get a **new worktree**, and give each one a clear scope. A separate worktree keeps the checkouts apart. It gives the worker no new file or Git permissions. You can also name a specific local checkout. If a worktree is missing, OpenWaggle never swaps in another checkout.
 
-A new worktree can run your project's setup commands before the agent starts. The setup must succeed, or you must choose to continue, before the worker runs. If setup failed or its result is unclear, check **Workspace preparation** in the Session Summary instead of sending the task again. [Project actions](/docs/configuration/project-actions) explains how to configure setup.
+A new worktree can run your project's setup commands before the agent starts. The setup must succeed, or you must choose to continue, before the worker runs. If setup failed or its result is unclear, check **Workspace setup** in the Session Summary instead of sending the task again. [Project actions](/docs/configuration/project-actions) explains how to configure setup.
 
 When workers share a checkout, it is harder to tell who changed what. Workers can record which files they plan to change, and OpenWaggle reports overlaps, but nothing locks a file. Review overlapping edits yourself.
+
+A [chat](/docs/using-openwaggle/chats) has no repository, so its workers always work in the chat's folder, with no project, and get the chat instructions. A request for a new worktree or a local checkout fails and says why. Workers the chat started stay in its folder if you move the chat to a project.
 
 ## Limit how many workers run
 
@@ -149,6 +155,17 @@ Archived workers stay listed under **Archived · n** in the Hive panel and in **
 
 Sending new work to a worker that cleanup archived brings it back in the same step. That covers a message, a started run, a follow-up, steering, a replaced run, and reopening or asking for a revision of its result, whether you do it or an agent does. OpenWaggle does not archive a worker you brought back again. One that an agent brought back stays visible until its result is accepted or cancelled again, and then cleanup can archive it once more. A worker that you or an agent archived on purpose stays archived when it gets new work, and the parent agent can bring it back with `unarchive`.
 
+## Archive or delete a whole Hive
+
+In the app, **Archive session** and **Delete session** act on the session and every worker under it. Archiving a Queen archives her whole Hive, and deleting her deletes it.
+
+- **Archive session** archives the session first, then each worker under it, parents before their own workers. Archiving stops any run still going in them. Workers that were already archived stay as they were.
+- **Unarchive session**, or **Restore** in **Settings > Archived items**, brings back the session and the workers its archive took along. A worker archived on its own, by you, an agent or cleanup, stays archived, and so do the workers under it. Archiving and restoring a worker this way counts as interacting with it, so cleanup leaves the workers that came back alone.
+- **Delete session** asks first, and says when the session has workers. It archives the whole Hive, which stops every run in it, then deletes the deepest workers first and the session last. If a worker or the session itself cannot be deleted, for example because a session forked or cloned from it still exists, OpenWaggle keeps the session, archived, and tells you why. Workers it already deleted stay deleted.
+- Deleting an archived session from **Settings > Archived items** deletes the archived workers under it too. If the session or one of those workers was restored in the meantime, OpenWaggle deletes none of them.
+
+The `openwaggle hive archive` command and an agent's `hive` tool still archive one session at a time.
+
 ## Keep a worker contained
 
 Session capabilities limit what an agent can do through its `hive` tool and the Session Host. They are not an operating system sandbox. A worker that can still run any shell command, as your user, can act with your full authority outside that tool, including by calling the `openwaggle` CLI directly.
@@ -159,14 +176,14 @@ Each worker gets its parent's access by default. A spawn or an agent definition 
 
 ## Work with sessions in other projects
 
-An agent is not limited to its own repository. A session you started from the app can find and read sessions in any project that has a session or a workspace in OpenWaggle, report to them, send them follow-ups, steer, stop or archive them, and start a new session there, without sharing a Hive. A project you only opened, without sending a message, does not count yet. Start a session there first.
+An agent is not limited to its own repository. A session you started from the app, including a chat, can find and read sessions in any project that has a session or a workspace in OpenWaggle, report to them, send them follow-ups, steer, stop or archive them, and start a new session there, without sharing a Hive. A project you only opened, without sending a message, does not count yet. Start a session there first.
 
 ```text
 Find the open OpenWaggle session about the release checklist and report this failing check to it.
 If there isn't one, launch a session in ~/Projects/OpenWaggle on a new worktree with this report as its objective.
 ```
 
-To start work in another repository, the agent passes its path and chooses a local checkout or a new worktree. Without a choice, it uses that project's main checkout. The same capabilities and access limits apply there as in the agent's own project.
+To start work in another repository, the agent passes its path and chooses a local checkout or a new worktree. An agent in a chat must always pass the path, because a chat has no project of its own. Without a choice, it uses that project's main checkout. The same capabilities and access limits apply there as in the agent's own project.
 
 Workers stay inside their own Hive. A turn started by a worker's follow-up, or by a restricted CLI profile, stays in the session's own project, and a restricted profile cannot steer a turn that reaches other projects. A session started from a named CLI profile stays in its own project unless the profile covers every project. When OpenWaggle refuses a request, the tool says why, such as a missing capability.
 
@@ -248,6 +265,7 @@ Sessions created by the older MCP task feature keep their parent and worker link
 
 ## Related pages
 
+- [Pop out a session](/docs/using-openwaggle/session-pop-out) moves a Queen or a worker into its own small window above other apps.
 - [Hive actions and states](/docs/reference/hive) lists every action, the queue rules, delegation states and limits.
 - [Hive CLI](/docs/developer-workflow/hive-cli) lists every `openwaggle hive` command, its output and its exit codes.
 - [Agent definitions](/docs/extending/agent-definitions) explains reusable roles and how they restrict a worker.

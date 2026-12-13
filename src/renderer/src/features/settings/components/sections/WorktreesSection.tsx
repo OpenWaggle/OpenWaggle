@@ -1,4 +1,4 @@
-import { SESSION_ENVIRONMENT_MODES, type SessionEnvironmentMode } from '@shared/types/git'
+import { WORKSPACE_KINDS, type WorkspaceKind } from '@shared/types/git'
 import type {
   WorktreeInventoryEntry,
   WorktreeInventoryGroup,
@@ -26,13 +26,13 @@ import { approximateSpace, worktreeEntryMatchesSearch } from './worktrees/worktr
 
 const GROUPS: readonly WorktreeInventoryGroup[] = ['safe', 'decide', 'in-use']
 
-const MODE_LABELS: Record<SessionEnvironmentMode, string> = {
+const MODE_LABELS: Record<WorkspaceKind, string> = {
   local: 'Current checkout',
   worktree: 'A new worktree',
 }
 
-function isSessionEnvironmentMode(value: string): value is SessionEnvironmentMode {
-  return SESSION_ENVIRONMENT_MODES.some((mode) => mode === value)
+function isWorkspaceKind(value: string): value is WorkspaceKind {
+  return WORKSPACE_KINDS.some((mode) => mode === value)
 }
 
 /** The opened project first, then by name; inside a project, the longest archived first. */
@@ -53,8 +53,8 @@ function orderEntries(
 
 function NewSessionsRunIn() {
   const id = useId()
-  const mode = usePreferencesStore((state) => state.settings.defaultSessionEnvironmentMode)
-  const setMode = usePreferencesStore((state) => state.setDefaultSessionEnvironmentMode)
+  const mode = usePreferencesStore((state) => state.settings.defaultWorkspaceKind)
+  const setMode = usePreferencesStore((state) => state.setDefaultWorkspaceKind)
   return (
     <div className="flex items-center gap-2 text-xs text-text-secondary">
       <label htmlFor={id}>New Sessions run in</label>
@@ -68,15 +68,15 @@ function NewSessionsRunIn() {
            * would otherwise float as an unhandled renderer rejection (Sentry issue OPENWAGGLE-6).
            * The store keeps the previous mode, so the failure is only logged and a retry works.
            */
-          if (!isSessionEnvironmentMode(event.target.value)) return
+          if (!isWorkspaceKind(event.target.value)) return
           void setMode(event.target.value).catch((error: unknown) => {
-            logger.warn('Failed to change the default Session environment mode', {
+            logger.warn('Failed to change the default Workspace kind', {
               error: String(error),
             })
           })
         }}
       >
-        {SESSION_ENVIRONMENT_MODES.map((option) => (
+        {WORKSPACE_KINDS.map((option) => (
           <option key={option} value={option}>
             {MODE_LABELS[option]}
           </option>

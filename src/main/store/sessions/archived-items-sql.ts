@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import {
   ARCHIVED_ITEMS_MAX_TERMS,
   type ArchivedItemsFilter,

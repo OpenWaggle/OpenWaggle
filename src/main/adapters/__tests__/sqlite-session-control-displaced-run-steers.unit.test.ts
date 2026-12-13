@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { RunId, SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -121,7 +121,7 @@ describe('SQLite settlement of a displaced Run with Undelivered steering message
           )
         `
         const completePromotion = Effect.sleep(PROMOTION_COMPLETION_DELAY_MS).pipe(
-          Effect.zipRight(sql`
+          Effect.andThen(sql`
             UPDATE session_operations
             SET status = ${'completed'},
               outcome_json = ${JSON.stringify({

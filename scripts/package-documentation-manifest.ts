@@ -1,4 +1,4 @@
-import { Schema, type SchemaType } from '@shared/schema'
+import { Schema, type SchemaType, SchemaParse } from '@shared/schema'
 import { lenientExactOptional } from '@shared/schemas/lenient-exact'
 import { jsonValueSchema } from '@shared/schemas/validation'
 import { objectFields, unknownField } from './support/object-fields'
@@ -35,8 +35,8 @@ const packageManifestSchema = Schema.Struct({
   description: lenientExactOptional(Schema.String),
   exports: lenientExactOptional(
     // A runtime-keyed map: each subpath to its export target.
-    Schema.Record({ key: Schema.String, value: jsonValueSchema }).pipe(
-      Schema.filter((exportsValue) => !Array.isArray(exportsValue)),
+    Schema.Record(Schema.String, jsonValueSchema).pipe(
+      Schema.check(Schema.makeFilter((exportsValue) => !Array.isArray(exportsValue))),
     ),
   ),
   homepage: lenientExactOptional(Schema.String),
@@ -56,7 +56,7 @@ export type PackageManifest = SchemaType<typeof packageManifestSchema>
 
 export function packageManifest(value: unknown) {
   const manifest: PackageManifest = isJsonObject(value)
-    ? Schema.decodeUnknownSync(packageManifestSchema)(value)
+    ? SchemaParse.decodeUnknownSync(packageManifestSchema)(value)
     : {}
   return manifest
 }

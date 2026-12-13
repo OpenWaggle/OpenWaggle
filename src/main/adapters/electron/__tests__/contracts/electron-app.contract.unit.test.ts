@@ -47,6 +47,7 @@ runContract(secureStorageContract, async () => {
   const { electronSecureStorage } = await import('../../electron-secure-storage')
   return {
     subject: electronSecureStorage,
+    sealedByOlderVersion: electron.sealedByOlderVersion,
     makeUnavailable: () => void (electron.safeStorageState.available = false),
   }
 })
@@ -58,6 +59,7 @@ runContract(clipboardContract, async () => {
     subject: electronClipboard,
     encodedImage: FAKE_PNG,
     holdsImage: () => electron.clipboardState.image !== null,
+    heldHtml: () => electron.clipboardState.html,
   }
 })
 

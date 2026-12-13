@@ -86,6 +86,8 @@ export function WaggleAgentSlotCard({
               variant="unstyled"
               key={color}
               type="button"
+              aria-label={`Agent ${dotLabel} color: ${color}`}
+              aria-pressed={agent.color === color}
               onClick={() => dispatchForm({ type: 'set-agent-color', index, color })}
               className={cn(
                 'size-6 rounded-full transition-all',

@@ -44,7 +44,7 @@ export interface UsageStatisticsRecorderShape {
  * Optional collaborator. Application and IPC code look it up with `Effect.serviceOption`, so a
  * runtime or test that does not provide it records nothing.
  */
-export class UsageStatisticsRecorder extends Context.Tag('@openwaggle/UsageStatisticsRecorder')<
+export class UsageStatisticsRecorder extends Context.Service<
   UsageStatisticsRecorder,
   UsageStatisticsRecorderShape
->() {}
+>()('@openwaggle/UsageStatisticsRecorder') {}

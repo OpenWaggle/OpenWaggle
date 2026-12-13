@@ -3,21 +3,22 @@ import type { SessionId } from '@shared/types/brand'
 import type { LexicalEditor } from 'lexical'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { useProject } from '@/features/sessions/hooks'
 import { useComposerAttachments } from '../hooks/useComposerAttachments'
 import { useComposerQueuedEditMode } from '../hooks/useComposerQueuedEditMode'
 import type { SendFailureDisposition } from '../hooks/useComposerSubmission'
 import { useComposerSubmission } from '../hooks/useComposerSubmission'
 import { useComposerVoiceControls } from '../hooks/useComposerVoiceControls'
+import { useComposerProjectPath } from '../hooks/useComposerProjectPath'
+import { useComposerHintOffers } from '../hooks/useMentionFileRoot'
 import { useSessionScopedFilePicker } from '../hooks/useSessionScopedFilePicker'
 import type { QueuedMessageEdit } from '../state/queued-message-edit-store'
 import { ComposerDropZone } from './ComposerDropZone'
-import { ComposerEditorArea } from './ComposerEditorArea'
+import { ComposerEditorArea, defaultComposerPlaceholder } from './ComposerEditorArea'
 import { ComposerHeader } from './ComposerHeader'
 import { ComposerHiddenFileInput } from './ComposerHiddenFileInput'
 import { ComposerModeControls } from './ComposerModeControls'
 import type { ComposerRunFinishing } from './ComposerSendControls'
-import { QueuedMessageEditNotices } from './QueuedMessageEditBar'
+import { useQueuedMessageEditBars } from './QueuedMessageEditBar'
 
 interface ComposerProps {
   readonly sessionId?: string | null
@@ -111,7 +112,8 @@ export function Composer({
   const editorRef = useRef<LexicalEditor | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   useSessionScopedFilePicker(sessionId, fileInputRef)
-  const { projectPath } = useProject()
+  const projectPath = useComposerProjectPath()
+  const hintOffers = useComposerHintOffers()
   const attachments = useComposerAttachments({ projectPath, onToast, disabled })
   const submission = useComposerSubmission({
     onSend,
@@ -146,6 +148,8 @@ export function Composer({
     sendAfterInsert: editHere ? submit : null,
   })
 
+  const editBars = useQueuedMessageEditBars(queuedEdit)
+
   useEffect(() => {
     const activeElement = document.activeElement
     if (!isLoading && (activeElement === null || activeElement === document.body)) {
@@ -167,7 +171,7 @@ export function Composer({
         editorRef={editorRef}
         fileAttachment={attachments.fileAttachment}
       >
-        <QueuedMessageEditNotices mode={queuedEdit} />
+        {editBars.aboveText}
         <ComposerHeader
           attachments={attachments}
           voiceError={voice.error}
@@ -177,8 +181,7 @@ export function Composer({
           onSubmit={submit}
           {...(editHere ? { onEscape: queuedEdit.onEscape } : {})}
           disabled={disabled}
-          {...(placeholder === undefined ? {} : { placeholder })}
-          isLoading={isLoading}
+          placeholder={placeholder ?? defaultComposerPlaceholder(isLoading, hintOffers)}
           editorRef={editorRef}
           checkAndConvertPaste={attachments.checkAndConvertPaste}
           onPaste={attachments.fileAttachment.handlePaste}
@@ -186,6 +189,7 @@ export function Composer({
         <ComposerModeControls
           disabled={disabled}
           accessControl={accessControl}
+          editStatus={editBars.inToolbar}
           fileInputRef={fileInputRef}
           voice={voice}
           submission={{

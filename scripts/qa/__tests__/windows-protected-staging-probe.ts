@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { build } from 'vite'
 import { buildSafeElectronEnvironment } from '../../safe-electron-environment'
+import { BOUND_CHILD_SCRIPT_ENTRIES, buildMainWorkerEntry } from '../../vite/main-worker-entries'
 import {
   snapshotWindowsProcessTree,
   terminateWindowsProcessTree,
@@ -86,16 +87,29 @@ export async function probeWindowsProtectedStaging() {
     },
     ssr: { noExternal: true, external: ['electron'] },
     build: {
-      ssr: fileURLToPath(
-        new URL('./fixtures/windows-protected-staging.fixture.ts', import.meta.url),
-      ),
+      // The fixture, and the descriptor reader it starts by path beside itself.
+      ssr: true,
       outDir: directory,
       emptyOutDir: false,
       target: 'node24',
       minify: false,
-      rolldownOptions: { output: { format: 'cjs', entryFileNames: 'fixture.cjs' } },
+      rolldownOptions: {
+        input: {
+          fixture: fileURLToPath(
+            new URL('./fixtures/windows-protected-staging.fixture.ts', import.meta.url),
+          ),
+          'fd-reader': fileURLToPath(
+            new URL('./fixtures/windows-protected-staging-fd-reader.fixture.ts', import.meta.url),
+          ),
+        },
+        output: { format: 'cjs', entryFileNames: '[name].cjs' },
+      },
     },
   })
+  // Staging a credential starts the bound child scripts from beside the bundle, as the app does.
+  for (const entry of Object.values(BOUND_CHILD_SCRIPT_ENTRIES)) {
+    await buildMainWorkerEntry(entry, directory)
+  }
   const executable: unknown = createRequire(import.meta.url)('electron')
   if (typeof executable !== 'string') {
     throw new Error('Node did not resolve the Electron executable.')

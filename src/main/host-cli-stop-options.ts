@@ -15,6 +15,14 @@ export function refuseAccessProfile(profile: string | undefined) {
   )
 }
 
+/** `--if-idle` changes only the update stop, the one stop that asks about active Runs. */
+export function refuseIfIdleWithoutUpdate(parsed: ParsedArguments) {
+  if (!parsed.options.has('if-idle')) return
+  throw new CommandCliUsageError(
+    '--if-idle requires --update; a plain stop never asks about active Runs, it lets them finish.',
+  )
+}
+
 /** How long `--wait` waits, or `undefined` without `--wait`. Checked before the Host is asked. */
 export function waitTimeout(parsed: ParsedArguments) {
   if (!hasFlag(parsed, 'wait')) {

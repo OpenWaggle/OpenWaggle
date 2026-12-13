@@ -1,27 +1,24 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  CREDENTIAL_INSTALLER,
   installCredentialInBoundDirectory,
   ProfileCredentialInstallerRecoveryError,
   profileCredentialInstallerFailure,
 } from '../profile-credential-bound-installer'
+import { type CredentialInstallerFiles, installCredential } from '../profile-credential-installer'
 
 function runFailedInstaller(
   mode: 'create' | 'replace',
   cleanupCode = 'EACCES',
   rollbackFailure: 'none' | 'link' | 'unlink' = 'none',
 ) {
-  let releaseMutation: (() => void) | undefined
   const locked = Object.assign(new Error('pending cleanup failed'), { code: cleanupCode })
   const occupied = Object.assign(new Error('target exists'), { code: 'EEXIST' })
   const missing = Object.assign(new Error('displaced does not exist'), { code: 'ENOENT' })
   let displacedLookupCount = 0
   const filesystem = {
-    statSync: vi.fn(() => ({ dev: 1, ino: 2 })),
     readFileSync: vi.fn(() => Buffer.from('secret')),
     writeFileSync: vi.fn(),
     linkSync: vi.fn(() => {
@@ -42,33 +39,22 @@ function runFailedInstaller(
       if (rollbackFailure !== 'none' && displacedLookupCount++ === 0) throw occupied
       return { dev: 3, ino: 4, isFile: () => false }
     }),
-  }
-  let exitCode: number | undefined
-  const process = {
-    argv: ['node', mode, 'target', 'pending', 'displaced', '1:2', 'wrong', 'wrong'],
-    stdout: { write: vi.fn() },
-    stderr: { write: vi.fn() },
-    stdin: {
-      once: vi.fn((_event: string, listener: () => void) => {
-        releaseMutation = listener
-      }),
-      resume: vi.fn(),
+  } satisfies CredentialInstallerFiles
+  const stderr = { write: vi.fn() }
+  const exitCode = installCredential(
+    {
+      mode,
+      target: 'target',
+      pending: 'pending',
+      displaced: 'displaced',
+      expectedDirectory: '1:2',
+      expectedIdentity: 'wrong',
+      expectedDigest: 'wrong',
     },
-    exit: vi.fn(),
-    get exitCode() {
-      return exitCode
-    },
-    set exitCode(value: number | undefined) {
-      exitCode = value
-    },
-  }
-  runInNewContext(CREDENTIAL_INSTALLER, {
-    process,
-    require: (name: string) => (name === 'node:fs' ? filesystem : {}),
-  })
-  if (!releaseMutation) throw new Error('The installer did not wait for validation.')
-  releaseMutation()
-  return { process, filesystem }
+    filesystem,
+    stderr.write,
+  )
+  return { process: { exitCode, stderr }, filesystem }
 }
 
 describe('profile credential bound installer', () => {

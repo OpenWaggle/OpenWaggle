@@ -15,6 +15,11 @@ const EVENT_CAPABILITY = {
   // A preview can quote a request, a reply or an error.
   'desktop-notification-shown': 'sessions:read',
   'desktop-notification-withdrawn': 'sessions:discover',
+  // Sessionless: only the unscoped desktop caller sees these. A request or a sign-in status can
+  // carry a sign-in link.
+  'client-request': 'sessions:read',
+  'provider-sign-in-status': 'sessions:read',
+  'git-operation-progress': 'sessions:discover',
 } as const satisfies Record<SessionHostEventPayload['kind'], SessionCapability>
 
 export function requiredCapabilityForSessionEvent(payload: SessionHostEventPayload) {

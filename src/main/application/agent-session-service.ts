@@ -16,6 +16,7 @@ import { SettingsService } from '../services/settings-service'
 import { reserveSessionTreeMutation } from './active-session-runs'
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from './extension-runtime-service'
 import { attributeCopiedVisualizationSources } from './inline-visualization-ownership'
+import { refuseRestrictedSessionModel } from './project-provider-restriction'
 import { isSessionModelRunnable } from './session-model-availability'
 
 export { attributeCopiedVisualizationSources } from './inline-visualization-ownership'
@@ -192,8 +193,8 @@ function copyAgentSessionToNewSession(input: AgentSessionCopyInput) {
         projectPath: session.projectPath,
         piSessionId: result.piSessionId,
         ...(result.piSessionFile === undefined ? {} : { piSessionFile: result.piSessionFile }),
-        // A fork inherits both: this branch's environment mode, and main's authorization mode.
-        ...(session.environmentMode ? { environmentMode: session.environmentMode } : {}),
+        // A fork inherits both: this branch's Workspace kind, and main's authorization mode.
+        ...(session.workspaceKind ? { workspaceKind: session.workspaceKind } : {}),
         ...(session.authorizationMode === undefined
           ? {}
           : { authorizationMode: session.authorizationMode }),
@@ -237,6 +238,7 @@ export function compactAgentSession(input: AgentSessionCompactInput) {
       skillToggles,
       enabledOpenWaggleExtensionPackagePaths,
     } = yield* loadValidatedAgentSession(input)
+    yield* refuseRestrictedSessionModel(input.model, session)
     const agentKernel = yield* AgentKernelService
     const result = yield* agentKernel.compact({
       session,
@@ -271,6 +273,7 @@ export function navigateAgentSessionTree(input: AgentSessionNavigateTreeInput) {
         skillToggles,
         enabledOpenWaggleExtensionPackagePaths,
       } = yield* loadValidatedAgentSession(input)
+      if (input.summarize === true) yield* refuseRestrictedSessionModel(input.model, session)
       const agentKernel = yield* AgentKernelService
       const navigation = yield* agentKernel
         .navigateTree({
@@ -295,7 +298,7 @@ export function navigateAgentSessionTree(input: AgentSessionNavigateTreeInput) {
                 result,
               }) satisfies NavigateTreeOutcome,
           ),
-          Effect.catchAll((error) => {
+          Effect.catch((error) => {
             if (isAgentKernelMissingEntryError(error)) {
               logger.warn('Skipped Pi tree navigation because the target entry is absent', {
                 sessionId: String(input.sessionId),

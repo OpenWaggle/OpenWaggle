@@ -1,5 +1,5 @@
-// The one-line installer, defined once. `website/public/_redirects` sends `INSTALL_SCRIPT_URL` to
-// `RAW_INSTALL_SCRIPT_URL`. Docs pages write the placeholders below instead of the values;
+// The one-line installer, defined once. The Pages Functions `functions/install.ts` and
+// `functions/install.sh.ts` send `INSTALL_SCRIPT_URL` to `RAW_INSTALL_SCRIPT_URL`. Docs pages write the placeholders below instead of the values;
 // `remarkInstallCommand` fills them in on the website, `scripts/installed-docs-generator.ts` in the
 // docs bundled into the app, and `scripts/package-documentation.ts` in the npm package READMEs.
 // README.md and scripts/install.sh cannot read this file, so `installer-url.unit.test.ts` fails

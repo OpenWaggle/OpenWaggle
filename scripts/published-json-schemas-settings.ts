@@ -10,22 +10,21 @@ import {
 } from './published-json-schemas-effect'
 
 /** Fields the runtime keeps as open JSON objects; JSON Schema needs no recursive definition. */
-const openJsonObject = Schema.Record({ key: Schema.String, value: Schema.Unknown })
+const openJsonObject = Schema.Record(Schema.String, Schema.Unknown)
 /** Top-level keys whose runtime schema is a recursive JSON object. */
 export const SETTINGS_OPEN_OBJECT_KEYS = ['pi', 'sourceControl'] as const
 
 function projectSettingsForJsonSchema() {
-  return Schema.Struct(
-    {
-      ...projectSettingsFileSchema.fields,
+  return Schema.StructWithRest(
+    Schema.Struct({
+      ...projectSettingsFileSchema.schema.fields,
       ...Object.fromEntries(
-        SETTINGS_OPEN_OBJECT_KEYS.map((key) => [
-          key,
-          Schema.optionalWith(openJsonObject, { exact: true }),
-        ]),
+        SETTINGS_OPEN_OBJECT_KEYS.map((key) => [key, Schema.optionalKey(openJsonObject)]),
       ),
-    },
-    ...projectSettingsFileSchema.records,
+      // Read leniently at runtime (an invalid value is ignored), published as what it must be.
+      defaultModel: Schema.optionalKey(Schema.String),
+    }),
+    [...projectSettingsFileSchema.records],
   )
 }
 
@@ -51,6 +50,15 @@ const SETTINGS_OVERLAY: JsonSchemaOverlay = {
     minimum: 1,
     maximum: Number.MAX_SAFE_INTEGER,
     description: 'Most direct Worker runs one parent session can have at the same time.',
+  },
+  '/properties/providers': {
+    description:
+      'Which model providers this project may use. Each key is a provider id mapped to true (allowed) or false (refused); the reserved "only" key takes a list of provider ids, and exactly those are allowed.',
+  },
+  '/properties/defaultModel': {
+    pattern: '^[^/\\s]+/\\S+$',
+    description:
+      'Shared default model for new sessions in this project, as provider/model. Set under Settings > Connections > Default model; a personal default outranks it, and it outranks the app-wide default. Skipped for anyone who cannot run it.',
   },
   '/properties/authorizationGrants': {
     description:

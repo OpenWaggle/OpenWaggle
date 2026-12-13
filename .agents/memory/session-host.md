@@ -17,6 +17,10 @@ or Host CPU and event-loop performance.
 - A Session open must read one detail and one workspace, nothing else (W10). The detail is bounded to the newest 400 messages (`maxMessages`, `messagesWindow`); never assume `activeSession.messages` is the whole history (count with `messagesWindow.pathLength`, find older messages in the workspace). An unbounded 11 MB detail cost ~500 ms in transport alone: the Host reads and hydrates 3,600 messages in ~20 ms, but frames over 8 MB go out as base64 chunks the main process parses. Duplicate reads came from the read receipt's Host event (now `catalogOnly`), from `refreshSession` refreshing the tree after an open, and from a tree read racing the route's workspace read. Diagnose with an IPC timeline (start/end per invoke on the main clock, aligned to the click) before profiling the renderer.
 - Measuring: a large fixture with hundreds of markdown links per message keeps `sessions:resources:backfill` busy for ~600 ms per page on the Host for minutes; use a link-free fixture to measure open latency. Re-opening a large Session is dominated by renderer layout (composer auto-resize `scrollHeight`, transcript `getBoundingClientRect`), not IPC.
 
+## Machine work on the Local Session protocol (revision 35)
+
+- Lanes, machine streams, their credit and the window's machine connection: see the "Machine work runs on its own connection" section of `remote-access.md`.
+
 ## A full outbound budget used to close whichever Host connection sent next (October 2026)
 
 - "Local Session Host connection closed." from a live Host (same PID, no crash or stall logged) was the Host's global outbound byte budget (256 MB, every encode reserving 72 MB) running out while large answers waited unread, typically the desktop main process parsing a 10–20 MB Session detail. The next sender on *any* connection then failed with `LocalSessionOutboundCapacityError` and its socket was destroyed silently: GUI Host UI reads, the desktop poll and the renderer event stream all dropped together, and the GUI's one replay hit the same full budget. Reproduced against a real Host by opening nine connections that request a 13 MB detail and never read; a following `sessions:pins:list` failed in 2 ms.
@@ -157,32 +161,27 @@ log per 10 s, plus a trailing summary of folded stalls). The Host's report inclu
 newest in-flight command names and liveness owners, so the next stall names its process. The stall source itself was not
 reproduced. Measured against a 565 MB user DB copy: `persistSessionSnapshot` took at most 0.21 s
 (7,929-node Session), `getSessionTree` 0.14 s, lexical search 0.37 s, and a WAL commit 30 ms under
-heavy I/O, so SQLite work does not explain multi-second stalls. Pi's Bedrock tool-call streaming
-reparses the whole partial JSON on every delta, which is quadratic: a 190 KB call costs 3 to 11 s
-of CPU. The largest stored assistant message was only 38 KB, though. The pi-ai patch now rate-limits
-that parse (`parseStreamingToolArguments` in `dist/utils/json-parse.js`, used by the delta paths
-of Bedrock, Anthropic, OpenAI Responses/Azure/Codex, OpenAI Completions, Mistral and the
-`pi-messages` client): every delta up to 8 KiB, then after 1/8 growth or max(50 ms, 10x the last
-parse time). A block's `arguments` therefore lag its raw JSON, and every terminal path must parse
-the full JSON itself: block stop, `done`, `error` and abort. Streams can end normally without
-closing the tool block (Anthropic `message_stop` without `content_block_stop`, Responses
-`response.completed` without `output_item.done`, Bedrock without `contentBlockStop`, pi-messages
-`done` without `toolcall_end`); the first patch missed the Anthropic and Responses success paths,
-so a `write` tool ran with 63,536 of 65,562 bytes. `finishStreamingToolCalls` now closes those
-paths, and `pi-streaming-tool-arguments-terminal-paths.unit.test.ts` streams every patched
-provider through a loopback server, ending normally without a close and failing after the
-deltas, and checks the final arguments are exact. Any new provider path that pushes `done` or
-`error` needs the same. A 217 KB call in 20-byte deltas
-went from 14.5 s of parsing (10,884 parses, 4.5 s event-loop lag end to end) to 51 ms (436
-parses, 48 ms lag). `pi-bedrock-streaming-tool-arguments.unit.test.ts` drives Pi's real Bedrock
-stream against a loopback AWS event-stream server (`bedrock-event-stream.test-utils.ts`).
+heavy I/O, so SQLite work does not explain multi-second stalls. Pi's streamed tool-call arguments
+are parsed linearly since Pi 1.6.0: `StreamingJsonParser` (`utils/streaming-json.js`) reads each
+delta once and copies only the containers still open, and `ToolCallArgumentsStream.finish()`
+parses the complete text once when the provider closes the block. The patch keeps only the full
+parse on the terminal paths Pi's close events miss, because a stream can end without closing the
+tool block (Anthropic, Responses, Bedrock and the `pi-messages` client each have such a path):
+`finishOpenToolCalls`, `finishToolArguments` and `flushOpenBlocks`, exercised by
+`pi-streaming-tool-arguments-terminal-paths.unit.test.ts` (every patched provider through a
+loopback server, ending normally without a close and failing after the deltas, checking the final
+arguments are exact). Any new provider path that pushes `done` or `error` needs the same.
+`pi-bedrock-streaming-tool-arguments.unit.test.ts` drives Pi's real Bedrock stream against a
+loopback AWS event-stream server (`bedrock-event-stream.test-utils.ts`).
 OpenWaggle's own projection copied the whole input into every `toolcall_delta` transport event,
 and each copy is stringified for the Host socket, parsed by the GUI, cloned over IPC, and
-re-stringified by the renderer: about 1.2 GB for that one call. `emitToolCallDeltaUpdate` now
-emits a `toolcall_delta` only when Pi replaced the call's `arguments` object (a re-parse); held
-raw deltas ride on the next emitted event, and the tail after the last re-parse is superseded by
-`toolcall_end`'s exact input. That cut it to 436 events and 4 MB (renderer apply 830 ms -> 4 ms).
-A Pi provider that mutated `arguments` in place would freeze the live preview until the call ends.
+re-stringified by the renderer: about 1.2 GB for one 200 KB Bedrock call. `emitToolCallDeltaUpdate`
+emits one only when Pi replaced the call's `arguments` object, and past 8 KiB of input it batches
+raw deltas until 8 KiB accumulated, because 1.6.0 refreshes a large call's `arguments` on every
+delta: 11,043 events carrying 1.2 GB become 435 carrying 4.6 MB (renderer apply 830 ms -> 4 ms).
+Held raw deltas ride on the next emitted event, and the tail after the last emit is superseded by
+`toolcall_end`'s exact input. A Pi provider that mutated `arguments` in place would freeze the live
+preview until the call ends.
 
 ## Session Host stalls had measurable sources: unindexed foreign keys and leaked abort listeners (October 2026)
 
@@ -249,7 +248,8 @@ capture another 0.2 to 0.6 s, each as one synchronous stretch. Causes, in order 
   database, usually the snapshot commit. `runWalCheckpointBackground` (Host only) sets
   `wal_autocheckpoint = 0` once a worker thread with its own better-sqlite3 connection (same addon,
   so one SQLite library and its POSIX locks; never `node:sqlite` for the same file) runs PASSIVE
-  checkpoints every second. If the worker cannot start or stops, autocheckpoint goes back to 1,000.
+  checkpoints every second. The worker is the typed entry `sqlite-wal-checkpoint-worker-entry.ts`,
+  emitted beside the main bundle and handed the Host's resolved better-sqlite3 path in `workerData`. If the worker cannot start or stops, autocheckpoint goes back to 1,000. On stop the Host asks the worker to close its connection and waits up to 1 s for it to exit before terminating it, so the request is read rather than dropped.
 - better-sqlite3 is synchronous and Effect resumes fibers through microtasks, so a chain of
   statements never lets sockets or timers run. `makeEventLoopSlicer`/`yieldToEventLoop`
   (`src/main/utils/event-loop-slice.ts`) return to the event loop via `node:timers` `setImmediate`
@@ -281,7 +281,7 @@ command), native `sample`, and a SQL-timing wrapper patched into the built bundl
 ## Filed under "MCP Runtime Memory"
 
 - Embedding never runs in the Session Host (D3): `MultilingualE5SessionEmbeddingModel` sends batches to a child (`session-embedding-process.ts`: Electron as Node, `getSafeChildEnv`, `serialization: 'advanced'`, ORT `intraOpNumThreads: 2`) that exits 60 s after its last batch or on `dispose()`. On disconnect the child kills itself with SIGKILL, not `process.exit()`: a normal exit after the model loads runs onnxruntime-node's static `Ort::Env` destructor, which throws (`mutex lock failed`) and SIGABRTs, and macOS showed an "OpenWaggle quit unexpectedly" dialog every time the child went idle (beta.29). The child's `uncaughtException` and `unhandledRejection` handlers also write the error to stderr (the parent keeps the tail) and SIGKILL, never the default exit, and survive an error that cannot be converted to a string. A worker thread does not work: after `pipeline.dispose()` and `worker.terminate()` the process RSS stayed at ~730 MB. In-process inference held 1.2 GB and stalled the loop ~950 ms per batch of 32 on the large profile; the child keeps Host RSS ~95 MB with p99 loop delay 12–21 ms. Discovery re-embeds a Session only once its queue row is 15 s old (`settleMs`).
-- Host background work (A-F9, decision 4): `hostBackgroundGate` (`application/host-background-gate.ts`) is open until `installHostIdleSlim()` enables it at Host start; then discovery, semantic/transcript projection and term repair wait until a client or a Run (`SessionHostLiveness.acquire('client' | 'run')`, `clientAttached` / `runStarted`) has been present 5 s, and pause while none is, so a headless Host still indexes Sessions a CLI Hive or Scheduled task creates. 2 s after the last one leaves, and at most once per `HOST_IDLE_SLIM_MIN_INTERVAL_MS` (60 s, since each short CLI command attaches and leaves), slim hooks close idle Sessions' MCP connections (`closeIdleSessions`, Runs keep theirs), end the embedding child, and run a V8 gc (`--expose-gc` via `v8.setFlagsFromString` + `vm.runInNewContext('gc')`). The embedding child must answer within 120 s of its last answer while batches wait (`SESSION_EMBEDDING_REQUEST_TIMEOUT_MS`), or it is killed and the batches fail.
+- Host background work (A-F9, decision 4): `hostBackgroundGate` (`application/host-background-gate.ts`) is open until `installHostIdleSlim()` enables it at Host start; then discovery, semantic/transcript projection and term repair wait until a client or a Run (`SessionHostLiveness.acquire('client' | 'run')`, `clientAttached` / `runStarted`) has been present 5 s, and pause while none is, so a headless Host still indexes Sessions a CLI Hive or Scheduled task creates. 2 s after the last one leaves, and at most once per `HOST_IDLE_SLIM_MIN_INTERVAL_MS` (60 s, since each short CLI command attaches and leaves), slim hooks close idle Sessions' MCP connections (`closeIdleSessions`, Runs keep theirs), end the embedding child, and run a V8 gc (`globalThis.gc`: every Host launch command passes `--js-flags=--expose-gc`, `HOST_EXPOSE_GC_SWITCH`, which Electron applies before the main context exists and the Host's argument parser skips). The embedding child must answer within 120 s of its last answer while batches wait (`SESSION_EMBEDDING_REQUEST_TIMEOUT_MS`), or it is killed and the batches fail.
 - Background work also gives way to clients (W12): every non-long-poll Local Session command (`LocalSessionInflightCommands.track` tells the gate) holds `whenForegroundQuiet()` until it ends plus 50 ms, for at most 1 s per wait; a command older than 2 s stops holding. Background passes yield with `yieldToHostForeground` / `awaitHostBackgroundTurn` (`application/host-background-turn.ts`), never inside a transaction. An event-loop yield alone was not enough: better-sqlite3 runs on the Host thread and Effect SQL serializes on the connection, so each statement of a request waited behind a ~30 ms repair slice and a Session open took 1.1–2.2 s while the term repair ran. Perf warm templates are warmed without a client, so the repair runs in every measured launch 5 s after attach.
 
 ## Filed under "Renderer And Session Memory"
@@ -319,7 +319,7 @@ command), native `sample`, and a SQL-timing wrapper patched into the built bundl
 
 ## Filed under "Tooling Memory"
 
-- The detached Session Host (ADR 0030) runs agents with its console on `/dev/null`; it writes `openwaggle-host-YYYY-MM-DD.log` beside the GUI log (ADR 0037). Look there for run and persistence failures, not in the GUI log. Tagged Effect errors such as `SessionProjectionRepositoryError` have an empty `message`; format them with `describeError`, which follows `cause` through `FiberFailure`.
+- The detached Session Host (ADR 0030) runs agents with its console on `/dev/null`; it writes `openwaggle-host-YYYY-MM-DD.log` beside the GUI log (ADR 0037). The GUI launches it with `OPENWAGGLE_USER_DATA_DIR` set to its own profile even when that is the default one; `configureAppStoragePaths` treats a value equal to the default `userData` as no override. Before that fix (from beta.14), the macOS Host logged to `~/Library/Application Support/openwaggle/logs/` while the GUI used `~/Library/Logs/openwaggle/`, so bug reports never carried the Host log (#442, #504). Look there for run and persistence failures, not in the GUI log. Tagged Effect errors such as `SessionProjectionRepositoryError` have an empty `message`; format them with `describeError`, which follows `cause` through `FiberFailure`.
 
 ## Filed under "Expired provider credentials, refused Title models, empty legacy files (#357, October 2026)"
 
@@ -328,3 +328,5 @@ command), native `sample`, and a SQL-timing wrapper patched into the built bundl
   and routing at write time put a 23:59:59.999Z line into the next day's file with the flush time.
   Logger tests must fake `Date` while they assert; one that restored real timers first passed only
   on the day it was written.
+
+A throw inside an `Effect.gen` on the Run path is a defect, and a defect in Run coordination drains the whole Session Host ("Durable Run coordination failed; draining Session Host for recovery"). A Chat's first Run did this from `requireSessionProjectPath` in `prepareActionWorkspace`. Code that can refuse a Run returns a failure (`Effect.try`), so only that Run ends.

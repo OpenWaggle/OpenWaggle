@@ -30,7 +30,7 @@ export function invalidOperationResult(input: {
  */
 export function toDecodedOperationResult<TValue, TEncoded>(
   result: ExtensionInvokeResult,
-  schema: Schema.Schema<TValue, TEncoded>,
+  schema: Schema.Codec<TValue, TEncoded>,
   message: string,
 ) {
   if (!result.ok) {

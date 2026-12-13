@@ -15,6 +15,11 @@ import {
   createCompactionRowAppender,
   createCompactionStatusRows,
 } from '../lib/compaction-chat-row-model'
+import {
+  type MovedToProject,
+  movedToProjectDividerIndex,
+  movedToProjectRow,
+} from '../lib/moved-to-project-row'
 import { showsOnlyHiddenSessionsToolCalls } from '../lib/sessions-tool-visibility'
 import { applyTurnFolds, type TurnFoldInput } from '../lib/turn-fold'
 import { markTurnReplies } from '../lib/turn-reply-actions'
@@ -42,12 +47,19 @@ interface BuildChatRowsParams {
   /** A first send is on its way to a Session that has not started running yet. */
   firstSendPending?: boolean
   compactionStatus?: AgentCompactionStatus | null
+  /**
+   * The messages `compactionStatus` anchors count: the chat's own, when the transcript shows a
+   * window of the Session's path instead (ADR 0036). Defaults to `messages`.
+   */
+  compactionAnchorMessages?: readonly UIMessage[]
   /** Durable per-turn durations keyed by terminal assistant message id (turn checkpoints). */
   turnDurationsByAnchorMessageId?: ReadonlyMap<string, number>
   /** Turn keys the user expanded in this session (fold state is in-memory). */
   expandedTurnKeys?: ReadonlySet<string>
   /** What the Run's Pi extensions say they are doing, shown on its status row. */
   extensionStatus?: ExtensionStatusRowInput
+  /** A Chat the person moved to a project: the transcript shows where (ADR 0076). */
+  movedFromChat?: MovedToProject
 }
 
 /** A first send that nothing (no launch step, no run, no reply) has answered yet. */
@@ -97,13 +109,20 @@ function placeCards(params: BuildChatRowsParams) {
   })
 }
 
+function movedToProjectDivider(params: BuildChatRowsParams) {
+  if (!params.movedFromChat) return null
+  const index = movedToProjectDividerIndex(params.messages, params.movedFromChat)
+  return index === null
+    ? null
+    : { index, row: movedToProjectRow(params.sessionId, params.movedFromChat) }
+}
+
 export function buildChatRows(params: BuildChatRowsParams) {
   const rows: ChatRow[] = []
   const compactionRows = createCompactionStatusRows(
     params.compactionStatus,
-    params.messages.flatMap((message) =>
-      message.metadata?.compactionSummary === undefined ? [] : [message.id],
-    ),
+    params.messages,
+    params.compactionAnchorMessages,
   )
   const appendCompactionRowsAt = createCompactionRowAppender(rows, compactionRows)
   const launchRows = createWorktreeLaunchRows({
@@ -119,10 +138,16 @@ export function buildChatRows(params: BuildChatRowsParams) {
   }
   const cards = placeCards(params)
   const hasPlacedCards = cards.afterMessageIndex.size > 0
+  const movedDivider = movedToProjectDivider(params)
   const appendCardsAfter = (index: number) => {
-    if (!hasPlacedCards) return
-    const placed = cards.afterMessageIndex.get(index)
-    if (placed) rows.push(...placed)
+    // Rows are rebuilt on every streamed delta: a transcript with neither allocates nothing here.
+    if (!hasPlacedCards && movedDivider === null) return
+    const divider = movedDivider?.index === index ? [movedDivider.row] : []
+    const placed = hasPlacedCards ? (cards.afterMessageIndex.get(index) ?? []) : []
+    // Cards after a message came before the move; before the first message, after it.
+    rows.push(
+      ...(index === BEFORE_FIRST_MESSAGE ? [...divider, ...placed] : [...placed, ...divider]),
+    )
   }
   const lastMessage = params.messages[params.messages.length - 1]
   const lastIsStreaming =

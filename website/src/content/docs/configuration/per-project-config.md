@@ -6,7 +6,7 @@ section: "Customize"
 kind: "guide"
 ---
 
-Most changes belong in Settings: connecting a model, choosing an access mode, changing fonts. Use a project file when a setting should apply to one repository only, such as a lower worker limit for a large monorepo, or a skill that only this project needs. OpenWaggle reads project settings from `.openwaggle/settings.json` in the project's root folder. [Configuration files](/docs/reference/configuration-files) lists every file it reads, with its location and JSON Schema.
+Most changes belong in Settings: connecting a model, choosing an access mode, changing fonts. Use a project file when a setting should apply to one repository only, such as a lower worker limit for a large monorepo, or a skill that only this project needs. OpenWaggle reads project settings from `.openwaggle/settings.json` in the project's root folder. A [chat](/docs/using-openwaggle/chats) has no project, so no project file applies to it, and it uses your app-wide settings. [Configuration files](/docs/reference/configuration-files) lists every file it reads, with its location and JSON Schema.
 
 ## Create a project settings file
 
@@ -35,11 +35,77 @@ Create `.openwaggle/settings.json` in the project root and add only the values y
 
 `multiAgentEnabled` lets agents start worker sessions in this project. `parentConcurrencyLimit` is a whole number of 1 or more that caps how many runs one parent session's direct workers can have going at once. It does not limit how many conversations you keep. See [Hives](/docs/using-openwaggle/hives-and-sessions).
 
-A value in the file wins over a value an older version saved in the app, and that wins over the app-wide default. **Settings > Agents** changes the defaults. Its **Saved project overrides** list can clear values the app saved, but it never edits your project file.
+## Providers
 
-OpenWaggle also writes to this file. When you pick a mode under **Settings > Permissions > Selected project**, or choose **Always allow** on an approval request, it saves that here. So keep your real `.openwaggle/settings.json` out of version control. If your team wants a shared example, commit a separate template that has no personal choices or credentials in it.
+A `providers` entry says which model providers this project's sessions may use. It outranks every provider restriction you set in the app, so a team can pin a repository to one account. Each key is a provider's id, the part before the slash in a model's name, and each value says whether this project allows it. This project allows Anthropic and OpenRouter and refuses the company's Amazon Bedrock account. Every other provider follows the app's restrictions:
 
-Pi may also read `.pi/settings.json`. Keep that file untracked too. Put OpenWaggle settings in `.openwaggle/settings.json`, and never put Pi settings at its top level.
+```json
+{
+  "$schema": "https://openwaggle.ai/schemas/project-settings.schema.json",
+  "providers": {
+    "anthropic": true,
+    "openrouter": true,
+    "amazon-bedrock": false
+  }
+}
+```
+
+| Value | What this scope says |
+| --- | --- |
+| `"anthropic": true` | Allows `anthropic` |
+| `"anthropic": false` | Refuses `anthropic` |
+| No entry for a provider | Says nothing about it, so the next scope decides |
+| `"only": ["anthropic", "openrouter"]` | Allows exactly these providers and refuses every other one |
+
+The reserved `only` key closes the list to exactly the providers it names. Here are all three scopes working together, keeping an employer's Amazon Bedrock account out of personal projects. In **Settings > Connections > Provider Restrictions**, set Amazon Bedrock to **Blocked** under **Every project (app-wide)**. Then choose **Add folder scope**, pick your work folder, and set Amazon Bedrock to **Allowed** there. Every project inside that folder can use Bedrock again, and everything outside it cannot. A repository that should only ever use two providers pins itself with its own file, which outranks both:
+
+```json
+{
+  "$schema": "https://openwaggle.ai/schemas/project-settings.schema.json",
+  "providers": {
+    "only": ["anthropic", "github-copilot"]
+  }
+}
+```
+
+An `only` list outranks the `true` and `false` entries beside it.
+
+OpenWaggle reads scopes from nearest to farthest, and the nearest scope that mentions a provider decides it. A provider no scope mentions is allowed.
+
+| Scope | Where you set it | Covers |
+| --- | --- | --- |
+| Project file | `providers` in `.openwaggle/settings.json` | This repository |
+| Folder | **Settings > Connections > Provider Restrictions** | Every project inside the folder |
+| App-wide | The same screen | Every project |
+
+A scope never seals the scopes inside it. A folder scope can allow a provider that an app-wide `only` list refuses, and a project file outranks every scope set in the app.
+
+A session in a restricted project offers only the models of allowed providers, and a request that names a model from any other provider is refused with an error, whether it comes from the app, the command line, MCP, an agent spawning a worker or switching a session's model, a Heartbeat's own model or a Waggle agent's model. A model OpenWaggle picks itself resolves again inside the allowed providers instead of failing.
+
+A restriction also holds an existing session to it. Once a project refuses a provider, no session there can run or compact on that provider's models, or switch to one. A session already on such a model fails its next message with the provider's name, so pick an allowed model and send it again. A run already in progress finishes on its model. Forking the session still works, and the fork moves to an allowed model. A new title for the session comes from your **Title model** when its provider is allowed. Otherwise the session keeps its current title.
+
+## Default model
+
+A top-level `defaultModel` gives the project a shared default model: the model a new session in this repository starts on when nothing else names one. Write it as `provider/model`, the same name the model selector shows:
+
+```json
+{
+  "$schema": "https://openwaggle.ai/schemas/project-settings.schema.json",
+  "defaultModel": "anthropic/claude-sonnet-4-5"
+}
+```
+
+**Settings > Connections > Default model** writes this key for you in the **Shared** column. It goes in the `.openwaggle/settings.json` of the folder you opened as the project, the same file the `providers` entry comes from. Sessions that run in a worktree of the project read that file too. A monorepo package you open as its own project has its own file, separate from the repository root's. A personal default you set in the **Only me** column outranks it, and it outranks the default for all projects. Anyone who cannot run the model, because their account lacks it or the file's `providers` entry refuses its provider, skips it for the next default. A value that is not `provider/model` is ignored and the rest of the file still applies. If the file changes on disk, for example after a `git pull`, the message box shows the new default the next time you start a new session or switch back to the OpenWaggle window. See [Providers and models](/docs/providers/overview#choose-the-model-new-sessions-start-on).
+
+For other settings, a value in the file wins over a value an older version saved in the app, and that wins over the app-wide default. The default model is the exception. Your **Only me** default outranks the file's `defaultModel`. **Settings > Agents** changes the defaults. Its **Saved project overrides** list can clear values the app saved, but it never edits your project file.
+
+OpenWaggle also writes your personal choices to this file. When you pick a mode under **Settings > Permissions > Selected project**, or choose **Always allow** on an approval request, it saves that here. To share `defaultModel` or `providers` with your team, commit the file, and review what OpenWaggle wrote to it before each commit so your access mode and approvals stay yours. If you share nothing from it, keep it out of version control, and commit a separate template without personal choices or credentials if your team wants an example.
+
+A repository you clone can carry its own `defaultModel`. It cannot give you a model you do not have, but it can choose which of your available models new sessions there start on. Set an **Only me** default to keep your own.
+
+OpenWaggle also reads Pi's own project file, `.pi/settings.json`, except the thinking level (see below). That includes the Pi packages it lists, which `pi install -l` writes there. Commit it when it lists packages your team should get, and keep personal Pi settings out of it. See [Share a Pi package with one project](/docs/extending/pi-extensions#share-a-pi-package-with-one-project).
+
+A value in the `pi` object of `.openwaggle/settings.json` outranks the same value in `.pi/settings.json`. A list replaces the whole list, so a `packages` list in the `pi` object hides every package that `.pi/settings.json` lists. Put OpenWaggle settings in `.openwaggle/settings.json`, and never put Pi settings at its top level.
 
 ## Settings a project file cannot change
 

@@ -103,6 +103,7 @@ async function answer({ operation }: ActionManagementRequest) {
     return result
   }
   if (type === 'runs') return { type, runs: host.runs }
+  if (type === 'preparation') return { type, preparation: null }
   if (type === 'discover') return { type: 'discovery', discovery: { tasks: [], diagnostics: [] } }
   if (type === 'start') return { type: 'run', run: devRun({ id: 'started' }) }
   if (type === 'stop') return { type: 'run', run: devRun({ status: 'stopped' }) }

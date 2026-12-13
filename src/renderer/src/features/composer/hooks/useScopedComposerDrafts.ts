@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import { useEffect, useLayoutEffect } from 'react'
-import { useBranchSummaryStore } from '@/features/chat/state'
+import { useBranchSummaryStore, useComposerProjectPathFrom } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state/composer-store'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -9,6 +9,7 @@ import {
   buildPendingSessionDraftContextKey,
 } from '../lib/composer-draft-context'
 import { setEditorDraft } from '../lib/lexical-utils'
+import { carryDraftsToMovedProject } from './moved-session-drafts'
 
 type SessionStoreState = ReturnType<typeof useSessionStore.getState>
 type ActiveWorkspace = SessionStoreState['activeWorkspace']
@@ -37,7 +38,10 @@ function currentDraftOverride() {
 }
 
 export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
-  const projectPath = usePreferencesStore((state) => state.settings.projectPath)
+  // A New chat draft keeps its text with the new Chats while the saved project still names the
+  // project the person left (ADR 0076); a project draft keeps it with the saved project.
+  const savedProjectPath = usePreferencesStore((state) => state.settings.projectPath)
+  const projectPath = useComposerProjectPathFrom(savedProjectPath)
   const activeWorkspace = useSessionStore((state) => state.activeWorkspace)
   const draftBranch = useSessionStore((state) => state.draftBranch)
   const activeDraftContextKey = useComposerStore((state) => state.activeDraftContextKey)
@@ -55,6 +59,9 @@ export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
     // Lexical batches edits. Commit them through SyncPlugin before taking the draft
     // snapshot or changing its owner, otherwise hydration can overwrite a pending edit.
     previous.lexicalEditor?.read(() => undefined)
+    // The Session moved to another project: what is written moves with it, still shown.
+    const previousKey = previous.activeDraftContextKey
+    if (carryDraftsToMovedProject(activeSessionId, previousKey, contextKey)) return
     const store = useComposerStore.getState()
 
     const pendingIsActive = store.activeDraftContextKey === pendingContextKey
@@ -93,7 +100,7 @@ export function useScopedComposerDrafts(activeSessionId: SessionId | null) {
       currentDraftOverride(),
     )
     syncEditorDraft(appliedDraft)
-  }, [contextKey, pendingContextKey])
+  }, [activeSessionId, contextKey, pendingContextKey])
 
   useEffect(() => {
     return () => {

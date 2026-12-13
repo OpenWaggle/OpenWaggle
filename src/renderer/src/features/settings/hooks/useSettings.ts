@@ -3,28 +3,24 @@ import type { Settings } from '@shared/types/settings'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuthStore, useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
+import { applyChangedSettings } from '@/features/settings/state/settings-change-sync'
 import { useSyntaxThemeCatalogStore } from '@/features/settings/state/syntax-theme-store'
 import { api } from '@/shared/lib/ipc'
 
 interface ProviderCatalogLoaders {
-  readonly loadProviderModels: (settings: Settings) => Promise<Settings | null>
+  readonly loadProviderModels: (settings: Settings) => Promise<void>
   readonly loadAllAuthAccounts: (providers: readonly OAuthProvider[]) => Promise<void>
   readonly isActive: () => boolean
 }
 
 /**
- * Loads the Pi provider catalog for the loaded settings, keeps the selection it repaired, then
- * loads the accounts of its sign-in providers. Startup and the provider catalog retry share it.
- * Only the repaired selection is merged back, since settings may have changed while it loaded.
+ * Loads the Pi provider catalog for the loaded settings, then the accounts of its sign-in
+ * providers. Startup and the provider catalog retry share it. The catalog never changes a default
+ * model (ADR 0074).
  */
 async function hydrateProviderCatalog(loaders: ProviderCatalogLoaders) {
-  const updatedSettings = await loaders.loadProviderModels(usePreferencesStore.getState().settings)
+  await loaders.loadProviderModels(usePreferencesStore.getState().settings)
   if (!loaders.isActive()) return
-
-  if (updatedSettings) {
-    const { selectedModel } = updatedSettings
-    usePreferencesStore.setState((state) => ({ settings: { ...state.settings, selectedModel } }))
-  }
 
   const oauthProviders = useProviderStore
     .getState()
@@ -33,7 +29,8 @@ async function hydrateProviderCatalog(loaders: ProviderCatalogLoaders) {
 }
 
 /**
- * Load settings and provider models on mount. Call once at the app root.
+ * Load settings and provider models on mount, and again when another window changes Settings.
+ * Call once at the app root.
  */
 export function useSettingsSetup() {
   const loadSettings = usePreferencesStore((s) => s.loadSettings)
@@ -78,6 +75,9 @@ export function useSettingsSetup() {
       active = false
     }
   }, [attempt, loadSyntaxThemeCatalog, loadSettings, loadProviderModels, loadAllAuthAccounts])
+
+  // Both windows hear the Settings the other one changed (`docs/specs/session-pop-out.md`).
+  useEffect(() => api.onSettingsChanged(() => void applyChangedSettings()), [])
 
   // Subscribe to OAuth status events from main process (per-provider)
   useEffect(() => {

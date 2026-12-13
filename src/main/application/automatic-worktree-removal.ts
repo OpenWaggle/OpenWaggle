@@ -49,24 +49,24 @@ function removeIfStillDue(entry: WorktreeInventoryEntry, now: () => number, outc
     const measured = yield* space.measure(entry.path).pipe(
       Effect.timeoutOption(AUTOMATIC_WORKTREE_REMOVAL_MEASURE_TIMEOUT),
       Effect.map(Option.getOrNull),
-      Effect.catchAll(() => Effect.succeed(null)),
+      Effect.catch(() => Effect.succeed(null)),
     )
-    const reread = yield* Effect.either(listWorktreeInventory(now(), { onlyPath: entry.path }))
-    if (reread._tag === 'Left') {
+    const reread = yield* Effect.result(listWorktreeInventory(now(), { onlyPath: entry.path }))
+    if (reread._tag === 'Failure') {
       // One worktree that cannot be read again is a failure of its own, not of the pass.
       outcome.failed.push({
         path: entry.path,
         projectPath: entry.projectPath,
-        message: errorMessage(reread.left),
+        message: errorMessage(reread.failure),
       })
       return
     }
-    const fresh = reread.right.entries.find((candidate) => candidate.path === entry.path)
+    const fresh = reread.success.entries.find((candidate) => candidate.path === entry.path)
     if (fresh?.automaticRemoval.kind !== 'due') return
     // Removal and its record are one step: a Host stopping meanwhile cannot drop the record.
     yield* Effect.uninterruptible(
       removeHostUiWorktree(fresh.projectPath, { path: fresh.path }).pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.succeed({ ok: false, code: 'unknown', message: errorMessage(error) } as const),
         ),
         Effect.tap((result) =>
@@ -160,18 +160,18 @@ export function runAutomaticWorktreeRemovalPass(
 /** The Host's daily Automatic worktree removal, checked every few minutes once it serves clients. */
 export const runAutomaticWorktreeRemovalBackground = Effect.forkScoped(
   Effect.sleep(AUTOMATIC_WORKTREE_REMOVAL_START_DELAY).pipe(
-    Effect.zipRight(
+    Effect.andThen(
       Effect.forever(
         runAutomaticWorktreeRemovalPass(Date.now, () =>
           getSessionHostEventRuntime().liveness.isDraining(),
         ).pipe(
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.sync(() => {
-              if (Cause.isInterruptedOnly(cause)) return
+              if (Cause.hasInterruptsOnly(cause)) return
               logger.warn('Automatic worktree removal failed', { cause: Cause.pretty(cause) })
             }),
           ),
-          Effect.zipRight(Effect.sleep(AUTOMATIC_WORKTREE_REMOVAL_CHECK)),
+          Effect.andThen(Effect.sleep(AUTOMATIC_WORKTREE_REMOVAL_CHECK)),
         ),
       ),
     ),

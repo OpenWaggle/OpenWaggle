@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { EventEmitter } from 'node:events'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +16,7 @@ import {
   getBrowserPreviewElectronMocks,
   openInput,
 } from './browser-preview-test-harness'
+import { createFakePreviewPagePreload } from './browser-preview-page-preload-fake'
 
 const electronMocks = getBrowserPreviewElectronMocks()
 const RASTERIZED_ICON = 'data:image/png;base64,iVBORw0KGgo='
@@ -27,12 +29,16 @@ function pngHeader(width = 32, height = 32) {
   return buffer
 }
 
-function faviconContents(overrides: Partial<WebContents> = {}) {
-  return fromPartial<WebContents>({
-    executeJavaScriptInIsolatedWorld: vi.fn(() => Promise.resolve(RASTERIZED_ICON)),
+function faviconContents(rasterAnswer: () => string | null = () => RASTERIZED_ICON) {
+  const pagePreload = createFakePreviewPagePreload()
+  pagePreload.rasterAnswer.mockImplementation(rasterAnswer)
+  const contents = fromPartial<WebContents>({
+    ipc: pagePreload.ipc,
+    on: vi.fn(),
+    send: pagePreload.send,
     session: fromPartial<WebContents['session']>({ fetch: vi.fn() }),
-    ...overrides,
   })
+  return { contents, send: pagePreload.send }
 }
 
 describe('browser preview favicon capture', () => {
@@ -54,7 +60,7 @@ describe('browser preview favicon capture', () => {
   })
 
   it('rasterizes a bounded inline icon without fetching it', async () => {
-    const contents = faviconContents()
+    const { contents, send } = faviconContents()
     const candidate = `data:image/png;base64,${pngHeader().toString('base64')}`
 
     await expect(
@@ -66,14 +72,12 @@ describe('browser preview favicon capture', () => {
       }),
     ).resolves.toEqual({ kind: 'captured', dataUrl: RASTERIZED_ICON })
     expect(contents.session.fetch).not.toHaveBeenCalled()
-    expect(contents.executeJavaScriptInIsolatedWorld).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledOnce()
   })
 
   it('reports no favicon when rasterizing a candidate throws', async () => {
-    const contents = faviconContents({
-      executeJavaScriptInIsolatedWorld: vi.fn(() => {
-        throw new Error('Render frame was disposed.')
-      }),
+    const { contents } = faviconContents(() => {
+      throw new Error('Render frame was disposed.')
     })
     const candidate = `data:image/png;base64,${pngHeader().toString('base64')}`
 
@@ -87,6 +91,29 @@ describe('browser preview favicon capture', () => {
     ).resolves.toEqual({ kind: 'none' })
   })
 
+  it('settles a raster the page never answers once its document goes away', async () => {
+    const pagePreload = createFakePreviewPagePreload()
+    pagePreload.send.mockImplementation(() => undefined)
+    const events = new EventEmitter()
+    const contents = fromPartial<WebContents>({
+      ipc: pagePreload.ipc,
+      on: events.on.bind(events),
+      send: pagePreload.send,
+      session: fromPartial<WebContents['session']>({ fetch: vi.fn() }),
+    })
+    const capture = captureBrowserPreviewFavicon({
+      webContents: contents,
+      pageUrl: 'https://example.com/page',
+      candidates: [`data:image/png;base64,${pngHeader().toString('base64')}`],
+      signal: new AbortController().signal,
+    })
+    await vi.waitFor(() => expect(pagePreload.send).toHaveBeenCalledOnce())
+
+    events.emit('did-start-navigation', {}, 'https://example.com/next', false, true)
+
+    await expect(capture).resolves.toEqual({ kind: 'none' })
+  })
+
   it('publishes a favicon only for the live document origin', async () => {
     const ownerFixture = createOwner()
     const ownerWindow = createWindow()
@@ -94,7 +121,7 @@ describe('browser preview favicon capture', () => {
     const manager = new BrowserPreviewManager()
     manager.open(ownerFixture.owner, openInput())
     const view = firstView()
-    view.webContents.executeJavaScriptInIsolatedWorld.mockResolvedValue(RASTERIZED_ICON)
+    view.webContents.rasterAnswer.mockReturnValue(RASTERIZED_ICON)
     ownerFixture.send.mockClear()
 
     view.webContents.emit('page-favicon-updated', {}, [

@@ -11,6 +11,7 @@ import {
   createBranchDraftSelectionFromNode,
   isSessionModelActionable,
   maybeOpenBranchSummaryPrompt,
+  sessionModelActionableAfterReload,
   setComposerTextValue,
 } from '@/features/chat/lib'
 import { useBranchSummaryStore } from '@/features/chat/state'
@@ -77,11 +78,30 @@ export function useSessionTreeNodeSelection(input: SessionTreeNodeSelectionInput
     if (!tree) {
       return
     }
-    if (!isSessionModelActionable(tree.session.id, input.selectedModel)) {
+    const model = input.selectedModel
+    if (isSessionModelActionable(tree.session.id, model)) {
+      switchToMaterializedBranch(tree, node, branchId, model)
+      return
+    }
+    if (!model) {
       input.showToast('Select a model before switching branches.')
       return
     }
+    // The window's catalog may show the provider signed out that Pi signed in since (#603).
+    const generation = selectionGeneration.current
+    void sessionModelActionableAfterReload(tree.session.id, model).then((actionable) => {
+      if (!isCurrentSelection(generation, tree.session.id)) return
+      if (actionable) switchToMaterializedBranch(tree, node, branchId, actionable)
+      else input.showToast('Select a model before switching branches.')
+    })
+  }
 
+  function switchToMaterializedBranch(
+    tree: SessionTree,
+    node: SessionTreeNode,
+    branchId: NonNullable<SessionTree['branches'][number]>,
+    model: SupportedModelId,
+  ) {
     useBranchSummaryStore.getState().clearPrompt()
     clearDraftBranchForSession(tree.session.id)
     void navigate({
@@ -94,7 +114,7 @@ export function useSessionTreeNodeSelection(input: SessionTreeNodeSelectionInput
       }),
     })
     void api
-      .navigateSessionTree(tree.session.id, input.selectedModel, node.id, { summarize: false })
+      .navigateSessionTree(tree.session.id, model, node.id, { summarize: false })
       .catch((error: unknown) => {
         input.showToast(sessionOperationFailureMessage('Failed to switch session branch', error))
       })

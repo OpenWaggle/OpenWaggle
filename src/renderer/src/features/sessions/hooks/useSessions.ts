@@ -12,14 +12,14 @@ export interface SessionsReturn {
   loadSessions: () => Promise<void>
   loadMoreSessions: () => Promise<void>
   refreshCatalogSessions: (sessionIds: readonly SessionId[]) => Promise<void>
-  refreshSessionTree: (sessionId: SessionId | null) => Promise<void>
+  refreshSessionTree: (sessionId: SessionId) => Promise<void>
   refreshSessionWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
-  refreshSessionsAndTree: (sessionId: SessionId | null) => Promise<void>
+  refreshSessionsAndTree: (sessionId: SessionId) => Promise<void>
   refreshSessionsAndWorkspace: (
-    sessionId: SessionId | null,
+    sessionId: SessionId,
     selection?: SessionWorkspaceSelection,
   ) => Promise<void>
   clearDraftBranchForSession: (sessionId: SessionId) => void

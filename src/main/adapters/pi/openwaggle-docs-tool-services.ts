@@ -25,7 +25,7 @@ function runtimeEnabledPackagePaths(
 ) {
   return Effect.forEach(projectPaths, (projectPath) =>
     listRuntimeEnabledPackagePaths(projectPath, extensionSelection).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn('Enabled extensions could not be listed for agent docs', {
             projectPath,
@@ -66,7 +66,7 @@ export function createOpenWaggleDocsToolServices(dependencies: {
     availableBundlePath: () =>
       docsBundle.loadBundle().pipe(
         Effect.map((bundle) => bundle.bundlePath),
-        Effect.catchAllCause((cause) =>
+        Effect.catchCause((cause) =>
           Effect.gen(function* () {
             if (reportedUnavailableBundle) return null
             reportedUnavailableBundle = true

@@ -38,7 +38,8 @@ export interface HiveParentWakeCandidate {
   readonly piSessionFile: string | null
   /**
    * Who caused each pending update the wake would act on; null for one recorded before updates
-   * named their cause, which counts as the Host's own.
+   * named their cause, which counts as the Host's own. A report that may wake the parent
+   * (`sqlite-hive-report-wake.ts`) names its author.
    */
   readonly triggerCallerIds: readonly (string | null)[]
 }
@@ -82,6 +83,7 @@ export interface SessionOrchestrationUpdateRepositoryShape {
   }) => Effect.Effect<void, SessionControlRepositoryError>
 }
 
-export class SessionOrchestrationUpdateRepository extends Context.Tag(
-  '@openwaggle/SessionOrchestrationUpdateRepository',
-)<SessionOrchestrationUpdateRepository, SessionOrchestrationUpdateRepositoryShape>() {}
+export class SessionOrchestrationUpdateRepository extends Context.Service<
+  SessionOrchestrationUpdateRepository,
+  SessionOrchestrationUpdateRepositoryShape
+>()('@openwaggle/SessionOrchestrationUpdateRepository') {}

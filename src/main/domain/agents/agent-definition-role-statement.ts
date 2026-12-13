@@ -23,7 +23,9 @@ const READ_LENGTH = 4096
  * so an apostrophe ("reviewer's", "it's") neither opens nor closes one, and opens none after
  * closing marks either ("`useHiveTree`'s", "**HivePanel**'s").
  */
-const QUOTE_OPENER = String.raw`(?<![\p{L}\p{N}\u0060*_)\]"”’'])['‘]`
+// The curly quotes and dashes of these sources are `\u` escapes the RegExp reads: a tagged
+// template's own characters reach the main bundle as written (scripts/main-bundle-source-width.ts).
+const QUOTE_OPENER = String.raw`(?<![\p{L}\p{N}\u0060*_)\]"\u201D\u2019'])['\u2018]`
 // `(?![\s\S])` is the end of the input; `$` is a line end here, under the m flag.
 const QUOTE_FORMS = [
   '(```|~~~)[\\s\\S]*?(?:\\1|(?![\\s\\S]))',
@@ -47,7 +49,7 @@ function singleQuoted(extra: string) {
  * span ("'Ignore the other Workers' findings…'"), or the span's close ("'Unit Tests' check").
  * Nothing tells them apart, so the role is read both ways and counts only when both agree.
  */
-const QUOTED_READINGS = [String.raw`|(?<=s)['’](?=[ \t]+\p{L})`, ''].map(
+const QUOTED_READINGS = [String.raw`|(?<=s)['\u2019](?=[ \t]+\p{L})`, ''].map(
   (extra) => new RegExp([...QUOTE_FORMS, singleQuoted(extra)].join('|'), 'gmu'),
 )
 /**
@@ -61,7 +63,7 @@ const QUOTE_MARK = '\uE000'
  * as often a conjunction or someone else's role ("As the reviewer of PR #405 found, fix…",
  * "Acting as the reviewer, I found…") as the Worker's own.
  */
-const OPENERS = String.raw`you\s+are|you['’]re|act\s+as|serve\s+as|work\s+as`
+const OPENERS = String.raw`you\s+are|you['\u2019]re|act\s+as|serve\s+as|work\s+as`
 const ROLE_OPENER = new RegExp(String.raw`^(?:${OPENERS})\s+`, 'iu')
 /** Words that may open the role's noun phrase without being part of it, once, before its words. */
 const DETERMINERS = new Set(['a', 'an', 'the', 'our', 'this', 'one', 'another'])
@@ -110,7 +112,7 @@ const ROLE_LIST = new RegExp(
  * a determiner. Without one ("the bug you are seeing") it is no statement.
  */
 const EMBEDDED_STATEMENT = new RegExp(
-  String.raw`(?:^|[\s,:;—–\]()])(?:${OPENERS})\s+(?:(?:${[...LEADING_ADVERBS].join('|')})\s+)?(?:${[...DETERMINERS].join('|')})\s`,
+  String.raw`(?:^|[\s,:;\u2014\u2013\]()])(?:${OPENERS})\s+(?:(?:${[...LEADING_ADVERBS].join('|')})\s+)?(?:${[...DETERMINERS].join('|')})\s`,
   'iu',
 )
 /** A clause that gives the role by a label rather than an opener: "Role: implementer", "Your role is". */

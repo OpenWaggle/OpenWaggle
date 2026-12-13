@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { RunId, type SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { waitsOnHeldNextFollowUp } from '../domain/session-control/follow-up-delivery'

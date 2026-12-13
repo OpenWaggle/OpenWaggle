@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { frameRuntimeImportPlugin } from './scripts/vite/frame-runtime-import'
 import { ISOLATED_SOURCE_CONTROL_CLI_ENV } from './scripts/vitest-source-control-env'
 import {
   BUN_RUNTIME_ALIASES,
@@ -31,7 +32,7 @@ function svgStubPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svgStubPlugin(), react()],
+  plugins: [svgStubPlugin(), react(), frameRuntimeImportPlugin()],
   resolve: {
     alias: {
       ...BUN_RUNTIME_ALIASES,
@@ -88,6 +89,7 @@ export default defineConfig({
           setupFiles: [
             'scripts/test-support/isolate-user-home.ts',
             'src/main/test-support/isolate-user-mcp-files.ts',
+            'src/main/test-support/child-script-sources.ts',
           ],
         },
       },

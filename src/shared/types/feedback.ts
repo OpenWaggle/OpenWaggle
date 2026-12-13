@@ -31,6 +31,14 @@ export interface DiagnosticsInfo {
   readonly arch: string
 }
 
+/** What the Session Host reports about itself: its versions and the recent lines of its log. */
+export interface SessionHostDiagnostics extends DiagnosticsInfo {
+  /** The Host log file the lines come from, by name only. */
+  readonly logName: string
+  /** Distinct recent lines, with secrets and the Host's home folder removed; empty if none. */
+  readonly recentLogs: string
+}
+
 export type FeedbackSubmitResult =
   | {
       readonly success: true

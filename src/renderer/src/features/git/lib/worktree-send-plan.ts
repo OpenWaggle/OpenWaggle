@@ -1,5 +1,5 @@
 import { SESSION_WORKTREE_MISSING_MESSAGE } from '@shared/domain/session-worktree-messages'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 
 /**
  * Pure send-gating logic for the composer context strip (WS1b, ADR 0010).
@@ -11,7 +11,7 @@ import type { SessionEnvironmentMode } from '@shared/types/git'
  */
 export interface WorktreeSendPlanInput {
   readonly isFirstMessage: boolean
-  readonly envMode: SessionEnvironmentMode
+  readonly workspaceKind: WorkspaceKind
   readonly hasWorktree: boolean
   readonly baseRef: string | null
   /**
@@ -45,12 +45,12 @@ export function resolveWorktreeSendPlan(input: WorktreeSendPlanInput) {
    * agent an empty tree while the session's earlier work is gone, with nothing in the
    * UI saying so, so the user chooses: recreate, or run in the opened checkout.
    */
-  if (input.envMode === 'worktree' && input.hasWorktree && input.worktreeExists === false) {
+  if (input.workspaceKind === 'worktree' && input.hasWorktree && input.worktreeExists === false) {
     return { kind: 'worktree-missing', reason: WORKTREE_MISSING_REASON } satisfies WorktreeSendPlan
   }
 
   const shouldCreateWorktree =
-    input.isFirstMessage && input.envMode === 'worktree' && !input.hasWorktree
+    input.isFirstMessage && input.workspaceKind === 'worktree' && !input.hasWorktree
   if (!shouldCreateWorktree) return { kind: 'proceed' } satisfies WorktreeSendPlan
 
   const baseRef = input.baseRef?.trim()

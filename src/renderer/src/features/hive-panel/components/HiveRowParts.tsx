@@ -1,7 +1,9 @@
+import { isChatSession } from '@shared/domain/chat-session'
 import { SessionId } from '@shared/types/brand'
 import { IDLE_ROW_COLOR_VAR } from '@shared/types/session-status'
 import { Bot, ChessQueen, Pickaxe } from 'lucide-react'
 import { useState } from 'react'
+import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { useSessionStore } from '@/features/sessions/state'
 import { SessionItemContextMenu } from '@/features/sidebar/components'
 import { usePinnedSessionsStore } from '@/features/sidebar/state'
@@ -72,6 +74,21 @@ function hiveRolePresentation(session: Pick<HiveSession, 'lineage'>) {
   return { Icon: isQueen ? ChessQueen : Pickaxe, label: isQueen ? 'Queen' : 'Worker' }
 }
 
+/**
+ * Where a Hive member works: a managed worktree by its folder name, a Chat's Hive in the Chat
+ * folder its members share (ADR 0076), or otherwise the project checkout.
+ */
+function hiveRowWorkspace(session: Pick<HiveSession, 'worktreePath' | 'chatFolderPath'>) {
+  // projectName takes the last segment of either separator, so Windows paths shorten too.
+  if (session.worktreePath) {
+    return { label: projectName(session.worktreePath), title: `Workspace: ${session.worktreePath}` }
+  }
+  if (session.chatFolderPath) {
+    return { label: 'Chat folder', title: `Workspace: ${session.chatFolderPath}` }
+  }
+  return { label: 'Checkout', title: 'Workspace: the project checkout' }
+}
+
 /** Everything a Hive row shows, from its Session and the live stores it subscribes to. */
 export function useHiveRowView(session: HiveSession, isRoot: boolean) {
   const sessionId = SessionId(String(session.id))
@@ -88,8 +105,7 @@ export function useHiveRowView(session: HiveSession, isRoot: boolean) {
     state,
     agent,
     role: isRoot ? { Icon: ChessQueen, label: 'Queen' } : hiveRolePresentation(session),
-    // projectName takes the last segment of either separator, so Windows paths shorten too.
-    workspace: session.worktreePath ? projectName(session.worktreePath) : 'Checkout',
+    workspace: hiveRowWorkspace(session),
   }
 }
 
@@ -112,7 +128,7 @@ export function hiveRowAccessibleName(
     ...(view.agent ? [agentAccessibleName(view.agent)] : []),
     ...(view.isPinned ? ['pinned'] : []),
     `state ${view.state.label}`,
-    `workspace ${view.workspace}`,
+    `workspace ${view.workspace.label}`,
     ...extras,
   ]
   return parts.join(', ')
@@ -195,20 +211,16 @@ export function HivePinnedBadge({ view }: { readonly view: HiveRowView }) {
 
 export function HiveWorkspaceCell({ view }: { readonly view: HiveRowView }) {
   return (
-    <span
-      className="truncate text-right text-xs text-text-tertiary"
-      title={
-        view.session.worktreePath
-          ? `Workspace: ${view.session.worktreePath}`
-          : 'Workspace: the project checkout'
-      }
-    >
-      {view.workspace}
+    <span className="truncate text-right text-xs text-text-tertiary" title={view.workspace.title}>
+      {view.workspace.label}
     </span>
   )
 }
 
 export function HiveStateCell({ view }: { readonly view: HiveRowView }) {
+  // A Worker has no sidebar row, so this is where the main window says it is in its own window
+  // (`docs/specs/session-pop-out.md`).
+  const poppedOut = useIsSessionPoppedOut(view.sessionId)
   return (
     <span
       className={cn(
@@ -217,6 +229,12 @@ export function HiveStateCell({ view }: { readonly view: HiveRowView }) {
       )}
       title={view.state.hint}
     >
+      {poppedOut ? (
+        <span data-qa="hive-row-popped-out" className="font-semibold text-accent">
+          Popped out
+        </span>
+      ) : null}
+      {poppedOut && view.state.label !== '' ? ' · ' : null}
       {view.state.label}
     </span>
   )
@@ -270,9 +288,14 @@ export function HiveRowMenu({
         open={menu.open}
         position={menu.pos}
         sessionId={sessionId}
-        isPinned={view.isPinned}
+        state={{
+          isPinned: view.isPinned,
+          archived: session.archived === true,
+          directWorkerCount: session.lineage?.directWorkerCount ?? 0,
+          chat: isChatSession(session),
+          title: session.title,
+        }}
         actions={actions}
-        archived={session.archived === true}
         commands={{ rename: onRename, moveUp: null, moveDown: null, restore: unarchiveSession }}
         onClose={menu.close}
       />

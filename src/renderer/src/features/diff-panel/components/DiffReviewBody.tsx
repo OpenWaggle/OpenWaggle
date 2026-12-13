@@ -10,12 +10,23 @@ import { DiffCodeView } from './DiffCodeView'
 import { FileTree } from './FileTree'
 import { ReviewBar } from './ReviewBar'
 
-interface DiffReviewBodyProps {
+/** The diff on screen and its load state. */
+interface DiffReviewBodyDiff {
   readonly files: readonly GitFileDiff[]
   readonly isLoading: boolean
   /** A failed diff load, surfaced instead of an empty diff. */
   readonly loadError: string | null
   readonly onRetryLoad: () => void
+  /** Which diff this is (scope and tree), so a refresh keeps it on screen while it is prepared. */
+  readonly contentKey: string
+  /** Untracked files counted but not listed, for the navigator to say so. */
+  readonly untrackedNotListed: number
+  /** The untracked files could not be listed, for the navigator to say so. */
+  readonly untrackedUnavailable: boolean
+}
+
+interface DiffReviewBodyProps {
+  readonly diff: DiffReviewBodyDiff
   readonly onSendMessage: (content: string) => void | Promise<void>
   readonly onFileClick: (path: string) => void
   readonly fileNavigation?: DiffFileNavigation | null
@@ -41,15 +52,13 @@ const EMPTY_DIFF_FILES: readonly GitFileDiff[] = []
  * callback per action through it.
  */
 export function DiffReviewBody({
-  files,
-  isLoading,
-  loadError,
-  onRetryLoad,
+  diff,
   onSendMessage,
   onFileClick,
   fileNavigation = null,
   reviewKeys,
 }: DiffReviewBodyProps) {
+  const { files, isLoading, loadError, onRetryLoad, contentKey } = diff
   const { viewOptions } = useDiffViewOptions()
   const showToast = useUIStore((state) => state.showToast)
   const workspaceTreeOpen = useUIStore((state) => state.workspaceTreeOpen)
@@ -58,7 +67,6 @@ export function DiffReviewBody({
   const deferredTreeFiles = useDeferredValue(files, EMPTY_DIFF_FILES)
   const review = useDiffReviewActions(
     onSendMessage,
-    files,
     reviewKeys.reviewKey,
     reviewKeys.keyForSession,
     (error) => {
@@ -88,20 +96,28 @@ export function DiffReviewBody({
           loadError={loadError}
           onRetryLoad={onRetryLoad}
           fileNavigation={fileNavigation}
+          contentKey={contentKey}
           viewOptions={viewOptions}
           review={{
             comments: review.comments,
             activeCommentLocation: review.activeCommentLocation,
             onSetActiveComment: review.onSetActiveComment,
             // A failed send keeps the comment and reports itself; nothing awaits it.
-            onAddSingleComment: (location, content) =>
-              void review.onAddSingleComment(location, content),
+            onAddSingleComment: (location, content, patch) =>
+              void review.onAddSingleComment(location, content, patch),
             onAddToReview: review.onAddToReview,
             onRemoveComment: review.onRemoveComment,
           }}
         />
         <WorkspaceTreePanel open={workspaceTreeOpen}>
-          <FileTree files={deferredTreeFiles} onFileClick={onFileClick} />
+          <FileTree
+            files={deferredTreeFiles}
+            untracked={{
+              notListed: diff.untrackedNotListed,
+              unavailable: diff.untrackedUnavailable,
+            }}
+            onFileClick={onFileClick}
+          />
         </WorkspaceTreePanel>
       </div>
       <ReviewBar

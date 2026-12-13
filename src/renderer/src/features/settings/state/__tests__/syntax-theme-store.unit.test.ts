@@ -10,6 +10,7 @@ import {
 import { setImportedPierreSyntaxResources } from '@/shared/lib/syntax/pierre-syntax'
 import { useSyntaxThemeRuntimeStore } from '@/shared/lib/syntax/syntax-theme-runtime'
 import { registerImportedSyntaxThemeResources } from '@/shared/lib/syntax/theme-registry'
+import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
 
 /*
  * Only the preload is replaced: the language, theme, Pierre and runtime registries the store
@@ -264,6 +265,17 @@ describe('syntax theme catalog store', () => {
       loadedProjectPath: '/new',
       appearances: REFRESHED_CATALOG.appearances,
       loading: false,
+    })
+  })
+
+  it('shows the reason of a refused catalog load without the transport prefix', async () => {
+    listSyntaxThemesMock.mockRejectedValueOnce(electronInvokeError('syntax-themes:list'))
+
+    await useSyntaxThemeCatalogStore.getState().load('/project')
+
+    expect(useSyntaxThemeCatalogStore.getState()).toMatchObject({
+      loading: false,
+      error: HOST_STOPPING_SENTENCE,
     })
   })
 })

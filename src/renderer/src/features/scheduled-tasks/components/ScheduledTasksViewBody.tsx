@@ -26,8 +26,8 @@ function editorTarget(
 /** Remounts the editor, and so its draft, for another task or another New task's defaults. */
 function editorKey(view: Extract<ScheduledTasksView, { kind: 'edit' | 'new' }>) {
   if (view.kind === 'edit') return `edit:${view.taskId}`
-  const { kind, sessionId, projectPath } = view.defaults
-  return `new:${kind ?? ''}:${sessionId ?? ''}:${projectPath ?? ''}`
+  const { kind, sessionId, projectPath, chat } = view.defaults
+  return `new:${kind ?? ''}:${sessionId ?? ''}:${projectPath ?? ''}:${chat ? 'chat' : ''}`
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openwagglePlugin } from '../openwaggle-plugin.ts'
+import openwagglePlugin from '../openwaggle-plugin.ts'
 import { type JsonValue, lintWithRule } from './lint-rule.ts'
 
 function lint(
@@ -28,6 +28,18 @@ describe('main-process layer boundaries', () => {
     expect(messages.at(0)?.message).toContain('Adapters must not depend on IPC handlers')
   })
 
+  it('reports domain code importing the SQL client, Effect 4 path included', () => {
+    for (const filename of ['src/main/domain/example.ts', 'src/shared/domain/example.ts']) {
+      const messages = lint(
+        "import * as SqlClient from 'effect/sql/SqlClient'\nexport const value = SqlClient\n",
+        'openwaggle/main-architecture-boundaries',
+        filename,
+      )
+
+      expect(messages).toHaveLength(1)
+    }
+  })
+
   it('allows an adapter importing from services, which is the intended direction', () => {
     const messages = lint(
       "import { helper } from '../../services/git/example'\nexport const value = helper\n",
@@ -38,9 +50,24 @@ describe('main-process layer boundaries', () => {
     expect(messages).toHaveLength(0)
   })
 
+  it.each([
+    ["import { runWithGitMutationLock } from '../../services/git/mutation-lock'", 1],
+    ["import { invalidateGitStatusCache } from '../../services/git-status-cache'", 1],
+    ["import { runGit } from '../../adapters/git/run-git'", 1],
+    ["import { configureSourceControl } from '../../services/source-control/x'", 0],
+  ])('keeps Git out of the desktop window: %s gives %i finding (ADR 0079)', (line, count) => {
+    const messages = lint(
+      `${line}\nexport const value = 1\n`,
+      'openwaggle/main-architecture-boundaries',
+      'src/main/ipc/git/example.ts',
+    )
+
+    expect(messages).toHaveLength(count)
+  })
+
   it('allows an IPC handler importing from adapters', () => {
     const messages = lint(
-      "import { runGit } from '../../adapters/git/run-git'\nexport const value = runGit\n",
+      "import { runCli } from '../../adapters/source-control/cli-runner'\nexport const value = runCli\n",
       'openwaggle/main-architecture-boundaries',
       'src/main/ipc/git/example.ts',
     )

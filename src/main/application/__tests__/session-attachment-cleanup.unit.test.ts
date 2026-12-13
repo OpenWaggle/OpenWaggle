@@ -142,9 +142,9 @@ describe('Session attachment cleanup outcome preservation', () => {
       withSessionAttachmentTransition({
         sessionId: 'session-forked-transition',
         effect: Effect.gen(function* () {
-          yield* Effect.forkDaemon(
+          yield* Effect.forkDetach(
             Effect.sync(() => childAttempted.resolve()).pipe(
-              Effect.zipRight(
+              Effect.andThen(
                 withSessionAttachmentTransition({
                   sessionId: 'session-forked-transition',
                   effect: Effect.sync(() => {
@@ -286,7 +286,7 @@ describe('Session attachment cleanup outcome preservation', () => {
 
     expect(Exit.isFailure(exit)).toBe(true)
     if (Exit.isFailure(exit)) {
-      expect(exit.cause).toMatchObject({ _tag: 'Fail', error: commandFailure })
+      expect(exit.cause).toMatchObject({ reasons: [{ _tag: 'Fail', error: commandFailure }] })
     }
   })
 })

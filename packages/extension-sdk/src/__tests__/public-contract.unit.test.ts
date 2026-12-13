@@ -1,4 +1,4 @@
-import * as Schema from 'effect/Schema'
+import * as SchemaParse from '../internal/schema-decode.js'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type {
   extensionInvokeDeclaredSuccessSchema,
@@ -197,7 +197,7 @@ describe('extension SDK validation helpers', () => {
       ],
     })
     expect(() =>
-      Schema.decodeUnknownSync(extensionContributionRegistrationSchema)({
+      SchemaParse.decodeUnknownSync(extensionContributionRegistrationSchema)({
         family: 'sessionSummarySections',
         contribution,
       }),
@@ -237,9 +237,9 @@ describe('the 0.2 broker types', () => {
         timestamp: 1,
       },
     }
-    expect(Schema.decodeUnknownSync(extensionInvokeResultSchema)(success)).toEqual(success)
+    expect(SchemaParse.decodeUnknownSync(extensionInvokeResultSchema)(success)).toEqual(success)
     expect(
-      Schema.decodeUnknownSync(extensionModelPreferencesSettingsPatchSchema)({
+      SchemaParse.decodeUnknownSync(extensionModelPreferencesSettingsPatchSchema)({
         thinkingLevel: 'a level a later Pi adds',
       }),
     ).toEqual({ thinkingLevel: 'a level a later Pi adds' })

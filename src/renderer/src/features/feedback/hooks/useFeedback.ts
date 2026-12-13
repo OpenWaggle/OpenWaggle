@@ -1,6 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { AgentErrorInfo } from '@shared/types/errors'
-import type { FeedbackCategory, GhCliStatus } from '@shared/types/feedback'
+import type { FeedbackCategory, FeedbackPayload, GhCliStatus } from '@shared/types/feedback'
 import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
@@ -10,6 +10,7 @@ import { useUIStore } from '@/shell/ui-store'
 const logger = createRendererLogger('feedback')
 
 const GH_NEW_ISSUE_URL = 'https://github.com/OpenWaggle/OpenWaggle/issues/new'
+const PREVIEW_REBUILD_DELAY_MS = 250
 
 export interface UseFeedbackReturn {
   // State
@@ -35,10 +36,44 @@ export interface UseFeedbackReturn {
   setIncludeLastMessage: (value: boolean) => void
   includeModelInfo: boolean
   setIncludeModelInfo: (value: boolean) => void
+  /** Whether the report preview is shown, and the report exactly as it would be sent. */
+  previewOpen: boolean
+  preview: string | null
+  togglePreview: () => void
 
   // Actions
   submit: () => Promise<void>
   copyAndOpen: () => Promise<void>
+}
+
+type FeedbackForm = Pick<
+  FeedbackPayload,
+  | 'title'
+  | 'description'
+  | 'category'
+  | 'includeSystemInfo'
+  | 'includeLogs'
+  | 'includeErrorContext'
+  | 'includeLastMessage'
+  | 'includeModelInfo'
+>
+
+interface FeedbackContext {
+  readonly errorContext: AgentErrorInfo | null
+  readonly lastUserMessage: string | null
+  readonly activeModel: string | null
+  readonly activeProvider: string | null
+}
+
+function feedbackPayload(form: FeedbackForm, context: FeedbackContext) {
+  const payload: FeedbackPayload = {
+    ...form,
+    ...(context.lastUserMessage === null ? {} : { lastUserMessage: context.lastUserMessage }),
+    ...(context.errorContext === null ? {} : { lastErrorContext: context.errorContext }),
+    ...(context.activeModel === null ? {} : { activeModel: context.activeModel }),
+    ...(context.activeProvider === null ? {} : { activeProvider: context.activeProvider }),
+  }
+  return payload
 }
 
 export function useFeedback(
@@ -59,18 +94,17 @@ export function useFeedback(
 
   // Form fields
   const [title, setTitle] = useState(() => (errorContext ? errorContext.userMessage : ''))
-  const [description, setDescription] = useState(() => {
-    if (!errorContext) return ''
-    const parts = [errorContext.message]
-    if (errorContext.suggestion) parts.push(`\nSuggestion: ${errorContext.suggestion}`)
-    return parts.join('')
-  })
+  // The error itself goes in the report's Error Context section; the description is for what only
+  // the person knows, so it starts empty (#442 and #504 arrived with the raw error as their text).
+  const [description, setDescription] = useState('')
   const [category, setCategory] = useState<FeedbackCategory>('bug')
   const [includeSystemInfo, setIncludeSystemInfo] = useState(true)
   const [includeLogs, setIncludeLogs] = useState(true)
   const [includeErrorContext, setIncludeErrorContext] = useState(!!errorContext)
   const [includeLastMessage, setIncludeLastMessage] = useState(false)
   const [includeModelInfo, setIncludeModelInfo] = useState(true)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [preview, setPreview] = useState<string | null>(null)
 
   useEffect(() => {
     const loadStatus = async () => {
@@ -82,22 +116,73 @@ export function useFeedback(
     })
   }, [])
 
-  function buildPayload() {
-    return {
-      title,
-      description,
-      category,
-      includeSystemInfo,
-      includeLogs,
-      includeErrorContext,
-      includeLastMessage,
-      includeModelInfo,
-      ...(lastUserMessage === null ? {} : { lastUserMessage }),
-      ...(errorContext === null ? {} : { lastErrorContext: errorContext }),
-      ...(activeModel === null ? {} : { activeModel }),
-      ...(activeProvider === null ? {} : { activeProvider }),
-    }
+  function togglePreview() {
+    setPreviewOpen((open) => !open)
   }
+
+  const form: FeedbackForm = {
+    title,
+    description,
+    category,
+    includeSystemInfo,
+    includeLogs,
+    includeErrorContext,
+    includeLastMessage,
+    includeModelInfo,
+  }
+  const context: FeedbackContext = { errorContext, lastUserMessage, activeModel, activeProvider }
+
+  function buildPayload() {
+    return feedbackPayload(form, context)
+  }
+
+  // The preview is the report exactly as it would be sent, rebuilt whenever what it includes
+  // changes. Typing waits for a pause, since every build reads the logs again.
+  useEffect(() => {
+    if (!previewOpen) return
+    let current = true
+    const timer = setTimeout(() => {
+      const payload = feedbackPayload(
+        {
+          title,
+          description,
+          category,
+          includeSystemInfo,
+          includeLogs,
+          includeErrorContext,
+          includeLastMessage,
+          includeModelInfo,
+        },
+        { errorContext, lastUserMessage, activeModel, activeProvider },
+      )
+      api.generateFeedbackMarkdown(payload).then(
+        (markdown) => {
+          if (current) setPreview(markdown)
+        },
+        (err: unknown) => {
+          if (current) setPreview(ipcFailureMessage(err, 'The preview could not be built.'))
+        },
+      )
+    }, PREVIEW_REBUILD_DELAY_MS)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [
+    previewOpen,
+    title,
+    description,
+    category,
+    includeSystemInfo,
+    includeLogs,
+    includeErrorContext,
+    includeLastMessage,
+    includeModelInfo,
+    lastUserMessage,
+    errorContext,
+    activeModel,
+    activeProvider,
+  ])
 
   async function submit() {
     if (cooldownActive || submitting) return
@@ -162,6 +247,9 @@ export function useFeedback(
     setIncludeLastMessage,
     includeModelInfo,
     setIncludeModelInfo,
+    previewOpen,
+    preview,
+    togglePreview,
     submit,
     copyAndOpen,
   }

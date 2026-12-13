@@ -3,7 +3,10 @@ import * as Layer from 'effect/Layer'
 import { PINNED_SESSION_REPOSITORY_STUB } from '../../ports/__tests__/session-projection-pin-stub'
 import { ActiveProjectChangeService } from '../../ports/active-project-change-service'
 import { DocsBundleService } from '../../ports/docs-bundle-service'
-import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import {
+  NOTHING_KEPT,
+  SessionProjectionRepository,
+} from '../../ports/session-projection-repository'
 import { SessionRepository } from '../../ports/session-repository'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
 import type { AppLoggerService } from '../../services/logger-service'
@@ -48,7 +51,7 @@ function makeSessionLayers() {
       list: () => Effect.succeed([]),
       listDetails: () => Effect.succeed([]),
       create: ({ projectPath }) => Effect.succeed(makeSessionDetail(projectPath)),
-      delete: () => Effect.void,
+      delete: () => Effect.succeed(NOTHING_KEPT),
       archive: () => Effect.void,
       unarchive: () => Effect.void,
       listArchived: () => Effect.succeed([]),
@@ -85,7 +88,7 @@ function makeSessionLayers() {
       markActiveRunInterrupted: () => Effect.void,
     }),
     Layer.succeed(SessionResourceRepository, {
-      upsert: () => Effect.dieMessage('resource upsert is not configured for this test'),
+      upsert: () => Effect.die(new Error('resource upsert is not configured for this test')),
       list: () => Effect.succeed([]),
       listPage: () =>
         Effect.succeed({ resources: [], total: 0, nextCursor: null, orderRevision: 'none' }),
@@ -94,7 +97,7 @@ function makeSessionLayers() {
       findByLocator: () => Effect.succeed(null),
       locateImage: () => Effect.succeed(null),
       findByCanonicalKey: () => Effect.succeed(null),
-      rekey: () => Effect.dieMessage('resource rekey is not configured for this test'),
+      rekey: () => Effect.die(new Error('resource rekey is not configured for this test')),
       hasOccurrence: () => Effect.succeed(false),
       hasOccurrences: () => Effect.succeed(new Set()),
       findByOccurrences: () => Effect.succeed([]),

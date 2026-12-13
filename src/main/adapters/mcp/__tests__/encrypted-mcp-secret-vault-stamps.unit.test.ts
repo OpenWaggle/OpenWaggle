@@ -8,9 +8,6 @@ const paths = vi.hoisted(() => ({ root: '' }))
 
 vi.mock('electron', () => ({
   safeStorage: {
-    isEncryptionAvailable: () => true,
-    encryptString: (value: string) => Buffer.from(`sealed:${value}`),
-    decryptString: (value: Buffer) => value.toString().replace(/^sealed:/, ''),
     isAsyncEncryptionAvailable: async () => true,
     encryptStringAsync: async (value: string) => Buffer.from(`sealed:${value}`),
     decryptStringAsync: async (value: Buffer) => ({

@@ -25,6 +25,7 @@ export function useRegisterSidebarSessionActions(
       archive: (id: SessionId) => latest.current.archive(id),
       clone: (id: SessionId) => latest.current.clone(id),
       togglePin: (id: SessionId) => latest.current.togglePin(id),
+      popOut: (id: SessionId) => latest.current.popOut(id),
       // markUnread is store-only, so it joins the domain actions here.
       markUnread: (id: SessionId) => useSessionStatusStore.getState().markUnread(id),
     })

@@ -10,6 +10,7 @@ import { publishSessionHostEvent } from '../session-host/session-host-events'
 import {
   notifyParentOfOrchestrationUpdates,
   requestHiveParentWake,
+  requestHiveWakesForReports,
 } from './hive-parent-wake-request'
 import { requestHiveWorkerCleanup } from './hive-worker-cleanup-request'
 import { publishHostDelegationChange } from './session-control-event-projection'
@@ -96,6 +97,7 @@ export function settleExternalSessionRun(input: {
     if (settlement.orchestrationUpdate) {
       yield* notifyParentOfOrchestrationUpdates(settlement.orchestrationUpdate.parentSessionId)
     }
+    yield* requestHiveWakesForReports(settlement.reportWakeTargets)
     if (!settlement.scheduled) {
       yield* requestHiveWorkerCleanup(input.sessionId)
       yield* requestHiveParentWake({ parentSessionId: input.sessionId })

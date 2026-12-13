@@ -158,7 +158,7 @@ export class DesktopServiceFences {
                 ),
               catch: asError,
             })
-        const result = yield* Effect.exit(restore(acquire.pipe(Effect.zipRight(operation))))
+        const result = yield* Effect.exit(restore(acquire.pipe(Effect.andThen(operation))))
         yield* Effect.tryPromise({ try: () => release(admission.record), catch: asError })
         return yield* result
       }),

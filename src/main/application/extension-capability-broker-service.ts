@@ -208,9 +208,9 @@ export function invokeExtensionCapability(
 ) {
   return Effect.gen(function* () {
     const timestamp = dependencies.now?.() ?? Date.now()
-    const normalized = normalizeInput(rawInput)
-    if (normalized._tag === 'Left') return yield* cyclicPayloadFailure(normalized.left, timestamp)
-    const input = normalized.right
+    const parsed = normalizeInput(rawInput)
+    if (parsed._tag === 'Failure') return yield* cyclicPayloadFailure(parsed.failure, timestamp)
+    const input = parsed.success
     const scopeProjectPath = getScopeProjectPath(input.scope)
     const lookupProjectPath = yield* resolveInvocationLookupProjectPath(input.scope)
     const scopeResolution = yield* resolveScopeContext(input.scope)

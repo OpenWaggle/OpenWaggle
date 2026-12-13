@@ -44,7 +44,6 @@ export interface TrustedOriginsShape {
   readonly originOf: (domain: TrustedOriginDomain, host: string) => string
 }
 
-export class TrustedOrigins extends Context.Tag('@openwaggle/TrustedOrigins')<
-  TrustedOrigins,
-  TrustedOriginsShape
->() {}
+export class TrustedOrigins extends Context.Service<TrustedOrigins, TrustedOriginsShape>()(
+  '@openwaggle/TrustedOrigins',
+) {}

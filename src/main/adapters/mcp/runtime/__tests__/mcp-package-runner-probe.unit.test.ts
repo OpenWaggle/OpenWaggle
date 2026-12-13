@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { PackageRunnerBypass } from '../mcp-package-runner-bypass'
-import { PROBE_SOURCE, parsePackageRunnerCommand, probeCommand } from '../mcp-package-runner-launch'
+import { parsePackageRunnerCommand, probeCommand } from '../mcp-package-runner-launch'
 import { probeSpawnOf } from '../mcp-package-runner-probe'
 import { launchInput, memoryStore, removeScratchDirectories } from './package-runner-fixtures'
 
@@ -92,7 +92,10 @@ describe('package runner probe on Windows (review P1-2)', () => {
   it('builds a cmd.exe line that hands the runner its exact arguments', () => {
     if (!launch) throw new Error('not a runner launch')
     const npx = 'C:\\Program Files\\nodejs\\npx.cmd'
-    const probe = probeCommand(npx, launch)
+    // The probe's path holds spaces when the app is installed under Program Files.
+    const probeScript =
+      'C:\\Program Files\\OpenWaggle\\resources\\app.asar.unpacked\\out\\main\\probe.cjs'
+    const probe = probeCommand(npx, launch, probeScript)
     const spawned = probeSpawnOf(
       { ...probe, cwd: 'C:\\work', env: { PATH: 'C:\\nodejs', ComSpec: 'C:\\cmd.exe' } },
       'win32',
@@ -103,8 +106,7 @@ describe('package runner probe on Windows (review P1-2)', () => {
     expect(spawned.args.slice(0, 3)).toEqual(['/d', '/s', '/c'])
     const line = spawned.args[3] ?? ''
     expect(argumentsCmdPasses(line)).toEqual([npx, ...probe.args])
-    // The probe source itself survives an npx `.cmd` shim's second pass through cmd.exe.
-    expect(PROBE_SOURCE).not.toMatch(/[\s"|&^%<>]/u)
+    expect(probe.args.slice(-2)).toEqual(['node', probeScript])
   })
 
   it('spawns the runner itself, with no shell, elsewhere', () => {

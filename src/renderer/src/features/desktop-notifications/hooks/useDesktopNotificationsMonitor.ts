@@ -6,7 +6,7 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
-import { playNotificationSound } from '../lib/notification-sounds'
+import { useDesktopNotificationSounds } from './useDesktopNotificationSounds'
 import { useDesktopNotificationViewing } from './useDesktopNotificationViewing'
 
 const logger = createRendererLogger('desktop-notifications')
@@ -22,12 +22,13 @@ function describe(error: unknown) {
 }
 
 /**
- * The window's side of Desktop notifications (ADR 0062): plays the Notification sound the desktop
- * app asks for, opens a Scheduled task a notification was about, and says once when macOS blocks
- * notifications.
+ * The main window's side of Desktop notifications (ADR 0062): reports the Session it shows, plays
+ * the Notification sound the desktop app asks for, opens a Scheduled task a notification was
+ * about, and says once when macOS blocks notifications.
  */
 export function useDesktopNotificationsMonitor() {
   useDesktopNotificationViewing()
+  useDesktopNotificationSounds()
   const navigate = useNavigate()
   const openScheduledTask = useOpenScheduledTask()
   const openTask = useEffectEvent((taskId: string) => openScheduledTask(taskId))
@@ -51,15 +52,9 @@ export function useDesktopNotificationsMonitor() {
   })
 
   useEffect(() => {
-    const releaseSound = api.onDesktopNotificationSound(({ sound }) => {
-      void playNotificationSound(sound).catch((error: unknown) =>
-        logger.warn('Could not play a Notification sound', { error: describe(error) }),
-      )
-    })
     const releaseTask = api.onDesktopNotificationOpenScheduledTask(({ taskId }) => openTask(taskId))
     const releasePermission = api.onDesktopNotificationPermissionChanged(announceBlocked)
     return () => {
-      releaseSound()
       releaseTask()
       releasePermission()
     }

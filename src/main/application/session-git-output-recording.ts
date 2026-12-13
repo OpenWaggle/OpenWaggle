@@ -43,30 +43,30 @@ function recordCommitOutputUnlocked(
 ) {
   return Effect.gen(function* () {
     const pending = pendingCommitOutput(sessionId, commit, occurrenceContext)
-    const queued = yield* putPendingSessionOutput(pending).pipe(Effect.either)
-    const winningPending = queued._tag === 'Right' ? queued.right : pending
+    const queued = yield* putPendingSessionOutput(pending).pipe(Effect.result)
+    const winningPending = queued._tag === 'Success' ? queued.success : pending
     const winningCommit = winningPending.kind === 'commit' ? winningPending : pending
     const recording = yield* recordSessionCommit(sessionId, winningCommit, winningCommit).pipe(
-      Effect.either,
+      Effect.result,
     )
-    if (recording._tag === 'Left') {
+    if (recording._tag === 'Failure') {
       logger.warn('Could not record committed output', {
         sessionId,
         commitHash: commit.commitHash,
-        error: String(recording.left),
-        retryPersisted: queued._tag === 'Right',
+        error: String(recording.failure),
+        retryPersisted: queued._tag === 'Success',
       })
       return {
         ok: false as const,
-        retryPersisted: queued._tag === 'Right',
+        retryPersisted: queued._tag === 'Success',
         message:
-          queued._tag === 'Right'
+          queued._tag === 'Success'
             ? 'The commit succeeded, but it could not be added to this session Outputs yet. Summary will retry it automatically.'
             : 'The commit succeeded, but its Output and durable retry could not be recorded.',
       }
     }
-    if (queued._tag === 'Right') {
-      yield* removePendingSessionOutput(winningPending).pipe(Effect.catchAll(() => Effect.void))
+    if (queued._tag === 'Success') {
+      yield* removePendingSessionOutput(winningPending).pipe(Effect.catch(() => Effect.void))
     }
     return { ok: true as const }
   })
@@ -79,32 +79,32 @@ function recordChangeRequestOutputUnlocked(
 ) {
   return Effect.gen(function* () {
     const pending = pendingChangeRequestOutput(sessionId, createdRequest, occurrenceContext)
-    const queued = yield* putPendingSessionOutput(pending).pipe(Effect.either)
-    const winningPending = queued._tag === 'Right' ? queued.right : pending
+    const queued = yield* putPendingSessionOutput(pending).pipe(Effect.result)
+    const winningPending = queued._tag === 'Success' ? queued.success : pending
     const winningRequest = winningPending.kind === 'change-request' ? winningPending : pending
     const recording = yield* recordSessionChangeRequest(
       sessionId,
       winningRequest,
       winningRequest,
-    ).pipe(Effect.either)
-    if (recording._tag === 'Left') {
+    ).pipe(Effect.result)
+    if (recording._tag === 'Failure') {
       logger.warn('Could not record created change request output', {
         sessionId,
         url: createdRequest.url,
-        error: String(recording.left),
-        retryPersisted: queued._tag === 'Right',
+        error: String(recording.failure),
+        retryPersisted: queued._tag === 'Success',
       })
       return {
         ok: false as const,
-        retryPersisted: queued._tag === 'Right',
+        retryPersisted: queued._tag === 'Success',
         message:
-          queued._tag === 'Right'
+          queued._tag === 'Success'
             ? 'The change request was created, but it could not be added to this session Outputs yet. Summary will retry it automatically.'
             : 'The change request was created, but its Output and durable retry could not be recorded.',
       }
     }
-    if (queued._tag === 'Right') {
-      yield* removePendingSessionOutput(winningPending).pipe(Effect.catchAll(() => Effect.void))
+    if (queued._tag === 'Success') {
+      yield* removePendingSessionOutput(winningPending).pipe(Effect.catch(() => Effect.void))
     }
     return { ok: true as const }
   })

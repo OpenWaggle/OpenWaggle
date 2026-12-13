@@ -1,6 +1,6 @@
 import { complete } from '@earendil-works/pi-ai/compat'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { openExternal } from '../../desktop-ui'
+import { openHostBrowserPage } from '../../session-host/host-browser-page'
 import { getOpenWaggleAuthorize } from './agent-kernel/openwaggle-authorize-channel'
 import type {
   McpElicitationResult,
@@ -61,7 +61,8 @@ async function handleUrlElicitation(input: {
     const result: McpElicitationResult = { action: 'decline' }
     return result
   }
-  await openExternal(url.href)
+  // An MCP server's page the person completes, as a sign-in page is.
+  await openHostBrowserPage(url.href, 'mcp-sign-in')
   const completed = await input.ctx.ui.confirm(
     'MCP elicitation opened',
     'Confirm only after you have completed the external flow. The server will be told that the flow may continue.',

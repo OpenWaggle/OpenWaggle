@@ -41,6 +41,7 @@ export interface ExtensionPackageRepositoryShape {
   ) => EffectType<RemoveExtensionPackageResult, ExtensionPackageRepositoryError>
 }
 
-export class ExtensionPackageRepository extends Context.Tag(
-  '@openwaggle/ExtensionPackageRepository',
-)<ExtensionPackageRepository, ExtensionPackageRepositoryShape>() {}
+export class ExtensionPackageRepository extends Context.Service<
+  ExtensionPackageRepository,
+  ExtensionPackageRepositoryShape
+>()('@openwaggle/ExtensionPackageRepository') {}

@@ -18,6 +18,28 @@ const KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] = [
   { value: 'launch', label: 'New Session each time' },
 ]
 
+/** In a Chat: continue this conversation, or start a fresh one each run (ADR 0076). */
+const CHAT_KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] = [
+  { value: 'heartbeat', label: 'Into this chat' },
+  { value: 'launch', label: 'New chat each time' },
+]
+
+/** A task with no project made outside a Chat, from Settings' Chats filter. */
+const NO_PROJECT_KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] = [
+  { value: 'heartbeat', label: 'Into a Session' },
+  { value: 'launch', label: 'New chat each time' },
+]
+
+function kindOptions(editor: ScheduledTaskEditorState) {
+  if (!editor.draft.chat) return KIND_OPTIONS
+  return intoThisChat(editor) ? CHAT_KIND_OPTIONS : NO_PROJECT_KIND_OPTIONS
+}
+
+/** A Heartbeat made in a Chat runs into that Chat: there is no Session to choose. */
+function intoThisChat(editor: ScheduledTaskEditorState) {
+  return editor.draft.chat && !editor.isEdit && editor.draft.sessionId !== ''
+}
+
 export type ScheduledTaskEditorLayout = 'narrow' | 'wide'
 
 const WORKSPACE_OPTIONS: readonly { value: LaunchScheduleWorkspace; label: string }[] = [
@@ -93,15 +115,26 @@ function ThinkingField({ editor }: { readonly editor: ScheduledTaskEditorState }
 
 function HeartbeatTargetField({ editor }: { readonly editor: ScheduledTaskEditorState }) {
   const sessions = useHeartbeatSessionOptions(editor.draft.sessionId)
+  const intoChat = intoThisChat(editor)
   return (
     <>
-      <HeartbeatSessionField editor={editor} sessions={sessions} />
+      {intoChat ? (
+        <p className="text-xs text-text-tertiary">
+          Sent into this chat as a new Run only when it is idle. It never steers or queues.
+        </p>
+      ) : (
+        <HeartbeatSessionField editor={editor} sessions={sessions} />
+      )}
       <div className="grid grid-cols-2 gap-3">
-        <ModelField editor={editor} placeholder="The Session’s model" />
+        <ModelField
+          editor={editor}
+          placeholder={intoChat ? 'The chat’s model' : 'The Session’s model'}
+        />
         <ThinkingField editor={editor} />
       </div>
       <p className="text-xs text-text-tertiary">
-        A cheaper model here applies only to this Heartbeat’s Runs; the Session keeps its own.
+        A cheaper model here applies only to this Heartbeat’s Runs; the{' '}
+        {intoChat ? 'chat' : 'Session'} keeps its own.
       </p>
     </>
   )
@@ -166,6 +199,44 @@ function LaunchModelFields({
   )
 }
 
+function ArchiveFinishedField({ editor }: { readonly editor: ScheduledTaskEditorState }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-xs text-text-secondary">
+        Archive finished runs that need no attention and that no one opened
+      </span>
+      <ToggleSwitch
+        checked={editor.draft.archiveFinishedSessions}
+        label="Archive finished runs"
+        onCheckedChange={(archiveFinishedSessions) => editor.change({ archiveFinishedSessions })}
+      />
+    </div>
+  )
+}
+
+/**
+ * A new chat each time: no project, workspace or project Agent definition to choose. Its Chat
+ * starts in an empty folder of its own, so only app-wide settings apply (ADR 0076).
+ */
+function NewChatTargetFields({ editor }: { readonly editor: ScheduledTaskEditorState }) {
+  const agent = editor.draft.agentDefinitionName
+  return (
+    <>
+      <p className="text-xs text-text-tertiary">
+        Each run starts a new chat, in a Chat folder of its own, with your app-wide settings.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <ModelField editor={editor} placeholder="Default model" />
+        <ThinkingField editor={editor} />
+      </div>
+      {agent ? (
+        <p className="text-xs text-text-secondary">App-wide Agent definition: {agent}</p>
+      ) : null}
+      <ArchiveFinishedField editor={editor} />
+    </>
+  )
+}
+
 function LaunchTargetFields({
   editor,
   layout,
@@ -174,6 +245,7 @@ function LaunchTargetFields({
   readonly layout: ScheduledTaskEditorLayout
 }) {
   const projects = useLaunchProjectOptions(editor.draft.projectPath)
+  if (editor.draft.chat) return <NewChatTargetFields editor={editor} />
   return (
     <>
       <EditorField label="Project" htmlFor="scheduled-task-project">
@@ -195,21 +267,15 @@ function LaunchTargetFields({
         />
       </EditorField>
       <LaunchModelFields editor={editor} layout={layout} />
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs text-text-secondary">
-          Archive finished runs that need no attention and that no one opened
-        </span>
-        <ToggleSwitch
-          checked={editor.draft.archiveFinishedSessions}
-          label="Archive finished runs"
-          onCheckedChange={(archiveFinishedSessions) => editor.change({ archiveFinishedSessions })}
-        />
-      </div>
+      <ArchiveFinishedField editor={editor} />
     </>
   )
 }
 
-/** Where the task runs: into an existing Session (Heartbeat) or a new one each time (Launch). */
+/**
+ * Where the task runs: into an existing Session (Heartbeat) or a new one each time (Launch). In a
+ * Chat that is into this chat, or a new chat each time.
+ */
 export function EditorTargetFields({
   editor,
   layout,
@@ -223,7 +289,7 @@ export function EditorTargetFields({
         <div>
           <SegmentedRadioGroup
             label="Where it runs"
-            options={KIND_OPTIONS}
+            options={kindOptions(editor)}
             value={editor.draft.kind}
             onSelect={editor.changeKind}
           />

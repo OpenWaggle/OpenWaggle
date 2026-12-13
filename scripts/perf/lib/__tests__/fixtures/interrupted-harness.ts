@@ -5,6 +5,7 @@
 import { launchApp } from '../../perf-app'
 import { createPerfProfile } from '../../perf-profile'
 import { scriptEnv } from '../../../../support/env'
+import { childProcessFixture } from '../../../../test-support/child-process-fixtures'
 
 const IDLE_MS = 600_000
 
@@ -13,7 +14,7 @@ async function main() {
   const app = {
     label: 'stand-in',
     executable: process.execPath,
-    leadingArguments: ['-e', `setTimeout(() => {}, ${String(IDLE_MS)})`],
+    leadingArguments: [childProcessFixture('idle.ts')],
   }
   const launched = launchApp(app, { PATH: scriptEnv().PATH ?? '' }, [])
   process.stdout.write(`${JSON.stringify({ pid: launched.child.pid, root: profile.root })}\n`)

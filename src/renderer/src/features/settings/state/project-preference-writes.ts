@@ -1,10 +1,10 @@
-import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import type { ProjectPreferencesUpdatePayload } from '@shared/types/openwaggle-api-project'
 import type { Settings } from '@shared/types/settings'
 import { api } from '@/shared/lib/ipc'
 import type { PreferencesGet, PreferencesSet } from './preferences-store-types'
 
 /** In-flight project preference writes per path; removals await them so a delete cannot be overtaken. */
-const pendingProjectPreferenceWrites = new Map<string, Promise<void>>()
+const pendingProjectPreferenceWrites = new Map<string, Promise<unknown>>()
 /** Projects with a removal in flight: new preference writes are suppressed so they cannot recreate the deleted entry. */
 const removingProjectPaths = new Set<string>()
 /** Removal markers copied onto a canonical identity while the original removal is in flight, so a failed removal can clear the copies together with the original. */
@@ -20,7 +20,7 @@ function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
  * addressed by the canonical path must wait for both, or the displaced write could land after the
  * deletion and recreate the entry.
  */
-function trackPendingWrite(key: string, chain: Promise<void>) {
+function trackPendingWrite(key: string, chain: Promise<unknown>) {
   const existing = pendingProjectPreferenceWrites.get(key)
   if (!existing || existing === chain) {
     pendingProjectPreferenceWrites.set(key, chain)
@@ -108,17 +108,16 @@ async function reconcileProjectIdentity(
  * per-project state and the pending-write tracking are re-keyed onto that identity, covering
  * aliases stored before folder-picker canonicalization. Callers that pass no store access do not
  * reconcile, so the chain stays tracked under both identities until cleanup.
+ *
+ * Resolves to the path the write was stored under: the canonical one when the backend reports it.
  */
 export function persistProjectPreference(
   projectPath: string | null,
-  prefs: {
-    model?: string
-    authorizationMode?: AgentAuthorizationMode | null
-  },
+  prefs: ProjectPreferencesUpdatePayload,
   set?: PreferencesSet,
   get?: PreferencesGet,
 ) {
-  if (!projectPath) return Promise.resolve()
+  if (!projectPath) return Promise.resolve(undefined)
   if (removingProjectPaths.has(projectPath)) {
     // The project is being removed; a new write would recreate the supposedly deleted entry.
     // Reporting success here would let callers show a value that was never saved.
@@ -127,11 +126,11 @@ export function persistProjectPreference(
     )
   }
   const previous = pendingProjectPreferenceWrites.get(projectPath)
-  const tracked = (previous ?? Promise.resolve())
+  const tracked: Promise<string> = (previous ?? Promise.resolve())
     .catch(() => undefined)
     .then(() => api.setProjectPreferences(projectPath, prefs))
     .then(async (canonicalPath) => {
-      if (!canonicalPath || canonicalPath === projectPath) return
+      if (!canonicalPath || canonicalPath === projectPath) return projectPath
       if (set && get) {
         await reconcileProjectIdentity(projectPath, canonicalPath, set, get)
         // Renderer state now names the canonical path, so the whole chain moves with it and a
@@ -151,6 +150,7 @@ export function persistProjectPreference(
         // tracked under both identities and a removal addressed by either one waits for it.
         trackPendingWrite(canonicalPath, pendingProjectPreferenceWrites.get(projectPath) ?? tracked)
       }
+      return canonicalPath
     })
     // Failures propagate: fire-and-forget callers log them, callers that expose save state show
     // the failure instead of claiming success while the old value remains on disk.

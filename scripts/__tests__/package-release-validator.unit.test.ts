@@ -129,7 +129,7 @@ describe('package release validation', () => {
       await writeMinimalPackageReleaseProject(projectRoot, validWorkflow)
       const packageJsonPath = path.join(projectRoot, 'package.json')
       const packageJson = decodeUnknownOrThrow(
-        Schema.Struct({ scripts: Schema.Object }),
+        Schema.Struct({ scripts: Schema.ObjectKeyword }),
         JSON.parse(await fs.readFile(packageJsonPath, 'utf8')),
       )
       const { scripts } = packageJson

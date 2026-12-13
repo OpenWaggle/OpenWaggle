@@ -1,6 +1,11 @@
 export { useBackgroundRunStore } from './background-run-store'
-export { type BranchSummaryPromptMode, useBranchSummaryStore } from './branch-summary-store'
+export {
+  type BranchSummaryPromptMode,
+  customBranchSummaryDraft,
+  useBranchSummaryStore,
+} from './branch-summary-store'
 export { useChatStore } from './chat-store'
+export { composerProjectPath, useComposerProjectPathFrom } from './composer-project-path'
 export { takeDraftMaterialization } from './draft-session-materialization'
 export {
   type OptimisticSteerPreview,
@@ -12,3 +17,10 @@ export {
 } from './optimistic-steer-store'
 export { useQueuedRunStartStore } from './queued-run-start-store'
 export { useRunFinishingStore } from './run-finishing-store'
+export { useSelectedSessionSummary } from './selected-session-summary'
+export {
+  handOffNewSession,
+  handOffSession,
+  installSessionSelectionGuard,
+  sessionSelectionAllowed,
+} from './session-selection-guard'

@@ -48,6 +48,7 @@ export const PLATFORM_TASKS: readonly EvalTask[] = [
     group: 'deferred-first-party-tools',
     prompt: () =>
       "Use OpenWaggle's project actions tool to list the tasks this project offers. Which task name contains the word 'fixture'?",
+    // The project's package.json: its scripts are file content the agent lists, never runs.
     setup: (root) =>
       writeProjectFile(
         root,

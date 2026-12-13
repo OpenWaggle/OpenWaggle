@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
+import { parseJsonUnknown, Schema, safeDecodeUnknown, unknownField } from '@shared/schema'
 import { createLogger } from '../../../logger'
 
 const logger = createLogger('mcp-tool-catalogs')
@@ -22,8 +22,8 @@ export const MCP_TOOL_CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1_000
 
 const CatalogSchema = Schema.Struct({
   version: Schema.Literal(1),
-  initialize: Schema.Unknown,
-  toolsPages: Schema.Record({ key: Schema.String, value: Schema.Unknown }),
+  initialize: unknownField,
+  toolsPages: Schema.Record(Schema.String, Schema.Unknown),
   savedAt: Schema.Number,
 })
 export type McpToolCatalog = Omit<typeof CatalogSchema.Type, 'version'>

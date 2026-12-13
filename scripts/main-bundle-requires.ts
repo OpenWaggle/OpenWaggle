@@ -1,6 +1,7 @@
-import { builtinModules } from 'node:module'
 import { parseSync } from 'vite'
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
+import { type AstNode, constantString, isAstNode } from './support/estree'
+import { NODE_BUILTIN_MODULES } from './vite/node-builtins'
 
 /**
  * Packages the Electron main bundle may `require()` at its top level, before any OpenWaggle code
@@ -17,29 +18,18 @@ const DEFERRED_NODE_TYPES = new Set([
   'FunctionExpression',
 ])
 
-interface AstNode {
-  readonly type: string
-}
-
-function isAstNode(value: unknown): value is AstNode {
-  return (
-    typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string'
-  )
-}
-
-/** `require('<specifier>')`: a call of the `require` identifier with a string literal first. */
+/** A call of the `require` identifier with at least one argument. */
 const requireCallSchema = Schema.Struct({
   type: Schema.Literal('CallExpression'),
   callee: Schema.Struct({ type: Schema.Literal('Identifier'), name: Schema.Literal('require') }),
-  arguments: Schema.NonEmptyArray(
-    Schema.Struct({ type: Schema.Literal('Literal'), value: Schema.Unknown }),
-  ),
+  arguments: Schema.NonEmptyArray(unknownField),
 })
 
+/** `require('<specifier>')`, the specifier also written as a template literal with no substitutions. */
 function requiredSpecifier(node: AstNode) {
   if (!Schema.is(requireCallSchema)(node)) return null
-  const [{ value }] = node.arguments
-  return typeof value === 'string' ? value : null
+  const [specifier] = node.arguments
+  return (isAstNode(specifier) ? constantString(specifier) : undefined) ?? null
 }
 
 /**
@@ -73,14 +63,9 @@ export function topLevelRequires(source: string) {
 }
 
 /*
- * Bun lists its own `bun:` modules and the npm packages it reimplements (`ws`, `undici`) among the
- * built-ins. The main bundle loads those packages from node_modules, so they count as requires.
+ * Node's built-ins, not the running runtime's: Bun lists the npm packages it reimplements (`ws`,
+ * `undici`) among its own, and a bundle that requires one loads it from node_modules.
  */
-const BUN_REIMPLEMENTED_PACKAGES = new Set(['undici', 'ws'])
-const NODE_BUILTIN_MODULES = builtinModules.filter(
-  (name) => name !== 'bun' && !name.startsWith('bun:') && !BUN_REIMPLEMENTED_PACKAGES.has(name),
-)
-
 function isNodeBuiltin(specifier: string) {
   return specifier.startsWith('node:') || NODE_BUILTIN_MODULES.includes(specifier)
 }

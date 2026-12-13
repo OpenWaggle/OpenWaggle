@@ -12,6 +12,7 @@ import {
 import { scheduledTasksListQueryOptions, scheduledTasksQueryKeys } from '@/queries/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
 import { ToolCallBlock } from './ToolCallBlock'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 interface ScheduledTaskToolCallBlockProps {
   readonly name: string
@@ -131,7 +132,7 @@ function ScheduledTaskRowControls({ task }: { readonly task: ScheduledTask }) {
       <DeleteScheduledTaskControl task={task} />
       {enabled.error ? (
         <span role="alert" className="min-w-0 truncate text-xs text-error-text">
-          {enabled.error.message}
+          {ipcErrorMessage(enabled.error)}
         </span>
       ) : null}
     </>
@@ -170,7 +171,7 @@ function DeleteScheduledTaskControl({ task }: { readonly task: ScheduledTask }) 
       </Button>
       {remove.error ? (
         <span role="alert" className="text-xs text-error-text">
-          {remove.error.message}
+          {ipcErrorMessage(remove.error)}
         </span>
       ) : null}
     </span>

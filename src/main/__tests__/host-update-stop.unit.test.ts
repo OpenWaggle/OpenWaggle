@@ -16,7 +16,8 @@ vi.mock('electron', () => ({
   },
 }))
 
-const { cancelUpdateOnInterrupt, stopSessionHostForUpdate } = await import('../host-update-stop')
+const { cancelUpdateOnInterrupt, formatHostUpdateStopReport, stopSessionHostForUpdate } =
+  await import('../host-update-stop')
 type HostUpdateStopDependencies = import('../host-update-stop').HostUpdateStopDependencies
 type UpdateRunChoice = import('../host-update-stop').UpdateRunChoice
 
@@ -158,6 +159,60 @@ describe('stopping the Session Host for an update from the CLI', () => {
       activeRuns: 1,
     })
     expect(value.release).not.toHaveBeenCalled()
+  })
+
+  // `--if-idle` is for Homebrew's uninstall, which cannot answer: reading the terminal from its
+  // process group would suspend `brew` (ADR 0078).
+  it.each([
+    ['stops an idle Host', { runCounts: [0] }, { state: 'stopped', activeRuns: 0 }, 1],
+    [
+      'leaves a Host with active Runs running',
+      { runCounts: [2] },
+      { state: 'cancelled', activeRuns: 2 },
+      0,
+    ],
+    [
+      'leaves an older Host handing over running instead of waiting for it',
+      { runCounts: [1, 0], handingOver: true },
+      { state: 'cancelled', activeRuns: 1 },
+      0,
+    ],
+    [
+      'leaves the Host to the open desktop app',
+      { runCounts: [0], desktopOpen: true },
+      { state: 'desktop-open', activeRuns: 0 },
+      0,
+    ],
+  ] as const)('with --if-idle, %s without asking', async (_name, input, report, releases) => {
+    const { value } = dependencies(input)
+
+    await expect(stopSessionHostForUpdate(value, { ifIdle: true })).resolves.toEqual(report)
+    expect(value.chooseRunHandling).not.toHaveBeenCalled()
+    expect(value.wait).not.toHaveBeenCalled()
+    expect(value.release).toHaveBeenCalledTimes(releases)
+  })
+
+  it('with --if-idle, leaves a Host started again with Runs of its own running', async () => {
+    const { value } = dependencies({ runCounts: [0, 2] })
+    value.release.mockResolvedValueOnce('replaced')
+
+    await expect(stopSessionHostForUpdate(value, { ifIdle: true })).resolves.toEqual({
+      state: 'cancelled',
+      activeRuns: 2,
+    })
+    expect(value.chooseRunHandling).not.toHaveBeenCalled()
+    expect(value.release).toHaveBeenCalledOnce()
+  })
+
+  it('says why an --if-idle stop left the Host running, instead of a cancel nobody made', () => {
+    const report = { state: 'cancelled', activeRuns: 2 } as const
+
+    expect(formatHostUpdateStopReport(report, { ifIdle: true })).toBe(
+      '2 agent runs are still working, so the Session Host keeps running.',
+    )
+    expect(formatHostUpdateStopReport(report)).toBe(
+      'Update cancelled; the Session Host keeps running.',
+    )
   })
 
   it('cancels with status 130 when Ctrl-C quits the CLI while the Host stops', async () => {

@@ -24,6 +24,20 @@ An enabled OpenWaggle package can add the Pi resource folders it declares, ahead
 
 When you type `/` in the composer, the **Pi extensions** group lists the commands a Pi extension registers, and Pi's own `/mcp`, in a session or in a new session for a project.
 
+## Share a Pi package with one project
+
+A Pi package can carry extensions, skills, prompts and themes. To give everyone who works on a repository the same package, install it for that project from the repository's folder. Replace `SOURCE` with the package, such as `npm:some-package` or `git:github.com/you/your-package@v1`:
+
+```bash
+pi install -l SOURCE
+```
+
+Pi lists the package under `packages` in the project's `.pi/settings.json` and installs it under `.pi/npm/` or `.pi/git/`. Commit `.pi/settings.json` and leave `.pi/npm/` and `.pi/git/` out of version control. OpenWaggle reads the same file and loads the packages it lists, as the `pi` command does. When a listed package is not installed in a folder, OpenWaggle installs it there the next time it loads Pi for that folder, for example when a session starts.
+
+Each worktree has its own `.pi/` folder, so a session in a new worktree installs the project's packages into that worktree first. A worktree starts from a commit, so it gets a package only once `.pi/settings.json` lists it in that commit. A package you installed but did not commit loads in the project folder and not in new worktrees.
+
+The `pi` command asks whether you trust a project before it loads the packages and extensions in the project's `.pi/` folder. OpenWaggle does not ask. Opening a project in OpenWaggle trusts it, so read a repository's `.pi/settings.json` and `.pi/extensions/` before you open it. A package runs code on your computer.
+
 ## Show your tool in the app
 
 Pi's terminal UI renderers do not run in the desktop app. The standard questions a tool can ask, such as `confirm` and `select`, have OpenWaggle's own UI as a fallback. A custom question needs a matching desktop renderer. See [Answer a question from Pi](/docs/extending/openwaggle-extensions#answer-a-question-from-pi).

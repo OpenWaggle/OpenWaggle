@@ -6,11 +6,11 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-A session is a conversation about work in a project. It keeps your messages, the agent's replies and a record of every tool the agent used, so you can come back to it later instead of explaining the task again. This page covers the everyday work: starting a session, reading what the agent does, and steering it while it works.
+A session is a conversation about work in a project, or in a [chat](/docs/using-openwaggle/chats), which belongs to no project. It keeps your messages, the agent's replies and a record of every tool the agent used, so you can come back to it later instead of explaining the task again. This page covers the everyday work: starting a session, reading what the agent does, and steering it while it works.
 
 ## Start a session
 
-1. Select your project in the sidebar and choose **New session**, or open a session you already have.
+1. Select your project in the sidebar and choose **New session**, or open a session you already have. To talk without a project, choose **New chat** instead. See [Chats](/docs/using-openwaggle/chats).
 2. For a new session, choose **Current checkout** or **New worktree** above the message box. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees) if you're not sure which you want.
 3. Pick a model beside the message box. If a model is listed under several providers, pick the provider you connected.
 4. Describe the result you want, the files or behavior involved, and anything the agent must leave alone.
@@ -40,7 +40,7 @@ Sessions you start with the `pi` command in a project folder show up in that pro
 
 ### Change the model
 
-You can switch a session to another model at any time with the model picker. The session keeps the new model, also after you restart OpenWaggle. Only that session changes. Other sessions keep their models, and new sessions still start with the project's default.
+You can switch a session to another model at any time with the model picker. The session keeps the new model, also after you restart OpenWaggle. Only that session changes. Other sessions keep their models, and new sessions still start with the [default model](/docs/providers/overview#choose-the-model-new-sessions-start-on).
 
 If the agent is working when you switch, the current turn finishes on the model it started with. A note above the message box says which model your next message will use. It disappears once your next message, or a message you queued, starts on the new model.
 
@@ -82,7 +82,7 @@ Development builds keep their own sessions, so they never answer links opened ou
 
 ## Read the sidebar
 
-The sidebar groups sessions by project. Each row shows a title, the session's state and a timestamp. Hover over a row to see its actions. The timestamp stays visible.
+The sidebar lists your **Pinned** sessions first, when you have any, then **Chats**, then **Projects**, which groups the other sessions by project. Each row shows a title, the session's state and a timestamp. Hover over a row to see its actions. The timestamp stays visible.
 
 ![The sidebar with state chips above the jotter project, and jotter sessions that are in error, working, waiting for input, done and interrupted](/screenshots/sidebar-states.png)
 
@@ -122,6 +122,8 @@ Type in the sidebar filter to match session titles and project names. `Cmd+F` on
 
 The state chips below the filter show how many sessions are in each state. Select one to find those sessions in every project, including collapsed ones. A collapsed project's heading also shows how many of its sessions are working or need you.
 
+The sort button in the **Projects** heading orders both the projects and the sessions inside them. Under **Sort by**, pick **Date** or **Name**. Under **Order**, pick **Newest first** or **Oldest first** for **Date**, and **A to Z** or **Z to A** for **Name**. **Date** orders sessions by their last activity and projects by when their first session started, so a project stays in place while you work in it. Projects without sessions come last under **Date**. The menu works from the keyboard: the arrow keys, **Home** and **End** move between options, **Enter** picks one, and **Escape** or **Tab** closes it.
+
 Filters reset when you quit. OpenWaggle remembers the sort order and which projects you collapsed.
 
 ## Follow the agent's work
@@ -144,11 +146,24 @@ A session's first message reports each setup step in the conversation, such as p
 
 If the agent asks for approval, check what it wants to do and to what. Choose **Allow once** to let it go ahead, or **Continue without** to skip it and say what to do instead. **Ask for approval** doesn't ask before every file read, and it doesn't stop the agent from editing files. See [Approvals and permissions](/docs/configuration/approvals-permissions).
 
+## Jump between your messages
+
+In a long session, a column of short lines appears to the left of the conversation. Each line is one message you sent, oldest at the top. The lines for the part of the conversation on screen are brighter.
+
+![The lines to the left of a jotter conversation, outlined, with the third one longer and a preview of that message and its answer beside it](/screenshots/prompt-rail.png)
+
+- Point at a line to preview that message and the end of the agent's answer to it.
+- Click a line to go to that message. OpenWaggle scrolls there when the message is less than one screen away and jumps when it is farther. The message lights up for a moment so you can find it.
+- Drag along the lines to move through the conversation quickly.
+- From the keyboard, press `Tab` until a line has focus. Move with the arrow keys, `Home` and `End`, and press `Enter` to go to the message. [Keyboard shortcuts](/docs/getting-started/keyboard-shortcuts#message-line-keys) lists the keys.
+
+The lines appear once a session has 4 of your messages. They need 48 pixels of empty space beside the conversation, so they hide in a narrow window or when a panel leaves no room. Messages from the start of a long session have lines too, and OpenWaggle loads that part of the conversation when you go to one. With **Reduce motion** on, every jump is instant and nothing lights up.
+
 ## Send a message while the agent works
 
 You can send a message while the agent is busy. It doesn't start a second task alongside the first. It waits as a follow-up and runs when the current work ends. To correct changes already made to files, review them in the [diff panel](/docs/developer-workflow/git-integration#open-the-diff-panel) and send comments from there.
 
-Queued follow-ups wait above the message box, in the order they will go. Each one has these controls:
+Queued follow-ups wait above the message box, in the order they will go. Each shows its first line, ending in … when there is more. Click a message to read all of it, and click it again to close it. One message opens at a time, and a message longer than 12 lines scrolls. Each one has these controls:
 
 - **Steer** sends the message into the work that is running now. The agent reads it at its next step. It doesn't stop a tool that is already running.
 - The pencil edits the message, and the bin deletes it.
@@ -159,6 +174,17 @@ Queued follow-ups wait above the message box, in the order they will go. Each on
 To reorder the queue, drag a message by its grip, the dots at its left edge. The message follows the pointer, its old place stays dimmed, and a line shows where it will land. Press `Esc` or drop it outside the list to keep the old order. You can also click the grip, or focus it and press `Enter`, and choose **Move up** or **Move down**.
 
 [Hives and sessions](/docs/using-openwaggle/hives-and-sessions) explains how follow-ups and steering work between sessions.
+
+## Quote part of a reply
+
+To correct the agent, or add to something it said, select that part of its reply or of its reasoning. A small toolbar appears beside the selection.
+
+- **Add to chat** puts the quote in the message box as a chip named after the first words you selected, such as **Quote · Re-ran the failed job.md**. Type what you want changed and send it. While the agent works, the message waits as a follow-up, or you can **Steer** it into the running work.
+- **Copy** copies what you selected as it shows, with bold, lists and code kept, so it pastes cleanly into a chat or document app.
+
+The agent receives the whole paragraph, list item or code block your selection touches, in the Markdown it wrote, and the exact words you selected. It reads the quote as its own earlier words that your message refers to. A quote holds about 12,000 characters, the agent's text and your selection together. Past that, OpenWaggle keeps the lines around your selection, then as much of the selection as fits, and tells the agent the quote was cut.
+
+You can quote a reply the agent is still writing. A paragraph it hasn't finished goes in as it was when you selected it, marked as unfinished. When the reply finishes, its text is drawn again and the selection clears, so select again if you hadn't added it yet. Tool output and your own messages can't be quoted, and a selection that crosses them leaves them out of the quote. A message holds at most 5 attachments, quotes included. Removing the chip drops the quote, and nothing reaches the agent until you send.
 
 ## Tools the agent can use
 
@@ -177,7 +203,11 @@ Other tools, such as `grep`, `find` and `ls`, may be there too, depending on you
 
 ### Project actions
 
-The agent can find and run your saved [Project actions](/docs/configuration/project-actions), such as your test command or dev server, within its usual permissions. Saving an action doesn't give the agent extra permission to run it. These runs, with their output and controls, appear in **Session Summary > Actions**, apart from the interactive terminal.
+The agent can find and run your saved [Project actions](/docs/configuration/project-actions), such as your test command or dev server, within its usual permissions. Saving an action doesn't give the agent extra permission to run it. These runs, with their output and controls, appear in **Session Summary > Actions**, apart from the interactive terminal. A chat has no project, so its agent has no project actions.
+
+### Web search
+
+The agent can search the web and read the pages it finds, in every chat and every session, with no key. Each search sends the agent's question to a search service, and the line in the conversation names it, for example **Searched the web with Exa**. Choose the service, add keys or turn it off in **Settings > Web search**. See [Web search](/docs/using-openwaggle/web-search).
 
 ### Browser preview tools
 
@@ -207,9 +237,9 @@ Press `Cmd+K` on macOS or `Ctrl+K` on Windows and Linux to find any app action: 
 
 ![The command palette open, with its search field and commands for new sessions, projects and the open session](/screenshots/command-palette.png)
 
-The **Panels** section lists every panel the right panel can show: All panels, Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Hive, and each extension side panel that can run, with its extension's name. Each entry shows its shortcut if it has one. Choosing a panel shows it in the right panel and never closes the right panel, even when that panel is already showing. To give a panel a shortcut, see [Panel shortcuts](/docs/getting-started/keyboard-shortcuts#panel-shortcuts).
+The **Panels** section lists every panel the right panel can show: All panels, Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Hive, and each extension side panel that can run, with its extension's name. A chat has no Changes or Project Actions. Each entry shows its shortcut if it has one. Choosing a panel shows it in the right panel and never closes the right panel, even when that panel is already showing. To give a panel a shortcut, see [Panel shortcuts](/docs/getting-started/keyboard-shortcuts#panel-shortcuts).
 
-Press `Cmd+P` or `Ctrl+P` to search for a project file, and select a result to open it on the right. Text files save as you type and notice changes made outside the editor. Markdown and HTML have safe previews, and images and PDFs show in place. Content search results open at the matching line.
+Press `Cmd+P` or `Ctrl+P` to search for a project file, or a file in a chat's folder, and select a result to open it on the right. Text files save as you type and notice changes made outside the editor. Markdown and HTML have safe previews, and images and PDFs show in place. Content search results open at the matching line.
 
 ## When something fails
 

@@ -1,4 +1,5 @@
 export type { ComposerAttachmentsController } from './useComposerAttachments'
 export { useComposerModel } from './useComposerModel'
+export { useComposerProjectPath } from './useComposerProjectPath'
 export type { SendFailureDisposition } from './useComposerSubmission'
 export { useScopedComposerDrafts } from './useScopedComposerDrafts'

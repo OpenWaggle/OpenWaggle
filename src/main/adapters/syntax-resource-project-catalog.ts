@@ -182,13 +182,46 @@ export async function readProjectSyntaxCatalog(
   return catalog
 }
 
-export function mergeSyntaxResourceCatalogs(
-  global: SyntaxResourceCatalog,
-  project: SyntaxResourceCatalog,
+interface IdentifiedResource {
+  readonly id: string
+}
+
+/** A catalog's three lists, each resource known by its `id`. */
+interface IdentifiedCatalog<
+  Theme extends IdentifiedResource,
+  Language extends IdentifiedResource,
+  Appearance extends IdentifiedResource,
+> {
+  readonly themes: readonly Theme[]
+  readonly languages: readonly Language[]
+  readonly appearances: readonly Appearance[]
+}
+
+/**
+ * The global catalog with the project's on top: a project theme or appearance replaces the global
+ * one of the same id, while a global language keeps its id. The project catalog may come from the
+ * Session Host, which reads the project where it lives (ADR 0079).
+ */
+export function mergeSyntaxResourceCatalogs<
+  Theme extends IdentifiedResource,
+  Language extends IdentifiedResource,
+  Appearance extends IdentifiedResource,
+  ProjectTheme extends IdentifiedResource,
+  ProjectLanguage extends IdentifiedResource,
+  ProjectAppearance extends IdentifiedResource,
+>(
+  global: IdentifiedCatalog<Theme, Language, Appearance>,
+  project: IdentifiedCatalog<ProjectTheme, ProjectLanguage, ProjectAppearance>,
 ) {
-  const themes = new Map(global.themes.map((resource) => [resource.id, resource]))
-  const languages = new Map(global.languages.map((resource) => [resource.id, resource]))
-  const appearances = new Map(global.appearances.map((resource) => [resource.id, resource]))
+  const themes = new Map<string, Theme | ProjectTheme>(
+    global.themes.map((resource) => [resource.id, resource]),
+  )
+  const languages = new Map<string, Language | ProjectLanguage>(
+    global.languages.map((resource) => [resource.id, resource]),
+  )
+  const appearances = new Map<string, Appearance | ProjectAppearance>(
+    global.appearances.map((resource) => [resource.id, resource]),
+  )
   for (const resource of project.themes) themes.set(resource.id, resource)
   for (const resource of project.languages) {
     if (!languages.has(resource.id)) languages.set(resource.id, resource)

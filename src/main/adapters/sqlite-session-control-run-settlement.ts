@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { FollowUpQueuePauseReason } from '@shared/types/session-control-queue'
 import * as Effect from 'effect/Effect'
 import {

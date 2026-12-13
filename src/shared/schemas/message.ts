@@ -16,15 +16,15 @@ import { jsonValueSchema, preparedAttachmentSchema } from './validation'
 import { waggleInvocationMetadataSchema, waggleMetadataSchema } from './waggle'
 
 /** Tool arguments: a JSON object, read only. */
-const toolArgsSchema = Schema.Record({ key: Schema.String, value: jsonValueSchema })
+const toolArgsSchema = Schema.Record(Schema.String, jsonValueSchema)
 
 export const toolCallRequestSchema = Schema.Struct({
   id: toolCallIdSchema,
   name: Schema.String,
   args: toolArgsSchema,
-  state: Schema.optionalWith(Schema.Literal('input-complete'), { exact: true }),
+  state: Schema.optionalKey(Schema.Literal('input-complete')),
   /** Nested calls seen live while the call ran, kept in the active Run buffer for reconnects. */
-  nestedCalls: Schema.optionalWith(nestedToolCallsSchema, { exact: true }),
+  nestedCalls: Schema.optionalKey(nestedToolCallsSchema),
 })
 
 export const toolCallResultSchema = Schema.Struct({
@@ -35,8 +35,8 @@ export const toolCallResultSchema = Schema.Struct({
   isError: Schema.Boolean,
   /** Duration in ms */
   duration: Schema.Number,
-  details: Schema.optionalWith(jsonValueSchema, { exact: true }),
-  nestedCalls: Schema.optionalWith(nestedToolCallsSchema, { exact: true }),
+  details: Schema.optionalKey(jsonValueSchema),
+  nestedCalls: Schema.optionalKey(nestedToolCallsSchema),
 })
 
 export const textPartSchema = Schema.Struct({
@@ -46,14 +46,14 @@ export const textPartSchema = Schema.Struct({
    * The content block it streamed from, kept by the Host stream buffer only (absent from older
    * Hosts and persisted messages): the renderer matches buffered and shown parts by it.
    */
-  contentIndex: Schema.optionalWith(Schema.Number, { exact: true }),
+  contentIndex: Schema.optionalKey(Schema.Number),
 })
 
 export const reasoningPartSchema = Schema.Struct({
   type: Schema.Literal('reasoning'),
   text: Schema.String,
   /** The content block it streamed from, as `TextPart.contentIndex`. */
-  contentIndex: Schema.optionalWith(Schema.Number, { exact: true }),
+  contentIndex: Schema.optionalKey(Schema.Number),
 })
 
 export const attachmentPartSchema = Schema.Struct({
@@ -72,55 +72,55 @@ export const toolResultPartSchema = Schema.Struct({
 })
 
 /** Message parts, a union discriminated by `type`. */
-export const messagePartSchema = Schema.Union(
+export const messagePartSchema = Schema.Union([
   textPartSchema,
   attachmentPartSchema,
   toolCallPartSchema,
   toolResultPartSchema,
   reasoningPartSchema,
-)
+])
 
-export const messageRoleSchema = Schema.Literal('user', 'assistant', 'system')
+export const messageRoleSchema = Schema.Literals(['user', 'assistant', 'system'])
 
 export const compactionSummaryMetadataSchema = Schema.Struct({
   summary: Schema.String,
   tokensBefore: Schema.Number,
-  reason: Schema.optionalWith(Schema.Literal('manual', 'threshold', 'overflow'), { exact: true }),
+  reason: Schema.optionalKey(Schema.Literals(['manual', 'threshold', 'overflow'])),
 })
 
 export const branchSummaryMetadataSchema = Schema.Struct({ summary: Schema.String })
 
 export const messageMetadataSchema = Schema.Struct({
   /** Authoritative append order in the native Session log, not its visible transcript index. */
-  sessionNodeCreatedOrder: Schema.optionalWith(Schema.Number, { exact: true }),
+  sessionNodeCreatedOrder: Schema.optionalKey(Schema.Number),
   /** Hash of Pi's transformed user text, used to reconcile steering delivery receipts. */
-  durableTextSha256: Schema.optionalWith(Schema.String, { exact: true }),
-  visualizationSessionId: Schema.optionalWith(sessionIdSchema, { exact: true }),
-  waggle: Schema.optionalWith(waggleMetadataSchema, { exact: true }),
-  waggleInvocation: Schema.optionalWith(waggleInvocationMetadataSchema, { exact: true }),
-  branchSummary: Schema.optionalWith(branchSummaryMetadataSchema, { exact: true }),
-  compactionSummary: Schema.optionalWith(compactionSummaryMetadataSchema, { exact: true }),
+  durableTextSha256: Schema.optionalKey(Schema.String),
+  visualizationSessionId: Schema.optionalKey(sessionIdSchema),
+  waggle: Schema.optionalKey(waggleMetadataSchema),
+  waggleInvocation: Schema.optionalKey(waggleInvocationMetadataSchema),
+  branchSummary: Schema.optionalKey(branchSummaryMetadataSchema),
+  compactionSummary: Schema.optionalKey(compactionSummaryMetadataSchema),
   /**
    * The model the Session selected when this response was made. Under a virtual model it differs
    * from `Message.model`, the physical model the router sent the request to.
    */
-  selectedModel: Schema.optionalWith(supportedModelIdSchema, { exact: true }),
+  selectedModel: Schema.optionalKey(supportedModelIdSchema),
   /** The provider error this response ended with (Pi's `errorMessage` of a failed response). */
-  error: Schema.optionalWith(Schema.String, { exact: true }),
+  error: Schema.optionalKey(Schema.String),
   /** A user message a Scheduled task run delivered, not one a person typed. */
-  scheduledTask: Schema.optionalWith(messageScheduledTaskOriginSchema, { exact: true }),
+  scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
   /**
    * The notice of a Hive wake: the Host started this Run because Worker updates reached an idle
    * parent. Its row holds the Host's notice text, never anything the user wrote.
    */
-  hiveWake: Schema.optionalWith(Schema.Literal(true), { exact: true }),
+  hiveWake: Schema.optionalKey(Schema.Literal(true)),
 })
 
 export const messageSchema = Schema.Struct({
   id: messageIdSchema,
   role: messageRoleSchema,
   parts: Schema.Array(messagePartSchema),
-  model: Schema.optionalWith(supportedModelIdSchema, { exact: true }),
-  metadata: Schema.optionalWith(messageMetadataSchema, { exact: true }),
+  model: Schema.optionalKey(supportedModelIdSchema),
+  metadata: Schema.optionalKey(messageMetadataSchema),
   createdAt: Schema.Number,
 })

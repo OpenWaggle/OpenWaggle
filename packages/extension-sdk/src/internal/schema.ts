@@ -1,9 +1,11 @@
-import * as ParseResult from 'effect/ParseResult'
+import { decodeUnknownResult } from './schema-decode.js'
+import * as Result from 'effect/Result'
 import type * as Schema from 'effect/Schema'
 import * as SchemaAST from 'effect/SchemaAST'
+import { formatIssues } from './schema-issues.js'
 import type { ExtensionValidationIssue, ExtensionValidationResult } from '../validation-types.js'
 
-type AnySchema = Schema.Schema.AnyNoContext
+type AnySchema = Schema.Top
 
 export type SchemaType<TSchema extends AnySchema> = Schema.Schema.Type<TSchema>
 
@@ -21,58 +23,9 @@ function formatIssuePath(path: readonly PropertyKey[]) {
  * say which it should be instead; every other message stays Effect's.
  */
 function structuralExpectation(ast: SchemaAST.AST) {
-  if (SchemaAST.isTypeLiteral(ast)) return 'an object'
-  if (SchemaAST.isTupleType(ast)) return 'an array'
+  if (SchemaAST.isObjects(ast)) return 'an object'
+  if (SchemaAST.isArrays(ast)) return 'an array'
   return undefined
-}
-
-interface ShortTypeMessage {
-  readonly path: string
-  /** The start of Effect's message, `Expected <schema>, actual `, which the short one replaces. */
-  readonly prefix: string
-  readonly replacement: string
-}
-
-/** The wrong-type issues whose message would print a whole object or array schema. */
-function shortTypeMessages(issue: ParseResult.ParseIssue) {
-  const found: ShortTypeMessage[] = []
-  const visit = (current: ParseResult.ParseIssue, path: readonly PropertyKey[]) => {
-    if (current._tag === 'Type') {
-      const expected = structuralExpectation(current.ast)
-      if (expected === undefined || current.message !== undefined) return
-      found.push({
-        path: formatIssuePath(path),
-        prefix: `Expected ${String(current.ast)}, actual `,
-        replacement: `Expected ${expected}, actual `,
-      })
-      return
-    }
-    if (current._tag === 'Pointer') {
-      const keys: readonly PropertyKey[] =
-        typeof current.path === 'object' ? current.path : [current.path]
-      visit(current.issue, [...path, ...keys])
-      return
-    }
-    if (current._tag === 'Composite') {
-      const inner: readonly ParseResult.ParseIssue[] =
-        '_tag' in current.issues ? [current.issues] : current.issues
-      for (const child of inner) visit(child, path)
-      return
-    }
-    // Missing, Unexpected and Forbidden issues have no inner issue and print no schema.
-    if (current._tag === 'Refinement' || current._tag === 'Transformation') {
-      visit(current.issue, path)
-    }
-  }
-  visit(issue, [])
-  return found
-}
-
-function shortenedMessage(path: string, message: string, short: readonly ShortTypeMessage[]) {
-  const match = short.find(
-    (candidate) => candidate.path === path && message.startsWith(candidate.prefix),
-  )
-  return match === undefined ? message : `${match.replacement}${message.slice(match.prefix.length)}`
 }
 
 /** The path of an issue that no field path locates: reading the value itself threw. */
@@ -84,21 +37,23 @@ function thrownMessage(error: unknown) {
 }
 
 function decodeWithSchema<TValue, TEncoded>(
-  schema: Schema.Schema<TValue, TEncoded>,
+  schema: Schema.Codec<TValue, TEncoded, never, unknown>,
   value: unknown,
   options: { readonly onExcessProperty?: 'ignore' | 'error' },
 ) {
-  const decoded = ParseResult.decodeUnknownEither(schema, { errors: 'all', ...options })(value)
-  if (decoded._tag === 'Right') {
-    return { success: true, value: decoded.right } satisfies ExtensionValidationResult<TValue>
+  const decoded = decodeUnknownResult(schema, {
+    errors: 'all',
+    reportInput: true,
+    ...options,
+  })(value)
+  if (Result.isSuccess(decoded)) {
+    return { success: true, value: decoded.success } satisfies ExtensionValidationResult<TValue>
   }
-  const short = shortTypeMessages(decoded.left)
   return {
     success: false,
-    issues: ParseResult.ArrayFormatter.formatIssueSync(decoded.left).map((issue) => {
-      const path = formatIssuePath(issue.path)
-      return { path, message: shortenedMessage(path, issue.message, short) }
-    }),
+    issues: formatIssues(decoded.failure.issue, { expected: structuralExpectation }).map(
+      (issue) => ({ path: formatIssuePath(issue.path), message: issue.message }),
+    ),
   } satisfies ExtensionValidationResult<TValue>
 }
 
@@ -107,7 +62,7 @@ function decodeWithSchema<TValue, TEncoded>(
  * reading throws, such as a throwing getter or a Proxy, is one issue with an empty path.
  */
 export function validateWithSchema<TValue, TEncoded>(
-  schema: Schema.Schema<TValue, TEncoded>,
+  schema: Schema.Codec<TValue, TEncoded, never, unknown>,
   value: unknown,
   options: { readonly onExcessProperty?: 'ignore' | 'error' } = {},
 ) {

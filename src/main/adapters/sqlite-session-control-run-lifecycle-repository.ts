@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { waitsOnHeldNextFollowUp } from '../domain/session-control/follow-up-delivery'
@@ -24,6 +24,7 @@ import {
   clearRunFailedAttention,
   reopenAcceptedDelegationForParentRun,
 } from './sqlite-delegation-attention'
+import { reportWakeTargets } from './sqlite-hive-report-wake'
 import {
   externalRunAdmission,
   replaceWithExternal,
@@ -49,7 +50,8 @@ function repositoryError(operation: string, cause: unknown) {
 
 function settledRunResponse(
   result: Extract<ReturnType<typeof planRunSettlement>, { readonly accepted: true }>,
-  workerUpdate: Effect.Effect.Success<ReturnType<typeof settleWorkerDelegation>>,
+  workerUpdate: Effect.Success<ReturnType<typeof settleWorkerDelegation>>,
+  reportTargets: Effect.Success<ReturnType<typeof reportWakeTargets>>,
 ) {
   const { scheduled } = result
   return {
@@ -58,6 +60,7 @@ function settledRunResponse(
       accepted: true,
       stateRevision: result.state.revision,
       ...(scheduled ? { scheduled } : {}),
+      ...(reportTargets.length > 0 ? { reportWakeTargets: reportTargets } : {}),
       ...(workerUpdate?.delegationUpdate
         ? { delegationUpdate: workerUpdate.delegationUpdate }
         : {}),
@@ -233,9 +236,12 @@ function settle(
             ...(input.finalResponse ? { finalResponse: input.finalResponse } : {}),
           })
         }
+        // Read after the Delegation settled: a Run that delivered a result wakes its parent for
+        // it anyway, and one on a Worker whose result is in wakes it for its reports.
+        const reportTargets = yield* reportWakeTargets(sql, input)
         yield* persistSessionControlState(sql, result.state, now)
         yield* releaseDeliveredSteerAttachments(sql, input)
-        return settledRunResponse(result, workerUpdate)
+        return settledRunResponse(result, workerUpdate, reportTargets)
       }),
     )
     .pipe(
@@ -250,7 +256,7 @@ function settle(
                 }),
               )
             : Effect.sleep(PROMOTION_SETTLEMENT_RETRY_DELAY_MS).pipe(
-                Effect.zipRight(settle(sql, input, promotionRetriesRemaining - 1)),
+                Effect.andThen(settle(sql, input, promotionRetriesRemaining - 1)),
               ),
       ),
       Effect.mapError((cause) =>

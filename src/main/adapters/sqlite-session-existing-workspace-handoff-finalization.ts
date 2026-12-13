@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import type { SessionControlMutationOutcome } from '@shared/types/session-control'

@@ -163,4 +163,13 @@ describe('VoiceRecorder', () => {
     expect(voice.stopAndSend).not.toHaveBeenCalled()
     expect(voice.stopCapture).toHaveBeenCalledOnce()
   })
+
+  // Icon buttons named by their tooltip alone read as unnamed to a tool that reads the label or the
+  // text.
+  it('names its icon buttons with a label as well as a tooltip', () => {
+    render(<VoiceRecorder fileInputRef={createFileInputRef()} voice={createVoiceController()} />)
+
+    expect(screen.getByTitle('Stop recording')).toHaveAttribute('aria-label', 'Stop recording')
+    expect(screen.getByTitle('Send recording')).toHaveAttribute('aria-label', 'Send recording')
+  })
 })

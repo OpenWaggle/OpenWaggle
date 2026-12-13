@@ -1,7 +1,8 @@
 import type { McpConfigurationView } from '@shared/types/mcp-configuration'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { mcpQueryKeys } from '@/queries/mcp-configuration'
 import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
@@ -95,10 +96,21 @@ function ConfigWarnings({
   )
 }
 
+/** The open server; leaving its page, or removing it, puts focus on the Servers heading. */
+function useServerSelection() {
+  const [selected, setSelected] = useState<string | null>(null)
+  const serversHeading = useRef<HTMLHeadingElement>(null)
+  const backToList = () => {
+    flushSync(() => setSelected(null))
+    serversHeading.current?.focus()
+  }
+  return { selected, setSelected, serversHeading, backToList }
+}
+
 export function McpServersPanel({ projectPath }: { readonly projectPath: string | null }) {
   const queryClient = useQueryClient()
   const configuration = useMcpConfiguration(projectPath)
-  const [selected, setSelected] = useState<string | null>(null)
+  const { selected, setSelected, serversHeading, backToList } = useServerSelection()
   const [panel, setPanel] = useState<OpenPanel>(null)
   // A secret a server needs, chosen from its detail: Secrets opens with its name filled in.
   const [requestedSecret, setRequestedSecret] = useState<string | undefined>(undefined)
@@ -122,7 +134,7 @@ export function McpServersPanel({ projectPath }: { readonly projectPath: string 
           setSelected(null)
           setRequestedSecret(name)
         }}
-        onBack={() => setSelected(null)}
+        onBack={backToList}
       />
     )
   }
@@ -131,7 +143,12 @@ export function McpServersPanel({ projectPath }: { readonly projectPath: string 
     <div className="space-y-6">
       <section aria-labelledby="mcp-servers-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 id="mcp-servers-heading" className="text-sm font-semibold text-text-primary">
+          <h3
+            id="mcp-servers-heading"
+            ref={serversHeading}
+            tabIndex={-1}
+            className="text-sm font-semibold text-text-primary outline-none"
+          >
             Servers
           </h3>
           <div className="flex gap-1.5">

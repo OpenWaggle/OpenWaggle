@@ -13,22 +13,22 @@ import { recordSessionChangeRequest, recordSessionCommit } from './session-resou
 
 function drainPendingSessionOutputsUnlocked(sessionId: SessionId) {
   return Effect.gen(function* () {
-    const listed = yield* listPendingSessionOutputs(sessionId).pipe(Effect.either)
-    if (listed._tag === 'Left') return { retryPending: true }
+    const listed = yield* listPendingSessionOutputs(sessionId).pipe(Effect.result)
+    if (listed._tag === 'Failure') return { retryPending: true }
 
     let retryPending = false
-    for (const output of listed.right) {
+    for (const output of listed.success) {
       const recording =
         output.kind === 'commit'
           ? recordSessionCommit(sessionId, output, output)
           : recordSessionChangeRequest(sessionId, output, output)
-      const recorded = yield* recording.pipe(Effect.either)
-      if (recorded._tag === 'Left') {
+      const recorded = yield* recording.pipe(Effect.result)
+      if (recorded._tag === 'Failure') {
         retryPending = true
         continue
       }
-      const removed = yield* removePendingSessionOutput(output).pipe(Effect.either)
-      if (removed._tag === 'Left') retryPending = true
+      const removed = yield* removePendingSessionOutput(output).pipe(Effect.result)
+      if (removed._tag === 'Failure') retryPending = true
     }
     return { retryPending }
   })

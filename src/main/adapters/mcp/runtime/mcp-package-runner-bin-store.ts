@@ -19,7 +19,7 @@ const ResolvedPackageBinSchema = Schema.Struct({
 })
 const StoredResolutionsSchema = Schema.Struct({
   version: Schema.Literal(1),
-  entries: Schema.Record({ key: Schema.String, value: ResolvedPackageBinSchema }),
+  entries: Schema.Record(Schema.String, ResolvedPackageBinSchema),
 })
 export interface PackageBinStore {
   readonly load: () => Record<string, ResolvedPackageBin>

@@ -96,6 +96,24 @@ describe('source_control status', () => {
     )
   })
 
+  /*
+   * Issue #541: a fork whose parent could not be asked reported a clean "no request", which
+   * invites the agent to create a duplicate request in the parent.
+   */
+  it('reports the change request as unknown when the original repository could not be checked', async () => {
+    const { run } = sourceControlToolHarness({ forkLookupFailed: true })
+
+    const result = await run({ action: 'status' })
+
+    expect(result.details).toMatchObject({
+      branch: 'feature',
+      changeRequest: null,
+      changeRequestError:
+        'The original repository could not be checked, so a merge request may already exist there. Check before creating one.',
+      attention: null,
+    })
+  })
+
   it('tells the agent the user must sign in when the change request lookup is unauthenticated', async () => {
     const { run } = sourceControlToolHarness({
       changeRequest: {

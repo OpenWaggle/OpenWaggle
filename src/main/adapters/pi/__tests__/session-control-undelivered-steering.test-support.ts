@@ -1,5 +1,5 @@
 import type { AgentSession, SessionEntry } from '@earendil-works/pi-coding-agent'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { FollowUpId, RunId, SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -79,6 +79,8 @@ export function liveSession() {
 }
 
 const noAttachments = Layer.succeed(SessionControlAttachmentService, {
+  assertCapacity: () => Effect.void,
+  discardUnbound: () => Effect.void,
   prepare: () => Effect.succeed([]),
   bind: () => Effect.void,
   cleanupUnreferenced: () => Effect.void,

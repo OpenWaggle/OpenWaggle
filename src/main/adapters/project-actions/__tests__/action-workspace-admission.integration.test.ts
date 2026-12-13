@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../../services/sqlite-client'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
@@ -14,7 +14,7 @@ it('retains an admitted native launch fence after the requesting fiber is interr
       const entered = yield* Deferred.make<void>()
       const nativeLaunch = Promise.withResolvers<void>()
       const events: string[] = []
-      const start = yield* Effect.fork(
+      const start = yield* Effect.forkChild(
         admission.withWorkspaceMutation(
           'workspace',
           Effect.gen(function* () {
@@ -27,8 +27,8 @@ it('retains an admitted native launch fence after the requesting fiber is interr
         ),
       )
       yield* Deferred.await(entered)
-      yield* Fiber.interruptFork(start)
-      const release = yield* Effect.fork(
+      yield* Effect.sync(() => start.interruptUnsafe())
+      const release = yield* Effect.forkChild(
         admission.withWorkspaceMutation(
           'workspace',
           Effect.sync(() => {
@@ -66,7 +66,7 @@ it('serializes starts with final release and rejects a start from the released S
       const launched = yield* Deferred.make<void>()
       const releaseStart = yield* Deferred.make<void>()
       const events: string[] = []
-      const start = yield* Effect.fork(
+      const start = yield* Effect.forkChild(
         admission.withWorkspaceMutation(
           workspace.workspaceId,
           Effect.gen(function* () {
@@ -78,7 +78,7 @@ it('serializes starts with final release and rejects a start from the released S
         ),
       )
       yield* Deferred.await(launched)
-      const archive = yield* Effect.fork(
+      const archive = yield* Effect.forkChild(
         admission.withWorkspaceMutation(
           workspace.workspaceId,
           Effect.gen(function* () {
@@ -91,8 +91,8 @@ it('serializes starts with final release and rejects a start from the released S
       yield* Fiber.join(start)
       yield* Fiber.join(archive)
       expect(events).toEqual(['start', 'stop'])
-      const rejected = yield* admission.requireActive(workspace).pipe(Effect.either)
-      expect(rejected._tag).toBe('Left')
+      const rejected = yield* admission.requireActive(workspace).pipe(Effect.result)
+      expect(rejected._tag).toBe('Failure')
       yield* admission.requireActive({ ...workspace, sessionId: 'other' })
     }).pipe(Effect.provide(SqliteClient.layer({ filename: ':memory:' }))),
   )

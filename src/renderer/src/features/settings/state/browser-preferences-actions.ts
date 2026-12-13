@@ -8,7 +8,7 @@ type BrowserAndScalarActions = Pick<
   | 'setUpdateChannel'
   | 'setUsageStatisticsEnabled'
   | 'setDesktopNotifications'
-  | 'setDefaultSessionEnvironmentMode'
+  | 'setDefaultWorkspaceKind'
   | 'setAutomaticWorktreeRemoval'
   | 'setMultiAgentEnabled'
   | 'setSessionHostParentConcurrencyLimit'
@@ -22,6 +22,7 @@ type BrowserAndScalarActions = Pick<
   | 'setCodemodeEnabled'
   | 'setCacheWarming'
   | 'setSessionTitleModel'
+  | 'setChatInstructions'
   | 'setBrowserLinkTarget'
   | 'setBrowserProfiles'
   | 'setBrowserDefaultProfileId'
@@ -31,6 +32,7 @@ type BrowserAndScalarActions = Pick<
   | 'setBrowserRecordingFrameRate'
   | 'setBrowserAutoShowFloatingPreview'
   | 'setEnableAgentBrowserAccess'
+  | 'setWebSearch'
 >
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -68,8 +70,7 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setUsageStatisticsEnabled: (value) => persistSetting('usageStatisticsEnabled', value, set),
     setDesktopNotifications: (value) => persistSetting('desktopNotifications', value, set),
     setDefaultAuthorizationMode: (value) => persistSetting('defaultAuthorizationMode', value, set),
-    setDefaultSessionEnvironmentMode: (value) =>
-      persistSetting('defaultSessionEnvironmentMode', value, set),
+    setDefaultWorkspaceKind: (value) => persistSetting('defaultWorkspaceKind', value, set),
     setAutomaticWorktreeRemoval: (value) => persistSetting('automaticWorktreeRemoval', value, set),
     setMultiAgentEnabled: (value) => persistSetting('multiAgentEnabled', value, set),
     setSessionHostParentConcurrencyLimit: (value) =>
@@ -87,6 +88,7 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setCodemodeEnabled: (value) => persistSetting('codemodeEnabled', value, set),
     setCacheWarming: (value) => persistSetting('cacheWarming', value, set),
     setSessionTitleModel: (value) => persistSetting('sessionTitleModel', value, set),
+    setChatInstructions: (value) => persistSetting('chatInstructions', value, set),
     setBrowserLinkTarget: (value) => persistSetting('browserLinkTarget', value, set),
     setBrowserProfiles: (profiles) => persistBrowserProfiles(profiles, set),
     setBrowserDefaultProfileId: (value) => persistSetting('browserDefaultProfileId', value, set),
@@ -98,5 +100,6 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setBrowserAutoShowFloatingPreview: (value) =>
       persistSetting('browserAutoShowFloatingPreview', value, set),
     setEnableAgentBrowserAccess: (value) => persistSetting('enableAgentBrowserAccess', value, set),
+    setWebSearch: (value) => persistSetting('webSearch', value, set),
   } satisfies BrowserAndScalarActions
 }

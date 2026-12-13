@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'

@@ -78,6 +78,7 @@ const DIRECT_COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   message: [
     ...MESSAGE_INPUT_OPTIONS,
     'attach',
+    'model',
     'thinking',
     'authorization',
     'yolo',
@@ -86,6 +87,7 @@ const DIRECT_COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   start: [
     ...MESSAGE_INPUT_OPTIONS,
     'attach',
+    'model',
     'thinking',
     'authorization',
     'yolo',

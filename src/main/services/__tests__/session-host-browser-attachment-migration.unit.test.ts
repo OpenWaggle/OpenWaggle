@@ -1,5 +1,5 @@
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../sqlite-client'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { runMigrations } from '../database-migration-runner'
@@ -27,10 +27,10 @@ describe('browser preview prepared attachment migration', () => {
         )
         yield* sql`UPDATE session_prepared_attachments SET origin = 'browser-preview', browser_preview_json = ${'{"pageUrl":"http://localhost"}'} WHERE id = 'a'`
         expect(
-          (yield* Effect.either(
+          (yield* Effect.result(
             sql`UPDATE session_prepared_attachments SET browser_preview_json = 'not-json' WHERE id = 'a'`,
           ))._tag,
-        ).toBe('Left')
+        ).toBe('Failure')
         yield* runAppDatabaseMigrations
         expect(yield* sql`SELECT origin, source_base64 FROM session_prepared_attachments`).toEqual([
           { origin: 'browser-preview', source_base64: 'YWJj' },

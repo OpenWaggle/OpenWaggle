@@ -21,6 +21,9 @@ vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
 vi.mock('../sections/connections/SourceControlSection', () => ({
   SourceControlSection: () => <h3>Source control</h3>,
 }))
+vi.mock('../sections/connections/DefaultModelSection', () => ({
+  DefaultModelSection: () => <h3>Default model</h3>,
+}))
 
 const PROVIDER_MODELS: ProviderInfo[] = [
   {

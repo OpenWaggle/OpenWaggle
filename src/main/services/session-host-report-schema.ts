@@ -25,6 +25,7 @@ export const SESSION_REPORT_TARGET_SCHEMA_STATEMENTS = [
     delivered_item_id TEXT,
     created_at INTEGER NOT NULL,
     delivered_at INTEGER,
+    may_wake INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (report_id, target_session_id),
     CHECK (
       (status = 'pending' AND delivered_run_id IS NULL AND delivered_item_id IS NULL AND delivered_at IS NULL)

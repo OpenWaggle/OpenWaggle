@@ -15,6 +15,12 @@ describe('pinned directory creation', () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
+  it('creates each missing component through the helper pinned to its parent', async () => {
+    const target = path.join(root, 'first', 'second')
+    await ensureDirectoryPathPinned({ targetDirectory: target, mode: 0o700 })
+    expect((await fs.lstat(target)).isDirectory()).toBe(true)
+  })
+
   it('never creates through an ancestor swapped after helper validation', async () => {
     const authorized = path.join(root, 'authorized')
     const moved = path.join(root, 'authorized-moved')

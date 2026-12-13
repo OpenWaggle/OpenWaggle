@@ -1,7 +1,3 @@
-import * as Cause from 'effect/Cause'
-import * as Option from 'effect/Option'
-import * as Runtime from 'effect/Runtime'
-
 const MAX_ERROR_CAUSE_DEPTH = 4
 
 /** The GUI may already have performed this action. Never automatically replay it. */
@@ -26,12 +22,6 @@ export function desktopUnavailableError() {
 export function isIndeterminateDesktopOperation(error: unknown, depth = 0): boolean {
   if (error instanceof DesktopOperationIndeterminateError) return true
   if (depth >= MAX_ERROR_CAUSE_DEPTH) return false
-  if (Runtime.isFiberFailure(error)) {
-    return isIndeterminateDesktopOperation(
-      Option.getOrUndefined(Cause.failureOption(error[Runtime.FiberFailureCauseId])),
-      depth + 1,
-    )
-  }
   if (
     error instanceof AggregateError &&
     error.errors.some((nested: unknown) => isIndeterminateDesktopOperation(nested, depth + 1))

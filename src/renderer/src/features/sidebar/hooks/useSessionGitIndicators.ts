@@ -55,9 +55,7 @@ export function useSessionGitIndicators(sessions: readonly SessionSummary[]) {
 export function sessionWorkingPath(session: SessionSummary) {
   return resolveSessionWorkingDir(
     {
-      ...(session.environmentMode === undefined
-        ? {}
-        : { environmentMode: session.environmentMode }),
+      ...(session.workspaceKind === undefined ? {} : { workspaceKind: session.workspaceKind }),
       worktreePath: session.worktreePath ?? null,
     },
     session.projectPath,

@@ -4,6 +4,7 @@ import {
   changeRequestOpenDestinationQueryOptions,
   useSourceControlQueryFreshness,
 } from '@/queries/source-control'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { useSourceControlConfigure } from './use-source-control-configure'
 
@@ -36,7 +37,7 @@ export function ChangeRequestOpenDestinationSetting() {
         </div>
         {resolution.isError ? (
           <p role="alert" className="mt-1 text-xs text-error-text">
-            Could not read this setting: {resolution.error.message}
+            Could not read this setting: {ipcErrorMessage(resolution.error)}
           </p>
         ) : null}
       </div>

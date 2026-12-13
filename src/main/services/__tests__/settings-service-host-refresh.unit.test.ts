@@ -35,7 +35,6 @@ vi.mock('../../store/settings', () => ({
   updateSkillToggleDurably: vi.fn(),
   updateAgentDefinitionToggleDurably: vi.fn(),
   updateSelectedModelDurably: vi.fn(),
-  migrateSelectedModelDurably: vi.fn(),
   deleteSelectedModelDurably: vi.fn(),
   lookupProjectPathAlias: vi.fn(),
   recordProjectPathAliasDurably: vi.fn(),
@@ -67,8 +66,8 @@ describe('attached GUI settings used by native browser services', () => {
         const guard = createBrowserPreviewAutomationAccessGuard(settings)
         yield* guard(Effect.sync(nativeOperation))
         hostSettings = { ...hostSettings, enableAgentBrowserAccess: false }
-        const denied = yield* Effect.either(guard(Effect.sync(nativeOperation)))
-        expect(denied).toMatchObject({ _tag: 'Left' })
+        const denied = yield* Effect.result(guard(Effect.sync(nativeOperation)))
+        expect(denied).toMatchObject({ _tag: 'Failure' })
       }).pipe(Effect.provide(SettingsService.Live)),
     )
 

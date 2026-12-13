@@ -6,13 +6,15 @@ import {
   normalizeSingleLineMetadata,
   type TextMetrics,
   textMetrics,
-} from './terminal-context-text'
+} from '@/shared/lib/bounded-xml-text'
 
 export type TerminalContextProvenance =
   | 'session-worktree'
   | 'original-checkout'
   | 'opened-checkout'
   | 'draft-checkout'
+  /** A Chat's own folder (ADR 0076). */
+  | 'chat-folder'
 
 export interface TerminalContextRange {
   readonly startLine: number

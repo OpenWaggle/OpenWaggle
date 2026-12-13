@@ -6,15 +6,13 @@ import type {
   SyntaxLanguageResource,
   SyntaxThemeRegistration,
 } from '@shared/types/syntax-resources'
-import type { BundledLanguage, BundledTheme, HighlighterCore } from 'shiki'
-import {
-  bundledLanguages,
-  bundledLanguagesInfo,
-  bundledThemes,
-  createHighlighterCore,
-  createJavaScriptRegexEngine,
-  createOnigurumaEngine,
-} from 'shiki'
+// Shiki's primitive and its `codeToTokens`, not a full highlighter: that also carries `codeToHtml`
+// and its HAST serializer, which this worker never calls (about 30 KB of the worker).
+import { codeToTokens, createShikiPrimitiveAsync, type ShikiPrimitive } from 'shiki/core'
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
+import { type BundledLanguage, bundledLanguages, bundledLanguagesInfo } from 'shiki/langs'
+import { type BundledTheme, bundledThemes } from 'shiki/themes'
 import type {
   SyntaxHighlightResult,
   SyntaxWorkerHighlightMessage,
@@ -25,8 +23,8 @@ import { SyntaxSourceTokenization } from './syntax-source-tokenization'
 import { importedLanguageRegistration, loadImportedTheme } from './syntax-worker-registrations'
 import { syntaxTokens } from './syntax-worker-tokens'
 
-let javascriptHighlighterPromise: Promise<HighlighterCore> | undefined
-let onigurumaHighlighterPromise: Promise<HighlighterCore> | undefined
+let javascriptHighlighterPromise: Promise<ShikiPrimitive> | undefined
+let onigurumaHighlighterPromise: Promise<ShikiPrimitive> | undefined
 const importedThemes = new Map<string, SyntaxThemeRegistration>()
 const importedLanguages = new Map<string, SyntaxLanguageResource>()
 let resourceRegistrationPromise = Promise.resolve()
@@ -78,7 +76,7 @@ function clearTokenCache() {
 
 function highlighter(engine: SyntaxGrammarEngine) {
   if (engine === 'javascript') {
-    javascriptHighlighterPromise ??= createHighlighterCore({
+    javascriptHighlighterPromise ??= createShikiPrimitiveAsync({
       langs: [],
       themes: [],
       engine: createJavaScriptRegexEngine(),
@@ -86,7 +84,7 @@ function highlighter(engine: SyntaxGrammarEngine) {
     return javascriptHighlighterPromise
   }
   onigurumaHighlighterPromise ??= createOnigurumaEngine(import('shiki/wasm')).then((regexEngine) =>
-    createHighlighterCore({ langs: [], themes: [], engine: regexEngine }),
+    createShikiPrimitiveAsync({ langs: [], themes: [], engine: regexEngine }),
   )
   return onigurumaHighlighterPromise
 }
@@ -108,22 +106,22 @@ function isBundledTheme(value: string): value is BundledTheme {
   return Object.hasOwn(bundledThemes, value)
 }
 
-async function ensureBundledLanguage(instance: HighlighterCore, language: BundledLanguage) {
+async function ensureBundledLanguage(instance: ShikiPrimitive, language: BundledLanguage) {
   if (instance.getLoadedLanguages().includes(language)) return
   await instance.loadLanguage(await bundledLanguages[language]())
 }
 
-async function ensureImportedLanguage(instance: HighlighterCore, resource: SyntaxLanguageResource) {
+async function ensureImportedLanguage(instance: ShikiPrimitive, resource: SyntaxLanguageResource) {
   if (instance.getLoadedLanguages().includes(resource.languageId)) return
   await instance.loadLanguage(importedLanguageRegistration(resource))
 }
 
-async function ensureBundledTheme(instance: HighlighterCore, theme: BundledTheme) {
+async function ensureBundledTheme(instance: ShikiPrimitive, theme: BundledTheme) {
   if (instance.getLoadedThemes().includes(theme)) return
   await instance.loadTheme(await bundledThemes[theme]())
 }
 
-async function ensureTheme(instance: HighlighterCore, theme: string) {
+async function ensureTheme(instance: ShikiPrimitive, theme: string) {
   await resourceRegistrationPromise
   if (isBundledTheme(theme)) {
     await ensureBundledTheme(instance, theme)
@@ -192,7 +190,8 @@ async function validateLanguage(resource: SyntaxLanguageResource) {
     ensureImportedLanguage(instance, resource),
     ensureBundledTheme(instance, 'dark-plus'),
   ])
-  instance.codeToTokens(
+  codeToTokens(
+    instance,
     'const value = "openwaggle"\n# comment\n'.repeat(VALIDATION_SAMPLE_REPEAT_COUNT),
     {
       lang: resource.languageId,

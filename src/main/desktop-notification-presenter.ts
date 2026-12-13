@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { desktopNotificationListSchema } from '@shared/schemas/desktop-notification'
 import type {
   DesktopNotification,
@@ -6,13 +7,16 @@ import type {
 import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from '@shared/types/desktop-notification'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { sessionLink } from '@shared/utils/session-link'
-import * as Schema from 'effect/Schema'
 import { nativeNotificationBody } from './adapters/electron-desktop-notification-host-presenter'
 import { invokeConfiguredHostUi } from './application/gui-session-command-router'
+import { onRendererWindowsChanged } from './app-windows'
+import {
+  desktopNotificationAudience,
+  overlayWindow,
+  soundWindow,
+} from './desktop-notification-audience'
 import { BADGE_OVERLAY_SIZE, badgeOverlayPixels } from './desktop-notification-badge-overlay'
 import {
-  getAllBrowserWindows,
-  getFocusedBrowserWindow,
   nativeNotificationsSupported,
   playSystemAlertSound,
   removeDeliveredNativeNotification,
@@ -30,13 +34,14 @@ import { createLogger } from './logger'
 import type { DesktopWindow } from './ports/desktop-shell/desktop-windows'
 import type { SystemNotificationHandle } from './ports/desktop-shell/system-notifications'
 import { requestOpenSessionLink } from './session-link-requests'
+import { focusPoppedOutSession } from './session-pop-out-access'
 import type * as SettingsStore from './store/settings'
 import { broadcastToWindows } from './utils/broadcast'
 
 const logger = createLogger('desktop-notifications')
 
 interface DesktopNotificationPresenterInput {
-  /** Focus the main window, or create one when there is none (as a Session link does). */
+  /** Focus the main window, or reopen it when it has closed (as a Session link does). */
   readonly revealWindow: () => void
 }
 
@@ -46,10 +51,11 @@ interface PresenterState {
   settingsStore: typeof SettingsStore | null
   readonly outstanding: Map<string, DesktopNotification>
   readonly shown: Map<string, SystemNotificationHandle>
-  viewingSessionId: string | null
   permission: DesktopNotificationPermissionStatus
   /** The count the Windows overlay shows, 0 while it is hidden. */
   overlayCount: number
+  /** The window that shows it; another window starts with none. */
+  overlayWindow: DesktopWindow | null
 }
 
 const state: PresenterState = {
@@ -57,9 +63,9 @@ const state: PresenterState = {
   settingsStore: null,
   outstanding: new Map(),
   shown: new Map(),
-  viewingSessionId: null,
   permission: 'not-asked',
   overlayCount: 0,
+  overlayWindow: null,
 }
 
 function settings() {
@@ -83,20 +89,17 @@ function initialPermission() {
 
 /**
  * Install the desktop app's side of Desktop notifications (ADR 0062): it shows what the Session
- * Host decided, applies the focus rule, plays sounds in the focused window and keeps the badge.
+ * Host decided, applies the focus rule, plays sounds in one renderer window and keeps the badge.
  */
 export function installDesktopNotificationPresenter(input: DesktopNotificationPresenterInput) {
   state.input = input
   state.permission = initialPermission()
+  // On Windows the badge is a window's overlay: it moves with the window that shows it.
+  if (process.platform === 'win32') onRendererWindowsChanged(refreshDesktopNotificationBadge)
   void import('./store/settings').then((module) => {
     state.settingsStore = module
     if (state.permission === 'not-asked') state.permission = initialPermission()
   })
-}
-
-/** The Session the renderer shows; `null` when none. */
-export function setDesktopNotificationViewingSession(sessionId: string | null) {
-  state.viewingSessionId = sessionId
 }
 
 export function desktopNotificationPermissionStatus() {
@@ -135,7 +138,9 @@ export async function reconcileDesktopNotifications() {
   try {
     const remote = await invokeConfiguredHostUi('desktop-notifications:list', [])
     if (!remote.handled) return
-    const notifications = Schema.decodeUnknownSync(desktopNotificationListSchema)(remote.result)
+    const notifications = SchemaParse.decodeUnknownSync(desktopNotificationListSchema)(
+      remote.result,
+    )
     const current = new Set(notifications.map((notification) => notification.id))
     for (const id of state.outstanding.keys()) {
       if (!current.has(id)) closeShown(id)
@@ -149,13 +154,12 @@ export async function reconcileDesktopNotifications() {
 }
 
 function present(notification: DesktopNotification) {
-  const focusedWindow = getFocusedBrowserWindow()
-  const window = focusedWindow ?? getAllBrowserWindows()[0] ?? null
-  const presentation = desktopNotificationPresentation(notification, settings(), {
-    focused: focusedWindow !== null,
-    viewingSessionId: state.viewingSessionId,
-    windowAvailable: window !== null,
-  })
+  const window = soundWindow()
+  const presentation = desktopNotificationPresentation(
+    notification,
+    settings(),
+    desktopNotificationAudience(),
+  )
   if (presentation.appSound && window) {
     window.webContents.send('desktop-notifications:play-sound', { sound: presentation.appSound })
   }
@@ -196,11 +200,16 @@ function closeShown(id: string) {
   removeDeliveredNativeNotification(id)
 }
 
-/** A click opens the app on its Session, or on the Scheduled task it is about. */
+/**
+ * A click opens the app on its Session, or on the Scheduled task it is about. The popped-out
+ * Session's pop-out comes forward instead, and no link is queued (decision 18).
+ */
 function openNotification(notification: DesktopNotification) {
   state.shown.delete(notification.id)
   const { target } = notification
   if (target.kind === 'session') {
+    // A link would reach the main window, whose route guard takes the Session back.
+    if (focusPoppedOutSession(target.sessionId)) return
     const link = sessionLink(target.sessionId)
     if (link && requestOpenSessionLink(link)) state.input?.revealWindow()
     return
@@ -213,7 +222,7 @@ function openNotification(notification: DesktopNotification) {
 export function refreshDesktopNotificationBadge() {
   const count = desktopNotificationBadgeCount(state.outstanding.values(), settings())
   if (process.platform === 'win32') {
-    const window = getAllBrowserWindows()[0]
+    const window = overlayWindow()
     if (window) applyWindowsOverlay(window, count)
     return
   }
@@ -221,6 +230,15 @@ export function refreshDesktopNotificationBadge() {
 }
 
 function applyWindowsOverlay(window: DesktopWindow, count: number) {
+  const previous = state.overlayWindow
+  if (previous !== window) {
+    // The pop-out showed it while the main window was closed: it shows it no more.
+    if (previous !== null && !previous.isDestroyed() && state.overlayCount > 0) {
+      setWindowOverlayIcon(previous, null, '')
+    }
+    state.overlayWindow = window
+    state.overlayCount = 0
+  }
   const update = windowsBadgeOverlayUpdate(state.overlayCount, count)
   if (!update) return
   state.overlayCount = count
@@ -258,7 +276,7 @@ export function requestDesktopNotificationPermission() {
 /** A sample notification with the Needs you sound, from Settings → Notifications. */
 export function sendTestDesktopNotification() {
   const preferences = settings()
-  const window = getFocusedBrowserWindow() ?? getAllBrowserWindows()[0] ?? null
+  const window = soundWindow()
   const sample: DesktopNotification = {
     id: 'openwaggle:test',
     revision: 0,

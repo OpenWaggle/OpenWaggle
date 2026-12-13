@@ -19,6 +19,9 @@ export const queryKeys = {
   sessions: ['sessions'] as const,
   /** The GUI process's build or environment opt-out; fixed for the process's life. */
   usageStatisticsBlock: ['usageStatisticsBlock'] as const,
+  /** Whether the Welcome screen asks the optional onboarding question. */
+  usageStatisticsHeardFromQuestion: (usageStatisticsEnabled: boolean) =>
+    ['usageStatisticsHeardFromQuestion', usageStatisticsEnabled] as const,
   session: (id: SessionId | null) => ['session', id] as const,
   skills: (projectPath: string | null) => ['skills', projectPath] as const,
   extensionCommands: (
@@ -37,6 +40,8 @@ export const queryKeys = {
     ['workspaceContent', projectPath, query, limit] as const,
   workspaceFile: (projectPath: string | null, relativePath: string | null) =>
     ['workspaceFile', projectPath, relativePath] as const,
+  chatFolderFiles: (sessionId: SessionId | null, binding: string | null) =>
+    ['chatFolderFiles', sessionId, binding] as const,
   /** Prefix of every source-control query; a configuration change invalidates all of them. */
   sourceControl: ['sourceControl'] as const,
   sourceControlHosts: ['sourceControl', 'hosts'] as const,

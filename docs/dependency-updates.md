@@ -1,7 +1,7 @@
 # Dependency updates
 
 Every direct dependency in the root, `packages/*`, `tools/*` and `website` manifests is pinned to an exact
-version, except `workspace:` links between monorepo packages, which `bun pm pack` publishes as
+version or to one GitHub commit ([GitHub commit pins](#github-commit-pins)), except `workspace:` links between monorepo packages, which `bun pm pack` publishes as
 caret ranges. Every entry of the catalogs under `workspaces` in the root `package.json` is exact
 too. The lockfile, `bun.lock`, already fixes what `bun install --frozen-lockfile` installs. Pinning adds two things on top of it. A
 direct dependency moves only when someone edits its manifest line, so the new version is visible
@@ -24,23 +24,29 @@ package accepts from its host: `@openwaggle/extension-react` accepts `react: ^19
 `@openwaggle/pi-waggle` takes the Pi SDKs and `typebox` as `"*"` peers. Fixture packages under
 `fixtures/` are test inputs and are not checked.
 
+A GitHub commit pin passes too: `github:<owner>/<repo>#<sha>`, with the full 40-character
+commit SHA in lowercase. A branch, a tag, a short SHA, a `semver:` range, the default branch, the
+`<owner>/<repo>` shorthand, a `git+https:` URL, another host or a tarball URL is rejected.
+
 `exact = true` in `bunfig.toml` makes `bun add` write exact versions.
 
 `DEPENDENCIES.md` has one line for each pin that is not npm's `latest` release or that something
 holds in place, such as a patch, an override or `check:pi-runtime`: the package and version, why it
 is held, and what unblocks it. `bun run check:dependency-pins`, part of `bun run check`, compares the
 manifests with the merge base of `origin/main`. It fails a new or changed pin behind `latest` without
-a line, and a line whose version or package no manifest uses. It asks the registry only about
-changed pins without a line.
+a line, a GitHub commit pin without a line, changed or not, and a line whose version or package no
+manifest uses. It asks the registry only about changed pins without a line.
 
 The `overrides` in the root `package.json` keep their version policy: several are vulnerability
 floors, such as `"js-yaml@^4": ^4.3.2`, which force a transitive dependency up to a fixed release
 and on purpose still accept its later patches. Other overrides pin a transitive version exactly
-because two packages must agree on it, as with `better-sqlite3` and the TanStack Router packages.
-The `better-sqlite3` override also keeps a single SQLite build in the Session Host process; see
-[One SQLite library](system-architecture.md#one-sqlite-library). `bun run check:repository-standards`
-checks their *form*: every override must be written the way npm reads it, so a transitive pin is
-the parent's object (`{"@effect/sql-sqlite-node": {"better-sqlite3": "13.0.3"}}`) and never a
+because two packages must agree on it, as with the TanStack Router packages.
+When the fix is only in a new major, the override pins it under the one parent that needs it:
+`{"@sentry/bundler-plugins": {"glob": "14.0.6"}}` replaces the `glob@^13` that
+`@sentry/bundler-plugins` 11.10 takes (GHSA-3g3m-2fjr-6pw4, fixed in 14.0.2), until a Sentry
+release that depends on `glob@^14` (11.20) is seven days old.
+`bun run check:repository-standards` checks their *form*: every override must be written the way npm reads it, so a transitive pin is
+the parent's object (`{"@huggingface/transformers": {"onnxruntime-node": "1.23.2"}}`) and never a
 `pkg>dep` key. npm 11 rejects a `pkg>dep` key with `Override without name`, and `npx`/`npm exec`
 and `npm install` then die before they start, while Bun resolves the same key, so the form matters
 for `npx`-launched MCP servers. A readable manifest is not an installable one: `npm install` still
@@ -51,6 +57,29 @@ The Pi runtime is one matched release in the `pi-runtime` catalog. `bun run chec
 checks the matched set, the patches, and the root pins of `quickjs-wasi` and Photon to the
 versions Pi depends on. It also checks that the `pi-extension-host` catalog holds the `typebox`
 version `pi-coding-agent` depends on, which is the copy Pi gives extensions.
+
+## GitHub commit pins
+
+A package OpenWaggle maintains as a fork and does not publish to npm is installed from GitHub at
+one commit, such as the web search fork `@openwaggle/web-access` (ADR 0077):
+
+```json
+"@openwaggle/web-access": "github:OpenWaggle/web-access#<the full 40-character commit SHA>"
+```
+
+Its `DEPENDENCIES.md` line names the whole spec,
+``- `@openwaggle/web-access@github:OpenWaggle/web-access#<sha>`. Held: … Unblocked by: ….``, and
+says why the package is not on npm. `check:dependency-pins` fails without it.
+
+The pin moves by a manifest edit to a new SHA, never by a branch name: push the commit to the
+fork, change the SHA in `package.json`, run `bun install`, and change the line's SHA in the same
+commit. `bun.lock` records the short SHA and the `sha512` hash of the tarball GitHub serves for
+the commit, and `bun install --frozen-lockfile` installs that commit.
+
+Such a pin has no npm release, so it carries no npm provenance, the release-age gate does not apply
+to it, and `check:provenance` skips it (`parseBunLockfile` reads only registry packages). Its
+integrity is the commit SHA in the manifest plus the hash in `bun.lock`. Its own dependencies come
+from npm and go through the release-age gate and the provenance check like any other.
 
 ## Supply-chain settings
 

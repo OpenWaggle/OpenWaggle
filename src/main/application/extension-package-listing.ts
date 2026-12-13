@@ -60,7 +60,7 @@ function listPackagesSafely(manager: ExtensionManagerServiceShape, projectPath: 
   return manager
     .listPackages({ projectPath })
     .pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.succeed([
           makeDiscoveryFailurePackage({ scope: scopeForProjectPath(projectPath), error }),
         ]),

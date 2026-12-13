@@ -23,31 +23,31 @@ const logger = createLogger('session-host/event-client')
 /** The frame fields this client reads; each one's value is decoded where it is used. */
 const serverFrameFieldsSchema = Schema.Struct({
   kind: Schema.String,
-  requestId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  subscriptionId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  cursor: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  activeRuns: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  event: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  reason: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  requestId: Schema.optionalKey(Schema.Unknown),
+  subscriptionId: Schema.optionalKey(Schema.Unknown),
+  cursor: Schema.optionalKey(Schema.Unknown),
+  activeRuns: Schema.optionalKey(Schema.Unknown),
+  event: Schema.optionalKey(Schema.Unknown),
+  reason: Schema.optionalKey(Schema.Unknown),
 })
 
 type ServerFrameFields = SchemaType<typeof serverFrameFieldsSchema>
 
 const resyncRequiredFrameSchema = Schema.Struct({
-  reason: Schema.Literal('host-restarted', 'cursor-expired', 'cursor-ahead', 'slow-consumer'),
+  reason: Schema.Literals(['host-restarted', 'cursor-expired', 'cursor-ahead', 'slow-consumer']),
   cursor: sessionHostEventCursorSchema,
 })
 
 const describedEventSchema = Schema.Struct({
   payload: Schema.Struct({
-    kind: Schema.optionalWith(Schema.Unknown, { exact: true }),
-    sessionId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-    event: Schema.optionalWith(Schema.Unknown, { exact: true }),
+    kind: Schema.optionalKey(Schema.Unknown),
+    sessionId: Schema.optionalKey(Schema.Unknown),
+    event: Schema.optionalKey(Schema.Unknown),
   }),
 })
 
 const describedTransportEventSchema = Schema.Struct({
-  type: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  type: Schema.optionalKey(Schema.Unknown),
 })
 
 /** What the log may say about an event: never its content. */

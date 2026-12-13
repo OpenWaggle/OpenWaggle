@@ -35,11 +35,11 @@ Open **Settings** > **Notifications**.
 
 - **Desktop notifications** turns all of them on or off.
 - Each kind has its own switch and its own sound. Pick one of six sounds, **System default** or **None**. The play button previews the sound.
-- **While OpenWaggle is focused** decides what happens for a session other than the one on screen: **Sound only**, **Show notifications too** or **Nothing**. The session on screen never notifies while OpenWaggle has focus.
+- **While OpenWaggle is focused** decides what happens for a session other than the one on screen: **Sound only**, **Show notifications too** or **Nothing**. The session on screen never notifies while OpenWaggle has focus. A session in a [pop-out](/docs/using-openwaggle/session-pop-out#notifications) counts as on screen only while the pop-out has focus.
 - **Show badge** counts your notifications on the Dock icon, for every kind you have turned on. On Windows the taskbar icon shows a red dot instead.
 - **Show previews** adds the start of the reply, question or error. It is off, so message text stays off your lock screen.
 
-With no OpenWaggle window open, a notification plays the system sound instead of the sound you picked, or none if you picked **None**. When OpenWaggle isn't running, the Session Host shows the notification itself, and there is no badge. Clicking a notification about a session opens OpenWaggle on that session. Clicking one about a scheduled task opens that task, or only opens OpenWaggle when the Session Host showed it.
+With no OpenWaggle window open, a notification plays the system sound instead of the sound you picked, or none if you picked **None**. When OpenWaggle isn't running, the Session Host shows the notification itself, and there is no badge. Clicking a notification about a session opens OpenWaggle on that session, except for a popped-out session, which it focuses where it is. Clicking one about a scheduled task opens that task, or only opens OpenWaggle when the Session Host showed it.
 
 ## Mute a session or a project
 

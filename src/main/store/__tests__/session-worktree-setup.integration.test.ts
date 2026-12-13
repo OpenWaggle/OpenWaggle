@@ -42,7 +42,7 @@ beforeEach(async () => {
   const session = await createSession({
     projectPath: '/repo',
     piSessionId: 'setup-session',
-    environmentMode: 'worktree',
+    workspaceKind: 'worktree',
   })
   sessionId = SessionId(String(session.id))
 })
@@ -60,7 +60,7 @@ describe('Session worktree Setup dispatch state', () => {
 
     await expect(adoptSessionWorktreeForSetup(sessionId, '/worktree')).resolves.toEqual(pending)
     await expect(getSessionDetail(sessionId)).resolves.toMatchObject({
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath: '/worktree',
     })
 

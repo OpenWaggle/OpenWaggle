@@ -1,0 +1,115 @@
+import type { UIMessage } from '@shared/types/chat-ui'
+import { FileDown, FileText, Image } from 'lucide-react'
+import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
+import { cn } from '@/shared/lib/cn'
+
+// The files a user message carries, as text parts the bubble shows as chips rather than prose.
+
+export function isAttachmentText(content: string) {
+  return content.startsWith(ATTACHMENT_TEXT_PREFIX)
+}
+
+export function isLegacyImageInputText(content: string) {
+  return /^\[Image input: [^\]]+\]$/u.test(content.trim())
+}
+
+export function parseAttachmentName(content: string) {
+  const afterPrefix = content.slice(ATTACHMENT_TEXT_PREFIX.length)
+  // Name is the first line after the prefix
+  const newlineIndex = afterPrefix.indexOf('\n')
+  return newlineIndex >= 0 ? afterPrefix.slice(0, newlineIndex) : afterPrefix
+}
+
+function getAttachmentIcon(name: string) {
+  const lower = name.toLowerCase()
+  if (
+    lower.endsWith('.png') ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg') ||
+    lower.endsWith('.gif') ||
+    lower.endsWith('.webp') ||
+    lower.endsWith('.svg')
+  ) {
+    return Image
+  }
+  if (lower.endsWith('.pdf')) {
+    return FileDown
+  }
+  return FileText
+}
+
+function AttachmentIcon({ name }: { readonly name: string }) {
+  const icon = getAttachmentIcon(name)
+  if (icon === Image) {
+    return <Image className="size-3.5 shrink-0 text-text-tertiary" />
+  }
+  if (icon === FileDown) {
+    return <FileDown className="size-3.5 shrink-0 text-text-tertiary" />
+  }
+  return <FileText className="size-3.5 shrink-0 text-text-tertiary" />
+}
+
+function AttachmentChip({ name }: { readonly name: string }) {
+  return (
+    <div
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md border border-border',
+        'bg-bg-tertiary px-2 py-1 text-xs text-text-secondary',
+      )}
+    >
+      <AttachmentIcon name={name} />
+      <span className="truncate max-w-50">{name}</span>
+    </div>
+  )
+}
+
+export function visibleAttachmentParts(
+  textParts: readonly Extract<UIMessage['parts'][number], { type: 'text' }>[],
+  capturedImages: readonly { readonly title: string; readonly attachmentIndex: number | null }[],
+) {
+  const attachmentParts = textParts.filter((part) => isAttachmentText(part.content))
+  const capturedImageSlots = new Set(
+    capturedImages.flatMap(({ attachmentIndex }) =>
+      typeof attachmentIndex === 'number' ? [attachmentIndex] : [],
+    ),
+  )
+  const capturedImageCountByName = new Map<string, number>()
+  for (const image of capturedImages) {
+    if (typeof image.attachmentIndex === 'number') continue
+    capturedImageCountByName.set(image.title, (capturedImageCountByName.get(image.title) ?? 0) + 1)
+  }
+
+  return attachmentParts.filter((part, index) => {
+    if (capturedImageSlots.has(index)) return false
+    const name = parseAttachmentName(part.content)
+    const capturedCount = capturedImageCountByName.get(name) ?? 0
+    if (capturedCount === 0) return true
+    capturedImageCountByName.set(name, capturedCount - 1)
+    return false
+  })
+}
+
+/** One chip per attached file that no image already shows. */
+export function UserMessageAttachmentChips({
+  messageId,
+  parts,
+}: {
+  readonly messageId: string
+  readonly parts: readonly Extract<UIMessage['parts'][number], { type: 'text' }>[]
+}) {
+  if (parts.length === 0) return null
+  // A message can attach the same file twice: each chip's key counts the copies before it.
+  const copies = new Map<string, number>()
+  const chips = parts.map((part) => {
+    const copy = (copies.get(part.content) ?? 0) + 1
+    copies.set(part.content, copy)
+    return { key: `${messageId}-attachment-${part.content}-${String(copy)}`, content: part.content }
+  })
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5 first:mt-0">
+      {chips.map((chip) => (
+        <AttachmentChip key={chip.key} name={parseAttachmentName(chip.content)} />
+      ))}
+    </div>
+  )
+}

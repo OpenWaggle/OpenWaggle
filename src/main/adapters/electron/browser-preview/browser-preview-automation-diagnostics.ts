@@ -17,8 +17,8 @@ const consoleMessageSchema = Schema.Struct({
   type: Schema.String,
   args: Schema.Array(
     Schema.Struct({
-      value: Schema.optionalWith(Schema.Unknown, { exact: true }),
-      description: Schema.optionalWith(Schema.String, { exact: true }),
+      value: Schema.optionalKey(Schema.Unknown),
+      description: Schema.optionalKey(Schema.String),
     }),
   ),
   timestamp: Schema.Number,
@@ -29,14 +29,14 @@ const logEntrySchema = Schema.Struct({
     level: Schema.String,
     text: Schema.String,
     timestamp: Schema.Number,
-    url: Schema.optionalWith(Schema.String, { exact: true }),
+    url: Schema.optionalKey(Schema.String),
   }),
 })
 
 const requestSchema = Schema.Struct({
   requestId: Schema.String,
   request: Schema.Struct({ url: Schema.String, method: Schema.String }),
-  wallTime: Schema.optionalWith(Schema.Number, { exact: true }),
+  wallTime: Schema.optionalKey(Schema.Number),
 })
 
 const responseSchema = Schema.Struct({

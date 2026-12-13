@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   listArchivedItemRefs: vi.fn(),
   setArchivedItems: vi.fn(),
   deleteArchivedSessions: vi.fn(),
+  getChatFolderContents: vi.fn(),
   showConfirm: vi.fn(),
   closeBrowserPreview: vi.fn(async () => undefined),
   unregisterBrowserPreviewOwner: vi.fn(async () => undefined),
@@ -66,11 +67,13 @@ describe('ArchivedSection', () => {
       }),
     )
     api.showConfirm.mockResolvedValue(true)
+    api.getChatFolderContents.mockResolvedValue(null)
     api.deleteArchivedSessions.mockImplementation(async (sessionIds: string[]) => ({
       deleted: sessionIds,
       skipped: [],
       missing: [],
       failed: [],
+      keptChatFolders: [],
     }))
     navigate.mockClear()
     loadSessions.mockClear()
@@ -222,7 +225,7 @@ describe('ArchivedSection', () => {
     )
     expect(api.showConfirm).toHaveBeenLastCalledWith(
       'Delete permanently?',
-      'This permanently deletes this session. This cannot be undone.',
+      'This permanently deletes this session and the archived Workers under it. This cannot be undone.',
     )
   })
 
@@ -303,6 +306,7 @@ describe('ArchivedSection', () => {
       skipped: [SessionId('session-settings')],
       missing: [],
       failed: [],
+      keptChatFolders: [],
     })
     renderWithQueryClient(<ArchivedSection />)
     await screen.findByText('Migrate settings to Effect Schema')

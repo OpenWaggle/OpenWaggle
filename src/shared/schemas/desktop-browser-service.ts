@@ -3,7 +3,7 @@ import {
   BROWSER_PREVIEW_VIEWPORT_MAX_DIMENSION,
   BROWSER_PREVIEW_VIEWPORT_MIN_DIMENSION,
 } from '@shared/browser-preview-viewports'
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { SessionId } from '@shared/types/brand'
 import { BROWSER_PREVIEW_AUTOMATION_LIMITS as LIMITS } from '@shared/types/browser-preview-automation'
 import { BROWSER_PREVIEW_VIEWPORT_PRESET_IDS } from '@shared/types/browser-preview-controls'
@@ -29,48 +29,50 @@ const MAX_URL_LENGTH = 8_192
 const MAX_TCP_PORT = 65_535
 const MAX_TEXT_LENGTH = 64_000
 const MAX_MODIFIERS = 4
-const textSchema = Schema.String.pipe(Schema.maxLength(MAX_TEXT_LENGTH))
-const nonemptyTextSchema = textSchema.pipe(Schema.minLength(1))
-const urlSchema = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(MAX_URL_LENGTH))
-const finiteSchema = Schema.Number.pipe(Schema.finite())
+const textSchema = Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_TEXT_LENGTH)))
+const nonemptyTextSchema = textSchema.pipe(Schema.check(SchemaCheck.minLength(1)))
+const urlSchema = Schema.String.pipe(
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(MAX_URL_LENGTH)),
+)
+const finiteSchema = Schema.Number.pipe(Schema.check(SchemaCheck.finite()))
 const positiveIntegerSchema = finiteSchema.pipe(
-  Schema.int(),
-  Schema.positive(),
-  Schema.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.positive()),
+  Schema.check(SchemaCheck.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER)),
 )
-const timeoutSchema = Schema.optionalWith(
-  positiveIntegerSchema.pipe(Schema.lessThanOrEqualTo(LIMITS.MAX_TIMEOUT_MS)),
-  { exact: true },
+const timeoutSchema = Schema.optionalKey(
+  positiveIntegerSchema.pipe(Schema.check(SchemaCheck.lessThanOrEqualTo(LIMITS.MAX_TIMEOUT_MS))),
 )
-const targetFields = { tabId: Schema.optionalWith(sessionInputIdSchema, { exact: true }) }
+const targetFields = { tabId: Schema.optionalKey(sessionInputIdSchema) }
 const selectorFields = {
-  selector: Schema.optionalWith(nonemptyTextSchema, { exact: true }),
-  locator: Schema.optionalWith(nonemptyTextSchema, { exact: true }),
+  selector: Schema.optionalKey(nonemptyTextSchema),
+  locator: Schema.optionalKey(nonemptyTextSchema),
 }
 const targetSchema = Schema.Struct(targetFields)
 const scopeSchema = Schema.Struct({
-  sessionId: sessionInputIdSchema.pipe(Schema.fromBrand(SessionId)),
+  sessionId: sessionInputIdSchema.pipe(Schema.fromBrand('SessionId', SessionId)),
   workingPath: sessionInputPathSchema.pipe(
-    Schema.minLength(1),
-    Schema.filter((value) => !value.includes('\0')),
+    Schema.check(SchemaCheck.minLength(1)),
+    Schema.check(Schema.makeFilter((value) => !value.includes('\0'))),
   ),
 })
 const dimensionSchema = positiveIntegerSchema.pipe(
-  Schema.greaterThanOrEqualTo(BROWSER_PREVIEW_VIEWPORT_MIN_DIMENSION),
-  Schema.lessThanOrEqualTo(BROWSER_PREVIEW_VIEWPORT_MAX_DIMENSION),
+  Schema.check(SchemaCheck.greaterThanOrEqualTo(BROWSER_PREVIEW_VIEWPORT_MIN_DIMENSION)),
+  Schema.check(SchemaCheck.lessThanOrEqualTo(BROWSER_PREVIEW_VIEWPORT_MAX_DIMENSION)),
 )
-const navigationTargetSchema = Schema.Union(
+const navigationTargetSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('url'), url: urlSchema }),
   Schema.Struct({
     kind: Schema.Literal('environment-port'),
-    port: positiveIntegerSchema.pipe(Schema.lessThanOrEqualTo(MAX_TCP_PORT)),
-    protocol: Schema.optionalWith(Schema.Literal('http', 'https'), { exact: true }),
-    path: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(MAX_URL_LENGTH)), {
-      exact: true,
-    }),
+    port: positiveIntegerSchema.pipe(Schema.check(SchemaCheck.lessThanOrEqualTo(MAX_TCP_PORT))),
+    protocol: Schema.optionalKey(Schema.Literals(['http', 'https'])),
+    path: Schema.optionalKey(
+      Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_URL_LENGTH))),
+    ),
   }),
-)
-const resizeSchema = Schema.Union(
+])
+const resizeSchema = Schema.Union([
   Schema.Struct({ ...targetFields, mode: Schema.Literal('fill') }),
   Schema.Struct({
     ...targetFields,
@@ -78,18 +80,20 @@ const resizeSchema = Schema.Union(
     width: dimensionSchema,
     height: dimensionSchema,
   }).pipe(
-    Schema.filter(({ width, height }) => width * height <= BROWSER_PREVIEW_VIEWPORT_MAX_AREA),
+    Schema.check(
+      Schema.makeFilter(({ width, height }) => width * height <= BROWSER_PREVIEW_VIEWPORT_MAX_AREA),
+    ),
   ),
   Schema.Struct({
     ...targetFields,
     mode: Schema.Literal('preset'),
-    preset: Schema.Literal(...BROWSER_PREVIEW_VIEWPORT_PRESET_IDS),
-    orientation: Schema.optionalWith(Schema.Literal('portrait', 'landscape'), { exact: true }),
+    preset: Schema.Literals(BROWSER_PREVIEW_VIEWPORT_PRESET_IDS),
+    orientation: Schema.optionalKey(Schema.Literals(['portrait', 'landscape'])),
   }),
-)
+])
 function command<Operation extends DesktopBrowserOperation, Encoded>(
   operation: Operation,
-  input: Schema.Schema<DesktopBrowserInputMap[Operation], Encoded>,
+  input: Schema.Codec<DesktopBrowserInputMap[Operation], Encoded>,
 ) {
   return Schema.Struct({
     service: Schema.Literal('browser'),
@@ -100,26 +104,24 @@ function command<Operation extends DesktopBrowserOperation, Encoded>(
 }
 
 /** Decode exactly at the reverse-RPC boundary; native services retain semantic validation. */
-const desktopBrowserCommandWireSchema = Schema.Union(
+const desktopBrowserCommandWireSchema = Schema.Union([
   command('status', targetSchema),
   command(
     'open',
     Schema.Struct({
       ...targetFields,
-      url: Schema.optionalWith(urlSchema, { exact: true }),
-      open: Schema.optionalWith(Schema.Boolean, { exact: true }),
-      reuseExistingTab: Schema.optionalWith(Schema.Boolean, { exact: true }),
+      url: Schema.optionalKey(urlSchema),
+      open: Schema.optionalKey(Schema.Boolean),
+      reuseExistingTab: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   command(
     'navigate',
     Schema.Struct({
       ...targetFields,
-      url: Schema.optionalWith(urlSchema, { exact: true }),
-      target: Schema.optionalWith(navigationTargetSchema, { exact: true }),
-      readiness: Schema.optionalWith(Schema.Literal('load', 'domContentLoaded', 'none'), {
-        exact: true,
-      }),
+      url: Schema.optionalKey(urlSchema),
+      target: Schema.optionalKey(navigationTargetSchema),
+      readiness: Schema.optionalKey(Schema.Literals(['load', 'domContentLoaded', 'none'])),
       timeoutMs: timeoutSchema,
     }),
   ),
@@ -134,8 +136,8 @@ const desktopBrowserCommandWireSchema = Schema.Union(
     Schema.Struct({
       ...targetFields,
       ...selectorFields,
-      x: Schema.optionalWith(finiteSchema, { exact: true }),
-      y: Schema.optionalWith(finiteSchema, { exact: true }),
+      x: Schema.optionalKey(finiteSchema),
+      y: Schema.optionalKey(finiteSchema),
       timeoutMs: timeoutSchema,
     }),
   ),
@@ -145,7 +147,7 @@ const desktopBrowserCommandWireSchema = Schema.Union(
       ...targetFields,
       ...selectorFields,
       text: textSchema,
-      clear: Schema.optionalWith(Schema.Boolean, { exact: true }),
+      clear: Schema.optionalKey(Schema.Boolean),
       timeoutMs: timeoutSchema,
     }),
   ),
@@ -154,11 +156,10 @@ const desktopBrowserCommandWireSchema = Schema.Union(
     Schema.Struct({
       ...targetFields,
       key: nonemptyTextSchema,
-      modifiers: Schema.optionalWith(
-        Schema.Array(Schema.Literal('Alt', 'Control', 'Meta', 'Shift')).pipe(
-          Schema.maxItems(MAX_MODIFIERS),
+      modifiers: Schema.optionalKey(
+        Schema.Array(Schema.Literals(['Alt', 'Control', 'Meta', 'Shift'])).pipe(
+          Schema.check(SchemaCheck.maxItems(MAX_MODIFIERS)),
         ),
-        { exact: true },
       ),
     }),
   ),
@@ -167,8 +168,8 @@ const desktopBrowserCommandWireSchema = Schema.Union(
     Schema.Struct({
       ...targetFields,
       ...selectorFields,
-      deltaX: Schema.optionalWith(finiteSchema, { exact: true }),
-      deltaY: Schema.optionalWith(finiteSchema, { exact: true }),
+      deltaX: Schema.optionalKey(finiteSchema),
+      deltaY: Schema.optionalKey(finiteSchema),
     }),
   ),
   command(
@@ -176,11 +177,11 @@ const desktopBrowserCommandWireSchema = Schema.Union(
     Schema.Struct({
       ...targetFields,
       expression: Schema.String.pipe(
-        Schema.minLength(1),
-        Schema.maxLength(LIMITS.EXPRESSION_LENGTH),
+        Schema.check(SchemaCheck.minLength(1)),
+        Schema.check(SchemaCheck.maxLength(LIMITS.EXPRESSION_LENGTH)),
       ),
-      awaitPromise: Schema.optionalWith(Schema.Boolean, { exact: true }),
-      returnByValue: Schema.optionalWith(Schema.Boolean, { exact: true }),
+      awaitPromise: Schema.optionalKey(Schema.Boolean),
+      returnByValue: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   command(
@@ -188,20 +189,20 @@ const desktopBrowserCommandWireSchema = Schema.Union(
     Schema.Struct({
       ...targetFields,
       ...selectorFields,
-      text: Schema.optionalWith(textSchema, { exact: true }),
-      urlIncludes: Schema.optionalWith(textSchema, { exact: true }),
+      text: Schema.optionalKey(textSchema),
+      urlIncludes: Schema.optionalKey(textSchema),
       timeoutMs: timeoutSchema,
     }),
   ),
   command('startRecording', targetSchema),
   command('stopRecording', targetSchema),
-)
+])
 
 function result<
   Operation extends DesktopBrowserOperation,
   Value extends DesktopBrowserValueMap[Operation],
   Encoded,
->(operation: Operation, value: Schema.Schema<Value, Encoded>) {
+>(operation: Operation, value: Schema.Codec<Value, Encoded>) {
   return Schema.Struct({
     service: Schema.Literal('browser'),
     operation: Schema.Literal(operation),
@@ -209,7 +210,7 @@ function result<
   })
 }
 
-const desktopBrowserResultWireSchema = Schema.Union(
+const desktopBrowserResultWireSchema = Schema.Union([
   result('status', desktopBrowserStatusSchema),
   result('open', desktopBrowserStatusSchema),
   result('navigate', desktopBrowserStatusSchema),
@@ -244,19 +245,19 @@ const desktopBrowserResultWireSchema = Schema.Union(
       path: sessionInputPathSchema,
       mimeType: nonemptyTextSchema,
       sizeBytes: finiteSchema.pipe(
-        Schema.int(),
-        Schema.nonNegative(),
-        Schema.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+        Schema.check(SchemaCheck.int()),
+        Schema.check(SchemaCheck.nonNegative()),
+        Schema.check(SchemaCheck.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER)),
       ),
       createdAt: textSchema,
     }),
   ),
-)
+])
 
-export const desktopBrowserCommandSchema: Schema.Schema<DesktopBrowserCommand> = Schema.typeSchema(
+export const desktopBrowserCommandSchema: Schema.Codec<DesktopBrowserCommand> = Schema.toType(
   desktopBrowserCommandWireSchema,
 )
-export const desktopBrowserResultSchema: Schema.Schema<DesktopBrowserResult> = Schema.typeSchema(
+export const desktopBrowserResultSchema: Schema.Codec<DesktopBrowserResult> = Schema.toType(
   desktopBrowserResultWireSchema,
 )
 

@@ -61,6 +61,20 @@ describe('requests the backend gate holds while startup runs (A-F2)', () => {
     await expect(result).resolves.toEqual({ ok: true })
   })
 
+  // A Session route waits for it, and only the main process knows it.
+  it('answers which Session is popped out before the backend is ready', async () => {
+    typedHandle('session-pop-out:get-state', () => Effect.succeed({ sessionId: null }))
+    const registeredHandler = required(
+      ipcMainHandleMock.mock.calls[0],
+      'ipcMainHandleMock call 0',
+    )[1]
+
+    await expect(registeredHandler({ sender: new FakeSender() })).resolves.toEqual({
+      sessionId: null,
+    })
+    releaseGuiBackendGate()
+  })
+
   it('drops a held request whose window reloaded or closed before the backend was ready', async () => {
     const handler = vi.fn(() => Effect.succeed(okResult()))
     typedHandle('settings:update', handler)
@@ -99,14 +113,32 @@ describe('requests the backend gate holds while startup runs (A-F2)', () => {
     expect(handled.mock.calls).toEqual([[unchanged]])
   })
 
-  it('writes the clipboard at once: it needs nothing of the backend', () => {
-    const written = vi.fn()
-    typedOn('clipboard:write-text', (_event, text) => Effect.sync(() => written(text)))
-    const listener = required(ipcMainOnMock.mock.calls[0], 'ipcMainOnMock call 0')[1]
+  it.each([
+    [
+      'clipboard:write-text',
+      ['copied'],
+      (written: (...args: readonly string[]) => void) =>
+        typedOn('clipboard:write-text', (_event, text) => Effect.sync(() => written(text))),
+    ],
+    [
+      'clipboard:write-rich-text',
+      ['copied', '<b>copied</b>'],
+      (written: (...args: readonly string[]) => void) =>
+        typedOn('clipboard:write-rich-text', (_event, text, html) =>
+          Effect.sync(() => written(text, html)),
+        ),
+    ],
+  ] as const)(
+    'writes the clipboard at once through %s: it needs nothing of the backend',
+    (_channel, args, listen) => {
+      const written = vi.fn()
+      listen(written)
+      const listener = required(ipcMainOnMock.mock.calls[0], 'ipcMainOnMock call 0')[1]
 
-    listener({ sender: new FakeSender() }, 'copied')
+      listener({ sender: new FakeSender() }, ...args)
 
-    expect(written).toHaveBeenCalledWith('copied')
-    releaseGuiBackendGate()
-  })
+      expect(written).toHaveBeenCalledWith(...args)
+      releaseGuiBackendGate()
+    },
+  )
 })

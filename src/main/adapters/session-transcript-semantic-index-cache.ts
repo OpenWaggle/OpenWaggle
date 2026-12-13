@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
-import type { SqlError } from '@effect/sql/SqlError'
+import type * as SqlClient from 'effect/sql/SqlClient'
+import type { SqlError } from 'effect/sql/SqlError'
 import * as Effect from 'effect/Effect'
 import { SESSION_TRANSCRIPT_SEMANTIC_STORAGE_POLICY as STORAGE_POLICY } from '../domain/session-transcript-semantic-storage-policy'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
 import { decodeFloat32Vector, SessionFlatVectorIndex } from './session-flat-vector-index'
+import * as Semaphore from 'effect/Semaphore'
 
 const MAX_CACHED_SCOPE_COUNT = 4
 const MAX_CACHED_RECORD_COUNT = STORAGE_POLICY.totalNodeLimit
@@ -52,7 +53,7 @@ function vectorRecord(row: StoredTranscriptVectorRow) {
 
 export class SessionTranscriptSemanticIndexCache {
   readonly #entries = new Map<string, CachedScopeIndex>()
-  readonly #refreshLock = Effect.runSync(Effect.makeSemaphore(1))
+  readonly #refreshLock = Effect.runSync(Semaphore.make(1))
   #totalRecords = 0
   #accessSequence = 0
   #fullRebuilds = 0
@@ -75,7 +76,7 @@ export class SessionTranscriptSemanticIndexCache {
     const effect: Effect.Effect<SessionFlatVectorIndex, SqlError> = this.#refreshLock.withPermits(
       1,
     )(
-      Effect.gen(this, function* () {
+      Effect.gen({ self: this }, function* () {
         const key = scopeCacheKey(this.model, sessionIds)
         const revision = yield* this.#readScopeRevision(sessionIds)
         const existing = this.#entries.get(key)
@@ -128,7 +129,7 @@ export class SessionTranscriptSemanticIndexCache {
   }
 
   #rebuild(sessionIds: readonly string[], revision: ScopeRevisionRow) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const rows = yield* this.#loadAll(sessionIds)
       const index = new SessionFlatVectorIndex()
       index.replace(rows.map(vectorRecord))
@@ -149,7 +150,7 @@ export class SessionTranscriptSemanticIndexCache {
     revision: ScopeRevisionRow,
   ) {
     if (revision.snapshot_revision < existing.revision) return this.#rebuild(sessionIds, revision)
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const index = existing.index.clone()
       const currentIds = yield* this.sql<{ readonly node_id: string }>`
         SELECT node_id FROM session_transcript_embeddings

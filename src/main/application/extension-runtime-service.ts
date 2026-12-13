@@ -34,7 +34,7 @@ function present<T>(value: T | null): value is T {
 }
 
 function listPackagesSafely(manager: ExtensionManagerServiceShape, projectPath: string) {
-  return manager.listPackages({ projectPath }).pipe(Effect.catchAll(() => Effect.succeed([])))
+  return manager.listPackages({ projectPath }).pipe(Effect.catch(() => Effect.succeed([])))
 }
 
 function packageRuntimeEnabledSafely(input: {
@@ -49,14 +49,14 @@ function packageRuntimeEnabledSafely(input: {
         extensionId: input.extensionPackage.id,
         scope: input.extensionPackage.scope,
       })
-      .pipe(Effect.catchAll(() => Effect.succeed(null)))
+      .pipe(Effect.catch(() => Effect.succeed(null)))
     const projectOverride = yield* input.projectOverridesRepository
       .get({
         extensionId: input.extensionPackage.id,
         scope: input.extensionPackage.scope,
         projectPath: input.projectPath,
       })
-      .pipe(Effect.catchAll(() => Effect.succeed({ disabled: true })))
+      .pipe(Effect.catch(() => Effect.succeed({ disabled: true })))
 
     return isExtensionRuntimeEnabled({
       extensionPackage: input.extensionPackage,

@@ -58,8 +58,8 @@ For a review that must be independent (the `ready` skill, or any review of work 
 
 ## Severity
 
-- `P0`: security issue, data loss/corruption, release blocker.
-- `P1`: high-probability functional bug or major regression.
+- `P0`: security issue, data loss or corruption (including user settings or files deleted or overwritten), release blocker.
+- `P1`: high-probability functional bug, or a regression the diff introduces in behavior users rely on. A regression that silently hides, overrides or ignores user configuration is P1 even when only some setups trigger it; how rare the trigger is does not lower a regression's severity.
 - `P2`: moderate correctness, test, architecture, or maintainability issue.
 - `P3`: minor improvement or polish.
 

@@ -20,6 +20,7 @@ export interface SessionExportLiveAuthorityShape {
   readonly resolveOriginProfileId: (callerId: string) => Effect.Effect<string | undefined, Error>
 }
 
-export class SessionExportLiveAuthority extends Context.Tag(
-  '@openwaggle/SessionExportLiveAuthority',
-)<SessionExportLiveAuthority, SessionExportLiveAuthorityShape>() {}
+export class SessionExportLiveAuthority extends Context.Service<
+  SessionExportLiveAuthority,
+  SessionExportLiveAuthorityShape
+>()('@openwaggle/SessionExportLiveAuthority') {}

@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   isSessionInputJsonWithinLimit,
   isSessionInputTextWithinLimit,
@@ -6,24 +6,26 @@ import {
 } from '@shared/session-input-limits'
 
 export const sessionInputIdSchema = Schema.String.pipe(
-  Schema.minLength(1),
-  Schema.maxLength(SESSION_INPUT_LIMITS.idLength),
+  Schema.check(SchemaCheck.minLength(1)),
+  Schema.check(SchemaCheck.maxLength(SESSION_INPUT_LIMITS.idLength)),
 )
 
 export const sessionInputTextSchema = Schema.String.pipe(
-  Schema.filter(
-    (value) =>
-      isSessionInputTextWithinLimit(value) ||
-      `Session text exceeds ${String(SESSION_INPUT_LIMITS.persistedTextBytes)} UTF-8 bytes.`,
+  Schema.check(
+    Schema.makeFilter(
+      (value) =>
+        isSessionInputTextWithinLimit(value) ||
+        `Session text exceeds ${String(SESSION_INPUT_LIMITS.persistedTextBytes)} UTF-8 bytes.`,
+    ),
   ),
 )
 
 export const sessionInputItemTextSchema = Schema.String.pipe(
-  Schema.maxLength(SESSION_INPUT_LIMITS.itemTextLength),
+  Schema.check(SchemaCheck.maxLength(SESSION_INPUT_LIMITS.itemTextLength)),
 )
 
 export const sessionInputPathSchema = Schema.String.pipe(
-  Schema.maxLength(SESSION_INPUT_LIMITS.pathLength),
+  Schema.check(SchemaCheck.maxLength(SESSION_INPUT_LIMITS.pathLength)),
 )
 
 export const sessionInputJsonWithinLimit = (value: unknown) =>

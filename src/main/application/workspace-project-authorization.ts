@@ -1,9 +1,9 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import { WorkspaceProjectAuthorization } from '../ports/workspace-project-authorization'
 import { validateAuthorizedProjectPath } from '../utils/project-path-validation'
 
-const projectPathSchema = Schema.String.pipe(Schema.minLength(1))
+const projectPathSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 /** The Host evaluates its own roots. It never trusts the GUI's isolated database. */
 export function authorizeHostUiWorkspaceProject(input: unknown) {

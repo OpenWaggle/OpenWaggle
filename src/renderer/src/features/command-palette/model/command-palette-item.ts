@@ -21,6 +21,11 @@ export interface CommandPaletteItem {
   /** When the typed command is the whole draft, leave Enter to the composer to submit it. */
   readonly submitsOnEnter?: boolean
   readonly action: () => void
+  /**
+   * Run once the item stays highlighted for a moment, by the pointer or the arrow keys: a Session
+   * item reads its Session ahead, so choosing it paints the Session at once.
+   */
+  readonly onIntent?: () => void
 }
 
 export interface CommandPaletteActionHandlers {

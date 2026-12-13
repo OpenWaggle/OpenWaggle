@@ -31,7 +31,9 @@ describe('useAutoTextAttachment when the conversion fails', () => {
 
     await waitFor(() => {
       expect(setAttachmentError).toHaveBeenCalledExactlyOnceWith(
-        'Could not turn the long paste into an attachment. Paste it again, or attach it as a file.',
+        expect.stringMatching(
+          /^Could not turn the long paste into an attachment(?::.+)?\. Paste it again, or attach it as a file\.$/u,
+        ),
       )
     })
     expect(result.current.pendingTextAttachmentChips).toEqual([])

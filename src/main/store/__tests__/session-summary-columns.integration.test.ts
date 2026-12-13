@@ -1,7 +1,7 @@
 import lifecycleFs from 'node:fs/promises'
 import lifecycleOs from 'node:os'
 import lifecyclePath from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,7 +91,7 @@ describe('session summary columns survive the live SQL path', () => {
     })
   })
 
-  it('carries environmentMode and worktreePath through listSessions', async () => {
+  it('carries workspaceKind and worktreePath through listSessions', async () => {
     const session = await createSession({
       projectPath: '/repo/openwaggle',
       piSessionId: 'pi-worktree',
@@ -102,7 +102,7 @@ describe('session summary columns survive the live SQL path', () => {
     const listed = sessions.find((entry) => String(entry.id) === String(session.id))
 
     expect(listed).toBeDefined()
-    expect(listed?.environmentMode).toBe('worktree')
+    expect(listed?.workspaceKind).toBe('worktree')
     expect(listed?.worktreePath).toBe(WORKTREE_PATH)
   })
 
@@ -115,7 +115,7 @@ describe('session summary columns survive the live SQL path', () => {
     const sessions = await listSessions()
     const listed = sessions.find((entry) => String(entry.id) === String(session.id))
 
-    expect(listed?.environmentMode).toBe('local')
+    expect(listed?.workspaceKind).toBe('local')
     expect(listed?.worktreePath).toBeNull()
   })
 

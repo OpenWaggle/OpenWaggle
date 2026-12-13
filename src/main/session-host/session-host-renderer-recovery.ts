@@ -8,7 +8,7 @@ import { LocalSessionClientProtocolError } from './local-session-client-protocol
 import type { ensureLocalSessionHost } from './local-session-host-launcher'
 import type { LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
 
-const REMOTE_RECONNECT_DELAY_MS = 250
+export const REMOTE_RECONNECT_DELAY_MS = 250
 const REMOTE_RECOVERY_MAX_DELAY_MS = 4_000
 const REMOTE_RECOVERY_BACKOFF_FACTOR = 2
 const REMOTE_RECOVERY_MAX_BACKOFF_EXPONENT = Math.ceil(
@@ -20,7 +20,7 @@ const REMOTE_RECOVERY_LONG_DELAY_MS = 30_000
 /** Consecutive failed recoveries after which the pump logs one error and retries slowly. */
 const REMOTE_RECOVERY_ESCALATION_ATTEMPTS = 10
 /** How long a subscription must stay up before its failure no longer counts as consecutive. */
-const REMOTE_HEALTHY_SUBSCRIPTION_MS = 10_000
+export const REMOTE_HEALTHY_SUBSCRIPTION_MS = 10_000
 /**
  * The Host throttles authentication for 30 s after a burst of failed attempts from any local
  * client. A Host-wide throttle says so; older Hosts report it as an ordinary
@@ -80,7 +80,7 @@ function logRecoveryAttempt(
   return true
 }
 
-function remoteRecoveryDelay(attempt: number, error: unknown) {
+export function remoteRecoveryDelay(attempt: number, error: unknown) {
   if (attempt >= REMOTE_RECOVERY_ESCALATION_ATTEMPTS || needsSlowRetry(error, attempt)) {
     return REMOTE_RECOVERY_LONG_DELAY_MS
   }

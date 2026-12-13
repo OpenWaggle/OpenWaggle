@@ -14,6 +14,7 @@ import {
 import { migrateLegacyProviderReferences } from './adapters/sqlite-legacy-provider-rename-migration'
 import { migrateLegacySessionCapabilityGrants } from './adapters/sqlite-legacy-session-capability-migration'
 import { migrateLegacyThinkingLevels } from './adapters/sqlite-legacy-thinking-level-migration'
+import { clearImplicitProjectDefaultModels } from './adapters/sqlite-project-default-model-clean-slate'
 import { runWalCheckpointBackground } from './adapters/sqlite-wal-checkpoint-background'
 import { runAutomaticWorktreeRemovalBackground } from './application/automatic-worktree-removal'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './application/extension-trusted-main-activation-service'
@@ -24,6 +25,7 @@ import {
 } from './application/pi-session-discovery'
 import { runSessionExportRecoveryBackground } from './application/session-export-recovery'
 import { installSessionTitleWorker } from './application/session-title-scheduler'
+import { runProviderSignInChecksBackground } from './auth/provider-sign-in-operations'
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
@@ -59,6 +61,8 @@ export function startHostBackgroundServices() {
     // Before anything resolves a stored model reference or provider credential (Pi 1.0.3 renamed
     // `azure-openai-responses` to `azure` without migrating them).
     yield* migrateLegacyProviderReferences
+    // Before anything resolves a new Session's default model (ADR 0074's clean slate).
+    yield* clearImplicitProjectDefaultModels
     yield* migrateLegacyProviderCredentialsOnHostStart
     // Before Settings, the CLI, or a Run reads MCP configuration (ADR 0051 migration). Files only:
     // old sign-ins read the keychain, which can stall for minutes, so they wait until the Host
@@ -85,7 +89,7 @@ export const BACKGROUND_INDEXING_START_DELAY = Duration.seconds(5)
 
 function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
   return Effect.forkScoped(
-    Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.zipRight(indexer)),
+    Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.andThen(indexer)),
   )
 }
 
@@ -93,7 +97,8 @@ function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
  * Host services that start once the Host serves clients, in the scope of the services above
  * (A-F8). None of them answers a client request: export recovery, the scratch sweep, Desktop
  * notifications, the scheduler (it settles interrupted firings before it forks), Pi session discovery, the Usage
- * statistics reporter, the Hive ancestor refresh, Automatic worktree removal, the background indexers after a quiet delay, and
+ * statistics reporter, the Hive ancestor refresh, Automatic worktree removal, the provider sign-in checks while a desktop app is
+ * connected, the background indexers after a quiet delay, and
  * trusted-main extension activation, which runs user code for as long as it takes.
  */
 export function startHostServicesOnceListening<R = never>(options: HostServiceOptions<R> = {}) {
@@ -111,6 +116,8 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
     }
     yield* runUsageStatisticsReporterBackground
     yield* runAutomaticWorktreeRemovalBackground
+    // Expired provider sign-ins, checked only while a desktop app shows them (ADR 0079).
+    yield* runProviderSignInChecksBackground
     yield* afterQuietStart(runTranscriptTermRepairBackground)
     yield* afterQuietStart(runSessionSemanticDiscoveryBackground)
     yield* activateTrustedMainExtensionsForActiveProjectSafely()

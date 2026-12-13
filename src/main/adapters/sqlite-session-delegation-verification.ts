@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type {
   DelegationContractRow,

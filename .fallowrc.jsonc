@@ -3,6 +3,54 @@
   "entry": [
     // The renderer entry: index.html loads it, so nothing imports it.
     "src/renderer/src/main.tsx",
+    // Main worker and child script entries: the main build emits each beside the bundle by path
+    // (scripts/vite/main-worker-entries.ts), and the app starts it by file name.
+    "src/main/utils/ocr-tesseract-worker-entry.ts",
+    "src/main/utils/attachment-parser-worker-entry.ts",
+    "src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts",
+    "src/main/utils/heic-decode-worker-entry.ts",
+    // A preload entry of its own (electron.vite.config.ts): the picture-in-picture viewer window
+    // loads it by path, so nothing imports it.
+    "src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts",
+    // The same for each browser preview page's preload (browser-preview-policy.ts loads it by path).
+    "src/main/adapters/electron/browser-preview/browser-preview-page-preload.ts",
+    // The element picker the main build emits as an isolated-world script (main-worker-entries.ts).
+    "src/main/adapters/electron/browser-preview/element-picker/browser-preview-element-picker-entry.ts",
+    "src/main/adapters/session-embedding-entry.ts",
+    "src/main/adapters/session-export-copy-install-entry.ts",
+    "src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts",
+    "src/main/agents/agent-definition-catalog-reader-entry.ts",
+    "src/main/agents/agent-definition-mutation-entry.ts",
+    "src/main/services/cli-shim-mutation-entry.ts",
+    "src/main/session-host/profile-credential-installer-entry.ts",
+    "src/main/session-host/profile-credential-owned-file-entry.ts",
+    "src/main/utils/pinned-directory-creator-entry.ts",
+    // The main bundle's lazy module entries: the main build emits each beside the bundle by path
+    // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
+    "src/main/adapters/pi/web-access/web-access-module-entry.ts",
+    // The loader of the jiti lazy module: the main build resolves Pi's `jiti` and `jiti/static`
+    // imports to it (`replaces` in scripts/vite/main-lazy-modules.ts), so no source imports it.
+    "src/main/adapters/pi/jiti/jiti-static.ts",
+    // The stand-in for the OpenAI SDK, which the main build resolves Pi's `openai` imports to.
+    "src/main/adapters/pi/openai/openai-sdk.ts",
+    // The stand-in for the Google GenAI SDK: the main build resolves Pi's `@google/genai` to it.
+    "src/main/adapters/pi/google-genai/google-genai-sdk.ts",
+    // The highlight.js languages module's loader, which the main build resolves Pi's import of
+    // `highlight.js/lib/index.js` to (`replaces`, scripts/vite/highlight-languages-lazy-module.ts):
+    // no source imports it.
+    "src/main/adapters/pi/highlight/highlight-all-languages.ts",
+    // The stand-in for Pi's undici import, which the main build resolves `undici` to
+    // (`replaces`, scripts/vite/undici-lazy-module.ts): no source imports it.
+    "src/main/adapters/pi/undici/pi-undici.ts",
+    // The stand-in for the Anthropic SDK: the main build resolves Pi's `@anthropic-ai/sdk` to it.
+    "src/main/adapters/pi/anthropic/anthropic-sdk.ts",
+    // The stand-in for the AWS SDK, which the main build resolves Pi's AWS imports to, and the
+    // entry the build makes aws-sdk-module.js from.
+    "src/main/adapters/pi/aws-sdk/aws-sdk.ts",
+    "src/main/adapters/pi/aws-sdk/aws-sdk-module-entry.ts",
+    // The entry the build makes pi-interactive-module.js from
+    // (scripts/vite/pi-interactive-lazy-module.ts).
+    "src/main/adapters/pi/interactive/pi-interactive-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -14,6 +62,11 @@
     // Maintainer scripts run by path with bun (their doc comments, docs/, or the
     // electron-automation allowlist in scripts/standards/electron-automation.ts).
     "scripts/benchmark-terminal-output.ts",
+    "scripts/benchmark-terminal-echo-latency.ts",
+    // benchmark-terminal-echo-latency.ts runs it by path as the desktop app's process.
+    "scripts/benchmark-terminal-echo-client.ts",
+    // `benchmark:syntax` runs it through `scripts/node-script-bundle.ts --run`.
+    "scripts/benchmarks/syntax-highlighting.ts",
     "scripts/check-session-hive-api-compatibility.ts",
     "scripts/generate-channel-icons.ts",
     "scripts/generate-macos-icons.ts",
@@ -25,6 +78,9 @@
     // scripts/pi-main-bundle-smoke.ts builds this config by path; its lib entry is the smoke entry.
     "scripts/support/pi-main-bundle-smoke.electron-vite.config.ts",
     "scripts/support/pi-main-bundle-smoke-entry.ts",
+    // Built by path beside the smoke bundle (scripts/support/pi-main-bundle-smoke-files.ts).
+    "scripts/support/pi-main-bundle-smoke-mcp-server.ts",
+    "scripts/support/pi-main-bundle-undici-first-entry.ts",
     // Vitest globalSetup, referenced by path through TEST_TEMPORARY_ROOT_SETUP.
     "scripts/test-support/vitest-temporary-root.ts",
     // The reused-worker reset, the first setup file, referenced by path through REUSED_WORKER_SETUP.
@@ -38,7 +94,51 @@
     // Package smoke fixtures compiled or run by path inside the packed-package sandbox
     // (tests/fixtures/package-smoke/tsconfig.json, scripts/package-smoke-scripts.ts).
     "tests/fixtures/package-smoke/cjs-type-smoke.cts",
-    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cjs"
+    "tests/fixtures/package-smoke/require-waggle-turn-smoke.cts",
+    // OCR worker fixtures run by path: fake worker entries the probe starts
+    // (native-load-probe-ocr.unit.test.ts), the integration test's preload hook and runner
+    // (packaged-ocr-core.integration.test.ts), and files copied into a fake tesseract.js install
+    // (scripts/test-support/tesseract-install-fixture.ts).
+    "tests/fixtures/ocr-worker/**/*.ts",
+    // Stand-in WAL checkpoint entries the packaged probe starts by path
+    // (sqlite-wal-checkpoint-failures.integration.test.ts).
+    "tests/fixtures/wal-checkpoint-worker/**/*.ts",
+    // Child processes, stub MCP servers and workers that tests start by path instead of running
+    // source text (src/main/test-support/script-fixtures.ts).
+    "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/mcp-stdio-server/**/*.mts",
+    "tests/fixtures/package-runner/**/*.mts",
+    "tests/fixtures/pi-extensions/**/*.ts",
+    "tests/fixtures/session-host/**/*.mts",
+    "tests/fixtures/trusted-main/**/*.mts",
+    // Run by path with plain node (workflow-node-script-imports.unit.test.ts) and the helper
+    // check through a symlink (scripts/support/__tests__/direct-invocation.unit.test.ts).
+    "scripts/test-support/node-type-stripping-check.ts",
+    "tests/fixtures/direct-invocation/print-invoked.ts",
+    // Run by path with Node: the main bundle startup probe (main-bundle-startup-externals.ts), the
+    // stand-in bundles it requires in its integration test, and nodeRuntime()'s report
+    // (scripts/support/node-runtime.ts).
+    "scripts/main-bundle-startup-probe.mts",
+    "tests/fixtures/main-bundle-startup/*.cts",
+    "scripts/support/node-runtime-report.mts",
+    // The native PTY probe's children, bundled beside the probe and started by path in a terminal
+    // (native-pty-probe-protocol.ts).
+    "scripts/native-pty-active-close-child.ts",
+    "scripts/native-pty-descendant-child.ts",
+    "scripts/native-pty-final-output-child.ts",
+    // Stand-in processes tests start by path (scripts/test-support/child-process-fixtures.ts).
+    "tests/fixtures/child-process/*.ts",
+    // Copied into a scratch directory and run there by Vitest
+    // (reused-worker-isolation.integration.test.ts).
+    "tests/fixtures/reused-worker/**/*.ts",
+    // Copied into a scratch project and bundled there (lazy-external-requires.unit.test.ts).
+    "tests/fixtures/lazy-external-requires/*.ts",
+    // Installed as MCP servers in the website screenshots' scratch HOME
+    // (scripts/website-screenshot-mcp-fixture.ts).
+    "tests/fixtures/website-screenshot-mcp/*.ts",
+    // Graders installed in the agent context evaluation's projects
+    // (scripts/evaluate-agent-context-tasks-coding.ts).
+    "tests/fixtures/agent-context/*.ts"
   ],
   "ignorePatterns": [
     "out/**",
@@ -62,13 +162,9 @@
     // root package (scripts/vite/pi-worker-bundles.ts); check:pi-runtime pins them.
     "@silvia-odwyer/photon-node",
     "quickjs-wasi",
-    // The attachment parser worker resolves these by package name at run time
-    // (src/main/utils/attachment-parser-worker.ts), so only tests import them statically.
-    "mammoth",
-    "tesseract.js",
-    "unpdf",
-    // The HEIC decode worker requires `heic-decode/lib.js` by the path it resolves on first use
-    // (src/main/utils/heic-image-conversion.ts), so nothing imports the package statically.
+    // The HEIC decode worker entry requires `heic-decode/lib.js` by the path the caller resolves on
+    // first use (resolveHeicDecoderFiles, src/main/utils/heic-decode-job.ts), so nothing imports the
+    // package statically.
     "heic-decode",
     // CLI binaries run by check scripts; nothing imports them.
     "oxfmt",
@@ -85,8 +181,26 @@
     "node-gyp",
     // The package-smoke browser fixture imports the packed tarball inside the
     // packed-package sandbox (scripts/package-smoke-scripts.ts), not the workspace.
-    "@openwaggle/extension-react"
+    "@openwaggle/extension-react",
+    // The lazy external fixture imports this fake package by name; the test installs it into the
+    // scratch project it bundles (lazy-external-requires.unit.test.ts).
+    "openwaggle-fake-external",
+    // Pi's dependency, not the app's: the highlight.js languages module's loader imports its core,
+    // which the main build resolves to the file Pi's own import of it resolves to (`standIns`,
+    // scripts/vite/highlight-languages-lazy-module.ts).
+    "highlight.js",
+    // Pi's dependencies as the AWS SDK module's entry names them, which the main build's aliases
+    // resolve to the packages Pi's own imports resolve to (PI_AI_DEPENDENCY_ALIAS,
+    // scripts/vite/anthropic-bedrock-lazy-modules.ts); no package has this name.
+    "pi-ai-dependency:*",
+    // What the Pi interactive module's entry imports, a module its build writes
+    // (pi-interactive-roots.d.ts, scripts/vite/pi-interactive-lazy-module.ts); no package has
+    // this name.
+    "openwaggle:pi-interactive-roots"
   ],
+  // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
+  // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.
+  "ignoreBinaries": ["aws", "sqlite3"],
   "ignoreDependencyOverrides": [
     // bun.lock records an overridden transitive copy under its dependent, which
     // Fallow's static override check does not read.
@@ -118,7 +232,9 @@
       // Fallow tracks class members only through instances it sees constructed in
       // scope. These classes reach their callers through typed parameters, fields,
       // getters, interface-typed refs or a stubbed global (MockWorker replaces
-      // Worker), so every member it reports here is in use.
+      // Worker), or call them as `this.x` inside Effect 4's
+      // `Effect.gen({ self: this }, function* () {...})`, which Fallow does not
+      // bind, so every member it reports here is in use.
       "files": [
         "src/main/adapters/electron/browser-preview/browser-preview-artifacts.ts",
         "src/main/adapters/electron/browser-preview/browser-preview-automation-control.ts",
@@ -129,6 +245,7 @@
         "src/main/adapters/workspace-git-ignore-filter.ts",
         "src/main/application/active-run-manager.ts",
         "src/main/application/desktop-notifications/desktop-notification-ledger.ts",
+        "src/main/application/desktop-notifications/ready-to-read-after-workers.ts",
         "src/main/application/session-host-event-replay-views.ts",
         "src/main/application/session-host-event-subscription.ts",
         "src/renderer/src/features/browser-preview/lib/browser-preview-recording-controller.ts",
@@ -146,6 +263,12 @@
       "rules": { "unused-class-members": "off" }
     },
     {
+      // `ParseError.toString` is called by `String(error)` and template literals, which log lines
+      // use; it keeps Effect 3's ParseError text (the issue tree alone, without the class name).
+      "files": ["packages/extension-sdk/src/internal/schema-decode.ts"],
+      "rules": { "unused-class-members": "off" }
+    },
+    {
       // Vitest constructs the sequencer it is given in `sequence.sequencer` and calls its sort.
       "files": ["scripts/test-support/environment-grouped-sequencer.ts"],
       "rules": { "unused-class-members": "off" }
@@ -157,8 +280,20 @@
       "rules": { "unresolved-imports": "off" }
     },
     {
+      // ./startup-interface-scale.js is the classic script the renderer build writes beside the
+      // page from a typed module (scripts/vite/startup-script.ts); the dev server serves it.
+      "files": ["src/renderer/index.html"],
+      "rules": { "unresolved-imports": "off" }
+    },
+    {
       // Vitest mock specifiers intentionally point at virtual mock modules.
       "files": ["**/__tests__/**"],
+      "rules": { "unresolved-imports": "off" }
+    },
+    {
+      // The agent context graders import the evaluation project's modules, which exist only in the
+      // project they are installed into (scripts/evaluate-agent-context-tasks-coding.ts).
+      "files": ["tests/fixtures/agent-context/*.ts"],
       "rules": { "unresolved-imports": "off" }
     },
     {
@@ -168,9 +303,7 @@
     }
   ],
   "duplicates": {
-    // A prebuilt extension fixture ships its built `modules/` as a copy of `src/`
-    // (openwaggle.extension.json sourceFiles and builtArtifacts).
-    "ignore": ["**/__tests__/**", "e2e/**", "fixtures/extensions/*/modules/**"],
+    "ignore": ["**/__tests__/**", "e2e/**"],
     "ignoreImports": true,
     "minTokens": 100
   },

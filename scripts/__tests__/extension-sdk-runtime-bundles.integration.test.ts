@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Schema } from '@shared/schema'
+import { Schema, unknownField, SchemaParse } from '@shared/schema'
 import { objectMap } from '../support/object-fields'
 import { listTypedExports, readPackageJson } from '../support/package-declarations'
 
@@ -14,7 +14,7 @@ const PACKAGE_ROOT = path.resolve('packages/extension-sdk')
 const TOOLING_ENTRIES = new Set(['./testing', './validation'])
 const EFFECT_MODULE_PATH = /(?:^|\/)node_modules\/effect\//u
 const BUNDLE_TIMEOUT_MS = 120_000
-const metafileSchema = Schema.Struct({ inputs: Schema.Unknown })
+const metafileSchema = Schema.Struct({ inputs: unknownField })
 
 let outputRoot = ''
 
@@ -56,7 +56,7 @@ async function bundleEntry(entry: string) {
     ],
     { cwd: outputRoot },
   )
-  const metadata = Schema.decodeUnknownSync(metafileSchema)(
+  const metadata = SchemaParse.decodeUnknownSync(metafileSchema)(
     JSON.parse(await readFile(metafile, 'utf8')),
   )
   const inputs = [...(objectMap(metadata.inputs)?.keys() ?? [])]

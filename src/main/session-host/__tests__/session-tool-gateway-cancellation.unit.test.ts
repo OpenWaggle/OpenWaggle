@@ -6,7 +6,7 @@ import { runSessionToolCallerResolution } from '../session-tool-gateway-cancella
 describe('Session tool gateway caller resolution cancellation', () => {
   it('does not admit a command after its Run is cancelled during caller resolution', async () => {
     const controller = new AbortController()
-    const resolution = Effect.async<string>((resume) => {
+    const resolution = Effect.callback<string>((resume) => {
       controller.abort(new Error('run interrupted'))
       resume(Effect.succeed('caller'))
     })

@@ -37,7 +37,7 @@ export function clearDurableWaggleActiveRun(
 
     const sessionRepo = yield* SessionRepository
     yield* sessionRepo.clearActiveRun(activeRunIdentity).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn('Failed to clear durable Waggle active run', {
             sessionId: activeRunIdentity.sessionId,

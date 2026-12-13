@@ -15,7 +15,7 @@
  *   builtins and global classes code patches in place (the trusted-main network guard rewrites
  *   `child_process`, `net`, `http` and `EventEmitter.prototype` for the life of the process)
  *   (`worker-process-baseline.ts`).
- * - In jsdom, an empty document and empty storage.
+ * - In jsdom, an empty document (head, body and nothing else under the root element) and empty storage.
  *
  * It cannot reset state kept inside an external package (a client cache in Pi's SDK, say): a test
  * that reads such state clears it first instead of assuming a fresh process.
@@ -157,6 +157,10 @@ function resetDocument() {
   if (typeof document === 'undefined') return
   document.head.replaceChildren()
   document.body.replaceChildren()
+  // A node a test put on the root element itself, beside head and body (a page overlay host).
+  for (const node of [...document.documentElement.childNodes]) {
+    if (node !== document.head && node !== document.body) node.remove()
+  }
   for (const element of [document.documentElement, document.body]) {
     for (const attribute of [...element.attributes]) element.removeAttribute(attribute.name)
   }

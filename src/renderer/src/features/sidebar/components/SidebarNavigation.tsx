@@ -1,28 +1,14 @@
-import {
-  ArrowDownAZ,
-  Calendar,
-  ChartColumn,
-  Check,
-  Clock,
-  Edit3,
-  FolderPlus,
-  LayoutList,
-  Settings,
-} from 'lucide-react'
+import { ChartColumn, Edit3, FolderPlus, MessageSquarePlus, Settings } from 'lucide-react'
+import { DEFAULT_SHORTCUT_BINDINGS, type ShortcutBinding } from '@shared/types/shortcuts'
 import openwaggleLockup from '@/assets/openwaggle-lockup.png'
-import { cn } from '@/shared/lib/cn'
+import { usePreferencesStore } from '@/features/settings/state'
+import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
-import { Popover } from '@/shared/ui/Popover'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
-import type { SidebarSessionSortMode } from '../lib/sidebar-project-groups'
-
-const SORT_OPTIONS: { value: SidebarSessionSortMode; label: string; icon: typeof Clock }[] = [
-  { value: 'recent', label: 'Recent', icon: Clock },
-  { value: 'oldest', label: 'Oldest', icon: Calendar },
-  { value: 'name', label: 'Name (A->Z)', icon: ArrowDownAZ },
-]
-
+import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
+import { SidebarProjectSortMenu } from './SidebarProjectSortMenu'
 import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
+import { SidebarUpdateButton } from './SidebarUpdateButton'
 
 export function SidebarBrandArea({ isFullscreen }: { readonly isFullscreen: boolean }) {
   return (
@@ -54,30 +40,72 @@ export function SidebarBrandArea({ isFullscreen }: { readonly isFullscreen: bool
   )
 }
 
-/** Keep the new-session action aligned with the sidebar's compact row rhythm. */
-export function SidebarPrimaryActions({ onNewSession }: { readonly onNewSession: () => void }) {
+function SidebarPrimaryAction({
+  label,
+  shortcut,
+  icon: Icon,
+  onClick,
+}: {
+  readonly label: string
+  /** The keys the action's command is bound to; none shows no keys. */
+  readonly shortcut: ShortcutBinding | null
+  readonly icon: typeof Edit3
+  readonly onClick: () => void
+}) {
   return (
-    <div className="flex shrink-0 flex-col gap-px px-1.5 pt-0.5 pb-1.5">
-      <Button
-        variant="row"
-        size="none"
-        radius="md"
-        aria-label="New session"
-        data-qa="sidebar-primary-action"
-        onClick={onNewSession}
-        className="no-drag flex h-7.5 w-full gap-2 px-2 font-normal text-sm text-text-secondary"
-      >
-        <Edit3 className="size-3.5 shrink-0 text-text-tertiary" />
-        <span>New session</span>
-        {/* The prototype advertises the shortcut on the row that uses it. */}
+    <Button
+      variant="row"
+      size="none"
+      radius="md"
+      aria-label={label}
+      data-qa="sidebar-primary-action"
+      onClick={onClick}
+      className="no-drag flex h-7.5 w-full gap-2 px-2 font-normal text-sm text-text-secondary"
+    >
+      <Icon className="size-3.5 shrink-0 text-text-tertiary" />
+      <span>{label}</span>
+      {/* The prototype advertises the shortcut on the row that uses it. */}
+      {shortcut === null ? null : (
         <span
           data-qa="sidebar-kb"
           aria-hidden="true"
           className="ml-auto flex-none rounded border border-border-light bg-bg-tertiary px-1 py-0.5 font-mono text-xs text-text-muted leading-none"
         >
-          ⌘N
+          {formatShortcutBinding(shortcut)}
         </span>
-      </Button>
+      )}
+    </Button>
+  )
+}
+
+/**
+ * Keep the new-session and new-chat actions aligned with the sidebar's compact row rhythm. A
+ * new Chat belongs to no project (ADR 0076). New chat names the keys its command is bound to now,
+ * as the command palette does, so a rebinding and Windows or Linux show the right ones.
+ */
+export function SidebarPrimaryActions({
+  onNewSession,
+  onNewChat,
+}: {
+  readonly onNewSession: () => void
+  readonly onNewChat: () => void
+}) {
+  const bindings = usePreferencesStore((state) => state.settings.shortcutBindings)
+  return (
+    <div className="flex shrink-0 flex-col gap-px px-1.5 pt-0.5 pb-1.5">
+      {/* Always the default Mod+N, spelled for the platform: it does not follow a rebinding. */}
+      <SidebarPrimaryAction
+        label="New session"
+        shortcut={DEFAULT_SHORTCUT_BINDINGS['chat.new']}
+        icon={Edit3}
+        onClick={onNewSession}
+      />
+      <SidebarPrimaryAction
+        label="New chat"
+        shortcut={bindings['chats.new']}
+        icon={MessageSquarePlus}
+        onClick={onNewChat}
+      />
     </div>
   )
 }
@@ -108,42 +136,12 @@ export function SidebarProjectsHeader({
       <SidebarIconButton label="Open project folder" onClick={onOpenProject}>
         <FolderPlus className="size-3.5" />
       </SidebarIconButton>
-      <Popover
+      <SidebarProjectSortMenu
         open={sortMenuOpen}
-        onOpenChange={onSetSortMenuOpen}
-        placement="bottom-end"
-        className="min-w-49 py-1"
-        role="menu"
-        trigger={
-          <SidebarIconButton
-            label="Sort sessions"
-            isActive={sortMenuOpen}
-            onClick={() => onSetSortMenuOpen(!sortMenuOpen)}
-          >
-            <LayoutList className="size-3.5" />
-          </SidebarIconButton>
-        }
-      >
-        {SORT_OPTIONS.map((option) => (
-          <Button
-            variant="row"
-            size="xs"
-            radius="none"
-            key={option.value}
-            aria-checked={sortMode === option.value}
-            role="menuitemradio"
-            onClick={() => {
-              onSetSortMode(option.value)
-              onSetSortMenuOpen(false)
-            }}
-            className={cn('gap-2 px-3 text-xs', sortMode === option.value && 'text-accent')}
-          >
-            <option.icon className="size-3 shrink-0" />
-            <span className="flex-1">{option.label}</span>
-            {sortMode === option.value ? <Check className="size-3 shrink-0" /> : null}
-          </Button>
-        ))}
-      </Popover>
+        sortMode={sortMode}
+        onSetOpen={onSetSortMenuOpen}
+        onSetSortMode={onSetSortMode}
+      />
     </SidebarSectionHead>
   )
 }
@@ -155,7 +153,9 @@ export function SidebarProjectsHeader({
  * glyph and the maintainer asked to keep this.
  *
  * Usage & Cost (the cross-session view) sits at the row's right edge as its own hit target:
- * the full-width row keeps opening Settings.
+ * the full-width row keeps opening Settings. The update button follows it whenever there is an
+ * update to show (downloading, ready, waiting, failed or installing), the same size so it never
+ * pushes the Settings label.
  */
 export function SidebarSettingsButton({
   onOpenSettings,
@@ -191,6 +191,7 @@ export function SidebarSettingsButton({
       >
         <ChartColumn className="size-3.5 shrink-0" />
       </Button>
+      <SidebarUpdateButton />
     </div>
   )
 }

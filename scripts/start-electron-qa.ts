@@ -2,7 +2,6 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { AUTOMATION_IDENTITY_QUERY_PARAM } from '@shared/constants/electron-automation'
 import {
@@ -23,6 +22,7 @@ import {
 import { electronDevInvocation } from './run-electron-dev'
 import { buildSafeElectronEnvironment } from './safe-electron-environment'
 import { scriptEnv } from './support/env'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const QA_HOST = '127.0.0.1'
 const CDP_TIMEOUT_MS = 60_000
@@ -271,8 +271,7 @@ async function run() {
   }
 }
 
-const entryPath = process.argv[1]
-if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void run().catch((error: unknown) => {
     console.error('[electron-qa] launch failed', error)
     process.exitCode = 1

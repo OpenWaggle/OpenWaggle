@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { delegationSpecificationSchema } from '@shared/schemas/session-lifecycle'
 import type { SessionControlMutationOutcome } from '@shared/types/session-control'

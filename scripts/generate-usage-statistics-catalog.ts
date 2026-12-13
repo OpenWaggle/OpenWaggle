@@ -18,10 +18,10 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { MCP_CATALOG_SERVERS } from '../src/shared/constants/mcp'
 import { USAGE_STATISTICS_BUILT_IN_SKILLS } from '../src/shared/usage-statistics/built-in-skills'
 import { usageStatisticsFieldError } from '../src/shared/usage-statistics/validation'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export const CATALOG_PATH = 'src/shared/usage-statistics/catalog.generated.ts'
 const INDENT = '  '
@@ -140,7 +140,7 @@ export async function runUsageStatisticsCatalogGenerator(options: CatalogGenerat
   return 0
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   runUsageStatisticsCatalogGenerator({
     root: process.cwd(),
     check: process.argv.includes('--check'),

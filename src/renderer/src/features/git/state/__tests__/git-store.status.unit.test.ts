@@ -188,5 +188,36 @@ describe('useGitStore status and branch refresh behavior', () => {
       expect(useGitStore.getState().branchesRepositoryPath).toBe('/repo-b')
       expect(useGitStore.getState().branches?.currentBranch).toBe('project-b')
     })
+
+    // Opening a Session in another project showed "Loading branches…" until its list was read.
+    it('moves to a repository with the list last read for it, while reading it again', async () => {
+      apiMock.listGitBranches
+        .mockResolvedValueOnce(makeBranchList({ currentBranch: 'project-a' }))
+        .mockResolvedValueOnce(makeBranchList({ currentBranch: 'project-b' }))
+        .mockReturnValueOnce(new Promise(() => {}))
+
+      await useGitStore.getState().refreshBranches(RepositoryPath('/repo-a'))
+      await useGitStore.getState().refreshBranches(RepositoryPath('/repo-b'))
+      void useGitStore.getState().refreshBranches(RepositoryPath('/repo-a'))
+
+      expect(useGitStore.getState().branchesRepositoryPath).toBe('/repo-a')
+      expect(useGitStore.getState().branches?.currentBranch).toBe('project-a')
+      expect(useGitStore.getState().isLoadingBranches).toBe(true)
+    })
+
+    it('reads a repository ahead into the cache once, without moving the slot', async () => {
+      apiMock.listGitBranches.mockResolvedValue(makeBranchList({ currentBranch: 'ahead' }))
+
+      useGitStore.getState().prefetchBranches(RepositoryPath('/repo-ahead'))
+      useGitStore.getState().prefetchBranches(RepositoryPath('/repo-ahead'))
+      await vi.waitFor(() =>
+        expect(useGitStore.getState().branchListsByRepositoryPath['/repo-ahead']).toBeDefined(),
+      )
+      useGitStore.getState().prefetchBranches(RepositoryPath('/repo-ahead'))
+
+      expect(apiMock.listGitBranches).toHaveBeenCalledOnce()
+      expect(useGitStore.getState().branchesRepositoryPath).toBeNull()
+      expect(useGitStore.getState().branches).toBeNull()
+    })
   })
 })

@@ -18,6 +18,8 @@ export interface SidebarSessionActions {
   readonly clone: (id: SessionId) => void
   /** Pin or unpin the session, depending on whether it is already a Pinned session. */
   readonly togglePin: (id: SessionId) => void
+  /** Move the Session into its own window (`docs/specs/session-pop-out.md`, decision 3). */
+  readonly popOut: (id: SessionId) => void
 }
 
 export interface SidebarBranchActions {

@@ -57,7 +57,7 @@ function captureUserAttachments(input: UserRunResourceInput, context: UserCaptur
         nodeId: context.nodeId,
         branchId: context.branchId,
         createdAt: context.createdAt,
-      }).pipe(Effect.catchAll(() => Effect.void))
+      }).pipe(Effect.catch(() => Effect.void))
     }
   })
 }
@@ -86,7 +86,7 @@ function captureUserLinks(
         label: null,
         displayOrder: link.image ? attachmentCount + index : null,
         createdAt: context.createdAt,
-      }).pipe(Effect.catchAll(() => Effect.void))
+      }).pipe(Effect.catch(() => Effect.void))
     }
   })
 }

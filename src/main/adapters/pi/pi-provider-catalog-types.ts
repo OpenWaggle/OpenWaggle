@@ -29,6 +29,8 @@ export interface PiExtensionLoadErrorRecord {
 }
 
 export interface ProviderCatalogSnapshot {
+  /** False when Pi's provider availability had not settled: some providers may read signed out. */
+  readonly availabilitySettled: boolean
   readonly providers: readonly ProviderCatalogRecord[]
   readonly providerNames: ReadonlyMap<string, string>
   readonly apiKeyProviders: ReadonlySet<string>

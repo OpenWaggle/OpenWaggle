@@ -20,9 +20,12 @@ export function ComposerVoiceButton({ mode, onToggleVoice, disabled }: ComposerV
       onClick={onToggleVoice}
       disabled={disabled || isTranscribing}
       className={cn(
-        'flex size-5 items-center justify-center transition-colors',
+        // As big as the toolbar's other buttons with a coarse pointer, so their hit areas do not meet.
+        'flex size-5 items-center justify-center transition-colors pointer-coarse:size-8',
         getVoiceButtonTone(isTranscribing, isListening),
       )}
+      // Named, not only titled: a tooltip is the name of last resort.
+      aria-label={getVoiceButtonTitle(mode)}
       title={getVoiceButtonTitle(mode)}
     >
       {isTranscribing ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />}

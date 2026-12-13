@@ -1,6 +1,12 @@
-import { SESSION_TITLE_MODEL_OFF } from '@shared/session-title-model'
+import {
+  SESSION_TITLE_MODEL_AUTOMATIC,
+  SESSION_TITLE_MODEL_OFF,
+  type SessionTitleModelSetting,
+} from '@shared/session-title-model'
 import type { SessionTitleSource } from '@shared/session-title-source'
 import { type SessionId, SupportedModelId } from '@shared/types/brand'
+import { parseModelRef } from '@shared/types/llm'
+import { loadProjectProviderRestriction } from './project-provider-restriction'
 import type { SessionDetail } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import { lastAnsweringModelReference } from '../domain/session-model-fallback'
@@ -12,6 +18,7 @@ import { SessionTitleGenerator } from '../ports/session-title-generator'
 import type { SessionTitleState } from '../ports/session-title-repository'
 import { SettingsService } from '../services/settings-service'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
+import * as Semaphore from 'effect/Semaphore'
 
 export const GENERATABLE_SOURCES: readonly SessionTitleSource[] = ['default', 'provisional']
 
@@ -32,7 +39,7 @@ const TITLE_REQUEST_TIMEOUT = '90 seconds'
  * Queen spawning many Workers at once would otherwise send that many title requests together.
  */
 const TITLE_REQUEST_CONCURRENCY = 2
-const titleRequestPermits = Effect.unsafeMakeSemaphore(TITLE_REQUEST_CONCURRENCY)
+const titleRequestPermits = Semaphore.makeUnsafe(TITLE_REQUEST_CONCURRENCY)
 
 export type TitleWorkKind = 'initial' | 'refine' | 'regenerate'
 
@@ -74,6 +81,54 @@ export function isWithinTitleWorkWindow(at: number, now: number) {
   return now - at <= TITLE_WORK_WINDOW_MS
 }
 
+interface TitleRequestModels {
+  readonly titleModel: Exclude<SessionTitleModelSetting, 'off'>
+  readonly sessionModel: SupportedModelId | null
+  readonly fallbackModel?: SupportedModelId
+}
+
+/**
+ * The models a Title request may use under the project's provider restrictions, or null when none
+ * may (CONTEXT.md, "Provider restriction"). A title is cosmetic, so nothing here fails loudly:
+ * - an explicit Title model from a refused provider falls back to Automatic;
+ * - a refused fallback model is dropped;
+ * - a Session model from a refused provider is never billed: Automatic follows it, so only an
+ *   allowed explicit Title model may write the title then, standing in for the Session model;
+ * - a project settings file that cannot be read writes no title, as it refuses the Session's Runs.
+ * A Session without a project is never restricted.
+ */
+export function titleRequestWithinProviderRestrictions(
+  input: TitleRequestModels & { readonly projectPath: string | null },
+) {
+  return Effect.gen(function* () {
+    const { projectPath, ...unchanged } = input
+    if (!projectPath) return unchanged
+    const settings = yield* (yield* SettingsService).get().pipe(Effect.orElseSucceed(() => null))
+    if (settings === null) return unchanged
+    const restriction = yield* loadProjectProviderRestriction(settings, projectPath).pipe(
+      Effect.orElseSucceed(() => null),
+    )
+    if (restriction === null) return null
+    const allows = (model: string) => {
+      const provider = parseModelRef(model.trim())?.provider
+      return provider === undefined || restriction.allows(provider)
+    }
+    const titleModel =
+      parseModelRef(input.titleModel) !== null && !allows(input.titleModel)
+        ? SESSION_TITLE_MODEL_AUTOMATIC
+        : input.titleModel
+    const fallbackModel =
+      input.fallbackModel !== undefined && allows(input.fallbackModel)
+        ? { fallbackModel: input.fallbackModel }
+        : {}
+    if (input.sessionModel === null || allows(input.sessionModel)) {
+      return { titleModel, sessionModel: input.sessionModel, ...fallbackModel }
+    }
+    if (titleModel === SESSION_TITLE_MODEL_AUTOMATIC) return null
+    return { titleModel, sessionModel: SupportedModelId(titleModel) }
+  })
+}
+
 /** The fallback a Title request of a loaded Session carries: the model that answered it last. */
 export function sessionTitleFallbackModel(session: Pick<SessionDetail, 'messages'>) {
   const fallbackModel = lastAnsweringModelReference(session)
@@ -111,22 +166,38 @@ export function generateTitle(input: {
           new SessionTitleGenerationError({ reason: 'off', message: 'The Title model is Off.' }),
         )
       }
-      return yield* generator.generate({
+      const models = yield* titleRequestWithinProviderRestrictions({
         projectPath: input.state.projectPath,
+        // The request's Title model type excludes Off, which an enabled setting never is here.
+        titleModel:
+          titleModel === SESSION_TITLE_MODEL_OFF ? SESSION_TITLE_MODEL_AUTOMATIC : titleModel,
         sessionModel: input.sessionModel ?? input.state.executionModel,
         ...(input.fallbackModel ? { fallbackModel: input.fallbackModel } : {}),
-        titleModel,
+      })
+      if (models === null) {
+        return yield* Effect.fail(
+          new SessionTitleGenerationError({
+            reason: 'no-model',
+            message: "No Title model uses a provider this project's provider restrictions allow.",
+          }),
+        )
+      }
+      return yield* generator.generate({
+        projectPath: input.state.projectPath,
+        ...models,
         ...prompt,
         ...(input.priority === 'user' ? { retryRefusedModels: true } : {}),
       })
     }).pipe(
-      Effect.timeoutFail({
+      Effect.timeoutOrElse({
         duration: TITLE_REQUEST_TIMEOUT,
-        onTimeout: () =>
-          new SessionTitleGenerationError({
-            reason: 'request-failed',
-            message: 'The Title model did not answer in time.',
-          }),
+        orElse: () =>
+          Effect.fail(
+            new SessionTitleGenerationError({
+              reason: 'request-failed',
+              message: 'The Title model did not answer in time.',
+            }),
+          ),
       }),
     )
     const response = yield* input.priority === 'user'

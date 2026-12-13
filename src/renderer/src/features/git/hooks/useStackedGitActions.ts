@@ -6,6 +6,7 @@ import type {
 } from '@shared/types/git'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
 
@@ -88,7 +89,7 @@ export function useStackedGitActions({
       return result
     } catch (error) {
       logger.warn('Stacked git action failed', { error: String(error) })
-      showToast('Git action failed.', 'error')
+      showToast(ipcFailureMessage(error, 'Git action failed.'), 'error')
       return undefined
     } finally {
       runningRef.current = false

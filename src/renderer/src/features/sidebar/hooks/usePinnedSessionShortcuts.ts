@@ -53,6 +53,7 @@ export function usePinnedSessionShortcuts() {
         openPinnedSession(row.session.id)
       },
     })),
-    { preventDefault: true },
+    // Every option spelled out so a library default cannot move: they fire from text fields too.
+    { preventDefault: true, stopPropagation: true, ignoreInputs: false },
   )
 }

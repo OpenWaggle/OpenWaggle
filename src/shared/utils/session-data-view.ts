@@ -1,4 +1,4 @@
-import { getMessageText } from '@shared/types/agent'
+import { getMessageText, type Message } from '@shared/types/agent'
 import type { SessionNodeId } from '@shared/types/brand'
 import type {
   SessionContentTree,
@@ -61,9 +61,23 @@ function codePointPrefix(text: string, limit: number) {
   return text.slice(0, end)
 }
 
+/**
+ * What a message is previewed by: its own text, or the names of its attachments when it has none,
+ * as the prompt rail labels a loaded prompt. A prompt sent as a file alone had no preview, so the
+ * rail showed "(No content)" for it until its row was loaded (#590). Never an attachment's path
+ * or text.
+ */
+function previewText(message: Message) {
+  const text = getMessageText(message).trimStart()
+  if (text) return text
+  return message.parts
+    .flatMap((part) => (part.type === 'attachment' ? [part.attachment.name] : []))
+    .join(', ')
+}
+
 function messagePreview(node: SessionNode) {
   if (!node.message) return {}
-  const text = getMessageText(node.message).trimStart()
+  const text = previewText(node.message)
   return {
     hasMessage: true,
     ...(text ? { preview: codePointPrefix(text, SESSION_TREE_PREVIEW_CHARACTERS) } : {}),

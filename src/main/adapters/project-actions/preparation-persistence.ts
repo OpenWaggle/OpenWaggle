@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow, parseJsonUnknown } from '@shared/schema'
 import { storedWorkspacePreparationSchema } from '@shared/schemas/workspace-preparation'
 import type { WorkspacePreparation } from '@shared/types/workspace-preparation'

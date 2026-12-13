@@ -71,6 +71,24 @@ it('releases the blob preview when a durable Session image replaces it', () => {
   revokeObjectUrl.mockRestore()
 })
 
+// A Session shown again before its Host images load must not point an img at a URL already
+// revoked, which Chromium logs as ERR_FILE_NOT_FOUND and draws as a broken image.
+it('draws no img for a revoked blob preview when the bubble mounts again', () => {
+  const message = userMessage('u-remounted-image', [
+    { type: 'image', source: { value: 'blob:remounted-image' }, name: 'screenshot.png' },
+  ])
+  const first = render(<UserMessageBubble message={message} />)
+  capturedResources.value = [{ title: 'screenshot.png', attachmentIndex: 0 }]
+  first.rerender(<UserMessageBubble message={message} />)
+  first.unmount()
+
+  capturedResources.value = []
+  render(<UserMessageBubble message={message} />)
+
+  expect(screen.queryByRole('img')).toBeNull()
+  expect(screen.getByLabelText('Message images')).toBeInTheDocument()
+})
+
 it('hides legacy Pi image placeholders', () => {
   const message = userMessage('u-legacy-image', [
     { type: 'text', content: 'Fix this layout' },

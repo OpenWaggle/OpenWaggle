@@ -33,7 +33,7 @@ const resultFields = Schema.Struct({
   idleMs: unknownField,
 })
 
-function fields<A, I>(schema: Schema.Schema<A, I>, value: unknown, what: string) {
+function fields<A, I>(schema: Schema.Codec<A, I>, value: unknown, what: string) {
   const parsed = objectFields(schema, value)
   if (parsed === undefined) throw new Error(`${what} is not an object.`)
   return parsed

@@ -1,9 +1,9 @@
 import {
-  loadReadingPositions,
-  rememberReadingPosition,
   type SavedReadingPosition,
-  saveReadingPositions,
+  storedReadingPosition,
+  storeReadingPosition,
 } from './transcript-reading-positions'
+import { navigateToRow, TranscriptGlide } from './transcript-navigation'
 import type { TranscriptRowIndex } from './transcript-sent-turn'
 import { NEAR_BOTTOM_PX, TranscriptViewportController } from './transcript-viewport-controller'
 import {
@@ -19,6 +19,7 @@ const SCROLLBAR_HIDE_DELAY_MS = 800
 /** How long a saved position may wait for hydration to mount its row. */
 const RESTORE_GRACE_MS = 1500
 const UPWARD_KEYS = new Set(['ArrowUp', 'PageUp', 'Home'])
+const DOWNWARD_KEYS = new Set(['ArrowDown', 'PageDown', 'End', ' '])
 const TOUCH_INTENT_PX = 1
 
 interface TouchPositionEvent {
@@ -26,15 +27,12 @@ interface TouchPositionEvent {
 }
 const DISCLOSURE_SELECTOR = 'button, summary, [role="button"], [aria-expanded]'
 
-let sharedPositions: Map<string, SavedReadingPosition> | null = null
-function readingPositions() {
-  sharedPositions ??= loadReadingPositions()
-  return sharedPositions
-}
-
-/** The saved reading position for a Session branch, read before the viewport mounts. */
+/**
+ * The saved reading position for a Session branch, read before the viewport mounts. Read from
+ * storage, not kept per window: a Session returned from its pop-out opens where it was read there.
+ */
 export function savedReadingPosition(positionKey: string) {
-  return readingPositions().get(positionKey) ?? null
+  return storedReadingPosition(positionKey)
 }
 
 export interface TranscriptViewportView {
@@ -63,9 +61,17 @@ export class TranscriptViewportSession {
   readonly savedPosition: SavedReadingPosition
   scroller: HTMLElement | null = null
   content: HTMLElement | null = null
+  /** Everything in the content column but the end space: what its ResizeObservers watch. */
+  rows: HTMLElement | null = null
   endSpace: HTMLElement | null = null
-  private pendingRestore: { position: SavedReadingPosition; deadline: number } | null = null
+  /** `navigated`: a row the reader asked for, shown without ending a held sent turn. */
+  private pendingRestore: {
+    position: SavedReadingPosition
+    deadline: number
+    navigated?: true
+  } | null = null
   private restoreArmed = false
+  private readonly glide = new TranscriptGlide()
   private skipNextLayout = false
   /*
    * The position to save, captured while the DOM is live. Reading it at unmount measured a
@@ -94,13 +100,16 @@ export class TranscriptViewportSession {
     )
   }
 
-  attach(part: 'scroller' | 'content' | 'endSpace', element: HTMLElement | null) {
+  attach(part: 'scroller' | 'content' | 'rows' | 'endSpace', element: HTMLElement | null) {
     this[part] = element
   }
 
   /** DOM handlers for the scroller element. */
   readonly scrollerHandlers = {
     onScroll: () => this.scrolled(),
+    onScrollEnd: () => {
+      if (this.glide.scrollEnded(this.controller)) this.layout()
+    },
     onWheel: (event: { readonly deltaY: number }) => this.wheel(event.deltaY),
     onTouchStart: (event: TouchPositionEvent) => this.touchStarted(event.touches[0]?.clientY),
     onTouchMove: (event: TouchPositionEvent) => this.touchMoved(event.touches[0]?.clientY),
@@ -108,6 +117,7 @@ export class TranscriptViewportSession {
     onPointerDown: (event: { readonly target: EventTarget; readonly currentTarget: EventTarget }) =>
       this.pointerDown(event.target, event.currentTarget),
     onKeyDown: (event: { readonly key: string }) => this.keyDown(event.key),
+    onFocus: () => this.controller.readerFocused(),
     onClickCapture: (event: { readonly target: EventTarget }) => this.clickCaptured(event.target),
   }
 
@@ -149,7 +159,7 @@ export class TranscriptViewportSession {
       return
     }
     this.tryRestore()
-    this.controller.applyLayout()
+    if (!this.glide.track(this.controller)) this.controller.applyLayout()
     this.capturePosition()
     this.syncButton()
   }
@@ -166,7 +176,7 @@ export class TranscriptViewportSession {
   }
 
   scrolled() {
-    this.controller.handleScroll()
+    if (!this.glide.track(this.controller)) this.controller.handleScroll()
     this.capturePosition()
     this.syncButton()
     this.persistSoon()
@@ -180,7 +190,7 @@ export class TranscriptViewportSession {
 
   wheel(deltaY: number) {
     if (deltaY < 0) this.leaveLiveEnd()
-    else this.interrupt()
+    if (deltaY > 0) this.interrupt()
   }
 
   touchStarted(clientY: number | undefined) {
@@ -206,6 +216,7 @@ export class TranscriptViewportSession {
 
   keyDown(key: string) {
     if (UPWARD_KEYS.has(key)) this.leaveLiveEnd()
+    if (DOWNWARD_KEYS.has(key)) this.interrupt()
   }
 
   /** Holds the toggled row still while a disclosure changes height (ADR 0036). */
@@ -223,6 +234,15 @@ export class TranscriptViewportSession {
   scrollToBottom() {
     this.interrupt()
     this.controller.follow()
+    this.syncButton()
+  }
+
+  /** Takes the reader to a row, mounted or not yet (the prompt rail, ADR 0075). */
+  navigateTo(key: string, smooth: boolean) {
+    this.interrupt()
+    this.pendingRestore = navigateToRow(this.controller, this.scroller, key, smooth, this.glide)
+    // An unmounted row is shown once the window built around it mounts it.
+    if (this.pendingRestore) this.view.setPendingRestoreKey(key)
     this.syncButton()
   }
 
@@ -249,9 +269,10 @@ export class TranscriptViewportSession {
     this.syncButton()
   }
 
-  /** Any reader action supersedes a restore still waiting for its row. */
+  /** Any reader action supersedes a restore still waiting for its row, and a glide. */
   private interrupt() {
     this.settleRestore()
+    this.glide.end()
   }
 
   private settleRestore() {
@@ -269,7 +290,8 @@ export class TranscriptViewportSession {
     }
     if (this.controller.hasMountedRow(pending.position.key)) {
       this.settleRestore()
-      this.controller.restore(pending.position)
+      if (pending.navigated) this.glide.land(this.controller, pending.position.key)
+      else this.controller.restore(pending.position)
     }
   }
 
@@ -301,8 +323,7 @@ export class TranscriptViewportSession {
   }
 
   private persist() {
-    rememberReadingPosition(readingPositions(), this.positionKey, this.lastPosition)
-    saveReadingPositions(readingPositions())
+    storeReadingPosition(this.positionKey, this.lastPosition)
   }
 
   private persistSoon() {

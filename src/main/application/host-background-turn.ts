@@ -15,7 +15,7 @@ export const awaitHostBackgroundTurn = Effect.promise(async () => {
  * Between the slices of a background pass, outside any transaction: lets pending I/O run, then
  * waits while clients' requests are in flight, so they never queue behind slice after slice.
  */
-export const yieldToHostForeground = Effect.zipRight(
+export const yieldToHostForeground = Effect.andThen(
   yieldToEventLoop,
   Effect.promise(() => hostBackgroundGate.whenForegroundQuiet()),
 )

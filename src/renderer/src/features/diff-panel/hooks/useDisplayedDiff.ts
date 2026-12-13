@@ -1,5 +1,6 @@
 import type { SessionId, WorkingPath } from '@shared/types/brand'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
+import { diffSelectionName } from '@/features/diff-panel/state/review-store'
 import { useDiffPanelDiffs } from './useDiffPanelDiffs'
 import { useTurnDiffFiles } from './useTurnDiffFiles'
 
@@ -53,5 +54,29 @@ export function useDisplayedDiff(input: {
     /** True when Automatic resolved nothing and this is really the working-tree diff. */
     automaticFellBackToWorkingTree:
       input.selection.kind === 'branch' && branchOrTreeDiffs.automaticFellBackToWorkingTree,
+    /** Untracked files the working-tree diff counted but did not list; a turn lists none. */
+    untrackedNotListed: isTurnScope ? 0 : branchOrTreeDiffs.untrackedNotListed,
+    untrackedUnavailable: !isTurnScope && branchOrTreeDiffs.untrackedUnavailable,
+  }
+}
+
+/**
+ * The diff for the review body, keyed by scope and tree: only a refresh of it keeps it shown. Not
+ * by review thread: a draft that becomes a Session over the same tree shows the same diff, and a
+ * key that changed under it kept its next large refresh from staying on screen (#540).
+ */
+export function reviewBodyDiff(
+  displayed: ReturnType<typeof useDisplayedDiff>,
+  selection: DiffScopeSelection,
+  workingPath: WorkingPath | null,
+) {
+  return {
+    files: displayed.fileDiffs,
+    isLoading: displayed.isLoading,
+    loadError: displayed.loadError,
+    onRetryLoad: displayed.retryLoad,
+    untrackedNotListed: displayed.untrackedNotListed,
+    untrackedUnavailable: displayed.untrackedUnavailable,
+    contentKey: `${diffSelectionName(selection)}\u0000${workingPath ?? ''}`,
   }
 }

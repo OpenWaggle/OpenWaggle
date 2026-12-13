@@ -4,19 +4,31 @@ import { useSyncExternalStore } from 'react'
 import { env } from '@/env'
 import { rendererQueryClient } from '@/queries/query-client'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { ROUTER_ORIGIN, routerCurrentLocation, sessionSwitchRewrite } from './router-location'
 import { routeTree } from './routeTree.gen'
 
 const DISABLE_ROUTER_PRELOAD_CACHE_MS = 0
 const history = env.isElectron ? createHashHistory() : createBrowserHistory()
+/** Set once the router exists; the rewrite reads it only while a navigation is built. */
+let currentRouterLocation: () => { readonly pathname: string; readonly search: object } = () => ({
+  pathname: '/',
+  search: {},
+})
 
 export const router = createRouter({
   routeTree,
   history,
+  origin: ROUTER_ORIGIN,
+  rewrite: sessionSwitchRewrite(
+    () => currentRouterLocation(),
+    env.isElectron ? () => window.location.search : undefined,
+  ),
   context: {
     queryClient: rendererQueryClient,
   },
   defaultPreloadStaleTime: DISABLE_ROUTER_PRELOAD_CACHE_MS,
 })
+currentRouterLocation = () => routerCurrentLocation(router)
 
 const logger = createRendererLogger('router')
 let initialRouteLoad: Promise<void> | null = null
@@ -33,6 +45,7 @@ const initialRouteLoadListeners = new Set<() => void>()
  * (renderer-load B1). The returned promise settles once; repeated calls share it.
  */
 export function startInitialRouteLoad() {
+  // A Session pop-out's root guard loads its page's chunks with the launch route.
   initialRouteLoad ??= router
     .load()
     .catch((error: unknown) => {

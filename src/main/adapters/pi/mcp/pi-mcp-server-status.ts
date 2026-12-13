@@ -60,8 +60,12 @@ function knownInspection(entry: McpServerEntry, known: McpKnownServerState) {
   }
 }
 
-function serverStatus(entry: McpServerEntry, pool: McpConnectionPool, projectPath: string | null) {
-  const signedIn = mcpSignedIn(entry)
+function serverStatus(
+  entry: McpServerEntry,
+  pool: McpConnectionPool,
+  projectPath: string | null,
+  signedIn: boolean | undefined,
+) {
   const base = { name: entry.name, ...(signedIn === undefined ? {} : { signedIn }) }
   if (entry.config.enabled === false) {
     const view: McpServerStatusView = { ...base, source: 'not-checked' }
@@ -109,7 +113,7 @@ function sightings(config: Awaited<ReturnType<typeof loadMcpRuntimeConfig>>) {
 /**
  * Every configured server's state for Settings > MCP, read without connecting: a warm connection
  * of one of the project's Sessions, otherwise the last check, otherwise not checked. It reads the
- * files and the sign-in store only (`mcpSignedIn`, the synchronous store, cached by mtime); vault
+ * files and the sign-in store only (`mcpSignedIn`, decrypted again only after a change); vault
  * secrets are checked to exist, not decrypted. A server whose secret is missing needs that secret
  * (`needsSecret`); another secret that cannot be read shows as a failed check. No server is
  * started and no request is sent.
@@ -132,8 +136,11 @@ export async function getMcpServerStatuses(
     })
   }
   const checkedAt = Date.now()
+  const signedIn = await Promise.all(config.loaded.servers.map((entry) => mcpSignedIn(entry)))
   return [
-    ...config.loaded.servers.map((entry) => serverStatus(entry, pool, input.projectPath)),
+    ...config.loaded.servers.map((entry, index) =>
+      serverStatus(entry, pool, input.projectPath, signedIn[index]),
+    ),
     ...[...config.unavailable].map(([name, error]) => {
       // A server that is off is not checked, whatever it lacks.
       const off = config.merged.servers.some(

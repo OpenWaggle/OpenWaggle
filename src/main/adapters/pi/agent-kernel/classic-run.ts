@@ -166,6 +166,7 @@ export async function runPiSession(
       : {}),
     ...(input.authorityCallerId ? { authorityCallerId: input.authorityCallerId } : {}),
     compactionThresholdPercent: input.compactionThresholdPercent,
+    ...(input.chatInstructions ? { chatInstructions: input.chatInstructions } : {}),
     payload: input.payload,
     signal: input.signal,
     onEvent: input.onEvent,

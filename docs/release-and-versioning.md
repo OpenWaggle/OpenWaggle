@@ -41,11 +41,11 @@ Platform trust for v1:
   before it opens a release PR or pushes a tag, and `build-macos` checks again before it builds. The
   electron-builder config (`scripts/mac-signing.ts`) only chooses how to sign and never fails,
   because every electron-builder command, including `postinstall`, loads it. When configured,
-  the release workflow verifies each app and each DMG with `codesign`, `stapler`, and `spctl` before upload. electron-builder signs the DMG (`dmg.sign`) but only notarizes the app, so `patches/dmg-builder@26.17.0.patch` also notarizes and staples every DMG it signed, before the blockmap and the update metadata record the DMG's size and checksum.
+  the release workflow verifies each app and each DMG with `codesign`, `stapler`, and `spctl` before upload. electron-builder signs the DMG (`dmg.sign`) but only notarizes the app, so `patches/dmg-builder@26.18.0.patch` also notarizes and staples every DMG it signed, before the blockmap and the update metadata record the DMG's size and checksum.
 - The macOS build depends on the GitHub runner. notarytool needs its network while it waits for
   Apple's verdict, stapler needs it to fetch the ticket afterwards, and `hdiutil` needs a working
   disk-image device to build the DMG.
-  `patches/dmg-builder@26.17.0.patch` handles the `hdiutil` case first. When a `dmgbuild` call
+  `patches/dmg-builder@26.18.0.patch` handles the `hdiutil` case first. When a `dmgbuild` call
   fails with `Device not configured`, `Resource busy`, or `Resource temporarily unavailable`, it
   retries that call alone, up to five attempts with 30 s to 4 min of backoff, and does not
   notarize again. Re-create the patch when `dmg-builder` changes version.
@@ -60,6 +60,10 @@ Platform trust for v1:
   runner failure fails the job. Rerunning the failed jobs reuses the version job's result, but a
   rerun uses the workflow as it was at the release commit. A workflow fix only reaches the next
   release.
+- The macOS installer check runs on `macos-15`, the image that builds the installers, not on
+  `macos-latest`. In December 2026 `macos-latest` meant `macos-26` arm64, and GitHub left the
+  check without a runner for 15 minutes ("not acquired by Runner of type hosted") and cancelled
+  it, so the release was skipped. **Re-run failed jobs** recovers from that once a runner is free.
 - Windows code signing does not block `1.0.0`; it is tracked as post-v1 work (ADR 0069). Windows installers are unsigned, so SmartScreen warns on the first install of every version: Microsoft documents that an unsigned file starts at zero reputation and cannot carry reputation to the next release, so the warning does not fade as the app gains users. The SignPath Foundation declined the project's application in November 2026 for lack of public visibility signals and invited a reapplication once it has them, which is the free path. Azure Artifact Signing ($9.99/month Basic, 5,000 signatures) is the paid path, triggered by a sponsor covering it or by evidence that the warning costs Windows installs. The release publishes `SHA256SUMS.txt` for every artifact including the Windows installer, which is what a reader checks in place of a signature. EV certificates are not a path because Microsoft's SmartScreen documentation states EV no longer bypasses it.
 - Linux AppImage artifacts are not signed.
 
@@ -81,6 +85,8 @@ builds already served as the alpha stage.
 3. `1.0.0-rc.1` starts the release-candidate freeze once v1 work is complete and macOS signing is
    in the release workflow.
 4. `1.0.0` Stable follows the RC validation window.
+5. Once `1.0.0` is published, the maintainer submits it to winget by hand. See
+   [Package Managers](#package-managers).
 
 ### RC freeze and promotion guard
 
@@ -113,6 +119,10 @@ risky minor or a new major train. While it is open, Stable cannot receive a sepa
 ships as the next prerelease and reaches Stable through promotion. Open a prerelease line only when
 it is expected to be promoted within about a week.
 
+The Homebrew tap picks up every Stable release by itself. winget gets `1.0.0` from a manual
+`komac` submission and later Stable releases from the community bot; see
+[Package Managers](#package-managers).
+
 ### v1 scope and release blockers
 
 `1.0.0-rc.1` may start only when all of these are done:
@@ -124,6 +134,10 @@ it is expected to be promoted within about a week.
 - Scheduled tasks (Heartbeats and Launch schedules, ADR 0057 and ADR 0058) shipped in a Beta build:
   their contract, `schedules:*` capabilities, `openwaggle schedules` CLI, agent tool actions,
   and Background start become covered surfaces at `1.0.0`.
+- The standalone Session Host (ADR 0079) shipped in a Beta build: the Host runs with no Electron API, owns
+  git, workspace files, terminals, provider sign-in and attachments, and stored credentials have
+  moved off Electron `safeStorage`. Changing either after `1.0.0` would break user data or the update
+  path.
 - No release blocker is open.
 
 `1.0.0` Stable additionally requires hand-written `CHANGELOG.md` notes for the whole v1 train
@@ -131,7 +145,9 @@ under `## [Unreleased]`; these can be written during the RC window.
 
 Everything else, including open feature, reliability-polish, dependency-pinning, and coverage
 issues, is post-v1. For Scheduled tasks that includes webhook triggers, cloud runs, project-shared
-tasks, importing Codex automations, scheduled Waggles, keep-awake, and a tray icon. A **release blocker** is any known bug that loses user data, prevents launch,
+tasks, importing Codex automations, scheduled Waggles, keep-awake, and a tray icon. Remote access past the
+standalone Session Host (network access, the browser client and OpenWaggle Portal, ADR 0080 and
+ADR 0081) is post-v1 as well. A **release blocker** is any known bug that loses user data, prevents launch,
 or blocks updating, at any stage. An open release blocker prevents entering RC; during RC it cuts a
 new `1.0.0-rc.N` and restarts the validation window. A bug whose persisted data is intact and only
 presents incorrectly is not a release blocker.
@@ -238,7 +254,7 @@ before.
 
 | Platform | Minimum from `1.0.0` | Guard threshold |
 |----------|----------------------|-----------------|
-| macOS | 13.4 (Ventura), Apple silicon and Intel | No Mach-O for the app's architecture needs a macOS newer than 13.4. The main executable and `LSMinimumSystemVersion` stay at 12.0. |
+| macOS | 13.4 (Ventura), Apple silicon and Intel | No Mach-O for the app's architecture needs a macOS newer than 13.4. The main executable and `LSMinimumSystemVersion` stay at 13.0, Electron's floor. |
 | Windows | Windows 10, x64 (NSIS installer) | No x64 PE declares an OS or subsystem version newer than 10.0. |
 | Linux | x64 with glibc 2.35, for example Ubuntu 22.04, Debian 12 and Fedora 36 or later. The AppImage is x64 only. | No x64 ELF needs a symbol version newer than `GLIBC_2.35`, `GLIBCXX_3.4.30` or `CXXABI_1.3.13`, which Ubuntu 22.04 provides. |
 
@@ -256,10 +272,16 @@ Linux release build runs on `ubuntu-22.04`, because native modules link against 
 glibc and libstdc++; `1.0.0-beta.25`, built on Ubuntu 24.04, shipped a `node-pty` that needed glibc
 2.38.
 
-macOS 12 through 13.3 can still launch the app. `LSMinimumSystemVersion` stays at 12.0 so that an
-existing macOS 12 install that updates itself is never left with an app that will not open. Those
-versions are unsupported: onnxruntime, which semantic Session search and voice input load on
-demand, needs macOS 13.4.
+macOS 13.0 through 13.3 can still launch the app. `LSMinimumSystemVersion` stays at 13.0, the
+oldest macOS Electron supports, so that an install there that updates itself is never left with an
+app that will not open. Those versions are unsupported: onnxruntime, which semantic Session search
+and voice input load on demand, needs macOS 13.4. The macOS update feeds carry the same launch
+floor as `minimumSystemVersion`, the Darwin version `22.0.0`
+(`scripts/prepare-update-channel-metadata.ts`). electron-updater compares it with `os.release()`
+and does not offer the update to an older Mac, which keeps the version it has.
+
+macOS 12 could launch the app until Electron 45, which needs macOS 13. That raise did not change a
+stated minimum, because macOS 12 was already below the supported 13.4, and its release notes name it.
 
 Raising a stated minimum is breaking, with one exception. A raise is not breaking when the OS
 vendor has ended support for that version (Apple no longer ships security updates for it,
@@ -364,6 +386,86 @@ app never installs a downloaded update.
 
 The failed `0.3.0-alpha.44` direct-push attempt created a remote tag whose commit never reached protected `main`. Recovery intentionally sets the root version on `main` to `0.3.0-alpha.44` in a `chore(release):` reconciliation commit. That subject skips both release-PR generation and tag publication. The existing orphan tag is preserved for auditability; the next release-eligible change increments the reconciled root version and publishes `0.3.0-alpha.45` only after a maintainer merges the version PR that passed exact-head CI. Do not delete, move, or reuse the orphan tag.
 
+## Package Managers
+
+OpenWaggle is in two package managers and no others: its own Homebrew tap on macOS, and winget on
+Windows from `1.0.0` Stable ([ADR 0078](adr/0078-package-managers-are-an-own-homebrew-tap-and-winget-from-1-0.md)).
+Neither changes `release.yml` or its validators, and no OpenWaggle repository holds a secret that
+writes to another repository.
+
+### Homebrew tap
+
+- One cask, `openwaggle`, in [`OpenWaggle/homebrew-tap`](https://github.com/OpenWaggle/homebrew-tap),
+  macOS only (`depends_on macos: :ventura`, Apple silicon and Intel; Homebrew itself may support
+  fewer macOS versions). It needs Homebrew 6.0.13 or later for `generated_script`. Users run
+  `brew install openwaggle/tap/openwaggle`, with `--adopt` over a DMG or `install.sh`
+  install. Every channel ships the same bundle ID (ADR 0032), so there is no `openwaggle@beta`.
+- The cask follows `install.sh`'s first-install default: the newest Stable release, or the newest
+  Beta or RC until a Stable release exists. GitHub's "Latest" release cannot pick it before
+  `1.0.0`, because it points at a package release.
+- The tap updates itself. An hourly scheduled workflow there reads the published releases, checks
+  each DMG's hash against the release's `SHA256SUMS.txt`, and commits the new version and hashes
+  with the tap's own `GITHUB_TOKEN`. The tap's CI runs `brew style` and `brew audit` on every
+  change. A release reaches Homebrew within about an hour; nothing in this repository runs.
+- GitHub turns off a public repository's scheduled workflows after 60 days without activity. Each
+  version bump the tap commits counts, so this happens only when no release ships for 60 days.
+  Turn the workflow back on in the tap's Actions settings.
+- `auto_updates true`: the in-app updater stays in charge. Homebrew 6.0.0 and later still upgrade
+  such a cask on a plain `brew upgrade` when the bundle's `CFBundleShortVersionString` is older
+  than the tap's version, which happens only if the app has not updated itself. From 7.0.17,
+  `brew upgrade --greedy` and `brew upgrade openwaggle` compare the bundle too, so they leave
+  an app that has already updated itself alone. `brew reinstall`, and those two before 7.0.17, compare
+  the tap's version with the version Homebrew recorded at install, not with the bundle.
+- Nothing downgrades the app. From Homebrew 7.0.17 every `brew upgrade` skips an app whose bundle
+  is not older than the cask. `brew reinstall`, and an older Homebrew's `--greedy` or named
+  upgrade, stop in the cask's script, naming both versions, when the installed app is newer than
+  the version the cask would install, as on the Alpha channel or during the tap's hour of lag.
+  Plain `brew uninstall` and `--zap` still work.
+- No `binary` stanza. The app writes `~/.local/bin/openwaggle` on launch, and a second
+  `openwaggle` in Homebrew's `bin` would shadow it.
+- The checks are a `generated_script` run by `uninstall early_script:`. Homebrew 7.0.0 deprecated
+  Ruby flight blocks such as `uninstall_preflight` (a warning for every user and a `brew style`
+  failure), and `uninstall_preflight_steps` runs sandboxed with no Unix sockets, so it cannot reach
+  the Session Host.
+- Uninstall, reinstall and upgrade run `OpenWaggle status --json` first, which never starts a
+  Session Host, and refuse with a message naming the active runs. They also refuse when `brew`
+  runs inside OpenWaggle's own terminal, found from the process tree because `bin/brew` drops
+  `TERM_PROGRAM`. Then the cask sends SIGTERM to the window's Foreground process only (as
+  `install.sh`'s `quit_running_mac_app` does; `uninstall quit:` could reach the Session Host,
+  which shares the bundle ID) and runs `OpenWaggle host stop --update --if-idle` from the bundle,
+  the order `install.sh` uses. `--if-idle` never prompts, because Homebrew runs cask scripts in their own
+  process group and a terminal read would suspend `brew`; with runs active it exits 6 and stops
+  no Session Host that has them.
+- `--zap` removes only what the app owns and keeps managed worktrees, Chat folders, agent
+  definitions, `mcp.json` and all of `~/.pi/`. The user docs' data locations page lists the paths
+  (`website/src/content/docs/reference/data-locations.md`, "Homebrew uninstall"); change it with
+  the cask's `zap` stanza.
+- The official `homebrew-cask` needs 30 forks, 30 watchers or 75 stars, and three times that when
+  the project's owner submits. Once OpenWaggle clears it, the cask moves there and the tap gets a
+  `tap_migrations.json` entry so existing installs follow.
+
+### winget
+
+- winget starts at `1.0.0` Stable and never carries Betas or RCs.
+- After `1.0.0` is published, the maintainer submits the first manifest to
+  `microsoft/winget-pkgs` by hand with `komac`, and signs Microsoft's CLA on that pull request.
+- Later Stable releases come from the community bot (UnownBot) that opens "New version" pull
+  requests for listed packages. If it does not pick OpenWaggle up, lags or stops, submit the next
+  version by hand with `komac` again. No OpenWaggle workflow runs `komac`, because that needs a
+  long-lived personal access token with `public_repo` scope.
+- winget runs the NSIS installer unchanged, so `installer.nsh` still installs `openwaggle.cmd` and
+  its `PATH` entry, and the in-app updater keeps working.
+- The user docs do not mention winget until `1.0.0` is in it.
+
+### Not offered
+
+- Scoop. It unpacks the NSIS installer without running `installer.nsh`, so there is no
+  `openwaggle.cmd` and no `PATH` entry, and the in-app updater would install a second copy outside
+  Scoop's folder.
+- Homebrew on Linux. In-app updates there run `install.sh` into `~/.local/lib/openwaggle/`
+  (ADR 0072), so a Homebrew copy would never update.
+- The AUR and nixpkgs, until ADR 0072 changes the Linux artifact from an AppImage to a tarball.
+
 ## Release Notes
 
 Conventional Commits are the app's release intent: they decide whether a merge produces a release
@@ -412,6 +514,41 @@ title should read as a changelog line:
 
 Planned post-v1 guard: a CI check that fails when a PR changes a covered surface's contract without
 a `!` title.
+
+### Release announcements
+
+Every published desktop app version and package version gets one message in the OpenWaggle
+community Discord server ([openwaggle.ai/discord](https://openwaggle.ai/discord)), carrying its
+GitHub Release notes (`scripts/discord-release-announcement.ts`).
+
+- App versions on every update channel go to `#releases`, package versions to `#package-releases`.
+  Both are Announcement channels, so other servers can follow them. Past releases were not posted.
+- An `Announce on Discord` job runs after `release` in `release.yml` and after `publish` in
+  `package-release.yml`. It reads the published GitHub Release with `gh release view`, so a draft
+  is never announced, and posts the notes as one embed. Headings become bold lines, and notes over
+  Discord's 4,096-character limit are cut at the last whole line that fits, followed by the links to
+  the full notes.
+- Only a Stable app version mentions the opt-in **Release pings** role, in a second short message
+  that is not published to following servers, where the role does not exist and would show as a
+  deleted role. The announcement itself mentions nobody: every mention in the notes, such as
+  `@everyone` in a PR title, is turned off (`allowed_mentions`).
+- A bot posts the message, then publishes it to following servers; a webhook cannot publish. Before
+  it posts, the bot looks for its own messages about the same release among the channel's newest
+  100, so a rerun never posts either message twice and only does what is left.
+- A Discord failure (an outage, a missing permission, a rate limit over 60 seconds) fails only that
+  job. The release stays published. Fix the cause and use **Re-run failed jobs**.
+- Configuration lives in the `discord` GitHub environment, which both jobs use and which accepts
+  deployments only from `main`: the secret
+  `DISCORD_BOT_TOKEN` and the variables `DISCORD_RELEASES_CHANNEL_ID`,
+  `DISCORD_PACKAGE_RELEASES_CHANNEL_ID` and `DISCORD_RELEASE_PINGS_ROLE_ID`. Without a channel
+  variable the job records a notice and posts nothing; with a channel but no token it fails.
+  Without the role variable a Stable version is announced with no ping, and the job records a
+  notice.
+- The bot needs View Channel, Send Messages, Embed Links and Read Message History in both
+  channels, and nothing server-wide. The **Release pings** role must allow anyone to mention it.
+  Publishing its own message needs no Manage Messages permission.
+- `node scripts/discord-release-announcement.ts --kind app --release <gh release view JSON>
+  --dry-run` prints the message without sending it.
 
 ## Npm Package Publishing
 

@@ -7,7 +7,7 @@ function stripState(overrides: Partial<SessionContextRowState> = {}) {
   const state: SessionContextRowState = {
     visible: true,
     editable: true,
-    envMode: 'worktree',
+    workspaceKind: 'worktree',
     baseRef: 'main',
     worktreePath: null,
     startFromOrigin: false,
@@ -15,7 +15,7 @@ function stripState(overrides: Partial<SessionContextRowState> = {}) {
     branchStatus: 'ready',
     changeRequests: [],
     sendPlan: { kind: 'create-worktree', baseRef: 'main' },
-    setEnvMode: vi.fn(),
+    setWorkspaceKind: vi.fn(),
     setBaseRef: vi.fn(),
     setStartFromOrigin: vi.fn(),
     loadChangeRequests: vi.fn(async () => {}),
@@ -34,14 +34,12 @@ describe('SessionContextRow', () => {
   })
 
   // Regression guard for the selector consolidation: this half of the row owns the
-  // environment mode ONLY. The ref is owned by the single run-target picker, so no
+  // Workspace kind ONLY. The ref is owned by the single run-target picker, so no
   // branch string and no second "Options" popover may appear here.
-  it('shows the environment mode and nothing that names a ref', () => {
+  it('shows the Workspace kind and nothing that names a ref', () => {
     render(<SessionContextRow strip={stripState({ baseRef: 'develop' })} />)
 
-    expect(
-      screen.getByRole('button', { name: 'Session environment mode: New worktree' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Workspace kind: New worktree' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /options/i })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Worktree base branch')).not.toBeInTheDocument()
@@ -49,26 +47,22 @@ describe('SessionContextRow', () => {
     expect(screen.queryByText('develop')).not.toBeInTheDocument()
   })
 
-  it('shows resolved environment context without an editable control after first send', () => {
+  it('shows the resolved Workspace kind without an editable control after first send', () => {
     render(<SessionContextRow strip={stripState({ editable: false })} />)
 
-    expect(screen.getByTitle('Session environment: New worktree')).toHaveTextContent(
-      'Local worktree',
-    )
-    expect(
-      screen.queryByRole('button', { name: /Session environment mode/ }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByTitle('Workspace kind: New worktree')).toHaveTextContent('Local worktree')
+    expect(screen.queryByRole('button', { name: /Workspace kind/ })).not.toBeInTheDocument()
   })
 
-  it('changes environment mode from an OpenWaggle menu instead of a native select', () => {
-    const setEnvMode = vi.fn()
-    render(<SessionContextRow strip={stripState({ setEnvMode })} />)
+  it('changes Workspace kind from an OpenWaggle menu instead of a native select', () => {
+    const setWorkspaceKind = vi.fn()
+    render(<SessionContextRow strip={stripState({ setWorkspaceKind })} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Session environment mode: New worktree' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace kind: New worktree' }))
     expect(screen.getByRole('menu')).toHaveClass('mb-3')
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Current checkout/ }))
 
-    expect(setEnvMode).toHaveBeenCalledWith('local')
+    expect(setWorkspaceKind).toHaveBeenCalledWith('local')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 

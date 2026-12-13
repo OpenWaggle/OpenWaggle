@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { HiveAttentionCause } from '@shared/types/hive-next-actor'
 import * as Effect from 'effect/Effect'

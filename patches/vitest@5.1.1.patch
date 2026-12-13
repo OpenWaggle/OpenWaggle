@@ -1,0 +1,14 @@
+diff --git a/dist/chunks/index.ER9afepi.js b/dist/chunks/index.ER9afepi.js
+index 184bf78f508cad3e06eb92c684ba8eb86add687e..c0fa97f96a866fb8d4d3935effe5e2c12261f037 100644
+--- a/dist/chunks/index.ER9afepi.js
++++ b/dist/chunks/index.ER9afepi.js
+@@ -5533,7 +5533,8 @@ function startWatchdog(distPath) {
+ 	});
+ 	// must never keep the main process alive
+ 	child.unref();
+-	child.channel?.unref();
++	// OpenWaggle patch: Bun has no `channel.unref` (oven-sh/bun#33593); vitest 5.1.2 guards it the same way.
++	child.channel?.unref?.();
+ 	// losing the watchdog only loses the cleanup, the test run is not affected
+ 	child.on("error", () => {});
+ 	child.once("exit", () => {

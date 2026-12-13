@@ -2,15 +2,24 @@ import { realpath } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { actionCatalogEditSchema, actionManifestSchema } from '@shared/schemas/action-definitions'
-import type { ActionCatalogEdit, PreparationReview } from '@shared/types/action-definitions'
+import type {
+  ActionCatalogEdit,
+  ActionManifest,
+  PreparationReview,
+} from '@shared/types/action-definitions'
 import { enqueueProjectConfigWrite } from '../../config/project-config-write-queue'
 import {
   editActionCatalog,
+  type LocalActionDocument,
   type PendingActionPublication,
   resolveActionCatalog,
 } from '../../domain/project-action-catalog'
-import { durableDirectoryIdentityKey } from '../../domain/workspace-generation'
+import {
+  durableDirectoryIdentityKey,
+  type WorkspaceDirectoryIdentity,
+} from '../../domain/workspace-generation'
 import type { ActionCatalogScope } from '../../ports/action-catalog-service'
+import { resolveOwningProjectPath } from '../git/owning-project-path'
 import {
   actionContentRevision,
   readActionManifest,
@@ -63,34 +72,104 @@ async function restorePreparationReviewState(
   await persistence.write(projectPath, stored.revision, { document, pending: null })
 }
 
+/**
+ * The Session's folders, canonicalised, plus the folder that owns its Project actions (ADR 0073):
+ * the main checkout for a linked worktree, the project folder itself otherwise. The Session's own
+ * `projectPath` stays for `workspace_resources` rows, which are keyed by it and the workspace.
+ */
+interface OwnedActionScope extends ActionCatalogScope {
+  readonly owningPath: string
+}
+
 async function serializedActionCatalog<T>(
   scope: ActionCatalogScope,
-  operation: (canonical: ActionCatalogScope) => Promise<T>,
+  operation: (owned: OwnedActionScope) => Promise<T>,
 ) {
   const [projectPath, workspacePath] = await Promise.all([
     realpath(scope.projectPath),
     realpath(scope.workspacePath),
   ])
-  return enqueueProjectConfigWrite(`actions:${projectPath}`, () =>
-    operation({ projectPath, workspacePath }),
+  const owningPath = await resolveOwningProjectPath(projectPath)
+  // Two spellings of one project share one queue entry, so they cannot race.
+  return enqueueProjectConfigWrite(`actions:${owningPath}`, () =>
+    operation({ projectPath, workspacePath, owningPath }),
   )
 }
 
+interface SharedPublicationInput {
+  readonly stored: StoredActionState
+  readonly shared: { readonly revision: string }
+  readonly workspaceIdentity: WorkspaceDirectoryIdentity
+  readonly next: { readonly shared: ActionManifest; readonly document: LocalActionDocument }
+}
+
+/** Journals a shared change, then installs it into the owning project's own folder. */
+async function publishSharedDefinitions(
+  persistence: ActionStatePersistence,
+  scope: OwnedActionScope,
+  { stored, shared, workspaceIdentity, next }: SharedPublicationInput,
+) {
+  // The Session's Workspace must be usable; its row is keyed by the Session's own paths.
+  const sessionResource = await persistence.readWorkspace(scope.projectPath, scope.workspacePath)
+  // The file is published into the owning project's folder, which is what a journal pins.
+  const target = scope.owningPath
+  const [targetResource, targetIdentity] = await Promise.all([
+    persistence.readWorkspace(target, target),
+    readActionWorkspaceIdentity(target),
+  ])
+  if ((sessionResource && !sessionResource.ready) || (targetResource && !targetResource.ready)) {
+    throw new Error(
+      'This Project Actions Workspace is no longer available. Your draft has been kept.',
+    )
+  }
+  if (!targetIdentity) {
+    throw new Error(
+      'The project folder that owns these Project Actions is no longer available. Your draft has been kept.',
+    )
+  }
+  const publication = await createActionPublication(target, async () => {
+    const [current, currentTarget] = await Promise.all([
+      readActionWorkspaceIdentity(scope.workspacePath),
+      readActionWorkspaceIdentity(target),
+    ])
+    if (
+      JSON.stringify(current) !== JSON.stringify(workspaceIdentity) ||
+      JSON.stringify(currentTarget) !== JSON.stringify(targetIdentity)
+    ) {
+      throw new Error('The publication Workspace changed. Your draft has been kept.')
+    }
+  })
+  const pending = decodeUnknownExactOrThrow(localActionStateSchema, {
+    document: stored.state.document,
+    pending: {
+      workspacePath: target,
+      publication,
+      workspaceIdentity: { ...targetIdentity, resourceId: targetResource?.id ?? null },
+      previousSharedRevision: shared.revision,
+      nextShared: next.shared,
+      nextLocal: next.document,
+    },
+  })
+  const journaled = await persistence.write(target, stored.revision, pending)
+  await recoverActionPublication(persistence, target, journaled)
+}
+
 export function createActionCatalog(persistence: ActionStatePersistence) {
-  async function load(scope: ActionCatalogScope) {
+  async function load(scope: OwnedActionScope) {
+    const { owningPath } = scope
     const workspaceIdentity = await readActionWorkspaceIdentity(scope.workspacePath)
     if (!workspaceIdentity) {
       throw new Error('This Project Actions Workspace is no longer available.')
     }
-    let stored = await persistence.read(scope.projectPath)
+    let stored = await persistence.read(owningPath)
     if (!stored) {
       const document = decodeUnknownExactOrThrow(
         localActionDocumentSchema,
-        await migrateLegacyActionDocument(scope.projectPath),
+        await migrateLegacyActionDocument(owningPath),
       )
-      await persistence.write(scope.projectPath, 0, { document, pending: null })
+      await persistence.write(owningPath, 0, { document, pending: null })
       // Re-read the committed destination before treating migration as complete.
-      const verified = await persistence.read(scope.projectPath)
+      const verified = await persistence.read(owningPath)
       if (!verified || JSON.stringify(verified.state.document) !== JSON.stringify(document)) {
         throw new Error(
           'Project Actions migration could not be verified. Legacy settings remain intact.',
@@ -98,8 +177,9 @@ export function createActionCatalog(persistence: ActionStatePersistence) {
       }
       stored = verified
     }
-    stored = await recoverActionPublication(persistence, scope.projectPath, stored)
-    const shared = await readActionManifest(scope.workspacePath)
+    stored = await recoverActionPublication(persistence, owningPath, stored)
+    // The shared file is the owning project's, never the workspace's own copy of it.
+    const shared = await readActionManifest(owningPath)
     const revision = actionContentRevision(
       // The device number changes across reboots, so the token follows the durable identity.
       `${scope.workspacePath}:${durableDirectoryIdentityKey(workspaceIdentity)}:${stored.revision}:${shared.revision}`,
@@ -107,7 +187,7 @@ export function createActionCatalog(persistence: ActionStatePersistence) {
     return { stored, shared, revision, workspaceIdentity }
   }
 
-  async function readCurrent(scope: ActionCatalogScope) {
+  async function readCurrent(scope: OwnedActionScope) {
     const { stored, shared, revision } = await load(scope)
     const catalog = resolveActionCatalog(stored.state.document, shared.manifest, revision)
     const pending = stored.state.pending
@@ -125,7 +205,7 @@ export function createActionCatalog(persistence: ActionStatePersistence) {
         const { stored } = await load(canonical)
         await restorePreparationReviewState(
           persistence,
-          canonical.projectPath,
+          canonical.owningPath,
           stored,
           granted,
           previous,
@@ -142,7 +222,7 @@ export function createActionCatalog(persistence: ActionStatePersistence) {
           )
         }
         if (edit.type === 'discard-publication') {
-          await persistence.write(canonical.projectPath, stored.revision, {
+          await persistence.write(canonical.owningPath, stored.revision, {
             document: stored.state.document,
             pending: null,
           })
@@ -157,39 +237,17 @@ export function createActionCatalog(persistence: ActionStatePersistence) {
         decodeUnknownExactOrThrow(localActionDocumentSchema, next.document)
         decodeUnknownExactOrThrow(actionManifestSchema, next.shared)
         if (JSON.stringify(next.shared) === JSON.stringify(shared.manifest)) {
-          await persistence.write(canonical.projectPath, stored.revision, {
+          await persistence.write(canonical.owningPath, stored.revision, {
             document: next.document,
             pending: null,
           })
         } else {
-          const resource = await persistence.readWorkspace(
-            canonical.projectPath,
-            canonical.workspacePath,
-          )
-          if (resource && !resource.ready) {
-            throw new Error(
-              'This Project Actions Workspace is no longer available. Your draft has been kept.',
-            )
-          }
-          const publication = await createActionPublication(canonical.workspacePath, async () => {
-            const current = await readActionWorkspaceIdentity(canonical.workspacePath)
-            if (JSON.stringify(current) !== JSON.stringify(workspaceIdentity)) {
-              throw new Error('The publication Workspace changed. Your draft has been kept.')
-            }
+          await publishSharedDefinitions(persistence, canonical, {
+            stored,
+            shared,
+            workspaceIdentity,
+            next,
           })
-          const pending = decodeUnknownExactOrThrow(localActionStateSchema, {
-            document: stored.state.document,
-            pending: {
-              workspacePath: canonical.workspacePath,
-              publication,
-              workspaceIdentity: { ...workspaceIdentity, resourceId: resource?.id ?? null },
-              previousSharedRevision: shared.revision,
-              nextShared: next.shared,
-              nextLocal: next.document,
-            },
-          })
-          const journaled = await persistence.write(canonical.projectPath, stored.revision, pending)
-          await recoverActionPublication(persistence, canonical.projectPath, journaled)
         }
         return readCurrent(canonical)
       }),

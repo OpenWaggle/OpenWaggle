@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 /**
  * The RC freeze promotion guard's pure decisions (docs/release-and-versioning.md, "RC freeze and
  * promotion guard"). `app-release-state.ts verify-promotion` feeds them Git and GitHub data.
@@ -26,11 +27,11 @@ const PROMOTION_APP_CONTENT_PATHS: ReadonlySet<string> = new Set(['THIRD_PARTY_N
 const STABLE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/u
 const MAJOR_RELEASE_PATTERN = /^\d+\.0\.0$/u
 /** One line of `gh api --paginate repos/<repo>/releases --jq '.[] | {tag_name, draft}'`. */
-const gitHubReleaseLineSchema = Schema.parseJson(
+const gitHubReleaseLineSchema = Schema.fromJsonString(
   Schema.Struct({ tag_name: Schema.String, draft: Schema.Boolean }),
 )
-export const manifestJsonSchema = Schema.parseJson(
-  Schema.Record({ key: Schema.String, value: Schema.Unknown }),
+export const manifestJsonSchema = Schema.fromJsonString(
+  Schema.Record(Schema.String, Schema.Unknown),
 )
 
 /** A new major version always ships through a release candidate; minors and patches need not. */
@@ -39,7 +40,8 @@ export function requiresReleaseCandidate(targetVersion: string) {
 }
 
 function manifestWithoutVersion(manifestJson: string) {
-  const { version: _version, ...rest } = Schema.decodeUnknownSync(manifestJsonSchema)(manifestJson)
+  const { version: _version, ...rest } =
+    SchemaParse.decodeUnknownSync(manifestJsonSchema)(manifestJson)
   return JSON.stringify(rest)
 }
 
@@ -70,7 +72,7 @@ export function publishedReleaseTags(gitHubReleaseLines: string) {
   const releases = gitHubReleaseLines
     .split('\n')
     .filter((line) => line.trim() !== '')
-    .map((line) => Schema.decodeUnknownSync(gitHubReleaseLineSchema)(line))
+    .map((line) => SchemaParse.decodeUnknownSync(gitHubReleaseLineSchema)(line))
   if (releases.length === 0) {
     throw new Error('The GitHub release list is empty; the promotion guard cannot run without it.')
   }

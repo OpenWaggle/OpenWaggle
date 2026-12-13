@@ -101,7 +101,7 @@ describe('Usage statistics reporter, at most once', () => {
         Effect.sync(() => {
           first.requests.push(request)
           received.resolve()
-        }).pipe(Effect.zipRight(Effect.never)),
+        }).pipe(Effect.andThen(Effect.never)),
     }
     const fiber = Effect.runFork(reportCompletedUsageStatisticsDays(pending))
     await received.promise
@@ -322,7 +322,7 @@ describe('Usage statistics reporter, at most once', () => {
     const defective = {
       ...dependencies,
       send: (request: UsageStatisticsRequest) =>
-        Effect.sync(() => requests.push(request)).pipe(Effect.zipRight(Effect.die('socket bug'))),
+        Effect.sync(() => requests.push(request)).pipe(Effect.andThen(Effect.die('socket bug'))),
     }
 
     expect(await report(defective)).toEqual({ status: 'done', sentDays: 0 })

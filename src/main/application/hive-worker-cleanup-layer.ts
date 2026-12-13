@@ -13,8 +13,8 @@ import {
 const logger = createLogger('hive-worker-cleanup')
 
 type HiveWorkerCleanupDependencies =
-  | Effect.Effect.Context<ReturnType<typeof reconcileHiveWorkerCleanupPass>>
-  | Effect.Effect.Context<ReturnType<typeof restoreHiveWorkerForCommand>>
+  | Effect.Services<ReturnType<typeof reconcileHiveWorkerCleanupPass>>
+  | Effect.Services<ReturnType<typeof restoreHiveWorkerForCommand>>
 
 /**
  * `background` (the Host default) forks each pass so Run settlement and Delegation review never
@@ -39,9 +39,9 @@ export function makeHiveWorkerCleanupLayer(
       function requestReconciliation(sessionId: SessionId) {
         const pass = reconcileHiveWorkerCleanupPass(sessionId).pipe(
           Effect.tap((result) => (retries ? retries.afterPass(sessionId, result) : Effect.void)),
-          Effect.tapErrorCause(() => (retries ? retries.forget(sessionId) : Effect.void)),
+          Effect.tapCause(() => (retries ? retries.forget(sessionId) : Effect.void)),
           Effect.provide(context),
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.sync(() => {
               logger.warn('Hive cleanup pass failed', {
                 sessionId,
@@ -52,7 +52,7 @@ export function makeHiveWorkerCleanupLayer(
           Effect.asVoid,
         )
         const effect: Effect.Effect<void> =
-          strategy === 'inline' ? pass : pass.pipe(Effect.forkDaemon, Effect.asVoid)
+          strategy === 'inline' ? pass : pass.pipe(Effect.forkDetach, Effect.asVoid)
         return effect
       }
       return HiveWorkerCleanup.of({
@@ -60,7 +60,7 @@ export function makeHiveWorkerCleanupLayer(
         restoreForCommand: (input) =>
           restoreHiveWorkerForCommand(input).pipe(
             Effect.provide(context),
-            Effect.catchAllCause((cause) =>
+            Effect.catchCause((cause) =>
               Effect.sync(() => {
                 logger.warn(
                   'Could not restore a Hive cleanup-archived Worker for a resuming command',

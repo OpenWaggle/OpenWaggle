@@ -5,10 +5,13 @@ import { REQUIRED_RUNTIME_ASAR_ENTRIES } from '../electron-builder-runtime-trim'
 import {
   assertNativeModulesLoad,
   packageImportEntry,
-  TESSERACT_CORE_LOADER,
+  TRIMMED_RUNTIME_FILES,
   TRIMMED_RUNTIME_MODULES,
 } from '../native-load-probe'
+import { PTY_PROBE_CHILDREN } from '../native-pty-probe-protocol'
 import { PACKAGE_UNLOADED_FILES } from '../packaged-runtime-packages'
+
+const testRequire = createRequire(import.meta.url)
 
 vi.mock('../native-windows-telemetry-probe', () => ({ probeWindowsTerminalTelemetry: vi.fn() }))
 
@@ -97,7 +100,7 @@ function fakeNativeModules(platform: NodeJS.Platform) {
   const spawn = vi.fn((_file: string, args: readonly string[], _options: unknown) => {
     const terminal = new FakePty(
       42 + terminals.length * 2,
-      args.some((argument) => argument.includes(FINAL_PREFIX)),
+      args.some((argument) => argument.includes(PTY_PROBE_CHILDREN.finalOutput)),
     )
     terminals.push(terminal)
     const spawned: unknown = terminal
@@ -122,14 +125,18 @@ function fakeNativeModules(platform: NodeJS.Platform) {
     open: vi.fn(),
     native,
   }
-  const loadModule = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
+  const loadModuleFile = vi.fn<(moduleName: string) => unknown>((moduleName: string) => {
     if (moduleName === 'better-sqlite3') return FakeDatabase
     if (moduleName === 'node-pty') return nodePty
     if (moduleName === 'sharp') return { versions: {} }
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
-    if (moduleName === TESSERACT_CORE_LOADER) return async () => () => undefined
+    if (TRIMMED_RUNTIME_FILES.some((file) => file === moduleName)) return {}
     throw new Error(`Unexpected module ${moduleName}.`)
   })
+  // tesseract.js resolves from this checkout: the probe loads the attachment parser's OCR worker
+  // modules and cores through it, as the packaged app does.
+  const resolve = vi.fn((moduleName: string) => testRequire.resolve(moduleName))
+  const loadModule = Object.assign(loadModuleFile, { resolve })
   const importModule = vi.fn<(moduleName: string) => Promise<unknown>>(async (moduleName) => {
     if (TRIMMED_RUNTIME_MODULES.some((name) => name === moduleName)) return {}
     throw new Error(`Unexpected import of ${moduleName}.`)
@@ -164,11 +171,22 @@ describe('native load probe', () => {
     await assertNativeModulesLoad('node', fixture.loadModule, 'darwin', '/runtime/node')
 
     expect(fixture.spawn).toHaveBeenCalledTimes(2)
+    // The children are files started by path, the sentinel passed as data.
     expect(fixture.spawn).toHaveBeenNthCalledWith(
       1,
       '/runtime/node',
-      expect.any(Array),
+      [
+        expect.stringMatching(/native-pty-active-close-child\.ts$/u),
+        expect.stringContaining('descendant-survived'),
+        expect.stringMatching(/native-pty-descendant-child\.ts$/u),
+      ],
       expect.objectContaining({ cols: 80, rows: 24 }),
+    )
+    expect(fixture.spawn).toHaveBeenNthCalledWith(
+      2,
+      '/runtime/node',
+      [expect.stringMatching(/native-pty-final-output-child\.ts$/u)],
+      expect.any(Object),
     )
     expect(fixture.terminals[0]?.resize).toHaveBeenCalledWith(81, 25)
     expect(fixture.terminals[0]?.write).toHaveBeenCalledOnce()
@@ -220,6 +238,10 @@ describe('native load probe', () => {
     expect(fixture.importModule.mock.calls.map(([name]) => name)).toEqual([
       ...TRIMMED_RUNTIME_MODULES,
     ])
+    const required = fixture.loadModule.mock.calls.map(([name]) => name)
+    expect(required).toEqual(expect.arrayContaining([...TRIMMED_RUNTIME_FILES]))
+    // The OCR worker's modules and cores load through tesseract.js (native-load-probe-ocr tests).
+    expect(fixture.loadModule.resolve).toHaveBeenCalledWith('tesseract.js')
   })
 
   it('fails when a trimmed package cannot be imported', async () => {
@@ -260,12 +282,24 @@ describe('native load probe', () => {
         .join('/')}`
     }
     const trimmed = TRIMMED_RUNTIME_MODULES.filter((name) => name in PACKAGE_UNLOADED_FILES)
-    const entries = trimmed.flatMap((name) => [
-      asarEntry(name, checkout.resolve(name)),
-      asarEntry(name, packageImportEntry(checkout, name)),
-    ])
+    const packageOf = (file: string) =>
+      file
+        .split('/')
+        .slice(0, file.startsWith('@') ? 2 : 1)
+        .join('/')
+    const entries = [
+      ...trimmed.flatMap((name) => [
+        asarEntry(name, checkout.resolve(name)),
+        asarEntry(name, packageImportEntry(checkout, name)),
+      ]),
+      ...TRIMMED_RUNTIME_FILES.map((file) => asarEntry(packageOf(file), checkout.resolve(file))),
+    ]
 
     expect(trimmed).toContain('@huggingface/transformers')
+    expect(entries).toContain('/node_modules/lucide/dist/umd/lucide.min.js')
+    expect(TRIMMED_RUNTIME_FILES.every((file) => packageOf(file) in PACKAGE_UNLOADED_FILES)).toBe(
+      true,
+    )
     const required: readonly string[] = REQUIRED_RUNTIME_ASAR_ENTRIES
     expect(entries.filter((entry) => !required.includes(entry))).toEqual([])
   })

@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { DelegationConflictKind } from '@shared/types/session-delegation-query'
 import type { SessionQueryRequest } from '@shared/types/session-query'

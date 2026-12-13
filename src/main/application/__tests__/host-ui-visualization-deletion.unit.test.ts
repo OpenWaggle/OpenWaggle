@@ -10,6 +10,7 @@ import { makeFilesystemInlineVisualizationService } from '../../adapters/filesys
 import { SessionProjectionRepositoryError } from '../../errors'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import {
+  NOTHING_KEPT,
   type SessionDeletionOptions,
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
@@ -37,7 +38,9 @@ afterEach(async () => {
 })
 
 async function prepareDeletion(
-  deleteProjection: ReturnType<SessionProjectionRepositoryShape['delete']> = Effect.void,
+  deleteProjection: ReturnType<SessionProjectionRepositoryShape['delete']> = Effect.succeed(
+    NOTHING_KEPT,
+  ),
 ) {
   temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-host-viz-delete-'))
   const sessionId = SessionId('host-deleted-session')
@@ -57,6 +60,8 @@ async function prepareDeletion(
     Layer.succeed(
       SessionRepository,
       fromPartial<SessionRepositoryShape>({
+        // A Session with no Workers: its deletion is the one Host command.
+        listHiveSubtree: () => Effect.succeed([]),
         listByIds: () =>
           Effect.succeed(
             ownerExists
@@ -168,6 +173,7 @@ it('does not recreate storage when source preparation waits behind a successful 
     Effect.promise(async () => {
       started.resolve()
       await finishDeletion.promise
+      return NOTHING_KEPT
     }),
   )
   const deleting = Effect.runPromise(fixture.deleteFromHost)
@@ -188,6 +194,7 @@ it('retains deletion ownership until persistence and cleanup finish after caller
     Effect.promise(async () => {
       started.resolve()
       await finishDeletion.promise
+      return NOTHING_KEPT
     }),
   )
   const controller = new AbortController()

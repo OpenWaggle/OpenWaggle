@@ -6,6 +6,7 @@
 import {
   USAGE_STATISTICS_FEATURE_FLAGS,
   type UsageStatisticsEvent,
+  type UsageStatisticsHeardFrom,
   type UsageStatisticsValue,
 } from '@shared/usage-statistics/contract'
 import { usageStatisticsEpochDay } from '@shared/usage-statistics/validation'
@@ -79,12 +80,19 @@ function installActiveProperties(
   }
 }
 
-/** Onboarding steps of the Install's first day. Every later step implies the earlier ones. */
-function onboardingProperties(firstDay: UsageStatisticsDay) {
+/**
+ * Onboarding steps of the Install's first day, where every later step implies the earlier ones,
+ * and the answer to "How did you hear about OpenWaggle?" when one was chosen.
+ */
+function onboardingProperties(
+  firstDay: UsageStatisticsDay,
+  heardFrom: UsageStatisticsHeardFrom | undefined,
+) {
   return {
     provider_within_first_day: firstDay.providerConnected || firstDay.ranRun,
     run_within_first_day: firstDay.ranRun,
     project_within_first_day: firstDay.projectOpened || firstDay.ranRun,
+    ...(heardFrom === undefined ? {} : { heard_from: heardFrom }),
   }
 }
 
@@ -100,6 +108,8 @@ export function buildUsageStatisticsDayReport(input: {
   readonly day: string
   readonly observations: UsageStatisticsDay
   readonly install: UsageStatisticsInstallState
+  /** The onboarding answer; only `install.onboarding` carries it. */
+  readonly heardFrom?: UsageStatisticsHeardFrom
 }) {
   const { day, observations, install } = input
   const events: UsageStatisticsEvent[] = []
@@ -112,7 +122,11 @@ export function buildUsageStatisticsDayReport(input: {
   const includesInstallNew = !install.newReported && (hasOwnEvents || includesOnboarding)
   if (includesInstallNew) events.push({ name: 'install.new', day, properties: {} })
   if (includesOnboarding) {
-    events.push({ name: 'install.onboarding', day, properties: onboardingProperties(observations) })
+    events.push({
+      name: 'install.onboarding',
+      day,
+      properties: onboardingProperties(observations, input.heardFrom),
+    })
   }
   if (observations.ranRun) {
     events.push({

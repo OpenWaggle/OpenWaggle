@@ -1,18 +1,15 @@
-import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
-
-export type AttachmentParserKind = 'docx' | 'image' | 'odt' | 'pdf' | 'rtf'
-
-interface ParserWorkerMessage {
-  readonly ok: boolean
-  readonly text?: string
-  readonly error?: string
-}
+import {
+  attachmentParseReply,
+  ATTACHMENT_PARSER_WORKER_FILE_NAME,
+  type AttachmentParseJob,
+  type AttachmentParserKind,
+} from './attachment-parser-job'
+import { OCR_TESSERACT_WORKER_FILE_NAME } from './ocr-tesseract-worker'
 
 export interface AttachmentParserWorkerPort {
   once(event: 'message', listener: (message: unknown) => void): this
@@ -33,179 +30,34 @@ const PARSER_MAX_OLD_GENERATION_MB = 128
 const PARSER_MAX_YOUNG_GENERATION_MB = 32
 const PARSER_STACK_MB = 4
 
-interface ParserModuleUrls {
-  readonly mammoth: string
-  readonly jszip: string
-  readonly sharp: string
-  readonly tesseract: string
-  readonly unpdf: string
-}
-
-let parserModuleUrls: ParserModuleUrls | undefined
-
 /**
- * The parsers' module URLs, resolved on the first parse rather than when this module loads: the
- * GUI and the Host evaluate it at startup through the IPC handlers and the run handlers, and the
- * five lookups cost each process 2-4 ms there.
+ * Starts the parser worker entry at `entryPath` (attachment-parser-worker-entry.ts, as the main
+ * build emits it) for one job. The OCR worker entry is emitted beside it.
  */
-function parserModuleUrlsOnFirstUse() {
-  if (parserModuleUrls !== undefined) return parserModuleUrls
-  const resolveParserDependency = createRequire(__filename).resolve
-  const url = (name: string) => pathToFileURL(resolveParserDependency(name)).href
-  parserModuleUrls = {
-    mammoth: url('mammoth'),
-    jszip: url('jszip'),
-    sharp: url('sharp'),
-    tesseract: url('tesseract.js'),
-    unpdf: url('unpdf'),
-  }
-  return parserModuleUrls
-}
-
-const ATTACHMENT_PARSER_WORKER_SOURCE = String.raw`
-const { parentPort, workerData } = require('node:worker_threads')
-const fs = require('node:fs/promises')
-
-function normalizeText(value) {
-  const trimmed = value.trim()
-  if (trimmed.length <= workerData.maxExtractedTextChars) return trimmed
-  const marker = '\n...[truncated]'
-  return trimmed.slice(0, Math.max(0, workerData.maxExtractedTextChars - marker.length)) + marker
-}
-
-function decodeXmlEntities(value) {
-  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
-  return value.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (_raw, entity) => {
-    if (entity.startsWith('#x') || entity.startsWith('#X')) {
-      const codePoint = Number.parseInt(entity.slice(2), 16)
-      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : ''
-    }
-    if (entity.startsWith('#')) {
-      const codePoint = Number.parseInt(entity.slice(1), 10)
-      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : ''
-    }
-    return named[entity] || ''
-  })
-}
-
-function normalizeOdt(content) {
-  return normalizeText(decodeXmlEntities(content.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' '))
-}
-
-function normalizeRtf(raw) {
-  const withParagraphs = raw.replace(/\\par[d]?/g, '\n')
-  const withoutHexEscapes = withParagraphs.replace(/\\'[0-9a-fA-F]{2}/g, '')
-  const withoutControls = withoutHexEscapes.replace(/\\[a-z]+-?\d* ?/g, '')
-  const withoutGroups = withoutControls.replace(/[{}]/g, '')
-  const withoutIndentedBreaks = withoutGroups.replace(/\n\s+/g, '\n')
-  return normalizeText(withoutIndentedBreaks.replace(/\n{3,}/g, '\n\n'))
-}
-
-async function parse() {
-  const buffer = Buffer.from(workerData.buffer)
-  if (workerData.kind === 'rtf') return normalizeRtf(buffer.toString('utf8'))
-  if (workerData.kind === 'docx') {
-    const mammoth = await import(workerData.moduleUrls.mammoth)
-    const result = await mammoth.extractRawText({ buffer })
-    return normalizeText(result.value || '')
-  }
-  if (workerData.kind === 'odt') {
-    const JSZip = (await import(workerData.moduleUrls.jszip)).default
-    const archive = await JSZip.loadAsync(buffer)
-    const content = (await archive.file('content.xml')?.async('string')) || ''
-    return normalizeOdt(content)
-  }
-  if (workerData.kind === 'image') {
-    const sharp = (await import(workerData.moduleUrls.sharp)).default
-    const image = sharp(buffer, {
-      limitInputPixels: workerData.maxImagePixels,
+export function attachmentParserWorkerFactory(entryPath: string) {
+  const create: ParserWorkerFactory = (input) =>
+    new Worker(entryPath, {
+      workerData: {
+        ...input,
+        maxExtractedTextChars: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
+        maxImagePixels: ATTACHMENT.MAX_IMAGE_PIXELS,
+        maxOcrImagePixels: ATTACHMENT.MAX_OCR_IMAGE_PIXELS,
+        ocrCachePath: path.join(os.homedir(), '.openwaggle', 'cache', 'tesseract'),
+        ocrWorkerPath: path.join(path.dirname(entryPath), OCR_TESSERACT_WORKER_FILE_NAME),
+      } satisfies AttachmentParseJob,
+      resourceLimits: {
+        maxOldGenerationSizeMb: PARSER_MAX_OLD_GENERATION_MB,
+        maxYoungGenerationSizeMb: PARSER_MAX_YOUNG_GENERATION_MB,
+        stackSizeMb: PARSER_STACK_MB,
+      },
     })
-    const metadata = await image.metadata()
-    if (!metadata.width || !metadata.height) {
-      throw new Error('Image dimensions could not be determined safely.')
-    }
-    if (metadata.width * metadata.height > workerData.maxImagePixels) {
-      throw new Error('Image exceeds the OCR pixel limit.')
-    }
-    const sourcePixels = metadata.width * metadata.height
-    const ocrBuffer = sourcePixels > workerData.maxOcrImagePixels
-      ? await image.resize({
-          fit: 'inside',
-          height: Math.max(
-            1,
-            Math.floor(metadata.height * Math.sqrt(workerData.maxOcrImagePixels / sourcePixels)),
-          ),
-          width: Math.max(
-            1,
-            Math.floor(metadata.width * Math.sqrt(workerData.maxOcrImagePixels / sourcePixels)),
-          ),
-          withoutEnlargement: true,
-        }).png().toBuffer()
-      : buffer
-    await fs.mkdir(workerData.ocrCachePath, { recursive: true, mode: 0o700 })
-    const cacheStats = await fs.lstat(workerData.ocrCachePath)
-    if (!cacheStats.isDirectory() || cacheStats.isSymbolicLink()) {
-      throw new Error('OCR cache path is not a secure directory.')
-    }
-    if (typeof process.getuid === 'function' && cacheStats.uid !== process.getuid()) {
-      throw new Error('OCR cache directory is not owned by the current user.')
-    }
-    await fs.chmod(workerData.ocrCachePath, 0o700)
-    const tesseract = await import(workerData.moduleUrls.tesseract)
-    // The LSTM engine (OEM.LSTM_ONLY), tesseract.js's default: the packaged app ships only the
-    // LSTM cores (scripts/packaged-runtime-packages.ts).
-    const worker = await tesseract.createWorker('eng', 1, {
-      cachePath: workerData.ocrCachePath,
-    })
-    try {
-      const result = await worker.recognize(ocrBuffer)
-      return normalizeText(result.data.text || '')
-    } finally {
-      await worker.terminate()
-    }
-  }
-  const { extractText } = await import(workerData.moduleUrls.unpdf)
-  const result = await extractText(new Uint8Array(buffer), { mergePages: true })
-  return normalizeText(result.text || '')
+  return create
 }
 
-parse().then(
-  (text) => parentPort.postMessage({ ok: true, text }),
-  (error) => parentPort.postMessage({
-    ok: false,
-    error: error instanceof Error ? error.message : String(error),
-  }),
+/** The main bundle is one file, so `__dirname` is where the main build emits the worker entries. */
+const createParserWorker = attachmentParserWorkerFactory(
+  path.join(__dirname, ATTACHMENT_PARSER_WORKER_FILE_NAME),
 )
-`
-
-const createParserWorker: ParserWorkerFactory = (input) =>
-  new Worker(ATTACHMENT_PARSER_WORKER_SOURCE, {
-    eval: true,
-    workerData: {
-      ...input,
-      moduleUrls: parserModuleUrlsOnFirstUse(),
-      maxExtractedTextChars: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
-      maxImagePixels: ATTACHMENT.MAX_IMAGE_PIXELS,
-      maxOcrImagePixels: ATTACHMENT.MAX_OCR_IMAGE_PIXELS,
-      ocrCachePath: path.join(os.homedir(), '.openwaggle', 'cache', 'tesseract'),
-    },
-    resourceLimits: {
-      maxOldGenerationSizeMb: PARSER_MAX_OLD_GENERATION_MB,
-      maxYoungGenerationSizeMb: PARSER_MAX_YOUNG_GENERATION_MB,
-      stackSizeMb: PARSER_STACK_MB,
-    },
-  })
-
-function parserWorkerMessage(value: unknown) {
-  if (typeof value !== 'object' || value === null || !('ok' in value)) return undefined
-  if (value.ok === true && 'text' in value && typeof value.text === 'string') {
-    return { ok: true, text: value.text } satisfies ParserWorkerMessage
-  }
-  if (value.ok === false && 'error' in value && typeof value.error === 'string') {
-    return { ok: false, error: value.error } satisfies ParserWorkerMessage
-  }
-  return undefined
-}
 
 export function runAttachmentParserWorker(
   input: { readonly kind: AttachmentParserKind; readonly buffer: Buffer },
@@ -229,16 +81,12 @@ export function runAttachmentParserWorker(
       complete()
     }
     const onMessage = (value: unknown) => {
-      const message = parserWorkerMessage(value)
+      const message = attachmentParseReply(value)
       if (!message) {
         finish(() => reject(new Error('Attachment parser worker returned an invalid response.')))
         return
       }
-      finish(() =>
-        message.ok
-          ? resolve(message.text ?? '')
-          : reject(new Error(message.error ?? 'Attachment parser failed.')),
-      )
+      finish(() => (message.ok ? resolve(message.text) : reject(new Error(message.error))))
     }
     const onError = (error: Error) => finish(() => reject(error))
     const onExit = (code: number) => {

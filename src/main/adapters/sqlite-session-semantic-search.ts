@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { SemanticDiscoveryReadiness, SessionQuerySummary } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
@@ -169,7 +169,7 @@ export class SqliteSessionSemanticSearch {
     readiness: SemanticDiscoveryReadiness,
     limit: number,
   ) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const sessionFilter = yield* loadEligibleSemanticSessionIds(this.sql, authority, request)
       const vectors = yield* Effect.tryPromise({
         try: (signal) =>
@@ -216,7 +216,7 @@ export class SqliteSessionSemanticSearch {
 
   #loadIndexRefresh(afterRevision: number) {
     return this.sql.withTransaction(
-      Effect.gen(this, function* () {
+      Effect.gen({ self: this }, function* () {
         const revisions = yield* this.sql<{
           readonly revision: number
           readonly deletion_compaction_revision: number
@@ -285,7 +285,7 @@ export class SqliteSessionSemanticSearch {
 
   #acknowledgeIndexRevision(revision: number) {
     return this.sql.withTransaction(
-      Effect.gen(this, function* () {
+      Effect.gen({ self: this }, function* () {
         yield* this.sql`
           UPDATE session_semantic_discovery_state
           SET deletion_compaction_revision = MAX(deletion_compaction_revision, ${revision})

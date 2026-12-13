@@ -1,5 +1,7 @@
 import * as Layer from 'effect/Layer'
+import { SqliteChatFolderFilesRepositoryLive } from './adapters/sqlite-chat-folder-files-repository'
 import { GitSessionWorkspaceHandoffServiceLive } from './adapters/git-session-workspace-handoff-service'
+import { SqliteChatProjectMoveRepositoryLive } from './adapters/sqlite-chat-project-move-repository'
 import { SqliteDesktopNotificationFactsLive } from './adapters/sqlite-desktop-notification-facts'
 import { SqliteExplicitWaggleOperationJournalLive } from './adapters/sqlite-explicit-waggle-operation-journal'
 import { SqliteFollowUpEditHoldRepositoryLive } from './adapters/sqlite-follow-up-edit-hold-repository'
@@ -49,4 +51,6 @@ export const SessionControlPersistenceLive = Layer.mergeAll(
   SqliteScheduledTaskRepositoryLive,
   SqliteDesktopNotificationFactsLive,
   SqliteHiveAncestryLive,
+  SqliteChatFolderFilesRepositoryLive,
+  SqliteChatProjectMoveRepositoryLive,
 ).pipe(Layer.provide(AppDatabaseLive))

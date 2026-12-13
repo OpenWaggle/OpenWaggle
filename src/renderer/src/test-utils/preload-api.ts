@@ -28,3 +28,27 @@ export function preloadApi<Members extends object>(members: Members) {
     },
   })
 }
+
+/**
+ * `preloadApi` over whatever `holder.api` holds when a member is read, so a file mocks
+ * `@/shared/lib/ipc` once and each test gives it a fresh bridge. `in` asks `holder.api`, as the
+ * real bridge's `in` asks the preload (`'onSessionHostEvent' in api`).
+ *
+ * `vi.mock('@/shared/lib/ipc', async () => ({
+ *   api: (await import('@/test-utils/preload-api')).preloadApiOf(holder),
+ * }))`
+ */
+export function preloadApiOf(holder: { readonly api: object }) {
+  return preloadApi(
+    new Proxy(
+      {},
+      {
+        get(_target, name) {
+          const member: unknown = Reflect.get(holder.api, name)
+          return member
+        },
+        has: (_target, name) => Reflect.has(holder.api, name),
+      },
+    ),
+  )
+}

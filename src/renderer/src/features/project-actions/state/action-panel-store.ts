@@ -58,6 +58,13 @@ interface ActionPanelState {
   /** Briefly highlights what was just saved from Settings, so the user sees where it went. */
   readonly recentlySaved: { readonly projectPath: string; readonly id: string } | null
   markSaved: (projectPath: string, id: string) => void
+  /**
+   * The preparation revision whose review already opened by itself, per workspace. It lives here,
+   * not in the section, because opening the review unmounts the Project Actions panel that holds
+   * the section; a component ref would reopen it on every close (ADR 0038: once per revision).
+   */
+  readonly automaticReviews: Readonly<Record<string, number>>
+  markAutomaticReview: (workspaceId: string, revision: number) => void
   openPanel: (request: ActionPanelRequest) => void
   /** Closes the panel and gives the right side back to the sidebar it replaced. */
   closePanel: () => void
@@ -84,6 +91,9 @@ export const useActionPanelStore = create<ActionPanelState>()(
       request: null,
       drafts: {},
       recentlySaved: null,
+      automaticReviews: {},
+      markAutomaticReview: (workspaceId, revision) =>
+        set({ automaticReviews: { ...get().automaticReviews, [workspaceId]: revision } }),
       markSaved: (projectPath, id) => {
         set({ recentlySaved: { projectPath, id } })
         setTimeout(() => {

@@ -11,7 +11,7 @@ export function forkSupervisedSessionExport<A, E, R>(input: {
   readonly effect: Effect.Effect<A, E, R>
 }) {
   return input.effect.pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.error('Durable export coordination failed; draining Session Host for recovery.', {
           cause: Cause.pretty(cause),
@@ -21,6 +21,6 @@ export function forkSupervisedSessionExport<A, E, R>(input: {
         tryGetSessionHostEventRuntime()?.liveness.requestDrain()
       }),
     ),
-    Effect.forkDaemon,
+    Effect.forkDetach,
   )
 }

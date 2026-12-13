@@ -1,4 +1,5 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
+import type { ProviderInfo } from '@shared/types/llm'
 import type { SessionDetail } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -25,6 +26,8 @@ const ipc = vi.hoisted(() => ({
   getSessionWorkspace: vi.fn(),
   selectProjectFolder: vi.fn(),
   updateSettings: vi.fn(),
+  getSettings: vi.fn(),
+  getProviderModels: vi.fn(),
   navigate: vi.fn(),
 }))
 
@@ -35,6 +38,8 @@ vi.mock('@/shared/lib/ipc', async () => ({
     getSessionWorkspace: ipc.getSessionWorkspace,
     selectProjectFolder: ipc.selectProjectFolder,
     updateSettings: ipc.updateSettings,
+    getSettings: ipc.getSettings,
+    getProviderModels: ipc.getProviderModels,
   }),
 }))
 // The palette navigates the app route tree, which a hook test does not build.
@@ -77,7 +82,9 @@ beforeEach(() => {
   useUIStore.setState({ commandSurface: 'commands' })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // The view leaves the Session, so the next test starts with none shown.
+  await useSessionStore.getState().showSessionWorkspace(null)
   useChatStore.setState(initialChat, true)
   useSessionStore.setState(initialSessions, true)
   usePreferencesStore.setState(initialPreferences, true)
@@ -90,6 +97,9 @@ const toast = () => useUIStore.getState().toastData
 
 describe('useGlobalCommandActions', () => {
   it('re-reads the Session detail and workspace after compacting', async () => {
+    // The chat route shows the Session: only the shown Session's workspace is read (issue 547).
+    await useSessionStore.getState().showSessionWorkspace(SESSION_ID)
+    ipc.getSessionWorkspace.mockClear()
     const { result } = renderHook(() => useGlobalCommandActions())
 
     await act(() => result.current.actions.compactSession())
@@ -117,6 +127,34 @@ describe('useGlobalCommandActions', () => {
     expect(useChatStore.getState().activeSession?.title).toBe('Before')
   })
 
+  // #603: the window's catalog can show a provider signed out that Pi signed in since.
+  it.each([
+    { name: 'compacts once the catalog read again lists the model', listed: true },
+    { name: 'refuses when the catalog read again still lacks the model', listed: false },
+  ])('$name', async ({ listed }) => {
+    const openai = (available: boolean) =>
+      fromPartial<ProviderInfo>({
+        provider: 'openai',
+        displayName: 'OpenAI',
+        auth: { configured: available },
+        models: available ? [fromPartial({ id: MODEL, name: 'GPT-5', available: true })] : [],
+      })
+    useProviderStore.setState({ providerModels: [openai(false)], catalogHydrated: true })
+    ipc.getSettings.mockResolvedValue(DEFAULT_SETTINGS)
+    ipc.getProviderModels.mockResolvedValue([openai(listed)])
+    const { result } = renderHook(() => useGlobalCommandActions())
+
+    await act(() => result.current.actions.compactSession())
+
+    expect(ipc.getProviderModels).toHaveBeenCalledTimes(1)
+    expect(ipc.compactSession).toHaveBeenCalledTimes(listed ? 1 : 0)
+    expect(toast()).toMatchObject(
+      listed
+        ? { message: 'Session compacted.', variant: 'success' }
+        : { message: 'Select a model before compacting.', variant: 'error' },
+    )
+  })
+
   it('toggles the available active Session Summary from the command surface', () => {
     useSessionSummaryUIStore.getState().syncPanel('session-1', {
       available: true,
@@ -132,6 +170,31 @@ describe('useGlobalCommandActions', () => {
     ).toBe(false)
     // The toggle leaves the command surface to the caller.
     expect(useUIStore.getState().commandSurface).toBe('commands')
+  })
+
+  // The saved project ('/repo' here) can still name the project the person left while the chat
+  // route clears it for a Chat: the palette's New session, extension commands and their scope read it.
+  it.each([
+    [
+      'an open Chat',
+      {
+        activeSessionId: SESSION_ID,
+        activeSession: {
+          ...session('Split the rent'),
+          projectPath: null,
+          chatFolderPath: '/home/me/.openwaggle/chats/2026-12-04-split-the-rent-chat0001',
+        },
+      },
+    ],
+    [
+      'a New chat draft',
+      { activeSessionId: null, activeSession: null, draftSession: { projectPath: null } },
+    ],
+  ])('names no project in %s while the saved project lags', (_name, open) => {
+    useChatStore.setState(open)
+    const { result } = renderHook(() => useGlobalCommandActions())
+
+    expect(result.current.projectPath).toBeNull()
   })
 
   it('explains why a draft session cannot open Session Summary', () => {

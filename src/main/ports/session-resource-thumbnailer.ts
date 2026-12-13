@@ -13,6 +13,7 @@ export interface SessionResourceThumbnailerShape {
   ) => Effect.Effect<SessionResourceThumbnail, SessionResourceThumbnailError>
 }
 
-export class SessionResourceThumbnailer extends Context.Tag(
-  '@openwaggle/SessionResourceThumbnailer',
-)<SessionResourceThumbnailer, SessionResourceThumbnailerShape>() {}
+export class SessionResourceThumbnailer extends Context.Service<
+  SessionResourceThumbnailer,
+  SessionResourceThumbnailerShape
+>()('@openwaggle/SessionResourceThumbnailer') {}

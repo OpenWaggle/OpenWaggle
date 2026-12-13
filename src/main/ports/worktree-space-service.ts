@@ -14,7 +14,7 @@ export interface WorktreeSpaceServiceShape {
   readonly forget: (worktreePath: string) => Effect.Effect<void>
 }
 
-export class WorktreeSpaceService extends Context.Tag('@openwaggle/WorktreeSpaceService')<
+export class WorktreeSpaceService extends Context.Service<
   WorktreeSpaceService,
   WorktreeSpaceServiceShape
->() {}
+>()('@openwaggle/WorktreeSpaceService') {}

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow, parseJsonUnknown } from '@shared/schema'
 import { actionRunSchema } from '@shared/schemas/action-runs'
 import type { ActionRun } from '@shared/types/action-runs'

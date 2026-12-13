@@ -11,10 +11,18 @@ export const SUPPORTED_PLATFORM_FLOOR = {
     /** Every feature works from here, including the onnxruntime-backed semantic search and voice input. */
     supportedVersion: '13.4',
     /**
-     * The app still launches from here (`LSMinimumSystemVersion`). Kept below the supported version
-     * so an auto-updating macOS 12 install is never left with an app that will not open.
+     * The app still launches from here (`LSMinimumSystemVersion`): Electron's own floor, which
+     * Electron 45 raised to macOS 13. Kept below the supported version so an install between the
+     * two keeps opening after it updates itself.
      */
-    launchVersion: '12.0',
+    launchVersion: '13.0',
+    /**
+     * `launchVersion` as the Darwin kernel version `os.release()` reports (macOS 13 is Darwin 22).
+     * The macOS update metadata carries it as `minimumSystemVersion`, which electron-updater
+     * compares with `os.release()`, so a Mac below the launch floor is never offered an update it
+     * could not open.
+     */
+    launchKernelVersion: '22.0.0',
   },
   windows: {
     /** Electron's floor. The guard rejects a PE whose OS or subsystem version is newer. */

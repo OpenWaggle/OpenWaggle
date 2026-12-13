@@ -17,6 +17,9 @@ compatibility_date = "2025-01-01"
 #   /web       needs POSTHOG_PROJECT_KEY, else answers 202 and drops the page view; then needs
 #              STATS_KV, else answers 503.
 #   /errors    needs SENTRY_DSN, else answers 204 and drops the report.
+# functions/install.ts and functions/install.sh.ts serve /install, /install/ and /install.sh, the
+# install script's short addresses: a 302 to the raw script for every request, always. With
+# POSTHOG_PROJECT_KEY each GET is also counted as install_script.fetch; without it they only redirect.
 # A POSTHOG_HOST other than https://eu.i.posthog.com, or a SENTRY_DSN outside Sentry's EU region
 # (*.de.sentry.io), turns forwarding off: those routes answer 503 instead of sending anywhere else.
 #

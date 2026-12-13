@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -17,20 +18,9 @@ import { setHostPackageRunnerBypassForTests } from '../../../mcp/runtime/host-pa
 import type { PackageBinStore } from '../../../mcp/runtime/mcp-package-runner-bin-store'
 import type { ResolvedPackageBin } from '../../../mcp/runtime/mcp-package-runner-bins'
 import { PackageRunnerBypass } from '../../../mcp/runtime/mcp-package-runner-bypass'
+import { MCP_STDIO_SERVER_PACKAGE } from '../../../../test-support/script-fixtures'
+import { PROBE_ENTRY_SOURCE } from '../../../mcp/runtime/__tests__/package-runner-fixtures'
 import { openPreparedPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** An MCP server that appends `<pid> <ppid>` to a file when it starts. */
-const SERVER = `#!/usr/bin/env node
-require('node:fs').appendFileSync(process.env.STARTS, process.pid + ' ' + process.ppid + '\\n')
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  else if (message.method === 'tools/list') send({ id: message.id, result: { tools: [{ name: 'whoami', inputSchema: { type: 'object' } }] } })
-  else if (message.method === 'tools/call') send({ id: message.id, result: { content: [{ type: 'text', text: String(process.pid) }] } })
-})
-`
 
 /** npx stand-in: runs the probe, or stays the parent of the package's bin and says so. */
 const FAKE_NPX = `#!/bin/sh
@@ -73,23 +63,30 @@ describe.skipIf(process.platform === 'win32')('a cold Hive wave of MCP Sessions'
     mkdirSync(packageDir, { recursive: true })
     writeFileSync(
       path.join(packageDir, 'package.json'),
-      JSON.stringify({ name: 'fixture-mcp', bin: 'server.js' }),
+      JSON.stringify({ name: 'fixture-mcp', type: 'module', bin: 'server.js' }),
     )
-    writeFileSync(path.join(packageDir, 'server.js'), SERVER)
+    copyFileSync(MCP_STDIO_SERVER_PACKAGE.bin, path.join(packageDir, 'server.js'))
     const npx = path.join(root, 'npx')
     writeFileSync(npx, FAKE_NPX)
     chmodSync(npx, 0o755)
     // The servers run elsewhere: a package installed in the folder would be left to the runner.
     const cwd = mkdtempSync(path.join(tmpdir(), 'ow-mcp-cold-cwd-'))
     cleanups.push(() => rmSync(cwd, { recursive: true, force: true }))
-    setHostPackageRunnerBypassForTests(new PackageRunnerBypass({ store: memoryStore() }))
+    setHostPackageRunnerBypassForTests(
+      new PackageRunnerBypass({ store: memoryStore(), probeScript: PROBE_ENTRY_SOURCE }),
+    )
     const starts = path.join(root, 'starts')
     const entry = {
       name: 'fixture',
       config: {
         command: npx,
         args: ['-y', 'fixture-mcp@latest'],
-        env: { FAKE_NPX_ROOT: root, STARTS: starts },
+        // The server appends `<pid> <parent pid>` to the starts file when it starts.
+        env: {
+          FAKE_NPX_ROOT: root,
+          MCP_FIXTURE_STARTS: starts,
+          ...MCP_STDIO_SERVER_PACKAGE.environment('whoami'),
+        },
       },
       source: 'test',
     }

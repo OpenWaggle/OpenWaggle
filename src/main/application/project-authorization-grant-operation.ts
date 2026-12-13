@@ -1,8 +1,12 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { authorizationScopeKeySchema } from '@shared/schemas/validation'
 import * as Effect from 'effect/Effect'
-import { validateRequiredProjectPath } from '../utils/project-path-validation'
-import { grantForProject, revokeForProject } from './agent-authorization-grants'
+import { validateProjectPath, validateRequiredProjectPath } from '../utils/project-path-validation'
+import {
+  grantForProject,
+  listGrantsForProject,
+  revokeForProject,
+} from './agent-authorization-grants'
 
 function validateAuthorizationScopeKey(key: unknown) {
   const result = safeDecodeUnknown(authorizationScopeKeySchema, key)
@@ -50,4 +54,22 @@ export function grantProjectAuthorizationOperation(rawProjectPath: unknown, rawK
 
 export function revokeProjectAuthorizationOperation(rawProjectPath: unknown, rawKey: unknown) {
   return editProjectAuthorizationOperation(rawProjectPath, rawKey, revokeForProject)
+}
+
+/**
+ * Every persistent grant a project records, for the Settings list. A missing or blank project
+ * path lists none rather than failing, as the window's read always did.
+ */
+export function listProjectAuthorizationGrantsOperation(rawProjectPath: unknown) {
+  return Effect.gen(function* () {
+    const projectPath = yield* validateProjectPath(
+      typeof rawProjectPath === 'string' ? rawProjectPath : null,
+    )
+    if (!projectPath) return []
+    const grants = yield* Effect.tryPromise({
+      try: () => listGrantsForProject(projectPath),
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+    })
+    return [...grants]
+  })
 }

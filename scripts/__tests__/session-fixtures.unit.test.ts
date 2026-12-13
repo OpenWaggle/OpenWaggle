@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import Database from 'better-sqlite3'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqliteClient from '../../src/main/services/sqlite-client'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -117,7 +117,7 @@ describe('interrupted E2E Session fixtures', () => {
     const sessionId = await seedSingleSession(userDataDir, {
       title: 'Worktree fixture',
       projectPath,
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath,
       updatedAt: 10,
       messages: [],

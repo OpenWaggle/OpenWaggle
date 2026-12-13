@@ -54,6 +54,7 @@ A `<session>` can be a session ID or a session link, `openwaggle://sessions/<ses
 | `runs <task-id> [--limit <n>] [--before <iso\|ms>]` | Lists a task's run history. |
 | `create heartbeat <session> --name <name> <schedule> <end> [prompt...]` | Creates a Heartbeat into a session. |
 | `create launch <project-path> --name <name> <schedule> [prompt...]` | Creates a Launch schedule for a project. |
+| `create launch --new-chat --name <name> <schedule> [prompt...]` | Creates a Launch schedule that starts a new chat each time. |
 | `update <task-id> [--name <name>] [<schedule>] [prompt...]` | Changes a task. |
 | `approve-wake-check <task-id>` | Approves the command the Heartbeat's wake check runs now, and prints it. An access profile cannot approve one. |
 | `pause <task-id>`, `resume <task-id>` | Turns a task off or on. |
@@ -82,6 +83,7 @@ All of these follow `openwaggle schedules`, for example `openwaggle schedules li
 | `--paused` | Creates the task turned off. |
 | `--model <id>`, `--thinking <level>` | The task's own model and thinking level, for its runs only. |
 | `--workspace new-worktree\|local`, `--agent <name>`, `--archive-finished` | Launch schedule options: where each session works, its agent definition, and archiving finished sessions. |
+| `--new-chat` | Starts a new chat each time, in its own chat folder, instead of a session in a project. It takes no `--workspace`, and `--agent` must name an app-wide agent definition. |
 
 ## Export format
 
@@ -89,7 +91,7 @@ All of these follow `openwaggle schedules`, for example `openwaggle schedules li
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "type": "scheduled-tasks",
   "tasks": [
     {
@@ -137,12 +139,12 @@ All of these follow `openwaggle schedules`, for example `openwaggle schedules li
 
 | Key | Value |
 | --- | --- |
-| `schemaVersion` | `1`. Any change to this format, even an added key, raises it. `import` reads every version up to its own, and refuses a newer one with a message to update OpenWaggle. |
+| `schemaVersion` | `2`. Version 2 added Launch schedules that start a new chat. Any change to this format, even an added key, raises it. `import` reads every version up to its own, and refuses a newer one with a message to update OpenWaggle. |
 | `type` | `scheduled-tasks`. |
 | `schedule` | `{ "kind": "interval", "everyMinutes" }`, `{ "kind": "daily", "at", "weekdays" }` with ISO weekdays (1 is Monday), or `{ "kind": "rrule", "rule" }`. |
 | `endsAt` | A time in milliseconds since 1970, or `null`. |
 | `maxRuns` | A number of runs, or `null`. |
-| `target` | For a Heartbeat, the `sessionId` it wakes. For a Launch schedule, the `projectPath`, `workspace`, `archiveFinishedSessions`, and `agentDefinitionName` when it has one. A task with its own model or thinking level also has `modelId` or `thinkingLevel` here. |
+| `target` | For a Heartbeat, the `sessionId` it wakes. For a Launch schedule, the `projectPath`, `workspace`, `archiveFinishedSessions`, and `agentDefinitionName` when it has one. A Launch schedule that starts a new chat has `projectPath: null` and no `workspace`. A task with its own model or thinking level also has `modelId` or `thinkingLevel` here. |
 | `notificationPolicy` | `every-run` or `failures-only`. |
 | `heartbeat` | Only on a Heartbeat: `stopWhen`, `indefinite`, `idlePauseAfter`, and `wakeCheck` with `command` and `onFailure`. |
 

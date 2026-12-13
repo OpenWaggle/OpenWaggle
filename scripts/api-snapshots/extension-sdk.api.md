@@ -943,9 +943,9 @@ export type ExtensionStateCurrentProjectReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly active: boolean;
-        readonly displayName: string | null;
         readonly projectPath: string;
+        readonly displayName: string | null;
+        readonly active: boolean;
     } | null;
 };
 export type ExtensionStateCurrentSessionReadResult = {
@@ -956,9 +956,9 @@ export type ExtensionStateCurrentSessionReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly projectPath: string | null;
         readonly sessionId: string;
         readonly title: string;
+        readonly projectPath: string | null;
     } | null;
 };
 export type ExtensionStateCurrentBranchReadResult = {
@@ -969,11 +969,11 @@ export type ExtensionStateCurrentBranchReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly archived: boolean;
         readonly branchId: string;
-        readonly main: boolean;
-        readonly name: string;
         readonly sessionId: string;
+        readonly name: string;
+        readonly main: boolean;
+        readonly archived: boolean;
     } | null;
 };
 export type ExtensionStateRecentProjectsReadResult = {
@@ -993,9 +993,9 @@ export type ExtensionStateModelPreferencesReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly enabledModels: readonly string[];
-        readonly favoriteModels: readonly string[];
         readonly selectedModel: string;
+        readonly favoriteModels: readonly string[];
+        readonly enabledModels: readonly string[];
         readonly thinkingLevel: string;
     };
 };
@@ -2891,9 +2891,9 @@ export type ExtensionStateCurrentProjectReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly active: boolean;
-        readonly displayName: string | null;
         readonly projectPath: string;
+        readonly displayName: string | null;
+        readonly active: boolean;
     } | null;
 };
 export type ExtensionStateCurrentSessionReadResult = {
@@ -2904,9 +2904,9 @@ export type ExtensionStateCurrentSessionReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly projectPath: string | null;
         readonly sessionId: string;
         readonly title: string;
+        readonly projectPath: string | null;
     } | null;
 };
 export type ExtensionStateCurrentBranchReadResult = {
@@ -2917,11 +2917,11 @@ export type ExtensionStateCurrentBranchReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly archived: boolean;
         readonly branchId: string;
-        readonly main: boolean;
-        readonly name: string;
         readonly sessionId: string;
+        readonly name: string;
+        readonly main: boolean;
+        readonly archived: boolean;
     } | null;
 };
 export type ExtensionStateRecentProjectsReadResult = {
@@ -2941,9 +2941,9 @@ export type ExtensionStateModelPreferencesReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly enabledModels: readonly string[];
-        readonly favoriteModels: readonly string[];
         readonly selectedModel: string;
+        readonly favoriteModels: readonly string[];
+        readonly enabledModels: readonly string[];
         readonly thinkingLevel: string;
     };
 };
@@ -4950,9 +4950,9 @@ export type ExtensionStateCurrentProjectReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly active: boolean;
-        readonly displayName: string | null;
         readonly projectPath: string;
+        readonly displayName: string | null;
+        readonly active: boolean;
     } | null;
 };
 export type ExtensionStateCurrentSessionReadResult = {
@@ -4963,9 +4963,9 @@ export type ExtensionStateCurrentSessionReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly projectPath: string | null;
         readonly sessionId: string;
         readonly title: string;
+        readonly projectPath: string | null;
     } | null;
 };
 export type ExtensionStateCurrentBranchReadResult = {
@@ -4976,11 +4976,11 @@ export type ExtensionStateCurrentBranchReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly archived: boolean;
         readonly branchId: string;
-        readonly main: boolean;
-        readonly name: string;
         readonly sessionId: string;
+        readonly name: string;
+        readonly main: boolean;
+        readonly archived: boolean;
     } | null;
 };
 export type ExtensionStateRecentProjectsReadResult = {
@@ -5000,9 +5000,9 @@ export type ExtensionStateModelPreferencesReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly enabledModels: readonly string[];
-        readonly favoriteModels: readonly string[];
         readonly selectedModel: string;
+        readonly favoriteModels: readonly string[];
+        readonly enabledModels: readonly string[];
         readonly thinkingLevel: string;
     };
 };
@@ -6325,9 +6325,9 @@ export type ExtensionStateCurrentProjectReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly active: boolean;
-        readonly displayName: string | null;
         readonly projectPath: string;
+        readonly displayName: string | null;
+        readonly active: boolean;
     } | null;
 };
 export type ExtensionStateCurrentSessionReadResult = {
@@ -6338,9 +6338,9 @@ export type ExtensionStateCurrentSessionReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly projectPath: string | null;
         readonly sessionId: string;
         readonly title: string;
+        readonly projectPath: string | null;
     } | null;
 };
 export type ExtensionStateCurrentBranchReadResult = {
@@ -6351,11 +6351,11 @@ export type ExtensionStateCurrentBranchReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly archived: boolean;
         readonly branchId: string;
-        readonly main: boolean;
-        readonly name: string;
         readonly sessionId: string;
+        readonly name: string;
+        readonly main: boolean;
+        readonly archived: boolean;
     } | null;
 };
 export type ExtensionStateRecentProjectsReadResult = {
@@ -6375,9 +6375,9 @@ export type ExtensionStateModelPreferencesReadResult = {
     readonly scope: ExtensionInvokeScope;
     readonly selector: 'current-branch' | 'current-project' | 'current-session' | 'model-preferences' | 'recent-projects';
     readonly value: {
-        readonly enabledModels: readonly string[];
-        readonly favoriteModels: readonly string[];
         readonly selectedModel: string;
+        readonly favoriteModels: readonly string[];
+        readonly enabledModels: readonly string[];
         readonly thinkingLevel: string;
     };
 };

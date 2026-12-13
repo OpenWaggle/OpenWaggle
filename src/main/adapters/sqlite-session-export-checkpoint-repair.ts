@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_EXPORT_PATH_CHECKPOINT_STRIDE } from '../services/session-host-export-schema'
 
@@ -179,7 +179,7 @@ export function ensureCurrentExportPathCheckpoints(sql: SqlClient.SqlClient, ses
   return Effect.gen(function* () {
     while (!(yield* repairExportPathCheckpointsStep(sql, sessionId))) {
       // Commit progress before yielding so cancellation and other Sessions can use the database.
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
   })
 }

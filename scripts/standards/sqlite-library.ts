@@ -22,7 +22,7 @@ const OTHER_SQLITE_LIBRARIES = [
   'better-sqlite3-multiple-ciphers',
 ] as const
 
-const HOST_SQLITE_LIBRARIES = ['better-sqlite3', '@effect/sql-sqlite-node'] as const
+const HOST_SQLITE_LIBRARIES = ['better-sqlite3'] as const
 
 /**
  * The only code that may load another SQLite library: browser import reads the browsers' own
@@ -66,7 +66,7 @@ export function collectSqliteLibraryViolations(file: string, contents: string) {
   if (!CODE_FILE.test(normalized) || !CHECKED_ROOTS.some((root) => normalized.startsWith(root))) {
     return [] satisfies Violation[]
   }
-  const source = withoutCommentLines(contents)
+  const source = withoutCommentLines(contents, file)
   const loaded = loadedLibraries(source, OTHER_SQLITE_LOAD)
   if (loaded.length === 0) return [] satisfies Violation[]
   if (!isOwner(normalized)) {

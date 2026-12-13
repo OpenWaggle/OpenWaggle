@@ -6,7 +6,8 @@ import type { SessionAuthorizationTargetRepositoryError } from '../errors'
 
 export interface SessionAuthorizationTarget {
   readonly sessionId: string
-  readonly projectPath: string
+  /** Absent for a Chat, which belongs to no project (ADR 0076). */
+  readonly projectPath?: string
   readonly workingPath?: string
   readonly hiveRootSessionId: string
   readonly authorizationCeiling: AgentAuthorizationMode
@@ -56,6 +57,7 @@ export interface SessionAuthorizationTargetRepositoryShape {
   >
 }
 
-export class SessionAuthorizationTargetRepository extends Context.Tag(
-  '@openwaggle/SessionAuthorizationTargetRepository',
-)<SessionAuthorizationTargetRepository, SessionAuthorizationTargetRepositoryShape>() {}
+export class SessionAuthorizationTargetRepository extends Context.Service<
+  SessionAuthorizationTargetRepository,
+  SessionAuthorizationTargetRepositoryShape
+>()('@openwaggle/SessionAuthorizationTargetRepository') {}

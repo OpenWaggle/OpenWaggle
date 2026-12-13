@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import { parseJsonUnknown } from '@shared/schema'
 import { decodeLocalSessionProfileManagementOutcome } from '@shared/schemas/local-session-profile-management'

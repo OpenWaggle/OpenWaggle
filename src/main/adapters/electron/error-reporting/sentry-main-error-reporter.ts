@@ -184,9 +184,13 @@ export function createSentryMainOptions(input: SentryMainErrorReporterInput) {
     attachScreenshot: false,
     enableRendererProfiling: false,
     includeLocalVariables: false,
-    enableLogs: false,
-    // Tracing is off, so Sentry's OpenTelemetry tracer, propagator and context manager stay out.
-    skipOpenTelemetrySetup: true,
+    // Tracing is off, so Sentry's OpenTelemetry tracer, propagator and context manager stay out
+    // (SDK 11 defaults to this too; it no longer has the `enableLogs` switch and only sends logs
+    // through its logging APIs and integrations, which this list leaves out).
+    enableOpenTelemetrySetup: false,
+    // SDK 11 hooks module loading so its channel-based integrations can instrument libraries;
+    // none of them is in the list below, so the hooks would only cost startup time.
+    enableRuntimeChannelInjection: false,
     // Renderers reach the main process over the preload's IPC bridge, never a custom protocol.
     ipcMode: IPCMode.Classic,
     defaultIntegrations: false,
@@ -211,7 +215,6 @@ export function createSentryMainOptions(input: SentryMainErrorReporterInput) {
     transport: createGatedElectronTransport(input.isEnabled, wasScrubbed),
     beforeBreadcrumb: () => null,
     beforeSend: scrubbedWhileEnabled(input, scrubbed),
-    beforeSendTransaction: scrubbedWhileEnabled(input, scrubbed),
   }
   return options
 }

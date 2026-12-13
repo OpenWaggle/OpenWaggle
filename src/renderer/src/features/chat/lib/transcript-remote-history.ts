@@ -10,6 +10,10 @@ import { buildPiTranscriptPath } from '@shared/utils/session-entry-paths'
  * for more through this.
  */
 export interface TranscriptRemoteHistory {
+  /** The workspace whose path it reads; its tree names every node above the window. */
+  readonly workspace: SessionWorkspace
+  /** Node ids of the path above the window, oldest first. */
+  readonly earlierNodeIds: () => readonly string[]
   readonly hasEarlier: boolean
   readonly loadEarlier: () => void
   /** Reads the window back to the Session node a saved reading position anchors on. */
@@ -60,8 +64,11 @@ export function remoteTranscriptHistory(input: {
 }) {
   const { workspace, sessionId } = input
   if (!workspace || !sessionId || workspace.tree.session.id !== sessionId) return null
-  if ((workspace.transcriptWindow?.startIndex ?? 0) === 0) return null
+  const startIndex = workspace.transcriptWindow?.startIndex ?? 0
+  if (startIndex === 0) return null
   return {
+    workspace,
+    earlierNodeIds: () => workspacePathNodeIds(workspace).slice(0, startIndex),
     hasEarlier: true,
     loadEarlier: () => void input.loadEarlier(sessionId),
     loadThrough: (nodeId) => void input.loadThrough(sessionId, SessionNodeId(nodeId)),

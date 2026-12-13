@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_TRANSCRIPT_SEMANTIC_STORAGE_POLICY as STORAGE_POLICY } from '../domain/session-transcript-semantic-storage-policy'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
@@ -69,7 +69,7 @@ export function projectionLeaseHeartbeat(input: {
   readonly intervalMs?: number
 }): Effect.Effect<never, unknown> {
   return Effect.sleep(input.intervalMs ?? PROJECTION_LEASE_HEARTBEAT_INTERVAL_MS).pipe(
-    Effect.zipRight(
+    Effect.andThen(
       touchTranscriptSemanticLease({
         sql: input.sql,
         sessionIds: input.sessionIds,

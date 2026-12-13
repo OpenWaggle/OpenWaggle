@@ -1,6 +1,7 @@
 import type { OAuthAccountInfo, OAuthFlowStatus, OAuthProvider } from '@shared/types/auth'
 import { create } from 'zustand'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useProviderStore } from './provider-store'
 
@@ -46,7 +47,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         oauthStatuses: { ...state.oauthStatuses, [provider]: { type: 'idle' } },
       }))
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      // The reason alone, such as a Session Host that is stopping for an update.
+      const message = ipcErrorMessage(error)
       logger.error('Failed to start OAuth flow', { provider, message })
       set((state) => ({
         oauthStatuses: { ...state.oauthStatuses, [provider]: { type: 'error', provider, message } },

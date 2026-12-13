@@ -1,6 +1,6 @@
 import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import { sessionTreeUiStateRowSchema } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionTreeUiStatePatch } from '@shared/types/session'
 import * as Effect from 'effect/Effect'

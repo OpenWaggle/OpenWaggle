@@ -19,10 +19,11 @@ export function interruptSessionRun(
   sessionId: SessionId,
   interruptCallerId?: InProcessInterruptCallerId,
 ) {
-  return interruptSessionRunThrough<
-    Effect.Effect.Error<HostDispatch>,
-    Effect.Effect.Context<HostDispatch>
-  >(dispatchLocalSessionCommand, sessionId, interruptCallerId)
+  return interruptSessionRunThrough<Effect.Error<HostDispatch>, Effect.Services<HostDispatch>>(
+    dispatchLocalSessionCommand,
+    sessionId,
+    interruptCallerId,
+  )
 }
 
 /**
@@ -38,7 +39,7 @@ export function interruptAllSessionRuns() {
       sessionIds,
       (sessionId) =>
         interruptSessionRun(sessionId, HOST_SHUTDOWN_CALLER_ID).pipe(
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.sync(() =>
               logger.warn('Could not interrupt a Run', { sessionId, cause: Cause.pretty(cause) }),
             ),

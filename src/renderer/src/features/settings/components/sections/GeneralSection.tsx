@@ -1,8 +1,8 @@
 import { PRODUCT_NAME } from '@shared/build-identity-runtime'
-import type { UpdateStatus } from '@shared/types/updater'
 import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useUpdateStatus } from '@/shared/hooks/useUpdateStatus'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
@@ -10,6 +10,7 @@ import { NumberStepper } from '@/shared/ui/NumberStepper'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { AgentToolsSettings } from './AgentToolsSettings'
+import { ChatInstructionsSetting } from './ChatInstructionsSetting'
 import { CliAvailabilityNotice } from './CliAvailabilityNotice'
 import { PiSessionContinuationSetting } from './PiSessionContinuationSetting'
 import { UpdateChannelSetting } from './UpdateChannelSetting'
@@ -32,23 +33,6 @@ function useAppVersion() {
       })
   }, [])
   return version
-}
-
-function useUpdateStatus() {
-  const [status, setStatus] = useState<UpdateStatus>({ type: 'idle' })
-
-  useEffect(() => {
-    api
-      .getUpdateStatus()
-      .then(setStatus)
-      .catch((err: unknown) => {
-        logger.warn('Failed to load update status', { error: String(err) })
-      })
-  }, [])
-
-  useEffect(() => api.onUpdateStatus(setStatus), [])
-
-  return status
 }
 
 const BROWSER_LINK_TARGET_OPTIONS = [
@@ -161,6 +145,8 @@ export function GeneralSection() {
   return (
     <SettingsSectionContainer className="space-y-6">
       <CliAvailabilityNotice />
+      <ChatInstructionsSetting />
+
       <BrowserLinkTargetSettings />
 
       <CompactionThresholdSetting />

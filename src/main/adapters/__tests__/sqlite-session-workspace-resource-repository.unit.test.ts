@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -121,13 +121,13 @@ describe('SQLite Session Workspace removal admission', () => {
           UPDATE workspace_resources SET lifecycle_state = ${'releasing'}
           WHERE id = ${'workspace-parent'}
         `
-        return yield* Effect.either(
+        return yield* Effect.result(
           (yield* SessionLifecycleRepository).execute(rootLifecycleInput('launch')),
         )
       }).pipe(Effect.provide(layer)),
     )
 
-    expect(result._tag).toBe('Left')
+    expect(result._tag).toBe('Failure')
   })
   it('lists the Sessions that can keep a worktree in use, with their Workspace', async () => {
     const layer = makeLayer(path.join(temporaryRoot, 'occupants.sqlite'))

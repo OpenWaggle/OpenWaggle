@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
+import type { WorkspaceKind } from '../../src/shared/types/git'
 import type { SupportedModelId } from '../../src/shared/types/llm'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from './object-fields'
@@ -16,7 +17,7 @@ const ASSISTANT_MESSAGE_KIND = 'assistant_message'
 const SYSTEM_MESSAGE_KIND = 'system_message'
 const STANDARD_FUTURE_MODE = 'standard'
 const WAGGLE_FUTURE_MODE = 'waggle'
-const LOCAL_ENVIRONMENT_MODE = 'local'
+const LOCAL_WORKSPACE_KIND = 'local'
 const DEFAULT_BRANCH_UI_STATE_JSON = '{}'
 const EXPANDED_NODE_IDS_DEFAULT_JSON = '[]'
 const TREE_SIDEBAR_EXPANDED = 0
@@ -42,11 +43,11 @@ export interface SeedSessionInput {
   readonly waggleConfig?: unknown
   readonly archived?: boolean
   /**
-   * Session environment columns (ADR 0010). A worktree-mode session with a
+   * Workspace kind and worktree path (ADR 0010). A worktree session with a
    * worktree path makes the Session terminal bind to that worktree (ADR 0030)
    * without the test having to run a real agent send.
    */
-  readonly environmentMode?: 'local' | 'worktree'
+  readonly workspaceKind?: WorkspaceKind
   readonly worktreePath?: string | null
   /**
    * Leave a run on the session's main branch recorded as interrupted.
@@ -260,7 +261,7 @@ function seedSessionRow(
         projectPath,
         waggleConfigJson,
         sessionInput.archived ? SQLITE_TRUE : SQLITE_FALSE,
-        sessionInput.environmentMode ?? LOCAL_ENVIRONMENT_MODE,
+        sessionInput.workspaceKind ?? LOCAL_WORKSPACE_KIND,
         sessionInput.worktreePath ?? null,
         sessionInput.updatedAt,
         lastMessageId,
@@ -269,10 +270,10 @@ function seedSessionRow(
       )
 
     const workingPath =
-      sessionInput.environmentMode === 'worktree' && sessionInput.worktreePath
+      sessionInput.workspaceKind === 'worktree' && sessionInput.worktreePath
         ? sessionInput.worktreePath
         : projectPath
-    const workspaceKind = workingPath === projectPath ? 'local' : 'managed-worktree'
+    const workspaceResourceKind = workingPath === projectPath ? 'local' : 'managed-worktree'
     const workspaceId = fixtureWorkspaceId(
       workingPath === projectPath ? projectPath : `${projectPath}\0${workingPath}`,
     )
@@ -285,7 +286,7 @@ function seedSessionRow(
       .run(
         workspaceId,
         projectPath,
-        workspaceKind,
+        workspaceResourceKind,
         workingPath,
         row.createdAt,
         sessionInput.updatedAt,

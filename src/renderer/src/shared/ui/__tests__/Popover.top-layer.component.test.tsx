@@ -46,6 +46,46 @@ describe('Popover outside clipping ancestors', () => {
     unmount()
     anchor = new DOMRect(100, 100, 100, 32)
     fireEvent.resize(window)
-    expect(menu).toHaveStyle({ left: '712px', top: '46px' })
+    // The menu is detached now, and jsdom 31 computes no style for a detached element, so read
+    // the position it was last given.
+    expect(menu.style.left).toBe('712px')
+    expect(menu.style.top).toBe('46px')
   })
+
+  /*
+   * Chromium passes `-webkit-app-region: drag` down to every descendant, top-layer ones included,
+   * so a popup opened from the header would be part of the window's drag region and macOS would
+   * take each click on it as a window drag: the header's Files popover in a Chat ignored every
+   * click. jsdom computes no app region, so the class that sets it is what is checked.
+   */
+  it.each([
+    ['dialog', true],
+    ['dialog', false],
+    ['menu', true],
+    ['listbox', false],
+  ] as const)(
+    'keeps a %s popup opened in a window drag region clickable (top layer: %s)',
+    (role, escapeClipping) => {
+      render(
+        <div className="drag-region">
+          <Popover
+            escapeClipping={escapeClipping}
+            open
+            role={role}
+            ariaLabel="Files in this chat"
+            onOpenChange={() => undefined}
+            trigger={
+              <Button variant="unstyled" className="no-drag">
+                Files
+              </Button>
+            }
+          >
+            <Button variant="unstyled">plan.md</Button>
+          </Popover>
+        </div>,
+      )
+
+      expect(screen.getByRole(role)).toHaveClass('no-drag')
+    },
+  )
 })

@@ -20,7 +20,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 }))
 
 import { useScheduledTasksPanelTitle } from '../../hooks/useScheduledTasksPanelTitle'
-import { scheduledTaskProjects } from '../../lib/scheduled-tasks-view'
+import { scheduledTaskPlaces } from '../../lib/scheduled-tasks-view'
 import { useScheduledTaskIndexStore } from '../../state/scheduled-task-index-store'
 import { useScheduledTasksNavigationStore } from '../../state/scheduled-tasks-navigation-store'
 import { ScheduledTasksPanel } from '../ScheduledTasksPanel'
@@ -135,7 +135,7 @@ describe('Scheduled panel', () => {
   it('titles the panel for the Session it shows, not the one a task was opened from', () => {
     useScheduledTaskIndexStore.setState({
       names: { 'heartbeat-1': 'CI watch' },
-      projects: scheduledTaskProjects(TASKS),
+      places: scheduledTaskPlaces(TASKS),
     })
     useScheduledTasksNavigationStore.setState({ panel: { kind: 'task', taskId: 'heartbeat-1' } })
     const { result, rerender } = renderHook(
@@ -146,5 +146,21 @@ describe('Scheduled panel', () => {
 
     rerender({ projectPath: '/projects/beta', sessionId: 'session-9' })
     expect(result.current).toEqual({ label: 'Scheduled' })
+  })
+
+  /* QA round 6 (F4): the list read "…: Error: connect ECONNREFUSED <socket path>". */
+  it('says plainly that the Session Host could not be reached', async () => {
+    mocks.execute.mockRejectedValue(
+      new Error(
+        "Error invoking remote method 'scheduled-tasks:execute': LocalSessionHostSocketError: The Session Host could not be reached.",
+      ),
+    )
+    renderWithQueryClient(
+      <ScheduledTasksPanel sessionId="session-1" projectPath="/projects/alpha" />,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Scheduled tasks could not be loaded: The Session Host could not be reached\.$/u,
+    )
   })
 })

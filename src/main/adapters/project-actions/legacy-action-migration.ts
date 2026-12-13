@@ -10,7 +10,7 @@ import {
 import { readActionConfigSource } from './action-manifest-file'
 
 const legacySchema = Schema.Struct({
-  actions: Schema.optionalWith(storedProjectActionsSchema, { exact: true }),
+  actions: Schema.optionalKey(storedProjectActionsSchema),
 })
 
 export async function migrateLegacyActionDocument(projectPath: string) {

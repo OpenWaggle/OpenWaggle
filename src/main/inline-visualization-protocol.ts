@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   INLINE_VISUALIZATION_PROTOCOL,
   MAX_INLINE_VISUALIZATION_PATH_LENGTH,
@@ -11,12 +10,17 @@ import type {
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
 import { inlineVisualizationFrameUrl } from '@shared/utils/inline-visualization'
-import lucideRuntime from 'lucide/dist/umd/lucide.min.js?raw'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
 import { trustedOrigins } from './desktop-shell/trusted-origins'
 import baseStyles from './inline-visualization-assets/base.css.raw?raw'
 import hostStyles from './inline-visualization-assets/host.css.raw?raw'
-import hostRuntime from './inline-visualization-assets/host-runtime.js.raw?raw'
+import { hostRuntimeAsset } from './inline-visualization-assets/host-runtime-asset'
+import { VISUALIZATION_CONTENT_SECURITY_POLICY } from './inline-visualization-content-security-policy'
+import { loadLucideRuntimeAsset } from './inline-visualization-assets/lucide-runtime'
+import { createLogger } from './logger'
+import { describeError } from './error-description'
+
+const logger = createLogger('main/inline-visualization-protocol')
 
 const TEXT_HTML_CONTENT_TYPE = 'text/html; charset=utf-8'
 const JAVASCRIPT_CONTENT_TYPE = 'text/javascript; charset=utf-8'
@@ -27,53 +31,27 @@ const FRAME_HOST_PATTERN =
   /^frame-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const FRAME_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const STATIC_ASSET_HOST = 'assets'
-const LUCIDE_RUNTIME_DIGEST = createHash('sha256').update(lucideRuntime).digest('hex').slice(0, 16)
-const LUCIDE_RUNTIME_PATH = `/lucide-${LUCIDE_RUNTIME_DIGEST}.js`
-const LUCIDE_RUNTIME_URL = `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}://${STATIC_ASSET_HOST}${LUCIDE_RUNTIME_PATH}`
-const CDN_SOURCES = [
-  'https://cdnjs.cloudflare.com',
-  'https://cdn.jsdelivr.net',
-  'https://esm.sh',
-  'https://fonts.bunny.net',
-  'https://fonts.googleapis.com',
-  'https://fonts.gstatic.com',
-  'https://unpkg.com',
-] as const
-const LOCAL_RESOURCE_SOURCES = ['blob:', 'data:'] as const
-const SCRIPT_SOURCES = [
-  "'unsafe-inline'",
-  "'unsafe-eval'",
-  "'wasm-unsafe-eval'",
-  `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:`,
-  ...LOCAL_RESOURCE_SOURCES,
-  ...CDN_SOURCES,
-] as const
-const STYLE_SOURCES = [
-  "'unsafe-inline'",
-  `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:`,
-  ...LOCAL_RESOURCE_SOURCES,
-  ...CDN_SOURCES,
-] as const
-const IMAGE_SOURCES = ['data:', 'blob:', ...CDN_SOURCES] as const
+const LUCIDE_RUNTIME_PATH_PREFIX = '/lucide-'
+const HOST_RUNTIME_PATH_PREFIX = '/host-runtime-'
 
-export const VISUALIZATION_CONTENT_SECURITY_POLICY = [
-  `default-src 'none'`,
-  `script-src ${SCRIPT_SOURCES.join(' ')}`,
-  `script-src-elem ${SCRIPT_SOURCES.join(' ')}`,
-  `style-src ${STYLE_SOURCES.join(' ')}`,
-  `img-src ${IMAGE_SOURCES.join(' ')}`,
-  `font-src ${LOCAL_RESOURCE_SOURCES.join(' ')} ${CDN_SOURCES.join(' ')}`,
-  `media-src data: blob: ${CDN_SOURCES.join(' ')}`,
-  'connect-src blob: data:',
-  `worker-src 'none'`,
-  `child-src 'none'`,
-  `frame-src 'none'`,
-  `object-src 'none'`,
-  `base-uri 'none'`,
-  `form-action 'none'`,
-].join('; ')
+/** Content-addressed, so the frame may cache it for good: `.../lucide-<sha256 prefix>.js`. */
+function lucideRuntimeUrl(digest: string) {
+  return `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}://${STATIC_ASSET_HOST}${LUCIDE_RUNTIME_PATH_PREFIX}${digest}.js`
+}
 
-const HOST_RUNTIME = `<script>${hostRuntime.replace('__OPENWAGGLE_LUCIDE_ASSET_URL__', LUCIDE_RUNTIME_URL)}</script>`
+/** Content-addressed like Lucide's: `.../host-runtime-<sha256 prefix>.js`. */
+function hostRuntimeUrl() {
+  return `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}://${STATIC_ASSET_HOST}${HOST_RUNTIME_PATH_PREFIX}${hostRuntimeAsset().digest}.js`
+}
+
+/**
+ * Loads the host runtime by URL from the head, before the fragment, so it runs before fragment
+ * code. Its values are data on the script element, never spliced into its code.
+ */
+function hostRuntimeScript(lucideDigest: string) {
+  const lucideUrl = escapeHtmlAttribute(lucideRuntimeUrl(lucideDigest))
+  return `<script src="${hostRuntimeUrl()}" ${INLINE_VISUALIZATION_PROTOCOL.LUCIDE_RUNTIME_ATTRIBUTE}="${lucideUrl}"></script>`
+}
 const HOST_STYLES = `<style>${hostStyles}</style>`
 
 interface InlineVisualizationProtocolDependencies {
@@ -171,14 +149,13 @@ function parseVisualizationRequest(requestUrl: string) {
   return { frameHost: url.host }
 }
 
-function isLucideRuntimeRequest(requestUrl: string) {
-  const url = new URL(requestUrl)
-  return (
-    url.protocol === `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:` &&
-    url.host === STATIC_ASSET_HOST &&
-    url.pathname === LUCIDE_RUNTIME_PATH &&
-    url.search.length === 0
-  )
+/** Only the exact runtime URLs: a query or hash makes it another request. */
+function isHostRuntimeRequest(requestUrl: string) {
+  return new URL(requestUrl).href === hostRuntimeUrl()
+}
+
+function isLucideRuntimeRequest(requestUrl: string, lucideDigest: string) {
+  return new URL(requestUrl).href === lucideRuntimeUrl(lucideDigest)
 }
 
 function isRegisteredAssetRequest(requestUrl: string) {
@@ -207,9 +184,13 @@ function visualizationDocument(
   frameHost: string,
   contents: string,
   reducedMotion: boolean,
-  options: { readonly errorReason?: string; readonly restoredStateJson?: string | null } = {},
+  options: {
+    readonly lucideDigest: string
+    readonly errorReason?: string
+    readonly restoredStateJson?: string | null
+  },
 ) {
-  const { errorReason, restoredStateJson } = options
+  const { lucideDigest, errorReason, restoredStateJson } = options
   const frameOrigin = `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}://${frameHost}`
   const baseStyleUrl = `${frameOrigin}${INLINE_VISUALIZATION_PROTOCOL.BASE_STYLE_PATH}`
   const errorMetadata = errorReason
@@ -220,7 +201,7 @@ function visualizationDocument(
     ? `<meta name="openwaggle-visualization-state" content="${escapeHtmlAttribute(restoredStateJson)}">`
     : ''
   const motionAttribute = reducedMotion ? ' data-motion="reduced"' : ''
-  return `<!doctype html><html${motionAttribute}><head><meta charset="utf-8">${errorMetadata}${stateMetadata}<link rel="stylesheet" href="${baseStyleUrl}">${HOST_STYLES}${HOST_RUNTIME}</head><body>${contents}</body></html>`
+  return `<!doctype html><html${motionAttribute}><head><meta charset="utf-8">${errorMetadata}${stateMetadata}<link rel="stylesheet" href="${baseStyleUrl}">${HOST_STYLES}${hostRuntimeScript(lucideDigest)}</head><body>${contents}</body></html>`
 }
 
 function visualizationResponse(document: string) {
@@ -234,6 +215,17 @@ function visualizationResponse(document: string) {
       'permissions-policy':
         'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), serial=(), hid=(), clipboard-read=(), clipboard-write=()',
       'cache-control': 'no-store',
+    },
+  })
+}
+
+/** A content-addressed asset: its URL changes with its content, so it can be cached forever. */
+function immutableAssetResponse(body: string, contentType: string) {
+  return new Response(body, {
+    headers: {
+      'content-type': contentType,
+      'cache-control': 'public, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
     },
   })
 }
@@ -263,24 +255,17 @@ export function registerInlineVisualizationProtocolOnce(
 
   trustedOrigins.serve('inline-visualization', async (request) => {
     try {
-      if (isLucideRuntimeRequest(request.url)) {
-        return new Response(lucideRuntime, {
-          headers: {
-            'content-type': JAVASCRIPT_CONTENT_TYPE,
-            'cache-control': 'public, max-age=31536000, immutable',
-            'x-content-type-options': 'nosniff',
-          },
-        })
-      }
       if (isBaseStyleRequest(request.url)) {
         if (!isRegisteredAssetRequest(request.url)) return notFoundResponse()
-        return new Response(baseStyles, {
-          headers: {
-            'content-type': CSS_CONTENT_TYPE,
-            'cache-control': 'public, max-age=31536000, immutable',
-            'x-content-type-options': 'nosniff',
-          },
-        })
+        return immutableAssetResponse(baseStyles, CSS_CONTENT_TYPE)
+      }
+      if (isHostRuntimeRequest(request.url)) {
+        return immutableAssetResponse(hostRuntimeAsset().source, JAVASCRIPT_CONTENT_TYPE)
+      }
+      // Read from Lucide's package on the first request, not at startup (lucide-runtime.ts).
+      const lucide = await loadLucideRuntimeAsset()
+      if (isLucideRuntimeRequest(request.url, lucide.digest)) {
+        return immutableAssetResponse(lucide.source, JAVASCRIPT_CONTENT_TYPE)
       }
       const input = parseVisualizationRequest(request.url)
       if (!input) return notFoundResponse()
@@ -296,16 +281,21 @@ export function registerInlineVisualizationProtocolOnce(
             input.frameHost,
             '<div class="card" role="alert">This visualization is unavailable.</div>',
             registration.reducedMotion,
-            { errorReason: result.reason },
+            { lucideDigest: lucide.digest, errorReason: result.reason },
           ),
         )
       }
       return visualizationResponse(
         visualizationDocument(input.frameHost, result.contents, registration.reducedMotion, {
+          lucideDigest: lucide.digest,
           restoredStateJson: registration.restoredStateJson,
         }),
       )
-    } catch {
+    } catch (error) {
+      logger.error('Inline visualization request failed', {
+        url: request.url,
+        ...describeError(error),
+      })
       return notFoundResponse()
     }
   })

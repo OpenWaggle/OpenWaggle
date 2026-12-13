@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
@@ -101,9 +101,10 @@ describe('SQLite public Session export checkpoint repair', () => {
             limit: 64,
           }),
         }
-        const exporting = yield* Effect.fork(repository.execute({ request }))
+        const exporting = yield* Effect.forkChild(repository.execute({ request }))
         const observed = yield* Deferred.await(completedBatch).pipe(Effect.timeout('5 seconds'))
-        const interrupted = yield* Fiber.interrupt(exporting)
+        yield* Fiber.interrupt(exporting)
+        const interrupted = yield* Fiber.await(exporting)
         transaction.mockRestore()
         const persisted = yield* sql<RepairProgress>`
           SELECT building_created_order, indexed_topology_revision

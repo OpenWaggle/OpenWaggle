@@ -179,6 +179,29 @@ describe('hostHandle', () => {
       { path: '/worktree' },
     ])
   })
+
+  it('tells the channel when the Session Host refused or could not be asked, and still returns the error', async () => {
+    const failures: unknown[] = []
+    const followUps: unknown[] = []
+    hostHandle('sessions:archive', {
+      afterRemote: () => Effect.sync(() => void followUps.push('after')),
+      afterRemoteFailure: (sessionId) => void failures.push(sessionId),
+    })
+    const registeredHandler = required(
+      ipcMainHandleMock.mock.calls[0],
+      'ipcMainHandleMock call 0',
+    )[1]
+
+    invokeConfiguredHostUiRawMock.mockRejectedValueOnce(new Error('refused'))
+    await expect(registeredHandler({ sender: {} }, 'session-1')).rejects.toThrow('refused')
+    invokeConfiguredHostUiRawMock.mockResolvedValueOnce({ handled: false })
+    await expect(registeredHandler({ sender: {} }, 'session-2')).rejects.toThrow(
+      'needs the Session Host',
+    )
+
+    expect(failures).toEqual(['session-1', 'session-2'])
+    expect(followUps).toEqual([])
+  })
 })
 
 describe('hostHandle follow-up after the Session Host answered', () => {
@@ -203,6 +226,22 @@ describe('hostHandle follow-up after the Session Host answered', () => {
       registeredHandler({ sender: {} }, { usageStatisticsEnabled: false }),
     ).resolves.toEqual({ ok: true })
     expect(followUps).toEqual([{ result: { ok: true }, update: { usageStatisticsEnabled: false } }])
+  })
+
+  it('shows the Host refusal to the failure observer, then to the renderer', async () => {
+    const refusal = Object.assign(new Error('Terminals may still run.'), {
+      code: 'terminals_in_doubt',
+    })
+    invokeConfiguredHostUiRawMock.mockRejectedValue(refusal)
+    const seen: unknown[] = []
+    hostHandle('sessions:archive', { onRemoteFailure: (error) => seen.push(error) })
+    const registeredHandler = required(
+      ipcMainHandleMock.mock.calls[0],
+      'ipcMainHandleMock call 0',
+    )[1]
+
+    await expect(registeredHandler({ sender: {} }, 'session-1')).rejects.toBe(refusal)
+    expect(seen).toEqual([refusal])
   })
 
   it('returns the Host result and logs the channel when the follow-up fails', async () => {

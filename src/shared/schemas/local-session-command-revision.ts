@@ -21,24 +21,30 @@ import {
   HOST_UI_REVISION_29_REQUIRED_CHANNELS,
   HOST_UI_REVISION_30_REQUIRED_CHANNELS,
   HOST_UI_REVISION_31_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_33_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_35_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_35_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_ARCHIVED_ITEMS_REVISION,
   LOCAL_SESSION_AUTHORIZATION_GRANTS_REVISION,
+  LOCAL_SESSION_CHATS_REVISION,
   LOCAL_SESSION_COMPACTION_REVISION,
   LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION,
   LOCAL_SESSION_DESKTOP_SERVICE_REVISION,
   LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION,
   LOCAL_SESSION_HOST_CONTROL_REVISION,
   LOCAL_SESSION_LEGACY_HOST_UI_REVISION,
+  LOCAL_SESSION_MACHINE_WORK_REVISION,
   LOCAL_SESSION_MCP_AUTH_REVISION,
   LOCAL_SESSION_MCP_CONFIGURATION_REVISION,
   LOCAL_SESSION_MCP_HOST_UI_REVISION,
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
   LOCAL_SESSION_RESOURCE_HOST_UI_REVISION,
+  LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
   LOCAL_SESSION_SESSION_DATA_REVISION,
   LOCAL_SESSION_SESSION_SETTINGS_REVISION,
@@ -52,6 +58,11 @@ import {
   LOCAL_SESSION_WORKTREE_INVENTORY_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
+
+/** Whether `channels` lists `channel`; an area that lists none yet holds no channel. */
+function includesChannel(channels: readonly string[], channel: string) {
+  return channels.includes(channel)
+}
 
 /** Whether the request passes an argument its channel gained in the revision with `counts`. */
 function usesArgumentAddedIn(
@@ -77,10 +88,20 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Desktop notifications ship with revision 31, Settings > Worktrees across projects with 30, bounded Session reads with 29,
- * Settings > Archived items with 25, MCP configuration and more with 24.
+ * Machine work ships with revision 35, Chats with 33, Desktop notifications with 31, Settings >
+ * Worktrees across projects with 30, bounded Session reads with 29, Settings > Archived items with
+ * 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (
+    includesChannel(HOST_UI_REVISION_35_REQUIRED_CHANNELS, request.channel) ||
+    usesArgumentAddedIn(HOST_UI_REVISION_35_ARGUMENT_COUNTS, request)
+  ) {
+    return LOCAL_SESSION_MACHINE_WORK_REVISION
+  }
+  if (HOST_UI_REVISION_33_REQUIRED_CHANNELS.some((candidate) => candidate === request.channel)) {
+    return LOCAL_SESSION_CHATS_REVISION
+  }
   if (HOST_UI_REVISION_31_REQUIRED_CHANNELS.some((candidate) => candidate === request.channel)) {
     return LOCAL_SESSION_DESKTOP_NOTIFICATIONS_REVISION
   }
@@ -170,8 +191,19 @@ const CONTRACT_REVISIONS: Partial<Record<LocalSessionCommandPayload['contract'],
   'scheduled-tasks-v1': LOCAL_SESSION_SCHEDULED_TASKS_REVISION,
 }
 
+/** A `message` or `start` that sets the Session's model needs a Host that can switch it. */
+export function isRunStartModelCommand(payload: LocalSessionCommandPayload) {
+  if (payload.contract !== 'session-control-v2') return false
+  const { command } = payload.request
+  return (
+    (command.operation === 'message' || command.operation === 'start') &&
+    command.input.modelId !== undefined
+  )
+}
+
 function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) return LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION
+  if (isRunStartModelCommand(payload)) return LOCAL_SESSION_RUN_START_MODEL_REVISION
   if (payload.contract !== 'session-control-v2') return undefined
   const { operation } = payload.request.command
   if (operation === 'queue-adopt') return LOCAL_SESSION_SESSION_SETTINGS_REVISION
@@ -181,7 +213,15 @@ function requiredSessionControlRevision(payload: LocalSessionCommandPayload) {
   return undefined
 }
 
+/** Moving a Chat to a project ships with Chats (ADR 0076). */
+function isChatMoveCommand(payload: LocalSessionCommandPayload) {
+  return (
+    payload.contract === 'local-ui-v1' && payload.request.command.operation === 'move-to-project'
+  )
+}
+
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  if (isChatMoveCommand(payload)) return LOCAL_SESSION_CHATS_REVISION
   const sessionControlRevision = requiredSessionControlRevision(payload)
   if (sessionControlRevision !== undefined) return sessionControlRevision
   if (payload.contract === 'host-ui-v1') return requiredHostUiRevision(payload.request)

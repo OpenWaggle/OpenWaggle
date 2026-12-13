@@ -2,7 +2,6 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import type {
   PackageReleaseArtifact,
@@ -19,6 +18,7 @@ export type {
 } from './package-release-artifact-contract'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from './support/object-fields'
+import { isInvokedDirectly } from './support/direct-invocation'
 export { verifyReleaseArtifactBundle } from './package-release-artifact-contract'
 
 const CLI_ARGUMENT_START_INDEX = 2
@@ -196,7 +196,7 @@ export async function runPackageReleaseArtifactsCli(args: readonly string[]) {
   throw new Error(`Unsupported package release artifact mode: ${String(mode)}.`)
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runPackageReleaseArtifactsCli(process.argv.slice(CLI_ARGUMENT_START_INDEX)).catch(
     (error: unknown) => {
       console.error(error instanceof Error ? error.message : String(error))

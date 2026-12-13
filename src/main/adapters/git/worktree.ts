@@ -6,6 +6,10 @@ import type {
   GitWorktreeMutationResult,
   GitWorktreeRemovePayload,
 } from '@shared/types/git'
+import {
+  boundGitMutation,
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+} from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock, runWithGitMutationLocks } from '../../services/git/mutation-lock'
 import { isGitRepository, runGit } from './run-git'
 import { classifyRemoveError, uncommittedWorkRefusal, worktreeFailure } from './worktree-failures'
@@ -230,8 +234,11 @@ export function createGitWorktree(
   payload: GitWorktreeCreatePayload,
   options: { readonly signal?: AbortSignal } = {},
 ) {
+  // A `post-checkout` hook or an LFS filter that waits must not hold the lock forever.
   return runWithGitMutationLock(projectPath, () =>
-    createGitWorktreeUnlocked(projectPath, payload, options),
+    boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+      createGitWorktreeUnlocked(projectPath, payload, options),
+    ),
   ) satisfies Promise<GitWorktreeMutationResult>
 }
 
@@ -272,7 +279,9 @@ export function removeGitWorktree(projectPath: string, payload: GitWorktreeRemov
   const worktreePath = payload.path.trim()
   const mutationPaths = worktreePath ? [projectPath, worktreePath] : [projectPath]
   return runWithGitMutationLocks(mutationPaths, () =>
-    removeGitWorktreeUnlocked(projectPath, payload),
+    boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+      removeGitWorktreeUnlocked(projectPath, payload),
+    ),
   )
 }
 

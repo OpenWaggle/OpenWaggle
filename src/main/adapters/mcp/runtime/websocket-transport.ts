@@ -1,6 +1,6 @@
 import type { JSONRPCMessage, Transport, TransportSendOptions } from '@modelcontextprotocol/client'
-import { parseJSONRPCMessage } from '@modelcontextprotocol/client'
 import WebSocket from 'ws'
+import { loadMcpClientSdk } from '../sdk/mcp-client-sdk'
 import { MCP_MAX_MESSAGE_BYTES } from './mcp-message-limit'
 import { normalizeMcpAllowedHosts } from './mcp-network-hosts'
 import {
@@ -53,6 +53,7 @@ export class LegacyWebSocketClientTransport implements Transport {
 
   async start() {
     if (this.socket) throw new Error('Legacy MCP WebSocket transport is already started.')
+    // A URL that may not be connected to fails with that reason, before anything else is loaded.
     const target = await validateMcpNetworkTarget({
       url: this.url,
       allowedHosts: this.allowedHosts,
@@ -61,6 +62,9 @@ export class LegacyWebSocketClientTransport implements Transport {
       websocket: true,
       ...(this.resolveHostname ? { resolveHostname: this.resolveHostname } : {}),
     })
+    // The SDK's parser loads before the socket exists, so each message parses as it arrives, in
+    // order with the close.
+    const { parseJSONRPCMessage } = await loadMcpClientSdk()
 
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(this.url, {

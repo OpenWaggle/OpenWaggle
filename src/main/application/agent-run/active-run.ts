@@ -31,7 +31,7 @@ export function clearDurableActiveRun(getActiveRunIdentity: () => ActiveRunIdent
 
     const sessionRepo = yield* SessionRepository
     yield* sessionRepo.clearActiveRun(activeRunIdentity).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.warn('Failed to clear durable active run', {
             sessionId: activeRunIdentity.sessionId,

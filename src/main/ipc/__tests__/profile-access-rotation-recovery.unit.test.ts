@@ -1,9 +1,38 @@
 import * as Effect from 'effect/Effect'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { mocks, resetProfileAccessMocks } from './profile-access-handler.harness'
+import * as Fiber from 'effect/Fiber'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  mocks,
+  profileAccessOperation,
+  resetProfileAccessMocks,
+} from './profile-access-handler.harness'
 import { required } from '../../test-support/required'
 
-const { registerProfileAccessHandlers } = await import('../profile-access-handler')
+const handler = profileAccessOperation
+
+function rotatedResponse() {
+  return {
+    contractVersion: 1,
+    requestId: 'request',
+    idempotencyKey: 'key',
+    replayed: false,
+    outcome: {
+      operation: 'rotate',
+      effect: 'profile-rotated',
+      profile: {
+        id: 'profile-1',
+        name: 'reviewer',
+        capabilities: ['sessions:read'],
+        scope: { all: true },
+        authorizationCeiling: 'ask-for-approval',
+        revokedAt: null,
+        lastAuthenticatedAt: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    },
+  } as const
+}
 
 describe('explicit GUI rotation after an unknown profile outcome', () => {
   beforeEach(resetProfileAccessMocks)
@@ -48,8 +77,6 @@ describe('explicit GUI rotation after an unknown profile outcome', () => {
           },
         }),
       )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     await Effect.runPromise(
       handler(
@@ -121,8 +148,6 @@ describe('explicit GUI rotation after an unknown profile outcome', () => {
         },
       }),
     )
-    registerProfileAccessHandlers()
-    const handler = required(mocks.typedHandle.mock.calls[0], 'typedHandle call 0')[1]
 
     const error = await Effect.runPromise(
       handler({}, { operation: 'rotate', profileName: 'reviewer' }).pipe(Effect.flip),
@@ -139,5 +164,29 @@ describe('explicit GUI rotation after an unknown profile outcome', () => {
     })
     expect(mocks.disconnect).toHaveBeenCalledExactlyOnceWith('profile-reviewer')
     expect(mocks.discard).not.toHaveBeenCalled()
+  })
+
+  it('finishes a rotate whose caller is interrupted while the profile is recorded', async () => {
+    const dispatched = vi.fn()
+    let finishDispatch: () => void = () => undefined
+    const recorded = new Promise<void>((resolve) => {
+      finishDispatch = resolve
+    })
+    mocks.dispatch.mockReturnValue(
+      Effect.sync(dispatched).pipe(
+        Effect.andThen(Effect.promise(() => recorded)),
+        Effect.as({ contract: 'local-access-v1', response: rotatedResponse() }),
+      ),
+    )
+    const fiber = Effect.runFork(handler({}, { operation: 'rotate', profileName: 'reviewer' }))
+
+    await vi.waitFor(() => expect(dispatched).toHaveBeenCalledOnce())
+    const interrupted = Effect.runPromise(Fiber.interrupt(fiber))
+    finishDispatch()
+    await interrupted
+
+    expect(mocks.commit).toHaveBeenCalledOnce()
+    expect(mocks.discard).not.toHaveBeenCalled()
+    expect(mocks.disconnect).toHaveBeenCalledWith('profile-1')
   })
 })

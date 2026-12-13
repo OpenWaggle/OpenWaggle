@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import {
   preparationDefinitionSchema,
   preparationProfileSchema,
@@ -6,7 +6,7 @@ import {
 } from './action-definitions'
 
 export const preparationExecutionSchema = Schema.Struct({
-  status: Schema.Literal('idle', 'running', 'succeeded', 'failed', 'skipped', 'review-required'),
+  status: Schema.Literals(['idle', 'running', 'succeeded', 'failed', 'skipped', 'review-required']),
   attemptId: Schema.NullOr(Schema.String),
   startedAt: Schema.NullOr(Schema.Number),
   finishedAt: Schema.NullOr(Schema.Number),
@@ -21,27 +21,28 @@ export const workspacePreparationSnapshotSchema = Schema.Struct({
   definitions: Schema.Array(
     Schema.Struct({
       definition: preparationDefinitionSchema,
-      source: Schema.Literal('local', 'project', 'override'),
-      review: Schema.Literal('enabled', 'disabled', 'required'),
-      previous: Schema.optionalWith(preparationReviewSchema, { exact: true }),
+      source: Schema.Literals(['local', 'project', 'override']),
+      review: Schema.Literals(['enabled', 'disabled', 'required']),
+      previous: Schema.optionalKey(preparationReviewSchema),
     }),
   ),
 })
 export const storedWorkspacePreparationSchema = Schema.Struct({
   workspaceId: Schema.String,
-  revision: Schema.Number.pipe(Schema.int(), Schema.greaterThan(0)),
+  revision: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.greaterThan(0)),
+  ),
   snapshot: workspacePreparationSnapshotSchema,
   setup: preparationExecutionSchema,
   cleanup: preparationExecutionSchema,
-  environment: Schema.Record({ key: Schema.String, value: Schema.NullOr(Schema.String) }),
-  workspaceIdentity: Schema.optionalWith(
+  environment: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
+  workspaceIdentity: Schema.optionalKey(
     Schema.Struct({ device: Schema.String, inode: Schema.String, birthtime: Schema.String }),
-    { exact: true },
   ),
-  awaitingWorktreeBirth: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  awaitingWorktreeBirthSince: Schema.optionalWith(
-    Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-    { exact: true },
+  awaitingWorktreeBirth: Schema.optionalKey(Schema.Boolean),
+  awaitingWorktreeBirthSince: Schema.optionalKey(
+    Schema.Number.pipe(Schema.check(SchemaCheck.int()), Schema.check(SchemaCheck.nonNegative())),
   ),
-  runBirthSetupOwed: Schema.optionalWith(Schema.Literal(true), { exact: true }),
+  runBirthSetupOwed: Schema.optionalKey(Schema.Literal(true)),
 })

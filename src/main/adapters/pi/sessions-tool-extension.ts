@@ -22,7 +22,10 @@ import {
   type SessionsToolActionGrant,
   sessionsToolSchemaForGrant,
 } from './sessions-tool-capability-schema'
-import { parseSessionsToolActionArguments } from './sessions-tool-flat-schema'
+import {
+  decodeJsonArrayArguments,
+  parseSessionsToolActionArguments,
+} from './sessions-tool-flat-schema'
 import {
   sessionsToolEssentialGuidelines,
   sessionsToolPromptGuidelines,
@@ -48,9 +51,13 @@ interface SessionsToolExtensionInput {
   readonly runId: string
   readonly workingDirectory: string
   readonly projectPath?: string
+  /** The Session is a Chat (ADR 0076). */
+  readonly chat?: boolean
   readonly agentDefinitionToggles?: Readonly<Record<string, boolean>>
   readonly sessionCapabilities?: readonly SessionCapability[]
   readonly modelMultiAgentEnabled?: boolean
+  /** The Run is a Heartbeat's, so it may report its outcome (`SessionsToolActionGrant`). */
+  readonly heartbeatRun?: boolean
   /** The Session scratch directory, where a result too large for the model is saved whole. */
   readonly scratchDirectory?: string
   /** Maps an agent-definition projectPath to its project and toggles; replaced in tests. */
@@ -84,7 +91,7 @@ function withoutVerbose(params: unknown) {
 function helpResult(rawParams: unknown, grant: SessionsToolActionGrant) {
   const help = hiveHelp({
     variants: permittedSessionsToolVariants(grant),
-    guidelines: sessionsToolPromptGuidelines(grant.capabilities, grant.modelMultiAgentEnabled),
+    guidelines: sessionsToolPromptGuidelines(grant),
     unavailable: sessionsToolUnavailableNotes(grant),
     explainUnavailable: (action) => sessionsToolUnavailableTopic(action, grant),
     topic: isMatching({ topic: P._ }, rawParams) ? rawParams.topic : undefined,
@@ -176,6 +183,7 @@ export function createSessionsToolExtension(input: SessionsToolExtensionInput) {
   const grant: SessionsToolActionGrant = {
     capabilities: input.sessionCapabilities,
     modelMultiAgentEnabled: input.modelMultiAgentEnabled ?? true,
+    ...(input.heartbeatRun ? { heartbeatRun: true } : {}),
   }
   const factory: SynchronousExtensionFactory = (pi) => {
     // sessionsToolSchemaForGrant returns a plain TSchema, so arguments stay unknown until
@@ -186,15 +194,13 @@ export function createSessionsToolExtension(input: SessionsToolExtensionInput) {
       description: HIVE_TOOL_DESCRIPTION,
       promptSnippet:
         'Use hive to spawn and coordinate durable Worker Sessions when parallel or delegated work is useful.',
-      promptGuidelines: sessionsToolEssentialGuidelines(
-        input.sessionCapabilities,
-        grant.modelMultiAgentEnabled,
-      ),
+      promptGuidelines: sessionsToolEssentialGuidelines(grant),
       parameters: sessionsToolSchemaForGrant(grant),
-      // Runs before schema validation, so an action outside the grant is refused by name.
+      // Runs before schema validation, so an action outside the grant is refused by name, and
+      // an array sent as JSON text is decoded before Pi's coercion wraps it as one item.
       prepareArguments: (args) => {
         assertSessionsToolActionPermitted(args, grant)
-        return args
+        return decodeJsonArrayArguments(args)
       },
       executionMode: 'sequential',
       async execute(toolCallId, params, signal, _onUpdate, ctx) {

@@ -16,7 +16,7 @@ interface RunTargetPickerProps {
  * The single ref chooser for the composer row: one control, one question — which
  * ref does the next send run on?
  *
- * Selecting a ref means different things per environment mode, and that is the
+ * Selecting a ref means different things per Workspace kind, and that is the
  * point of merging the two old controls: running in place checks the ref out,
  * while creating a worktree records it as the base to branch from. Previously
  * those were two chips showing the same branch string with no indication of
@@ -36,7 +36,7 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
   )
   if (!controller.projectPath) return null
 
-  const isWorktree = strip?.envMode === 'worktree'
+  const isWorktree = strip?.workspaceKind === 'worktree'
   /*
    * Once a worktree exists, the run target is the branch actually checked out inside
    * it, which `controller.currentBranch` reports because status is keyed to this

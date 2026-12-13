@@ -2,9 +2,9 @@
 
 OpenWaggle is an Electron desktop agent with a Pi-native runtime core and a SQLite session projection.
 
-## Main Process
+## Main Process and Session Host
 
-The main process owns runtime execution, persistence, provider configuration, auth, and IPC.
+Two processes run the `src/main/` code. The Session Host owns runtime execution, persistence, provider configuration, provider sign-in and API keys, and the work that touches the computer: Git and source control, workspace files, terminals and attachments (ADR 0030, [ADR 0079](adr/0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md)). The desktop app's main process owns windows, menus, native dialogs, the updater and IPC. It relays each Host-backed IPC channel to the Host and keeps only the part that needs a window, such as a confirmation dialog or opening a sign-in page.
 
 Layering follows the hexagonal model:
 
@@ -36,7 +36,7 @@ Session-tree and branch navigation use typed IPC channels such as `sessions:get-
 
 ## Git Working Tree
 
-Diff-panel Git mutations cross typed preload and IPC channels and execute Git with argument arrays, never interpolated shell commands. `Stage all` stages every modified, deleted, and untracked path in the repository, even when the selected project path is a repository subdirectory. `Revert all` requires a main-process-owned native confirmation and an existing `HEAD`; after confirmation it restores tracked and staged changes to `HEAD`, then permanently removes untracked files and directories across the repository. Ignored files and nested Git repositories are retained. Before mutation, the main process refuses the operation without changing files when a retained or otherwise untracked path obstructs restoring a tracked `HEAD` path. A cleanup failure after tracked restoration is reported as a partial revert so the renderer can warn the user and refresh status and diff state.
+Diff-panel Git mutations cross typed preload and IPC channels to the desktop main process, which relays them to the Session Host. The Host runs Git with argument arrays, never interpolated shell commands, under one mutation lock per repository ([ADR 0079](adr/0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md)). `Stage all` stages every modified, deleted, and untracked path in the repository, even when the selected project path is a repository subdirectory; when the person's Git settings set `status.showUntrackedFiles` to `no`, it stages tracked changes only. `Revert all` needs an existing `HEAD` and two steps. The Host returns a candidate with a fingerprint of the tree, the desktop main process shows the native confirmation, and the Host reverts only if the tree still has that fingerprint. It then restores tracked and staged changes to `HEAD` and permanently removes untracked files and directories across the repository, unless the person's Git settings set `status.showUntrackedFiles` to `no`: then untracked files are kept, and one that restoring `HEAD` would delete stops the revert. Ignored files and nested Git repositories are retained. Before mutation, the Host refuses the operation without changing files when a retained or otherwise untracked path obstructs restoring a tracked `HEAD` path. A cleanup failure after tracked restoration is reported as a partial revert so the renderer can warn the user and refresh status and diff state.
 
 ## Sessions
 
@@ -52,15 +52,15 @@ Session trees, branches, Waggle metadata, and future-mode state are explicit pro
 
 ## One SQLite library
 
-OpenWaggle opens its own SQLite files with better-sqlite3 only (#371). That covers the Session Host database and its cutover staging, legacy and recovery copies, the ownership lock files, and the test and benchmark code that runs Host modules. The Host's runtime connection goes through `@effect/sql-sqlite-node`, and every other connection to these files goes through `openHostSqliteDatabase` (`src/main/session-host/host-sqlite-database.ts`). Code that needs the live database inside the Host, such as the upgrade-blocker check in the handshake and `host stop`, uses the Host's existing connection through the app runtime and does not open a second one.
+OpenWaggle opens its own SQLite files with better-sqlite3 only (#371). That covers the Session Host database and its cutover staging, legacy and recovery copies, the ownership lock files, and the test and benchmark code that runs Host modules. The Host's runtime connection goes through its `effect/sql` client (`src/main/services/sqlite-client.ts`, on better-sqlite3), and every other connection to these files goes through `openHostSqliteDatabase` (`src/main/session-host/host-sqlite-database.ts`). Code that needs the live database inside the Host, such as the upgrade-blocker check in the handshake and `host stop`, uses the Host's existing connection through the app runtime and does not open a second one.
 
 The rule exists because each SQLite library carries its own copy of SQLite. POSIX advisory locks belong to the process, not to a connection, and one copy does not track the other copy's locks. When one copy closes its file descriptor, it drops the other copy's locks on that file, and another process can then write at the same time ([How To Corrupt An SQLite Database File, section 2.2.1](https://www.sqlite.org/howtocorrupt.html#_multiple_copies_of_sqlite_linked_into_the_same_application)). `host-sqlite-database.integration.test.ts` checks that a second connection in the Host's process leaves the Host's write lock held. With a `node:sqlite` reader, that lock was released.
 
-Node and Electron always ship `node:sqlite`, and dependencies such as undici load it for feature detection. That is safe: the hazard needs two copies with the same file open. `bun run check:repository-standards` rejects `node:sqlite` and other SQLite libraries anywhere under `src/`, `scripts/` and `packages/`, Worker source strings included. The only exception is `src/main/browser-import/`, which reads the browsers' own cookie and profile databases and never opens OpenWaggle's files. The root `overrides` entry for `better-sqlite3` under `@effect/sql-sqlite-node` keeps one better-sqlite3 build in the process, and `host-sqlite-database.unit.test.ts` checks it.
+Node and Electron always ship `node:sqlite`, and dependencies such as undici load it for feature detection. That is safe: the hazard needs two copies with the same file open. `bun run check:repository-standards` rejects `node:sqlite` and other SQLite libraries anywhere under `src/`, `scripts/` and `packages/`, Worker source strings included. The only exception is `src/main/browser-import/`, which reads the browsers' own cookie and profile databases and never opens OpenWaggle's files. Effect 4's `@effect/sql-sqlite-node` runs on `node:sqlite`, so OpenWaggle does not use it: `sqlite-client.ts` ports the Effect 3 driver's behaviour onto better-sqlite3, and `sqlite-client.unit.test.ts` holds the outcomes recorded from that driver. `host-sqlite-database.unit.test.ts` checks that the client and `openHostSqliteDatabase` load the same better-sqlite3 build.
 
 ## Waggle Presets
 
-Waggle presets are resolved through `WagglePresetsRepository`. Built-in presets are bundled in the adapter, global presets are stored in Electron user data as `waggle-presets.json`, and project presets are stored in `.openwaggle/settings.json`. Project presets override global presets with the same id.
+Waggle presets are resolved through `WagglePresetsRepository`, which the Session Host runs. Built-in presets are bundled in the adapter, user presets are stored in `~/.pi/agent/waggle-presets.json`, and project presets in `.pi/waggle-presets.json`. Project presets override user presets with the same id.
 
 ## Waggle
 

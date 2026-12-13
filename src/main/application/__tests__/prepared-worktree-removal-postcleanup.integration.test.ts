@@ -74,7 +74,7 @@ it('retains a worktree when Cleanup creates an untracked file after Git prefligh
           NoopActionRunServiceLayer,
           Layer.succeed(
             SessionWorkspaceResourceRepository,
-            fromPartial<SessionWorkspaceResourceRepository['Type']>({
+            fromPartial<SessionWorkspaceResourceRepository['Service']>({
               listManagedWorktreeRemovalCandidates: () =>
                 Effect.succeed([{ id: workspaceId, projectPath, workingPath: worktreePath }]),
               admitManagedWorktreeRemoval: () =>
@@ -95,7 +95,7 @@ it('retains a worktree when Cleanup creates an untracked file after Git prefligh
           ),
           Layer.succeed(
             WorkspacePreparationService,
-            fromPartial<WorkspacePreparationService['Type']>({
+            fromPartial<WorkspacePreparationService['Service']>({
               read: () => Effect.succeed(state),
               inspectWorkspaceGeneration: () => Effect.succeed({ status: 'current' as const }),
               run: () =>
@@ -181,7 +181,7 @@ it('force removes an idle-preparation worktree without executing Cleanup', async
           NoopActionRunServiceLayer,
           Layer.succeed(
             SessionWorkspaceResourceRepository,
-            fromPartial<SessionWorkspaceResourceRepository['Type']>({
+            fromPartial<SessionWorkspaceResourceRepository['Service']>({
               listManagedWorktreeRemovalCandidates: () =>
                 Effect.succeed([{ id: workspaceId, projectPath, workingPath: worktreePath }]),
               admitManagedWorktreeRemoval: () =>
@@ -195,7 +195,7 @@ it('force removes an idle-preparation worktree without executing Cleanup', async
           ),
           Layer.succeed(
             WorkspacePreparationService,
-            fromPartial<WorkspacePreparationService['Type']>({
+            fromPartial<WorkspacePreparationService['Service']>({
               read: () => Effect.succeed(state),
               inspectWorkspaceGeneration: () => Effect.succeed({ status: 'current' as const }),
               run,

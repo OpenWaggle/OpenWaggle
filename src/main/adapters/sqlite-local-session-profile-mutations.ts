@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { matchBy } from '@diegogbrisa/ts-match'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileManagementOutcome } from '@shared/types/local-session-profile-management'
 import * as Effect from 'effect/Effect'
 import { signalSessionAuthorityChanged } from './session-authority-drift-monitor'

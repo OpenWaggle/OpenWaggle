@@ -204,8 +204,8 @@ function defineServer(state: MergeState, layer: McpConfigLayer, name: string, va
 
 /** The members of an MCP config file this reader looks at; each is checked where it is read. */
 const mcpConfigFileFieldsSchema = Schema.Struct({
-  mcpServers: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  autoEnableCodemode: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  mcpServers: Schema.optionalKey(Schema.Unknown),
+  autoEnableCodemode: Schema.optionalKey(Schema.Unknown),
 })
 
 /** The file's members, or `undefined` when it is not an object with an `mcpServers` object. */

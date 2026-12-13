@@ -181,7 +181,11 @@ function prepareLifecycleAttachments(input: {
       paths,
       ownerCallerId: input.caller.callerId,
       requestId: `${command.operation}\0${
-        command.operation === 'spawn' ? command.parentSessionId : command.projectPath
+        command.operation === 'spawn'
+          ? command.parentSessionId
+          : 'chat' in command
+            ? 'chat'
+            : command.projectPath
       }\0${payload.request.idempotencyKey}`,
       ...(input.allowedRoots ? { allowedRoots: input.allowedRoots } : {}),
     }).pipe(

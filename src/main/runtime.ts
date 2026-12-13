@@ -1,9 +1,8 @@
-import * as NodeContext from '@effect/platform-node/NodeContext'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Deferred from 'effect/Deferred'
 import type { Effect as EffectType } from 'effect/Effect'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
-import * as FiberId from 'effect/FiberId'
 import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { AgentRequestedWaggleServiceLive } from './adapters/agent-requested-waggle-adapter'
@@ -25,6 +24,8 @@ import { ProviderServiceLive } from './adapters/pi/pi-provider-service'
 import { PiSessionOrchestrationUpdateDeliveryServiceLive } from './adapters/pi/pi-session-orchestration-update-delivery-service'
 import { PiSessionReportDeliveryServiceLive } from './adapters/pi/pi-session-report-delivery-service'
 import { PiSessionTreePreferencesLive } from './adapters/pi/pi-session-tree-preferences-service'
+import { LazyPiUsageCostScannerLive } from './adapters/pi/usage-cost/lazy-pi-usage-cost-scanner'
+import { LazyProjectSyntaxCatalogReaderLive } from './adapters/lazy-project-syntax-catalog-reader'
 import { PiThinkingLevelDefaultLive } from './adapters/pi/pi-thinking-level-default-service'
 import { SecureSessionResourceImageFetcherLive } from './adapters/secure-session-resource-image-fetcher'
 import { LiveSessionControlAttachmentService } from './adapters/session-control-attachment-service'
@@ -142,6 +143,7 @@ const SessionLifecyclePreparationWithDependenciesLive = SessionLifecyclePreparat
       SettingsService.Live,
       PiAgentKernelWithExtensionSelectionLive,
       PiThinkingLevelDefaultLive,
+      ProviderServiceWithExtensionSelectionLive,
     ),
   ),
 )
@@ -210,7 +212,7 @@ registerPiBundledOAuthFlows()
 
 const AppLayer = Layer.mergeAll(
   ActionServicesLive,
-  NodeContext.layer,
+  NodeServices.layer,
   AppLogger.Live,
   AppDatabaseLive,
   SettingsService.Live,
@@ -236,6 +238,8 @@ const AppLayer = Layer.mergeAll(
   PiProviderOAuthLive,
   ProviderServiceWithExtensionSelectionLive,
   PiSessionTreePreferencesLive,
+  LazyPiUsageCostScannerLive,
+  LazyProjectSyntaxCatalogReaderLive,
   PiThinkingLevelDefaultLive,
   SettingsWagglePresetsRepositoryLive,
   FilesystemWorkspaceFileLive,
@@ -300,7 +304,7 @@ export async function startSessionHostOwnedServices(options: HostServiceOptions<
   promptCacheWarming().start()
   const started = Promise.withResolvers<void>()
   let didStart = false
-  const listening = Deferred.unsafeMake<void>(FiberId.none)
+  const listening = Deferred.makeUnsafe<void>()
   hostListening = listening
   const fiber = getAppRuntime().runFork(
     Effect.scoped(

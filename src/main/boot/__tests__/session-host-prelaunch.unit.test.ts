@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
+import { HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
 import type { DetachedProcessLaunch } from '../../detached-process'
 import { resolveLocalSessionHostPaths } from '../../session-host/local-session-paths'
 import type { SessionHostPrelaunch } from '../../session-host/session-host-prelaunch-handoff'
@@ -164,7 +165,11 @@ describe('startSessionHostPrelaunch', () => {
     expect(spawn).toHaveBeenCalledOnce()
     const launch = spawn.mock.calls[0]?.[0]
     expect(launch?.command).toBe('/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle')
-    expect(launch?.args).toEqual(['--use-mock-keychain', 'session-host-internal'])
+    expect(launch?.args).toEqual([
+      HOST_EXPOSE_GC_SWITCH,
+      '--use-mock-keychain',
+      'session-host-internal',
+    ])
     expect(launch?.environment).toMatchObject({
       OPENWAGGLE_USER_DATA_DIR: PROFILE,
       OPENWAGGLE_LOG_LEVEL: 'debug',

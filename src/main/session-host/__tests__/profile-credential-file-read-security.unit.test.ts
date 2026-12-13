@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   safeStorage: {
-    isEncryptionAvailable: () => true,
-    decryptString: (value: Buffer) => value.toString('utf8'),
+    isAsyncEncryptionAvailable: async () => true,
+    decryptStringAsync: async (value: Buffer) => ({ result: value.toString('utf8') }),
   },
 }))
 

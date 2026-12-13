@@ -59,7 +59,7 @@ export type RegistryPackage = SchemaType<typeof registryPackageSchema>
 
 const registryRemoteSchema = Schema.Struct({
   url: text,
-  type: lenientOptional(Schema.Literal('sse', 'streamable-http')),
+  type: lenientOptional(Schema.Literals(['sse', 'streamable-http'])),
   headers: registryInputListSchema,
 })
 
@@ -80,7 +80,7 @@ export type RegistryServer = SchemaType<typeof registryServerSchema>
  * `_meta` beside it, or bare as older registries answer.
  */
 export const registryListEntrySchema = Schema.Struct({
-  server: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  server: Schema.optionalKey(Schema.Unknown),
   _meta: lenientOptional(
     Schema.Struct({
       'io.modelcontextprotocol.registry/official': lenientOptional(

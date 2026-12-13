@@ -14,11 +14,11 @@ import type { IpcInvocation } from '../../ports/desktop-shell/ipc-transport'
 import { decodeSessionMergeArguments } from '../../services/source-control/session-request-arguments'
 import { hostHandle, RelayedHostResult, relayingHandle } from '../typed-ipc'
 
-const candidateResultSchema = Schema.Union(
+const candidateResultSchema = Schema.Union([
   Schema.Struct({
     ok: Schema.Literal(true),
     candidate: Schema.Struct({
-      provider: Schema.Literal('github', 'gitlab'),
+      provider: Schema.Literals(['github', 'gitlab']),
       account: Schema.NullOr(Schema.String),
       title: Schema.String,
       headRef: Schema.String,
@@ -27,18 +27,18 @@ const candidateResultSchema = Schema.Union(
   }),
   Schema.Struct({
     ok: Schema.Literal(false),
-    code: Schema.Literal(
+    code: Schema.Literals([
       'cli-missing',
       'not-authenticated',
       'no-change-request',
       'cancelled',
       'invalid-target',
       'unknown',
-    ),
+    ]),
     message: Schema.String,
-    attention: Schema.optionalWith(sourceControlAttentionSchema, { exact: true }),
+    attention: Schema.optionalKey(sourceControlAttentionSchema),
   }),
-)
+])
 
 export function mergeConfirmationDetail(
   candidate: ChangeRequestMergeCandidate,

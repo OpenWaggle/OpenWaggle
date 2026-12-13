@@ -43,8 +43,8 @@ function isHiddenProjectionRow(row: SessionNodeRow) {
 }
 
 const customMessageMetadataSchema = Schema.Struct({
-  display: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  customType: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  display: Schema.optionalKey(Schema.Unknown),
+  customType: Schema.optionalKey(Schema.Unknown),
 })
 
 function isHiddenCustomMessageRow(row: SessionNodeRow) {

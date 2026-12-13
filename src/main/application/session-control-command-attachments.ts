@@ -62,6 +62,6 @@ export function bindSessionControlAttachments(
     caller.callerId === FOLLOW_UP_EDIT_CALLER_ID &&
     caller.profileAuthority === undefined
   return desktopEdit
-    ? bind.pipe(Effect.zipRight(retainFollowUpEditAttachments(command.sessionId, attachmentIds)))
+    ? bind.pipe(Effect.andThen(retainFollowUpEditAttachments(command.sessionId, attachmentIds)))
     : bind
 }

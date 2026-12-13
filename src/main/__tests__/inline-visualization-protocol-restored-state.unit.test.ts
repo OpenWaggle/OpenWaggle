@@ -36,7 +36,7 @@ describe('inline visualization protocol restored state', () => {
       '<meta name="openwaggle-visualization-state" content="{&quot;selected&quot;:&quot;B&quot;,' +
       '&quot;note&quot;:&quot;\\&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&quot;}">'
     expect(document).toContain(metadata)
-    expect(document.indexOf(metadata)).toBeLessThan(document.indexOf('<script>'))
+    expect(document.indexOf(metadata)).toBeLessThan(document.indexOf('<script src='))
     expect(document).not.toContain('<script>alert(1)</script>')
   })
 

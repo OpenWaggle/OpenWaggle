@@ -1,5 +1,5 @@
 import type { GitStatusSummary } from '@shared/types/git'
-import { broadcastToWindows } from '../utils/broadcast'
+import { isSameWorkingTree } from '@shared/utils/worktree'
 
 const statusCache = new Map<string, { result: GitStatusSummary; timestamp: number }>()
 const pendingStatusReads = new Map<
@@ -91,17 +91,11 @@ export function setCachedGitStatus(
   statusCache.set(projectPath, { result, timestamp: Date.now() })
 }
 
-export function isSameWorkingTree(a: string, b: string) {
-  const left = normalizeTreePath(a)
-  const right = normalizeTreePath(b)
-  if (left === right) return true
-  return left.startsWith(`${right}/`) || right.startsWith(`${left}/`)
-}
-
-function normalizeTreePath(value: string) {
-  return value.replace(/\\/g, '/').replace(/\/+$/, '')
-}
-
+/**
+ * Drops the cached status of `workingPath`'s tree, or of every tree. The Session Host holds this
+ * cache (ADR 0079) and has no windows: the desktop app tells its windows after a mutation it
+ * relayed (`ipc/git/working-tree-change-broadcast.ts`).
+ */
 export function invalidateGitStatusCache(workingPath?: string) {
   for (const listener of invalidationListeners) listener()
   if (workingPath === undefined) {
@@ -125,6 +119,5 @@ export function invalidateGitStatusCache(workingPath?: string) {
     projectGenerations.set(path, (projectGenerations.get(path) ?? 0) + 1)
     statusCache.delete(path)
     pendingStatusReads.delete(path)
-    broadcastToWindows('git:working-tree-changed', { workingPath: path })
   }
 }

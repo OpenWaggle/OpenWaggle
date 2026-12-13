@@ -35,19 +35,18 @@ function runWithoutRequirements(effect: Effect.Effect<void, unknown, unknown>) {
 }
 
 const sessionTargetSchema = Schema.Struct({
-  sessionId: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  sessionId: Schema.optionalKey(Schema.Unknown),
 })
 
 /** The members of a dispatched command payload these tests read. */
 const dispatchedPayloadSchema = Schema.Struct({
-  contract: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  request: Schema.optionalWith(
+  contract: Schema.optionalKey(Schema.Unknown),
+  request: Schema.optionalKey(
     Schema.Struct({
-      requestId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-      query: Schema.optionalWith(sessionTargetSchema, { exact: true }),
-      command: Schema.optionalWith(sessionTargetSchema, { exact: true }),
+      requestId: Schema.optionalKey(Schema.Unknown),
+      query: Schema.optionalKey(sessionTargetSchema),
+      command: Schema.optionalKey(sessionTargetSchema),
     }),
-    { exact: true },
   ),
 })
 

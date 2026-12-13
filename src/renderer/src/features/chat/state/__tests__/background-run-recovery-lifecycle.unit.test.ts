@@ -31,7 +31,7 @@ function resetStore() {
 
 function sessionDetail(
   messages: SessionDetail['messages'] = [],
-  environmentMode: SessionDetail['environmentMode'] = 'worktree',
+  workspaceKind: SessionDetail['workspaceKind'] = 'worktree',
 ) {
   const detail: SessionDetail = {
     id: SESSION_ID,
@@ -40,7 +40,7 @@ function sessionDetail(
     messages,
     createdAt: 1,
     updatedAt: 2,
-    environmentMode,
+    workspaceKind,
     worktreePath: '/repo-worktree',
   }
   return detail

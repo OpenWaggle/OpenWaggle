@@ -224,7 +224,7 @@ describe("a draft's thinking level on first send", () => {
       useSendMessage({
         activeSessionId: null,
         model: undefined,
-        projectPath: '/repo',
+        openProjectPath: '/repo',
         createSession: vi.fn(async () => {
           useChatStore.setState({ sessionById: new Map([[sessionId, createdSession]]) })
           // A write for the new Session already in flight when its first message goes out.

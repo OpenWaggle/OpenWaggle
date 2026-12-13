@@ -1,6 +1,6 @@
+import { SchemaParse } from '@shared/schema'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { Schema } from 'effect'
 import {
@@ -15,6 +15,7 @@ import {
   releaseTreeProblems,
   restoreReleaseFilesCommit,
 } from './app-release-tree'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const ARG_VALUE_OFFSET = 1
 const CLI_COMMAND_INDEX = 2
@@ -35,7 +36,7 @@ const pullRequestSchema = Schema.Struct({
   title: Schema.String,
   url: Schema.String,
 })
-const pullRequestListJsonSchema = Schema.parseJson(Schema.Array(pullRequestSchema))
+const pullRequestListJsonSchema = Schema.fromJsonString(Schema.Array(pullRequestSchema))
 
 export type AppReleasePullRequest = typeof pullRequestSchema.Type
 
@@ -175,7 +176,7 @@ async function readStandardInput() {
 async function runCli() {
   const command = process.argv[CLI_COMMAND_INDEX]
   if (command === 'filter-prs') {
-    const pullRequests = Schema.decodeUnknownSync(pullRequestListJsonSchema)(
+    const pullRequests = SchemaParse.decodeUnknownSync(pullRequestListJsonSchema)(
       await readStandardInput(),
     )
     const selected = selectOwnedReleasePullRequests(pullRequests, {
@@ -245,8 +246,7 @@ async function runCli() {
   throw new Error(`Unsupported app release state command: ${String(command)}.`)
 }
 
-const entryPath = process.argv[1]
-if (entryPath && import.meta.url === pathToFileURL(entryPath).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void runCli().catch((error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
     process.exitCode = 1

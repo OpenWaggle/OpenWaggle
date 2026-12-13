@@ -10,6 +10,7 @@ vi.mock('../../electron-window-policy', () => ({
   browserWindowFromWebContents: windowFromWebContents,
 }))
 
+import { BrowserPreviewActionRefusedError } from '../../../../ports/browser-preview-automation-service'
 import { BrowserPreviewOwnerRegistry } from '../browser-preview-owner-registry'
 
 function owner() {
@@ -109,6 +110,14 @@ describe('BrowserPreviewOwnerRegistry', () => {
     await expect(opening).resolves.toBeUndefined()
   })
 
+  it('refuses an open for an owner no renderer shows, before asking any renderer', async () => {
+    const registry = new BrowserPreviewOwnerRegistry()
+
+    await expect(registry.requestOpen(request)).rejects.toBeInstanceOf(
+      BrowserPreviewActionRefusedError,
+    )
+  })
+
   it('rejects owner-key takeover by another renderer', () => {
     const first = owner()
     const second = owner()
@@ -167,6 +176,23 @@ describe('BrowserPreviewOwnerRegistry', () => {
       ownerKey: request.ownerKey,
       previewId: request.previewId,
     })
+  })
+
+  it('refuses a popped-out Session’s preview once the main window that leased it closes', async () => {
+    // `usePoppedOutSessionBrowserOwner`: the main window holds the lease, since the pop-out
+    // mounts no Browser preview (docs/specs/session-pop-out.md, "Hive").
+    const mainWindow = owner()
+    windowFromWebContents.mockReturnValue(mainWindow.window)
+    const registry = new BrowserPreviewOwnerRegistry()
+    registry.register(request.ownerKey, mainWindow.sender)
+
+    mainWindow.windowEvents.emit('closed')
+
+    expect(registry.isRegistered(request.ownerKey)).toBe(false)
+    await expect(registry.requestOpen(request)).rejects.toThrow(
+      'No renderer is registered for this browser-preview owner.',
+    )
+    expect(mainWindow.send).not.toHaveBeenCalled()
   })
 
   it('still rejects pending opens when owner listener cleanup throws', async () => {

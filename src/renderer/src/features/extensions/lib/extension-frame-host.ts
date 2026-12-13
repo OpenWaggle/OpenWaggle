@@ -2,7 +2,13 @@ import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import { EXTENSION_FRAME_MESSAGE_CHANNEL } from '@shared/constants/extension-frame'
 import { createOpenWaggleExtensionSurfaceContext } from '@shared/extension-context'
 import type { OpenWaggleExtensionSyntaxHighlightResult } from '@shared/extension-sdk'
-import { Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
+import {
+  Schema,
+  type SchemaType,
+  safeDecodeUnknown,
+  SchemaCheck,
+  unknownField,
+} from '@shared/schema'
 import { extensionInvokeScopeSchema } from '@shared/schemas/extension-broker'
 import { extensionFrameConfigSchema } from '@shared/schemas/extension-frame'
 import { extensionContributionIdSchema } from '@shared/schemas/extensions'
@@ -29,7 +35,7 @@ const extensionFrameMountedMessageSchema = Schema.Struct({
 const extensionFrameErrorMessageSchema = Schema.Struct({
   channel: Schema.Literal(EXTENSION_FRAME_MESSAGE_CHANNEL),
   frameId: Schema.String,
-  type: Schema.Literal('error', 'cleanup-error'),
+  type: Schema.Literals(['error', 'cleanup-error']),
   message: Schema.String,
 })
 const extensionFrameInvokeMessageSchema = Schema.Struct({
@@ -37,7 +43,7 @@ const extensionFrameInvokeMessageSchema = Schema.Struct({
   frameId: Schema.String,
   type: Schema.Literal('invoke'),
   requestId: Schema.String,
-  input: Schema.Unknown,
+  input: unknownField,
 })
 const extensionFrameOpenExternalMessageSchema = Schema.Struct({
   channel: Schema.Literal(EXTENSION_FRAME_MESSAGE_CHANNEL),
@@ -65,11 +71,11 @@ const extensionFrameSyntaxHighlightMessageSchema = Schema.Struct({
   type: Schema.Literal('syntax-highlight'),
   requestId: Schema.String,
   input: Schema.Struct({
-    source: Schema.String.pipe(Schema.maxLength(MAX_SYNTAX_SOURCE_CODE_UNITS)),
+    source: Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_SYNTAX_SOURCE_CODE_UNITS))),
     // explicit undefined: the extension builds this input, and the SDK type allows undefined keys
     language: Schema.optional(Schema.String),
     path: Schema.optional(Schema.String),
-    priority: Schema.optional(Schema.Literal('visible', 'near-viewport', 'background')),
+    priority: Schema.optional(Schema.Literals(['visible', 'near-viewport', 'background'])),
   }),
 })
 const extensionFrameSyntaxHighlightCancelMessageSchema = Schema.Struct({
@@ -78,7 +84,7 @@ const extensionFrameSyntaxHighlightCancelMessageSchema = Schema.Struct({
   type: Schema.Literal('syntax-highlight-cancel'),
   requestId: Schema.String,
 })
-const extensionFrameMessageSchema = Schema.Union(
+const extensionFrameMessageSchema = Schema.Union([
   extensionFrameReadyMessageSchema,
   extensionFrameMountedMessageSchema,
   extensionFrameErrorMessageSchema,
@@ -88,12 +94,12 @@ const extensionFrameMessageSchema = Schema.Union(
   extensionFrameSurfaceActionMessageSchema,
   extensionFrameSyntaxHighlightMessageSchema,
   extensionFrameSyntaxHighlightCancelMessageSchema,
-)
+])
 const extensionMountInvokeInputSchema = Schema.Struct({
   capability: extensionContributionIdSchema,
   method: extensionContributionIdSchema,
   scope: extensionInvokeScopeSchema,
-  payload: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  payload: Schema.optionalKey(Schema.Unknown),
 })
 export type ExtensionFrameInvokeMessage = SchemaType<typeof extensionFrameInvokeMessageSchema>
 

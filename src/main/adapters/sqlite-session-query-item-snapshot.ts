@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionQuery } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
 import { resolveSelectedBranchSnapshotHead } from './sqlite-session-branch-snapshot'

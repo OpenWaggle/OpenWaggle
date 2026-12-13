@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../sqlite-client'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../database-constants'
@@ -187,9 +187,9 @@ describe('upgrading a beta.25 Hive through migration 74', () => {
         yield* insertContract(sql, 'bad', 'needs_attention')
         return yield* sql`
           UPDATE delegation_contracts SET attention_cause = ${'user_request'} WHERE id = ${'bad'}
-        `.pipe(Effect.either)
+        `.pipe(Effect.result)
       }),
     )
-    expect(result._tag).toBe('Left')
+    expect(result._tag).toBe('Failure')
   })
 })

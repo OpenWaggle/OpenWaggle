@@ -1,4 +1,5 @@
-import { Effect, Fiber, TestClock, TestContext } from 'effect'
+import { Effect, Fiber } from 'effect'
+import { TestClock } from 'effect/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionTitleGenerationError } from '../../errors'
 import { recoverSessionTitleWork } from '../session-title-recovery'
@@ -14,6 +15,17 @@ import {
   text,
   world,
 } from './session-title-service.test-harness'
+
+// A Title request reads the project's provider restriction from disk. These tests drive retries
+// with TestClock, and a real read races it on a slow runner, so the restriction allows everything
+// here; session-title-provider-restriction.unit.test.ts covers it.
+vi.mock('../project-provider-restriction', async (importOriginal) => {
+  const { succeed } = await import('effect/Effect')
+  return {
+    ...(await importOriginal<typeof import('../project-provider-restriction')>()),
+    loadProjectProviderRestriction: () => succeed({ allows: () => true }),
+  }
+})
 
 vi.mock('../../session-host/session-host-events', async () => ({
   publishSessionHostEvent: (await import('./session-title-service.test-harness'))
@@ -241,10 +253,10 @@ describe('regenerateSessionTitle', () => {
 
     const result = await Effect.runPromise(
       Effect.gen(function* () {
-        const fiber = yield* Effect.fork(regenerateSessionTitle(SESSION_ID))
+        const fiber = yield* Effect.forkChild(regenerateSessionTitle(SESSION_ID))
         yield* TestClock.adjust('61 seconds')
         return yield* Fiber.join(fiber)
-      }).pipe(Effect.provide(TestLayer), Effect.provide(TestContext.TestContext)),
+      }).pipe(Effect.provide(TestLayer), Effect.provide(TestClock.layer())),
     )
 
     expect(result).toEqual({

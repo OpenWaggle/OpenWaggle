@@ -4,30 +4,66 @@ import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { typedHandleMock, showOpenDialogMock, fromWebContentsMock } = vi.hoisted(() => ({
+const {
+  typedHandleMock,
+  showOpenDialogMock,
+  showMessageBoxMock,
+  fromWebContentsMock,
+  invokeHostMock,
+} = vi.hoisted(() => ({
   typedHandleMock: vi.fn(),
   showOpenDialogMock: vi.fn(),
+  showMessageBoxMock: vi.fn(),
   fromWebContentsMock: vi.fn(),
+  invokeHostMock: vi.fn(),
 }))
 
 vi.mock('../../desktop-shell/desktop-windows', () => ({
   desktopWindows: { fromSurface: fromWebContentsMock },
 }))
 vi.mock('../../desktop-shell/dialogs', () => ({
-  desktopDialogs: { showOpenDialog: showOpenDialogMock },
+  desktopDialogs: { showOpenDialog: showOpenDialogMock, showMessageBox: showMessageBoxMock },
 }))
 
 vi.mock('../typed-ipc', async () => {
   const { withLegacyHostOperation } = await import('./legacy-host-operations')
+  class RelayedHostResult {
+    readonly value: unknown
+
+    constructor(value: unknown) {
+      this.value = value
+    }
+  }
   return {
     hostHandle: withLegacyHostOperation(typedHandleMock),
+    relayingHandle: typedHandleMock,
+    RelayedHostResult,
     typedHandle: typedHandleMock,
   }
 })
+// The folder dialog stays in the window; the Session Host resolves the picked path (ADR 0079).
+vi.mock('../../application/gui-session-command-router', () => ({
+  invokeConfiguredHostUi: invokeHostMock,
+}))
 
+import { SessionId } from '@shared/types/brand'
+import type { HostUiRevision35Channel } from '@shared/types/host-ui-machine-channels/revision-35'
+import { fakeDesktopWindow } from '../../__tests__/desktop-window.test-harness'
+import { dispatch } from '../../application/__tests__/host-ui-config-dispatch.test-support'
+import { registerMainWindow, registerPopOutWindow } from '../../app-windows'
 import { requestOpenProject } from '../../open-project-requests'
 import { requestOpenSessionLink } from '../../session-link-requests'
 import { registerProjectHandlers } from '../project-handler'
+import { RelayedHostResult } from '../typed-ipc'
+
+/**
+ * The Session Host answering in this process, as an attached GUI's Host would: the picked path GUI
+ * main sends goes through the Host's request decoding and operation.
+ */
+async function answerFromHost(channel: HostUiRevision35Channel, args: readonly unknown[]) {
+  if (channel !== 'project:canonicalize-path') throw new Error(`Unexpected ${channel}`)
+  return { handled: true, result: await dispatch(channel, args) }
+}
 
 function getRegisteredHandler(name: string) {
   const call = typedHandleMock.mock.calls.find(
@@ -37,7 +73,10 @@ function getRegisteredHandler(name: string) {
   if (typeof handler !== 'function') {
     return undefined
   }
-  return (...args: unknown[]) => Effect.runPromise(handler(...args))
+  return async (...args: unknown[]) => {
+    const result: unknown = await Effect.runPromise(handler(...args))
+    return result instanceof RelayedHostResult ? result.value : result
+  }
 }
 
 describe('registerProjectHandlers', () => {
@@ -46,7 +85,9 @@ describe('registerProjectHandlers', () => {
   beforeEach(() => {
     typedHandleMock.mockReset()
     showOpenDialogMock.mockReset()
+    showMessageBoxMock.mockReset()
     fromWebContentsMock.mockReset()
+    invokeHostMock.mockReset().mockImplementation(answerFromHost)
   })
 
   afterEach(async () => {
@@ -134,7 +175,7 @@ describe('registerProjectHandlers', () => {
     expect(result).toBe('/tmp/project')
   })
 
-  it('canonicalizes the picked folder through symlinks', async () => {
+  it('has the Session Host canonicalize the picked folder through symlinks', async () => {
     const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pick-'))
     const realDir = path.join(parent, 'real')
     const aliasPath = path.join(parent, 'alias')
@@ -149,7 +190,30 @@ describe('registerProjectHandlers', () => {
     const result = await handler?.({ sender: { id: 11 } })
 
     expect(result).toBe(await fs.realpath(realDir))
+    expect(invokeHostMock).toHaveBeenCalledWith('project:canonicalize-path', [aliasPath])
     await fs.rm(parent, { recursive: true, force: true })
+  })
+
+  it('refuses a canonical path from the Session Host that is not a string', async () => {
+    invokeHostMock.mockResolvedValue({ handled: true, result: { path: '/tmp/project' } })
+    fromWebContentsMock.mockReturnValue(null)
+    showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: ['/tmp/project'] })
+    registerProjectHandlers()
+
+    const handler = getRegisteredHandler('project:select-folder')
+
+    await expect(handler?.({ sender: { id: 13 } })).rejects.toThrow('invalid project path')
+  })
+
+  it('never resolves the picked folder itself when no Session Host answers (A-F5)', async () => {
+    invokeHostMock.mockResolvedValue({ handled: false })
+    fromWebContentsMock.mockReturnValue(null)
+    showOpenDialogMock.mockResolvedValue({ canceled: false, filePaths: ['/tmp/project'] })
+    registerProjectHandlers()
+
+    const handler = getRegisteredHandler('project:select-folder')
+
+    await expect(handler?.({ sender: { id: 12 } })).rejects.toThrow('not attached')
   })
 
   it('returns null when the dialog is cancelled', async () => {
@@ -168,5 +232,42 @@ describe('registerProjectHandlers', () => {
     const result = await handler?.({ sender })
 
     expect(result).toBeNull()
+  })
+
+  // A confirm with no window runs a modal loop on macOS that holds the main process until it is
+  // answered, and the Session Host's desktop lease lapsed under it: a delete confirmed after 15 s
+  // failed. On its window it is a sheet, which does not hold the process.
+  it.each([
+    { asker: 'the main window', owner: 'main' },
+    { asker: 'the pop-out', owner: 'pop-out' },
+    { asker: 'a page with no window', owner: null },
+  ] as const)('asks on the window of $asker', async ({ owner }) => {
+    const main = fakeDesktopWindow()
+    const popOut = fakeDesktopWindow()
+    const windowless = fakeDesktopWindow()
+    registerMainWindow(main.window)
+    registerPopOutWindow(popOut.window, SessionId('session-1'))
+    fromWebContentsMock.mockImplementation(
+      (surface: unknown) =>
+        [main.window, popOut.window].find((window) => window.webContents === surface) ?? null,
+    )
+    showMessageBoxMock.mockResolvedValue({ response: 1, checkboxChecked: false })
+    registerProjectHandlers()
+    const asking = owner === 'main' ? main : owner === 'pop-out' ? popOut : windowless
+
+    const confirmed = await getRegisteredHandler('dialog:confirm')?.(
+      { sender: asking.window.webContents },
+      'Delete this session?',
+      'This cannot be undone.',
+    )
+
+    expect(confirmed).toBe(true)
+    expect(showMessageBoxMock).toHaveBeenCalledWith(
+      owner === null ? null : asking.window,
+      expect.objectContaining({
+        message: 'Delete this session?',
+        detail: 'This cannot be undone.',
+      }),
+    )
   })
 })

@@ -24,7 +24,7 @@ describe('routed MCP stdio', () => {
     const stdout = routedCliStdoutStream()
     if (!stdout) throw new Error('Expected a routed CLI output stream.')
     const stdin = new PassThrough()
-    const handle = serveDualEraMcpStdio(
+    const handle = await serveDualEraMcpStdio(
       () => new McpServer({ name: 'routed-fixture', version: '1.0.0' }),
       { transport: new StdioServerTransport(stdin, stdout) },
     )

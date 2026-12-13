@@ -1,4 +1,4 @@
-import type { GrammarState, HighlighterCore } from 'shiki'
+import { codeToTokens, type GrammarState, type ShikiPrimitive } from 'shiki/core'
 
 const ESTIMATED_TOKEN_LINE_BYTES = 24
 const ESTIMATED_TOKEN_BASE_BYTES = 48
@@ -6,7 +6,7 @@ const UTF16_CODE_UNIT_BYTES = 2
 
 /** A resumable prefix. Unrequested trailing lines never delay the visible viewport. */
 export class SyntaxSourceTokenization {
-  readonly tokens: ReturnType<HighlighterCore['codeToTokens']>['tokens'] = []
+  readonly tokens: ReturnType<typeof codeToTokens>['tokens'] = []
   foreground: string | undefined
   background: string | undefined
   estimatedBytes: number
@@ -23,7 +23,7 @@ export class SyntaxSourceTokenization {
   }
 
   highlightThrough(
-    instance: HighlighterCore,
+    instance: ShikiPrimitive,
     language: string,
     theme: string,
     endLine = Number.POSITIVE_INFINITY,
@@ -45,7 +45,7 @@ export class SyntaxSourceTokenization {
       endOffset = this.source[newline - 1] === '\r' ? newline - 1 : newline
       nextOffset = newline + 1
     }
-    const result = instance.codeToTokens(this.source.slice(this.nextOffset, endOffset), {
+    const result = codeToTokens(instance, this.source.slice(this.nextOffset, endOffset), {
       lang: language,
       theme,
       ...(this.grammarState ? { grammarState: this.grammarState } : {}),

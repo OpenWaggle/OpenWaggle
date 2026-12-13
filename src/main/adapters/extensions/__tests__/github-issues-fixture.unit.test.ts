@@ -1,35 +1,36 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
 import type { ExtensionContributions } from '@shared/schemas/extensions'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installExtensionQaFixture } from '../../../../../scripts/extension-qa-fixtures'
+import { getContentHashRelativePaths, getManifestContentHashInput } from '../content-hash-input'
 import { discoverExtensionPackages } from '../discovery'
 
 const GITHUB_ISSUES_EXTENSION_ID = 'openwaggle-github-issues-overview'
-const FIXTURE_EXTENSION_PATH = path.join(
-  process.cwd(),
-  'fixtures',
-  'extensions',
-  GITHUB_ISSUES_EXTENSION_ID,
-)
 const piPackageManifestSchema = Schema.Struct({
   pi: Schema.Struct({
     extensions: Schema.Array(Schema.String),
   }),
 })
 
+/** Settings, two side panels, a dialog and the five agent-loop renderers. */
+const FEDERATED_MODULE_ENTRY_COUNT = 9
+
 let tmpRoot = ''
 
-async function copyGithubIssuesFixture(projectPath: string) {
-  const fixtureTargetPath = path.join(
-    projectPath,
-    ...OPENWAGGLE_EXTENSION.PROJECT_ROOT_SEGMENTS,
+async function installGithubIssuesFixture(projectPath: string) {
+  await installExtensionQaFixture(
     GITHUB_ISSUES_EXTENSION_ID,
+    path.join(
+      projectPath,
+      ...OPENWAGGLE_EXTENSION.PROJECT_ROOT_SEGMENTS,
+      GITHUB_ISSUES_EXTENSION_ID,
+    ),
   )
-  await fs.mkdir(path.dirname(fixtureTargetPath), { recursive: true })
-  await fs.cp(FIXTURE_EXTENSION_PATH, fixtureTargetPath, { recursive: true })
 }
 
 function expectGithubFixtureContributions(contributions: ExtensionContributions) {
@@ -42,17 +43,47 @@ function expectGithubFixtureContributions(contributions: ExtensionContributions)
   expect(contributions.statusWidgets).toHaveLength(1)
 }
 
-async function readFixturePackageManifest() {
-  const rawPackageJson = await fs.readFile(
-    path.join(FIXTURE_EXTENSION_PATH, 'package.json'),
-    'utf-8',
-  )
+async function readPackageManifest(packagePath: string) {
+  const rawPackageJson = await fs.readFile(path.join(packagePath, 'package.json'), 'utf-8')
   const parsedPackageJson = parseJsonUnknown(rawPackageJson)
   const decodedPackageJson = safeDecodeUnknown(piPackageManifestSchema, parsedPackageJson)
   if (!decodedPackageJson.success) {
     throw new Error('Expected GitHub Issues fixture package.json to declare pi.extensions.')
   }
   return decodedPackageJson.data
+}
+
+async function copyFiles(fromPath: string, toPath: string, relativePaths: readonly string[]) {
+  for (const relativePath of relativePaths) {
+    await fs.mkdir(path.dirname(path.join(toPath, relativePath)), { recursive: true })
+    await fs.copyFile(path.join(fromPath, relativePath), path.join(toPath, relativePath))
+  }
+}
+
+function isExtensionFactory(
+  value: unknown,
+): value is { readonly default: (pi: { readonly registerTool: (tool: unknown) => void }) => void } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'default' in value &&
+    typeof value.default === 'function'
+  )
+}
+
+/** The tools a Pi extension entry registers when Pi calls its default export. */
+async function registeredToolNames(entryPath: string) {
+  const entry: unknown = await import(pathToFileURL(entryPath).href)
+  if (!isExtensionFactory(entry)) {
+    throw new Error(`Pi extension entry ${entryPath} must export a default extension factory.`)
+  }
+  const names: unknown[] = []
+  entry.default({
+    registerTool: (tool) => {
+      names.push(typeof tool === 'object' && tool !== null && 'name' in tool ? tool.name : null)
+    },
+  })
+  return names
 }
 
 describe('GitHub Issues Overview extension fixture', () => {
@@ -68,7 +99,7 @@ describe('GitHub Issues Overview extension fixture', () => {
 
   it('discovers settings, side panel, and agent-loop contributions without diagnostics', async () => {
     const projectPath = path.join(tmpRoot, 'project')
-    await copyGithubIssuesFixture(projectPath)
+    await installGithubIssuesFixture(projectPath)
 
     const packages = await discoverExtensionPackages({
       projectPath,
@@ -94,14 +125,57 @@ describe('GitHub Issues Overview extension fixture', () => {
     expect(extensionPackage.diagnostics).toEqual([])
   })
 
-  it('declares Pi extension entries as loadable files', async () => {
-    const packageManifest = await readFixturePackageManifest()
-    const piExtensions = packageManifest.pi?.extensions ?? []
+  it('builds each federated module entry into JavaScript that imports its modules by path', async () => {
+    const projectPath = path.join(tmpRoot, 'project')
+    await installGithubIssuesFixture(projectPath)
+    const [extensionPackage] = await discoverExtensionPackages({
+      projectPath,
+      hostSdkVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
+    })
+    if (!extensionPackage?.manifest) {
+      throw new Error('Expected the installed GitHub Issues Overview fixture manifest.')
+    }
+    const entries = Object.values(extensionPackage.manifest.contributions ?? {})
+      .flatMap((family) => family ?? [])
+      .flatMap((contribution) =>
+        'entry' in contribution && typeof contribution.entry === 'string'
+          ? [contribution.entry]
+          : [],
+      )
 
-    expect(piExtensions).toEqual(['pi/extensions/github-issues-tool.js'])
+    expect(entries).toHaveLength(FEDERATED_MODULE_ENTRY_COUNT)
+    for (const entry of entries) {
+      const built: unknown = await import(
+        pathToFileURL(path.join(extensionPackage.packagePath, entry)).href
+      )
+      expect(built, entry).toHaveProperty('mount', expect.any(Function))
+    }
+  })
+
+  // Regression: the Pi entry imported src/github-api.ts, a source file outside builtArtifacts,
+  // so a copy holding only the trusted, hashed files could not load it.
+  it('loads its Pi extension entries from only the files the content hash covers', async () => {
+    const projectPath = path.join(tmpRoot, 'project')
+    await installGithubIssuesFixture(projectPath)
+    const [extensionPackage] = await discoverExtensionPackages({
+      projectPath,
+      hostSdkVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
+    })
+    if (!extensionPackage?.manifest) {
+      throw new Error('Expected the installed GitHub Issues Overview fixture manifest.')
+    }
+    const keptFiles = getContentHashRelativePaths(
+      getManifestContentHashInput(extensionPackage.manifest),
+    )
+    const keptPath = path.join(tmpRoot, 'kept', GITHUB_ISSUES_EXTENSION_ID)
+    await copyFiles(extensionPackage.packagePath, keptPath, keptFiles)
+
+    const piExtensions = (await readPackageManifest(keptPath)).pi.extensions
+    expect(piExtensions).toEqual(['pi/extensions/github-issues-tool.ts'])
     for (const extensionPath of piExtensions) {
-      const stats = await fs.stat(path.join(FIXTURE_EXTENSION_PATH, extensionPath))
-      expect(stats.isFile()).toBe(true)
+      expect(keptFiles).toContain(extensionPath)
+      const toolNames = await registeredToolNames(path.join(keptPath, extensionPath))
+      expect(toolNames).toEqual(['openwaggle.github.listIssues'])
     }
   })
 })

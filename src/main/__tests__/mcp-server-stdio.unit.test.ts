@@ -28,7 +28,7 @@ async function connect(input: {
   readonly mode: 'legacy' | { readonly pin: string }
 }) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-  handles.push(serveDualEraMcpStdio(serverFactory, { transport: serverTransport }))
+  handles.push(await serveDualEraMcpStdio(serverFactory, { transport: serverTransport }))
   const client = new Client(
     { name: 'compatibility-fixture', version: '1.0.0' },
     {

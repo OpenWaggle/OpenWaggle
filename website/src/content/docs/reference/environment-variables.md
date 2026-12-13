@@ -31,7 +31,7 @@ Any one of these turns off usage statistics and error reports for the process. [
 | Variable | Turns statistics off when | Default |
 | --- | --- | --- |
 | `DO_NOT_TRACK` | Set to anything other than empty, `0`, `false`, `no` or `off`, in any case | Not set |
-| `PI_TELEMETRY` | Set to anything other than `1`, `true` or `yes` (`true` and `yes` in any case), even an empty value. Also removes Pi's provider labels | Not set |
+| `PI_TELEMETRY` | Set to anything other than `1`, `true` or `yes` (`true` and `yes` in any case), even an empty value. Also removes Pi's provider labels. Pi stopped reading it in Pi 1.7.0, and OpenWaggle still does | Not set |
 | `CI` | Set to anything other than empty, `0`, `false`, `no` or `off`, in any case. CI services set it | Not set |
 | `OPENWAGGLE_AUTOMATION` | Set to `1`, which marks an automated test launch. It also stops the app and its Session Host from opening dialogs or browser windows | Not set |
 
@@ -57,7 +57,6 @@ Pi, the agent engine inside OpenWaggle, reads these itself. [Pi's environment va
 | --- | --- | --- |
 | `PI_CODING_AGENT_DIR` | Pi's [agent folder](/docs/reference/data-locations#pi-agent-folder), with `auth.json`, `models.json`, `settings.json`, `mcp.json` and Waggle presets | `~/.pi/agent` |
 | `PI_CODING_AGENT_SESSION_DIR` | Where Pi session files go. OpenWaggle looks for sessions there and stores its new sessions there | `sessions/` in the agent folder, or Pi's `sessionDir` setting |
-| `PI_TELEMETRY` | See [Usage statistics](#usage-statistics) | Not set |
 | `PI_PACKAGE_DIR` | OpenWaggle always sets this for its own bundled Pi. Terminals and shells it starts get your own value back, or none | Your value, if any |
 
 ## Install script

@@ -48,7 +48,7 @@ export interface McpServerRuntimeServiceShape {
   ) => Effect.Effect<void, McpConfigurationError>
 }
 
-export class McpServerRuntimeService extends Context.Tag('@openwaggle/McpServerRuntimeService')<
+export class McpServerRuntimeService extends Context.Service<
   McpServerRuntimeService,
   McpServerRuntimeServiceShape
->() {}
+>()('@openwaggle/McpServerRuntimeService') {}

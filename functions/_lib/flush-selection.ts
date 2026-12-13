@@ -1,6 +1,7 @@
 /**
- * Which buffered entries one flush call sends: the oldest day that may be published among the
- * keys it lists, read within the call's KV budget. See `handleFlushRequest` in ./flush-route.ts.
+ * Which buffered entries one flush call sends: the oldest day, or else the oldest ended week or
+ * month (./flush-periods.ts), that may be published among the keys it lists, read within the
+ * call's KV budget. See `handleFlushRequest` in ./flush-route.ts.
  */
 import { usageStatisticsEpochDay } from '../../src/shared/usage-statistics/validation'
 import {
@@ -13,6 +14,7 @@ import {
 } from './buffer-entry'
 import type { KeyValueStore } from './cloudflare'
 import { MAX_SELECTED_ENTRIES, type OperationBudget } from './flush-budget'
+import { type FlushGroup, groupLastDay, periodKeyGroup } from './flush-periods'
 import { isRecord, parseJsonBytes, readLimitedBody } from './http'
 
 /** Entries one flush adds up at most. */
@@ -24,11 +26,12 @@ const FLUSH_MAX_ENTRIES = 50
  */
 export const FLUSH_MIN_DAY_ENTRIES = 5
 /**
- * Age at which a day is sent whatever its count: once seven full UTC days, the day itself
- * included, have ended, so a day of 1 October is sent from 8 October. A small install base
- * still gets its statistics within a week, and no entry outlives its retention unsent.
+ * Age at which a day is sent whatever its count: once two full UTC days, the day itself
+ * included, have ended, so a day of 1 October is sent from 3 October. A small install base
+ * gets its statistics two to three days after the day, and no entry outlives its retention
+ * unsent. A week or month is sent once its last day is this old.
  */
-export const FLUSH_AGED_DAY_DAYS = 7
+export const FLUSH_AGED_DAY_DAYS = 2
 const LIST_LIMIT = 1000
 const LIST_MAX_PAGES = 5
 const FLUSH_BODY_MAX_BYTES = 4096
@@ -38,8 +41,9 @@ const READ_CHUNK = 6
 /** KV operations an entry read can cost: its value, then its tombstone. */
 const OPERATIONS_PER_READ = 2
 
-interface DayGroup {
-  readonly day: string
+/** Listed keys of one day, week or month. */
+export interface KeyGroup {
+  readonly group: FlushGroup
   readonly keys: readonly string[]
 }
 
@@ -69,19 +73,21 @@ export async function readFlushCursor(request: Request) {
 }
 
 /**
- * Buffer keys from `cursor`, or from the start, following KV's cursor: a page can be short,
- * even empty, while more keys follow. Stops after a few pages or when the budget runs low.
+ * Buffer keys, or with `prefix` period keys, from `cursor`, or from the start, following KV's
+ * cursor: a page can be short, even empty, while more keys follow. Stops after a few pages or
+ * when the budget runs low.
  */
 export async function listBufferKeys(
   store: KeyValueStore,
   budget: OperationBudget,
   start: string | undefined,
+  prefix = BUFFER_KEY_PREFIX,
 ) {
   const keys: string[] = []
   let cursor = start
   for (let page = 0; page < LIST_MAX_PAGES && budget.allows(1); page += 1) {
     const result = await store.list({
-      prefix: BUFFER_KEY_PREFIX,
+      prefix,
       limit: LIST_LIMIT,
       ...(cursor === undefined ? {} : { cursor }),
     })
@@ -98,25 +104,71 @@ export async function listBufferKeys(
   } satisfies BufferListing
 }
 
-/** Listed buffer keys grouped by day, oldest day first. Keys the endpoint did not write are left. */
-export function dayGroups(keys: readonly string[]) {
-  const groups = new Map<string, string[]>()
+function bufferKeyGroup(key: string) {
+  const day = bufferKeyDay(key)
+  const group: FlushGroup | undefined = day === undefined ? undefined : { kind: 'day', start: day }
+  return group
+}
+
+/** The day, week or month of a key the flush reads, or `undefined` for any other key. */
+export function keyGroup(key: string) {
+  return bufferKeyGroup(key) ?? periodKeyGroup(key)
+}
+
+/**
+ * Listed keys grouped by day, week or month, oldest first. Keys the endpoint did not write are
+ * left.
+ */
+export function keyGroups(keys: readonly string[]) {
+  const groups = new Map<string, { group: FlushGroup; keys: string[] }>()
   for (const key of keys) {
-    const day = bufferKeyDay(key)
-    if (day === undefined) continue
-    const group = groups.get(day)
-    if (group === undefined) groups.set(day, [key])
-    else group.push(key)
+    const group = keyGroup(key)
+    if (group === undefined) continue
+    const id = `${group.start}:${group.kind}`
+    const listed = groups.get(id)
+    if (listed === undefined) groups.set(id, { group, keys: [key] })
+    else listed.keys.push(key)
   }
   return [...groups.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([day, dayKeys]) => ({ day, keys: dayKeys }))
+    .map(([, listed]) => listed satisfies KeyGroup)
+}
+
+/** Listed buffer keys grouped by day, oldest day first. */
+export function dayGroups(keys: readonly string[]) {
+  return keyGroups(keys)
+    .filter(({ group }) => group.kind === 'day')
+    .map(({ group, keys: dayKeys }) => ({ day: group.start, keys: dayKeys }))
 }
 
 /** Whether `day` is old enough to be sent whatever its count. */
 export function isAgedDay(day: string, todayEpochDay: number) {
   const dayEpochDay = usageStatisticsEpochDay(day)
   return dayEpochDay !== undefined && todayEpochDay - dayEpochDay >= FLUSH_AGED_DAY_DAYS
+}
+
+/**
+ * Fewest entries a group is sent with: a recent day needs `FLUSH_MIN_DAY_ENTRIES`, an aged day
+ * one; a week or month waits, whatever its count, until its last day is aged.
+ */
+function minimumEntries(group: FlushGroup, todayEpochDay: number) {
+  const aged = isAgedDay(groupLastDay(group), todayEpochDay)
+  if (group.kind === 'day') return aged ? 1 : FLUSH_MIN_DAY_ENTRIES
+  return aged ? 1 : Number.POSITIVE_INFINITY
+}
+
+/**
+ * Listed period keys that a call publishing a day leaves: `ready` ones belong to an ended week or
+ * month and make the workflow call again; `held` ones wait for their period to end.
+ */
+export function waitingPeriodKeys(keys: readonly string[], todayEpochDay: number) {
+  let ready = 0
+  let held = 0
+  for (const { group, keys: listed } of keyGroups(keys)) {
+    if (listed.length >= minimumEntries(group, todayEpochDay)) ready += listed.length
+    else held += listed.length
+  }
+  return { ready, held }
 }
 
 /**
@@ -130,12 +182,12 @@ export function flushTake(available: number) {
 }
 
 /**
- * Reads a day's entries until a flush's worth is found or the budget runs low. A key that reads
+ * Reads a group's entries until a flush's worth is found or the budget runs low. A key that reads
  * as nothing was flushed moments ago and is still listed, as KV lists are eventually consistent;
  * a key with a tombstone was published and only its delete failed, so it is `published`; an
  * entry that does not parse is `corrupt`.
  */
-async function readDay(store: KeyValueStore, group: DayGroup, budget: OperationBudget) {
+async function readGroup(store: KeyValueStore, group: KeyGroup, budget: OperationBudget) {
   const entries: ReadEntry[] = []
   const corrupt: string[] = []
   const published: string[] = []
@@ -154,7 +206,7 @@ async function readDay(store: KeyValueStore, group: DayGroup, budget: OperationB
         published.push(key)
         return
       }
-      const entry = parseBufferEntry(text, group.day)
+      const entry = parseBufferEntry(text, group.group.start)
       if (entry === undefined) corrupt.push(key)
       else entries.push({ key, entry })
     })
@@ -163,7 +215,7 @@ async function readDay(store: KeyValueStore, group: DayGroup, budget: OperationB
 }
 
 export interface FlushSelection {
-  readonly day?: string
+  readonly group?: FlushGroup
   readonly entries: readonly ReadEntry[]
   readonly corrupt: readonly string[]
   readonly published: readonly string[]
@@ -172,9 +224,10 @@ export interface FlushSelection {
 }
 
 /**
- * Picks the oldest day that may be sent, one with enough entries holding accepted app events or
- * an aged one, and reads up to one flush's worth of its entries. Only entries with accepted app
- * events count toward the threshold; any others are sent along with them.
+ * Picks the oldest group that may be sent, a day with enough entries holding accepted app events
+ * or an aged one, or an ended week or month, and reads up to one flush's worth of its entries.
+ * Only entries with accepted app events count toward the threshold; any others are sent along
+ * with them.
  */
 export async function selectEntries(
   store: KeyValueStore,
@@ -186,9 +239,9 @@ export async function selectEntries(
   let held = 0
   const corrupt: string[] = []
   const published: string[] = []
-  let chosen: { readonly day: string; readonly entries: readonly ReadEntry[] } | undefined
-  for (const group of dayGroups(keys)) {
-    const minimum = isAgedDay(group.day, todayEpochDay) ? 1 : FLUSH_MIN_DAY_ENTRIES
+  let chosen: { readonly group: FlushGroup; readonly entries: readonly ReadEntry[] } | undefined
+  for (const group of keyGroups(keys)) {
+    const minimum = minimumEntries(group.group, todayEpochDay)
     if (group.keys.length < minimum) {
       held += group.keys.length
       continue
@@ -197,7 +250,7 @@ export async function selectEntries(
       remaining += group.keys.length
       continue
     }
-    const read = await readDay(store, group, budget)
+    const read = await readGroup(store, group, budget)
     corrupt.push(...read.corrupt)
     published.push(...read.published)
     const appEntries = read.entries.filter(({ entry }) => hasAppEvents(entry))
@@ -211,7 +264,7 @@ export async function selectEntries(
     const take = Math.min(appEntries.length, flushTake(available))
     const others = read.entries.filter(({ entry }) => !hasAppEvents(entry))
     const entries = [...appEntries.slice(0, take), ...others].slice(0, MAX_SELECTED_ENTRIES)
-    chosen = { day: group.day, entries }
+    chosen = { group: group.group, entries }
     remaining += available - take
   }
   const selection: FlushSelection = { entries: [], corrupt, published, remaining, held }

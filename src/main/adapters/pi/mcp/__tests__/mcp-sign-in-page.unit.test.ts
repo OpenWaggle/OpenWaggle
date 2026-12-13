@@ -14,7 +14,7 @@ vi.mock('../../../../logger', () => ({
 vi.mock('../openwaggle-mcp-credentials', () => ({
   getOpenWaggleMcpCredentials: () => ({
     forServer: (name: string) => ({ load: () => mocks.states.get(name) }),
-    tokens: () => undefined,
+    readTokens: async () => undefined,
   }),
 }))
 

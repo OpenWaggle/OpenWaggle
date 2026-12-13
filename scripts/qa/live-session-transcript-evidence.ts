@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, unknownField } from '@shared/schema'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -7,21 +7,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** A transcript stream line that carries an item: `{ record: { record: 'item', item } }`. */
 const isItemStreamLine = Schema.is(
   Schema.Struct({
-    record: Schema.Struct({ record: Schema.Literal('item'), item: Schema.Unknown }),
+    record: Schema.Struct({ record: Schema.Literal('item'), item: unknownField }),
   }),
 )
 /** The fields that name what a transcript entry is. */
 const entryMarkerSchema = Schema.Struct({
-  type: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  kind: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  type: Schema.optionalKey(Schema.Unknown),
+  kind: Schema.optionalKey(Schema.Unknown),
 })
-const spawnArgumentsSchema = Schema.Union(
+const spawnArgumentsSchema = Schema.Union([
   Schema.Struct({ action: Schema.Literal('spawn') }),
   Schema.Struct({ operation: Schema.Literal('spawn') }),
-)
+])
 /** A `hive` spawn call, as a Pi tool call or as an OpenWaggle transcript tool-call item. */
 const isSessionsSpawnToolCall = Schema.is(
-  Schema.Union(
+  Schema.Union([
     Schema.Struct({
       type: Schema.Literal('toolCall'),
       name: Schema.Literal('hive'),
@@ -31,7 +31,7 @@ const isSessionsSpawnToolCall = Schema.is(
       type: Schema.Literal('tool-call'),
       toolCall: Schema.Struct({ name: Schema.Literal('hive'), args: spawnArgumentsSchema }),
     }),
-  ),
+  ]),
 )
 
 function transcriptItems(jsonl: string) {

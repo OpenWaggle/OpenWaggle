@@ -16,6 +16,7 @@ export interface SessionLifecycleIdentityServiceShape {
   readonly now: Effect.Effect<number>
 }
 
-export class SessionLifecycleIdentityService extends Context.Tag(
-  '@openwaggle/SessionLifecycleIdentityService',
-)<SessionLifecycleIdentityService, SessionLifecycleIdentityServiceShape>() {}
+export class SessionLifecycleIdentityService extends Context.Service<
+  SessionLifecycleIdentityService,
+  SessionLifecycleIdentityServiceShape
+>()('@openwaggle/SessionLifecycleIdentityService') {}

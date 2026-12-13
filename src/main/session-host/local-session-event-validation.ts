@@ -1,20 +1,30 @@
-import { decodeUnknownExactOrThrow, Schema } from '@shared/schema'
+import {
+  type DecodingSchema,
+  decodeUnknownExactOrThrow,
+  Schema,
+  unknownField,
+} from '@shared/schema'
 import { agentTransportUserMessageSchema } from '@shared/schemas/agent-transport-user-message'
 import { worktreeLaunchProgressSchema } from '@shared/schemas/background-run'
 import { desktopNotificationSchema } from '@shared/schemas/desktop-notification'
 import { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
+import {
+  clientOpenUrlRequestSchema,
+  gitActionProgressEventSchema,
+  oauthFlowStatusSchema,
+} from '@shared/schemas/session-host-machine-events'
 import type {
   SessionHostEventCursor,
   SessionHostEventEnvelope,
 } from '@shared/types/session-host-event'
 import { THINKING_LEVELS } from '@shared/types/settings'
 
-const worktreeLaunchEventSchema = Schema.Union(
+const worktreeLaunchEventSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal('progress'), progress: worktreeLaunchProgressSchema }),
   Schema.Struct({ type: Schema.Literal('failure'), errorMessage: Schema.String }),
-)
+])
 
-function decodes(schema: Schema.Schema.AnyNoContext, value: unknown) {
+function decodes(schema: DecodingSchema<unknown>, value: unknown) {
   try {
     decodeUnknownExactOrThrow(schema, value)
     return true
@@ -24,12 +34,12 @@ function decodes(schema: Schema.Schema.AnyNoContext, value: unknown) {
 }
 
 const transportEventFieldsSchema = Schema.Struct({
-  type: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  role: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  userMessage: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  type: Schema.optionalKey(Schema.Unknown),
+  role: Schema.optionalKey(Schema.Unknown),
+  userMessage: Schema.optionalKey(Schema.Unknown),
 })
 
-/** A JSON object: not null and not an array, which `Schema.Object` would also accept. */
+/** A JSON object: not null and not an array, which `Schema.ObjectKeyword` would also accept. */
 const recordObjectSchema = Schema.declare(
   (value: unknown): value is object =>
     typeof value === 'object' && value !== null && !Array.isArray(value),
@@ -51,6 +61,15 @@ const worktreeLaunchEventExactSchema = Schema.declare((value: unknown): value is
 const desktopNotificationExactSchema = Schema.declare((value: unknown): value is object =>
   decodes(desktopNotificationSchema, value),
 )
+const clientRequestExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(clientOpenUrlRequestSchema, value),
+)
+const oauthFlowStatusExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(oauthFlowStatusSchema, value),
+)
+const gitActionProgressExactSchema = Schema.declare((value: unknown): value is object =>
+  decodes(gitActionProgressEventSchema, value),
+)
 
 function sessionEvent<const Kind extends string, Fields extends Schema.Struct.Fields>(
   kind: Kind,
@@ -63,14 +82,14 @@ function sessionEvent<const Kind extends string, Fields extends Schema.Struct.Fi
  * The fields this client relies on, per event kind. The check leaves every other field of the
  * payload as the Host wrote it, so the envelope relays unchanged.
  */
-const eventPayloadSchema = Schema.Union(
+const eventPayloadSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('semantic-discovery-readiness-changed'),
     readiness: Schema.Struct({ status: Schema.String }),
   }),
   Schema.Struct({
     kind: Schema.Literal('default-thinking-level-changed'),
-    level: Schema.Literal(...THINKING_LEVELS),
+    level: Schema.Literals(THINKING_LEVELS),
   }),
   Schema.Struct({
     kind: Schema.Literal('desktop-notification-shown'),
@@ -87,10 +106,21 @@ const eventPayloadSchema = Schema.Union(
     reason: Schema.String,
     retryAt: Schema.Number,
   }),
+  Schema.Struct({ kind: Schema.Literal('client-request'), request: clientRequestExactSchema }),
+  Schema.Struct({
+    kind: Schema.Literal('provider-sign-in-status'),
+    status: oauthFlowStatusExactSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('git-operation-progress'),
+    operationId: Schema.String,
+    workingPath: Schema.String,
+    progress: gitActionProgressExactSchema,
+  }),
   sessionEvent('session-transport', { event: transportEventSchema }),
   sessionEvent('session-worktree-launch', {
     model: Schema.String,
-    mode: Schema.Literal('classic', 'waggle'),
+    mode: Schema.Literals(['classic', 'waggle']),
     event: worktreeLaunchEventExactSchema,
   }),
   sessionEvent('session-waggle-transport', {
@@ -108,9 +138,9 @@ const eventPayloadSchema = Schema.Union(
     operation: Schema.String,
   }),
   sessionEvent('session-list-changed', {
-    change: Schema.Literal('created', 'updated', 'archived', 'unarchived', 'deleted'),
+    change: Schema.Literals(['created', 'updated', 'archived', 'unarchived', 'deleted']),
   }),
-)
+])
 
 const eventEnvelopeSchema = Schema.Struct({
   cursor: sessionHostEventCursorSchema,
@@ -126,8 +156,8 @@ const envelopeCursorSchema = Schema.Struct({ cursor: sessionHostEventCursorSchem
 
 const userMessageCarrierSchema = Schema.Struct({
   payload: Schema.Struct({
-    kind: Schema.Literal('session-transport', 'session-waggle-transport'),
-    event: Schema.Struct({ type: Schema.Literal('message_start'), userMessage: Schema.Unknown }),
+    kind: Schema.Literals(['session-transport', 'session-waggle-transport']),
+    event: Schema.Struct({ type: Schema.Literal('message_start'), userMessage: unknownField }),
   }),
 })
 

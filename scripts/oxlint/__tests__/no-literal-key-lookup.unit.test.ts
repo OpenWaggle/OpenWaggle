@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openwagglePlugin } from '../openwaggle-plugin.ts'
+import openwagglePlugin from '../openwaggle-plugin.ts'
 import { fixWithRule, lintWithRule } from './lint-rule.ts'
 
 const RULE_NAME = 'openwaggle/no-literal-key-lookup'

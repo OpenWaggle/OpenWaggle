@@ -78,55 +78,15 @@ const ELECTRON_EXPORTS = [
   'shell',
 ]
 
-/** Runs as `node -e PROBE_SOURCE <bundle> <electron exports JSON> ...argv`. */
-const PROBE_SOURCE = String.raw`
-const Module = require('node:module')
-const path = require('node:path')
-const [bundle, electronExports, ...argv] = process.argv.slice(1)
-const ELECTRON_KEYS = JSON.parse(electronExports)
-const loaded = []
-const value = new Proxy(function () {}, {
-  get(_target, key) {
-    if (key === 'then') return undefined
-    if (key === Symbol.toPrimitive) return () => ''
-    if (key === Symbol.iterator) return function* () {}
-    return value
-  },
-  apply: () => value,
-  construct: () => value,
-})
-function moduleStub(keys) {
-  return new Proxy({}, {
-    get: (_target, key) => (key === 'then' || key === '__esModule' ? undefined : value),
-    ownKeys: () => keys,
-    getOwnPropertyDescriptor: (_target, key) =>
-      keys.includes(key) ? { configurable: true, enumerable: true, writable: true, value } : undefined,
-  })
-}
-const load = Module._load
-Module._load = function (request) {
-  if (request.startsWith('node:') || Module.builtinModules.includes(request)) return load.apply(this, arguments)
-  if (request.startsWith('.') || path.isAbsolute(request)) return load.apply(this, arguments)
-  const name = request.startsWith('@') ? request.split('/').slice(0, 2).join('/') : request.split('/')[0]
-  if (!loaded.includes(name)) loaded.push(name)
-  return moduleStub(name === 'electron' ? ELECTRON_KEYS : [])
-}
-process.resourcesPath = path.dirname(bundle)
-process.argv = [process.argv[0], bundle, ...argv]
-let error = null
-try {
-  require(bundle)
-} catch (thrown) {
-  error = String((thrown && thrown.stack) || thrown).slice(0, 1000)
-}
-process.stdout.write(JSON.stringify({ loaded, error }) + '\n')
-process.exit(0)
-`
+/** Started once per argument vector: `node PROBE_PATH <bundle> <electron exports JSON> ...argv`. */
+const PROBE_PATH = path.join(import.meta.dirname, 'main-bundle-startup-probe.mts')
 
 export interface StartupProbeResult {
   readonly argv: readonly string[]
   /** External packages, in the order the bundle first required them. */
   readonly loaded: readonly string[]
+  /** Files beside the bundle it required by path, by name: a lazy module loads on first use. */
+  readonly files: readonly string[]
   /** Whatever the bundle threw while it started under the stubs, if anything. */
   readonly error: string | null
 }
@@ -134,11 +94,15 @@ export interface StartupProbeResult {
 const PROBE_TIMEOUT_MS = 60_000
 const PROBE_MAX_BUFFER_BYTES = 1024 * 1024
 
-/** The probe's last line: the modules the bundle loaded, and its load error if any. */
+/** The probe's last line: the modules and files the bundle loaded, and its load error if any. */
 const startupProbeOutputSchema = Schema.Struct({
   loaded: Schema.Array(Schema.Unknown),
+  files: Schema.Array(Schema.Unknown),
   error: unknownField,
 })
+
+const strings = (values: readonly unknown[]) =>
+  values.filter((entry): entry is string => typeof entry === 'string')
 
 /** Evaluates `bundlePath` once per argument vector, in a throwaway HOME, and reports its loads. */
 export function probeStartupExternals(
@@ -150,7 +114,7 @@ export function probeStartupExternals(
     return argumentVectors.map((argv) => {
       const output = execFileSync(
         nodeRuntime().execPath,
-        ['-e', PROBE_SOURCE, path.resolve(bundlePath), JSON.stringify(ELECTRON_EXPORTS), ...argv],
+        [PROBE_PATH, path.resolve(bundlePath), JSON.stringify(ELECTRON_EXPORTS), ...argv],
         {
           encoding: 'utf8',
           env: { PATH: scriptEnv().PATH ?? '', HOME: home, USERPROFILE: home, TMPDIR: home },
@@ -163,11 +127,13 @@ export function probeStartupExternals(
       if (!Schema.is(startupProbeOutputSchema)(parsed)) {
         throw new Error(`The startup probe printed ${line}.`)
       }
-      return {
+      const result: StartupProbeResult = {
         argv,
-        loaded: parsed.loaded.filter((entry): entry is string => typeof entry === 'string'),
+        loaded: strings(parsed.loaded),
+        files: strings(parsed.files),
         error: typeof parsed.error === 'string' ? parsed.error : null,
       }
+      return result
     })
   } finally {
     rmSync(home, { recursive: true, force: true })

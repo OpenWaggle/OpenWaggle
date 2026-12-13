@@ -2,30 +2,7 @@ import { McpClient } from '@earendil-works/pi-mcp'
 import { afterEach, describe, expect, it } from 'vitest'
 import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connection-pool'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/**
- * A stdio server that behaves like Datadog's `datadog_mcp_cli` proxy once its own HTTP connection
- * breaks: it lists its tools once, then answers every later request with JSON-RPC "Internal
- * error" for as long as the process lives.
- */
-const STUCK_AFTER_FIRST_LISTING = `
-const readline = require('node:readline')
-let listings = 0
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.id === undefined) return
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'stuck', version: '1' } } })
-  } else if (message.method === 'tools/list' && listings++ === 0) {
-    send({ id: message.id, result: { tools: [{ name: 'whoami', inputSchema: { type: 'object' } }] } })
-  } else if (message.method === 'tools/call') {
-    send({ id: message.id, result: { content: [{ type: 'text', text: String(process.pid) }] } })
-  } else {
-    send({ id: message.id, error: { code: -32603, message: 'Internal error' } })
-  }
-})
-`
+import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
 const pools: McpSessionConnectionPool[] = []
 
@@ -36,7 +13,7 @@ afterEach(async () => {
 function spec() {
   const entry = {
     name: 'datadog',
-    config: { command: process.execPath, args: ['-e', STUCK_AFTER_FIRST_LISTING] },
+    config: { command: process.execPath, args: mcpStdioServerArgs('stuck-after-first-listing') },
     source: 'test',
   }
   return {

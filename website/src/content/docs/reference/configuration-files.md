@@ -30,7 +30,7 @@ Pi is the agent engine inside OpenWaggle, and it reads its own files too. Paths 
 | File | Purpose | Written by | JSON Schema |
 | --- | --- | --- | --- |
 | `~/.pi/agent/settings.json` | Pi's global settings, such as the default thinking level, `defaultTools` and `cacheWarming`. | Pi, and you | None. See [Pi's settings reference](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/settings.md). |
-| `<project>/.pi/settings.json` | Pi's settings for one project. | You | None |
+| `<project>/.pi/settings.json` | Pi's settings for one project, including the Pi packages `pi install -l` adds. | You, and `pi install -l` | None |
 | `~/.pi/agent/auth.json` | Provider API keys and sign-ins. Keep it secret. | **Settings > Connections**, and Pi | None |
 | `~/.pi/agent/models.json` | Custom providers and models. See [Custom providers](/docs/providers/custom-providers). | You | [`models.schema.json`](https://pi.dev/schemas/models.schema.json) |
 | `~/.pi/agent/mcp.json` | Your MCP servers, shared with Pi. | You | None |
@@ -64,15 +64,16 @@ Top-level keys belong to OpenWaggle. Pi's own settings go in the `pi` object, wi
 | `$schema` | string | The file's JSON Schema. |
 | `sessionHost.multiAgentEnabled` | boolean | Lets agents create worker sessions in this project. Overrides **Agent-created Workers**. |
 | `sessionHost.parentConcurrencyLimit` | integer, 1 or more | The most runs one parent session's direct workers can have at the same time. Overrides **Workers per parent**. |
+| `defaultModel` | string, `provider/model` | The project's shared default model for new sessions, written by the **Shared** column of **Settings > Connections > Default model**. An invalid value is ignored. |
 | `preferences.authorizationMode` | `yolo` or `ask-for-approval` | The project's access mode, written by **Settings > Permissions > Selected project**. |
 | `authorizationGrants` | array | Saved approvals, written when you choose **Always allow**. Revoke them in **Settings > Permissions**. |
 | `sourceControl.hosts` | object | The provider of each host, `github` or `gitlab`, by host name. |
 | `sourceControl.changeRequestOpenDestination` | `inspector` or `website` | Where pull and merge requests open for this project: in OpenWaggle or on the provider's site. |
 | `pi` | object | Pi settings for this project. The schema does not check it. |
 | `actions` | array | An older format for project actions. OpenWaggle reads it only to move the actions to their new home. |
-| `preferences.model` | string | No longer used. OpenWaggle moves it into its own storage the next time it writes the file. |
+| `preferences.model` | string | No longer used. OpenWaggle ignores it and removes it the next time it writes the file. |
 
-A value in this file wins over a value saved in the app, which wins over the app-wide default.
+A value in this file wins over a value saved in the app, which wins over the app-wide default. `defaultModel` is the exception. A personal project default from the **Only me** column outranks it.
 
 These `pi` keys affect OpenWaggle:
 

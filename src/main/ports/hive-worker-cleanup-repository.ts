@@ -71,6 +71,7 @@ export interface HiveWorkerCleanupRepositoryShape {
   }) => Effect.Effect<SessionControlMutationResponse | undefined, SessionControlRepositoryError>
 }
 
-export class HiveWorkerCleanupRepository extends Context.Tag(
-  '@openwaggle/HiveWorkerCleanupRepository',
-)<HiveWorkerCleanupRepository, HiveWorkerCleanupRepositoryShape>() {}
+export class HiveWorkerCleanupRepository extends Context.Service<
+  HiveWorkerCleanupRepository,
+  HiveWorkerCleanupRepositoryShape
+>()('@openwaggle/HiveWorkerCleanupRepository') {}

@@ -1,120 +1,23 @@
-import type {
-  AgentLoopInteraction,
-  AgentLoopInteractionResponse,
-} from '@shared/types/agent-loop-interaction'
-import { useState } from 'react'
+import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
+import { useRef } from 'react'
+import { useChatSurfaceSize } from '@/shared/hooks/useChatSurfaceSize'
+import { useDockedCardFold } from '@/shared/hooks/useDockedCardFold'
+import { useDockedCardTopInView } from '@/shared/hooks/useDockedCardTopInView'
+import { useDockedCardLayout } from '@/shared/ui/DockedCardActions'
+import {
+  type SubmitInteractionResponse,
+  useResponseSubmission,
+} from '../hooks/useResponseSubmission'
 import {
   isAuthorizationRequest,
   isPromptInteraction,
   queuedRequestCount,
 } from '../lib/agent-authorization-ribbon-model'
-import { agentLoopInteractionMessage } from '../lib/agent-loop-interaction-view'
-import { restoreFocusBeforeRequest } from '../lib/pending-request-focus'
 import { AgentAuthorizationRibbon } from './AgentAuthorizationRibbon'
-import { AgentInteractionControls } from './AgentInteractionControls'
+import { AgentQuestionRibbon } from './AgentQuestionRibbon'
 import { useChatDisplayText } from './ChatDisplayPathContext'
+import { FoldedRequestLine, REQUEST_FOLD_LABELS, useFoldedRequestInView } from './FoldedRequestLine'
 import { PoliteAnnouncer } from './PoliteAnnouncer'
-
-type SubmitInteractionResponse = (
-  interaction: AgentLoopInteraction,
-  response: AgentLoopInteractionResponse,
-) => Promise<void>
-
-/**
- * Tracks the in-flight response for one request.
- *
- * `busy` stays latched after a success rather than clearing, because the interaction is about to
- * disappear from the pending list and re-enabling the buttons in that window invited a second
- * submission of a decision that had already been made.
- */
-function useResponseSubmission(
-  interaction: AgentLoopInteraction,
-  onRespond: SubmitInteractionResponse,
-) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  function submit(response: AgentLoopInteractionResponse) {
-    setError(null)
-    setBusy(true)
-    onRespond(interaction, response)
-      .then(() => {
-        // Every control here is `disabled={busy}`, and disabling the focused element blurs it, so
-        // answering by keyboard moved focus to `<body>`: Escape stopped working and the next Tab
-        // restarted from the top of the document, mid-sentence. Hand the caret back instead.
-        restoreFocusBeforeRequest()
-      })
-      .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : String(cause))
-        setBusy(false)
-      })
-  }
-
-  return { busy, error, submit }
-}
-
-/** A question addressed to the user: select, input, editor, or a non-authorization confirm. */
-function AgentQuestionRibbon({
-  interaction,
-  queuedCount,
-  onRespond,
-}: {
-  readonly interaction: AgentLoopInteraction
-  readonly queuedCount: number
-  readonly onRespond: SubmitInteractionResponse
-}) {
-  const { busy, error, submit } = useResponseSubmission(interaction, onRespond)
-  const message = agentLoopInteractionMessage(interaction)
-  const displayMessage = useChatDisplayText(message ?? '')
-  const displayTitle = useChatDisplayText(
-    'title' in interaction ? interaction.title : 'Waiting for your answer',
-  )
-  const displayError = useChatDisplayText(error ?? '')
-  const titleId = `question-${interaction.interactionId}`
-
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="border-b border-border/60 px-4 py-2.5"
-      data-question-ribbon="true"
-      data-request-ribbon="true"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return
-        event.stopPropagation()
-        restoreFocusBeforeRequest()
-      }}
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold tracking-widest text-accent uppercase">
-              Waiting for you
-            </span>
-            {queuedCount > 0 ? (
-              <span className="text-xs text-text-muted tabular-nums">1/{queuedCount + 1}</span>
-            ) : null}
-          </div>
-          <p className="mt-0.5 truncate text-xs font-medium text-text-primary" id={titleId}>
-            {displayTitle}
-          </p>
-          {displayMessage ? (
-            <p className="mt-0.5 truncate text-xs text-text-muted">{displayMessage}</p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-2">
-        <AgentInteractionControls busy={busy} interaction={interaction} submit={submit} />
-      </div>
-
-      {displayError ? (
-        <p className="mt-2 text-xs leading-5 text-error wrap-anywhere" role="alert">
-          {displayError}
-        </p>
-      ) : null}
-    </section>
-  )
-}
 
 function AgentAuthorizationRibbonContainer({
   interaction,
@@ -127,18 +30,38 @@ function AgentAuthorizationRibbonContainer({
   readonly queuedCount: number
   readonly onRespond: SubmitInteractionResponse
 }) {
-  const { busy, error, submit } = useResponseSubmission(interaction, onRespond)
+  const response = useResponseSubmission(interaction, onRespond)
+  const sectionRef = useRef<HTMLElement>(null)
+  // A request arrives opened at every size, its line with Review only once the user hides it.
+  const fold = useDockedCardFold(sectionRef, null, 'request', true)
+  const layout = useDockedCardLayout(fold, REQUEST_FOLD_LABELS.authorization)
+  const { narrow, short } = useChatSurfaceSize()
+  // It starts at its top: in a short or roomy chat, as it arrives, where the dock scrolls; in a chat
+  // narrow but not short, above an opened queue, which the dock would otherwise start at.
+  useDockedCardTopInView(sectionRef, !fold.folded, interaction.interactionId, {
+    startsWhen: narrow && !short ? 'openedBelow' : 'always',
+  })
+  useFoldedRequestInView(sectionRef, fold.folded, interaction.interactionId)
   if (!isAuthorizationRequest(interaction)) return null
 
+  if (fold.folded) {
+    return (
+      <FoldedRequestLine
+        ref={sectionRef}
+        interaction={interaction}
+        onExpand={fold.open}
+        requester={interaction.scopeKey.requester}
+      />
+    )
+  }
   return (
     <AgentAuthorizationRibbon
-      busy={busy}
-      error={error}
+      ref={sectionRef}
       interaction={interaction}
+      layout={layout}
       projectName={projectName}
       queuedCount={queuedCount}
-      scopeKey={interaction.scopeKey}
-      submit={submit}
+      response={response}
     />
   )
 }

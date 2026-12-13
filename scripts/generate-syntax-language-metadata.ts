@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { bundledLanguagesInfo } from 'shiki'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export const SYNTAX_LANGUAGE_METADATA_PATH =
   'src/renderer/src/shared/lib/syntax/bundled-language-metadata.generated.ts'
@@ -60,7 +61,7 @@ async function main() {
   )
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

@@ -24,7 +24,7 @@ function stripState(overrides: Partial<SessionContextRowState> = {}) {
   const state: SessionContextRowState = {
     visible: true,
     editable: true,
-    envMode: 'worktree',
+    workspaceKind: 'worktree',
     baseRef: 'main',
     worktreePath: null,
     recreateWorktree: vi.fn(async () => true),
@@ -34,7 +34,7 @@ function stripState(overrides: Partial<SessionContextRowState> = {}) {
     branchStatus: 'ready',
     changeRequests: [],
     sendPlan: { kind: 'create-worktree', baseRef: 'main' },
-    setEnvMode: vi.fn(),
+    setWorkspaceKind: vi.fn(),
     setBaseRef: vi.fn(),
     setStartFromOrigin: vi.fn(),
     loadChangeRequests: vi.fn(async () => {}),
@@ -50,7 +50,7 @@ function ProjectAwareRunTargetPicker() {
     projectPath: '/test/project',
     isFirstMessage: true,
     session: null,
-    defaultEnvironmentMode: 'local',
+    defaultWorkspaceKind: 'local',
   })
   return <RunTargetPicker strip={strip} />
 }
@@ -128,14 +128,14 @@ describe('RunTargetPicker', () => {
   })
 
   it('shows the checked-out branch as the run target in local mode', () => {
-    render(<RunTargetPicker strip={stripState({ envMode: 'local' })} />)
+    render(<RunTargetPicker strip={stripState({ workspaceKind: 'local' })} />)
     expect(screen.getByRole('button', { name: 'Run target: main' })).toBeInTheDocument()
   })
 
   it('uses the matching branch snapshot while working-tree status is unavailable', () => {
     useGitStore.setState({ statusByWorkingPath: {} })
 
-    render(<RunTargetPicker strip={stripState({ envMode: 'local' })} />)
+    render(<RunTargetPicker strip={stripState({ workspaceKind: 'local' })} />)
 
     expect(screen.getByRole('button', { name: 'Run target: main' })).toBeInTheDocument()
   })
@@ -247,7 +247,7 @@ describe('RunTargetPicker', () => {
   it('checks the ref out instead of setting a base ref when running in place', async () => {
     const setBaseRef = vi.fn()
     useComposerStore.setState({ branchMenuOpen: true })
-    render(<RunTargetPicker strip={stripState({ envMode: 'local', setBaseRef })} />)
+    render(<RunTargetPicker strip={stripState({ workspaceKind: 'local', setBaseRef })} />)
 
     fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
 

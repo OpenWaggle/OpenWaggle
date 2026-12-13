@@ -98,7 +98,7 @@ describe('useSessionStatusMonitor', () => {
       ],
       createdAt: 1,
       updatedAt: 3,
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
     })
     useBackgroundRunStore.getState().setWorktreeLaunch(SESSION_ID, {
       status: 'complete',

@@ -19,6 +19,7 @@ import {
   STARTUP_FAILURE_SUMMARY_NON_ERROR,
   type StartupFailureSummaryContext,
 } from '@shared/error-reporting/error-report-rules'
+import { SESSION_HOST_UNREACHABLE_ERROR_NAMES } from '@shared/domain/session-host-unreachable'
 
 /**
  * Where the summary comes from. Its message follows the shared grammar in
@@ -39,14 +40,14 @@ const WINDOWS_HELPER_ERROR_TYPES: ReadonlySet<string> = new Set([
   'WindowsHeadlessLaunchError',
 ])
 
-/** The app's own errors a Session Host or GUI startup can fail with, kept by name. */
+/**
+ * The app's own errors a Session Host or GUI startup can fail with, kept by name; every error a
+ * window reads as a Host it cannot reach yet is one.
+ */
 const STARTUP_ERROR_TYPES: ReadonlySet<string> = new Set([
   ...WINDOWS_HELPER_ERROR_TYPES,
-  'LocalSessionClientTimeoutError',
+  ...SESSION_HOST_UNREACHABLE_ERROR_NAMES,
   'LocalSessionClientProtocolError',
-  'LocalSessionHostConnectionClosedError',
-  'LocalSessionHostUnavailableError',
-  'LocalSessionHostUpgradePendingError',
   'GuiStartupRestartRequiredError',
   'GuiSessionHostRetiredForUpgradeError',
   'DesktopNativeQuarantinedError',

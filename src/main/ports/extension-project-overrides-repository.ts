@@ -15,6 +15,7 @@ export interface ExtensionProjectOverridesRepositoryShape {
   ) => EffectType<void, ExtensionProjectOverrideRepositoryError>
 }
 
-export class ExtensionProjectOverridesRepository extends Context.Tag(
-  '@openwaggle/ExtensionProjectOverridesRepository',
-)<ExtensionProjectOverridesRepository, ExtensionProjectOverridesRepositoryShape>() {}
+export class ExtensionProjectOverridesRepository extends Context.Service<
+  ExtensionProjectOverridesRepository,
+  ExtensionProjectOverridesRepositoryShape
+>()('@openwaggle/ExtensionProjectOverridesRepository') {}

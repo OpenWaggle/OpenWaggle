@@ -51,7 +51,6 @@ export interface RendererSurfacesShape {
   readonly fromId: (id: number) => RendererSurface | null
 }
 
-export class RendererSurfaces extends Context.Tag('@openwaggle/RendererSurfaces')<
-  RendererSurfaces,
-  RendererSurfacesShape
->() {}
+export class RendererSurfaces extends Context.Service<RendererSurfaces, RendererSurfacesShape>()(
+  '@openwaggle/RendererSurfaces',
+) {}

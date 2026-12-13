@@ -15,6 +15,7 @@ export interface SessionResourceCleanupRepositoryShape {
   readonly complete: (sessionId: SessionId) => Effect.Effect<void, SessionResourceRepositoryError>
 }
 
-export class SessionResourceCleanupRepository extends Context.Tag(
-  '@openwaggle/SessionResourceCleanupRepository',
-)<SessionResourceCleanupRepository, SessionResourceCleanupRepositoryShape>() {}
+export class SessionResourceCleanupRepository extends Context.Service<
+  SessionResourceCleanupRepository,
+  SessionResourceCleanupRepositoryShape
+>()('@openwaggle/SessionResourceCleanupRepository') {}

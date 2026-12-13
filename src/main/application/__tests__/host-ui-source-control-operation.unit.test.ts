@@ -39,9 +39,7 @@ const SESSION_SERVICES = Layer.mergeAll(
     SessionProjectionRepository,
     fromPartial({
       getOptional: (sessionId: string) =>
-        Effect.succeed(
-          sessionId === 'session-a' ? { projectPath, environmentMode: 'local' } : null,
-        ),
+        Effect.succeed(sessionId === 'session-a' ? { projectPath, workspaceKind: 'local' } : null),
     }),
   ),
   Layer.succeed(

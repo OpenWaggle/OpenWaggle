@@ -5,6 +5,7 @@ import { desktopMenusContract } from '../../../../ports/desktop-shell/__tests__/
 import { desktopWindowsContract } from '../../../../ports/desktop-shell/__tests__/contracts/desktop-windows.contract'
 import { osShellContract } from '../../../../ports/desktop-shell/__tests__/contracts/os-shell.contract'
 import { systemNotificationsContract } from '../../../../ports/desktop-shell/__tests__/contracts/system-notifications.contract'
+import type { DesktopWindow } from '../../../../ports/desktop-shell/desktop-windows'
 import { prepareElectronShell } from './electron-shell'
 
 /** One test per contract case, each against a freshly prepared Electron shell. */
@@ -21,14 +22,36 @@ async function prepareWindows() {
 }
 
 runContract(desktopWindowsContract, async () => {
-  const { windowPolicy, openWindow, enterAutomation } = await prepareWindows()
+  const { electron, windowPolicy, openWindow, enterAutomation } = await prepareWindows()
   const { electronDesktopWindows } = await import('../../electron-desktop-windows')
+  const fakeWindow = (window: DesktopWindow) => {
+    const found = electron.windows.fromId(window.id)
+    if (!found) throw new Error(`No window ${String(window.id)}.`)
+    return found
+  }
   return {
     subject: electronDesktopWindows,
     openWindow,
     isVisible: (window) => windowPolicy.electronWindowOf(window)?.isVisible() ?? false,
     minimize: (window) => windowPolicy.electronWindowOf(window)?.minimize(),
+    maximize: (window) => fakeWindow(window).maximize(),
     enterAutomation,
+    isAlwaysOnTop: (window) => fakeWindow(window).isAlwaysOnTop(),
+    rendererArguments: (window) =>
+      fakeWindow(window).options.webPreferences?.additionalArguments ?? [],
+    requestClose: (window) => windowPolicy.electronWindowOf(window)?.close(),
+    finishLoading: (window) => fakeWindow(window).finishLoading(),
+    endSystemSession: (window) => fakeWindow(window).emit('session-end'),
+    askToEndSystemSession: (window) => fakeWindow(window).emit('query-session-end'),
+    moveWindow: (window, bounds) => fakeWindow(window).setBounds(bounds),
+    setDisplays: ([primary, ...others]) => {
+      if (!primary) return
+      electron.screenState.displays = [primary, ...others].map((workArea, index) => ({
+        id: index + 1,
+        workArea,
+      }))
+      electron.screenState.primaryId = 1
+    },
   }
 })
 

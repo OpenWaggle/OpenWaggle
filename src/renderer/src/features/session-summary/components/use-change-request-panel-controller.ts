@@ -9,8 +9,10 @@ import type {
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { invalidateVcsStatus } from '@/features/git'
+import { refetchFailedReadOnFocus, retryFailedRead } from '@/queries/failed-read-retry'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 
 const logger = createRendererLogger('change-request-panel')
@@ -31,6 +33,8 @@ function panelQueryOptions(input: ChangeRequestPanelControllerInput, bound: bool
       input.requestUrl,
     ] as const,
     enabled: bound,
+    refetchInterval: (query) => retryFailedRead(query),
+    refetchOnWindowFocus: refetchFailedReadOnFocus,
     queryFn: () => {
       if (!input.sessionId || !input.workingPath || !input.requestUrl) {
         throw new Error('The request is not bound to an opened Session.')
@@ -130,7 +134,7 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
       setMergeMessage(mergeOutcomeMessage(response))
       if (response.ok) await query.refetch()
     } catch (cause) {
-      setMergeMessage(cause instanceof Error ? cause.message : 'Merge failed unexpectedly.')
+      setMergeMessage(ipcFailureMessage(cause, 'Merge failed unexpectedly.'))
     } finally {
       mergingRef.current = false
       setMerging(false)

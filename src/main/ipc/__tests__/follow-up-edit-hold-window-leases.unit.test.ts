@@ -71,6 +71,44 @@ describe('FollowUpEditHoldWindowLeases', () => {
     await vi.waitFor(() => expect(dependencies.release).toHaveBeenCalledWith(HOLD))
   })
 
+  // Session pop-out: a closing pop-out's holds outlive its page, and wait for a composer in a main
+  // window that may be closed or still loading.
+  it('parks every hold of a window, renews it with no window, and hands it to the one that adopts it', async () => {
+    const { leases, goneCallbacks, dependencies, ticks } = harness()
+    const second = { ...HOLD, followUpId: 'follow-up-2', holdId: 'hold-2' }
+    leases.track(7, HOLD)
+    leases.track(7, second)
+
+    leases.park(7)
+    goneCallbacks.get(7)?.()
+
+    expect(dependencies.release).not.toHaveBeenCalled()
+    expect(leases.heldBy(7)).toEqual([])
+    dependencies.renew.mockClear()
+    for (const tick of ticks) tick()
+    await vi.waitFor(() => expect(dependencies.renew).toHaveBeenCalledTimes(2))
+
+    expect(await leases.adopt(8, HOLD, () => true)).toBe(true)
+    expect(leases.heldBy(8)).toEqual([HOLD])
+    goneCallbacks.get(8)?.()
+    await vi.waitFor(() => expect(dependencies.release).toHaveBeenCalledExactlyOnceWith(HOLD))
+  })
+
+  it('releases the parked holds of one Session, and stops renewing once none is left', async () => {
+    const { leases, dependencies, stopped } = harness()
+    const other = { ...HOLD, sessionId: 'session-2', holdId: 'hold-2' }
+    leases.track(7, HOLD)
+    leases.track(7, other)
+    leases.park(7)
+
+    await leases.releaseParked('session-1')
+    expect(dependencies.release).toHaveBeenCalledExactlyOnceWith(HOLD)
+    expect(stopped).not.toHaveBeenCalled()
+
+    leases.forget(other.holdId)
+    expect(stopped).toHaveBeenCalledOnce()
+  })
+
   it('does not adopt a hold the Host lost, or into a page that changed meanwhile', async () => {
     const lost = harness(false)
     lost.leases.track(7, HOLD)

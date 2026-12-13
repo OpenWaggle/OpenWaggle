@@ -154,7 +154,7 @@ export function collectUnguardedDesktopUiViolations(file: string, contents: stri
   const normalized = normalizePath(file)
   if (!normalized.startsWith('src/main/') || !/\.(?:ts|tsx|mts|cts)$/.test(normalized)) return []
   if (DESKTOP_UI_POLICY_OWNERS.includes(normalized) || normalized.includes('__tests__')) return []
-  const code = withoutCommentLines(contents)
+  const code = withoutCommentLines(contents, file)
 
   const callViolations = UNGUARDED_DESKTOP_UI_PATTERNS.flatMap(({ api, pattern }) => {
     if (api === DETACHED_PROCESS_API && normalized === DETACHED_PROCESS_PRIMITIVE) return []
@@ -230,7 +230,7 @@ export function collectScriptedElectronLaunchViolations(file: string, contents: 
   if (!/\.(?:ts|tsx|mts|cts)$/.test(normalized) || normalized.includes('__tests__')) return []
   // The standards spell out the launches they look for.
   if (normalized.startsWith('scripts/standards/')) return []
-  const code = withoutCommentLines(contents)
+  const code = withoutCommentLines(contents, file)
   const playwright = launchesWithPlaywright(code)
   const devApp = launchesDevelopmentApp(code, !normalized.startsWith('src/'))
   if (playwright && normalized === PLAYWRIGHT_ELECTRON_LAUNCH_OWNER) return []

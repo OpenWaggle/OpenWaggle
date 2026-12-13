@@ -4,9 +4,14 @@
  * bundled into one main chunk: the codemode sandbox worker and QuickJS wasm, and the MCP
  * extension's lazily loaded runtime with a real stdio server. It also loads `@openwaggle/pi-waggle`
  * from the bundle: the package's declared Pi extension entry and the loop, mode-state and protocol
- * modules the desktop Waggle run uses. Pi is imported dynamically because the Pi SDK boundary rule
- * confines static imports to `src/main/adapters/pi/`; the literal specifier is still inlined into
- * the one main chunk.
+ * modules the desktop Waggle run uses, the web search fork from the file the main build emits
+ * beside the bundle (pi-main-bundle-web-access-smoke.ts), a prompt answered through the OpenAI
+ * SDK and one through the Google GenAI SDK, each in another such file
+ * (pi-main-bundle-provider-sdk-smoke.ts), an extension written in TypeScript from a file,
+ * through jiti in another such file (pi-main-bundle-extension-file-smoke.ts), and highlight.js's
+ * full language set from one more (pi-main-bundle-highlight-smoke.ts). Pi is imported
+ * dynamically because the Pi SDK boundary rule confines static imports to `src/main/adapters/pi/`;
+ * the literal specifier is still inlined into the one main chunk.
  */
 // Like src/main/index.ts: before any Pi module reads its package.json.
 import '../../src/main/apply-pi-package-directory'
@@ -15,41 +20,21 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
+import { checkBundledExtensionFile } from './pi-main-bundle-extension-file-smoke'
+import { checkBundledHighlightLanguages } from './pi-main-bundle-highlight-smoke'
+import { checkBundledPiInteractive } from './pi-main-bundle-pi-interactive-smoke'
 import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
+import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
+import { expectNoBunReimplementedPackage } from './pi-main-bundle-smoke-loaded-modules'
+import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
+import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
+import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
+import { checkBundledMcpSdks } from './pi-main-bundle-mcp-sdk-smoke'
+import { checkBundledBedrock } from './pi-main-bundle-bedrock-smoke'
 
 const MCP_CONNECT_TIMEOUT_MS = 20_000
 const MCP_POLL_MS = 50
 const SMOKE_TOOL_NAME = 'mcp__smoke__echo'
-
-/** A minimal stdio MCP server: newline-delimited JSON-RPC with one `echo` tool. */
-const MCP_SERVER_SOURCE = `
-const readline = require('node:readline')
-const lines = readline.createInterface({ input: process.stdin })
-const reply = (message) => process.stdout.write(JSON.stringify(message) + '\\n')
-lines.on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.id === undefined) return
-  const results = {
-    initialize: () => ({
-      protocolVersion: message.params.protocolVersion,
-      capabilities: { tools: {} },
-      serverInfo: { name: 'smoke', version: '1.0.0' },
-    }),
-    'tools/list': () => ({
-      tools: [{
-        name: 'echo',
-        description: 'Echo text back',
-        inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-      }],
-    }),
-    'tools/call': () => ({ content: [{ type: 'text', text: 'echo:' + message.params.arguments.text }] }),
-    ping: () => ({}),
-  }
-  const result = results[message.method]
-  if (!result) reply({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not found' } })
-  else reply({ jsonrpc: '2.0', id: message.id, result: result() })
-})
-`
 
 function smokeFailure(message: string) {
   return new Error(`Pi main bundle smoke: ${message}`)
@@ -235,10 +220,17 @@ const SMOKE_PNG_BASE64 =
  * Adds 40 to 1 + 2 + 3 in QuickJS, calls the MCP tool through codemode's nested tool calls, and
  * shows an image `read` returned, which needs Pi's Photon image pipeline in the bundle.
  */
-const codemodeScript = (imagePath: string) => `
+const SMOKE_IMAGE_FILE_NAME = 'smoke.png'
+
+/**
+ * The codemode tool's input, as a model would send it: the script is the tool's argument, a fixed
+ * text with nothing spliced in. It calls `SMOKE_TOOL_NAME` and reads `SMOKE_IMAGE_FILE_NAME` by its
+ * path relative to the Session's working directory.
+ */
+const CODEMODE_SCRIPT = `
 const sum = [1, 2, 3].reduce((total, value) => total + value, 40)
-const echoed = await tools.${SMOKE_TOOL_NAME}({ text: 'from-codemode' })
-image(await tools.read({ path: ${JSON.stringify(imagePath)} }))
+const echoed = await tools.mcp__smoke__echo({ text: 'from-codemode' })
+image(await tools.read({ path: 'smoke.png' }))
 return { sum, echoed: echoed.content[0].text }
 `
 
@@ -313,11 +305,12 @@ async function waitForTool(names: () => readonly string[], name: string) {
 }
 
 async function runBundledSession(pi: PiSdk, waggle: BundledWaggle, workDirectory: string) {
-  const serverPath = path.join(workDirectory, 'mcp-smoke-server.cjs')
-  await writeFile(serverPath, MCP_SERVER_SOURCE, 'utf8')
-  const imagePath = path.join(workDirectory, 'smoke.png')
+  const serverPath = path.join(
+    path.dirname(process.argv[1] ?? ''),
+    PI_MAIN_BUNDLE_SMOKE_MCP_SERVER.fileName,
+  )
+  const imagePath = path.join(workDirectory, SMOKE_IMAGE_FILE_NAME)
   await writeFile(imagePath, Buffer.from(SMOKE_PNG_BASE64, 'base64'))
-  const CODEMODE_SCRIPT = codemodeScript(imagePath)
   const agentDir = path.join(workDirectory, 'agent')
   const settingsManager = pi.SettingsManager.inMemory()
   const resourceLoader = new pi.DefaultResourceLoader({
@@ -460,8 +453,37 @@ async function main() {
       )
     }
     const imageWorker = await resizeThroughImageWorker()
+    const webAccess = await checkBundledWebAccess(pi, workDirectory)
+    const providerSdks = await checkBundledProviderSdks(
+      pi,
+      workDirectory,
+      path.dirname(process.argv[1] ?? ''),
+    )
+    // After every Session, so it also shows that nothing before it loaded jiti.
+    const extensionFile = await checkBundledExtensionFile(
+      pi,
+      workDirectory,
+      path.dirname(process.argv[1] ?? ''),
+    )
+    // After the first extension file, which loads jiti, and after every Session and the web
+    // search fork, each of which is handed Pi's index: none of them loaded Pi's terminal UI.
+    const piInteractive = await checkBundledPiInteractive(
+      pi,
+      workDirectory,
+      path.dirname(process.argv[1] ?? ''),
+    )
+    // Last, so it also shows that nothing before it loaded highlight.js's full language set.
+    const highlightLanguages = await checkBundledHighlightLanguages(
+      path.dirname(process.argv[1] ?? ''),
+    )
+    // After every Session, so each also shows that none of them loaded its file.
+    const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
+    const mcpSdks = await checkBundledMcpSdks(path.dirname(process.argv[1] ?? ''))
+    const bedrock = await checkBundledBedrock(workDirectory, path.dirname(process.argv[1] ?? ''))
+    // Last: the WebSocket transport and the Google SDK use their `ws` only in the steps above.
+    expectNoBunReimplementedPackage(path.dirname(process.argv[1] ?? ''), 'after every step')
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, packageAssets, oauth })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, piInteractive, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })

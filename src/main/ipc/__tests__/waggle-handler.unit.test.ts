@@ -94,6 +94,8 @@ import { inheritedFirstAgentConfig } from './waggle-handler.test-fixtures'
 const SESSION_ID = SessionId('session-1')
 const SELECTED_MODEL = SupportedModelId('openai/gpt-5.4')
 const attachmentService = SessionControlAttachmentService.of({
+  assertCapacity: () => Effect.void,
+  discardUnbound: () => Effect.void,
   prepare: () => Effect.die('unused'),
   bind: () => Effect.die('unused'),
   cleanupUnreferenced: attachmentCleanupMock,

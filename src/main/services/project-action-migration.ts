@@ -3,6 +3,13 @@ import {
   SESSION_HOST_PROJECT_ACTION_RUN_POLLING_MIGRATION_ID,
 } from './session-host-schema-identity'
 
+/** Queues a removed Workspace's action history for cleanup; rebuilt with `workspace_resources`. */
+export const QUEUE_WORKSPACE_ACTION_HISTORY_CLEANUP_TRIGGER = `CREATE TRIGGER queue_workspace_action_history_cleanup BEFORE DELETE ON workspace_resources
+      WHEN EXISTS (SELECT 1 FROM project_action_runs WHERE workspace_id = OLD.id)
+      BEGIN
+        INSERT OR IGNORE INTO project_action_history_cleanup (workspace_id) VALUES (OLD.id);
+      END`
+
 export const PROJECT_ACTION_MIGRATION = {
   id: SESSION_HOST_PROJECT_ACTION_MIGRATION_ID,
   name: 'native-project-actions',
@@ -35,11 +42,7 @@ export const PROJECT_ACTION_MIGRATION = {
       PRIMARY KEY (workspace_id, action_id, request_id)
     )`,
     `CREATE TABLE project_action_history_cleanup (workspace_id TEXT PRIMARY KEY)`,
-    `CREATE TRIGGER queue_workspace_action_history_cleanup BEFORE DELETE ON workspace_resources
-      WHEN EXISTS (SELECT 1 FROM project_action_runs WHERE workspace_id = OLD.id)
-      BEGIN
-        INSERT OR IGNORE INTO project_action_history_cleanup (workspace_id) VALUES (OLD.id);
-      END`,
+    QUEUE_WORKSPACE_ACTION_HISTORY_CLEANUP_TRIGGER,
   ],
 } as const
 

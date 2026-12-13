@@ -37,6 +37,7 @@ export function WaggleSection() {
       <WagglePresetsPanel
         presets={presets}
         activePresetId={activePresetId}
+        inheritedModel={settings.selectedModel}
         isModified={isModified}
         onLoadPreset={loadPreset}
         onDeletePreset={handleDeletePreset}

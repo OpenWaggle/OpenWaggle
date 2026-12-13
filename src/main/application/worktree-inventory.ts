@@ -74,7 +74,7 @@ function listRepositories(
       (projectPath) =>
         gitWorktrees.list(projectPath).pipe(
           Effect.map((listed) => ({ projectPath, worktrees: listed.worktrees })),
-          Effect.catchAllDefect(() => Effect.succeed({ projectPath, worktrees: [] })),
+          Effect.catchDefect(() => Effect.succeed({ projectPath, worktrees: [] })),
         ),
       { concurrency: PROJECT_READ_CONCURRENCY },
     )
@@ -162,7 +162,7 @@ function readCleanupFailures(
     const failures = new Map<string, WorktreeCleanupFailure>()
     for (const projectPath of projectPaths) {
       const retained = yield* listRetainedPreparation(projectPath).pipe(
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.sync(() => {
             problems.push(`Could not load cleanup recovery: ${errorMessage(error)}`)
             return null

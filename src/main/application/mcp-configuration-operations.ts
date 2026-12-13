@@ -28,7 +28,7 @@ import { WorkspaceProjectAuthorization } from '../ports/workspace-project-author
 
 const logger = createLogger('mcp-configuration-operation')
 
-function decodePayload<A, I>(schema: Schema.Schema<A, I>, raw: unknown, action: string) {
+function decodePayload<A, I>(schema: Schema.Codec<A, I>, raw: unknown, action: string) {
   const decoded = safeDecodeUnknown(schema, raw)
   if (decoded.success) return Effect.succeed(decoded.data)
   const message = decoded.issues.join('; ')
@@ -51,7 +51,7 @@ const UNKNOWN_PROJECT_MESSAGE: Readonly<Record<McpProjectAccess, string>> = {
 }
 
 function decode<A extends { readonly projectPath: string | null }, I>(
-  schema: Schema.Schema<A, I>,
+  schema: Schema.Codec<A, I>,
   raw: unknown,
   action: string,
   access: McpProjectAccess = 'write',
@@ -87,7 +87,7 @@ function writeThenView<R>(
   projectPath: string | null,
   write: Effect.Effect<void, McpConfigurationError, R>,
 ) {
-  return Effect.uninterruptible(write).pipe(Effect.zipRight(viewFor(projectPath)))
+  return Effect.uninterruptible(write).pipe(Effect.andThen(viewFor(projectPath)))
 }
 
 export function getMcpConfigurationOperation(raw: unknown) {

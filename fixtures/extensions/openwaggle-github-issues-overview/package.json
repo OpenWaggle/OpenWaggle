@@ -5,7 +5,7 @@
   "type": "module",
   "pi": {
     "extensions": [
-      "pi/extensions/github-issues-tool.js"
+      "pi/extensions/github-issues-tool.ts"
     ]
   }
 }

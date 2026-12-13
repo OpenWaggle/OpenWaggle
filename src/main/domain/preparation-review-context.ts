@@ -27,7 +27,7 @@ export function preparationExecutionKey(definition: PreparationDefinition) {
   return JSON.stringify({ profileId: definition.profileId, phase: definition.phase, invocation })
 }
 
-const reviewedProfileSchema = Schema.parseJson(
+const reviewedProfileSchema = Schema.fromJsonString(
   Schema.Struct({ profileId: actionDefinitionIdSchema }),
 )
 

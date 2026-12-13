@@ -7,6 +7,7 @@ import { PANEL_RAIL_WIDTH_PX, PanelRail } from './PanelRail'
 import { useRightPanelRailStore } from './right-panel-rail-store'
 import { useRightPanelController } from './useRightPanelController'
 import { useRightPanelModel } from './useRightPanelModel'
+import { useSessionOpenReveal } from './useSessionOpenReveal'
 
 /**
  * Owns the Right panel for chat routes: registers the surface controller, keeps Session panel
@@ -15,7 +16,16 @@ import { useRightPanelModel } from './useRightPanelModel'
 export function RightPanelHost() {
   const model = useRightPanelModel()
   const git = useGit()
-  const controller = useRightPanelController(model, git.workingPath ?? model.projectPath)
+  const controller = useRightPanelController(
+    model,
+    git.workingPath ?? model.projectPath ?? model.chatFolder,
+  )
+  useSessionOpenReveal({
+    sessionKey: model.sessionKey,
+    panelOpen: model.shown.open,
+    showSurface: controller.showSurface,
+    togglePanel: controller.togglePanel,
+  })
   const railVisibleWhenClosed = usePreferencesStore(
     (state) => state.settings.rightPanelRailVisibleWhenClosed,
   )

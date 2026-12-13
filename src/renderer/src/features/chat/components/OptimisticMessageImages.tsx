@@ -1,4 +1,5 @@
 import type { UIMessage } from '@shared/types/chat-ui'
+import { isMessagePreviewUrlReleased } from '@/shared/lib/attachment-preview-urls'
 
 export function OptimisticMessageImages({ message }: { readonly message: UIMessage }) {
   const images = message.parts.filter(
@@ -17,11 +18,13 @@ export function OptimisticMessageImages({ message }: { readonly message: UIMessa
           key={`${message.id}-image-${String(index)}`}
           className="aspect-[4/3] min-w-0 overflow-hidden rounded-lg border border-border bg-bg-secondary"
         >
-          <img
-            src={image.source.value}
-            alt={image.name ?? `Attached image ${String(index + 1)}`}
-            className="size-full object-cover"
-          />
+          {isMessagePreviewUrlReleased(image.source.value) ? null : (
+            <img
+              src={image.source.value}
+              alt={image.name ?? `Attached image ${String(index + 1)}`}
+              className="size-full object-cover"
+            />
+          )}
         </div>
       ))}
     </fieldset>

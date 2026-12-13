@@ -11,9 +11,11 @@ import { useTerminalActivityMonitor } from '@/features/terminal'
 import { Header } from '@/shell/Header'
 import { ToastOverlay } from '@/shell/ToastOverlay'
 import { useUIStore } from '@/shell/ui-store'
-import { useAutoUpdater } from '@/shell/useAutoUpdater'
 import { useShellNotices } from '@/shell/useShellNotices'
+import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwner'
+import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
+import { RightSidebarClaimProvider } from './RightSidebarClaim'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
 import { RightPanelHost } from './right-panel/RightPanelHost'
 import { RightPanelMaximizePublisher } from './right-panel/RightPanelMaximizePublisher'
@@ -68,9 +70,10 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   useBackgroundRunMonitor()
   useTerminalActivityMonitor()
   useSetupActionTerminalReconciliation()
-  useAutoUpdater()
   useScheduledTasksMonitor()
   useShellNotices()
+  usePoppedOutSessionBrowserOwner()
+  useRestoredBrowserPreviewOwners()
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
   useEffect(loadDesktopNativeAdmission, [loadDesktopNativeAdmission])
   const feedbackModalOpen = useUIStore((s) => s.feedbackModalOpen)
@@ -83,37 +86,39 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   })
 
   return (
-    <div className="flex size-full overflow-hidden bg-bg">
-      <Sidebar />
+    <RightSidebarClaimProvider>
+      <div className="flex size-full overflow-hidden bg-bg">
+        <Sidebar />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {!settingsOpen && <Header />}
-        {!settingsOpen && <AdmissionNotice placement="top" />}
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          <ActionPanelLayout>
-            <WorkspaceRightPanel hidden={settingsOpen}>
-              <div className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
-                {children}
-                <WorkspaceTerminal />
-                <Suspense fallback={null}>
-                  <LazyWorkspaceBrowserFloatingPreview />
-                </Suspense>
-              </div>
-            </WorkspaceRightPanel>
-          </ActionPanelLayout>
-          {chatRoute ? <RightPanelHost /> : null}
-          <RightPanelMaximizePublisher />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {!settingsOpen && <Header />}
+          {!settingsOpen && <AdmissionNotice placement="top" />}
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <ActionPanelLayout>
+              <WorkspaceRightPanel hidden={settingsOpen}>
+                <div className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
+                  {children}
+                  <WorkspaceTerminal />
+                  <Suspense fallback={null}>
+                    <LazyWorkspaceBrowserFloatingPreview />
+                  </Suspense>
+                </div>
+              </WorkspaceRightPanel>
+            </ActionPanelLayout>
+            {chatRoute ? <RightPanelHost /> : null}
+            <RightPanelMaximizePublisher />
+          </div>
+          {settingsOpen && <AdmissionNotice placement="bottom" />}
         </div>
-        {settingsOpen && <AdmissionNotice placement="bottom" />}
-      </div>
 
-      <ToastOverlay />
-      <Suspense fallback={null}>
-        {feedbackModalOpen && <LazyFeedbackModal />}
-        {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}
-        {commandSurface === 'files' && <LazyProjectFilePicker />}
-        {commandSurface === 'content' && <LazyProjectContentSearch />}
-      </Suspense>
-    </div>
+        <ToastOverlay />
+        <Suspense fallback={null}>
+          {feedbackModalOpen && <LazyFeedbackModal />}
+          {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}
+          {commandSurface === 'files' && <LazyProjectFilePicker />}
+          {commandSurface === 'content' && <LazyProjectContentSearch />}
+        </Suspense>
+      </div>
+    </RightSidebarClaimProvider>
   )
 }

@@ -109,11 +109,11 @@ describe('macOS native platform floor', () => {
   const onnx =
     'Contents/Resources/app.asar.unpacked/node_modules/onnxruntime-node/bin/libonnxruntime.dylib'
 
-  it('passes the beta.25 shape: a 12.0 executable, 13.4 onnxruntime, and LSMinimumSystemVersion 12.0', async () => {
+  it('passes the Electron 45 shape: a 13.0 executable, 13.4 onnxruntime, and LSMinimumSystemVersion 13.0', async () => {
     const root = await tree({
-      [executable]: machOImage({ cpu: MACHO_CPU.arm64, minos: '12.0' }),
+      [executable]: machOImage({ cpu: MACHO_CPU.arm64, minos: '13.0' }),
       [onnx]: machOImage({ cpu: MACHO_CPU.arm64, minos: '13.4' }),
-      'Contents/Info.plist': infoPlist('12.0'),
+      'Contents/Info.plist': infoPlist('13.0'),
     })
     const report = await checkNativePlatformFloor(root, 'darwin')
     expect(report.violations).toEqual([])
@@ -122,10 +122,10 @@ describe('macOS native platform floor', () => {
 
   it('fails when a library needs a macOS newer than 13.4 or has no minimum', async () => {
     const root = await tree({
-      [executable]: machOImage({ cpu: MACHO_CPU.arm64, minos: '12.0' }),
+      [executable]: machOImage({ cpu: MACHO_CPU.arm64, minos: '13.0' }),
       [onnx]: machOImage({ cpu: MACHO_CPU.arm64, minos: '14.0' }),
       'Contents/lib/unversioned.dylib': machOImage({ cpu: MACHO_CPU.arm64 }),
-      'Contents/Info.plist': infoPlist('12.0'),
+      'Contents/Info.plist': infoPlist('13.0'),
     })
     const report = await checkNativePlatformFloor(root, 'darwin')
     expect(report.violations).toEqual([
@@ -134,28 +134,28 @@ describe('macOS native platform floor', () => {
     ])
   })
 
-  it('fails when the executable or LSMinimumSystemVersion would stop macOS 12 from launching', async () => {
+  it('fails when the executable or LSMinimumSystemVersion would stop macOS 13 from launching', async () => {
     const root = await tree({
-      [executable]: machOImage({ cpu: MACHO_CPU.arm64, minos: '13.0' }),
-      'Contents/Info.plist': infoPlist('13.0'),
+      [executable]: machOImage({ cpu: MACHO_CPU.arm64, minos: '13.3' }),
+      'Contents/Info.plist': infoPlist('13.3'),
     })
     const report = await checkNativePlatformFloor(root, 'darwin')
     expect(report.violations).toEqual([
-      `${executable} (arm64) needs macOS 13.0, so macOS 12.0 could not launch the app`,
-      'Contents/Info.plist sets LSMinimumSystemVersion 13.0; it must stay 12.0',
+      `${executable} (arm64) needs macOS 13.3, so macOS 13.0 could not launch the app`,
+      'Contents/Info.plist sets LSMinimumSystemVersion 13.3; it must stay 13.0',
     ])
   })
 
   it('checks the slices for the app architecture and fails on arm64-only or Linux binaries', async () => {
     const root = await tree({
-      [executable]: machOImage({ cpu: MACHO_CPU.x86_64, minos: '12.0' }),
+      [executable]: machOImage({ cpu: MACHO_CPU.x86_64, minos: '13.0' }),
       'Contents/lib/universal.dylib': fatMachOImage([
         { cpu: MACHO_CPU.x86_64, minos: '11.0' },
         { cpu: MACHO_CPU.arm64, minos: '15.0' },
       ]),
       'Contents/lib/arm64-only.node': machOImage({ cpu: MACHO_CPU.arm64, minos: '15.0' }),
       'Contents/lib/linux.node': elfImage({ needs: [libc('GLIBC_2.40')] }),
-      'Contents/Info.plist': infoPlist('12.0'),
+      'Contents/Info.plist': infoPlist('13.0'),
     })
     const report = await checkNativePlatformFloor(root, 'darwin')
     expect(report.checked).toBe(2)
@@ -219,9 +219,9 @@ describe('native packages missing for the app architecture', () => {
       ]),
     })
     const root = await tree({
-      'Contents/MacOS/OpenWaggle': machOImage({ cpu: MACHO_CPU.x86_64, minos: '12.0' }),
+      'Contents/MacOS/OpenWaggle': machOImage({ cpu: MACHO_CPU.x86_64, minos: '13.0' }),
       'Contents/Resources/app.asar': asar,
-      'Contents/Info.plist': infoPlist('12.0'),
+      'Contents/Info.plist': infoPlist('13.0'),
     })
     expect((await checkNativePlatformFloor(root, 'darwin')).violations).toEqual([
       '@napi-rs/keyring-darwin-x64, which @napi-rs/keyring needs on darwin-x64, is not in the app',

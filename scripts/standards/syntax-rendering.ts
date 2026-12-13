@@ -18,7 +18,7 @@ export function collectSyntaxRenderingViolations(file: string, contents: string)
   const normalized = file.replaceAll('\\', '/')
   if (normalized.includes('__tests__')) return []
   const violations: Violation[] = []
-  const source = withoutCommentLines(contents)
+  const source = withoutCommentLines(contents, file)
   if (
     (normalized === 'package.json' && /"(?:@shikijs\/monaco|monaco-editor)"\s*:/u.test(source)) ||
     (normalized.startsWith('src/renderer/src/') &&
@@ -57,7 +57,9 @@ export function collectSyntaxRenderingViolations(file: string, contents: string)
   if (
     normalized.startsWith('src/renderer/src/') &&
     !SHIKI_INFRASTRUCTURE_PREFIXES.some((prefix) => normalized.startsWith(prefix)) &&
-    /\b(?:createHighlighter|createHighlighterCore|getSingletonHighlighter)\b/u.test(source)
+    /\b(?:createHighlighter|createHighlighterCore|getSingletonHighlighter|createShikiPrimitive(?:Async)?)\b/u.test(
+      source,
+    )
   ) {
     violations.push({
       file: normalized,

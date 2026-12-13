@@ -86,7 +86,13 @@ export interface RemoteVcsStatus {
 export type VcsStatus = LocalVcsStatus &
   Omit<RemoteVcsStatus, 'sourceControlProvider' | 'sourceControlHost'>
 
-export const VCS_STATUS_ERROR_CODES = ['not-a-repo', 'remote-unreachable', 'unknown'] as const
+/** `folder-missing`: the folder itself is gone (`SESSION_FOLDER_MISSING_CODE`); no retry heals it. */
+export const VCS_STATUS_ERROR_CODES = [
+  'not-a-repo',
+  'remote-unreachable',
+  'unknown',
+  'folder-missing',
+] as const
 export type VcsStatusErrorCode = (typeof VCS_STATUS_ERROR_CODES)[number]
 
 export interface LocalVcsStatusSuccess {

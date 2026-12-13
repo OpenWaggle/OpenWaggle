@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_TRANSCRIPT_SEMANTIC_STORAGE_POLICY as POLICY } from '../domain/session-transcript-semantic-storage-policy'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
@@ -91,7 +91,7 @@ export function refreshTranscriptScopeCoverage(
           coverage_limit_reason = ${reason}
         WHERE session_id = ${sessionId}
       `
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
   })
 }
@@ -143,7 +143,7 @@ function prepareTranscriptSemanticScopes(input: {
           }
         }),
       )
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
     yield* input.sql.withTransaction(enforceTranscriptSemanticScopeLimit(input.sql, now, policy))
   })
@@ -232,7 +232,7 @@ export function ensureTranscriptSemanticSessions(input: {
       )
       if (result === 'refreshed') refreshedSessionCount += 1
       if (result === 'reused') reusedSessionCount += 1
-      yield* Effect.yieldNow()
+      yield* Effect.yieldNow
     }
     return { refreshedSessionCount, reusedSessionCount }
   })

@@ -5,6 +5,7 @@ import { SessionId } from '@shared/types/brand'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useChatStore } from '@/features/chat/state'
 import { useSessionStatusStore } from '@/features/sessions/state'
+import { retryFailedRead } from '@/queries/failed-read-retry'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
 
@@ -64,6 +65,7 @@ export function nativeActionCatalogOptions(scope: ActionManagementScope | null) 
     queryKey: catalogKey(scope),
     enabled: scope !== null,
     refetchOnWindowFocus: true,
+    refetchInterval: (query) => retryFailedRead(query),
     queryFn: async () => {
       if (!scope) throw new Error('Open a project to manage actions.')
       const result = await api.manageProjectActions({ scope, operation: { type: 'catalog' } })
@@ -84,7 +86,8 @@ export function useActionRuns(scope: ActionManagementScope | null) {
       queryKey: [...actionQueryKey(scope), 'runs'],
       enabled: Boolean(scope?.sessionId),
       refetchOnWindowFocus: true,
-      refetchInterval: (query) => actionRunsRefetchInterval(query.state.data, agentWorking),
+      refetchInterval: (query) =>
+        retryFailedRead(query, actionRunsRefetchInterval(query.state.data, agentWorking)),
       queryFn: async () => {
         if (!scope) return []
         const result = await api.manageProjectActions({ scope, operation: { type: 'runs' } })

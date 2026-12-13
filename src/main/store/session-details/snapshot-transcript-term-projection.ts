@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Data from 'effect/Data'
 import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
@@ -85,7 +85,7 @@ function markStale(sql: SqlClient.SqlClient, sessionId: string, reason: unknown)
           wakeTranscriptTermRepair()
         }),
       ),
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() =>
           logger.error('Could not mark the transcript term index stale', {
             sessionId,
@@ -139,7 +139,7 @@ export function reconcileWithTranscriptTermProjection<E, R>(input: {
     const staleCheck: { readonly stale: boolean; readonly failure?: unknown } =
       yield* isAlreadyStale(sql, sessionId).pipe(
         Effect.map((stale) => ({ stale })),
-        Effect.catchAll((failure) => Effect.succeed({ stale: false, failure })),
+        Effect.catch((failure) => Effect.succeed({ stale: false, failure })),
       )
     if (staleCheck.stale || 'failure' in staleCheck) {
       yield* input.reconcile
@@ -151,7 +151,7 @@ export function reconcileWithTranscriptTermProjection<E, R>(input: {
       .withTransaction(prepareIncrementalSessionTranscriptTerms(sql, sessionId, nodeIds))
       .pipe(
         Effect.as(null),
-        Effect.catchAll((error) => Effect.succeed<unknown>(error)),
+        Effect.catch((error) => Effect.succeed<unknown>(error)),
       )
     yield* yieldToEventLoop
     yield* input.reconcile
@@ -160,14 +160,14 @@ export function reconcileWithTranscriptTermProjection<E, R>(input: {
       prepareFailure ??
       (yield* sql
         .withTransaction(
-          Effect.zipRight(
+          Effect.andThen(
             applyIncrementalSessionTranscriptTerms(sql, sessionId, nodeIds),
             verifyDocumentCount(sql, sessionId),
           ),
         )
         .pipe(
           Effect.as(null),
-          Effect.catchAll((error) => Effect.succeed<unknown>(error)),
+          Effect.catch((error) => Effect.succeed<unknown>(error)),
         ))
     if (applyFailure !== null) yield* markStale(sql, sessionId, applyFailure)
   })
@@ -254,7 +254,7 @@ export function repairStaleTranscriptTermProjections(
         betweenSlices: yieldToHostForeground,
       }).pipe(
         Effect.as(true),
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.sync(() => {
             const failures = (failureBackoff.get(id)?.failures ?? 0) + 1
             // Measured from the failure, not the pass start, so a slow batch cannot re-select it.
@@ -292,7 +292,7 @@ export const runTranscriptTermRepairBackground = Effect.gen(function* () {
     const wake = yield* Deferred.make<void>()
     repairWake = wake
     const result = yield* repairStaleTranscriptTermProjections(sql).pipe(
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.sync(() => {
           logger.error('Transcript term repair pass failed', { error: describeError(error) })
           return { selected: 0, repaired: 0 }

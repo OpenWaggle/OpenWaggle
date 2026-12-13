@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useComposerStore } from '@/features/composer/state'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import {
   invalidateSessionResourceQueries,
@@ -204,9 +205,8 @@ export function useViewerResourceActions(
         if (!added) await api.discardPreparedAttachment(attachment)
       }
     } catch (cause) {
-      if (activeSessionRef.current === sessionId) {
-        showToast(cause instanceof Error ? cause.message : 'Could not add this image.', 'error')
-      }
+      // A refused image always says why, even after the person moved to another Session.
+      showToast(ipcFailureMessage(cause, 'Could not add this image.'), 'error')
     } finally {
       setAddingToChat(false)
     }

@@ -106,4 +106,33 @@ describe('queued-message edit focus', () => {
     expect(queueMock.saveEdit).toHaveBeenCalledTimes(1)
     expect(input()).toHaveFocus()
   })
+
+  // Regression: the input is read-only while the Host answers, and Lexical's focus() on a
+  // read-only editor places no DOM selection, so focus stayed on Edit and typing went nowhere.
+  it('focuses the input, caret at the end, once a slow Host answer makes it editable', async () => {
+    let answer: (value: ReturnType<typeof openedEdit>) => void = () => undefined
+    queueMock.beginEdit.mockReset().mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    renderStack()
+    // The composer's own focus on mount comes first, so it cannot stand in for the edit's.
+    await waitFor(() => expect(input()).toHaveFocus())
+    const edit = screen.getByRole('button', { name: 'Edit queued message: queued text' })
+    edit.focus()
+
+    fireEvent.click(edit)
+    await waitFor(() => expect(input()).toHaveAttribute('contenteditable', 'false'))
+    expect(edit).toHaveFocus()
+    answer(openedEdit(QUEUED))
+
+    await waitFor(() => expect(input()).toHaveAttribute('contenteditable', 'true'))
+    await waitFor(() => expect(input()).toHaveFocus())
+    expect(input()).toHaveTextContent('queued text')
+    const caret = document.getSelection()
+    expect(caret?.isCollapsed).toBe(true)
+    expect(caret?.anchorNode?.textContent).toBe('queued text')
+    expect(caret?.anchorOffset).toBe('queued text'.length)
+  })
 })

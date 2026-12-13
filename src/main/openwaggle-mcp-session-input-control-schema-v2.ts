@@ -35,11 +35,13 @@ import {
 
 /**
  * follow-up, steer, and replace act on an active Run or queue for one, so they never set the
- * Session thinking level or a Run authorization override. The keys are accepted here so the Host's
- * refusal reaches the caller with its code (`thinking_level_requires_idle_session`,
- * `run_authorization_override_requires_idle_session`) instead of a generic schema error.
+ * Session model or thinking level or a Run authorization override. The keys are accepted here so
+ * the Host's refusal reaches the caller with its code (`model_requires_idle_session`,
+ * `thinking_level_requires_idle_session`, `run_authorization_override_requires_idle_session`)
+ * instead of a generic schema error.
  */
 const refusedRunStartSettings = {
+  model: optional(mcpSessionIdSchemaV2),
   thinking: optional(mcpSessionIdSchemaV2),
   ...runAuthorization,
 }
@@ -49,6 +51,7 @@ export const mcpSessionControlOperationSchemasV2 = [
     sessionId: optional(mcpSessionIdSchemaV2),
     message: optional(mcpSessionTextSchemaV2),
     attachmentPaths: optional(mcpSessionAttachmentPathsSchemaV2),
+    model: optional(mcpSessionIdSchemaV2),
     thinking: optional(mcpSessionIdSchemaV2),
     ...runAuthorization,
     ...idempotency,
@@ -57,6 +60,7 @@ export const mcpSessionControlOperationSchemasV2 = [
     sessionId: optional(mcpSessionIdSchemaV2),
     message: optional(mcpSessionTextSchemaV2),
     attachmentPaths: optional(mcpSessionAttachmentPathsSchemaV2),
+    model: optional(mcpSessionIdSchemaV2),
     thinking: optional(mcpSessionIdSchemaV2),
     ...runAuthorization,
     interactionTimeoutMs: optional(interactionTimeout),

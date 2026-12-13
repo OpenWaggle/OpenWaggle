@@ -1,3 +1,4 @@
+import * as SchemaCheck from './schema-checks.js'
 import * as Schema from 'effect/Schema'
 import { OPENWAGGLE_EXTENSION } from '../constants.js'
 import {
@@ -16,81 +17,89 @@ import {
 } from './manifest-primitives.js'
 import { MANIFEST_JSON_SCHEMA } from './manifest-json-schema.js'
 
-export const extensionRuntimeRequirementTypeSchema = Schema.Literal(
-  ...OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPES,
+export const extensionRuntimeRequirementTypeSchema = Schema.Literals(
+  OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPES,
 )
 export const extensionRuntimeRequirementSchema = Schema.Struct({
   id: extensionContributionIdSchema,
   label: extensionNonEmptyStringSchema.pipe(
-    Schema.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH),
+    Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH)),
   ),
-  kind: Schema.optionalWith(extensionRuntimeRequirementTypeSchema, { exact: true }),
-  command: Schema.optionalWith(extensionRelativePathSchema, { exact: true }),
-  binary: Schema.optionalWith(
+  kind: Schema.optionalKey(extensionRuntimeRequirementTypeSchema),
+  command: Schema.optionalKey(extensionRelativePathSchema),
+  binary: Schema.optionalKey(
     extensionNonEmptyStringSchema.pipe(
-      Schema.filter(isRuntimeRequirementBinary, {
-        jsonSchema: MANIFEST_JSON_SCHEMA.RUNTIME_REQUIREMENT_BINARY,
-      }),
+      Schema.check(
+        Schema.makeFilter(isRuntimeRequirementBinary, {
+          toJsonSchema: () => MANIFEST_JSON_SCHEMA.RUNTIME_REQUIREMENT_BINARY,
+        }),
+      ),
     ),
-    { exact: true },
   ),
 }).pipe(
-  Schema.filter((requirement) => {
-    const hasBinary = requirement.binary !== undefined
-    const hasCommand = requirement.command !== undefined
-    if (hasBinary === hasCommand) {
-      return 'Declare exactly one runtime requirement target: binary or command.'
-    }
-    if (
-      hasBinary &&
-      requirement.kind !== undefined &&
-      requirement.kind !== OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPE.BINARY
-    ) {
-      return 'Runtime requirement kind must be "binary" when binary is declared.'
-    }
-    if (
-      hasCommand &&
-      requirement.kind !== undefined &&
-      requirement.kind !== OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPE.COMMAND
-    ) {
-      return 'Runtime requirement kind must be "command" when command is declared.'
-    }
-    return true
-  }),
+  Schema.check(
+    Schema.makeFilter((requirement) => {
+      const hasBinary = requirement.binary !== undefined
+      const hasCommand = requirement.command !== undefined
+      if (hasBinary === hasCommand) {
+        return 'Declare exactly one runtime requirement target: binary or command.'
+      }
+      if (
+        hasBinary &&
+        requirement.kind !== undefined &&
+        requirement.kind !== OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPE.BINARY
+      ) {
+        return 'Runtime requirement kind must be "binary" when binary is declared.'
+      }
+      if (
+        hasCommand &&
+        requirement.kind !== undefined &&
+        requirement.kind !== OPENWAGGLE_EXTENSION.RUNTIME_REQUIREMENT_TYPE.COMMAND
+      ) {
+        return 'Runtime requirement kind must be "command" when command is declared.'
+      }
+      return true
+    }),
+  ),
 )
 
-export const extensionInstallSourceSchema = Schema.Literal(...OPENWAGGLE_EXTENSION.INSTALL_SOURCES)
+export const extensionInstallSourceSchema = Schema.Literals(OPENWAGGLE_EXTENSION.INSTALL_SOURCES)
 export const extensionInstallSchema = Schema.Struct({ source: extensionInstallSourceSchema })
 export const extensionBuildSchema = Schema.Struct({
   command: extensionNonEmptyStringSchema.pipe(
-    Schema.filter(isBuildCommand, { jsonSchema: MANIFEST_JSON_SCHEMA.BUILD_COMMAND }),
+    Schema.check(
+      Schema.makeFilter(isBuildCommand, { toJsonSchema: () => MANIFEST_JSON_SCHEMA.BUILD_COMMAND }),
+    ),
   ),
-  outputs: Schema.optionalWith(Schema.Array(extensionRelativePathSchema), { exact: true }),
+  outputs: Schema.optionalKey(Schema.Array(extensionRelativePathSchema)),
 })
 export const extensionNetworkSchema = Schema.Struct({
   origins: Schema.Array(
     extensionNonEmptyStringSchema.pipe(
-      Schema.filter(isNetworkOrigin, { jsonSchema: MANIFEST_JSON_SCHEMA.NETWORK_ORIGIN }),
+      Schema.check(
+        Schema.makeFilter(isNetworkOrigin, {
+          toJsonSchema: () => MANIFEST_JSON_SCHEMA.NETWORK_ORIGIN,
+        }),
+      ),
     ),
   ),
 })
 export const extensionDocsTopicDeclarationSchema = Schema.Struct({
   id: extensionContributionIdSchema,
   title: extensionNonEmptyStringSchema.pipe(
-    Schema.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH),
+    Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH)),
   ),
   path: extensionRelativePathSchema,
-  description: Schema.optionalWith(
+  description: Schema.optionalKey(
     extensionNonEmptyStringSchema.pipe(
-      Schema.maxLength(OPENWAGGLE_EXTENSION.LIMITS.DESCRIPTION_MAX_LENGTH),
+      Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.DESCRIPTION_MAX_LENGTH)),
     ),
-    { exact: true },
   ),
-  aliases: Schema.optionalWith(Schema.Array(extensionNonEmptyStringSchema), { exact: true }),
-  keywords: Schema.optionalWith(Schema.Array(extensionNonEmptyStringSchema), { exact: true }),
+  aliases: Schema.optionalKey(Schema.Array(extensionNonEmptyStringSchema)),
+  keywords: Schema.optionalKey(Schema.Array(extensionNonEmptyStringSchema)),
 })
 export const extensionDocsSchema = Schema.Struct({
-  topics: Schema.optionalWith(Schema.Array(extensionDocsTopicDeclarationSchema), { exact: true }),
+  topics: Schema.optionalKey(Schema.Array(extensionDocsTopicDeclarationSchema)),
 })
 
 interface TrustedRendererBoundaryInput {
@@ -123,42 +132,33 @@ export const openWaggleExtensionManifestSchema = Schema.Struct({
   manifestVersion: Schema.Literal(1),
   id: extensionIdSchema,
   name: extensionNonEmptyStringSchema.pipe(
-    Schema.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH),
+    Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.NAME_MAX_LENGTH)),
   ),
   version: extensionSemverVersionSchema,
-  description: Schema.optionalWith(
+  description: Schema.optionalKey(
     extensionNonEmptyStringSchema.pipe(
-      Schema.maxLength(OPENWAGGLE_EXTENSION.LIMITS.DESCRIPTION_MAX_LENGTH),
+      Schema.check(SchemaCheck.maxLength(OPENWAGGLE_EXTENSION.LIMITS.DESCRIPTION_MAX_LENGTH)),
     ),
-    { exact: true },
   ),
   sdk: Schema.Struct({ openwaggle: extensionNonEmptyStringSchema }),
   sourceFiles: Schema.Array(extensionRelativePathSchema),
   builtArtifacts: Schema.Array(extensionRelativePathSchema),
-  install: Schema.optionalWith(extensionInstallSchema, { exact: true }),
-  build: Schema.optionalWith(extensionBuildSchema, { exact: true }),
-  docs: Schema.optionalWith(extensionDocsSchema, { exact: true }),
-  network: Schema.optionalWith(extensionNetworkSchema, { exact: true }),
-  capabilities: Schema.optionalWith(Schema.Array(extensionCapabilityDeclarationSchema), {
-    exact: true,
-  }),
-  contributions: Schema.optionalWith(extensionContributionsSchema, { exact: true }),
-  pi: Schema.optionalWith(
+  install: Schema.optionalKey(extensionInstallSchema),
+  build: Schema.optionalKey(extensionBuildSchema),
+  docs: Schema.optionalKey(extensionDocsSchema),
+  network: Schema.optionalKey(extensionNetworkSchema),
+  capabilities: Schema.optionalKey(Schema.Array(extensionCapabilityDeclarationSchema)),
+  contributions: Schema.optionalKey(extensionContributionsSchema),
+  pi: Schema.optionalKey(
     Schema.Struct({
-      resourceRoots: Schema.optionalWith(Schema.Array(extensionRelativePathSchema), {
-        exact: true,
-      }),
+      resourceRoots: Schema.optionalKey(Schema.Array(extensionRelativePathSchema)),
     }),
-    { exact: true },
   ),
-  trusted: Schema.optionalWith(
+  trusted: Schema.optionalKey(
     Schema.Struct({
-      main: Schema.optionalWith(extensionRelativePathSchema, { exact: true }),
-      renderer: Schema.optionalWith(extensionRelativePathSchema, { exact: true }),
+      main: Schema.optionalKey(extensionRelativePathSchema),
+      renderer: Schema.optionalKey(extensionRelativePathSchema),
     }),
-    { exact: true },
   ),
-  runtimeRequirements: Schema.optionalWith(Schema.Array(extensionRuntimeRequirementSchema), {
-    exact: true,
-  }),
-}).pipe(Schema.filter(validateTrustedRendererRuntimeBoundary))
+  runtimeRequirements: Schema.optionalKey(Schema.Array(extensionRuntimeRequirementSchema)),
+}).pipe(Schema.check(Schema.makeFilter(validateTrustedRendererRuntimeBoundary)))

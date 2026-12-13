@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { McpOAuthCredentialStore } from '@earendil-works/pi-coding-agent'
 import { secureStorage } from '../../../desktop-shell/secure-storage'
 import { createLogger } from '../../../logger'
 import {
@@ -9,13 +8,22 @@ import {
 import { writeMigratedOAuthState } from '../../mcp/credentials/mcp-migrated-oauth-state'
 import { createMcpOAuthStateBackend } from '../../mcp/credentials/mcp-oauth-state-backend'
 import { getPiAgentDir } from '../pi-provider-catalog'
+import { OpenWaggleMcpCredentialStore } from './openwaggle-mcp-credential-store'
 
 const logger = createLogger('mcp-credentials')
 
 const OAUTH_STORE_FILE_NAME = 'oauth-states.json'
 
-let credentials: McpOAuthCredentialStore | undefined
+let credentials: OpenWaggleMcpCredentialStore | undefined
 let backend: ReturnType<typeof createMcpOAuthStateBackend> | undefined
+
+function piAuthPath() {
+  return path.join(getPiAgentDir(), 'mcp-auth.json')
+}
+
+function storePath() {
+  return path.join(mcpBuildStateDirectory(), OAUTH_STORE_FILE_NAME)
+}
 
 /**
  * The OAuth state store every Pi MCP extension in the Host shares: OpenWaggle's encrypted store
@@ -23,8 +31,8 @@ let backend: ReturnType<typeof createMcpOAuthStateBackend> | undefined
  */
 function getBackend() {
   backend ??= createMcpOAuthStateBackend({
-    piAuthPath: path.join(getPiAgentDir(), 'mcp-auth.json'),
-    storePath: path.join(mcpBuildStateDirectory(), OAUTH_STORE_FILE_NAME),
+    piAuthPath: piAuthPath(),
+    storePath: storePath(),
     legacyStorePath: path.join(sharedMcpStateDirectory(), OAUTH_STORE_FILE_NAME),
     encryption: secureStorage,
     onWarning: (message, context) => logger.warn(message, context),
@@ -33,10 +41,11 @@ function getBackend() {
 }
 
 export function getOpenWaggleMcpCredentials() {
-  credentials ??= new McpOAuthCredentialStore(
-    getBackend(),
-    path.join(mcpBuildStateDirectory(), 'locks'),
-  )
+  credentials ??= new OpenWaggleMcpCredentialStore(getBackend(), {
+    lockDir: path.join(mcpBuildStateDirectory(), 'locks'),
+    watchedFiles: [storePath(), piAuthPath()],
+    onError: (message, error) => logger.warn(message, { error: String(error) }),
+  })
   return credentials
 }
 

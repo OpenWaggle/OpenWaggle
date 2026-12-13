@@ -34,6 +34,7 @@ vi.mock('../runtime-extension-isolation', () => ({
 vi.mock('../session-manager', () => ({
   createSessionManagerForSession: vi.fn(() => ({})),
   requireSessionProjectPath: vi.fn(() => '/repo'),
+  sessionRootPath: vi.fn(() => '/repo'),
 }))
 vi.mock('../pi-run-control', () => ({ createPiRunControl: vi.fn() }))
 vi.mock('../../pi-provider-catalog', () => ({

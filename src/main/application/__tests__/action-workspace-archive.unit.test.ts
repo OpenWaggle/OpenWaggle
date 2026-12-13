@@ -13,7 +13,7 @@ it('keeps workspace services running when the final archive fails', async () => 
       SessionId('session'),
       Effect.sync(() => {
         events.push('archive')
-      }).pipe(Effect.zipRight(Effect.fail(new Error('Archive did not commit')))),
+      }).pipe(Effect.andThen(Effect.fail(new Error('Archive did not commit')))),
     ).pipe(
       Effect.provideService(
         SessionWorkspaceResourceRepository,

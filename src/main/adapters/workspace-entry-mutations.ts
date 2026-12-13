@@ -6,7 +6,7 @@ import type {
   WorkspaceEntryMutationInput,
   WorkspaceEntryMutationResult,
 } from '@shared/types/workspace-files'
-import { trashItem } from '../desktop-ui'
+import { osShell } from '../desktop-shell/os-shell'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
 import {
   removeWorkspaceDocumentSessions,
@@ -23,7 +23,7 @@ async function removeExistingDestination(targetPath: string, overwrite: boolean 
   try {
     await fs.lstat(targetPath)
     if (!overwrite) throw new Error('The destination already exists.')
-    await trashItem(targetPath)
+    await osShell.trashItem(targetPath)
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? error.code : null
     if (code !== 'ENOENT') throw error
@@ -228,7 +228,7 @@ export async function trashWorkspaceEntry(input: WorkspaceEntryMutationInput) {
   return withWorkspacePathLocks<ProjectWorkspaceEntryMutationResult>(
     [source.realPath],
     async () => {
-      await trashItem(source.realPath)
+      await osShell.trashItem(source.realPath)
       removeWorkspaceDocumentSessions(source.projectRoot, source.relativePath)
       return { path: source.relativePath, projectRoot: source.projectRoot }
     },

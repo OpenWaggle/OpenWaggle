@@ -97,21 +97,21 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
   it('returns the opened checkout for local-mode sessions without creating a worktree', async () => {
     await expect(
-      ensureSessionWorktreeProjectPath(session({ environmentMode: 'local' })),
+      ensureSessionWorktreeProjectPath(session({ workspaceKind: 'local' })),
     ).resolves.toBe('/repo')
     expect(createGitWorktreeMock).not.toHaveBeenCalled()
   })
 
   it('reuses an existing worktree path in worktree mode', async () => {
     const result = await ensureSessionWorktreeProjectPath(
-      session({ environmentMode: 'worktree', worktreePath: '/wt/existing' }),
+      session({ workspaceKind: 'worktree', worktreePath: '/wt/existing' }),
     )
     expect(result).toBe('/wt/existing')
   })
 
   it('creates and persists a worktree on first send in worktree mode', async () => {
     createGitWorktreeMock.mockResolvedValue({ ok: true, message: 'ok', path: '/ignored' })
-    const result = await ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' }))
+    const result = await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }))
     expect(createGitWorktreeMock).toHaveBeenCalledWith(
       '/repo',
       expect.objectContaining({ baseRef: 'main', branch: 'ow/session-sess-abcdef12' }),
@@ -128,7 +128,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
   it('passes the run cancellation signal into worktree creation', async () => {
     const controller = new AbortController()
 
-    await ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' }), {
+    await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }), {
       signal: controller.signal,
     })
 
@@ -138,7 +138,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
   })
 
   it('adopts the worktree on a repeat call with a stale session record instead of recreating it', async () => {
-    const stale = session({ environmentMode: 'worktree' })
+    const stale = session({ workspaceKind: 'worktree' })
     let created = false
     existsSyncMock.mockImplementation((candidate: string) => {
       if (candidate.includes('/.openwaggle/worktrees/')) return created
@@ -161,7 +161,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
     await expect(
       ensureSessionWorktreeProjectPath(
-        session({ environmentMode: 'worktree', worktreePath: '/wt/gone', worktreeBaseRef: 'main' }),
+        session({ workspaceKind: 'worktree', worktreePath: '/wt/gone', worktreeBaseRef: 'main' }),
       ),
     ).rejects.toThrow(/no longer exists/)
 
@@ -171,7 +171,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
   it('throws (no silent fallback) when worktree creation fails in worktree mode', async () => {
     createGitWorktreeMock.mockResolvedValue({ ok: false, code: 'unknown', message: 'boom' })
     await expect(
-      ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' })),
+      ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' })),
     ).rejects.toThrow(/Could not create a worktree/)
     expect(setSessionWorktreeMock).not.toHaveBeenCalled()
   })
@@ -179,7 +179,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
   it('throws when no base branch is resolvable (detached HEAD)', async () => {
     resolveFreshWorktreeBaseRefMock.mockResolvedValue(null)
     await expect(
-      ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' })),
+      ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' })),
     ).rejects.toThrow(/no base branch is resolvable/)
     expect(createGitWorktreeMock).not.toHaveBeenCalled()
   })
@@ -202,10 +202,10 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
     const [first, second] = await Promise.all([
       ensureSessionWorktreeProjectPath(
-        session({ id: SessionId('session-one'), environmentMode: 'worktree' }),
+        session({ id: SessionId('session-one'), workspaceKind: 'worktree' }),
       ),
       ensureSessionWorktreeProjectPath(
-        session({ id: SessionId('session-two'), environmentMode: 'worktree' }),
+        session({ id: SessionId('session-two'), workspaceKind: 'worktree' }),
       ),
     ])
 
@@ -235,7 +235,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
       handoffSeedState: 'pending',
     })
 
-    await ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' }))
+    await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }))
 
     expect(applyWorkspaceHandoffSeedMock).toHaveBeenCalledWith({
       projectPath: '/repo',
@@ -265,13 +265,13 @@ describe('ensureSessionWorktreeProjectPath', () => {
       )
       .mockResolvedValueOnce({ ok: true, message: 'ok', path: '/wt' })
 
-    const cancelled = ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' }), {
+    const cancelled = ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }), {
       signal: cancelledController.signal,
     })
     await vi.waitFor(() => expect(createGitWorktreeMock).toHaveBeenCalledTimes(1))
 
     cancelledController.abort()
-    const replacement = ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' }), {
+    const replacement = ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }), {
       signal: replacementController.signal,
     })
     cancelledBirth.reject(cancelledController.signal.reason)
@@ -285,7 +285,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
     existsSyncMock.mockReset().mockReturnValue(true)
     runGitMock.mockReset().mockImplementation(unrelatedWorktreeGitResult)
     await expect(
-      ensureSessionWorktreeProjectPath(session({ environmentMode: 'worktree' })),
+      ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' })),
     ).rejects.toThrow(/already exists and is not a worktree/)
 
     expect(createGitWorktreeMock).not.toHaveBeenCalled()
@@ -297,7 +297,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
     await expect(
       ensureSessionWorktreeProjectPath(
-        session({ environmentMode: 'worktree', worktreePath: '/stale/tree' }),
+        session({ workspaceKind: 'worktree', worktreePath: '/stale/tree' }),
       ),
     ).rejects.toThrow(/no longer exists|not a worktree/)
   })

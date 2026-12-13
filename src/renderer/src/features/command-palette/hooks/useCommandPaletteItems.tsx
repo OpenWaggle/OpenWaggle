@@ -3,10 +3,9 @@ import type { SkillDiscoveryItem } from '@shared/types/standards'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { extensionSlashCommandText } from '@/features/composer/commands'
-import { useComposerModel } from '@/features/composer/hooks'
+import { useComposerModel, useComposerProjectPath } from '@/features/composer/hooks'
 import { consumeActiveSlashCommand } from '@/features/composer/lib'
 import type { SlashMenuFilter } from '@/features/composer/state'
-import { usePreferencesStore } from '@/features/settings/state'
 import { extensionCommandsQueryOptions } from '@/queries/extension-commands'
 import { extensionContributionsQueryOptions } from '@/queries/extensions'
 import { wagglePresetsQueryOptions } from '@/queries/waggle-presets'
@@ -61,7 +60,8 @@ export function useCommandPaletteItems({
 }: UseCommandPaletteItemsInput) {
   const navigate = useNavigate()
   const closeSlashCommandMenu = useUIStore((s) => s.closeSlashCommandMenu)
-  const projectPath = usePreferencesStore((state) => state.settings.projectPath)
+  // A Chat has none, whatever the saved project names while the chat route clears it (ADR 0076).
+  const projectPath = useComposerProjectPath()
   const projectPaths = projectPath ? [projectPath] : []
   const sessionId = sessionIdFromPathname(currentHashPathname())
   const { data: wagglePresets = [] } = useQuery(wagglePresetsQueryOptions(projectPath))

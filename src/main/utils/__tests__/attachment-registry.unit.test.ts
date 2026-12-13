@@ -124,4 +124,46 @@ describe('prepared attachment registry', () => {
     expect(persisted).not.toContain('immutableSourceBase64')
     expect(persisted).not.toContain('aG9zdC1vbmx5LWJ5dGVz')
   })
+
+  // The Session Host is the registry's only writer (ADR 0079): one failed write must not fail
+  // every attachment prepared after it.
+  it('still writes after one write failed', async () => {
+    const { userDataPath, filePath, attachment } = await makeFixture()
+    const registryPath = path.join(userDataPath, 'prepared-attachment-capabilities.json')
+    configurePreparedAttachmentRegistry(userDataPath)
+    await rememberPreparedAttachment(attachment, filePath)
+    // A directory with an entry where the file goes makes the rename fail.
+    await fs.rm(registryPath)
+    await fs.mkdir(path.join(registryPath, 'blocked'), { recursive: true })
+
+    await expect(
+      rememberPreparedAttachment({ ...attachment, id: 'attachment-refused' }, filePath),
+    ).rejects.toThrow()
+    await fs.rm(registryPath, { recursive: true })
+    const later = { ...attachment, id: 'attachment-durable-2' }
+
+    await expect(rememberPreparedAttachment(later, filePath)).resolves.toBeUndefined()
+    expect(await fs.readFile(registryPath, 'utf8')).toContain('attachment-durable-2')
+  })
+
+  // One failed read of the registry file must not fail every later prepare until a restart.
+  it('reads the registry again after one read failed', async () => {
+    const { userDataPath, filePath, attachment } = await makeFixture()
+    const registryPath = path.join(userDataPath, 'prepared-attachment-capabilities.json')
+    configurePreparedAttachmentRegistry(userDataPath)
+    await rememberPreparedAttachment(attachment, filePath)
+    resetPreparedAttachmentRegistryForTests()
+    configurePreparedAttachmentRegistry(userDataPath)
+    // A directory where the file goes makes the read fail with EISDIR.
+    await fs.rename(registryPath, `${registryPath}.saved`)
+    await fs.mkdir(registryPath)
+
+    await expect(resolvePreparedAttachmentCapability(attachment)).rejects.toThrow()
+    await fs.rmdir(registryPath)
+    await fs.rename(`${registryPath}.saved`, registryPath)
+
+    await expect(resolvePreparedAttachmentCapability(attachment)).resolves.toMatchObject({
+      id: attachment.id,
+    })
+  })
 })

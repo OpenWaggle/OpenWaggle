@@ -185,6 +185,35 @@ describe('ExtensionSidePanelSurfaceContent', () => {
     })
   })
 
+  // #547: a Session switch opens the panel by its ids; its package must not remount the frame.
+  it('keeps the mounted frame when a panel opened by its ids learns its package', async () => {
+    const { rerender } = renderSidePanelSurface({ registry: REGISTRY })
+    const frame = screen.getByTitle('Extension module: Sample side panel')
+    await waitFor(() => {
+      expect(frame).toHaveAttribute('src', expect.stringContaining(EXTENSION_FRAME_URL_PREFIX))
+    })
+
+    rerender(
+      <ExtensionSidePanelSurfaceContent
+        error={null}
+        loading={false}
+        onClose={vi.fn()}
+        onRefresh={vi.fn()}
+        projectPaths={[PROJECT_PATH]}
+        registry={REGISTRY}
+        target={{
+          extensionId: 'sample-extension',
+          sidePanelId: 'sample.side-panel',
+          packagePath: SIDE_PANEL_ENTRY.packagePath,
+          contentHash: SIDE_PANEL_ENTRY.contentHash,
+        }}
+      />,
+    )
+
+    expect(screen.getByTitle('Extension module: Sample side panel')).toBe(frame)
+    expect(apiMock.unregisterExtensionFrame).not.toHaveBeenCalled()
+  })
+
   it('routes the OpenWaggle-owned close button to the caller', () => {
     const onClose = vi.fn()
     renderSidePanelSurface({ registry: REGISTRY, onClose })

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { copyFile, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -28,6 +28,12 @@ describe('package release publisher CLI', () => {
     const scriptPath = path.join(emptyDirectory, 'package-release-publish.ts')
     try {
       await copyFile(path.resolve('scripts/package-release-publish.ts'), scriptPath)
+      // Its one relative import, which plain Node loads by its .ts name.
+      await mkdir(path.join(emptyDirectory, 'support'))
+      await copyFile(
+        path.resolve('scripts/support/direct-invocation.ts'),
+        path.join(emptyDirectory, 'support', 'direct-invocation.ts'),
+      )
       const result = await runNodeScript(await realpath(scriptPath), emptyDirectory)
 
       expect(result.exitCode).toBe(1)

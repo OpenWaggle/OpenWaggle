@@ -8,6 +8,7 @@ export interface SessionResourceImageValidatorShape {
   ) => Effect.Effect<ValidatedSessionResourceImage | null>
 }
 
-export class SessionResourceImageValidator extends Context.Tag(
-  '@openwaggle/SessionResourceImageValidator',
-)<SessionResourceImageValidator, SessionResourceImageValidatorShape>() {}
+export class SessionResourceImageValidator extends Context.Service<
+  SessionResourceImageValidator,
+  SessionResourceImageValidatorShape
+>()('@openwaggle/SessionResourceImageValidator') {}

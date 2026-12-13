@@ -20,8 +20,9 @@ const logger = createLogger('pi-agent-kernel')
  */
 export function createWorktreeLaunchReporter(input: AgentKernelRunInput) {
   let didReport = false
+  // The Workspace kind, sent as `environment`: the wire key keeps its pre-ADR 0080 name.
   const environment: WorktreeLaunchEnvironment =
-    input.session.environmentMode === 'worktree' ? 'worktree' : 'local'
+    input.session.workspaceKind === 'worktree' ? 'worktree' : 'local'
   let closed = false
   const onWorktreeLaunch = input.onWorktreeLaunch
     ? (progress: WorktreeLaunchProgress) => {
@@ -58,7 +59,7 @@ export function prepareVisualizationDirectory(
   sessionId: AgentKernelRunInput['session']['id'],
 ) {
   return service.prepareSession(sessionId).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Failed to prepare the session visualization directory', {
           sessionId,
@@ -86,11 +87,11 @@ export function prepareScratchDirectory(sessionId: AgentKernelRunInput['session'
     })
     return directory
   }).pipe(
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.sync(() => {
         logger.warn('Failed to prepare the session scratch directory', {
           sessionId,
-          error: String(error.error),
+          error: String(error.cause),
         })
         return undefined
       }),

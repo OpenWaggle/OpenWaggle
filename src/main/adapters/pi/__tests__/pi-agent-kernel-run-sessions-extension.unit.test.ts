@@ -29,7 +29,7 @@ function events(pi: ReturnType<typeof api>) {
 }
 
 describe('createRunSessionsExtension', () => {
-  const run = { runId: 'run-1', session: { id: SessionId('session-1') } }
+  const run = { runId: 'run-1', session: { id: SessionId('session-1'), projectPath: '/project' } }
 
   it('adds the available_agents section beside the hive tool for a Session that can spawn', () => {
     const pi = api()
@@ -78,6 +78,35 @@ describe('createRunSessionsExtension', () => {
 
     expect(pi.registerTool).toHaveBeenCalledWith(expect.objectContaining({ name: 'hive' }))
     expect(events(pi)).toEqual([])
+  })
+
+  it('offers a Worker’s Heartbeat Run schedule_outcome, and no other Run', () => {
+    const schemaOf = (scheduledTask?: {
+      readonly taskId: string
+      readonly name: string
+      readonly kind: 'heartbeat' | 'launch'
+    }) => {
+      const pi = api()
+      createRunSessionsExtension(
+        {
+          ...run,
+          sessionCapabilities: ['sessions:read'],
+          ...(scheduledTask ? { scheduledTask } : {}),
+        },
+        '/repo',
+        '/repo',
+        undefined,
+      )(fromPartial<ExtensionAPI>(pi))
+      return JSON.stringify(pi.registerTool.mock.calls[0]?.[0]?.parameters)
+    }
+
+    expect(schemaOf({ taskId: 'task', name: 'Jira watch', kind: 'heartbeat' })).toContain(
+      '"schedule_outcome"',
+    )
+    expect(schemaOf({ taskId: 'task', name: 'Nightly', kind: 'launch' })).not.toContain(
+      '"schedule_outcome"',
+    )
+    expect(schemaOf()).not.toContain('"schedule_outcome"')
   })
 
   it('lists no definitions when the Agent definition allowlist leaves out hive', () => {

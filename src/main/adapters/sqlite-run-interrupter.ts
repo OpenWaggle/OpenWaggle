@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { SessionControlSessionState } from '../domain/session-control/message-aggregate'
 import { HOST_SHUTDOWN_CALLER_ID } from '../domain/session-control/root-session-project-reach'
@@ -40,6 +40,6 @@ export function persistAndRecordStop(
   now: number,
 ) {
   return persistSessionControlState(sql, after, now).pipe(
-    Effect.zipRight(recordRunInterrupter(sql, { before, after, callerId })),
+    Effect.andThen(recordRunInterrupter(sql, { before, after, callerId })),
   )
 }

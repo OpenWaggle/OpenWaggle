@@ -57,9 +57,9 @@ describe('desktop broker native-free cleanup proof', () => {
     await expect(
       Effect.runPromise(
         instance.broker.execute({
-          service: 'terminal',
-          operation: 'getActivitySnapshot',
-          input: {},
+          service: 'browser',
+          operation: 'inspectOwner',
+          ownerKey: 'session-one',
         }),
       ),
     ).rejects.toThrow('attached OpenWaggle desktop')
@@ -215,7 +215,7 @@ describe('desktop broker native-free cleanup proof', () => {
         inserting.resolve()
         return allowInsert.promise
       }).pipe(
-        Effect.zipRight(insert(record)),
+        Effect.andThen(insert(record)),
         Effect.tap(() => Effect.sync(() => inserted.resolve())),
       ),
     )

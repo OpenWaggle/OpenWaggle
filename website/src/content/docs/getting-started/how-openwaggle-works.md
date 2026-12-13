@@ -9,11 +9,15 @@ OpenWaggle is a desktop app for an AI coding agent. The agent itself is [Pi](htt
 
 ## Projects
 
-A project is a folder on your computer, usually a Git repository, that you opened in OpenWaggle. The sidebar groups everything by project. Project settings, saved actions and instructions for the agent live in the folder, in `.openwaggle/` and `AGENTS.md`, so they travel with the repository.
+A project is a folder on your computer, usually a Git repository, that you opened in OpenWaggle. The sidebar groups sessions by project, apart from chats, which have their own section. Project settings, saved actions and instructions for the agent live in the folder, in `.openwaggle/` and `AGENTS.md`, so they travel with the repository.
+
+## Chats
+
+A chat is a conversation that belongs to no project, for a question, a file or a plan that has no repository yet. The sidebar lists chats under **Chats**, above **Projects**. OpenWaggle gives each chat its own folder in `~/.openwaggle/chats/` and tells the agent to work there, but the folder is not a sandbox. The agent can read and change files anywhere your user account can, as it can in a project. A chat uses your app-wide settings, and you can move it into a project later. See [Chats](/docs/using-openwaggle/chats).
 
 ## Sessions and branches
 
-A session is one conversation with the agent about a project. It holds your messages, the agent's replies and a record of every tool the agent used. You can come back to a session at any time and carry on.
+A session is one conversation with the agent, in a project or in a chat. It holds your messages, the agent's replies and a record of every tool the agent used. You can come back to a session at any time and carry on.
 
 Besides keeping it in its own database, OpenWaggle saves each session as a Pi session file, the same kind of file the `pi` command writes. That is why a session you start with `pi` in a project folder shows up in OpenWaggle, and why `pi --resume` can pick up a session you started in the app. See [sessions from the Pi CLI](/docs/using-openwaggle/pi-cli-sessions).
 
@@ -45,7 +49,11 @@ flowchart TD
 
 So you can close the app while the agent works, and the run goes on. When you reopen the app, it shows the same session, still working or finished. A terminal running `openwaggle` sees the same sessions as the window, and an agent can read or message another session through its `hive` tool. When no app or other client is connected and no work is left, the Session Host exits after 5 minutes by default. An enabled scheduled task keeps it running. [Command line](/docs/developer-workflow/command-line) shows how to check on it and stop it, and [session recovery](/docs/configuration/session-recovery) explains what happens after a crash.
 
-Terminal tabs and browser previews are the exception. They belong to the desktop app and close with it.
+Browser previews are the exception. They belong to the desktop app and close with it. Terminal tabs run in the Session Host too, but they close when you quit the app. If the app closes without quitting, for example because it crashed, its terminals keep running for 10 minutes, so an app you reopen in that time shows them again with their scrollback.
+
+## The main window and the pop-out
+
+The desktop app has one main window. It shows a session in one place at a time. If you pop a session out, its chat moves into a small window that floats above other apps, the session reads **Popped out** in the sidebar, and the main window no longer shows it until you return it. Only one session is popped out at a time. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
 ## Pi underneath
 
@@ -55,7 +63,7 @@ Most of what the agent can do comes from Pi:
 - The agent's tools, such as `read`, `edit` and `bash`, and [codemode](/docs/using-openwaggle/codemode).
 - Skills, Pi extensions, and context compaction when a conversation gets long.
 
-OpenWaggle reads your Pi setup in `~/.pi/agent`, so a model you set up for `pi` works in OpenWaggle too, and the other way round. OpenWaggle adds what a desktop app needs on top: projects, worktrees, the browser preview, Hives, approvals for protected actions, and the panels around the conversation.
+OpenWaggle reads your Pi setup in `~/.pi/agent`, so a model you set up for `pi` works in OpenWaggle too, and the other way round. OpenWaggle adds what a desktop app needs on top: projects, chats, worktrees, the browser preview, [web search](/docs/using-openwaggle/web-search), Hives, approvals for protected actions, and the panels around the conversation.
 
 ## Worktrees
 
@@ -70,7 +78,7 @@ OpenWaggle keeps your data on your computer, in a few places:
 - The session database, with your sessions, Hives and scheduled tasks, in the app data folder: `~/Library/Application Support/openwaggle` on macOS, `%APPDATA%\openwaggle` on Windows and `~/.config/openwaggle` on Linux. Visualizations and other app files are there too.
 - Pi session files, in Pi's sessions folder, `~/.pi/agent/sessions` by default.
 - Pi's own setup in `~/.pi/agent`: connected providers, models and Pi settings.
-- Worktrees, agent definitions and OpenWaggle's global MCP servers in `~/.openwaggle`.
+- Worktrees, chat folders, agent definitions and OpenWaggle's global MCP servers in `~/.openwaggle`.
 - Project settings and actions in the project's `.openwaggle/` folder.
 
 [Data and file locations](/docs/reference/data-locations) lists every file for each platform. When you use a hosted model, the messages and files in the model's context go to that provider.

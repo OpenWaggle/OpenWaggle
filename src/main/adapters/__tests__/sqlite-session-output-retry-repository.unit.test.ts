@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -207,7 +207,7 @@ describe('SqliteSessionOutputRetryRepositoryLive', () => {
             createdAt: 2000,
             updatedAt: 2000,
           })
-          .pipe(Effect.either)
+          .pipe(Effect.result)
         const crossKind = yield* repository
           .put({
             id: 'shared-pending-id',
@@ -220,7 +220,7 @@ describe('SqliteSessionOutputRetryRepositoryLive', () => {
             createdAt: 3000,
             updatedAt: 3000,
           })
-          .pipe(Effect.either)
+          .pipe(Effect.result)
         return {
           crossSession,
           crossKind,
@@ -231,12 +231,12 @@ describe('SqliteSessionOutputRetryRepositoryLive', () => {
     )
 
     expect(result.crossSession).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionOutputRetryRepositoryError', operation: 'put' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionOutputRetryRepositoryError', operation: 'put' },
     })
     expect(result.crossKind).toMatchObject({
-      _tag: 'Left',
-      left: { _tag: 'SessionOutputRetryRepositoryError', operation: 'put' },
+      _tag: 'Failure',
+      failure: { _tag: 'SessionOutputRetryRepositoryError', operation: 'put' },
     })
     expect(result.first).toEqual([
       {

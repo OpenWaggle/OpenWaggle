@@ -48,7 +48,7 @@ describe('refreshNamedProfileCaller with an MCP narrowing', () => {
     })
     return Effect.runPromise(
       refreshNamedProfileCaller(placeholder).pipe(
-        Effect.either,
+        Effect.result,
         Effect.provide(Layer.mergeAll(profiles, repositoryLayer)),
       ),
     )
@@ -56,23 +56,23 @@ describe('refreshNamedProfileCaller with an MCP narrowing', () => {
 
   it('replaces the placeholder with the live profile intersected with the server grants', async () => {
     const result = await refresh(storedProfile)
-    if (result._tag === 'Left') throw result.left
+    if (result._tag === 'Failure') throw result.failure
 
-    expect(result.right.profileAuthority).toEqual({
+    expect(result.success.profileAuthority).toEqual({
       profileId: 'reviewer-id',
       profileName: 'reviewer',
       capabilities: ['sessions:discover'],
       scope: { projectPaths: ['/repo-b'] },
       authorizationCeiling: 'yolo',
     })
-    expect(result.right.eventAdmissionSessionIds).toEqual(['b-root'])
+    expect(result.success.eventAdmissionSessionIds).toEqual(['b-root'])
   })
 
   it('fails closed for a profile revoked or deleted since the server started', async () => {
     const revoked = await refresh({ ...storedProfile, revokedAt: 1 })
     const unknown = await refresh(null)
 
-    expect(revoked).toMatchObject({ _tag: 'Left', left: { code: 'profile_revoked' } })
-    expect(unknown).toMatchObject({ _tag: 'Left', left: { code: 'profile_not_found' } })
+    expect(revoked).toMatchObject({ _tag: 'Failure', failure: { code: 'profile_revoked' } })
+    expect(unknown).toMatchObject({ _tag: 'Failure', failure: { code: 'profile_not_found' } })
   })
 })

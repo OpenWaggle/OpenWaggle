@@ -61,7 +61,7 @@ it('claims, blocks concurrent retries, and durably replays an explicit Waggle re
         ...input,
         request: { ...input.request, requestId: 'retry-after-completion' },
       })
-      const conflict = yield* Effect.either(
+      const conflict = yield* Effect.result(
         journal.claim({ ...input, request: request('Different command') }),
       )
       return { claimed, pending, replayed, conflict }
@@ -77,5 +77,5 @@ it('claims, blocks concurrent retries, and durably replays an explicit Waggle re
     replayed: true,
     report: { outcome: 'delivered' },
   })
-  expect(result.conflict._tag).toBe('Left')
+  expect(result.conflict._tag).toBe('Failure')
 })

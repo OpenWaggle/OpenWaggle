@@ -21,6 +21,7 @@
     { "path": "./tsconfig.web.json" },
     { "path": "./tsconfig.renderer-tests.json" },
     { "path": "./tsconfig.shared.json" },
-    { "path": "./tsconfig.website.json" }
+    { "path": "./tsconfig.website.json" },
+    { "path": "./tests/fixtures/trusted-main/egress/bun" }
   ]
 }

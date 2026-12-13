@@ -70,13 +70,17 @@ export function piWorkerBundlesPlugin(bundles: readonly PiWorkerBundle[] = PI_WO
             outDir,
             emptyOutDir: false,
             copyPublicDir: false,
-            minify: false,
+            // Minified with names kept, as the main bundle and its own worker entries are. String
+            // contents are untouched, so codemode's QuickJS prelude and its hash stay as Pi ships them.
+            minify: true,
+            sourcemap: 'hidden',
             rolldownOptions: {
               external: [...bundle.external],
               output: {
                 format: bundle.format,
                 entryFileNames: bundle.fileName,
                 codeSplitting: false,
+                keepNames: true,
               },
             },
           },

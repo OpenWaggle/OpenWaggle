@@ -1,4 +1,5 @@
 import { match } from '@diegogbrisa/ts-match'
+import { chatFolderOf } from '@shared/domain/chat-session'
 import { type ComponentProps, lazy, Suspense } from 'react'
 import { loadChatDiffPane } from '@/features/chat/components'
 import type { useChatPanelSections } from '@/features/chat/hooks'
@@ -12,7 +13,7 @@ import {
   WorkspaceFileNavigatorPanel,
   WorkspaceFilePanel,
 } from '@/features/workspace-files/components'
-import { type RightSidebarPanel, useSessionLastFilePath } from '@/shell'
+import { type RightSidebarPanel, useSessionHiveMembership, useSessionLastFilePath } from '@/shell'
 import type {
   ChatRightSidebarRouteState,
   ChatRouteSurfaceHandlers,
@@ -33,14 +34,27 @@ function SessionFileNavigator(
   return <WorkspaceFileNavigatorPanel {...panel} revealPath={revealPath} />
 }
 
-function SidebarFallback() {
+/** What the panel being loaded is called, so its loading state never names another panel. */
+function loadingPanelName(panel: RightSidebarPanel) {
+  return match(panel)
+    .with('session-tree', () => 'Session Tree')
+    .with('hive', () => 'Hive')
+    .with('resources', () => 'resources')
+    .with('change-request', () => 'change request')
+    .with('file', () => 'file')
+    .with('diff', () => 'diff')
+    .with({ kind: 'extension-side-panel' }, () => 'panel')
+    .exhaustive()
+}
+
+function SidebarFallback({ panel }: { readonly panel: RightSidebarPanel }) {
   return (
     <output
       aria-label="Loading"
       className="flex size-full items-center justify-center bg-diff-bg text-sm text-text-tertiary"
       aria-live="polite"
     >
-      Loading diff…
+      Loading {loadingPanelName(panel)}…
     </output>
   )
 }
@@ -57,11 +71,21 @@ interface ChatRouteSidebarInput {
 }
 
 export function ChatRouteSidebar({ input }: { readonly input: ChatRouteSidebarInput }) {
-  return <Suspense fallback={<SidebarFallback />}>{renderSidebarPanel(input)}</Suspense>
+  // The rail's rule (#547). The panel reads the route's Session and the rail `activeSessionId`,
+  // which can differ for one commit during a switch.
+  const membership = useSessionHiveMembership(input.workspace.sessionId)
+  const sessionInHive = membership === 'unknown' ? null : membership === 'in-hive'
+  return (
+    <Suspense fallback={<SidebarFallback panel={input.panel} />}>
+      {renderSidebarPanel(input, sessionInHive)}
+    </Suspense>
+  )
 }
 
-function renderSidebarPanel(input: ChatRouteSidebarInput) {
+function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean | null) {
   const { handlers, panel, rightSidebar, sections, workspace } = input
+  // Files shows the Session's working tree, or a Chat's own folder (ADR 0076).
+  const filesRoot = sections.diff.workingPath ?? chatFolderOf(sections.diff.session)
   const renderDiff = () => (
     <LazyChatDiffPane
       section={sections.diff}
@@ -83,11 +107,15 @@ function renderSidebarPanel(input: ChatRouteSidebarInput) {
       />
     ))
     .with('session-tree', () => (
-      <LazySessionTreePanel onClose={() => handlers.handleSessionTreeOpenChange(false)} />
+      <LazySessionTreePanel
+        sessionId={workspace.sessionId}
+        onClose={() => handlers.handleSessionTreeOpenChange(false)}
+      />
     ))
     .with('hive', () => (
       <LazyHivePanel
         sessionId={workspace.sessionId}
+        sessionInHive={sessionInHive}
         onClose={() => handlers.handleHiveOpenChange(false)}
       />
     ))
@@ -104,9 +132,9 @@ function renderSidebarPanel(input: ChatRouteSidebarInput) {
     .with('file', () =>
       rightSidebar.workspaceFile?.path === '' ? (
         <SessionFileNavigator
-          key={sections.diff.workingPath ?? 'no-project'}
+          key={filesRoot ?? 'no-project'}
           sessionId={workspace.sessionId}
-          projectPath={sections.diff.workingPath}
+          projectPath={filesRoot}
           onClose={() => handlers.handleWorkspaceFileOpenChange(false)}
           onOpenFile={(path, line) =>
             handlers.handleWorkspaceFileOpenChange(true, {
@@ -117,8 +145,8 @@ function renderSidebarPanel(input: ChatRouteSidebarInput) {
         />
       ) : rightSidebar.workspaceFile ? (
         <WorkspaceFilePanel
-          key={sections.diff.workingPath ?? 'no-project'}
-          projectPath={sections.diff.workingPath}
+          key={rightSidebar.workspaceFile.root ?? filesRoot ?? 'no-project'}
+          projectPath={rightSidebar.workspaceFile.root ?? filesRoot}
           relativePath={rightSidebar.workspaceFile.path}
           line={rightSidebar.workspaceFile.line}
           onClose={() => handlers.handleWorkspaceFileOpenChange(false)}

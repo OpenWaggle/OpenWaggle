@@ -45,7 +45,7 @@ describe('forTask', () => {
         { discard: true },
       ),
     )
-    expect(Exit.isInterrupted(exit)).toBe(true)
+    expect(Exit.hasInterrupts(exit)).toBe(true)
     expect(seen).toEqual([])
   })
 })

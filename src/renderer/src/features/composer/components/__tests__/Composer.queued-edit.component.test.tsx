@@ -1,9 +1,10 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionFollowUpQueueSnapshot } from '@/features/chat/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
+import { ChatSurfaceSizeContext } from '@/shared/hooks/useChatSurfaceSize'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import {
   heldItem,
@@ -235,6 +236,47 @@ describe('Composer queued-message edit mode', () => {
       ),
     )
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  // A row of its own above the text left a short chat's docked cards no room.
+  it('puts the edit bar in the toolbar of a short chat, in place of the model controls', () => {
+    openEdit()
+    renderWithQueryClient(
+      <ChatSurfaceSizeContext value={{ narrow: true, short: true }}>
+        <Composer
+          onSend={vi.fn()}
+          onEnqueue={vi.fn()}
+          onCancel={vi.fn()}
+          isLoading
+          mode={{ queuedMessagesSessionId: SESSION }}
+          onToast={vi.fn()}
+        />
+      </ChatSurfaceSizeContext>,
+    )
+
+    const toolbar = screen.getByTestId('composer-toolbar')
+    expect(within(toolbar).getByText('Editing queued message')).toBeInTheDocument()
+    expect(
+      within(toolbar).getByRole('button', { name: 'Cancel editing queued message' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('composer-toolbar-actions')).not.toBeInTheDocument()
+    // Never narrower than its icon and Cancel, which overlapped the voice button at 125%: the
+    // status alone shrinks, and the toolbar wraps where the bar has no room.
+    const bar = toolbar.querySelector('[data-qa="queued-message-edit-bar"]')
+    expect(bar).toHaveClass('min-w-min')
+    expect(within(toolbar).getByText('Editing queued message')).toHaveClass('contain-inline-size')
+    expect(toolbar).toHaveClass('flex-wrap')
+  })
+
+  // The layout check: with a coarse pointer, Cancel's 40px hit area reached 3px above the composer,
+  // over the bottom of the queue's line, beside its fold toggle.
+  it('gives the edit bar pointer-coarse:min-h-touch-bar, room for the touch area of Cancel (the layout check measures it)', () => {
+    openEdit()
+    renderComposer()
+
+    expect(
+      screen.getByRole('button', { name: 'Cancel editing queued message' }).parentElement,
+    ).toHaveClass('pointer-coarse:min-h-touch-bar')
   })
 
   it('is an ordinary composer when nothing is being edited', () => {

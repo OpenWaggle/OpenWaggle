@@ -22,6 +22,7 @@ export type ToolKind =
   | 'scm'
   | 'goals'
   | 'waggle'
+  | 'web'
   | 'other'
 
 const BROWSER_PREVIEW_TOOL_PREFIX = 'preview_'
@@ -54,6 +55,11 @@ const TOOL_KINDS_BY_NAME: ReadonlyMap<string, ToolKind> = new Map<string, ToolKi
   ['goal_questionnaire', 'goals'],
   ['propose_goal_draft', 'goals'],
   ['waggle_invoke', 'waggle'],
+  // The tools of OpenWaggle's web search fork, `@openwaggle/web-access`.
+  ['web_search', 'web'],
+  ['fetch_content', 'web'],
+  ['get_search_content', 'web'],
+  ['source_check', 'web'],
 ])
 
 /** A script's `models.*` calls are not tools and fall to `other`. */

@@ -113,7 +113,7 @@ function captureImages(input: {
           ? {}
           : { displayOrder: input.displayOrders[localIndex] }),
         ...capturedImageSourcePath(image),
-      }).pipe(Effect.catchAll(() => Effect.void))
+      }).pipe(Effect.catch(() => Effect.void))
     }
   })
 }
@@ -148,7 +148,7 @@ function captureLinks(input: {
           ? {}
           : { displayOrder: input.displayOrders[localIndex] }),
         createdAt: input.context.message.createdAt,
-      }).pipe(Effect.catchAll(() => Effect.void))
+      }).pipe(Effect.catch(() => Effect.void))
     }
   })
 }
@@ -180,7 +180,7 @@ function captureCompletedToolResult(input: {
       branchId: input.context.branchId,
       workingPath: input.workingPath,
       createdAt: input.context.message.createdAt,
-    }).pipe(Effect.catchAll(() => Effect.void))
+    }).pipe(Effect.catch(() => Effect.void))
     for (const group of groups) {
       const { resources, positions } = group
       yield* captureImages({
@@ -257,7 +257,7 @@ function captureAssistantResources(
     const sessions = yield* SessionRepository
     const workspace = yield* sessions
       .getWorkspace(input.sessionId)
-      .pipe(Effect.catchAll(() => Effect.succeed(null)))
+      .pipe(Effect.catch(() => Effect.succeed(null)))
     const session = workspace?.tree.session ?? null
     const workingPath = resolveSessionWorkingDir(session, session?.projectPath ?? null)
     const state: AssistantCaptureState = {

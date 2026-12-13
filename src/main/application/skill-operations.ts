@@ -1,4 +1,4 @@
-import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import { SkillDiagnosticService } from '../ports/skill-diagnostic-service'
 import { SettingsService } from '../services/settings-service'
@@ -8,8 +8,8 @@ import {
   toSkillCatalogResult,
 } from '../skills/skill-catalog'
 
-const projectPathSchema = Schema.String.pipe(Schema.minLength(1))
-const skillIdSchema = Schema.String.pipe(Schema.minLength(1))
+const projectPathSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
+const skillIdSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 export function listSkillsOperation(rawProjectPath: string) {
   return Effect.gen(function* () {

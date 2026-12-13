@@ -1,9 +1,10 @@
+import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
 import type { NativeImage } from 'electron'
 import type {
   BrowserPreviewAutomationController,
   BrowserPreviewAutomationPage,
 } from './browser-preview-automation-control'
-import { browserPreviewSnapshotExpression } from './browser-preview-automation-dom-expressions'
+import { browserPreviewPageSnapshot } from './browser-preview-automation-page-functions'
 import {
   boundedBrowserPreviewAccessibilityTree,
   decodeBrowserPreviewPageSnapshot,
@@ -106,7 +107,10 @@ export function captureBrowserPreviewAutomationSnapshot(
     async (context) => {
       const documentGeneration = context.documentGeneration()
       const [pageDataValue, accessibility, sourceImage] = await Promise.all([
-        context.evaluate(browserPreviewSnapshotExpression()),
+        context.callPageFunction(browserPreviewPageSnapshot, {
+          interactiveElements: BROWSER_PREVIEW_AUTOMATION_LIMITS.INTERACTIVE_ELEMENTS,
+          visibleTextLength: BROWSER_PREVIEW_AUTOMATION_LIMITS.VISIBLE_TEXT_LENGTH,
+        }),
         context.send('Accessibility.getFullAXTree', { depth: ACCESSIBILITY_TREE_DEPTH }),
         captureBrowserPreviewPage(page.contents, {
           signal: context.signal,

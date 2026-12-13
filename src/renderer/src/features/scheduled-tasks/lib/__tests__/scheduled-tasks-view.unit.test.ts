@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { heartbeatTask, scheduledTask } from '@/test-utils/scheduled-task-fixtures'
-import { scheduledTaskProjects, shownScheduledTasksView } from '../scheduled-tasks-view'
+import { scheduledTaskPlaces, shownScheduledTasksView } from '../scheduled-tasks-view'
 
-const TASKS = scheduledTaskProjects([
+const TASKS = scheduledTaskPlaces([
   heartbeatTask(),
   scheduledTask({ id: 'beta', projectPath: '/projects/beta' }),
 ])
@@ -31,5 +31,38 @@ describe('shown Scheduled tasks view', () => {
     const view = { kind: 'new', defaults: { kind: 'heartbeat', sessionId: 'session-2' } } as const
     expect(shownScheduledTasksView(view, TASKS, ALPHA)).toEqual({ kind: 'list' })
     expect(shownScheduledTasksView(view, undefined, ALPHA)).toBe(view)
+  })
+
+  it('shows a Chat its own Heartbeats and the Launch schedules that start a new chat', () => {
+    const places = scheduledTaskPlaces([
+      heartbeatTask({
+        id: 'into-chat',
+        projectPath: null,
+        target: { kind: 'heartbeat', sessionId: 'chat-1' },
+      }),
+      heartbeatTask({
+        id: 'other-chat',
+        projectPath: null,
+        target: { kind: 'heartbeat', sessionId: 'chat-2' },
+      }),
+      scheduledTask({
+        id: 'new-chat',
+        projectPath: null,
+        target: { kind: 'launch', projectPath: null, archiveFinishedSessions: false },
+      }),
+    ])
+    const chat = { projectPath: null, sessionId: 'chat-1' }
+    const shown = (taskId: string) =>
+      shownScheduledTasksView({ kind: 'task', taskId }, places, chat)
+    expect(shown('into-chat')).toEqual({ kind: 'task', taskId: 'into-chat' })
+    expect(shown('new-chat')).toEqual({ kind: 'task', taskId: 'new-chat' })
+    expect(shown('other-chat')).toEqual({ kind: 'list' })
+    // The Chat moved to a project keeps its Heartbeat, created with no project.
+    expect(
+      shownScheduledTasksView({ kind: 'task', taskId: 'into-chat' }, places, {
+        projectPath: '/projects/alpha',
+        sessionId: 'chat-1',
+      }),
+    ).toEqual({ kind: 'task', taskId: 'into-chat' })
   })
 })

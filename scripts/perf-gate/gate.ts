@@ -16,7 +16,6 @@
  */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { parseJsonUnknown } from '@shared/schema'
 import type { AbResults } from './ab-run'
@@ -28,6 +27,7 @@ import { timingDecision } from './changed-paths'
 import { parsePerfGateReport } from './report-data'
 import { renderReport } from './report-markdown'
 import { abRegressionLines, parseAbResults, parseThresholds } from './gate-files'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 const FIRST_ARGUMENT = 2
 const JSON_INDENT = 2
@@ -226,7 +226,7 @@ export function main(argv: readonly string[]) {
   throw new Error('Usage: see the header of scripts/perf-gate/gate.ts.')
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(FIRST_ARGUMENT))
   } catch (error) {

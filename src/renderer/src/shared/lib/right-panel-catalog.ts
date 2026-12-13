@@ -23,6 +23,14 @@ export interface BuiltInRightPanelSurfaceDefinition {
   readonly group: 'Workspace' | 'Session' | null
 }
 
+/**
+ * Why the Session Tree and Resources cannot apply yet. The rail says it on a disabled icon, and a
+ * panel a Session switch opened anyway says it in place (#547).
+ */
+export const RIGHT_PANEL_NEEDS_FIRST_MESSAGE = 'Available after the first message'
+/** Why the Hive panel cannot apply, on the rail and in the panel itself (#547). */
+export const RIGHT_PANEL_NEEDS_A_HIVE = 'Only for Sessions in a Hive'
+
 /** Built-in Right panel surfaces in their default Panel rail order (ADR 0043). */
 export const BUILT_IN_RIGHT_PANEL_SURFACES = [
   {
@@ -98,6 +106,17 @@ export const BUILT_IN_RIGHT_PANEL_SURFACES = [
     group: 'Session',
   },
 ] as const satisfies readonly BuiltInRightPanelSurfaceDefinition[]
+
+/**
+ * Surfaces that act on a project, so a Chat does not offer them anywhere: not on the rail, in All
+ * panels, by shortcut or in the command palette (ADR 0076).
+ */
+const PROJECT_ONLY_SURFACES: ReadonlySet<string> = new Set(['changes', 'project-actions'])
+
+/** Whether a Session offers a Right panel surface: a Chat offers every one but the project's. */
+export function rightPanelSurfaceOffered(id: string, context: { readonly chat: boolean }) {
+  return !context.chat || !PROJECT_ONLY_SURFACES.has(id)
+}
 
 export function builtInRightPanelSurface(id: BuiltInRightPanelSurfaceId) {
   const surface = BUILT_IN_RIGHT_PANEL_SURFACES.find((candidate) => candidate.id === id)

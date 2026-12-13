@@ -13,7 +13,7 @@ export function rememberPreparationReview(
   enabled: boolean,
 ) {
   return Effect.gen(function* () {
-    const current = yield* catalog.read(workspace).pipe(Effect.catchAll(() => Effect.succeed(null)))
+    const current = yield* catalog.read(workspace).pipe(Effect.catch(() => Effect.succeed(null)))
     const entry = current?.preparation.find((entry) => entry.definition.id === definition.id)
     if (
       !current ||

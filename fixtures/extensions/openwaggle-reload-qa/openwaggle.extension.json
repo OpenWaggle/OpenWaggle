@@ -7,8 +7,8 @@
   "sdk": {
     "openwaggle": ">=0.1.0 <0.2.0"
   },
-  "sourceFiles": ["src/provider.js"],
-  "builtArtifacts": ["extensions/provider.js"],
+  "sourceFiles": ["extensions/provider.ts"],
+  "builtArtifacts": ["extensions/provider.ts"],
   "install": {
     "source": "prebuilt"
   },
@@ -22,7 +22,7 @@
     {
       "id": "openwaggle-reload-qa/provider",
       "label": "Reload QA provider module",
-      "command": "extensions/provider.js"
+      "command": "extensions/provider.ts"
     }
   ]
 }

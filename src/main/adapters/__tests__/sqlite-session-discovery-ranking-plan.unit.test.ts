@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import * as Statement from '@effect/sql/Statement'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as Statement from 'effect/sql/Statement'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
@@ -108,8 +108,9 @@ describe('SQLite discovery ranking metadata', () => {
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         let queryStatement: Statement.Statement<unknown> | undefined
-        const rows = yield* Statement.withTransformer(
+        const rows = yield* Effect.provideService(
           loadLexicalDiscoveryRows(sql, undefined, request({ query: 'page' })),
+          Statement.CurrentTransformer,
           (statement) => {
             queryStatement = statement
             return Effect.succeed(statement)

@@ -6,7 +6,7 @@ import {
   type TranscriptContext,
 } from '@earendil-works/pi-ai'
 import { stream as streamCompletions } from '@earendil-works/pi-ai/api/openai-completions'
-import { SettingsManager, setClientIdentityTransform } from '@earendil-works/pi-coding-agent'
+import { setClientIdentityTransform } from '@earendil-works/pi-coding-agent'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const statistics = vi.hoisted(() => ({ enabled: true }))
@@ -18,9 +18,6 @@ vi.mock('../../../usage-statistics/usage-statistics-enablement', () => ({
 const { installOpenWaggleProviderAttribution, openWaggleClientIdentity } =
   await import('../provider-attribution')
 const { piRequestIdentity } = await import('./pi-client-identity.test-utils')
-
-/** Pi's install telemetry setting, as the user may have stored it for standalone Pi. */
-const PI_INSTALL_TELEMETRY = [true, false] as const
 
 const TARGETS = {
   openrouter: { provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1' },
@@ -60,16 +57,13 @@ const CONTEXT: TranscriptContext = normalizeContext({
 })
 
 /** The headers of the real provider request Pi sends with its request identity. */
-async function requestHeaders(
-  requestModel: Model<'openai-completions'>,
-  enableInstallTelemetry = true,
-) {
+async function requestHeaders(requestModel: Model<'openai-completions'>) {
   let captured: Headers | undefined
   const fetch = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
     captured = new Headers(init?.headers)
     return new Response('{"error":{"message":"stop"}}', { status: 400 })
   })
-  const identity = await piRequestIdentity(SettingsManager.inMemory({ enableInstallTelemetry }))
+  const identity = await piRequestIdentity()
   await streamCompletions(requestModel, CONTEXT, {
     apiKey: 'sk-test',
     identity,
@@ -91,42 +85,44 @@ function attribution(headers: Headers) {
 
 describe('OpenWaggle provider attribution', () => {
   beforeEach(() => {
-    vi.stubEnv('PI_TELEMETRY', undefined)
     statistics.enabled = true
     installOpenWaggleProviderAttribution()
   })
 
   afterEach(() => {
     setClientIdentityTransform(undefined)
-    vi.unstubAllEnvs()
   })
 
-  it.each(PI_INSTALL_TELEMETRY)(
-    "labels requests OpenWaggle while Usage statistics are on (Pi's install telemetry %s)",
-    async (piTelemetry) => {
-      const headers = (target: (typeof TARGETS)[keyof typeof TARGETS]) =>
-        requestHeaders(model(target), piTelemetry).then(attribution)
+  it('replaces the attribution Pi gives every request', async () => {
+    // Since Pi 1.7.0 Pi attributes every request to pi: it has no install telemetry setting left.
+    setClientIdentityTransform(undefined)
+    expect(attribution(await requestHeaders(model(TARGETS.openrouter)))).toEqual({
+      'http-referer': 'https://pi.dev',
+      'x-openrouter-title': 'pi',
+      'x-openrouter-categories': 'cli-agent',
+    })
+  })
 
-      expect(await headers(TARGETS.openrouter)).toEqual({
-        'http-referer': 'https://openwaggle.ai',
-        'x-openrouter-title': 'OpenWaggle',
-      })
-      expect(await headers(TARGETS.nvidia)).toEqual({ 'x-billing-invoke-origin': 'OpenWaggle' })
-      expect(await headers(TARGETS.opencode)).toEqual({ 'x-opencode-client': 'OpenWaggle' })
-      expect(await headers(TARGETS.cloudflare)).toEqual({})
-    },
-  )
+  it('labels requests OpenWaggle while Usage statistics are on', async () => {
+    const headers = (target: (typeof TARGETS)[keyof typeof TARGETS]) =>
+      requestHeaders(model(target)).then(attribution)
 
-  it.each(PI_INSTALL_TELEMETRY)(
-    "sends none of Pi's attribution while Usage statistics are off (Pi's install telemetry %s)",
-    async (piTelemetry) => {
-      statistics.enabled = false
+    expect(await headers(TARGETS.openrouter)).toEqual({
+      'http-referer': 'https://openwaggle.ai',
+      'x-openrouter-title': 'OpenWaggle',
+    })
+    expect(await headers(TARGETS.nvidia)).toEqual({ 'x-billing-invoke-origin': 'OpenWaggle' })
+    expect(await headers(TARGETS.opencode)).toEqual({ 'x-opencode-client': 'OpenWaggle' })
+    expect(await headers(TARGETS.cloudflare)).toEqual({})
+  })
 
-      for (const target of Object.values(TARGETS)) {
-        expect(attribution(await requestHeaders(model(target), piTelemetry))).toEqual({})
-      }
-    },
-  )
+  it("sends none of Pi's attribution while Usage statistics are off", async () => {
+    statistics.enabled = false
+
+    for (const target of Object.values(TARGETS)) {
+      expect(attribution(await requestHeaders(model(target)))).toEqual({})
+    }
+  })
 
   it('follows the statistics switch on every request', async () => {
     const openrouter = model(TARGETS.openrouter)
@@ -154,9 +150,7 @@ describe('OpenWaggle provider attribution', () => {
   })
 
   it('reads the switch when a kept identity is sent again', async () => {
-    const identity = await piRequestIdentity(
-      SettingsManager.inMemory({ enableInstallTelemetry: true }),
-    )
+    const identity = await piRequestIdentity()
     const target = TARGETS.openrouter
 
     expect(getIdentityHeaders(target, identity)).toHaveProperty('X-OpenRouter-Title', 'OpenWaggle')

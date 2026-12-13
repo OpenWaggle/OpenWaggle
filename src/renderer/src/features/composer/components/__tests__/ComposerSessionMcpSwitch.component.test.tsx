@@ -1,5 +1,7 @@
 import { SessionId } from '@shared/types/brand'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import type { SessionDetail } from '@shared/types/session'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { api } from '@/shared/lib/ipc'
@@ -12,7 +14,13 @@ vi.mock('@/shared/lib/ipc', () => ({
     setSessionMcpEnabled: vi.fn(),
   },
 }))
+// The saved open project: a Chat must not read it as its own.
 vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: '/repo' }) }))
+
+const projectSession = fromPartial<SessionDetail>({
+  id: SessionId('session-1'),
+  projectPath: '/repo',
+})
 
 const getSessionMcpEnabled = vi.mocked(api.getSessionMcpEnabled)
 const setSessionMcpEnabled = vi.mocked(api.setSessionMcpEnabled)
@@ -27,7 +35,7 @@ describe("the composer's per-Session MCP switch", () => {
   beforeEach(() => {
     getSessionMcpEnabled.mockReset()
     setSessionMcpEnabled.mockReset()
-    useChatStore.setState({ activeSessionId: SessionId('session-1') })
+    useChatStore.setState({ activeSessionId: projectSession.id, activeSession: projectSession })
   })
 
   it('turns a migrated MCP-off Session back on', async () => {
@@ -52,6 +60,22 @@ describe("the composer's per-Session MCP switch", () => {
     )
   })
 
+  // The + menu opened on this switch, its last item, and in a short window the menu scrolled to its
+  // end, past Attach files.
+  it('leaves focus on the first entry of the menu while the switch is on', async () => {
+    getSessionMcpEnabled.mockResolvedValue(true)
+    openMenu()
+
+    const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'))
+    // Opened again, with the switch known on from the start, as the app has it after a first look.
+    const trigger = screen.getByRole('button', { name: 'Add to message' })
+    fireEvent.click(trigger)
+    fireEvent.click(trigger)
+
+    expect(screen.getByRole('menuitem', { name: /Attach files/ })).toHaveFocus()
+  })
+
   it('is on by default and switches a Session off', async () => {
     getSessionMcpEnabled.mockResolvedValue(true)
     setSessionMcpEnabled.mockResolvedValue(false)
@@ -72,8 +96,29 @@ describe("the composer's per-Session MCP switch", () => {
     )
   })
 
+  it("names the project's servers in a project Session, and the user's own in a Chat", async () => {
+    getSessionMcpEnabled.mockResolvedValue(true)
+    openMenu()
+    expect(
+      await screen.findByText("This Session uses the project's MCP servers.", { exact: false }),
+    ).toBeInTheDocument()
+    cleanup()
+
+    // A Chat has no project (ADR 0076), whatever the saved project still names.
+    useChatStore.setState({
+      activeSession: { ...projectSession, projectPath: null, chatFolderPath: '/chats/rent' },
+    })
+    openMenu()
+    const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })
+    await waitFor(() =>
+      expect(toggle).toHaveTextContent(
+        'This Session uses your MCP servers. Turning it off stops them at once.',
+      ),
+    )
+  })
+
   it('is not offered before there is a Session', () => {
-    useChatStore.setState({ activeSessionId: null })
+    useChatStore.setState({ activeSessionId: null, activeSession: null })
     openMenu()
 
     expect(screen.queryByRole('menuitemcheckbox', { name: /Use MCP servers/ })).toBeNull()

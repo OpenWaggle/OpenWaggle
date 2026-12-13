@@ -19,11 +19,11 @@ interface TranscriptCursor {
 /** The members of a transcript page outcome the CLI reads, each still unchecked but `items`. */
 const transcriptPageSchema = Schema.Struct({
   items: Schema.Array(Schema.Unknown),
-  highWaterMark: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  nextCreatedOrder: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  branchScope: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  selectedBranchId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  snapshotHeadNodeId: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  highWaterMark: Schema.optionalKey(Schema.Unknown),
+  nextCreatedOrder: Schema.optionalKey(Schema.Unknown),
+  branchScope: Schema.optionalKey(Schema.Unknown),
+  selectedBranchId: Schema.optionalKey(Schema.Unknown),
+  snapshotHeadNodeId: Schema.optionalKey(Schema.Unknown),
 })
 
 function optionalNumber(value: unknown) {

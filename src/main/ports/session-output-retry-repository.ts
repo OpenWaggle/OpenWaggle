@@ -37,6 +37,7 @@ export interface SessionOutputRetryRepositoryShape {
   ) => Effect.Effect<void, SessionOutputRetryRepositoryError>
 }
 
-export class SessionOutputRetryRepository extends Context.Tag(
-  '@openwaggle/SessionOutputRetryRepository',
-)<SessionOutputRetryRepository, SessionOutputRetryRepositoryShape>() {}
+export class SessionOutputRetryRepository extends Context.Service<
+  SessionOutputRetryRepository,
+  SessionOutputRetryRepositoryShape
+>()('@openwaggle/SessionOutputRetryRepository') {}

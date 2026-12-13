@@ -212,7 +212,7 @@ Implemented in the current branch:
 - Session Tree controls keep the toolbar focused on Pi filter select plus deferred node search; the shared OpenWaggle scroll-to-bottom affordance appears as the same center-bottom overlay pattern used by the chat transcript only when tree content is scrollable and the user is away from the bottom.
 - Filter mode persists globally through Pi `treeFilterMode` settings via Pi adapter-backed IPC.
 - Expanded node ids persist per session through `session_tree_ui_state.expanded_node_ids_json`; untouched sessions default to all parent nodes expanded, while explicit user collapse state is preserved by `expanded_node_ids_touched`.
-- Session Tree keyboard support uses `@tanstack/react-hotkeys` for Arrow up/down/left/right, Enter, and Escape.
+- Session Tree keyboard support uses `@tanstack/react-hotkeys` (through `useStableHotkey`) for Arrow up/down/left/right and Enter, and the shared `useEscapeHotkey` stack for Escape.
 
 ### Acceptance criteria
 

@@ -13,13 +13,13 @@ import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-root
  * stored before a bound changed stays readable; its type is still `LocalSessionProfileScope`.
  */
 const sessionAuthorityScopeSchema = Schema.Struct({
-  all: Schema.optionalWith(Schema.Boolean, { exact: true }),
-  workspaceRoots: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  attachmentRoots: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  exportRoots: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  projectPaths: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  sessionIds: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
-  hiveRootSessionIds: Schema.optionalWith(Schema.Array(Schema.String), { exact: true }),
+  all: Schema.optionalKey(Schema.Boolean),
+  workspaceRoots: Schema.optionalKey(Schema.Array(Schema.String)),
+  attachmentRoots: Schema.optionalKey(Schema.Array(Schema.String)),
+  exportRoots: Schema.optionalKey(Schema.Array(Schema.String)),
+  projectPaths: Schema.optionalKey(Schema.Array(Schema.String)),
+  sessionIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  hiveRootSessionIds: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 const sessionAuthoritySnapshotSchema = Schema.Struct({

@@ -56,8 +56,15 @@ describe('project preference writes', () => {
     )
     const store = storeWith({ ...DEFAULT_SETTINGS, recentProjects: ['/collide/alias'] })
 
-    const canonical = persistProjectPreference('/collide/canonical', { model: 'a/one' })
-    await persistProjectPreference('/collide/alias', { model: 'a/two' }, store.set, store.get)
+    const canonical = persistProjectPreference('/collide/canonical', {
+      personalDefaultModel: 'a/one',
+    })
+    await persistProjectPreference(
+      '/collide/alias',
+      { personalDefaultModel: 'a/two' },
+      store.set,
+      store.get,
+    )
 
     const perform = vi.fn(async () => '/collide/canonical')
     const removal = removeProjectModelTracked('/collide/canonical', perform)
@@ -88,7 +95,12 @@ describe('project preference writes', () => {
     })
     const store = storeWith(stale)
 
-    await persistProjectPreference('/toggles/alias', { model: 'a/one' }, store.set, store.get)
+    await persistProjectPreference(
+      '/toggles/alias',
+      { personalDefaultModel: 'a/one' },
+      store.set,
+      store.get,
+    )
 
     expect(apiMock.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({

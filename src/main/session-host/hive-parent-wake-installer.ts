@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import {
@@ -21,7 +21,7 @@ function isDraining() {
 }
 
 type HiveParentWakeDependencies =
-  | Effect.Effect.Context<ReturnType<typeof wakeIdleParent<never>>>
+  | Effect.Services<ReturnType<typeof wakeIdleParent<never>>>
   | SqlClient.SqlClient
 
 /**
@@ -74,9 +74,9 @@ export const installHiveParentWake = Effect.gen(function* () {
             }),
           ),
           Effect.provide(context),
-          Effect.catchAllCause((cause) =>
+          Effect.catchCause((cause) =>
             Effect.sync(() => {
-              if (Cause.isInterruptedOnly(cause)) return
+              if (Cause.hasInterruptsOnly(cause)) return
               logger.warn('A Hive wake failed', { parentSessionId, cause: Cause.pretty(cause) })
             }),
           ),

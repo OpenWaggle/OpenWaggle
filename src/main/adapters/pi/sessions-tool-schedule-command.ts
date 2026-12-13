@@ -18,14 +18,18 @@ import {
   heartbeatTarget,
   reportOutcomeCommand,
 } from './sessions-tool-schedule-heartbeat'
-import { sessionsToolThinkingLevel } from './sessions-tool-thinking'
+import {
+  type LaunchCommandDefaults,
+  type LaunchCommandFields,
+  launchTarget,
+} from './sessions-tool-schedule-launch'
 
 /**
  * The flat Scheduled task fields the Pi-native hive tool and the openwaggle_hive MCP tool both accept.
  * Each adapter validates its own transport schema first; this module maps the fields onto one
  * `scheduled-tasks-v1` command so the two surfaces keep the same semantics.
  */
-export interface ScheduleCommandFields extends HeartbeatCommandFields {
+export interface ScheduleCommandFields extends HeartbeatCommandFields, LaunchCommandFields {
   readonly scheduleTaskId?: string
   readonly name?: string
   readonly prompt?: string
@@ -37,20 +41,14 @@ export interface ScheduleCommandFields extends HeartbeatCommandFields {
   readonly enabled?: boolean
   readonly notificationPolicy?: ScheduledTaskNotificationPolicy
   readonly sessionId?: string
-  readonly projectPath?: string
-  readonly workspace?: string
-  readonly agent?: string
-  readonly archiveFinishedSessions?: boolean
   readonly limit?: number
   readonly before?: string | number
 }
 
 /** Values an adapter may fill in when the caller omits them. */
-export interface ScheduleCommandDefaults {
+export interface ScheduleCommandDefaults extends LaunchCommandDefaults {
   /** The calling Session, which a Heartbeat created by an agent targets by default. */
   readonly heartbeatSessionId?: string
-  /** The calling Session's project, which a Launch schedule targets by default. */
-  readonly launchProjectPath?: string
   /** The calling Run, which reports its own Run outcome. */
   readonly runId?: string
 }
@@ -86,12 +84,6 @@ function taskSchedule(value: unknown) {
   }
 }
 
-function launchWorkspace(value: string | undefined) {
-  if (value === undefined) return undefined
-  if (value === 'new-worktree' || value === 'local') return value
-  throw new Error('A Launch schedule workspace is new-worktree or local.')
-}
-
 function givenLaunchFields(fields: ScheduleCommandFields) {
   return LAUNCH_ONLY_FIELDS.filter((field) => fields[field] !== undefined)
 }
@@ -102,37 +94,6 @@ export function scheduleUpdateChangesTarget(fields: ScheduleCommandFields) {
     givenLaunchFields(fields).length > 0 ||
     MODEL_FIELDS.some((field) => fields[field] !== undefined)
   )
-}
-
-type LaunchTarget = Extract<ScheduledTaskTarget, { kind: 'launch' }>
-
-/** The optional Launch settings: given fields win, then the current target's. */
-function launchSpecialization(fields: ScheduleCommandFields, base: LaunchTarget | undefined) {
-  const thinkingLevel = sessionsToolThinkingLevel(fields.thinking) ?? base?.thinkingLevel
-  const modelId = fields.model ?? base?.modelId
-  const agentDefinitionName = fields.agent ?? base?.agentDefinitionName
-  return {
-    ...(modelId ? { modelId } : {}),
-    ...(thinkingLevel ? { thinkingLevel } : {}),
-    ...(agentDefinitionName ? { agentDefinitionName } : {}),
-  }
-}
-
-function launchTarget(
-  fields: ScheduleCommandFields,
-  base: LaunchTarget | undefined,
-  defaults: ScheduleCommandDefaults,
-) {
-  const projectPath = fields.projectPath ?? base?.projectPath ?? defaults.launchProjectPath
-  if (!projectPath) throw new Error('A Launch schedule requires projectPath.')
-  return {
-    kind: 'launch',
-    projectPath,
-    workspace: launchWorkspace(fields.workspace) ?? base?.workspace ?? 'new-worktree',
-    ...launchSpecialization(fields, base),
-    archiveFinishedSessions:
-      fields.archiveFinishedSessions ?? base?.archiveFinishedSessions ?? false,
-  } satisfies ScheduledTaskTarget
 }
 
 function createTarget(fields: ScheduleCommandFields, defaults: ScheduleCommandDefaults) {
@@ -208,10 +169,17 @@ function createCommand(fields: ScheduleCommandFields, defaults: ScheduleCommandD
 function updatedTarget(
   fields: ScheduleCommandFields,
   currentTarget: ScheduledTaskTarget | undefined,
+  defaults: ScheduleCommandDefaults,
 ) {
   if (!scheduleUpdateChangesTarget(fields)) return undefined
   if (!currentTarget) throw new Error('Updating a task target requires its current target.')
-  if (currentTarget.kind === 'launch') return launchTarget(fields, currentTarget, {})
+  if (currentTarget.kind === 'launch') {
+    return launchTarget(
+      fields,
+      currentTarget,
+      defaults.chatFolder === undefined ? {} : { chatFolder: defaults.chatFolder },
+    )
+  }
   const launchOnly = givenLaunchFields(fields)
   if (launchOnly.length > 0) {
     throw new Error(`${launchOnly.join(', ')} apply only to a Launch schedule.`)
@@ -222,6 +190,7 @@ function updatedTarget(
 function updateCommand(
   fields: ScheduleCommandFields,
   currentTarget: ScheduledTaskTarget | undefined,
+  defaults: ScheduleCommandDefaults,
 ) {
   const taskId = requiredTaskId(fields, 'update')
   if (fields.scheduleKind !== undefined) {
@@ -230,7 +199,7 @@ function updateCommand(
   if (fields.sessionId !== undefined) {
     throw new Error("A Heartbeat's target Session cannot change; delete it and create a new one.")
   }
-  const target = updatedTarget(fields, currentTarget)
+  const target = updatedTarget(fields, currentTarget, defaults)
   const heartbeat = heartbeatSettingsInput(fields)
   const patch: ScheduledTaskPatch = {
     ...(fields.name !== undefined ? { name: fields.name } : {}),
@@ -277,7 +246,11 @@ export function buildScheduledTasksCommand(input: {
     return createCommand(fields, input.defaults ?? {}) satisfies ScheduledTasksCommand
   }
   if (operation === 'update') {
-    return updateCommand(fields, input.currentTarget) satisfies ScheduledTasksCommand
+    return updateCommand(
+      fields,
+      input.currentTarget,
+      input.defaults ?? {},
+    ) satisfies ScheduledTasksCommand
   }
   if (operation === 'report-outcome') {
     return reportOutcomeCommand(fields, input.defaults?.runId) satisfies ScheduledTasksCommand

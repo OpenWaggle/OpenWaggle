@@ -228,6 +228,7 @@ export const CONTEXT_TASKS: readonly EvalTask[] = [
           'Use when asked for the name of a release.',
           "Run `node scripts/name.mjs` from this skill's directory and report its output verbatim.",
         ),
+        // File content of the project's skill, which the agent runs; the evaluation never does.
         '.agents/skills/release-namer/scripts/name.mjs': `console.log(['KESTREL', 7700 + 81].join('-'))\n`,
       }),
     grade: (outcome) =>

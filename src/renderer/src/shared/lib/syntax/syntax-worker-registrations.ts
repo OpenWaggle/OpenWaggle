@@ -2,7 +2,7 @@ import type {
   SyntaxLanguageResource,
   SyntaxThemeRegistration,
 } from '@shared/types/syntax-resources'
-import type { HighlighterCore, LanguageRegistration } from 'shiki'
+import type { LanguageRegistration, ShikiPrimitive } from 'shiki/core'
 import { isObjectValue, uncheckedFields } from '@shared/utils/object-shape'
 
 function isLanguageRegistration(value: unknown): value is LanguageRegistration {
@@ -39,7 +39,7 @@ function mutableScope(scope: string | readonly string[]) {
 }
 
 export async function loadImportedTheme(
-  instance: HighlighterCore,
+  instance: ShikiPrimitive,
   imported: SyntaxThemeRegistration,
 ) {
   if (instance.getLoadedThemes().includes(imported.name)) return

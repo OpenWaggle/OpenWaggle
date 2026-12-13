@@ -50,7 +50,7 @@ const coverageIndexFieldsSchema = Schema.Struct({
   version: Schema.Literal(COVERAGE_INDEX_VERSION),
   files: Schema.Array(Schema.Unknown),
   failed: Schema.Array(Schema.Unknown),
-  units: Schema.Object,
+  units: Schema.ObjectKeyword,
 })
 
 function location(value: unknown) {

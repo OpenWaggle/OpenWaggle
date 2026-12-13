@@ -74,10 +74,16 @@ function blockStructure(element: Element): string {
   return children ? `${tag}(${children})` : tag
 }
 
-function streamed(text: string, isStreaming = true) {
+const QUOTE = { kind: 'reply', agentName: null, model: null, sentAt: null } as const
+
+function streamed(text: string, isStreaming = true, quotable = false) {
   return (
     <ChatDisplayPathProvider projectPath="/repo" worktreePath={null} workingPath="/repo">
-      <StreamingText text={text} isStreaming={isStreaming} />
+      <StreamingText
+        text={text}
+        isStreaming={isStreaming}
+        {...(quotable ? { quote: QUOTE } : {})}
+      />
     </ChatDisplayPathProvider>
   )
 }
@@ -94,26 +100,33 @@ describe('streaming Markdown blocks', () => {
     parses.blockRenders = 0
   })
 
-  it('parses only the tail per token, however many blocks came before it', () => {
-    const prefix = Array.from(
-      { length: PARAGRAPHS },
-      (_, index) => `Paragraph ${String(index)} about /repo/src/file-${String(index)}.ts.\n\n`,
-    ).join('')
-    const view = render(streamed(`${prefix}The tail`))
-    expect(parses.count).toBe(PARAGRAPHS)
-    parses.count = 0
-    parses.tails = 0
-    parses.blockRenders = 0
+  // A quotable reply's blocks name their source lines; that must not re-render them per token.
+  it.each([
+    ['a reply', false],
+    ['a quotable reply', true],
+  ])(
+    'parses only the tail per token of %s, however many blocks came before it',
+    (_case, quotable) => {
+      const prefix = Array.from(
+        { length: PARAGRAPHS },
+        (_, index) => `Paragraph ${String(index)} about /repo/src/file-${String(index)}.ts.\n\n`,
+      ).join('')
+      const view = render(streamed(`${prefix}The tail`, true, quotable))
+      expect(parses.count).toBe(PARAGRAPHS)
+      parses.count = 0
+      parses.tails = 0
+      parses.blockRenders = 0
 
-    view.rerender(streamed(`${prefix}The tail grows`))
-    view.rerender(streamed(`${prefix}The tail grows again`))
+      view.rerender(streamed(`${prefix}The tail grows`, true, quotable))
+      view.rerender(streamed(`${prefix}The tail grows again`, true, quotable))
 
-    expect(parses.count).toBe(0)
-    expect(parses.tails).toBe(2)
-    expect(parses.blockRenders).toBe(0)
-    // Display paths are shortened in completed blocks too.
-    expect(view.container.textContent).toContain('Paragraph 29 about src/file-29.ts.')
-  })
+      expect(parses.count).toBe(0)
+      expect(parses.tails).toBe(2)
+      expect(parses.blockRenders).toBe(0)
+      // Display paths are shortened in completed blocks too.
+      expect(view.container.textContent).toContain('Paragraph 29 about src/file-29.ts.')
+    },
+  )
 
   it('parses each completed block once as more blocks complete', () => {
     const view = render(streamed('One\n\nTwo'))

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useClickOutside } from '@/shared/hooks/useClickOutside'
 import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import {
   isSessionSummaryPanelVisible,
   type SessionSummaryPanelState,
   useSessionSummaryUIStore,
+  withStoredChoice,
 } from '../state/session-summary-ui-store'
 import { hasSummaryContent, type SessionSummaryHubInput } from './session-summary-hub-types'
 
@@ -58,7 +60,7 @@ function resolvePanelVisibility(
       !input.rightSidebarOpen
     )
   }
-  return isSessionSummaryPanelVisible(panel, {
+  return isSessionSummaryPanelVisible(withStoredChoice(sessionId, panel), {
     available: hasSummaryContent(input),
     autoHidden: input.autoHidden,
     rightSidebarOpen: input.rightSidebarOpen,
@@ -107,24 +109,15 @@ function useDismissTransientPanel(input: {
       !(event.target instanceof Element && event.target.closest('dialog[open]')),
   })
 
-  useEffect(() => {
-    if (!input.transient) return
-
-    const dismissOnOutsidePointer = (event: PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (target instanceof Element && target.closest('dialog[open]')) return
-      const panel = document.getElementById(input.panelId)
-      const toggle = document.getElementById(`${input.panelId}-toggle`)
-      if (panel?.contains(target) || toggle?.contains(target)) return
-      dismissTransientPanel(input.sessionId)
-    }
-
-    document.addEventListener('pointerdown', dismissOnOutsidePointer)
-    return () => {
-      document.removeEventListener('pointerdown', dismissOnOutsidePointer)
-    }
-  }, [dismissTransientPanel, input.panelId, input.sessionId, input.transient])
+  /*
+   * A transient panel is a popover the user opened over the transcript: a press outside it only
+   * closes it, as for a menu (`useClickOutside`). Its toggle is outside too, and closes it the same.
+   */
+  const panelRef = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    panelRef.current = input.transient ? document.getElementById(input.panelId) : null
+  }, [input.panelId, input.transient])
+  useClickOutside(panelRef, () => dismissTransientPanel(input.sessionId), input.transient)
 }
 
 export function useSessionSummaryPanelLifecycle(input: SessionSummaryHubInput, sessionId: string) {

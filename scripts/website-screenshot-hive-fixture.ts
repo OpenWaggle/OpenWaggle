@@ -153,7 +153,7 @@ export async function seedHiveExample(userDataDir: string, project: ScreenshotPr
         projectPath: project.projectPath,
         updatedAt: now - (index + 1) * MINUTE_MS,
         messages: [],
-        ...(worktree ? { environmentMode: 'worktree' as const, worktreePath: worktree.path } : {}),
+        ...(worktree ? { workspaceKind: 'worktree' as const, worktreePath: worktree.path } : {}),
       }
     }),
   )

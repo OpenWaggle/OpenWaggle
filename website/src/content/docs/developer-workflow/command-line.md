@@ -194,6 +194,10 @@ openwaggle host stop
 
 While it stops, the Session Host still answers the commands that end work. You can read sessions (but not wait on them), answer a run's questions and approvals, interrupt a run with `openwaggle hive interrupt <session-id> --expected-run <run-id>` (`openwaggle status` lists both IDs), and stop an action in the desktop app, which keeps showing your sessions. Commands that start work fail with a message that the Session Host is stopping.
 
+In the desktop app, open terminals, file reads and saves, diffs and Git status keep working while the Session Host stops. New commits, staging, checkout, **Revert all**, push, new or restarted terminals, new provider sign-ins and new attachments are refused until it has stopped. When it exits, it closes the open terminals, even while the app is open, and keeps their output.
+
+A run that is still finishing keeps the browser preview and the other desktop tools the app gives it, as long as the app stays open. The agent can still open, browse and read its browser preview tabs until the run ends. Then the Session Host exits as usual. During an update from an older version, the new app cannot talk to the older Session Host, so a run finishing there has no desktop tools either way.
+
 If the desktop app is open, it starts a new Session Host the next time it needs one. Only you can stop the Session Host. Named access profiles and agents cannot.
 
 To wait until the Session Host has exited, add `--wait`. `--timeout-ms` sets how long to wait:
@@ -218,6 +222,14 @@ It asks on the terminal, so it also works under `curl … | bash`. Without a ter
 
 Ctrl-C at the question cancels, like answering `c`. While it waits, Ctrl-C cancels the update too, though a stop already sent to the Session Host still goes ahead. While the desktop app is open, the command leaves the Session Host alone, because the app owns it then.
 
+Scripts and package managers that cannot answer a question add `--if-idle`:
+
+```sh
+openwaggle host stop --update --if-idle
+```
+
+With `--if-idle`, the command never asks. It never stops a Session Host that has active agent runs. It says how many runs are still working and exits with status 6. It does not wait for an older Session Host that is handing over either. With no active runs, it stops the Session Host as it would without `--if-idle`.
+
 ### Options and exit status
 
 | Option | What it does | Default |
@@ -225,12 +237,14 @@ Ctrl-C at the question cancels, like answering `c`. While it waits, Ctrl-C cance
 | `--wait` | Returns only once the Session Host has exited | Off |
 | `--timeout-ms <ms>` | How long `--wait` waits | `120000` (2 minutes) |
 | `--update` | Stops the Session Host for an update, as described above | Off |
+| `--if-idle` | With `--update`, leaves a Session Host with active agent runs running, instead of asking | Off |
 | `--json` | Prints the report as JSON | Off |
 
 | Status | `host stop` | `host stop --update` |
 | --- | --- | --- |
 | `0` | The Session Host accepted the stop, or with `--wait`, exited | The Session Host exited |
 | `1` | | The Session Host refused the stop |
-| `6` | | You cancelled, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
+| `2` | A misused option, such as `--if-idle` without `--update` | A misused option, such as `--wait` |
+| `6` | | You cancelled, agent runs were active with `--if-idle`, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
 | `7` | With `--wait`, its work outlasted `--timeout-ms` | The Session Host had not exited after 20 seconds |
 | `130` | | Ctrl-C while it waits |

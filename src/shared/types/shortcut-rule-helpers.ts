@@ -44,6 +44,7 @@ export function shortcutBindingsFromRules(rules: ShortcutRules) {
     'commandPalette.toggle': null,
     'filePicker.toggle': null,
     'chat.new': null,
+    'chats.new': null,
     'terminal.toggle': null,
     'terminal.new': null,
     'terminal.split': null,
@@ -69,6 +70,7 @@ export function shortcutBindingsFromRules(rules: ShortcutRules) {
     'rightPanel.resources': null,
     'rightPanel.hive': null,
     'session.copyLink': null,
+    'session.popOut': null,
   }
   for (const rule of rules) bindings[rule.command] = rule.shortcut
   return bindings

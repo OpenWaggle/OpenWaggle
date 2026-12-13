@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { RunId, SessionId } from '@shared/types/brand'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
@@ -172,6 +172,8 @@ describe('SQLite Session Control queue and operation journal', () => {
       Layer.merge(
         Layer.succeed(AgentSteeringService, { steer, ...noUndeliveredSteers }),
         Layer.succeed(SessionControlAttachmentService, {
+          assertCapacity: () => Effect.void,
+          discardUnbound: () => Effect.void,
           prepare: () => Effect.succeed([]),
           bind: () => Effect.void,
           cleanupUnreferenced: () => Effect.void,

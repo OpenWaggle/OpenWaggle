@@ -1,40 +1,33 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { agentSendPayloadSchema, preparedAttachmentSchema } from '@shared/schemas/validation'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  broadcastToWindowsMock,
-  dispatchLocalSessionCommandMock,
   files,
-  loadAttachmentHandlers,
-  openMock,
+  hostOperation,
+  prepareAttachmentsMock,
   readdirMock,
   registerDirectory,
-  registeredHandler,
   resetAttachmentHandlerMocks,
   rmMock,
   unlinkMock,
+  writeFileMock,
 } from './attachments-handler.test-harness'
 
-describe('attachments:prepare-from-text', () => {
-  let registerAttachmentHandlers: Awaited<
-    ReturnType<typeof loadAttachmentHandlers>
-  >['registerAttachmentHandlers']
+const PRIVATE_PROMPT_FILE_MODE = 0o600
 
+describe('attachments:prepare-from-text in the Session Host', () => {
   beforeEach(async () => {
-    resetAttachmentHandlerMocks()
-    ;({ registerAttachmentHandlers } = await loadAttachmentHandlers())
+    await resetAttachmentHandlerMocks()
   })
 
   it('stores full long text and returns a bounded preview accepted by submission', async () => {
-    registerAttachmentHandlers()
-    const handler = registeredHandler('attachments:prepare-from-text')
-    expect(handler).toBeDefined()
+    const handler = await hostOperation('attachments:prepare-from-text')
 
     const longText = 'x'.repeat(50_000)
     const result = decodeUnknownExactOrThrow(
       preparedAttachmentSchema,
-      await handler?.({}, longText, 'operation-1'),
+      await handler(longText, 'operation-1'),
     )
 
     expect(result).toMatchObject({
@@ -56,27 +49,20 @@ describe('attachments:prepare-from-text', () => {
         name: expect.stringMatching(/^prompt-\d+\.md$/),
       }),
     )
-    expect(openMock).toHaveBeenCalledTimes(2)
-    const progressCalls = broadcastToWindowsMock.mock.calls.filter(
-      (call: unknown[]) => call[0] === 'attachments:prepare-from-text-progress',
-    )
-    expect(progressCalls.length).toBeGreaterThan(1)
-    const lastProgressCall = progressCalls[progressCalls.length - 1]
-    expect(lastProgressCall?.[1]).toMatchObject({
-      operationId: 'operation-1',
-      stage: 'completed',
-      progressPercent: 100,
+    // The Host writes the prompt in one piece, readable only by the app.
+    expect(writeFileMock).toHaveBeenCalledWith(result.path, longText, {
+      encoding: 'utf8',
+      mode: PRIVATE_PROMPT_FILE_MODE,
     })
   })
 
   it('names the attachment after the label the composer shows, through its file name', async () => {
-    registerAttachmentHandlers()
-    const handler = registeredHandler('attachments:prepare-from-text')
+    const handler = await hostOperation('attachments:prepare-from-text')
     const longText = 'x'.repeat(50_000)
 
     const result = decodeUnknownExactOrThrow(
       preparedAttachmentSchema,
-      await handler?.({}, longText, 'operation-named', 'Pasted Text 1.md'),
+      await handler(longText, 'operation-named', 'Pasted Text 1.md'),
     )
 
     expect(result.name).toBe('Pasted Text 1.md')
@@ -96,39 +82,33 @@ describe('attachments:prepare-from-text', () => {
     '[Attachment: x].md',
     `${'终'.repeat(100)}.md`,
   ])('rejects the attachment name %j', async (name) => {
-    registerAttachmentHandlers()
-    const handler = registeredHandler('attachments:prepare-from-text')
+    const handler = await hostOperation('attachments:prepare-from-text')
 
-    await expect(handler?.({}, 'text', 'operation-unnamed', name)).rejects.toThrow(
+    await expect(handler('text', 'operation-unnamed', name)).rejects.toThrow(
       'Attachment name must be a Markdown file name',
     )
-    expect(dispatchLocalSessionCommandMock).not.toHaveBeenCalled()
+    expect(prepareAttachmentsMock).not.toHaveBeenCalled()
   })
 
   it('rejects empty text input', async () => {
-    registerAttachmentHandlers()
-    const handler = registeredHandler('attachments:prepare-from-text')
+    const handler = await hostOperation('attachments:prepare-from-text')
 
-    await expect(handler?.({}, '', 'operation-2')).rejects.toThrow(
+    await expect(handler('', 'operation-2')).rejects.toThrow(
       'Attachment text must be a non-empty string.',
     )
   })
 
   it('names the operation id argument it refuses', async () => {
-    registerAttachmentHandlers()
-    const handler = registeredHandler('attachments:prepare-from-text')
+    const handler = await hostOperation('attachments:prepare-from-text')
 
-    await expect(handler?.({}, 'text', '')).rejects.toThrow(
-      'Operation ID must be a non-empty string.',
-    )
+    await expect(handler('text', '')).rejects.toThrow('Operation ID must be a non-empty string.')
   })
 
   it('rejects text input larger than the per-attachment limit', async () => {
-    registerAttachmentHandlers()
-    const handler = registeredHandler('attachments:prepare-from-text')
+    const handler = await hostOperation('attachments:prepare-from-text')
     const oversizedText = 'x'.repeat(ATTACHMENT.MAX_SIZE_BYTES + 1)
 
-    await expect(handler?.({}, oversizedText, 'operation-oversized')).rejects.toThrow(
+    await expect(handler(oversizedText, 'operation-oversized')).rejects.toThrow(
       'Generated attachment exceeds 8 MB.',
     )
   })
@@ -141,24 +121,14 @@ describe('attachments:prepare-from-text', () => {
     registerDirectory(`${root}/notes`, Date.now() - 2 * day)
     readdirMock.mockResolvedValueOnce(['prompt-1-0123abcd', 'prompt-2-89abcdef', 'notes'])
 
-    registerAttachmentHandlers()
-    await vi.waitFor(() =>
-      expect(rmMock).toHaveBeenCalledWith(`${root}/prompt-1-0123abcd`, {
-        recursive: true,
-        force: true,
-      }),
-    )
+    const { cleanupTempAttachments } = await import('../../utils/attachment-temp-files')
+    await cleanupTempAttachments()
+
+    expect(rmMock).toHaveBeenCalledWith(`${root}/prompt-1-0123abcd`, {
+      recursive: true,
+      force: true,
+    })
     expect(rmMock).toHaveBeenCalledTimes(1)
     expect(unlinkMock).not.toHaveBeenCalled()
-  })
-
-  it('runs cleanup on registration and ignores cleanup errors', async () => {
-    readdirMock.mockRejectedValueOnce(new Error('cleanup failed'))
-
-    registerAttachmentHandlers()
-    await Promise.resolve()
-
-    expect(registeredHandler('attachments:prepare')).toBeDefined()
-    expect(registeredHandler('attachments:prepare-from-text')).toBeDefined()
   })
 })

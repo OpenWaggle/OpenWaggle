@@ -45,7 +45,7 @@ export interface AgentSteeringServiceShape {
   readonly forgetUndelivered: (runId: string) => Effect.Effect<void>
 }
 
-export class AgentSteeringService extends Context.Tag('@openwaggle/AgentSteeringService')<
+export class AgentSteeringService extends Context.Service<
   AgentSteeringService,
   AgentSteeringServiceShape
->() {}
+>()('@openwaggle/AgentSteeringService') {}

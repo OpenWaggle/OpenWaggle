@@ -9,6 +9,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { Dispatch, SetStateAction } from 'react'
 import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage, ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
 import {
   draftStorageKey,
@@ -128,9 +129,7 @@ export function persistPendingJournal(context: WorkspaceSaveQueueContext) {
     window.localStorage.setItem(draftStorageKey(context.projectPath, context.file.path), serialized)
   } catch (error) {
     if (context.mounted.current) {
-      context.setErrorMessage(
-        error instanceof Error ? error.message : 'Could not persist the edit journal.',
-      )
+      context.setErrorMessage(ipcFailureMessage(error, 'Could not persist the edit journal.'))
     }
   }
 }
@@ -248,7 +247,7 @@ async function flushWorkspaceEditLoop(context: WorkspaceSaveQueueContext) {
         })
       } catch (error) {
         context.pending.current.unshift(...batches)
-        const message = error instanceof Error ? error.message : String(error)
+        const message = ipcErrorMessage(error)
         preserveFailedDraft(context, message, 'error')
         throw new Error(message, { cause: error })
       }

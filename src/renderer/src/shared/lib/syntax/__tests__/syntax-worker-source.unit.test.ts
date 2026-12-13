@@ -5,22 +5,23 @@ import { SyntaxSourceTokenization } from '../syntax-source-tokenization'
 import { syntaxTokens } from '../syntax-worker-tokens'
 
 const highlighterMocks = vi.hoisted(() => {
-  const sources: string[] = []
-  return { sources }
+  const state: { readonly sources: string[]; failNext: Error | null } = {
+    sources: [],
+    failNext: null,
+  }
+  return state
 })
 
-vi.mock('shiki', async (importOriginal) => {
-  const shiki = await importOriginal<typeof import('shiki')>()
+vi.mock('shiki/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('shiki/core')>()
   return {
-    ...shiki,
-    createHighlighterCore: async (...args: Parameters<typeof shiki.createHighlighterCore>) => {
-      const instance = await shiki.createHighlighterCore(...args)
-      const tokenize = instance.codeToTokens.bind(instance)
-      instance.codeToTokens = (source, options) => {
-        highlighterMocks.sources.push(source)
-        return tokenize(source, options)
-      }
-      return instance
+    ...core,
+    codeToTokens: (...args: Parameters<typeof core.codeToTokens>) => {
+      highlighterMocks.sources.push(args[1])
+      const failure = highlighterMocks.failNext
+      highlighterMocks.failNext = null
+      if (failure) throw failure
+      return core.codeToTokens(...args)
     },
   }
 })
@@ -44,12 +45,21 @@ async function workerHarness() {
   }
 }
 
+/**
+ * The reference has no per-line time limit. With Shiki's 500 ms default, a loaded test run (lint and
+ * typecheck beside the unit tier) ran out of time on the reference's first, cold line and left the
+ * next one in the comment state, so the test failed against a correct worker (#596). The worker
+ * keeps the production limit; the edge-case test warms it first.
+ */
+const REFERENCE_OPTIONS = { lang: 'typescript', theme: 'dark-plus', tokenizeTimeLimit: 0 } as const
+
 describe('syntax worker source viewport tokenization', () => {
   let reference: HighlighterCore
 
   beforeEach(async () => {
     vi.resetModules()
     highlighterMocks.sources.length = 0
+    highlighterMocks.failNext = null
     const shiki = await vi.importActual<typeof import('shiki')>('shiki')
     reference = await shiki.createHighlighterCore({
       langs: [await shiki.bundledLanguages.typescript()],
@@ -101,9 +111,7 @@ describe('syntax worker source viewport tokenization', () => {
         'export { value }',
         '',
       ].join(newline)
-      const expected = syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      )
+      const expected = syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens)
       const input = {
         type: 'highlight',
         language: 'typescript',
@@ -137,15 +145,22 @@ describe('syntax worker source viewport tokenization', () => {
     'preserves empty lines, bare carriage returns, Unicode, and an unterminated long EOF',
     async (source) => {
       const send = await workerHarness()
-      const expected = syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      )
+      const expected = syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens)
       const input = {
         type: 'highlight',
         language: 'typescript',
         theme: 'dark-plus',
         sourceKey: 'edge',
       } as const
+      // Warms the worker's cold grammar (comments, strings), so its first line also tokenizes
+      // within Shiki's per-line time limit on a loaded run (#596).
+      await send({
+        ...input,
+        sourceKey: 'warm-up',
+        source: '// warm\nconst warm = "up"',
+        requestId: 0,
+        lineRange: { start: 0, end: 2 },
+      })
       await send({ ...input, source, requestId: 1, lineRange: { start: 0, end: 1 } })
       const response = await send({ ...input, requestId: 2, lineRange: { start: 0, end: 100 } })
       expect(response).toMatchObject({ type: 'highlighted', result: { lines: expected } })
@@ -189,16 +204,13 @@ describe('syntax worker source viewport tokenization', () => {
   it('keeps an empty viewport resumable and does not advance after a failed extension', () => {
     const source = '/* comment\nstill comment\n*/ const value = 42'
     const tokenization = new SyntaxSourceTokenization(source)
-    const tokenize = vi.spyOn(reference, 'codeToTokens')
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus', 0)
-    expect(tokenize).not.toHaveBeenCalled()
+    expect(highlighterMocks.sources).toHaveLength(0)
     expect(tokenization.estimatedBytes).toBe(source.length * 2)
 
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus', 1)
     const estimatedBytes = tokenization.estimatedBytes
-    tokenize.mockImplementationOnce(() => {
-      throw new Error('Grammar failed')
-    })
+    highlighterMocks.failNext = new Error('Grammar failed')
     expect(() => tokenization.highlightThrough(reference, 'typescript', 'dark-plus')).toThrow(
       'Grammar failed',
     )
@@ -207,9 +219,7 @@ describe('syntax worker source viewport tokenization', () => {
 
     tokenization.highlightThrough(reference, 'typescript', 'dark-plus')
     expect(syntaxTokens(tokenization.tokens)).toEqual(
-      syntaxTokens(
-        reference.codeToTokens(source, { lang: 'typescript', theme: 'dark-plus' }).tokens,
-      ),
+      syntaxTokens(reference.codeToTokens(source, REFERENCE_OPTIONS).tokens),
     )
   })
 })

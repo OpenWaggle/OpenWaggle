@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 import { objectEntries, objectFields, unknownField } from '../support/object-fields'
 import { PERF_BUDGET_METRICS } from './budget-metrics'
 
@@ -39,8 +39,11 @@ const JSON_INDENT = 2
 
 const fileFields = Schema.Struct({ about: unknownField, metrics: unknownField })
 const entrySchema = Schema.Struct({
-  value: Schema.Number.pipe(Schema.int()),
-  quantum: Schema.Number.pipe(Schema.int(), Schema.positive()),
+  value: Schema.Number.pipe(Schema.check(SchemaCheck.int())),
+  quantum: Schema.Number.pipe(
+    Schema.check(SchemaCheck.int()),
+    Schema.check(SchemaCheck.positive()),
+  ),
 })
 
 /** Parses a budgets file, rejecting anything but integer values and positive integer quanta. */

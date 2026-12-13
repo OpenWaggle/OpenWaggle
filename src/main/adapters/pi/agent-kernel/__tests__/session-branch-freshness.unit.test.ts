@@ -1,5 +1,6 @@
 import type { Message } from '@shared/types/agent'
 import { MessageId, SessionId, SupportedModelId } from '@shared/types/brand'
+import type { WorkspaceKind } from '@shared/types/git'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,7 +124,7 @@ describe('resolveFreshWorktreeBaseRef', () => {
 
 describe('refreshFirstRunBranch', () => {
   function kernelInput(extra: {
-    readonly environmentMode?: 'local' | 'worktree'
+    readonly workspaceKind?: WorkspaceKind
     readonly messages?: Message[]
   }) {
     return fromPartial<AgentKernelRunInput>({
@@ -131,7 +132,7 @@ describe('refreshFirstRunBranch', () => {
         id: SessionId('session-1'),
         projectPath: '/repo',
         messages: extra.messages ?? [],
-        ...(extra.environmentMode ? { environmentMode: extra.environmentMode } : {}),
+        ...(extra.workspaceKind ? { workspaceKind: extra.workspaceKind } : {}),
       },
       runId: 'run-1',
       payload: { text: 'Do the work', attachments: [] },
@@ -211,8 +212,23 @@ describe('refreshFirstRunBranch', () => {
 
   it('skips worktree-mode sessions', async () => {
     await Effect.runPromise(
-      refreshFirstRunBranch(kernelInput({ environmentMode: 'worktree' }), '/repo'),
+      refreshFirstRunBranch(kernelInput({ workspaceKind: 'worktree' }), '/repo'),
     )
+    expect(pullCurrentBranchFastForwardMock).not.toHaveBeenCalled()
+  })
+
+  it('never pulls from a Chat, whose folder may sit inside a repository at home (ADR 0076)', async () => {
+    const chat = fromPartial<AgentKernelRunInput>({
+      ...kernelInput({}),
+      session: {
+        id: SessionId('chat-1'),
+        projectPath: null,
+        chatFolderPath: '/home/.openwaggle/chats/2026-11-12-chat-chat0001',
+        messages: [],
+      },
+    })
+    await Effect.runPromise(refreshFirstRunBranch(chat, '/home/.openwaggle/chats/x'))
+    expect(resolveTrackedBranchMock).not.toHaveBeenCalled()
     expect(pullCurrentBranchFastForwardMock).not.toHaveBeenCalled()
   })
 

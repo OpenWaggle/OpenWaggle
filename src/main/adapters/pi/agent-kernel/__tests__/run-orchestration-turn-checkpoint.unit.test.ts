@@ -37,6 +37,7 @@ vi.mock('../session-manager', () => ({
   createSessionManagerForSession: runMocks.createSessionManagerForSession,
   resolveSessionWorkingPath: runMocks.resolveSessionWorkingPath,
   requireSessionProjectPath: runMocks.resolveSessionWorkingPath,
+  sessionRootPath: runMocks.resolveSessionWorkingPath,
 }))
 vi.mock('../turn-capture', () => ({
   captureTurnCheckpoint: runMocks.captureTurnCheckpoint,

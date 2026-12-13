@@ -6,30 +6,17 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getSafeChildEnv } from '../../env'
+import { SESSION_HOST_SCRIPT } from '../../test-support/script-fixtures'
 import { type HostSqliteDatabase, openHostSqliteDatabase } from '../host-sqlite-database'
 
 const execFileAsync = promisify(execFile)
 const betterSqlitePath = createRequire(import.meta.url).resolve('better-sqlite3')
 
 /** Another process, as a second Host or a CLI would be, trying to start a write. */
-const WRITER_PROBE = `
-  const Database = require(process.argv[1])
-  const database = new Database(process.argv[2], { timeout: 0 })
-  try {
-    database.exec('BEGIN IMMEDIATE')
-    database.exec('ROLLBACK')
-    process.stdout.write('acquired')
-  } catch (error) {
-    process.stdout.write(String(error.code))
-  } finally {
-    database.close()
-  }
-`
-
 async function otherProcessWriteLock(databasePath: string) {
   const { stdout } = await execFileAsync(
     process.execPath,
-    ['-e', WRITER_PROBE, betterSqlitePath, databasePath],
+    [SESSION_HOST_SCRIPT.writeLockProbe, betterSqlitePath, databasePath],
     { env: getSafeChildEnv() },
   )
   return stdout

@@ -1,5 +1,6 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { RunId } from '@shared/types/brand'
+import type { SessionControlRunState } from './message-aggregate'
 
 export type SteeringRunSnapshot =
   | { readonly state: 'idle' }
@@ -9,6 +10,25 @@ export type SteeringRunSnapshot =
       readonly acceptsSteering: boolean
     }
   | { readonly state: 'stopping'; readonly runId: RunId }
+
+/** What steering needs of a Session's Run: a starting Run cannot take a steered message yet. */
+export function steeringRunSnapshot(run: SessionControlRunState) {
+  const snapshot: SteeringRunSnapshot = matchBy(run, 'state')
+    .with('idle', () => ({ state: 'idle' }) as const)
+    .with('starting', (current) => ({
+      state: 'active',
+      runId: current.runId,
+      acceptsSteering: false,
+    }))
+    .with('active', (current) => ({
+      state: 'active',
+      runId: current.runId,
+      acceptsSteering: true,
+    }))
+    .with('stopping', (current) => ({ state: 'stopping', runId: current.runId }))
+    .exhaustive()
+  return snapshot
+}
 
 export interface SteeringMessageInput {
   readonly requestedRunId: RunId

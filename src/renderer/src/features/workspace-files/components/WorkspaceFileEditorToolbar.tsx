@@ -1,19 +1,20 @@
-import {
-  WORKSPACE_TEXT_ENCODINGS,
-  type WorkspaceTextEncoding,
-  type WorkspaceTextFileReadResult,
-} from '@shared/types/workspace-files'
-import { Check, ChevronDown, Code2, Eye, Pencil, RotateCcw, Save, WrapText } from 'lucide-react'
-import { useState } from 'react'
+import type { WorkspaceTextFileReadResult } from '@shared/types/workspace-files'
+import { Save } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from '@/shared/ui/Button'
-import { Popover } from '@/shared/ui/Popover'
 import type { SaveStatus } from '../hooks/useWorkspaceFileEditing'
+import { useWorkspaceToolbarFit } from '../hooks/useWorkspaceToolbarFit'
+import type { ToolbarFit } from '../lib/workspace-toolbar-fit'
+import { EncodingMenu, EncodingTrigger } from './WorkspaceEncodingMenu'
 import { WorkspaceLanguageMenu } from './WorkspaceLanguageMenu'
-
-export function workspaceEncodingLabel(encoding: WorkspaceTextEncoding) {
-  if (encoding === 'utf-8-bom') return 'UTF-8 with BOM'
-  return encoding.toUpperCase()
-}
+import {
+  EditToggleButton,
+  PreviewToggleButton,
+  SaveRecoveryActions,
+  WordWrapButton,
+} from './WorkspaceToolbarButtons'
+import { recoveryActions, WorkspaceToolbarOverflowMenu } from './WorkspaceToolbarOverflowMenu'
+import type { EditorToolbarActions, EditorToolbarState } from './workspace-toolbar-types'
 
 function saveStatusLabel(status: SaveStatus) {
   if (status === 'saving') return 'Saving…'
@@ -23,192 +24,160 @@ function saveStatusLabel(status: SaveStatus) {
   return 'Saved'
 }
 
-function EncodingMenu({
-  encoding,
-  onReopen,
-  onSave,
-}: {
-  readonly encoding: WorkspaceTextEncoding
-  readonly onReopen: (encoding: WorkspaceTextEncoding) => void
-  readonly onSave: (encoding: WorkspaceTextEncoding) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const items = (action: 'reopen' | 'save') =>
-    WORKSPACE_TEXT_ENCODINGS.map((entry) => (
-      <Button
-        key={`${action}:${entry}`}
-        variant="unstyled"
-        role="menuitem"
-        className="flex h-7 w-full items-center rounded px-2 text-xs text-text-secondary hover:bg-bg-hover"
-        onClick={() => {
-          setOpen(false)
-          if (action === 'reopen') onReopen(entry)
-          else onSave(entry)
-        }}
-      >
-        {workspaceEncodingLabel(entry)}
-      </Button>
-    ))
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      placement="top-start"
-      role="menu"
-      className="w-56 p-1"
-      trigger={({ toggle }) => (
-        <Button variant="unstyled" className="flex items-center gap-1" onClick={toggle}>
-          {workspaceEncodingLabel(encoding)} <ChevronDown className="size-3" />
-        </Button>
-      )}
-    >
-      <p className="px-2 py-1 text-xs font-medium text-text-muted">Reopen with Encoding</p>
-      {items('reopen')}
-      <div className="my-1 border-t border-border" />
-      <p className="px-2 py-1 text-xs font-medium text-text-muted">Save with Encoding</p>
-      {items('save')}
-    </Popover>
-  )
-}
-
-interface EditorToolbarState {
-  readonly status: SaveStatus
-  readonly errorMessage: string | null
-  readonly wordWrap: boolean
-  readonly canPreview: boolean
-  readonly preview: boolean
-  readonly language: string
-  readonly encoding: WorkspaceTextEncoding
-  readonly lineEnding: WorkspaceTextFileReadResult['fidelity']['lineEnding']
-  readonly focusedEdit: boolean
-}
-
-interface EditorToolbarActions {
-  readonly onReload: () => void
-  readonly onCompare: () => void
-  readonly onRestoreDraft: () => void
-  readonly onRetry: () => void
-  readonly onToggleWrap: () => void
-  readonly onTogglePreview: () => void
-  readonly onLanguageChange: (language: string) => void
-  readonly onAssociateLanguagePattern: () => void
-  readonly onReopenEncoding: (encoding: WorkspaceTextEncoding) => void
-  readonly onSaveEncoding: (encoding: WorkspaceTextEncoding) => void
-  readonly onBeginEdit: () => void
-  readonly onFinishEdit: () => void
-}
-
-function SaveRecoveryActions({
-  state,
-  actions,
-}: {
-  readonly state: EditorToolbarState
-  readonly actions: EditorToolbarActions
-}) {
-  if (state.status === 'conflict') {
-    return (
-      <>
-        <Button variant="ghost" size="xs" onClick={actions.onCompare}>
-          Compare
-        </Button>
-        <Button variant="ghost" size="xs" onClick={actions.onRestoreDraft}>
-          Keep Draft
-        </Button>
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={actions.onReload}
-          leftIcon={<RotateCcw className="size-3" />}
-        >
-          Use Disk
-        </Button>
-      </>
-    )
-  }
-  if (state.status !== 'error') return null
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      onClick={actions.onRetry}
-      leftIcon={<Save className="size-3" />}
-    >
-      Retry
-    </Button>
-  )
-}
-
-function EditorSaveStatus({
-  state,
-  actions,
-}: {
-  readonly state: EditorToolbarState
-  readonly actions: EditorToolbarActions
-}) {
-  if (!state.focusedEdit) return null
-  return (
-    <>
-      <Save className="size-3" />
-      <span
-        className={
-          state.status === 'conflict' || state.status === 'error' ? 'text-error' : undefined
-        }
-        title={state.errorMessage ?? undefined}
-      >
-        {saveStatusLabel(state.status)}
-      </span>
-      <span aria-hidden="true">·</span>
-      <EncodingMenu
-        encoding={state.encoding}
-        onReopen={actions.onReopenEncoding}
-        onSave={actions.onSaveEncoding}
-      />
-      <span aria-hidden="true">·</span>
-    </>
-  )
-}
-
 function indentationLabel(fidelity: WorkspaceTextFileReadResult['fidelity']) {
   const size = String(fidelity.indentSize)
   return fidelity.indentStyle === 'tab' ? `Tabs: ${size}` : `Spaces: ${size}`
 }
 
-function PreviewToggleButton({
-  preview,
-  onToggle,
+interface StatusPart {
+  readonly key: string
+  readonly node: ReactNode
+}
+
+/** What the toolbar says about the file, in the order it gives way: the last goes first. */
+function statusParts(state: EditorToolbarState, file: WorkspaceTextFileReadResult) {
+  const parts: StatusPart[] = []
+  if (state.focusedEdit) {
+    parts.push({
+      key: 'status',
+      node: (
+        <>
+          <Save className="size-3" />
+          <span
+            className={
+              state.status === 'conflict' || state.status === 'error' ? 'text-error' : undefined
+            }
+            title={state.errorMessage ?? undefined}
+          >
+            {saveStatusLabel(state.status)}
+          </span>
+        </>
+      ),
+    })
+  }
+  parts.push({ key: 'lineEnding', node: state.lineEnding.toUpperCase() })
+  parts.push({ key: 'indent', node: indentationLabel(file.fidelity) })
+  return parts
+}
+
+function StatusText({
+  parts,
+  shown,
+  measured = false,
 }: {
-  readonly preview: boolean
-  readonly onToggle: () => void
+  readonly parts: readonly StatusPart[]
+  /** The parts that have room; every part when the room is not known yet. */
+  readonly shown: ReadonlySet<string> | null
+  /** The out-of-sight copy the row measures: the parts that have no room. */
+  readonly measured?: boolean
 }) {
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      onClick={onToggle}
-      leftIcon={preview ? <Code2 className="size-3" /> : <Eye className="size-3" />}
-    >
-      {preview ? 'Edit' : 'Preview'}
-    </Button>
+  const wanted = (key: string) => (shown ? shown.has(key) !== measured : !measured)
+  return parts.map((part, index) =>
+    wanted(part.key) ? (
+      <span key={part.key} className="flex shrink-0 items-center gap-1.5" data-fit={part.key}>
+        {index > 0 ? <span aria-hidden="true">·</span> : null}
+        {part.node}
+      </span>
+    ) : null,
   )
 }
 
-function EditToggleButton({
-  focusedEdit,
-  actions,
-}: {
-  readonly focusedEdit: boolean
-  readonly actions: EditorToolbarActions
-}) {
+/** A control of the row, marked with the key the row measures its width under. */
+function Slot({ fitKey, children }: { readonly fitKey: string; readonly children: ReactNode }) {
   return (
-    <Button
-      variant={focusedEdit ? 'ghost' : 'accent'}
-      size="xs"
-      onClick={focusedEdit ? actions.onFinishEdit : actions.onBeginEdit}
-      leftIcon={focusedEdit ? <Check className="size-3" /> : <Pencil className="size-3" />}
-    >
-      {focusedEdit ? 'Done' : 'Edit'}
-    </Button>
+    <div data-fit={fitKey} className="flex shrink-0 items-center gap-1">
+      {children}
+    </div>
   )
+}
+
+/** The controls of the row, left to right. A key with no node is not in this toolbar. */
+const ROW_ORDER = ['encoding', 'language', 'recovery', 'wrap', 'preview', 'overflow', 'edit']
+
+interface ToolbarInput {
+  readonly state: EditorToolbarState
+  readonly actions: EditorToolbarActions
+  readonly file: WorkspaceTextFileReadResult
+  readonly fit: ToolbarFit | null
+}
+
+/** What each control draws as, by key. */
+function controlNodes({ state, actions, file, fit }: ToolbarInput) {
+  const compactEdit = fit?.compactEdit ?? false
+  const overflowed = fit?.overflowed ?? []
+  const nodes = new Map<string, ReactNode>()
+  if (state.focusedEdit) {
+    nodes.set(
+      'encoding',
+      <EncodingMenu
+        encoding={state.encoding}
+        onReopen={actions.onReopenEncoding}
+        onSave={actions.onSaveEncoding}
+      />,
+    )
+  }
+  nodes.set(
+    'language',
+    <WorkspaceLanguageMenu
+      language={state.language}
+      filePath={file.path}
+      compact
+      onChange={actions.onLanguageChange}
+      onAssociatePattern={actions.onAssociateLanguagePattern}
+    />,
+  )
+  if (recoveryActions(state, actions).length > 0) {
+    nodes.set('recovery', <SaveRecoveryActions state={state} actions={actions} />)
+  }
+  nodes.set('wrap', <WordWrapButton wordWrap={state.wordWrap} onToggle={actions.onToggleWrap} />)
+  if (state.canPreview) {
+    nodes.set(
+      'preview',
+      <PreviewToggleButton preview={state.preview} onToggle={actions.onTogglePreview} />,
+    )
+  }
+  if (overflowed.length > 0) {
+    nodes.set(
+      'overflow',
+      <WorkspaceToolbarOverflowMenu overflowed={overflowed} state={state} actions={actions} />,
+    )
+  }
+  nodes.set(
+    'edit',
+    <EditToggleButton focusedEdit={state.focusedEdit} compact={compactEdit} actions={actions} />,
+  )
+  return nodes
+}
+
+/**
+ * The controls the row does not show, as plain copies of what they would be: the row measures
+ * them out of sight, so each can come back as soon as it fits.
+ */
+function hiddenNodes({ state, actions, fit }: ToolbarInput, live: ReadonlyMap<string, ReactNode>) {
+  const nodes = new Map<string, ReactNode>()
+  if (!fit) return nodes
+  const away = new Set(fit.overflowed)
+  for (const key of ['wrap', 'preview', 'recovery']) {
+    if (away.has(key) && live.has(key)) nodes.set(key, live.get(key))
+  }
+  if (away.has('encoding') && state.focusedEdit) {
+    nodes.set('encoding', <EncodingTrigger encoding={state.encoding} />)
+  }
+  if (away.size === 0) {
+    nodes.set('overflow', <Button variant="ghost" size="icon-sm" tabIndex={-1} />)
+  }
+  if (fit.compactEdit) {
+    nodes.set(
+      'edit',
+      <EditToggleButton focusedEdit={state.focusedEdit} compact={false} actions={actions} />,
+    )
+  }
+  return nodes
+}
+
+/** The controls of the row that have room, in order. */
+function visibleKeys(nodes: ReadonlyMap<string, ReactNode>, fit: ToolbarFit | null) {
+  return ROW_ORDER.filter((key) => nodes.has(key) && !fit?.overflowed.includes(key))
 }
 
 export function WorkspaceFileEditorToolbar({
@@ -220,36 +189,51 @@ export function WorkspaceFileEditorToolbar({
   readonly actions: EditorToolbarActions
   readonly file: WorkspaceTextFileReadResult
 }) {
+  const parts = statusParts(state, file)
+  // The order a control leaves the row in when there is no room: the encoding first.
+  const movable = [
+    ...(state.focusedEdit ? ['encoding'] : []),
+    'wrap',
+    ...(state.canPreview ? ['preview'] : []),
+    ...(recoveryActions(state, actions).length > 0 ? ['recovery'] : []),
+  ]
+  const { fit, barRef, controlsRef, measureRef } = useWorkspaceToolbarFit({
+    fixed: ['language', 'edit'],
+    movable,
+    status: parts.map((part) => part.key),
+  })
+  const input = { state, actions, file, fit }
+  const live = controlNodes(input)
+  const hidden = hiddenNodes(input, live)
+  const shownStatus = fit?.status ?? null
   return (
-    <div className="flex h-9 min-w-0 shrink-0 items-center overflow-hidden border-b border-border px-2">
+    <div
+      ref={barRef}
+      className="relative flex h-9 min-w-0 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border px-2"
+    >
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-text-muted">
-        <EditorSaveStatus state={state} actions={actions} />
-        <span>{state.lineEnding.toUpperCase()}</span>
-        <span aria-hidden="true">·</span>
-        <span>{indentationLabel(file.fidelity)}</span>
+        <StatusText parts={parts} shown={shownStatus} />
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <WorkspaceLanguageMenu
-          language={state.language}
-          filePath={file.path}
-          compact
-          onChange={actions.onLanguageChange}
-          onAssociatePattern={actions.onAssociateLanguagePattern}
-        />
-        <SaveRecoveryActions state={state} actions={actions} />
-        <Button
-          variant={state.wordWrap ? 'accent' : 'ghost'}
-          size="icon-sm"
-          title="Toggle word wrap"
-          aria-label="Toggle word wrap"
-          onClick={actions.onToggleWrap}
-        >
-          <WrapText className="size-3.5" />
-        </Button>
-        {state.canPreview ? (
-          <PreviewToggleButton preview={state.preview} onToggle={actions.onTogglePreview} />
-        ) : null}
-        <EditToggleButton focusedEdit={state.focusedEdit} actions={actions} />
+      <div ref={controlsRef} className="flex shrink-0 items-center gap-1">
+        {visibleKeys(live, fit).map((key) => (
+          <Slot key={key} fitKey={key === 'edit' && fit?.compactEdit ? 'edit-compact' : key}>
+            {live.get(key)}
+          </Slot>
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        inert
+        className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
+      >
+        <div ref={measureRef} className="flex w-max items-center gap-1.5 whitespace-nowrap text-xs">
+          <StatusText parts={parts} shown={shownStatus} measured />
+          {ROW_ORDER.filter((key) => hidden.has(key)).map((key) => (
+            <Slot key={key} fitKey={key}>
+              {hidden.get(key)}
+            </Slot>
+          ))}
+        </div>
       </div>
     </div>
   )

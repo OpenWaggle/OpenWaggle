@@ -24,6 +24,16 @@ export function requestHiveParentWake(request: HiveParentWakeRequest) {
 }
 
 /**
+ * A Worker Run whose result was already in ended after it reported to its parent or Queen. Its end
+ * records no Worker update, so those reports are what may wake them (`sqlite-hive-report-wake.ts`).
+ */
+export function requestHiveWakesForReports(targets: readonly string[] | undefined) {
+  return Effect.forEach(targets ?? [], (parentSessionId) =>
+    requestHiveParentWake({ parentSessionId }),
+  ).pipe(Effect.asVoid)
+}
+
+/**
  * A Worker update was recorded for `parentSessionId`: deliver it to the parent's active Run, or
  * ask for a wake when no Run took it. The wake acts only on updates whose recorded cause may wake
  * the parent (`sqlite-hive-wake-trigger-authority.ts`).

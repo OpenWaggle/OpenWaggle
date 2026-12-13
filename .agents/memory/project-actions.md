@@ -32,7 +32,7 @@ Project-scoped Session consumers resolve the project through `useSessionProjectP
 - otherwise the catalog summary's project (active, archived or Hive list);
 - otherwise `null`, never the previous project.
 
-Without a Session it returns the preference.
+Without a Session it returns the preference, except `null` in a New chat draft (ADR 0076).
 
 Its users:
 - the Project Actions right panel surface, background effects, rail entry and running dot;
@@ -40,9 +40,17 @@ Its users:
 - Settings → Shortcuts (action rows only; extension panels mirror the rail);
 - the Settings resource-project default (Session project, then preference, then recents).
 
-Drafts deliberately stay on the preference. The draft composer (send gate, worktree plan stash, branch row, scoped drafts, preparation choice) and first send all key on it. Moving only some of them to `draftSession.projectPath` split the env/base-ref choice from the created Session. A draft whose sidebar project differs from a stale preference, New Session (⌘N) seeding from the preference, the header label and the extension panel rail are known follow-ups.
+Drafts deliberately stay on the preference. The draft composer (send gate, worktree plan stash, branch row, scoped drafts, preparation choice) and first send all key on it, except that the draft decides Chat or project (`composerProjectPath`): a New chat draft makes a Chat whatever the preference says, and a project draft with no saved project starts in its own. Moving only some of them to `draftSession.projectPath` split the env/base-ref choice from the created Session. A draft whose sidebar project differs from a stale preference, the header label and the extension panel rail are known follow-ups for a project draft. A Chat or a New chat draft never reads the preference: New session (sidebar, Mod+N, palette) starts in `composerProjectPath`, and the terminal, browser preview and Right panel owners read `useOpenProjectPath`.
 
 Reproduced in hidden Electron QA by delaying or failing the renderer's settings write.
+
+## A repository's main checkout owns its Project Actions (ADR 0073, November 2026)
+
+`action-catalog.ts` keys the private document, reviews, the publication journal and the shared `.openwaggle/actions.json` read and write by `resolveOwningProjectPath` (`adapters/git/owning-project-path.ts`): a folder inside a linked worktree maps to the main checkout plus the same subpath; a main checkout, a subfolder of it, a folder outside Git and a bare repository's worktree keep their own real path. Do not swap in `projectSettingsKey` (ADR 0048), which collapses a subfolder to the repository root. Keep `persistence.readWorkspace` on the Session's own `(projectPath, workspacePath)`, since `workspace_resources` rows are keyed that way, and keep workspace identity and task-reference scripts on the workspace. Before this, an existing worktree read its own branch's copy of the shared file, so an uncommitted shared setup never reached it and its empty Preparation snapshot rendered as "Workspace preparation · Default · Setup: idle · Run setup", which the maintainer read as another repository's setup leaking in.
+
+Workspace setup is not a Project action. The Project Actions panel and Session Summary both mount `WorkspacePreparationStatus` (`surface: 'panel' | 'summary'`), whose states come from the pure `workspaceSetupView` (`lib/workspace-setup-view.ts`). It always names the command, never offers Run setup for a snapshot without one, offers "Use the project’s setup" (`adopt-preparation`) when the snapshot is empty and `updateAvailable`, keeps the "Adopt updated profile" disclosure for a cleanup-only update, and only the panel shows the "Set up new worktrees" placeholder when nothing is configured.
+
+The automatic review opens once per preparation revision, and the marker lives in `useActionPanelStore.automaticReviews` (keyed by workspace id), not in a component ref: opening the review claims the right side and unmounts the Project Actions panel, so a ref reset on every close and reopened the review in a loop. `resolveOwningProjectPath` throws when Git timed out, or could not start inside a folder that has a `.git` entry at or above it, instead of falling back to the worktree's own folder, which would read and save its branch copy. Without any `.git` (a plain folder, or Git not installed) the folder is its own project, so Project Actions keep working without Git. Its Git calls have a 10 s timeout.
 
 ## Project Action completion is not an activity-change event
 

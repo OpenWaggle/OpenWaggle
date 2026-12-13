@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -163,7 +163,7 @@ describe('SQLite pending Session handoff authority', () => {
           sessionId: 'session-target',
           runId: 'transient-run-after-handoff',
           workingDirectory: projectPath,
-        }).pipe(Effect.either)
+        }).pipe(Effect.result)
         return { response, snapshot: rows[0]?.authority_scope_snapshot_json, block, caller }
       }).pipe(Effect.provide(layer)),
     )
@@ -174,6 +174,6 @@ describe('SQLite pending Session handoff authority', () => {
       workingPath: projectPath,
     })
     expect(result.block).toBe('authority_changed')
-    expect(result.caller._tag).toBe('Left')
+    expect(result.caller._tag).toBe('Failure')
   })
 })

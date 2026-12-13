@@ -1,4 +1,9 @@
+import { noticeTerminalsInDoubtRefusal } from '../desktop-native-admission'
+import { sessionPopOutRemovalHooks } from './session-removal-pop-out-hooks'
 import { hostHandle } from './typed-ipc'
+
+/** A removal the Host may refuse for terminals in doubt shows the paused-tools notice again. */
+const removal = { onRemoteFailure: noticeTerminalsInDoubtRefusal }
 
 export function registerSessionDetailsHandlers() {
   hostHandle('sessions:get-detail')
@@ -11,12 +16,17 @@ export function registerSessionDetailsHandlers() {
   hostHandle('sessions:pins:unpin')
   hostHandle('sessions:pins:move')
   hostHandle('sessions:create')
+  hostHandle('sessions:create-chat')
+  hostHandle('sessions:move-to-project')
   hostHandle('sessions:fork-to-new')
   hostHandle('sessions:clone-to-new')
   hostHandle('sessions:dismiss-interrupted-run')
-  hostHandle('sessions:delete')
-  hostHandle('sessions:begin-project-removal')
-  hostHandle('sessions:archive')
+  hostHandle('sessions:chat-folder-contents')
+  hostHandle('sessions:chat-folder-files')
+  hostHandle('sessions:owned-chat-folder-count')
+  hostHandle('sessions:delete', { ...removal, ...sessionPopOutRemovalHooks.delete })
+  hostHandle('sessions:begin-project-removal', removal)
+  hostHandle('sessions:archive', { ...removal, ...sessionPopOutRemovalHooks.archive })
   hostHandle('sessions:unarchive')
   hostHandle('sessions:update-title')
   hostHandle('sessions:set-authorization-mode')

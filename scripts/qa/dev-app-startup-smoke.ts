@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { managedCliShimContent } from '../../src/main/services/cli-shim-content'
 import { resolveLocalSessionHostPaths } from '../../src/main/session-host/local-session-paths'
 import {
@@ -12,6 +12,7 @@ import { electronExecutablePath, withoutRunAsNode } from '../run-electron-dev'
 import { bunExecutable } from '../support/node-runtime'
 import type { RunProcessOptions } from './bounded-child-process'
 import { launchGui, runJsonCli, waitForHost } from './live-session-orchestration-support'
+import { isInvokedDirectly } from '../support/direct-invocation'
 
 /**
  * Starts the development app the way a contributor does, with `bun run dev` (which runs the
@@ -154,7 +155,7 @@ async function main() {
   console.log('development app startup smoke passed')
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

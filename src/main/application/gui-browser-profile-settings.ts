@@ -6,10 +6,10 @@ import type { SettingsServiceShape } from '../services/settings-service'
 import { invokeConfiguredHostUi } from './gui-session-command-router'
 
 const profileSettingsSchema = Schema.Struct({ browserProfiles: browserProfilesSchema })
-const settingsUpdateResultSchema = Schema.Union(
+const settingsUpdateResultSchema = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true) }),
   Schema.Struct({ ok: Schema.Literal(false), error: Schema.String }),
-)
+])
 
 /** Native cookie resources stay in the GUI; the Host owns their durable profile identities. */
 export async function getGuiBrowserProfiles(settings: SettingsServiceShape) {

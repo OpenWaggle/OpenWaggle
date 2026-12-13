@@ -13,7 +13,7 @@ export interface McpSecretVaultServiceShape {
   ) => Effect.Effect<readonly McpSecretSummary[], McpVaultFailure>
 }
 
-export class McpSecretVaultService extends Context.Tag('@openwaggle/McpSecretVaultService')<
+export class McpSecretVaultService extends Context.Service<
   McpSecretVaultService,
   McpSecretVaultServiceShape
->() {}
+>()('@openwaggle/McpSecretVaultService') {}

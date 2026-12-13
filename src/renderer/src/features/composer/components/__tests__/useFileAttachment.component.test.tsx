@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state/composer-store'
 
 const prepareAttachmentsMock = vi.fn()
+const prepareChatAttachmentsMock = vi.fn()
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     prepareAttachments: (...args: unknown[]) => prepareAttachmentsMock(...args),
+    prepareChatAttachments: (...args: unknown[]) => prepareChatAttachmentsMock(...args),
   },
 }))
 
@@ -152,20 +154,35 @@ describe('useFileAttachment', () => {
     expect(result.current.isDragOver).toBe(false)
   })
 
-  it('sets error when no project path on drop', async () => {
+  it('prepares a drop with no project for the Chat, which takes any file type', async () => {
+    prepareChatAttachmentsMock.mockResolvedValue([
+      {
+        attachment: {
+          id: 'workbook',
+          kind: 'file' as const,
+          name: 'budget.xlsx',
+          path: '/budget.xlsx',
+          mimeType: 'application/octet-stream',
+          sizeBytes: 4,
+          extractedText: '',
+        },
+        fileIndex: 0,
+      },
+    ])
     const params = createParams({ projectPath: null })
     const { result } = renderHook(() => useFileAttachment(params))
+    const workbook = createFile('budget.xlsx')
 
     await act(async () => {
-      await result.current.handleDrop(createDragEvent([createFile('a.txt')]))
+      await result.current.handleDrop(createDragEvent([workbook]))
     })
 
-    expect(params.setAttachmentError).toHaveBeenCalledWith(
-      'Select a project before attaching files.',
-    )
+    expect(prepareChatAttachmentsMock).toHaveBeenCalledWith([workbook])
+    expect(prepareAttachmentsMock).not.toHaveBeenCalled()
+    expect(params.setAttachmentError).not.toHaveBeenCalledWith(expect.any(String))
   })
 
-  it('silently rejects drop when at capacity', async () => {
+  it('refuses a drop when at capacity and says why', async () => {
     const existingAttachments = Array.from({ length: 5 }, (_, i) => ({
       id: String(i),
       kind: 'text' as const,
@@ -185,6 +202,9 @@ describe('useFileAttachment', () => {
     })
 
     expect(prepareAttachmentsMock).not.toHaveBeenCalled()
+    expect(params.setAttachmentError).toHaveBeenCalledWith(
+      'A message can include up to 5 attachments.',
+    )
   })
 
   it('calls prepareAttachments on valid drop', async () => {

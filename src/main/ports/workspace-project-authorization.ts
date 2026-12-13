@@ -9,6 +9,7 @@ export interface WorkspaceProjectAuthorizationShape {
   readonly projectOfWorkspace?: (authorizedPath: string) => Effect.Effect<string, Error>
 }
 
-export class WorkspaceProjectAuthorization extends Context.Tag(
-  '@openwaggle/WorkspaceProjectAuthorization',
-)<WorkspaceProjectAuthorization, WorkspaceProjectAuthorizationShape>() {}
+export class WorkspaceProjectAuthorization extends Context.Service<
+  WorkspaceProjectAuthorization,
+  WorkspaceProjectAuthorizationShape
+>()('@openwaggle/WorkspaceProjectAuthorization') {}

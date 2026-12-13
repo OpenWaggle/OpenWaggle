@@ -51,8 +51,12 @@ describe('Hive CLI command contract', () => {
     ['steer', 'session-1', '--text', 'Now', '--expected-run', 'run-1'],
     ['replace', 'session-1', '--text', 'Again', '--expected-run', 'run-1'],
   ])('refuses Session settings on %s, which acts on an active Run', (...base) => {
+    const model = command([...base, '--model', 'openai/gpt-5.4'])
     const thinking = command([...base, '--thinking', 'high'])
     const yolo = command([...base, '--yolo'])
+    expect(() => buildSessionsCliPayload(model.name, model.arguments)).toThrow(
+      'model_requires_idle_session',
+    )
     expect(() => buildSessionsCliPayload(thinking.name, thinking.arguments)).toThrow(
       'thinking_level_requires_idle_session',
     )
@@ -116,7 +120,7 @@ describe('Hive CLI command contract', () => {
     })
   })
 
-  it('carries Session thinking and a Run authorization override on a message or start', () => {
+  it('carries the Session model and thinking and a Run authorization override on a message or start', () => {
     const message = command([
       'message',
       'session-1',
@@ -131,6 +135,8 @@ describe('Hive CLI command contract', () => {
       'session-1',
       '--text',
       'Continue safely',
+      '--model',
+      'openai/gpt-5.4',
       '--authorization',
       'ask-for-approval',
     ])
@@ -146,7 +152,12 @@ describe('Hive CLI command contract', () => {
       },
     })
     expect(buildSessionsCliPayload(start.name, start.arguments)).toMatchObject({
-      request: { command: { runAuthorizationOverride: 'ask-for-approval' } },
+      request: {
+        command: {
+          runAuthorizationOverride: 'ask-for-approval',
+          input: { text: 'Continue safely', modelId: 'openai/gpt-5.4' },
+        },
+      },
     })
   })
 

@@ -19,6 +19,7 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Command palette** | `Cmd+K` | `Ctrl+K` | Outside a terminal |
 | **Go to file** | `Cmd+P` | `Ctrl+P` | Outside a terminal |
 | **New session** | `Cmd+N` or `Cmd+Shift+O` | `Ctrl+N` or `Ctrl+Shift+O` | Outside a terminal |
+| **New chat** | `Cmd+Option+N` | `Ctrl+Alt+N` | Outside a terminal |
 | **Toggle sidebar** | `Cmd+B` | `Ctrl+B` | Anywhere |
 | **Toggle terminal** | `Cmd+J` | `Ctrl+J` | Anywhere |
 | **Toggle right panel** | `Cmd+Option+B` | `Ctrl+Alt+B` | Anywhere |
@@ -29,6 +30,7 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Toggle preview** | `Cmd+Shift+J` | `Ctrl+Shift+J` | Anywhere |
 | **Go to pending request** | `Cmd+Shift+A` | `Ctrl+Shift+A` | Anywhere |
 | **Copy session link** | `Cmd+Option+L` | `Ctrl+Alt+L` | Anywhere |
+| **Pop out session** | Unassigned | Unassigned | Anywhere |
 | **New terminal** | `Cmd+N` | `Ctrl+N` | In a terminal |
 | **Split terminal side by side** | `Cmd+D` | `Ctrl+D` | In a terminal |
 | **Split terminal vertically** | `Cmd+Shift+D` | `Ctrl+Shift+D` | In a terminal |
@@ -39,11 +41,15 @@ The names are the ones **Settings > Shortcuts** shows. **Where** says when the s
 | **Zoom preview out** | `Cmd+-` | `Ctrl+-` | In the browser preview |
 | **Reset preview zoom** | `Cmd+0` | `Ctrl+0` | In the browser preview |
 
-**Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus.
+**Toggle diff** shows the **Changes** panel. **Split terminal vertically** adds a pane below the active one. **Close terminal** closes the active pane. **Close right panel** closes the panel that is showing. When no panel is open, OpenWaggle passes the key on to whatever has focus. A chat has no **Changes** or **Project Actions** panel, so **Toggle diff** and **Toggle Project Actions** do nothing there.
+
+**New session** starts a session in the open project. **New chat** starts a [chat](/docs/using-openwaggle/chats), which belongs to no project. While a chat is open, no project is open, so **New session** starts a chat too.
 
 **Go to pending request** moves focus to a request waiting for you, without moving your cursor in the message box. It never answers the request. Press `Escape` to go back to your message.
 
 **Copy session link** copies a link to the session you have open. Some Linux desktops lock the screen on `Ctrl+Alt+L`. If yours does, choose another key.
+
+**Pop out session** moves the session you have open into a small window that stays above other apps. Press it in that window to return the session to the app. In that window, **Close right panel** closes the window, **New session** and **New chat** start one in the app's main window, and **Go to pending request** and **Copy session link** work as they do in the app. The other shortcuts do nothing there. Closing the window keeps your draft, and the [session pop-out guide](/docs/using-openwaggle/session-pop-out) says what else happens.
 
 **Command palette**, **Go to file** and **New session** must always keep at least one shortcut.
 
@@ -82,8 +88,8 @@ These keys cannot be changed. If you give another command `Cmd/Ctrl+F` or `Cmd/C
 | --- | --- | --- | --- |
 | `Enter` | `Enter` | Sends the message | Message box |
 | `Shift+Enter` | `Shift+Enter` | Starts a new line | Message box |
-| `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start |
-| `ArrowDown` | `ArrowDown` | Recalls your next message | Message box, cursor at the end |
+| `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start, or at the end of a recalled message you have not edited |
+| `ArrowDown` | `ArrowDown` | Recalls your next message, back to your draft | Message box, cursor at the end |
 | `Escape` | `Escape` | Stops editing a queued message | Message box, while editing a queued message |
 | `Cmd+F` | `Ctrl+F` | Filters projects and sessions | Outside Settings |
 | `Escape` | `Escape` | Clears the filter | Sidebar filter field |
@@ -107,6 +113,16 @@ Open the Session Tree from **Session Tree** on the panel rail, with `Cmd/Ctrl+Sh
 | `ArrowLeft` | Collapses the focused node, or moves to its parent |
 | `Enter` | Selects the focused node |
 | `Escape` | Closes the Session Tree |
+
+## Message line keys
+
+A long session shows a column of lines to the left of the conversation, one for each message you sent. See [Jump between your messages](/docs/using-openwaggle/chat-and-tools#jump-between-your-messages). Press `Tab` until a line has focus. Focus starts at the first message on screen, or at the last line when none of your messages is on screen. These keys work while a line has focus:
+
+| Key | What it does |
+| --- | --- |
+| `ArrowUp`, `ArrowDown` | Moves to the line above or below and previews its message |
+| `Home`, `End` | Moves to the first or the last line |
+| `Enter`, `Space` | Goes to the message |
 
 ## How bindings combine
 

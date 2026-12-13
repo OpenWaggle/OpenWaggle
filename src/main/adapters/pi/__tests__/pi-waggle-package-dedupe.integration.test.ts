@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { PI_EXTENSION } from '../../../test-support/script-fixtures'
 import {
   cleanupOpenWagglePiSessions,
   createOpenWagglePiSession,
@@ -23,14 +24,8 @@ function piPackage(name: string, command: string) {
     path.join(root, 'package.json'),
     JSON.stringify({ name, type: 'module', pi: { extensions: ['./dist/extension.js'] } }),
   )
-  writeFileSync(
-    path.join(root, 'dist', 'extension.js'),
-    `export default function (pi) {
-  pi.registerCommand(${JSON.stringify(command)}, { handler: async () => {} })
-  pi.on('context', (event) => ({ messages: event.messages.filter((m) => m.role !== 'custom') }))
-}
-`,
-  )
+  copyFileSync(PI_EXTENSION.commandPackage, path.join(root, 'dist', 'extension.js'))
+  writeFileSync(path.join(root, 'dist', 'extension.json'), JSON.stringify({ command }))
   return root
 }
 
@@ -48,5 +43,23 @@ describe('a Pi package the user installed', () => {
     const commands = session.extensionRunner.getRegisteredCommands().map((command) => command.name)
     expect(commands).toContain('other')
     expect(commands).not.toContain('installed-waggle')
+  })
+
+  it('is not loaded when it is pi-web-access or its OpenWaggle fork, so web_search exists once', async () => {
+    const { session } = await createOpenWagglePiSession({
+      piGlobalSettings: {
+        packages: [
+          piPackage('pi-web-access', 'installed-web-access'),
+          piPackage('@openwaggle/web-access', 'installed-fork'),
+          piPackage('some-other-package', 'other'),
+        ],
+      },
+    })
+
+    const commands = session.extensionRunner.getRegisteredCommands().map((command) => command.name)
+    expect(commands).toContain('other')
+    expect(commands).not.toContain('installed-web-access')
+    expect(commands).not.toContain('installed-fork')
+    expect(session.getAllTools().filter((tool) => tool.name === 'web_search')).toHaveLength(1)
   })
 })

@@ -1,7 +1,9 @@
+import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import type { useChatPanelSections } from '@/features/chat/hooks'
 import type { SessionResourceBrowserTarget } from '@/features/session-summary'
 import { useUIStore } from '@/shell'
+import { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '@/shell/ui-store'
 import type { ChatRightSidebarRouteActions } from './-chat-route-surface'
 import {
   coordinateChangeRequestPanel,
@@ -12,7 +14,7 @@ import {
   coordinateSessionTreePanel,
   coordinateWorkspaceFilePanel,
 } from './-right-sidebar-coordination'
-import type { ChatExtensionSidePanelTarget } from './-route-search'
+import type { ChatExtensionSidePanelTarget, ChatRouteSearch } from './-route-search'
 
 export function useChatRouteSurfaceActions(
   sections: ReturnType<typeof useChatPanelSections>,
@@ -89,4 +91,156 @@ export function useChatRouteSurfaceActions(
     handleHiveOpenChange,
     handleWorkspaceFileOpenChange,
   }
+}
+
+function useSessionWorkspaceFileOpen(sessionId: string) {
+  const navigate = useNavigate()
+  return (open: boolean, target?: { path: string; line?: number | null }) => {
+    const panel: ChatRouteSearch['panel'] = open ? 'file' : undefined
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: (previous: ChatRouteSearch) => ({
+        ...previous,
+        diff: undefined,
+        panel,
+        filePath: open ? target?.path : undefined,
+        fileLine: open ? (target?.line ?? undefined) : undefined,
+        resourceId: undefined,
+        resourceView: undefined,
+        sidePanelExtensionId: undefined,
+        sidePanelId: undefined,
+        sidePanelPackagePath: undefined,
+        sidePanelContentHash: undefined,
+      }),
+    })
+  }
+}
+
+/**
+ * The Session route's panel navigation, shared with the Session pop-out's chat. It lives beside
+ * the welcome and Session routes' shared code, not in the Session route's view, so the pop-out's
+ * import does not give that view a chunk of its own: one more request before every chat is ready.
+ */
+export function useChatSessionSidebarActions(sessionId: string) {
+  const navigate = useNavigate()
+  const setWorkspaceFileOpen = useSessionWorkspaceFileOpen(sessionId)
+
+  function setChangeRequestOpen(open: boolean, url?: string) {
+    const panel: ChatRouteSearch['panel'] = open && url ? 'change-request' : undefined
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: (previous: ChatRouteSearch) => ({
+        ...previous,
+        diff: undefined,
+        panel,
+        changeRequestUrl: panel ? url : undefined,
+        changeRequestSessionId: panel ? sessionId : undefined,
+        filePath: undefined,
+        fileLine: undefined,
+        resourceId: undefined,
+        resourceView: undefined,
+        sidePanelExtensionId: undefined,
+        sidePanelId: undefined,
+        sidePanelPackagePath: undefined,
+        sidePanelContentHash: undefined,
+      }),
+    })
+  }
+
+  function setDiffOpen(open: boolean) {
+    const panel: ChatRouteSearch['panel'] = open ? 'diff' : undefined
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: (previous: ChatRouteSearch) => ({
+        ...previous,
+        diff: undefined,
+        panel,
+        resourceId: undefined,
+        resourceView: undefined,
+        sidePanelExtensionId: undefined,
+        sidePanelId: undefined,
+        sidePanelPackagePath: undefined,
+        sidePanelContentHash: undefined,
+      }),
+    })
+  }
+
+  function setSessionTreeOpen(open: boolean) {
+    setExclusivePanel(open ? 'session-tree' : undefined)
+  }
+
+  function setHiveOpen(open: boolean) {
+    setExclusivePanel(open ? 'hive' : undefined)
+  }
+
+  /** Swaps the route's panel, clearing every other panel's route state with it. */
+  function setExclusivePanel(panel: ChatRouteSearch['panel']) {
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: (previous: ChatRouteSearch) => ({
+        ...previous,
+        diff: undefined,
+        panel,
+        resourceId: undefined,
+        resourceView: undefined,
+        sidePanelExtensionId: undefined,
+        sidePanelId: undefined,
+        sidePanelPackagePath: undefined,
+        sidePanelContentHash: undefined,
+      }),
+    })
+  }
+
+  function setResourcesTarget(target: SessionResourceBrowserTarget | null) {
+    const panel: ChatRouteSearch['panel'] = target ? 'resources' : undefined
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: (previous: ChatRouteSearch) => ({
+        ...previous,
+        diff: undefined,
+        panel,
+        resourceId: target?.resourceId,
+        resourceView: target?.view,
+        sidePanelExtensionId: undefined,
+        sidePanelId: undefined,
+        sidePanelPackagePath: undefined,
+        sidePanelContentHash: undefined,
+      }),
+    })
+  }
+
+  function setExtensionSidePanelOpen(open: boolean, target: ChatExtensionSidePanelTarget) {
+    const panel: ChatRouteSearch['panel'] = open ? EXTENSION_SIDE_PANEL_ROUTE_PANEL : undefined
+
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId },
+      search: (previous: ChatRouteSearch) => ({
+        ...previous,
+        diff: undefined,
+        panel,
+        resourceId: undefined,
+        resourceView: undefined,
+        sidePanelExtensionId: open ? target.extensionId : undefined,
+        sidePanelId: open ? target.sidePanelId : undefined,
+        sidePanelPackagePath: open ? target.packagePath : undefined,
+        sidePanelContentHash: open ? target.contentHash : undefined,
+      }),
+    })
+  }
+
+  return {
+    onChangeRequestOpenChange: setChangeRequestOpen,
+    onDiffOpenChange: setDiffOpen,
+    onExtensionSidePanelOpenChange: setExtensionSidePanelOpen,
+    onResourcesTargetChange: setResourcesTarget,
+    onSessionTreeOpenChange: setSessionTreeOpen,
+    onHiveOpenChange: setHiveOpen,
+    onWorkspaceFileOpenChange: setWorkspaceFileOpen,
+  } satisfies ChatRightSidebarRouteActions
 }

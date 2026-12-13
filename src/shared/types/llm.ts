@@ -15,6 +15,14 @@ export type ProviderAuthSource = SchemaType<typeof providerAuthSourceSchema>
 
 export type ProviderApiKeyAuthSource = SchemaType<typeof providerApiKeyAuthSourceSchema>
 export type ProviderAuthInfo = SchemaType<typeof providerAuthInfoSchema>
+/**
+ * How a provider signs in once its credential changed: what saving or clearing an API key answers,
+ * so the window shows it without reading the whole catalog again.
+ */
+export type ProviderCredentialState = Pick<
+  ProviderAuthInfo,
+  'configured' | 'source' | 'apiKeyConfigured' | 'apiKeySource' | 'oauthConnected'
+>
 export type ModelDisplayInfo = SchemaType<typeof modelDisplayInfoSchema>
 
 /**

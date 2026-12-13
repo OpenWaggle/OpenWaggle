@@ -9,7 +9,7 @@ import {
   sessionInputJsonWithinLimit,
   sessionInputTextSchema,
 } from './session-input'
-import { jsonValueSchema } from './validation'
+import { checkableJsonValueSchema } from './validation'
 
 /**
  * `scope` must be declared here, not just on the TypeScript response type.
@@ -25,9 +25,7 @@ import { jsonValueSchema } from './validation'
 export const confirmResponseSchema = Schema.Struct({
   kind: Schema.Literal('confirm'),
   accepted: Schema.Boolean,
-  scope: Schema.optionalWith(Schema.Literal(...AGENT_AUTHORIZATION_DECISION_SCOPES), {
-    exact: true,
-  }),
+  scope: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_DECISION_SCOPES)),
 })
 
 export const selectResponseSchema = Schema.Struct({
@@ -52,21 +50,23 @@ export const notifyResponseSchema = Schema.Struct({
 
 export const customResponseSchema = Schema.Struct({
   kind: Schema.Literal('custom'),
-  value: Schema.NullOr(jsonValueSchema.pipe(Schema.filter(sessionInputJsonWithinLimit))),
+  value: Schema.NullOr(
+    checkableJsonValueSchema.pipe(Schema.check(Schema.makeFilter(sessionInputJsonWithinLimit))),
+  ),
 })
 
-export const agentLoopResponseSchema = Schema.Union(
+export const agentLoopResponseSchema = Schema.Union([
   confirmResponseSchema,
   selectResponseSchema,
   inputResponseSchema,
   editorResponseSchema,
   notifyResponseSchema,
   customResponseSchema,
-)
+])
 
 /** The `agent:respond-interaction` input, with its Session id branded once it decodes. */
 export const agentLoopResponseInputSchema = Schema.Struct({
-  sessionId: sessionInputIdSchema.pipe(Schema.fromBrand(SessionId)),
+  sessionId: sessionInputIdSchema.pipe(Schema.fromBrand('SessionId', SessionId)),
   runId: sessionInputIdSchema,
   interactionId: sessionInputIdSchema,
   kind: agentLoopInteractionKindSchema,

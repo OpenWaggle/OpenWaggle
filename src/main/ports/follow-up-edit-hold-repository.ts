@@ -35,6 +35,7 @@ export interface FollowUpEditHoldRepositoryShape {
   }) => Effect.Effect<void, SessionControlRepositoryError>
 }
 
-export class FollowUpEditHoldRepository extends Context.Tag(
-  '@openwaggle/FollowUpEditHoldRepository',
-)<FollowUpEditHoldRepository, FollowUpEditHoldRepositoryShape>() {}
+export class FollowUpEditHoldRepository extends Context.Service<
+  FollowUpEditHoldRepository,
+  FollowUpEditHoldRepositoryShape
+>()('@openwaggle/FollowUpEditHoldRepository') {}

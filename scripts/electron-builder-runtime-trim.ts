@@ -10,10 +10,10 @@ import { BUNDLED_PACKAGE_ASSETS, PACKAGE_UNLOADED_FILES } from './packaged-runti
  * - better-sqlite3's SQLite amalgamation and C++ sources (≈10 MB): the addon loads from
  *   `prebuilds/` or `build/Release`; electron-builder rebuilds natives before it copies files.
  * - tesseract.js-core's `*.wasm.js` builds (≈26 MB): the browser variants with the WASM inlined.
- *   In Node, tesseract.js picks one of the `tesseract-core*-lstm.js` loaders by WASM features
- *   and reads the matching `.wasm` beside it (`PACKAGE_UNLOADED_FILES` drops the legacy-engine
- *   ones). Electron's V8 enables relaxed SIMD wherever it enables SIMD, so the SIMD-only loader
- *   never wins there: the relaxed-SIMD one does, or the plain one on a CPU without WASM SIMD.
+ *   The attachment parser's own tesseract.js worker entry (src/main/utils/ocr-tesseract-worker.ts)
+ *   loads `tesseract-core-relaxedsimd-lstm.js`, or `tesseract-core-lstm.js` without relaxed SIMD,
+ *   and the core reads the matching `.wasm` beside it. `PACKAGE_UNLOADED_FILES` drops the
+ *   full-engine cores and this list the SIMD-only LSTM one, which it never picks.
  * - Builds for other runtimes and the main bundle's own packages (`PACKAGE_UNLOADED_FILES`,
  *   `unshippedPackagePatterns`, scripts/packaged-runtime-packages.ts).
  *
@@ -57,7 +57,7 @@ const PRUNED_ASAR_ENTRY_RULES: readonly AsarEntryRule[] = [
   {
     label: 'builds for other runtimes',
     matches: (entry) =>
-      /\/node_modules\/(?:lucide\/dist\/(?:esm|umd)|@huggingface\/transformers\/(?:src|dist\/transformers\.web\.js)|underscore\/modules|playwright-core\/lib\/vite)(?:\/|$)/u.test(
+      /\/node_modules\/(?:lucide\/dist\/(?:cjs|esm|umd\/(?!lucide\.min\.js$)[^/]+)|@huggingface\/transformers\/(?:src|dist\/transformers\.web\.js)|underscore\/modules|playwright-core\/lib\/vite)(?:\/|$)/u.test(
         entry,
       ),
   },
@@ -83,7 +83,7 @@ export const REQUIRED_RUNTIME_ASAR_ENTRIES = [
   '/node_modules/tesseract.js-core/tesseract-core-lstm.wasm',
   '/node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.js',
   '/node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm',
-  '/node_modules/lucide/dist/cjs/lucide.js',
+  '/node_modules/lucide/dist/umd/lucide.min.js',
   '/node_modules/@huggingface/transformers/dist/transformers.node.cjs',
   '/node_modules/@huggingface/transformers/dist/transformers.node.mjs',
   '/node_modules/underscore/underscore-node.cjs',
@@ -95,12 +95,17 @@ export const REQUIRED_RUNTIME_ASAR_ENTRIES = [
   '/node_modules/mammoth/package.json',
   '/node_modules/jszip/package.json',
   '/node_modules/unpdf/package.json',
-  // The HEIC decode worker's files (src/main/utils/heic-image-conversion.ts).
+  // The HEIC decode worker's files (src/main/utils/heic-decode-worker-entry.ts).
   '/node_modules/heic-decode/lib.js',
   '/node_modules/libheif-js/LICENSE',
   '/node_modules/libheif-js/libheif-wasm/libheif.js',
   '/node_modules/libheif-js/libheif-wasm/libheif.wasm',
 ] as const
+
+/** Whether packaging drops this `app.asar` entry (one of the rules `prunedRuntimeIssues` checks). */
+export function isPrunedRuntimeEntry(entry: string) {
+  return PRUNED_ASAR_ENTRY_RULES.some((rule) => rule.matches(entry))
+}
 
 export function prunedRuntimeIssues(asarEntries: readonly string[]) {
   const entries = new Set(asarEntries)

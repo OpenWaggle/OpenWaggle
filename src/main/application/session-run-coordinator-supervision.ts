@@ -12,7 +12,7 @@ export function forkSupervisedSessionRuns<A, E, R>(input: {
   readonly effect: Effect.Effect<A, E, R>
 }) {
   return input.effect.pipe(
-    Effect.catchAllCause((cause) =>
+    Effect.catchCause((cause) =>
       Effect.sync(() => {
         logger.error('Durable Run coordination failed; draining Session Host for recovery.', {
           cause: Cause.pretty(cause),
@@ -22,6 +22,6 @@ export function forkSupervisedSessionRuns<A, E, R>(input: {
         tryGetSessionHostEventRuntime()?.liveness.requestDrain()
       }),
     ),
-    Effect.forkDaemon,
+    Effect.forkDetach,
   )
 }

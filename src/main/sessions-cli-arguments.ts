@@ -187,12 +187,17 @@ export function watchCursor(arguments_: ParsedArguments) {
 const ACTIVE_RUN_COMMANDS = new Set(['follow-up', 'steer', 'replace'])
 
 /**
- * A thinking level or Run authorization override applies only when a command starts a Run on an
- * idle Session (create, launch, spawn, message, start). Refuse them on follow-up, steer, and
- * replace with the same codes the Host uses for a message that would be queued.
+ * A model, a thinking level or a Run authorization override applies only when a command starts a
+ * Run on an idle Session (create, launch, spawn, message, start). Refuse them on follow-up, steer,
+ * and replace with the same codes the Host uses for a message that would be queued.
  */
 export function refuseRunSettingsOnActiveRunCommand(route: string, arguments_: ParsedArguments) {
   if (!ACTIVE_RUN_COMMANDS.has(route)) return
+  if (arguments_.options.has('model')) {
+    throw new CommandCliUsageError(
+      `model_requires_idle_session: hive ${route} does not accept --model. The Session model can change only when no Run is active; pass --model to message or start on an idle Session.`,
+    )
+  }
   if (arguments_.options.has('thinking')) {
     throw new CommandCliUsageError(
       `thinking_level_requires_idle_session: hive ${route} does not accept --thinking. The Session thinking level can change only when no Run is active; pass --thinking to message or start on an idle Session.`,

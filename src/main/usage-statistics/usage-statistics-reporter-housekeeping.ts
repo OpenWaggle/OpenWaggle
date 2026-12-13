@@ -4,11 +4,12 @@
  */
 import type {
   UsageStatisticsContext,
+  UsageStatisticsHeardFrom,
   UsageStatisticsRequest,
 } from '@shared/usage-statistics/contract'
 import { usageStatisticsDay } from '@shared/usage-statistics/validation'
 import * as Effect from 'effect/Effect'
-import * as Either from 'effect/Either'
+import * as Result from 'effect/Result'
 import {
   closeUsageStatisticsDay,
   isUsageStatisticsDayClosed,
@@ -35,6 +36,8 @@ const logger = createLogger('usage-statistics')
 export interface UsageStatisticsReporterDependencies {
   readonly file: UsageStatisticsJsonFile<UsageStatisticsHostState>
   readonly readGuiDays: () => Readonly<Record<string, UsageStatisticsDay>>
+  /** The onboarding answer the GUI saved, or `undefined` when there is none to send. */
+  readonly readGuiHeardFrom: () => UsageStatisticsHeardFrom | undefined
   readonly send: (request: UsageStatisticsRequest) => Effect.Effect<UsageStatisticsDelivery>
   /** The request context, or `undefined` when this platform or build cannot be described. */
   readonly context: () => Effect.Effect<UsageStatisticsContext | undefined, unknown>
@@ -48,11 +51,13 @@ export function dayReport(
   state: UsageStatisticsHostState,
   guiDays: Readonly<Record<string, UsageStatisticsDay>>,
   day: string,
+  heardFrom?: UsageStatisticsHeardFrom,
 ) {
   return buildUsageStatisticsDayReport({
     day,
     observations: observationsForDay(state.days, guiDays, day),
     install: state.install,
+    ...(heardFrom === undefined ? {} : { heardFrom }),
   })
 }
 
@@ -88,9 +93,7 @@ export function abandonInterruptedUsageStatisticsDay(
     const today = usageStatisticsDay(dependencies.now())
     const guiDays = pruneUsageStatisticsDays(dependencies.readGuiDays(), today)
     dependencies.file.update((state) => abandonInFlightDay(state, guiDays, today))
-    yield* Effect.tryPromise(() => dependencies.file.flush()).pipe(
-      Effect.catchAll(() => Effect.void),
-    )
+    yield* Effect.tryPromise(() => dependencies.file.flush()).pipe(Effect.catch(() => Effect.void))
   })
 }
 
@@ -101,7 +104,7 @@ export function prepareHostState(dependencies: UsageStatisticsReporterDependenci
     const evidence = yield* readInstallEvidence(dependencies, today)
     const saved = yield* Effect.tryPromise(() => dependencies.file.flush()).pipe(
       Effect.as(true),
-      Effect.catchAll(() => Effect.succeed(false)),
+      Effect.catch(() => Effect.succeed(false)),
     )
     return { saved, evidencePending: evidence === 'pending' }
   })
@@ -115,13 +118,13 @@ export function prepareHostState(dependencies: UsageStatisticsReporterDependenci
 function readInstallEvidence(dependencies: UsageStatisticsReporterDependencies, today: string) {
   return Effect.gen(function* () {
     if (dependencies.file.read().install.evidenceChecked) return 'known' as const
-    const read = yield* dependencies.installEvidenceTime().pipe(Effect.either)
-    if (Either.isRight(read)) {
-      dependencies.file.update((state) => seedUsageStatisticsInstall(state, read.right, today))
+    const read = yield* dependencies.installEvidenceTime().pipe(Effect.result)
+    if (Result.isSuccess(read)) {
+      dependencies.file.update((state) => seedUsageStatisticsInstall(state, read.success, today))
       return 'known' as const
     }
     logger.warn('Could not read when this Install was first used', {
-      cause: String(read.left),
+      cause: String(read.failure),
     })
     dependencies.file.update(recordUsageStatisticsEvidenceFailure)
     return dependencies.file.read().install.evidenceChecked

@@ -105,7 +105,7 @@ describe('desktop browser executor', () => {
       ...localService(),
       waitFor: () =>
         Effect.sync(() => started.resolve()).pipe(
-          Effect.zipRight(Effect.never),
+          Effect.andThen(Effect.never),
           Effect.onInterrupt(() => Effect.sync(interrupted)),
         ),
     }
@@ -117,7 +117,9 @@ describe('desktop browser executor', () => {
     })
     const fiber = Effect.runFork(executeDesktopBrowserCommand(service, command))
     await started.promise
-    const exit = await Effect.runPromise(Fiber.interrupt(fiber))
+    const exit = await Effect.runPromise(
+      Fiber.interrupt(fiber).pipe(Effect.andThen(Fiber.await(fiber))),
+    )
     expect(Exit.isFailure(exit)).toBe(true)
     expect(interrupted).toHaveBeenCalledOnce()
   })

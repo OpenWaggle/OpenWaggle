@@ -96,7 +96,7 @@ export function makeSessionResourceRepositoryTestLayer(
           (resource) => resource.sessionId === sessionId && resource.canonicalKey === canonicalKey,
         ) ?? null,
       ),
-    rekey: () => Effect.dieMessage('resource rekey is not configured for this broker test'),
+    rekey: () => Effect.die(new Error('resource rekey is not configured for this broker test')),
     hasOccurrence: (sessionId, occurrenceId) =>
       Effect.succeed(
         resources.some(

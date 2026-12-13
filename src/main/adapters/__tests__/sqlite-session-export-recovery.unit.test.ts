@@ -80,7 +80,7 @@ describe('SQLite Session export recovery', () => {
 
     await active.runPromise(
       recoverSessionExportsAfterHostLoss().pipe(
-        Effect.zipRight(continueSessionExportRecovery()),
+        Effect.andThen(continueSessionExportRecovery()),
         Effect.provide(
           Layer.mergeAll(
             Layer.succeed(SessionExportArtifactWriter, artifacts),

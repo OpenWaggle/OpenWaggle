@@ -1,4 +1,3 @@
-import { matchBy } from '@diegogbrisa/ts-match'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { RunId } from '@shared/types/brand'
 import type {
@@ -7,7 +6,7 @@ import type {
 } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import type { SessionControlFollowUp } from '../domain/session-control/message-aggregate'
-import { planSteeringMessage } from '../domain/session-control/steering'
+import { planSteeringMessage, steeringRunSnapshot } from '../domain/session-control/steering'
 import { queueHasRoomForReturnableSteer } from '../domain/session-control/undelivered-steering'
 import { SessionControlOperationPendingError } from '../errors'
 import { AgentSteeringService } from '../ports/agent-steering-service'
@@ -72,20 +71,7 @@ export function steerSessionRun(input: SteerSessionRunInput) {
       decide: (state) => {
         const plan = planSteeringMessage({
           requestedRunId: RunId(input.request.command.expectedRunId),
-          run: matchBy(state.run, 'state')
-            .with('idle', () => ({ state: 'idle' }) as const)
-            .with('starting', (run) => ({
-              state: 'active',
-              runId: run.runId,
-              acceptsSteering: false,
-            }))
-            .with('active', (run) => ({
-              state: 'active',
-              runId: run.runId,
-              acceptsSteering: true,
-            }))
-            .with('stopping', (run) => ({ state: 'stopping', runId: run.runId }))
-            .exhaustive(),
+          run: steeringRunSnapshot(state.run),
         })
         const code = !plan.accepted
           ? plan.code
@@ -127,25 +113,25 @@ export function steerSessionRun(input: SteerSessionRunInput) {
           ownerCallerId: input.callerId,
         }),
       ),
-      Effect.either,
+      Effect.result,
     )
     const returnable = yield* returnableSteer(input)
     const steering =
-      attachments._tag === 'Left'
+      attachments._tag === 'Failure'
         ? ({ accepted: false, code: 'attachment_resolution_failed' } as const)
         : yield* AgentSteeringService.pipe(
             Effect.flatMap((service) =>
               service.steer({
                 runId: input.request.command.expectedRunId,
                 text: input.request.command.input.text,
-                attachments: attachments.right,
+                attachments: attachments.success,
                 ...(input.request.command.input.visualizationContext
                   ? { visualizationContext: input.request.command.input.visualizationContext }
                   : {}),
                 delivery: { kind: 'steer', followUp: returnable },
               }),
             ),
-            Effect.catchAll(() =>
+            Effect.catch(() =>
               Effect.succeed({ accepted: false, code: 'steering_failed' } as const),
             ),
           )

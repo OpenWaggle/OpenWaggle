@@ -1,6 +1,5 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import * as Runtime from 'effect/Runtime'
 import {
   ActiveProjectChangeService,
   type ActiveProjectChangeServiceShape,
@@ -13,8 +12,8 @@ import {
 export const ActiveProjectChangeServiceLive = Layer.effect(
   ActiveProjectChangeService,
   Effect.gen(function* () {
-    const runtime = yield* Effect.runtime<TrustedMainActivationBaseServices>()
-    const runTrustedMainReconciliation = Runtime.runPromise(runtime)
+    const services = yield* Effect.context<TrustedMainActivationBaseServices>()
+    const runTrustedMainReconciliation = Effect.runPromiseWith(services)
     const reconcileTrustedMainExtensions: ActiveProjectChangeServiceShape['reconcileTrustedMainExtensions'] =
       (projectPath) =>
         Effect.promise(() =>

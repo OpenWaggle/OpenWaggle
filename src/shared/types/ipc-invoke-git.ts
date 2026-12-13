@@ -14,8 +14,11 @@ import type {
   GitCommitPayload,
   GitCommitResult,
   GitDiffResult,
+  GitRevertAllCandidate,
   GitRunStackedActionOptions,
   GitRunStackedActionResult,
+  GitStackedActionPlan,
+  GitStackedActionRunConfirmedResult,
   GitStatusSummary,
   GitWorkingTreeMutationResult,
   GitWorktreeCreatePayload,
@@ -83,6 +86,16 @@ export interface IpcGitInvokeChannelMap {
     args: [workingPath: WorkingPath]
     return: GitWorkingTreeMutationResult
   }
+  /** Host-side read the window confirms before `revert-all-confirmed` (ADR 0079). */
+  'git:working-tree:revert-all-candidate': {
+    args: [workingPath: WorkingPath]
+    return: GitRevertAllCandidate
+  }
+  /** Host-side revert after the window's confirmation, refused if the tree changed since. */
+  'git:working-tree:revert-all-confirmed': {
+    args: [workingPath: WorkingPath, fingerprint: string | null]
+    return: GitWorkingTreeMutationResult
+  }
   'git:branches:list': {
     args: [repositoryPath: RepositoryPath]
     return: GitBranchListResult
@@ -130,6 +143,23 @@ export interface IpcGitInvokeChannelMap {
   'git:stacked-action:cancel': {
     args: [operationId: string]
     return: boolean
+  }
+  /** Host-side plan the window confirms before `run-confirmed` (ADR 0012, ADR 0079). */
+  'git:stacked-action:plan': {
+    args: [workingPath: WorkingPath, options: GitRunStackedActionOptions]
+    return: GitStackedActionPlan
+  }
+  /**
+   * Host-side run after the window's confirmation. `options.operationId` is the Host's id for it,
+   * which keys cancellation and progress.
+   */
+  'git:stacked-action:run-confirmed': {
+    args: [
+      workingPath: WorkingPath,
+      options: GitRunStackedActionOptions,
+      confirmedTargetIdentity: string | null,
+    ]
+    return: GitStackedActionRunConfirmedResult
   }
   'git:change-request:preflight': {
     args: [workingPath: WorkingPath, payload: ChangeRequestPreflightPayload]

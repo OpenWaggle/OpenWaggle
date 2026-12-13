@@ -31,16 +31,14 @@ describe('hydrateSessionSummary', () => {
       row({ environment_mode: 'worktree', worktree_path: '/wt/session-1' }),
     )
 
-    expect(summary.environmentMode).toBe('worktree')
+    expect(summary.workspaceKind).toBe('worktree')
     expect(summary.worktreePath).toBe('/wt/session-1')
   })
 
   it('treats any non-worktree mode as local', () => {
-    expect(hydrateSessionSummary(row({ environment_mode: 'local' })).environmentMode).toBe('local')
-    expect(hydrateSessionSummary(row({ environment_mode: null })).environmentMode).toBe('local')
-    expect(hydrateSessionSummary(row({ environment_mode: 'nonsense' })).environmentMode).toBe(
-      'local',
-    )
+    expect(hydrateSessionSummary(row({ environment_mode: 'local' })).workspaceKind).toBe('local')
+    expect(hydrateSessionSummary(row({ environment_mode: null })).workspaceKind).toBe('local')
+    expect(hydrateSessionSummary(row({ environment_mode: 'nonsense' })).workspaceKind).toBe('local')
   })
 
   it('keeps a null worktree path null rather than coercing it', () => {

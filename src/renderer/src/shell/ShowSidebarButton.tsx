@@ -1,0 +1,38 @@
+import { PanelLeft } from 'lucide-react'
+import { useUpdateIndicator } from '@/features/sidebar/hooks'
+import { Button } from '@/shared/ui/Button'
+
+/**
+ * The header's Show sidebar button, shown while the sidebar is hidden.
+ *
+ * The update button lives in the sidebar footer, so a hidden sidebar would hide an update that is
+ * ready, waiting or failed. A dot here says the sidebar has one; the name says which.
+ */
+export function ShowSidebarButton({ onToggleSidebar }: { readonly onToggleSidebar: () => void }) {
+  const update = useUpdateIndicator()
+  const label = update ? `Show sidebar · ${update.label}` : 'Show sidebar'
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      aria-expanded={false}
+      onClick={onToggleSidebar}
+      className="no-drag relative shrink-0"
+      title={label}
+    >
+      <PanelLeft className="size-4" />
+      {update ? (
+        <span
+          aria-hidden="true"
+          data-qa="show-sidebar-update-dot"
+          className={
+            update.kind === 'failed'
+              ? 'absolute top-0.5 right-0.5 size-1.5 rounded-full bg-error ring-2 ring-bg'
+              : 'absolute top-0.5 right-0.5 size-1.5 rounded-full bg-accent ring-2 ring-bg'
+          }
+        />
+      ) : null}
+    </Button>
+  )
+}

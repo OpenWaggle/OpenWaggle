@@ -3,10 +3,13 @@ import type { projectSettingsFileSchema } from '@shared/schemas/validation'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ScopedAuthorizationGrant } from '@shared/types/agent-authorization-grants'
 import type { JsonObject } from '@shared/types/json'
+import { parseModelRef } from '@shared/types/llm'
 import type { ProjectAction } from '@shared/types/project-actions'
+import { createLogger } from '../logger'
+
+const logger = createLogger('project-config')
 
 export interface ProjectPreferences {
-  readonly model?: string
   readonly authorizationMode?: AgentAuthorizationMode
 }
 
@@ -21,6 +24,12 @@ export interface ProjectConfig {
     readonly multiAgentEnabled?: boolean
     readonly parentConcurrencyLimit?: number
   }
+  /** The project's own provider restriction scope, outranking every app-side scope. */
+  readonly providers?: Readonly<Record<string, boolean | readonly string[]>>
+  /** The project's shared default model (ADR 0074), a valid `provider/model` reference. */
+  readonly defaultModel?: string
+  /** The file has a `defaultModel` that is not a valid reference, so no Session applies it. */
+  readonly defaultModelInvalid?: true
   readonly authorizationGrants?: readonly ScopedAuthorizationGrant[]
   readonly pi?: JsonObject
   readonly actions?: readonly ProjectAction[]
@@ -50,24 +59,37 @@ function parseSessionHostPolicy(policy: NonNullable<ParsedProjectSettingsFile['s
   }
 }
 
+/** The retired `preferences.model` is not read: the writer drops it (ADR 0074). */
 function parseProjectPreferences(settings: ParsedProjectSettingsFile | null) {
-  const model = settings?.preferences?.model
   const authorizationMode = settings?.preferences?.authorizationMode
-  if (!model && !authorizationMode) return undefined
-  return {
-    ...(model ? { model } : {}),
-    ...(authorizationMode ? { authorizationMode } : {}),
-  }
+  return authorizationMode ? { authorizationMode } : undefined
+}
+
+/** A `provider/model` reference, or undefined: an invalid value is logged and ignored. */
+export function parseProjectDefaultModel(raw: unknown) {
+  if (raw === undefined) return undefined
+  const trimmed = typeof raw === 'string' ? raw.trim() : ''
+  if (parseModelRef(trimmed) !== null && !/\s/u.test(trimmed)) return trimmed
+  logger.warn('Ignoring an invalid defaultModel in .openwaggle/settings.json', {
+    defaultModel: JSON.stringify(raw),
+  })
+  return undefined
 }
 
 export function parseProjectConfig(settings: ParsedProjectSettingsFile | null) {
   if (settings === null) return EMPTY_CONFIG
   const preferences = parseProjectPreferences(settings)
+  const defaultModel = parseProjectDefaultModel(settings.defaultModel)
   const grants = (settings.authorizationGrants ?? []).map(scopedAuthorizationGrant)
   const actions = settings.actions ?? []
   const config: ProjectConfig = {
     ...(preferences ? { preferences } : {}),
     ...(settings.sessionHost ? { sessionHost: parseSessionHostPolicy(settings.sessionHost) } : {}),
+    ...(settings.providers ? { providers: settings.providers } : {}),
+    ...(defaultModel === undefined ? {} : { defaultModel }),
+    ...(settings.defaultModel !== undefined && defaultModel === undefined
+      ? { defaultModelInvalid: true }
+      : {}),
     ...(grants.length > 0 ? { authorizationGrants: grants } : {}),
     ...(settings.pi ? { pi: settings.pi } : {}),
     ...(actions.length > 0 ? { actions } : {}),

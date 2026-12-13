@@ -1,4 +1,10 @@
-import { decodeUnknownOrThrow, getParseIssuePaths, parseJsonUnknown, Schema } from '@shared/schema'
+import {
+  decodeUnknownOrThrow,
+  getParseIssuePaths,
+  parseJsonUnknown,
+  Schema,
+  SchemaCheck,
+} from '@shared/schema'
 import type { WorkspaceDocumentEditBatch } from '@shared/types/workspace-files'
 import { createRendererLogger } from '@/shared/lib/logger'
 
@@ -21,7 +27,10 @@ export interface PersistedDraftJournal {
   readonly conflicted: boolean
 }
 
-const nonNegativeInteger = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
+const nonNegativeInteger = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.nonNegative()),
+)
 
 const draftJournalSchema = Schema.Struct({
   baselineRevision: Schema.String,
@@ -40,7 +49,7 @@ const draftJournalSchema = Schema.Struct({
     }),
   ),
   // Anything but `true` reads as not conflicted, as journals written before the flag do.
-  conflicted: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  conflicted: Schema.optionalKey(Schema.Unknown),
 })
 
 export function readDraftJournal(storage: Storage, projectPath: string, path: string) {

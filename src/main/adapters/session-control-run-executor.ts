@@ -1,10 +1,11 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { Settings } from '@shared/types/settings'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { registerAgentLoopInteractionDeadline } from '../application/agent-loop-interaction-broker'
 import { prepareSessionForRun } from '../application/pi-session-projection-refresh'
+import { enforceScheduledTaskModel } from '../application/project-provider-restriction'
 import {
   preserveOutcomeAfterAttachmentCleanup,
   withSessionAttachmentTransition,
@@ -149,18 +150,21 @@ function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionI
       return yield* Effect.fail(new Error(`Run authority is no longer valid: ${authorityBlock}.`))
     }
     // A discovered Session nobody opened is projected now, so its profile already holds the model
-    // and thinking level `pi --resume` would continue with; one whose file was deleted is refused
-    // (ADR 0051).
+    // and thinking level `pi --resume` would continue with, unless the Run's message chose them;
+    // one whose file was deleted is refused (ADR 0051).
     yield* prepareSessionForRun(input.sessionId, input.runId, {
+      ...(input.intent.modelId ? { modelId: input.intent.modelId } : {}),
       ...(input.intent.thinkingLevel ? { thinkingLevel: input.intent.thinkingLevel } : {}),
     })
     const execution = yield* loadRunExecutionProfile(sql, input)
+    const settings = yield* settingsService.get()
+    yield* enforceScheduledTaskModel({
+      modelId: execution.scheduledTaskModelId,
+      projectPath: execution.projectPath,
+      settings,
+    })
     const authoritySnapshot = yield* loadSessionAuthoritySnapshot(sql, input.sessionId)
-    const allowModelMultiAgent = yield* modelMultiAgentEnabled(
-      yield* settingsService.get(),
-      execution,
-      input.runId,
-    )
+    const allowModelMultiAgent = yield* modelMultiAgentEnabled(settings, execution, input.runId)
     return { execution, authoritySnapshot, allowModelMultiAgent }
   })
 }

@@ -85,7 +85,9 @@ function settled(liveness: SessionHostLiveness) {
       !hasPendingSelfArchive(SESSION) && liveness.ownerCount('operation') === 0
         ? Effect.void
         : Effect.fail('pending'),
-    ).pipe(Effect.retry(Schedule.spaced('5 millis').pipe(Schedule.upTo('5 seconds')))),
+    ).pipe(
+      Effect.retry(Schedule.spaced('5 millis').pipe(Schedule.upTo({ duration: '5 seconds' }))),
+    ),
   )
 }
 

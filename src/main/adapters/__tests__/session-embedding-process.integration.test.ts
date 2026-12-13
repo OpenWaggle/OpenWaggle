@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -8,29 +8,16 @@ import { SessionEmbeddingProcess, spawnEmbeddingChild } from '../session-embeddi
 import { EMBEDDING_INFERENCE_BATCH_SIZE } from '../sqlite-session-semantic-projection'
 import { TRANSCRIPT_EMBEDDING_INFERENCE_BATCH_SIZE } from '../sqlite-session-transcript-semantic-projection'
 
+const FIXTURES = path.resolve('tests', 'fixtures', 'session-embedding')
+
 /**
- * transformers.js stand-in: a pipeline that returns 384-dimension vectors whose first value is
- * the text's length, and records the process it runs in and the options it was loaded with.
+ * transformers.js stand-in (tests/fixtures/session-embedding/fake-transformers.ts), copied into
+ * `directory` so the record it writes beside itself is this test's own.
  */
 function fakeTransformers(directory: string) {
-  const file = path.join(directory, 'fake-transformers.cjs')
-  const record = path.join(directory, 'record.json')
-  writeFileSync(
-    file,
-    `
-const fs = require('node:fs')
-exports.env = {}
-exports.pipeline = async (task, model, options) => {
-  fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ pid: process.pid, task, model, options, env: exports.env }))
-  return async (texts) => {
-    const data = new Float32Array(texts.length * 384)
-    texts.forEach((text, index) => { data[index * 384] = text.length })
-    return { dims: [texts.length, 384], data, dispose() {} }
-  }
-}
-`,
-  )
-  return { file, record }
+  const file = path.join(directory, 'fake-transformers.ts')
+  copyFileSync(path.join(FIXTURES, 'fake-transformers.ts'), file)
+  return { file, record: path.join(directory, 'record.json') }
 }
 
 const directories: string[] = []
@@ -128,15 +115,11 @@ describe('Session embedding off the Host (D3)', () => {
   })
 
   it.each([
-    ['throws while it loads', "throw new Error('no onnxruntime here')", 'no onnxruntime here'],
-    ['leaves a rejection unhandled', "Promise.reject(new Error('rejected load'))", 'rejected load'],
-    ['throws a value that cannot be printed', 'throw Object.create(null)', 'unprintable error'],
-  ])('fails a pending embedding and kills a child that %s', async (_case, source, message) => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'ow-embedding-'))
-    directories.push(directory)
-    const broken = path.join(directory, 'broken.cjs')
-    writeFileSync(broken, source)
-    const recorded = recordedEmbeddingProcess(broken)
+    ['throws while it loads', 'throws.ts', 'no onnxruntime here'],
+    ['leaves a rejection unhandled', 'rejects.ts', 'rejected load'],
+    ['throws a value that cannot be printed', 'throws-unprintable.ts', 'unprintable error'],
+  ])('fails a pending embedding and kills a child that %s', async (_case, fixture, message) => {
+    const recorded = recordedEmbeddingProcess(path.join(FIXTURES, fixture))
 
     await expect(recorded.embedding.embed(['a'])).rejects.toThrow(message)
     expectKilledItself(recorded)

@@ -22,7 +22,7 @@ export const PERF_BUDGETS_STEP: CheckStep = {
     'scripts/vite/**',
     'scripts/packaged-runtime-packages.ts',
     'scripts/electron-builder-runtime-trim.ts',
-    'scripts/main-bundle-graph.ts',
+    'scripts/main-bundle-*.ts',
     'scripts/renderer-chunk-graph.ts',
     'scripts/build-identity.ts',
     'scripts/support/**',

@@ -19,6 +19,7 @@ export interface ExtensionPanelIconResolverShape {
   readonly resolve: (request: ExtensionPanelIconRequest) => EffectType<ExtensionPanelIconResolution>
 }
 
-export class ExtensionPanelIconResolver extends Context.Tag(
-  '@openwaggle/ExtensionPanelIconResolver',
-)<ExtensionPanelIconResolver, ExtensionPanelIconResolverShape>() {}
+export class ExtensionPanelIconResolver extends Context.Service<
+  ExtensionPanelIconResolver,
+  ExtensionPanelIconResolverShape
+>()('@openwaggle/ExtensionPanelIconResolver') {}

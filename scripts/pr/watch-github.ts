@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { Schema } from 'effect'
 import { commandOutput, parseJson } from './cli'
 import { COMMENT_NODE, pageQuery, REVIEW_NODE, SNAPSHOT_QUERY, THREAD_NODE } from './watch-query'
@@ -25,7 +26,7 @@ function graphql(query: string, variables: Variables) {
     `${key}=${value}`,
   ])
   const output = commandOutput('gh', ['api', 'graphql', '-f', `query=${query}`, ...fields])
-  return Schema.decodeUnknownSync(GraphqlResponseSchema)(parseJson(output)).data
+  return SchemaParse.decodeUnknownSync(GraphqlResponseSchema)(parseJson(output)).data
 }
 
 function actor(node: ActorNode) {
@@ -87,19 +88,30 @@ function toReview(node: typeof ReviewSchema.Type) {
   }
 }
 
-function checksOf(commit: typeof HeadCommitSchema.Type | undefined) {
-  const checkRuns = (commit?.checkSuites?.nodes ?? []).flatMap((suite) =>
-    (suite.checkRuns?.nodes ?? []).map((run) => ({
-      appSlug: suite.app?.slug,
-      conclusion: run.conclusion ?? undefined,
-      id: run.databaseId,
-      isRequired: run.isRequired,
-      name: run.name,
-      runId: suite.workflowRun?.databaseId,
-      status: run.status,
-      url: run.detailsUrl ?? undefined,
-      workflowName: suite.workflowRun?.workflow.name,
-    })),
+/**
+ * The head commit's check runs and commit statuses. A check run GitHub lists as null is counted,
+ * not dropped: a snapshot without it would report a commit whose checks all passed.
+ */
+export function headCommitChecks(commit: typeof HeadCommitSchema.Type | undefined) {
+  const listed = (commit?.checkSuites?.nodes ?? []).flatMap((suite) =>
+    (suite.checkRuns?.nodes ?? []).map((run) => ({ run, suite })),
+  )
+  const checkRuns = listed.flatMap(({ run, suite }) =>
+    run === null
+      ? []
+      : [
+          {
+            appSlug: suite.app?.slug,
+            conclusion: run.conclusion ?? undefined,
+            id: run.databaseId,
+            isRequired: run.isRequired,
+            name: run.name,
+            runId: suite.workflowRun?.databaseId,
+            status: run.status,
+            url: run.detailsUrl ?? undefined,
+            workflowName: suite.workflowRun?.workflow.name,
+          },
+        ],
   )
   const statusContexts = (commit?.status?.contexts ?? []).map((context) => ({
     context: context.context,
@@ -107,7 +119,7 @@ function checksOf(commit: typeof HeadCommitSchema.Type | undefined) {
     state: context.state,
     url: context.targetUrl ?? undefined,
   }))
-  return { checkRuns, statusContexts }
+  return { checkRuns, statusContexts, unreadCheckRuns: listed.length - checkRuns.length }
 }
 
 /** The nodes of one PR connection: the first page from the snapshot, then every later page. */
@@ -115,12 +127,12 @@ function allNodes<A, I>(input: {
   readonly first: { readonly nodes: readonly A[]; readonly pageInfo: typeof PageInfoSchema.Type }
   readonly name: string
   readonly node: string
-  readonly schema: Schema.Schema<A, I>
+  readonly schema: Schema.Codec<A, I>
   readonly variables: Variables
 }) {
   const pageSchema = Schema.Struct({
     repository: Schema.Struct({
-      pullRequest: Schema.Record({ key: Schema.String, value: connectionSchema(input.schema) }),
+      pullRequest: Schema.Record(Schema.String, connectionSchema(input.schema)),
     }),
   })
   const nodes = [...input.first.nodes]
@@ -130,7 +142,7 @@ function allNodes<A, I>(input: {
       ...input.variables,
       after: pageInfo.endCursor,
     })
-    const page = Schema.decodeUnknownSync(pageSchema)(data).repository.pullRequest[input.name]
+    const page = SchemaParse.decodeUnknownSync(pageSchema)(data).repository.pullRequest[input.name]
     if (page === undefined) {
       break
     }
@@ -143,7 +155,7 @@ function allNodes<A, I>(input: {
 /** Reads the PR state `pr:watch` needs: one query per poll, plus extra pages on long PRs. */
 export function fetchPullRequestState(prNumber: number) {
   const variables = { name: '{repo}', number: String(prNumber), owner: '{owner}' }
-  const data = Schema.decodeUnknownSync(SnapshotSchema)(graphql(SNAPSHOT_QUERY, variables))
+  const data = SchemaParse.decodeUnknownSync(SnapshotSchema)(graphql(SNAPSHOT_QUERY, variables))
   const pr = data.repository.pullRequest
   const threads = allNodes({
     first: pr.reviewThreads,
@@ -168,7 +180,7 @@ export function fetchPullRequestState(prNumber: number) {
   })
   const head = pr.commits.nodes.find((node) => node.commit.oid === pr.headRefOid)?.commit
   return {
-    ...checksOf(head),
+    ...headCommitChecks(head),
     comments: comments.map(toComment),
     headSha: pr.headRefOid,
     isDraft: pr.isDraft,

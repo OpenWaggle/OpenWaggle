@@ -1,10 +1,10 @@
 import { decodeSqlRows } from '../../adapters/sqlite-row-schema'
 import { sessionNodeRowSchema, sessionRowSchema, sessionSummaryRowSchema } from './types'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_TITLE_SOURCES } from '@shared/session-title-source'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId, SessionNodeId, SupportedModelId } from '@shared/types/brand'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { WorkspaceKind } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { THINKING_LEVELS } from '@shared/types/settings'
 import { isAgentLoopAuditNode } from '@shared/utils/agent-loop-audit-node'
@@ -15,7 +15,9 @@ import { attachSessionLineage, loadSessionLineageRows } from '../sessions/sessio
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX, MESSAGE_ENTRY_TYPE } from './constants'
 import { discoveredPiEntryNodeIdPrefix } from './discovered-pi-entry-node-ids'
+import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
+import { movedFromChat, movedFromChatColumns, movedFromChatJoin } from './session-moved-from-chat'
 import {
   getActivePathRows,
   hydrateSessionMessages,
@@ -25,7 +27,7 @@ import type { SessionNodeRow, SessionRow, SessionSummaryRow } from './types'
 
 /**
  * The detail-side summary shape, which carries `messageCount` and deliberately omits the
- * session-list fields (environment mode, worktree path, last-active ids).
+ * session-list fields (Workspace kind, worktree path, last-active ids).
  *
  * Named apart from `hydrateSessionSummary` in `store/sessions/hydration.ts` on purpose:
  * when both were called the same thing, a change intended for the session list was made
@@ -74,7 +76,7 @@ function optionalSessionRowFields(sessionRow: SessionRow) {
 
 function hydrateSessionDetail(sessionRow: SessionRow, nodeRows: readonly SessionNodeRow[]) {
   try {
-    const environmentMode: SessionEnvironmentMode =
+    const workspaceKind: WorkspaceKind =
       sessionRow.environment_mode === 'worktree' ? 'worktree' : 'local'
     const position = resumePosition(sessionRow, nodeRows)
     const detail: SessionDetail = {
@@ -87,7 +89,7 @@ function hydrateSessionDetail(sessionRow: SessionRow, nodeRows: readonly Session
       ...optionalSessionRowFields(sessionRow),
       createdAt: sessionRow.created_at,
       updatedAt: sessionRow.updated_at,
-      environmentMode,
+      workspaceKind,
       worktreePath: sessionRow.worktree_path,
       worktreeBaseRef: sessionRow.worktree_base_ref,
       worktreeStartFromOrigin: sessionRow.worktree_start_from_origin === 1,
@@ -103,6 +105,8 @@ function hydrateSessionDetail(sessionRow: SessionRow, nodeRows: readonly Session
         ? { piEntryNodeIdPrefix: discoveredPiEntryNodeIdPrefix(sessionRow.id) }
         : {}),
       ...(sessionRow.pi_cwd ? { piSessionCwd: sessionRow.pi_cwd } : {}),
+      ...(sessionRow.chat_folder_path ? { chatFolderPath: sessionRow.chat_folder_path } : {}),
+      ...movedFromChat(sessionRow),
     }
     return detail
   } catch (error) {
@@ -139,10 +143,13 @@ function selectSessionRow(sql: SqlClient.SqlClient, id: SessionId) {
       json_extract(session_execution_profiles.profile_json, '$.thinkingLevel')
         AS execution_thinking_level,
       EXISTS (SELECT 1 FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_adopted,
-      (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd
+      (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd,
+      ${chatFolderPathColumn(sql)} AS chat_folder_path,
+      ${movedFromChatColumns(sql)}
     FROM sessions
     LEFT JOIN session_execution_profiles
       ON session_execution_profiles.session_id = sessions.id
+    ${movedFromChatJoin(sql)}
     WHERE sessions.id = ${id}
     LIMIT 1
   `.pipe(Effect.flatMap(decodeSqlRows(sessionRowSchema, 'sessions')))

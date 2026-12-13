@@ -7,10 +7,10 @@ import {
   type ShortcutCommand,
   type ShortcutRules,
 } from '@shared/types/shortcuts'
-import { firstRunnableModel, useProviderStore } from '@/features/providers/state'
+import { useProviderStore } from '@/features/providers/state'
 import { setRuntimeAppearancePreferences } from '@/shared/lib/appearance-preferences-runtime'
 import { api } from '@/shared/lib/ipc'
-import { createRendererLogger } from '@/shared/lib/logger'
+import { isPopOutWindow } from '@/shared/lib/window-role'
 import { setRuntimeSyntaxThemeSelections } from '@/shared/lib/syntax/syntax-theme-runtime'
 import {
   persistAppearanceMotion,
@@ -20,6 +20,11 @@ import {
 import { createBrowserAndScalarPreferencesActions } from './browser-preferences-actions'
 import { createPiSessionContinuationPreferencesActions } from './pi-session-continuation-preferences-actions'
 import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
+import {
+  clearProjectPreferences,
+  loadProjectPreferences,
+  noteSharedDefaultWrite,
+} from './project-preferences-load'
 import { createProjectHivePreferencesActions } from './project-hive-preferences-actions'
 import {
   persistProjectPreference,
@@ -29,7 +34,6 @@ import {
 
 const MAX_FAVORITE_MODELS = 100
 const MAX_RECENT_PROJECTS = 10
-const logger = createRendererLogger('preferences')
 let syntaxThemeWriteQueue = Promise.resolve()
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -40,16 +44,6 @@ function appendRecentProject(paths: readonly string[], path: string) {
   const normalized = path.trim()
   if (!normalized || paths.includes(normalized)) return paths
   return [...paths, normalized].slice(-MAX_RECENT_PROJECTS)
-}
-
-async function refreshProviderModels(set: PreferencesSet, get: PreferencesGet) {
-  const updatedSettings = await useProviderStore.getState().loadProviderModels(get().settings)
-  if (updatedSettings) {
-    mergeSettings(set, {
-      enabledModels: updatedSettings.enabledModels,
-      selectedModel: updatedSettings.selectedModel,
-    })
-  }
 }
 
 async function loadSettings(
@@ -75,64 +69,61 @@ async function loadSettings(
   }
 }
 
+/**
+ * Opens `path` as the project. A Session pop-out follows its Session's project in its own copy
+ * only: the main window stays the one writer of the saved open project and recent projects
+ * (`docs/specs/session-pop-out.md`, "State shared between windows").
+ */
 async function setProjectPath(path: string | null, set: PreferencesSet, get: PreferencesGet) {
   const { settings } = get()
-  const recentProjects = path
-    ? appendRecentProject(settings.recentProjects, path)
-    : settings.recentProjects
-  await api.updateSettings({ projectPath: path, recentProjects })
-  mergeSettings(set, { projectPath: path, recentProjects })
-  if (path) {
-    await get().loadProjectPreferences(path)
-    await refreshProviderModels(set, get)
+  if (isPopOutWindow()) {
+    mergeSettings(set, { projectPath: path })
+  } else {
+    const recentProjects = path
+      ? appendRecentProject(settings.recentProjects, path)
+      : settings.recentProjects
+    await api.updateSettings({ projectPath: path, recentProjects })
+    mergeSettings(set, { projectPath: path, recentProjects })
   }
+  if (!path) {
+    clearProjectPreferences()
+    return
+  }
+  await get().loadProjectPreferences(path)
+  await useProviderStore.getState().loadProviderModels(get().settings)
 }
 
-async function setEnabledModels(models: string[], set: PreferencesSet, get: PreferencesGet) {
-  const { settings } = get()
+/** Enabled models curate the picker; they never rewrite a deliberate default (ADR 0074). */
+async function setEnabledModels(models: string[], set: PreferencesSet) {
   const enabledModels = models.map(SupportedModelId)
-  // A new Session's model must be one this project can run, not merely the first enabled.
-  const selectedModel = enabledModels.includes(settings.selectedModel)
-    ? settings.selectedModel
-    : (firstRunnableModel(useProviderStore.getState().providerModels, enabledModels) ??
-      enabledModels[0] ??
-      DEFAULT_SETTINGS.selectedModel)
   await api.setEnabledModels(enabledModels)
-  if (selectedModel !== settings.selectedModel) {
-    await api.updateSettings({ selectedModel })
-    persistProjectPreference(settings.projectPath, { model: selectedModel }, set, get).catch(
-      (err: unknown) => {
-        logger.warn('Failed to persist project preferences', { error: String(err) })
-      },
-    )
-  }
-  mergeSettings(set, { enabledModels, selectedModel })
+  mergeSettings(set, { enabledModels })
 }
 
 /**
- * A project whose preferences cannot be read, as one whose `.openwaggle` is a link to nothing,
- * keeps the current settings; opening it does not fail for that.
+ * Sets or clears (`null`) one project's personal or shared default model (ADR 0074), then mirrors
+ * the personal defaults the backend stored under the project's canonical path.
  */
-async function readProjectPreferences(projectPath: string) {
-  try {
-    return await api.getProjectPreferences(projectPath)
-  } catch (error) {
-    logger.warn('Could not read the project preferences; keeping the current settings', {
-      projectPath,
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return null
+async function setProjectDefaultModel(
+  projectPath: string,
+  update: Parameters<PreferencesActions['setProjectDefaultModel']>[1],
+  set: PreferencesSet,
+  get: PreferencesGet,
+) {
+  const storedPath = (await persistProjectPreference(projectPath, update, set, get)) ?? projectPath
+  if (update.personalDefaultModel !== undefined) {
+    const { selectedModelsByProject } = await api.getSettings()
+    mergeSettings(set, { selectedModelsByProject })
   }
-}
-
-async function loadProjectPreferences(projectPath: string, set: PreferencesSet) {
-  const prefs = await readProjectPreferences(projectPath)
-  if (!prefs) return
-
-  if (!prefs.model) return
-  const patch = { selectedModel: SupportedModelId(prefs.model) }
-  await api.updateSettings(patch)
-  mergeSettings(set, patch)
+  const openProject = get().settings.projectPath
+  if (
+    update.sharedDefaultModel !== undefined &&
+    (openProject === projectPath || openProject === storedPath)
+  ) {
+    noteSharedDefaultWrite()
+    useProviderStore.getState().setProjectSharedDefaultModel(update.sharedDefaultModel ?? undefined)
+  }
+  return storedPath
 }
 
 async function persistShortcutBindings(shortcutBindings: ShortcutBindings, set: PreferencesSet) {
@@ -219,14 +210,13 @@ export function createPreferencesActions(set: PreferencesSet, get: PreferencesGe
     ...createPiSessionContinuationPreferencesActions(set, get),
     ...createAppearancePreferencesActions(set, get),
     loadSettings: (prefetched) => loadSettings(set, get, prefetched),
+    // The app-wide Default model, set only in Settings > Connections > Default model (ADR 0074).
     setSelectedModel: async (model) => {
-      const { settings } = get()
-      await api.updateSettings({ selectedModel: model })
+      assertSettingsUpdateSucceeded(await api.updateSettings({ selectedModel: model }))
       mergeSettings(set, { selectedModel: model })
-      persistProjectPreference(settings.projectPath, { model }, set, get).catch((err: unknown) => {
-        logger.warn('Failed to persist project preferences', { error: String(err) })
-      })
     },
+    setProjectDefaultModel: (projectPath, update) =>
+      setProjectDefaultModel(projectPath, update, set, get),
     toggleFavoriteModel: async (model) => {
       const trimmed = model.trim()
       if (!trimmed) return
@@ -257,7 +247,7 @@ export function createPreferencesActions(set: PreferencesSet, get: PreferencesGe
       await api.updateSettings({ recentProjects })
       mergeSettings(set, { recentProjects })
     },
-    setEnabledModels: (models) => setEnabledModels(models, set, get),
+    setEnabledModels: (models) => setEnabledModels(models, set),
     setProjectDisplayName: async (path, name) => {
       const { settings } = get()
       const projectDisplayNames = { ...settings.projectDisplayNames, [path]: name }
@@ -297,6 +287,6 @@ export function createPreferencesActions(set: PreferencesSet, get: PreferencesGe
       )
       mergeSettings(set, references)
     },
-    loadProjectPreferences: (projectPath) => loadProjectPreferences(projectPath, set),
+    loadProjectPreferences: (projectPath) => loadProjectPreferences(projectPath),
   } satisfies PreferencesActions
 }

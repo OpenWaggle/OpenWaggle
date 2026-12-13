@@ -18,7 +18,9 @@ const ipc = vi.hoisted(() => ({
   getProviderModels: vi.fn<() => Promise<ProviderInfo[]>>(),
   getAuthAccountInfos: vi.fn(),
   updateSettings: vi.fn(),
+  getProjectPreferences: vi.fn(async () => null),
   oauthListeners: new Set<(status: OAuthFlowStatus) => void>(),
+  settingsChanged: new Set<() => void>(),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -28,9 +30,14 @@ vi.mock('@/shared/lib/ipc', () => ({
     getProviderModels: ipc.getProviderModels,
     getAuthAccountInfos: ipc.getAuthAccountInfos,
     updateSettings: ipc.updateSettings,
+    getProjectPreferences: ipc.getProjectPreferences,
     onOAuthStatus: (listener: (status: OAuthFlowStatus) => void) => {
       ipc.oauthListeners.add(listener)
       return () => ipc.oauthListeners.delete(listener)
+    },
+    onSettingsChanged: (listener: () => void) => {
+      ipc.settingsChanged.add(listener)
+      return () => ipc.settingsChanged.delete(listener)
     },
   },
 }))
@@ -246,6 +253,42 @@ describe('useSettingsSetup', () => {
   })
 })
 
+describe('Settings another window changed', () => {
+  // Both windows hear a change; each keeps its own open project.
+  it('takes what the other window wrote and keeps this window’s open project', async () => {
+    ipc.getSettings.mockResolvedValue({ ...SAVED_SETTINGS, projectPath: '/main-window' })
+    const { unmount } = renderHook(() => useSettingsSetup())
+    await waitFor(() => expect(usePreferencesStore.getState().isLoaded).toBe(true))
+    // The pop-out opened its Session's project, which only this window shows.
+    act(() =>
+      usePreferencesStore.setState((state) => ({
+        settings: { ...state.settings, projectPath: '/pop-out' },
+      })),
+    )
+    ipc.getSettings.mockResolvedValue({
+      ...SAVED_SETTINGS,
+      projectPath: '/main-window',
+      selectedModel: RETIRED_MODEL,
+    })
+    ipc.getProjectPreferences.mockClear()
+
+    await act(async () => {
+      for (const listener of ipc.settingsChanged) listener()
+    })
+
+    await waitFor(() =>
+      expect(usePreferencesStore.getState().settings).toMatchObject({
+        selectedModel: RETIRED_MODEL,
+        projectPath: '/pop-out',
+      }),
+    )
+    expect(ipc.getProjectPreferences).toHaveBeenCalledWith('/pop-out')
+
+    unmount()
+    expect(ipc.settingsChanged.size).toBe(0)
+  })
+})
+
 describe('useProviderCatalogRetry', () => {
   it('reloads the catalog and its sign-in accounts, and reports whether it loaded', async () => {
     usePreferencesStore.setState({ settings: SAVED_SETTINGS })
@@ -264,7 +307,8 @@ describe('useProviderCatalogRetry', () => {
     expect(ipc.getSettings).not.toHaveBeenCalled()
   })
 
-  it('merges only the selection the catalog repaired into settings edited meanwhile', async () => {
+  // ADR 0074: the catalog load used to store a replacement over the deliberate Default model.
+  it('keeps the Default model the catalog no longer lists, and settings edited meanwhile', async () => {
     usePreferencesStore.setState({
       settings: { ...SAVED_SETTINGS, selectedModel: RETIRED_MODEL },
     })
@@ -281,8 +325,8 @@ describe('useProviderCatalogRetry', () => {
 
     expect(usePreferencesStore.getState().settings).toMatchObject({
       projectPath: '/edited',
-      selectedModel: CURRENT_MODEL,
+      selectedModel: RETIRED_MODEL,
     })
-    expect(ipc.updateSettings).toHaveBeenCalledWith({ selectedModel: CURRENT_MODEL })
+    expect(ipc.updateSettings).not.toHaveBeenCalled()
   })
 })

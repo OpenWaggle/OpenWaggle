@@ -11,6 +11,7 @@ import {
   usageCostSessionsQueryOptions,
   usageCostViewQueryOptions,
 } from '@/queries/usage-cost'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 /** The drill-down selections derived from clicking a chart bar or a breakdown row. */
 export interface UsageCostDrillDown {
@@ -90,7 +91,7 @@ export function useUsageCostView() {
     view: viewQuery.data ?? null,
     isLoading: viewQuery.isLoading,
     isError: viewQuery.isError,
-    errorMessage: viewQuery.error instanceof Error ? viewQuery.error.message : null,
+    errorMessage: viewQuery.error ? ipcErrorMessage(viewQuery.error) : null,
     sessions: sessionsQuery.data?.sessions ?? [],
     sessionsLoading: sessionsQuery.isLoading,
     refresh,

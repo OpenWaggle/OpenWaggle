@@ -11,6 +11,7 @@ import {
   runReasonText,
 } from '../lib/task-format'
 import { ScheduledTaskRunStatus } from './ScheduledTaskParts'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function triggerText(run: ScheduledTaskRun) {
   const label = RUN_TRIGGER_LABELS[run.trigger]
@@ -79,7 +80,7 @@ export function ScheduledTaskRunHistory({
       <h2 className="text-xs font-medium text-text-tertiary">History</h2>
       {runsQuery.isError ? (
         <p role="alert" className="text-xs text-error-text">
-          The history could not be loaded: {runsQuery.error.message}
+          The history could not be loaded: {ipcErrorMessage(runsQuery.error)}
         </p>
       ) : null}
       {runsQuery.data && runsQuery.data.length === 0 ? (

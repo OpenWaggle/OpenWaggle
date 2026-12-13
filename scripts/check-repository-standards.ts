@@ -8,7 +8,6 @@
  * cross-file rule runs when one of them is an input of that rule.
  */
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import micromatch from 'micromatch'
 import { listRepositoryFiles, readFiles } from './check/repository-files'
 import { collectForbiddenReferenceViolations as collectBaseForbiddenReferenceViolations } from './standards/forbidden-references'
@@ -19,6 +18,7 @@ import {
 import { collectRepositoryAdrNumberingViolations } from './standards/adr-numbering'
 import { collectAstroRawButtonViolations } from './standards/astro-raw-buttons'
 import { BENCH_FILE, benchContext, collectBenchFileViolations } from './standards/bench-file'
+import { collectCodeFromStringsViolations } from './standards/code-from-strings'
 import { collectDuplicateExportedTypes } from './standards/duplicate-exported-types'
 import { collectExactDependencyVersionViolations } from './standards/exact-dependency-versions'
 import { collectOverrideCompatibilityViolations } from './standards/overrides-compatibility'
@@ -41,8 +41,15 @@ import {
 } from './repository-package-boundaries.js'
 import { collectSessionSummaryColumnViolations } from './standards/session-summary-columns'
 import { collectRepositorySkillsLockViolations } from './standards/skills-lock'
+import {
+  collectInlineScriptViolations,
+  collectJavaScriptFileViolations,
+  collectJavaScriptShebangViolations,
+  collectJavaScriptTextImportViolations,
+} from './standards/javascript-files'
 import { collectSqliteLibraryViolations } from './standards/sqlite-library'
 import { collectSyntaxRenderingViolations } from './standards/syntax-rendering'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 export { collectSessionSummaryColumnViolations } from './standards/session-summary-columns'
 
@@ -66,19 +73,33 @@ const foreignAgentImportFiles = new Set([
 ])
 
 const scanGlobs: string[] = [
-  '**/*.{adoc,astro,cjs,css,html,js,json,jsonc,jsx,md,mdx,mjs,py,sh,toml,ts,tsx,txt,yaml,yml}',
+  '**/*.{adoc,astro,cjs,css,cts,html,js,json,jsonc,jsx,md,mdx,mjs,mts,py,sh,toml,ts,tsx,txt,yaml,yml}',
 ]
+
+/**
+ * Files only the no-JavaScript rules read (code-from-strings and javascript-files): hooks, Docker,
+ * Make, PowerShell, cmd and `.bash` scripts, and extensionless files (`isExtensionless`). The
+ * forbidden-reference rule would flag the benchmark Dockerfile's agent names.
+ */
+const javaScriptOnlyGlobs: string[] = [
+  '.husky/*',
+  '**/Dockerfile*',
+  '**/Makefile',
+  '**/*.{bash,cmd,ps1}',
+]
+/**
+ * A folder named node_modules. The input is the repository's file list, which never holds an
+ * installed one (it is ignored), so a file listed under one is ours: the no-JavaScript rules read it.
+ */
+const nodeModulesGlobs: string[] = ['node_modules/**', '**/node_modules/**']
 
 const ignoreGlobs: string[] = [
   '.git/**',
   '.fallow/**',
   '.typecheck/**',
   'build/**',
-  '.pi/**',
   'coverage/**',
   'dist/**',
-  'node_modules/**',
-  '**/node_modules/**',
   'out/**',
   'packages/**/.pack/**',
   'packages/**/dist/**',
@@ -86,7 +107,6 @@ const ignoreGlobs: string[] = [
   'release/**',
   'website/.astro/**',
   'website/dist/**',
-  'website/node_modules/**',
 ]
 
 const toolingConfigPattern =
@@ -130,8 +150,31 @@ function collectToolingConfigViolations(file: string) {
   ]
 }
 
-function collectViolationsForFile(file: string, contents: string) {
-  return [
+function isExtensionless(file: string) {
+  return !path.posix.basename(file).includes('.')
+}
+
+/** The no-JavaScript rules: no code run from strings, and no JavaScript by content. */
+function collectJavaScriptViolations(file: string, contents: string) {
+  const violations: readonly Violation[] = [
+    ...collectCodeFromStringsViolations(file, contents),
+    ...collectJavaScriptTextImportViolations(file, contents),
+    ...collectJavaScriptShebangViolations(file, contents),
+    ...collectInlineScriptViolations(file, contents),
+  ]
+  return violations
+}
+
+function isJavaScriptOnly(file: string) {
+  return (
+    isExtensionless(file) ||
+    micromatch.isMatch(file, [...javaScriptOnlyGlobs, ...nodeModulesGlobs], { dot: true })
+  )
+}
+
+export function collectViolationsForFile(file: string, contents: string) {
+  if (isJavaScriptOnly(file)) return collectJavaScriptViolations(file, contents)
+  const violations: readonly Violation[] = [
     ...collectForbiddenReferenceViolations(file, contents),
     ...collectTsconfigViolations(file, contents),
     ...collectToolingConfigViolations(file),
@@ -144,9 +187,11 @@ function collectViolationsForFile(file: string, contents: string) {
     ...collectExactDependencyVersionViolations(file, contents),
     ...collectOverrideCompatibilityViolations(file, contents),
     ...collectSqliteLibraryViolations(file, contents),
+    ...collectJavaScriptViolations(file, contents),
     ...collectAstroRawButtonViolations(file, contents),
     ...collectAgentMemoryFileViolations(file, contents),
   ] satisfies readonly RepositoryViolation[]
+  return violations
 }
 
 export { collectScriptedElectronLaunchViolations, collectUnguardedDesktopUiViolations }
@@ -165,9 +210,15 @@ const DESIGN_TOKEN_FILES = ['src/renderer/src/**', 'scripts/renderer-design-toke
 const SKILLS_LOCK_FILES = ['skills-lock.json', '.agents/skills/**']
 const ADR_FILES = ['docs/adr/**', 'docs/architecture.md']
 
-function isScanned(file: string) {
+/** A file the per-file rules read. */
+export function isScanned(file: string) {
   return (
-    micromatch.isMatch(file, [...scanGlobs, ...packageBoundarySourceGlobs], { dot: true }) &&
+    (isExtensionless(file) ||
+      micromatch.isMatch(
+        file,
+        [...scanGlobs, ...javaScriptOnlyGlobs, ...packageBoundarySourceGlobs],
+        { dot: true },
+      )) &&
     !micromatch.isMatch(file, ignoreGlobs, { dot: true })
   )
 }
@@ -230,11 +281,15 @@ const CROSS_FILE_RULES: readonly CrossFileRule[] = [
 ]
 
 async function main(requested: readonly string[]) {
-  const repositoryFiles = (await listRepositoryFiles()).filter(isScanned)
+  const listed = await listRepositoryFiles()
+  const repositoryFiles = listed.filter(isScanned)
   const present = new Set(repositoryFiles)
   const scoped = requested.length > 0
   const changed = [...new Set(requested.map(normalizePath))]
   const targets = scoped ? changed.filter((file) => present.has(file)).sort() : repositoryFiles
+  // File names are checked across every listed file, ignored folders such as .pi included.
+  const listedSet = new Set(listed)
+  const named = scoped ? changed.filter((file) => listedSet.has(file)).sort() : listed
   const rules = scoped
     ? CROSS_FILE_RULES.filter((rule) => changed.some(rule.trigger))
     : CROSS_FILE_RULES
@@ -248,6 +303,7 @@ async function main(requested: readonly string[]) {
 
   const context: CrossFileContext = { repositoryFiles, present, contentsByFile }
   const violations: Violation[] = [
+    ...named.flatMap(collectJavaScriptFileViolations),
     ...targets.flatMap((file) => collectViolationsForFile(file, contentsByFile.get(file) ?? '')),
     ...rules.flatMap((rule) => rule.collect(context)),
   ]
@@ -261,7 +317,7 @@ async function main(requested: readonly string[]) {
   process.exitCode = 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   void main(process.argv.slice(SCRIPT_ARGUMENTS_START)).catch((error: unknown) => {
     console.error(error)
     process.exitCode = 1

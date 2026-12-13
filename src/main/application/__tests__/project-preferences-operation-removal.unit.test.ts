@@ -3,34 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  setPreferences: vi.fn(),
-}))
-
-vi.mock('../../config/project-config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../config/project-config')>()
-  return { ...actual, setProjectPreferences: mocks.setPreferences }
-})
-
-/**
- * Fakes the central write's observable outcome — a stripped settings file — because the
- * strip-confirmation re-read inspects the file rather than trusting the write's resolution.
- */
-async function fakeStripWrite(projectPath: string) {
-  const configPath = path.join(projectPath, '.openwaggle', 'settings.json')
-  try {
-    const raw = await fs.readFile(configPath, 'utf-8')
-    const parsed: { preferences?: { model?: unknown } } = JSON.parse(raw)
-    if (parsed.preferences && 'model' in parsed.preferences) {
-      delete parsed.preferences.model
-      if (Object.keys(parsed.preferences).length === 0) delete parsed.preferences
-      await fs.writeFile(configPath, JSON.stringify(parsed, null, 2), 'utf-8')
-    }
-  } catch {
-    // No settings file: nothing to strip.
-  }
-}
-
 vi.mock('../../utils/project-path-validation', async () => {
   const EffectModule = await import('effect/Effect')
   return {
@@ -53,21 +25,11 @@ import * as Effect from 'effect/Effect'
 import { SettingsService } from '../../services/settings-service'
 import { removeProjectModelOperation } from '../project-model-removal-operation'
 
-async function writeLegacyModelFile(projectPath: string) {
-  await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
-  await fs.writeFile(
-    path.join(projectPath, '.openwaggle', 'settings.json'),
-    JSON.stringify({ preferences: { model: 'legacy/file' } }),
-    'utf-8',
-  )
-}
-
 describe('removeProjectModelOperation', () => {
   let removals: string[] | undefined
-  let modelWrites: [string, string | null][] | undefined
+  let modelWrites: [string, string][] | undefined
 
   beforeEach(() => {
-    mocks.setPreferences.mockReset().mockImplementation(fakeStripWrite)
     removals = []
     modelWrites = []
   })
@@ -78,7 +40,7 @@ describe('removeProjectModelOperation', () => {
         Effect.provideService(SettingsService, {
           get: () => Effect.succeed(DEFAULT_SETTINGS),
           update: () => Effect.succeed(undefined),
-          setProjectModel: (projectPath: string, model: string | null) =>
+          setProjectModel: (projectPath: string, model: string) =>
             Effect.sync(() => {
               modelWrites?.push([projectPath, model])
             }),
@@ -96,27 +58,20 @@ describe('removeProjectModelOperation', () => {
   const tempProjectPath = async (prefix: string) =>
     fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)))
 
-  it('strips a legacy file model before deleting the entry', async () => {
-    const legacyPath = await tempProjectPath('openwaggle-legacy-model-')
-    await writeLegacyModelFile(legacyPath)
+  it('deletes the personal default and leaves the project file alone', async () => {
+    const projectPath = await tempProjectPath('openwaggle-project-model-')
+    await fs.mkdir(path.join(projectPath, '.openwaggle'), { recursive: true })
+    const settingsFile = path.join(projectPath, '.openwaggle', 'settings.json')
+    const contents = JSON.stringify({ defaultModel: 'anthropic/shared' })
+    await fs.writeFile(settingsFile, contents, 'utf-8')
 
-    await run(legacyPath)
+    await run(projectPath)
 
-    // The file rewrite strips the legacy value (the central write migrates it first), then the
-    // DB entry is deleted, so re-adding the project starts fresh instead of resurrecting it.
-    expect(mocks.setPreferences).toHaveBeenCalledWith(legacyPath, {})
-    expect(removals).toEqual([legacyPath])
-    await fs.rm(legacyPath, { recursive: true, force: true })
-  })
-
-  it('does not rewrite the project file when it holds no legacy model', async () => {
-    const plainPath = await tempProjectPath('openwaggle-legacy-model-')
-
-    await run(plainPath)
-
-    expect(mocks.setPreferences).not.toHaveBeenCalled()
-    expect(removals).toEqual([plainPath])
-    await fs.rm(plainPath, { recursive: true, force: true })
+    expect(removals).toEqual([projectPath])
+    expect(modelWrites).toEqual([])
+    // The shared default belongs to the repository, not to this person's project list.
+    expect(await fs.readFile(settingsFile, 'utf-8')).toBe(contents)
+    await fs.rm(projectPath, { recursive: true, force: true })
   })
 
   it('removes the entry when the project directory no longer exists', async () => {
@@ -125,37 +80,7 @@ describe('removeProjectModelOperation', () => {
 
     await run(gonePath)
 
-    expect(mocks.setPreferences).not.toHaveBeenCalled()
     expect(removals).toEqual([gonePath])
-  })
-
-  it('tombstones the entry when the settings file is unreadable', async () => {
-    const lockedPath = await tempProjectPath('openwaggle-legacy-model-')
-    await writeLegacyModelFile(lockedPath)
-    await fs.chmod(path.join(lockedPath, '.openwaggle', 'settings.json'), 0o000)
-
-    await run(lockedPath)
-
-    // The legacy value cannot be proven absent, so the tombstone must suppress the file fallback
-    // until the file can be retired.
-    expect(modelWrites).toEqual([[lockedPath, null]])
-    expect(removals).toEqual([])
-    await fs.chmod(path.join(lockedPath, '.openwaggle', 'settings.json'), 0o644)
-    await fs.rm(lockedPath, { recursive: true, force: true })
-  })
-
-  it('tombstones the entry when the legacy rewrite fails', async () => {
-    const legacyPath = await tempProjectPath('openwaggle-legacy-model-')
-    await writeLegacyModelFile(legacyPath)
-    mocks.setPreferences.mockRejectedValue(new Error('read-only media'))
-
-    await run(legacyPath)
-
-    // The failed rewrite may have migrated the legacy value into the DB and the file still holds
-    // it, so the tombstone must suppress both instead of a plain delete.
-    expect(modelWrites).toEqual([[legacyPath, null]])
-    expect(removals).toEqual([])
-    await fs.rm(legacyPath, { recursive: true, force: true })
   })
 
   it('falls back to direct map updates without the queue-safe writers', async () => {
@@ -180,6 +105,5 @@ describe('removeProjectModelOperation', () => {
   it('rejects relative paths without touching stored settings', async () => {
     await expect(run('relative/path')).rejects.toThrow('Project path is required.')
     expect(removals).toEqual([])
-    expect(mocks.setPreferences).not.toHaveBeenCalled()
   })
 })

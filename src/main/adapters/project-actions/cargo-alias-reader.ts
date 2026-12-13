@@ -12,12 +12,8 @@ import { readTaskSource } from './task-source-files'
 const SOURCE = '.cargo/config.toml'
 const LEGACY_SOURCE = '.cargo/config'
 const cargoSchema = Schema.Struct({
-  alias: Schema.optionalWith(
-    Schema.Record({
-      key: Schema.String,
-      value: Schema.Union(Schema.String, Schema.Array(Schema.String)),
-    }),
-    { exact: true },
+  alias: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String)])),
   ),
 })
 // Cargo dispatches these before configured aliases, including hidden/unstable commands.

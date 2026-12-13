@@ -1,16 +1,14 @@
 import { firstPartyDocTopicSchema } from '@openwaggle/extension-sdk/internal/docs-schemas'
-import { Schema } from '@shared/schema'
+import { Schema, SchemaCheck } from '@shared/schema'
 
 // The docs views extensions read through the broker are the public SDK contract.
 export { firstPartyDocTopicSchema } from '@openwaggle/extension-sdk/internal/docs-schemas'
 
-const nonEmptyStringSchema = Schema.String.pipe(Schema.minLength(1))
+const nonEmptyStringSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
 export const docsListInputSchema = Schema.Struct({
-  projectPaths: Schema.optionalWith(Schema.mutable(Schema.Array(nonEmptyStringSchema)), {
-    exact: true,
-  }),
-  includeExtensions: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  projectPaths: Schema.optionalKey(Schema.mutable(Schema.Array(nonEmptyStringSchema))),
+  includeExtensions: Schema.optionalKey(Schema.Boolean),
 })
 
 export const docsResolveTopicInputSchema = Schema.Struct({
@@ -18,18 +16,18 @@ export const docsResolveTopicInputSchema = Schema.Struct({
 })
 
 export const installedDocsGroupSchema = Schema.Struct({
-  id: Schema.Literal('openwaggle', 'pi'),
+  id: Schema.Literals(['openwaggle', 'pi']),
   title: nonEmptyStringSchema,
   description: nonEmptyStringSchema,
 })
 
 export const installedDocsTopicSchema = Schema.Struct({
   topic: firstPartyDocTopicSchema,
-  source: Schema.Literal('openwaggle', 'pi'),
+  source: Schema.Literals(['openwaggle', 'pi']),
   group: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
-  description: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
-  section: Schema.optionalWith(nonEmptyStringSchema, { exact: true }),
+  description: Schema.optionalKey(nonEmptyStringSchema),
+  section: Schema.optionalKey(nonEmptyStringSchema),
   order: Schema.Number,
   sourcePath: nonEmptyStringSchema,
   bundlePath: nonEmptyStringSchema,

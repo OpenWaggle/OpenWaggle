@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applicationCliArguments } from '../../application-cli-arguments'
+import { applicationCliArguments, HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
 
 const mocks = vi.hoisted(() => ({ switches: new Map<string, string>() }))
 
@@ -36,7 +36,12 @@ describe('Session Host inherited credential store switches', () => {
     (platform) => {
       expect(
         sessionHostLaunchCommand({ ...devLaunch, platform, parentUseMockKeychain: true }).args,
-      ).toEqual(['--use-mock-keychain', '/workspace/OpenWaggle', 'session-host-internal'])
+      ).toEqual([
+        HOST_EXPOSE_GC_SWITCH,
+        '--use-mock-keychain',
+        '/workspace/OpenWaggle',
+        'session-host-internal',
+      ])
     },
   )
 
@@ -49,6 +54,7 @@ describe('Session Host inherited credential store switches', () => {
         parentPasswordStore: 'basic',
       }).args,
     ).toEqual([
+      HOST_EXPOSE_GC_SWITCH,
       '--use-mock-keychain',
       '--password-store=basic',
       '/workspace/OpenWaggle',
@@ -60,7 +66,7 @@ describe('Session Host inherited credential store switches', () => {
     expect(
       sessionHostLaunchCommand({ ...devLaunch, platform: 'darwin', parentPasswordStore: 'basic' })
         .args,
-    ).toEqual(['/workspace/OpenWaggle', 'session-host-internal'])
+    ).toEqual([HOST_EXPOSE_GC_SWITCH, '/workspace/OpenWaggle', 'session-host-internal'])
   })
 
   it('keeps the switches through the stable AppImage executable', () => {
@@ -78,6 +84,7 @@ describe('Session Host inherited credential store switches', () => {
     ).toEqual({
       command: '/opt/OpenWaggle.AppImage',
       args: [
+        HOST_EXPOSE_GC_SWITCH,
         '--no-sandbox',
         '--use-mock-keychain',
         '--password-store=basic',
@@ -115,6 +122,7 @@ describe('Session Host inherited credential store switches', () => {
 
   it('adds no switch the GUI was not started with', () => {
     expect(currentSessionHostLaunchCommand().args).toEqual([
+      HOST_EXPOSE_GC_SWITCH,
       '/workspace/OpenWaggle',
       'session-host-internal',
     ])

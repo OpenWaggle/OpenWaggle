@@ -32,12 +32,12 @@ type LocalSessionCommandResponsePayload = SchemaType<
 
 const commandFrameSchema = Schema.Struct({
   kind: Schema.String,
-  requestId: Schema.optionalWith(Schema.Unknown, { exact: true }),
-  payload: Schema.optionalWith(Schema.Unknown, { exact: true }),
+  requestId: Schema.optionalKey(Schema.Unknown),
+  payload: Schema.optionalKey(Schema.Unknown),
 })
 
 /** Decodes one contract's response, naming the fields that did not match. */
-function decodeResponse<A, I>(schema: Schema.Schema<A, I>, value: unknown, label: string) {
+function decodeResponse<A, I>(schema: Schema.Codec<A, I>, value: unknown, label: string) {
   const decoded = safeDecodeUnknown(schema, value)
   if (!decoded.success) throw new Error(`Invalid ${label} response: ${decoded.issues.join('; ')}`)
   return decoded.data

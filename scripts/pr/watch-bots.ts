@@ -1,3 +1,4 @@
+import { SchemaParse } from '@shared/schema'
 import { Schema } from 'effect'
 import type { IssueComment, PullRequestState } from './watch-model'
 
@@ -47,12 +48,12 @@ interface CodexState {
   readonly updatedAt: string
 }
 
-const CodexStateSchema = Schema.parseJson(
+const CodexStateSchema = Schema.fromJsonString(
   Schema.Struct({
     code_review: Schema.Struct({
-      commit_sha: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
-      has_unresolved_findings: Schema.optionalWith(Schema.NullOr(Schema.Boolean), { exact: true }),
-      status: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
+      commit_sha: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      has_unresolved_findings: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+      status: Schema.optionalKey(Schema.NullOr(Schema.String)),
     }),
   }),
 )
@@ -63,7 +64,7 @@ function parseCodexState(comment: IssueComment) {
     return undefined
   }
   try {
-    const review = Schema.decodeUnknownSync(CodexStateSchema)(json).code_review
+    const review = SchemaParse.decodeUnknownSync(CodexStateSchema)(json).code_review
     return {
       commitSha: review.commit_sha ?? undefined,
       hasUnresolvedFindings: review.has_unresolved_findings === true,

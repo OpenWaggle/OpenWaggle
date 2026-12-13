@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { sessionTranscriptSearchContentSql } from '../services/session-transcript-search-content-sql'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
@@ -179,7 +179,7 @@ export class SqliteSessionTranscriptSemanticProjection {
   ensureSessions(sessionIds: readonly string[], operationId?: string) {
     if (sessionIds.length === 0) return Effect.void
     const now = Date.now()
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* ensureTranscriptSemanticSessions({
         sql: this.sql,
         model: this.model,
@@ -212,7 +212,7 @@ export class SqliteSessionTranscriptSemanticProjection {
   }
 
   prepareNextBatch(limit = DEFAULT_TRANSCRIPT_PROJECTION_BATCH_SIZE) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const maintenanceNow = Date.now()
       if (maintenanceNow - this.#lastMaintenanceAt >= TRANSCRIPT_MAINTENANCE_INTERVAL_MS) {
         yield* maintainTranscriptSemanticStorage(this.sql, maintenanceNow)
@@ -220,7 +220,7 @@ export class SqliteSessionTranscriptSemanticProjection {
       }
       const batchOperationId = randomUUID()
       const rows = yield* this.sql.withTransaction(
-        Effect.gen(this, function* () {
+        Effect.gen({ self: this }, function* () {
           const selected = yield* loadProjectionRows(this.sql, limit)
           yield* acquireTranscriptSemanticLease({
             sql: this.sql,
@@ -232,7 +232,7 @@ export class SqliteSessionTranscriptSemanticProjection {
       )
       if (rows.length === 0) return { prepared: 0, pending: 0 }
       const sessionIds = [...new Set(rows.map((row) => row.session_id))]
-      return yield* Effect.gen(this, function* () {
+      return yield* Effect.gen({ self: this }, function* () {
         yield* this.#writeState('preparing')
         const vectors = yield* Effect.tryPromise({
           try: () =>
@@ -283,7 +283,7 @@ export class SqliteSessionTranscriptSemanticProjection {
   }
 
   #writeState(status: 'preparing' | 'failed', failureMessage?: string) {
-    return Effect.gen(this, function* () {
+    return Effect.gen({ self: this }, function* () {
       const counts = yield* globalCounts(this.sql, this.model)
       const count = counts[0] ?? { prepared: 0, pending: 0, revision: 0 }
       yield* this.sql`

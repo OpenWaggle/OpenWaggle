@@ -1,7 +1,7 @@
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { ProviderAuthService } from '../../ports/provider-auth-service'
-import { setPiProviderApiKey } from './pi-provider-catalog'
+import { setPiProviderApiKey } from './pi-provider-api-key'
 
 export const PiProviderAuthLive = Layer.succeed(
   ProviderAuthService,

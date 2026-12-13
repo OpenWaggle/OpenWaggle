@@ -1,4 +1,5 @@
 import type { Settings } from '@shared/types/settings'
+import { appendChatInstructionsSettingsWrites } from './chat-instructions-settings'
 import { appendDesktopNotificationSettingsWrites } from './desktop-notification-settings'
 import { appendDiffSettingsWrites } from './diff-appearance-settings-snapshot'
 import {
@@ -15,7 +16,7 @@ import {
   SETTINGS_KEY_COMPACTION_THRESHOLD_PERCENT,
   SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE,
   SETTINGS_KEY_DEFAULT_MODEL,
-  SETTINGS_KEY_DEFAULT_SESSION_ENVIRONMENT_MODE,
+  SETTINGS_KEY_DEFAULT_WORKSPACE_KIND,
   SETTINGS_KEY_ENABLE_AGENT_BROWSER_ACCESS,
   SETTINGS_KEY_ENABLED_MODELS,
   SETTINGS_KEY_EXTENSION_PANEL_SHORTCUT_BINDINGS,
@@ -37,11 +38,13 @@ import {
   SETTINGS_KEY_UPDATE_CHANNEL,
 } from './keys'
 import { appendPiRuntimeSettingsWrites } from './pi-runtime-settings'
+import { appendProviderRestrictionSettingsWrites } from './provider-restrictions-settings'
 import { appendPiSessionContinuationSettingsWrites } from './pi-session-continuation-settings'
 import { appendSessionTitleSettingsWrites } from './session-title-settings'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 import { appendSourceControlSettingsWrites } from './source-control-settings'
 import { appendUsageStatisticsSettingsWrites } from './usage-statistics-settings'
+import { appendWebSearchSettingsWrites } from './web-search-settings'
 import { appendWorktreeRemovalSettingsWrites } from './worktree-removal-settings'
 
 export type { SettingsPatchWrite } from './settings-patch-writes'
@@ -198,9 +201,9 @@ function appendGeneralSettingsWrites(
   )
   appendChangedSetting(
     writes,
-    partial.defaultSessionEnvironmentMode !== undefined,
-    SETTINGS_KEY_DEFAULT_SESSION_ENVIRONMENT_MODE,
-    next.defaultSessionEnvironmentMode,
+    partial.defaultWorkspaceKind !== undefined,
+    SETTINGS_KEY_DEFAULT_WORKSPACE_KIND,
+    next.defaultWorkspaceKind,
   )
   appendChangedSetting(
     writes,
@@ -272,11 +275,14 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendDiffSettingsWrites(writes, partial, next)
   appendSessionHostSettingsWrites(writes, partial, next)
   appendBrowserSettingsWrites(writes, partial, next)
+  appendWebSearchSettingsWrites(writes, partial, next)
   appendUsageStatisticsSettingsWrites(writes, partial, next)
   appendWorktreeRemovalSettingsWrites(writes, partial, next)
   appendDesktopNotificationSettingsWrites(writes, partial, next)
   appendPiRuntimeSettingsWrites(writes, partial, next)
   appendSessionTitleSettingsWrites(writes, partial, next)
+  appendChatInstructionsSettingsWrites(writes, partial, next)
+  appendProviderRestrictionSettingsWrites(writes, partial, next)
   appendPiSessionContinuationSettingsWrites(writes, partial, next)
   appendSourceControlSettingsWrites(writes, partial, next)
 

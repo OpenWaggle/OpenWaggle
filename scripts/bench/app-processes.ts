@@ -8,8 +8,14 @@
  * The app's processes are the launched process and its descendants, plus every process whose
  * command line names the install directory and its descendants: a Session Host that outlived the
  * process that started it (a CLI run) is reparented and is no longer the window's descendant.
+ *
+ * That holds for an install only the measurement uses. A built checkout runs on the checkout's own
+ * Electron, which a development app or a test may be running too, and its directory is in the
+ * command line of every shell that works there: `AppProcessTracker` follows such an app by
+ * ancestry instead.
  */
 import { execFileSync } from 'node:child_process'
+import path from 'node:path'
 
 export interface ProcessRow {
   readonly pid: number
@@ -153,6 +159,86 @@ export function selectAppProcesses(
     const row = byPid.get(pid)
     return row === undefined ? [] : [row]
   })
+}
+
+/**
+ * The processes of one app this script launched, followed by ancestry: a process is the app's when
+ * it descends from a process the script started for it, and it stays the app's once its parent has
+ * exited. No command line is matched, so a process that only names the app's directory, or runs
+ * the same Electron for someone else, is never counted or stopped.
+ *
+ * Each `observe` reads the process table once. Call it while the window still runs: the Session
+ * Host is the window's child until the window quits, and is not found after that.
+ *
+ * A process id seen with another command line is taken for another process that was given the id,
+ * and is followed again only as the child of a process still followed. So a process that replaces
+ * its command line after its parent exited is no longer followed: leaving it running is the safe
+ * side of that guess, since what is followed is killed.
+ */
+export class AppProcessTracker {
+  /** Each process of the app with its command line, `null` until it is first seen. */
+  private readonly known = new Map<number, string | null>()
+  private readonly list: () => readonly ProcessRow[]
+  private last: readonly ProcessRow[] = []
+
+  constructor(list: () => readonly ProcessRow[] = listProcesses) {
+    this.list = list
+  }
+
+  /** Follows a process this script started for the app, and what it starts. */
+  follow(pid: number | undefined) {
+    if (pid !== undefined && !this.known.has(pid)) this.known.set(pid, null)
+  }
+
+  /** The app's processes running now. */
+  observe() {
+    const rows = this.list()
+    const byPid = new Map(rows.map((row) => [row.pid, row]))
+    for (const [pid, command] of this.known) {
+      const row = byPid.get(pid)
+      // It exited, or exited and another process was given its id.
+      if (row === undefined || (command !== null && command !== row.command)) this.known.delete(pid)
+    }
+    const children = new Map<number, number[]>()
+    for (const row of rows) children.set(row.ppid, [...(children.get(row.ppid) ?? []), row.pid])
+    const pending = [...this.known.keys()]
+    for (let pid = pending.pop(); pid !== undefined; pid = pending.pop()) {
+      const row = byPid.get(pid)
+      if (row === undefined) continue
+      this.known.set(pid, row.command)
+      for (const child of children.get(pid) ?? []) {
+        if (!this.known.has(child)) pending.push(child)
+      }
+    }
+    this.last = rows.filter((row) => this.known.has(row.pid))
+    return this.last
+  }
+
+  /**
+   * `observe` for a cleanup, which must go on to stop the window and remove its files: the
+   * processes last seen when the process table cannot be read.
+   */
+  observeOrLast() {
+    try {
+      return this.observe()
+    } catch (error) {
+      console.error(`The process table could not be read: ${String(error)}`)
+      return this.last
+    }
+  }
+}
+
+/**
+ * Where an Electron binary runs from: its `.app` bundle on macOS, its directory elsewhere. The
+ * processes of an app run unpackaged on it are there, and what they start (a shell, git) is not.
+ */
+export function electronDistribution(
+  electron: string,
+  platform: NodeJS.Platform = process.platform,
+) {
+  const directory = path.dirname(electron)
+  // <bundle>.app/Contents/MacOS/<binary>
+  return platform === 'darwin' ? path.dirname(path.dirname(directory)) : directory
 }
 
 const CHROMIUM_TYPE = /--type=([\w-]+)/u

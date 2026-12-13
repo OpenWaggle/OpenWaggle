@@ -1,5 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/server'
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
+import type { McpServer } from '@modelcontextprotocol/server'
 import { MCP_LEGACY_PROTOCOL_VERSIONS, MCP_MODERN_PROTOCOL_VERSIONS } from '@shared/constants/mcp'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { Schema } from 'effect'
@@ -7,6 +6,7 @@ import { routedCliStdoutStream } from './cli-stdout'
 import { standardSchemaWithJson } from './effect-standard-schema'
 import { refusedCredentialError } from './local-session-cli-client'
 import { serveDualEraMcpLoopbackHttp } from './mcp-server-http'
+import { loadMcpServerSdk } from './mcp-server-sdk/mcp-server-sdk'
 import { serveDualEraMcpStdio } from './mcp-server-stdio'
 import type { OpenWaggleMcpServeOptions } from './openwaggle-mcp-server-policy'
 import {
@@ -101,10 +101,15 @@ function registerServerPrompt(server: McpServer) {
   )
 }
 
-export function createOpenWaggleMcpServer(
+/**
+ * One server for one client session. It reads `McpServer` from the SDK, which a built app loads from
+ * a file of its own the first time it is needed (mcp-server-sdk.ts).
+ */
+export async function createOpenWaggleMcpServer(
   options: OpenWaggleMcpServeOptions,
   dependencies: { readonly execute?: McpSessionHostExecutor } = {},
 ) {
+  const { McpServer } = await loadMcpServerSdk()
   const server = new McpServer(
     { name: 'OpenWaggle', version: options.version },
     {
@@ -188,7 +193,8 @@ export async function serveOpenWaggleMcpServer(options: OpenWaggleMcpServeOption
     return
   }
   const routedStdout = routedCliStdoutStream()
-  const handle = serveDualEraMcpStdio(factory, {
+  const { StdioServerTransport } = await loadMcpServerSdk()
+  const handle = await serveDualEraMcpStdio(factory, {
     ...(routedStdout ? { transport: new StdioServerTransport(process.stdin, routedStdout) } : {}),
     maxSubscriptions: MAX_SERVER_SUBSCRIPTIONS,
     onerror: reportError,

@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type {
   PersistSessionSnapshotInput,
@@ -183,7 +183,7 @@ export function replaceSnapshotProjection(input: SnapshotProjectionInput) {
       sql: input.sql,
       sessionId: input.input.sessionId,
       nodeIds: termProjectionNodeIds,
-      reconcile: Effect.zipRight(
+      reconcile: Effect.andThen(
         deleteSnapshotBranchProjection(input.sql, input.input.sessionId),
         withDeferredLexicalDiscoveryRefresh(
           input.sql,

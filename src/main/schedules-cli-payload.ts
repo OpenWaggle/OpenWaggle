@@ -9,10 +9,8 @@ import {
   type ScheduledTaskInput,
   type ScheduledTaskPatch,
   type ScheduledTasksCommand,
-  type ScheduledTaskTarget,
   type TaskSchedule,
 } from '@shared/types/scheduled-task'
-import { THINKING_LEVELS } from '@shared/types/settings'
 import { sessionIdFromReference } from '@shared/utils/session-link'
 import { CommandCliUsageError } from './command-cli-option-contract'
 import { hasFlag, option, type ParsedArguments } from './mcp-cli-arguments'
@@ -21,19 +19,12 @@ import {
   heartbeatSettingsFromOptions,
 } from './schedules-cli-heartbeat'
 import { readImport } from './schedules-cli-import'
+import { required } from './schedules-cli-arguments'
+import { createTarget } from './schedules-cli-target'
 
 const DAYS_PER_WEEK_PATTERN = /^[1-7](,[1-7])*$/
 const MINUTES_PER_HOUR = 60
 const WORKDAYS: readonly IsoWeekday[] = [1, 2, 3, 4, 5]
-
-function required(value: string | undefined, label: string) {
-  if (!value) throw new CommandCliUsageError(`Missing ${label}.`)
-  return value
-}
-
-function sessionArgument(value: string | undefined, label: string) {
-  return sessionIdFromReference(required(value, label), label)
-}
 
 function positiveWhole(value: string, label: string) {
   if (!/^\d+$/.test(value) || Number(value) < 1) {
@@ -105,26 +96,11 @@ function timestamp(value: string | undefined, label: string) {
   return parsed
 }
 
-function thinkingLevel(value: string | undefined) {
-  if (value === undefined) return undefined
-  const level = THINKING_LEVELS.find((candidate) => candidate === value)
-  if (!level) {
-    throw new CommandCliUsageError(`--thinking must be one of ${THINKING_LEVELS.join(', ')}.`)
-  }
-  return level
-}
-
 function notificationPolicy(value: string | undefined) {
   if (value === undefined) return undefined
   if (value === 'every-run') return 'every-run' as const
   if (value === 'failures-only') return 'failures-only' as const
   throw new CommandCliUsageError('--notify must be every-run or failures-only.')
-}
-
-function workspace(value: string | undefined) {
-  if (value === undefined || value === 'new-worktree') return 'new-worktree' as const
-  if (value === 'local') return 'local' as const
-  throw new CommandCliUsageError('--workspace must be new-worktree or local.')
 }
 
 async function promptFrom(arguments_: ParsedArguments, words: readonly string[]) {
@@ -137,41 +113,6 @@ async function promptFrom(arguments_: ParsedArguments, words: readonly string[])
   if (file) return (await readFile(file, 'utf8')).trimEnd()
   if (inline) return inline
   return words.length > 0 ? words.join(' ') : undefined
-}
-
-/** A task's own model and thinking level, for its Runs only. */
-function modelChoice(arguments_: ParsedArguments) {
-  const model = option(arguments_, 'model')
-  const thinking = thinkingLevel(option(arguments_, 'thinking'))
-  return {
-    ...(model ? { modelId: model } : {}),
-    ...(thinking ? { thinkingLevel: thinking } : {}),
-  }
-}
-
-const LAUNCH_ONLY_OPTIONS = ['workspace', 'agent', 'archive-finished'] as const
-
-function heartbeatTarget(sessionId: string, arguments_: ParsedArguments) {
-  const launchOnly = LAUNCH_ONLY_OPTIONS.filter((name) => option(arguments_, name) !== undefined)
-  if (launchOnly.length > 0) {
-    throw new CommandCliUsageError(
-      `${launchOnly.map((name) => `--${name}`).join(', ')} apply only to a Launch schedule.`,
-    )
-  }
-  const target: ScheduledTaskTarget = { kind: 'heartbeat', sessionId, ...modelChoice(arguments_) }
-  return target
-}
-
-function launchTarget(projectPath: string, arguments_: ParsedArguments) {
-  const agent = option(arguments_, 'agent')
-  return {
-    kind: 'launch',
-    projectPath: path.resolve(projectPath),
-    workspace: workspace(option(arguments_, 'workspace')),
-    ...modelChoice(arguments_),
-    ...(agent ? { agentDefinitionName: agent } : {}),
-    archiveFinishedSessions: hasFlag(arguments_, 'archive-finished'),
-  } satisfies ScheduledTaskTarget
 }
 
 function commonFields(arguments_: ParsedArguments) {
@@ -190,14 +131,7 @@ function commonFields(arguments_: ParsedArguments) {
 }
 
 async function createCommand(arguments_: ParsedArguments) {
-  const [kind, targetArgument, ...words] = arguments_.positionals
-  if (kind !== 'heartbeat' && kind !== 'launch') {
-    throw new CommandCliUsageError('create needs heartbeat <session> or launch <project-path>.')
-  }
-  const target: ScheduledTaskTarget =
-    kind === 'heartbeat'
-      ? heartbeatTarget(sessionArgument(targetArgument, 'the Heartbeat Session'), arguments_)
-      : launchTarget(required(targetArgument, 'the Launch schedule project path'), arguments_)
+  const { kind, target, words } = createTarget(arguments_)
   const schedule = scheduleFromOptions(arguments_)
   if (!schedule) throw new CommandCliUsageError('create needs --every, --daily, or --rrule.')
   const prompt = await promptFrom(arguments_, words)

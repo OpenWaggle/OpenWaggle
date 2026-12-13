@@ -2,8 +2,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { observePtyOutput } from './native-pty-output-observer'
+import { IDENTITY_SUFFIX, PROMPT_OUTPUT } from './native-pty-probe-protocol'
 import {
-  activeCloseScript,
+  activeCloseArguments,
   assertExitEvent,
   assertFinalPayload,
   assertPatchedPty,
@@ -13,12 +14,10 @@ import {
   DESCENDANT_SETTLE_MS,
   type Disposable,
   type ExitEvent,
-  finalOutputScript,
-  IDENTITY_SUFFIX,
+  finalOutputArguments,
   parseIdentity,
   PROBE_TIMEOUT_MS,
   PROMPT_INPUT,
-  PROMPT_OUTPUT,
   type PtyEvent,
   type PtyProbeProfile,
   type PtySpawner,
@@ -94,7 +93,7 @@ async function probeActiveCloseWithSentinel(
   sentinelPath: string,
 ) {
   const pty = assertPatchedPty(
-    nodePty.spawn(executablePath, ['-e', activeCloseScript(sentinelPath)], spawnOptions(backend)),
+    nodePty.spawn(executablePath, activeCloseArguments(sentinelPath), spawnOptions(backend)),
     backend,
     platform,
   )
@@ -173,7 +172,7 @@ async function probeNaturalFinalOutput(
   backend: Backend,
 ) {
   const pty = assertPatchedPty(
-    nodePty.spawn(executablePath, ['-e', finalOutputScript()], spawnOptions(backend)),
+    nodePty.spawn(executablePath, finalOutputArguments(), spawnOptions(backend)),
     backend,
     platform,
   )

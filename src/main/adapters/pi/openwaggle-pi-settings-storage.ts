@@ -2,28 +2,27 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { getAgentDir, SettingsManager } from '@earendil-works/pi-coding-agent'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
-import { jsonObjectSchema, projectSettingsFileSchema } from '@shared/schemas/validation'
-import type { JsonObject, JsonValue } from '@shared/types/json'
-import { COMPACTION_MAX_THRESHOLD_TOKENS } from '@shared/types/settings'
+import { projectSettingsFileSchema } from '@shared/schemas/validation'
+import type { JsonObject } from '@shared/types/json'
 import {
   type OpenWagglePiAppSettings,
   withOpenWagglePiAppSettings,
   withStoredPiAppSettings,
 } from './openwaggle-pi-settings-app-overlay'
+import { isJsonObject, parseJsonObject } from './openwaggle-pi-settings-json-merge'
 import {
   withoutExcludedPackageEntries,
   withoutExcludedPackages,
   withoutSyntheticExcludedExtensionPatterns,
   withRestoredExcludedNpmPackageEntries,
 } from './openwaggle-pi-settings-package-exclusions'
-import { withoutImplicitOpenWaggleResourcePrecedence } from './openwaggle-pi-settings-resource-removal'
+import { projectPiSettingsOverrides } from './openwaggle-pi-settings-project-overrides'
+import { openWaggleProjectPiSettingsView } from './openwaggle-pi-settings-project-view'
 import {
   type OpenWaggleResourcePrecedenceOptions,
   PI_CONFIG_DIR,
-  withOpenWaggleResourcePrecedence,
 } from './openwaggle-pi-settings-resources'
 import { renameLegacyProviderPiSettings } from './pi-provider-renames'
-import { piSettingsFields } from './pi-settings-fields'
 
 const JSON_INDENT_SPACES = 2
 const OPENWAGGLE_CONFIG_DIR = '.openwaggle'
@@ -75,36 +74,12 @@ function removeExcludedPackagesFromPiSettingsFile(
   if (current !== undefined && next !== undefined && next !== current) writeJsonFile(filePath, next)
 }
 
-function parseJsonObject(content: string | undefined) {
-  if (!content || content.trim().length === 0) {
-    return {}
-  }
-  const parsed: unknown = JSON.parse(content)
-  return decodeUnknownOrThrow(jsonObjectSchema, parsed) satisfies JsonObject
-}
-
 function parseOpenWaggleSettings(content: string | undefined) {
   if (!content || content.trim().length === 0) {
     return {}
   }
   const parsed: unknown = JSON.parse(content)
   return decodeUnknownOrThrow(projectSettingsFileSchema, parsed) satisfies ParsedProjectSettingsFile
-}
-
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function mergeJsonObjects(base: JsonObject, override: JsonObject) {
-  const result: JsonObject = { ...base }
-  for (const [key, overrideValue] of Object.entries(override)) {
-    const baseValue = result[key]
-    result[key] =
-      isJsonObject(baseValue) && isJsonObject(overrideValue)
-        ? mergeJsonObjects(baseValue, overrideValue)
-        : overrideValue
-  }
-  return result
 }
 
 function serializeJsonObject(value: JsonObject) {
@@ -121,38 +96,6 @@ function withRenamedLegacyProviders(content: string | undefined) {
 
 function serializeOpenWaggleSettings(value: ParsedProjectSettingsFile) {
   return `${JSON.stringify(value, null, JSON_INDENT_SPACES)}\n`
-}
-
-function withOpenWaggleCompactionThreshold(
-  settings: JsonObject,
-  thresholdPercent: number | undefined,
-) {
-  if (thresholdPercent === undefined) return settings
-  const current = piSettingsFields(settings).compaction
-  const compaction = current !== undefined && isJsonObject(current) ? current : {}
-  return {
-    ...settings,
-    compaction: {
-      ...compaction,
-      thresholdPercent,
-      maxThresholdTokens: COMPACTION_MAX_THRESHOLD_TOKENS,
-    },
-  } satisfies JsonObject
-}
-
-function withoutOpenWaggleCompactionThreshold(settings: JsonObject) {
-  const current = piSettingsFields(settings).compaction
-  if (current === undefined || !isJsonObject(current)) return settings
-  const { compaction: _currentCompaction, ...otherSettings } = settings
-  const {
-    thresholdPercent: _thresholdPercent,
-    maxThresholdTokens: _maxThresholdTokens,
-    ...compaction
-  } = current
-  return {
-    ...otherSettings,
-    ...(Object.keys(compaction).length > 0 ? { compaction } : {}),
-  } satisfies JsonObject
 }
 
 function removeExcludedPackagesFromOpenWaggleProjectSettings(
@@ -182,16 +125,11 @@ function readProjectPiSettings(projectPath: string, options: OpenWagglePiSetting
     readFileIfPresent(getOpenWaggleProjectSettingsPath(projectPath)),
   )
   const openWagglePiSettings = openWaggleSettings.pi
-  const mergedSettings = isJsonObject(openWagglePiSettings)
-    ? mergeJsonObjects(piProjectSettings, openWagglePiSettings)
-    : piProjectSettings
-  return withOpenWaggleCompactionThreshold(
-    withOpenWaggleResourcePrecedence(
-      projectPath,
-      renameLegacyProviderPiSettings(mergedSettings),
-      options,
-    ),
-    options.compactionThresholdPercent,
+  return openWaggleProjectPiSettingsView(
+    projectPath,
+    piProjectSettings,
+    isJsonObject(openWagglePiSettings) ? openWagglePiSettings : undefined,
+    options,
   )
 }
 
@@ -200,13 +138,12 @@ function writeProjectPiSettings(
   nextPiSettings: string,
   options: OpenWagglePiSettingsManagerOptions,
 ) {
-  const nextPi = withoutOpenWaggleCompactionThreshold(
-    withoutImplicitOpenWaggleResourcePrecedence(
-      projectPath,
-      parseJsonObject(nextPiSettings),
-      options,
-    ),
-  )
+  const nextPi = projectPiSettingsOverrides({
+    projectPath,
+    piProjectSettingsContent: readFileIfPresent(getPiProjectSettingsPath(projectPath)),
+    nextPiSettings: parseJsonObject(nextPiSettings),
+    options,
+  })
   const settingsPath = getOpenWaggleProjectSettingsPath(projectPath)
   const currentOpenWaggleSettings = parseOpenWaggleSettings(readFileIfPresent(settingsPath))
   const nextOpenWaggleSettings = decodeUnknownOrThrow(projectSettingsFileSchema, {

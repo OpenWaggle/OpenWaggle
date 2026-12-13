@@ -1,10 +1,10 @@
 /** Contrast and host-source gate for the ADR 0024 public color contract. */
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import {
   DEFAULT_EXTENSION_THEME_TOKENS,
   SOURCE_EXTENSION_THEME_CSS_VARIABLES,
 } from '../packages/extension-sdk/src/theme-data.js'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const GLOBALS_CSS_URL = new URL('../src/renderer/src/styles/globals.css', import.meta.url)
 
@@ -295,6 +295,6 @@ function main() {
   console.log('Contrast check passed: 16 contrast roles, 5 surfaces, 23 host defaults.')
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   main()
 }

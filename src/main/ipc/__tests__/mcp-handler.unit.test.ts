@@ -57,7 +57,7 @@ function makeTestLayer() {
           ? fromPartial({
               id,
               projectPath: '/p',
-              environmentMode: 'worktree',
+              workspaceKind: 'worktree',
               worktreePath: '/wt',
               archived: id === 'archived',
             })

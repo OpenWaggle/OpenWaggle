@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
-import { SqliteClient } from '@effect/sql-sqlite-node'
+import * as SqlClient from 'effect/sql/SqlClient'
+import * as SqliteClient from '../../services/sqlite-client'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -46,7 +46,12 @@ function plan(workingDirectory: string | undefined) {
           (${'worktree-1'}, ${PROJECT}, ${'managed-worktree'}, ${WORKTREE}, ${'ready'}),
           (${'pending-1'}, ${PROJECT}, ${'managed-worktree'}, ${'/worktrees/app/w-2'}, ${'pending'})
       `
-      return yield* prepareLifecycleWorkspacePlan(sql, input(workingDirectory), PROJECT, undefined)
+      return yield* prepareLifecycleWorkspacePlan(
+        sql,
+        input(workingDirectory),
+        { rootPath: PROJECT, chat: false },
+        undefined,
+      )
     }).pipe(
       Effect.provide(
         SqliteClient.layer({

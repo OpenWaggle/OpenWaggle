@@ -4,7 +4,8 @@ import type { LocalSessionCommandPayload } from '@shared/types/local-session-pro
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vitest'
 import { installSessionToolGateway } from '../../../session-host/session-tool-gateway'
-import { createSessionsToolExtension } from '../sessions-tool-extension'
+import { buildSessionsToolPayload, createSessionsToolExtension } from '../sessions-tool-extension'
+import { parseSessionsToolActionArguments } from '../sessions-tool-flat-schema'
 
 function registeredTool() {
   let tool: ToolDefinition | undefined
@@ -75,6 +76,60 @@ describe('hive arguments of rarer actions', () => {
       request: { query: { operation: 'items', limit: 5, afterCreatedOrder: 3 } },
     })
     expect(JSON.stringify(payloads)).not.toContain('null')
+  })
+
+  /*
+   * A model sent `attachmentPaths` as JSON text. Coercion wrapped the text as the array's one item,
+   * so the Host opened `<chat folder>/["<chat folder>/video-brief.md"]` and the launch failed with
+   * ENOENT.
+   */
+  it.each([
+    [
+      'launch',
+      { projectPath: '/repo', objective: 'Make the launch videos', workspace: 'new-worktree' },
+    ],
+    ['spawn', { objective: 'Make the launch videos' }],
+    ['message', { sessionId: 'session-a', text: 'Use these too' }],
+  ])('decodes the attachments of %s sent as JSON text', (action, rest) => {
+    const tool = registeredTool()
+    const paths = ['/chats/marketing/video-brief.md', '/chats/marketing/plan.md']
+    const args = { action, ...rest, attachmentPaths: JSON.stringify(paths) }
+
+    const prepared: unknown = tool.prepareArguments?.(args)
+    const validated: unknown = validateToolArguments(
+      { name: tool.name, description: tool.description, parameters: tool.parameters },
+      { type: 'toolCall', id: 'call-1', name: tool.name, arguments: { ...Object(prepared) } },
+    )
+    const parsed = parseSessionsToolActionArguments(validated)
+
+    expect(parsed).toMatchObject({ attachmentPaths: paths })
+    expect(
+      buildSessionsToolPayload(parsed, { sessionId: 'session-queen', runId: 'run-current' }),
+    ).toMatchObject({ transport: { attachmentPaths: paths } })
+  })
+
+  it('decodes JSON text only where the action takes an array, and only a JSON array', () => {
+    const prepare = registeredTool().prepareArguments
+
+    expect(
+      prepare?.({ action: 'message', sessionId: 'session-a', text: '["not", "a list"]' }),
+    ).toMatchObject({ text: '["not", "a list"]' })
+    expect(
+      prepare?.({
+        action: 'message',
+        sessionId: 'session-a',
+        text: 'go',
+        attachmentPaths: '/a.md',
+      }),
+    ).toMatchObject({ attachmentPaths: '/a.md' })
+    expect(
+      prepare?.({
+        action: 'message',
+        sessionId: 'session-a',
+        text: 'go',
+        attachmentPaths: '[/a.md',
+      }),
+    ).toMatchObject({ attachmentPaths: '[/a.md' })
   })
 
   it('still refuses a value no coercion makes valid', async () => {

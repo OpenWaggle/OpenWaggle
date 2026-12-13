@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { observePtyOutput } from '../native-pty-output-observer'
-import {
-  IDENTITY_PREFIX,
-  IDENTITY_SUFFIX,
-  parseIdentity,
-  PROMPT_OUTPUT,
-} from '../native-pty-probe-support'
+import { IDENTITY_PREFIX, IDENTITY_SUFFIX, PROMPT_OUTPUT } from '../native-pty-probe-protocol'
+import { parseIdentity } from '../native-pty-probe-support'
 
 function fixture(consoleOutput = true) {
   const listeners = new Set<(data: string) => void>()

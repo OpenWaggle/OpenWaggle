@@ -1,19 +1,7 @@
 import { useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { api } from '@/shared/lib/ipc'
-
-const SESSION_PATH = /^\/sessions\/([^/]+)/
-
-/** The Session a route shows, or null for Settings, a draft and every other page. */
-export function sessionIdOfPath(pathname: string) {
-  const encoded = SESSION_PATH.exec(pathname)?.[1]
-  if (!encoded) return null
-  try {
-    return decodeURIComponent(encoded)
-  } catch {
-    return null
-  }
-}
+import { sessionIdOfPath } from '@/shared/lib/session-route-path'
 
 function report(sessionId: string | null) {
   // One-way like the resource owner: Promise.resolve absorbs the diagnostic fallback when the

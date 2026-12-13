@@ -62,5 +62,5 @@ export function sendDelegationRevisionToWorker<R>(input: {
     const response = yield* input.execute(request)
     publishControlResponse(response)
     if (response.outcome.effect === 'rejected') yield* unsent({ code: response.outcome.code })
-  }).pipe(Effect.catchAllCause((cause) => unsent({ cause: Cause.pretty(cause) })))
+  }).pipe(Effect.catchCause((cause) => unsent({ cause: Cause.pretty(cause) })))
 }

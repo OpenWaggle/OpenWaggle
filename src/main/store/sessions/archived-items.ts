@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
 import type {
   ArchivedItem,

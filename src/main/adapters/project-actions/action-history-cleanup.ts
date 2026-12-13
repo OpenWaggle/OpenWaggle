@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { TerminalHistoryStore } from '../terminal/terminal-history-store'
 
@@ -20,7 +20,7 @@ export function cleanupDeletedActionHistory(
             new Error('Failed to remove deleted workspace action history.', { cause }),
         })
         yield* sql`DELETE FROM project_action_history_cleanup WHERE workspace_id = ${row.workspace_id}`
-      }).pipe(Effect.catchAll((cause) => Effect.sync(() => reportFailure(row.workspace_id, cause))))
+      }).pipe(Effect.catch((cause) => Effect.sync(() => reportFailure(row.workspace_id, cause))))
     }
   }).pipe(Effect.mapError((cause) => new Error('Action history cleanup failed.', { cause })))
 }

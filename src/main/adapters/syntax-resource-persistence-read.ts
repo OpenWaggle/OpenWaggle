@@ -144,24 +144,24 @@ const persistedResourceIdentity = {
   packageId: Schema.String,
   revision: Schema.String,
   label: Schema.String,
-  scope: Schema.Literal('bundled', 'user', 'project'),
+  scope: Schema.Literals(['bundled', 'user', 'project']),
   sourcePath: Schema.String,
   original: jsonObjectSchema,
 }
 
 const stringListSchema = Schema.Array(Schema.String)
 
-const syntaxLanguageResourceSchema: Schema.Schema<SyntaxLanguageResource> = Schema.Struct({
+const syntaxLanguageResourceSchema: Schema.Codec<SyntaxLanguageResource> = Schema.Struct({
   ...persistedResourceIdentity,
-  format: Schema.Literal(
+  format: Schema.Literals([
     'vscode-json',
     'textmate-plist',
     'vscode-vsix',
     'vscode-extension',
     'openwaggle',
-  ),
+  ]),
   languageId: Schema.String,
-  engine: Schema.Literal('javascript', 'oniguruma'),
+  engine: Schema.Literals(['javascript', 'oniguruma']),
   registration: Schema.Struct({
     name: Schema.String,
     displayName: Schema.String,
@@ -169,20 +169,19 @@ const syntaxLanguageResourceSchema: Schema.Schema<SyntaxLanguageResource> = Sche
     aliases: stringListSchema,
     fileExtensions: stringListSchema,
     fileNames: stringListSchema,
-    embeddedLanguages: Schema.Record({ key: Schema.String, value: Schema.String }),
+    embeddedLanguages: Schema.Record(Schema.String, Schema.String),
     injectTo: stringListSchema,
     grammar: jsonObjectSchema,
-    configuration: Schema.optionalWith(
+    configuration: Schema.optionalKey(
       Schema.declare((value) => isSyntaxLanguageConfiguration(value)),
-      { exact: true },
     ),
   }),
 })
 
-const syntaxAppearanceResourceSchema: Schema.Schema<SyntaxAppearanceResource> = Schema.Struct({
+const syntaxAppearanceResourceSchema: Schema.Codec<SyntaxAppearanceResource> = Schema.Struct({
   ...persistedResourceIdentity,
   format: Schema.Literal('openwaggle'),
-  variant: Schema.Literal('light', 'dark', 'high-contrast-light', 'high-contrast-dark'),
+  variant: Schema.Literals(['light', 'dark', 'high-contrast-light', 'high-contrast-dark']),
   tokens: jsonObjectSchema,
 })
 

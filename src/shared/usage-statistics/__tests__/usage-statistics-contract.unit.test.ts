@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { USAGE_STATISTICS_MAX_EVENT_AGE_DAYS } from '../contract'
 import { resolveUsageStatisticsEnablement } from '../enablement'
+import { usageStatisticsHeardFromToSend } from '../heard-from'
 import {
   usageStatisticsDay,
   usageStatisticsEpochDay,
@@ -147,6 +148,56 @@ describe('validateUsageStatisticsEvent', () => {
       ok: false,
       field: 'entry_points',
     })
+  })
+
+  const onboarding = {
+    name: 'install.onboarding',
+    day: TODAY,
+    properties: {
+      provider_within_first_day: true,
+      run_within_first_day: false,
+      project_within_first_day: true,
+    },
+  }
+
+  it.each([
+    ['without heard_from', {}, { ok: true }],
+    ['with a published heard_from', { heard_from: 'ai_assistant' }, { ok: true }],
+    ['with free text', { heard_from: 'my cousin Bob' }, { ok: false, field: 'heard_from' }],
+    ['with the local-only declined marker', { heard_from: 'declined' }, { ok: false }],
+  ] as const)('install.onboarding %s', (_case, extra, expected) => {
+    const event = { ...onboarding, properties: { ...onboarding.properties, ...extra } }
+    expect(validateUsageStatisticsEvent(event, TODAY_EPOCH_DAY)).toMatchObject(expected)
+  })
+
+  it('accepts heard_from on install.onboarding only', () => {
+    const active = {
+      name: 'install.active',
+      day: TODAY,
+      properties: {
+        first_this_week: true,
+        first_this_month: true,
+        install_age: '0-7d',
+        entry_points: ['app'],
+        extensions_enabled: '0',
+        heard_from: 'github',
+      },
+    }
+    expect(validateUsageStatisticsEvent(active, TODAY_EPOCH_DAY)).toMatchObject({
+      ok: false,
+      field: 'heard_from',
+      reason: 'unknown field',
+    })
+  })
+})
+
+describe('usageStatisticsHeardFromToSend', () => {
+  it.each([
+    ['youtube', 'youtube'],
+    ['declined', undefined],
+    [undefined, undefined],
+  ] as const)('sends %s as %s', (answer, sent) => {
+    expect(usageStatisticsHeardFromToSend(answer)).toBe(sent)
   })
 })
 

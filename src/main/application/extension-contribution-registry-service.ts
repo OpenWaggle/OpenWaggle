@@ -93,7 +93,7 @@ function loadProjectOverride(
             diagnostics: [],
           }) satisfies ExtensionContributionProjectOverrideLookup,
       ),
-      Effect.catchAll((error) =>
+      Effect.catch((error) =>
         Effect.succeed(unavailableProjectOverrideLookup({ extensionPackage, projectPath, error })),
       ),
     )
@@ -121,7 +121,7 @@ function loadLifecycle(extensionPackage: DiscoveredExtensionPackage) {
       })
       .pipe(
         Effect.map((lifecycle) => ({ extensionPackage, lifecycle })),
-        Effect.catchAll((error) =>
+        Effect.catch((error) =>
           Effect.succeed({
             extensionPackage: appendExtensionDiagnostic(
               extensionPackage,
@@ -162,7 +162,7 @@ function packageToContributionEntriesSafely(input: {
           iconDeclarations: result.iconDeclarations,
         }) satisfies ContributionRegistryPackageResult,
     ),
-    Effect.catchAll((error) =>
+    Effect.catch((error) =>
       Effect.succeed({
         entries: [],
         diagnostics: [

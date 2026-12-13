@@ -1,4 +1,4 @@
-import { safeDecodeUnknown, Schema } from '@shared/schema'
+import { safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { mcpConfigValueSchema } from '@shared/schemas/mcp'
 import type { JsonObject } from '@shared/types/json'
 import type { McpAppDescriptor, McpAppToolCallResult, McpJsonValue } from '@shared/types/mcp'
@@ -10,9 +10,9 @@ export interface McpAppLaunch {
   readonly initialResult: McpAppToolCallResult
 }
 
-const nonEmptyString = Schema.String.pipe(Schema.minLength(1))
+const nonEmptyString = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
-const mcpAppDescriptorSchema: Schema.Schema<McpAppDescriptor> = Schema.Struct({
+const mcpAppDescriptorSchema: Schema.Codec<McpAppDescriptor> = Schema.Struct({
   serverInstanceId: nonEmptyString,
   serverLabel: nonEmptyString,
   serverConfigHash: nonEmptyString,
@@ -29,9 +29,9 @@ const mcpAppToolResultPayloadSchema = Schema.Struct({
       descriptor: mcpAppDescriptorSchema,
       toolResult: Schema.Struct({
         content: mcpConfigValueSchema,
-        structuredContent: Schema.optionalWith(mcpConfigValueSchema, { exact: true }),
+        structuredContent: Schema.optionalKey(mcpConfigValueSchema),
         // Only `true` marks an error result.
-        isError: Schema.optionalWith(Schema.Unknown, { exact: true }),
+        isError: Schema.optionalKey(Schema.Unknown),
       }),
     }),
   }),

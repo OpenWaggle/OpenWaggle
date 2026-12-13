@@ -57,7 +57,6 @@ export type SentryRendererOptions = Pick<
   | 'integrations'
   | 'beforeBreadcrumb'
   | 'beforeSend'
-  | 'beforeSendTransaction'
 >
 
 /** The complete Sentry options for the renderer. Release and environment come from main. */
@@ -75,7 +74,6 @@ export function createSentryRendererOptions() {
     ],
     beforeBreadcrumb: () => null,
     beforeSend: scrubbed,
-    beforeSendTransaction: scrubbed,
   }
   return options
 }

@@ -10,7 +10,9 @@ OpenWaggle is a desktop app for working on code with an AI agent. You describe a
 
 ## Install OpenWaggle
 
-Download the installer for your computer from [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), install it, and open the app. [Installation](/docs/getting-started/installation) has the steps for each platform and a one-line installer for the terminal.
+Download the installer for your computer from [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), install it, and open the app. [Installation](/docs/getting-started/installation) has the steps for each platform, a one-line installer for the terminal, and the Homebrew command for macOS.
+
+On a new install, the new-chat screen asks how you heard about OpenWaggle. Answering is optional, and **Skip** hides the question. [Usage statistics and error reports](/docs/configuration/usage-statistics) explains what the app sends.
 
 You also need an account with an AI provider. OpenWaggle uses your account, so the provider's prices and usage limits apply. With a hosted model, your messages and the code the agent reads go to that provider.
 
@@ -28,7 +30,7 @@ If you sign in another way or the connection fails, see [Providers and models](/
 
 ## Open your project
 
-On the welcome screen, click **Select a project folder to get started** and choose your repository. Later, you can add more projects by hovering over **Projects** in the sidebar and clicking **Open project folder**.
+OpenWaggle opens on a new [chat](/docs/using-openwaggle/chats), a conversation that belongs to no project. To work on your code, hover over **Projects** in the sidebar, click **Open project folder** and choose your repository. Add more projects the same way.
 
 ## Start a session
 
@@ -88,5 +90,7 @@ Review the diff again. When you are happy with it, commit with your usual Git to
 
 - [How OpenWaggle works](/docs/getting-started/how-openwaggle-works) explains projects, sessions, runs and the background process that keeps the agent working.
 - [Conversations and tools](/docs/using-openwaggle/chat-and-tools) covers longer work with the agent.
+- [Chats](/docs/using-openwaggle/chats) covers conversations outside a project, and what the agent can reach there.
+- [Web search](/docs/using-openwaggle/web-search) explains how the agent looks things up and where your questions go.
 - [Browser preview](/docs/developer-workflow/browser-preview) shows how to look at a running web app and send visual feedback.
 - [Project instructions](/docs/extending/agents-md) tells the agent your conventions once, for every session.

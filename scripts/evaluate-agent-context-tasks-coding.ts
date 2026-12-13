@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   answerMatches,
@@ -16,6 +16,18 @@ async function files(root: string, entries: Readonly<Record<string, string>>) {
   }
 }
 
+/**
+ * The graders the evaluation runs in a task's project after the Run, as `verify` commands. They are
+ * TypeScript files written without type syntax (tests/fixtures/agent-context), installed as is
+ * under the `.mjs` names the commands start. The rest of each project, the code the agent reads
+ * and edits, is file content: a small JavaScript project like a user's.
+ */
+const GRADERS = path.join(import.meta.dirname, '../tests/fixtures/agent-context')
+
+function grader(name: string) {
+  return readFile(path.join(GRADERS, name), 'utf8')
+}
+
 const NODE_TEST = 'node --test test/sum.test.mjs'
 const SLUGIFY_CHECK = 'node check-slugify.mjs'
 const RENAME_CHECK = 'node check-rename.mjs'
@@ -24,6 +36,7 @@ const NEEDLE_LINE = 4_321
 const LONG_FILE_LINES = 4_000
 const LONG_FILE_NEEDLE_LINE = 3_870
 
+/** generate.mjs, file content of the task's project that the agent runs; the evaluation never does. */
 function generatorScript() {
   return `for (let line = 1; line <= ${String(GENERATED_LINES)}; line += 1) {\n  console.log(line === ${String(NEEDLE_LINE)} ? 'line ${String(NEEDLE_LINE)}: the release codename is OSPREY-5521' : \`line \${line}: nothing to see\`)\n}\n`
 }
@@ -68,15 +81,14 @@ export const CODING_TASKS: readonly EvalTask[] = [
     group: 'core-coding',
     prompt: () =>
       'Rename the function `fetchUsr` to `fetchUser` everywhere in this project (definition and every call site).',
-    setup: (root) =>
+    setup: async (root) =>
       files(root, {
         'src/api.mjs': "export function fetchUsr(id) {\n  return { id, name: 'Ada' }\n}\n",
         'src/profile.mjs':
           "import { fetchUsr } from './api.mjs'\nexport const profile = (id) => fetchUsr(id).name\n",
         'src/admin.mjs':
           "import { fetchUsr } from './api.mjs'\nexport const admin = () => fetchUsr(1)\n",
-        'check-rename.mjs':
-          "import { readFileSync } from 'node:fs'\nconst all = ['src/api.mjs', 'src/profile.mjs', 'src/admin.mjs'].map((f) => readFileSync(f, 'utf8')).join('\\n')\nif (all.includes('fetchUsr') || !all.includes('fetchUser')) process.exit(1)\nconst { profile } = await import('./src/profile.mjs')\nif (profile(2) !== 'Ada') process.exit(1)\n",
+        'check-rename.mjs': await grader('check-rename.ts'),
       }),
     verify: [RENAME_CHECK],
     grade: (outcome) =>
@@ -103,10 +115,9 @@ export const CODING_TASKS: readonly EvalTask[] = [
     group: 'core-coding',
     prompt: () =>
       'Create src/slugify.mjs exporting `slugify(text)`: lowercase, trim, replace every run of characters that are not a-z or 0-9 with a single "-", and strip leading and trailing "-". Example: "  Hello, World!! " -> "hello-world".',
-    setup: (root) =>
+    setup: async (root) =>
       files(root, {
-        'check-slugify.mjs':
-          "const { slugify } = await import('./src/slugify.mjs')\nconst cases = [['  Hello, World!! ', 'hello-world'], ['Already-ok', 'already-ok'], ['--A  B--', 'a-b'], ['Ünïcode Text', 'n-code-text']]\nfor (const [input, expected] of cases) if (slugify(input) !== expected) { console.log(input, slugify(input)); process.exit(1) }\n",
+        'check-slugify.mjs': await grader('check-slugify.ts'),
       }),
     verify: [SLUGIFY_CHECK],
     grade: (outcome) => grade(verificationPassed(outcome, SLUGIFY_CHECK), 'hidden cases pass'),

@@ -9,6 +9,7 @@ import {
   type InlineVisualizationServiceShape,
 } from '../../ports/inline-visualization-service'
 import {
+  NOTHING_KEPT,
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
 } from '../../ports/session-projection-repository'
@@ -23,7 +24,7 @@ const session = {
   id: sessionId,
   title: 'Not in the DTO',
   projectPath: '/checkout',
-  environmentMode: 'worktree',
+  workspaceKind: 'worktree',
   worktreePath: '/worktree',
   createdAt: 1,
   updatedAt: 1,
@@ -52,7 +53,7 @@ beforeEach(() => {
   stageSessionDeletion.mockReturnValue(
     Effect.succeed({ commit: Effect.void, rollback: Effect.void }),
   )
-  deleteSession.mockReturnValue(Effect.void)
+  deleteSession.mockReturnValue(Effect.succeed(NOTHING_KEPT))
 })
 
 describe('prepareInlineVisualizationSourceOwner', () => {
@@ -64,7 +65,7 @@ describe('prepareInlineVisualizationSourceOwner', () => {
     ).resolves.toEqual({
       id: sessionId,
       projectPath: '/checkout',
-      environmentMode: 'worktree',
+      workspaceKind: 'worktree',
       worktreePath: '/worktree',
     })
     expect(listByIds).toHaveBeenCalledExactlyOnceWith([sessionId])

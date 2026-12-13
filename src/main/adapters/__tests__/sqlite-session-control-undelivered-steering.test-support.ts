@@ -1,4 +1,4 @@
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { FollowUpId, RunId, SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import type { SessionControlFollowUp } from '../../domain/session-control/message-aggregate'

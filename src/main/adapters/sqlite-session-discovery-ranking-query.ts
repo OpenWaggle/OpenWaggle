@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { SESSION_DISCOVERY_WINDOW_LIMIT } from './session-discovery-window-store'
 
 const SINGLE_NATIVE_TERM_PATTERN = /^[A-Za-z0-9]+$/u

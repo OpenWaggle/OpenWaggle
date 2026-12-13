@@ -61,26 +61,34 @@ export interface McpOAuthMigrationResult {
   readonly reason?: string
 }
 
-const looseRecord = Schema.Record({ key: Schema.String, value: Schema.Unknown })
+const looseRecord = Schema.Record(Schema.String, Schema.Unknown)
 
-const legacyTokensSchema = Schema.Struct(
-  {
-    access_token: Schema.String,
-    token_type: Schema.String,
-    expires_in: Schema.optionalWith(Schema.Union(Schema.Number, Schema.NumberFromString), {
-      exact: true,
-    }),
-  },
-  looseRecord,
+/**
+ * A token lifetime the old provider may have stored as text. Effect 4's `NumberFromString` turns
+ * `"abc"` into NaN and `""` into 0; like Effect 3's, this refuses text that is not a number.
+ */
+const lifetimeFromStringSchema = Schema.String.check(Schema.isPattern(/\S/u)).pipe(
+  Schema.decodeTo(Schema.FiniteFromString),
 )
 
-const legacyClientSchema = Schema.Struct({ client_id: Schema.String }, looseRecord)
+const legacyTokensSchema = Schema.StructWithRest(
+  Schema.Struct({
+    access_token: Schema.String,
+    token_type: Schema.String,
+    expires_in: Schema.optionalKey(Schema.Union([Schema.Number, lifetimeFromStringSchema])),
+  }),
+  [looseRecord],
+)
+
+const legacyClientSchema = Schema.StructWithRest(Schema.Struct({ client_id: Schema.String }), [
+  looseRecord,
+])
 
 const legacyOAuthStateSchema = Schema.Struct({
   version: Schema.Literal(1),
-  tokensByIssuer: Schema.Record({ key: Schema.String, value: legacyTokensSchema }),
-  clientsByIssuer: Schema.Record({ key: Schema.String, value: legacyClientSchema }),
-  lastTokenIssuer: Schema.optionalWith(Schema.String, { exact: true }),
+  tokensByIssuer: Schema.Record(Schema.String, legacyTokensSchema),
+  clientsByIssuer: Schema.Record(Schema.String, legacyClientSchema),
+  lastTokenIssuer: Schema.optionalKey(Schema.String),
 })
 
 /** Pi's `mcpNamespace` (core/mcp-servers.js). */

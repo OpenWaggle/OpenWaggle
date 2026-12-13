@@ -5,7 +5,7 @@ import {
   sessionNodeContentRowSchema,
   sessionNodeShapeRowSchema,
 } from './types'
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import { type SchemaType, Schema } from '@shared/schema'
 import { VISUALIZE_REFERENCE_START } from '@shared/utils/inline-visualization'
 import * as Effect from 'effect/Effect'

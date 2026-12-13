@@ -1,29 +1,8 @@
-import type { WagglePresetId } from '@shared/types/brand'
-import type { WagglePreset } from '@shared/types/waggle'
-import * as Effect from 'effect/Effect'
-import { WagglePresetsRepository } from '../ports/waggle-presets-repository'
-import { typedHandle } from './typed-ipc'
+import { hostHandle } from './typed-ipc'
 
+/** Waggle presets are Pi files on the Session Host's disk (ADR 0079); the window relays them. */
 export function registerWagglePresetsHandlers() {
-  typedHandle('waggle-presets:list', (_event, projectPath?: string | null) =>
-    Effect.gen(function* () {
-      const repo = yield* WagglePresetsRepository
-      const results = yield* repo.list(projectPath)
-      return [...results]
-    }),
-  )
-
-  typedHandle('waggle-presets:save', (_event, preset: WagglePreset, projectPath?: string | null) =>
-    Effect.gen(function* () {
-      const repo = yield* WagglePresetsRepository
-      return yield* repo.save(preset, projectPath)
-    }),
-  )
-
-  typedHandle('waggle-presets:delete', (_event, id: WagglePresetId, projectPath?: string | null) =>
-    Effect.gen(function* () {
-      const repo = yield* WagglePresetsRepository
-      yield* repo.delete(id, projectPath)
-    }),
-  )
+  hostHandle('waggle-presets:list')
+  hostHandle('waggle-presets:save')
+  hostHandle('waggle-presets:delete')
 }

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import * as SqlClient from '@effect/sql/SqlClient'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionControlMutationRequest } from '@shared/types/session-control'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'

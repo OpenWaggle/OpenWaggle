@@ -35,7 +35,7 @@ import { acquireSessionHostRunLease, type SessionHostRunLease } from './session-
 import { forkSupervisedSessionRuns } from './session-run-coordinator-supervision'
 
 function waitForWriterOrCancellation(settled: Promise<void>, signal: AbortSignal) {
-  return Effect.async<void>((resume) => {
+  return Effect.callback<void>((resume) => {
     const finish = () => resume(Effect.void)
     signal.addEventListener('abort', finish, { once: true })
     void settled.then(finish)
@@ -97,8 +97,8 @@ export function dispatchAcceptedSessionControlRun(
             ...(lease ? { lease } : {}),
           }),
         }).pipe(
-          Effect.catchAllCause((cause) =>
-            Effect.sync(initialReservation.release).pipe(Effect.zipRight(Effect.failCause(cause))),
+          Effect.catchCause((cause) =>
+            Effect.sync(initialReservation.release).pipe(Effect.andThen(Effect.failCause(cause))),
           ),
         )
       }
@@ -179,7 +179,7 @@ function commandMayDeliverQueue(request: SessionControlMutationRequest) {
 function acquireRunLease(request: SessionControlMutationRequest) {
   if (commandStartsRun(request)) return acquireSessionHostRunLease('run')
   if (!commandMayDeliverQueue(request)) return Effect.succeed(undefined)
-  return acquireSessionHostRunLease('run').pipe(Effect.catchAll(() => Effect.succeed(undefined)))
+  return acquireSessionHostRunLease('run').pipe(Effect.catch(() => Effect.succeed(undefined)))
 }
 
 type SessionControlDispatchDependencies =

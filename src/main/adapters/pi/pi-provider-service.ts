@@ -1,4 +1,6 @@
-import type { ProviderApiKeyAuthSource, ProviderAuthSource } from '@shared/types/llm'
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { ProviderApiKeyAuthSource } from '@shared/types/llm'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { ProviderLookupError } from '../../errors'
@@ -7,8 +9,9 @@ import { ExtensionManagerService } from '../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
 import { type ProviderModelCapabilities, ProviderService } from '../../ports/provider-service'
 import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-extension-selection'
+import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
-import { createPiProviderCatalogSnapshot } from './pi-provider-catalog'
+import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
 
 function toDisplayName(id: string) {
   return id
@@ -66,21 +69,18 @@ function toCapabilities(provider: {
   readonly configuredAuthProviders: ReadonlySet<string>
 }) {
   const credential = provider.credentials.get(provider.provider)
-  const hasConfiguredAuth = provider.configuredAuthProviders.has(provider.provider)
-  const source = getProviderAuthSource(credential?.type, hasConfiguredAuth)
-  const apiKeySource = getProviderApiKeyAuthSource(credential?.type, hasConfiguredAuth)
+  const state = piProviderCredentialState(
+    credential?.type,
+    provider.configuredAuthProviders.has(provider.provider),
+  )
   return {
     id: provider.provider,
     displayName: getPiProviderDisplayName(provider.provider, provider.providerNames),
     auth: {
-      configured: source !== 'none',
-      source,
-      apiKeyConfigured: apiKeySource !== 'none',
-      apiKeySource,
-      oauthConnected: credential?.type === 'oauth',
+      ...state,
       supportsApiKey: supportsPiApiKeyAuthProvider(
         provider.provider,
-        apiKeySource,
+        state.apiKeySource,
         provider.apiKeyProviders,
       ),
       supportsOAuth: provider.oauthProviders.has(provider.provider),
@@ -90,33 +90,96 @@ function toCapabilities(provider: {
   }
 }
 
-function getProviderAuthSource(credentialType: string | undefined, hasConfiguredAuth: boolean) {
-  if (credentialType === 'api_key') return 'api-key' as const
-  if (credentialType === 'oauth') return 'oauth' as const
-  const source: ProviderAuthSource = hasConfiguredAuth
-    ? ('environment-or-custom' as const)
-    : ('none' as const)
-  return source
+/**
+ * How long a project's provider catalog is reused. Building one builds a whole Pi runtime
+ * (35-120 ms), and every unnamed Session start reads one to check its default model (ADR 0074).
+ */
+export const PROVIDER_CATALOG_CACHE_TTL_MS = 10_000
+
+/**
+ * The files whose change can change which providers and models Pi lists or reports available:
+ * sign-ins and custom models in Pi's agent directory, and Pi's and OpenWaggle's settings (packages,
+ * extensions) globally and in the project. A sign-in in the desktop window or the `pi` CLI writes
+ * `auth.json`, so it reaches the Host's next read at once.
+ */
+function catalogSourceFiles(agentDir: string, projectPath: string | null | undefined) {
+  const global = ['auth.json', 'models.json', 'settings.json'].map((file) => join(agentDir, file))
+  if (!projectPath) return global
+  return [
+    ...global,
+    join(projectPath, '.pi', 'settings.json'),
+    join(projectPath, '.openwaggle', 'settings.json'),
+  ]
 }
 
-function getProviderApiKeyAuthSource(
-  credentialType: string | undefined,
-  hasConfiguredAuth: boolean,
-) {
-  if (credentialType === 'api_key') return 'api-key' as const
-  if (credentialType) return 'none' as const
-  return hasConfiguredAuth ? ('environment-or-custom' as const) : ('none' as const)
+async function fileStamp(filePath: string) {
+  try {
+    const { mtimeMs, size } = await stat(filePath)
+    return `${mtimeMs}:${size}`
+  } catch {
+    return null
+  }
 }
+
+/**
+ * Reuses a project's provider catalog for a short while. A read is keyed by the project, the
+ * OpenWaggle extensions it runs and the state of the files Pi builds the catalog from, so a sign-in
+ * or a changed extension selection reads it again at once; anything else is at most
+ * `PROVIDER_CATALOG_CACHE_TTL_MS` old. Concurrent reads share one load; a failed load is not kept,
+ * nor one `keep` refuses, such as a catalog read before Pi's provider availability settled (#603).
+ */
+export function createProviderCatalogCache<Catalog>(options: {
+  readonly agentDir: string
+  readonly now?: () => number
+  readonly keep?: (catalog: Catalog) => boolean
+}) {
+  const now = options.now ?? Date.now
+  const entries = new Map<
+    string,
+    { readonly expiresAt: number; readonly catalog: Promise<Catalog> }
+  >()
+  return {
+    async read(
+      projectPath: string | null | undefined,
+      extensions: unknown,
+      load: () => Promise<Catalog>,
+    ) {
+      const stamps = await Promise.all(
+        catalogSourceFiles(options.agentDir, projectPath).map(fileStamp),
+      )
+      const key = JSON.stringify([projectPath ?? null, extensions, stamps])
+      const time = now()
+      for (const [entryKey, entry] of entries) if (entry.expiresAt <= time) entries.delete(entryKey)
+      const cached = entries.get(key)
+      if (cached) return cached.catalog
+      const catalog = load()
+      entries.set(key, { expiresAt: time + PROVIDER_CATALOG_CACHE_TTL_MS, catalog })
+      const forget = () => {
+        if (entries.get(key)?.catalog === catalog) entries.delete(key)
+      }
+      catalog.then((loaded) => {
+        if (options.keep && !options.keep(loaded)) forget()
+      }, forget)
+      return catalog
+    },
+  }
+}
+
+type ProviderCatalogCache = ReturnType<
+  typeof createProviderCatalogCache<Awaited<ReturnType<typeof createPiProviderCatalogSnapshot>>>
+>
 
 function createProjectProviderCatalogSnapshot(
   projectPath: string | null | undefined,
   extensionSelectionServices: OpenWagglePiExtensionSelectionServices,
+  cache: ProviderCatalogCache,
 ) {
   return loadWithProjectExtensions({
     projectPath,
     extensionSelectionServices,
     operation: 'Pi provider catalog',
-    load: (options) => createPiProviderCatalogSnapshot(projectPath, options),
+    load: (options) =>
+      cache.read(projectPath, options, () => createPiProviderCatalogSnapshot(projectPath, options)),
     loadErrors: (snapshot) => snapshot.extensionLoadErrors,
   })
 }
@@ -129,6 +192,12 @@ export const ProviderServiceLive = Layer.effect(
       lifecycleRepository: yield* ExtensionLifecycleRepository,
       projectOverridesRepository: yield* ExtensionProjectOverridesRepository,
     } satisfies OpenWagglePiExtensionSelectionServices
+    // Every unnamed Session start reads the project's catalog to check its default (ADR 0074).
+    const cache: ProviderCatalogCache = createProviderCatalogCache({
+      agentDir: getPiAgentDir(),
+      // A catalog read before Pi's provider availability settled may show providers signed out.
+      keep: (snapshot) => snapshot.availabilitySettled,
+    })
 
     return ProviderService.of({
       get: (providerId, projectPath) =>
@@ -136,6 +205,7 @@ export const ProviderServiceLive = Layer.effect(
           const snapshot = yield* createProjectProviderCatalogSnapshot(
             projectPath,
             extensionSelectionServices,
+            cache,
           )
           return snapshot.providers
             .map((provider) =>
@@ -156,6 +226,7 @@ export const ProviderServiceLive = Layer.effect(
           const snapshot = yield* createProjectProviderCatalogSnapshot(
             projectPath,
             extensionSelectionServices,
+            cache,
           )
           return snapshot.providers.map((provider) =>
             toCapabilities({
@@ -174,6 +245,7 @@ export const ProviderServiceLive = Layer.effect(
           const snapshot = yield* createProjectProviderCatalogSnapshot(
             projectPath,
             extensionSelectionServices,
+            cache,
           )
           const provider = snapshot.providers.find((candidate) =>
             candidate.models.some((model) => model.ref === modelId),
@@ -199,6 +271,7 @@ export const ProviderServiceLive = Layer.effect(
           const snapshot = yield* createProjectProviderCatalogSnapshot(
             projectPath,
             extensionSelectionServices,
+            cache,
           )
           return snapshot.providers.some((provider) =>
             provider.models.some((model) => model.ref === modelId),

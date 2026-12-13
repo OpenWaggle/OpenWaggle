@@ -4,37 +4,46 @@ import type {
   InlineVisualizationDownloadInput,
   InlineVisualizationFrameRegisterInput,
   InlineVisualizationFrameUnregisterInput,
+  InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
 
-/** Only the requested owner's working-directory fields may authorize a source read. */
-export const inlineVisualizationSourceOwnerResultSchema = Schema.NullOr(
-  Schema.Struct({
-    id: Schema.String,
-    projectPath: Schema.NullOr(Schema.String),
-    environmentMode: Schema.optionalWith(Schema.Literal('local', 'worktree'), { exact: true }),
-    worktreePath: Schema.optionalWith(Schema.NullOr(Schema.String), { exact: true }),
-  }),
-)
+/** What the Session Host read for a visualization frame (`inline-visualization:read-source`). */
+export const inlineVisualizationReadResultSchema: Schema.Codec<InlineVisualizationReadResult> =
+  Schema.Union([
+    Schema.Struct({
+      status: Schema.Literal('loaded'),
+      contents: Schema.String,
+      sizeBytes: Schema.Number,
+    }),
+    Schema.Struct({
+      status: Schema.Literal('unavailable'),
+      reason: Schema.Literals([
+        'invalid-path',
+        'missing',
+        'too-large',
+        'read-failed',
+        'session-missing',
+      ]),
+    }),
+  ])
 
-export const inlineVisualizationFrameRegisterInputSchema: Schema.Schema<InlineVisualizationFrameRegisterInput> =
+export const inlineVisualizationFrameRegisterInputSchema: Schema.Codec<InlineVisualizationFrameRegisterInput> =
   Schema.Struct({
     frameId: Schema.String,
     reducedMotion: Schema.Boolean,
     sessionId: Schema.String,
     sourcePath: Schema.String,
-    restoredState: Schema.optionalWith(Schema.NullOr(inlineVisualizationStateSchema), {
-      exact: true,
-    }),
+    restoredState: Schema.optionalKey(Schema.NullOr(inlineVisualizationStateSchema)),
   })
 
-export const inlineVisualizationDownloadInputSchema: Schema.Schema<InlineVisualizationDownloadInput> =
+export const inlineVisualizationDownloadInputSchema: Schema.Codec<InlineVisualizationDownloadInput> =
   Schema.Struct({
     suggestedName: Schema.String,
     mimeType: Schema.String,
     base64Data: Schema.String,
   })
 
-export const inlineVisualizationFrameUnregisterInputSchema: Schema.Schema<InlineVisualizationFrameUnregisterInput> =
+export const inlineVisualizationFrameUnregisterInputSchema: Schema.Codec<InlineVisualizationFrameUnregisterInput> =
   Schema.Struct({
     frameId: Schema.String,
     registrationId: Schema.String,

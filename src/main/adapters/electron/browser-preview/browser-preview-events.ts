@@ -32,10 +32,7 @@ function monitorLoadState(record: BrowserPreviewRecord, actions: BrowserPreviewE
   }
   const onStopLoading = () => {
     record.state = { ...record.state, loading: false }
-    void synchronizeBrowserPreviewControllerOverlay(
-      record.view.webContents,
-      record.state.controller,
-    ).catch(() => undefined)
+    synchronizeBrowserPreviewControllerOverlay(record.view.webContents, record.state.controller)
     actions.snapshot()
     actions.emitState()
   }

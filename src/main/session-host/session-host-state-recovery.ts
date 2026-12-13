@@ -25,10 +25,10 @@ export function recoverHostState() {
       recovery.pendingWorktreeRemovals,
     )
     for (const result of removalRecovery) {
-      if (result.outcome._tag === 'Left') {
+      if (result.outcome._tag === 'Failure') {
         logger.error('Pending managed worktree removal recovery failed closed.', {
           resourceId: result.resourceId,
-          error: result.outcome.left.message,
+          error: result.outcome.failure.message,
         })
       }
     }
@@ -36,9 +36,9 @@ export function recoverHostState() {
     yield* lifecyclePreparation.recoverPending
     const handoffRecovery = yield* recoverPendingSessionHandoffs(recovery.pendingHandoffs)
     for (const result of handoffRecovery) {
-      if (result._tag === 'Left') {
+      if (result._tag === 'Failure') {
         logger.error('Pending Workspace handoff recovery exhausted retries.', {
-          error: result.left instanceof Error ? result.left.message : String(result.left),
+          error: result.failure instanceof Error ? result.failure.message : String(result.failure),
         })
       }
     }

@@ -7,7 +7,8 @@
  * exist in the generated schema: a renamed or removed runtime field fails generation instead of
  * leaving a stale description behind.
  */
-import { JSONSchema, type Schema } from 'effect'
+import type { Schema } from 'effect'
+import { makeJsonSchema } from '../src/shared/effect-json-schema'
 
 export type JsonSchemaNode = Readonly<Record<string, unknown>>
 
@@ -117,13 +118,8 @@ export function publishedSchemaRoot(header: PublishedSchemaHeader, body: JsonSch
 }
 
 /** JSON Schema 2020-12 for a runtime schema, with curated descriptions instead of Effect's. */
-export function jsonSchemaFromEffect<A, I>(
-  schema: Schema.Schema<A, I>,
-  overlay: JsonSchemaOverlay,
-) {
-  const generated = withoutGeneratedAnnotations(
-    JSONSchema.make(schema, { target: 'jsonSchema2020-12' }),
-  )
+export function jsonSchemaFromEffect(schema: Schema.Top, overlay: JsonSchemaOverlay) {
+  const generated = withoutGeneratedAnnotations(makeJsonSchema(schema, 'jsonSchema2020-12'))
   if (!isNode(generated)) throw new Error('Effect generated a JSON Schema that is not an object.')
   return applyJsonSchemaOverlay(generated, overlay)
 }

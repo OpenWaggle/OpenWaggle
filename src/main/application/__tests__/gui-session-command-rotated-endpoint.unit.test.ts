@@ -9,6 +9,7 @@ import {
 import {
   configureGuiSessionCommandClient,
   dispatchConfiguredGuiSessionCommand,
+  GuiSessionHostClientChangedError,
   GuiSessionHostRetiredForUpgradeError,
   retireGuiSessionCommandClientForUpgrade,
 } from '../gui-session-command-router'
@@ -146,6 +147,28 @@ describe('GUI command endpoint recovery', () => {
     })
     expect(execute).not.toHaveBeenCalled()
     expect(refreshPaths).not.toHaveBeenCalled()
+  })
+
+  // Review of the read backoff (P3): this failure was an unnamed Error the renderer could not
+  // tell from a lasting refusal, though the next call reaches the new client.
+  it('names the failure of a call whose Host client was replaced under it', async () => {
+    configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
+    const execute = vi.fn()
+    const refreshPaths = vi.fn(async (candidate: LocalSessionHostPaths) => {
+      configureGuiSessionCommandClient({ paths, clientVersion: 'replacement' })
+      return candidate
+    })
+    const command = dispatchConfiguredGuiSessionCommand(statusCommand('replaced'), {
+      execute,
+      refreshPaths,
+    })
+    if (!command) throw new Error('Expected a remote GUI command.')
+
+    const failure = await Effect.runPromise(Effect.flip(command))
+
+    expect(failure.cause).toBeInstanceOf(GuiSessionHostClientChangedError)
+    expect(failure.cause).toMatchObject({ name: 'GuiSessionHostClientChangedError' })
+    expect(execute).not.toHaveBeenCalled()
   })
 
   it('does not resurrect a GUI route retired during Host recovery', async () => {

@@ -2,7 +2,9 @@
  * Page-view and download-click beacons for openwaggle.ai, described in the Website section of
  * docs/specs/usage-statistics-fields.md. The site sets no cookies and uses no storage: each
  * beacon carries only the page path, the referring origin and the link's UTM tags, and nothing
- * is sent when the browser asks not to be tracked.
+ * is sent when the browser asks not to be tracked. Copying an install command with a docs Copy
+ * button counts as a download click too, since that command is how most macOS and Linux installs
+ * start; only which command it was is sent, never the copied text.
  */
 import {
   WEB_BEACON_MAX_PATH_LENGTH,
@@ -14,7 +16,8 @@ import {
   type WebDownloadTarget,
   type WebUtmParameter,
 } from '../../../functions/_lib/web-beacon-contract'
-import { INSTALL_SCRIPT_URL } from './install-command'
+import { CODE_COPY_CLASS, codeBlockText } from './docs-code-copy'
+import { INSTALL_SCRIPT_URL, RAW_INSTALL_SCRIPT_URL } from './install-command'
 
 /** Local development hosts, where `wrangler pages dev` serves the endpoint too. */
 const LOCAL_HOSTNAMES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'])
@@ -31,6 +34,15 @@ const INSTALL_SHORTCUT_PATHS: ReadonlySet<string> = new Set([
   `${INSTALL_SHORTCUT_PATH}/`,
   `${INSTALL_SHORTCUT_PATH}.sh`,
 ])
+/** Addresses of the install script as a copied command names them. */
+const INSTALL_SCRIPT_ADDRESSES: ReadonlySet<string> = new Set([
+  INSTALL_SCRIPT_URL,
+  `${INSTALL_SCRIPT_URL}/`,
+  `${INSTALL_SCRIPT_URL}.sh`,
+  RAW_INSTALL_SCRIPT_URL,
+])
+const HOMEBREW_CASK = 'openwaggle/tap/openwaggle'
+const WHITESPACE = /\s+/u
 const CONTROL_CHARACTERS = /\p{Cc}/gu
 const MIDDLE_BUTTON = 1
 
@@ -90,6 +102,22 @@ export function downloadTarget(href: string, pageUrl: string) {
   }
   const target: WebDownloadTarget | undefined =
     sameSite && INSTALLATION_PAGE_PATH.test(url.pathname) ? 'installation_page' : undefined
+  return target
+}
+
+/**
+ * Which install command a copied code block holds: the install script fetched with `curl`, or
+ * the Homebrew cask. Any other block, including one that only mentions the script, is not a
+ * download.
+ */
+export function copiedCommandTarget(code: string) {
+  const words = code.trim().split(WHITESPACE)
+  if (words[0] === 'curl' && words.some((word) => INSTALL_SCRIPT_ADDRESSES.has(word))) {
+    const target: WebDownloadTarget | undefined = 'install_command'
+    return target
+  }
+  const homebrew = words[0] === 'brew' && words[1] === 'install' && words.includes(HOMEBREW_CASK)
+  const target: WebDownloadTarget | undefined = homebrew ? 'homebrew_command' : undefined
   return target
 }
 
@@ -169,19 +197,23 @@ export interface BeaconEnvironment {
   readonly transport: BeaconTransport
   /** Calls `listener` with the address of every link the visitor follows. */
   readonly onLinkFollowed: (listener: (href: string) => void) => void
+  /** Calls `listener` with the code of every block the visitor copies with its Copy button. */
+  readonly onCodeCopied: (listener: (code: string) => void) => void
 }
 
-/** Reports this page view and every download link followed. Returns whether it reports. */
+/**
+ * Reports this page view, every download link followed and every install command copied.
+ * Returns whether it reports.
+ */
 export function startUsageBeacon(environment: BeaconEnvironment) {
   if (!usageBeaconAllowed(environment.hostname, environment.signals)) return false
   sendUsageBeacon(pageviewBeacon(environment.page()), environment.transport)
-  environment.onLinkFollowed((href) => {
-    const page = environment.page()
-    const target = downloadTarget(href, page.href)
-    if (target !== undefined) {
-      sendUsageBeacon(downloadClickBeacon(page, target), environment.transport)
-    }
-  })
+  const report = (target: WebDownloadTarget | undefined) => {
+    if (target === undefined) return
+    sendUsageBeacon(downloadClickBeacon(environment.page(), target), environment.transport)
+  }
+  environment.onLinkFollowed((href) => report(downloadTarget(href, environment.page().href)))
+  environment.onCodeCopied((code) => report(copiedCommandTarget(code)))
   return true
 }
 
@@ -189,6 +221,14 @@ function followedLink(event: MouseEvent) {
   if (event.type === 'auxclick' && event.button !== MIDDLE_BUTTON) return undefined
   const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
   return anchor instanceof HTMLAnchorElement ? anchor.href : undefined
+}
+
+/** The code of the block whose Copy button (docs-code-copy.ts) was clicked. */
+function copiedCode(event: MouseEvent) {
+  const button =
+    event.target instanceof Element ? event.target.closest(`.${CODE_COPY_CLASS}`) : null
+  const pre = button?.parentElement?.querySelector('pre')
+  return pre instanceof HTMLPreElement ? codeBlockText(pre) : undefined
 }
 
 /** The live page: `window.location`, `document.referrer` and the browser's beacon APIs. */
@@ -219,6 +259,16 @@ export function browserBeaconEnvironment() {
       }
       document.addEventListener('click', handle, { capture: true })
       document.addEventListener('auxclick', handle, { capture: true })
+    },
+    onCodeCopied: (listener) => {
+      document.addEventListener(
+        'click',
+        (event) => {
+          const code = copiedCode(event)
+          if (code !== undefined) listener(code)
+        },
+        { capture: true },
+      )
     },
   }
   return environment

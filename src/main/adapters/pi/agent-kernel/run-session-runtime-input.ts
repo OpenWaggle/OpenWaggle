@@ -1,4 +1,5 @@
 import type { ExtensionFactory, InlineExtension } from '@earendil-works/pi-coding-agent'
+import { isChatSession } from '@shared/domain/chat-session'
 import type { HydratedAgentSendPayload } from '@shared/types/agent'
 import type { AgentKernelRunInput } from '../../../ports/agent-kernel-service'
 import { scratchDirectorySystemPrompt } from '../pi-provider-resources'
@@ -31,6 +32,8 @@ export interface CreatePiRunSessionRuntimeInput extends PiRuntimeExtensionIsolat
   readonly visualizationDirectory?: string
   readonly scratchDirectory?: string
   readonly steeringInputHook?: boolean
+  /** The user's Chat instructions, which only a Chat's opening carries. */
+  readonly chatInstructions?: string
 }
 
 /** Scratch guidance, then the caller's; the first-turn prefix budget measures this too. */
@@ -43,6 +46,23 @@ export function runSystemPromptAppendices(
     ...(input.systemPromptAppendices ?? []),
   ]
   return appendices.length > 0 ? { systemPromptAppendices: appendices } : {}
+}
+
+/**
+ * A Chat's agent gets OpenWaggle's opening and the Chat instructions (ADR 0076). Keyed on the
+ * Session's current binding, so a Worker sharing a Chat folder gets it too, and a Chat moved to a
+ * project gets Pi's opening from its next Run.
+ */
+function chatPromptOptions(
+  input: Pick<CreatePiRunSessionRuntimeInput, 'session' | 'chatInstructions'>,
+) {
+  if (!isChatSession(input.session)) return {}
+  return {
+    chat: {
+      folderPath: input.session.chatFolderPath,
+      ...(input.chatInstructions ? { instructions: input.chatInstructions } : {}),
+    },
+  }
 }
 
 export function runtimeIsolationOptions(input: CreatePiRunSessionRuntimeInput) {
@@ -63,5 +83,6 @@ export function runtimeIsolationOptions(input: CreatePiRunSessionRuntimeInput) {
     ...(input.visualizationDirectory
       ? { visualizationDirectory: input.visualizationDirectory }
       : {}),
+    ...chatPromptOptions(input),
   } satisfies PiProjectRuntimeIsolationOptions
 }

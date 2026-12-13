@@ -5,6 +5,7 @@ export interface ActiveProjectChangeServiceShape {
   readonly reconcileTrustedMainExtensions: (projectPath: string | null) => EffectType<void>
 }
 
-export class ActiveProjectChangeService extends Context.Tag(
-  '@openwaggle/ActiveProjectChangeService',
-)<ActiveProjectChangeService, ActiveProjectChangeServiceShape>() {}
+export class ActiveProjectChangeService extends Context.Service<
+  ActiveProjectChangeService,
+  ActiveProjectChangeServiceShape
+>()('@openwaggle/ActiveProjectChangeService') {}

@@ -6,6 +6,7 @@
  */
 import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import * as Effect from 'effect/Effect'
 import type { McpMigrationFs } from './migration-fs'
 import { sameMigrationLocation } from './project-spellings'
 
@@ -20,20 +21,20 @@ const JSON_INDENT = 2
 const fileRecordSchema = Schema.Struct({
   version: Schema.Number,
   migratedAt: Schema.String,
-  status: Schema.Literal('migrated', 'unchanged'),
+  status: Schema.Literals(['migrated', 'unchanged']),
   contentHash: Schema.NullOr(Schema.String),
 })
 
 const oauthRecordSchema = Schema.Struct({
   migratedAt: Schema.String,
-  status: Schema.Literal('migrated', 'skipped'),
-  reason: Schema.optionalWith(Schema.String, { exact: true }),
+  status: Schema.Literals(['migrated', 'skipped']),
+  reason: Schema.optionalKey(Schema.String),
 })
 
 const sessionSwitchRecordSchema = Schema.Struct({ migratedAt: Schema.String })
 
 const legacyServerIdentitySchema = Schema.Struct({
-  configHash: Schema.optionalWith(Schema.String, { exact: true }),
+  configHash: Schema.optionalKey(Schema.String),
   identity: Schema.String,
 })
 
@@ -41,41 +42,40 @@ export type McpLegacyServerIdentity = typeof legacyServerIdentitySchema.Type
 
 const migrationRecordSchema = Schema.Struct({
   version: Schema.Number,
-  files: Schema.Record({ key: Schema.String, value: fileRecordSchema }),
-  oauth: Schema.optionalWith(Schema.Record({ key: Schema.String, value: oauthRecordSchema }), {
-    default: () => ({}),
-  }),
+  files: Schema.Record(Schema.String, fileRecordSchema),
+  oauth: Schema.Record(Schema.String, oauthRecordSchema).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => ({}))),
+  ),
   /** Sessions whose old MCP-off switch was written to the Host. */
-  sessionSwitches: Schema.optionalWith(
-    Schema.Record({ key: Schema.String, value: sessionSwitchRecordSchema }),
-    { default: () => ({}) },
+  sessionSwitches: Schema.Record(Schema.String, sessionSwitchRecordSchema).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => ({}))),
   ),
   /**
    * Decided on the first run: the projects whose on/off state the migration keeps, or null when
    * OpenWaggle had no MCP setup to keep (no old state.json and no ~/.openwaggle/mcp.json).
    */
-  legacyProjects: Schema.optionalWith(Schema.NullOr(Schema.Array(Schema.String)), { exact: true }),
+  legacyProjects: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
   /**
    * The server name each old instance ID (state.json `servers[*].instanceId`) stood for, so Agent
    * definitions and Session profiles that still name a server by that ID keep reaching it.
    */
-  legacyServerNames: Schema.optionalWith(
-    Schema.Record({ key: Schema.String, value: Schema.String }),
-    { default: () => ({}) },
+  legacyServerNames: Schema.Record(Schema.String, Schema.String).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => ({}))),
   ),
   /**
    * For MCP Apps in transcripts from before the upgrade, which name their server by instance ID
    * and old config hash: the hash the user last turned the server on with, and the identity
    * (`mcpServerIdentity`) of what the old entry ran or connected to.
    */
-  legacyServerIdentities: Schema.optionalWith(
-    Schema.Record({ key: Schema.String, value: legacyServerIdentitySchema }),
-    { default: () => ({}) },
+  legacyServerIdentities: Schema.Record(Schema.String, legacyServerIdentitySchema).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => ({}))),
   ),
   /** Home-folder projects whose left-out on/off choices were already logged. */
-  homeFolderNotices: Schema.optionalWith(Schema.Array(Schema.String), { default: () => [] }),
+  homeFolderNotices: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefaultType(Effect.sync(() => [])),
+  ),
   /** Every old MCP-off Session switch was carried over, so the old state is needed no more. */
-  sessionSwitchesDone: Schema.optionalWith(Schema.Boolean, { exact: true }),
+  sessionSwitchesDone: Schema.optionalKey(Schema.Boolean),
 })
 
 export type McpMigrationFileRecord = typeof fileRecordSchema.Type

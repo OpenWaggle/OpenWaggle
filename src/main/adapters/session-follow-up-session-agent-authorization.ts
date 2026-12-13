@@ -1,4 +1,4 @@
-import type * as SqlClient from '@effect/sql/SqlClient'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import {
   DEFAULT_SESSION_AGENT_CAPABILITIES,
   type SessionCapability,

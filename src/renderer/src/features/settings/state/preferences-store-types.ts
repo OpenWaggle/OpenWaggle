@@ -16,7 +16,8 @@ import type {
 } from '@shared/types/browser-preview-controls'
 import type { BrowserProfile } from '@shared/types/browser-profile'
 import type { DesktopNotificationSettings } from '@shared/types/desktop-notification'
-import type { SessionEnvironmentMode } from '@shared/types/git'
+import type { ProjectPreferencesUpdatePayload } from '@shared/types/openwaggle-api-project'
+import type { WorkspaceKind } from '@shared/types/git'
 import type {
   BrowserLinkTarget,
   DiffSyntaxTheme,
@@ -28,6 +29,7 @@ import type { ShortcutBinding, ShortcutCommand, ShortcutRules } from '@shared/ty
 import type { SyntaxAppearanceVariant, SyntaxThemeId } from '@shared/types/syntax'
 import type { UpdateChannel } from '@shared/types/update-channel'
 import type { AutomaticWorktreeRemovalSettings } from '@shared/types/worktree-inventory'
+import type { WebSearchSettings } from '@shared/types/web-search-settings'
 
 export interface PreferencesState {
   settings: Settings
@@ -37,7 +39,16 @@ export interface PreferencesState {
 
   /** `prefetched` is a `getSettings` request started earlier, as startup does (B11). */
   loadSettings: (prefetched?: Promise<Settings>) => Promise<void>
+  /** Sets the app-wide Default model (ADR 0074). */
   setSelectedModel: (model: SupportedModelId) => Promise<void>
+  /**
+   * Sets or clears (`null`) one project's personal or shared default model (ADR 0074). Resolves to
+   * the canonical project path the Host stored it under.
+   */
+  setProjectDefaultModel: (
+    projectPath: string,
+    update: Pick<ProjectPreferencesUpdatePayload, 'personalDefaultModel' | 'sharedDefaultModel'>,
+  ) => Promise<string>
   toggleFavoriteModel: (model: SupportedModelId) => Promise<void>
   setProjectPath: (path: string | null) => Promise<void>
   pushRecentProject: (path: string) => Promise<void>
@@ -47,7 +58,7 @@ export interface PreferencesState {
   /** Settings → Notifications (ADR 0062), saved whole. */
   setDesktopNotifications: (value: DesktopNotificationSettings) => Promise<void>
   setDefaultAuthorizationMode: (mode: AgentAuthorizationMode) => Promise<void>
-  setDefaultSessionEnvironmentMode: (mode: SessionEnvironmentMode) => Promise<void>
+  setDefaultWorkspaceKind: (mode: WorkspaceKind) => Promise<void>
   /** Automatic worktree removal (ADR 0060), app-wide and off until the user turns it on. */
   setAutomaticWorktreeRemoval: (value: AutomaticWorktreeRemovalSettings) => Promise<void>
   setMultiAgentEnabled: (enabled: boolean) => Promise<void>
@@ -75,10 +86,13 @@ export interface PreferencesState {
   setBrowserRecordingFrameRate: (frameRate: BrowserPreviewRecordingFrameRate) => Promise<void>
   setBrowserAutoShowFloatingPreview: (enabled: boolean) => Promise<void>
   setEnableAgentBrowserAccess: (enabled: boolean) => Promise<void>
+  /** Settings > Web search (ADR 0077), saved whole; its keys are saved apart, encrypted. */
+  setWebSearch: (value: WebSearchSettings) => Promise<void>
   setCompactionThresholdPercent: (percent: number) => Promise<void>
   setCodemodeEnabled: (enabled: boolean) => Promise<void>
   setCacheWarming: (mode: PiCacheWarmingMode) => Promise<void>
   setSessionTitleModel: (model: SessionTitleModelSetting) => Promise<void>
+  setChatInstructions: (instructions: string) => Promise<void>
   setAppearanceTypography: (typography: Partial<AppearanceTypographyPreferences>) => Promise<void>
   setAppearanceTerminalPalette: (
     palette: Partial<AppearanceTerminalPalettePreferences>,

@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { McpClient } from '@earendil-works/pi-mcp'
@@ -7,22 +15,9 @@ import { setHostPackageRunnerBypassForTests } from '../../../mcp/runtime/host-pa
 import type { PackageBinStore } from '../../../mcp/runtime/mcp-package-runner-bin-store'
 import type { ResolvedPackageBin } from '../../../mcp/runtime/mcp-package-runner-bins'
 import { PackageRunnerBypass } from '../../../mcp/runtime/mcp-package-runner-bypass'
+import { MCP_STDIO_SERVER_PACKAGE } from '../../../../test-support/script-fixtures'
+import { PROBE_ENTRY_SOURCE } from '../../../mcp/runtime/__tests__/package-runner-fixtures'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
-
-/** An MCP server that answers a tool call with its parent pid and its arguments. */
-const SERVER = `#!/usr/bin/env node
-const readline = require('node:readline')
-const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
-  const message = JSON.parse(line)
-  if (message.method === 'initialize') {
-    send({ id: message.id, result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } } })
-  } else if (message.method === 'tools/call') {
-    const text = JSON.stringify({ ppid: process.ppid, args: process.argv.slice(2), bin: (process.env.PATH || '').split(require('node:path').delimiter)[0] })
-    send({ id: message.id, result: { content: [{ type: 'text', text }] } })
-  }
-})
-`
 
 /**
  * A stand-in for npx: puts its cache's \`.bin\` first on PATH, then either runs the probe command
@@ -61,7 +56,7 @@ async function callServer(root: string, npx: string, cwd: string) {
       config: {
         command: npx,
         args: ['-y', 'fixture-mcp@latest', '--flag'],
-        env: { FAKE_NPX_ROOT: root },
+        env: { FAKE_NPX_ROOT: root, ...MCP_STDIO_SERVER_PACKAGE.environment('package-bin') },
       },
       source: 'test',
     },
@@ -92,16 +87,19 @@ describe.skipIf(process.platform === 'win32')('MCP package runner bypass (D1.2)'
     mkdirSync(packageDir, { recursive: true })
     writeFileSync(
       path.join(packageDir, 'package.json'),
-      JSON.stringify({ name: 'fixture-mcp', bin: 'server.js' }),
+      JSON.stringify({ name: 'fixture-mcp', type: 'module', bin: 'server.js' }),
     )
-    writeFileSync(path.join(packageDir, 'server.js'), SERVER)
+    copyFileSync(MCP_STDIO_SERVER_PACKAGE.bin, path.join(packageDir, 'server.js'))
     const npx = path.join(root, 'npx')
     writeFileSync(npx, FAKE_NPX)
     chmodSync(npx, 0o755)
     // Run elsewhere: a package installed in the server's folder is left to the runner.
     const cwd = mkdtempSync(path.join(tmpdir(), 'ow-npx-cwd-'))
     directories.push(cwd)
-    const bypass = new PackageRunnerBypass({ store: memoryStore() })
+    const bypass = new PackageRunnerBypass({
+      store: memoryStore(),
+      probeScript: PROBE_ENTRY_SOURCE,
+    })
     setHostPackageRunnerBypassForTests(bypass)
 
     const first = await callServer(root, npx, cwd)
@@ -114,6 +112,8 @@ describe.skipIf(process.platform === 'win32')('MCP package runner bypass (D1.2)'
     expect(second.ppid).toBe(process.pid)
     expect(second.args).toEqual(['--flag'])
     expect(second.bin).toBe(path.join(root, 'node_modules', '.bin'))
-    expect(readFileSync(path.join(packageDir, 'server.js'), 'utf8')).toBe(SERVER)
+    expect(readFileSync(path.join(packageDir, 'server.js'), 'utf8')).toBe(
+      readFileSync(MCP_STDIO_SERVER_PACKAGE.bin, 'utf8'),
+    )
   })
 })

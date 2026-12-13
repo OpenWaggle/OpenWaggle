@@ -77,6 +77,16 @@ describe('Session identity header rename', () => {
     )
   })
 
+  // The Session pop-out drags its window from its title (`windowHandle`); the main window does not.
+  it('keeps the main header title out of the window drag region, with its double-click hint', () => {
+    render(<StoreBackedHeader sessionId={SESSION_ID} />)
+
+    const title = screen.getByRole('button', { name: TITLE })
+    expect(title).toHaveClass('no-drag')
+    expect(title).toHaveAttribute('title', `${TITLE}\nDouble-click to rename`)
+    expect(title).toHaveAttribute('aria-description', 'Double-click, or press Enter, to rename')
+  })
+
   it('cancels on Escape and does not save on the blur that follows', () => {
     render(<StoreBackedHeader sessionId={SESSION_ID} />)
 

@@ -55,6 +55,8 @@ describe('Session command attachment preparation', () => {
     )
     const layer = Layer.merge(
       Layer.succeed(SessionControlAttachmentService, {
+        assertCapacity: () => Effect.void,
+        discardUnbound: () => Effect.void,
         prepare,
         bind: () => Effect.die('unused'),
         cleanupUnreferenced: () => Effect.die('unused'),
@@ -108,6 +110,8 @@ describe('Session command attachment preparation', () => {
   it('rejects attachment paths for a session-only profile', async () => {
     const prepare = vi.fn(() => Effect.succeed([]))
     const layer = Layer.succeed(SessionControlAttachmentService, {
+      assertCapacity: () => Effect.void,
+      discardUnbound: () => Effect.void,
       prepare,
       bind: () => Effect.die('unused'),
       cleanupUnreferenced: () => Effect.die('unused'),
@@ -155,6 +159,8 @@ describe('Session command attachment preparation', () => {
       }),
     )
     const layer = Layer.succeed(SessionControlAttachmentService, {
+      assertCapacity: () => Effect.void,
+      discardUnbound: () => Effect.void,
       prepare,
       bind: () => Effect.die('unused'),
       cleanupUnreferenced: () => Effect.die('unused'),

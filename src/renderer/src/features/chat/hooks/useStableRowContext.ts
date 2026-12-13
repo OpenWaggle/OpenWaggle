@@ -54,8 +54,8 @@ export function useStableRowContext(section: Section) {
     onDismissInterruptedRun: (...args: Parameters<Section['onDismissInterruptedRun']>) =>
       latest.current.onDismissInterruptedRun(...args),
     onBranchFromMessage: (messageId: string) => latest.current.onBranchFromMessage(messageId),
-    onForkFromMessage: (messageId: string) => latest.current.onForkFromMessage(messageId),
-    onForkFromResponse: (messageId: string) => latest.current.onForkFromResponse(messageId),
+    onForkFromMessage: (messageId: string) => latest.current.onForkFromMessage?.(messageId),
+    onForkFromResponse: (messageId: string) => latest.current.onForkFromResponse?.(messageId),
     onViewTurnDiff: (messageId: string, filePath?: string) =>
       latest.current.onViewTurnDiff(messageId, filePath),
     onToggleTurnFold: (turnKey: string) => latest.current.onToggleTurnFold(turnKey),
@@ -71,6 +71,7 @@ export function useStableRowContext(section: Section) {
   const sessionId = section.activeSessionId
   const copiesBlocked = section.copiesBlocked
   const registry = section.extensionRegistry
+  const forkable = section.onForkFromMessage !== undefined
 
   const [context, setContext] = useState<ChatRowRenderContext | null>(null)
   const current =
@@ -79,7 +80,8 @@ export function useStableRowContext(section: Section) {
     context.extensions.projectPaths === projectPaths &&
     context.turnsByAnchorNodeId === turnsByAnchorNodeId &&
     context.actions.turnAnchorMessageIds === turnAnchorMessageIds &&
-    context.actions.copiesBlocked === copiesBlocked
+    context.actions.copiesBlocked === copiesBlocked &&
+    (context.actions.onForkFromMessage !== undefined) === forkable
       ? context
       : null
   if (current) return current
@@ -92,8 +94,12 @@ export function useStableRowContext(section: Section) {
     actions: {
       onDismissInterruptedRun: callbacks.onDismissInterruptedRun,
       onBranchFromMessage: callbacks.onBranchFromMessage,
-      onForkFromMessage: callbacks.onForkFromMessage,
-      onForkFromResponse: callbacks.onForkFromResponse,
+      ...(forkable
+        ? {
+            onForkFromMessage: callbacks.onForkFromMessage,
+            onForkFromResponse: callbacks.onForkFromResponse,
+          }
+        : {}),
       copiesBlocked,
       onViewTurnDiff: callbacks.onViewTurnDiff,
       turnAnchorMessageIds,

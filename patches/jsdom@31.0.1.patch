@@ -1,0 +1,41 @@
+diff --git a/lib/jsdom/browser/Window.js b/lib/jsdom/browser/Window.js
+index 51b23acc2cbcc5d0972c2d0a320ab0b86d0cdf0a..18d31254917282efc577ff05a6b3a262f68f0943 100644
+--- a/lib/jsdom/browser/Window.js
++++ b/lib/jsdom/browser/Window.js
+@@ -1,5 +1,9 @@
+ "use strict";
+ const vm = require("node:vm");
++// The rendering-update loop keeps the timers Node had when jsdom loaded. A fake `setInterval`
++// installed later would otherwise own the loop, and restoring real timers would strand it: jsdom
++// would keep the handle and never run another animation frame or focus fixup.
++const { setInterval: nodejsSetInterval, clearInterval: nodejsClearInterval } = globalThis;
+ const webIDLConversions = require("webidl-conversions");
+ const whatwgURL = require("whatwg-url");
+ const { notImplementedMethod } = require("./not-implemented");
+@@ -627,7 +631,7 @@ function installOwnProperties(window, { settings, documentOptions, commonForOrig
+ 
+   function scheduleRenderingUpdate() {
+     if (renderingUpdateNodejsInterval === null) {
+-      renderingUpdateNodejsInterval = setInterval(() => {
++      renderingUpdateNodejsInterval = nodejsSetInterval(() => {
+         runAnimationFrameCallbacks(performance.now() - windowInitialized);
+         if (focusFixupPending) {
+           focusFixupPending = false;
+@@ -640,7 +644,7 @@ function installOwnProperties(window, { settings, documentOptions, commonForOrig
+ 
+   function stopRenderingUpdatesIfIdle() {
+     if (numberOfOngoingAnimationFrameCallbacks === 0 && !focusFixupPending) {
+-      clearInterval(renderingUpdateNodejsInterval);
++      nodejsClearInterval(renderingUpdateNodejsInterval);
+       renderingUpdateNodejsInterval = null;
+     }
+   }
+@@ -700,7 +704,7 @@ function installOwnProperties(window, { settings, documentOptions, commonForOrig
+     }
+     listOfActiveTimers.clear();
+ 
+-    clearInterval(renderingUpdateNodejsInterval);
++    nodejsClearInterval(renderingUpdateNodejsInterval);
+     mapOfAnimationFrameCallbacks.clear();
+     numberOfOngoingAnimationFrameCallbacks = 0;
+     renderingUpdateNodejsInterval = null;

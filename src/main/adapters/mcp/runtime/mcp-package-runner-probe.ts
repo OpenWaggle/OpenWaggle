@@ -1,7 +1,19 @@
 /** How the package-runner probe is spawned (D1.2, review R5 P1-2). */
 import { type ChildProcess, spawn } from 'node:child_process'
+import path from 'node:path'
 import { readEnvironmentValue } from '../../../environment-paths'
+import { asarUnpackedPath } from '../../../utils/asar-unpacked-path'
 import { windowsCommandLine } from './mcp-package-runner-launch'
+import { MCP_PACKAGE_RUNNER_PROBE_FILE_NAME } from './mcp-package-runner-probe-job'
+
+/**
+ * The probe entry the main build emits beside the main bundle (mcp-package-runner-probe-entry.ts).
+ * The user's Node runs it and cannot read inside app.asar, so it runs the copy electron-builder
+ * unpacks (`asarUnpack`); unpackaged, the path is the file itself.
+ */
+export const PACKAGE_RUNNER_PROBE_SCRIPT = asarUnpackedPath(
+  path.join(__dirname, MCP_PACKAGE_RUNNER_PROBE_FILE_NAME),
+)
 
 const PROBE_TIMEOUT_MS = 180_000
 const PROBE_OUTPUT_BYTES = 1_000_000

@@ -47,23 +47,35 @@ export function unmarkAttachmentsSubmitted(attachments: readonly PreparedAttachm
   for (const attachment of attachments) submittedAttachmentIds.delete(attachment.id)
 }
 
-export function discardSessionResourceAttachments(attachments: readonly PreparedAttachment[]) {
+/**
+ * Lets go of attachments the composer prepared and no longer holds: the Session Host deletes its
+ * unbound copy, so a removed chip stops counting against the attachment quota (ADR 0079). The
+ * Host never deletes a person's own file; it deletes only the copies it wrote.
+ */
+export function discardPreparedAttachments(attachments: readonly PreparedAttachment[]) {
   releaseAttachmentPreviewUrls(attachments)
-  for (const attachment of attachments) {
-    if (attachment.origin !== 'session-resource') continue
-    void api.discardPreparedAttachment(attachment).catch((cause: unknown) => {
-      logger.warn('Failed to discard abandoned Session resource attachment', {
-        attachmentId: attachment.id,
-        message: cause instanceof Error ? cause.message : String(cause),
-      })
-    })
+  for (const attachment of attachments) discardOne(attachment)
+}
+
+function logDiscardFailure(attachment: PreparedAttachment, cause: unknown) {
+  logger.warn('Failed to discard an abandoned attachment', {
+    attachmentId: attachment.id,
+    message: cause instanceof Error ? cause.message : String(cause),
+  })
+}
+
+/** Runs inside a store update, so a failure is logged and never thrown into it. */
+function discardOne(attachment: PreparedAttachment) {
+  try {
+    void api
+      .discardPreparedAttachment(attachment)
+      .catch((cause: unknown) => logDiscardFailure(attachment, cause))
+  } catch (cause) {
+    logDiscardFailure(attachment, cause)
   }
 }
 
-export function releaseAbandonedSessionResourceAttachments(
-  previous: ComposerState,
-  current: ComposerState,
-) {
+export function releaseAbandonedAttachments(previous: ComposerState, current: ComposerState) {
   if (
     previous.attachments === current.attachments &&
     previous.scopedDrafts === current.scopedDrafts
@@ -76,7 +88,6 @@ export function releaseAbandonedSessionResourceAttachments(
     const hostReferenced = hostReferencedAttachmentIds.delete(attachment.id)
     const submitted = submittedAttachmentIds.delete(attachment.id)
     if (hostReferenced || submitted) continue
-    if (attachment.origin === 'session-resource') discardSessionResourceAttachments([attachment])
-    else releaseAttachmentPreviewUrls([attachment])
+    discardPreparedAttachments([attachment])
   }
 }

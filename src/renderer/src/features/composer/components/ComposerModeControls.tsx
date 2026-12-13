@@ -9,6 +9,7 @@ interface ComposerModeControlsProps {
   readonly fileInputRef: RefObject<HTMLInputElement | null>
   readonly voice: VoiceCaptureController
   readonly submission: ComponentProps<typeof ComposerToolbar>['submission']
+  readonly editStatus?: ReactNode
 }
 
 export function ComposerModeControls({
@@ -17,6 +18,7 @@ export function ComposerModeControls({
   fileInputRef,
   voice,
   submission,
+  editStatus,
 }: ComposerModeControlsProps) {
   if (voice.isActive) {
     return (
@@ -36,6 +38,7 @@ export function ComposerModeControls({
       onToggleVoice={voice.toggleVoice}
       voiceMode={voice.mode}
       fileInputRef={fileInputRef}
+      editStatus={editStatus}
     />
   )
 }

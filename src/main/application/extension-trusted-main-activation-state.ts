@@ -49,7 +49,7 @@ function cleanupTrustedMainActivation(input: { readonly cleanup: TrustedMainExte
   return Effect.tryPromise({
     try: () => Promise.resolve(input.cleanup()),
     catch: (error) => error,
-  }).pipe(Effect.catchAll(() => Effect.void))
+  }).pipe(Effect.catch(() => Effect.void))
 }
 
 export function trustedMainActivationKey(input: {

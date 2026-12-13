@@ -1,5 +1,5 @@
 import { MessageId, SessionId } from '@shared/types/brand'
-import type { SessionDetail } from '@shared/types/session'
+import type { SessionDetail, SessionWorkspace } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state'
@@ -152,6 +152,56 @@ describe('Selecting a cached Session', () => {
     expect(useComposerStore.getState().getScopedDraft('project:/p:new-session')?.input).toBe(
       'Typed before it went',
     )
+  })
+
+  it('only reloads the catalog when the open Session is gone, leaving the view to the route (issue 547)', async () => {
+    const sessionStore = useSessionStore.getState()
+    const loadSessions = vi.fn(async () => undefined)
+    const refreshSessionTree = vi.fn(async () => undefined)
+    const refreshSessionWorkspace = vi.fn(async () => undefined)
+    const refreshSessionsAndTree = vi.fn(async () => undefined)
+    const workspace: SessionWorkspace = {
+      tree: {
+        session: { id: A, title: 'Session', projectPath: '/p', createdAt: 1, updatedAt: 1 },
+        nodes: [],
+        branches: [],
+        branchStates: [],
+        uiState: null,
+      },
+      activeBranchId: null,
+      activeNodeId: null,
+      transcriptPath: [],
+    }
+    useSessionStore.setState({
+      activeWorkspace: workspace,
+      activeSessionTree: workspace.tree,
+      loadSessions,
+      refreshSessionTree,
+      refreshSessionWorkspace,
+      refreshSessionsAndTree,
+    })
+    try {
+      useChatStore.getState().upsertSession(detail(A, 1, 0))
+      mockApi.getSessionDetail.mockResolvedValue(null)
+
+      useChatStore.getState().setActiveSession(A)
+
+      await vi.waitFor(() => expect(useChatStore.getState().missingSessionIds.has(A)).toBe(true))
+      expect(loadSessions).toHaveBeenCalledOnce()
+      expect(refreshSessionTree).not.toHaveBeenCalled()
+      expect(refreshSessionWorkspace).not.toHaveBeenCalled()
+      expect(refreshSessionsAndTree).not.toHaveBeenCalled()
+      // The route sees the Session missing and leaves for a new chat, which clears the view.
+      expect(useSessionStore.getState().activeWorkspace).toBe(workspace)
+      expect(useSessionStore.getState().activeSessionTree).toBe(workspace.tree)
+    } finally {
+      useSessionStore.setState({
+        loadSessions: sessionStore.loadSessions,
+        refreshSessionTree: sessionStore.refreshSessionTree,
+        refreshSessionWorkspace: sessionStore.refreshSessionWorkspace,
+        refreshSessionsAndTree: sessionStore.refreshSessionsAndTree,
+      })
+    }
   })
 
   it('keeps showing the same copy when the Host’s has not changed', async () => {

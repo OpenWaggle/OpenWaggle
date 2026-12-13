@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
-import { sessionDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDeleteOptions } from '@shared/types/session'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
@@ -15,7 +14,6 @@ import { SettingsService } from '../services/settings-service'
 import { validateRequiredProjectPath } from '../utils/project-path-validation'
 import { clearAgentPhase, clearStreamBuffer, emitRunCompleted } from '../utils/stream-bridge'
 import {
-  decodeSessionOperationArgument,
   invalid,
   requireArgCount,
   requiredString,
@@ -73,7 +71,7 @@ export function createSession(args: readonly unknown[]) {
     const model = yield* validateOptionalModel(args[TWO_ARGUMENTS])
     const thinkingLevel = yield* validateOptionalThinkingLevel(args[THREE_ARGUMENTS])
     const settings = yield* (yield* SettingsService).get()
-    const environmentMode = worktreePlan?.environmentMode ?? settings.defaultSessionEnvironmentMode
+    const workspaceKind = worktreePlan?.workspaceKind ?? settings.defaultWorkspaceKind
     const result = yield* dispatchNestedLocalSessionCommand({
       caller: { callerId: 'gui:local-user', workingDirectory: normalizedProjectPath },
       payload: {
@@ -86,7 +84,7 @@ export function createSession(args: readonly unknown[]) {
             operation: 'create',
             projectPath: normalizedProjectPath,
             workspace:
-              environmentMode === 'worktree'
+              workspaceKind === 'worktree'
                 ? {
                     mode: 'new-worktree',
                     ...(worktreePlan?.baseRef ? { baseRef: worktreePlan.baseRef } : {}),
@@ -159,8 +157,8 @@ export function forkSession(args: readonly unknown[], position: 'before' | 'at')
     // The desktop app shows the reason in a toast and nothing else kept it, so a copy that kept
     // failing left no trace to diagnose it from. A busy Session's refusal is thrown, so it is a
     // defect of the cause, not its error. An interrupted copy (the Host stopping) did not fail.
-    Effect.tapErrorCause((cause) =>
-      Cause.isInterruptedOnly(cause)
+    Effect.tapCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
         ? Effect.void
         : Effect.sync(() =>
             logger.warn('Desktop Session copy failed', {
@@ -176,9 +174,11 @@ export function forkSession(args: readonly unknown[], position: 'before' | 'at')
   )
 }
 
+/** `idempotencyKey` names why the command was sent, as a Hive archive does; random by default. */
 export function organizeSession(
   command: SessionOrganizationCommand,
   expectedEffect: 'session-renamed' | 'session-archived' | 'session-unarchived',
+  idempotencyKey: string = randomUUID(),
 ) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
@@ -188,7 +188,7 @@ export function organizeSession(
         request: {
           contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
           requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          idempotencyKey,
           command,
         },
       },
@@ -249,30 +249,10 @@ export function beginProjectRemoval(args: readonly unknown[]) {
   })
 }
 
-/** The window's delete options; `removingProject` defaults to false. */
-function validateDeleteOptions(value: unknown) {
-  return value === undefined
-    ? Effect.succeed({ removingProject: false })
-    : decodeSessionOperationArgument(sessionDeleteRequestOptionsSchema, value).pipe(
-        Effect.map((options) => ({ removingProject: options.removingProject === true })),
-      )
-}
-
 /**
- * Deleting a discovered Pi session on its own removes it from OpenWaggle and keeps it from being
- * listed again; removing its project keeps the file listable for when the folder is added back
- * (ADR 0051). Either way the Pi file stays.
+ * Deletes one session through the Host and forgets its local run state. Returns the Chat folder
+ * the Session owned when it stayed on disk instead of moving to the Trash (ADR 0076).
  */
-export function deleteSession(args: readonly unknown[]) {
-  return Effect.gen(function* () {
-    yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
-    const sessionId = yield* validateSessionId(args[0])
-    const options = yield* validateDeleteOptions(args[1])
-    yield* deleteSessionWithOptions(sessionId, options)
-  })
-}
-
-/** Deletes one session through the Host and forgets its local run state. */
 export function deleteSessionWithOptions(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {
     const deletion = mutateLocalUiSession({
@@ -281,12 +261,15 @@ export function deleteSessionWithOptions(sessionId: SessionId, options: SessionD
       ...(options.removingProject ? { removingProject: true } : {}),
       ...(options.requireArchived ? { requireArchived: true } : {}),
     })
-    yield* options.removingProject ? deleteSessionForProjectRemoval(sessionId, deletion) : deletion
+    const response = yield* options.removingProject
+      ? deleteSessionForProjectRemoval(sessionId, deletion)
+      : deletion
     yield* Effect.sync(() => {
       clearAgentPhase(sessionId)
       clearStreamBuffer(sessionId)
       cleanupSessionRun(sessionId)
       emitRunCompleted(sessionId)
     })
+    return response.keptChatFolderPath ?? null
   })
 }

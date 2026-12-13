@@ -25,7 +25,7 @@ export interface SessionControlRunExecutorShape {
   ) => Effect.Effect<SessionControlRunExecutionResult, Error>
 }
 
-export class SessionControlRunExecutor extends Context.Tag('@openwaggle/SessionControlRunExecutor')<
+export class SessionControlRunExecutor extends Context.Service<
   SessionControlRunExecutor,
   SessionControlRunExecutorShape
->() {}
+>()('@openwaggle/SessionControlRunExecutor') {}

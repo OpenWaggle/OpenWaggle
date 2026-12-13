@@ -58,6 +58,7 @@ export function sessionActionsStub() {
     markUnread: vi.fn(),
     clone: vi.fn(),
     togglePin: vi.fn(),
+    popOut: vi.fn(),
   }
   return actions
 }

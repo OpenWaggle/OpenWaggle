@@ -34,7 +34,10 @@ const SHELL_STARTUP_FILES = {
   '.bashrc': "PS1='\\[\\e[36m\\]\\W\\[\\e[0m\\] \\$ '\n",
 } as const
 
-/** A real test the right-hand pane runs with `node --test`, as an agent might have added. */
+/**
+ * A real test the right-hand pane runs with `node --test`, as an agent might have added: file
+ * content of the demo project, shown on screen.
+ */
 const RELEASE_NOTES_TEST = `import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'

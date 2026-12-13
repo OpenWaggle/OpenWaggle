@@ -1,3 +1,4 @@
+import { unknownField } from './schema-fields.js'
 import * as Schema from 'effect/Schema'
 import {
   extensionCapabilityAuditEntrySchema,
@@ -30,7 +31,7 @@ import {
   extensionDocsResolveTopicResultSchema,
 } from './docs-schemas.js'
 
-export const extensionInvokeSuccessValueSchema = Schema.Union(
+export const extensionInvokeSuccessValueSchema = Schema.Union([
   extensionHostContextResultSchema,
   extensionStorageGetResultSchema,
   extensionStorageSetResultSchema,
@@ -49,12 +50,12 @@ export const extensionInvokeSuccessValueSchema = Schema.Union(
   extensionRuntimeUnregisterContributionResultSchema,
   extensionSessionResourcesListResultSchema,
   extensionSessionResourcePublishResultSchema,
-)
+])
 
 /** A broker success whose value is not decoded yet, as the SDK has declared it since 0.1. */
 export const extensionInvokeSuccessSchema = Schema.Struct({
   ok: Schema.Literal(true),
-  value: Schema.Unknown,
+  value: unknownField,
   audit: extensionCapabilityAuditEntrySchema,
 })
 
@@ -68,16 +69,16 @@ export const extensionInvokeDeclaredSuccessSchema = Schema.Struct({
 export const extensionInvokeFailureSchema = Schema.Struct({
   ok: Schema.Literal(false),
   error: extensionInvokeErrorSchema,
-  audit: Schema.optionalWith(extensionCapabilityAuditEntrySchema, { exact: true }),
+  audit: Schema.optionalKey(extensionCapabilityAuditEntrySchema),
 })
 
-export const extensionInvokeResultSchema = Schema.Union(
+export const extensionInvokeResultSchema = Schema.Union([
   extensionInvokeSuccessSchema,
   extensionInvokeFailureSchema,
-)
+])
 
 /** A broker result whose success value is one the broker declares. */
-export const extensionInvokeDeclaredResultSchema = Schema.Union(
+export const extensionInvokeDeclaredResultSchema = Schema.Union([
   extensionInvokeDeclaredSuccessSchema,
   extensionInvokeFailureSchema,
-)
+])

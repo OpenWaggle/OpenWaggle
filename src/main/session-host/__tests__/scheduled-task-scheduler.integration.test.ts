@@ -94,8 +94,8 @@ function installHost() {
 async function startScheduler() {
   const { runScheduledTaskSchedulerBackground } = await import('../scheduled-task-scheduler')
   const scheduler = await run(
-    Effect.forkDaemon(
-      Effect.scoped(Effect.zipRight(runScheduledTaskSchedulerBackground, Effect.never)),
+    Effect.forkDetach(
+      Effect.scoped(Effect.andThen(runScheduledTaskSchedulerBackground, Effect.never)),
     ),
   )
   return () => run(Fiber.interrupt(scheduler))

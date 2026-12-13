@@ -1,4 +1,5 @@
 import type { GitRunStackedActionResult, VcsStatus } from '@shared/types/git'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
 export interface CreatedRequest {
   readonly title: string
@@ -38,7 +39,7 @@ export function outputRecordingError(shortLabel: string) {
 }
 
 export function creationError(cause: unknown, shortLabel: string) {
-  return cause instanceof Error ? cause.message : `Could not create ${shortLabel}.`
+  return ipcFailureMessage(cause, `Could not create ${shortLabel}.`)
 }
 
 export function createdToast(shortLabel: string, commitOutputMessage: string | null) {

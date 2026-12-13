@@ -63,6 +63,7 @@ function makeContent(overrides: Partial<SessionTreePanelContentModel>) {
     },
     rowRefs: { current: new Map<string, HTMLButtonElement>() },
     scrollContainerRef: { current: null },
+    loadFailure: null,
     searchActive: false,
     showTreeScrollToBottom: false,
     tree: null,
@@ -70,6 +71,7 @@ function makeContent(overrides: Partial<SessionTreePanelContentModel>) {
     view: null,
     onScrollToTreeBottom: vi.fn(),
     onTreeScroll: vi.fn(),
+    onRetryLoad: vi.fn(),
   } satisfies SessionTreePanelContentModel
 
   return { ...base, ...overrides }
@@ -111,12 +113,15 @@ describe('Session Tree panel components', () => {
   })
 
   it('renders empty tree states without row actions', () => {
-    const { rerender } = render(<SessionTreePanelContent content={makeContent({})} />)
+    const { rerender } = render(
+      <SessionTreePanelContent content={makeContent({})} sessionOpen={false} />,
+    )
 
-    expect(screen.getByText('No session tree yet.')).toBeInTheDocument()
+    expect(screen.getByText('Available after the first message')).toBeInTheDocument()
 
     rerender(
       <SessionTreePanelContent
+        sessionOpen
         content={makeContent({
           tree: makeTree(),
           searchActive: true,

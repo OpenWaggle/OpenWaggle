@@ -72,6 +72,17 @@ describe('useSessionProjectPath', () => {
     expect(renderHook(() => useSessionProjectPath()).result.current).toBeNull()
   })
 
+  // A New chat draft has no project (ADR 0076): project action shortcuts and palette items bound to
+  // the preference ran the previous project's actions while the chat route cleared it.
+  it('names no project in a New chat draft while the preference still names the previous one', () => {
+    useChatStore.setState({
+      activeSessionId: null,
+      activeSession: null,
+      draftSession: { projectPath: null },
+    })
+    expect(renderHook(() => useSessionProjectPath()).result.current).toBeNull()
+  })
+
   it('uses the preference without a Session, like a draft composer', () => {
     useChatStore.setState({
       activeSessionId: null,

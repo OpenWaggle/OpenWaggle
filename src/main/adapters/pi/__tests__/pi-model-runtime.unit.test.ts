@@ -45,12 +45,12 @@ describe('the Pi ModelRuntime chokepoint', () => {
     expect(calls).toEqual(['register OAuth flows', 'create ModelRuntime', 'create ModelRuntime'])
   })
 
-  it("registers them on the desktop window's own OAuth path, which loads no Host runtime", async () => {
-    const { LazyPiProviderOAuthLive } = await import('../gui-lazy-pi-services')
+  it("registers them on the Session Host's provider sign-in path", async () => {
+    const { PiProviderOAuthLive } = await import('../pi-provider-oauth-service')
 
     await Effect.runPromise(
       Effect.flatMap(ProviderOAuthService, (service) => service.listProviders()).pipe(
-        Effect.provide(LazyPiProviderOAuthLive),
+        Effect.provide(PiProviderOAuthLive),
       ),
     )
 

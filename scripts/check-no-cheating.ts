@@ -4,11 +4,11 @@
  * `file:line [ID] message` line per finding and nothing when clean, and it never asks anything.
  * In CI a missing origin/main is an error, so the step cannot pass by comparing with HEAD.
  */
-import { pathToFileURL } from 'node:url'
 import { formatFinding } from './no-cheating/findings'
 import { noCheatingFindings } from './no-cheating/run'
 import { gitOrUndefined, parseBaseArgument, resolveBase } from './support/git-base'
 import { scriptEnv } from './support/env'
+import { isInvokedDirectly } from './support/direct-invocation'
 
 const FIRST_ARGUMENT = 2
 
@@ -25,6 +25,6 @@ export async function main(argv: readonly string[]) {
   return findings.length > 0 ? 1 : 0
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isInvokedDirectly(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(FIRST_ARGUMENT))
 }
