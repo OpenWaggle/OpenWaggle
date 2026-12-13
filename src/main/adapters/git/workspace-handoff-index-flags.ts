@@ -25,7 +25,6 @@ export type IndexFlags = SchemaType<typeof flagsSchema>
 /** The mark `git ls-files -v` puts before a path: lowercase for assume-unchanged, `S` for skip. */
 const ASSUMED_UNCHANGED = /^[a-z]$/u
 const SKIPPED = /^[Ss]$/u
-/** A name that is not valid UTF-8 was read with this in place of its bytes, and cannot be named. */
 
 function readFailure(what: string, stderr: string) {
   return new Error(`Reading the ${what} failed: ${stderr.trim() || 'Git returned an error.'}`)
