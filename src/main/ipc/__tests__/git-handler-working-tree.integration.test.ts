@@ -70,7 +70,7 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('ls-tree -r -z --name-only HEAD', () => callback(null, '', ''))
           .with('ls-files -z', () => callback(null, '', ''))
           .with('ls-files --stage -z', () => callback(null, '', ''))
-          .with('reset --hard HEAD', () => callback(null, 'HEAD is now at abc123\n', ''))
+          .with('reset --hard HEAD --', () => callback(null, 'HEAD is now at abc123\n', ''))
           .with('clean -fd -- :/', () => callback(null, 'Removing untracked.txt\n', ''))
           // The fingerprint the Host checks again before it reverts (ADR 0079).
           .with('rev-parse --verify --quiet HEAD', () => callback(null, 'abc123\n', ''))
@@ -97,7 +97,7 @@ describe('registerGitHandlers working-tree actions', () => {
     })
     expect(execFileMock).toHaveBeenCalledWith(
       'git',
-      ['reset', '--hard', 'HEAD'],
+      ['reset', '--hard', 'HEAD', '--'],
       expect.objectContaining({ cwd: '/tmp/repo' }),
       expect.any(Function),
     )

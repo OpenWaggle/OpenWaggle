@@ -10,6 +10,7 @@ import {
 } from '../../../adapters/__tests__/workspace-handoff-git.test-support'
 import { getGitStatus, getGitDiff } from '../status-service'
 import { getWorkingTreeDiff } from '../working-tree-diff'
+import { revertAllGitChanges } from '../working-tree-service'
 import { repositoryStatus } from './repository-status.test-support'
 
 /*
@@ -64,6 +65,18 @@ describe('a repository that tracks a file named HEAD at its top', () => {
     'counts its commits that no remote has',
     async () => {
       await expect(countUnpublishedCommits(repository)).resolves.toBe(2)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  // Review round 9 of #610 (A): Revert all failed with Git's raw "ambiguous argument".
+  it.each([true, false])(
+    'reverts its edit with Revert all (keep untracked files: %s)',
+    async (keepUntracked) => {
+      await expect(revertAllGitChanges(repository, keepUntracked)).resolves.toMatchObject({
+        ok: true,
+      })
+      await expect(fs.readFile(path.join(repository, 'HEAD'), 'utf8')).resolves.toBe('a file\n')
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
