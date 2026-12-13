@@ -45,6 +45,12 @@ vi.mock('../worktree-submodule-checks', async (importOriginal) => {
   }
 })
 
+// No ignored folders: the listing streams nothing.
+vi.mock('../stream-git', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../stream-git')>()
+  return { ...original, streamGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) }
+})
+
 vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
   const original = await importOriginal<typeof import('../workspace-handoff-submodule-state')>()
   return {
@@ -52,7 +58,7 @@ vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
     checkoutRoot: () => Promise.resolve(reads.worktree),
     checkoutGitDir: () => Promise.resolve('/repository/.git/worktrees/wt'),
     repositoriesNotCheckedOut: () => Promise.resolve([]),
-    // No ignored folders, and no commits of their own: only the walk's reads are counted.
+    // No commits of their own: only the walk's reads are counted.
     submoduleGit: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
     inspectSubmoduleCheckout: (folder: string) => {
       reads.inspected.push(folder)

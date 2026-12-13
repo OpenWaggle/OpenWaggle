@@ -15,12 +15,10 @@ import {
   type CheckedOutSubmodule,
   checkedOutSubmoduleRefusal,
   folderHoldsSomething,
+  folderRepositoryRefusal,
   heldFolderRefusal,
-  ignoredRepository,
-  ignoredRepositoryRefusal,
   readSubmoduleIndex,
-  trackedRepository,
-  trackedRepositoryRefusal,
+  UNREADABLE_FOLDERS,
 } from './worktree-submodule-checks'
 
 /*
@@ -147,7 +145,7 @@ const NONE = {
  * Whether removing the worktree would delete a submodule's checkout, folder or repository, or a
  * `modules` folder, which Git refuses a worktree for even when it holds no repository.
  */
-function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
+function hasSubmodules(walk: SubmoduleWalk) {
   const { submodules, held, notCheckedOut } = walk
   return submodules.length > 0 || held.length > 0 || notCheckedOut.length > 0 || walk.modulesFolder
 }
@@ -157,8 +155,7 @@ function hasSubmodules(walk: Awaited<ReturnType<typeof checkedOutSubmodules>>) {
  * checkout Git can read whose folder holds something (`held`), and the submodule repositories
  * that go with it and none of them uses (`modulesRoots`). `readable` is false when some
  * checkout or repository could not be read: its work cannot be vouched for, so removal keeps the
- * worktree (`UNREADABLE_SUBMODULES`). A worktree with neither answers none,
- * and Git decides on its own.
+ * worktree (`UNREADABLE_SUBMODULES`). `checkout` is false for a folder Git cannot read as one.
  */
 async function checkedOutSubmodules(worktreePath: string) {
   try {
@@ -168,7 +165,7 @@ async function checkedOutSubmodules(worktreePath: string) {
     ])
     // A folder Git cannot read as a checkout has none of its own: Git decides on its own.
     if (gitDir === null && (index === null || index.submodulePaths.length === 0)) {
-      return { ...NONE, readable: true }
+      return { ...NONE, readable: true, checkout: false }
     }
     if (gitDir === null) throw new Error('The worktree has no Git directory to read.')
     // An index that cannot be read may name submodules: what they hold is not vouched for.
@@ -185,11 +182,14 @@ async function checkedOutSubmodules(worktreePath: string) {
       () => true,
       () => false,
     )
-    return { submodules, held, notCheckedOut, trackedFolders, modulesFolder, readable: true }
+    const found = { submodules, held, notCheckedOut, trackedFolders, modulesFolder }
+    return { ...found, readable: true, checkout: true }
   } catch {
-    return { ...NONE, readable: false }
+    return { ...NONE, readable: false, checkout: true }
   }
 }
+
+type SubmoduleWalk = Awaited<ReturnType<typeof checkedOutSubmodules>>
 
 /** Why a worktree whose submodules could not all be read is kept. */
 const UNREADABLE_SUBMODULES =
@@ -212,12 +212,9 @@ function notCheckedOutSentence(name: string) {
  * only when every repository it deletes is a checked-out one found clean. What cannot be read
  * keeps the worktree.
  */
-async function submoduleWorkRefusal(
-  worktreePath: string,
-  walk: Awaited<ReturnType<typeof checkedOutSubmodules>>,
-) {
+async function submoduleWorkRefusal(worktreePath: string, walk: SubmoduleWalk) {
   if (!walk.readable) return worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
-  if (!hasSubmodules(walk)) return null
+  if (!hasSubmodules(walk)) return ownFolderRefusal(worktreePath, walk)
   const unreadable = () => worktreeFailure('dirty-worktree', UNREADABLE_SUBMODULES)
   const refusals = await mapWithConcurrency(walk.submodules, SUBMODULE_READ_CONCURRENCY, (one) =>
     checkedOutSubmoduleRefusal(one).catch(unreadable),
@@ -231,15 +228,19 @@ async function submoduleWorkRefusal(
   if (notCheckedOut) {
     return worktreeFailure('dirty-worktree', notCheckedOutSentence(notCheckedOut.name))
   }
-  // Git refuses a worktree with a submodule whatever else it holds, so a repository in a folder
-  // the worktree tracks or ignores was safe from it too. Without a submodule, Git deletes it.
   // Last, so a submodule left in such a folder is named as one no longer checked out.
-  const tracked = await trackedRepository(worktreePath, walk.trackedFolders).catch(() => undefined)
-  if (tracked === undefined) return unreadable()
-  if (tracked !== null) return trackedRepositoryRefusal(tracked)
-  const ignored = await ignoredRepository(worktreePath).catch(() => undefined)
-  if (ignored === undefined) return unreadable()
-  return ignored === null ? null : ignoredRepositoryRefusal(ignored)
+  return ownFolderRefusal(worktreePath, walk)
+}
+
+/**
+ * Why a repository in a folder the worktree tracks files in or ignores keeps it, or null; checked
+ * with or without submodules (`folderRepositoryRefusal`). A folder Git cannot read as a checkout
+ * has no folders of its own to look in.
+ */
+function ownFolderRefusal(worktreePath: string, walk: SubmoduleWalk) {
+  if (!walk.checkout) return null
+  const unreadable = hasSubmodules(walk) ? UNREADABLE_SUBMODULES : UNREADABLE_FOLDERS
+  return folderRepositoryRefusal(worktreePath, walk.trackedFolders, unreadable)
 }
 
 /** Why a worktree is kept: uncommitted work in it, or what its submodules hold. Null when nothing. */
@@ -285,7 +286,10 @@ export async function checkWorktreeRemoval(
   }
   const pastLock = payload.force === true && (await isLocked(worktreePath))
   const noSubmodules = !hasSubmodules(walk)
-  if (!pastLock && noSubmodules) return { refusal: null, force: [] }
+  // No force: Git is asked only when no folder of the worktree holds a repository of its own.
+  if (!pastLock && noSubmodules) {
+    return { refusal: await ownFolderRefusal(worktreePath, walk), force: [] }
+  }
   const refusal =
     (await uncommittedWorkRefusal(worktreePath)) ?? (await submoduleWorkRefusal(worktreePath, walk))
   return { refusal, force: pastLock ? ['--force', '--force'] : ['--force'] }

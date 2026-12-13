@@ -14,18 +14,11 @@ vi.mock('../stream-git', async (importOriginal) => {
   const original = await importOriginal<typeof import('../stream-git')>()
   return {
     ...original,
-    streamGit: (_folder: string, _args: readonly string[], onStdout: (chunk: Buffer) => void) => {
-      onStdout(listings.index)
+    // The ignored folders for `ls-files --ignored`, the index for any other listing.
+    streamGit: (_folder: string, args: readonly string[], onStdout: (chunk: Buffer) => void) => {
+      onStdout(args.includes('--ignored') ? Buffer.from(listings.ignored) : listings.index)
       return Promise.resolve({ code: 0, stdout: '', stderr: '' })
     },
-  }
-})
-
-vi.mock('../workspace-handoff-submodule-state', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../workspace-handoff-submodule-state')>()
-  return {
-    ...original,
-    submoduleGit: () => Promise.resolve({ code: 0, stdout: listings.ignored, stderr: '' }),
   }
 })
 

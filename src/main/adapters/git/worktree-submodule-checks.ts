@@ -6,7 +6,6 @@ import { nulSeparatedEntries, streamGit } from './stream-git'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { isOsLitter } from './os-litter'
 import { readableName, UNREADABLE_NAME } from './unreadable-name'
-import { submoduleGit } from './workspace-handoff-submodule-state'
 import { ownRepositoryRefusal } from './worktree-submodule-own-commits'
 import { submoduleUncommittedRefusal, worktreeFailure } from './worktree-failures'
 
@@ -90,16 +89,22 @@ export async function readSubmoduleIndex(folder: string) {
  * them as uncommitted work.
  */
 export async function ignoredRepository(folder: string) {
-  // One entry per ignored folder, not its files: the list stays short, and one too long to read
-  // fails, which keeps the worktree.
-  const listed = await submoduleGit(folder, [
-    ...['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
-  ])
+  // One entry per ignored folder, not its files, read as it comes: ignored files beside tracked
+  // ones (build output) are listed one by one, and only the folders are kept.
+  const ignored: string[] = []
+  const entries = nulSeparatedEntries((entry) => {
+    if (entry.endsWith('/')) ignored.push(entry.slice(0, -1))
+  })
+  const listed = await streamGit(
+    folder,
+    ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
+    (chunk) => entries.push(chunk),
+    { env: { GIT_CEILING_DIRECTORIES: path.dirname(folder) } },
+  )
+  entries.end()
   if (listed.code !== 0) throw new Error(`Listing the ignored folders failed: ${listed.stderr}`)
-  const ignored = listed.stdout
-    .split('\0')
-    .filter((entry) => entry.endsWith('/'))
-    .map((entry) => readableName(entry.slice(0, -1), 'Ignored folder'))
+  // Named after the listing ends: a throw while it streams would not reach the caller.
+  for (const name of ignored) readableName(name, 'Ignored folder')
   const held = await Promise.all(
     ignored.map((name) =>
       lstat(path.join(folder, ...name.split('/'), '.git')).then(
@@ -140,6 +145,34 @@ export function trackedRepositoryRefusal(name: string) {
   return worktreeFailure(
     'dirty-worktree',
     `Folder ${name} holds a Git repository of its own. Move it out of the worktree, or force-remove to discard it.`,
+  )
+}
+
+/**
+ * Why a repository in a folder of a worktree's own checkout keeps it, or null: a `.git` in a
+ * folder its index tracks files in, or in an ignored folder. Git deletes both with a worktree
+ * that has no submodule, and lists neither in `git status`; removal keeps the worktree for them
+ * whether it has submodules or not (QA round 22 of #610, D22-2), stricter than Git by design.
+ */
+async function folderRepository(folder: string, trackedFolders: readonly string[]) {
+  const tracked = await trackedRepository(folder, trackedFolders)
+  if (tracked !== null) return trackedRepositoryRefusal(tracked)
+  const ignored = await ignoredRepository(folder)
+  return ignored === null ? null : ignoredRepositoryRefusal(ignored)
+}
+
+/** Why a worktree without submodules whose folders could not be looked in is kept. */
+export const UNREADABLE_FOLDERS =
+  'Its folders could not be checked for Git repositories of their own, so removing it could lose their work.'
+
+/** `folderRepository`, or the refusal named `unreadable` when the folders could not be read. */
+export function folderRepositoryRefusal(
+  folder: string,
+  trackedFolders: readonly string[],
+  unreadable: string,
+) {
+  return folderRepository(folder, trackedFolders).catch(() =>
+    worktreeFailure('dirty-worktree', unreadable),
   )
 }
 

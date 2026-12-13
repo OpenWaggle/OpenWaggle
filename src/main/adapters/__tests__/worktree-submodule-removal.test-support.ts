@@ -52,7 +52,7 @@ export const exists = (target: string) =>
 
 export const gitDirOf = (checkout: string) => git(checkout, ['rev-parse', '--absolute-git-dir'])
 
-function prune(fixture: RemovalFixture) {
+export function prune(fixture: RemovalFixture) {
   return pruneSessionWorktree(
     {
       sessionId: 'session-1',
