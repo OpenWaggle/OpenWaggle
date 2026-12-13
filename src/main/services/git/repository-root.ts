@@ -258,6 +258,7 @@ export async function trackedFilesOfFailedFilter(
     '--no-renames',
     '--no-relative',
     base,
+    '--',
   ])
   if (listed.code !== 0) return null
   const fields = listed.stdout.split('\0')

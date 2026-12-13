@@ -159,7 +159,7 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   }
   const result = await runGit(
     projectPath,
-    [...GIT_RAW_PATHS, 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames', `${trimmed}...HEAD`],
+    [...GIT_RAW_PATHS, 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames', `${trimmed}...HEAD`, '--'],
     { maxBuffer: DIFF_GIT_MAX_BUFFER },
   )
   if (result.code !== 0) {
@@ -203,10 +203,11 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD'], numstatRead(true)),
+    // Each revision ends with `--`: a file named HEAD at the top would make the name ambiguous.
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD', '--'], numstatRead(true)),
     runGit(projectPath, [...numstat, '--cached', ...NUMSTAT_OPTIONS], numstatRead(false)),
     runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS], numstatRead(true)),
-    runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
+    runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}', '--']),
   ])
   const counted = await numstatAgainstBase(projectPath, numstat, numstatHeadResult)
   return {
@@ -236,7 +237,7 @@ async function numstatAgainstBase(
   if (base === null || base === 'HEAD') return { base: 'HEAD', numstatHeadResult }
   const counted = await runGit(
     projectPath,
-    [...numstat, ...NUMSTAT_OPTIONS, base],
+    [...numstat, ...NUMSTAT_OPTIONS, base, '--'],
     numstatRead(true),
   )
   return { base, numstatHeadResult: counted }

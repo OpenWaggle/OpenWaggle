@@ -70,7 +70,7 @@ export async function treeChanges(
     // With --ignore-submodules given, Git does not read a submodule's settings from .gitmodules.
     [
       ...['diff-tree', '-r', '-z', '--raw', '--no-abbrev', '--no-renames'],
-      ...['--ignore-submodules=none', from, to],
+      ...['--ignore-submodules=none', from, to, '--'],
     ],
     (chunk) => entries.push(chunk),
     env ? { env } : {},

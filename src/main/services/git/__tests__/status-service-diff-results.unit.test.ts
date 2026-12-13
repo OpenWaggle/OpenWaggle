@@ -123,6 +123,7 @@ describe('diff loading returns typed results', () => {
       '--no-ext-diff',
       '--find-renames',
       'origin/main...HEAD',
+      '--',
     ])
   })
 

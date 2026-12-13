@@ -81,6 +81,8 @@ async function diffTracked(
 ) {
   const before = { ...budget }
   const parser = createBoundedDiffParser(budget)
+  // Paths start with `--`, or the revision does: a file named HEAD would make it ambiguous.
+  const paths = pathspecs.length > 0 ? pathspecs : ['--']
   const diffed = await streamGit(
     root,
     [
@@ -90,7 +92,7 @@ async function diffTracked(
       ...PINNED_DIFF_OPTIONS,
       '--find-renames',
       base,
-      ...pathspecs,
+      ...paths,
     ],
     (chunk) => parser.push(chunk),
     { env: englishGitMessages() },
@@ -104,7 +106,7 @@ async function diffTracked(
   if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
   const counted = await runGit(
     root,
-    [...GIT_RAW_PATHS, 'diff', ...NUMSTAT_OPTIONS, '--find-renames', base, ...pathspecs],
+    [...GIT_RAW_PATHS, 'diff', ...NUMSTAT_OPTIONS, '--find-renames', base, ...paths],
     { maxBuffer: NUMSTAT_GIT_MAX_BUFFER },
   )
   const counts = counted.code === 0 ? parseNumstat(counted.stdout) : new Map()

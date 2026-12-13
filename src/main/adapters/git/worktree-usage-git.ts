@@ -11,7 +11,10 @@ const STATUS_TIMEOUT_MS = 30_000
  * this checkout's branch holds. Null when Git cannot tell.
  */
 export async function countUnpublishedCommits(worktreePath: string) {
-  const result = await runGit(worktreePath, ['rev-list', '--count', 'HEAD', '--not', '--remotes'])
+  // `--`: a file named HEAD at the top would make the name ambiguous, and the count fail.
+  const result = await runGit(worktreePath, [
+    ...['rev-list', '--count', 'HEAD', '--not', '--remotes', '--'],
+  ])
   if (result.code !== 0) return null
   const count = Number.parseInt(result.stdout.trim(), DECIMAL_RADIX)
   return Number.isFinite(count) && count >= 0 ? count : null

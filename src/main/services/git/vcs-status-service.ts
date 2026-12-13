@@ -199,6 +199,7 @@ async function resolveAheadOfDefault(
     'rev-list',
     '--count',
     `${remoteName}/${defaultRef}..HEAD`,
+    '--',
   ])
   if (result.code !== 0) return null
   const parsed = Number.parseInt(result.stdout.trim(), GIT_PARSE_INT_RADIX)
@@ -228,8 +229,15 @@ export async function getRemoteVcsStatus(projectPath: string) {
 
   const aheadBehind = hasUpstream
     ? parseAheadBehind(
-        (await runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']))
-          .stdout,
+        (
+          await runGit(projectPath, [
+            'rev-list',
+            '--left-right',
+            '--count',
+            'HEAD...@{upstream}',
+            '--',
+          ])
+        ).stdout,
       )
     : { ahead: 0, behind: 0 }
 
