@@ -25,6 +25,17 @@ async function shallowCut(submodule: string) {
   return listed.trim().split('\n')
 }
 
+/**
+ * Whether the parent `commit` names is in the repository. In a shallow one `<commit>~1` never
+ * resolves past a cut, so the parent is read from the commit itself.
+ */
+async function hasParentOf(submodule: string, commit: string) {
+  const raw = await git(submodule, ['log', '--pretty=raw', '--no-walk', commit])
+  const parent = /^parent ([0-9a-f]+)$/mu.exec(raw)?.[1]
+  if (parent === undefined) throw new Error(`${commit} names no parent.`)
+  return (await runGit(submodule, ['cat-file', '-e', `${parent}^{commit}`])).code === 0
+}
+
 /*
  * Review rounds 7 and 8 of #610 (A-P2). A shallow submodule pinned below its branch's tip holds a
  * pin no remote-tracking branch reaches, as the history is cut. The commits the shallow file lists
@@ -96,8 +107,27 @@ describe('removing a worktree whose submodule is shallow', () => {
       const pinned = await git(submodule, ['rev-parse', 'HEAD'])
       await expect(shallowCut(submodule)).resolves.toContain(pinned)
       // The pin's parent was not fetched: the look must pass it over.
-      const parent = await runGit(submodule, ['cat-file', '-e', `${pinned}~1`])
-      expect(parent.code).not.toBe(0)
+      await expect(hasParentOf(submodule, pinned)).resolves.toBe(false)
+
+      await expectRemoved(worktree)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * QA round 22 of #610 (D22-1, Wl): `submodule update --init --depth 1` pinned at the first
+   * commit while the tip is two above. The shallow file lists both, and the tip's parent is not
+   * here: given as `^` on stdin, it failed the look until `--ignore-missing` came before `--stdin`
+   * (Git 2.50.1, 2.53 and 2.56.1 alike: the option applies only to what is read after it).
+   */
+  it(
+    'removes it when --depth 1 pins the first commit two below the tip',
+    async () => {
+      const { submodule, fixture: worktree } = await made({ depthOne: true, after: ABOVE(2) })
+      const pinned = await git(submodule, ['rev-parse', 'HEAD'])
+      const tip = await git(submodule, ['rev-parse', 'origin/main'])
+      expect((await shallowCut(submodule)).toSorted()).toEqual([pinned, tip].toSorted())
+      await expect(hasParentOf(submodule, tip)).resolves.toBe(false)
 
       await expectRemoved(worktree)
     },
