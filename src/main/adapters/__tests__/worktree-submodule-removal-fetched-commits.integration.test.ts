@@ -10,8 +10,10 @@ import {
 } from './worktree-submodule-removal-origin.test-support'
 import {
   expectKept,
+  fakeSsh,
   gitDirOf,
   type RemovalFixture,
+  viaNetwork,
 } from './worktree-submodule-removal.test-support'
 
 /** The origin rewrites branch `bot` (a bot's force push); the submodule's next fetch sees it. */
@@ -79,6 +81,7 @@ describe('removing a worktree whose submodule holds commits the remote rewrote',
       await git(made.fixture.temporaryRoot, ['clone', '--quiet', made.origin, up])
       await commitIn(up, 'up 1\n')
       await git(made.submodule, ['remote', 'add', 'up', up])
+      await viaNetwork(made.submodule, 'up', up, await fakeSsh(made.fixture.temporaryRoot))
       await git(made.submodule, ['config', 'remote.up.followRemoteHEAD', 'never'])
       await git(made.submodule, ['fetch', '--quiet', 'up'])
       const old = await git(made.submodule, ['rev-parse', 'up/main'])
@@ -120,6 +123,29 @@ describe('removing a worktree whose submodule holds commits the remote rewrote',
       await fs.writeFile(logs, 'not a folder\n')
 
       await expectKept(made.fixture, UNREADABLE, [made.fixture.worktree])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * Short review 2 of #610: only a remote on another machine counts (ADR 0060). A remote that is a
+   * folder here, even another clone, may hold the person's own work in a folder that can go, so
+   * the tip it sent counts as theirs: the cost of the rule, stricter than Git.
+   */
+  it(
+    'keeps it when the remote that rewrote the tip a fetch brought is a folder here',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      await git(made.submodule, ['remote', 'set-url', 'origin', made.origin])
+      await makeBot(made.origin)
+      await git(made.submodule, ['fetch', '--quiet', 'origin'])
+      const old = await git(made.submodule, ['rev-parse', 'origin/bot'])
+      await rewriteBot(made.origin)
+      await git(made.submodule, ['fetch', '--quiet', 'origin'])
+      await expect(unreached(made.submodule)).resolves.toBe(old)
+
+      await expectKept(made.fixture, UNPUSHED, [made.fixture.worktree])
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

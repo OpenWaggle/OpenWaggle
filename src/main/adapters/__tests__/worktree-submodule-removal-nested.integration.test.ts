@@ -5,6 +5,7 @@ import { removeGitWorktree, validateGitWorktreeRemoval } from '../git/worktree'
 import { submoduleRemovalRefusal } from '../git/worktree-submodules'
 import { git, gitAsTester, REAL_GIT_TEST_TIMEOUT_MS } from './workspace-handoff-git.test-support'
 import { repositoryWithNestedSubmodules } from './workspace-handoff-submodule-nested.test-support'
+import { submodulesViaNetwork } from './worktree-submodule-removal.test-support'
 
 /*
  * Review round 3 of #610 (B-P0): removal forces Git past its refusal of a worktree with a
@@ -28,6 +29,7 @@ describe('removing a worktree whose submodules have submodules of their own', ()
     await git(worktree, [
       ...['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive'],
     ])
+    await submodulesViaNetwork(worktree, temporaryRoot)
   })
 
   afterEach(async () => {

@@ -12,9 +12,12 @@ import {
 } from './workspace-handoff-git.test-support'
 import {
   exists,
+  expectKept,
   FROM_A_FOLDER,
+  gitDirOf,
   originRepository,
   type RemovalFixture,
+  submodulesViaNetwork,
 } from './worktree-submodule-removal.test-support'
 
 /*
@@ -85,6 +88,7 @@ export async function worktreeWithA(input: WorktreeWithAInput = {}) {
   await git(worktree, [
     ...[...FROM_A_FOLDER, ...format, 'submodule', 'update', '--quiet', '--init', ...depth],
   ])
+  await submodulesViaNetwork(worktree, temporaryRoot)
   const fixture: RemovalFixture = { temporaryRoot, repository, worktree }
   return { fixture, origin, submodule: path.join(worktree, 'A') }
 }
@@ -94,4 +98,34 @@ export async function expectRemoved(made: RemovalFixture) {
   const result = await removeGitWorktree(made.repository, { path: made.worktree })
   expect(result, result.message).toMatchObject({ ok: true })
   await expect(exists(made.worktree)).resolves.toBe(false)
+}
+
+/** The commits no remote-tracking branch reaches, reflogs included: the quick look's answer. */
+export const unreached = (submodule: string) =>
+  git(submodule, ['rev-list', '--all', '--reflog', '--not', '--remotes'])
+
+/** Commits X on A's `main`, which no remote has, and returns it. */
+export async function commitX(submodule: string) {
+  await git(submodule, ['switch', '--quiet', 'main'])
+  await commitIn(submodule, 'my work X\n')
+  return git(submodule, ['rev-parse', 'HEAD'])
+}
+
+/** Removal keeps the worktree, and X is still in A's repository afterwards. */
+export async function expectXKept(fixture: RemovalFixture, submodule: string, x: string) {
+  await expectKept(fixture, UNPUSHED, [path.join(await gitDirOf(submodule), 'HEAD')])
+  await expect(git(submodule, ['cat-file', '-t', x])).resolves.toBe('commit')
+}
+
+/** Where a spelling's fetch runs from, and the folder the test may make links in. */
+export interface Place {
+  readonly submodule: string
+  readonly root: string
+}
+
+/** Has A's repository ignore `pattern`, so a folder made in A leaves its status clean. */
+export async function ignoreInA(submodule: string, pattern: string) {
+  const info = path.join(await gitDirOf(submodule), 'info')
+  await fs.mkdir(info, { recursive: true })
+  await fs.appendFile(path.join(info, 'exclude'), `${pattern}\n`)
 }

@@ -13,6 +13,7 @@ import {
   expectKept,
   FROM_A_FOLDER,
   type RemovalFixture,
+  submodulesViaNetwork,
 } from './worktree-submodule-removal.test-support'
 
 /*
@@ -37,6 +38,7 @@ describe('removing a worktree whose submodule that is not checked out has files 
     const worktree = path.join(temporaryRoot, 'worktree')
     await git(repository, ['worktree', 'add', '-b', 'other', worktree, 'HEAD'])
     await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--init', 'B'])
+    await submodulesViaNetwork(worktree, temporaryRoot)
     const created: RemovalFixture = { temporaryRoot, repository, worktree }
     return created
   }

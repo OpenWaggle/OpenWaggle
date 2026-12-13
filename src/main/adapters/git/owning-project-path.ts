@@ -1,7 +1,7 @@
 import { lstat, readFile, realpath } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { isIP } from 'node:net'
+import { hostname, networkInterfaces } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
 import { errorCode, isEnoent } from '@shared/utils/node-error'
 import { type GitExecResult, runGit } from './run-git'
 
@@ -117,72 +117,56 @@ export async function commonDirectory(gitDir: string) {
   return named === null ? gitDir : resolve(gitDir, named.trim())
 }
 
-/** A URL with a scheme (`https://`, `ssh://`, `file://`), and the scheme. */
-const URL_SCHEME = /^([a-z][a-z\d+.-]*):\/\//iu
-/** `host:path`, which Git reads as SSH when the colon comes before any slash. */
-const SCP_LIKE = /^[^/\\]*:/u
-/** A Windows drive, which is a path although its colon comes first. */
-const WINDOWS_DRIVE = /^[a-z]:[\\/]/iu
-/** The Git directory a `.git` file points at. */
-const GITDIR_LINE = /^gitdir: (.+)$/mu
+/** The schemes of a URL Git reaches a remote over the network with. */
+const NETWORK_SCHEMES = new Set(['ssh', 'git', 'http', 'https', 'git+ssh', 'ssh+git'])
+/** `[user@]host:path` with the colon before any slash, which Git reads as SSH. */
+const SCP_LIKE = /^(?:[^@/:]*@)?(\[[^\]/]*\]|[^:/[\]]+):/u
+/** Loopback and unspecified addresses: 127.0.0.0/8, 0.0.0.0/8, ::1, :: and their IPv4-mapped forms. */
+const LOOPBACK = /^(?:(?:::ffff:)?(?:127|0)\.|::1?$|::ffff:(?:7f|0:))/iu
+/** A host with a digit, made of hex, dots and colons, which a resolver may read as an address. */
+const NUMERIC_HOST = /^(?=.*\d)[\da-fx.:]*$/iu
 
-/** The common folder of the repository a folder or `.git` file is, after realpath; null if none. */
-async function repositoryOf(location: string) {
-  const real = await realpath(location).catch((error: unknown) => {
-    if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return null
-    throw error
-  })
-  if (real === null) return null
-  const common = async (folder: string) => realpath(await commonDirectory(folder))
-  if (!(await lstat(real)).isFile()) return common(real)
-  // Git follows a `.git` file once, to a folder.
-  const named = GITDIR_LINE.exec(await readFile(real, 'utf8'))?.[1]
-  return named === undefined ? real : common(resolve(dirname(real), named.trim()))
+/** The host a network URL names, or null for a local path, `file://`, a helper (`ext::`) or none. */
+function networkHost(url: string) {
+  if (url.includes('::') && !url.includes('://')) return null
+  if (url.includes('://')) {
+    try {
+      const parsed = new URL(url)
+      const scheme = parsed.protocol.slice(0, -1).toLowerCase()
+      return NETWORK_SCHEMES.has(scheme) ? parsed.hostname : null
+    } catch {
+      return null
+    }
+  }
+  const host = SCP_LIKE.exec(url)?.[1] ?? null
+  // One letter is a Windows drive (`C:/repo`) where Git reads it as a path.
+  return host !== null && host.length > 1 ? host : null
 }
 
-/** The path a local location names, as Git reads it from `from`; null when it is not one. */
-function localPath(location: string, from: string) {
-  const scheme = URL_SCHEME.exec(location)?.[1]
-  if (scheme !== undefined) {
-    // `file://host/path`: Git reads the path; Node refuses a host other than localhost.
-    return scheme.toLowerCase() === 'file' ? fileURLToPath(location) : null
-  }
-  if (SCP_LIKE.test(location) && !WINDOWS_DRIVE.test(location)) return null
-  if (location === '~' || location.startsWith('~/')) {
-    return join(homedir(), location.slice(1))
-  }
-  if (location.startsWith('~')) throw new Error(`${location} names another user's home.`)
-  return resolve(from, location)
+/** Whether a host may be this machine: a loopback name or address, its name, or its address. */
+function mayBeThisMachine(host: string) {
+  const name = host
+    .toLowerCase()
+    .replace(/^\[|\]$/gu, '')
+    .replace(/\.$/u, '')
+  if (name === '' || name === 'localhost' || name.endsWith('.localhost')) return true
+  if (isIP(name) === 0 && NUMERIC_HOST.test(name)) return true
+  if (LOOPBACK.test(name)) return true
+  const own = hostname().toLowerCase()
+  const short = (one: string) => one.split('.')[0]
+  if (name === own || short(name) === short(own)) return true
+  return Object.values(networkInterfaces()).some((addresses) =>
+    (addresses ?? []).some((address) => address.address.toLowerCase() === name),
+  )
 }
 
 /**
- * Which repository a fetch's source or a remote's URL names, read from the work folder `from` as
- * Git reads it (it runs from the top of the checkout): `here` when it is the one whose common
- * folder is `common` (realpath), through its work folder, a `.git` file, a linked worktree or the
- * suffixes Git tries (`/.git`, `.git`); `elsewhere` when it is another one, or not a local path
- * (a URL Git reaches over the network, `host:path`); `unsure` when that cannot be told, so a
- * caller can treat it as here. A path that is not there is elsewhere only below `from` and
- * outside its `.git`, where this repository cannot be: one through `..`, an absolute one, `~`
- * and a `file://` URL may have named it before it moved.
+ * Whether a remote's URL, as Git fetches from it (`url.<base>.insteadOf` applied), reaches another
+ * machine: `ssh://`, `git://`, `http(s)://` or `host:path`, whose host is not this machine
+ * (`localhost`, a loopback or own address, its host name, or a number that may be one). A local
+ * path, `file://`, a remote helper and anything else is not.
  */
-export async function gitLocationRepository(location: string, from: string, common: string) {
-  try {
-    const named = localPath(location, from)
-    if (named === null) return 'elsewhere'
-    const candidates = [named, join(named, '.git'), `${named}.git`, join(`${named}.git`, '.git')]
-    const found = await Promise.all(candidates.map(repositoryOf))
-    if (found.includes(common)) return 'here'
-    if (found.some((one) => one !== null)) return 'elsewhere'
-    const below = relative(from, named)
-    const descendant =
-      !isAbsolute(location) &&
-      !URL_SCHEME.test(location) &&
-      !location.startsWith('~') &&
-      below !== '' &&
-      !isAbsolute(below) &&
-      !['..', '.git'].includes(below.split(sep)[0] ?? '')
-    return descendant ? 'elsewhere' : 'unsure'
-  } catch {
-    return 'unsure'
-  }
+export function isNetworkRemoteUrl(url: string) {
+  const host = networkHost(url)
+  return host !== null && !mayBeThisMachine(host)
 }

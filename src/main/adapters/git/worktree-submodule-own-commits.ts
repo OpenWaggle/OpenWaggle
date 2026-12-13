@@ -1,7 +1,7 @@
-import { readdir, readFile, realpath } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isEnoent } from '@shared/utils/node-error'
-import { commonDirectory, gitLocationRepository } from './owning-project-path'
+import { commonDirectory, isNetworkRemoteUrl } from './owning-project-path'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import { worktreeFailure } from './worktree-failures'
 
@@ -23,8 +23,8 @@ const REFLOG_LINE = /^[0-9a-f]+ ([0-9a-f]+) [^\t]*\t(.*)$/u
 const SENT_BY_THE_REMOTE = /^(?:fetch|pull|clone)(?:[ :]|$)/u
 /** The new value of an entry that deleted the branch. */
 const NO_COMMIT = /^0+$/u
-/** What `git config -z --get-regexp` gives for a remote's URL: `remote.<name>.url`, newline, URL */
-const REMOTE_URL = /^remote\.(.+)\.url\n([^]*)$/u
+/** A `git remote -v` line for a URL a remote fetches from, as Git does (`insteadOf` applied). */
+const FETCH_URL = /^([^\t]+)\t(.*) \(fetch\)$/u
 
 /**
  * The commits a shallow repository's history is cut at, and the parent each has past the cut,
@@ -62,25 +62,25 @@ async function reflogFiles(folder: string): Promise<string[]> {
 }
 
 /**
- * The remotes' names, and those whose URL is this repository or cannot be told apart from it
- * (`git remote add self .`), which are not remotes here.
+ * The remotes that count for this check: those every URL of which reaches another machine
+ * (`isNetworkRemoteUrl`). A remote at a local path or `file://` URL, even another clone, does
+ * not, nor does one this machine serves: what it has may be the person's own, in a folder that
+ * can go. `of` names the remote a ref below `refs/remotes/` is of: the longest name it starts
+ * with, `team/x` for `team/x/main`.
  */
-async function readRemotes(folder: string, common: string) {
-  const listed = await submoduleGit(folder, ['config', '-z', '--get-regexp', '^remote\\..*\\.url$'])
-  // Exit code 1: no remote has a URL.
-  if (listed.code !== 0 && listed.code !== 1) {
-    throw new Error(`Reading the remotes failed: ${listed.stderr}`)
-  }
-  const urls = listed.stdout.split('\0').flatMap((entry) => {
-    const [, name, url] = REMOTE_URL.exec(entry) ?? []
+async function readRemotes(folder: string) {
+  const listed = await submoduleGit(folder, ['remote', '-v'])
+  if (listed.code !== 0) throw new Error(`Reading the remotes failed: ${listed.stderr}`)
+  const urls = listed.stdout.split('\n').flatMap((line) => {
+    const [, name, url] = FETCH_URL.exec(line) ?? []
     return name === undefined || url === undefined ? [] : [{ name, url }]
   })
-  const where = await Promise.all(urls.map(({ url }) => gitLocationRepository(url, folder, common)))
-  const names = new Set(urls.map(({ name }) => name))
-  const here = new Set(
-    urls.filter((_, index) => where[index] !== 'elsewhere').map(({ name }) => name),
+  const names = [...new Set(urls.map(({ name }) => name))].toSorted((a, b) => b.length - a.length)
+  const network = new Set(
+    names.filter((name) => urls.every((url) => url.name !== name || isNetworkRemoteUrl(url.url))),
   )
-  return { names, here }
+  const of = (ref: string) => names.find((name) => ref.startsWith(`${name}/`))
+  return { names, network, of }
 }
 
 /** The arguments a fetch or pull reflog message gives, before the `: <what it did>` it ends with */
@@ -90,82 +90,72 @@ function fetchArguments(message: string) {
 }
 
 /**
- * What the remote-tracking reflogs say. The new values of their entries split by who wrote them:
- * a fetch, pull or clone (`fetched`), or anything else, a push first of all (`pushed`). None for
- * a repository whose reflogs are not files (reftable) or were not kept. A fetch from this very
- * repository is neither: its commits are the person's. That is a fetch from a remote whose URL is
- * here, or one any of whose arguments (but options and remotes' names) names this repository in
- * any spelling Git takes (`git fetch .git main:refs/remotes/origin/main`, a link, `~`, a file://
- * URL) or may have named it (`gitLocationRepository`). `excluded` holds what `--remotes` must
- * leave out, as `--exclude` reads it (below `refs/remotes/`): the refs of a remote that is here,
- * and a ref such a fetch wrote last. A URL that `url.<base>.insteadOf` rewrites to here, or one
- * that reaches this repository over the network, is not seen.
+ * What the remote-tracking branches of the remotes that count (`readRemotes`) say; any other
+ * ref below `refs/remotes/` is left out, with its reflog. Their entries' new values, split by who
+ * wrote them: a fetch or pull whose repository, its first argument that is not an option, is the
+ * name of a remote that counts (`fetched`); anything but a fetch, pull or clone, a push first of
+ * all (`pushed`). Every other fetch, pull or clone takes nothing away: one from a URL or a path,
+ * from a name no remote has now, `git fetch` with no repository named (its remote is not
+ * recorded), and a clone. Later arguments are refspecs, never read as places. A ref such an
+ * entry wrote last is left out too, with each HEAD above it, which may point at it. `remotes`
+ * gives `rev-list` the refs that stay, one `--glob` per remote that counts, after the `--exclude`
+ * of what is left out (a remote whose name is below its, such as `team/x` below `team`, too).
+ * None for a repository whose reflogs are not files (reftable) or were not kept.
  */
 async function remoteTracking(folder: string, common: string) {
   const logs = path.join(common, 'logs')
-  const real = await realpath(common)
   const [remotes, files] = await Promise.all([
-    readRemotes(folder, real),
+    readRemotes(folder),
     reflogFiles(path.join(logs, 'refs', 'remotes')),
   ])
-  const selfRemotes = remotes.here
   const texts = await Promise.all(files.map((file) => readFile(file, 'utf8')))
-  const entries = texts.map((text) =>
-    text.split('\n').flatMap((line) => {
-      const [, value, message] = REFLOG_LINE.exec(line) ?? []
-      return value === undefined || message === undefined ? [] : [{ value, message }]
-    }),
-  )
-  // Every argument but an option or a remote's name is read as a place to fetch from: a refspec,
-  // a commit or an option's value is elsewhere. Spaces split a path, which then is not there.
-  const places = new Set(
-    entries
-      .flat()
-      .flatMap(({ message }) => (SENT_BY_THE_REMOTE.test(message) ? fetchArguments(message) : []))
-      .filter((arg) => !arg.startsWith('-') && !remotes.names.has(arg)),
-  )
-  const located = await Promise.all(
-    [...places].map(async (arg) => [arg, await gitLocationRepository(arg, folder, real)] as const),
-  )
-  const elsewhere = new Set(located.flatMap(([arg, where]) => (where === 'elsewhere' ? [arg] : [])))
-  // From here, or maybe from here: then it takes nothing away.
-  const fromHere = (message: string) =>
-    SENT_BY_THE_REMOTE.test(message) &&
-    fetchArguments(message).some((arg) =>
-      remotes.names.has(arg) ? selfRemotes.has(arg) : !arg.startsWith('-') && !elsewhere.has(arg),
+  const negates = (message: string) => {
+    const repository = fetchArguments(message).find((arg) => !arg.startsWith('-'))
+    return (
+      SENT_BY_THE_REMOTE.test(message) &&
+      repository !== undefined &&
+      remotes.network.has(repository)
     )
-  const excluded = new Set([...selfRemotes].map((name) => `${name}/*`))
+  }
+  const leftOut = new Set(
+    remotes.names
+      .filter((name) => !remotes.network.has(name))
+      .map((name) => `refs/remotes/${name}/*`),
+  )
   const fetched = new Set<string>()
   const pushed = new Set<string>()
   files.forEach((file, index) => {
     const ref = path.relative(logs, file).split(path.sep).join('/')
     const name = ref.slice('refs/remotes/'.length)
-    if ([...selfRemotes].some((remote) => name.startsWith(`${remote}/`))) return
-    const ofRef = entries[index] ?? []
-    for (const { value, message } of ofRef) {
-      if (fromHere(message) || NO_COMMIT.test(value)) continue
-      ;(SENT_BY_THE_REMOTE.test(message) ? fetched : pushed).add(value)
+    const remote = remotes.of(name)
+    if (remote === undefined || !remotes.network.has(remote)) return
+    const entries = (texts[index] ?? '').split('\n').flatMap((line) => {
+      const [, value, message] = REFLOG_LINE.exec(line) ?? []
+      return value === undefined || message === undefined ? [] : [{ value, message }]
+    })
+    for (const { value, message } of entries) {
+      if (NO_COMMIT.test(value)) continue
+      if (negates(message)) {
+        fetched.add(value)
+        continue
+      }
+      if (!SENT_BY_THE_REMOTE.test(message)) pushed.add(value)
     }
-    const last = ofRef.at(-1)
-    /*
-     * With its remote's HEAD, which names the branch it points at: elsewhere a duplicate of it.
-     * Each HEAD above the ref goes, so a remote `team/x` loses `team/x/HEAD` (and `team/HEAD`,
-     * a duplicate too), and so does one whose remote is no longer configured.
-     */
-    if (last !== undefined && fromHere(last.message)) {
+    const last = entries.at(-1)
+    if (last !== undefined && SENT_BY_THE_REMOTE.test(last.message) && !negates(last.message)) {
       const folders = name.split('/').slice(0, -1)
-      excluded.add(name)
+      leftOut.add(ref)
       for (const depth of folders.keys()) {
-        excluded.add(`${folders.slice(0, depth + 1).join('/')}/HEAD`)
+        leftOut.add(`refs/remotes/${folders.slice(0, depth + 1).join('/')}/HEAD`)
       }
     }
   })
+  const excludes = [...leftOut].map((pattern) => `--exclude=${pattern}`)
   return {
     common,
     fetched: [...fetched],
     pushed: [...pushed],
-    excluded: excluded.size > 0,
-    remotes: [...[...excluded].map((pattern) => `--exclude=${pattern}`), '--remotes'],
+    remotes: [...remotes.network].flatMap((name) => [...excludes, `--glob=refs/remotes/${name}/*`]),
   }
 }
 
@@ -177,16 +167,17 @@ async function remoteTracking(folder: string, common: string) {
  * - The commits a shallow fetch cut the history at, and the parent each names past the cut. The
  *   remote sent the cut commit, and the parent is in the history the remote has, so neither was
  *   made here. A commit made here on top of either is not below it, and still counts.
- * - The new value of each remote-tracking reflog entry a fetch, pull or clone wrote: what the
- *   remote's branch held at that moment, so the remote had it and all below it. The old values are
- *   not taken away: a push may have written the one before, and a push entry's own value never is.
+ * - The new value of each remote-tracking reflog entry that a fetch or pull from a remote that
+ *   counts wrote (`remoteTracking`): what the remote's branch held at that moment, so the remote
+ *   had it and all below it. The old values are not taken away: a push may have written the one
+ *   before, and a push entry's own value never is.
  *
  * Could a commit taken away be the person's own work that only this repository holds? Only one
  * the remote had once, and dropped since: a fetch is not sent a commit the remote does not have.
- * A fetch from this repository itself is not a remote's, and is left out (`remoteTracking`). For a
- * real remote, such a commit was the person's when a push from here put it there and the remote
- * then rewrote it, or when the person made it in the remote (a local folder) and dropped it there;
- * the second is not told apart from a teammate's work. So the commits a push entry names (and
+ * Only a remote on another machine counts (`readRemotes`): a fetch from a folder here, this
+ * repository itself included, takes nothing away. From such a remote, a commit was the person's
+ * when a push from here put it there and the remote then rewrote it. So the commits a push entry
+ * names (and
  * anything but a fetch entry) are asked again with no fetched history taken away (`pushed`): a
  * pushed commit a teammate's forced push left behind, and a fetch then went past, still counts.
  * What this cannot see is a push that no remote-tracking branch recorded (to a URL, or to a ref no
@@ -228,9 +219,9 @@ async function onlyFromTheRemote(
 /**
  * What of its own the submodule's repository holds that no remote-tracking ref has, or null: a
  * stash, or a commit that a branch, a tag or only a reflog reaches. In the usual case two processes
- * side by side, the look and the remotes' URLs, with the remote-tracking reflogs read; the look is
- * asked again leaving out a remote that is here. When it finds something, `onlyFromTheRemote`
- * looks again, and one more tells a stash apart.
+ * side by side, a look past every remote-tracking ref and `git remote -v`, with the remote-tracking
+ * reflogs read, then the look past only the refs of the remotes that count. When it finds
+ * something, `onlyFromTheRemote` looks again, and one more tells a stash apart.
  * A commit only a tag reaches is the person's: whether a tag came from a fetch is not recorded.
  */
 async function ownCommits(folder: string, gitDir: string) {
@@ -247,7 +238,9 @@ async function ownCommits(folder: string, gitDir: string) {
   if (tracking === null && first.code === 0 && first.stdout.trim() === '') {
     throw new Error("The remotes or the remote-tracking branches' reflogs could not be read.")
   }
-  const own = tracking?.excluded === true ? await look(tracking.remotes) : first
+  // What the look past every remote-tracking ref finds, the look past fewer finds too.
+  const found = first.code === 0 && first.stdout.trim() !== ''
+  const own = tracking === null || found ? first : await look(tracking.remotes)
   const fromTheRemote =
     tracking !== null &&
     own.code === 0 &&

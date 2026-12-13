@@ -8,6 +8,7 @@ import {
   FROM_A_FOLDER,
   gitDirOf,
   type RemovalFixture,
+  submodulesViaNetwork,
   worktreeWithSubmodules,
 } from './worktree-submodule-removal.test-support'
 
@@ -54,6 +55,8 @@ describe('removing a worktree whose submodule has worktrees of its own', () => {
       const other = path.join(temporaryRoot, 'lib2')
       await git(path.join(worktree, 'lib'), ['worktree', 'add', '--detach', other, 'HEAD'])
       await git(other, [...FROM_A_FOLDER, 'submodule', 'update', '--init'])
+      await submodulesViaNetwork(worktree, temporaryRoot)
+      await submodulesViaNetwork(other, temporaryRoot)
       const nested = path.join(other, 'deep')
       await git(nested, ['switch', '--quiet', '-c', 'mywork'])
       await fs.writeFile(path.join(nested, 'deep.txt'), 'mine\n')

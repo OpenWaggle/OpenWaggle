@@ -22,6 +22,7 @@ import {
 import { GitWorktreeService } from '../../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
 import { SettingsService } from '../../services/settings-service'
+import { submodulesViaNetwork } from '../../adapters/__tests__/worktree-submodule-removal.test-support'
 
 vi.mock('../worktree-usage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../worktree-usage')>()),
@@ -65,6 +66,7 @@ describe('Settings > Worktrees and the work in a submodule', () => {
     const worktree = path.join(temporaryRoot, name)
     await git(repository, ['worktree', 'add', '--quiet', '-b', name, worktree, 'main'])
     await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--init', '--quiet'])
+    await submodulesViaNetwork(worktree, temporaryRoot)
     // Git lists a worktree by its real path (macOS's temporary folder is behind a link).
     return fs.realpath(worktree)
   }

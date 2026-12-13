@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect } from 'vitest'
 import { pruneSessionWorktree } from '../../services/git/session-worktree-prune'
 import { removeGitWorktree, validateGitWorktreeRemoval } from '../git/worktree'
@@ -22,6 +23,44 @@ export interface RemovalFixture {
   readonly worktree: string
 }
 
+/** The host the tests' submodule remotes name: reserved, so it is never a real machine. */
+export const NETWORK_HOST = 'example.test'
+
+/**
+ * A stand-in for `ssh` that runs the command Git sends (`git-upload-pack '<path>'`) on this
+ * machine, whatever the host: with it, a remote at `ssh://example.test/<path>` is one Git reaches
+ * over its SSH transport, and removal counts it as a remote on another machine (ADR 0060).
+ */
+export async function fakeSsh(temporaryRoot: string) {
+  const script = path.join(temporaryRoot, 'fake-ssh')
+  const body =
+    '#!/bin/sh\n# Runs the remote command here; the last argument is the command.\nfor last; do :; done\nexec sh -c "$last"\n'
+  await fs.writeFile(script, body, { mode: 0o755 })
+  return script
+}
+
+/** Points `repository`'s `name` remote at `folder` through the stand-in SSH (`fakeSsh`). */
+export async function viaNetwork(repository: string, name: string, folder: string, ssh: string) {
+  await git(repository, ['remote', 'set-url', name, `ssh://${NETWORK_HOST}${folder}`])
+  await git(repository, ['config', 'core.sshCommand', ssh])
+  await git(repository, ['config', 'ssh.variant', 'simple'])
+}
+
+/**
+ * Makes every checked-out submodule under `checkout`, at every depth, fetch its origin over the
+ * stand-in SSH. The origin is the folder it was cloned from, its refs those the clone wrote, as
+ * after a clone from a machine elsewhere.
+ */
+export async function submodulesViaNetwork(checkout: string, temporaryRoot: string) {
+  const ssh = await fakeSsh(temporaryRoot)
+  const listed = await git(checkout, ['submodule', 'foreach', '--quiet', '--recursive', 'pwd'])
+  for (const folder of listed.split('\n').filter(Boolean)) {
+    const url = await git(folder, ['remote', 'get-url', 'origin'])
+    const origin = url.startsWith('file:') ? fileURLToPath(url) : path.resolve(folder, url)
+    await viaNetwork(folder, 'origin', origin, ssh)
+  }
+}
+
 /** A project with submodules `names`, each holding `lib.txt`, and a worktree with them checked out. */
 export async function worktreeWithSubmodules(...names: string[]) {
   const { temporaryRoot, repository } = await createHandoffRepository()
@@ -29,6 +68,7 @@ export async function worktreeWithSubmodules(...names: string[]) {
   const worktree = path.join(temporaryRoot, 'worktree')
   await git(repository, ['worktree', 'add', '-b', 'other', worktree, 'HEAD'])
   await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--init', '--recursive'])
+  await submodulesViaNetwork(worktree, temporaryRoot)
   const fixture: RemovalFixture = { temporaryRoot, repository, worktree }
   return fixture
 }

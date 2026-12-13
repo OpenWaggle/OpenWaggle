@@ -11,6 +11,7 @@ import {
   handOffToNewWorktree,
   REAL_GIT_TEST_TIMEOUT_MS,
 } from './workspace-handoff-git.test-support'
+import { submodulesViaNetwork } from './worktree-submodule-removal.test-support'
 
 const UNPUSHED = "Submodule lib has commits that are not on its remote's branches"
 const UNCOMMITTED = 'Worktree has uncommitted changes.'
@@ -35,6 +36,7 @@ describe('removing a worktree that has a submodule checked out', () => {
     await git(repository, ['worktree', 'add', '-b', 'other', worktree, 'HEAD'])
     // The test's own setup may clone from a folder.
     await git(worktree, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init'])
+    await submodulesViaNetwork(worktree, temporaryRoot)
   })
 
   afterEach(async () => {
@@ -204,6 +206,7 @@ describe('removing a worktree that has a submodule checked out', () => {
       async () => {
         await fs.writeFile(path.join(folder, 'lib.txt'), 'edited\n')
         const target = await handOffToNewWorktree({ temporaryRoot, repository })
+        await submodulesViaNetwork(target, temporaryRoot)
         const carried = path.join(target, 'lib')
         await commitInSubmodule(carried, 'edited\n')
         await git(target, ['commit', '--all', '-m', 'move lib'])

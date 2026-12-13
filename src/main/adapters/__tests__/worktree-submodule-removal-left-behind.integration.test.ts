@@ -11,6 +11,7 @@ import {
   gitAsTester,
   REAL_GIT_TEST_TIMEOUT_MS,
 } from './workspace-handoff-git.test-support'
+import { submodulesViaNetwork } from './worktree-submodule-removal.test-support'
 
 const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
 const LOCK_ONLY = { force: true, lockOnly: true }
@@ -84,6 +85,7 @@ describe('removing a worktree whose submodule repositories are left behind', () 
       await addSubmodule({ temporaryRoot, repository }, 'lib')
       await git(repository, ['worktree', 'add', '--quiet', '-b', 'other', worktree, 'HEAD'])
       await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--quiet', '--init'])
+      await submodulesViaNetwork(worktree, temporaryRoot)
       // main drops the submodule and ignores its folder.
       await git(repository, ['rm', '--quiet', 'lib'])
       await fs.writeFile(path.join(repository, '.gitignore'), 'lib/\n')
@@ -119,6 +121,7 @@ describe('removing a worktree whose submodule repositories are left behind', () 
       await git(inWorktree('A'), [...FROM_A_FOLDER, 'submodule', 'update', '--quiet', '--init'])
       await git(worktree, [...FROM_A_FOLDER, 'submodule', 'add', '--quiet', outer, 'A'])
       await gitAsTester(worktree, ['commit', '--quiet', '-m', 'add A'])
+      await submodulesViaNetwork(worktree, temporaryRoot)
       const held = path.join(inWorktree('A'), '.git', 'modules', 'N')
       const was = await git(inWorktree('A', 'N'), ['rev-parse', 'HEAD'])
       await git(inWorktree('A', 'N'), ['switch', '--quiet', '-c', 'mywork'])

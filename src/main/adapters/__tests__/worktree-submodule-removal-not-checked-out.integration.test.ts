@@ -12,6 +12,7 @@ import {
   REAL_GIT_TEST_TIMEOUT_MS,
 } from './workspace-handoff-git.test-support'
 import { repositoryWithNestedSubmodules } from './workspace-handoff-submodule-nested.test-support'
+import { submodulesViaNetwork } from './worktree-submodule-removal.test-support'
 
 const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
 const LOCK_ONLY = { force: true, lockOnly: true }
@@ -52,6 +53,7 @@ describe('removing a worktree with a submodule repository that is no longer chec
     worktree = path.join(temporaryRoot, 'worktree')
     await git(repository, ['worktree', 'add', '-b', 'other', worktree, 'HEAD'])
     await git(worktree, [...FROM_A_FOLDER, 'submodule', 'update', '--init', '--recursive'])
+    await submodulesViaNetwork(worktree, temporaryRoot)
   }
 
   const exists = (target: string) =>
