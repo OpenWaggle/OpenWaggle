@@ -28,6 +28,8 @@ async function makeBot(origin: string) {
   await git(origin, ['switch', '--quiet', 'main'])
 }
 
+const UNREADABLE = 'Its submodules could not be checked, so removing it could lose their work.'
+
 /** The commits no remote-tracking branch reaches, reflogs included: the quick look's answer. */
 const unreached = (submodule: string) =>
   git(submodule, ['rev-list', '--all', '--reflog', '--not', '--remotes'])
@@ -98,6 +100,26 @@ describe('removing a worktree whose submodule holds commits the remote rewrote',
       ).toEqual(['fetch'])
 
       await expectRemoved(made.fixture)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
+   * Short review 1 of #610 (P3). When the remotes or their reflogs could not be read, a clean
+   * submodule was kept with "has commits that are not on its remote's branches", which was not
+   * so: the worktree is kept, as one whose submodules could not be checked.
+   */
+  it(
+    'keeps a clean one whose remote-tracking reflogs cannot be read, saying it could not check',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      await expect(unreached(made.submodule)).resolves.toBe('')
+      const logs = path.join(await gitDirOf(made.submodule), 'logs', 'refs', 'remotes')
+      await fs.rm(logs, { recursive: true, force: true })
+      await fs.writeFile(logs, 'not a folder\n')
+
+      await expectKept(made.fixture, UNREADABLE, [made.fixture.worktree])
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

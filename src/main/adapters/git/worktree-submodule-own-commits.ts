@@ -242,8 +242,11 @@ async function ownCommits(folder: string, gitDir: string) {
       .then((common) => remoteTracking(folder, common))
       .catch(() => null),
   ])
+  // Remotes that cannot be read are not vouched for, even with nothing found: they may be here.
+  if (tracking === null && first.code === 0 && first.stdout.trim() === '') {
+    throw new Error("The remotes or the remote-tracking branches' reflogs could not be read.")
+  }
   const own = tracking?.excluded === true ? await look(tracking.remotes) : first
-  // Remotes that cannot be read are not vouched for, even with nothing found.
   const fromTheRemote =
     tracking !== null &&
     own.code === 0 &&
