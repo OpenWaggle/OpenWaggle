@@ -152,11 +152,11 @@ describe('promptPrefilledText', () => {
     })
 
     function withPi17SetValue() {
-      const setValue = Input.prototype.setValue
       vi.spyOn(Input.prototype, 'setValue').mockImplementation(function (this: Input, value) {
-        setValue.call(this, value)
-        // Pi 1.7.0: `this.cursor = Math.min(this.cursor, value.length)`, so a new input stays at 0.
-        Reflect.set(this, 'cursor', 0)
+        // Pi 1.7.0's setValue, verbatim: no undo step, and the cursor of a new input stays at 0.
+        const cursor: unknown = Reflect.get(this, 'cursor')
+        Reflect.set(this, 'value', value)
+        Reflect.set(this, 'cursor', Math.min(typeof cursor === 'number' ? cursor : 0, value.length))
       })
     }
 
@@ -181,13 +181,21 @@ describe('promptPrefilledText', () => {
       }
     })
 
-    it('enters the value as a paste when no key moves to the line end', async () => {
+    it('puts the cursor after the value when no key moves to the line end', async () => {
       withPi17SetValue()
       const unbound = new KeybindingsManager(TUI_KEYBINDINGS, { 'tui.editor.cursorLineEnd': [] })
       const previous = getKeybindings()
       setKeybindings(unbound)
       try {
         await expect(promptWithKeys('Advocate', ['X'], unbound)).resolves.toBe('AdvocateX')
+        // A paste would turn the tab into spaces; the value stays exact.
+        await expect(promptWithKeys('Advocate\tlabel', ['X'], unbound)).resolves.toBe(
+          'Advocate\tlabelX',
+        )
+        // Pi 1.7's setValue is no undo step, so undo before typing keeps the existing value.
+        await expect(promptWithKeys('Advocate\tlabel', ['\u001f', 'X'], unbound)).resolves.toBe(
+          'Advocate\tlabelX',
+        )
       } finally {
         setKeybindings(previous)
       }

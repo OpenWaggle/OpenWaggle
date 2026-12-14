@@ -4,8 +4,6 @@ import { Input, type KeybindingsManager, truncateToWidth } from '@earendil-works
 const KEEP_EXISTING_HELP = 'Existing value is prefilled. Edit it, or press Enter to keep it.'
 const SUBMIT_HELP = 'enter submit  escape/ctrl+c cancel'
 const ESC = '\u001b'
-const BRACKETED_PASTE_START = `${ESC}[200~`
-const BRACKETED_PASTE_END = `${ESC}[201~`
 const LINE_END = 'tui.editor.cursorLineEnd'
 const ALT_BIT = 2
 const CTRL_BIT = 4
@@ -59,7 +57,8 @@ function lineEndInput(keybindings: KeybindingsManager) {
  * Puts `value` in the input with the cursor after it, so typing appends to it. Since Pi 1.8.0
  * `setValue` does that and makes the prefill one undo step, as Pi's own prefilled dialogs do.
  * Pi 1.1 to 1.7 leave the cursor at the start, so there it is moved to the line end, by whatever key
- * the user bound to that; with no such key the value is entered as a paste, which ends after it.
+ * the user bound to that. With no such key the cursor is set after the value directly: a paste
+ * would turn each tab into spaces, and the value must stay exact.
  */
 function prefill(textInput: Input, value: string, keybindings: KeybindingsManager) {
   textInput.setValue(value)
@@ -71,8 +70,7 @@ function prefill(textInput: Input, value: string, keybindings: KeybindingsManage
     textInput.handleInput(moveToLineEnd)
     return
   }
-  textInput.setValue('')
-  textInput.handleInput(`${BRACKETED_PASTE_START}${value}${BRACKETED_PASTE_END}`)
+  if (typeof cursor === 'number') Reflect.set(textInput, 'cursor', value.length)
 }
 
 export async function promptPrefilledText(input: {
