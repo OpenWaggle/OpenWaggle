@@ -18,6 +18,7 @@ import {
   rolldownExternalFixPlugin,
 } from './scripts/vite/main-externals'
 import { mainBootEntryPlugin } from './scripts/vite/main-boot-entry'
+import { mainHostEntryPlugin } from './scripts/vite/main-host-entry'
 import { mainWorkerEntriesPlugin } from './scripts/vite/main-worker-entries'
 import { MAIN_LAZY_MODULE_DEFINE } from './scripts/vite/main-lazy-module-define'
 import { mainLazyModulesPlugin } from './scripts/vite/main-lazy-modules'
@@ -104,6 +105,7 @@ export default defineConfig({
       rolldownExternalFixPlugin(),
       piWorkerBundlesPlugin(),
       mainBootEntryPlugin(),
+      mainHostEntryPlugin(),
       mainWorkerEntriesPlugin(),
       mainLazyModulesPlugin(),
       piInteractiveMainPlugin(),

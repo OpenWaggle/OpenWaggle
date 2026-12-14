@@ -25,6 +25,10 @@
       "value": 9961472,
       "quantum": 65536
     },
+    "main.startup.host-node.bytes": {
+      "value": 9437184,
+      "quantum": 65536
+    },
     "main.startup.hive.bytes": {
       "value": 9961472,
       "quantum": 65536
@@ -42,7 +46,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5136,
+      "value": 5168,
       "quantum": 16
     },
     "main.startup.package-modules": {

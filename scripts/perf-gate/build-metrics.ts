@@ -40,6 +40,7 @@ import {
   type RendererManifest,
 } from '../renderer-chunk-graph'
 import { MAIN_CHUNK_MANIFEST_PATH } from '../vite/main-chunk-manifest'
+import { HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
 
 const MAIN_BOOT_FILE = 'boot.js'
 const GUI_METRIC = 'main.startup.gui.bytes'
@@ -101,6 +102,7 @@ function mainMetrics(out: string) {
     (name) =>
       name.endsWith('.js') &&
       name !== MAIN_BOOT_FILE &&
+      name !== HOST_MAIN_FILE_NAME &&
       !chunkFiles.has(name) &&
       !lazyModules.has(name),
   )
@@ -116,6 +118,7 @@ function mainMetrics(out: string) {
   return {
     'main.boot.bytes': bytesOf(main, [MAIN_BOOT_FILE]),
     ...startupBytes,
+    'main.startup.host-node.bytes': bytesOf(main, [HOST_MAIN_FILE_NAME]),
     'main.startup.modules': modules.length,
     'main.startup.package-modules': modules.filter((module) => module.includes('node_modules/'))
       .length,

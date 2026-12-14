@@ -38,6 +38,7 @@ export function writeBuildOutput(sizes: BuildOutputSizes, mark = PERF_BUILD_MARK
   const main = path.join(out, 'main')
   write(path.join(main, 'boot.js'), `${mark}${bytes(sizes.boot - mark.length)}`)
   write(path.join(main, 'index.js'), bytes(1_000))
+  write(path.join(main, 'host-main.js'), bytes(700))
   write(path.join(main, 'codemode-worker.js'), bytes(100))
   for (const file of MAIN_LAZY_MODULE_FILES) write(path.join(main, file), bytes(300))
   const modules = [...new Set(MAIN_PROCESSES.flatMap((startup) => startup.startupModules))]

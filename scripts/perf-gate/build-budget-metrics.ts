@@ -61,6 +61,12 @@ export const MAIN_BUNDLE_BUDGET_METRICS: readonly PerfBudgetMetric[] = [
     MAIN_STARTUP_FIX,
   ),
   bundleBytes(
+    'main.startup.host-node.bytes',
+    'Session Host Node entry each Host the app or Node starts loads (host-main.js)',
+    MAIN_STARTUP_BYTES_QUANTUM,
+    MAIN_STARTUP_FIX,
+  ),
+  bundleBytes(
     'main.startup.hive.bytes',
     'Main bundle `openwaggle hive` loads at startup',
     MAIN_STARTUP_BYTES_QUANTUM,
