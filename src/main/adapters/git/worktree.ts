@@ -15,7 +15,7 @@ import {
   type WorktreeCreateOptions,
 } from './worktree-git'
 import { createFailure, isSameFolder, removeFailure, worktreeFailure } from './worktree-failures'
-import { loadWorkspaceHandoff } from './workspace-handoff-module'
+import { loadWorkspaceHandoff, WORKTREE_CHECKS_UNAVAILABLE } from './workspace-handoff-module'
 
 /**
  * Parse `git worktree list --porcelain -z` output into structured worktree info.
@@ -200,6 +200,26 @@ export function createGitWorktree(
   )
 }
 
+/**
+ * The worktree checks of the handoff module, or null when it cannot be loaded (a damaged install;
+ * its loader logs why). A removal then keeps the worktree, as one whose submodules cannot be read.
+ */
+function loadWorktreeChecks() {
+  return loadWorkspaceHandoff().catch(() => null)
+}
+
+function uncheckedRefusal() {
+  return worktreeFailure('dirty-worktree', WORKTREE_CHECKS_UNAVAILABLE)
+}
+
+async function removalCheck(worktreePath: string, payload: GitWorktreeRemovePayload) {
+  // An explicit force reads nothing, so it needs no check, as with unreadable submodules.
+  if (payload.force && !payload.lockOnly) return { refusal: null, force: ['--force', '--force'] }
+  const checks = await loadWorktreeChecks()
+  if (checks === null) return { refusal: uncheckedRefusal(), force: [] }
+  return checks.checkWorktreeRemoval(worktreePath, payload)
+}
+
 async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktreeRemovePayload) {
   if (!(await isGitRepository(projectPath))) {
     return worktreeFailure('not-git-repo', 'Selected folder is not a Git repository.')
@@ -208,7 +228,7 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
   const worktreePath = payload.path.trim()
   if (!worktreePath) return worktreeFailure('not-found', 'A worktree path is required.')
 
-  const checked = await (await loadWorkspaceHandoff()).checkWorktreeRemoval(worktreePath, payload)
+  const checked = await removalCheck(worktreePath, payload)
   if (checked.refusal) return checked.refusal
   // Otherwise rely on git's native refusal for dirty worktrees; only force on explicit request.
   const args = ['worktree', 'remove', worktreePath, ...checked.force]
@@ -267,9 +287,9 @@ export async function validateGitWorktreeRemoval(
     return result
   }
   // A lock-only force still keeps uncommitted work: it is checked here, before and after cleanup.
-  const result: GitWorktreeMutationResult = (await (
-    await loadWorkspaceHandoff()
-  ).keptWorkRefusal(worktreePath)) ?? {
+  const checks = await loadWorktreeChecks()
+  const kept = checks === null ? uncheckedRefusal() : await checks.keptWorkRefusal(worktreePath)
+  const result: GitWorktreeMutationResult = kept ?? {
     ok: true,
     message: 'Worktree can be removed.',
     path: worktreePath,

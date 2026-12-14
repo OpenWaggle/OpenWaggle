@@ -107,6 +107,17 @@ function isWorkspaceHandoffModule(value: unknown): value is WorkspaceHandoffModu
   )
 }
 
+/**
+ * What a worktree removal check answers when the handoff module, which holds the checks, cannot be
+ * loaded: the worktree is kept, as one whose submodules cannot be read is.
+ */
+export const WORKTREE_CHECKS_UNAVAILABLE =
+  'Its work could not be checked, because OpenWaggle could not load its worktree checks, so removing it could lose work. Reinstall OpenWaggle if this keeps happening.'
+
+/** What a Workspace handoff answers when the handoff module cannot be loaded: nothing moved. */
+export const WORKSPACE_HANDOFF_UNAVAILABLE =
+  "OpenWaggle could not load the code that moves a Session's work to another checkout, so nothing was moved. Reinstall OpenWaggle if this keeps happening."
+
 /** The emitted file, beside the main bundle. */
 const BUILT_FILE = Effect.gen(function* () {
   const path = yield* Path.Path
