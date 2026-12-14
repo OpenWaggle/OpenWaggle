@@ -1,0 +1,45 @@
+---
+status: accepted
+---
+
+# The Session Host runs without Electron
+
+Date: 2026-12-14
+
+ADR 0079 makes the Session Host a program of its own that a server can run. PR 1 moved machine work into the Host. ADR 0083 put the main process on Effect's platform services, so the runtime is chosen at the composition root. The Host still could not start without Electron. It read paths, the build identity, the single-instance lock, the trash, notifications and secure storage through the desktop shell bindings of [ADR 0064](0064-move-the-toolchain-to-bun-and-put-the-desktop-shell-behind-ports.md), which only Electron fills. Its secrets were sealed with Electron's `safeStorage`, which has no Node equivalent and no keychain on a bare Linux server. This ADR records how the Host runs on plain Node, how the desktop app starts it, where its secrets live, and how the secrets an older version sealed with the keychain reach it.
+
+## Decision
+
+- **Host code reads Host shell slots.** Each thing Host code needs from the process it runs in (app paths, the app lifecycle and build identity, the instance lock, the child script runtime, the trash, network fetch, the desktop UI) is a slot in `src/main/host-shell/`. Host code imports those slots and never `src/main/desktop-shell/`. The desktop app binds its Electron adapters first thing in `index.ts`, so the window, the CLI and an Electron-run Host keep Electron's answers. `host-main.ts` binds the Node adapters in `src/main/adapters/node-host/` before it loads any Host module. A slot read before its composition root bound it throws `HostShellUnboundError`, so a missed binding fails at the first read, not as a wrong answer later. A binding belongs to the process, not to one copy of the slot's module. `host-entry-graph.unit.test.ts` walks `host-main`'s import graph and fails if it reaches `electron`, the desktop shell or the desktop UI.
+- **The desktop app starts its Host with Electron's binary in Node mode.** It runs `process.execPath` with `ELECTRON_RUN_AS_NODE=1` on `out/main/host-main.js`, the way T3 Code starts its backend (`apps/desktop/src/backend/DesktopBackendConfiguration.ts`). So the Host the app starts runs on Electron 45's Node 24.22. The standalone Linux Host of PR 3 runs the same `host-main.js` on Node 26.15.0. One Host, two Node lines: CI runs the Host on both.
+- **The Host asks the desktop app for what only a desktop can do.** Four things need a desktop: posting a native notification, opening an external page (MCP and provider sign-in), revealing an item in Finder or Explorer, and launching an external editor. The Host sends each to the connected desktop app over its machine connection, and the app does it with its own Electron APIs. So a notification keeps the app's name, icon, sound and click, and a page opens in the person's browser. The app refuses these requests from any caller other than its own Host. With no app connected, the Host prints the page's link and logs it, shows nothing for a notification, and refuses a reveal or an editor launch with a plain sentence that says the desktop app does that. The Host never runs an OS command such as `open` or `xdg-open`.
+- **The Host seals its secrets with a key of its own.** On first use the Host makes a random 32-byte AES-256-GCM key and keeps it in an owner-only secret store at `<stateRoot>/secrets`. The folder is `0700` and each file `0600`. A file is written to a temporary file and then renamed, a new one is created by link so two writers cannot both create it, and a name with a path separator is refused. The store follows T3 Code's `apps/server/src/auth/ServerSecretStore.ts`. The key seals web search keys, MCP secrets, MCP OAuth sign-ins and stored profile credentials; a profile credential's key is the one under the Session Host state root. Each store keeps its format and its code and writes under a new file name: `web-search-keys.host.json`, `mcp/vault.host.json`, `mcp/oauth-states.host.json` and `<id>.host-credential`. The desktop app keeps `safeStorage` for the secrets it holds itself.
+- **Why OpenWaggle seals, where T3 Code does not.** T3 Code keeps its server secrets as plain owner-only files. OpenWaggle's stores already held sealed values, so sealing them with the Host's key keeps each store's file format and code, and only the sealing changes. A copied data file, such as a backup of `web-search-keys.host.json` or one attached to a support report, reveals nothing without the key. The key itself is only as safe as the user account, as ADR 0079 says of server secrets. This replaces ADR 0079's choice of the keychain on desktops and plain owner-only files on servers: the Host now seals the same way everywhere and never asks the keychain.
+- **The desktop app moves the keychain's secrets to the Host.** When the app attaches to its Host, it opens each keychain-sealed file with `safeStorage` and sends the values over the `secrets:import-sealed` machine channel. The Host saves each value it has not saved since and confirms each one. Only after that does the app record the file as moved, in `<userData>/keychain-secret-move.json`, keyed by the file's inode, size and modification time. So:
+  - A move cut short continues on the next start.
+  - Sending the same values again changes nothing.
+  - A file that a rolled-back version wrote to has a new key and is moved again.
+  - The keychain-sealed originals stay exactly as they are for one release, so a rollback still reads them. Follow-up, recorded 2026-12-14: the next release deletes each original the move recorded as moved.
+  - A value the keychain refuses to open is not moved, and Settings asks for it again.
+  - A Host that the CLI started before the desktop app ever ran goes without those secrets, and its log names the ones waiting to move. We accept this gap.
+  - The Host has no fallback to the keychain.
+- **The repository moves to Node 26.15.0 and accepts Node 24.22.** `.node-version` and `.nvmrc` say 26.15.0. The `engines` field of the root `package.json` is `>=24.22.0 <25 || >=26.15.0 <27`: Electron 45's Node, which runs the desktop app and the Host it starts, and the standalone Host's Node. CI runs the Node runtime tests and a Host smoke test on Node 24.22.3 and on 26.15.0. The Package Consumer Rehearsal stays on Node 22.19.0, the packages' minimum, and the website stays on Node 24. `@types/node` is not bumped here. A separate dependency workstream moves it, and code the desktop app shares with the Host uses no Node 26 API (ADR 0083).
+- **A Node Host logs its errors until it reports them.** Adding `@sentry/node` 11.10.0 is approved but not part of this change. Until it lands, the Node Host's startup failures and errors go to its log file, which is where a support report reads them.
+
+## Considered Options
+
+- **Keep the desktop shell bindings and stub Electron in the Host.** Rejected. A stub answers wrongly instead of failing, and nothing would stop Host code from importing Electron again.
+- **Have the Host open pages, reveal files and launch editors with OS commands.** Rejected. A server has no desktop to open them on, and on a desktop a command such as `open` loses the app's identity, as ADR 0079 found for notifications. The app that owns the window is the one that should do it.
+- **Keep plain owner-only files, as T3 Code does.** Rejected. Each store would need a new plain format and its own migration, and a copied data file would hold readable secrets.
+- **Keep the keychain on desktops and seal only on servers.** Rejected. Two sealing paths double the code and the tests, and a Host that runs in Node mode cannot call `safeStorage`.
+- **Let the Host read the keychain-sealed files itself.** Rejected. Only Electron can open them, and the Host must not depend on Electron.
+- **Move the keychain's secrets in place, replacing the old files.** Rejected. A rollback to the previous release would find files it cannot read and lose every secret.
+
+## Consequences
+
+- The Host's import graph has no Electron, which a test enforces. A new Host need from the process becomes a slot with a Node and an Electron adapter.
+- Secrets the Host seals do not open on another machine or in another profile without its `secrets` folder. A person who restores a backup without that folder enters those secrets again.
+- The keychain-sealed files stay on disk for one release, and the release after this one deletes them.
+- The desktop app's Host and the standalone Host run different Node lines, so a Node-specific behaviour has to be checked on both. Build identity and the state root still follow [ADR 0032](0032-coexisting-build-identities-and-channel-keyed-updates.md): a Host started outside Electron resolves the same `userData` folder Electron gives the same build, so both share Sessions, settings and credentials.
+- Developers need Node 26.15.0, or Node 24.22 or later on the 24 line.
+- This amends [ADR 0079](0079-the-session-host-becomes-a-standalone-program-that-owns-machine-work.md) on secrets and on notifications, which it had the Host post by starting the installed app's program for a moment.
