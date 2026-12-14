@@ -1,0 +1,84 @@
+/**
+ * The Session Host on Node (ADR 0084): the entry a standalone Host runs with Node 26, and that
+ * Electron's binary runs in Node mode (`ELECTRON_RUN_AS_NODE=1`, Electron 45's Node 24). It binds
+ * the Host shell to the Node adapters before any Host module reads a slot, then runs the same
+ * Host as the desktop app's (`session-host-run.ts`). SIGINT and SIGTERM interrupt the main fiber:
+ * the Host stops, its runtime and scopes close, and the process exits with the Host's own code.
+ * Nothing here, and nothing it loads, reaches Electron, the desktop shell or the desktop UI
+ * (`host-entry-graph.unit.test.ts`).
+ */
+import { mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
+import * as NodeServices from '@effect/platform-node/NodeServices'
+import * as Deferred from 'effect/Deferred'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import { bindNodeHostShell } from './adapters/node-host/node-host-shell'
+import { createLogger } from './logger'
+import type { SessionHostProcessShell } from './session-host-run'
+import { describeError } from './utils/describe-error'
+import { configureSessionScratchNamespace } from './utils/session-scratch-directory'
+
+const logger = createLogger('session-host-node')
+const FAILURE_EXIT_CODE = 1
+/** `node host-main.js <arguments>`: the Host's own arguments follow the runtime and the script. */
+const HOST_ARGUMENTS_START = 2
+
+/**
+ * Until the Host reports through `@sentry/node`, a Node Host's errors are logged: its log file is
+ * where a support report reads them (ADR 0084).
+ */
+const loggedErrorReporting: SessionHostProcessShell['errorReporting'] = {
+  start: () => undefined,
+  reportStartupFailure: (error) => {
+    logger.error('Session Host startup failed', { error: describeError(error) })
+  },
+  flush: () => Promise.resolve(),
+}
+
+/** The code the Host exited with; a failure before it ran exits with 1. */
+let hostExitCode: number | undefined
+
+const runHost = Effect.gen(function* () {
+  const paths = yield* bindNodeHostShell({
+    mainDirectory: __dirname,
+    argv: process.argv.slice(HOST_ARGUMENTS_START),
+    homeDirectory: homedir(),
+  })
+  // What `configureAppStoragePaths` does for an Electron Host, without Chromium's profile.
+  mkdirSync(paths.userData(), { recursive: true })
+  configureSessionScratchNamespace(paths.userData())
+  // Loaded once the slots are bound: Host modules read them as they load.
+  const { runSessionHost } = yield* Effect.promise(() => import('./session-host-run'))
+  const exited = yield* Deferred.make<number>()
+  const quitHandlers = new Set<() => void>()
+  const shell: SessionHostProcessShell = {
+    exit: (code) => {
+      hostExitCode = code
+      Deferred.doneUnsafe(exited, Exit.succeed(code))
+    },
+    onQuitSignal: (onQuit) => {
+      quitHandlers.add(onQuit)
+      return () => quitHandlers.delete(onQuit)
+    },
+    errorReporting: loggedErrorReporting,
+  }
+  return yield* Effect.acquireUseRelease(
+    Effect.sync(() => void runSessionHost(shell)),
+    () => Deferred.await(exited),
+    // Interrupted by a signal: the Host is asked to stop, and the process waits for its exit.
+    () =>
+      Effect.gen(function* () {
+        for (const onQuit of [...quitHandlers]) onQuit()
+        yield* Deferred.await(exited)
+      }),
+  ).pipe(Effect.ensuring(Effect.sync(() => quitHandlers.clear())))
+})
+
+NodeRuntime.runMain(runHost.pipe(Effect.provide(NodeServices.layer)), {
+  // A signal's exit waits for the Host's own code.
+  teardown: (exit, onExit) => {
+    onExit(hostExitCode ?? (Exit.isSuccess(exit) ? 0 : FAILURE_EXIT_CODE))
+  },
+})
