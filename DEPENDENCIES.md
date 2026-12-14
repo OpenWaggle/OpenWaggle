@@ -9,7 +9,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 
 ## Held by a check, a patch, an override or a migration
 
-- `@aws-sdk/credential-provider-node@3.972.98`. Held: the root `overrides` pin it under `@earendil-works/pi-ai` to the version pi-ai's Bedrock client resolves, so one copy is installed (.agents/memory/pi-runtime.md), and `3.972.99` came out on 2026-11-24, so the seven-day `minimumReleaseAge` refuses it until 2026-12-01. Unblocked by: the next Pi release, moving the override to what its Bedrock client resolves.
+- `@aws-sdk/credential-provider-node@3.972.98`. Held: the root `overrides` pin it under `@earendil-works/pi-ai` to the version pi-ai's Bedrock client resolves, so one copy is installed (.agents/memory/pi-runtime.md). Unblocked by: the next Pi release, moving the override to what its Bedrock client resolves.
 - `@earendil-works/pi-agent-core@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
 - `@earendil-works/pi-ai@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md), re-porting `patches/@earendil-works__pi-ai@1.7.0.patch` first.
 - `@earendil-works/pi-codemode@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
@@ -27,6 +27,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@img/sharp-linux-x64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
 - `@img/sharp-win32-x64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
 - `@modelcontextprotocol/conformance@0.2.0-alpha.12`. Held: a prerelease newer than the `latest` tag (`0.1.16`); moving to `latest` would be a downgrade. Unblocked by: a stable release newer than this prerelease.
+- `onnxruntime-node@1.23.2`. Held: the root `overrides` pin it under `@huggingface/transformers`, because `1.24` and later ship no darwin x64 binary and Intel Macs would lose semantic search and voice input. Unblocked by: an `onnxruntime-node` release with a darwin x64 binary, then dropping the override.
 - `@openwaggle/web-access@github:OpenWaggle/web-access#501867853461eb587a5c24311dedcbba7c406f56`. Held: OpenWaggle's fork of `pi-web-access` (ADR 0077), installed from the `openwaggle` branch at this commit because it is not published to npm; it has no npm provenance, so its integrity is this SHA plus the `bun.lock` hash (docs/dependency-updates.md#github-commit-pins). Unblocked by: a new commit on the fork's `openwaggle` branch, such as an upstream merge, moving the SHA here and in `package.json`.
 - `@oven/bun-darwin-aarch64@1.4.5-canary.20261206.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
 - `@oven/bun-darwin-x64@1.4.5-canary.20261206.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
@@ -70,18 +71,24 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@astrojs/sitemap@3.7.7`. Held: `3.7.8` came out on 2026-12-11, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-18. Unblocked by: that date.
 - `@fontsource/inter@5.3.1`. Held: `5.3.2` came out on 2026-12-12, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-19. Unblocked by: that date.
 - `@babel/core@8.1.5`. Held: `8.1.7` came out on 2026-12-11, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-18. Unblocked by: that date.
+- `@modelcontextprotocol/client@2.4.0`. Held: `2.5.0` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. The MCP SDKs move together. Unblocked by: that date.
+- `@modelcontextprotocol/server@2.4.0`. Held: `2.5.0` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. The MCP SDKs move together. Unblocked by: that date.
 - `@oxlint/plugins@1.97.0`. Held: `1.98.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
 - `@pierre/diffs@1.7.2`. Held: `1.7.3` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
 - `@playwright/test@1.65.2`. Held: `1.66.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date, moving `playwright-core` with it.
 - `@tanstack/eslint-plugin-query@5.108.6`. Held: `5.108.7` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
 - `@testing-library/user-event@14.6.14`. Held: `14.6.15` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
 - `astro@7.4.14`. Held: `7.5.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
+- `chokidar@6.0.0`. Held: `6.0.1` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
 - `fallow@3.54.0`. Held: `3.55.0` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
 - `lucide@1.88.0`. Held: `1.89.0` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
 - `lucide-react@1.88.0`. Held: `1.89.0` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
+- `node-gyp@13.1.0`. Held: `13.2.0` came out on 2026-12-09, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-16. Unblocked by: that date.
 - `oxfmt@0.82.0`. Held: `0.83.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
 - `oxlint@1.97.0`. Held: `1.98.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
 - `playwright-core@1.65.2`. Held: `1.66.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17; the browser preview reads Playwright's InjectedScript from this package. Unblocked by: that date, moving `@playwright/test` with it.
-- `undici@8.12.4`. Held: Pi 1.7.0 (as 1.6.0 did) pins it exactly for `pi-coding-agent`, and the root pin must match so `openai`'s optional `undici` peer resolves to one copy; at 8.10.2 the lockfile installed two `@earendil-works/pi-ai` copies and `tsc` failed with TS2883. Unblocked by: the next monthly batch, once `undici` 8.13 is seven days old and a Pi release moves with it.
+- `plist@5.1.2`. Held: `5.2.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
+- `tsx@4.23.15`. Held: `4.23.16` came out on 2026-12-12, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-19. It is the `package-consumer-smoke` catalog entry. Unblocked by: that date.
+- `undici@8.12.4`. Held: Pi 1.7.0 (as 1.6.0 did) pins it exactly for `pi-coding-agent`, and the root pin must match so `openai`'s optional `undici` peer resolves to one copy; at 8.10.2 the lockfile installed two `@earendil-works/pi-ai` copies and `tsc` failed with TS2883. `@effect/platform-node` 4.2.1 takes `undici@^8.14.0` and gets its own 8.14.1, which only its HTTP client modules load. Unblocked by: a Pi release that moves `pi-coding-agent`'s exact `undici` pin, moving the root pin with it.
 - `unpdf@3.0.0`. Held: `3.1.0` came out on 2026-12-12, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-19. Unblocked by: that date.
 - `ws@8.23.1`. Held: `8.23.2` came out on 2026-12-09, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-16. Unblocked by: that date.
