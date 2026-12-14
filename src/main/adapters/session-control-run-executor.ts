@@ -26,7 +26,7 @@ import {
   SessionControlAttachmentService,
   type SessionControlAttachmentServiceShape,
 } from '../ports/session-control-attachment-service'
-import { classifyErrorMessage } from '@shared/domain/error-classifier'
+import { refusedPiSessionFile, shownStartFailure } from './session-control-run-start-refusal'
 import {
   RunStartRefused,
   type SessionControlRunExecutionInput,
@@ -147,7 +147,10 @@ function registerInteractionDeadline(input: {
       })
 }
 
-/** Everything a Run needs before it reaches Pi; a failure here ends the Run with its reason. */
+/**
+ * Everything a Run needs before it reaches Pi; a failure here ends the Run with its reason. Only
+ * the person's refusals are `RunStartRefused`; a SQL or profile failure stays a Host defect.
+ */
 function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionInput) {
   return Effect.gen(function* () {
     const settingsService = yield* SettingsService
@@ -157,7 +160,9 @@ function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionI
       input.sessionId,
     )
     if (authorityBlock) {
-      return yield* Effect.fail(new Error(`Run authority is no longer valid: ${authorityBlock}.`))
+      return yield* Effect.fail(
+        new RunStartRefused(new Error(`Run authority is no longer valid: ${authorityBlock}.`)),
+      )
     }
     // A discovered Session nobody opened is projected now, so its profile already holds the model
     // and thinking level `pi --resume` would continue with, unless the Run's message chose them;
@@ -165,16 +170,24 @@ function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionI
     yield* prepareSessionForRun(input.sessionId, input.runId, {
       ...(input.intent.modelId ? { modelId: input.intent.modelId } : {}),
       ...(input.intent.thinkingLevel ? { thinkingLevel: input.intent.thinkingLevel } : {}),
-    })
+    }).pipe(Effect.mapError(refusedPiSessionFile))
     const execution = yield* loadRunExecutionProfile(sql, input)
     const settings = yield* settingsService.get()
+    // A refused Heartbeat model, or a project config the person must fix.
     yield* enforceScheduledTaskModel({
       modelId: execution.scheduledTaskModelId,
       projectPath: execution.projectPath,
       settings,
-    })
+    }).pipe(Effect.mapError((error) => new RunStartRefused(error)))
     const authoritySnapshot = yield* loadSessionAuthoritySnapshot(sql, input.sessionId)
-    const allowModelMultiAgent = yield* modelMultiAgentEnabled(settings, execution, input.runId)
+    const allowModelMultiAgent = yield* modelMultiAgentEnabled(
+      settings,
+      execution,
+      input.runId,
+    ).pipe(
+      // An unreadable project config is the person's to fix.
+      Effect.mapError((error) => new RunStartRefused(error)),
+    )
     return { execution, authoritySnapshot, allowModelMultiAgent }
   })
 }
@@ -187,13 +200,9 @@ function executeRunAfterAttachmentAdmission(input: SessionControlRunExecutionInp
       input,
     ).pipe(
       Effect.tapError((error) =>
-        Effect.sync(() => {
-          publishRunStartFailure(input, error)
-          noteUsageStatisticsRunFailure(input.runId, classifyErrorMessage(error.message).code)
-        }),
+        // No `run.finished` follows: a Run that never reached a model has no model to report.
+        Effect.sync(() => publishRunStartFailure(input, shownStartFailure(error))),
       ),
-      // Shown to the person as the Run's error: the coordinator does not report it as a defect.
-      Effect.mapError((error) => new RunStartRefused(error)),
     )
     let interactionTimedOut = false
     const stopAuthorityWatch = authoritySnapshot

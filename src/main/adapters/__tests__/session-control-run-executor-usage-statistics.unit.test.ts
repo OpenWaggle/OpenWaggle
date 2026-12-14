@@ -3,12 +3,17 @@ import { RunId, SessionId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Context from 'effect/Context'
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageStatisticsObservation } from '../../domain/usage-statistics/usage-statistics-observations'
 import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
-import { SessionControlRunExecutor } from '../../ports/session-control-run-executor'
+import {
+  RunStartRefused,
+  SessionControlRunExecutor,
+} from '../../ports/session-control-run-executor'
 import { SettingsService } from '../../services/settings-service'
 
 const SUCCESS = { outcome: 'success', newMessages: [], resourceMessages: [] }
@@ -20,7 +25,8 @@ const harness = vi.hoisted(() => {
     mode: 'classic',
     result: undefined,
   }
-  return { observations, projectReads, registered }
+  const prepare: { authorityBlock?: string; profileFailure?: Error } = {}
+  return { observations, projectReads, registered, prepare }
 })
 
 vi.mock('../session-control-run-dispatch', async () => {
@@ -50,11 +56,14 @@ vi.mock('../../application/session-resource-run-result', () => ({
   captureRunResultResources: () => Effect.void,
 }))
 vi.mock('../sqlite-session-live-authority', () => ({
-  liveSessionAuthorityBlockReason: () => Effect.succeed(undefined),
+  liveSessionAuthorityBlockReason: () => Effect.succeed(harness.prepare.authorityBlock),
   loadSessionAuthoritySnapshot: () => Effect.succeed(undefined),
 }))
 vi.mock('../session-control-run-executor-profile', () => ({
-  loadRunExecutionProfile: () => Effect.succeed({ model: 'provider/model', projectPath: '/repo' }),
+  loadRunExecutionProfile: () =>
+    harness.prepare.profileFailure
+      ? Effect.fail(harness.prepare.profileFailure)
+      : Effect.succeed({ model: 'provider/model', projectPath: '/repo' }),
 }))
 vi.mock('../../config/project-config', () => ({
   loadProjectConfigStrict: async (projectPath: string) => {
@@ -85,6 +94,34 @@ describe('Session Control Run executor project default for Usage statistics', ()
     resetUsageStatisticsRunsForTests()
     harness.registered.mode = 'classic'
     harness.registered.result = SUCCESS
+    delete harness.prepare.authorityBlock
+    delete harness.prepare.profileFailure
+  })
+
+  // ADR 0030, amended 2026-12-14: a refused start is the person's, a broken profile the Host's.
+  it('refuses a start whose authority changed, which reaches no model and records no finish', async () => {
+    harness.prepare.authorityBlock = 'the project was removed'
+    const runId = RunId('run-refused')
+    const exit = await executeRun(runId)
+    recordUsageStatisticsRunFinished({
+      runId,
+      originCallerId: 'gui:local-user',
+      waggle: false,
+      thinkingLevel: 'high',
+      terminalStatus: 'failed',
+    })
+
+    expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBeInstanceOf(RunStartRefused)
+    expect(harness.observations.map((observation) => observation.kind)).toEqual(['run-started'])
+  })
+
+  it('keeps a broken execution profile a Host defect, not a refusal', async () => {
+    harness.prepare.profileFailure = new Error('Session has an invalid durable execution profile.')
+    const exit = await executeRun(RunId('run-broken'))
+
+    const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
+    expect(failure).toBe(harness.prepare.profileFailure)
+    expect(failure).not.toBeInstanceOf(RunStartRefused)
   })
 
   it('reports a tool-less classic Run in an Ask for Approval project as ask-for-approval', async () => {
@@ -169,7 +206,7 @@ async function executeRun(runId: RunId) {
     Context.Context<Layer.Services<typeof SessionControlRunExecutorLive>>
   >(Context.empty())
 
-  await Effect.runPromise(
+  return Effect.runPromise(
     Effect.flatMap(SessionControlRunExecutor, (executor) =>
       executor.execute({
         sessionId: SessionId('session-classic'),
@@ -181,6 +218,7 @@ async function executeRun(runId: RunId) {
       Effect.provide(SessionControlRunExecutorLive),
       Effect.provide(services),
       Effect.provide(context),
+      Effect.exit,
     ),
   )
 }
