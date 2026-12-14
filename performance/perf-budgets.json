@@ -70,15 +70,15 @@
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {
-      "value": 166912,
+      "value": 184320,
       "quantum": 1024
     },
     "renderer.focused-editor.bytes": {
-      "value": 179200,
+      "value": 113664,
       "quantum": 1024
     },
     "renderer.focused-editor-worker.bytes": {
-      "value": 47104,
+      "value": 40960,
       "quantum": 1024
     },
     "renderer.assets.files": {
@@ -86,7 +86,7 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 17956864,
+      "value": 18087936,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
