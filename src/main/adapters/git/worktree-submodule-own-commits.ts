@@ -92,11 +92,12 @@ function fetchArguments(message: string) {
 /**
  * What the remote-tracking branches of the remotes that count (`readRemotes`) say; any other
  * ref below `refs/remotes/` is left out, with its reflog. Their entries' new values, split by who
- * wrote them: a fetch or pull whose repository, its first argument that is not an option, is the
- * name of a remote that counts (`fetched`); anything but a fetch, pull or clone, a push first of
- * all (`pushed`). Every other fetch, pull or clone takes nothing away: one from a URL or a path,
- * from a name no remote has now, `git fetch` with no repository named (its remote is not
- * recorded), and a clone. Later arguments are refspecs, never read as places. A ref such an
+ * wrote them: a fetch or pull whose only argument that is not an option is the name of a remote
+ * that counts (`fetched`, `fetch --prune origin`); anything but a fetch, pull or clone, a push
+ * first of all (`pushed`). Every other fetch, pull or clone takes nothing away: one from a URL or
+ * a path, from a name no remote has now, `git fetch` with no repository named (its remote is not
+ * recorded), one given a refspec or an option's value, and a clone. The message splits a path
+ * with a space, `origin copy`, into what looks like a remote and a refspec. A ref such an
  * entry wrote last is left out too, with each HEAD above it, which may point at it. `remotes`
  * gives `rev-list` the refs that stay, one `--glob` per remote that counts, after the `--exclude`
  * of what is left out (a remote whose name is below its, such as `team/x` below `team`, too).
@@ -110,10 +111,11 @@ async function remoteTracking(folder: string, common: string) {
   ])
   const texts = await Promise.all(files.map((file) => readFile(file, 'utf8')))
   const negates = (message: string) => {
-    const repository = fetchArguments(message).find((arg) => !arg.startsWith('-'))
+    const [repository, ...more] = fetchArguments(message).filter((arg) => !arg.startsWith('-'))
     return (
       SENT_BY_THE_REMOTE.test(message) &&
       repository !== undefined &&
+      more.length === 0 &&
       remotes.network.has(repository)
     )
   }

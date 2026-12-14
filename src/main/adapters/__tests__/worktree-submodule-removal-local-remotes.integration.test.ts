@@ -75,6 +75,15 @@ describe('removing a worktree whose submodule fetched from a folder or from this
         return 'links/my repo'
       },
     ],
+    [
+      // Short review 3 of #610 (S3): logged as `fetch origin copy main:…`, `origin` and a refspec.
+      'a path with a space whose first word is a remote name',
+      async ({ submodule }: Place) => {
+        await ignoreInA(submodule, 'origin copy')
+        await fs.symlink(submodule, path.join(submodule, 'origin copy'))
+        return 'origin copy'
+      },
+    ],
   ])(
     'keeps it when a fetch from %s put X on origin/main',
     async (_, spelling) => {
