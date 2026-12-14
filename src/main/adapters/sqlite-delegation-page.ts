@@ -63,6 +63,7 @@ function filterHistoryRows(
     amendmentProposals: rows.amendmentProposals.filter((row) =>
       includes('amendment', row.cursor_id),
     ),
+    updates: rows.updates.filter((row) => includes('update', row.cursor_id)),
     verifications: rows.verifications.filter((row) => includes('verification', row.cursor_id)),
   }
 }

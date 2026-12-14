@@ -50,6 +50,7 @@ export function updateDelegationState(
         parentSessionId: contract.parent_session_id,
         workerSessionId: contract.child_session_id,
         state: 'needs_attention',
+        kind: 'worker_request',
         cause: `worker-request-${input.now}`,
         summary: command.reason,
         now: input.now,

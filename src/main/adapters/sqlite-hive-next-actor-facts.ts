@@ -25,9 +25,21 @@ export function parentWillActSql(contracts: string) {
   ), 0)`
 }
 
-/** The persisted cause, read only while the Delegation row `contracts` is `needs_attention`. */
+/**
+ * The persisted cause, read only while the Delegation row `contracts` is `needs_attention`. A
+ * Host-set `run_failed` reads as `run_lost` when the Run it is for was lost when the Host stopped
+ * (ADR 0030, amended 2026-12-14): its latest Host update says so. The stored cause stays
+ * `run_failed`, which clears the same way, so no table rebuild was needed for the new cause.
+ */
 export function attentionCauseSql(contracts: string) {
-  return `CASE WHEN ${contracts}.state = 'needs_attention' THEN ${contracts}.attention_cause END`
+  return `CASE WHEN ${contracts}.state = 'needs_attention' THEN
+    CASE WHEN ${contracts}.attention_cause = 'run_failed' AND (
+      SELECT lost_updates.kind FROM session_orchestration_updates AS lost_updates
+      WHERE lost_updates.delegation_id = ${contracts}.id
+        AND lost_updates.state = 'needs_attention'
+      ORDER BY lost_updates.created_at DESC, lost_updates.rowid DESC LIMIT 1
+    ) = 'run_lost' THEN 'run_lost' ELSE ${contracts}.attention_cause END
+  END`
 }
 
 interface FactsRow {
