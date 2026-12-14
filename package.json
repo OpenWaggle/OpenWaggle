@@ -228,7 +228,7 @@
     "electron": "45.6.1",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
-    "fallow": "3.45.0",
+    "fallow": "3.54.0",
     "fast-glob": "3.3.3",
     "hast-util-to-jsx-runtime": "2.3.7",
     "husky": "9.1.7",
