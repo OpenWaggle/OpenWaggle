@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
+import { beforeAll } from 'vitest'
 import { readLiveEnv } from '../env'
 import { bindHostAppLifecycle } from '../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../host-shell/app-paths'
@@ -44,14 +45,24 @@ export interface HostShellTestIdentity {
   readonly switches?: Readonly<Record<string, string>>
 }
 
-/** Binds the build identity and Host state root a test asserts on. */
-export function bindHostShellIdentityForTest(identity: HostShellTestIdentity = {}) {
-  const readUserData = identity.userData ?? userData
-  bindHostAppPaths({
+function testPaths(
+  readUserData: () => string,
+  identity: Pick<HostShellTestIdentity, 'logs' | 'appRoot'> = {},
+) {
+  return {
     userData: readUserData,
     logs: identity.logs ?? (() => path.join(readUserData(), 'logs')),
     appRoot: () => identity.appRoot ?? REPOSITORY_ROOT,
-  })
+  }
+}
+
+/** Whether the test file bound its own identity, which a mocked `electron` then leaves alone. */
+let identityBoundByTest = false
+
+/** Binds the build identity and Host state root a test asserts on. */
+export function bindHostShellIdentityForTest(identity: HostShellTestIdentity = {}) {
+  identityBoundByTest = true
+  bindHostAppPaths(testPaths(identity.userData ?? userData, identity))
   const switches = identity.switches ?? {}
   bindHostAppLifecycle({
     version: () => identity.version ?? version,
@@ -64,6 +75,89 @@ export function bindHostShellIdentityForTest(identity: HostShellTestIdentity = {
 }
 
 bindHostShellIdentityForTest()
+identityBoundByTest = false
+
+/**
+ * What the desktop shell answers, or the default when it cannot: the `electron` package in Node is
+ * only a path, and a mock throws for a member it does not define. A test's own error is thrown.
+ */
+function fromDesktopShell<Value>(
+  read: () => Value,
+  accept: (value: unknown) => value is Value,
+  fallback: () => Value,
+) {
+  let value: unknown
+  try {
+    value = read()
+  } catch {
+    return fallback()
+  }
+  return accept(value) ? value : fallback()
+}
+
+const isText = (value: unknown) => typeof value === 'string'
+const isFlag = (value: unknown) => typeof value === 'boolean'
+
+/**
+ * A test file that mocks `electron`, or a desktop shell module, reads the Host shell through the
+ * desktop shell, as the desktop app binds it (`host-shell-electron.ts`): the state root and build
+ * identity, unless the file binds its own, and the trash. Loaded once the file has registered its
+ * mocks, so the mocked module is the one read; what it does not define keeps the default.
+ */
+beforeAll(async () => {
+  // A file whose mock refuses Electron keeps the defaults: it proves it never loads it.
+  const desktopShell = await Promise.all([
+    import('../desktop-shell/app-paths'),
+    import('../desktop-shell/app-lifecycle'),
+    import('../desktop-shell/os-shell'),
+  ]).catch(() => undefined)
+  if (!desktopShell) return
+  const [{ appPaths }, { appLifecycle }, { osShell }] = desktopShell
+  if (!identityBoundByTest) {
+    const defaults = testPaths(userData)
+    bindHostAppPaths({
+      userData: () => fromDesktopShell(() => appPaths.userData(), isText, defaults.userData),
+      logs: () => fromDesktopShell(() => appPaths.logs(), isText, defaults.logs),
+      appRoot: () => fromDesktopShell(() => appPaths.appRoot(), isText, defaults.appRoot),
+    })
+    bindHostAppLifecycle({
+      version: () =>
+        fromDesktopShell(
+          () => appLifecycle.version(),
+          isText,
+          () => version,
+        ),
+      isPackaged: () =>
+        fromDesktopShell(
+          () => appLifecycle.isPackaged(),
+          isFlag,
+          () => false,
+        ),
+      commandLine: {
+        hasSwitch: (name) =>
+          fromDesktopShell(
+            () => appLifecycle.commandLine.hasSwitch(name),
+            isFlag,
+            () => false,
+          ),
+        getSwitchValue: (name) =>
+          fromDesktopShell(
+            () => appLifecycle.commandLine.getSwitchValue(name),
+            isText,
+            () => '',
+          ),
+      },
+    })
+  }
+  bindHostOsShell({
+    trashItem: (targetPath) =>
+      fromDesktopShell(
+        () => osShell.trashItem(targetPath),
+        (value) => value instanceof Promise,
+        () => rm(targetPath, { recursive: true }),
+      ),
+  })
+})
 // Moving to the real trash would leave the temporary profile, so a trashed item is removed.
 bindHostOsShell({ trashItem: (targetPath) => rm(targetPath, { recursive: true }) })
 // The Electron binding routes `net` too; a test of it binds the Electron adapter.
