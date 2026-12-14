@@ -12,8 +12,9 @@ import {
  * Pi 1.10.0 lists Amazon Ergo 1.0 itself, so the pi-ai patch no longer adds it or its thinking
  * levels: Ergo reads a nested `reasoning.effort`, and the flat `reasoning_effort` the 1.7.0 patch
  * sent was ignored (earendil-works/pi#12855). What OpenWaggle still owns for Ergo is the patched
- * Bedrock transport, which decides where cache points go: a model that is not Claude gets none
- * unless AWS_BEDROCK_FORCE_CACHE asks for them (pi-bedrock-cache-points.unit.test.ts).
+ * Bedrock transport, which decides where cache points go: a model that is not Claude gets none by
+ * default. AWS_BEDROCK_FORCE_CACHE still gives it the system cache points and withholds only the
+ * tools one, which Bedrock documents for Claude alone (pi-bedrock-cache-points.unit.test.ts).
  */
 
 const GLOBAL_ERGO = 'global.amazon.ergo-1.0'
