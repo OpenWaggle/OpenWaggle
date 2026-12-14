@@ -114,6 +114,7 @@ A provider outside the catalog makes both `provider` and `model` `custom`.
 | `runtime-package-manager-unavailable` | npm could not run while Pi extensions loaded |
 | `pi-session-file-deleted` | The session's Pi session file cannot be used |
 | `worktree-preparation-mismatch` | The worktree no longer matches its saved preparation |
+| `workspace-setup-blocked` | The workspace's setup had not finished |
 | `unknown` | Any other failure |
 
 The app sends `run.compacted` when it compacts a conversation's context. Its one field, `mechanism`, is `native` when the model compacts its own context, or `fallback` for the portable summary.

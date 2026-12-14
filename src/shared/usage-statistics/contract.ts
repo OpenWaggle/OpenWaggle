@@ -77,6 +77,7 @@ export const USAGE_STATISTICS_FAILURE_CODES = [
   'runtime-package-manager-unavailable',
   'pi-session-file-deleted',
   'worktree-preparation-mismatch',
+  'workspace-setup-blocked',
   'unknown',
 ] as const
 export const USAGE_STATISTICS_COMPACTION_MECHANISMS = ['native', 'fallback'] as const
