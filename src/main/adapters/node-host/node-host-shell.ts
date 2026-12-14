@@ -1,7 +1,7 @@
 import { hostname } from 'node:os'
 import { BUILD_CHANNEL, PRODUCT_NAME } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
-import { readLiveEnv } from '../../env'
+import { dropElectronRunAsNode, readLiveEnv } from '../../env'
 import { bindHostAppLifecycle } from '../../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../../host-shell/app-paths'
 import { bindHostChildScriptRuntime } from '../../host-shell/child-runtime'
@@ -41,6 +41,8 @@ export const bindNodeHostShell = (input: {
   readonly homeDirectory: string
 }) =>
   Effect.gen(function* () {
+    // Electron read it as the process started; the processes the Host starts must not inherit it.
+    dropElectronRunAsNode()
     const live = readLiveEnv()
     const platform = process.platform
     const paths = yield* makeHostStateRootPaths({

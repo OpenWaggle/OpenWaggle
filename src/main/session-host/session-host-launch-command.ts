@@ -6,7 +6,12 @@
  */
 import path from 'node:path'
 
-import { FORWARDED_DISPLAY_SWITCH, HOST_EXPOSE_GC_SWITCH } from '../application-cli-arguments'
+import {
+  FORWARDED_DISPLAY_SWITCH,
+  HOST_EXPOSE_GC_SWITCH,
+  HOST_NODE_EXPOSE_GC_OPTION,
+} from '../application-cli-arguments'
+import { HOST_MAIN_FILE_NAME } from '../host-main-file'
 
 /** The internal argument that turns an OpenWaggle process into the detached Session Host. */
 export const SESSION_HOST_INTERNAL_COMMAND = 'session-host-internal'
@@ -25,14 +30,20 @@ export type SessionHostLogLevel = 'debug' | 'info' | 'warn' | 'error'
 export const SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE =
   'OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE'
 
-export function sessionHostLaunchArguments(input: {
-  readonly isPackaged: boolean
-  readonly appPath: string
-}) {
-  return input.isPackaged
-    ? [SESSION_HOST_INTERNAL_COMMAND]
-    : [input.appPath, SESSION_HOST_INTERNAL_COMMAND]
+/**
+ * The Session Host's Node entry inside the app (`out/main/host-main.js`): in a packaged app a path
+ * inside `app.asar`, which Electron as Node reads like a directory.
+ */
+export function sessionHostNodeEntryPath(appPath: string) {
+  return path.join(appPath, 'out', 'main', HOST_MAIN_FILE_NAME)
 }
+
+/**
+ * Electron's binary runs the Host's Node entry as Node only with this variable set. The launch sets
+ * it itself: the safe environment strips an inherited one, and the Host removes it from its own
+ * environment once it runs, so its tools and terminals do not inherit it.
+ */
+const RUN_AS_NODE_ENVIRONMENT: Readonly<Record<string, string>> = { ELECTRON_RUN_AS_NODE: '1' }
 
 /**
  * The Linux display backend switches this process was started with, read from Electron's parsed
@@ -51,6 +62,14 @@ function displayBackendSwitches(commandLine: SessionHostLaunchSwitches) {
   ].filter((argument) => FORWARDED_DISPLAY_SWITCH.test(argument))
 }
 
+/**
+ * How a Host is started (ADR 0084): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
+ * the Host's Node entry, with V8's gc exposed for its idle slim. Without Chromium it needs none of
+ * the window's sandbox, credential store or display switches. A packaged AppImage is the
+ * exception: its executable lives in a mount that ends with the app, and the AppImage's own
+ * launcher can reach the entry only through the app's command line, so that Host stays the Electron
+ * process the AppImage starts, with the GUI's Chromium switches.
+ */
 export function sessionHostLaunchCommand(input: {
   readonly platform: NodeJS.Platform
   readonly isPackaged: boolean
@@ -62,36 +81,46 @@ export function sessionHostLaunchCommand(input: {
   readonly parentUseMockKeychain?: boolean
   /** The value of the GUI's --password-store switch, which only Linux Chromium reads. */
   readonly parentPasswordStore?: string
-  /** The GUI's display backend switches, which its Host must repeat on Linux (FORWARDED_DISPLAY_SWITCH). */
+  /** The GUI's display backend switches, which an AppImage Host repeats (FORWARDED_DISPLAY_SWITCH). */
   readonly parentDisplaySwitches?: readonly string[]
 }) {
-  // Restricted Linux environments may launch the GUI with this explicit Electron switch.
-  // Its detached authority needs the same policy; never disable the sandbox by default.
-  // The Host reads and writes credentials too, so it uses the GUI's credential store switches.
-  // Every Host exposes V8's gc, which it runs when it slims down without clients.
-  const electronArguments = [
-    HOST_EXPOSE_GC_SWITCH,
-    ...(input.platform === 'linux' && input.parentNoSandbox ? ['--no-sandbox'] : []),
-    ...(input.parentUseMockKeychain ? ['--use-mock-keychain'] : []),
-    ...(input.platform === 'linux' && input.parentPasswordStore
-      ? [`--password-store=${input.parentPasswordStore}`]
-      : []),
-    ...(input.platform === 'linux' ? (input.parentDisplaySwitches ?? []) : []),
-  ]
   if (
     input.platform === 'linux' &&
     input.isPackaged &&
     input.appImagePath &&
     path.isAbsolute(input.appImagePath)
   ) {
+    // Restricted Linux environments may launch the GUI with this explicit Electron switch; never
+    // disable the sandbox by default.
+    const electronArguments = [
+      HOST_EXPOSE_GC_SWITCH,
+      ...(input.parentNoSandbox ? ['--no-sandbox'] : []),
+      ...(input.parentUseMockKeychain ? ['--use-mock-keychain'] : []),
+      ...(input.parentPasswordStore ? [`--password-store=${input.parentPasswordStore}`] : []),
+      ...(input.parentDisplaySwitches ?? []),
+    ]
     return {
       command: input.appImagePath,
       args: [...electronArguments, SESSION_HOST_INTERNAL_COMMAND],
+      environment: {},
     }
   }
   return {
     command: input.executablePath,
-    args: [...electronArguments, ...sessionHostLaunchArguments(input)],
+    args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(input.appPath)],
+    environment: RUN_AS_NODE_ENVIRONMENT,
+  }
+}
+
+/** The detached launch: the command, its arguments and the child environment it adds to. */
+export function sessionHostLaunch(
+  command: ReturnType<typeof sessionHostLaunchCommand>,
+  environment: Readonly<Record<string, string | undefined>>,
+) {
+  return {
+    command: command.command,
+    args: command.args,
+    environment: { ...environment, ...command.environment },
   }
 }
 

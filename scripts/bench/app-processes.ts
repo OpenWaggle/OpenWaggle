@@ -16,6 +16,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
+import { isSessionHostCommandLine } from '../../src/main/host-main-file'
 
 export interface ProcessRow {
   readonly pid: number
@@ -268,7 +269,7 @@ const CLI_COMMANDS = /\s(?:run|host|hive|mcp|sessions)\s/u
 export function processRole(command: string, installPaths: readonly string[]) {
   const chromium = chromiumRole(command)
   if (chromium !== null) return chromium
-  if (command.includes('session-host-internal')) return 'session-host'
+  if (isSessionHostCommandLine(command)) return 'session-host'
   if (command.includes('transformersPath')) return 'embedding'
   if (/WebKit(?:Web|Network)Process|msedgewebview2/u.test(command)) return 'webview'
   if (/crashpad_handler/u.test(command)) return 'crashpad'

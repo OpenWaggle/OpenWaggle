@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
+import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
 import type { DetachedProcessLaunch } from '../../detached-process'
 import { resolveLocalSessionHostPaths } from '../../session-host/local-session-paths'
+import { sessionHostNodeEntryPath } from '../../session-host/session-host-launch-command'
 import type { SessionHostPrelaunch } from '../../session-host/session-host-prelaunch-handoff'
 import {
   type SessionHostPrelaunchDecisionInput,
@@ -111,7 +112,7 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
       OPENWAGGLE_HOST_TMPDIR: '/var/folders/xy/T',
       OPENWAGGLE_PROFILE: 'agent-profile',
       OPENWAGGLE_AGENT_RUN: '1',
-      ELECTRON_RUN_AS_NODE: '1',
+      ELECTRON_RUN_AS_NODE: 'inherited',
       OPENWAGGLE_LOG_LEVEL: 'debug',
       OPENWAGGLE_STARTUP_TIMINGS: '1',
       ANTHROPIC_API_KEY: 'provider-key',
@@ -165,12 +166,14 @@ describe('startSessionHostPrelaunch', () => {
     expect(spawn).toHaveBeenCalledOnce()
     const launch = spawn.mock.calls[0]?.[0]
     expect(launch?.command).toBe('/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle')
+    // Electron as Node runs the Host's Node entry from app.asar, with no Chromium switch (ADR 0084).
     expect(launch?.args).toEqual([
-      HOST_EXPOSE_GC_SWITCH,
-      '--use-mock-keychain',
-      'session-host-internal',
+      HOST_NODE_EXPOSE_GC_OPTION,
+      sessionHostNodeEntryPath('/Applications/OpenWaggle.app/Contents/Resources/app.asar'),
     ])
     expect(launch?.environment).toMatchObject({
+      // Set by the launch, never the value this process inherited.
+      ELECTRON_RUN_AS_NODE: '1',
       OPENWAGGLE_USER_DATA_DIR: PROFILE,
       OPENWAGGLE_LOG_LEVEL: 'debug',
       OPENWAGGLE_STARTUP_TIMINGS: '1',
@@ -182,11 +185,7 @@ describe('startSessionHostPrelaunch', () => {
       OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE: '1800000000000',
     })
     expect(launch?.environment).toHaveProperty('PATH', expect.stringMatching(/^\/usr\/bin/u))
-    for (const clientScoped of [
-      'OPENWAGGLE_PROFILE',
-      'OPENWAGGLE_AGENT_RUN',
-      'ELECTRON_RUN_AS_NODE',
-    ]) {
+    for (const clientScoped of ['OPENWAGGLE_PROFILE', 'OPENWAGGLE_AGENT_RUN']) {
       expect(launch?.environment).not.toHaveProperty(clientScoped)
     }
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ userDataRoot: PROFILE }))

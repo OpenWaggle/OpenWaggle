@@ -6,6 +6,8 @@ const EXECUTABLE_ARGUMENT_OFFSET = 1
  * installed on it.
  */
 export const HOST_EXPOSE_GC_SWITCH = '--js-flags=--expose-gc'
+/** The same for a Host that runs as Node (ADR 0084): a Node option before the entry script. */
+export const HOST_NODE_EXPOSE_GC_OPTION = '--expose-gc'
 const ELECTRON_RUNTIME_PREFIX_SWITCHES = new Set([
   '--no-sandbox',
   '--disable-logging',

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
+import { isSessionHostCommandLine } from '../../../src/main/host-main-file'
 
 export interface ProcessSample {
   readonly footprint: number
@@ -35,9 +36,7 @@ function listProcesses(withEnvironment: boolean) {
 export function profileHostPids(userData: string) {
   const marker = `OPENWAGGLE_USER_DATA_DIR=${userData} `
   return listProcesses(true)
-    .filter(
-      (row) => row.command.includes('session-host-internal') && `${row.command} `.includes(marker),
-    )
+    .filter((row) => isSessionHostCommandLine(row.command) && `${row.command} `.includes(marker))
     .map((row) => row.pid)
 }
 
@@ -106,7 +105,7 @@ function withoutPrivatePrefix(value: string) {
 export function processRole(command: string, appBundle: string) {
   const fromApp = withoutPrivatePrefix(command).startsWith(`${withoutPrivatePrefix(appBundle)}/`)
   if (!fromApp) return /\bnpm exec\b|\bnpx\b/.test(command) ? 'mcp-npm-wrapper' : 'mcp-server'
-  if (command.includes('session-host-internal')) return 'host'
+  if (isSessionHostCommandLine(command)) return 'host'
   if (command.includes('transformersPath')) return 'host-embedding'
   if (command.includes('--type=renderer')) return 'renderer'
   if (command.includes('--type=gpu-process')) return 'gpu'

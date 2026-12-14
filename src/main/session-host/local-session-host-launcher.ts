@@ -20,6 +20,7 @@ import { type LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './l
 import {
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
+  sessionHostLaunch,
   sessionHostLaunchCommandFor,
 } from './session-host-launch-command'
 import type { SessionHostOwnership } from './session-host-ownership'
@@ -96,15 +97,17 @@ export const defaultLocalSessionHostLauncherDependencies: LocalSessionHostLaunch
     }
   },
   launch: () =>
-    launchHeadlessBackgroundProcess({
-      ...currentSessionHostLaunchCommand(),
-      environment: sessionHostChildEnvironment({
-        userDataRoot: appPaths.userData(),
-        ...(env.OPENWAGGLE_LOG_LEVEL ? { logLevel: env.OPENWAGGLE_LOG_LEVEL } : {}),
-        startupTimings: startupTimingsRequested(),
-        ...shellEnvironmentRefresh(),
-      }),
-    }),
+    launchHeadlessBackgroundProcess(
+      sessionHostLaunch(
+        currentSessionHostLaunchCommand(),
+        sessionHostChildEnvironment({
+          userDataRoot: appPaths.userData(),
+          ...(env.OPENWAGGLE_LOG_LEVEL ? { logLevel: env.OPENWAGGLE_LOG_LEVEL } : {}),
+          startupTimings: startupTimingsRequested(),
+          ...shellEnvironmentRefresh(),
+        }),
+      ),
+    ),
   now: Date.now,
   wait: (milliseconds, signal) =>
     new Promise((resolve, reject) => {

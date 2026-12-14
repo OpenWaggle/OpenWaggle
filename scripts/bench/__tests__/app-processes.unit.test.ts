@@ -81,6 +81,8 @@ describe('the app processes', () => {
     [`${HELPER} --type=utility --utility-sub-type=storage.mojom.StorageService`, 'utility'],
     [`${HELPER} --type=crashpad-handler`, 'crashpad'],
     [`${EXE} {"transformersPath":"x"}`, 'embedding'],
+    // The Host the app starts as Node (ADR 0084).
+    [`${EXE} --expose-gc /app/resources/app.asar/out/main/host-main.js`, 'session-host'],
     ['/home/runner/openwaggle.AppImage', 'launcher'],
     [`${EXE} run --project x`, 'cli'],
     ['/usr/lib/webkit2gtk-4.1/WebKitWebProcess 12', 'webview'],

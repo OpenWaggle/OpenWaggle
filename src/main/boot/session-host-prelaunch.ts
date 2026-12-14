@@ -32,6 +32,7 @@ import {
   type SessionHostLaunchSwitches,
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
+  sessionHostLaunch,
   sessionHostLaunchCommandFor,
   sessionHostSafeEnvironment,
   startupTimingsRequestedBy,
@@ -227,10 +228,9 @@ export function startSessionHostPrelaunch(input: SessionHostPrelaunchInput) {
       ...(appImagePath ? { appImagePath } : {}),
       commandLine: input.app.commandLine,
     })
-    const child = (input.spawn ?? spawnDetachedProcess)({
-      ...command,
-      environment: prelaunchEnvironment(input, userDataRoot),
-    })
+    const child = (input.spawn ?? spawnDetachedProcess)(
+      sessionHostLaunch(command, prelaunchEnvironment(input, userDataRoot)),
+    )
     ;(input.record ?? recordSessionHostPrelaunch)(trackLaunchedHost(child, userDataRoot))
     const result: SessionHostPrelaunchDecision | null = decision
     return result

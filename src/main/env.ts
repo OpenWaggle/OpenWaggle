@@ -133,6 +133,15 @@ export function takeShellEnvironmentRefreshedSince() {
   return Number.isSafeInteger(since) && since > 0 ? since : undefined
 }
 
+/**
+ * A Host Electron's binary runs as Node (ADR 0084) takes `ELECTRON_RUN_AS_NODE` out of its own
+ * environment once running, so the agent's tools and terminals it starts do not run an Electron
+ * app as Node; its child scripts set it again (`makeNodeChildScriptRuntime`).
+ */
+export function dropElectronRunAsNode() {
+  Reflect.deleteProperty(process.env, 'ELECTRON_RUN_AS_NODE')
+}
+
 /** Fills a missing Linux session bus address in this process before Electron is ready. */
 export const installLinuxSessionBusEnvironment = () =>
   fillLinuxSessionBusAddress(process.env, {

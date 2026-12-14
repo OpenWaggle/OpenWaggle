@@ -30,6 +30,7 @@ import {
   stopElectronApp,
   stopProcessesUnder,
 } from './electron-installed-app'
+import { isSessionHostCommandLine } from '../../src/main/host-main-file'
 
 const IDLE_MS = 10_000
 const LAUNCH_TIMEOUT_MS = 120_000
@@ -109,7 +110,7 @@ function hostRunning(app: InstalledElectronApp) {
   const paths = installPaths(app).map((entry) => entry.toLowerCase())
   return listProcesses().some(
     (row) =>
-      row.command.includes('session-host-internal') &&
+      isSessionHostCommandLine(row.command) &&
       paths.some((entry) => row.command.toLowerCase().includes(entry)),
   )
 }
