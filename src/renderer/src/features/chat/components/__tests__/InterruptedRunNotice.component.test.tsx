@@ -1,5 +1,5 @@
 import { SessionBranchId, SupportedModelId } from '@shared/types/brand'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { InterruptedRunNotice } from '../InterruptedRunNotice'
 
@@ -26,5 +26,22 @@ describe('InterruptedRunNotice', () => {
     expect(screen.getByText('Run interrupted')).toBeInTheDocument()
     expect(screen.getByText('The Session Host stopped before this run finished.')).toBeVisible()
     expect(screen.queryByRole('button', { name: /dismiss/i })).toBeNull()
+  })
+
+  // QA round 6 of #599: the card kept saying "4m ago" for as long as it was up.
+  it('keeps its age current while it stays on screen', () => {
+    vi.useFakeTimers({ now: 1_000_000 })
+    try {
+      render(<InterruptedRunNotice {...props} interruptedAt={1_000_000 - 4 * 60_000} />)
+      expect(screen.getByText('4m ago')).toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(3 * 60_000)
+      })
+
+      expect(screen.getByText('7m ago')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

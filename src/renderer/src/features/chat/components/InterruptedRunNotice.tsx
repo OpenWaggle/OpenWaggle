@@ -2,6 +2,7 @@ import type { RunMode } from '@shared/types/background-run'
 import type { SessionBranchId } from '@shared/types/brand'
 import type { SupportedModelId } from '@shared/types/llm'
 import { AlertTriangle, X } from 'lucide-react'
+import { useNow } from '@/shared/hooks/useNow'
 import { formatRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 
@@ -25,6 +26,8 @@ export function InterruptedRunNotice({
   hostStopped = false,
   onDismiss,
 }: InterruptedRunNoticeProps) {
+  // Re-read on a slow tick: the card stays up, and "4m ago" must keep counting while it does.
+  const now = useNow()
   return (
     <div className="rounded-xl border border-warning/20 bg-warning/10 px-4 py-3 text-text-secondary">
       <div className="flex items-start gap-3">
@@ -59,7 +62,7 @@ export function InterruptedRunNotice({
           <div className="mt-2 flex flex-wrap gap-2 text-xs text-text-muted">
             <span className="rounded-md bg-bg-hover px-2 py-0.5">{String(model)}</span>
             <span className="rounded-md bg-bg-hover px-2 py-0.5">
-              {formatRelativeTime(interruptedAt)}
+              {formatRelativeTime(interruptedAt, now)}
             </span>
           </div>
         </div>
