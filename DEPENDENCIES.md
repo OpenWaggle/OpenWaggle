@@ -18,13 +18,13 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@earendil-works/pi-telemetry@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
 - `@earendil-works/pi-tui@1.7.0`. Held: the matched Pi release in the `pi-runtime` catalog, checked by `check:pi-runtime`. Unblocked by: the next Pi release (docs/pi-runtime-upgrades.md).
 - `@huggingface/transformers@4.3.2`. Held: the root override pins its `onnxruntime-node` to `1.23.2`, because `1.24` and later ship no darwin x64 binary and Intel Macs would lose semantic search and voice input. Unblocked by: an `onnxruntime-node` release with a darwin x64 binary, then dropping the override.
-- `@img/sharp-darwin-arm64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
-- `@img/sharp-darwin-x64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
-- `@img/sharp-libvips-darwin-arm64@1.3.4`. Held: the libvips build for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
-- `@img/sharp-libvips-darwin-x64@1.3.4`. Held: the libvips build for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
-- `@img/sharp-libvips-linux-x64@1.3.4`. Held: the libvips build for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
-- `@img/sharp-linux-x64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
-- `@img/sharp-win32-x64@0.35.5`. Held: the prebuilt binary for `sharp` `0.35.5`. Unblocked by: moving `sharp`.
+- `@img/sharp-darwin-arm64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
+- `@img/sharp-darwin-x64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
+- `@img/sharp-libvips-darwin-arm64@1.3.5`. Held: the libvips build for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
+- `@img/sharp-libvips-darwin-x64@1.3.5`. Held: the libvips build for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
+- `@img/sharp-libvips-linux-x64@1.3.5`. Held: the libvips build for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
+- `@img/sharp-linux-x64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
+- `@img/sharp-win32-x64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.
 - `@modelcontextprotocol/conformance@0.2.0-alpha.12`. Held: a prerelease newer than the `latest` tag (`0.1.16`); moving to `latest` would be a downgrade. Unblocked by: a stable release newer than this prerelease.
 - `@openwaggle/web-access@github:OpenWaggle/web-access#501867853461eb587a5c24311dedcbba7c406f56`. Held: OpenWaggle's fork of `pi-web-access` (ADR 0077), installed from the `openwaggle` branch at this commit because it is not published to npm; it has no npm provenance, so its integrity is this SHA plus the `bun.lock` hash (docs/dependency-updates.md#github-commit-pins). Unblocked by: a new commit on the fork's `openwaggle` branch, such as an upstream merge, moving the SHA here and in `package.json`.
 - `@oven/bun-darwin-aarch64@1.4.5-canary.20261206.1`. Held: `bun lint` exists only in Bun canaries, so `scripts/lint.ts` runs this one. Unblocked by: a newer canary at least 7 days old, moving every `tools/bun-lint` pin together.
@@ -54,7 +54,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `node-pty@1.1.0`. Held: a native module, patched (`patches/node-pty@1.1.0.patch`). Unblocked by: re-porting the patch.
 - `oxc-parser@0.148.0`. Held: the version `react-doctor` `0.9.23` already installs, so the lint rule tests add no package. Unblocked by: moving `react-doctor`.
 - `quickjs-wasi@3.6.2`. Held: the version Pi depends on; Pi reads its wasm from the installed package, and `check:pi-runtime` fails on drift. Unblocked by: the Pi release that moves it (docs/pi-runtime-upgrades.md).
-- `sharp@0.35.5`. Held: a native module; the root `overrides` pin the same version. Unblocked by: the next monthly batch, with the `@img/sharp-*` binaries.
+- `sharp@0.35.6`. Held: a native module; the root `overrides` pin the same version. Unblocked by: the next monthly batch, with the `@img/sharp-*` binaries.
 - `shiki@4.6.0`. Held: the root `overrides` pin `shiki` under `@pierre/diffs` and `@pierre/theming` to this version. Unblocked by: the next monthly batch, moving all three together.
 - `release-please@17.6.1`. Held: the release-please runtime `googleapis/release-please-action` v5 (`0b6b3fc`) bundles; `package-release-validator` fails a root pin that differs (`scripts/release-please-contract.ts`), so the local preflight matches what CI runs. Unblocked by: an action release that bundles a newer release-please, moving the contract with it.
 - `jsdom@31.0.1`. Held: patched (`patches/jsdom@31.0.1.patch`) so its animation-frame and focus-fixup loop keeps Node's own timers; a fake `setInterval` or the reused-worker reset otherwise strands it and later frame callbacks never run (.agents/memory/testing.md, `reused-worker-isolation.integration.test.ts`). Unblocked by: re-porting the patch, or a jsdom release that schedules that loop on timers it captured.
