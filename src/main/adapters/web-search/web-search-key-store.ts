@@ -1,8 +1,9 @@
 import path from 'node:path'
 import { type SaveWebSearchKeyInput, webSearchKeyField } from '@shared/types/web-search'
 import { appPaths } from '../../host-shell/app-paths'
-import { secureStorage } from '../../desktop-shell/secure-storage'
 import { createLogger } from '../../logger'
+import { HOST_SEALED_FILE_NAMES } from '../secrets/host-sealed-files'
+import { liveHostSecretSealing } from '../secrets/host-secret-sealing'
 import { keychainAnswer } from '../mcp/credentials/mcp-oauth-keychain'
 import { createEncryptedMcpSecretVault } from '../mcp/encrypted-mcp-secret-vault-service'
 import type { McpVaultEncryption } from '../mcp/mcp-vault-encryption'
@@ -28,13 +29,13 @@ function keychainForRunStart(encryption: McpVaultEncryption) {
 
 /**
  * Settings > Web search keys (ADR 0077), by service id: OpenWaggle's encrypted secret store, the
- * one MCP secrets use (Electron's safeStorage through the SecureStorage port), in a file of its
+ * one MCP secrets use (sealed with the Session Host's key, ADR 0084), in a file of its
  * own so an MCP configuration cannot name them. A key is never read back for display; only the
  * Session Host reads keys, to hand them to the web search fork.
  */
 export function createWebSearchKeyStore(
   filePath: string,
-  encryption: McpVaultEncryption = secureStorage,
+  encryption: McpVaultEncryption = liveHostSecretSealing,
 ) {
   const vault = createEncryptedMcpSecretVault(filePath, encryption)
   /** The same file, read for a Run's start; resolving a key keeps no state. */
@@ -57,6 +58,16 @@ export function createWebSearchKeyStore(
       await vault.set(input.service, key)
       opened.delete(input.service)
       return savedServices()
+    },
+    /**
+     * Saves a key the desktop app moved from the keychain-sealed store (ADR 0084), unless one was
+     * saved for the service since: true when it saved it.
+     */
+    async importKey(service: string, key: string) {
+      if ((await savedServices()).includes(service)) return false
+      await vault.set(service, key)
+      opened.delete(service)
+      return true
     },
     async remove(service: string) {
       await vault.remove(service)
@@ -103,6 +114,8 @@ let liveStore: WebSearchKeyStore | undefined
 
 /** This build's web search keys, in its user data next to its MCP state (ADR 0032). */
 export function webSearchKeyStore() {
-  liveStore ??= createWebSearchKeyStore(path.join(appPaths.userData(), 'web-search-keys.json'))
+  liveStore ??= createWebSearchKeyStore(
+    path.join(appPaths.userData(), HOST_SEALED_FILE_NAMES.webSearchKeys),
+  )
   return liveStore
 }

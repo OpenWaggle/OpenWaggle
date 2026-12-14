@@ -21,6 +21,7 @@ import {
   type SessionHostPrelaunch,
   takeSessionHostPrelaunch,
 } from './session-host-prelaunch-handoff'
+import { startKeychainSecretMove } from './gui-keychain-secret-move'
 import { startRemoteSessionHostRendererBridge } from './session-host-renderer-bridge'
 import { releaseSessionHostForUpdate } from './session-host-update-release'
 
@@ -63,6 +64,7 @@ async function attachToRemoteSessionHost(input: {
     // Opens on first use, so attaching adds no connection until machine work needs one.
     configureGuiMachineConnection(client)
     setGuiAttachedToRemoteSessionHost(true)
+    void startKeychainSecretMove()
     return startRemoteSessionHostRendererBridge(client)
   } catch (error) {
     if (error instanceof LocalSessionHostUpgradePendingError) {

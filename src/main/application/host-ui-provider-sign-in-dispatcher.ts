@@ -3,6 +3,7 @@ import {
   HOST_UI_REVISION_35_PROVIDER_SIGN_IN_CHANNELS,
   MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/provider-sign-in'
+import { hostSecretImportItemsSchema } from '@shared/schemas/host-secret-import'
 import * as Effect from 'effect/Effect'
 import {
   cancelProviderSignInOperation,
@@ -19,8 +20,9 @@ import {
   saveWebSearchKeyOperation,
 } from '../auth/web-search-key-operations'
 import type { HostMachineDispatchContext, HostUiDispatchContext } from './host-machine-connection'
-import { areaChannelGuard, unroutedAreaChannel } from './host-ui-area-dispatch'
+import { areaChannelGuard } from './host-ui-area-dispatch'
 import { oneInput, requireHostUiArgCount, twoInputs } from './host-ui-operation-validation'
+import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 
 /** Provider sign-in, credentials and web search keys in the Session Host (ADR 0079, package E). */
 export const isHostUiProviderSignInChannel = areaChannelGuard(
@@ -49,10 +51,28 @@ export function dispatchHostUiProviderSignInOperation(
     .exhaustive()
 }
 
+/** The desktop app's move of the keychain-sealed Host secrets (ADR 0084). */
+function importSealedHostSecretsOperation(input: unknown) {
+  return decodeSessionOperationArgument(hostSecretImportItemsSchema, input).pipe(
+    Effect.flatMap((items) =>
+      Effect.tryPromise({
+        try: async () => {
+          const { importHostSecrets } = await import('../adapters/secrets/host-secret-import')
+          return importHostSecrets(items)
+        },
+        catch: (cause) =>
+          new Error('The Session Host could not save the moved secrets.', { cause }),
+      }),
+    ),
+  )
+}
+
 export function dispatchProviderSignInMachineOperation(
   channel: (typeof MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS)[number],
-  _args: readonly unknown[],
+  args: readonly unknown[],
   _context: HostMachineDispatchContext,
 ) {
-  return unroutedAreaChannel(channel)
+  return match(channel)
+    .with('secrets:import-sealed', () => oneInput(args, importSealedHostSecretsOperation))
+    .exhaustive()
 }

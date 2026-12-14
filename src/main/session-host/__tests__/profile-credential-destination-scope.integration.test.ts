@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
   },
 }))
 
-import { secureStorage } from '../../desktop-shell/secure-storage'
+import { hostSecretSealing } from '../../adapters/secrets/host-secret-sealing'
 import { generateProfileCredential } from '../profile-credential'
 import {
   readStoredProfileCredential,
@@ -223,7 +223,7 @@ describe('profile credential pending destination scope', () => {
     const legacyPath = legacyPendingPath(root, 'old-cli')
     await fs.rename(file.recoveryLocation, legacyPath)
     const original = await fs.readFile(legacyPath)
-    const decrypt = vi.spyOn(secureStorage, 'decryptStringAsync')
+    const decrypt = vi.spyOn(hostSecretSealing(root), 'decryptStringAsync')
     const credential = generateProfileCredential()
     const store = await stageProfileCredential({
       destination: { kind: 'credential-store', stateRoot: root },

@@ -3,7 +3,7 @@ import { lstat, open, unlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { CliError } from '../cli-error'
-import { secureStorage } from '../desktop-shell/secure-storage'
+import { hostSecretSealing } from '../adapters/secrets/host-secret-sealing'
 import type {
   ProfileCredentialDestination,
   ProfileCredentialDestinationMetadata,
@@ -39,10 +39,13 @@ export function destinationMetadata(
   return metadata
 }
 
-async function assertCredentialStoreAvailable() {
-  if (!(await secureStorage.isAsyncEncryptionAvailable())) {
+/** The credential store's sealing: the Host's key of its state root (ADR 0084). */
+async function availableCredentialStore(stateRoot: string) {
+  const sealing = hostSecretSealing(stateRoot)
+  if (!(await sealing.isAsyncEncryptionAvailable())) {
     throw new Error('The platform credential store is unavailable on this machine.')
   }
+  return sealing
 }
 
 export async function credentialContent(
@@ -50,8 +53,8 @@ export async function credentialContent(
   credential: string,
 ) {
   if (destination.kind === 'file') return Buffer.from(`${credential}\n`, 'utf8')
-  await assertCredentialStoreAvailable()
-  return secureStorage.encryptStringAsync(credential)
+  const sealing = await availableCredentialStore(destination.stateRoot)
+  return sealing.encryptStringAsync(credential)
 }
 
 export async function decodeCredentialContent(
@@ -59,8 +62,8 @@ export async function decodeCredentialContent(
   content: Buffer,
 ) {
   if (destination.kind === 'file') return content.toString('utf8').trim()
-  await assertCredentialStoreAvailable()
-  return (await secureStorage.decryptStringAsync(content)).result
+  const sealing = await availableCredentialStore(destination.stateRoot)
+  return (await sealing.decryptStringAsync(content)).result
 }
 
 export function credentialFingerprint(credential: string) {

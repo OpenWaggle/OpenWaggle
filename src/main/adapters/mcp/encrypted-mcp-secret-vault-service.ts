@@ -1,9 +1,10 @@
 import path from 'node:path'
 import { MCP_CONFIG } from '@shared/constants/mcp'
 import { Effect, Layer } from 'effect'
-import { secureStorage } from '../../desktop-shell/secure-storage'
 import { McpVaultError, toMcpVaultError } from '../../ports/mcp-errors'
 import { McpSecretVaultService } from '../../ports/mcp-secret-vault-service'
+import { HOST_SEALED_FILE_NAMES } from '../secrets/host-sealed-files'
+import { liveHostSecretSealing } from '../secrets/host-secret-sealing'
 import { deferredMcpSecret } from './config/mcp-deferred-secrets'
 import {
   mcpBuildStateDirectory,
@@ -102,7 +103,7 @@ function secretNotFound(name: string) {
 
 export function createEncryptedMcpSecretVault(
   filePath: string,
-  encryption: McpVaultEncryption = secureStorage,
+  encryption: McpVaultEncryption = liveHostSecretSealing,
   options: EncryptedMcpSecretVaultOptions = {},
 ) {
   let writeQueue: Promise<void> = Promise.resolve()
@@ -222,19 +223,16 @@ export function createEncryptedMcpSecretVault(
 
 let liveVault: ReturnType<typeof createEncryptedMcpSecretVault> | undefined
 
-/** This build's vault (ADR 0032), which reads the shared one until its first save takes it over. */
+/** This build's vault (ADR 0032), sealed with the Host's key; the desktop app moves the old ones (ADR 0084). */
 function getLiveVault() {
   liveVault ??= createEncryptedMcpSecretVault(
-    path.join(mcpBuildStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
-    secureStorage,
-    {
-      legacyFilePath: path.join(sharedMcpStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
-    },
+    path.join(mcpBuildStateDirectory(), HOST_SEALED_FILE_NAMES.mcpVault),
+    liveHostSecretSealing,
   )
   return liveVault
 }
 
-/** The names in this build's vault (the shared one's until it has its own), read without decrypting. */
+/** The names in this build's vault, read without decrypting. */
 export async function listMcpVaultSecretNames() {
   return (await getLiveVault().list()).map((secret) => secret.name)
 }
