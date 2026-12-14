@@ -1,5 +1,6 @@
 /**
- * The AppImage Host launcher (ADR 0084) against a fake AppImage runtime: a shell script that
+ * The AppImage Host launcher (ADR 0084), the repository's script that the app ships as a resource,
+ * read from a fake app's resources as the app reads it, against a fake AppImage runtime: a shell script that
  * mounts by making a folder with a fake Electron in it, prints the folder and waits for HUP, as
  * the real runtime does once TERM is ignored; or, without FUSE, refuses to mount and extracts.
  * `fusermount3` and `setsid` are fakes on PATH (perl's setsid, so it runs on macOS too).
@@ -10,10 +11,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
+import { appImageSessionHostLauncherSourcePath } from '../../test-support/appimage-session-host-launcher-source'
 import {
-  APPIMAGE_SESSION_HOST_WORK_FOLDER,
-  appImageSessionHostLaunchCommand,
-} from '../appimage-session-host-launch'
+  APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE,
+  sessionHostLaunchCommand,
+} from '../session-host-launch-command'
 
 const POLL_MS = 25
 const WAIT_MS = 15_000
@@ -21,6 +23,8 @@ const SETTLE_MS = 300
 const TEST_TIMEOUT_MS = 60_000
 /** Where sh, perl, mktemp and the other tools the scripts use live on macOS and Linux. */
 const SYSTEM_PATH = '/usr/bin:/bin'
+/** The launcher's folder in the Host's user data (`scripts/appimage-session-host.sh`). */
+const WORK_FOLDER = 'session-host-appimage'
 
 const FAKE_RUNTIME = `#!/bin/sh
 image() {
@@ -76,6 +80,10 @@ beforeEach(async () => {
   await writeExecutable(path.join(root, 'bin', 'fusermount3'), FAKE_FUSERMOUNT)
   await writeExecutable(path.join(root, 'bin', 'setsid'), FAKE_SETSID)
   await fs.mkdir(path.join(root, 'app-mount', 'resources', 'app.asar'), { recursive: true })
+  await fs.copyFile(
+    appImageSessionHostLauncherSourcePath,
+    path.join(root, 'app-mount', 'resources', APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE),
+  )
 })
 
 afterEach(async () => {
@@ -129,7 +137,7 @@ const logLine = (prefix: string) => async () =>
   (await logLines()).find((line) => line.startsWith(prefix))
 
 function workFolder() {
-  return path.join(root, 'user-data', APPIMAGE_SESSION_HOST_WORK_FOLDER)
+  return path.join(root, 'user-data', WORK_FOLDER)
 }
 
 async function workRuns() {
@@ -143,11 +151,12 @@ async function workRuns() {
  */
 function launchFromApp(environment: Readonly<Record<string, string>> = {}) {
   const appMount = path.join(root, 'app-mount')
-  const launch = appImageSessionHostLaunchCommand({
+  const launch = sessionHostLaunchCommand({
+    platform: 'linux',
+    isPackaged: true,
     appImagePath: path.join(root, 'OpenWaggle.AppImage'),
     executablePath: path.join(appMount, 'openwaggle'),
-    entryPath: path.join(appMount, 'resources', 'app.asar', 'out', 'main', 'host-main.js'),
-    exposeGcOption: HOST_NODE_EXPOSE_GC_OPTION,
+    appPath: path.join(appMount, 'resources', 'app.asar'),
   })
   const app = spawn(
     '/bin/sh',

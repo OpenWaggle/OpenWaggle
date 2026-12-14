@@ -4,11 +4,11 @@
  * GUI's Host from it before the main bundle loads (src/main/boot/session-host-prelaunch.ts), and
  * everything the shim imports is compiled on every launch. The launcher re-exports it.
  */
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../application-cli-arguments'
-import { HOST_MAIN_FILE_NAME } from '../host-main-file'
-import { appImageSessionHostLaunchCommand } from './appimage-session-host-launch'
+import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME, HOST_MAIN_FILE_NAME } from '../host-main-file'
 
 /** Passed to a Host launched by a GUI that measures its startup, which has no switches. */
 export const STARTUP_TIMINGS_ENVIRONMENT_VARIABLE = 'OPENWAGGLE_STARTUP_TIMINGS'
@@ -40,11 +40,47 @@ export function sessionHostNodeEntryPath(appPath: string) {
 const RUN_AS_NODE_ENVIRONMENT: Readonly<Record<string, string>> = { ELECTRON_RUN_AS_NODE: '1' }
 
 /**
+ * The AppImage Host launcher among the app's resources (`extraResources` in electron-builder.ts,
+ * from `scripts/appimage-session-host.sh`).
+ */
+export const APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE = 'appimage-session-host.sh'
+
+/**
+ * The launch of an AppImage's Host from its own mount: `sh -c` with the launcher's text, read now
+ * from the app's resources, since the app's mount ends with the app. The Host's executable and
+ * entry are at the same places in its mount as the app's are in the app's.
+ */
+function appImageSessionHostLaunchCommand(input: {
+  readonly appImagePath: string
+  readonly executablePath: string
+  readonly appPath: string
+  readonly readLauncher: (filePath: string) => string
+}) {
+  const root = path.dirname(input.executablePath)
+  const launcher = path.join(path.dirname(input.appPath), APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE)
+  return {
+    command: '/bin/sh',
+    args: [
+      '-c',
+      input.readLauncher(launcher),
+      APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
+      input.appImagePath,
+      path.basename(input.executablePath),
+      path.relative(root, sessionHostNodeEntryPath(input.appPath)),
+      HOST_NODE_EXPOSE_GC_OPTION,
+    ],
+    environment: {},
+  }
+}
+
+const readLauncherFile = (filePath: string) => readFileSync(filePath, 'utf8')
+
+/**
  * How a Host is started (ADR 0084): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
  * the Host's Node entry, with V8's gc exposed for its idle slim. Without Chromium it needs none of
  * the window's sandbox, credential store or display switches. A packaged AppImage runs from a
  * mount that ends with the app, so its Host runs the same executable and entry from a mount of
- * its own (`appimage-session-host-launch.ts`).
+ * its own (`scripts/appimage-session-host.sh`).
  */
 export function sessionHostLaunchCommand(input: {
   readonly platform: NodeJS.Platform
@@ -52,6 +88,8 @@ export function sessionHostLaunchCommand(input: {
   readonly executablePath: string
   readonly appPath: string
   readonly appImagePath?: string
+  /** Reads the AppImage Host launcher; tests give a fake app's. */
+  readonly readLauncher?: (filePath: string) => string
 }) {
   const entryPath = sessionHostNodeEntryPath(input.appPath)
   if (
@@ -63,8 +101,8 @@ export function sessionHostLaunchCommand(input: {
     return appImageSessionHostLaunchCommand({
       appImagePath: input.appImagePath,
       executablePath: input.executablePath,
-      entryPath,
-      exposeGcOption: HOST_NODE_EXPOSE_GC_OPTION,
+      appPath: input.appPath,
+      readLauncher: input.readLauncher ?? readLauncherFile,
     })
   }
   return {

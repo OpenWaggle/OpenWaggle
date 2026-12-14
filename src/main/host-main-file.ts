@@ -4,9 +4,13 @@
  * on Node (ADR 0084, scripts/vite/main-host-entry.ts). Kept free of runtime imports: the boot shim
  * reads it.
  */
-import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME } from './session-host/appimage-session-host-launch'
-
 export const HOST_MAIN_FILE_NAME = 'host-main.js'
+
+/**
+ * The `$0` of an AppImage's Host launcher shell (`scripts/appimage-session-host.sh`): names it in a
+ * process list, apart from the Host it runs.
+ */
+export const APPIMAGE_SESSION_HOST_LAUNCHER_NAME = 'openwaggle-appimage-session-host'
 
 const ELECTRON_HOST_COMMAND = 'session-host-internal'
 const NODE_HOST_ENTRY = /[\\/]host-main\.js(?:\s|$)/u

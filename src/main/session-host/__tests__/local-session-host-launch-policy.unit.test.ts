@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { APPIMAGE_SESSION_HOST_SCRIPT } from '../appimage-session-host-launch'
+import { appImageSessionHostLauncherSourcePath } from '../../test-support/appimage-session-host-launcher-source'
 import { sessionHostLaunchCommand } from '../session-host-launch-command'
 
 /**
@@ -30,11 +31,12 @@ describe('Session Host inherited Linux sandbox policy', () => {
       executablePath: '/tmp/.mount_openwaggle/openwaggle',
       appPath: '/tmp/.mount_openwaggle/resources/app.asar',
       appImagePath: '/opt/OpenWaggle.AppImage',
+      readLauncher: () => readFileSync(appImageSessionHostLauncherSourcePath, 'utf8'),
     })
+    const script = launch.args.join('\n')
 
-    expect(launch.args).not.toContain('--no-sandbox')
-    expect(launch.args).not.toContain('session-host-internal')
-    expect(APPIMAGE_SESSION_HOST_SCRIPT).toContain('ELECTRON_RUN_AS_NODE=1')
-    expect(APPIMAGE_SESSION_HOST_SCRIPT).not.toContain('--no-sandbox')
+    expect(script).not.toContain('--no-sandbox')
+    expect(script).not.toContain('session-host-internal')
+    expect(script).toContain('ELECTRON_RUN_AS_NODE=1')
   })
 })

@@ -1,10 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
-import {
-  APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
-  APPIMAGE_SESSION_HOST_SCRIPT,
-} from '../appimage-session-host-launch'
+import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME } from '../../host-main-file'
 import {
   sessionHostLaunch,
   sessionHostLaunchCommand,
@@ -70,12 +67,13 @@ describe('Session Host launch command', () => {
         executablePath: '/tmp/.mount_openwaggle/openwaggle',
         appPath: '/tmp/.mount_openwaggle/resources/app.asar',
         appImagePath: '/opt/OpenWaggle.AppImage',
+        readLauncher: (filePath) => `launcher read from ${filePath}`,
       }),
     ).toEqual({
       command: '/bin/sh',
       args: [
         '-c',
-        APPIMAGE_SESSION_HOST_SCRIPT,
+        'launcher read from /tmp/.mount_openwaggle/resources/appimage-session-host.sh',
         APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
         '/opt/OpenWaggle.AppImage',
         'openwaggle',
