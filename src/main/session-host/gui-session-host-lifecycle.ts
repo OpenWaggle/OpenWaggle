@@ -21,6 +21,7 @@ import {
   type SessionHostPrelaunch,
   takeSessionHostPrelaunch,
 } from './session-host-prelaunch-handoff'
+import { startDesktopRelay } from './gui-desktop-relay'
 import { startKeychainSecretMove } from './gui-keychain-secret-move'
 import { startRemoteSessionHostRendererBridge } from './session-host-renderer-bridge'
 import { releaseSessionHostForUpdate } from './session-host-update-release'
@@ -65,6 +66,7 @@ async function attachToRemoteSessionHost(input: {
     configureGuiMachineConnection(client)
     setGuiAttachedToRemoteSessionHost(true)
     void startKeychainSecretMove()
+    void startDesktopRelay()
     return startRemoteSessionHostRendererBridge(client)
   } catch (error) {
     if (error instanceof LocalSessionHostUpgradePendingError) {

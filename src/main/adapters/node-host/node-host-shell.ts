@@ -2,6 +2,7 @@ import { hostname } from 'node:os'
 import { BUILD_CHANNEL, PRODUCT_NAME } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
 import { dropElectronRunAsNode, readLiveEnv } from '../../env'
+import { desktopRelayHub } from '../../application/desktop-relay'
 import { bindHostAppLifecycle } from '../../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../../host-shell/app-paths'
 import { bindHostChildScriptRuntime } from '../../host-shell/child-runtime'
@@ -31,8 +32,8 @@ function isProcessAlive(pid: number) {
 /**
  * Binds every Host shell slot to its Node adapter (ADR 0084), before anything reads one: the Host
  * state root Electron would use, the build identity of the install root, the trash, child
- * scripts on this runtime, the extension egress guard, a desktop UI that prints links and a
- * lock file for the legacy writer fence. `mainDirectory` is the directory the Host bundle runs
+ * scripts on this runtime, the extension egress guard, a desktop UI that asks the attached
+ * desktop app over the desktop relay and otherwise prints links or refuses, and a lock file for the legacy writer fence. `mainDirectory` is the directory the Host bundle runs
  * from.
  */
 export const bindNodeHostShell = (input: {
@@ -78,7 +79,10 @@ export const bindNodeHostShell = (input: {
         (await import('./node-sentry-error-reporter')).startNodeSentryErrorReporter(input),
     })
     bindHostDesktopUi(
-      makeNodeHostDesktopUi({ writeStandardError: (text) => void process.stderr.write(text) }),
+      makeNodeHostDesktopUi({
+        writeStandardError: (text) => void process.stderr.write(text),
+        relay: desktopRelayHub,
+      }),
     )
     bindHostInstanceLock(
       yield* makeNodeDesktopInstanceLock({

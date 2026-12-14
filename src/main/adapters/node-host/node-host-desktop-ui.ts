@@ -1,42 +1,104 @@
+import { match } from '@diegogbrisa/ts-match'
+import type { DesktopRelayAction } from '@shared/schemas/desktop-relay'
+import type {
+  DesktopRelayNotificationEvent,
+  DesktopRelayRequestOptions,
+  DesktopRelayResult,
+} from '../../application/desktop-relay'
 import type { HostDesktopUiShape } from '../../host-shell/desktop-ui'
 import { createLogger } from '../../logger'
 
 const logger = createLogger('session-host/desktop-ui')
 
-/** What a Host outside the desktop shell refuses: the client reveals and opens (ADR 0084). */
+/** What a Host refuses to do itself: the desktop app reveals and opens (ADR 0084). */
 export class HostDesktopUiUnavailableError extends Error {
   override readonly name = 'HostDesktopUiUnavailableError'
 }
 
+/** The desktop relay as the Host's desktop UI uses it (`desktopRelayHub`). */
+export interface NodeHostDesktopRelay {
+  readonly isAttached: () => boolean
+  readonly request: (
+    action: DesktopRelayAction,
+    options?: DesktopRelayRequestOptions,
+  ) => Promise<DesktopRelayResult>
+}
+
+/** The sentence a refused reveal or editor start gives the person, from what the relay answered. */
+function refusal(result: Exclude<DesktopRelayResult, { readonly kind: 'done' }>, what: string) {
+  return match(result)
+    .with({ kind: 'refused' }, ({ message }) => message)
+    .with(
+      { kind: 'no-app' },
+      () =>
+        `The Session Host cannot ${what} without the desktop app; open OpenWaggle and try again.`,
+    )
+    .with(
+      { kind: 'no-answer' },
+      () => `The desktop app did not answer when asked to ${what}; try again.`,
+    )
+    .exhaustive()
+}
+
+async function relayOrRefuse(
+  relay: NodeHostDesktopRelay,
+  action: DesktopRelayAction,
+  what: string,
+) {
+  const result = await relay.request(action)
+  if (result.kind !== 'done') throw new HostDesktopUiUnavailableError(refusal(result, what))
+}
+
 /**
- * The desktop UI of a Host with no desktop shell. A page the Host's work needs, such as an MCP
- * sign-in, is printed (to the Host log and its standard error) for the person to open, since a
- * connected desktop app opens it before this is reached (`openHostBrowserPage`). Revealing a file
- * or starting an application is the client's work, so the Host refuses it, and it posts no
- * notification: the desktop app posts its own (ADR 0062), and a server shows nothing.
+ * The desktop UI of a Host outside the desktop shell (ADR 0084). It asks the desktop app attached
+ * to it to act, over the desktop relay, and never runs an operating system command itself. With no
+ * app attached, or one that refuses: a page the Host's work needs, such as an MCP sign-in, is
+ * printed (to the Host log and its standard error) for the person to open; a notification shows
+ * nothing; revealing an item or starting an editor is refused with a sentence that says why.
  */
 export function makeNodeHostDesktopUi(input: {
   readonly writeStandardError: (text: string) => void
+  readonly relay: NodeHostDesktopRelay
 }) {
+  const { relay } = input
+  const printLink = (url: string) => {
+    logger.info('Open this link to continue', { url })
+    input.writeStandardError(`Open this link to continue: ${url}\n`)
+  }
   const desktopUi: HostDesktopUiShape = {
-    openExternal: (url) => {
-      logger.info('Open this link to continue', { url })
-      input.writeStandardError(`Open this link to continue: ${url}\n`)
-      return Promise.resolve()
+    openExternal: async (url) => {
+      const result = await relay.request({ kind: 'open-url', url })
+      if (result.kind === 'done') return
+      if (result.kind === 'refused') {
+        logger.info('The desktop app did not open a page', { reason: result.message })
+      }
+      printLink(url)
     },
-    showItemInFolder: () => {
-      throw new HostDesktopUiUnavailableError(
-        'The Session Host cannot show a file in a folder; the desktop app does that.',
-      )
+    showItemInFolder: (targetPath) =>
+      relayOrRefuse(relay, { kind: 'reveal', path: targetPath }, 'show a file in its folder'),
+    launchExternalApplication: (command, args) =>
+      relayOrRefuse(relay, { kind: 'launch', command, args: [...args] }, `start ${command}`),
+    showNativeNotification: (notification, handlers = {}) => {
+      if (!relay.isAttached()) return null
+      const onNotificationEvent = (event: DesktopRelayNotificationEvent) => {
+        if (event.kind === 'notification-clicked') handlers.onClick?.()
+        else handlers.onFailed?.(event.error)
+      }
+      void relay
+        .request({ kind: 'notify', notification }, { onNotificationEvent })
+        .then((result) => {
+          if (result.kind === 'done') handlers.onShow?.()
+          else handlers.onFailed?.(refusal(result, 'post a notification'))
+        })
+      return {
+        close: () => {
+          void relay.request({ kind: 'withdraw-notification', id: notification.id })
+        },
+      }
     },
-    launchExternalApplication: (command) =>
-      Promise.reject(
-        new HostDesktopUiUnavailableError(
-          `The Session Host does not start applications (${command}); the desktop app does that.`,
-        ),
-      ),
-    showNativeNotification: () => null,
-    removeDeliveredNativeNotification: () => undefined,
+    removeDeliveredNativeNotification: (id) => {
+      if (relay.isAttached()) void relay.request({ kind: 'withdraw-notification', id })
+    },
   }
   return desktopUi
 }

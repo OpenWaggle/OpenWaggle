@@ -1,5 +1,9 @@
 import { Schema, SchemaCheck, unknownField } from '@shared/schema'
 import { hostUiWireValueSchema } from './host-ui-protocol'
+import {
+  DESKTOP_RELAY_MACHINE_STREAM_ACKS,
+  DESKTOP_RELAY_MACHINE_STREAMS,
+} from './machine-streams/desktop-relay'
 import { TERMINAL_MACHINE_STREAM_ACKS, TERMINAL_MACHINE_STREAMS } from './machine-streams/terminal'
 import {
   WORKSPACE_FILES_MACHINE_STREAM_ACKS,
@@ -20,6 +24,7 @@ export const MACHINE_CHANNEL_MAX_LENGTH = 128
 export const MACHINE_STREAM_EVENT_SCHEMAS = {
   ...TERMINAL_MACHINE_STREAMS,
   ...WORKSPACE_FILES_MACHINE_STREAMS,
+  ...DESKTOP_RELAY_MACHINE_STREAMS,
 }
 
 type MachineStreamEventSchemas = typeof MACHINE_STREAM_EVENT_SCHEMAS
@@ -77,6 +82,7 @@ export const machineStreamAckSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('received'), through: nonNegativeInteger }),
   ...TERMINAL_MACHINE_STREAM_ACKS,
   ...WORKSPACE_FILES_MACHINE_STREAM_ACKS,
+  ...DESKTOP_RELAY_MACHINE_STREAM_ACKS,
 ])
 
 export const localSessionStreamAckFrameSchema = Schema.Struct({

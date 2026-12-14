@@ -8,12 +8,12 @@ import { hasFunctions, hostShellSlot } from './host-shell-slot'
 /**
  * The few things Host code asks the person's desktop to do: open a page, reveal or open a file,
  * start an application, post a notification. The desktop app binds `desktop-ui.ts`, with its
- * automation policy; the standalone Host binds `nodeHostDesktopUi`, which prints a link instead of
- * opening it and refuses the rest, because the client reveals and opens (ADR 0084).
+ * automation policy; the standalone Host binds `makeNodeHostDesktopUi`, which asks the attached
+ * desktop app over the desktop relay, then prints a link or refuses (ADR 0084).
  */
 export interface HostDesktopUiShape {
   readonly openExternal: (url: string) => Promise<void>
-  readonly showItemInFolder: (targetPath: string) => void
+  readonly showItemInFolder: (targetPath: string) => Promise<void>
   readonly launchExternalApplication: (command: string, args: readonly string[]) => Promise<void>
   /** `null` when nothing was shown. */
   readonly showNativeNotification: (
@@ -41,7 +41,7 @@ export function openExternal(url: string) {
 }
 
 export function showItemInFolder(targetPath: string) {
-  slot.current().showItemInFolder(targetPath)
+  return slot.current().showItemInFolder(targetPath)
 }
 
 export function launchExternalApplication(command: string, args: readonly string[]) {

@@ -3,6 +3,7 @@ import type { IpcBrowserPreviewInvokeChannelMap } from './ipc-invoke-browser-pre
 import type { IpcConfigInvokeChannelMap } from './ipc-invoke-config'
 import type { IpcCoreInvokeChannelMap } from './ipc-invoke-core'
 import type { IpcDesktopNotificationsInvokeChannelMap } from './ipc-invoke-desktop-notifications'
+import type { IpcDesktopRelayInvokeChannelMap } from './ipc-invoke-desktop-relay'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
 import type { IpcHostSecretsInvokeChannelMap } from './ipc-invoke-host-secrets'
 import type { IpcInlineVisualizationInvokeChannelMap } from './ipc-invoke-inline-visualization'
@@ -30,4 +31,5 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcWebSearchInvokeChannelMap &
   IpcSessionPopOutInvokeChannelMap &
   IpcConfigInvokeChannelMap &
-  IpcHostSecretsInvokeChannelMap
+  IpcHostSecretsInvokeChannelMap &
+  IpcDesktopRelayInvokeChannelMap

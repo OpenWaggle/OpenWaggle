@@ -178,9 +178,8 @@ bindHostInstanceLock({
 // Nothing reaches the desktop from a test: a page resolves unopened, the rest refuse.
 bindHostDesktopUi({
   openExternal: () => Promise.resolve(),
-  showItemInFolder: () => {
-    throw new Error('A test that reveals a file binds its own desktop UI.')
-  },
+  showItemInFolder: () =>
+    Promise.reject(new Error('A test that reveals a file binds its own desktop UI.')),
   launchExternalApplication: () =>
     Promise.reject(new Error('A test that starts an application binds its own desktop UI.')),
   showNativeNotification: () => null,
