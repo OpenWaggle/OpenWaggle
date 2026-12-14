@@ -68,6 +68,19 @@ function readRendererDesignTokenExemptions() {
   return parsed
 }
 
+// The production files under src/main that still import a Node built-in the main-node-builtins
+// rule refuses (ADR 0083). The list only shrinks, and is empty before PR 2a merges;
+// check:repository-standards validates it (sorted, unique, existing paths).
+function readMainNodeBuiltinPending() {
+  const parsed: unknown = JSON.parse(
+    readFileSync(new URL('./scripts/main-node-builtin-pending.json', import.meta.url), 'utf8'),
+  )
+  if (!Array.isArray(parsed) || !parsed.every((entry) => typeof entry === 'string')) {
+    throw new Error('scripts/main-node-builtin-pending.json must be an array of paths')
+  }
+  return parsed
+}
+
 const TYPE_AWARE_FILES = [
   'src/**',
   'packages/**',
@@ -577,6 +590,13 @@ export default defineConfig({
           'error',
           { exemptFiles: readRendererDesignTokenExemptions() },
         ],
+      },
+    },
+    {
+      // The main process runs on Effect platform services (ADR 0083); the rule skips tests.
+      files: ['src/main/**/*.{ts,tsx}'],
+      rules: {
+        'openwaggle/main-node-builtins': ['error', { pendingFiles: readMainNodeBuiltinPending() }],
       },
     },
     {

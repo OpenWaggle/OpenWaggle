@@ -39,6 +39,7 @@ import {
   packageBoundarySourceGlobs,
   type RepositoryViolation,
 } from './repository-package-boundaries.js'
+import { mainNodeBuiltinPendingRule } from './standards/main-node-builtin-pending'
 import { collectSessionSummaryColumnViolations } from './standards/session-summary-columns'
 import { collectRepositorySkillsLockViolations } from './standards/skills-lock'
 import {
@@ -266,6 +267,7 @@ const CROSS_FILE_RULES: readonly CrossFileRule[] = [
     collect: ({ present }) =>
       collectRendererDesignTokenExemptionViolations(present, readRendererDesignTokenExemptions()),
   },
+  mainNodeBuiltinPendingRule,
   {
     trigger: matches(SKILLS_LOCK_FILES),
     collect: () => collectRepositorySkillsLockViolations(process.cwd()),

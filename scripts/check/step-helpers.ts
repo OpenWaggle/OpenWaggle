@@ -48,6 +48,7 @@ export const LINT_FILES = [
 ]
 export const LINT_CONFIG = [
   'oxlint.config.mts',
+  'scripts/main-node-builtin-pending.json',
   'scripts/oxlint/**',
   'scripts/lint.ts',
   'tools/bun-lint/**',
@@ -58,6 +59,7 @@ export const STANDARDS_IMPLEMENTATION = [
   'scripts/repository-package-boundaries.ts',
   'scripts/standards/**',
   'scripts/renderer-design-token-exemptions.json',
+  'scripts/main-node-builtin-pending.json',
 ]
 
 /** A package build: ESM and CommonJS output, as the package's own `build` script produces. */

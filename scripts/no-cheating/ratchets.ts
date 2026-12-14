@@ -78,6 +78,10 @@ export const SHRINKING_LISTS: readonly ShrinkingList[] = [
     files: /^scripts\/renderer-design-token-exemptions\.json$/u,
   },
   {
+    name: 'main files waiting for Effect platform services',
+    files: /^scripts\/main-node-builtin-pending\.json$/u,
+  },
+  {
     name: 'renderer test type exemptions',
     files: /^scripts\/renderer-test-type-exemptions\.json$/u,
   },
