@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentSession, ContextUsage, SessionManager } from '@earendil-works/pi-coding-agent'
+import { asNothingToCompact, NothingToCompactError } from '@shared/domain/nothing-to-compact'
 import type { SessionUsageSummary } from '@shared/types/context-usage'
 import type { SessionDetail } from '@shared/types/session'
 import {
@@ -127,9 +128,6 @@ function piSessionFileRefusal(session: SessionDetail, action?: PiSessionFileActi
   return missingPiSessionFileError(session, action, unsearchablePiSessionFolder(session))
 }
 
-/** What Pi says for a session too small to compact. */
-const NOTHING_TO_COMPACT = 'Nothing to compact (session too small)'
-
 /**
  * Refuses an operation on a Session whose transcript has no Pi file to work on: without it, Pi
  * would compact an empty transcript, or find no branch to go to and cancel without a word.
@@ -144,7 +142,7 @@ export async function compactPiSession(
   input: CompactAgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
   // A Session never run holds nothing to compact, and Pi is not opened for it.
-  if (!hasProjectedEntries(input.session)) throw new Error(NOTHING_TO_COMPACT)
+  if (!hasProjectedEntries(input.session)) throw new NothingToCompactError()
   assertPiSessionFileFor(input.session, 'compacting')
   return withPiSession(input, async (session) => {
     const unsubscribe = input.onEvent
@@ -171,7 +169,9 @@ export async function compactPiSession(
     }
 
     try {
-      const result = await session.compact(input.customInstructions)
+      const result = await session.compact(input.customInstructions).catch((error: unknown) => {
+        throw asNothingToCompact(error)
+      })
       return {
         summary: result.summary,
         firstKeptEntryId: piEntryNodeIds(input.session).toNodeId(result.firstKeptEntryId),

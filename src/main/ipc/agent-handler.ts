@@ -4,10 +4,12 @@ import {
   agentLoopResponseInputSchema,
   toAgentLoopResponseInput,
 } from '@shared/schemas/agent-loop-interaction'
+import { NOTHING_TO_COMPACT_MESSAGE, isNothingToCompact } from '@shared/domain/nothing-to-compact'
 import { agentSendPayloadSchema, toAgentSendPayload } from '@shared/schemas/validation'
 import type { AgentSendPayload } from '@shared/types/agent'
 import type { AgentLoopInteractionErrorCode } from '@shared/types/agent-loop-interaction'
 import { SessionId } from '@shared/types/brand'
+import type { ManualCompactionOutcome } from '@shared/types/context-usage'
 import type { SupportedModelId } from '@shared/types/llm'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
@@ -227,18 +229,30 @@ function registerAgentCompactionHandlers() {
     (_event, sessionId: SessionId, model: SupportedModelId, customInstructions?: string) =>
       Effect.gen(function* () {
         const requestId = randomUUID()
-        const result = yield* dispatchGuiSessionCommand({
-          caller: { callerId: 'gui:local-user' },
-          payload: {
-            contract: 'local-compaction-v1',
-            request: {
-              requestId,
-              sessionId,
-              model,
-              ...(customInstructions !== undefined ? { customInstructions } : {}),
+        const dispatch = Effect.map(
+          dispatchGuiSessionCommand({
+            caller: { callerId: 'gui:local-user' },
+            payload: {
+              contract: 'local-compaction-v1',
+              request: {
+                requestId,
+                sessionId,
+                model,
+                ...(customInstructions !== undefined ? { customInstructions } : {}),
+              },
             },
-          },
-        })
+          }),
+          (result) => ({ status: 'dispatched' as const, result }),
+        )
+        // An expected outcome, answered as one: a failed IPC call is logged as an error.
+        const dispatched = yield* Effect.catchIf(dispatch, isNothingToCompact, () =>
+          Effect.succeed({
+            status: 'nothing-to-compact' as const,
+            message: NOTHING_TO_COMPACT_MESSAGE,
+          }),
+        )
+        if (dispatched.status === 'nothing-to-compact') return dispatched
+        const { result } = dispatched
         if (
           result.contract !== 'local-compaction-v1' ||
           result.response.requestId !== requestId ||
@@ -248,7 +262,11 @@ function registerAgentCompactionHandlers() {
             new Error('Session Host returned an invalid compaction response.'),
           )
         }
-        return result.response.result
+        const outcome: ManualCompactionOutcome = {
+          status: 'compacted',
+          result: result.response.result,
+        }
+        return outcome
       }),
   )
 }

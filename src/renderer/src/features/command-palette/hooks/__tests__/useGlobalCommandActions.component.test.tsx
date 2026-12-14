@@ -71,7 +71,10 @@ const initialSummary = useSessionSummaryUIStore.getInitialState()
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  ipc.compactSession.mockResolvedValue({ compacted: true })
+  ipc.compactSession.mockResolvedValue({
+    status: 'compacted',
+    result: { summary: 'summary', firstKeptEntryId: 'kept', tokensBefore: 42 },
+  })
   ipc.getSessionDetail.mockResolvedValue(session('Compacted session'))
   ipc.getSessionWorkspace.mockResolvedValue(null)
   ipc.updateSettings.mockResolvedValue({ ok: true })
@@ -113,7 +116,7 @@ describe('useGlobalCommandActions', () => {
   it('shows the Host reason without Electron transport context when compaction is refused', async () => {
     ipc.compactSession.mockRejectedValue(
       new Error(
-        "Error invoking remote method 'agent:compact-session': Error: Nothing to compact (session too small)",
+        "Error invoking remote method 'agent:compact-session': Error: Wait for the current run to finish before compacting.",
       ),
     )
     const { result } = renderHook(() => useGlobalCommandActions())
@@ -121,8 +124,24 @@ describe('useGlobalCommandActions', () => {
     await act(() => result.current.actions.compactSession())
 
     expect(toast()).toMatchObject({
-      message: 'Nothing to compact (session too small)',
+      message: 'Wait for the current run to finish before compacting.',
       variant: 'error',
+    })
+    expect(useChatStore.getState().activeSession?.title).toBe('Before')
+  })
+
+  it('says a Session too small to compact is so, as an outcome, not an error', async () => {
+    ipc.compactSession.mockResolvedValue({
+      status: 'nothing-to-compact',
+      message: 'Nothing to compact (session too small)',
+    })
+    const { result } = renderHook(() => useGlobalCommandActions())
+
+    await act(() => result.current.actions.compactSession())
+
+    expect(toast()).toMatchObject({
+      message: 'Nothing to compact (session too small)',
+      variant: 'neutral',
     })
     expect(useChatStore.getState().activeSession?.title).toBe('Before')
   })

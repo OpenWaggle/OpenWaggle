@@ -218,7 +218,10 @@ describe('chat orchestration hooks', () => {
   })
 
   it('handles compact commands without sending a chat payload', async () => {
-    apiMock.compactSession.mockResolvedValue(undefined)
+    apiMock.compactSession.mockResolvedValue({
+      status: 'compacted',
+      result: { summary: 'summary', firstKeptEntryId: 'kept', tokensBefore: 42 },
+    })
     const params = sendWorkflowParams()
     const { result } = renderHook(() => useChatSendWorkflow(params))
 
@@ -236,7 +239,7 @@ describe('chat orchestration hooks', () => {
   it('shows the Host reason when a /compact command is refused', async () => {
     apiMock.compactSession.mockRejectedValue(
       new Error(
-        "Error invoking remote method 'agent:compact-session': Error: Nothing to compact (session too small)",
+        "Error invoking remote method 'agent:compact-session': Error: Wait for the current run to finish before compacting.",
       ),
     )
     const params = sendWorkflowParams()
@@ -244,7 +247,24 @@ describe('chat orchestration hooks', () => {
 
     await act(() => result.current.sendWithWaggle(payload('/compact')))
 
+    expect(params.showToast).toHaveBeenCalledWith(
+      'Wait for the current run to finish before compacting.',
+    )
+    expect(params.handleSend).not.toHaveBeenCalled()
+  })
+
+  it('says a Session too small to compact is so, without refreshing it', async () => {
+    apiMock.compactSession.mockResolvedValue({
+      status: 'nothing-to-compact',
+      message: 'Nothing to compact (session too small)',
+    })
+    const params = sendWorkflowParams()
+    const { result } = renderHook(() => useChatSendWorkflow(params))
+
+    await act(() => result.current.sendWithWaggle(payload('/compact')))
+
     expect(params.showToast).toHaveBeenCalledWith('Nothing to compact (session too small)')
+    expect(params.refreshSession).not.toHaveBeenCalled()
     expect(params.handleSend).not.toHaveBeenCalled()
   })
 

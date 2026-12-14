@@ -59,6 +59,7 @@ vi.mock('../../utils/stream-bridge', () => ({
 }))
 
 import { clearAgentLoopInteractionBrokerForTests } from '../../application/agent-loop-interaction-broker'
+import { LocalSessionClientProtocolError } from '../../session-host/local-session-client-protocol-error'
 import { registerAgentHandlers } from '../agent-handler'
 
 function getResponseHandler() {
@@ -179,7 +180,10 @@ describe('agent interaction IPC handler', () => {
           'Compact remotely.',
         ),
       ),
-    ).resolves.toEqual({ summary: 'summary', firstKeptEntryId: 'kept-entry', tokensBefore: 42 })
+    ).resolves.toEqual({
+      status: 'compacted',
+      result: { summary: 'summary', firstKeptEntryId: 'kept-entry', tokensBefore: 42 },
+    })
     expect(dispatchLocalSessionCommandMock).toHaveBeenCalledWith({
       caller: { callerId: 'gui:local-user' },
       payload: {
@@ -191,6 +195,39 @@ describe('agent interaction IPC handler', () => {
         }),
       },
     })
+  })
+
+  it('answers a Session too small to compact as an outcome, not a failed call', async () => {
+    // As the Host's refusal reaches the window: the client error, with its code, as the cause.
+    const refusal = new LocalSessionClientProtocolError(
+      'nothing_to_compact',
+      'Nothing to compact (session too small)',
+      { errorKind: 'conflict' },
+    )
+    dispatchLocalSessionCommandMock.mockReturnValueOnce(
+      Effect.fail(new Error(refusal.message, { cause: refusal })),
+    )
+
+    await expect(
+      Effect.runPromise(
+        getCompactionHandler()({}, SessionId('small-session'), SupportedModelId('openai/gpt-5.5')),
+      ),
+    ).resolves.toEqual({
+      status: 'nothing-to-compact',
+      message: 'Nothing to compact (session too small)',
+    })
+  })
+
+  it('still fails a compaction the Host could not do', async () => {
+    dispatchLocalSessionCommandMock.mockReturnValueOnce(
+      Effect.fail(new Error('Compaction failed: 503 Service Unavailable')),
+    )
+
+    await expect(
+      Effect.runPromise(
+        getCompactionHandler()({}, SessionId('remote-session'), SupportedModelId('openai/gpt-5.5')),
+      ),
+    ).rejects.toThrow('503 Service Unavailable')
   })
 
   it('routes cancellation to the owning compaction when no ordinary run is active', async () => {

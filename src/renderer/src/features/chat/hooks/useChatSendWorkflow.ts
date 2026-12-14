@@ -66,7 +66,15 @@ async function compactSession(params: ChatSendWorkflowParams, customInstructions
 
   try {
     useBackgroundRunStore.getState().setRunRenderMessages(params.activeSessionId, params.messages)
-    await api.compactSession(params.activeSessionId, params.model, customInstructions)
+    const outcome = await api.compactSession(
+      params.activeSessionId,
+      params.model,
+      customInstructions,
+    )
+    if (outcome.status === 'nothing-to-compact') {
+      params.showToast(outcome.message)
+      return
+    }
     await Promise.all([
       params.refreshSession(params.activeSessionId),
       params.refreshSessionWorkspace(params.activeSessionId),

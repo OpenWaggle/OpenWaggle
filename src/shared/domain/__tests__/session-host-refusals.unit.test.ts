@@ -120,6 +120,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'machine_lane_backpressure',
     'model_provider_restricted',
     'model_requires_idle_session',
+    'nothing_to_compact',
     'parent_capacity_reached',
     'parent_concurrency_limit_reached',
     'parent_run_changed',
