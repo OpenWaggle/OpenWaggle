@@ -91,6 +91,9 @@ const config = {
     ...UNPACKED_MAIN_ENTRY_FILES,
     '**/node_modules/quickjs-wasi/**',
     '**/node_modules/@silvia-odwyer/photon-node/**',
+    // The Session Host runs playwright-core's installer to download its headless browser
+    // (ADR 0085); it and the download child it forks read their own files by path.
+    '**/node_modules/playwright-core/**',
   ],
   files: [
     'out/main/**/*',
