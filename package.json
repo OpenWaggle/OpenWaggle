@@ -225,7 +225,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "diff": "9.0.0",
     "effect": "4.2.1",
-    "electron": "45.4.1",
+    "electron": "45.6.1",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "fallow": "3.45.0",
