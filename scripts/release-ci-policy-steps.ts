@@ -44,7 +44,7 @@ export const ALLOWED_JOB_CONDITIONS: ReadonlyMap<string, readonly string[]> = ne
     ],
   ],
   [
-    'Website & Docs Rehearsal (Node 24.14.0)',
+    'Website & Docs Rehearsal (Node 24.22.3)',
     [
       '    if: >-\n',
       "      (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.ci_tier == 'full')) &&\n",
@@ -74,7 +74,7 @@ const BUN_SETUP_STEP = `      - uses: ${ACTION_SETUP_BUN}
 /* Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's. */
 const NODE_SETUP_STEP = `      - uses: ${ACTION_SETUP_NODE}
         with:
-          node-version: 24.14.0
+          node-version: 24.22.3
           package-manager-cache: false`
 /*
  * Install runs through the repo-owned composite action, which restores Bun's package cache (these
@@ -172,11 +172,34 @@ const NODE_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code
         run: bun run test:node-runtime:raw`
 
 /*
+ * The Session Host also runs on the Node.js 26 a user installs (ADR 0084), whose native module
+ * ABI differs from Node.js 24's, so the natives are built again for it before its runs.
+ */
+const NODE_26_SETUP_STEP = `      - uses: ${ACTION_SETUP_NODE}
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false`
+const NODE_26_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code on Node.js 26
+        run: bun run prepare:native:node && bun run test:node-runtime:raw`
+
+/*
  * The same for the main process's integration tests, where child_process, SQLite, node-pty,
  * worker_threads and fs do the real work; test:integration already built the natives for Node.
  */
 const NODE_RUNTIME_INTEGRATION_STEP = `      - name: Integration tests of the main process on Node.js
         run: bun run test:node-runtime:integration:raw`
+
+/*
+ * The Session Host's Node entry (out/main/host-main.js) starts, answers its probe and stops on
+ * SIGTERM, on Node.js 24 and then 26 (ADR 0084).
+ */
+const HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on Node.js
+        run: bunx electron-vite build --logLevel warn && bun scripts/host-node-smoke.ts "$(command -v node)"`
+const NODE_26_RUNTIME_INTEGRATION_STEP = `      - name: Integration tests of the main process and the Session Host's Node entry on Node.js 26
+        run: |
+          bun run prepare:native:node
+          bun run test:node-runtime:integration:raw
+          bun scripts/host-node-smoke.ts "$(command -v node)"`
 
 export const EXPECTED_STEPS = new Map<string, readonly string[]>([
   [
@@ -216,6 +239,8 @@ export const EXPECTED_STEPS = new Map<string, readonly string[]>([
       INSTALL_COMPOSITE_WITH_ELECTRON_STEP,
       '      - run: bun run test:unit',
       NODE_RUNTIME_UNIT_STEP,
+      NODE_26_SETUP_STEP,
+      NODE_26_RUNTIME_UNIT_STEP,
     ],
   ],
   [
@@ -229,6 +254,9 @@ export const EXPECTED_STEPS = new Map<string, readonly string[]>([
       TERMINAL_SHELLS_INSTALL_STEP,
       '      - run: bun run test:integration && bun run test:component',
       NODE_RUNTIME_INTEGRATION_STEP,
+      HOST_NODE_SMOKE_STEP,
+      NODE_26_SETUP_STEP,
+      NODE_26_RUNTIME_INTEGRATION_STEP,
     ],
   ],
   [

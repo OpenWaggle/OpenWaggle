@@ -30,7 +30,7 @@ const EXPECTED_CI_JOBS = [
   'Session Performance',
   'Detect Changed Surfaces',
   'Package Consumer Rehearsal (Node 22.19.0)',
-  'Website & Docs Rehearsal (Node 24.14.0)',
+  'Website & Docs Rehearsal (Node 24.22.3)',
   'Classify Package Release Candidate',
   'Build and attest package artifacts (Release Please PR only)',
   'Package Release Candidate',
@@ -156,10 +156,12 @@ function validateSecurity(
   const requiredJobs = jobs.filter((job) => isRequiredCheck(job.name))
   for (const action of IMMUTABLE_ACTIONS) {
     const actionLine = `      - uses: ${action}`
-    if (
-      requiredJobs.flatMap(readSteps).filter((step) => step.startsWith(actionLine)).length !==
-      REQUIRED_CI_CHECKS.length
-    ) {
+    const used = new Set(
+      requiredJobs
+        .filter((job) => readSteps(job).some((step) => step.startsWith(actionLine)))
+        .map((job) => job.name),
+    )
+    if (used.size !== REQUIRED_CI_CHECKS.length) {
       violations.push(`CI must use ${action} in every required job.`)
     }
   }
@@ -174,8 +176,14 @@ function validateSecurity(
     const steps = readSteps(job)
     for (const action of IMMUTABLE_ACTIONS) {
       const actionLine = `      - uses: ${action}`
-      if (steps.filter((step) => step.startsWith(actionLine)).length !== 1) {
-        violations.push(`CI job ${job.name} must use ${action} exactly once.`)
+      const uses = (list: readonly string[]) =>
+        list.filter((step) => step.startsWith(actionLine)).length
+      // Once, but setup-node again where a job runs on a second Node.js (ADR 0084).
+      const expected = Math.max(1, uses(EXPECTED_STEPS.get(job.name) ?? []))
+      if (uses(steps) !== expected) {
+        violations.push(
+          `CI job ${job.name} must use ${action} ${expected === 1 ? 'exactly once' : `exactly ${String(expected)} times`}.`,
+        )
       }
     }
   }

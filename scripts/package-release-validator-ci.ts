@@ -45,8 +45,8 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
         `${CI_WORKFLOW_PATH} must rehearse the exact Node 22.19.0 runtime for package consumers.`,
       ],
       [
-        'node-version: 24.14.0',
-        `${CI_WORKFLOW_PATH} must rehearse the exact Node 24.14.0 runtime for docs and website gates.`,
+        'node-version: 24.22.3',
+        `${CI_WORKFLOW_PATH} must rehearse the exact Node 24.22.3 runtime for docs and website gates.`,
       ],
       [
         'bun run package-release:validate',
@@ -137,8 +137,8 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
     websiteRehearsal,
     [
       [
-        'name: Website & Docs Rehearsal (Node 24.14.0)',
-        `${CI_WORKFLOW_PATH} must expose the website and docs rehearsal on the exact Node 24.14.0 runtime.`,
+        'name: Website & Docs Rehearsal (Node 24.22.3)',
+        `${CI_WORKFLOW_PATH} must expose the website and docs rehearsal on the exact Node 24.22.3 runtime.`,
       ],
       [
         'bun run website:build',
