@@ -62,7 +62,7 @@
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 1810432,
+      "value": 1818624,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
@@ -86,7 +86,7 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 17891328,
+      "value": 17956864,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
