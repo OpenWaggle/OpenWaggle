@@ -213,20 +213,39 @@ describe('classifyErrorMessage', () => {
   it.each([
     ['connect ECONNREFUSED 127.0.0.1:443', 'provider-unavailable'],
     ['getaddrinfo ENOTFOUND api.example.com', 'provider-unavailable'],
-    ['connect ETIMEDOUT', 'provider-unavailable'],
     ['TypeError: fetch failed', 'provider-unavailable'],
-    ['terminated', 'provider-unavailable'],
+    ['network error', 'provider-unavailable'],
   ])('classifies "%s" as %s', (message, expectedCode) => {
     const info = classifyErrorMessage(message)
     expect(info.code).toBe(expectedCode)
   })
 
-  it('gives an actionable message for a closed provider stream', () => {
-    const info = classifyErrorMessage('terminated')
+  // A Worker Run on anthropic ended with `Request timed out.` twice, then
+  // `terminated: read ECONNRESET` four times, and showed "Something went wrong" (code `unknown`).
+  it.each([
+    'terminated: read ECONNRESET',
+    'terminated',
+    'read ECONNRESET',
+    'ECONNABORTED',
+    'write EPIPE',
+    'socket hang up',
+    'other side closed',
+    'Request timed out.',
+    'connect ETIMEDOUT 10.0.0.1:443',
+    'stream ended before message_stop',
+    'Connection reset by peer',
+    'TypeError: fetch failed: read ECONNRESET',
+  ])(
+    'classifies a connection cut mid-response or timed out, "%s", as connection-reset',
+    (message) => {
+      const info = classifyErrorMessage(message)
 
-    expect(info.userMessage).toBe('Provider connection failed')
-    expect(info.suggestion).toContain('HTTP idle timeout')
-  })
+      expect(info.code).toBe('connection-reset')
+      expect(info.retryable).toBe(true)
+      expect(info.userMessage).toBe('The connection to the provider dropped')
+      expect(info.suggestion).toContain('HTTP idle timeout')
+    },
+  )
 
   // ─── Unknown fallback ──────────────────────────────────────────
 

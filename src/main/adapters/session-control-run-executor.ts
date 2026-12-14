@@ -4,6 +4,7 @@ import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { registerAgentLoopInteractionDeadline } from '../application/agent-loop-interaction-broker'
+import { explicitWaggleFailureCode } from '../application/explicit-waggle-command-result'
 import { prepareSessionForRun } from '../application/pi-session-projection-refresh'
 import { enforceScheduledTaskModel } from '../application/project-provider-restriction'
 import {
@@ -37,13 +38,20 @@ import type { SessionResourceImageValidator } from '../ports/session-resource-im
 import type { SessionResourceRepository } from '../ports/session-resource-repository'
 import type { SessionResourceStore } from '../ports/session-resource-store'
 import { SettingsService } from '../services/settings-service'
-import { noteUsageStatisticsRunProjectDefault } from '../usage-statistics/usage-statistics-runs'
+import {
+  noteUsageStatisticsRunFailure,
+  noteUsageStatisticsRunProjectDefault,
+} from '../usage-statistics/usage-statistics-runs'
 import { startStreamBuffer } from '../utils/stream-bridge'
 import { authorityDriftMonitorFor } from './session-authority-drift-monitor'
 import { captureRunContinuationServices } from './session-control-run-continuation-services'
 import { executeRegisteredRun } from './session-control-run-dispatch'
 import { loadRunExecutionProfile } from './session-control-run-executor-profile'
-import { publishRunStartFailure, terminalRunResult } from './session-control-run-result'
+import {
+  agentRunFailureCode,
+  publishRunStartFailure,
+  terminalRunResult,
+} from './session-control-run-result'
 import type { ResolvedSessionRunExecution } from './session-run-execution-profile'
 import {
   liveSessionAuthorityBlockReason,
@@ -230,6 +238,11 @@ function executeRunAfterAttachmentAdmission(input: SessionControlRunExecutionInp
           result.resourceResult,
         ),
     })
+    const failureCode =
+      registered.mode === 'waggle'
+        ? explicitWaggleFailureCode(registered.resourceResult)
+        : agentRunFailureCode(registered.result)
+    if (failureCode !== undefined) noteUsageStatisticsRunFailure(input.runId, failureCode)
     const ending = {
       ...(registered.terminalEventAt === undefined
         ? {}

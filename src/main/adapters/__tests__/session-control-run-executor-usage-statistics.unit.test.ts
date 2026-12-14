@@ -11,10 +11,16 @@ import { SessionControlAttachmentService } from '../../ports/session-control-att
 import { SessionControlRunExecutor } from '../../ports/session-control-run-executor'
 import { SettingsService } from '../../services/settings-service'
 
+const SUCCESS = { outcome: 'success', newMessages: [], resourceMessages: [] }
+
 const harness = vi.hoisted(() => {
   const observations: UsageStatisticsObservation[] = []
   const projectReads: string[] = []
-  return { observations, projectReads }
+  const registered: { mode: 'classic' | 'waggle'; result: unknown } = {
+    mode: 'classic',
+    result: undefined,
+  }
+  return { observations, projectReads, registered }
 })
 
 vi.mock('../session-control-run-dispatch', async () => {
@@ -28,8 +34,15 @@ vi.mock('../session-control-run-dispatch', async () => {
           { provider: 'openai', model: 'gpt-5' },
           'high',
         )
-        const result = { outcome: 'success', newMessages: [], resourceMessages: [] }
-        return { mode: 'classic', result, resourceResult: result, payload: { text: 'Go.' } }
+        const { mode, result } = harness.registered
+        return mode === 'waggle'
+          ? {
+              mode,
+              result: { terminalStatus: 'failed' },
+              resourceResult: result,
+              payload: { text: 'Go.' },
+            }
+          : { mode, result, resourceResult: result, payload: { text: 'Go.' } }
       }),
   }
 })
@@ -70,43 +83,13 @@ describe('Session Control Run executor project default for Usage statistics', ()
     harness.observations.length = 0
     harness.projectReads.length = 0
     resetUsageStatisticsRunsForTests()
+    harness.registered.mode = 'classic'
+    harness.registered.result = SUCCESS
   })
 
   it('reports a tool-less classic Run in an Ask for Approval project as ask-for-approval', async () => {
     const runId = RunId('run-classic')
-    // What the recorder adapter notes when the Run becomes active: the global default is yolo.
-    recordUsageStatisticsRunStarted({
-      runId,
-      originCallerId: 'gui:local-user',
-      waggle: false,
-      attachments: false,
-      access: { ceiling: null, sessionMode: null, globalDefault: 'yolo' },
-      worktree: false,
-      workerSession: false,
-    })
-    const services = Layer.mergeAll(
-      Layer.succeed(SqlClient.SqlClient, fromPartial<SqlClient.SqlClient>({})),
-      Layer.succeed(SettingsService, fromPartial({ get: () => Effect.succeed(DEFAULT_SETTINGS) })),
-      Layer.succeed(SessionControlAttachmentService, fromPartial({ release: () => Effect.void })),
-    )
-    const context = fromPartial<
-      Context.Context<Layer.Services<typeof SessionControlRunExecutorLive>>
-    >(Context.empty())
-
-    await Effect.runPromise(
-      Effect.flatMap(SessionControlRunExecutor, (executor) =>
-        executor.execute({
-          sessionId: SessionId('session-classic'),
-          runId,
-          intent: fromPartial({ callerId: 'gui:local-user', text: 'Go.', attachmentIds: [] }),
-          controller: new AbortController(),
-        }),
-      ).pipe(
-        Effect.provide(SessionControlRunExecutorLive),
-        Effect.provide(services),
-        Effect.provide(context),
-      ),
-    )
+    await executeRun(runId)
     recordUsageStatisticsRunFinished({
       runId,
       originCallerId: 'gui:local-user',
@@ -122,4 +105,82 @@ describe('Session Control Run executor project default for Usage statistics', ()
       properties: expect.objectContaining({ access_mode: 'ask-for-approval' }),
     })
   })
+
+  it.each([
+    [
+      'a classic Run',
+      'classic',
+      { outcome: 'error', message: 'The connection dropped', code: 'connection-reset' },
+      'connection-reset',
+    ],
+    [
+      'a queued Waggle',
+      'waggle',
+      { outcome: 'error', message: 'Rate limited', code: 'rate-limited' },
+      'rate-limited',
+    ],
+    [
+      'a queued Waggle that ended on an error before any answer',
+      'waggle',
+      { outcome: 'success', newMessages: [], lastError: 'terminated: read ECONNRESET' },
+      'connection-reset',
+    ],
+  ] as const)(
+    'notes the failure code of %s for run.finished',
+    async (_case, mode, result, expected) => {
+      harness.registered.mode = mode
+      harness.registered.result = result
+      const runId = RunId('run-failed')
+      await executeRun(runId)
+      // The coordinator records the finish with only the terminal status.
+      recordUsageStatisticsRunFinished({
+        runId,
+        originCallerId: 'gui:local-user',
+        waggle: false,
+        thinkingLevel: 'high',
+        terminalStatus: 'failed',
+      })
+
+      expect(harness.observations).toContainEqual({
+        kind: 'run-finished',
+        properties: expect.objectContaining({ result: 'failed', failure_code: expected }),
+      })
+    },
+  )
 })
+
+async function executeRun(runId: RunId) {
+  // What the recorder adapter notes when the Run becomes active: the global default is yolo.
+  recordUsageStatisticsRunStarted({
+    runId,
+    originCallerId: 'gui:local-user',
+    waggle: false,
+    attachments: false,
+    access: { ceiling: null, sessionMode: null, globalDefault: 'yolo' },
+    worktree: false,
+    workerSession: false,
+  })
+  const services = Layer.mergeAll(
+    Layer.succeed(SqlClient.SqlClient, fromPartial<SqlClient.SqlClient>({})),
+    Layer.succeed(SettingsService, fromPartial({ get: () => Effect.succeed(DEFAULT_SETTINGS) })),
+    Layer.succeed(SessionControlAttachmentService, fromPartial({ release: () => Effect.void })),
+  )
+  const context = fromPartial<
+    Context.Context<Layer.Services<typeof SessionControlRunExecutorLive>>
+  >(Context.empty())
+
+  await Effect.runPromise(
+    Effect.flatMap(SessionControlRunExecutor, (executor) =>
+      executor.execute({
+        sessionId: SessionId('session-classic'),
+        runId,
+        intent: fromPartial({ callerId: 'gui:local-user', text: 'Go.', attachmentIds: [] }),
+        controller: new AbortController(),
+      }),
+    ).pipe(
+      Effect.provide(SessionControlRunExecutorLive),
+      Effect.provide(services),
+      Effect.provide(context),
+    ),
+  )
+}

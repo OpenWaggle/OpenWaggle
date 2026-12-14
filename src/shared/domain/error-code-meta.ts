@@ -50,8 +50,13 @@ export const ERROR_CODE_META: Record<AgentErrorCode, ErrorCodeMeta> = {
   },
   'provider-unavailable': {
     userMessage: 'Provider connection failed',
+    suggestion: 'Check that the provider is reachable from this computer, then try again.',
+    retryable: true,
+  },
+  'connection-reset': {
+    userMessage: 'The connection to the provider dropped',
     suggestion:
-      'Check that the provider is reachable. Long pauses may require a higher Pi HTTP idle timeout.',
+      'The provider closed the connection or stopped answering before the reply finished, and the automatic retries failed too. This usually follows a network change, such as the computer waking from sleep or a VPN reconnecting, or a provider that is slow to answer. Try again. Long pauses may require a higher Pi HTTP idle timeout.',
     retryable: true,
   },
   'connection-corrupted': {

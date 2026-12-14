@@ -1,8 +1,8 @@
 import type { AgentErrorCode } from '../types/errors'
 import { isCorruptedConnectionError } from './corrupted-connection-error'
 import { extractInnerErrorMessage } from './error-message-extraction'
-import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
 import { ERROR_CODE_META, type ErrorCodeMeta } from './error-code-meta'
+import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
 import { WORKSPACE_SETUP_WHERE } from './workspace-setup-messages'
 import { isWorktreePreparationMessage } from './worktree-preparation-messages'
 
@@ -140,11 +140,34 @@ function isModelNotFoundError(lower: string) {
   return lower.includes('model') && (lower.includes('not found') || lower.includes('not exist'))
 }
 
-function isProviderUnavailableError(lower: string) {
+/**
+ * A connection the provider cut or stopped answering on after the request went out: undici's
+ * `terminated` (often `terminated: read ECONNRESET`), socket resets, SDK request timeouts, and a
+ * stream that ended early. `ETIMEDOUT` counts here too: undici's connect timeout has its own
+ * code, so it is usually a read timeout.
+ */
+function isConnectionResetError(lower: string) {
   return (
     lower === 'terminated' ||
-    containsAny(lower, ['econnrefused', 'enotfound', 'etimedout', 'fetch failed', 'network error'])
+    lower.startsWith('terminated:') ||
+    containsAny(lower, [
+      'econnreset',
+      'econnaborted',
+      'epipe',
+      'etimedout',
+      'socket hang up',
+      'socket connection was closed',
+      'other side closed',
+      'connection reset',
+      'request timed out',
+      'stream ended before message_stop',
+    ])
   )
+}
+
+/** A provider that could not be reached at all: refused, unknown host, or no network. */
+function isProviderUnavailableError(lower: string) {
+  return containsAny(lower, ['econnrefused', 'enotfound', 'fetch failed', 'network error'])
 }
 
 const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
@@ -197,6 +220,11 @@ const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
   {
     code: 'model-not-found',
     matches: isModelNotFoundError,
+  },
+  {
+    // Before provider-unavailable: `fetch failed: read ECONNRESET` reached the provider.
+    code: 'connection-reset',
+    matches: isConnectionResetError,
   },
   {
     code: 'provider-unavailable',
