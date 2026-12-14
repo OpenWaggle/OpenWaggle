@@ -6,6 +6,7 @@ import type {
 import { previewTabTargetParameters } from './browser-preview-automation-schemas-core'
 import {
   authorizeBrowserPreviewTool,
+  type BrowserPreviewAuthorizationModeResolver,
   browserPreviewTextResult,
   deniedBrowserPreviewResult,
   runBrowserPreviewEffect,
@@ -15,9 +16,11 @@ interface RegistrationInput {
   readonly pi: Pick<ExtensionAPI, 'registerTool'>
   readonly scope: BrowserPreviewAutomationScope
   readonly service: BrowserPreviewAutomationServiceShape
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
 }
 
 async function approved<T>(input: {
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
   readonly operation: string
   readonly params: unknown
   readonly signal?: AbortSignal
@@ -39,6 +42,7 @@ export function registerBrowserPreviewRecordingTools(input: RegistrationInput) {
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'start browser preview recording',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -56,6 +60,7 @@ export function registerBrowserPreviewRecordingTools(input: RegistrationInput) {
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'stop browser preview recording',
         params,
         ...(signal === undefined ? {} : { signal }),

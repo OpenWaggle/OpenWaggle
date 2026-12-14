@@ -128,6 +128,8 @@ The headless browser works like the preview, with a few differences:
 - It cannot record. Recording needs the desktop app.
 - It closes after 10 minutes without a browser action, and opens again on the next one.
 
+Each browser action still needs your approval, as in the app. When nobody can approve it, for example for a run that no desktop app or terminal is watching, the agent can use the browser only if the session's access mode is **YOLO (Full Access)**. Under **Ask for Approval**, the browser tools refuse the action and say why. See [approvals and permissions](/docs/configuration/approvals-permissions).
+
 The first time, the Session Host downloads the browser, Chrome Headless Shell, into `host-browser/` in its [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder). It is about 100 MB, and the Session Host downloads it only once, even when Chrome is installed. The version is the one OpenWaggle is tested with. The agent and the tool's row in the transcript both say the download is running. An action waits up to 40 seconds for it, then tells the agent to try again. A download that fails leaves nothing behind, and the next browser action starts it again.
 
 ### Set up a Linux server

@@ -4,6 +4,7 @@ import type {
   AgentToolUpdateCallback,
   ExtensionContext,
 } from '@earendil-works/pi-coding-agent'
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
 import { Effect } from 'effect'
 import type { Effect as EffectType } from 'effect/Effect'
@@ -33,14 +34,29 @@ function boundedApprovalArguments(value: unknown) {
   return `${serialized.slice(0, APPROVAL_ARGUMENT_BYTES)}…`
 }
 
+/** The access mode the Session's Run has now, read at each call (agent-authorization-mode.ts). */
+export type BrowserPreviewAuthorizationModeResolver = () => Promise<AgentAuthorizationMode>
+
+/** What a browser tool answers in a Run that has no one to approve it and must ask. */
+export const BROWSER_PREVIEW_NEEDS_APPROVER =
+  'This Session uses Ask for Approval, and this Run has no one to approve a browser action, so the action did not run. Set the Session to YOLO (Full Access) to let the agent use the browser without approval.'
+
+/**
+ * Whether a browser tool call may run. A Run with a person on the other end asks through the
+ * OpenWaggle authorize channel, which lets a YOLO Session through by itself. A Run with no one to
+ * ask, such as one on a Session Host no desktop app is connected to, runs the action only when the
+ * Session's access lets tools run without an approver, and refuses otherwise.
+ */
 export async function authorizeBrowserPreviewTool(input: {
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
   readonly operation: string
   readonly params: unknown
   readonly ctx: ExtensionContext
   readonly signal?: AbortSignal
 }) {
   if (!input.ctx.hasUI) {
-    throw new Error('Browser preview automation requires an interactive OpenWaggle session.')
+    if ((await input.resolveAuthorizationMode()) === 'yolo') return true
+    throw new Error(BROWSER_PREVIEW_NEEDS_APPROVER)
   }
   const title = `Allow ${input.operation}?`
   const message = [

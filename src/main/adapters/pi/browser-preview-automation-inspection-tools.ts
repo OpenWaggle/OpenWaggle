@@ -10,6 +10,7 @@ import {
 import { boundedBrowserPreviewSnapshotSummary } from './browser-preview-automation-snapshot-result'
 import {
   authorizeBrowserPreviewTool,
+  type BrowserPreviewAuthorizationModeResolver,
   type BrowserPreviewToolDetails,
   browserPreviewTextResult,
   deniedBrowserPreviewResult,
@@ -31,6 +32,7 @@ interface RegistrationInput {
   readonly pi: Pick<ExtensionAPI, 'registerTool'>
   readonly scope: BrowserPreviewAutomationScope
   readonly service: BrowserPreviewAutomationServiceShape
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
 }
 
 export function registerBrowserPreviewInspectionTools(input: RegistrationInput) {
@@ -60,6 +62,7 @@ export function registerBrowserPreviewInspectionTools(input: RegistrationInput) 
       const operation = 'inspect browser preview page'
       if (
         !(await authorizeBrowserPreviewTool({
+          resolveAuthorizationMode: input.resolveAuthorizationMode,
           operation,
           params,
           ...(signal === undefined ? {} : { signal }),

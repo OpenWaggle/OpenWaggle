@@ -39,6 +39,7 @@ async function openTool() {
   await createBrowserPreviewAutomationExtension({
     scope: { sessionId: SessionId('session-1'), workingPath: '/project' },
     service,
+    resolveAuthorizationMode: async () => 'ask-for-approval',
   })(
     fromPartial<ExtensionAPI>({
       registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),

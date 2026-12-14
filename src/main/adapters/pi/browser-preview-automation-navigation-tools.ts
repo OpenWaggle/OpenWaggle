@@ -12,6 +12,7 @@ import {
 } from './browser-preview-automation-schemas-core'
 import {
   authorizeBrowserPreviewTool,
+  type BrowserPreviewAuthorizationModeResolver,
   browserPreviewTextResult,
   deniedBrowserPreviewResult,
   runBrowserPreviewEffect,
@@ -21,9 +22,11 @@ interface RegistrationInput {
   readonly pi: Pick<ExtensionAPI, 'registerTool'>
   readonly scope: BrowserPreviewAutomationScope
   readonly service: BrowserPreviewAutomationServiceShape
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
 }
 
 async function approved<T>(input: {
+  readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
   readonly operation: string
   readonly params: unknown
   readonly signal?: AbortSignal
@@ -46,6 +49,7 @@ export function registerBrowserPreviewNavigationTools(input: RegistrationInput) 
     executionMode: 'sequential',
     execute: (_id, params, signal, update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'open browser preview',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -67,6 +71,7 @@ export function registerBrowserPreviewNavigationTools(input: RegistrationInput) 
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'navigate browser preview',
         params,
         ...(signal === undefined ? {} : { signal }),
@@ -86,6 +91,7 @@ export function registerBrowserPreviewNavigationTools(input: RegistrationInput) 
       // Reject a mode with missing fields before asking the user to approve it.
       const resize = browserPreviewResizeInput(params)
       return approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'resize browser preview',
         params: resize,
         ...(signal === undefined ? {} : { signal }),
@@ -103,6 +109,7 @@ export function registerBrowserPreviewNavigationTools(input: RegistrationInput) 
     executionMode: 'sequential',
     execute: (_id, params, signal, _update, ctx) =>
       approved({
+        resolveAuthorizationMode: input.resolveAuthorizationMode,
         operation: 'set browser preview appearance',
         params,
         ...(signal === undefined ? {} : { signal }),
