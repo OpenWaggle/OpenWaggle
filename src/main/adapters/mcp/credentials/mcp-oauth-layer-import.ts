@@ -14,7 +14,7 @@ export async function importMcpOAuthLayer(
   options: McpOAuthStateBackendOptions,
   imported: OwnLayer,
 ) {
-  const warn = (message: string, context: Record<string, unknown>) =>
+  const warn: NonNullable<McpOAuthStateBackendOptions['onWarning']> = (message, context) =>
     options.onWarning?.(message, context)
   return withProcessFileLock(
     options.storePath,
