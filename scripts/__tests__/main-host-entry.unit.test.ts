@@ -21,9 +21,9 @@ async function runPlugin(writtenFiles: readonly string[]) {
   const plugin = mainHostEntryPlugin(async (config) => {
     builds.push(config)
   })
-  plugin.configResolved(resolvedMainConfig())
+  plugin.configResolved.call(fromPartial({}), resolvedMainConfig())
   const bundle = Object.fromEntries(writtenFiles.map((file) => [file, fromPartial({})]))
-  await plugin.writeBundle(fromPartial({}), bundle)
+  await plugin.writeBundle.call(fromPartial({}), fromPartial({}), bundle)
   return builds
 }
 
