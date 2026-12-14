@@ -83,6 +83,7 @@ Load `.agents/skills/electron-runtime/SKILL.md` for child-process env, native AB
 - Native modules keep separate Node and Electron rebuild paths, and a bug that only appears after packaging is verified in a packaged build (`4bd0325e2`).
 - Main-process code logs through the structured loggers (`4bd0325e2`, `no-console`).
 - Automated runs route window show and focus, native dialogs and external applications through the automation policy (`4bd0325e2`, `check:repository-standards`: `scripts/standards/electron-automation.ts`).
+- Main production code runs on Effect platform services: FileSystem, Path, the child process spawner, sockets, HTTP and streams from `effect` and `@effect/platform-node`, never a Node or Bun built-in. Only the owner folders in `NODE_BUILTIN_OWNERS` import the built-ins their entry names, each with its reason; the files not moved yet are listed in `scripts/main-node-builtin-pending.json`, which only shrinks. The composition root installs the services once per process; code that is not an Effect yet runs them through `runPlatformEffect` or reads Path through `platformPath()` (`src/main/platform/platform-services.ts`), and builds no layer or runtime of its own (ADR 0083, `openwaggle/main-node-builtins`).
 - Electron sits behind the desktop shell ports in `src/main/ports/desktop-shell/`. Only `src/main/adapters/electron/` and `src/preload/electron-transport.ts` import Electron; main code uses the bindings in `src/main/desktop-shell/` (ADR 0064, `openwaggle/desktop-shell-boundary`).
 
 ## Renderer
