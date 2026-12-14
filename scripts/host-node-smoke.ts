@@ -1,0 +1,174 @@
+/**
+ * Starts the built Session Host Node entry (`out/main/host-main.js`, ADR 0084) on a runtime, with a
+ * profile of its own, and checks that it listens, answers a Local Session probe and stops with
+ * code 0 on SIGTERM.
+ *
+ *   bun scripts/host-node-smoke.ts <node executable>
+ *   bun scripts/host-node-smoke.ts --electron-as-node <Electron executable>
+ *
+ * Run `bunx electron-vite build` first. `--electron-as-node` runs the entry as the desktop app
+ * starts its Host: Electron's binary with `ELECTRON_RUN_AS_NODE=1`.
+ */
+import * as NodeServices from '@effect/platform-node/NodeServices'
+import * as Data from 'effect/Data'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { ChildProcess } from 'effect/process'
+import { probeLocalSessionHost } from '../src/main/session-host/local-session-client'
+import { resolveLocalSessionHostPaths } from '../src/main/session-host/local-session-paths'
+import { HOST_MAIN_FILE_NAME } from '../src/main/host-main-file'
+import { runWhenInvokedDirectly } from './support/direct-invocation'
+
+const FIRST_USER_ARGUMENT_INDEX = 2
+const ELECTRON_AS_NODE_FLAG = '--electron-as-node'
+const LISTEN_DEADLINE_MS = 60_000
+const PROBE_INTERVAL_MS = 250
+const PROBE_TIMEOUT_MS = 5_000
+const STOP_DEADLINE_MS = 30_000
+const SMOKE_CLIENT_VERSION = 'host-node-smoke'
+
+export class HostNodeSmokeError extends Data.TaggedError('HostNodeSmokeError')<{
+  readonly message: string
+}> {}
+
+export interface HostNodeSmokeTarget {
+  readonly runtime: string
+  readonly electronAsNode: boolean
+}
+
+/** Reads `[--electron-as-node] <runtime>`; null when the arguments name no runtime. */
+export function parseHostNodeSmokeArguments(argv: readonly string[]) {
+  const electronAsNode = argv.includes(ELECTRON_AS_NODE_FLAG)
+  const rest = argv.filter((argument) => argument !== ELECTRON_AS_NODE_FLAG)
+  const [runtime, ...extra] = rest
+  if (runtime === undefined || extra.length > 0 || runtime.startsWith('-')) return null
+  const target: HostNodeSmokeTarget = { runtime, electronAsNode }
+  return target
+}
+
+/**
+ * The Host's command: the runtime runs the entry with the profile and Host temp directory the
+ * probe reads. Electron runs it as Node only with `ELECTRON_RUN_AS_NODE=1`; a Node run leaves an
+ * inherited one out, so each target tests the runtime it names.
+ */
+export function hostNodeSmokeCommand(input: {
+  readonly target: HostNodeSmokeTarget
+  readonly script: string
+  readonly userDataRoot: string
+  readonly temporaryRoot: string
+}) {
+  return {
+    command: input.target.runtime,
+    args: [input.script],
+    env: {
+      OPENWAGGLE_USER_DATA_DIR: input.userDataRoot,
+      OPENWAGGLE_HOST_TMPDIR: input.temporaryRoot,
+      ELECTRON_RUN_AS_NODE: input.target.electronAsNode ? '1' : undefined,
+    },
+  }
+}
+
+function describe(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** Probes until the Host answers, failing when it exits first or the deadline passes. */
+const awaitProbe = (input: {
+  readonly userDataRoot: string
+  readonly temporaryRoot: string
+  readonly isRunning: Effect.Effect<boolean, unknown>
+}) =>
+  Effect.gen(function* () {
+    const paths = resolveLocalSessionHostPaths({
+      userDataRoot: input.userDataRoot,
+      temporaryRoot: input.temporaryRoot,
+    })
+    const deadline = Date.now() + LISTEN_DEADLINE_MS
+    let lastFailure = 'no probe ran'
+    while (Date.now() < deadline) {
+      if (!(yield* input.isRunning)) {
+        return yield* new HostNodeSmokeError({
+          message: `The Host exited before it answered a probe (last: ${lastFailure}).`,
+        })
+      }
+      const probe = yield* Effect.tryPromise(() =>
+        probeLocalSessionHost({
+          paths,
+          clientVersion: SMOKE_CLIENT_VERSION,
+          timeoutMs: PROBE_TIMEOUT_MS,
+        }),
+      ).pipe(Effect.result)
+      if (probe._tag === 'Success') return probe.success
+      lastFailure = describe(probe.failure.cause)
+      yield* Effect.sleep(Duration.millis(PROBE_INTERVAL_MS))
+    }
+    return yield* new HostNodeSmokeError({
+      message: `The Host did not answer a probe within ${LISTEN_DEADLINE_MS} ms (last: ${lastFailure}).`,
+    })
+  })
+
+/** Runs the smoke against `target`; resolves with what it checked, or fails with why. */
+export const runHostNodeSmoke = (target: HostNodeSmokeTarget, outDirectory = 'out/main') =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const script = path.resolve(outDirectory, HOST_MAIN_FILE_NAME)
+      if (!(yield* fileSystem.exists(script))) {
+        return yield* new HostNodeSmokeError({
+          message: `${script} does not exist; run \`bunx electron-vite build\` first.`,
+        })
+      }
+      const userDataRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'ow-host-smoke-' })
+      const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'ow-host-tmp-' })
+      const launch = hostNodeSmokeCommand({ target, script, userDataRoot, temporaryRoot })
+      const host = yield* ChildProcess.make(launch.command, launch.args, {
+        env: launch.env,
+        extendEnv: true,
+        stdout: 'ignore',
+        stderr: 'inherit',
+        killSignal: 'SIGTERM',
+      })
+      const negotiation = yield* awaitProbe({
+        userDataRoot,
+        temporaryRoot,
+        isRunning: host.isRunning,
+      })
+      yield* host.kill({ killSignal: 'SIGTERM' })
+      const exitCode = yield* host.exitCode.pipe(
+        Effect.timeoutOrElse({
+          duration: Duration.millis(STOP_DEADLINE_MS),
+          orElse: () =>
+            Effect.fail(
+              new HostNodeSmokeError({
+                message: `The Host did not stop within ${STOP_DEADLINE_MS} ms of SIGTERM.`,
+              }),
+            ),
+        }),
+      )
+      if (exitCode !== 0) {
+        return yield* new HostNodeSmokeError({
+          message: `The Host exited with code ${exitCode} after SIGTERM; expected 0.`,
+        })
+      }
+      return { revision: negotiation.revision, exitCode }
+    }),
+  )
+
+async function main() {
+  const target = parseHostNodeSmokeArguments(process.argv.slice(FIRST_USER_ARGUMENT_INDEX))
+  if (target === null) {
+    throw new Error('Usage: bun scripts/host-node-smoke.ts [--electron-as-node] <runtime>')
+  }
+  const result = await Effect.runPromise(
+    runHostNodeSmoke(target).pipe(Effect.provide(NodeServices.layer)),
+  )
+  const mode = target.electronAsNode ? ' as Node' : ''
+  console.log(
+    `Host on ${target.runtime}${mode}: answered a revision ${result.revision} probe and stopped with code ${result.exitCode}.`,
+  )
+}
+
+runWhenInvokedDirectly(import.meta.url, main)
