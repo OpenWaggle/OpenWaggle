@@ -13,4 +13,5 @@ export const settingsApi = {
   listWebSearchKeys: invoke('web-search:list-keys'),
   saveWebSearchKey: invoke('web-search:save-key'),
   removeWebSearchKey: invoke('web-search:remove-key'),
+  listUnopenedSecrets: invoke('secrets:unopened'),
 }

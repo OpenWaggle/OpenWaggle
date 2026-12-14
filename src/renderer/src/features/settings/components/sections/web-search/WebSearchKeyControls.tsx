@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
+import { UNOPENED_SECRET_SENTENCE } from '@/queries/web-search'
 import type { KeyPlace, WebSearchSettingsModel } from './use-web-search-settings'
 
 interface KeyControlsProps {
@@ -61,14 +62,19 @@ export function KeyButtons({
     )
   }
   return (
-    <Button
-      size="xs"
-      leftIcon={<KeyRound aria-hidden="true" className="size-3.5" />}
-      disabled={editing}
-      onClick={() => onEditingChange(true)}
-    >
-      Add key
-    </Button>
+    <>
+      {model.unopened.has(service) ? (
+        <span className="text-xs text-warning">{UNOPENED_SECRET_SENTENCE}</span>
+      ) : null}
+      <Button
+        size="xs"
+        leftIcon={<KeyRound aria-hidden="true" className="size-3.5" />}
+        disabled={editing}
+        onClick={() => onEditingChange(true)}
+      >
+        Add key
+      </Button>
+    </>
   )
 }
 

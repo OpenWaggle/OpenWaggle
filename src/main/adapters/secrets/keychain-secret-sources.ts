@@ -13,7 +13,7 @@ import { KEYCHAIN_SEALED_FILE_NAMES } from './host-sealed-files'
 /** The desktop app's record of the keychain-sealed files it moved, in its user data. */
 export const KEYCHAIN_SECRET_MOVE_RECORD_NAME = 'keychain-secret-move.json'
 const RECORD_FILE_MODE = 0o600
-const MCP_DIRECTORY_NAME = 'mcp'
+export const MCP_DIRECTORY_NAME = 'mcp'
 
 export type KeychainSecretSourceKind =
   | 'web-search-keys'
@@ -134,7 +134,9 @@ export const readKeychainSecretMoveRecord = (locations: KeychainSecretLocations)
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const text = yield* fs.readFileString(yield* recordPath(locations))
-    const decoded = Schema.decodeUnknownOption(recordSchema)(JSON.parse(text))
+    const decoded = yield* Effect.try(() =>
+      Schema.decodeUnknownOption(recordSchema)(JSON.parse(text)),
+    )
     return Option.getOrElse(decoded, () => EMPTY_RECORD)
   }).pipe(Effect.catch(() => Effect.succeed(EMPTY_RECORD)))
 
