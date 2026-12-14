@@ -72,6 +72,8 @@ const PROVIDER_ICON_COMPONENTS: Partial<Record<Provider, ProviderIconComponent>>
   fireworks: createSvgIcon(FireworksSvg),
   'github-copilot': createSvgIcon(CopilotSvg),
   google: GeminiIcon,
+  // Pi 1.9.0's sign-in for the Google AI Ultra plan, which serves Gemini models.
+  'google-ai-ultra': GeminiIcon,
   'google-antigravity': createSvgIcon(AntigravitySvg),
   'google-gemini-cli': createSvgIcon(GeminiCliSvg),
   'google-vertex': createSvgIcon(VertexAiSvg),
