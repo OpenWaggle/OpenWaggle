@@ -20,6 +20,7 @@ Commands:
   mcp          Manage MCP servers, or serve OpenWaggle over MCP
   update       Check for and install OpenWaggle updates
   recovery     Inspect or restore the pre-migration database copy
+  browser      Set up this Linux host for the Session Host's headless browser
   help         Show help for a command
 
 Options:

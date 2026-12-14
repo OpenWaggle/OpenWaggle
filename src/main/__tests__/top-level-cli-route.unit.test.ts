@@ -263,6 +263,7 @@ describe('top-level CLI routing', () => {
     ['schedules', ['schedules', 'help']],
     ['agents', ['agents', 'help']],
     ['recovery', ['recovery', 'help']],
+    ['browser', ['browser', 'help']],
   ])('maps help %s to that group help', (group, expected) => {
     expect(route(['help', group])).toEqual({ kind: 'delegate', argv: expected })
   })
