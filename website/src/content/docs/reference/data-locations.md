@@ -45,6 +45,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `syntax-resources/` | Syntax themes and grammars you imported in **Settings > Appearance** |
 | `usage-statistics/` | Usage statistics recorded today and not yet sent. See [When statistics are sent](/docs/configuration/usage-statistics#when-statistics-are-sent). Also `last-known-setting.json`, the **Share anonymous usage statistics and error reports** value the Session Host last loaded. See [Error reports](/docs/configuration/usage-statistics#error-reports) |
 | `session-data/` | The window's browser profile: local storage, cookies and cache |
+| `session-host-appimage/` | Linux AppImage only. The Session Host's record of its own mount of the AppImage. Without FUSE it holds an unpacked copy of the app instead. OpenWaggle removes it when the Session Host stops |
 | `shell-environment.json` | The environment read from your login shell at the last launch, so the next launch starts faster |
 
 The sidebar's sort order, which projects are collapsed, and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember text filters and state chips, so an old filter never keeps sessions hidden.
