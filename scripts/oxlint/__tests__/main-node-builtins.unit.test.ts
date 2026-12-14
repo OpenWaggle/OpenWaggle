@@ -82,6 +82,31 @@ describe('main node built-ins', () => {
     )
   })
 
+  it('lets process entries, and no adapter but them, use fs, path and child_process', () => {
+    const entry = 'src/main/adapters/process-entries/example-entry.ts'
+    for (const specifier of ['node:fs', 'node:fs/promises', 'node:path', 'node:child_process']) {
+      const source = `import value from '${specifier}'\nexport { value }\n`
+      expect(lint(source, entry)).toEqual([])
+      expect(lint(source, 'src/main/adapters/platform/example.ts')).toHaveLength(1)
+    }
+    expect(lint("import net from 'node:net'\nexport { net }\n", entry)).toHaveLength(1)
+    const adapterOwners = NODE_BUILTIN_OWNERS.filter((owner) =>
+      owner.modules.some((name) => ['fs', 'fs/promises', 'path'].includes(name)),
+    ).flatMap((owner) => owner.owners)
+    expect(new Set(adapterOwners)).toEqual(
+      new Set(['src/main/adapters/process-entries/', 'src/main/boot.ts', 'src/main/boot/']),
+    )
+    // Each of the three has its own reason, so none rides on the entries' shared one.
+    const entryOwners = NODE_BUILTIN_OWNERS.filter((owner) =>
+      owner.owners.includes('src/main/adapters/process-entries/'),
+    )
+    for (const modules of [['fs', 'fs/promises'], ['path'], ['child_process']]) {
+      expect(
+        entryOwners.filter((owner) => owner.modules.some((name) => modules.includes(name))),
+      ).toEqual([expect.objectContaining({ modules })])
+    }
+  })
+
   it('gives every owner a reason and only folders or files under src/main', () => {
     for (const owner of NODE_BUILTIN_OWNERS) {
       expect(owner.reason.length).toBeGreaterThan(0)

@@ -29,23 +29,37 @@ export const NODE_BUILTIN_OWNERS: readonly BuiltinOwner[] = [
       'resolving installed packages and native addons (module); AsyncLocalStorage for Promise ' +
       'code an Effect context cannot follow (async_hooks).',
   },
+  // The entries do not start Effect (ADR 0083): each module below is allowed for its own reason.
   {
     owners: ['src/main/adapters/process-entries/'],
-    modules: [
-      'worker_threads',
-      'module',
-      'crypto',
-      'os',
-      'fs',
-      'fs/promises',
-      'path',
-      'child_process',
-    ],
+    modules: ['worker_threads', 'module', 'crypto', 'os'],
     reason:
       'Worker and child-script entries are programs of their own, started by path with their ' +
       'values as data, that load no library so they start fast (#537); a person may run one ' +
-      "under their own Node. Their launchers build the Worker and the embedding child's IPC " +
-      'fork, which no Effect service offers.',
+      'under their own Node. They read their job from workerData and load native addons and ' +
+      'packages by path (worker_threads, module), hash and name what they make (crypto), and ' +
+      'read the home and temporary folders (os).',
+  },
+  {
+    owners: ['src/main/adapters/process-entries/'],
+    modules: ['fs', 'fs/promises'],
+    reason:
+      "An entry reads and writes its job's files without the Effect runtime it does not load, " +
+      'and stays runnable under a Node a person brings.',
+  },
+  {
+    owners: ['src/main/adapters/process-entries/'],
+    modules: ['path'],
+    reason:
+      'An entry resolves the paths its job names (its own file, the addon beside the bundle) ' +
+      'without loading Effect for Path.',
+  },
+  {
+    owners: ['src/main/adapters/process-entries/'],
+    modules: ['child_process'],
+    reason:
+      "The embedding child's launcher forks it with an IPC channel, which ChildProcessSpawner " +
+      'does not offer.',
   },
   {
     owners: ['src/main/boot.ts', 'src/main/boot/'],
