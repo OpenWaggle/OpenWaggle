@@ -46,7 +46,7 @@
       "quantum": 16
     },
     "main.startup.package-modules": {
-      "value": 2192,
+      "value": 2208,
       "quantum": 16
     },
     "main.workers.bytes": {

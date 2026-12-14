@@ -192,8 +192,8 @@
     "@pierre/diffs": "1.7.2",
     "@playwright/test": "1.65.1",
     "@rolldown/plugin-babel": "0.3.1",
-    "@sentry/core": "11.10.0",
-    "@sentry/electron": "8.4.0",
+    "@sentry/core": "11.16.0",
+    "@sentry/electron": "8.5.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/eslint-plugin-query": "5.108.6",
     "@tanstack/eslint-plugin-router": "1.163.0",
@@ -334,9 +334,6 @@
     "@earendil-works/pi-ai": {
       "@aws-sdk/credential-provider-node": "3.972.98",
       "@smithy/node-http-handler": "4.14.2"
-    },
-    "@sentry/bundler-plugins": {
-      "glob": "14.0.6"
     }
   },
   "patchedDependencies": {
