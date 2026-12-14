@@ -112,10 +112,12 @@ const REPLACEMENTS: Readonly<Record<string, string>> = {
   dns: 'Dns from effect/net (NodeDns)',
   'dns/promises': 'Dns from effect/net (NodeDns)',
   dgram: 'DatagramSocket from effect/socket (NodeDatagramSocket)',
-  crypto: 'globalThis.crypto.randomUUID(), effect/crypto, or src/main/adapters/platform/',
-  os: 'src/main/adapters/platform/',
-  module: 'src/main/adapters/platform/',
-  async_hooks: 'src/main/adapters/platform/',
+  crypto:
+    'globalThis.crypto.randomUUID(), effect/crypto in Effect code, or, in synchronous code, ' +
+    'src/main/adapters/platform/hashing.ts and random.ts',
+  os: 'src/main/adapters/platform/platform-info.ts',
+  module: 'src/main/adapters/platform/package-resolution.ts',
+  async_hooks: 'src/main/adapters/platform/async-context.ts',
   worker_threads: 'effect/workers, or src/main/adapters/process-entries/',
   sqlite: "the Host's better-sqlite3 connection (memory: session-host)",
 }

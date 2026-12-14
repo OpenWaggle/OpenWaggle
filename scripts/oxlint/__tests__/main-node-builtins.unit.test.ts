@@ -39,7 +39,7 @@ describe('main node built-ins', () => {
     const source = "import os from 'node:os'\nexport const value = os\n"
     expect(lint(source, 'src/main/adapters/platform/platform-info.ts')).toEqual([])
     const [message] = lint(source, 'src/main/adapters/git/example.ts')
-    expect(message?.message).toContain('use src/main/adapters/platform/')
+    expect(message?.message).toContain('use src/main/adapters/platform/platform-info.ts')
     // An owner allows its own modules, not every built-in.
     const fs = "import fs from 'node:fs'\nexport const value = fs\n"
     expect(lint(fs, 'src/main/adapters/platform/platform-info.ts')).toHaveLength(1)
