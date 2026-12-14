@@ -25,6 +25,10 @@ on:
       - scripts/qa/session-host-shutdown.ts
       - scripts/safe-electron-environment.ts
       - src/main/session-host/session-host-ownership.ts
+      # When a process started, which the Git mutation lock asks Windows PowerShell for.
+      - src/main/services/git/process-start.ts
+      - src/main/services/git/__tests__/process-start.*
+      - src/main/services/git/__tests__/windows-*
       - .github/workflows/windows-native-helpers.yml
   workflow_dispatch:
 
@@ -68,6 +72,7 @@ jobs:
           src/main/__tests__/windows-powershell-helper.unit.test.ts
           src/main/__tests__/windows-headless-process.unit.test.ts
           src/main/session-host/__tests__/windows-user-only-security.unit.test.ts
+          src/main/services/git/__tests__/windows-process-start.unit.test.ts
 
       - name: Prepare native modules for Node
         run: bun run prepare:native:node
@@ -87,4 +92,5 @@ jobs:
         run: >-
           node node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
           src/main/session-host/__tests__/local-session-windows-security.integration.test.ts
+          src/main/services/git/__tests__/process-start.integration.test.ts
           scripts/qa/__tests__/session-host-shutdown.integration.test.ts

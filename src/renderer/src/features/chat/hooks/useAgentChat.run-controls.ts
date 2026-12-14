@@ -6,7 +6,7 @@ import type { SessionDetail } from '@shared/types/session'
 import type { WaggleConfig } from '@shared/types/waggle'
 import { requestDesktopNotificationPermissionOnce } from '@/features/desktop-notifications'
 import { api } from '@/shared/lib/ipc'
-import { MessageDeliveredRunFailed } from '../lib/message-delivery'
+import { MessageDeliveredRunFailed, modelSendRefusal } from '../lib/message-delivery'
 import { sessionModelSendError } from '../lib/session-answered-by'
 import { createOptimisticUserMessage } from '../lib/useAgentChat.utils'
 import { withForegroundSend } from '../state/foreground-send-store'
@@ -246,13 +246,11 @@ export function createAgentRunControls(params: AgentRunControlParams) {
       return
     }
     // Transcript retries and diff follow-ups bypass the composer gate; validate before the
-    // optimistic turn is appended, so a refused send leaves no phantom message behind.
+    // optimistic turn is appended, so a refused send leaves no phantom message behind. Refused
+    // by throwing: a return read as a send that went, and the composer had cleared its draft.
     const model = params.model
     const unavailable = await sessionModelSendError(refs.sessionRef.current, model)
-    if (unavailable || !model) {
-      params.setError(unavailable ?? new Error('Select a model before sending.'))
-      return
-    }
+    if (unavailable || !model) throw modelSendRefusal(unavailable, model)
 
     const optimisticUserMessage = createOptimisticUserMessage(payload)
     if (params.isFirstMessage) {

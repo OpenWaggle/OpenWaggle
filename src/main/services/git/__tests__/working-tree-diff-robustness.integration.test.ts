@@ -5,6 +5,7 @@ import type { GitDiffSuccess } from '@shared/types/git'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 interface Injected {
   failScratch: boolean
@@ -94,7 +95,9 @@ function rowOf(result: GitDiffSuccess, filePath: string) {
 }
 
 async function statusCounts(repository: string, filePath: string) {
-  const entry = (await getGitStatus(repository)).changedFiles.find((file) => file.path === filePath)
+  const entry = (await getGitStatus(repository).then(repositoryStatus)).changedFiles.find(
+    (file) => file.path === filePath,
+  )
   return { additions: entry?.additions, deletions: entry?.deletions }
 }
 
@@ -237,7 +240,7 @@ describe(
       await git(repository, ['update-index', '--split-index'])
       await writeFile(path.join(repository, 'loose.txt'), 'loose\n')
       await writeFile(path.join(repository, 'seed.txt'), 'seed changed\n')
-      await getGitStatus(repository)
+      await getGitStatus(repository).then(repositoryStatus)
       const before = await gitDirectorySnapshot(repository)
 
       await workingTreeDiff(repository)

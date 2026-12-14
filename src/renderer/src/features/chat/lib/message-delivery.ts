@@ -57,6 +57,26 @@ export class MessageNotDelivered extends Error {
 export const DEFAULT_NOT_DELIVERED_MESSAGE = 'The agent did not receive this message.'
 
 /**
+ * A send this window refused before it asked the Session Host, because the Session cannot run on
+ * its model. Its reason opens with the model's name, which keeps its capital after a lead.
+ */
+class SendRefusedForModel extends MessageNotDelivered {
+  constructor(message: string) {
+    super('refused', message)
+    this.name = 'SendRefusedForModel'
+  }
+}
+
+/**
+ * The refusal of a send whose Session has no model, or one that cannot run (`unavailable` says
+ * why). A refusal, so every caller keeps what was submitted and says why, as for one of the Host's.
+ */
+export function modelSendRefusal(unavailable: Error | undefined, model: string | undefined) {
+  const reason = unavailable?.message ?? 'Select a model before sending.'
+  return model ? new SendRefusedForModel(reason) : new MessageNotDelivered('refused', reason)
+}
+
+/**
  * A send whose call to the main process failed before any Run while another send's Run owned the
  * Session's status (a later send, or an earlier one still settling), so no error of the Session's
  * shows it. Not a refusal: the caller says why in a toast and logs it as the failure it is. The
@@ -123,12 +143,17 @@ const REFUSAL_REASONS = new Map([
 export function refusalSummary(refusal: MessageNotDelivered, lead = 'Not sent') {
   const { code, message } = refusal
   const readable = message !== DEFAULT_NOT_DELIVERED_MESSAGE && message !== code
-  const written = readable
-    ? midSentence(message.endsWith('.') ? message.slice(0, -1) : message)
-    : undefined
+  const written = readable ? afterLead(refusal) : undefined
   const reason = written ?? (code ? REFUSAL_REASONS.get(code) : undefined)
   if (reason) return code ? `${lead}: ${reason} (${code}).` : `${lead}: ${reason}.`
   return code ? `${lead}: the Session Host refused it (${code}).` : `${lead}.`
+}
+
+/** A refusal's own words, to follow a colon and end with the summary's full stop. */
+function afterLead(refusal: MessageNotDelivered) {
+  const { message } = refusal
+  const words = message.endsWith('.') ? message.slice(0, -1) : message
+  return refusal instanceof SendRefusedForModel ? words : midSentence(words)
 }
 
 /** A sentence the Host wrote, to follow a colon: its capital goes, unless it starts an acronym. */

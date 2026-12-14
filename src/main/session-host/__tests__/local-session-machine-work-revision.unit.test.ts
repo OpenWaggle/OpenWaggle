@@ -19,6 +19,7 @@ import {
   LOCAL_SESSION_REVISION_33_CAPABILITIES,
   LOCAL_SESSION_REVISION_34_CAPABILITIES,
   LOCAL_SESSION_REVISION_35_CAPABILITIES,
+  LOCAL_SESSION_REVISION_36_CAPABILITIES,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
 } from '@shared/types/local-session-protocol-revisions'
@@ -36,10 +37,11 @@ function hello(supportedRevisions: readonly number[]) {
 }
 
 describe('Local Session machine work revision (ADR 0079)', () => {
-  it('supports revision 35 alone, so a Host never meets a window that owns PTYs again', () => {
+  it('supports no revision before 35, so a Host never meets a window that owns PTYs again', () => {
     expect(LOCAL_SESSION_MACHINE_WORK_REVISION).toBe(35)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(35)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([35])
+    // Revision 36 added refusal messages and keeps machine work.
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(36)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([36])
     // Revision 34 shipped in beta.53 as the run-start model revision and keeps that meaning.
     expect(LOCAL_SESSION_RUN_START_MODEL_REVISION).toBe(34)
   })
@@ -49,7 +51,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_REVISION_34_CAPABILITIES).not.toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_34_CAPABILITIES).toContain('sessions:run-start-model-v1')
     expect(LOCAL_SESSION_REVISION_35_CAPABILITIES).toContain('host:machine-work-v1')
-    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_35_CAPABILITIES)
+    expect(LOCAL_SESSION_REVISION_36_CAPABILITIES).toContain('host:machine-work-v1')
+    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_36_CAPABILITIES)
   })
 
   it.each([[[33]], [[34]], [[34, 33]]])(
@@ -59,12 +62,12 @@ describe('Local Session machine work revision (ADR 0079)', () => {
         accepted: false,
         protocol: 'openwaggle-local-session',
         code: 'incompatible_protocol',
-        supportedRevisions: [35],
+        supportedRevisions: [36],
       })
     },
   )
 
-  it('sends a machine work channel only to a revision-35 Host', () => {
+  it('sends a machine work channel only to a Host of revision 35 or later', () => {
     const payload = decodeLocalSessionCommandPayload({
       contract: 'host-ui-v1',
       request: {
@@ -74,15 +77,15 @@ describe('Local Session machine work revision (ADR 0079)', () => {
         args: [{ kind: 'value', value: '/project' }],
       },
     })
-    expect(supportedRevisionsForCommand(payload)).toEqual([35])
+    expect(supportedRevisionsForCommand(payload)).toEqual([36])
     expect(() => decodeLocalSessionCommandPayloadForRevision(payload, 34)).toThrow(/revision 35/)
     expect(decodeLocalSessionCommandPayloadForRevision(payload, 35)).toEqual(payload)
   })
 
-  it('attaches a revision-35 client', () => {
-    expect(negotiateLocalSessionProtocol(hello([35, 34]), 'host')).toMatchObject({
+  it('attaches a current client with machine work', () => {
+    expect(negotiateLocalSessionProtocol(hello([36, 35]), 'host')).toMatchObject({
       accepted: true,
-      revision: 35,
+      revision: 36,
       capabilities: expect.arrayContaining(['host:machine-work-v1']),
     })
   })

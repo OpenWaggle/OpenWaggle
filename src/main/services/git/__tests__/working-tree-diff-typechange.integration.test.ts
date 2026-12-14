@@ -3,6 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 
@@ -80,7 +81,7 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     const repository = await repositoryWithTypeChanges()
 
     const diff = await getGitDiff(repository)
-    const status = await getGitStatus(repository)
+    const status = await getGitStatus(repository).then(repositoryStatus)
 
     if (!diff.ok) throw new Error(diff.message)
     expect(counts(diff.files)).toEqual(['bin.dat +0 -0', 'link.txt +1 -1', 'sym.txt +2 -1'])
@@ -90,6 +91,21 @@ describe('a file whose type changed', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     expect(patchOf(diff.files, 'sym.txt')).toBe(SYMLINK_TO_FILE_PATCH)
     // A binary side makes the path binary, as `--numstat` and Status count it.
     expect(diff.files.find((file) => file.path === 'bin.dat')?.omitted).toBe('binary')
+  })
+
+  it('is modified in Status, staged or not, as the panel draws it', async () => {
+    const repository = await repositoryWithTypeChanges()
+    await git(repository, ['add', 'link.txt'])
+
+    const status = await getGitStatus(repository).then(repositoryStatus)
+
+    expect(
+      status.changedFiles.map((file) => [file.path, file.status, file.staged, file.unstaged]),
+    ).toEqual([
+      ['bin.dat', 'modified', false, true],
+      ['link.txt', 'modified', true, false],
+      ['sym.txt', 'modified', false, true],
+    ])
   })
 
   it('is one row once the type change is staged', async () => {

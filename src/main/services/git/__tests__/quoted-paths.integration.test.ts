@@ -5,6 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getGitStatus } from '../status-service'
+import { repositoryStatus } from './repository-status.test-support'
 
 const execFileAsync = promisify(execFile)
 let repositoryPath: string | null = null
@@ -40,7 +41,7 @@ describe('status paths that git would quote', () => {
     await git(repository, ['commit', '-m', 'chore: baseline'])
     await writeFile(path.join(repository, ACCENTED_NAME), 'changed\n')
 
-    const status = await getGitStatus(repository)
+    const status = await getGitStatus(repository).then(repositoryStatus)
     const reported = status.changedFiles.map((file) => file.path)
 
     expect(reported).toEqual([ACCENTED_NAME])
@@ -62,7 +63,7 @@ describe('status paths that git would quote', () => {
     await writeFile(path.join(repository, ACCENTED_NAME), 'content\n')
     await git(repository, ['add', '--all'])
 
-    const status = await getGitStatus(repository)
+    const status = await getGitStatus(repository).then(repositoryStatus)
 
     expect(status.changedFiles.map((file) => file.path)).toEqual([ACCENTED_NAME])
   })

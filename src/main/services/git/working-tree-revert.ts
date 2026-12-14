@@ -5,8 +5,12 @@ import type { GitRevertAllCandidate, GitWorkingTreeMutationResult } from '@share
 import * as Effect from 'effect/Effect'
 import { nulSeparatedEntries, streamGitOutput } from '../../adapters/git/stream-git'
 import { invalidateGitStatusCache } from '../git-status-cache'
-import { boundGitMutation, GIT_LOCAL_MUTATION_CHILD_LIMIT_MS } from './git-mutation-bounds'
-import { withGitMutationLock } from './mutation-lock'
+import {
+  boundGitMutation,
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
+} from './git-mutation-bounds'
+import { refusedGitMutation, withGitMutationLock } from './mutation-lock'
 import { resolveRepositoryRoot, untrackedFilesHidden } from './repository-root'
 import { runGit } from './shared'
 import { GIT_LITERAL_PATHS } from './status-constants'
@@ -137,5 +141,6 @@ export function revertAllConfirmed(projectPath: string, expectedFingerprint: str
       invalidateVcsStatus(projectPath)
       return result
     }),
+    { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
 }

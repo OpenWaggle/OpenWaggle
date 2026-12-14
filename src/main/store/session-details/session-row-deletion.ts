@@ -93,6 +93,74 @@ export function deleteSessionRow(
   })
 }
 
+/**
+ * The snapshot a planned worktree was to start from (a handoff into a New worktree, deferred to
+ * the first send). Its row was the only thing that named its ref, so the ref is released once the
+ * row is deleted.
+ */
+export interface UnusedHandoffSeed {
+  readonly projectPath: string
+  readonly snapshotRef: string
+}
+
+interface DeletedWorkspaceRow {
+  readonly kind: string
+  readonly project_path: string | null
+  readonly handoff_seed_ref: string | null
+}
+
+function unusedHandoffSeeds(rows: readonly DeletedWorkspaceRow[]) {
+  const seeds: UnusedHandoffSeed[] = []
+  for (const row of rows) {
+    if (row.kind !== 'managed-worktree' || !row.project_path || !row.handoff_seed_ref) continue
+    seeds.push({ projectPath: row.project_path, snapshotRef: row.handoff_seed_ref })
+  }
+  return seeds
+}
+
+/**
+ * Deletes the Workspace a deleted Session was bound to when no other Session is bound to it and
+ * the Host has nothing of it to remove: the opened checkout's row, or a managed worktree that is
+ * still pending. Answers the snapshots to release. Run it in the transaction that deletes the
+ * Session's row. Other managed Workspaces stay until their folder is removed.
+ *
+ * A pending worktree was planned and may never have been made, but not certainly: a first send
+ * that stopped between `git worktree add` and `setSessionWorktree` leaves the folder and its
+ * branch with the row still pending. That folder then stays as a worktree no Session is bound
+ * to, which Settings > Worktrees lists and removes.
+ */
+export function deleteWorkspaceOfDeletedSession(sql: SqlClient.SqlClient, workspaceId: string) {
+  return Effect.map(
+    sql<DeletedWorkspaceRow>`
+      DELETE FROM workspace_resources
+      WHERE id = ${workspaceId}
+        AND (kind = ${'local'}
+          OR (kind = ${'managed-worktree'} AND lifecycle_state = ${'pending'}))
+        AND NOT EXISTS (
+          SELECT 1 FROM session_workspace_bindings WHERE workspace_id = ${workspaceId}
+        )
+      RETURNING kind, project_path, handoff_seed_ref
+    `,
+    unusedHandoffSeeds,
+  )
+}
+
+/** Deletes every planned managed worktree that no Session is bound to; answers the snapshots to release. */
+export function deleteUnboundPlannedWorktrees(sql: SqlClient.SqlClient) {
+  return Effect.map(
+    sql<DeletedWorkspaceRow>`
+      DELETE FROM workspace_resources
+      WHERE kind = ${'managed-worktree'} AND lifecycle_state = ${'pending'}
+        AND NOT EXISTS (
+          SELECT 1 FROM session_workspace_bindings
+          WHERE workspace_id = workspace_resources.id
+        )
+      RETURNING kind, project_path, handoff_seed_ref
+    `,
+    unusedHandoffSeeds,
+  )
+}
+
 /** Refuses a deletion its foreign keys would refuse, by trying it and rolling it back. */
 export function assertSessionDeleteSatisfiesForeignKeys(sql: SqlClient.SqlClient, id: SessionId) {
   return Effect.gen(function* () {

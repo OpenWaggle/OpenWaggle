@@ -303,6 +303,8 @@ export const GIT_WORKTREE_ERROR_CODES = [
   'not-git-repo',
   'base-ref-not-found',
   'worktree-exists',
+  /** A file is where a folder on the worktree's path must be, so Git cannot make the folder. */
+  'worktree-path-blocked',
   'branch-exists',
   /**
    * The branch is already checked out in a different worktree. Distinct from `branch-exists`

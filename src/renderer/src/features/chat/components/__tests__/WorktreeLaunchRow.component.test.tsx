@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
 import { WorktreeLaunchRow } from '../WorktreeLaunchRow'
 
@@ -35,6 +36,36 @@ describe('WorktreeLaunchRow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(recoveryMocks.retryFirstSend).toHaveBeenCalledWith('session-a'))
+  })
+
+  // Round 8 review C: a refused Retry showed Electron's transport words under the sentence.
+  it.each([
+    ['a different reason, without the transport words', 'The Host is busy.', 1],
+    ['nothing more when it repeats the launch sentence', 'Could not check out files', 0],
+  ])('after a refused Retry shows %s', async (_case, reason, extraLines) => {
+    recoveryMocks.retryFirstSend.mockRejectedValueOnce(
+      new Error(`Error invoking remote method 'agent:send-message': Error: ${reason}`),
+    )
+    render(
+      <WorktreeLaunchRow
+        sessionId="session-a"
+        launch={{
+          status: 'failed',
+          stage: 'checking-out-files',
+          startedAt: 1,
+          updatedAt: 2,
+          details: [],
+          errorMessage: 'Could not check out files',
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled())
+    expect(screen.queryByText(/Error invoking remote method/u)).toBeNull()
+    expect(screen.getAllByText('Could not check out files')).toHaveLength(1)
+    expect(screen.queryAllByText('The Host is busy.')).toHaveLength(extraLines)
   })
 
   it('collapses successful setup to a durable Worktree created trace', () => {
@@ -77,7 +108,7 @@ describe('WorktreeLaunchRow', () => {
   })
 
   it('marks Starting task as failed when setup fails after creating the worktree', () => {
-    render(
+    renderWithQueryClient(
       <WorktreeLaunchRow
         sessionId="session-a"
         launch={{

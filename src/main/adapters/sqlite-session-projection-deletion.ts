@@ -14,6 +14,7 @@ import type {
   abandonSessionDeletion,
   clearSessionWorktree,
   commitSessionDeletion,
+  forgetUnboundPendingWorktrees,
   getBoundWorkspaceResource,
   getSessionDeletion,
   getSessionDetail,
@@ -30,6 +31,7 @@ import {
   removeSessionFiles,
 } from '../store/session-details/file-deletion'
 import type { SessionDeletionRecord } from '../store/session-details/session-deletion-journal'
+import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
 import type { CheckpointRefSnapshot } from './git/turn-checkpoint-refs'
 import type { removeGitWorktree } from './git/worktree'
 import {
@@ -44,6 +46,7 @@ interface SessionDeletionStore extends Pick<
   readonly abandonSessionDeletion: typeof abandonSessionDeletion
   readonly clearSessionWorktree: typeof clearSessionWorktree
   readonly commitSessionDeletion: typeof commitSessionDeletion
+  readonly forgetUnboundPendingWorktrees: typeof forgetUnboundPendingWorktrees
   readonly getBoundWorkspaceResource: typeof getBoundWorkspaceResource
   readonly getSessionDeletion: typeof getSessionDeletion
   readonly getSessionDetail: typeof getSessionDetail
@@ -65,6 +68,8 @@ interface DeletionDependencies {
     recovering: boolean,
   ) => ReturnType<typeof removeGitWorktree>
   readonly store: SessionDeletionStore
+  /** Releases the snapshots that deleted planned worktrees were to start from. Never rejects. */
+  readonly releaseHandoffSeeds: (seeds: readonly UnusedHandoffSeed[]) => Promise<void>
   readonly pruneSessionWorktree: typeof pruneSessionWorktree
   readonly deleteCheckpointRefs: (
     projectPath: string,
@@ -194,7 +199,9 @@ async function deleteSessionDurably(
     return NOTHING_KEPT
   }
   if (deletion.phase === 'prepared') {
-    deletion = await commitPreparedSessionDeletion(input, deletion, id)
+    const committed = await commitPreparedSessionDeletion(input, deletion, id)
+    await input.releaseHandoffSeeds(committed.unusedHandoffSeeds)
+    deletion = committed
   }
   if (deletion.phase === 'durable-delete-complete') {
     const removedRefs = deletion.projectPath
@@ -246,6 +253,18 @@ async function deleteSessionDurably(
 
 function recoverPendingDeletions(input: DeletionDependencies) {
   return Effect.promise(async () => {
+    /*
+     * A deletion from before the fix left its pending Workspace row, and the Host refuses to
+     * remove a worktree whose Workspace is not ready: with the row gone, the deletion that is
+     * still journaled finds no folder and ends. A failure here is logged, and recovery goes on.
+     */
+    try {
+      await input.releaseHandoffSeeds(await input.store.forgetUnboundPendingWorktrees())
+    } catch (error) {
+      logger.warn('Could not forget the planned worktrees that no Session is bound to.', {
+        error: String(error),
+      })
+    }
     for (const id of await input.store.listPendingSessionDeletions()) {
       try {
         await deleteSessionDurably(input, id, true, {})

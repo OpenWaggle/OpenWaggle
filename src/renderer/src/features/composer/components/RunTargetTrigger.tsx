@@ -56,7 +56,7 @@ export function RunTargetTrigger({
       className={cn(
         CONTEXT_MENU_TRIGGER_CLASS,
         'shrink whitespace-nowrap',
-        isMissing && 'text-status-error',
+        isMissing && 'text-error-text',
       )}
     >
       <GitBranch aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />

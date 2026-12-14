@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { UNTRACKED_DIFF_FILE_LIMIT, WORKING_TREE_DIFF_BUDGET } from '../bounded-diff-parse'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 const PADDING_LINE = 'line of text padding padding padding padding padding\n'
@@ -119,7 +120,9 @@ describe('the working-tree diff of untracked files', { timeout: REAL_GIT_TEST_TI
     expect(result.files).toHaveLength(UNTRACKED_DIFF_FILE_LIMIT)
     expect(result.untrackedNotListed).toBe(extra)
     // The header counts every file; the tree lists the first ones and says how many it left out.
-    expect((await getGitStatus(repository)).filesChanged).toBe(UNTRACKED_DIFF_FILE_LIMIT + extra)
+    expect((await getGitStatus(repository).then(repositoryStatus)).filesChanged).toBe(
+      UNTRACKED_DIFF_FILE_LIMIT + extra,
+    )
   })
 
   it('gives a row to a symlink, an empty file, odd names and a nested repository', async () => {
@@ -179,7 +182,9 @@ describe('the working-tree diff of untracked files', { timeout: REAL_GIT_TEST_TI
     const listed = result.files.map((file) => file.path)
     expect(listed).toEqual(['library', 'library-source/'])
     expect(listed).toEqual(
-      (await getGitStatus(repository)).changedFiles.map((file) => file.path).sort(),
+      (await getGitStatus(repository).then(repositoryStatus)).changedFiles
+        .map((file) => file.path)
+        .sort(),
     )
     expect(fileOf(result, 'library').diff).toContain('-dirty')
   })

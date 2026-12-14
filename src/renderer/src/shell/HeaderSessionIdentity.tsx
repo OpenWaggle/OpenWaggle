@@ -82,7 +82,7 @@ export function HeaderSessionIdentity({
       ) : null}
       {sessionIdentity.agentDefinitionName ? (
         <>
-          {role ? <span className="text-border-strong">·</span> : null}
+          {role ? <span className="text-text-muted">·</span> : null}
           <span className="truncate">{sessionIdentity.agentDefinitionName}</span>
         </>
       ) : null}
@@ -101,7 +101,7 @@ function HeaderRunningWorkers({ count }: { readonly count: number }) {
   const label = runningWorkersLabel(count)
   return (
     <>
-      <span className="text-border-strong">·</span>
+      <span className="text-text-muted">·</span>
       <Button
         variant="unstyled"
         type="button"

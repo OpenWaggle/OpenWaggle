@@ -1,6 +1,8 @@
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { isIP } from 'node:net'
+import { hostname, networkInterfaces } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import { errorCode, isEnoent } from '@shared/utils/node-error'
 import { type GitExecResult, runGit } from './run-git'
 
 const COMMON_AND_GIT_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir']
@@ -104,4 +106,67 @@ async function mapIntoMainCheckout(folder: string, mainPath: string, worktreeTop
     // A main checkout that is gone leaves nothing to map to.
     return folder
   }
+}
+
+/** The folder a repository keeps its refs, logs and `shallow` file in: its own or the common one */
+export async function commonDirectory(gitDir: string) {
+  const named = await readFile(join(gitDir, 'commondir'), 'utf8').catch((error: unknown) => {
+    if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return null
+    throw error
+  })
+  return named === null ? gitDir : resolve(gitDir, named.trim())
+}
+
+/** The schemes of a URL Git reaches a remote over the network with. */
+const NETWORK_SCHEMES = new Set(['ssh', 'git', 'http', 'https', 'git+ssh', 'ssh+git'])
+/** `[user@]host:path` with the colon before any slash, which Git reads as SSH. */
+const SCP_LIKE = /^(?:[^@/:]*@)?(\[[^\]/]*\]|[^:/[\]]+):/u
+/** Loopback and unspecified addresses: 127.0.0.0/8, 0.0.0.0/8, ::1, :: and their IPv4-mapped forms. */
+const LOOPBACK = /^(?:(?:::ffff:)?(?:127|0)\.|::1?$|::ffff:(?:7f|0:))/iu
+/** A host with a digit, made of hex, dots and colons, which a resolver may read as an address. */
+const NUMERIC_HOST = /^(?=.*\d)[\da-fx.:]*$/iu
+
+/** The host a network URL names, or null for a local path, `file://`, a helper (`ext::`) or none. */
+function networkHost(url: string) {
+  if (url.includes('::') && !url.includes('://')) return null
+  if (url.includes('://')) {
+    try {
+      const parsed = new URL(url)
+      const scheme = parsed.protocol.slice(0, -1).toLowerCase()
+      return NETWORK_SCHEMES.has(scheme) ? parsed.hostname : null
+    } catch {
+      return null
+    }
+  }
+  const host = SCP_LIKE.exec(url)?.[1] ?? null
+  // One letter is a Windows drive (`C:/repo`) where Git reads it as a path.
+  return host !== null && host.length > 1 ? host : null
+}
+
+/** Whether a host may be this machine: a loopback name or address, its name, or its address. */
+function mayBeThisMachine(host: string) {
+  const name = host
+    .toLowerCase()
+    .replace(/^\[|\]$/gu, '')
+    .replace(/\.$/u, '')
+  if (name === '' || name === 'localhost' || name.endsWith('.localhost')) return true
+  if (isIP(name) === 0 && NUMERIC_HOST.test(name)) return true
+  if (LOOPBACK.test(name)) return true
+  const own = hostname().toLowerCase()
+  const short = (one: string) => one.split('.')[0]
+  if (name === own || short(name) === short(own)) return true
+  return Object.values(networkInterfaces()).some((addresses) =>
+    (addresses ?? []).some((address) => address.address.toLowerCase() === name),
+  )
+}
+
+/**
+ * Whether a remote's URL, as Git fetches from it (`url.<base>.insteadOf` applied), reaches another
+ * machine: `ssh://`, `git://`, `http(s)://` or `host:path`, whose host is not this machine
+ * (`localhost`, a loopback or own address, its host name, or a number that may be one). A local
+ * path, `file://`, a remote helper and anything else is not.
+ */
+export function isNetworkRemoteUrl(url: string) {
+  const host = networkHost(url)
+  return host !== null && !mayBeThisMachine(host)
 }

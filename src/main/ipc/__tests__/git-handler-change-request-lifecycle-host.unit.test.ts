@@ -1,3 +1,4 @@
+import { SESSION_FOLDER_MISSING_MESSAGE } from '@shared/domain/session-worktree-messages'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   details,
@@ -92,6 +93,20 @@ describe('change request lifecycle through the Session Host', () => {
     await expect(
       handler?.({}, 'session-a', '/repo/session-a', 'https://github.com/o/r/pull/7'),
     ).resolves.toMatchObject({ ok: true, snapshot: { account: 'octocat' } })
+  })
+
+  /*
+   * QA round 21: with the Session's worktree removed outside OpenWaggle, the inspector said the
+   * request was not the Session's, or refused while the window retried. It names the gone folder.
+   */
+  it("says the Session's folder is gone instead of disowning the request", async () => {
+    lifecycleMocks.verifySessionWorkingPath.mockReturnValue(false)
+    lifecycleMocks.sessionFolderMissingSentence.mockReturnValue(SESSION_FOLDER_MISSING_MESSAGE)
+    const handler = registeredHandler('git:change-request:panel')
+
+    await expect(
+      handler?.({}, 'session-a', '/repo/session-a', 'https://github.com/o/r/pull/7'),
+    ).resolves.toEqual({ ok: false, code: 'unknown', message: SESSION_FOLDER_MISSING_MESSAGE })
   })
 
   it('returns a sign-in fix when the provider CLI is not signed in', async () => {

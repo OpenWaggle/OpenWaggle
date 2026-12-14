@@ -1,6 +1,7 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { workspaceNonEmptyStringSchema } from '@shared/schemas/workspace-files-requests'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
+import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
 import { mergeWorkspaceFilesChanged } from '@shared/utils/workspace-files-changed'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
@@ -10,6 +11,7 @@ import {
   type WorkspaceFileServiceShape,
   type WorkspaceFileWatchSubscriber,
 } from '../ports/workspace-file-service'
+import { answerFolderMissing } from './folder-missing-answer'
 import type { HostMachineDispatchContext, HostMachineStream } from './host-machine-connection'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
@@ -98,7 +100,12 @@ export function watchWorkspaceFilesOperation(
         new Error(`Invalid arguments for "workspace-files:watch": ${decoded.issues.join('; ')}`),
       )
     }
-    const projectRoot = yield* authorizeHostUiWorkspaceProject(decoded.data)
+    const projectRoot = yield* answerFolderMissing(
+      decoded.data,
+      authorizeHostUiWorkspaceProject(decoded.data),
+    )
+    // A folder that is gone has nothing to watch; the Files panel says so from its own listing.
+    if (isFolderMissingAnswer(projectRoot)) return projectRoot
     const workspaceFiles = yield* WorkspaceFileService
     const { connection } = context
     const opened: { streamId?: string; close?: () => void } = {}

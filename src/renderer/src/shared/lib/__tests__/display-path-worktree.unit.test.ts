@@ -8,11 +8,14 @@ import { formatDisplayPath, formatDisplayPathsInText } from '../display-path'
  * about 55 s, and chat messages, tool output and pasted text all pass through here.
  */
 
-/** What the two expressions matched; the scan that replaced them must match exactly this. */
+/**
+ * What the two expressions matched, with `~` at the start of a word taken like a drive (QA round
+ * 20); the scan that replaced them must match exactly this.
+ */
 const OLD_WORKTREE_PREFIX =
-  /(?:[a-z]:)?(?:[\\/][^\\/\s"'`<>|]+)*[\\/]\.openwaggle[\\/]worktrees[\\/][^\\/\r\n"'`<>|]+[\\/][^\\/\s"'`<>|]+[\\/]+/giu
+  /(?:[a-z]:|(?<=^|[\s"'`<>|])~)?(?:[\\/][^\\/\s"'`<>|]+)*[\\/]\.openwaggle[\\/]worktrees[\\/][^\\/\r\n"'`<>|]+[\\/][^\\/\s"'`<>|]+[\\/]+/giu
 const OLD_WORKTREE_ROOT =
-  /(?:[a-z]:)?(?:[\\/][^\\/\s"'`<>|]+)*[\\/]\.openwaggle[\\/]worktrees[\\/][^\\/\r\n"'`<>|]+[\\/][^\\/\s"'`<>|]+(?=$|[\s"'`<>|)\]},:;!?])/giu
+  /(?:[a-z]:|(?<=^|[\s"'`<>|])~)?(?:[\\/][^\\/\s"'`<>|]+)*[\\/]\.openwaggle[\\/]worktrees[\\/][^\\/\r\n"'`<>|]+[\\/][^\\/\s"'`<>|]+(?=$|[\s"'`<>|)\]},:;!?])/giu
 
 function oldFormatDisplayPathsInText(text: string) {
   return text.replace(OLD_WORKTREE_PREFIX, '').replace(OLD_WORKTREE_ROOT, '.')
@@ -109,6 +112,8 @@ const PIECES = [
   'c:',
   'Z:',
   '\u017F:',
+  '~',
+  'x~',
   ':',
   ' ',
   '\t',
@@ -201,4 +206,27 @@ describe('unscoped Session worktree paths', () => {
     },
     SLOW_TEST_TIMEOUT_MS,
   )
+})
+
+/*
+ * QA round 20: the Host writes the home folder as `~` in a sentence it sends, and the prefix
+ * started at the slash after it, so the failed-launch card showed Git's
+ * '~/.openwaggle/worktrees/F1/workspace-…/.git' as '~.git'. `~` goes with the path, as a drive
+ * letter does.
+ */
+describe('a Session worktree path under `~`', () => {
+  it.each([
+    ["of '~/.openwaggle/worktrees/F1/workspace-1/.git': gone", "of '.git': gone"],
+    ['see ~/.openwaggle/worktrees/p/s now', 'see . now'],
+    ['~\\.openwaggle\\worktrees\\p\\s\\src\\a.ts', 'src\\a.ts'],
+    // There `~` ends a folder's name: the path starts at the slash, as before.
+    ['x~/.openwaggle/worktrees/p/s/f', 'x~f'],
+  ])('shortens %j to %j', (input, shown) => {
+    expect(formatDisplayPathsInText(input, [])).toBe(shown)
+  })
+
+  it('takes `~` with the path when the text is a path', () => {
+    expect(formatDisplayPath('~/.openwaggle/worktrees/p/s', [])).toBe('.')
+    expect(formatDisplayPath('~/.openwaggle/worktrees/p/s/src/a.ts', [])).toBe('src/a.ts')
+  })
 })

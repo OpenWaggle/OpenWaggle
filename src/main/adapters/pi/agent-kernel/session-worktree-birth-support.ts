@@ -1,7 +1,10 @@
+import type { GitWorktreeCreatePayload } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { resolveWorkspaceWorktreePath } from '../../../services/git/session-worktree-path'
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import { runGit } from '../../git/run-git'
+import { createGitWorktree } from '../../git/worktree'
+import { applyHandoffToNewWorktree } from '../../git/worktree-handoff-birth'
 import {
   applyWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,
@@ -22,6 +25,20 @@ export function fallbackWorkspace(session: SessionDetail, primaryPath: string) {
     handoffSeedBaseRef: null,
     handoffSeedState: 'none',
   } satisfies BoundWorkspaceResource
+}
+
+/** Throws for a Workspace no Run may be born in: it is gone, broken, or being removed. */
+export function requireBirthableWorkspace(workspace: BoundWorkspaceResource) {
+  if (
+    workspace.lifecycleState !== 'missing' &&
+    workspace.lifecycleState !== 'failed' &&
+    workspace.lifecycleState !== 'releasing'
+  ) {
+    return
+  }
+  throw new Error(
+    `This session's Workspace is ${workspace.lifecycleState}. Repair it or hand the Session to another Workspace.`,
+  )
 }
 
 export async function isWorktreeOf(repositoryPath: string, candidatePath: string) {
@@ -48,6 +65,59 @@ export async function applyPendingHandoffSeed(
   await applyWorkspaceHandoffSeed({
     projectPath: primaryPath,
     workingPath,
+    sourceHead: workspace.handoffSeedBaseRef,
+    snapshotRef: workspace.handoffSeedRef,
+  })
+}
+
+/**
+ * Makes the worktree a Session is born in. With a handoff waiting for it, the checkout downloads
+ * no LFS file (the target holds what its source holds). Whether the add made the branch is read
+ * under the mutation lock, as the add decides it: a refused handoff removes only a branch the
+ * birth made, and one that appeared while the birth waited for the lock is not.
+ */
+export async function createWorktreeFor(
+  workspace: BoundWorkspaceResource,
+  primaryPath: string,
+  payload: GitWorktreeCreatePayload,
+  signal?: AbortSignal,
+) {
+  let createdBranch = false
+  const result = await createGitWorktree(primaryPath, payload, {
+    ...(signal ? { signal } : {}),
+    withoutLfsDownloads: workspace.handoffSeedState === 'pending',
+    onBranch: (created) => {
+      createdBranch = created
+    },
+  })
+  return { createdBranch, result }
+}
+
+/**
+ * The same for a worktree the birth has just made: when the apply is refused, the worktree is
+ * removed again while it holds only what the handoff wrote, and the refusal says so.
+ */
+export async function applyPendingHandoffSeedToNewWorktree(
+  born: {
+    readonly primaryPath: string
+    readonly worktreePath: string
+    readonly branch: string
+    readonly createdBranch: boolean
+  },
+  workspace: BoundWorkspaceResource,
+) {
+  if (
+    workspace.handoffSeedState !== 'pending' ||
+    !workspace.handoffSeedRef ||
+    !workspace.handoffSeedBaseRef
+  ) {
+    return
+  }
+  await applyHandoffToNewWorktree({
+    projectPath: born.primaryPath,
+    worktreePath: born.worktreePath,
+    branch: born.branch,
+    createdBranch: born.createdBranch,
     sourceHead: workspace.handoffSeedBaseRef,
     snapshotRef: workspace.handoffSeedRef,
   })

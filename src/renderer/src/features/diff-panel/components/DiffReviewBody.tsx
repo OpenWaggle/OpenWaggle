@@ -65,6 +65,13 @@ export function DiffReviewBody({
   // A large expanded navigator can contain hundreds of rows. Let the loading/highlight surface
   // commit first, then fill the secondary navigator without extending time-to-feedback.
   const deferredTreeFiles = useDeferredValue(files, EMPTY_DIFF_FILES)
+  /*
+   * Only within one diff: across a switch to another Session, tree or scope the deferred rows are
+   * the other diff's, and for 2 or 3 frames the navigator listed them beside the new cards (QA
+   * round 16). The navigator is virtualized, so listing the new diff at once costs a tree build.
+   */
+  const deferredContentKey = useDeferredValue(contentKey)
+  const treeFiles = deferredContentKey === contentKey ? deferredTreeFiles : files
   const review = useDiffReviewActions(
     onSendMessage,
     reviewKeys.reviewKey,
@@ -111,7 +118,7 @@ export function DiffReviewBody({
         />
         <WorkspaceTreePanel open={workspaceTreeOpen}>
           <FileTree
-            files={deferredTreeFiles}
+            files={treeFiles}
             untracked={{
               notListed: diff.untrackedNotListed,
               unavailable: diff.untrackedUnavailable,

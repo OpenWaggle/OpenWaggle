@@ -10,6 +10,12 @@ import {
 import * as Effect from 'effect/Effect'
 import { makeEventLoopSlicer } from '../utils/event-loop-slice'
 import { runStoreEffect } from './store-runtime'
+import {
+  cachedTurnTotals,
+  forgetTurnTotals,
+  rememberTurnTotals,
+  type TurnTotals,
+} from './turn-checkpoint-totals'
 
 interface TurnCheckpointRow {
   readonly turn_id: string
@@ -39,6 +45,7 @@ export async function recordTurnCheckpoint(input: RecordTurnCheckpointInput) {
   const files = parseTurnDiffFilesFromUnifiedDiff(input.diff)
   const insertions = sumInsertions(files)
   const deletions = sumDeletions(files)
+  const createdAt = Date.now()
   await runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -49,7 +56,7 @@ export async function recordTurnCheckpoint(input: RecordTurnCheckpointInput) {
         SELECT
           ${randomUUID()}, ${input.sessionId}, ${input.turnId},
           (SELECT COALESCE(MAX(turn_index), -1) + 1 FROM turn_checkpoints WHERE session_id = ${input.sessionId}),
-          ${Date.now()}, ${input.startedAt ?? null}, ${input.diff}, ${insertions}, ${deletions}, ${input.snapshotRef ?? null}
+          ${createdAt}, ${input.startedAt ?? null}, ${input.diff}, ${insertions}, ${deletions}, ${input.snapshotRef ?? null}
         ON CONFLICT(session_id, turn_id) DO UPDATE SET
           created_at = excluded.created_at,
           started_at = excluded.started_at,
@@ -60,6 +67,7 @@ export async function recordTurnCheckpoint(input: RecordTurnCheckpointInput) {
       `
     }),
   )
+  rememberTurnTotals(input.sessionId, input.turnId, createdAt, { insertions, deletions })
 }
 
 /** Record the persisted assistant node id a turn's diff is anchored to (for transcript reveal). */
@@ -97,24 +105,62 @@ export async function getLatestSnapshotRef(sessionId: SessionId) {
   )
 }
 
-/** List checkpoint summaries for a session ordered by turn index. */
+/** Turns whose patches one statement of a listing's first read selects, as for their rows. */
+const TURN_TOTALS_PAGE = 25
+
+/** The totals of each Turn's stored patch, parsed only for a patch this process has not read. */
+function* readTurnTotals(
+  sessionId: SessionId,
+  rows: readonly Pick<TurnCheckpointRow, 'turn_id' | 'created_at'>[],
+) {
+  const sql = yield* SqlClient.SqlClient
+  const totals = new Map<string, TurnTotals>()
+  const unread: string[] = []
+  for (const row of rows) {
+    const cached = cachedTurnTotals(sessionId, row.turn_id, row.created_at)
+    if (cached === undefined) unread.push(row.turn_id)
+    else totals.set(row.turn_id, cached)
+  }
+  const slice = makeEventLoopSlicer()
+  for (let start = 0; start < unread.length; start += TURN_TOTALS_PAGE) {
+    const page = unread.slice(start, start + TURN_TOTALS_PAGE)
+    const patches = yield* sql<Pick<TurnCheckpointRow, 'turn_id' | 'created_at' | 'diff'>>`
+      SELECT turn_id, created_at, diff FROM turn_checkpoints
+      WHERE session_id = ${sessionId} AND turn_id IN ${sql.in(page)}
+    `
+    for (const patch of patches) {
+      const files = parseTurnDiffFilesFromUnifiedDiff(patch.diff)
+      const read = { insertions: sumInsertions(files), deletions: sumDeletions(files) }
+      rememberTurnTotals(sessionId, patch.turn_id, patch.created_at, read)
+      totals.set(patch.turn_id, read)
+      yield* slice
+    }
+  }
+  return totals
+}
+
+/**
+ * List checkpoint summaries for a session ordered by turn index. The totals are those of the rows
+ * the Turns tab reads from each stored patch, not the stored columns (`turn-checkpoint-totals.ts`).
+ */
 export async function listTurnCheckpoints(sessionId: SessionId) {
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      const rows = yield* sql<TurnCheckpointRow>`
-        SELECT turn_id, turn_index, created_at, started_at, diff, insertions, deletions, anchor_node_id
+      const rows = yield* sql<Omit<TurnCheckpointRow, 'diff'>>`
+        SELECT turn_id, turn_index, created_at, started_at, insertions, deletions, anchor_node_id
         FROM turn_checkpoints
         WHERE session_id = ${sessionId}
         ORDER BY turn_index ASC
       `
+      const totals = yield* readTurnTotals(sessionId, rows)
       return rows.map((row) => ({
         turnId: row.turn_id,
         turnIndex: row.turn_index,
         createdAt: row.created_at,
         startedAt: row.started_at,
-        insertions: row.insertions,
-        deletions: row.deletions,
+        insertions: totals.get(row.turn_id)?.insertions ?? row.insertions,
+        deletions: totals.get(row.turn_id)?.deletions ?? row.deletions,
         anchorNodeId: row.anchor_node_id ?? null,
       }))
     }),
@@ -135,12 +181,13 @@ export async function getTurnDiff(sessionId: SessionId, turnId: string) {
       const row = rows[0]
       if (!row) return null
       const files = parseTurnDiffFilesFromUnifiedDiff(row.diff)
+      // The rows' totals, not the stored ones an older build's parser counted.
       return {
         turnId: row.turn_id,
         diff: row.diff,
         files,
-        insertions: row.insertions,
-        deletions: row.deletions,
+        insertions: sumInsertions(files),
+        deletions: sumDeletions(files),
       }
     }),
   )
@@ -215,6 +262,10 @@ export async function pruneTurnCheckpoints(sessionId: SessionId, maxCheckpoints:
           )
       `
       if (doomed.length === 0) return []
+      forgetTurnTotals(
+        sessionId,
+        doomed.map((row) => row.turn_id),
+      )
       yield* sql`
         DELETE FROM turn_checkpoints
         WHERE session_id = ${sessionId}
@@ -239,6 +290,7 @@ export async function deleteTurnCheckpointsForSession(sessionId: SessionId) {
         SELECT turn_id FROM turn_checkpoints WHERE session_id = ${sessionId}
       `
       yield* sql`DELETE FROM turn_checkpoints WHERE session_id = ${sessionId}`
+      forgetTurnTotals(sessionId)
       return rows.map((row) => row.turn_id)
     }),
   )

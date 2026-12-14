@@ -63,6 +63,10 @@ describe('Automatic worktree removal decision', () => {
     ).toMatchObject({ reason: 'uncommitted-changes' })
     expect(kept([{ kind: 'unknown-state' }])).toMatchObject({ reason: 'unknown-state' })
     expect(kept([{ kind: 'locked' }])).toMatchObject({ reason: 'locked' })
+    // Removal refuses a worktree whose submodule holds work, so the rule keeps it too.
+    expect(kept([{ kind: 'submodule-work', message: 'Submodule lib has changes.' }])).toMatchObject(
+      { kind: 'kept', reason: 'submodule-work' },
+    )
     expect(kept([{ kind: 'cleanup-failed' }, { kind: 'locked' }])).toMatchObject({
       reason: 'cleanup-failed',
     })

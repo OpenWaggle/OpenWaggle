@@ -5,6 +5,7 @@ import { getGitDiff, getGitStatus } from '../status-service'
 import { filesOfFailedFilter } from '../repository-root'
 import { countAllUntrackedLines } from '../untracked-files'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const stand = vi.hoisted(() => ({
   /** Fail every `git add` as Git older than 2.44 fails one given `:(attr:…)` pathspec magic. */
@@ -90,7 +91,7 @@ describe('Status line counts of untracked files', { timeout: REAL_GIT_TEST_TIMEO
     await writeFile(path.join(repository, 'inside', 'new.txt'), 'one\n')
 
     const counts = await countAllUntrackedLines(repository, ['inside/new.txt', 'outside/new.txt'])
-    const status = await getGitStatus(repository)
+    const status = await getGitStatus(repository).then(repositoryStatus)
     const tree = await getGitDiff(repository)
 
     expect(counts).toEqual(

@@ -137,7 +137,7 @@ describe('diff loading edges', () => {
     vi.stubGlobal('Worker', PendingParserWorker)
     const { container } = renderDiff([fileDiff('src/first.ts'), oversizedDiff('src/large.ts')])
 
-    expect(await screen.findByRole('button', { name: 'select src/app.ts' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'select src/first.ts' })).toBeVisible()
     await waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toEqual({ files: [expect.objectContaining({ path: 'src/large.ts' })] })
     expect(container.querySelector('[data-diff-preparation-complete]')).toHaveAttribute(

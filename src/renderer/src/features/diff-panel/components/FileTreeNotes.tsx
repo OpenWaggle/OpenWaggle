@@ -47,6 +47,14 @@ export function FileOmissionNote({ omitted }: { readonly omitted: GitDiffOmissio
 }
 
 /**
+ * What changed in a file whose mode alone changed, or "Submodule" for a submodule's commit, as a
+ * binary file's note says "Binary".
+ */
+export function FileModeNote({ text }: { readonly text: string }) {
+  return <ClippedNote text={text} />
+}
+
+/**
  * Beside the title of a card without lines, what the tree row says: why. Pierre puts it in the
  * filename-suffix slot, whose wrapper the app's stylesheet sizes (`globals.css`, `.diff-chrome`).
  * A file card has no change icon or old name of its own, so a rename's old name, read from the

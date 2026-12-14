@@ -8,7 +8,8 @@ import type {
   VcsChangeRequestDetails,
 } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
-import { withGitMutationLock } from '../git/mutation-lock'
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git/git-mutation-bounds'
+import { refusedGitMutation, withGitMutationLock } from '../git/mutation-lock'
 import {
   type BoundRequest,
   isFailure,
@@ -131,5 +132,6 @@ export function mergeConfirmedSessionChangeRequest(
       const verified = verifiedDetails(bound, merged)
       return verified satisfies MergeChangeRequestResult
     }),
+    { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
 }

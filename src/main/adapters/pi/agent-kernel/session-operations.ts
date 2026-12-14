@@ -32,6 +32,7 @@ import {
   createReadOnlySessionManagerForSession,
   findExistingPiSessionFile,
   resolveSessionWorkingPath,
+  sessionWorkingFolderMissing,
 } from './session-manager'
 import { projectPiSessionSnapshot } from './session-projection'
 import { createPiSessionRuntime, withPiSession, withReadOnlyPiSession } from './session-runtime'
@@ -66,16 +67,25 @@ async function readPiSession<T>(
 export async function getPiContextUsage(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
+  // Unknown, as for a model it cannot run: opening a Session whose worktree was removed outside
+  // OpenWaggle refused each read, and the window logged every refusal (QA round 20).
+  if (sessionWorkingFolderMissing(input.session)) return null
   return readPiSession(input, (session) =>
     toContextUsageSnapshot(session.getContextUsage(), summarizePiSessionUsage(session)),
   )
 }
 
-/** The commands the Session's Pi extensions register, which the slash menu lists. */
+/**
+ * The commands the Session's Pi extensions register, which the slash menu lists. A Session whose
+ * folder is gone loads no extensions there, so only a Run's own commands remain (QA round 21).
+ */
 export async function getPiExtensionCommands(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
-  return withRunExtensionCommands(input.session.id, await readPiSession(input, piExtensionCommands))
+  const loaded = sessionWorkingFolderMissing(input.session)
+    ? []
+    : await readPiSession(input, piExtensionCommands)
+  return withRunExtensionCommands(input.session.id, loaded)
 }
 
 /**

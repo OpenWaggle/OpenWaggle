@@ -21,6 +21,7 @@ const KEPT_REASONS: readonly (AutomaticWorktreeRemovalKeptReason & WorktreeAtten
   'unknown-state',
   'uncommitted-changes',
   'unpublished-commits',
+  'submodule-work',
   'locked',
 ]
 

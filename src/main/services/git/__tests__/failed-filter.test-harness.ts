@@ -3,6 +3,7 @@ import path from 'node:path'
 import { expect } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 /** A modification time well before any index write, so no file is racily clean. */
 const PAST = new Date('2020-01-01T00:00:00Z')
@@ -38,7 +39,7 @@ export async function breakFilter(repository: string) {
 export async function treeAgreeingWithStatus(repository: string) {
   const diff = await getGitDiff(repository)
   if (!diff.ok) throw new Error(diff.message)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   const sum = (key: 'additions' | 'deletions') =>
     diff.files.reduce((total, file) => total + file[key], 0)
   expect(counts(status.changedFiles)).toEqual(counts(diff.files))

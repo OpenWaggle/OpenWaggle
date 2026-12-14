@@ -7,13 +7,14 @@ import {
   createRepositoryWithWorktree,
   git,
 } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 
 async function rowsAndStatus(repository: string) {
   const result = await getGitDiff(repository)
   if (!result.ok) throw new Error(`The diff failed: ${result.message}`)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   return {
     rows: result.files,
     paths: result.files.map((file) => file.path),
@@ -142,6 +143,21 @@ describe(
       },
     )
 
+    /*
+     * Git ends lines only at LF; a multiline `^index ` also matched after the U+2028 in this
+     * path's `diff --git` line, so the dirty-only submodule kept the `-dirty` line's +1 -1.
+     */
+    it('counts a dirty-only submodule whose path holds U+2028 before "index " as Status does', async () => {
+      const submodule = 'sub\u2028index x'
+      const repository = await createRepositoryWithSubmodule(submodule)
+      await writeFile(path.join(repository, submodule, 'lib.txt'), 'lib changed\n')
+
+      const counts = await treeAndStatusCounts(repository)
+
+      expect(counts.tree).toEqual([`${submodule} +0 -0`])
+      expect(counts.status).toEqual(counts.tree)
+    })
+
     it('counts lines as the tree does with diff.relative and a project opened at a subfolder', async () => {
       const { repository } = await createRepositoryWithWorktree()
       await mkdir(path.join(repository, 'sub'))
@@ -151,7 +167,7 @@ describe(
       await git(repository, ['config', 'diff.relative', 'true'])
       await writeFile(path.join(repository, 'sub', 'a.txt'), 'one\ntwo\n')
 
-      const status = await getGitStatus(path.join(repository, 'sub'))
+      const status = await getGitStatus(path.join(repository, 'sub')).then(repositoryStatus)
 
       expect(status.changedFiles.map((file) => [file.path, file.additions])).toEqual([
         ['sub/a.txt', 1],
@@ -164,7 +180,7 @@ describe(
 async function treeAndStatusCounts(repository: string) {
   const result = await getGitDiff(repository)
   if (!result.ok) throw new Error(`The diff failed: ${result.message}`)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   const counts = (files: readonly { path: string; additions: number; deletions: number }[]) =>
     files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`).sort()
   return { tree: counts(result.files), status: counts(status.changedFiles) }

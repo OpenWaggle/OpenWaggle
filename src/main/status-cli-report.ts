@@ -61,26 +61,6 @@ export type HostProbe =
     }
   | { readonly state: 'running'; readonly hostInstanceId: string; readonly revision: number }
 
-/** Map with at most `limit` operations in flight, preserving input order. */
-export async function mapWithConcurrency<T, R>(
-  items: readonly T[],
-  limit: number,
-  operation: (item: T) => Promise<R>,
-) {
-  const results: R[] = []
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next
-      next += 1
-      const item = items[index]
-      if (item !== undefined) results[index] = await operation(item)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return results
-}
-
 export function formatDuration(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / MILLISECONDS_PER_SECOND))
   if (seconds < SECONDS_PER_MINUTE) return `${seconds}s`

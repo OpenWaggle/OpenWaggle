@@ -17,7 +17,21 @@ const entries = new Map<string, WatchEntry>()
 export function retainWorkspaceFileWatch(root: string, onChange: () => void) {
   let entry = entries.get(root)
   if (!entry) {
-    const created: WatchEntry = { holders: 0, canonical: api.watchWorkspaceFiles(root) }
+    const created: WatchEntry = {
+      holders: 0,
+      canonical: api.watchWorkspaceFiles(root).then((answer) => {
+        /*
+         * A watch id is a string; the answer for a gone folder is not. No shared guard: a module
+         * that the first load and lazy surfaces both import is one more request before a chat is
+         * ready (perf budget renderer.chat-ready.chunks).
+         */
+        if (typeof answer === 'string') return answer
+        // A folder that is gone has nothing to watch, and the Files panel says so from its own
+        // listing, so no error here. The next view to show it asks again.
+        if (entries.get(root) === created) entries.delete(root)
+        return root
+      }),
+    }
     // A folder that cannot be watched is asked for again by the next view to show it.
     created.canonical.catch(() => {
       if (entries.get(root) === created) entries.delete(root)

@@ -36,6 +36,7 @@ export function useWorkspacePreparation(scope: ActionManagementScope | null) {
       queryFn: async () => {
         if (!scope) return null
         const result = await api.manageProjectActions({ scope, operation: { type: 'preparation' } })
+        if (result.type === 'no-workspace') throw new Error(result.message)
         if (result.type !== 'preparation') throw new Error('Unexpected preparation response.')
         return result.preparation
       },

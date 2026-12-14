@@ -13,9 +13,13 @@ export function workspaceFilesQueryOptions(
     queryKey: queryKeys.workspaceFiles(projectPath, query, limit),
     enabled: projectPath !== null,
     staleTime: FILE_INDEX_STALE_TIME_MS,
-    queryFn: () => {
+    queryFn: async () => {
       if (!projectPath) throw new Error('Select a project to search files.')
-      return api.searchWorkspaceFiles(projectPath, query, limit)
+      const files = await api.searchWorkspaceFiles(projectPath, query, limit)
+      // The Files panel says why it lists nothing: the Session's folder no longer exists.
+      // The answer for a gone folder is the only one that is not a list.
+      if (!Array.isArray(files)) throw new Error(files.message)
+      return files
     },
   })
 }
@@ -39,9 +43,13 @@ export function workspaceFileQueryOptions(projectPath: string | null, relativePa
   return queryOptions({
     queryKey: queryKeys.workspaceFile(projectPath, relativePath),
     enabled: projectPath !== null && relativePath !== null,
-    queryFn: () => {
+    queryFn: async () => {
       if (!projectPath || !relativePath) throw new Error('A project file is required.')
-      return api.readWorkspaceFile(projectPath, relativePath)
+      const file = await api.readWorkspaceFile(projectPath, relativePath)
+      // The file pane says why it shows nothing: the Session's folder no longer exists.
+      // Every file read carries `previewKind`; the answer for a gone folder does not.
+      if (!('previewKind' in file)) throw new Error(file.message)
+      return file
     },
   })
 }

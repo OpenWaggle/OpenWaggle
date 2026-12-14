@@ -2,7 +2,11 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  parseTurnDiffFilesFromUnifiedDiff,
+  splitUnifiedDiffIntoFileDiffs,
+} from '@shared/utils/turn-diff-parse'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { execFileAsync } from '../../../git/run-git'
 import { captureWorktreeSnapshotForTests, turnDiffForTests } from '../turn-capture'
 
@@ -27,6 +31,7 @@ async function createRepository() {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   if (projectPath) await rm(projectPath, { recursive: true, force: true })
   projectPath = null
 })
@@ -42,6 +47,45 @@ describe('turn checkpoint worktree snapshot', () => {
     const diff = await git(['diff', 'HEAD', String(snapshot)])
     expect(diff).toContain('brand-new.ts')
     expect(diff).toContain('export const created = true')
+  })
+
+  // The snapshot named the whole tree as ":/", which this variable makes a literal file name:
+  // staging failed and the Turn had no snapshot.
+  it('snapshots the whole tree under GIT_LITERAL_PATHSPECS=1', async () => {
+    const repo = await createRepository()
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    vi.stubEnv('GIT_LITERAL_PATHSPECS', '1')
+
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+    vi.unstubAllEnvs()
+
+    expect(snapshot).toBeTruthy()
+    expect(await git(['diff', 'HEAD', String(snapshot)])).toContain('+after')
+  })
+
+  // A person whose Git refuses to guess an identity (user.useConfigOnly, none configured) cannot
+  // write a commit as themselves: commit-tree failed and the Turn had no snapshot.
+  it('snapshots as OpenWaggle, with its own dates, for a person with no Git identity', async () => {
+    const repo = await createRepository()
+    await git(['config', '--unset', 'user.name'])
+    await git(['config', '--unset', 'user.email'])
+    await git(['config', 'user.useConfigOnly', 'true'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    vi.stubEnv('GIT_CONFIG_GLOBAL', path.join(repo, 'no-global-configuration'))
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+    vi.unstubAllEnvs()
+
+    expect(snapshot).toBeTruthy()
+    const written = await git([
+      ...['log', '-1', '--date=raw', '--format=%an <%ae> %ad / %cn <%ce> %cd'],
+      String(snapshot),
+    ])
+    expect(written.trim()).toMatch(
+      /^OpenWaggle <turn-checkpoint@openwaggle\.invalid> \d+ \+0000 \/ OpenWaggle <turn-checkpoint@openwaggle\.invalid> \d+ \+0000$/u,
+    )
   })
 
   it('includes tracked modifications and deletions', async () => {
@@ -182,5 +226,88 @@ describe("a turn's changed files", () => {
     ])
 
     expect(diff).toContain('agent-output.ts')
+  })
+
+  // A person's diff.noprefix drops Git's a/ and b/, and a Turn's patch then had no rows.
+  it('are named under diff.noprefix', async () => {
+    const repo = await createRepository()
+    await git(['config', 'diff.noprefix', 'true'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    await writeFile(path.join(repo, 'agent-output.ts'), 'export const done = true\n')
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(repo, null, snapshot, [])
+    const named = (rows: readonly { readonly path: string; readonly additions: number }[]) =>
+      rows.map((row) => [row.path, row.additions])
+
+    const expected = [
+      ['agent-output.ts', 1],
+      ['tracked.txt', 1],
+    ]
+    expect(named(splitUnifiedDiffIntoFileDiffs(diff))).toEqual(expected)
+    expect(named(parseTurnDiffFilesFromUnifiedDiff(diff))).toEqual(expected)
+  })
+
+  // Colored, no line of the stored patch started `diff --git `, so the Turn had no rows.
+  it('are named and counted under color.diff=always', async () => {
+    const repo = await createRepository()
+    await git(['config', 'color.diff', 'always'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(repo, null, snapshot, [])
+
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
+      ['tracked.txt', 1],
+    ])
+    expect(diff).not.toContain('\u001b[')
+  })
+
+  // For a project opened at a subfolder Git wrote only that folder, its paths relative to it.
+  it('are named from the repository root under diff.relative', async () => {
+    const repo = await createRepository()
+    await mkdir(path.join(repo, 'sub'))
+    await writeFile(path.join(repo, 'sub', 's.txt'), 's\n')
+    await git(['add', '--all'])
+    await git(['commit', '-m', 'A subfolder'])
+    await git(['config', 'diff.relative', 'true'])
+    await writeFile(path.join(repo, 'tracked.txt'), 'after\n')
+    await writeFile(path.join(repo, 'sub', 's.txt'), 'S\n')
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(path.join(repo, 'sub'), null, snapshot, [])
+
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
+      ['sub/s.txt', 1],
+      ['tracked.txt', 1],
+    ])
+  })
+
+  /*
+   * Git wrote a moved submodule as a log with no `diff --git` line, so it had no row. Its row
+   * counts no lines: its "Subproject commit" lines are no lines of a file (A-P2b).
+   */
+  it('list a submodule whose commit moved under diff.submodule=log', async () => {
+    const repo = await createRepository()
+    const library = path.join(repo, 'lib')
+    await mkdir(library)
+    const identity = ['-c', 'user.name=OpenWaggle Test', '-c', 'user.email=test@openwaggle.local']
+    await execFileAsync('git', ['init', '--initial-branch=main'], { cwd: library })
+    await execFileAsync('git', [...identity, 'commit', '--allow-empty', '-m', 'one'], {
+      cwd: library,
+    })
+    await git(['add', '--all'])
+    await git(['commit', '-m', 'A submodule'])
+    await git(['config', 'diff.submodule', 'log'])
+    await execFileAsync('git', [...identity, 'commit', '--allow-empty', '-m', 'two'], {
+      cwd: library,
+    })
+    const snapshot = await captureWorktreeSnapshotForTests(repo)
+
+    const diff = await turnDiffForTests(repo, null, snapshot, [])
+
+    expect(splitUnifiedDiffIntoFileDiffs(diff).map((row) => [row.path, row.additions])).toEqual([
+      ['lib', 0],
+    ])
   })
 })

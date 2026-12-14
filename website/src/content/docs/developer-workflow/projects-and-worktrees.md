@@ -14,6 +14,8 @@ The row above the message box has two controls. The left one picks the workspace
 
 Both are editable until you send the first message, and read-only after that. To work somewhere else, start another session. An agent or the CLI can still move a session with `handoff`. New sessions start with the default from **Settings > Worktrees**, which is **Current checkout** unless you change it.
 
+A handoff takes the session's uncommitted changes to the other workspace, staged and unstaged edits and new files included. An edit in a file you marked with `git update-index --assume-unchanged` or `--skip-worktree` comes along too, and the file keeps its mark. The same holds for the files of a submodule. Files that an ignore rule matches stay where they are, so a `.env` file or a `node_modules` folder is never copied to another checkout without you asking. If OpenWaggle quits while a handoff is writing the other workspace, the next handoff that opens that workspace first puts it back as it was. A file you changed there in the meantime is kept, and the handoff tells you to commit or discard it first. A handoff downloads nothing from a Git LFS server: a file kept with Git LFS arrives with its content when your repository has it on disk, and as the pointer file your checkout holds when it was never downloaded. Run `git lfs pull` in the other workspace to download it. Your Git hooks do not run for what a handoff writes in a submodule's repository. In the project's own repository they run as for any Git command.
+
 Your checkout and a worktree are two folders on two branches, backed by one repository:
 
 ```mermaid
@@ -86,7 +88,7 @@ Expand **Worktree created** to see what each step did, such as the branch it fet
 
 A project can have setup commands, such as installing dependencies, that run in each new worktree after Git creates it. The conversation shows this step as **Running project setup**. Setup must succeed before the agent's first turn.
 
-If setup fails or is waiting for your review, open the **Workspace setup** section at the top of the Project Actions panel, or in Session Summary. Read the output, then choose **Retry setup**, **Check the setup**, or **Continue anyway**. A session in your existing checkout runs setup only when you choose **Run setup** there. Keep development servers as project actions, not setup commands. The Project actions guide explains [how to configure setup](/docs/configuration/project-actions#set-up-new-worktrees).
+If setup fails or is waiting for your review, open the **Workspace setup** section at the top of the Project Actions panel, or in Session Summary. Read the output, then choose **Retry setup**, **Check the setup**, or **Continue anyway**. The first message's card then says where setup stands, and **Retry** on the card starts the task. If you chose **Check the setup** and **Turn on this version**, **Retry** runs setup first. If you chose **Keep it off**, it starts without setup. A session in your existing checkout runs setup only when you choose **Run setup** there. Keep development servers as project actions, not setup commands. The Project actions guide explains [how to configure setup](/docs/configuration/project-actions#set-up-new-worktrees).
 
 ## Check where work is happening
 

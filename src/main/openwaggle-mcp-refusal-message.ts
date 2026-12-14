@@ -46,7 +46,9 @@ export function mcpThrownRefusal(error: unknown) {
 
 /**
  * A Session Host refusal fails the MCP call. Its message starts with the code and the kind the
- * Host gave it (ADR 0063), `session_not_found (not_found): …`, as the CLI's exit code does.
+ * Host gave it (ADR 0063), `session_not_found (not_found): …`, as the CLI's exit code does, and
+ * goes on with the Host's sentence. A rejected mutation that carries none says only that the
+ * operation was rejected.
  */
 export function assertSuccessfulMcpSessionResult(
   value: Awaited<ReturnType<typeof executeLocalSessionCommand>>,
@@ -59,8 +61,17 @@ export function assertSuccessfulMcpSessionResult(
     (value.contract === 'session-control-v2' || value.contract === 'session-lifecycle-v2') &&
     value.response.outcome.effect === 'rejected'
   ) {
-    const { code, kind, operation } = value.response.outcome
-    throw new Error(mcpRefusalMessage(code, kind, `${operation} was rejected.`))
+    const { outcome } = value.response
+    // The Host's own sentence where the refusal has one: a Workspace handoff's names what
+    // stopped it and says what to do, and the agent that asked has nothing else to go by.
+    const sentence = 'message' in outcome && outcome.message ? outcome.message : ''
+    throw new Error(
+      mcpRefusalMessage(
+        outcome.code,
+        outcome.kind,
+        sentence || `${outcome.operation} was rejected.`,
+      ),
+    )
   }
   return value
 }

@@ -48,6 +48,7 @@
      * path, which Node and Bun run as is, so they belong to this project.
      */
     "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/git/**/*.mts",
     "tests/fixtures/mcp-stdio-server/**/*.mts",
     "tests/fixtures/package-runner/**/*.mts",
     "tests/fixtures/pi-extensions/**/*.ts",

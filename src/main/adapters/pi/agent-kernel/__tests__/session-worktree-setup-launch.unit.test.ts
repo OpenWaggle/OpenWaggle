@@ -145,7 +145,7 @@ describe('new-worktree post-persistence launch hook', () => {
     ).rejects.toThrow('setup queue unavailable')
     expect(onProgress).toHaveBeenCalledWith(
       expect.objectContaining({
-        stage: 'worktree-created',
+        stage: 'running-setup',
         details: ['Project Setup action did not start: setup queue unavailable'],
       }),
     )

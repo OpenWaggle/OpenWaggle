@@ -100,7 +100,7 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
                 onChange={(model) => onSave({ [key]: model })}
               />
               {invalid ? (
-                <span className="mt-1 block text-warning-text">
+                <span className="mt-1 block text-warning">
                   Invalid value in .openwaggle/settings.json
                 </span>
               ) : null}
@@ -112,7 +112,7 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
             {inUseLabel(resolution, (modelId) => catalogModelName(modelNames, modelId))}
           </span>
           {resolution.skipped.map((skipped) => (
-            <span key={skipped.layer} className="block text-warning-text">
+            <span key={skipped.layer} className="block text-warning">
               {DEFAULT_MODEL_LAYER_LABELS[skipped.layer]} (
               {catalogModelName(modelNames, skipped.modelId)}) skipped:{' '}
               {DEFAULT_MODEL_SKIP_REASONS[skipped.reason]}

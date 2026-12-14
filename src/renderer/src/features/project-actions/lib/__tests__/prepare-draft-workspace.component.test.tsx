@@ -70,6 +70,13 @@ describe('draft workspace preparation preflight', () => {
     })
   })
 
+  // Review B of #610 (P3): the fourth catalog reader showed a generic sentence for a gone folder.
+  it('stops the send with the Host sentence when the project folder is gone', async () => {
+    const message = 'The folder of this project no longer exists.'
+    manageProjectActions.mockResolvedValue({ type: 'folder-missing', message })
+    await expect(validateDraftWorkspacePreparation('/repo', undefined)).rejects.toThrow(message)
+  })
+
   it('stops the send when no profile is available', async () => {
     manageProjectActions.mockResolvedValue({
       ...catalog,

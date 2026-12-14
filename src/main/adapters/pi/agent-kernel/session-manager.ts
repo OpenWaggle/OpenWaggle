@@ -59,6 +59,20 @@ export function resolveLocalWorkingPath(session: SessionDetail, projectPath: str
 }
 
 /**
+ * Whether the folder {@link resolveSessionWorkingPath} names for this Session is gone: its Chat
+ * folder, or the worktree it recorded. A read there cannot succeed until the Session is recreated
+ * or switched, so a read that only shows something answers "unknown" instead of refusing.
+ */
+export function sessionWorkingFolderMissing(session: SessionDetail) {
+  if (session.projectPath === null && session.chatFolderPath) {
+    return !existsSync(session.chatFolderPath)
+  }
+  if (session.workspaceKind !== 'worktree') return false
+  const worktreePath = session.worktreePath?.trim()
+  return worktreePath ? !existsSync(worktreePath) : false
+}
+
+/**
  * The working tree a Pi agent for this session must run in.
  *
  * Worktree-mode sessions run in their dedicated Session worktree (ADR 0010); local-mode

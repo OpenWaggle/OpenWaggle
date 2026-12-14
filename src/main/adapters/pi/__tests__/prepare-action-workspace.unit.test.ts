@@ -255,15 +255,19 @@ describe('Setup launch step', () => {
     return order
   }
 
-  function preparationWith(setupDefinitions: number) {
+  function preparationWith(
+    setupDefinitions: number,
+    status: WorkspacePreparation['setup']['status'] = 'idle',
+    review: 'enabled' | 'required' = 'enabled',
+  ) {
     return fromPartial<WorkspacePreparation>({
       revision: 1,
-      setup: { status: 'idle' },
+      setup: { status },
       snapshot: {
         profile: { id: 'default' },
         definitions: Array.from({ length: setupDefinitions }, (_, index) => ({
           definition: { id: `setup-${String(index)}`, profileId: 'default', phase: 'setup' },
-          review: 'enabled',
+          review,
         })),
       },
     })
@@ -275,6 +279,16 @@ describe('Setup launch step', () => {
       'setup',
       'progress:running-setup',
     ])
+  })
+
+  // QA round 18 (D4): a setup checked after it stopped for review runs on the next send.
+  it('reports a checked Setup action that stopped for review, and not one still unchecked', async () => {
+    expect(await launchWith(preparationWith(1, 'review-required'))).toEqual([
+      'progress:running-setup',
+      'setup',
+      'progress:running-setup',
+    ])
+    expect(await launchWith(preparationWith(1, 'review-required', 'required'))).toEqual(['setup'])
   })
 
   it('reports nothing when the profile has no Setup action to run', async () => {

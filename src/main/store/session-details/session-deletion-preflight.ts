@@ -47,6 +47,34 @@ export function assertSessionHasNoWorkers(sql: SqlClient.SqlClient, id: SessionI
 }
 
 /**
+ * Refuses the deletion of a Session that alone works in a managed worktree another operation is
+ * changing: a handoff is writing it, or a removal from Settings is under way. The worktree's
+ * removal, which follows the deletion, is refused for as long, and the Session's row would be
+ * gone by then with its worktree left. This runs in the transaction that deletes the row.
+ */
+export function assertSessionWorktreeNotChanging(sql: SqlClient.SqlClient, id: SessionId) {
+  return Effect.gen(function* () {
+    const rows = yield* sql<{ readonly lifecycle_state: string }>`
+      SELECT resources.lifecycle_state
+      FROM session_workspace_bindings AS bindings
+      JOIN workspace_resources AS resources ON resources.id = bindings.workspace_id
+      WHERE bindings.session_id = ${id} AND resources.kind = ${'managed-worktree'}
+        AND resources.lifecycle_state IN (${'materializing'}, ${'releasing'})
+        AND NOT EXISTS (
+          SELECT 1 FROM session_workspace_bindings AS others
+          WHERE others.workspace_id = resources.id AND others.session_id != ${id}
+        )
+      LIMIT 1
+    `
+    if (rows[EMPTY_INDEX]) {
+      throw new Error(
+        'Session deletion was refused because its worktree is being changed. Try again when that has finished.',
+      )
+    }
+  })
+}
+
+/**
  * Refuses a Session deletion that would break what depends on the Session: its forks, its Hive
  * Workers, or any other durable row a foreign key ties to it.
  */

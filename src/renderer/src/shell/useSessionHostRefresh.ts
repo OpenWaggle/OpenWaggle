@@ -33,6 +33,7 @@ interface PendingSessionHostRefresh {
   /** Sessions whose catalog entry alone changed (a pin, a read receipt): only that is re-read. */
   readonly catalogEntrySessionIds: Set<string>
   readonly queueSessionIds: Set<string>
+  readonly deletedSessionIds: Set<string>
   catalog: boolean
   archivedBranches: boolean
   relationshipMayHaveChanged: boolean
@@ -73,6 +74,17 @@ export function withStuckCandidateWorkers(
   return [...new Set([...sessionIds, ...workers])]
 }
 
+function clearPendingSessionHostRefresh(pending: PendingSessionHostRefresh) {
+  pending.catalog = false
+  pending.archivedBranches = false
+  pending.relationshipMayHaveChanged = false
+  pending.scheduled = false
+  pending.sessionIds.clear()
+  pending.catalogEntrySessionIds.clear()
+  pending.queueSessionIds.clear()
+  pending.deletedSessionIds.clear()
+}
+
 function takePendingSessionHostRefresh(
   pending: PendingSessionHostRefresh,
   activeSessionId: ChatLifecycle['activeSessionId'],
@@ -89,18 +101,13 @@ function takePendingSessionHostRefresh(
       .filter((sessionId) => !pending.sessionIds.has(sessionId))
       .map(SessionId),
     queueSessionIds: [...pending.queueSessionIds],
+    deletedSessionIds: new Set(pending.deletedSessionIds),
     refreshActiveSession,
     refreshActiveTree: Boolean(
       activeSessionId && (refreshActiveSession || pending.relationshipMayHaveChanged),
     ),
   }
-  pending.catalog = false
-  pending.archivedBranches = false
-  pending.relationshipMayHaveChanged = false
-  pending.scheduled = false
-  pending.sessionIds.clear()
-  pending.catalogEntrySessionIds.clear()
-  pending.queueSessionIds.clear()
+  clearPendingSessionHostRefresh(pending)
   return refresh
 }
 
@@ -109,9 +116,14 @@ function takePendingSessionHostRefresh(
  * agent may have started an action, changed the catalog, or birthed a worktree. Only the changed
  * Sessions' queries and their projects' are read again, never discovery: invalidating every
  * project's queries on each Worker's state change read more than the polls it replaced. A changed
- * Session the window has not loaded falls back to every project for that batch.
+ * Session the window has not loaded falls back to every project for that batch. A deleted
+ * Session's own queries are not read again: the view is about to leave it.
  */
-function invalidateChangedProjectActions(queryClient: QueryClient, sessionIds: readonly string[]) {
+function invalidateChangedProjectActions(
+  queryClient: QueryClient,
+  sessionIds: readonly string[],
+  deletedSessionIds: ReadonlySet<string>,
+) {
   const changed = new Set(sessionIds)
   const projectPaths = new Set<string>()
   const known = new Set<string>()
@@ -125,7 +137,7 @@ function invalidateChangedProjectActions(queryClient: QueryClient, sessionIds: r
   // The catalog reloads after this, so a Session this batch created is not loaded yet; neither is
   // a Worker beyond the loaded page. Their project is unknown: read every project's queries.
   const unknownProject = [...changed].some((sessionId) => !known.has(sessionId))
-  const change = { sessionIds: changed, projectPaths, unknownProject }
+  const change = { sessionIds: changed, projectPaths, unknownProject, deletedSessionIds }
   void queryClient.invalidateQueries({
     predicate: (query) => isProjectActionQueryAffected(query.queryKey, change),
   })
@@ -137,7 +149,9 @@ function invalidateSessionHostQueries(queryClient: QueryClient, refresh: Session
   for (const sessionId of refresh.queueSessionIds) {
     void queryClient.invalidateQueries(sessionFollowUpQueueOptions(SessionId(sessionId)))
   }
-  if (refresh.catalog) invalidateChangedProjectActions(queryClient, refresh.queueSessionIds)
+  if (refresh.catalog) {
+    invalidateChangedProjectActions(queryClient, refresh.queueSessionIds, refresh.deletedSessionIds)
+  }
   if (refresh.archivedBranches) {
     // Archiving, restoring, and deleting anywhere (another window, the CLI, Hive cleanup)
     // changes what Settings > Archived items lists.
@@ -205,6 +219,7 @@ export function useSessionHostRefresh(input: {
     sessionIds: new Set(),
     catalogEntrySessionIds: new Set(),
     queueSessionIds: new Set(),
+    deletedSessionIds: new Set(),
     catalog: false,
     archivedBranches: false,
     relationshipMayHaveChanged: false,
@@ -252,6 +267,7 @@ export function useSessionHostRefresh(input: {
       }
       if (event.payload.kind === 'session-list-changed' && event.payload.change === 'deleted') {
         pendingRefresh.current.relationshipMayHaveChanged = true
+        pendingRefresh.current.deletedSessionIds.add(sessionId)
       }
       if (event.payload.kind === 'session-list-changed') {
         pendingRefresh.current.archivedBranches = true
@@ -268,13 +284,7 @@ export function useSessionHostRefresh(input: {
     })
     return () => {
       active = false
-      pendingRefresh.current.scheduled = false
-      pendingRefresh.current.catalog = false
-      pendingRefresh.current.archivedBranches = false
-      pendingRefresh.current.relationshipMayHaveChanged = false
-      pendingRefresh.current.sessionIds.clear()
-      pendingRefresh.current.catalogEntrySessionIds.clear()
-      pendingRefresh.current.queueSessionIds.clear()
+      clearPendingSessionHostRefresh(pendingRefresh.current)
       unsubscribe()
     }
   }, [activeSessionId, refreshCatalogSessions, queryClient, refreshSession, refreshSessionTree])

@@ -76,7 +76,7 @@ describe('attributing a failed Waggle run', () => {
     expect(outcome).toMatchObject({
       outcome: 'error',
       code: 'persist-failed',
-      message: 'SessionProjectionRepositoryError (persistSessionSnapshot) <- Error: disk I/O error',
+      message: 'SessionProjectionRepositoryError (persistSessionSnapshot) <- disk I/O error',
       transportEmitted: true,
     })
   })

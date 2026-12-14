@@ -3,6 +3,7 @@ import type { BaseRefChoice } from '@/features/diff-panel/lib/base-ref-choices'
 import type { DiffScopeSelection } from '@/features/diff-panel/state/diff-scope-store'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
+import { diffCountsText } from '@/shared/lib/diff-counts'
 
 type ScopeKind = 'branch' | 'unstaged' | 'turn'
 
@@ -138,13 +139,23 @@ export function DiffScopeTabs({
         >
           {turns.map((turn) => (
             <option key={turn.turnId} value={turn.turnId}>
-              {`Turn ${String(turn.turnIndex + 1)} (+${String(turn.insertions)} −${String(turn.deletions)})`}
+              {turnLabel(turn)}
             </option>
           ))}
         </Select>
       ) : null}
     </div>
   )
+}
+
+/**
+ * A turn that added and removed no line (only a binary file, a file mode or a name changed) is
+ * named without counts, as the chat card shows no total and the navigator no counts for it.
+ */
+function turnLabel(turn: TurnCheckpointSummary) {
+  const name = `Turn ${String(turn.turnIndex + 1)}`
+  const counts = diffCountsText(turn.insertions, turn.deletions)
+  return counts ? `${name} (${counts})` : name
 }
 
 function tabClass(active: boolean) {

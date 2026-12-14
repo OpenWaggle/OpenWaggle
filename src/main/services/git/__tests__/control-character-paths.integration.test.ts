@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
+import { repositoryStatus } from './repository-status.test-support'
 
 const { commitGit } = await import('../commit')
 const { getGitStatus } = await import('../status-service')
@@ -40,7 +41,7 @@ describe('Git paths containing control characters', () => {
     await git(repository, ['add', '--', tabPath])
     await writeFile(path.join(repository, backslashPath), 'untracked\n')
 
-    const beforeCommit = await getGitStatus(repository)
+    const beforeCommit = await getGitStatus(repository).then(repositoryStatus)
     expect(new Set(beforeCommit.changedFiles.map((file) => file.path))).toEqual(
       new Set(CONTROL_CHARACTER_PATHS),
     )
@@ -65,6 +66,6 @@ describe('Git paths containing control characters', () => {
       .split('\0')
       .filter(Boolean)
     expect(new Set(committedPaths)).toEqual(new Set(CONTROL_CHARACTER_PATHS))
-    expect((await getGitStatus(repository)).clean).toBe(true)
+    expect((await getGitStatus(repository).then(repositoryStatus)).clean).toBe(true)
   })
 })

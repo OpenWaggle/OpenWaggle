@@ -27,11 +27,40 @@ import { recordUsageStatisticsObservation } from './usage-statistics-recording'
 
 const HANDOFF_RECOVERY_RETRY_COUNT = 2
 const HANDOFF_RECOVERY_RETRY_DELAY_MS = 25
+/** A Git error quoted in a refusal can run long; the person reads the start of it. */
+const HANDOFF_REFUSAL_MESSAGE_MAX_LENGTH = 2_000
+
+/**
+ * What a refused handoff tells the person: the message of what refused it. The handoff's Git
+ * adapters write those as sentences (a submodule refusal names the submodule and what to do).
+ */
+function handoffRefusalMessage(error: SessionWorkspaceHandoffPreparationError) {
+  const message = error.cause instanceof Error ? error.cause.message.trim() : ''
+  if (message.length <= HANDOFF_REFUSAL_MESSAGE_MAX_LENGTH) return message || undefined
+  return `${message.slice(0, HANDOFF_REFUSAL_MESSAGE_MAX_LENGTH - 1)}…`
+}
+
+function leftTargetUntouched(error: Error) {
+  return error instanceof SessionWorkspaceHandoffPreparationError && error.targetUntouched === true
+}
 
 function classifyPreparationFailure(error: Error) {
-  return error instanceof SessionWorkspaceHandoffPreparationError
-    ? ({ kind: 'rejected', code: error.code } as const)
-    : ({ kind: 'failed', error } as const)
+  if (!(error instanceof SessionWorkspaceHandoffPreparationError)) {
+    return { kind: 'failed', error } as const
+  }
+  const message = handoffRefusalMessage(error)
+  return { kind: 'rejected', code: error.code, ...(message ? { message } : {}) } as const
+}
+
+/** A refused preparation, as the repository records it in the handoff's rejected outcome. */
+function preparationRejection(refused: {
+  readonly code: SessionWorkspaceHandoffPreparationError['code']
+  readonly message?: string
+}) {
+  return {
+    preparationRejectionCode: refused.code,
+    ...(refused.message ? { preparationRejectionMessage: refused.message } : {}),
+  }
 }
 
 function executeExistingWorkspaceHandoff(input: {
@@ -57,13 +86,22 @@ function executeExistingWorkspaceHandoff(input: {
 
     const applied = yield* handoff.apply(input.preparedHandoff).pipe(Effect.result)
     if (applied._tag === 'Failure') {
-      const rollback = yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result)
+      // An apply that refused before its first write left the target as it was. Rolling that
+      // back changes nothing, and waits again for a repository another process is changing.
+      const targetRestored =
+        leftTargetUntouched(applied.failure) ||
+        (yield* handoff.rollback(input.preparedHandoff).pipe(Effect.result))._tag === 'Success'
+      const refused = classifyPreparationFailure(applied.failure)
       const response = yield* repository.abortExistingHandoff({
         ...input,
         handoff: admission.handoff,
-        targetRestored: rollback._tag === 'Success',
+        targetRestored,
+        ...(refused.kind === 'rejected' ? { rejectionCode: refused.code } : {}),
+        ...(refused.kind === 'rejected' && refused.message
+          ? { rejectionMessage: refused.message }
+          : {}),
       })
-      if (rollback._tag === 'Success') yield* handoff.complete(input.preparedHandoff, false)
+      if (targetRestored) yield* handoff.complete(input.preparedHandoff, false)
       return response
     }
 
@@ -161,7 +199,6 @@ function organizeSessionWithoutArchive(input: {
       return yield* Effect.fail(failure.error)
     }
     const preparedHandoff = preparation._tag === 'Success' ? preparation.success : undefined
-    const preparationRejectionCode = failure?.kind === 'rejected' ? failure.code : undefined
     if (preparedHandoff?.transfer === 'deferred-existing') {
       return yield* executeExistingWorkspaceHandoff({
         ...input,
@@ -172,7 +209,7 @@ function organizeSessionWithoutArchive(input: {
     const response = yield* repository.execute({
       ...input,
       ...(preparedHandoff ? { preparedHandoff } : {}),
-      ...(preparationRejectionCode ? { preparationRejectionCode } : {}),
+      ...(failure?.kind === 'rejected' ? preparationRejection(failure) : {}),
     })
     if (preparedHandoff) {
       yield* handoff.complete(preparedHandoff, response.outcome.effect === 'session-handed-off')

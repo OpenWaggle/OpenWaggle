@@ -32,7 +32,7 @@ async function existingWorkspaceFile(workingPath: string | null, path: string | 
   if (workingPath === null || path === null) return null
   try {
     const files = await api.searchWorkspaceFiles(workingPath, path, FILE_LOOKUP_LIMIT)
-    return files.some((file) => file.path === path) ? path : null
+    return Array.isArray(files) && files.some((file) => file.path === path) ? path : null
   } catch {
     return null
   }

@@ -94,6 +94,8 @@ describe('SessionContextRow', () => {
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent('Worktree is gone.')
+    // QA round 20 (D20-1): `text-status-error` is no colour of the theme, so the reason was grey.
+    expect(screen.getByText('Worktree is gone.')).toHaveClass('text-error-text')
 
     fireEvent.click(screen.getByRole('button', { name: 'Recreate worktree' }))
     expect(recreateWorktree).toHaveBeenCalled()

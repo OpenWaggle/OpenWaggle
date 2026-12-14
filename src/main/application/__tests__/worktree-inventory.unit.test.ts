@@ -130,6 +130,7 @@ const layer = Layer.mergeAll(
       countUncommittedChanges: () => Effect.succeed(0),
       countUnpublishedCommits: (worktreePath: string) =>
         Effect.succeed(worktreePath === '/managed/failed' ? null : 0),
+      checkSubmoduleRemoval: () => Effect.succeed(null),
     }),
   ),
 )

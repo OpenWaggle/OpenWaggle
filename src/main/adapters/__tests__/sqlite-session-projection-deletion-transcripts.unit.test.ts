@@ -67,6 +67,7 @@ vi.mock('../../store/session-details', () => ({
   prepareSessionCheckpointRefCleanup: vi.fn(async () => undefined),
   listSessionWorktreeRefs: vi.fn(async () => []),
   clearSessionWorktree: vi.fn(async () => undefined),
+  forgetUnboundPendingWorktrees: vi.fn(async () => []),
   getBoundWorkspaceResource: vi.fn(async () => null),
 }))
 vi.mock('../../store/turn-checkpoints', () => ({}))
@@ -140,9 +141,10 @@ beforeEach(async () => {
   mocks.prepareSessionDeletion.mockImplementation(async (_id: SessionId, file?: string | null) =>
     record('prepared', file ?? null),
   )
-  mocks.commitSessionDeletion.mockImplementation(async () =>
-    record('durable-delete-complete', null),
-  )
+  mocks.commitSessionDeletion.mockImplementation(async () => ({
+    ...record('durable-delete-complete', null),
+    unusedHandoffSeeds: [],
+  }))
   mocks.prepareSessionPiFileCleanup.mockImplementation(
     async (_id: SessionId, file: string | null) => record('pi-file-cleanup-pending', file),
   )
@@ -158,7 +160,10 @@ describe('Session deletion of transcript copies the runtime would rediscover', (
     const firstRun = await writeFile('2026-10-04T18-41-34-000Z_pi-session.jsonl')
     const abandoned = await writeFile('2026-10-04T18-48-47-000Z_pi-session.jsonl')
     const other = await writeFile('2026-10-04T18-41-34-000Z_other-pi-session.jsonl')
-    mocks.commitSessionDeletion.mockResolvedValueOnce(record('durable-delete-complete', recorded))
+    mocks.commitSessionDeletion.mockResolvedValueOnce({
+      ...record('durable-delete-complete', recorded),
+      unusedHandoffSeeds: [],
+    })
     mocks.listTranscriptFiles.mockReturnValue([firstRun, abandoned])
 
     await expect(deleteSession()).resolves.toBeUndefined()

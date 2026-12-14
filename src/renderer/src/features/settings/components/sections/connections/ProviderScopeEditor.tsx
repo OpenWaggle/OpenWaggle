@@ -199,7 +199,7 @@ export function ScopeEditor({
         {open ? <ScopeEditorBody {...{ label, scope, providerModels, onChange }} /> : null}
       </div>
       {warns ? (
-        <p className="border-t border-border px-4 py-2 text-xs text-warning-text">
+        <p className="border-t border-border px-4 py-2 text-xs text-warning">
           No enabled model for the providers this scope allows. Enable one in Available Models, or
           widen the scope.
         </p>

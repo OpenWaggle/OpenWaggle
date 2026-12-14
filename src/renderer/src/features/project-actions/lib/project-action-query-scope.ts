@@ -11,6 +11,12 @@ export interface ProjectActionSessionChange {
    * loaded catalog page): its project is unknown, so every project's queries may have changed.
    */
   readonly unknownProject: boolean
+  /**
+   * The Sessions the batch deleted. A deleted Session has no Workspace, so the Host has nothing
+   * to answer a query scoped to it with: each was read once more, and refused, before the view
+   * left the Session.
+   */
+  readonly deletedSessionIds: ReadonlySet<string>
 }
 
 const PROJECT_SEGMENT = 1
@@ -28,8 +34,9 @@ function scopeSessionId(segment: unknown) {
 /**
  * Whether a Session change can have changed what a Project Actions query read: one scoped to a
  * changed Session, or to a changed Session's project (its catalog, shortcuts, runs, preparation).
- * When a changed Session's project is unknown, every non-discovery query is. Keys are
- * `['native-actions', projectPath, scope, kind]`; discovery is left to focus and mount.
+ * When a changed Session's project is unknown, every non-discovery query is. A query scoped to a
+ * deleted Session never is. Keys are `['native-actions', projectPath, scope, kind]`; discovery is
+ * left to focus and mount.
  */
 export function isProjectActionQueryAffected(
   queryKey: QueryKey,
@@ -37,9 +44,10 @@ export function isProjectActionQueryAffected(
 ) {
   if (queryKey[0] !== queryKeys.projectActions[0]) return false
   if (queryKey.at(-1) === DISCOVERY_KIND) return false
+  const sessionId = scopeSessionId(queryKey[SCOPE_SEGMENT])
+  if (sessionId !== null && change.deletedSessionIds.has(sessionId)) return false
   if (change.unknownProject) return true
   const projectPath = queryKey[PROJECT_SEGMENT]
   if (typeof projectPath === 'string' && change.projectPaths.has(projectPath)) return true
-  const sessionId = scopeSessionId(queryKey[SCOPE_SEGMENT])
   return sessionId !== null && change.sessionIds.has(sessionId)
 }

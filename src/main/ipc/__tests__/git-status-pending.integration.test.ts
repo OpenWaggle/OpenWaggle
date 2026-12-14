@@ -15,12 +15,14 @@ interface RepositoryCheck {
 
 describe('Git status pending request coalescing', () => {
   const checks: RepositoryCheck[] = []
+  let failStatus = false
   let invalidate: Awaited<ReturnType<typeof loadGitHandlers>>['invalidateGitStatusCache']
   let readStatus: NonNullable<ReturnType<typeof registeredHandler>>
 
   beforeEach(async () => {
     resetGitHandlerMocks()
     checks.length = 0
+    failStatus = false
     const handlers = await loadGitHandlers()
     invalidate = handlers.invalidateGitStatusCache
     invalidate()
@@ -37,6 +39,10 @@ describe('Git status pending request coalescing', () => {
       ) => {
         if (args.join(' ') === 'rev-parse --is-inside-work-tree') {
           checks.push({ path: options.cwd, complete })
+          return
+        }
+        if (failStatus && args.includes('status')) {
+          complete(Object.assign(new Error('Git unavailable'), { code: 128 }), '', 'index.lock')
           return
         }
         complete(null, args.join(' ') === 'rev-parse --abbrev-ref HEAD' ? 'main\n' : '', '')
@@ -65,12 +71,31 @@ describe('Git status pending request coalescing', () => {
   })
 
   it('releases rejected pending reads so a retry can succeed', async () => {
+    failStatus = true
     const pending = Array.from({ length: 3 }, () => readStatus({}, '/tmp/retry'))
     const outcomes = Promise.allSettled(pending)
     await vi.waitFor(() => expect(checks.length).toBeGreaterThan(0))
     const launched = checks.length
-    for (const check of checks.splice(0)) check.complete(new Error('Git unavailable'), '', '')
+    for (const check of checks.splice(0)) check.complete(null, 'true\n', '')
     expect((await outcomes).every(({ status }) => status === 'rejected')).toBe(true)
+    expect(launched).toBe(1)
+    failStatus = false
+
+    const retry = readStatus({}, '/tmp/retry')
+    await vi.waitFor(() => expect(checks).toHaveLength(1))
+    checks[0]?.complete(null, 'true\n', '')
+    await expect(retry).resolves.toMatchObject({ branch: 'main' })
+  })
+
+  // QA round 20: a folder Git cannot read is an answer now, and a retry still runs Git again.
+  it('shares an unavailable answer without keeping it, so a retry can succeed', async () => {
+    const pending = Array.from({ length: 3 }, () => readStatus({}, '/tmp/retry'))
+    await vi.waitFor(() => expect(checks.length).toBeGreaterThan(0))
+    const launched = checks.length
+    for (const check of checks.splice(0)) check.complete(new Error('Git unavailable'), '', '')
+    for (const answer of await Promise.all(pending)) {
+      expect(answer).toMatchObject({ unavailable: expect.any(String) })
+    }
     expect(launched).toBe(1)
 
     const retry = readStatus({}, '/tmp/retry')

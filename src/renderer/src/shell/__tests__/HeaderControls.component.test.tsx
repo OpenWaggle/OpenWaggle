@@ -281,4 +281,30 @@ describe('HeaderControls', () => {
     expect(diff).toHaveAttribute('title', 'Changes: +12 -3')
     expect(diff.querySelector('.lucide-file-diff')).toHaveAttribute('aria-hidden', 'true')
   })
+  /*
+   * QA round 17: a worktree whose only change is inside a submodule read "+0 -0" in the top bar.
+   * The top bar and Session Summary's Changes follow the one rule for counts: no counts when
+   * both sides are zero, and a side without lines left out.
+   */
+  it.each([
+    [0, 0, 'Changes', 'Changes'],
+    [5, 0, '+5', 'Changes: +5'],
+    [0, 2, '-2', 'Changes: -2'],
+  ])('shows +%i -%i as %s', (additions, deletions, text, title) => {
+    render(
+      <DiffToggleButton
+        error={null}
+        isChatRoute
+        isLoading={false}
+        open={false}
+        projectPath="/repo"
+        status={{ ...gitStatus(), additions, deletions }}
+        onToggle={vi.fn()}
+      />,
+    )
+
+    const diff = screen.getByRole('button', { name: 'Changes' })
+    expect(diff).toHaveTextContent(new RegExp(`^${text.replace('+', '\\+')}$`))
+    expect(diff).toHaveAttribute('title', title)
+  })
 })

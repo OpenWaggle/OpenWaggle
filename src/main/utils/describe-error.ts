@@ -65,6 +65,29 @@ export function describeError(error: unknown) {
   return errorCauseChain(error).map(describeOne).join(' <- ')
 }
 
+/** An `Error` with nothing but a message: its "Error" label tells a person nothing. */
+function isPlainError(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    error.name === 'Error' &&
+    error.message.length > 0 &&
+    readString(error, '_tag') === null &&
+    readString(error, 'code') === null
+  )
+}
+
+/**
+ * {@link describeError} for a sentence a person reads: a plain `Error` in the chain is its message
+ * alone, without the "Error: " label, so a failed launch's card does not read "Error: Could not
+ * create a worktree…" (QA round 21). Tags, operations and codes stay, as they say what failed.
+ */
+export function describeErrorForPerson(error: unknown) {
+  if (error === undefined || error === null) return String(error)
+  return errorCauseChain(error)
+    .map((one) => (isPlainError(one) ? one.message : describeOne(one)))
+    .join(' <- ')
+}
+
 /** The error and each of its causes, outermost first. */
 export function errorCauseChain(error: unknown) {
   const chain: unknown[] = []

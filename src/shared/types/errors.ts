@@ -22,6 +22,7 @@ export type AgentErrorCode =
   | 'runtime-package-manager-unavailable'
   | 'pi-session-file-deleted'
   | 'worktree-preparation-mismatch'
+  | 'workspace-setup-blocked'
   | 'unknown'
 
 export interface AgentErrorInfo {

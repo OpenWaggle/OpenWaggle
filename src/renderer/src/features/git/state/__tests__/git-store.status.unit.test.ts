@@ -70,6 +70,16 @@ describe('useGitStore status and branch refresh behavior', () => {
       expect(sliceFor(PROJECT_PATH).isLoading).toBe(false)
     })
 
+    // QA round 20: the Host answers a folder Git cannot read instead of refusing the call.
+    it('shows the Host sentence as the error when Status is unavailable', async () => {
+      const message = "This Session's worktree folder no longer exists."
+      apiMock.getGitStatus.mockResolvedValue({ unavailable: 'folder-missing', message })
+
+      await useGitStore.getState().refreshStatus(WORKING_PATH)
+
+      expect(sliceFor(PROJECT_PATH)).toMatchObject({ status: null, error: message })
+    })
+
     it('sets fallback statusError when thrown value is not an Error', async () => {
       apiMock.getGitStatus.mockRejectedValue('string error')
 

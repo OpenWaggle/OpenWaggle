@@ -228,6 +228,11 @@ export const rejectedMutationOutcomeSchema = Schema.Struct({
   code: Schema.String,
   /** The kind of refusal, from the Session Host's refusal table (ADR 0063). */
   kind: Schema.Literals(SESSION_HOST_ERROR_KINDS),
+  /**
+   * The sentence that says why, for a person, when the refusal has one: a Workspace handoff's
+   * names the submodule or the state of the target that stopped it (revision 36).
+   */
+  message: Schema.optionalKey(Schema.String),
 })
 
 export const sessionControlMutationOutcomeSchema = Schema.Union([

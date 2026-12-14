@@ -106,6 +106,7 @@
     // Child processes, stub MCP servers and workers that tests start by path instead of running
     // source text (src/main/test-support/script-fixtures.ts).
     "tests/fixtures/child-process/**/*.mts",
+    "tests/fixtures/git/**/*.mts",
     "tests/fixtures/mcp-stdio-server/**/*.mts",
     "tests/fixtures/package-runner/**/*.mts",
     "tests/fixtures/pi-extensions/**/*.ts",

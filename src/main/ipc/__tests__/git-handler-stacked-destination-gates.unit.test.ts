@@ -130,8 +130,8 @@ describe('stacked action destination safety gates', () => {
           return callback(null, '', '')
         }
         if (
-          joined === '-c core.quotePath=false diff --numstat -z' ||
-          joined === '-c core.quotePath=false diff --cached --numstat -z'
+          joined === '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z' ||
+          joined === '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z'
         ) {
           return callback(null, '', '')
         }
@@ -200,8 +200,8 @@ describe('stacked action destination safety gates', () => {
           return callback(null, '', '')
         }
         if (
-          joined === '-c core.quotePath=false diff --numstat -z' ||
-          joined === '-c core.quotePath=false diff --cached --numstat -z'
+          joined === '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z' ||
+          joined === '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z'
         ) {
           return callback(null, '', '')
         }
@@ -265,8 +265,8 @@ describe('stacked action destination safety gates', () => {
           return callback(null, '', '')
         }
         if (
-          joined === '-c core.quotePath=false diff --numstat -z' ||
-          joined === '-c core.quotePath=false diff --cached --numstat -z'
+          joined === '-c core.quotePath=false diff --raw --abbrev=7 --numstat -z' ||
+          joined === '-c core.quotePath=false diff --cached --raw --abbrev=7 --numstat -z'
         ) {
           return callback(null, '', '')
         }
