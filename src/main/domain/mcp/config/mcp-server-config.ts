@@ -28,6 +28,14 @@ export interface McpVaultSecretReference {
 /** An `env` or `headers` value as configured: plain text, or a vault reference in OpenWaggle's files. */
 export type McpConfiguredValue = string | McpVaultSecretReference
 
+/**
+ * The MCP protocol revision a server is spoken to with (Pi 1.8.0). `auto`, the default, starts with
+ * `initialize` and falls back to the stateless `2026-07-28` revision when the server rejects it.
+ */
+export const MCP_PROTOCOLS = ['auto', '2026-07-28'] as const
+
+export type McpProtocol = (typeof MCP_PROTOCOLS)[number]
+
 // explicit undefined: Pi's config types allow undefined on optional fields since Pi 1.8.0 derived
 // them from its published `mcp.json` schema, and OpenWaggle takes Pi's validated configs as its own.
 // `exposure` and `toolExposure` do not, like Pi's validated types, which redeclare them.
@@ -36,6 +44,7 @@ export interface McpServerConfigBase {
   description?: string | undefined
   toolExposure?: Record<string, McpExposure>
   enabled?: boolean | undefined
+  protocol?: McpProtocol | undefined
   timeout?: number | undefined
 }
 
@@ -139,6 +148,10 @@ export function getMcpToolExposure(
     if (pattern.includes('*') && toolPatternRegExp(pattern).test(toolName)) return exposure
   }
   return (config.exposure ?? 'codemode') satisfies McpExposure
+}
+
+export function isMcpProtocol(value: unknown): value is McpProtocol {
+  return MCP_PROTOCOLS.some((protocol) => protocol === value)
 }
 
 export function isMcpExposure(value: unknown): value is McpExposure {
