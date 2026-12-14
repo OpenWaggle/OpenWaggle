@@ -15,7 +15,12 @@ import {
   type WorktreeCreateOptions,
 } from './worktree-git'
 import { createFailure, isSameFolder, removeFailure, worktreeFailure } from './worktree-failures'
-import { loadWorkspaceHandoff, WORKTREE_CHECKS_UNAVAILABLE } from './workspace-handoff-module'
+import {
+  loadWorkspaceHandoff,
+  type WorkspaceHandoffApi,
+  WORKSPACE_HANDOFF_UNAVAILABLE,
+  WORKTREE_CHECKS_UNAVAILABLE,
+} from './workspace-handoff-module'
 
 /**
  * Parse `git worktree list --porcelain -z` output into structured worktree info.
@@ -77,6 +82,24 @@ export async function listGitWorktrees(projectPath: string) {
   return value
 }
 
+/**
+ * The handoff module, for a worktree added without its LFS bytes: undefined when the worktree
+ * needs no LFS step, null when the module cannot be loaded (its loader logs why).
+ */
+function lfsStepOf(options: WorktreeCreateOptions) {
+  return options.withoutLfsDownloads
+    ? loadWorkspaceHandoff().catch(() => null)
+    : Promise.resolve(undefined)
+}
+
+/** What the LFS step answers for a new worktree: null when it needs none or wrote the bytes. */
+function lfsBytesOf(
+  handoff: WorkspaceHandoffApi | undefined,
+  created: Parameters<WorkspaceHandoffApi['giveNewWorktreeLfsBytes']>[0],
+) {
+  return handoff === undefined ? Promise.resolve(null) : handoff.giveNewWorktreeLfsBytes(created)
+}
+
 async function createGitWorktreeUnlocked(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
@@ -86,6 +109,13 @@ async function createGitWorktreeUnlocked(
   if (!(await isGitRepository(projectPath))) {
     return worktreeFailure('not-git-repo', 'Selected folder is not a Git repository.')
   }
+  /*
+   * A handoff's worktree is added without its LFS bytes, which the handoff module then writes.
+   * The module is loaded before Git writes anything (a prune, the add), so a damaged install that
+   * cannot load it refuses the creation and leaves no worktree of pointer files.
+   */
+  const handoff = await lfsStepOf(options)
+  if (handoff === null) return worktreeFailure('unknown', WORKSPACE_HANDOFF_UNAVAILABLE)
   throwIfGitAborted(options.signal)
 
   const baseRef = payload.baseRef.trim()
@@ -170,16 +200,12 @@ async function createGitWorktreeUnlocked(
   }
 
   // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
-  const withoutBytes = options.withoutLfsDownloads
-    ? await (
-        await loadWorkspaceHandoff()
-      ).giveNewWorktreeLfsBytes({
-        projectPath,
-        worktreePath,
-        branch,
-        createdBranch: branchExists.code !== 0,
-      })
-    : null
+  const withoutBytes = await lfsBytesOf(handoff, {
+    projectPath,
+    worktreePath,
+    branch,
+    createdBranch: branchExists.code !== 0,
+  })
   if (withoutBytes) return withoutBytes
   const value: GitWorktreeMutationResult = {
     ok: true,

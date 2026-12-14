@@ -14,7 +14,7 @@ import {
 } from '../../ports/session-workspace-handoff-service'
 import { GitSessionWorkspaceHandoffServiceLive } from '../git-session-workspace-handoff-service'
 import { GitWorktreeServiceLive } from '../git-worktree-service'
-import { removeGitWorktree, validateGitWorktreeRemoval } from '../git/worktree'
+import { createGitWorktree, removeGitWorktree, validateGitWorktreeRemoval } from '../git/worktree'
 import type * as WorkspaceHandoffModule from '../git/workspace-handoff-module'
 import {
   WORKSPACE_HANDOFF_UNAVAILABLE,
@@ -96,6 +96,60 @@ describe('a worktree removal when the worktree checks cannot be loaded', () => {
 
       expect(removed).toMatchObject({ ok: true })
       await expect(stat(worktree)).rejects.toThrow()
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+})
+
+describe('a worktree birth when the handoff module cannot be loaded', () => {
+  let temporaryRoot = ''
+  let repository = ''
+
+  beforeEach(async () => {
+    ;({ temporaryRoot, repository } = await createHandoffRepository())
+  })
+
+  afterEach(async () => {
+    await rm(temporaryRoot, { recursive: true, force: true })
+  })
+
+  const birth = (withoutLfsDownloads: boolean) => {
+    const worktree = path.join(temporaryRoot, 'born')
+    return {
+      worktree,
+      created: createGitWorktree(
+        repository,
+        { baseRef: 'HEAD', branch: 'born', path: worktree },
+        { withoutLfsDownloads },
+      ),
+    }
+  }
+
+  // The regression: the add ran first and the LFS step then failed to load, which left a worktree
+  // whose LFS files were pointers and a branch nothing used.
+  it(
+    "refuses a handoff's worktree before Git writes anything, with the sentence",
+    async () => {
+      const { worktree, created } = birth(true)
+
+      await expect(created).resolves.toEqual({
+        ok: false,
+        code: 'unknown',
+        message: WORKSPACE_HANDOFF_UNAVAILABLE,
+      })
+      await expect(stat(worktree)).rejects.toThrow()
+      expect(await git(repository, ['branch', '--list', 'born'])).toBe('')
+      expect(await git(repository, ['worktree', 'list', '--porcelain'])).not.toContain(worktree)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'makes a worktree that needs no LFS step, which the module does not hold',
+    async () => {
+      const { worktree, created } = birth(false)
+
+      await expect(created).resolves.toMatchObject({ ok: true, path: worktree })
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )
