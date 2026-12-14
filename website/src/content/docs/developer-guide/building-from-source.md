@@ -13,7 +13,7 @@ Build OpenWaggle from source when you want to investigate a bug or try a local c
 You need:
 
 - Git.
-- [Node.js](https://nodejs.org/) 24. The root `package.json` accepts `>=24 <25`.
+- [Node.js](https://nodejs.org/) 26.15.0, the version in `.node-version`. The root `package.json` also accepts Node 24.22 or later on the 24 line, the Node that Electron runs.
 - [Bun](https://bun.sh/), at the version in the `packageManager` field of the root `package.json` (also in `.bun-version`).
 
 Use Bun for every command in this repository. Bun installs the dependencies, runs the scripts and runs the tests (`bun --bun vitest`). Node.js runs the Electron build tools and the native module builds. Some dependencies are native modules that must be built for the runtime that loads them. The development and build scripts prepare the Electron builds for you.

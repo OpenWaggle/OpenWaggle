@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "main": "./out/main/boot.js",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24.22.0 <25 || >=26.15.0 <27"
   },
   "scripts": {
     "prepare:native:node": "bun scripts/rebuild-native-deps.ts node",
