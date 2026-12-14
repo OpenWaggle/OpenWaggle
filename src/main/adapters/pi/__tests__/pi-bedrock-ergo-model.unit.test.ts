@@ -1,4 +1,9 @@
-import type { Context, Model } from '@earendil-works/pi-ai'
+import {
+  type Context,
+  getSupportedThinkingLevels,
+  type Model,
+  type ThinkingLevel,
+} from '@earendil-works/pi-ai'
 import { stream as streamBedrock } from '@earendil-works/pi-ai/api/bedrock-converse-stream'
 import { AMAZON_BEDROCK_MODELS } from '@earendil-works/pi-ai/providers/amazon-bedrock.models'
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript'
@@ -30,6 +35,7 @@ interface ContentBlock {
 }
 
 interface ConverseBody {
+  readonly additionalModelRequestFields?: unknown
   readonly messages?: readonly { readonly content: readonly ContentBlock[] }[]
   readonly system?: readonly ContentBlock[]
 }
@@ -57,17 +63,35 @@ function conversation() {
   return context
 }
 
+/** The Converse request body Pi sends for Ergo with these stream options. */
+async function sentBody(options: { cacheRetention?: 'long'; reasoning?: ThinkingLevel }) {
+  return withServer(async (baseUrl, requests) => {
+    await streamBedrock({ ...ergo(), baseUrl }, normalizeContext(conversation()), {
+      region: 'eu-west-1',
+      maxRetries: 0,
+      env: ENV,
+      ...options,
+    }).result()
+    return parseBody(requests[0]?.body ?? '{}')
+  })
+}
+
 describe('Amazon Ergo on Bedrock', () => {
+  // OpenWaggle shows what Pi shows. Pi's Ergo entries have no thinkingLevelMap, so it offers its
+  // default levels and sends no effort for any of them. A Pi release that ships Ergo's map fails
+  // this test: then check the levels it offers and what it sends (earendil-works/pi#12855).
+  it("offers Pi's default levels and sends no effort for any of them", async () => {
+    const levels = getSupportedThinkingLevels(ergo())
+    expect(levels).toEqual(['off', 'minimal', 'low', 'medium', 'high'])
+    for (const reasoning of levels.filter((level) => level !== 'off')) {
+      const body = await sentBody({ reasoning })
+      expect(body.additionalModelRequestFields).toBeUndefined()
+      expect(JSON.stringify(body)).not.toMatch(/effort/u)
+    }
+  })
+
   it('writes no cache points, since the patched transport caches Claude only', async () => {
-    const body = await withServer(async (baseUrl, requests) => {
-      await streamBedrock({ ...ergo(), baseUrl }, normalizeContext(conversation()), {
-        region: 'eu-west-1',
-        maxRetries: 0,
-        env: ENV,
-        cacheRetention: 'long',
-      }).result()
-      return parseBody(requests[0]?.body ?? '{}')
-    })
+    const body = await sentBody({ cacheRetention: 'long' })
     expect(body.system).toEqual([{ text: 'You are a coding assistant.' }])
     expect(
       body.messages?.flatMap((message) => message.content).some((block) => block.cachePoint),
