@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   states: new Map<string, unknown>(),
 }))
 
-vi.mock('../../../../desktop-ui', () => ({ openExternal: mocks.openExternal }))
+vi.mock('../../../../host-shell/desktop-ui', () => ({ openExternal: mocks.openExternal }))
 vi.mock('../openwaggle-mcp-credentials', () => ({
   getOpenWaggleMcpCredentials: () => ({
     forServer: (name: string) => ({ load: () => mocks.states.get(name) }),

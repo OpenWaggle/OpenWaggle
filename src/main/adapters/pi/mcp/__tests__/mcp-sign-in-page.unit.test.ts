@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
 }))
 
-vi.mock('../../../../desktop-ui', () => ({ openExternal: mocks.openExternal }))
+vi.mock('../../../../host-shell/desktop-ui', () => ({ openExternal: mocks.openExternal }))
 vi.mock('../../../../logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: mocks.warn, error: vi.fn() }),
 }))

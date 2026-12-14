@@ -6,7 +6,7 @@ import type { AutomaticWorktreeRemovalRun } from '@shared/types/worktree-invento
 import { isEnoent } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import { AutomaticWorktreeRemovalLogStore } from '../ports/automatic-worktree-removal-log'
 

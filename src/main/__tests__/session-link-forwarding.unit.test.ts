@@ -4,10 +4,8 @@ const mocks = vi.hoisted(() => ({
   launch: vi.fn(async (_command: string, _args: readonly string[]) => undefined),
 }))
 
-vi.mock('../desktop-ui', () => ({
-  isAutomationMode: () => false,
-  launchExternalApplication: mocks.launch,
-}))
+vi.mock('../desktop-automation-policy', () => ({ isAutomationMode: () => false }))
+vi.mock('../host-shell/desktop-ui', () => ({ launchExternalApplication: mocks.launch }))
 
 const { desktopAppLaunchArguments, forwardSessionLinksFromBackgroundProcess } =
   await import('../session-link-forwarding')

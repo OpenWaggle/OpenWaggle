@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { type SaveWebSearchKeyInput, webSearchKeyField } from '@shared/types/web-search'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 import { secureStorage } from '../../desktop-shell/secure-storage'
 import { createLogger } from '../../logger'
 import { keychainAnswer } from '../mcp/credentials/mcp-oauth-keychain'

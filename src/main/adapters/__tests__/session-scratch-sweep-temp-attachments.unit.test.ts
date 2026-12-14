@@ -9,7 +9,7 @@ import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
 import * as SqliteClient from '../../services/sqlite-client'
 
 const userData = vi.hoisted(() => ({ path: '' }))
-vi.mock('../../desktop-shell/app-paths', () => ({
+vi.mock('../../host-shell/app-paths', () => ({
   appPaths: { userData: () => userData.path },
 }))
 // The other sweeps read this machine's real scratch root; this test is about the attachments.

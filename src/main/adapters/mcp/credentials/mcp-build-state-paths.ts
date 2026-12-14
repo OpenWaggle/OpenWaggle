@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { MCP_CONFIG } from '@shared/constants/mcp'
-import { appPaths } from '../../../desktop-shell/app-paths'
+import { appPaths } from '../../../host-shell/app-paths'
 
 /**
  * Where this build keeps its encrypted MCP state: its user data (ADR 0032), so a dev and a release

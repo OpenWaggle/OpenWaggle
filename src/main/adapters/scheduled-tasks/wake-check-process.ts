@@ -6,7 +6,7 @@ import {
   HEARTBEAT_WAKE_CHECK_TIMEOUT_MS,
 } from '@shared/types/scheduled-task-heartbeat'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../../host-shell/app-lifecycle'
 import type {
   WakeCheckExecution,
   WakeCheckRequest,

@@ -5,7 +5,7 @@ import { installedDocsManifestSchema } from '@shared/schemas/docs'
 import type { FirstPartyDocTopic } from '@shared/types/docs'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../host-shell/app-lifecycle'
 import { DocsBundleError } from '../errors'
 import { DocsBundleService, type LoadedDocsBundle } from '../ports/docs-bundle-service'
 

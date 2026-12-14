@@ -4,7 +4,7 @@ import {
   type WorkspaceExternalEditorId,
   workspaceExternalEditorLabel,
 } from '@shared/types/workspace-external-editor'
-import { launchExternalApplication } from '../desktop-ui'
+import { launchExternalApplication } from '../host-shell/desktop-ui'
 import {
   findAvailableWorkspaceExternalEditorCommand,
   findAvailableWorkspaceExternalEditorMacApplication,

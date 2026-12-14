@@ -44,7 +44,7 @@ const BETA_52_SETTINGS: readonly SavedSetting[] = [
  */
 async function seedBeta52Profile(rows: readonly SavedSetting[]) {
   const { disposeAppRuntime, resetAppRuntimeForTests } = await import('../../runtime')
-  const { appPaths } = await import('../../desktop-shell/app-paths')
+  const { appPaths } = await import('../../host-shell/app-paths')
   await disposeAppRuntime()
   const directory = path.join(appPaths.userData(), 'session-host')
   await fs.rm(directory, { recursive: true, force: true })

@@ -5,7 +5,7 @@ import {
   launchExternalApplication,
   removeDeliveredNativeNotification,
   showNativeNotification,
-} from '../desktop-ui'
+} from '../host-shell/desktop-ui'
 import { describeError } from '../error-description'
 import { createLogger } from '../logger'
 import { DesktopNotificationHostPresenter } from '../ports/desktop-notification-host-presenter'

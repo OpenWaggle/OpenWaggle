@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 
 const TERMINAL_LOGS_DIR_NAME = 'terminal-logs'
 

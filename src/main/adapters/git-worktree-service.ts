@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appLifecycle } from '../host-shell/app-lifecycle'
+import { appPaths } from '../host-shell/app-paths'
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import {
   createGitWorktree,

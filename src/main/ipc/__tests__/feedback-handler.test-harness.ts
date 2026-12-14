@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { FeedbackPayload } from '@shared/types/feedback'
 import * as Effect from 'effect/Effect'
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
+import { bindHostShellIdentityForTest } from '../../test-support/host-shell-bindings'
 
 type ExecCallback = (error: Error | null, stdout: string, stderr: string) => void
 interface ProcessReply {
@@ -61,7 +62,6 @@ vi.mock('../../gui-runtime', () => ({
   runGuiEffectExit: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromiseExit(effect),
 }))
 vi.mock('electron', () => ({
-  app: { getVersion: () => '0.1.0-test' },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
       hoistedHarness.handlers.set(channel, handler)
@@ -108,6 +108,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  bindHostShellIdentityForTest({ version: '0.1.0-test' })
   hoistedHarness.handlers.clear()
   hoistedHarness.hostDiagnostics = () => Promise.resolve({ handled: false })
   hoistedHarness.replies.clear()

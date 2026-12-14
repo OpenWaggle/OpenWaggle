@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import { createErrorReportPathScrubber } from '@shared/error-reporting/error-report-rules'
 import type { DiagnosticsInfo } from '@shared/types/feedback'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../host-shell/app-lifecycle'
 import { redactSensitiveText } from '@shared/utils/redact'
 
 function humanOsName() {

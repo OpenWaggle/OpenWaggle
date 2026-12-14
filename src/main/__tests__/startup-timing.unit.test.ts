@@ -5,8 +5,8 @@ const mocks = vi.hoisted(() => {
   return { switchSet: false, env, info: vi.fn() }
 })
 
-vi.mock('electron', () => ({
-  app: {
+vi.mock('../host-shell/app-lifecycle', () => ({
+  appLifecycle: {
     commandLine: {
       hasSwitch: (name: string) => mocks.switchSet && name === 'openwaggle-startup-timings',
     },

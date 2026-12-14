@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { BuildChannel } from '@shared/types/build-identity'
-import { isAutomationMode, launchExternalApplication } from './desktop-ui'
+import { isAutomationMode } from './desktop-automation-policy'
+import { launchExternalApplication } from './host-shell/desktop-ui'
 import { describeError } from './error-description'
 import { createLogger } from './logger'
 import {

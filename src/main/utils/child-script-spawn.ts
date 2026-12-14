@@ -1,5 +1,5 @@
 import { type SpawnOptions, spawn } from 'node:child_process'
-import { childScriptRuntime } from '../desktop-shell/child-runtime'
+import { childScriptRuntime } from '../host-shell/child-runtime'
 
 type ChildEnvironment = Readonly<Record<string, string | undefined>>
 

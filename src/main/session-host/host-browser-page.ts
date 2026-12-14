@@ -2,7 +2,7 @@ import { isAllowedClientRequestUrl } from '@shared/schemas/session-host-machine-
 import type { ClientRequestPurpose } from '@shared/types/session-host-event'
 import { requestClientAction } from '../application/client-requests'
 import { isAutomationMode } from '../desktop-automation-policy'
-import { openExternal } from '../desktop-ui'
+import { openExternal } from '../host-shell/desktop-ui'
 
 /**
  * Opens a page the Session Host's work needs in the person's browser, such as an MCP sign-in

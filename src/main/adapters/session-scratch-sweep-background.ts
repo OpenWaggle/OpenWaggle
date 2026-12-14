@@ -2,7 +2,7 @@ import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import {
   cleanupTempAttachments,

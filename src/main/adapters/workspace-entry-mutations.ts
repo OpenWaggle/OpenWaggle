@@ -6,7 +6,7 @@ import type {
   WorkspaceEntryMutationInput,
   WorkspaceEntryMutationResult,
 } from '@shared/types/workspace-files'
-import { osShell } from '../desktop-shell/os-shell'
+import { osShell } from '../host-shell/os-shell'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
 import {
   removeWorkspaceDocumentSessions,

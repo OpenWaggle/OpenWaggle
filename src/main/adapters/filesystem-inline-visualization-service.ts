@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { InlineVisualizationReadResult } from '@shared/types/inline-visualization'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import {
   InlineVisualizationService,
   type InlineVisualizationServiceShape,

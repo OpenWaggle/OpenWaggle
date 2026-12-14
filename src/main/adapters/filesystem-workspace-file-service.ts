@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { WorkspaceContentMatch } from '@shared/types/workspace-files'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
-import { showItemInFolder } from '../desktop-ui'
+import { showItemInFolder } from '../host-shell/desktop-ui'
 import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { applyWorkspaceDocumentEdits, writeWorkspaceFile } from './workspace-document-writer'
 import {

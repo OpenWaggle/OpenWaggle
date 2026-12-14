@@ -24,8 +24,8 @@ import {
   errorReportingRelease,
 } from '@shared/error-reporting/error-report-constants'
 import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics/enablement'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { appPaths } from './desktop-shell/app-paths'
+import { appLifecycle } from './host-shell/app-lifecycle'
+import { appPaths } from './host-shell/app-paths'
 import { usageStatisticsEnv } from './usage-statistics-env'
 import { describeError } from './error-description'
 import { createLogger } from './logger'

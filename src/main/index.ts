@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import './apply-build-identity'
 import './restore-host-temporary-directory' // before any module caches a temp path
 import './apply-pi-package-directory' // before any Pi module reads its package.json
+import './desktop-shell/host-shell-electron' // before any module reads the Host shell (ADR 0084)
 import { MAC_DEV_DOCK_ICON_FILE } from '@shared/build-identity-runtime'
 import { registerAppQuitCleanup } from './app-quit-cleanup'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'

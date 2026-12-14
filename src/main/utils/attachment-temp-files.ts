@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { TIME_UNIT } from '@shared/constants/time'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import { configurePreparedAttachmentRegistry } from './attachment-registry'
 import {

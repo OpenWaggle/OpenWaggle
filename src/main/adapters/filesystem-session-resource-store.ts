@@ -4,7 +4,7 @@ import path from 'node:path'
 import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { SessionResourceStoreError } from '../errors'
 import {
   SessionResourceStore,

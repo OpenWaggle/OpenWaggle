@@ -6,7 +6,7 @@ import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const userData = vi.hoisted(() => ({ path: '' }))
-vi.mock('../../desktop-shell/app-paths', () => ({
+vi.mock('../../host-shell/app-paths', () => ({
   appPaths: { userData: () => userData.path },
 }))
 

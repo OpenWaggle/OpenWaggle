@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as SqliteClient from './sqlite-client'
 import { Context, Effect, Layer } from 'effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { DatabaseBootstrapError } from '../errors'
 import {
   type AppDatabaseAccess,
