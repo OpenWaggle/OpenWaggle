@@ -6,6 +6,7 @@ import {
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import { JITI_LAZY_MODULE } from './jiti-lazy-module'
+import { bundledPeerSources, peerSourceOf } from './main-lazy-module-source-peers'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
@@ -13,6 +14,7 @@ import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
+import { WORKSPACE_HANDOFF_LAZY_MODULE } from './workspace-handoff-lazy-module'
 
 /**
  * A part of the main process's code the main build keeps out of the main bundle, in a CommonJS file
@@ -63,6 +65,14 @@ export interface MainLazyModule {
  */
 export interface MainLazyModulePeers {
   readonly packages: readonly string[]
+  /**
+   * For a module built from OpenWaggle's own source: the source modules of the main bundle it
+   * imports, as paths from the checkout (`src/main/logger.ts`). Each import that resolves to one
+   * resolves to a stand-in that reads it from `slot` under that path, so the module shares the main
+   * bundle's state (a lock, a registry, a logger) instead of holding a copy of it. Such a module
+   * may hold no module a main chunk holds (`check:main-bundle`).
+   */
+  readonly sources?: readonly string[]
   readonly slot: string
   readonly slotExport: string
 }
@@ -92,6 +102,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   ANTHROPIC_LAZY_MODULE,
   AWS_SDK_LAZY_MODULE,
   PI_INTERACTIVE_LAZY_MODULE,
+  WORKSPACE_HANDOFF_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'
@@ -138,8 +149,14 @@ function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
     enforce: 'pre',
     resolveId: {
       order: 'pre',
-      handler(source) {
-        return peerStandInId(peers, source)
+      async handler(source, importer, options) {
+        const peer = peerStandInId(peers, source)
+        if (peer !== null || peers.sources === undefined) return peer
+        if (importer === undefined || source.startsWith('\0')) return null
+        const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+        if (resolved === null || resolved.external === true) return null
+        const peerSource = peerSourceOf(peers.sources, resolved.id)
+        return peerSource === null ? null : `${PEER_MODULE_PREFIX}${peerSource}`
       },
     },
     load(id) {
@@ -150,16 +167,17 @@ function lazyModulePeersPlugin(fileName: string, peers: MainLazyModulePeers) {
       }
     },
     generateBundle(_options, bundle) {
-      const bundled = bundledPeerModules(
-        peers,
-        Object.values(bundle).flatMap((output) =>
-          output.type === 'chunk' ? Object.keys(output.modules) : [],
-        ),
+      const modules = Object.values(bundle).flatMap((output) =>
+        output.type === 'chunk' ? Object.keys(output.modules) : [],
       )
+      const bundled = [
+        ...bundledPeerModules(peers, modules),
+        ...bundledPeerSources(peers.sources, modules),
+      ]
       if (bundled.length === 0) return
       throw new Error(
         `${fileName} bundles ${bundled.slice(0, 3).join(', ')}: the main bundle already holds ` +
-          'that package. List the imported specifier as a peer of the lazy module.',
+          'that package or module. List the imported specifier or source as a peer of the lazy module.',
       )
     },
   } satisfies Plugin

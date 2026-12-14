@@ -14,35 +14,35 @@
       "quantum": 262144
     },
     "main.boot.bytes": {
-      "value": 26112,
+      "value": 25856,
       "quantum": 256
     },
     "main.startup.gui.bytes": {
-      "value": 9961472,
+      "value": 9830400,
       "quantum": 65536
     },
     "main.startup.session-host.bytes": {
-      "value": 9961472,
+      "value": 9830400,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
-      "value": 9961472,
+      "value": 9830400,
       "quantum": 65536
     },
     "main.startup.run.bytes": {
-      "value": 9961472,
+      "value": 9830400,
       "quantum": 65536
     },
     "main.startup.mcp.bytes": {
-      "value": 9961472,
+      "value": 9830400,
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 10289152,
+      "value": 10420224,
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5168,
+      "value": 5088,
       "quantum": 16
     },
     "main.startup.package-modules": {
