@@ -2,7 +2,10 @@ import fs from 'node:fs/promises'
 import net, { type Server } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { LOCAL_SESSION_PROTOCOL_NAME } from '@shared/types/local-session-protocol'
+import {
+  LOCAL_SESSION_CURRENT_REVISION,
+  LOCAL_SESSION_PROTOCOL_NAME,
+} from '@shared/types/local-session-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionHostEventHub } from '../../application/session-host-event-hub'
 import { SessionHostLiveness } from '../../application/session-host-liveness'

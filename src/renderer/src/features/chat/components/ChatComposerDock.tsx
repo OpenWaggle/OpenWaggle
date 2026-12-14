@@ -11,9 +11,11 @@ import { useFoldDoubleClickGuard } from '@/shared/hooks/useFoldDoubleClickGuard'
 import { useNoticeRoom } from '@/shared/hooks/useNoticeRoom'
 import { projectName } from '@/shared/lib/format'
 import type { ChatComposerSectionState } from '../model'
+import { useSessionPendingReports } from '../hooks/useSessionPendingReports'
 import { AgentCustomInteractionComposerFallback } from './AgentCustomInteractionComposerFallback'
 import { AgentInteractionComposerPrompt } from './AgentInteractionComposerPrompt'
 import { ChatComposerExtensionDialogs } from './ChatComposerExtensionDialogs'
+import { StuckWorkerCard } from './StuckWorkerCard'
 
 function runStatusTone(status: ChatComposerSectionState['status']) {
   if (status === 'streaming' || status === 'submitted') return 'running' as const
@@ -29,8 +31,8 @@ function projectDisplayName(projectPath: string | null) {
 
 /**
  * The cards docked above the composer: the branch summary prompt, the request that holds the Run,
- * extension interactions and status widgets, then the queued messages, last, on the composer. The
- * queue's shell is made to sit on the composer, open at its bottom, so nothing comes between them:
+ * a stuck Worker's card, extension interactions and status widgets, then the reports the Session
+ * has not read and the queued messages, last, on the composer. The queue's shell is made to sit on the composer, open at its bottom, so nothing comes between them:
  * whatever asks the user something goes above the queue, in the page as on screen, so Tab and the
  * dock's scroll keys meet it first.
  *
@@ -62,6 +64,7 @@ export function ChatComposerDock({
   const noticeRoom = useNoticeRoom(dockRef)
   // In a short chat one of its cards is open at a time.
   const [cards] = useState(createDockedCards)
+  const pendingReports = useSessionPendingReports(section.activeSessionId)
   return (
     <DockedCardsContext value={cards}>
       {/*
@@ -90,6 +93,7 @@ export function ChatComposerDock({
             onRespond={onRespondAgentInteraction}
             projectName={projectDisplayName(section.session?.projectPath ?? null)}
           />
+          <StuckWorkerCard onRetry={section.onRetryLastRun} sessionId={section.activeSessionId} />
           <AgentCustomInteractionComposerFallback
             extensionProjectPaths={extensionProjectPaths}
             extensionRegistry={extensionRegistry}
@@ -120,6 +124,7 @@ export function ChatComposerDock({
             onSteer={section.onSteer}
             isStreaming={canSteer}
             onToast={section.onToast}
+            pendingReports={pendingReports}
           />
         </div>
       </div>

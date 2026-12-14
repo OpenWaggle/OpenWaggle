@@ -108,6 +108,11 @@ export interface ChatComposerSectionState {
   onOpenProject: () => Promise<void>
   onSelectProjectPath: (path: string) => void
   onSetAuthorizationMode: (authorizationMode: AgentAuthorizationMode | null) => Promise<void>
+  /**
+   * A failed turn's Retry: sends the last user message again, reporting a failure itself, so it
+   * never rejects. Absent when there is none.
+   */
+  onRetryLastRun?: () => Promise<void>
 }
 
 export interface ChatDiffSectionState {

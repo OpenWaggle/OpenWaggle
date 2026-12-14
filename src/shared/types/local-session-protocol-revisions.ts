@@ -1,5 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 36 as const
 export const LOCAL_SESSION_REFUSAL_MESSAGES_REVISION = 36 as const
+export const LOCAL_SESSION_PENDING_REPORTS_REVISION = 36 as const
 export const LOCAL_SESSION_MACHINE_WORK_REVISION = 35 as const
 export const LOCAL_SESSION_RUN_START_MODEL_REVISION = 34 as const
 export const LOCAL_SESSION_CHATS_REVISION = 33 as const
@@ -139,6 +140,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * decodes rejected outcomes exactly and would reject one that carries it. Settings > Worktrees
  * also names work in a submodule that Remove would refuse (`submodule-work`, which Automatic
  * worktree removal keeps), a kind a revision-35 window does not know.
+ * Revision 36 also adds `sessions:list-pending-reports`: the reports sent to a Session that no
+ * model request has read yet, with each sender's title, which the composer lists read-only until a
+ * model request reads them (ADR 0059, amended 2026-12-14).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
@@ -322,6 +326,7 @@ export const LOCAL_SESSION_REVISION_35_CAPABILITIES = [
 export const LOCAL_SESSION_REVISION_36_CAPABILITIES = [
   ...LOCAL_SESSION_REVISION_35_CAPABILITIES,
   'sessions:refusal-messages-v1',
+  'host-ui:pending-reports-v1',
 ] as const
 
 export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_36_CAPABILITIES

@@ -70,7 +70,7 @@ Each row's **State** says who acts next and why. Turn on **By next actor** to gr
 | Group | Who acts next | What a row says |
 | --- | --- | --- |
 | **Needs you** | You | **Waiting for your approval**, **Waiting for your answer**, or **Stuck — no agent will pick it up** |
-| **Waiting for ‹parent›** | The agent that created the worker | **Ready for review**, **Run failed, ‹parent› notified**, **Asked ‹parent› for help**, or **Finished its turn** |
+| **Waiting for ‹parent›** | The agent that created the worker | **Ready for review**, **Run failed, ‹parent› notified**, **Run cut off when the app closed, ‹parent› notified**, **Asked ‹parent› for help**, or **Finished its turn** |
 | **Working** | The worker | **Working**, **Revising**, or **Connecting** |
 | **Closed** | Nobody | **Accepted** or **Cancelled** |
 | **Archived · n** | Nobody | Collapsed until you open it |
@@ -79,9 +79,16 @@ Each row's **State** says who acts next and why. Turn on **By next actor** to gr
 
 **Needs you** holds only what you must unblock: a worker, or the Queen session itself, waiting for your approval or your answer, and a worker that is stuck. A worker is stuck when its last run failed or was interrupted, or it asked its parent for help, and its parent is not running and has nothing queued. No agent will pick it up, so its row says **Stuck — no agent will pick it up**. While the parent is running, the same worker waits for the parent instead.
 
+Open a stuck worker and the same heading sits above its message box, where questions and approvals appear, with what happened and what you can do:
+
+- A worker that asked for help shows its question, for example "Asked Prepare the 1.0 release for help: Reuse the retry helper or add one?" Choose **Answer it yourself** to type your answer in its message box, or **Open ‹parent›** to go to the parent.
+- A worker whose last run failed, or was cut off when the app closed, says so. Choose **Retry** to send its last message again, or **Open ‹parent›**.
+
+The card goes away when the worker is no longer stuck, for example once its parent starts a run.
+
 The **Hive** row in the Session Summary counts the open session's direct workers by the same groups.
 
-The labels clear when the situation ends. **Run failed, ‹parent› notified** clears as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, or when the worker says it is working again. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
+The labels clear when the situation ends. **Run failed, ‹parent› notified** and **Run cut off when the app closed, ‹parent› notified** clear as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, or when the worker says it is working again. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
 
 Two things reach you outside the panel. **Needs you** shows as an orange dot on the panel rail icon, a line under the Queen in the sidebar such as "1 needs you", and a count in the Session Summary. The Queen's sidebar line also shows a muted count of the workers waiting on it, with its title and no dot, such as "2 waiting for Prepare the 1.0 release".
 
@@ -103,6 +110,8 @@ Switching between sessions never stops a run. A worker's Session Summary works a
 
 To pass a finding along without starting new work, ask a worker to report it to its parent. A report reaches the other session as a note and never steers a run. If the parent is idle, it reads the report at its next run. A worker whose result the parent already has is the exception, as [Review and accept results](#review-and-accept-results) describes.
 
+Until the session reads a report, it waits above that session's message box, next to queued messages, as **Report from ‹sender›** with its first line. It says **Waiting for the next model request** while the session runs and **Waiting for the next run** while it is idle. Click it to read the whole report, see when it was sent, and open the session that sent it. A report belongs to its sender, so you cannot edit, remove or send it from there. It disappears once the agent has read it.
+
 If a worker's result needs fixing, you can also tell the Queen what to change, and its agent asks the worker for a new revision. The [Hive reference](/docs/reference/hive#send-messages-and-control-runs) lists every message action and the queue rules.
 
 ## Review and accept results
@@ -114,6 +123,10 @@ The parent does not have to stay busy while its workers run. If it has finished 
 A worker that ends its run with a reply but forgets to submit still has that reply kept as its result. A worker that asked for help keeps waiting for an answer, even if its last reply was text.
 
 A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report from a worker on new work never wakes the parent, so the worker sends its answer as its result, not only as a report.
+
+The parent can also send more work before it has reviewed a result. The result stays ready for review, and the parent can still accept it. Whatever the new run says when it ends, or the fact that it failed, comes back to the parent and wakes it if it is idle. To have the worker replace its result, the parent asks for a revision instead.
+
+If OpenWaggle closes or crashes while a worker runs, that run is cut off. When you open OpenWaggle again, the worker's parent hears about it, and an idle parent starts a run if the worker was active in the last 2 hours. The worker's run does not start again by itself.
 
 A worker can keep running after its result is in, for example on a Heartbeat that watches a ticket. Those runs do not reopen its delegation, so they have no result to send. When such a run reports news to the worker's parent or Queen, OpenWaggle starts a run on that session once the worker's run ends, if it is idle. A run that reports nothing leaves the parent alone.
 
