@@ -1,13 +1,7 @@
 import type { CodeViewItem } from '@pierre/diffs'
-import {
-  CodeView,
-  type CodeViewAnnotationArgs,
-  type CodeViewHandle,
-  useWorkerPool,
-  WorkerPoolContextProvider,
-} from '@pierre/diffs/react'
+import { CodeView, type CodeViewAnnotationArgs, type CodeViewHandle } from '@pierre/diffs/react'
 import type { GitFileDiff } from '@shared/types/git'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useCallback, useMemo, useRef } from 'react'
 import { useDiffCodeSelection } from '@/features/diff-panel/hooks/useDiffCodeSelection'
 import { useDiffCodeViewReady } from '@/features/diff-panel/hooks/useDiffCodeViewReady'
 import {
@@ -25,7 +19,7 @@ import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotat
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
 import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre-syntax-runtime'
-import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
+import { PierreWorkerPool } from '@/shared/ui/PierreWorkerPool'
 import { Spinner } from '@/shared/ui/Spinner'
 import { DiffLoadError } from './DiffLoadError'
 import { FileModeNote, OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
@@ -90,14 +84,6 @@ function DiffCodeViewReadiness(props: DiffCodeViewReadinessProps) {
       ) : null}
     </div>
   )
-}
-
-function DiffWorkerPoolTheme({ theme }: { readonly theme: string }) {
-  const workerPool = useWorkerPool()
-  useEffect(() => {
-    void workerPool?.setRenderOptions({ theme })
-  }, [theme, workerPool])
-  return null
 }
 
 const CODE_VIEW_LAYOUT = { paddingTop: 10, paddingBottom: 10, gap: 10 } as const
@@ -297,11 +283,7 @@ export function DiffCodeView({
   registerPendingPierreSyntaxResources()
   return (
     <DiffCodeViewReadiness complete={preparationComplete}>
-      <WorkerPoolContextProvider
-        poolOptions={PIERRE_WORKER_POOL_OPTIONS}
-        highlighterOptions={{ theme: viewOptions.syntaxTheme }}
-      >
-        <DiffWorkerPoolTheme theme={viewOptions.syntaxTheme} />
+      <PierreWorkerPool theme={viewOptions.syntaxTheme}>
         <CodeView<ReviewAnnotationMetadata>
           ref={viewerRef}
           className="diff-chrome diff-scroll min-h-0 min-w-0 flex-1 overflow-auto"
@@ -312,7 +294,7 @@ export function DiffCodeView({
           renderAnnotation={renderAnnotation}
           {...omittedCardHeader}
         />
-      </WorkerPoolContextProvider>
+      </PierreWorkerPool>
     </DiffCodeViewReadiness>
   )
 }
