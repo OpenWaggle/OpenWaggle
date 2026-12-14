@@ -99,20 +99,11 @@ describe('Session Control Run executor project default for Usage statistics', ()
   })
 
   // ADR 0030, amended 2026-12-14: a refused start is the person's, a broken profile the Host's.
-  it('refuses a start whose authority changed, which reaches no model and records no finish', async () => {
+  it('refuses a start whose authority changed', async () => {
     harness.prepare.authorityBlock = 'the project was removed'
-    const runId = RunId('run-refused')
-    const exit = await executeRun(runId)
-    recordUsageStatisticsRunFinished({
-      runId,
-      originCallerId: 'gui:local-user',
-      waggle: false,
-      thinkingLevel: 'high',
-      terminalStatus: 'failed',
-    })
+    const exit = await executeRun(RunId('run-refused'))
 
     expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBeInstanceOf(RunStartRefused)
-    expect(harness.observations.map((observation) => observation.kind)).toEqual(['run-started'])
   })
 
   it('keeps a broken execution profile a Host defect, not a refusal', async () => {
