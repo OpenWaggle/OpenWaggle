@@ -13,6 +13,7 @@
 const ACTION_CHECKOUT = 'actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6'
 const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6'
 const ACTION_SETUP_BUN = 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2'
+const ACTION_CACHE = 'actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5'
 export const IMMUTABLE_ACTIONS = [ACTION_CHECKOUT, ACTION_SETUP_BUN, ACTION_SETUP_NODE] as const
 export const REQUIRED_COMMANDS = new Map<string, string>([
   ['Typecheck & Lint', 'bun scripts/check/output-budget.ts check'],
@@ -104,6 +105,19 @@ const TERMINAL_SHELLS_INSTALL_STEP = `      - name: Install terminal integration
             sudo chmod go-w -- "$insecure_path"
           done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'`
+/*
+ * The real headless browser launch test (ADR 0085) downloads the Chrome Headless Shell that
+ * playwright-core pins, about 100 MB, into node_modules/.cache/openwaggle/host-browser-test. The
+ * pin changes only with playwright-core, so its version and the platform key the cache.
+ */
+const HOST_BROWSER_TEST_VERSION_STEP = `      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"`
+const HOST_BROWSER_TEST_CACHE_STEP = `      - name: Cache the Session Host test browser
+        uses: ${ACTION_CACHE}
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-\${{ runner.os }}-\${{ runner.arch }}-playwright-core-\${{ steps.host-browser-test.outputs.playwright-core }}`
 /*
  * NSIS is required by `bun run check:installer`, which compile-checks build/installer.nsh.
  * Pinned here because a broken installer script otherwise only surfaces when the release
@@ -227,6 +241,8 @@ export const EXPECTED_STEPS = new Map<string, readonly string[]>([
       NODE_SETUP_STEP,
       INSTALL_COMPOSITE_WITH_ELECTRON_STEP,
       TERMINAL_SHELLS_INSTALL_STEP,
+      HOST_BROWSER_TEST_VERSION_STEP,
+      HOST_BROWSER_TEST_CACHE_STEP,
       '      - run: bun run test:integration && bun run test:component',
       NODE_RUNTIME_INTEGRATION_STEP,
     ],
