@@ -2,6 +2,7 @@ import type { ExtensionCommandContext, Theme, ThemeColor } from '@earendil-works
 import {
   type Component,
   getKeybindings,
+  Input,
   type Keybinding,
   KeybindingsManager,
   setKeybindings,
@@ -10,7 +11,7 @@ import {
   visibleWidth,
 } from '@earendil-works/pi-tui'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { promptPrefilledText } from '../default-prefilled-input.js'
 
 type CustomFactory<T> = (
@@ -143,5 +144,53 @@ describe('promptPrefilledText', () => {
     } finally {
       setKeybindings(previous)
     }
+  })
+
+  describe('on Pi 1.1 to 1.7, whose setValue leaves the cursor at the start', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    function withPi17SetValue() {
+      const setValue = Input.prototype.setValue
+      vi.spyOn(Input.prototype, 'setValue').mockImplementation(function (this: Input, value) {
+        setValue.call(this, value)
+        // Pi 1.7.0: `this.cursor = Math.min(this.cursor, value.length)`, so a new input stays at 0.
+        Reflect.set(this, 'cursor', 0)
+      })
+    }
+
+    it('moves the cursor to the line end, so typing appends to the value', async () => {
+      withPi17SetValue()
+      await expect(promptWithKeys('Advocate', ['X'])).resolves.toBe('AdvocateX')
+      await expect(promptWithKeys('Advocate\tlabel', ['X'])).resolves.toBe('Advocate\tlabelX')
+    })
+
+    it('uses the key the user bound to line end', async () => {
+      withPi17SetValue()
+      const rebound = new KeybindingsManager(TUI_KEYBINDINGS, {
+        'tui.editor.cursorLineEnd': ['alt+e'],
+        'tui.editor.cursorLineStart': ['end'],
+      })
+      const previous = getKeybindings()
+      setKeybindings(rebound)
+      try {
+        await expect(promptWithKeys('Advocate', ['X'], rebound)).resolves.toBe('AdvocateX')
+      } finally {
+        setKeybindings(previous)
+      }
+    })
+
+    it('enters the value as a paste when no key moves to the line end', async () => {
+      withPi17SetValue()
+      const unbound = new KeybindingsManager(TUI_KEYBINDINGS, { 'tui.editor.cursorLineEnd': [] })
+      const previous = getKeybindings()
+      setKeybindings(unbound)
+      try {
+        await expect(promptWithKeys('Advocate', ['X'], unbound)).resolves.toBe('AdvocateX')
+      } finally {
+        setKeybindings(previous)
+      }
+    })
   })
 })
