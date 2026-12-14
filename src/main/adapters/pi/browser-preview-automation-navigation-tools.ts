@@ -44,13 +44,17 @@ export function registerBrowserPreviewNavigationTools(input: RegistrationInput) 
       'Initialize a collaborative browser tab. It opens in this session by default; set open=false for background-only automation.',
     parameters: previewOpenParameters,
     executionMode: 'sequential',
-    execute: (_id, params, signal, _update, ctx) =>
+    execute: (_id, params, signal, update, ctx) =>
       approved({
         operation: 'open browser preview',
         params,
         ...(signal === undefined ? {} : { signal }),
         ctx,
-        execute: () => runBrowserPreviewEffect(input.service.open(input.scope, params), signal),
+        execute: () =>
+          runBrowserPreviewEffect(input.service.open(input.scope, params), signal, {
+            operation: 'open browser preview',
+            send: update,
+          }),
       }),
   })
 

@@ -71,6 +71,7 @@ export function makeDesktopServiceBroker(input: {
       Effect.tryPromise({ try: (signal) => execute(command, signal), catch: asError }),
     handleGuiRequest: (request) =>
       Effect.tryPromise({ try: (signal) => leases.handle(request, signal), catch: asError }),
+    desktopAttached: () => leases.hasReadyLease(),
     runWithMutationFence: (scope, operation) => mutations.runWithMutationFence(scope, operation),
     close: () => leases.close(),
   }

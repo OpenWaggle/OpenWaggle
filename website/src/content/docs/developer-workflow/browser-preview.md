@@ -117,6 +117,31 @@ The agent can open or reuse the session's current tab, go to an address or a loc
 
 When the agent targets an element, it waits for the element to appear and be ready. After the page navigates or reloads, an old target no longer works, so the agent never clicks the same spot on a different page. OpenWaggle tells the agent to work out what went wrong in this preview, rather than quietly opening a separate automation browser after the first failure.
 
+## When the desktop app is not open
+
+The agent's browser tools also work when no desktop app is connected to the Session Host, for example on a server you reach from another machine, or for a run you started with `openwaggle run`. The Session Host then runs its own headless browser. As soon as the desktop app connects, the next browser action goes to the app's preview again.
+
+The headless browser works like the preview, with a few differences:
+
+- Nobody sees its tabs. The agent reads them through screenshots and snapshots.
+- Each session gets its own browser data, so sessions share no cookies or logins.
+- It cannot record. Recording needs the desktop app.
+- It closes after 10 minutes without a browser action, and opens again on the next one.
+
+The first time, the Session Host downloads the browser, Chrome Headless Shell, into `host-browser/` in its [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder). It is about 100 MB, and the Session Host downloads it only once, even when Chrome is installed. The version is the one OpenWaggle is tested with. The agent and the tool's row in the transcript both say the download is running. An action waits up to 40 seconds for it, then tells the agent to try again. A download that fails leaves nothing behind, and the next browser action starts it again.
+
+### Set up a Linux server
+
+Ubuntu 23.10 and later block the sandbox Chrome runs in, and a minimal server often lacks the libraries and fonts a browser needs. Run this once on the machine, as your own user:
+
+```sh
+openwaggle browser setup
+```
+
+The [command line reference](/docs/developer-workflow/command-line#browser-setup) lists what it changes.
+
+The Session Host does not run the browser as root, because Chrome's sandbox cannot start as root. Run OpenWaggle as a regular user. Where the sandbox cannot run at all, as in some containers, set `OPENWAGGLE_HOST_BROWSER_SANDBOX=0` in the Session Host's environment and restart it. That turns Chrome's sandbox off, so do it only where you have to. [Environment variables](/docs/reference/environment-variables#session-host-browser) also lists the download mirror and proxy variables.
+
 ## What pages can and cannot do
 
 Preview pages run in a sandbox without Node.js access. OpenWaggle denies or limits device access, downloads, certificate exceptions, pop-ups, navigation to anything other than HTTP and HTTPS, and clipboard writes started by the page. It checks that each page belongs to the session that controls it. See [Security and privacy](/docs/configuration/security-privacy).

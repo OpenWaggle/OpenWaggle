@@ -1,7 +1,13 @@
 import { Buffer } from 'node:buffer'
-import type { AgentToolResult, ExtensionContext } from '@earendil-works/pi-coding-agent'
+import type {
+  AgentToolResult,
+  AgentToolUpdateCallback,
+  ExtensionContext,
+} from '@earendil-works/pi-coding-agent'
 import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
+import { Effect } from 'effect'
 import type { Effect as EffectType } from 'effect/Effect'
+import { BrowserPreviewAutomationNotices } from '../../ports/browser-preview-automation-service'
 import { runEffectWithAbortSignal } from '../../utils/run-effect-with-abort-signal'
 import { getOpenWaggleAuthorize } from './agent-kernel/openwaggle-authorize-channel'
 
@@ -84,6 +90,26 @@ export function browserPreviewTextResult(operation: string, result: unknown) {
   return value
 }
 
-export function runBrowserPreviewEffect<A>(effect: EffectType<A, Error>, signal?: AbortSignal) {
-  return runEffectWithAbortSignal(effect, signal)
+/**
+ * Runs a browser operation. With `update`, what the operation waits for (the Session Host's first
+ * browser download, ADR 0085) shows in the tool's row while it runs.
+ */
+export function runBrowserPreviewEffect<A>(
+  effect: EffectType<A, Error>,
+  signal?: AbortSignal,
+  update?: { readonly operation: string; readonly send: AgentToolUpdateCallback | undefined },
+) {
+  const send = update?.send
+  if (update === undefined || send === undefined) return runEffectWithAbortSignal(effect, signal)
+  const notices = BrowserPreviewAutomationNotices.of({
+    notify: (message) =>
+      send({
+        content: [{ type: 'text', text: message }],
+        details: { kind: 'browser-preview', operation: update.operation, result: null },
+      }),
+  })
+  return runEffectWithAbortSignal(
+    effect.pipe(Effect.provideService(BrowserPreviewAutomationNotices, notices)),
+    signal,
+  )
 }

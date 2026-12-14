@@ -24,6 +24,7 @@ const BROWSER_PREVIEW_STATUS_DESCRIPTION = [
   "Report this Session's collaborative browser preview tab: URL, title, loading state, visibility, appearance, and viewport. Start browser work here, then preview_open if no tab exists (an omitted tabId targets the current preview), preview_navigate for another URL, and preview_snapshot to inspect the page.",
   'Prefer semantic locators such as role=button[name="Save"] or stable CSS selectors over coordinates; click and type wait for their targets, and preview_wait_for waits for explicit conditions. Snapshot again after navigation or a large UI change.',
   'If a preview action fails, diagnose this preview instead of switching to another browser integration: the user sees and can take over the same page, and their input wins immediately. Record (preview_recording_start/stop) only when a bounded visual trace helps.',
+  "With no desktop app connected, tabs run in the Session Host's headless browser: nobody sees them (visible is false), the first preview_open can wait while the Host downloads its browser once, and recording is unavailable.",
 ].join(' ')
 
 interface RegistrationInput {

@@ -38,6 +38,7 @@ A command name wins over a folder with the same name, so write `./hive` to open 
 | `mcp` | Adds, lists, and signs in to [MCP servers](/docs/configuration/mcp-reference#command-line), or serves OpenWaggle over MCP |
 | `update` | Checks for and installs updates |
 | `recovery` | Inspects or restores the copy of the database made before a migration |
+| `browser` | Sets up a Linux machine for the Session Host's headless browser. See [browser setup](#browser-setup) |
 
 None of these open a window. They talk to the Session Host, the background process that runs sessions and agent runs. The Session Host starts when a command needs it and keeps running while work is active. A session you start from the terminal shows up in the desktop app whenever you open it, with its live progress.
 
@@ -248,3 +249,27 @@ With `--if-idle`, the command never asks. It never stops a Session Host that has
 | `6` | | You cancelled, agent runs were active with `--if-idle`, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
 | `7` | With `--wait`, its work outlasted `--timeout-ms` | The Session Host had not exited after 20 seconds |
 | `130` | | Ctrl-C while it waits |
+
+## browser setup
+
+```sh
+openwaggle browser setup
+```
+
+With no desktop app open, the Session Host runs the agent's browser tools in a headless browser it downloads on first use. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open). On Linux, `browser setup` prepares the machine for it once:
+
+- On Ubuntu 23.10 and later, it writes and loads the AppArmor profile `/etc/apparmor.d/openwaggle-chrome-headless-shell`, which lets Chrome's sandbox start. A profile already there is loaded as it is.
+- It installs the libraries the browser loads, and `fontconfig` and `fonts-liberation` when the machine has no font, with `apt-get`. Where a library has a newer `t64` name, it installs the name your release offers.
+- Without `apt-get`, it names the libraries the downloaded browser is missing, for you to install with your package manager.
+
+Run it as your own user. Each step that needs root runs through `sudo`, which asks for your password. On macOS and Windows it has nothing to do. It reports a machine that is already set up and changes nothing.
+
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Says what setup would do and changes nothing |
+
+| Status | Meaning |
+| --- | --- |
+| `0` | The machine is set up, or there was nothing to do |
+| `1` | A step failed, such as `apt-get` or `sudo` |
+| `2` | An unknown option or command |

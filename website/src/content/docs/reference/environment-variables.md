@@ -49,6 +49,16 @@ Any one of these turns off usage statistics and error reports for the process. [
 | `LOCALAPPDATA`, `XDG_CACHE_HOME` | Where the startup cache goes on Windows and Linux | `~\AppData\Local`, `~/.cache` |
 | `XDG_CONFIG_HOME` | Where the app data folder goes on Linux | `~/.config` |
 
+## Session Host browser
+
+The Session Host reads these when it runs its own headless browser, with no desktop app open. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open).
+
+| Variable | What it does | Default |
+| --- | --- | --- |
+| `OPENWAGGLE_HOST_BROWSER_SANDBOX` | Set to `0` to run the browser without Chrome's sandbox, where the sandbox cannot start, as in some containers or as root. Set it in the Session Host's environment and restart the Session Host | Not set, so the sandbox is on |
+| `PLAYWRIGHT_DOWNLOAD_HOST` | Downloads the browser from this mirror instead of Google's Chrome for Testing servers | Not set |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | The proxy the browser download goes through | Not set |
+
 ## Pi
 
 Pi, the agent engine inside OpenWaggle, reads these itself. [Pi's environment variables](https://pi.dev/docs/latest/environment-variables) lists the rest, and [Pi providers](https://pi.dev/docs/latest/providers#api-keys) lists the API key variable for each provider.

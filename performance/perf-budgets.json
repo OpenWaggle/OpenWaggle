@@ -14,7 +14,7 @@
       "quantum": 262144
     },
     "main.boot.bytes": {
-      "value": 25856,
+      "value": 26112,
       "quantum": 256
     },
     "main.startup.gui.bytes": {
@@ -42,7 +42,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5136,
+      "value": 5168,
       "quantum": 16
     },
     "main.startup.package-modules": {
