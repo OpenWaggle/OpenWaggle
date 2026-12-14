@@ -1,0 +1,80 @@
+import {
+  HOST_BROWSER_BROWSERS_FOLDER,
+  HOST_BROWSER_DIRECTORY_NAME,
+} from './host-browser-install-paths'
+
+/**
+ * What `openwaggle browser setup` puts on a Linux host (ADR 0085), modelled on t3code's
+ * `t3 browser setup` (MIT, pingdotgg/t3code apps/server/src/preview/PreviewBrowserHost.ts).
+ */
+
+/** Set on Ubuntu 23.10 and later: an unprivileged user namespace needs an AppArmor profile. */
+export const USERNS_RESTRICTION_PATH = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
+export const HOST_BROWSER_APPARMOR_PROFILE_NAME = 'openwaggle-chrome-headless-shell'
+export const HOST_BROWSER_APPARMOR_PROFILE_PATH = `/etc/apparmor.d/${HOST_BROWSER_APPARMOR_PROFILE_NAME}`
+
+/**
+ * Ubuntu's own Chrome profile: `unconfined` adds nothing but `userns`, which Chrome's sandbox
+ * needs, for the Chrome Headless Shell builds under any Host browser folder.
+ */
+export const HOST_BROWSER_APPARMOR_PROFILE = `# Written by \`openwaggle browser setup\`: lets the Session Host's headless browser use Chrome's sandbox.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile ${HOST_BROWSER_APPARMOR_PROFILE_NAME} /**/${HOST_BROWSER_DIRECTORY_NAME}/${HOST_BROWSER_BROWSERS_FOLDER}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell flags=(unconfined) {
+  userns,
+
+  include if exists <local/${HOST_BROWSER_APPARMOR_PROFILE_NAME}>
+}
+`
+
+/**
+ * The libraries Chrome Headless Shell loads. Ubuntu 24.04 and Debian 13 renamed some to a `t64`
+ * name; setup installs the first name apt offers.
+ */
+export const HOST_BROWSER_DEBIAN_PACKAGES: readonly (readonly [string, ...string[]])[] = [
+  ['libnss3'],
+  ['libglib2.0-0t64', 'libglib2.0-0'],
+  ['libatk1.0-0t64', 'libatk1.0-0'],
+  ['libatk-bridge2.0-0t64', 'libatk-bridge2.0-0'],
+  ['libatspi2.0-0t64', 'libatspi2.0-0'],
+  ['libcups2t64', 'libcups2'],
+  ['libdbus-1-3'],
+  ['libdrm2'],
+  ['libx11-6'],
+  ['libxcb1'],
+  ['libxcomposite1'],
+  ['libxdamage1'],
+  ['libxext6'],
+  ['libxfixes3'],
+  ['libxrandr2'],
+  ['libxkbcommon0'],
+  ['libgbm1'],
+  ['libpango-1.0-0'],
+  ['libcairo2'],
+  ['libasound2t64', 'libasound2'],
+  ['libexpat1'],
+]
+
+/** Without a font a page renders no text; without fontconfig there is no `fc-match` at all. */
+export const HOST_BROWSER_FONT_PACKAGES = ['fontconfig', 'fonts-liberation'] as const
+
+const MISSING_LIBRARY = /^\s*(\S+) => not found$/gmu
+const LOADER_ERROR = /error while loading shared libraries: ([^:\s]+)/u
+const APT_CANDIDATE = /Candidate:\s*(\S+)/u
+
+/** The libraries `ldd` lists as not found, or the one the loader named. */
+export function missingLibrariesFrom(versionOutput: string, lddOutput: string) {
+  const loaderError = LOADER_ERROR.exec(versionOutput)?.[1]
+  if (loaderError === undefined) return []
+  const listed = [...lddOutput.matchAll(MISSING_LIBRARY)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  )
+  return listed.length > 0 ? listed : [loaderError]
+}
+
+/** Whether `apt-cache policy <name>` offers a version to install. */
+export function aptOffersPackage(policyOutput: string) {
+  const candidate = APT_CANDIDATE.exec(policyOutput)?.[1]
+  return candidate !== undefined && candidate !== '(none)'
+}

@@ -1,0 +1,147 @@
+import { Effect, Option } from 'effect'
+import * as Semaphore from 'effect/Semaphore'
+import type { Browser } from 'playwright-core'
+import {
+  BrowserPreviewAutomationNotices,
+  type BrowserPreviewAutomationScope,
+} from '../../ports/browser-preview-automation-service'
+import { browserPreviewAutomationPrecondition } from '../electron/browser-preview/electron-browser-preview-automation-effects'
+import {
+  addHeadlessBrowserTab,
+  HEADLESS_FILL_VIEWPORT,
+  type HeadlessBrowserSession,
+  type HeadlessBrowserTab,
+  headlessBrowserSessionKey,
+  requireHeadlessBrowserTab,
+} from './headless-browser-tabs'
+import type { HostBrowserInstallShape } from './host-browser-install'
+
+/** A browser no Session used for this long closes, with its tabs, to give its memory back. */
+export const HEADLESS_BROWSER_IDLE_CLOSE_MS = 10 * 60_000
+const ACTION_EVENTS = 256
+
+export interface HeadlessBrowserPoolInput {
+  readonly install: HostBrowserInstallShape
+  readonly launch: (executablePath: string) => Effect.Effect<Browser, Error>
+  readonly idleCloseMs?: number
+}
+
+export function toError(cause: unknown) {
+  return cause instanceof Error ? cause : new Error(String(cause))
+}
+
+/**
+ * The Host's one headless browser, launched on first use (downloading it first, ADR 0085) and
+ * closed after it sits idle, with one browser context per Session so Sessions share no cookies.
+ */
+export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
+  const sessions = new Map<string, HeadlessBrowserSession>()
+  const launching = Semaphore.makeUnsafe(1)
+  const idleCloseMs = input.idleCloseMs ?? HEADLESS_BROWSER_IDLE_CLOSE_MS
+  let browser: Browser | null = null
+  let idleTimer: ReturnType<typeof setTimeout> | null = null
+
+  async function closeBrowser() {
+    const closing = browser
+    browser = null
+    sessions.clear()
+    if (closing) await closing.close().catch(() => undefined)
+  }
+
+  function touch() {
+    if (idleTimer !== null) clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => void closeBrowser(), idleCloseMs)
+    idleTimer.unref?.()
+  }
+
+  const runningBrowser = Semaphore.withPermit(launching)(
+    Effect.gen(function* () {
+      if (browser?.isConnected()) return browser
+      const notices = yield* Effect.serviceOption(BrowserPreviewAutomationNotices)
+      const executable = yield* input.install.executable((message) => {
+        if (Option.isSome(notices)) notices.value.notify(message)
+      })
+      const launched = yield* input.launch(executable.executablePath)
+      launched.on('disconnected', () => {
+        if (browser === launched) {
+          browser = null
+          sessions.clear()
+        }
+      })
+      browser = launched
+      return launched
+    }),
+  )
+
+  const sessionFor = (scope: BrowserPreviewAutomationScope) =>
+    Effect.gen(function* () {
+      const key = headlessBrowserSessionKey(scope)
+      const existing = sessions.get(key)
+      if (existing) return existing
+      const running = yield* runningBrowser
+      const context = yield* Effect.tryPromise({
+        try: () => running.newContext({ viewport: HEADLESS_FILL_VIEWPORT, acceptDownloads: false }),
+        catch: toError,
+      })
+      const session: HeadlessBrowserSession = { context, tabs: new Map(), currentTabId: null }
+      context.on('page', (page) => {
+        // A page the site opened (a popup) is a tab the agent can act on, like its own.
+        if (![...session.tabs.values()].some((tab) => tab.page === page)) {
+          addHeadlessBrowserTab(session, page, `headless-${crypto.randomUUID()}`)
+        }
+      })
+      sessions.set(key, session)
+      return session
+    })
+
+  /** Runs a page action on the tab, recorded in the tab's action timeline. */
+  const onTab = <A>(
+    scope: BrowserPreviewAutomationScope,
+    target: { readonly tabId?: string },
+    action: string,
+    run: (session: HeadlessBrowserSession, tab: HeadlessBrowserTab) => Promise<A>,
+  ) =>
+    Effect.gen(function* () {
+      const { session, tab } = yield* browserPreviewAutomationPrecondition(() =>
+        requireHeadlessBrowserTab(sessions.get(headlessBrowserSessionKey(scope)), target),
+      )
+      touch()
+      const event = {
+        id: crypto.randomUUID(),
+        action,
+        status: 'running' as const,
+        startedAt: new Date().toISOString(),
+      }
+      tab.actions.push(event)
+      if (tab.actions.length > ACTION_EVENTS) {
+        tab.actions.splice(0, tab.actions.length - ACTION_EVENTS)
+      }
+      const settle = (status: 'succeeded' | 'failed', error?: string) => {
+        const index = tab.actions.findIndex((entry) => entry.id === event.id)
+        if (index >= 0) {
+          tab.actions[index] = {
+            ...event,
+            status,
+            completedAt: new Date().toISOString(),
+            ...(error === undefined ? {} : { error }),
+          }
+        }
+      }
+      return yield* Effect.tryPromise({ try: () => run(session, tab), catch: toError }).pipe(
+        Effect.tap(() => Effect.sync(() => settle('succeeded'))),
+        Effect.tapError((error) => Effect.sync(() => settle('failed', error.message))),
+      )
+    })
+
+  return {
+    find: (scope: BrowserPreviewAutomationScope) => sessions.get(headlessBrowserSessionKey(scope)),
+    sessionFor,
+    touch,
+    onTab,
+    close: () =>
+      Effect.promise(async () => {
+        if (idleTimer !== null) clearTimeout(idleTimer)
+        await closeBrowser()
+      }),
+  }
+}

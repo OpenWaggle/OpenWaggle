@@ -1,8 +1,23 @@
 import type { BrowserPreviewAutomationEvaluateInput } from '@shared/types/browser-preview-automation'
 import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
-import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 
-type CdpSend = (method: string, params?: CdpCommandParams) => Promise<unknown>
+/** The `Runtime.evaluate` fields this sends. */
+interface AgentExpressionEvaluateParams {
+  readonly expression: string
+  readonly awaitPromise: boolean
+  readonly returnByValue: boolean
+  readonly userGesture: boolean
+  readonly timeout: number
+}
+
+/**
+ * Sends the one CDP command this needs: the desktop browser's debugger and the Host's headless
+ * browser's typed CDP session (ADR 0085) both take it.
+ */
+type RuntimeEvaluateSend = (
+  method: 'Runtime.evaluate',
+  params: AgentExpressionEvaluateParams,
+) => Promise<unknown>
 
 /**
  * Evaluates the JavaScript expression the agent's browser tool asked to run (the `evaluate`
@@ -11,7 +26,7 @@ type CdpSend = (method: string, params?: CdpCommandParams) => Promise<unknown>
  * OpenWaggle's own page code is typed page functions (`browser-preview-page-function-call.ts`).
  */
 export async function evaluateBrowserPreviewAgentExpression(
-  send: CdpSend,
+  send: RuntimeEvaluateSend,
   input: Pick<
     BrowserPreviewAutomationEvaluateInput,
     'expression' | 'awaitPromise' | 'returnByValue'
