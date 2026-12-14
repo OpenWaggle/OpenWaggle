@@ -7,6 +7,13 @@ export const SESSION_HOST_STOPPING_MESSAGE =
   'The Session Host is stopping and is no longer accepting new work; try again once it has stopped.'
 
 /**
+ * What a send says when the window could not reach the Session Host within its wait and so sent
+ * nothing. The chat's error card shows it as written (`session-host-not-reached`).
+ */
+export const SESSION_HOST_SEND_NOT_SENT_MESSAGE =
+  'The Session Host could not be reached, so your message was not sent.'
+
+/**
  * The names of the errors a window's main process raises when it cannot reach the Session Host
  * yet: not running, not answering, a handover to a newer version, or its connection or client
  * closed or replaced during the call. Each heals by waiting. A renderer sees them only as text,
@@ -26,6 +33,7 @@ export const SESSION_HOST_UNREACHABLE_ERROR_NAMES = [
   'GuiSessionHostNotAttachedError',
   'GuiSessionCommandNotAttachedError',
   'GuiSessionHostClientChangedError',
+  'GuiSessionMessageNotSentError',
 ] as const
 
 export type SessionHostUnreachableErrorName = (typeof SESSION_HOST_UNREACHABLE_ERROR_NAMES)[number]

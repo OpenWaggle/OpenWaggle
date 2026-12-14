@@ -96,6 +96,14 @@ To stop work, click the square **Cancel** button beside the message box and wait
 
 Quitting the desktop window does not stop the Session Host. The database recovery commands below need the database to themselves, so they refuse to run while another process holds it. Don't delete ownership files or force access to get past that.
 
+## When the app cannot reach the Session Host
+
+If the Session Host stops or cannot start, the desktop app keeps trying to reach it and starts a new one as soon as it can. Until then, another process can hold your profile, for example a Session Host that is still shutting down.
+
+A message you send while the app cannot reach the Session Host waits up to 30 seconds for it. If no Session Host answers in that time, OpenWaggle shows "The Session Host could not be reached, so your message was not sent." and puts the message back in the message box. Send it again once the app reaches the Session Host. Other actions wait the same 30 seconds and then say that the Session Host could not be reached.
+
+On macOS and Linux, the app notices when a Session Host it started exits before it is ready, for example because another Session Host holds your profile. It starts a new one as soon as your profile is free. On Windows the app cannot see that exit, so it can take up to 15 minutes before it starts another Session Host.
+
 ## Archive a session when desktop tools are paused
 
 If archiving a session fails, and a banner says **Desktop tools are paused**, terminals may still be running from before OpenWaggle stopped unexpectedly, or the last window closed without confirming that its previews had stopped. Archiving then fails with "Terminals of this session may still be running" or "An attached OpenWaggle desktop is required". Check that nothing you started from those terminals is still running, then choose **Recover desktop tools** on the banner. See [Recover after the app closes](/docs/developer-workflow/built-in-terminal#recover-after-the-app-closes).

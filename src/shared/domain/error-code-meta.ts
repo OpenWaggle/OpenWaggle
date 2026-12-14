@@ -1,5 +1,6 @@
 import type { AgentErrorCode } from '../types/errors'
 import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
+import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from './session-host-unreachable'
 import { WORKSPACE_SETUP_PROBLEM } from './workspace-setup-messages'
 import { WORKTREE_PREPARATION_PROBLEM } from './worktree-preparation-messages'
 
@@ -100,6 +101,14 @@ export const ERROR_CODE_META: Record<AgentErrorCode, ErrorCodeMeta> = {
     userMessage: 'Workspace setup has not finished',
     retryable: false,
     messageFrom: WORKSPACE_SETUP_PROBLEM,
+  },
+  'session-host-not-reached': {
+    userMessage: 'The Session Host could not be reached',
+    suggestion:
+      'Your message is back in the composer. OpenWaggle keeps trying to reach the Session Host; send the message again once it does.',
+    // Retry would send the text the composer already holds again.
+    retryable: false,
+    messageFrom: SESSION_HOST_SEND_NOT_SENT_MESSAGE,
   },
   unknown: {
     userMessage: 'Something went wrong',

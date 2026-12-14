@@ -16,6 +16,7 @@ import { refreshLocalSessionHostEndpoint } from '../session-host/local-session-p
 import { SessionHostUnreachableError } from '../session-host/session-host-unreachable-error'
 import { userFacingErrorDetail } from '../utils/describe-error'
 import { executeConfiguredHostUi } from './configured-host-ui-client'
+import { GUI_HOST_TAKEOVER_TIMEOUT_MS, guiHostNotReachedFailure } from './gui-session-host-wait'
 import { isReadOnlyHostUiInvocation } from './host-ui-read-only-invocation'
 import { requiredCapability as scheduledTaskCapability } from './scheduled-task-commands'
 
@@ -95,7 +96,11 @@ async function refreshConfiguredHostUiRoute(expectedEpoch: number, replaySafe: b
   } catch (error) {
     if (!replaySafe || !isLocalSessionHostUnavailable(error)) throw error
     requireActiveGuiSessionCommandRoute(expectedEpoch)
-    await ensureLocalSessionHost({ ...client, clientKind: 'gui' })
+    await ensureLocalSessionHost({
+      ...client,
+      clientKind: 'gui',
+      takeoverTimeoutMs: GUI_HOST_TAKEOVER_TIMEOUT_MS,
+    })
     const recovered = requireActiveGuiSessionCommandRoute(expectedEpoch)
     paths = await refreshLocalSessionHostEndpoint(recovered.client.paths)
   }
@@ -151,7 +156,11 @@ async function relayConfiguredHostUi(
   } catch (error) {
     if (!replaySafe || !isLocalSessionHostUnavailable(error)) throw error
     const active = requireActiveGuiSessionCommandRoute(expectedEpoch)
-    await ensureLocalSessionHost({ ...active.client, clientKind: 'gui' })
+    await ensureLocalSessionHost({
+      ...active.client,
+      clientKind: 'gui',
+      takeoverTimeoutMs: GUI_HOST_TAKEOVER_TIMEOUT_MS,
+    })
     const recoveredClient = await refreshConfiguredHostUiRoute(expectedEpoch, replaySafe)
     const result = await executeConfiguredHostUi({ client: recoveredClient, channel, args })
     const invocation: ConfiguredHostUiInvocation = { handled: true, result }
@@ -209,6 +218,25 @@ function userFacingCommandFailure(error: unknown, payload: LocalSessionCommandPa
   return failure
 }
 
+/** Waits, briefly, for a Host to answer before a command goes on; see `guiHostNotReachedFailure`. */
+async function ensureForCommand(
+  dependencies: GuiSessionCommandDependencies,
+  client: Parameters<typeof ensureLocalSessionHost>[0],
+  input: { readonly payload: LocalSessionCommandPayload },
+  priorFailure?: unknown,
+) {
+  try {
+    await dependencies.ensure({ ...client, takeoverTimeoutMs: GUI_HOST_TAKEOVER_TIMEOUT_MS })
+  } catch (waitFailure) {
+    throw guiHostNotReachedFailure({
+      waitFailure,
+      payload: input.payload,
+      mayChange: commandMayChange(input.payload),
+      ...(priorFailure === undefined ? {} : { priorFailure }),
+    })
+  }
+}
+
 async function executeConfiguredGuiSessionCommand(
   input: {
     readonly caller: LocalSessionCallerIdentity
@@ -224,7 +252,7 @@ async function executeConfiguredGuiSessionCommand(
   } catch (error) {
     if (!isLocalSessionHostUnavailable(error)) throw error
     requireActiveGuiSessionCommandRoute(expectedEpoch)
-    await dependencies.ensure({ ...configuredGuiClient, clientKind: 'gui' })
+    await ensureForCommand(dependencies, { ...configuredGuiClient, clientKind: 'gui' }, input)
     requireActiveGuiSessionCommandRoute(expectedEpoch)
     paths = await dependencies.refreshPaths(configuredGuiClient.paths)
   }
@@ -247,7 +275,12 @@ async function executeConfiguredGuiSessionCommand(
       throw error
     }
     requireActiveGuiSessionCommandRoute(expectedEpoch)
-    await dependencies.ensure({ ...configuredGuiClient, paths, clientKind: 'gui' })
+    await ensureForCommand(
+      dependencies,
+      { ...configuredGuiClient, paths, clientKind: 'gui' },
+      input,
+      error,
+    )
     const currentRoute = requireActiveGuiSessionCommandRoute(expectedEpoch)
     const recoveredPaths = await dependencies.refreshPaths(currentRoute.client.paths)
     const recoveredRoute = requireActiveGuiSessionCommandRoute(expectedEpoch)

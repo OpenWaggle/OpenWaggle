@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
 import { workspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
@@ -75,6 +76,33 @@ describe('ChatErrorDisplay', () => {
     expect(message).toBe(
       'Workspace setup needs you to check it before it runs. Open Workspace setup in Project Actions or Session Summary and choose "Check the setup" or "Continue anyway".',
     )
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
+  })
+
+  /*
+   * QA round 5 of #599: a send to an unreachable Host waited 15 minutes with no word. It now fails
+   * after 30 s; the card says the message was not sent, and no Retry sends the text the composer
+   * holds again.
+   */
+  it('says a send that could not reach the Session Host was not sent, and offers no Retry', () => {
+    render(
+      <ChatErrorDisplay
+        error={
+          new Error(
+            `Error invoking remote method 'agent:send-message': GuiSessionMessageNotSentError: ${SESSION_HOST_SEND_NOT_SENT_MESSAGE}`,
+          )
+        }
+        lastUserMessage="continue"
+        dismissedError={null}
+        sessionId={null}
+        onDismiss={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(SESSION_HOST_SEND_NOT_SENT_MESSAGE)).toBeInTheDocument()
+    expect(screen.getByText(/Your message is back in the composer/)).toBeInTheDocument()
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
   })
