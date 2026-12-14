@@ -134,6 +134,21 @@ describe('removing a worktree whose submodule is shallow', () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // Short review 3 of #610 (S4): a folder here may have sent the shallow history and dropped it.
+  it(
+    'keeps it when --depth 1 pins the first commit two below the tip and origin is a folder here',
+    async () => {
+      const shallowA = await made({ depthOne: true, after: ABOVE(2) })
+      const { submodule, fixture: worktree } = shallowA
+      await git(submodule, ['remote', 'set-url', 'origin', shallowA.origin])
+      const pinned = await git(submodule, ['rev-parse', 'HEAD'])
+      await expect(shallowCut(submodule)).resolves.toContain(pinned)
+
+      await expectKept(worktree, UNPUSHED, [worktree.worktree])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   it.each([
     ['submodule.A.shallow', { shallow: true }],
     ['--depth 1', { depthOne: true, before: HISTORY, after: ABOVE(2) }],

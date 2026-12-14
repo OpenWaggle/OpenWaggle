@@ -169,9 +169,10 @@ async function remoteTracking(folder: string, common: string) {
  * remote. What counts is what `rev-list --all --reflog` reaches, old reflog values included, as
  * without this look. Taken away from it, with the history below each:
  *
- * - The commits a shallow fetch cut the history at, and the parent each names past the cut. The
- *   remote sent the cut commit, and the parent is in the history the remote has, so neither was
- *   made here. A commit made here on top of either is not below it, and still counts.
+ * - The commits a shallow fetch cut the history at, and the parent each names past the cut, when
+ *   a remote counts. The remote sent the cut commit, and the parent is in the history the remote
+ *   has, so neither was made here. A commit made here on top of either is not below it, and
+ *   still counts. With no remote that counts, what sent them may be a folder here.
  * - The new value of each remote-tracking reflog entry that a fetch or pull from a remote that
  *   counts wrote (`remoteTracking`): what the remote's branch held at that moment, so the remote
  *   had it and all below it. The old values are not taken away: a push may have written the one
@@ -199,7 +200,8 @@ async function onlyFromTheRemote(
   tracking: Awaited<ReturnType<typeof remoteTracking>>,
 ) {
   const { common, fetched, pushed, remotes } = tracking
-  const shallow = await shallowCommits(folder, common)
+  // With no remote that counts, the remote that sent the shallow history may be a folder here.
+  const shallow = remotes.length === 0 ? [] : await shallowCommits(folder, common)
   const negated = [...shallow, ...fetched].map((commit) => `^${commit}`)
   // Stdin is read with no `--not` in force: each `^` line is one more commit taken away.
   const own = await submoduleGit(
