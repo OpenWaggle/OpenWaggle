@@ -108,7 +108,7 @@ describe('applyTurnFolds', () => {
     expect(result[3]).toBe(rows[2])
   })
 
-  it('labels an interrupted turn as You stopped', () => {
+  it('labels a turn its lost Run interrupted as Interrupted, never as stopped by the person', () => {
     const rows: ChatRow[] = [
       messageRow(userMessage('u1')),
       messageRow(assistantMessage('a1', [toolCallPart('t1')])),
@@ -119,7 +119,7 @@ describe('applyTurnFolds', () => {
 
     expect(result[1]).toMatchObject({
       type: 'turn-fold',
-      label: 'You stopped after 12s',
+      label: 'Interrupted after 12s',
       interrupted: true,
     })
   })
@@ -249,7 +249,7 @@ describe('applyTurnFolds', () => {
     const labels = result
       .filter((row): row is Extract<ChatRow, { type: 'turn-fold' }> => row.type === 'turn-fold')
       .map((row) => row.label)
-    expect(labels).toEqual(['Worked for 8s', 'You stopped after 12s'])
+    expect(labels).toEqual(['Worked for 8s', 'Interrupted after 12s'])
   })
 
   it('treats a reset live timer of 0 as unknown duration', () => {
@@ -268,7 +268,7 @@ describe('applyTurnFolds', () => {
     expect(foldRow?.durationMs).toBeNull()
   })
 
-  it('labels an interrupted turn without a known duration as You stopped this response', () => {
+  it('labels an interrupted turn without a known duration as Interrupted', () => {
     const rows: ChatRow[] = [
       messageRow(userMessage('u1')),
       messageRow(assistantMessage('a1', [toolCallPart('t1')])),
@@ -283,7 +283,7 @@ describe('applyTurnFolds', () => {
     const foldRow = result.find(
       (row): row is Extract<ChatRow, { type: 'turn-fold' }> => row.type === 'turn-fold',
     )
-    expect(foldRow?.label).toBe('You stopped this response')
+    expect(foldRow?.label).toBe('Interrupted')
   })
 
   it('does not fold a segment whose terminal message has no renderable text', () => {

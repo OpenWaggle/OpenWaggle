@@ -1,6 +1,6 @@
 # Turn Settle-Fold Presentation
 
-Status: accepted. Partially superseded by ADR 0050 (the "One diff surface" clause).
+Status: accepted. Partially superseded by ADR 0050 (the "One diff surface" clause). Amended for the interrupted fold's label (below).
 
 ## Context
 
@@ -25,3 +25,7 @@ Two reference implementations converge on the same answer. T3 Code folds every e
 Three surfaces disappear (`RunSummary`, `InterruptedRunNotice`, the tool-block inline diff) and per-message "Show details" collapse is absorbed by the fold, so the transcript has one expansion grammar instead of two competing ones. The transcript grows roughly one fold row plus the final answer per turn, and the Changed-file navigator gains a turn-scoped entry point. Live-turn tool grouping ("Edited 2 files · Ran 3 commands" mid-stream) is deferred: during the active turn tool blocks render inline as today, and grouping only pays off inside the expanded fold, which renders full detail. Session-branch forks and steered continuations fold independently because fold identity is derived from message segments, not run ids.
 
 The fold hides process detail by default, which is the point — but it means a settled transcript no longer shows *how* the result was produced without one click. That trade is the decision.
+
+## Amendment: an interrupted fold says "Interrupted" (December 2026)
+
+The fold's interrupted state follows the branch's interrupted Run, and only a Run that OpenWaggle or its Session Host lost before it finished becomes one. A stop the person makes settles the Run and folds as "Worked for Xs". So "You stopped after Xs" blamed the person for a Run that was killed (QA round 6 of #599). The interrupted fold now reads "Interrupted after Xs", or "Interrupted" without a known duration. `InterruptedRunNotice` was kept: it says what interrupted the Run.

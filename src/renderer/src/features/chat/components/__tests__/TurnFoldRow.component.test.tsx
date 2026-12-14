@@ -78,12 +78,12 @@ describe('TurnFoldRow', () => {
         type: 'turn-fold',
         id: 'turn-fold:u2',
         turnKey: 'u2',
-        label: 'You stopped after 3s',
+        label: 'Interrupted after 3s',
         durationMs: 3_000,
         interrupted: true,
       },
     })
-    expect(screen.getByText('You stopped after 3s')).toBeVisible()
+    expect(screen.getByText('Interrupted after 3s')).toBeVisible()
   })
 
   it('keeps the host fold toggle when an extension replaces the status content', () => {
@@ -123,7 +123,7 @@ describe('TurnFoldRow', () => {
         type: 'turn-fold',
         id: 'turn-fold:u4',
         turnKey: 'u4',
-        label: 'You stopped',
+        label: 'Interrupted',
         durationMs: null,
         interrupted: true,
       },
