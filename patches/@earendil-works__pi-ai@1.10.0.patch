@@ -887,10 +887,10 @@ index a45b61643634b192fb41453b8869e1be3eaab658..7140a4230850cb8082349e6317fb2635
  export * from "./utils/event-stream.js";
  export * from "./utils/identity.js";
 diff --git a/dist/providers/amazon-bedrock.models.js b/dist/providers/amazon-bedrock.models.js
-index e05d25a8d3862d5aea5a1805a039d35620a9689e..72bf0bcc868479aa87f9e338da8c978d3f3f2985 100644
+index e05d25a8d3862d5aea5a1805a039d35620a9689e..ef31fc9d4b63b9e0b36f4f519fa70eb48d49f0ba 100644
 --- a/dist/providers/amazon-bedrock.models.js
 +++ b/dist/providers/amazon-bedrock.models.js
-@@ -2,7 +2,29 @@
+@@ -2,7 +2,18 @@
  // Do not edit manually - run 'npm run generate-models' to update
  import values from "./data/amazon-bedrock.json" with { type: "json" };
  import { flattenChatModelCatalog, flattenClassifierModelCatalog, flattenImageModelCatalog } from "../model-catalog.js";
@@ -906,18 +906,7 @@ index e05d25a8d3862d5aea5a1805a039d35620a9689e..72bf0bcc868479aa87f9e338da8c978d
 +        return [id, promptCache ? { ...model, promptCache } : model];
 +    }));
 +}
-+/**
-+ * Amazon Ergo 1.0 takes `reasoning_effort` low to max and refuses "none" (Bedrock model card), but Pi's
-+ * catalog entries have no `thinkingLevelMap`, so no effort would be sent and off would be offered.
-+ * OpenWaggle patch: until Pi's catalog ships the map, give its Ergo entries one that has none.
-+ */
-+const ERGO_THINKING_LEVEL_MAP = { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
-+function withErgoThinkingLevels(models) {
-+    return Object.fromEntries(Object.entries(models).map(([id, model]) => /^(?:global|us)\.amazon\.ergo-/.test(model.id) && !model.thinkingLevelMap
-+        ? [id, { ...model, thinkingLevelMap: ERGO_THINKING_LEVEL_MAP }]
-+        : [id, model]));
-+}
-+export const AMAZON_BEDROCK_MODELS = withBedrockPromptCache(withErgoThinkingLevels(flattenChatModelCatalog("amazon-bedrock", values)));
++export const AMAZON_BEDROCK_MODELS = withBedrockPromptCache(flattenChatModelCatalog("amazon-bedrock", values));
  export const AMAZON_BEDROCK_IMAGE_MODELS = flattenImageModelCatalog("amazon-bedrock", values);
  export const AMAZON_BEDROCK_CLASSIFIER_MODELS = flattenClassifierModelCatalog("amazon-bedrock", values);
  //# sourceMappingURL=amazon-bedrock.models.js.map
