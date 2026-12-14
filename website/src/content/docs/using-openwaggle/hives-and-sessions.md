@@ -88,7 +88,7 @@ The card goes away when the worker is no longer stuck, for example once its pare
 
 The **Hive** row in the Session Summary counts the open session's direct workers by the same groups.
 
-The labels clear when the situation ends. **Run failed, ‹parent› notified** and **Run cut off when the app closed, ‹parent› notified** clear as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, or when the worker says it is working again. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
+The labels clear when the situation ends. **Run failed, ‹parent› notified** and **Run cut off when the app closed, ‹parent› notified** clear as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, when you send it a message, or when the worker says it is working again. A report from the parent does not clear it. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
 
 Two things reach you outside the panel. **Needs you** shows as an orange dot on the panel rail icon, a line under the Queen in the sidebar such as "1 needs you", and a count in the Session Summary. The Queen's sidebar line also shows a muted count of the workers waiting on it, with its title and no dot, such as "2 waiting for Prepare the 1.0 release".
 

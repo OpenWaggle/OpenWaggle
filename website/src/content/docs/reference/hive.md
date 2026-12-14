@@ -194,7 +194,7 @@ A run that the parent's agent starts on a worker whose delegation is `accepted` 
 
 A run that the parent's agent starts on a worker whose delegation is `ready_for_review` keeps that result for review. The delegation stays `ready_for_review` and the parent can still accept it. The run's reply, a new `delegation_submit`, or how the run failed reaches the parent as an update that wakes it when idle. To replace the result, the parent uses `delegation_request_revision` instead. A run that you, another session, a scheduled task or a Hive wake starts there sends no update.
 
-A `needs_attention` that OpenWaggle set for a failed run goes back to `working` (or `revision_requested`) when a new run starts on the worker. One the worker set itself goes back to `working` when its parent's agent sends it anything. The history keeps both changes, by `session-host` and by the parent.
+A `needs_attention` that OpenWaggle set for a failed run goes back to `working` (or `revision_requested`) when a new run starts on the worker. One the worker set itself goes back to `working` when its parent's agent or you send it anything other than a report. The history keeps each change and who made it: `session-host`, the parent, or you.
 
 ### When the parent asks for a revision
 

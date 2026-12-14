@@ -19,7 +19,8 @@ const COPIED_COLUMNS = `
  * (`kind`), the submission it names (`submission_revision`) and whether it may wake its parent
  * (`may_wake`). Rows from before keep no kind, and may wake as they could when they were written.
  *
- * SQLite cannot drop a table constraint in place. No table refers to this one, but the rebuild
+ * Rows are copied in their old order, so `listPending`'s `created_at, rowid` order keeps
+ * reading them oldest first. SQLite cannot drop a table constraint in place. No table refers to this one, but the rebuild
  * runs with foreign keys off as every rebuild does, and its indexes are created again.
  */
 export const ORCHESTRATION_UPDATE_HISTORY_MIGRATION = {
@@ -31,7 +32,7 @@ export const ORCHESTRATION_UPDATE_HISTORY_MIGRATION = {
   statements: [
     orchestrationUpdatesTableStatement(REBUILT_TABLE),
     `INSERT INTO ${REBUILT_TABLE} (${COPIED_COLUMNS})
-     SELECT ${COPIED_COLUMNS} FROM session_orchestration_updates`,
+     SELECT ${COPIED_COLUMNS} FROM session_orchestration_updates ORDER BY rowid`,
     'DROP TABLE session_orchestration_updates',
     `ALTER TABLE ${REBUILT_TABLE} RENAME TO session_orchestration_updates`,
     ...ORCHESTRATION_UPDATE_INDEX_STATEMENTS,
