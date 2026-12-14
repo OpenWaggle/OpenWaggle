@@ -178,7 +178,7 @@ renderer code against those messages. `rm -rf .typecheck` also clears the stale 
 
 ## Effect 4 keeps Effect 3's observable behaviour through repo shims (November 2026)
 
-OpenWaggle runs on `effect` 4.1.5 (platform, sql and the rest merged into `effect`). Effect 4 changed behaviour the type checker does not see; these shims keep Effect 3's, and their tests say what each guards:
+OpenWaggle runs on `effect` 4.2.1 (since PR #617; platform, sql and the rest merged into `effect`). Effect 4 changed behaviour the type checker does not see; these shims keep Effect 3's, and their tests say what each guards:
 
 - Decoding: use `SchemaParse.decodeUnknown{Sync,Result,Effect}` or the `@shared/schema` helpers, never `Schema.decodeUnknown*` directly. They fail with a `ParseError` whose message is Effect 3's issue tree with the refused value (`reportInput`), and rethrow what a throwing getter threw; Effect 4's own Result decoder replaces that error. `formatIssues`/`formatIssueTree` (`packages/extension-sdk/src/internal/schema-issues.ts`) reproduce Effect 3's ArrayFormatter/TreeFormatter, including the union search tree that names `value.method: Missing`.
 - A missing required key: Effect 3 passed `undefined` to the field's schema, Effect 4 refuses it. `unknownField` and the lenient array/record schemas restore the old reading.
@@ -187,8 +187,13 @@ OpenWaggle runs on `effect` 4.1.5 (platform, sql and the rest merged into `effec
 - `Effect.runPromise` rejects with the squashed cause, not a FiberFailure: `isInterruptedRunRejection` recognises an interrupted run, and `prettyCause` keeps the one-line interrupt text in user-facing messages.
 - FiberRefs are gone and context references are inherited by forks; `makeFiberLocal` keeps the non-inherited lock grants.
 - SQLite: Effect 4's `@effect/sql-sqlite-node` runs on `node:sqlite`, a second SQLite in the Host process (#371), so `src/main/services/sqlite-client.ts` ports the Effect 3 driver onto better-sqlite3. `sqlite-client.unit.test.ts` holds the outcomes recorded from the old driver; a failed COMMIT now rolls back instead of leaving the connection inside the transaction. The SQLite error is at `sqlError.cause.cause` (Effect 4's reason sits between).
-- Unchanged, checked: no process keep-alive outside `runMain` (unused here) in 4.1.5, despite the migration guide; production code provides Contexts, never layers, to `Effect.provide`, so layer memoization changes nothing. Changed on purpose and harmless: `Effect.try`/`tryPromise` without `catch` fail with `UnknownError` ("An error occurred in …") instead of `UnknownException`.
+- Unchanged, checked: no process keep-alive outside `runMain` (unused here) in 4.1.5 and 4.2.1 (4.2.0 changed `HttpRouter` and `Layer.forkMemoMap`, not `Effect.provide`), despite the migration guide; production code provides Contexts, never layers, to `Effect.provide`, so layer memoization changes nothing. Changed on purpose and harmless: `Effect.try`/`tryPromise` without `catch` fail with `UnknownError` ("An error occurred in …") instead of `UnknownException`.
 
 ## A .d.ts beside a .ts of the same name is ignored (November 2026)
 
 TypeScript treats `x.d.ts` next to `x.ts` as that file's own declaration output and leaves it out of the program, so an ambient `declare module` in it never applies: `tests/fixtures/lazy-external-requires/fake-external.d.ts` beside `fake-external.ts` still failed with TS2307 until it was renamed `fake-external-module.d.ts`. Give a hand-written declaration file a base name no `.ts` file in its folder has.
+
+## Bun lockfile dedupe (December 2026)
+
+- Bun never raises a hoisted `bun.lock` entry for a newer dependent; it nests a second copy. Deleting a root entry by hand makes `bun install` re-resolve much of the lock. To dedupe, replace the root line with the newer Bun-resolved line copied from its nested entry, delete the nested duplicates, then run `bun install` (no changes) and `bun install --frozen-lockfile`.
+- `check:no-cheating` refuses deleting a test whose code lived in a patch (it cannot see patch code); keep a test of what OpenWaggle still does.
