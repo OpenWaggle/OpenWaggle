@@ -164,6 +164,29 @@ describe('removing a worktree whose submodule fetched from a folder or from this
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
+  // Short review 3 of #610 (S2): a push wrote origin/keep, but it went to a folder here.
+  it(
+    'keeps it when X was pushed to a pushurl that is a folder here, the fetch URL elsewhere',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const { submodule } = made
+      const pushedTo = path.join(made.fixture.temporaryRoot, 'pushed-to.git')
+      await git(made.fixture.temporaryRoot, ['init', '--quiet', '--bare', pushedTo])
+      await git(submodule, ['config', 'remote.origin.pushurl', pushedTo])
+      await git(submodule, ['switch', '--quiet', 'main'])
+      await git(submodule, ['switch', '--quiet', '-c', 'keep'])
+      await commitIn(submodule, 'my work X\n')
+      const x = await git(submodule, ['rev-parse', 'HEAD'])
+      await git(submodule, ['push', '--quiet', 'origin', 'keep'])
+      await expect(git(submodule, ['rev-parse', 'origin/keep'])).resolves.toBe(x)
+      await git(submodule, ['switch', '--quiet', 'main'])
+
+      await expectXKept(made.fixture, submodule, x)
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
   // Classification only: no SSH server is asked.
   it.each([
     'ssh://localhost',

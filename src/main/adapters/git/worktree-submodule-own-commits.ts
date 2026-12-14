@@ -23,8 +23,11 @@ const REFLOG_LINE = /^[0-9a-f]+ ([0-9a-f]+) [^\t]*\t(.*)$/u
 const SENT_BY_THE_REMOTE = /^(?:fetch|pull|clone)(?:[ :]|$)/u
 /** The new value of an entry that deleted the branch. */
 const NO_COMMIT = /^0+$/u
-/** A `git remote -v` line for a URL a remote fetches from, as Git does (`insteadOf` applied). */
-const FETCH_URL = /^([^\t]+)\t(.*) \(fetch\)$/u
+/**
+ * A `git remote -v` line for a URL a remote fetches from or pushes to, as Git does (`insteadOf`
+ * and `pushInsteadOf` applied, `pushurl` shown).
+ */
+const REMOTE_URL = /^([^\t]+)\t(.*) \((?:fetch|push)\)$/u
 
 /**
  * The commits a shallow repository's history is cut at, and the parent each has past the cut,
@@ -62,17 +65,17 @@ async function reflogFiles(folder: string): Promise<string[]> {
 }
 
 /**
- * The remotes that count for this check: those every URL of which reaches another machine
- * (`isNetworkRemoteUrl`). A remote at a local path or `file://` URL, even another clone, does
- * not, nor does one this machine serves: what it has may be the person's own, in a folder that
- * can go. `of` names the remote a ref below `refs/remotes/` is of: the longest name it starts
+ * The remotes that count for this check: those every URL of which, to fetch from and to push to,
+ * reaches another machine (`isNetworkRemoteUrl`). A remote at a local path or `file://` URL, even
+ * another clone, does not, nor does one this machine serves, nor one whose `pushurl` is a folder
+ * here: what it has may be the person's own, in a folder that can go. `of` names the remote a ref below `refs/remotes/` is of: the longest name it starts
  * with, `team/x` for `team/x/main`.
  */
 async function readRemotes(folder: string) {
   const listed = await submoduleGit(folder, ['remote', '-v'])
   if (listed.code !== 0) throw new Error(`Reading the remotes failed: ${listed.stderr}`)
   const urls = listed.stdout.split('\n').flatMap((line) => {
-    const [, name, url] = FETCH_URL.exec(line) ?? []
+    const [, name, url] = REMOTE_URL.exec(line) ?? []
     return name === undefined || url === undefined ? [] : [{ name, url }]
   })
   const names = [...new Set(urls.map(({ name }) => name))].toSorted((a, b) => b.length - a.length)
