@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import * as Effect from 'effect/Effect'
 import { HOST_BROWSER_SANDBOX_VARIABLE } from './host-headless-browser-launch'
 import {
   aptOffersPackage,

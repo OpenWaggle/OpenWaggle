@@ -50,7 +50,7 @@ describe('the Session Host browser for the agent tools', () => {
     const service = makeRoutedBrowserPreviewAutomationService({
       desktopAttached: () => attached,
       desktop: desktop.shape,
-      headless: headless.shape,
+      headless: Effect.succeed(headless.shape),
     })
 
     await expect(
@@ -71,7 +71,7 @@ describe('the Session Host browser for the agent tools', () => {
     const service = makeRoutedBrowserPreviewAutomationService({
       desktopAttached: () => attached,
       desktop: desktop.shape,
-      headless: headless.shape,
+      headless: Effect.succeed(headless.shape),
     })
 
     const snapshot = service.snapshot(scope, {})

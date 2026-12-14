@@ -1,8 +1,7 @@
-import { Effect } from 'effect'
+import * as Effect from 'effect/Effect'
 import * as Path from 'effect/Path'
 import { childScriptRuntime } from '../../desktop-shell/child-runtime'
 import { getSafeChildEnv, readEnvironmentVariables } from '../../env'
-import { HostBrowserDirectory } from '../../ports/host-browser-directory'
 import { playwrightCoreCliPath } from '../platform/playwright-core-cli'
 import { makeHostBrowserInstall } from './host-browser-install'
 import {
@@ -36,17 +35,18 @@ export function hostBrowserInstallerEnvironment() {
   return { ...getSafeChildEnv(), ...readEnvironmentVariables(INSTALLER_ENVIRONMENT_VARIABLES) }
 }
 
-/** The Host's browser download, in the folder the Host browser directory port names. */
-export const makeHostBrowserInstallForHost = Effect.gen(function* () {
-  const path = yield* Path.Path
-  const root = (yield* HostBrowserDirectory).root()
-  const stagingPath = path.join(root, HOST_BROWSER_STAGING_FOLDER)
-  const installer = yield* makePlaywrightBrowserInstaller({
-    runtime: childScriptRuntime,
-    cliPath: playwrightCoreCliPath(),
-    browsersPath: path.join(root, HOST_BROWSER_BROWSERS_FOLDER),
-    stagingPath,
-    environment: hostBrowserInstallerEnvironment(),
+/** The Host's browser download, in `root`: the folder the Host browser directory port names. */
+export function makeHostBrowserInstallForHost(root: string) {
+  return Effect.gen(function* () {
+    const path = yield* Path.Path
+    const stagingPath = path.join(root, HOST_BROWSER_STAGING_FOLDER)
+    const installer = yield* makePlaywrightBrowserInstaller({
+      runtime: childScriptRuntime,
+      cliPath: playwrightCoreCliPath(),
+      browsersPath: path.join(root, HOST_BROWSER_BROWSERS_FOLDER),
+      stagingPath,
+      environment: hostBrowserInstallerEnvironment(),
+    })
+    return yield* makeHostBrowserInstall({ installer, stagingPath })
   })
-  return yield* makeHostBrowserInstall({ installer, stagingPath })
-})
+}

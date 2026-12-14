@@ -1,10 +1,7 @@
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
-import {
-  WEB_ACCESS_MODULE_FILE_NAME,
-  WEB_ACCESS_PEER_PACKAGES,
-} from '../../src/main/adapters/pi/web-access/web-access-module-file'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
+import { HOST_BROWSER_LAZY_MODULE } from './host-browser-lazy-module'
 import { JITI_LAZY_MODULE } from './jiti-lazy-module'
 import { bundledPeerSources, peerSourceOf } from './main-lazy-module-source-peers'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
@@ -14,6 +11,7 @@ import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
+import { WEB_ACCESS_LAZY_MODULE } from './web-access-lazy-module'
 import { WORKSPACE_HANDOFF_LAZY_MODULE } from './workspace-handoff-lazy-module'
 
 /**
@@ -77,20 +75,6 @@ export interface MainLazyModulePeers {
   readonly slotExport: string
 }
 
-/** OpenWaggle's web search fork (src/main/adapters/pi/web-access/web-access-module-file.ts). */
-export const WEB_ACCESS_LAZY_MODULE: MainLazyModule = {
-  entry: path.resolve('src/main/adapters/pi/web-access/web-access-module-entry.ts'),
-  fileName: WEB_ACCESS_MODULE_FILE_NAME,
-  // PDFs are read with the copy the attachment parser worker loads (RUNTIME_RESOLVED_PACKAGES).
-  external: ['unpdf', 'unpdf/pdfjs'],
-  peers: {
-    packages: WEB_ACCESS_PEER_PACKAGES,
-    slot: path.resolve('src/main/adapters/pi/web-access/web-access-module-peers.ts'),
-    slotExport: 'webAccessPeer',
-  },
-  owns: ['@openwaggle/web-access'],
-}
-
 export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   WEB_ACCESS_LAZY_MODULE,
   JITI_LAZY_MODULE,
@@ -103,6 +87,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   AWS_SDK_LAZY_MODULE,
   PI_INTERACTIVE_LAZY_MODULE,
   WORKSPACE_HANDOFF_LAZY_MODULE,
+  HOST_BROWSER_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

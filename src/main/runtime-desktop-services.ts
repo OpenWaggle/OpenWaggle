@@ -1,13 +1,8 @@
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { Effect, Layer } from 'effect'
-import { makeHeadlessBrowserPreviewAutomationService } from './adapters/host-browser/headless-browser-preview-automation-service'
 import { HostBrowserDirectoryLive } from './adapters/host-browser/host-browser-directory-live'
-import { makeHostBrowserInstallForHost } from './adapters/host-browser/host-browser-install-live'
-import {
-  currentHostBrowserProcess,
-  launchHostHeadlessBrowser,
-} from './adapters/host-browser/host-headless-browser-launch'
+import { makeLazyHostHeadlessBrowser } from './adapters/host-browser/host-browser-module'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import { makeOfflineDesktopCleanupExecutor } from './adapters/offline-desktop-cleanup'
 import { makeRemoteBrowserPreviewAutomationService } from './adapters/remote-browser-preview-automation-service'
@@ -20,6 +15,7 @@ import { DesktopFenceRepository } from './ports/desktop-fence-repository'
 import { BrowserPreviewAutomationService } from './ports/browser-preview-automation-service'
 import { DesktopOwnerRepository } from './ports/desktop-owner-repository'
 import { DesktopServiceBroker } from './ports/desktop-service-broker'
+import { HostBrowserDirectory } from './ports/host-browser-directory'
 import { AppDatabaseLive } from './services/database-service'
 import { SettingsService } from './services/settings-service'
 import { getSessionHostEventRuntime } from './session-host/session-host-events'
@@ -67,13 +63,12 @@ const HostBrowserPreviewAutomationLive = Layer.effect(
   BrowserPreviewAutomationService,
   Effect.gen(function* () {
     const broker = yield* DesktopServiceBroker
-    const headless = makeHeadlessBrowserPreviewAutomationService({
-      install: yield* makeHostBrowserInstallForHost,
+    const directory = yield* HostBrowserDirectory
+    const headless = yield* makeLazyHostHeadlessBrowser({
+      root: directory.root,
       settings: yield* SettingsService,
-      launch: (executablePath) =>
-        launchHostHeadlessBrowser({ executablePath, host: currentHostBrowserProcess() }),
     })
-    yield* Effect.addFinalizer(() => headless.close())
+    yield* Effect.addFinalizer(() => headless.close)
     return BrowserPreviewAutomationService.of(
       makeRoutedBrowserPreviewAutomationService({
         desktopAttached: broker.desktopAttached,

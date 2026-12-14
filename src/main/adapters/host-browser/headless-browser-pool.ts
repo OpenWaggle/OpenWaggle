@@ -1,4 +1,5 @@
-import { Effect, Option } from 'effect'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import * as Semaphore from 'effect/Semaphore'
 import type { Browser } from 'playwright-core'
 import {

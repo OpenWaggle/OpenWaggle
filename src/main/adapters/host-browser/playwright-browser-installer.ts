@@ -1,4 +1,5 @@
-import { Effect, Stream } from 'effect'
+import * as Effect from 'effect/Effect'
+import * as Stream from 'effect/Stream'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
 import type { ChildScriptRuntimeShape } from '../../ports/desktop-shell/child-runtime'
@@ -87,8 +88,8 @@ function tail(output: string) {
  * Playwright unpacks into the browser folder and writes `INSTALLATION_COMPLETE` last; it also
  * installs its FFmpeg build beside it, as it does for every browser.
  */
-export const makePlaywrightBrowserInstaller = Effect.fn('makePlaywrightBrowserInstaller')(
-  function* (input: PlaywrightBrowserInstallerInput) {
+export function makePlaywrightBrowserInstaller(input: PlaywrightBrowserInstallerInput) {
+  return Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner
 
     const command = (args: readonly string[]) =>
@@ -169,5 +170,5 @@ export const makePlaywrightBrowserInstaller = Effect.fn('makePlaywrightBrowserIn
       },
     }
     return shape
-  },
-)
+  })
+}

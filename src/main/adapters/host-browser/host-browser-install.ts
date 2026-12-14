@@ -1,4 +1,6 @@
-import { Deferred, Effect, Option } from 'effect'
+import * as Deferred from 'effect/Deferred'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import { createLogger } from '../../logger'
@@ -107,128 +109,129 @@ function removeHostBrowserFolders(fs: FileSystem.FileSystem, folders: readonly s
  * it. A folder without Playwright's completion marker is never used: it is removed before a
  * download starts and after one fails, so the next action downloads it again from the start.
  */
-export const makeHostBrowserInstall = Effect.fn('makeHostBrowserInstall')(function* (
-  input: HostBrowserInstallInput,
-) {
-  const fs = yield* FileSystem.FileSystem
-  const files = { fs, path: yield* Path.Path }
-  const hostScope = yield* Effect.scope
-  const waitMs = input.waitMs ?? HOST_BROWSER_DOWNLOAD_WAIT_MS
-  const downloadTimeoutMs = input.downloadTimeoutMs ?? HOST_BROWSER_DOWNLOAD_TIMEOUT_MS
-  let state: InstallState = { kind: 'idle' }
-  let plan: PlaywrightBrowserPlan | null = null
+function downloadTimedOut(timeoutMs: number) {
+  return new Error(`it did not finish within ${String(timeoutMs / MS_PER_MINUTE)} minutes.`)
+}
 
-  const readPlan = Effect.suspend(() =>
-    plan === null
-      ? input.installer.plan.pipe(
-          Effect.tap((value) => Effect.sync(() => (plan = value))),
-          Effect.mapError(failureOf),
-        )
-      : Effect.succeed(plan),
-  )
+export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const files = { fs, path: yield* Path.Path }
+    const hostScope = yield* Effect.scope
+    const waitMs = input.waitMs ?? HOST_BROWSER_DOWNLOAD_WAIT_MS
+    const downloadTimeoutMs = input.downloadTimeoutMs ?? HOST_BROWSER_DOWNLOAD_TIMEOUT_MS
+    let state: InstallState = { kind: 'idle' }
+    let plan: PlaywrightBrowserPlan | null = null
 
-  /** Removes what a download left: the browser folder without its marker, and the archive. */
-  const removePartialDownload = (browser: PlaywrightBrowserPlan) =>
-    removeHostBrowserFolders(fs, [browser.directory, input.stagingPath])
-
-  const download = (
-    browser: PlaywrightBrowserPlan,
-    installing: InstallState & { kind: 'installing' },
-  ) =>
-    Effect.gen(function* () {
-      yield* removePartialDownload(browser)
-      yield* fs.makeDirectory(input.stagingPath, { recursive: true })
-      yield* input.installer.install((progress) => {
-        installing.progress = progress
-      })
-      const executable = yield* findInstalledBrowser(files, browser)
-      if (Option.isNone(executable)) {
-        return yield* Effect.fail(
-          new Error('Playwright finished, but the browser it installed was not found.'),
-        )
-      }
-      return executable.value
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: downloadTimeoutMs,
-        orElse: () =>
-          Effect.fail(
-            new Error(
-              `it did not finish within ${String(downloadTimeoutMs / MS_PER_MINUTE)} minutes.`,
-            ),
-          ),
-      }),
-      Effect.tapError(() => removePartialDownload(browser).pipe(Effect.ignore)),
-      Effect.ensuring(
-        fs.remove(input.stagingPath, { recursive: true, force: true }).pipe(Effect.ignore),
-      ),
-      Effect.mapError((error) =>
-        failureOf(error instanceof Error ? error : new Error(String(error))),
-      ),
-      Effect.exit,
-      Effect.flatMap((exit) =>
-        Effect.sync(() => {
-          if (exit._tag === 'Success') {
-            state = { kind: 'installed', executable: exit.value }
-            logger.info('Downloaded the Host browser', { title: browser.title })
-          } else {
-            state = { kind: 'idle' }
-            logger.warn('The Host browser download failed', { title: browser.title })
-          }
-        }).pipe(Effect.andThen(Deferred.done(installing.done, exit))),
-      ),
+    const readPlan = Effect.suspend(() =>
+      plan === null
+        ? input.installer.plan.pipe(
+            Effect.tap((value) => Effect.sync(() => (plan = value))),
+            Effect.mapError(failureOf),
+          )
+        : Effect.succeed(plan),
     )
 
-  /** Starts the download unless one already runs; synchronous, so two callers start one. */
-  const startDownload = (browser: PlaywrightBrowserPlan) =>
-    Effect.suspend(() => {
-      if (state.kind !== 'idle') return Effect.void
-      const installing: InstallState & { kind: 'installing' } = {
-        kind: 'installing',
-        title: browser.title,
-        done: Deferred.makeUnsafe(),
-        progress: null,
+    /** Removes what a download left: the browser folder without its marker, and the archive. */
+    const removePartialDownload = (browser: PlaywrightBrowserPlan) =>
+      removeHostBrowserFolders(fs, [browser.directory, input.stagingPath])
+
+    const download = (
+      browser: PlaywrightBrowserPlan,
+      installing: InstallState & { kind: 'installing' },
+    ) =>
+      Effect.gen(function* () {
+        yield* removePartialDownload(browser)
+        yield* fs.makeDirectory(input.stagingPath, { recursive: true })
+        yield* input.installer.install((progress) => {
+          installing.progress = progress
+        })
+        const executable = yield* findInstalledBrowser(files, browser)
+        if (Option.isNone(executable)) {
+          return yield* Effect.fail(
+            new Error('Playwright finished, but the browser it installed was not found.'),
+          )
+        }
+        return executable.value
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: downloadTimeoutMs,
+          orElse: () => Effect.fail(downloadTimedOut(downloadTimeoutMs)),
+        }),
+        Effect.tapError(() => removePartialDownload(browser).pipe(Effect.ignore)),
+        Effect.ensuring(
+          fs.remove(input.stagingPath, { recursive: true, force: true }).pipe(Effect.ignore),
+        ),
+        Effect.mapError((error) =>
+          failureOf(error instanceof Error ? error : new Error(String(error))),
+        ),
+        Effect.exit,
+        Effect.flatMap((exit) =>
+          Effect.sync(() => {
+            if (exit._tag === 'Success') {
+              state = { kind: 'installed', executable: exit.value }
+              logger.info('Downloaded the Host browser', { title: browser.title })
+            } else {
+              state = { kind: 'idle' }
+              logger.warn('The Host browser download failed', { title: browser.title })
+            }
+          }).pipe(Effect.andThen(Deferred.done(installing.done, exit))),
+        ),
+      )
+
+    /** Starts the download unless one already runs; synchronous, so two callers start one. */
+    const startDownload = (browser: PlaywrightBrowserPlan) =>
+      Effect.suspend(() => {
+        if (state.kind !== 'idle') return Effect.void
+        const installing: InstallState & { kind: 'installing' } = {
+          kind: 'installing',
+          title: browser.title,
+          done: Deferred.makeUnsafe(),
+          progress: null,
+        }
+        state = installing
+        logger.info('Downloading the Host browser', { title: browser.title })
+        return download(browser, installing).pipe(Effect.forkIn(hostScope), Effect.asVoid)
+      })
+
+    const installed = Effect.gen(function* () {
+      if (state.kind === 'installed') {
+        const current = state.executable
+        if (yield* fs.exists(current.executablePath).pipe(Effect.orElseSucceed(() => false))) {
+          return Option.some(current)
+        }
+        state = { kind: 'idle' }
       }
-      state = installing
-      logger.info('Downloading the Host browser', { title: browser.title })
-      return download(browser, installing).pipe(Effect.forkIn(hostScope), Effect.asVoid)
+      if (state.kind === 'installing') return Option.none<HostBrowserExecutable>()
+      const browser = yield* readPlan.pipe(Effect.option)
+      if (Option.isNone(browser)) return Option.none<HostBrowserExecutable>()
+      const found = yield* findInstalledBrowser(files, browser.value)
+      if (Option.isSome(found) && state.kind === 'idle') {
+        state = { kind: 'installed', executable: found.value }
+      }
+      return found
     })
 
-  const installed = Effect.gen(function* () {
-    if (state.kind === 'installed') {
-      const current = state.executable
-      if (yield* fs.exists(current.executablePath).pipe(Effect.orElseSucceed(() => false))) {
-        return Option.some(current)
-      }
-      state = { kind: 'idle' }
+    const shape: HostBrowserInstallShape = {
+      installed,
+      executable: (notify) =>
+        Effect.gen(function* () {
+          const ready = yield* installed
+          if (Option.isSome(ready)) return ready.value
+          if (state.kind === 'idle') yield* startDownload(yield* readPlan)
+          const current = state
+          if (current.kind === 'installed') return current.executable
+          if (current.kind === 'idle') {
+            return yield* Effect.fail(failureOf(new Error('the download did not start.')))
+          }
+          notify(hostBrowserDownloadNotice(current.title))
+          const finished = yield* Deferred.await(current.done).pipe(Effect.timeoutOption(waitMs))
+          if (Option.isSome(finished)) return finished.value
+          return yield* Effect.fail(
+            new HostBrowserDownloadingError(current.title, current.progress),
+          )
+        }),
     }
-    if (state.kind === 'installing') return Option.none<HostBrowserExecutable>()
-    const browser = yield* readPlan.pipe(Effect.option)
-    if (Option.isNone(browser)) return Option.none<HostBrowserExecutable>()
-    const found = yield* findInstalledBrowser(files, browser.value)
-    if (Option.isSome(found) && state.kind === 'idle') {
-      state = { kind: 'installed', executable: found.value }
-    }
-    return found
+    return shape
   })
-
-  const shape: HostBrowserInstallShape = {
-    installed,
-    executable: (notify) =>
-      Effect.gen(function* () {
-        const ready = yield* installed
-        if (Option.isSome(ready)) return ready.value
-        if (state.kind === 'idle') yield* startDownload(yield* readPlan)
-        const current = state
-        if (current.kind === 'installed') return current.executable
-        if (current.kind === 'idle') {
-          return yield* Effect.fail(failureOf(new Error('the download did not start.')))
-        }
-        notify(hostBrowserDownloadNotice(current.title))
-        const finished = yield* Deferred.await(current.done).pipe(Effect.timeoutOption(waitMs))
-        if (Option.isSome(finished)) return finished.value
-        return yield* Effect.fail(new HostBrowserDownloadingError(current.title, current.progress))
-      }),
-  }
-  return shape
-})
+}

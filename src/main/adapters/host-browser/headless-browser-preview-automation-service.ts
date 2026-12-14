@@ -1,5 +1,5 @@
 import type { BrowserPreviewAutomationOpenInput } from '@shared/types/browser-preview-automation'
-import { Effect } from 'effect'
+import * as Effect from 'effect/Effect'
 import {
   BrowserPreviewActionRefusedError,
   type BrowserPreviewAutomationScope,

@@ -54,6 +54,9 @@
     // The entry the build makes workspace-handoff-module.js from
     // (scripts/vite/workspace-handoff-lazy-module.ts); it imports the peers slot.
     "src/main/adapters/git/workspace-handoff-module-entry.ts",
+    // The entry the build makes host-browser-module.js from
+    // (scripts/vite/host-browser-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/host-browser/host-browser-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

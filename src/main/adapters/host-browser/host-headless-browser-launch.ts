@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import * as Effect from 'effect/Effect'
 import type { Browser } from 'playwright-core'
 import { getSafeChildEnv, readEnvironmentVariables } from '../../env'
 import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-automation-service'

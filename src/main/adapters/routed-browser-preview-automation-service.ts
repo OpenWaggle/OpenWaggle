@@ -6,8 +6,11 @@ export interface RoutedBrowserPreviewAutomationInput {
   readonly desktopAttached: () => boolean
   /** The desktop app's browser, reached through the desktop broker. */
   readonly desktop: BrowserPreviewAutomationServiceShape
-  /** The Session Host's own headless browser. */
-  readonly headless: BrowserPreviewAutomationServiceShape
+  /**
+   * The Session Host's own headless browser, which loads on the first call that needs it
+   * (host-browser-module.ts), so a Host that never runs it never reads its code.
+   */
+  readonly headless: Effect.Effect<BrowserPreviewAutomationServiceShape, Error>
 }
 
 /**
@@ -19,24 +22,29 @@ export interface RoutedBrowserPreviewAutomationInput {
 export function makeRoutedBrowserPreviewAutomationService(
   input: RoutedBrowserPreviewAutomationInput,
 ) {
-  const browser = () => (input.desktopAttached() ? input.desktop : input.headless)
+  const onBrowser = <A>(
+    run: (browser: BrowserPreviewAutomationServiceShape) => Effect.Effect<A, Error>,
+  ) =>
+    Effect.suspend(() =>
+      input.desktopAttached() ? run(input.desktop) : Effect.flatMap(input.headless, run),
+    )
   const shape: BrowserPreviewAutomationServiceShape = {
-    status: (scope, target) => Effect.suspend(() => browser().status(scope, target)),
-    open: (scope, open) => Effect.suspend(() => browser().open(scope, open)),
-    navigate: (scope, navigate) => Effect.suspend(() => browser().navigate(scope, navigate)),
-    resize: (scope, resize) => Effect.suspend(() => browser().resize(scope, resize)),
+    status: (scope, target) => onBrowser((browser) => browser.status(scope, target)),
+    open: (scope, open) => onBrowser((browser) => browser.open(scope, open)),
+    navigate: (scope, navigate) => onBrowser((browser) => browser.navigate(scope, navigate)),
+    resize: (scope, resize) => onBrowser((browser) => browser.resize(scope, resize)),
     setAppearance: (scope, appearance) =>
-      Effect.suspend(() => browser().setAppearance(scope, appearance)),
-    snapshot: (scope, target) => Effect.suspend(() => browser().snapshot(scope, target)),
-    click: (scope, click) => Effect.suspend(() => browser().click(scope, click)),
-    type: (scope, text) => Effect.suspend(() => browser().type(scope, text)),
-    press: (scope, press) => Effect.suspend(() => browser().press(scope, press)),
-    scroll: (scope, scroll) => Effect.suspend(() => browser().scroll(scope, scroll)),
-    evaluate: (scope, evaluate) => Effect.suspend(() => browser().evaluate(scope, evaluate)),
-    waitFor: (scope, wait) => Effect.suspend(() => browser().waitFor(scope, wait)),
+      onBrowser((browser) => browser.setAppearance(scope, appearance)),
+    snapshot: (scope, target) => onBrowser((browser) => browser.snapshot(scope, target)),
+    click: (scope, click) => onBrowser((browser) => browser.click(scope, click)),
+    type: (scope, text) => onBrowser((browser) => browser.type(scope, text)),
+    press: (scope, press) => onBrowser((browser) => browser.press(scope, press)),
+    scroll: (scope, scroll) => onBrowser((browser) => browser.scroll(scope, scroll)),
+    evaluate: (scope, evaluate) => onBrowser((browser) => browser.evaluate(scope, evaluate)),
+    waitFor: (scope, wait) => onBrowser((browser) => browser.waitFor(scope, wait)),
     startRecording: (scope, target) =>
-      Effect.suspend(() => browser().startRecording(scope, target)),
-    stopRecording: (scope, target) => Effect.suspend(() => browser().stopRecording(scope, target)),
+      onBrowser((browser) => browser.startRecording(scope, target)),
+    stopRecording: (scope, target) => onBrowser((browser) => browser.stopRecording(scope, target)),
   }
   return shape
 }
