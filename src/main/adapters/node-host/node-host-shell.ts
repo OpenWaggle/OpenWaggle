@@ -6,6 +6,7 @@ import { bindHostAppLifecycle } from '../../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../../host-shell/app-paths'
 import { bindHostChildScriptRuntime } from '../../host-shell/child-runtime'
 import { bindHostDesktopUi } from '../../host-shell/desktop-ui'
+import { bindHostErrorReporterSdk } from '../../host-shell/error-reporter-sdk'
 import { bindHostInstanceLock } from '../../host-shell/instance-lock'
 import { bindHostNetworkFetch } from '../../host-shell/network-fetch'
 import { bindHostOsShell } from '../../host-shell/os-shell'
@@ -70,6 +71,10 @@ export const bindNodeHostShell = (input: {
       }),
     )
     bindHostNetworkFetch(nodeExtensionEgressGuard)
+    bindHostErrorReporterSdk({
+      start: async (input) =>
+        (await import('./node-sentry-error-reporter')).startNodeSentryErrorReporter(input),
+    })
     bindHostDesktopUi(
       makeNodeHostDesktopUi({ writeStandardError: (text) => void process.stderr.write(text) }),
     )

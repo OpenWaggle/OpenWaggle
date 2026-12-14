@@ -26,15 +26,23 @@ const FAILURE_EXIT_CODE = 1
 const HOST_ARGUMENTS_START = 2
 
 /**
- * Until the Host reports through `@sentry/node`, a Node Host's errors are logged: its log file is
- * where a support report reads them (ADR 0084).
+ * The Node Host reports through Sentry's Node SDK, bound with the Host shell
+ * (`node-sentry-error-reporter.ts`), under the same Usage statistics gate as the desktop app.
+ * Loaded once the slots are bound, as the rest of the Host is.
  */
-const loggedErrorReporting: SessionHostProcessShell['errorReporting'] = {
-  start: () => undefined,
+const nodeErrorReporting: SessionHostProcessShell['errorReporting'] = {
+  start: () => {
+    void import('./error-reporting').then((reporting) =>
+      reporting.startErrorReporting('session-host'),
+    )
+  },
   reportStartupFailure: (error) => {
     logger.error('Session Host startup failed', { error: describeError(error) })
+    void import('./error-reporting').then((reporting) =>
+      reporting.reportStartupFailure(error, 'session-host'),
+    )
   },
-  flush: () => Promise.resolve(),
+  flush: async () => (await import('./error-reporting')).flushErrorReporting(),
 }
 
 /** The code the Host exited with; a failure before it ran exits with 1. */
@@ -62,7 +70,7 @@ const runHost = Effect.gen(function* () {
       quitHandlers.add(onQuit)
       return () => quitHandlers.delete(onQuit)
     },
-    errorReporting: loggedErrorReporting,
+    errorReporting: nodeErrorReporting,
   }
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => void runSessionHost(shell)),

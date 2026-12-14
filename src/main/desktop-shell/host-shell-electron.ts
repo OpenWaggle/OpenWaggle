@@ -9,6 +9,7 @@ import { bindHostAppLifecycle } from '../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../host-shell/app-paths'
 import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
 import { bindHostDesktopUi } from '../host-shell/desktop-ui'
+import { bindHostErrorReporterSdk } from '../host-shell/error-reporter-sdk'
 import { bindHostInstanceLock } from '../host-shell/instance-lock'
 import { bindHostNetworkFetch } from '../host-shell/network-fetch'
 import { bindHostOsShell } from '../host-shell/os-shell'
@@ -23,6 +24,12 @@ export function bindHostShellToElectron() {
   bindHostAppPaths(appPaths)
   bindHostAppLifecycle(appLifecycle)
   bindHostOsShell(osShell)
+  bindHostErrorReporterSdk({
+    start: async (input) =>
+      (
+        await import('../adapters/electron/error-reporting/sentry-main-error-reporter')
+      ).startSentryMainErrorReporter(input),
+  })
   bindHostChildScriptRuntime(childScriptRuntime)
   bindHostNetworkFetch(networkFetch)
   bindHostInstanceLock({

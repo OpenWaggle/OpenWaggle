@@ -194,6 +194,7 @@
     "@rolldown/plugin-babel": "0.3.1",
     "@sentry/core": "11.10.0",
     "@sentry/electron": "8.4.0",
+    "@sentry/node": "11.10.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/eslint-plugin-query": "5.108.2",
     "@tanstack/eslint-plugin-router": "1.162.0",

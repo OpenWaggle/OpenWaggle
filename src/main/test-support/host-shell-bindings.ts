@@ -6,6 +6,7 @@ import { readLiveEnv } from '../env'
 import { bindHostAppLifecycle } from '../host-shell/app-lifecycle'
 import { bindHostAppPaths } from '../host-shell/app-paths'
 import { bindHostDesktopUi } from '../host-shell/desktop-ui'
+import { bindHostErrorReporterSdk } from '../host-shell/error-reporter-sdk'
 import { bindHostInstanceLock } from '../host-shell/instance-lock'
 import { bindHostNetworkFetch } from '../host-shell/network-fetch'
 import { bindHostOsShell } from '../host-shell/os-shell'
@@ -160,6 +161,13 @@ beforeAll(async () => {
 })
 // Moving to the real trash would leave the temporary profile, so a trashed item is removed.
 bindHostOsShell({ trashItem: (targetPath) => rm(targetPath, { recursive: true }) })
+// The desktop app's SDK, loaded on use so a test's mock of it is the one started.
+bindHostErrorReporterSdk({
+  start: async (input) =>
+    (
+      await import('../adapters/electron/error-reporting/sentry-main-error-reporter')
+    ).startSentryMainErrorReporter(input),
+})
 // The Electron binding routes `net` too; a test of it binds the Electron adapter.
 bindHostNetworkFetch({ guardExtensionEgress: () => undefined })
 bindHostInstanceLock({

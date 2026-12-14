@@ -16,7 +16,7 @@
  * it follows the Setting the Session Host last saved, or the default on an install that never
  * stored Settings ({@link startErrorReportingWithoutSettings}, issue #446).
  */
-import { homedir, tmpdir } from 'node:os'
+import { homedir, release, tmpdir } from 'node:os'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import {
   ERROR_REPORT_FLUSH_TIMEOUT_MS,
@@ -25,6 +25,7 @@ import {
 } from '@shared/error-reporting/error-report-constants'
 import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics/enablement'
 import { appLifecycle } from './host-shell/app-lifecycle'
+import { errorReporterSdk } from './host-shell/error-reporter-sdk'
 import { appPaths } from './host-shell/app-paths'
 import { usageStatisticsEnv } from './usage-statistics-env'
 import { describeError } from './error-description'
@@ -34,9 +35,6 @@ import { type StartupFailureContext, StartupFailureSummary } from './startup-fai
 
 const logger = createLogger('error-reporting')
 
-/** Loaded only when this process reports errors, so a process that never does skips the SDK. */
-const importSentryMainErrorReporter = () =>
-  import('./adapters/electron/error-reporting/sentry-main-error-reporter')
 /** Loaded on start, after Settings: it reads the settings store, which startup loads late. */
 const importUsageStatisticsEnablement = () =>
   import('./usage-statistics/usage-statistics-enablement')
@@ -85,10 +83,18 @@ function fixedOptOutApplies() {
   )
 }
 
+/** Electron's `process.getSystemVersion()`, or the kernel's release on Node, which has none. */
+function systemVersion() {
+  const electronSystemVersion: unknown = Reflect.get(process, 'getSystemVersion')
+  if (typeof electronSystemVersion !== 'function') return release()
+  const version: unknown = Reflect.apply(electronSystemVersion, process, [])
+  return typeof version === 'string' ? version : release()
+}
+
 function operatingSystem() {
   return {
     name: OPERATING_SYSTEM_NAMES[process.platform] ?? process.platform,
-    version: process.getSystemVersion(),
+    version: systemVersion(),
   }
 }
 
@@ -96,8 +102,8 @@ async function startSdk(
   processKind: ErrorReportingProcess,
   enablement: UsageStatisticsEnablementModule,
 ) {
-  const { startSentryMainErrorReporter } = await importSentryMainErrorReporter()
-  reporter = startSentryMainErrorReporter({
+  // Loaded only when this process reports errors, so a process that never does skips the SDK.
+  reporter = await errorReporterSdk.start({
     process: processKind,
     release: errorReportingRelease(appLifecycle.version()),
     environment: BUILD_CHANNEL,

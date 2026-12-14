@@ -77,6 +77,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@rolldown/plugin-babel@0.3.1`. Held: `0.3.2` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
 - `@sentry/core@11.10.0`. Held: `11.20.0` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
 - `@sentry/electron@8.4.0`. Held: `8.5.0` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
+- `@sentry/node@11.10.0`. Held: the Node Session Host reports errors through it (ADR 0084) and must run the `@sentry/core` that `@sentry/electron@8.4.0` and the renderer use, so it moves with them. Unblocked by: `@sentry/electron` moving to a release on a newer `@sentry/core`, then this pin to that core's `@sentry/node`.
 - `@tanstack/eslint-plugin-query@5.108.2`. Held: `5.108.4` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
 - `editorconfig@4.0.1`. Held: `4.0.2` came out on 2026-11-29, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-06. Unblocked by: that date.
 - `fallow@3.45.0`. Held: `3.50.0` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
