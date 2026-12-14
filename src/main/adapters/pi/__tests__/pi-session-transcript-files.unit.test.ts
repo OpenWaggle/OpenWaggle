@@ -27,6 +27,8 @@ afterEach(async () => {
 /** Writes a Pi file named the way Pi names it, `<creation time>_<Pi session id>.jsonl`. */
 async function writePiFile(cwd: string, piSessionId: string, createdAt: string) {
   const directory = SessionManager.create(cwd).getSessionDir()
+  // Pi creates the folder with the first file it writes, which this one stands for.
+  await fs.mkdir(directory, { recursive: true })
   const file = path.join(directory, `${createdAt}_${piSessionId}.jsonl`)
   await fs.writeFile(file, '{"type":"session"}\n', 'utf8')
   return file

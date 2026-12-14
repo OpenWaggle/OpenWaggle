@@ -74,7 +74,7 @@ describe('POST /api/v1/events', () => {
         ['run.finished', 'os', 'darwin', 2],
         ['run.finished', 'country', 'DE', 2],
         ['run.finished', 'provider', 'anthropic', 2],
-        ['run.finished', 'model', 'claude-sonnet-4-5', 2],
+        ['run.finished', 'model', 'claude-opus-4-7', 2],
         ['run.finished', 'waggle', 'false', 1],
         ['run.finished', 'waggle', 'true', 1],
       ]),

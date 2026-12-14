@@ -33,9 +33,12 @@ describe('createPiRuntimeServices', () => {
     ).resolves.toMatchObject({ mode: expect.any(Number) })
     // The directory travels in a section after cwd (see pi-provider-resources.ts), not Pi's addendum.
     expect(services.resourceLoader.getAppendSystemPrompt()).toEqual([])
+    // Pi's built-in codemode (`builtin:codemode`) reads the session's tools here since Pi 1.9.0,
+    // which needs a bound runtime; only OpenWaggle's own handlers run without one.
     const handlers = services.resourceLoader
       .getExtensions()
-      .extensions.flatMap((extension) => extension.handlers.get('before_agent_start') ?? [])
+      .extensions.filter((extension) => !extension.path.startsWith('builtin:'))
+      .flatMap((extension) => extension.handlers.get('before_agent_start') ?? [])
     const sections: Record<string, string> = {}
     const event = { systemPromptOptions: { sections, skills: [], cwd: projectPath } }
     for (const handler of handlers) await handler(event, {})

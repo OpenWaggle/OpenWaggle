@@ -118,11 +118,12 @@ describe('promptPrefilledText', () => {
     return promptPrefilledText({ ctx, title: 'Edit', currentValue })
   }
 
-  it('keeps the existing value when the user undoes before typing', async () => {
-    // ctrl+- is Pi's undo key; the prefilled value is not an edit to undo.
-    await expect(promptWithKeys('Existing preset name', ['\u001f', 'X'])).resolves.toBe(
-      'Existing preset nameX',
+  it("undoes the prefill as one step, as Pi's own prefilled dialogs do", async () => {
+    // ctrl+- is Pi's undo key. An emptied field keeps the existing value on Enter.
+    await expect(promptWithKeys('Existing preset name', ['\u001f'])).resolves.toBe(
+      'Existing preset name',
     )
+    await expect(promptWithKeys('Existing preset name', ['\u001f', 'X'])).resolves.toBe('X')
   })
 
   it('keeps tabs in the existing value', async () => {

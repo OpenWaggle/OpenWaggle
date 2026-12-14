@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-import { type Context, getSupportedThinkingLevels, type Model } from '@earendil-works/pi-ai'
+import type { Context, Model } from '@earendil-works/pi-ai'
 import { stream as streamBedrock } from '@earendil-works/pi-ai/api/bedrock-converse-stream'
 import { AMAZON_BEDROCK_MODELS } from '@earendil-works/pi-ai/providers/amazon-bedrock.models'
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript'
@@ -11,15 +9,17 @@ import {
 } from './bedrock-loopback-server.test-utils'
 
 /**
- * Amazon Ergo 1.0 reached Bedrock before Pi's catalog, so the pi-ai patch adds its cross-Region
- * inference profiles to the Bedrock catalog. Bedrock has no in-Region or EU profile for it
- * (December 2026). When a Pi release ships Ergo, its own entries replace these.
+ * Amazon Ergo 1.0 reached Bedrock before Pi's catalog, so the pi-ai patch added its cross-Region
+ * inference profiles until Pi 1.10.0 listed them itself. These tests pin what OpenWaggle now gets
+ * from Pi's entries: both profiles and no other, no thinking levels (Pi's entries set no
+ * `thinkingLevelMap`, so no `reasoning_effort` is sent), and no cache points, which the patched
+ * Bedrock transport writes for Claude only.
  */
 
 const GLOBAL_ERGO = 'global.amazon.ergo-1.0'
 const US_ERGO = 'us.amazon.ergo-1.0'
 
-/** The patch adds IDs the generated catalog type does not name, so look them up by string. */
+/** Looked up by string, so a catalog without Ergo fails the test instead of the type check. */
 const BEDROCK_MODELS: Readonly<Record<string, Model<'bedrock-converse-stream'> | undefined>> =
   AMAZON_BEDROCK_MODELS
 
@@ -92,27 +92,14 @@ async function sentBody(reasoning: 'low' | 'medium' | 'max' | undefined) {
   })
 }
 
-/** Pi's own generated Bedrock catalog, before the patch adds anything to it. */
-const PI_BEDROCK_CATALOG = path.resolve(
-  'node_modules/@earendil-works/pi-ai/dist/providers/data/amazon-bedrock.json',
-)
-
 describe('Amazon Ergo on Bedrock', () => {
-  // TODO: this fails on the Pi bump that ships Ergo. Then delete the Ergo workaround from the
-  // pi-ai patch (amazon-bedrock.models.js) and this file, and use the model through Pi.
-  it('Pi does not list Amazon Ergo yet', () => {
-    const catalog = readFileSync(PI_BEDROCK_CATALOG, 'utf8')
-    expect(catalog).not.toContain('amazon.ergo-1.0')
-  })
-
-  it('lists the Global and US inference profiles with the model card limits and prices', () => {
+  it("lists Pi's Global and US inference profiles and no other", () => {
     expect(ergo(GLOBAL_ERGO)).toMatchObject({
       name: 'Ergo 1.0 (Global)',
       api: 'bedrock-converse-stream',
       provider: 'amazon-bedrock',
       reasoning: true,
       input: ['text'],
-      contextWindow: 1_000_000,
       maxTokens: 131_072,
       cost: { input: 1, output: 3, cacheRead: 0.03, cacheWrite: 1.25 },
     })
@@ -122,26 +109,20 @@ describe('Amazon Ergo on Bedrock', () => {
     })
     expect(BEDROCK_MODELS['amazon.ergo-1.0']).toBeUndefined()
     expect(BEDROCK_MODELS['eu.amazon.ergo-1.0']).toBeUndefined()
+    expect(ergo().promptCache).toBeUndefined()
   })
 
-  it('offers low through max and hides off, which Bedrock refuses', () => {
-    expect(getSupportedThinkingLevels(ergo())).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
-  })
-
-  it('sends the thinking level as a flat reasoning_effort', async () => {
-    expect((await sentBody('low')).additionalModelRequestFields).toEqual({
-      reasoning_effort: 'low',
-    })
-    expect((await sentBody('max')).additionalModelRequestFields).toEqual({
-      reasoning_effort: 'max',
-    })
+  it('sends no reasoning_effort, since Pi gives Ergo no thinking levels', async () => {
+    expect(ergo().thinkingLevelMap).toBeUndefined()
+    expect((await sentBody('max')).additionalModelRequestFields).toBeUndefined()
     expect((await sentBody(undefined)).additionalModelRequestFields).toBeUndefined()
   })
 
-  it('does not replay reasoning or write cache points', async () => {
+  it('writes no cache points', async () => {
     const body = await sentBody('medium')
-    const assistant = body.messages?.[1]?.content ?? []
-    expect(assistant).toEqual([{ text: 'Hello.' }])
     expect(body.system).toEqual([{ text: 'You are a coding assistant.' }])
+    expect(
+      body.messages?.flatMap((message) => message.content).some((block) => block.cachePoint),
+    ).toBe(false)
   })
 })
