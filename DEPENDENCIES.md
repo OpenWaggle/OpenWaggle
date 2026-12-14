@@ -9,7 +9,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 
 ## Held by a check, a patch, an override or a migration
 
-- `@aws-sdk/credential-provider-node@3.972.98`. Held: the root `overrides` pin it under `@earendil-works/pi-ai` to the version pi-ai's Bedrock client resolves, so one copy is installed (.agents/memory/pi-runtime.md). Unblocked by: the next Pi release, moving the override to what its Bedrock client resolves.
+- `@aws-sdk/credential-provider-node@3.972.101`. Held: pi-ai 1.10.0 pins `3.972.82` while its Bedrock client takes `^3.972.82`, so a root `overrides` entry sets every copy to one version and one copy is installed and bundled (`pi-bedrock-rotated-credentials.unit.test.ts`); `latest` is `3.972.102`, which came out on 2026-12-09, so the seven-day `minimumReleaseAge` refuses it until 2026-12-16. Unblocked by: 2026-12-16, moving the override to the newest release at least seven days old.
 - `@hono/node-server@2.1.11`. Held: the root `overrides` pin every copy, and `2.1.12` came out on 2026-12-14, so the seven-day `minimumReleaseAge` refuses it until 2026-12-21. Unblocked by: that date.
 - `@huggingface/transformers@4.3.2`. Held: the root override pins its `onnxruntime-node` to `1.23.2`, because `1.24` and later ship no darwin x64 binary and Intel Macs would lose semantic search and voice input. Unblocked by: an `onnxruntime-node` release with a darwin x64 binary, then dropping the override.
 - `@img/sharp-darwin-arm64@0.35.6`. Held: the prebuilt binary for `sharp` `0.35.6`. Unblocked by: moving `sharp`.

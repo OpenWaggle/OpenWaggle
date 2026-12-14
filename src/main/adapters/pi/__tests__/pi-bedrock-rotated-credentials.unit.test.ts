@@ -139,8 +139,8 @@ describe('Amazon Bedrock keys rotated in the shared credentials file', () => {
   })
 
   it('uses the credential chain copy the Bedrock client resolves', () => {
-    // Pi 1.7.0 pins the chain one patch below its own Bedrock client; the root override under
-    // pi-ai keeps one copy installed and bundled.
+    // pi-ai pins the chain below the version its own Bedrock client resolves; the root override
+    // keeps one copy installed and bundled.
     const piAi = fileURLToPath(import.meta.resolve('@earendil-works/pi-ai'))
     const fromPiAi = createRequire(piAi).resolve('@aws-sdk/credential-provider-node')
     const client = createRequire(piAi).resolve('@aws-sdk/client-bedrock-runtime')

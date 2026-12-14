@@ -332,9 +332,9 @@
     "@tanstack/router-utils": "1.163.0",
     "@tanstack/virtual-file-routes": "1.162.0",
     "@earendil-works/pi-ai": {
-      "@aws-sdk/credential-provider-node": "3.972.98",
       "@smithy/node-http-handler": "4.14.2"
-    }
+    },
+    "@aws-sdk/credential-provider-node": "3.972.101"
   },
   "patchedDependencies": {
     "babel-plugin-react-compiler@1.0.0": "patches/babel-plugin-react-compiler@1.0.0.patch",
