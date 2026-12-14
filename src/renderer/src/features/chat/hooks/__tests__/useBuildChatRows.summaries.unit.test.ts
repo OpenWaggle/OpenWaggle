@@ -192,7 +192,7 @@ describe('buildChatRows interrupted runs', () => {
     expect(rows[1]).toMatchObject({
       type: 'turn-fold',
       interrupted: true,
-      label: 'You stopped after 4s',
+      label: 'Interrupted after 4s',
     })
   })
 })

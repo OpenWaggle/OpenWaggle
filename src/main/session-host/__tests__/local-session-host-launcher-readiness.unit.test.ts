@@ -8,6 +8,7 @@ import { LocalSessionHostUpgradePendingError } from '../local-session-client-con
 import {
   ensureLocalSessionHost,
   type LocalSessionHostLauncherDependencies,
+  MAX_ENDED_HOST_LAUNCHES,
   sessionHostChildEnvironment,
 } from '../local-session-host-launcher'
 import {
@@ -181,5 +182,56 @@ describe('Local Session Host launcher readiness', () => {
     expect(
       sessionHostChildEnvironment({ safeEnvironment: {}, userDataRoot: '/profile' }),
     ).not.toHaveProperty('OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE')
+  })
+
+  // QA round 6 of #599: the launched Host exited ("Another Session Host owns this profile") and
+  // the window waited the whole takeover deadline for it, starting no Host after the owner left.
+  it('launches again once the owner is gone when the launched Host exited before it listened', async () => {
+    let launches = 0
+    const canConnect = vi.fn(async () => launches >= 2)
+    const ownership = { targetPath: paths.databasePath, release: vi.fn(async () => undefined) }
+    const tryAcquireOwnership = vi
+      .fn<LocalSessionHostLauncherDependencies['tryAcquireOwnership']>()
+      .mockResolvedValueOnce(ownership)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(ownership)
+    const launcher = dependencies({ canConnect, tryAcquireOwnership })
+    launcher.launch = vi.fn(async () => {
+      launches += 1
+      return { hasEnded: () => launches === 1 }
+    })
+
+    await expect(ensureLocalSessionHost(client, launcher)).resolves.toEqual(accepted)
+
+    expect(launcher.launch).toHaveBeenCalledTimes(2)
+    expect(tryAcquireOwnership).toHaveBeenCalledTimes(4)
+    expect(launcher.now()).toBeLessThan(1_000)
+  })
+
+  it('gives up once every launched Host it allows exited before it listened', async () => {
+    const launcher = dependencies({ canConnect: vi.fn(async () => false) })
+    launcher.launch = vi.fn(async () => ({ hasEnded: () => true }))
+
+    await expect(ensureLocalSessionHost(client, launcher)).rejects.toMatchObject({
+      name: 'LocalSessionHostUnavailableError',
+      message: 'The Session Host exited while it was starting.',
+    })
+
+    expect(launcher.launch).toHaveBeenCalledTimes(MAX_ENDED_HOST_LAUNCHES)
+  })
+
+  // A Windows launch goes through a PowerShell helper that exits once the Host started, so the
+  // window cannot see the Host exit: its handle never ends and the wait runs to its deadline.
+  it('waits out the deadline for a launch that cannot follow its process', async () => {
+    const launcher = dependencies({ canConnect: vi.fn(async () => false) })
+    launcher.launch = vi.fn(async () => ({ hasEnded: () => false }))
+
+    await expect(
+      ensureLocalSessionHost({ ...client, takeoverTimeoutMs: 1_000 }, launcher),
+    ).rejects.toThrow('Timed out starting the Local Session Host.')
+
+    expect(launcher.launch).toHaveBeenCalledOnce()
+    expect(launcher.now()).toBeGreaterThanOrEqual(1_000)
   })
 })

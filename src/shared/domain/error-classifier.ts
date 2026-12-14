@@ -2,6 +2,7 @@ import type { AgentErrorCode } from '../types/errors'
 import { isCorruptedConnectionError } from './corrupted-connection-error'
 import { extractInnerErrorMessage } from './error-message-extraction'
 import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
+import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from './session-host-unreachable'
 import { ERROR_CODE_META, type ErrorCodeMeta } from './error-code-meta'
 import { WORKSPACE_SETUP_WHERE } from './workspace-setup-messages'
 import { isWorktreePreparationMessage } from './worktree-preparation-messages'
@@ -157,6 +158,11 @@ const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
     // A setup that blocks the run says what it needs, in Workspace setup's own words.
     code: 'workspace-setup-blocked',
     matches: (lower) => lower.includes(WORKSPACE_SETUP_WHERE.toLowerCase()),
+  },
+  {
+    // Before the provider rules: a window's own wording, never a provider's.
+    code: 'session-host-not-reached',
+    matches: (lower) => lower.includes(SESSION_HOST_SEND_NOT_SENT_MESSAGE.toLowerCase()),
   },
   {
     code: 'pi-session-file-deleted',

@@ -20,7 +20,11 @@ import { desktopWindows } from './desktop-shell/desktop-windows'
 import { osShell } from './desktop-shell/os-shell'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { systemNotifications } from './desktop-shell/system-notifications'
-import { launchDetachedProcess } from './detached-process'
+import {
+  type DetachedProcessHandle,
+  launchDetachedProcess,
+  startDetachedProcess,
+} from './detached-process'
 import { getSafeChildEnv } from './env'
 import { launchWindowsHeadlessProcess } from './windows-headless-process'
 
@@ -82,14 +86,22 @@ export function showItemInFolder(targetPath: string) {
  * available during non-disruptive automation. Keeping detached process creation here makes that
  * exception explicit and preserves the repository's fail-closed desktop UI boundary.
  */
-export function launchHeadlessBackgroundProcess(input: {
+export async function launchHeadlessBackgroundProcess(input: {
   readonly command: string
   readonly args: readonly string[]
   readonly environment: Readonly<Record<string, string | undefined>>
 }) {
-  if (process.platform === 'win32') return launchWindowsHeadlessProcess(input)
-  return launchDetachedProcess(input)
+  if (process.platform === 'win32') {
+    await launchWindowsHeadlessProcess(input)
+    // The PowerShell helper starts the process and exits, so this one never holds the process
+    // and cannot see it exit: a Windows launch reports that it has not ended, and a caller waiting
+    // for it to listen waits out its own deadline.
+    return WINDOWS_UNFOLLOWED_PROCESS
+  }
+  return startDetachedProcess(input)
 }
+
+const WINDOWS_UNFOLLOWED_PROCESS: DetachedProcessHandle = { hasEnded: () => false }
 
 export function launchExternalApplication(command: string, args: readonly string[]) {
   assertExternalApplicationLaunchAllowed()

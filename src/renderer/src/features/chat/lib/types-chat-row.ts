@@ -1,6 +1,7 @@
 import type { RunMode, WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { SessionBranchId, SupportedModelId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
+import type { SessionInterruptedRun } from '@shared/types/session'
 import type {
   AgentTransportCustomEvent,
   AgentTransportInteractionRequestEvent,
@@ -81,6 +82,12 @@ export interface WaggleTurnChatRow {
   failure?: string
 }
 
+/**
+ * An interrupted Run the transcript shows: the Host's record of it, or the window's own of a Run
+ * it settled because the Session Host exited first (`hostStopped`), until the Host's record comes.
+ */
+export type ShownInterruptedRun = SessionInterruptedRun & { readonly hostStopped?: true }
+
 // ─── ChatRow Discriminated Union ──────────────────────────
 
 export type ChatRow =
@@ -91,6 +98,7 @@ export type ChatRow =
       runMode: RunMode
       model: SupportedModelId
       interruptedAt: number
+      hostStopped?: true
     }
   | MessageChatRow
   | TurnFoldChatRow
