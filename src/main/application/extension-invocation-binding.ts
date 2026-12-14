@@ -1,10 +1,12 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import type { ExtensionInvokeInput } from '@shared/types/extension-broker'
 import type { ExtensionContributionRegistryEntry } from '@shared/types/extensions'
+import { constantTimeEqual, hmacSha256 } from '../adapters/platform/hashing'
+import { randomBytes } from '../adapters/platform/random'
 
-const BINDING_SECRET = randomBytes(32)
-const BINDING_ALGORITHM = 'sha256'
+const BINDING_SECRET_BYTES = 32
+
+const BINDING_SECRET = randomBytes(BINDING_SECRET_BYTES)
 
 type ExtensionInvocationBindingIdentity = Pick<
   ExtensionContributionRegistryEntry,
@@ -30,7 +32,7 @@ function bindingPayload(input: ExtensionInvocationBindingIdentity) {
 }
 
 export function issueExtensionInvocationBinding(input: ExtensionInvocationBindingIdentity) {
-  return createHmac(BINDING_ALGORITHM, BINDING_SECRET).update(bindingPayload(input)).digest('hex')
+  return hmacSha256(BINDING_SECRET, bindingPayload(input), 'hex')
 }
 
 export function matchesExtensionInvocationBinding(
@@ -38,9 +40,7 @@ export function matchesExtensionInvocationBinding(
   candidate: string | undefined,
 ) {
   if (!candidate) return false
-  const expected = Buffer.from(issueExtensionInvocationBinding(entry))
-  const actual = Buffer.from(candidate)
-  return expected.length === actual.length && timingSafeEqual(expected, actual)
+  return constantTimeEqual(issueExtensionInvocationBinding(entry), candidate)
 }
 
 export function invocationHasMountedSessionBinding(

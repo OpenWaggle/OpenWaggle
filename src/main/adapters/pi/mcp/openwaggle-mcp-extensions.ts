@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import {
   createMcpExtension,
   type ExtensionAPI,
@@ -163,7 +163,11 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
   if (input.sessionMcpEnabled === false) return [] satisfies readonly InlineExtension[]
   await migrateOpenWaggleMcpFilesOnce(input.projectPath)
   const config = await loadMcpRuntimeConfig({
-    roots: { homeDir: homedir(), piAgentDir: getPiAgentDir(), projectPath: input.projectPath },
+    roots: {
+      homeDir: homeDirectory(),
+      piAgentDir: getPiAgentDir(),
+      projectPath: input.projectPath,
+    },
     // No keychain while loading: present secrets are read when Pi connects their server.
     resolveSecret: deferredMcpVaultSecret,
     ...(input.sessionMcpEnabled === undefined

@@ -3,7 +3,7 @@
  * config hash. The migration recorded what each ID stood for, so such an App keeps working while
  * its server still runs or connects to what it did then.
  */
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import type { McpAppServerInput } from '../../../ports/mcp-app-runtime-service'
 import {
   readLegacyMcpServerIdentities,
@@ -18,9 +18,9 @@ export interface McpAppServerRequest extends McpAppServerInput {
 
 /** The request with an old instance ID replaced by the server name it stood for. */
 export async function withLegacyAppServer<Input extends McpAppServerInput>(input: Input) {
-  const name = (await readLegacyMcpServerNames(homedir())).get(input.serverName)
+  const name = (await readLegacyMcpServerNames(homeDirectory())).get(input.serverName)
   if (!name) return input
-  const legacy = (await readLegacyMcpServerIdentities(homedir())).get(input.serverName)
+  const legacy = (await readLegacyMcpServerIdentities(homeDirectory())).get(input.serverName)
   return { ...input, serverName: name, ...(legacy ? { legacy } : {}) }
 }
 

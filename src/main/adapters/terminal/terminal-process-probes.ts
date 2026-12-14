@@ -1,4 +1,4 @@
-import os from 'node:os'
+import { osPlatform } from '../platform/platform-info'
 import {
   runTerminalProcessCommand as runCommand,
   type TerminalProcessCommandResult,
@@ -61,7 +61,7 @@ export async function readProcessTable(
   options: ProcessProbeOptions = {},
 ) {
   if (options.signal?.aborted) return null
-  if (os.platform() === 'win32') return readWindowsTerminalProcesses(options)
+  if (osPlatform() === 'win32') return readWindowsTerminalProcesses(options)
   if (target !== undefined && (target.ttyClosed || (target.tty !== null && target.tty !== '??'))) {
     return readPosixTerminalTty(target, options)
   }
@@ -83,7 +83,7 @@ async function readProcessTtyOnce(pid: number) {
 
 /** Spawn-bound fallback when node-pty does not expose its private device path. */
 export async function readProcessTty(pid: number, shouldContinue: () => boolean = () => true) {
-  if (os.platform() === 'win32') return null
+  if (osPlatform() === 'win32') return null
   for (const delayMs of PROCESS_TTY_CAPTURE_DELAYS_MS) {
     if (!shouldContinue()) return null
     await new Promise<void>((resolve) => setTimeout(resolve, delayMs))
@@ -104,7 +104,7 @@ export async function readProcessMetadata(
   if (!Number.isInteger(pid) || pid <= 0) return null
   // ConPTY is closed through its native handle, not a numeric root PID. Avoid
   // starting a cold PowerShell process for metadata that POSIX alone needs.
-  if (os.platform() === 'win32') return null
+  if (osPlatform() === 'win32') return null
   const deadline = Date.now() + timeoutMs
   const before = readTerminalKernelProcessInfo(pid)
   if (!matchesExpectedProcess(before, expectedStartedAt, expectedTtyIdentity)) return null
@@ -166,7 +166,7 @@ export function hydratePosixProcessRows(
   pids: Iterable<number>,
   deadline = Number.POSITIVE_INFINITY,
 ) {
-  if (os.platform() === 'win32') return new Map(rows)
+  if (osPlatform() === 'win32') return new Map(rows)
   const hydrated = new Map(rows)
   const candidates = [...new Set(pids)]
   const observed = readStableTerminalKernelProcessInfos(candidates, deadline)

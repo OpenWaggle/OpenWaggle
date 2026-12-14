@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import { Layer } from 'effect'
 import { isMcpHostDraining } from '../../../mcp-host-draining'
 import {
@@ -28,8 +28,8 @@ let service: McpConfigurationServiceShape | undefined
 
 /** Writes wait while the scope's OpenWaggle file could not be migrated yet. */
 const pendingMigration = (projectPath: string | null, scope: McpWriteScope) =>
-  pendingMcpFileMigration(homedir(), projectPath, scope)
-const keptPending = () => pendingKeptProjects(homedir())
+  pendingMcpFileMigration(homeDirectory(), projectPath, scope)
+const keptPending = () => pendingKeptProjects(homeDirectory())
 
 /**
  * The refusal of Pi's `/mcp` changes in a Run of `projectPath`, as Settings refuses them. A
@@ -37,7 +37,7 @@ const keptPending = () => pendingKeptProjects(homedir())
  */
 export function openWaggleMcpUpdateRefusal(projectPath: string | null) {
   return mcpUpdateRefusal(
-    { homeDir: homedir(), piAgentDir: getPiAgentDir(), projectPath },
+    { homeDir: homeDirectory(), piAgentDir: getPiAgentDir(), projectPath },
     { migrate: migrateOpenWaggleMcpFilesOnce, pendingKeptProjects: keptPending },
   )
 }
@@ -51,7 +51,7 @@ export function getOpenWaggleMcpConfigurationService() {
   service ??= withRuntimeConfigErrors(
     migrateBeforeEachCall(
       createFilesystemMcpConfigurationService({
-        homeDir: homedir(),
+        homeDir: homeDirectory(),
         piAgentDir: getPiAgentDir(),
         // Not managed worktrees: their files are the user's checkout.
         knownProjectPaths: durableMcpProjectPaths,
@@ -66,7 +66,7 @@ export function getOpenWaggleMcpConfigurationService() {
     ),
     async (projectPath) => {
       const config = await loadMcpRuntimeConfig({
-        roots: { homeDir: homedir(), piAgentDir: getPiAgentDir(), projectPath },
+        roots: { homeDir: homeDirectory(), piAgentDir: getPiAgentDir(), projectPath },
         resolveSecret: checkMcpVaultSecret,
       })
       // Settings shows a missing secret on the server's row ("Needs secret X") instead.
@@ -84,7 +84,7 @@ export function getOpenWaggleMcpConfigurationService() {
 export const OpenWaggleMcpImportServiceLive = Layer.sync(McpImportService, () =>
   McpImportService.of(
     migrateBeforeImports(
-      createFilesystemMcpImportService({ homeDir: homedir(), piAgentDir: getPiAgentDir() }),
+      createFilesystemMcpImportService({ homeDir: homeDirectory(), piAgentDir: getPiAgentDir() }),
       migrateOpenWaggleMcpFilesOnce,
       {
         skipReadsWhile: isMcpHostDraining,

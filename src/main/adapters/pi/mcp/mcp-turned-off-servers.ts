@@ -4,7 +4,7 @@
  * reopen it. After every configuration change, each warm connection is checked against its own
  * project's configuration, so a server still on in another project stays connected there.
  */
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import { createLogger } from '../../../logger'
 import { loadMcpMergedConfig } from '../../mcp/config/mcp-runtime-config'
 import type { McpConnectionPool } from '../../mcp/pool/mcp-connection-pool-api'
@@ -23,7 +23,7 @@ type ConfiguredServers = (projectPath: string | null) => readonly ConfiguredServ
 
 function configuredServers(projectPath: string | null) {
   const merged = loadMcpMergedConfig({
-    homeDir: homedir(),
+    homeDir: homeDirectory(),
     piAgentDir: getPiAgentDir(),
     projectPath,
   })

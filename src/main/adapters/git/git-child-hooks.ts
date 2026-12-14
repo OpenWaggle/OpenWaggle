@@ -1,7 +1,6 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rmdir } from 'node:fs/promises'
 import path from 'node:path'
+import { makeAsyncContext } from '../platform/async-context'
 
 /*
  * A Workspace handoff keeps refs of its own in a submodule's repository and moves the checkout
@@ -25,14 +24,14 @@ import path from 'node:path'
 const NO_HOOKS_FOLDER = 'openwaggle-no-hooks'
 
 /** The empty folder the Git children of the current piece of work look for their hooks in. */
-const scopes = new AsyncLocalStorage<string>()
+const scopes = makeAsyncContext<string>()
 
 /**
  * The options a Git child started now takes before its own arguments: the ones that leave it
  * without a hook inside {@link withoutPersonHooks}, none outside.
  */
 export function gitChildHookOptions() {
-  const folder = scopes.getStore()
+  const folder = scopes.get()
   return folder === undefined ? [] : ['-c', `core.hooksPath=${folder}`]
 }
 
@@ -54,9 +53,9 @@ async function removeEmptyFolders(root: string) {
  * runs may be removed with the rest: Git finds no hook under a folder that is not there either.
  */
 export async function withoutPersonHooks<Result>(gitDir: string, work: () => Promise<Result>) {
-  if (scopes.getStore() !== undefined) return work()
+  if (scopes.get() !== undefined) return work()
   const root = path.join(gitDir, NO_HOOKS_FOLDER)
-  const folder = path.join(root, randomUUID())
+  const folder = path.join(root, globalThis.crypto.randomUUID())
   await mkdir(root).catch(() => undefined)
   await mkdir(folder).catch(() => undefined)
   try {

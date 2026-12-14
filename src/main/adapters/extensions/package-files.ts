@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { formatErrorMessage, isEnoent } from '@shared/utils/node-error'
 import type { ExtensionDiagnostic, ExtensionDiagnosticCode } from '../../extensions/types'
+import { sha256Hasher } from '../platform/hashing'
 import { normalizeManifestRelativePath } from './content-hash-input'
 import { updateHashWithOptionalFiles } from './optional-hash-files'
 import { resolvePackageRelativePath, resolveSafePackageFilePath } from './package-relative-paths'
@@ -212,7 +212,7 @@ export async function calculateContentHash(
   rawManifest: string,
   input: ContentHashInput,
 ) {
-  const hash = createHash(OPENWAGGLE_EXTENSION.HASH.ALGORITHM)
+  const hash = sha256Hasher()
   const diagnostics: ExtensionDiagnostic[] = []
   const { FIELD_SEPARATOR } = OPENWAGGLE_EXTENSION.HASH
 
@@ -250,7 +250,7 @@ export async function calculateBuildPlanHash(
   rawManifest: string,
   input: BuildPlanHashInput,
 ) {
-  const hash = createHash(OPENWAGGLE_EXTENSION.HASH.ALGORITHM)
+  const hash = sha256Hasher()
   const diagnostics: ExtensionDiagnostic[] = []
   const { FIELD_SEPARATOR } = OPENWAGGLE_EXTENSION.HASH
 

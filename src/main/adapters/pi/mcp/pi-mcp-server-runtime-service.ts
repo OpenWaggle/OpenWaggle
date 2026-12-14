@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import {
   createMcpAuthProvider,
   type McpServerEntry,
@@ -48,7 +48,7 @@ const INSPECT_TIMEOUT_MS = 30_000
 const SIGN_IN_TIMEOUT_MS = 300_000
 
 function defaultMcpServerRuntimeRoots() {
-  return { homeDir: homedir(), piAgentDir: getPiAgentDir() }
+  return { homeDir: homeDirectory(), piAgentDir: getPiAgentDir() }
 }
 
 /**
@@ -122,7 +122,7 @@ export async function inspectMcpServer(
     return result
   }
   const { entry, transport, forgetCatalog } = found
-  const inspection = await connectAndList(entry, transport, input.projectPath ?? homedir())
+  const inspection = await connectAndList(entry, transport, input.projectPath ?? homeDirectory())
   recordMcpServerCheck(mcpServerIdentity(entry.name, entry.config), inspection)
   // Whatever the check found, the next Session starts the server and lists what it offers now.
   if (inspection.state !== 'disabled') forgetCatalog()

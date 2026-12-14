@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import { createLogger } from '../../../logger'
 import { McpVaultError } from '../../../ports/mcp-errors'
 import { realLocation } from '../../mcp/config/mcp-config-files'
@@ -177,7 +177,7 @@ async function runMigration(
   // Two Hosts (another channel, or one starting while an old one drains) must not migrate at
   // the same time: both would read the same record and write the same files.
   const report = await withProcessFileLock(
-    migrationRecordPath(homedir()),
+    migrationRecordPath(homeDirectory()),
     () => migrateOnce(projectPath, readOld),
     // Host start must not hang on another process that keeps the lock; it tries again later.
     { waitUntilAvailable: true, maxWaitMs: MCP_MIGRATION_LOCK_WAIT_MS },
@@ -188,7 +188,7 @@ async function runMigration(
       projectPath,
       error: describeError(error),
     })
-    await gateUnmigratedMcpFiles({ homeDir: homedir(), projectPaths: [projectPath], error })
+    await gateUnmigratedMcpFiles({ homeDir: homeDirectory(), projectPaths: [projectPath], error })
     return undefined
   })
   // What a failed start or file left unmigrated is tried again on a later call, and so is a
@@ -209,7 +209,7 @@ async function runMigration(
 
 function migrateOnce(projectPath: string | null, readOld: ReadOldSignIn | undefined) {
   return migrateOpenWaggleMcpFiles({
-    homeDir: homedir(),
+    homeDir: homeDirectory(),
     piAgentDir: getPiAgentDir(),
     projectPaths: projectPath ? [projectPath] : [],
     knownProjectPaths: knownMcpProjectPaths,
@@ -257,7 +257,7 @@ async function migrateKnownScopes(migrate: (projectPath: string | null) => Promi
     if (timeout === timeoutBefore || timeout === undefined) await migrate(projectPath)
     else {
       await gateUnmigratedMcpFiles({
-        homeDir: homedir(),
+        homeDir: homeDirectory(),
         projectPaths: [projectPath],
         error: timeout,
       })

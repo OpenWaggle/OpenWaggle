@@ -6,7 +6,7 @@
  * those reads saw) compare each server with how they last saw it, and forget a state that no
  * longer applies.
  */
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import type { McpConfiguredServerConfig } from '../../../domain/mcp/config/mcp-server-config'
 import { loadMcpMergedConfig } from '../../mcp/config/mcp-runtime-config'
 import { mcpServerIdentity } from '../../mcp/pool/mcp-connection-pool-api'
@@ -112,7 +112,7 @@ export function forgetStatesOfSwitchedMcpServers() {
   for (const key of [...seen.keys()]) {
     const projectPath = key === '' ? null : key
     const merged = loadMcpMergedConfig({
-      homeDir: homedir(),
+      homeDir: homeDirectory(),
       piAgentDir: getPiAgentDir(),
       projectPath,
     })
