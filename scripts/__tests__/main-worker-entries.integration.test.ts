@@ -29,6 +29,7 @@ import {
   PI_AI_DEPENDENCY_ALIAS,
 } from '../vite/anthropic-bedrock-lazy-modules'
 import { PI_INTERACTIVE_LAZY_MODULE } from '../vite/pi-interactive-lazy-module'
+import { PI_PROVIDER_APIS_LAZY_MODULE } from '../vite/pi-provider-apis-lazy-module'
 import {
   ATTACHMENT_PARSER_WORKER_ENTRY,
   BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_ENTRY,
@@ -157,6 +158,25 @@ describe('the Pi interactive lazy module', () => {
     )
     expect(piFiles.filter((file) => !ownsFiles.files.includes(file))).toEqual([])
     expect(await packagesHeld(fileName)).toEqual([ownsFiles.package, ...owns].toSorted())
+  })
+})
+
+// A module of pi-ai's in this file and in the main bundle would run twice in one process: two model
+// registries, two classes of one event stream. The provider SDKs are the main bundle's stand-ins.
+describe('the Pi provider APIs lazy module', () => {
+  it('holds the files of pi-ai its module owns, none the main bundle keeps, and no other package', async () => {
+    const { fileName, ownsFiles } = PI_PROVIDER_APIS_LAZY_MODULE
+    if (ownsFiles === undefined) throw new Error(`${fileName} owns no file of pi-ai.`)
+    const held = await sourcesHeld(fileName)
+    const piAiFiles = held.flatMap((file) =>
+      packageOfModule(file) === ownsFiles.package ? (packageFileOfModule(file) ?? []) : [],
+    )
+
+    expect(piAiFiles).toEqual(
+      expect.arrayContaining(['dist/api/openai-completions.js', 'dist/api/google-interactions.js']),
+    )
+    expect(piAiFiles.filter((file) => !ownsFiles.files.includes(file))).toEqual([])
+    expect(await packagesHeld(fileName)).toEqual([ownsFiles.package])
   })
 })
 

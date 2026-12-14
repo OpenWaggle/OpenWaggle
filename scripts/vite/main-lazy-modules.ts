@@ -10,6 +10,7 @@ import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
 import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
+import { PI_PROVIDER_APIS_LAZY_MODULE } from './pi-provider-apis-lazy-module'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
@@ -92,6 +93,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   ANTHROPIC_LAZY_MODULE,
   AWS_SDK_LAZY_MODULE,
   PI_INTERACTIVE_LAZY_MODULE,
+  PI_PROVIDER_APIS_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'
