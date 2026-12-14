@@ -45,7 +45,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `@tanstack/react-router@1.171.0`. Held: the root `overrides` pin `router-core`, `history`, `router-generator` and `router-utils` to match; an older `router-core` fails at runtime (.agents/memory/tooling.md). Unblocked by: the next monthly batch, moving them in lockstep.
 - `@tanstack/router-generator@1.169.1`. Held: the root `overrides` pin it to match `@tanstack/react-router`. Unblocked by: moving `@tanstack/react-router`.
 - `@tanstack/router-plugin@1.170.1`. Held: the root `overrides` pin the same version. Unblocked by: moving `@tanstack/react-router`.
-- `@types/node@24.19.2`. Held: types for Node 24, the `engines` range; `latest` is Node 26. Unblocked by: moving the `engines` range to a newer Node.
+- `@types/node@24.19.4`. Held: code shared with the desktop app runs on Electron 45's Node 24.23, so Node 24 types stop it using Node 26-only APIs; `latest` is Node 26's types, and `24.19.5` came out on 2026-12-10, so the seven-day `minimumReleaseAge` refuses it until 2026-12-17. Unblocked by: an Electron release with Node 26.
 - `@xterm/xterm@6.1.0-beta.338`. Held: xterm 6.0 stable lacks Kitty keyboard-protocol negotiation (ADR 0030). Unblocked by: a stable release with the protocol, after the protocol tests and Electron performance and IME QA pass.
 - `babel-plugin-react-compiler@1.0.0`. Held: patched for Babel 8 `AssignmentPattern` bailouts (`patches/babel-plugin-react-compiler@1.0.0.patch`); `react-compiler-coverage.unit.test.ts` catches a regression. Unblocked by: re-porting the patch.
 - `better-sqlite3@13.2.0`. Held: a native module, and the one SQLite build in the Host process (docs/system-architecture.md#one-sqlite-library). Unblocked by: the next monthly batch.
@@ -65,14 +65,15 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 
 ## Waiting for the monthly batch
 
-- `@babel/core@8.1.3`. Held: `8.1.4` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
+- `@babel/core@8.1.5`. Held: `8.1.7` came out on 2026-12-11, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-18. Unblocked by: that date.
 - `@headless-tree/core@1.8.0`. Held: `1.8.1` came out on 2026-11-24, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-01. Unblocked by: that date.
 - `@headless-tree/react@1.8.0`. Held: `1.8.1` came out on 2026-11-24, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-01. Unblocked by: that date.
 - `@lobehub/icons-static-svg@1.104.0`. Held: `1.106.0` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
 - `@oxlint/plugins@1.97.0`. Held: `1.98.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
 - `@pierre/diffs@1.7.2`. Held: `1.7.3` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
-- `@rolldown/plugin-babel@0.3.1`. Held: `0.3.2` came out on 2026-11-27, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-04. Unblocked by: that date.
+- `@playwright/test@1.65.2`. Held: `1.66.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date, moving `playwright-core` with it.
 - `@tanstack/eslint-plugin-query@5.108.6`. Held: `5.108.7` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
+- `@testing-library/user-event@14.6.14`. Held: `14.6.15` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17. Unblocked by: that date.
 - `editorconfig@4.0.1`. Held: `4.0.2` came out on 2026-11-29, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-06. Unblocked by: that date.
 - `fallow@3.54.0`. Held: `3.55.0` came out on 2026-12-08, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-15. Unblocked by: that date.
 - `ignore@7.0.16`. Held: `7.0.17` came out on 2026-11-25, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-02. Unblocked by: that date.
@@ -80,6 +81,7 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `lucide-react@1.77.0`. Held: `1.83.0` came out on 2026-11-28, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-05. Unblocked by: that date.
 - `oxfmt@0.82.0`. Held: `0.83.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
 - `oxlint@1.97.0`. Held: `1.98.0` came out on 2026-12-14, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-21. Unblocked by: that date.
+- `playwright-core@1.65.2`. Held: `1.66.0` came out on 2026-12-10, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-17; the browser preview reads Playwright's InjectedScript from this package. Unblocked by: that date, moving `@playwright/test` with it.
 - `undici@8.12.4`. Held: Pi 1.7.0 (as 1.6.0 did) pins it exactly for `pi-coding-agent`, and the root pin must match so `openai`'s optional `undici` peer resolves to one copy; at 8.10.2 the lockfile installed two `@earendil-works/pi-ai` copies and `tsc` failed with TS2883. Unblocked by: the next monthly batch, once `undici` 8.13 is seven days old and a Pi release moves with it.
 - `unpdf@3.0.0`. Held: `3.1.0` came out on 2026-12-12, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-19. Unblocked by: that date.
 - `ws@8.23.1`. Held: `8.23.2` came out on 2026-12-09, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-16. Unblocked by: that date.
