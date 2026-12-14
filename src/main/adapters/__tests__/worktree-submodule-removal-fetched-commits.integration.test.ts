@@ -147,6 +147,25 @@ describe('removing a worktree whose submodule holds commits the remote rewrote',
   )
 
   /*
+   * Short review 3 of #610 (P3): only `git remote -v` fails, on a `url` with no value, which Git
+   * rejects only where it reads remotes; the look and the status run clean.
+   */
+  it(
+    'keeps one whose remotes alone cannot be read, saying so',
+    async () => {
+      const made = await worktreeWithA()
+      fixture = made.fixture
+      const config = path.join(await gitDirOf(made.submodule), 'config')
+      await fs.appendFile(config, '[remote "broken"]\n\turl\n')
+      await expect(git(made.submodule, ['remote', '-v'])).rejects.toThrow()
+      await expect(unreached(made.submodule)).resolves.toBe('')
+
+      await expectKept(made.fixture, UNREADABLE, [made.fixture.worktree])
+    },
+    REAL_GIT_TEST_TIMEOUT_MS,
+  )
+
+  /*
    * Short review 2 of #610: only a remote on another machine counts (ADR 0060). A remote that is a
    * folder here, even another clone, may hold the person's own work in a folder that can go, so
    * the tip it sent counts as theirs: the cost of the rule, stricter than Git.

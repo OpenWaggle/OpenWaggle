@@ -183,9 +183,9 @@ async function remoteTracking(folder: string, common: string) {
  * Only a remote on another machine counts (`readRemotes`): a fetch from a folder here, this
  * repository itself included, takes nothing away. From such a remote, a commit was the person's
  * when a push from here put it there and the remote then rewrote it. So the commits a push entry
- * names (and
- * anything but a fetch entry) are asked again with no fetched history taken away (`pushed`): a
- * pushed commit a teammate's forced push left behind, and a fetch then went past, still counts.
+ * names (and anything but a fetch entry) are asked again with no fetched history taken away
+ * (`pushed`): a pushed commit a teammate's forced push left behind, and a fetch then went past,
+ * still counts.
  * What this cannot see is a push that no remote-tracking branch recorded (to a URL, or to a ref no
  * fetch refspec maps) or whose entry has expired, when a fetch later brought a commit built on it
  * and the remote then dropped both.
