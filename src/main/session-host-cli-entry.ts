@@ -11,7 +11,6 @@ import {
 } from './session-host-run'
 
 export {
-  hydrateSessionHostShellEnvironment,
   SESSION_HOST_QUIT_HOLD_MS,
   SESSION_HOST_QUIT_LOG_DRAIN_MS,
   UNADOPTABLE_HOST_SWEEP_INTERVAL_MS,

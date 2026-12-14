@@ -133,11 +133,6 @@ const openSource = (source: KeychainSecretSource, keychain: SecureStorageShape) 
     return yield* opening(() => openCredentialSource(source, keychain, sealed))
   })
 
-export interface KeychainSecretMoveOutcome {
-  readonly moved: readonly string[]
-  readonly unopened: readonly string[]
-}
-
 /**
  * Moves the Session Host's keychain-sealed secrets (ADR 0084): for each file not recorded as
  * moved, the desktop app opens its values with the keychain, the Host seals and saves each with

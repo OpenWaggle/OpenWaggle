@@ -2,7 +2,6 @@ import * as Context from 'effect/Context'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
@@ -213,6 +212,3 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
     const store: OwnerFileSecretStoreShape = { directory, get, set, create, remove, list }
     return store
   })
-
-export const ownerFileSecretStoreLayer = (stateRoot: string) =>
-  Layer.effect(OwnerFileSecretStore, makeOwnerFileSecretStore(stateRoot))

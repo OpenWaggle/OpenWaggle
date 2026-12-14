@@ -25,6 +25,9 @@
     "src/main/session-host/profile-credential-installer-entry.ts",
     "src/main/session-host/profile-credential-owned-file-entry.ts",
     "src/main/utils/pinned-directory-creator-entry.ts",
+    // The Session Host's Node entry: the main build emits it beside the bundle as host-main.js
+    // (scripts/vite/main-host-entry.ts), and the desktop app and the CLI start it by path.
+    "src/main/host-main.ts",
     // The main bundle's lazy module entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
     "src/main/adapters/pi/web-access/web-access-module-entry.ts",
