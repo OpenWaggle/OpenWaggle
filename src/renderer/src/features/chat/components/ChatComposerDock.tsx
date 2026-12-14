@@ -32,7 +32,8 @@ function projectDisplayName(projectPath: string | null) {
 /**
  * The cards docked above the composer: the branch summary prompt, the request that holds the Run,
  * a stuck Worker's card, extension interactions and status widgets, then the reports the Session
- * has not read and the queued messages, last, on the composer. The queue's shell is made to sit on the composer, open at its bottom, so nothing comes between them:
+ * has not read and the queued messages, last, on the composer. The queue's shell is made to sit
+ * on the composer, open at its bottom, so nothing comes between them:
  * whatever asks the user something goes above the queue, in the page as on screen, so Tab and the
  * dock's scroll keys meet it first.
  *

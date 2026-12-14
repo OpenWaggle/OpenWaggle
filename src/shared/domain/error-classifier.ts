@@ -13,7 +13,7 @@ interface ErrorClassificationRule {
 
 /** Type guard for validating a string is a known AgentErrorCode. */
 export function isAgentErrorCode(code: string): code is AgentErrorCode {
-  return code in ERROR_CODE_META
+  return Object.hasOwn(ERROR_CODE_META, code)
 }
 
 function shownMessage(meta: ErrorCodeMeta, message: string) {
@@ -143,10 +143,11 @@ function isModelNotFoundError(lower: string) {
 /**
  * A connection the provider cut or stopped answering on after the request went out: undici's
  * `terminated` (often `terminated: read ECONNRESET`), socket resets, SDK request timeouts, and a
- * stream that ended early. `ETIMEDOUT` counts here too: undici's connect timeout has its own
- * code, so it is usually a read timeout.
+ * stream that ended early. A bare `ETIMEDOUT` counts here too, as a read timeout; `connect
+ * ETIMEDOUT` never sent the request, so it is `provider-unavailable`.
  */
 function isConnectionResetError(lower: string) {
+  if (lower.includes('connect etimedout')) return false
   return (
     lower === 'terminated' ||
     lower.startsWith('terminated:') ||
@@ -167,7 +168,13 @@ function isConnectionResetError(lower: string) {
 
 /** A provider that could not be reached at all: refused, unknown host, or no network. */
 function isProviderUnavailableError(lower: string) {
-  return containsAny(lower, ['econnrefused', 'enotfound', 'fetch failed', 'network error'])
+  return containsAny(lower, [
+    'econnrefused',
+    'enotfound',
+    'connect etimedout',
+    'fetch failed',
+    'network error',
+  ])
 }
 
 const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [

@@ -19,6 +19,18 @@ export interface SessionControlRunExecutionResult {
   readonly finalResponse?: string
 }
 
+/**
+ * A Run refused before it reached Pi (its authority, model, Pi session file or project config),
+ * already shown to the person as the Run's error. Not a Host defect, so it is not reported.
+ */
+export class RunStartRefused extends Error {
+  override readonly name = 'RunStartRefused'
+
+  constructor(reason: unknown) {
+    super(reason instanceof Error ? reason.message : String(reason), { cause: reason })
+  }
+}
+
 export interface SessionControlRunExecutorShape {
   readonly execute: (
     input: SessionControlRunExecutionInput,

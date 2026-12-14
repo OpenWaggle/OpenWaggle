@@ -26,7 +26,9 @@ import {
   SessionControlAttachmentService,
   type SessionControlAttachmentServiceShape,
 } from '../ports/session-control-attachment-service'
+import { classifyErrorMessage } from '@shared/domain/error-classifier'
 import {
+  RunStartRefused,
   type SessionControlRunExecutionInput,
   SessionControlRunExecutor,
 } from '../ports/session-control-run-executor'
@@ -183,7 +185,16 @@ function executeRunAfterAttachmentAdmission(input: SessionControlRunExecutionInp
     const { execution, authoritySnapshot, allowModelMultiAgent } = yield* prepareRun(
       sql,
       input,
-    ).pipe(Effect.tapError((error) => Effect.sync(() => publishRunStartFailure(input, error))))
+    ).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          publishRunStartFailure(input, error)
+          noteUsageStatisticsRunFailure(input.runId, classifyErrorMessage(error.message).code)
+        }),
+      ),
+      // Shown to the person as the Run's error: the coordinator does not report it as a defect.
+      Effect.mapError((error) => new RunStartRefused(error)),
+    )
     let interactionTimedOut = false
     const stopAuthorityWatch = authoritySnapshot
       ? authorityDriftMonitorFor(sql).watch({

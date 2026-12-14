@@ -9,9 +9,10 @@ import {
   seedHiveWorker,
 } from '../../adapters/__tests__/hive-worker-cleanup-fixture'
 import { selectHiveParentWakeCandidate } from '../../adapters/sqlite-hive-parent-wake-candidate'
-import type {
-  SessionControlRunExecutionInput,
-  SessionControlRunExecutorShape,
+import {
+  RunStartRefused,
+  type SessionControlRunExecutionInput,
+  type SessionControlRunExecutorShape,
 } from '../../ports/session-control-run-executor'
 import { installHiveParentWakeHandler } from '../hive-parent-wake-request'
 import { installHostErrorReporter } from '../host-error-report'
@@ -171,6 +172,31 @@ describe('new work the parent sends on top of an unreviewed result', () => {
         }),
       )
       expect(reported).toEqual([defect])
+      expect(result.map((update) => update.kind)).toEqual(['run_failed'])
+    } finally {
+      release()
+    }
+  })
+
+  // A refused start (authority, model, Pi session file) was shown to the person as the Run's
+  // error; it is not a Host defect.
+  it('does not report a Run start the executor refused', async () => {
+    const reported: unknown[] = []
+    const release = installHostErrorReporter((error) => reported.push(error))
+    const refused: SessionControlRunExecutorShape = {
+      execute: () =>
+        Effect.fail(new RunStartRefused(new Error("This Heartbeat's model is refused."))),
+    }
+    try {
+      const result = await run('refused.sqlite', refused, (sql) =>
+        Effect.gen(function* () {
+          yield* sendWorkAs(QUEEN_CALLER_ID, 'send-work')
+          yield* waitFor(() => wakeRequests.includes('queen'))
+          yield* waitForSessionIdle('worker')
+          return yield* pendingUpdates(sql)
+        }),
+      )
+      expect(reported).toEqual([])
       expect(result.map((update) => update.kind)).toEqual(['run_failed'])
     } finally {
       release()

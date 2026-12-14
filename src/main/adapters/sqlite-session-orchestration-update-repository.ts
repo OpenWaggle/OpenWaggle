@@ -57,23 +57,26 @@ function listPending(
     WHERE parent_session_id = ${input.parentSessionId} AND status = ${'pending'}
     ORDER BY created_at, rowid
   `.pipe(
-    Effect.map((rows) =>
-      rows.map((row) => {
-        const kind = decodeOrchestrationUpdateKind(row.kind)
-        return {
-          updateId: row.id,
-          delegationId: row.delegation_id,
-          workerSessionId: row.worker_session_id,
-          sourceRunId: row.source_run_id,
-          state: decodeUpdateState(row.state),
-          ...(kind === undefined ? {} : { kind }),
-          ...(row.submission_revision === null
-            ? {}
-            : { submissionRevision: row.submission_revision }),
-          summary: row.summary,
-          createdAt: row.created_at,
-        }
-      }),
+    // Decoded inside `Effect.try`, so a corrupt row fails as this repository's error.
+    Effect.flatMap((rows) =>
+      Effect.try(() =>
+        rows.map((row) => {
+          const kind = decodeOrchestrationUpdateKind(row.kind)
+          return {
+            updateId: row.id,
+            delegationId: row.delegation_id,
+            workerSessionId: row.worker_session_id,
+            sourceRunId: row.source_run_id,
+            state: decodeUpdateState(row.state),
+            ...(kind === undefined ? {} : { kind }),
+            ...(row.submission_revision === null
+              ? {}
+              : { submissionRevision: row.submission_revision }),
+            summary: row.summary,
+            createdAt: row.created_at,
+          }
+        }),
+      ),
     ),
     Effect.mapError((cause) => repositoryError('list-pending-orchestration-updates', cause)),
   )

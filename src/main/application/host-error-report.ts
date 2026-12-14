@@ -1,4 +1,5 @@
 import type { ErrorReportOrigin } from '../ports/error-reporter'
+import { RunStartRefused } from '../ports/session-control-run-executor'
 
 /**
  * Handled Session Host errors that error reports should carry (ADR 0045, ADR 0030 amendment
@@ -47,5 +48,7 @@ export function reportHostInvariantViolation(invariant: HostInvariant) {
  * message may quote a path or a command.
  */
 export function reportRunExecutorFailure(cause: unknown) {
+  // A refused start was already shown to the person as the Run's error.
+  if (cause instanceof RunStartRefused) return
   installedReporter?.(cause)
 }

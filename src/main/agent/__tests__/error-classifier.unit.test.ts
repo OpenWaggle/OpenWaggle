@@ -1,4 +1,4 @@
-import { classifyErrorMessage, makeErrorInfo } from '@shared/types/errors'
+import { classifyErrorMessage, isAgentErrorCode, makeErrorInfo } from '@shared/types/errors'
 import { describe, expect, it } from 'vitest'
 import { classifyAgentError } from '../error-classifier'
 
@@ -231,7 +231,7 @@ describe('classifyErrorMessage', () => {
     'socket hang up',
     'other side closed',
     'Request timed out.',
-    'connect ETIMEDOUT 10.0.0.1:443',
+    'read ETIMEDOUT',
     'stream ended before message_stop',
     'Connection reset by peer',
     'TypeError: fetch failed: read ECONNRESET',
@@ -246,6 +246,20 @@ describe('classifyErrorMessage', () => {
       expect(info.suggestion).toContain('HTTP idle timeout')
     },
   )
+
+  // A connect timeout never sent the request: the provider could not be reached.
+  it.each(['connect ETIMEDOUT 10.0.0.1:443', 'fetch failed: connect ETIMEDOUT 10.0.0.5:443'])(
+    'classifies a connect timeout, "%s", as provider-unavailable',
+    (message) => {
+      expect(classifyErrorMessage(message).code).toBe('provider-unavailable')
+    },
+  )
+
+  it('knows no error code from Object.prototype', () => {
+    expect(isAgentErrorCode('constructor')).toBe(false)
+    expect(isAgentErrorCode('toString')).toBe(false)
+    expect(isAgentErrorCode('connection-reset')).toBe(true)
+  })
 
   // ─── Unknown fallback ──────────────────────────────────────────
 
