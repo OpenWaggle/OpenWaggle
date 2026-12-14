@@ -1,0 +1,218 @@
+import * as Context from 'effect/Context'
+import * as Data from 'effect/Data'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
+
+/** The folder of the Host state root that holds the secrets (ADR 0084). */
+export const SECRETS_DIRECTORY_NAME = 'secrets'
+const SECRET_FILE_EXTENSION = '.bin'
+const TEMPORARY_FILE_SUFFIX = '.tmp'
+const OWNER_DIRECTORY_MODE = 0o700
+const OWNER_FILE_MODE = 0o600
+/** A name with one of these could name a file outside the folder. */
+const PATH_SEPARATORS = /[/\\\0]/u
+
+export type SecretStoreOperation = 'secure' | 'read' | 'write' | 'remove' | 'list'
+
+/** A secret store operation failed; `resource` names what it touched, never a value. */
+export class SecretStoreError extends Data.TaggedError('SecretStoreError')<{
+  readonly operation: SecretStoreOperation
+  readonly resource: string
+  readonly cause: unknown
+}> {
+  override get message() {
+    return `Failed to ${this.operation} ${this.resource}.`
+  }
+}
+
+/** A secret name that is empty or could leave the secrets folder. */
+export class SecretStoreNameError extends Data.TaggedError('SecretStoreNameError')<{
+  readonly name: string
+}> {
+  override get message() {
+    return `Refused secret ${JSON.stringify(this.name)}: a secret name cannot be empty or contain a path separator.`
+  }
+}
+
+/** `create` found the secret written already, by this process or another. */
+export class SecretAlreadyExistsError extends Data.TaggedError('SecretAlreadyExistsError')<{
+  readonly name: string
+}> {
+  override get message() {
+    return `Secret ${JSON.stringify(this.name)} already exists.`
+  }
+}
+
+export interface StoredSecret {
+  readonly name: string
+  /** When the secret file last changed, in epoch ms. */
+  readonly updatedAt: number
+}
+
+export interface OwnerFileSecretStoreShape {
+  readonly directory: string
+  readonly get: (
+    name: string,
+  ) => Effect.Effect<Option.Option<Uint8Array>, SecretStoreError | SecretStoreNameError>
+  /** Writes `value`, replacing any earlier one. */
+  readonly set: (
+    name: string,
+    value: Uint8Array,
+  ) => Effect.Effect<void, SecretStoreError | SecretStoreNameError>
+  /** Writes `value` only when there is no secret of that name; a reader never sees half of it. */
+  readonly create: (
+    name: string,
+    value: Uint8Array,
+  ) => Effect.Effect<void, SecretStoreError | SecretStoreNameError | SecretAlreadyExistsError>
+  readonly remove: (name: string) => Effect.Effect<void, SecretStoreError | SecretStoreNameError>
+  /** The secrets whose name starts with `prefix`, without reading their values. */
+  readonly list: (prefix: string) => Effect.Effect<readonly StoredSecret[], SecretStoreError>
+}
+
+export class OwnerFileSecretStore extends Context.Service<
+  OwnerFileSecretStore,
+  OwnerFileSecretStoreShape
+>()('@openwaggle/OwnerFileSecretStore') {}
+
+function isNotFound(error: PlatformError) {
+  return error.reason._tag === 'NotFound'
+}
+
+/**
+ * The Session Host's secrets (ADR 0084): one owner-only file per secret in `<stateRoot>/secrets`,
+ * the folder 0700 and each file 0600, on Effect's FileSystem, as T3 Code's `ServerSecretStore`
+ * keeps its own. A write goes to a temporary file first and is renamed into place (`create` links
+ * it, so it fails rather than replace one another process created), so a reader never sees half a
+ * secret. A name cannot contain a path separator, so no name leaves the folder. Files are plain:
+ * the account's file permissions protect them, as `~/.pi/agent/auth.json` and
+ * `local-user.credential` already are.
+ */
+export const makeOwnerFileSecretStore = (stateRoot: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const directory = path.join(stateRoot, SECRETS_DIRECTORY_NAME)
+
+    const failWith = (operation: SecretStoreOperation, resource: string) => (cause: unknown) =>
+      new SecretStoreError({ operation, resource, cause })
+
+    /** Made once per write, so a folder removed while the Host runs comes back owner-only. */
+    const secureDirectory = fs
+      .makeDirectory(directory, { recursive: true })
+      .pipe(
+        Effect.andThen(fs.chmod(directory, OWNER_DIRECTORY_MODE)),
+        Effect.mapError(failWith('secure', `secrets folder ${directory}`)),
+      )
+
+    const secretPath = (name: string) =>
+      Effect.succeed(name).pipe(
+        Effect.filterOrFail(
+          (candidate) => candidate.length > 0 && !PATH_SEPARATORS.test(candidate),
+          () => new SecretStoreNameError({ name }),
+        ),
+        Effect.map((valid) => path.join(directory, `${valid}${SECRET_FILE_EXTENSION}`)),
+      )
+
+    const temporaryPath = (target: string) =>
+      `${target}.${globalThis.crypto.randomUUID()}${TEMPORARY_FILE_SUFFIX}`
+
+    const get: OwnerFileSecretStoreShape['get'] = (name) =>
+      secretPath(name).pipe(
+        Effect.flatMap((target) =>
+          fs.readFile(target).pipe(
+            Effect.map((bytes) => Option.some(Uint8Array.from(bytes))),
+            Effect.catchIf(isNotFound, () => Effect.succeed(Option.none<Uint8Array>())),
+            Effect.mapError(failWith('read', `secret ${name}`)),
+          ),
+        ),
+      )
+
+    const set: OwnerFileSecretStoreShape['set'] = (name, value) =>
+      secretPath(name).pipe(
+        Effect.flatMap((target) => {
+          const temporary = temporaryPath(target)
+          return secureDirectory.pipe(
+            Effect.andThen(
+              Effect.gen(function* () {
+                yield* fs.writeFile(temporary, value, { mode: OWNER_FILE_MODE })
+                yield* fs.chmod(temporary, OWNER_FILE_MODE)
+                yield* fs.rename(temporary, target)
+              }).pipe(
+                Effect.tapError(() => fs.remove(temporary).pipe(Effect.ignore)),
+                Effect.mapError(failWith('write', `secret ${name}`)),
+              ),
+            ),
+          )
+        }),
+      )
+
+    const create: OwnerFileSecretStoreShape['create'] = (name, value) =>
+      secretPath(name).pipe(
+        Effect.flatMap((target) => {
+          const temporary = temporaryPath(target)
+          const publish = Effect.gen(function* () {
+            yield* Effect.scoped(
+              Effect.gen(function* () {
+                const file = yield* fs.open(temporary, { flag: 'wx', mode: OWNER_FILE_MODE })
+                yield* file.writeAll(value)
+                yield* file.sync
+              }),
+            )
+            yield* fs.chmod(temporary, OWNER_FILE_MODE)
+            // A link publishes the whole file under its name, or fails when the name is taken.
+            yield* fs.link(temporary, target)
+          }).pipe(
+            Effect.ensuring(fs.remove(temporary).pipe(Effect.ignore)),
+            Effect.mapError((cause) =>
+              cause.reason._tag === 'AlreadyExists'
+                ? new SecretAlreadyExistsError({ name })
+                : new SecretStoreError({ operation: 'write', resource: `secret ${name}`, cause }),
+            ),
+          )
+          return secureDirectory.pipe(Effect.andThen(publish))
+        }),
+      )
+
+    const remove: OwnerFileSecretStoreShape['remove'] = (name) =>
+      secretPath(name).pipe(
+        Effect.flatMap((target) =>
+          fs.remove(target).pipe(
+            Effect.catchIf(isNotFound, () => Effect.void),
+            Effect.mapError(failWith('remove', `secret ${name}`)),
+          ),
+        ),
+      )
+
+    const list: OwnerFileSecretStoreShape['list'] = (prefix) =>
+      Effect.gen(function* () {
+        const entries = yield* fs
+          .readDirectory(directory)
+          .pipe(Effect.catchIf(isNotFound, () => Effect.succeed<readonly string[]>([])))
+        const names = entries
+          .filter((entry) => entry.endsWith(SECRET_FILE_EXTENSION) && entry.startsWith(prefix))
+          .map((entry) => entry.slice(0, -SECRET_FILE_EXTENSION.length))
+        const stored = yield* Effect.forEach(names, (name) =>
+          fs.stat(path.join(directory, `${name}${SECRET_FILE_EXTENSION}`)).pipe(
+            Effect.map((info) => [
+              {
+                name,
+                updatedAt: Option.getOrElse(info.mtime, () => new Date(0)).getTime(),
+              } satisfies StoredSecret,
+            ]),
+            // Removed between the listing and its stat: not a secret any more.
+            Effect.catchIf(isNotFound, () => Effect.succeed<StoredSecret[]>([])),
+          ),
+        )
+        return stored.flat().toSorted((left, right) => left.name.localeCompare(right.name))
+      }).pipe(Effect.mapError(failWith('list', `secrets folder ${directory}`)))
+
+    const store: OwnerFileSecretStoreShape = { directory, get, set, create, remove, list }
+    return store
+  })
+
+export const ownerFileSecretStoreLayer = (stateRoot: string) =>
+  Layer.effect(OwnerFileSecretStore, makeOwnerFileSecretStore(stateRoot))
