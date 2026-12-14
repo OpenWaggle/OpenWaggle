@@ -94,7 +94,7 @@ export async function launchHeadlessBackgroundProcess(input: {
   if (process.platform === 'win32') {
     await launchWindowsHeadlessProcess(input)
     // The PowerShell helper starts the process and exits, so this one never holds the process
-    // and cannot see it exit: a Windows launch reports it as never ended, and a caller waiting
+    // and cannot see it exit: a Windows launch reports that it has not ended, and a caller waiting
     // for it to listen waits out its own deadline.
     return WINDOWS_UNFOLLOWED_PROCESS
   }
