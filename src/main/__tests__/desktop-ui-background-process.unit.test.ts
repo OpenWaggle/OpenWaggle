@@ -53,8 +53,23 @@ describe('detached authority descriptor ownership', () => {
     expect(mocks.closeSync).toHaveBeenCalledExactlyOnceWith(17)
     expect(unref).not.toHaveBeenCalled()
     child.emit('spawn')
-    await expect(pending).resolves.toBeUndefined()
+    const launched = await pending
     expect(unref).toHaveBeenCalledOnce()
+    expect(launched.hasEnded()).toBe(false)
+  })
+
+  // QA round 6 of #599: a launched Host that exited at once was waited for until the deadline.
+  it('reports a launched process that exited', async () => {
+    const child = new ChildProcess()
+    vi.spyOn(child, 'unref').mockImplementation(() => undefined)
+    mocks.spawn.mockReturnValue(child)
+
+    const pending = launchHeadlessBackgroundProcess(launch)
+    child.emit('spawn')
+    const launched = await pending
+    child.emit('exit', 1, null)
+
+    expect(launched.hasEnded()).toBe(true)
   })
 
   it('closes the null handle when spawn throws and preserves the launch failure', async () => {
@@ -174,7 +189,7 @@ describe('detached authority descriptor ownership', () => {
     const pending = launchHeadlessBackgroundProcess(launch)
     child.emit('spawn')
 
-    await expect(pending).resolves.toBeUndefined()
+    await pending
     expect(mocks.closeSync.mock.calls).toEqual([[17], [18], [63]])
   })
 

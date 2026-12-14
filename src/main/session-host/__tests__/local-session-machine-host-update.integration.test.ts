@@ -102,6 +102,7 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
           authenticate: async () => ({ callerId: 'gui:local-user' }),
           dispatch: async () => ({}),
         })
+        return { hasEnded: () => false }
       })
       const onUpgradePending = vi.fn(() => {
         // The Run ends and the old Host stops listening, as its drain does.

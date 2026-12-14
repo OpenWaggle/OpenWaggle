@@ -15,8 +15,15 @@ import {
   LocalSessionHostUnavailableError,
   unavailableSocketCode,
 } from './local-session-client-protocol-error'
+import {
+  isEndedLaunchFailure,
+  type LaunchedSessionHost,
+  type LocalSessionHostReadinessDependencies,
+  waitForCompatibleHost,
+  waitForCompatibleHostProbe,
+} from './local-session-host-launch-readiness'
 import { HOST_POLL_INTERVAL_MS, waitForCondition } from './local-session-host-polling'
-import { type LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
+import { refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
@@ -26,6 +33,15 @@ import type { SessionHostOwnership } from './session-host-ownership'
 import { makeSharedOperations } from './shared-operations'
 
 export const HOST_TAKEOVER_TIMEOUT_MS = 15 * 60_000
+
+export type { LaunchedSessionHost }
+
+/**
+ * How many launched Hosts may exit before they listen, within one call, before it gives up: a Host
+ * that finds the profile owned exits at once and the call launches again once the owner is gone,
+ * but one that fails to start every time must not be relaunched for the whole takeover wait.
+ */
+export const MAX_ENDED_HOST_LAUNCHES = 3
 
 export { sessionHostLaunchCommand } from './session-host-launch-command'
 
@@ -67,14 +83,14 @@ function shellEnvironmentRefresh() {
   return since === null ? {} : { shellEnvironmentRefreshedSince: since }
 }
 
-export interface LocalSessionHostLauncherDependencies {
-  readonly canConnect: (endpoint: string, signal?: AbortSignal) => Promise<boolean>
-  readonly probe: typeof probeLocalSessionHost
+export interface LocalSessionHostLauncherDependencies extends LocalSessionHostReadinessDependencies {
   readonly tryAcquireOwnership: (databasePath: string) => Promise<SessionHostOwnership | null>
-  readonly launch: () => void | Promise<void>
-  readonly now: () => number
-  readonly wait: (milliseconds: number, signal?: AbortSignal) => Promise<void>
-  readonly refreshPaths: (paths: LocalSessionHostPaths) => Promise<LocalSessionHostPaths>
+  /**
+   * Starts a Host process. The handle says whether that process has already exited; a launch that
+   * cannot follow its process (Windows, through the PowerShell helper) returns nothing or a handle
+   * that never ends, and the wait for it to listen then runs to its deadline.
+   */
+  readonly launch: () => LaunchedSessionHost | undefined | Promise<LaunchedSessionHost | undefined>
 }
 
 export function isLocalSessionHostUnavailable(error: unknown) {
@@ -135,40 +151,6 @@ export async function waitForLocalSessionHostRelease(
     dependencies,
     ...(signal ? { signal } : {}),
   })
-}
-
-async function waitForCompatibleHost(
-  input: LocalSessionClientConnectionInput,
-  timeoutMs: number,
-  dependencies: LocalSessionHostLauncherDependencies,
-) {
-  let lastFailure: { readonly error: unknown } | undefined
-  const ready = await waitForCondition({
-    timeoutMs,
-    dependencies,
-    ...(input.signal ? { signal: input.signal } : {}),
-    condition: async () => {
-      const paths = await awaitWithSignal(dependencies.refreshPaths(input.paths), input.signal)
-      if (
-        !(await awaitWithSignal(
-          dependencies.canConnect(paths.endpoint, input.signal),
-          input.signal,
-        ))
-      ) {
-        return false
-      }
-      try {
-        await awaitWithSignal(dependencies.probe({ ...input, paths }), input.signal)
-        return true
-      } catch (error) {
-        lastFailure = { error }
-        return false
-      }
-    },
-  })
-  if (ready) return
-  if (lastFailure) throw lastFailure.error
-  throw new LocalSessionHostUnavailableError('Timed out starting the Local Session Host.')
 }
 
 async function waitForLocalSessionHostAuthority(
@@ -232,36 +214,6 @@ async function waitForLocalSessionHostAuthority(
 }
 
 /**
- * The probe that closes a launch, once a Host has answered the launch's own wait: that Host can go
- * away again before this probe reaches it (an update hand-off closes its listener mid-startup,
- * Sentry OPENWAGGLE-9). A probe that fails with a disconnect verdict (EPIPE, …) is a Host that is
- * not answering any more, so this waits for one that does — the way the launch's own wait does —
- * and reports the last disconnect only once its deadline has passed. Anything else a probe can
- * fail with still fails the start at once.
- */
-async function waitForCompatibleHostProbe(
-  input: LocalSessionClientConnectionInput,
-  timeoutMs: number,
-  dependencies: LocalSessionHostLauncherDependencies,
-) {
-  let lastFailure: { readonly error: unknown } | undefined
-  const deadline = dependencies.now() + timeoutMs
-  while (dependencies.now() < deadline) {
-    input.signal?.throwIfAborted()
-    const paths = await awaitWithSignal(dependencies.refreshPaths(input.paths), input.signal)
-    try {
-      return await awaitWithSignal(dependencies.probe({ ...input, paths }), input.signal)
-    } catch (error) {
-      if (!isLocalSessionHostUnavailable(error)) throw error
-      lastFailure = { error }
-    }
-    await awaitWithSignal(dependencies.wait(HOST_POLL_INTERVAL_MS, input.signal), input.signal)
-  }
-  if (lastFailure) throw lastFailure.error
-  throw new LocalSessionHostUnavailableError('Timed out starting the Local Session Host.')
-}
-
-/**
  * Every client that loses its Host looks for authority at once, and finds the ownership file free
  * until the Host one of them launched boots; each would launch its own Host, and all but one would
  * stop on ELOCKED. Clients in one process therefore share one launch per Host database.
@@ -283,15 +235,28 @@ export async function ensureLocalSessionHost(
   dependencies: LocalSessionHostLauncherDependencies = defaultLocalSessionHostLauncherDependencies,
 ) {
   const takeoverTimeoutMs = input.takeoverTimeoutMs ?? HOST_TAKEOVER_TIMEOUT_MS
-  const authority = await waitForLocalSessionHostAuthority(input, takeoverTimeoutMs, dependencies)
-  if (authority.status === 'connected') return authority.negotiation
-
-  await sharedLaunches(dependencies, input.paths.databasePath, input.signal, async (signal) => {
-    input.onLaunching?.()
-    await dependencies.launch()
-    input.onLaunched?.()
-    signal.throwIfAborted()
-    await waitForCompatibleHost({ ...input, signal }, takeoverTimeoutMs, dependencies)
-  })
-  return waitForCompatibleHostProbe(input, takeoverTimeoutMs, dependencies)
+  const deadline = dependencies.now() + takeoverTimeoutMs
+  const remaining = () => Math.max(0, deadline - dependencies.now())
+  let endedLaunches = 0
+  while (true) {
+    const authority = await waitForLocalSessionHostAuthority(input, remaining(), dependencies)
+    if (authority.status === 'connected') return authority.negotiation
+    try {
+      await sharedLaunches(dependencies, input.paths.databasePath, input.signal, async (signal) => {
+        input.onLaunching?.()
+        const launched = await dependencies.launch()
+        input.onLaunched?.()
+        signal.throwIfAborted()
+        await waitForCompatibleHost({ ...input, signal }, remaining(), dependencies, launched)
+      })
+    } catch (error) {
+      // The Host it launched exited before it listened: look for authority again, which attaches
+      // to whichever Host listens now or launches once the profile is free.
+      if (!isEndedLaunchFailure(error)) throw error
+      endedLaunches += 1
+      if (endedLaunches >= MAX_ENDED_HOST_LAUNCHES || remaining() === 0) throw error
+      continue
+    }
+    return waitForCompatibleHostProbe(input, remaining(), dependencies)
+  }
 }
