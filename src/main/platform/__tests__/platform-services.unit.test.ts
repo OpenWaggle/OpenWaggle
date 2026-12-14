@@ -7,7 +7,7 @@ import * as Path from 'effect/Path'
 import * as Scope from 'effect/Scope'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   installPlatformServices,
   PlatformServicesLive,
@@ -56,6 +56,18 @@ describe('platform services', () => {
 
     expect(platformPath()).toBe(Context.get(services, Path.Path))
     expect(platformPath().join('a', 'b')).toBe(['a', 'b'].join(platformPath().sep))
+  })
+
+  // Regression: tests that call vi.resetModules() load a fresh copy of this module, which found
+  // no services and failed every platform effect (pi-session-projection-refresh).
+  it('serves a copy of the module loaded after the install', async () => {
+    const services = nodeServices()
+    installPlatformServices(services)
+    vi.resetModules()
+
+    const fresh = await import('../platform-services')
+
+    expect(fresh.platformPath()).toBe(Context.get(services, Path.Path))
   })
 
   // A module that imports a value runs before the entry's own code, so the install must come
