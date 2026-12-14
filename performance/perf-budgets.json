@@ -10,7 +10,7 @@
       "quantum": 8
     },
     "package.runtime.bytes": {
-      "value": 42467328,
+      "value": 42205184,
       "quantum": 262144
     },
     "main.boot.bytes": {
@@ -42,7 +42,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5136,
+      "value": 5152,
       "quantum": 16
     },
     "main.startup.package-modules": {

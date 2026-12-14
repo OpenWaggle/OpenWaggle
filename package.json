@@ -218,7 +218,7 @@
     "@types/ws": "8.18.2",
     "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "6.3.0",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/addon-search": "0.16.0",
     "@xterm/xterm": "6.1.0-beta.338",
@@ -257,9 +257,9 @@
     "tailwindcss": "4.3.5",
     "tailwindcss-animate": "1.0.7",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
+    "vite": "8.4.1",
     "vite-plugin-svgr": "5.2.0",
-    "vitest": "5.1.1",
+    "vitest": "5.1.2",
     "yaml": "2.9.1",
     "zustand": "5.1.0"
   },
@@ -316,7 +316,7 @@
     "fast-uri": "^3.1.6",
     "qs": "^6.16.0",
     "electron-vite": {
-      "vite": "8.3.8"
+      "vite": "8.4.1"
     },
     "hono": "4.13.19",
     "protobufjs": "8.8.1",
@@ -343,7 +343,6 @@
     "babel-plugin-react-compiler@1.0.0": "patches/babel-plugin-react-compiler@1.0.0.patch",
     "node-pty@1.1.0": "patches/node-pty@1.1.0.patch",
     "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
-    "vitest@5.1.1": "patches/vitest@5.1.1.patch",
     "@earendil-works/pi-ai@1.7.0": "patches/@earendil-works__pi-ai@1.7.0.patch",
     "@earendil-works/pi-coding-agent@1.7.0": "patches/@earendil-works__pi-coding-agent@1.7.0.patch",
     "jsdom@31.0.1": "patches/jsdom@31.0.1.patch"
