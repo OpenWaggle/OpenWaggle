@@ -4,11 +4,7 @@ import { resolveWorkspaceWorktreePath } from '../../../services/git/session-work
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import { runGit } from '../../git/run-git'
 import { createGitWorktree } from '../../git/worktree'
-import { applyHandoffToNewWorktree } from '../../git/worktree-handoff-birth'
-import {
-  applyWorkspaceHandoffSeed,
-  releaseWorkspaceHandoffSeed,
-} from '../../git/workspace-handoff-snapshot'
+import { loadWorkspaceHandoff } from '../../git/workspace-handoff-module'
 
 export function fallbackWorkspace(session: SessionDetail, primaryPath: string) {
   const sessionId = String(session.id)
@@ -62,7 +58,9 @@ export async function applyPendingHandoffSeed(
   ) {
     return
   }
-  await applyWorkspaceHandoffSeed({
+  await (
+    await loadWorkspaceHandoff()
+  ).applyWorkspaceHandoffSeed({
     projectPath: primaryPath,
     workingPath,
     sourceHead: workspace.handoffSeedBaseRef,
@@ -113,7 +111,9 @@ export async function applyPendingHandoffSeedToNewWorktree(
   ) {
     return
   }
-  await applyHandoffToNewWorktree({
+  await (
+    await loadWorkspaceHandoff()
+  ).applyHandoffToNewWorktree({
     projectPath: born.primaryPath,
     worktreePath: born.worktreePath,
     branch: born.branch,
@@ -128,5 +128,7 @@ export async function releaseAppliedHandoffSeed(
   workspace: BoundWorkspaceResource,
 ) {
   if (workspace.handoffSeedState !== 'pending' || !workspace.handoffSeedRef) return
-  await releaseWorkspaceHandoffSeed(primaryPath, workspace.handoffSeedRef)
+  await (
+    await loadWorkspaceHandoff()
+  ).releaseWorkspaceHandoffSeed(primaryPath, workspace.handoffSeedRef)
 }

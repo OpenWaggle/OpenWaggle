@@ -15,8 +15,7 @@ import {
   type WorktreeCreateOptions,
 } from './worktree-git'
 import { createFailure, isSameFolder, removeFailure, worktreeFailure } from './worktree-failures'
-import { giveNewWorktreeLfsBytes } from './worktree-lfs-bytes'
-import { checkWorktreeRemoval, keptWorkRefusal } from './worktree-submodules'
+import { loadWorkspaceHandoff } from './workspace-handoff-module'
 
 /**
  * Parse `git worktree list --porcelain -z` output into structured worktree info.
@@ -172,7 +171,9 @@ async function createGitWorktreeUnlocked(
 
   // Git wrote the files kept with LFS as their pointers, so that nothing was downloaded.
   const withoutBytes = options.withoutLfsDownloads
-    ? await giveNewWorktreeLfsBytes({
+    ? await (
+        await loadWorkspaceHandoff()
+      ).giveNewWorktreeLfsBytes({
         projectPath,
         worktreePath,
         branch,
@@ -207,7 +208,7 @@ async function removeGitWorktreeUnlocked(projectPath: string, payload: GitWorktr
   const worktreePath = payload.path.trim()
   if (!worktreePath) return worktreeFailure('not-found', 'A worktree path is required.')
 
-  const checked = await checkWorktreeRemoval(worktreePath, payload)
+  const checked = await (await loadWorkspaceHandoff()).checkWorktreeRemoval(worktreePath, payload)
   if (checked.refusal) return checked.refusal
   // Otherwise rely on git's native refusal for dirty worktrees; only force on explicit request.
   const args = ['worktree', 'remove', worktreePath, ...checked.force]
@@ -266,7 +267,9 @@ export async function validateGitWorktreeRemoval(
     return result
   }
   // A lock-only force still keeps uncommitted work: it is checked here, before and after cleanup.
-  const result: GitWorktreeMutationResult = (await keptWorkRefusal(worktreePath)) ?? {
+  const result: GitWorktreeMutationResult = (await (
+    await loadWorkspaceHandoff()
+  ).keptWorkRefusal(worktreePath)) ?? {
     ok: true,
     message: 'Worktree can be removed.',
     path: worktreePath,

@@ -51,6 +51,9 @@
     // The entry the build makes pi-interactive-module.js from
     // (scripts/vite/pi-interactive-lazy-module.ts).
     "src/main/adapters/pi/interactive/pi-interactive-module-entry.ts",
+    // The entry the build makes workspace-handoff-module.js from
+    // (scripts/vite/workspace-handoff-lazy-module.ts); it imports the peers slot.
+    "src/main/adapters/git/workspace-handoff-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

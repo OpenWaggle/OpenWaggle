@@ -65,9 +65,19 @@ interface Uses {
   readonly unlisted: string[]
 }
 
-/** Adds what one module imports from the package; returns its namespace bindings. */
-function addImports(file: string, record: ModuleRecord, packageName: string, uses: Uses) {
+/**
+ * Adds what one module imports from the package; returns its namespace bindings, and the bindings
+ * of names in `namespaceExports` (a namespace the package exports by name) with that name.
+ */
+function addImports(
+  file: string,
+  record: ModuleRecord,
+  packageName: string,
+  uses: Uses,
+  namespaceExports: readonly string[],
+) {
   const namespaces = new Set<string>()
+  const exported = new Map<string, string>()
   for (const { moduleRequest, entries } of record.staticImports) {
     if (!isPackageRequest(moduleRequest.value, packageName)) continue
     if (moduleRequest.value !== packageName) {
@@ -80,11 +90,16 @@ function addImports(file: string, record: ModuleRecord, packageName: string, use
     for (const { importName, localName, isType } of entries) {
       // A type is erased: TypeScript source imports one without using the package.
       if (isType) continue
-      if (importName.kind === 'NamespaceObject') namespaces.add(localName.value)
-      else uses.names.add(importName.name ?? 'default')
+      const name = importName.name ?? 'default'
+      if (importName.kind === 'NamespaceObject') {
+        namespaces.add(localName.value)
+        continue
+      }
+      if (namespaceExports.includes(name)) exported.set(localName.value, name)
+      else uses.names.add(name)
     }
   }
-  return namespaces
+  return { namespaces, exported }
 }
 
 /** Adds what one module re-exports from the package. */
@@ -133,6 +148,8 @@ function requestsPassedToCalls(program: object, packageName: string) {
   return requests
 }
 
+const NO_RUNTIME_READ = new Set(['ImportSpecifier', 'TSQualifiedName', 'TSTypeQuery'])
+
 /** The members a program reads of its `namespaces`; false for one it uses another way. */
 function namespaceMembers(program: object, namespaces: ReadonlySet<string>) {
   const members: (string | false)[] = []
@@ -140,19 +157,36 @@ function namespaceMembers(program: object, namespaces: ReadonlySet<string>) {
     const name = field(node, 'name')
     if (field(node, 'type') !== 'Identifier' || typeof name !== 'string') return
     if (!namespaces.has(name) || isNameInDeclaration(node, parent)) return
+    // The import that binds a name exported as a namespace, and its uses in TypeScript types
+    // (`Schema.Type<…>`), which are erased, read nothing at run time.
+    if (NO_RUNTIME_READ.has(String(field(parent, 'type')))) return
     members.push(memberRead(node, parent) ?? false)
   })
   return members
 }
 
-/** The names `modules` import from `packageName` or read of a namespace import of it, sorted. */
-export function packageMembersRead(modules: readonly BuiltModule[], packageName: string) {
+/**
+ * The names `modules` import from `packageName` or read of a namespace import of it, sorted. A name
+ * in `namespaceExports` is a namespace the package exports (`Schema` from `@shared/schema`): each
+ * member read of it is listed as `Schema.Struct` instead of the name itself.
+ */
+export function packageMembersRead(
+  modules: readonly BuiltModule[],
+  packageName: string,
+  namespaceExports: readonly string[] = [],
+) {
   const uses: Uses = { names: new Set<string>(), unlisted: [] }
   for (const module of modules) {
     const { program, module: record } = parseSync(module.file, module.source, {
       sourceType: 'module',
     })
-    const namespaces = addImports(module.file, record, packageName, uses)
+    const { namespaces, exported } = addImports(
+      module.file,
+      record,
+      packageName,
+      uses,
+      namespaceExports,
+    )
     addReExports(module.file, record, packageName, uses)
     addDynamicImports(module, record, packageName, uses)
     for (const request of requestsPassedToCalls(program, packageName)) {
@@ -164,6 +198,15 @@ export function packageMembersRead(modules: readonly BuiltModule[], packageName:
       uses.unlisted.push(
         `${module.file}: the ${packageName} namespace used other than by reading a named member`,
       )
+    }
+    for (const [local, name] of exported) {
+      const read = namespaceMembers(program, new Set([local]))
+      for (const member of read) if (member !== false) uses.names.add(`${name}.${member}`)
+      if (read.includes(false)) {
+        uses.unlisted.push(
+          `${module.file}: ${name} of ${packageName} used other than by reading a member`,
+        )
+      }
     }
   }
   return { names: [...uses.names].toSorted(), unlisted: uses.unlisted }

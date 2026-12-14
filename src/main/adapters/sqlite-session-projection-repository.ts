@@ -14,7 +14,7 @@ import {
   runBoundedGitMutation,
 } from '../services/git/git-mutation-bounds'
 import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
-import { releaseWorkspaceHandoffSeed } from './git/workspace-handoff-snapshot'
+import { loadWorkspaceHandoff } from './git/workspace-handoff-module'
 import { removeGitWorktree, validateGitWorktreeRemoval } from './git/worktree'
 /**
  * SQLite adapter for the SessionProjectionRepository port.
@@ -121,8 +121,9 @@ async function releaseUnusedHandoffSeeds(seeds: readonly UnusedHandoffSeed[]) {
   await Promise.all(
     seeds.map(async (seed) => {
       try {
+        const handoff = await loadWorkspaceHandoff()
         await runBoundedGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-          releaseWorkspaceHandoffSeed(seed.projectPath, seed.snapshotRef),
+          handoff.releaseWorkspaceHandoffSeed(seed.projectPath, seed.snapshotRef),
         )
       } catch (error) {
         logger.warn(
