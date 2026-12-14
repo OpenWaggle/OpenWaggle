@@ -85,5 +85,5 @@ Each line reads ``- `name@version`. Held: why it stays. Unblocked by: what lets 
 - `oxlint@1.94.0`. Held: `1.95.0` came out on 2026-11-23, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-11-30. Unblocked by: that date.
 - `oxlint-tsgolint@7.0.2008`. Held: `7.0.2009` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
 - `undici@8.12.4`. Held: Pi 1.7.0 (as 1.6.0 did) pins it exactly for `pi-coding-agent`, and the root pin must match so `openai`'s optional `undici` peer resolves to one copy; at 8.10.2 the lockfile installed two `@earendil-works/pi-ai` copies and `tsc` failed with TS2883. Unblocked by: the next monthly batch, once `undici` 8.13 is seven days old and a Pi release moves with it.
-- `unpdf@2.2.1`. Held: `2.2.3` came out on 2026-11-26, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-03. Unblocked by: that date.
+- `unpdf@3.0.0`. Held: `3.1.0` came out on 2026-12-12, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-19. Unblocked by: that date.
 - `ws@8.23.1`. Held: `8.23.2` came out on 2026-12-09, and the seven-day `minimumReleaseAge` in `bunfig.toml` refuses it until 2026-12-16. Unblocked by: that date.

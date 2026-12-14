@@ -172,7 +172,7 @@
     "typebox": "catalog:pi-extension-host",
     "undici": "8.12.4",
     "unified": "11.0.5",
-    "unpdf": "2.2.1",
+    "unpdf": "3.0.0",
     "ws": "8.23.1",
     "yauzl": "3.4.0"
   },
