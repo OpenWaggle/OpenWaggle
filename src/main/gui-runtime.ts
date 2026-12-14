@@ -4,7 +4,6 @@
  * kernel, SQLite or a model runtime runs in the Host and is reached through the Host UI contract.
  * The Host's composition root is `runtime.ts`, which this process never loads.
  */
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import type { Effect as EffectType } from 'effect/Effect'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -18,10 +17,11 @@ import {
 } from './adapters/gui-usage-statistics-recorder'
 import { WorkspaceProjectAuthorizationLive } from './adapters/workspace-project-authorization'
 import { AppLogger } from './services/logger-service'
+import { PlatformServicesLive } from './platform/platform-services'
 import { SettingsService } from './services/settings-service'
 
 const GuiLayer = Layer.mergeAll(
-  NodeServices.layer,
+  PlatformServicesLive,
   AppLogger.Live,
   SettingsService.Live,
   ElectronBrowserPreviewAutomationServiceLive.pipe(Layer.provide(SettingsService.Live)),

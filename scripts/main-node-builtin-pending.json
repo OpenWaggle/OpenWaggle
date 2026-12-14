@@ -570,7 +570,6 @@
   "src/main/sessions-cli-payload.ts",
   "src/main/sessions-cli-transcript.ts",
   "src/main/skills/skill-catalog.ts",
-  "src/main/standards/agents-resolver.ts",
   "src/main/status-cli.ts",
   "src/main/store/pi-session-file-freshness.ts",
   "src/main/store/pi-session-file-tail.ts",
