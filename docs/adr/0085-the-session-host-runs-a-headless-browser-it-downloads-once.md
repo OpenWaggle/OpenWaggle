@@ -39,3 +39,13 @@ Orca (stablyai/orca) keeps its browser inside Electron: `orca serve`, the whole 
 - A Host's first browser call with no app connected downloads about 100 MB (the headless shell and Playwright's FFmpeg), and the agent is told so. Upgrading playwright-core changes the pinned build, so the next first call downloads the new one; the old folder stays until removed.
 - A headless tab is invisible. A Run that started on the Host's browser does not move its tab to the app when the app connects; the next `preview_open` opens one in the app.
 - The Linux sandbox needs `openwaggle browser setup` once per host on Ubuntu 23.10 and later. Under the standalone Host (ADR 0084) the CLI may run on Node, and setup keeps working the same way.
+
+## Follow-ups
+
+This change merges after ADR 0083's and ADR 0084's (PR 2a and PR 2b). Three bindings still assume the desktop app's Electron Host, and this work rebinds them for the standalone Host once ADR 0084's lands:
+
+- `HostBrowserDirectoryLive` takes the Host state root from `desktop-shell/app-paths` (Electron's `userData`); the standalone Host binds `HostBrowserDirectory` to its own state root.
+- The installer runs playwright-core's CLI with `childScriptRuntime` (Electron as Node) in `host-browser-install-live.ts`; on Node the Host runs it with its own `process.execPath`.
+- `openwaggle browser` starts after `appLifecycle.whenReady()` (`browser-cli-entry.ts`). On a Linux server with no display the Electron CLI may not start, so it moves to the standalone CLI entry.
+
+Whether the installer works from a packaged build, running Electron as Node on `app.asar.unpacked/node_modules/playwright-core/cli.js`, is to be checked in packaged QA.
