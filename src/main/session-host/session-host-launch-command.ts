@@ -6,15 +6,9 @@
  */
 import path from 'node:path'
 
-import {
-  FORWARDED_DISPLAY_SWITCH,
-  HOST_EXPOSE_GC_SWITCH,
-  HOST_NODE_EXPOSE_GC_OPTION,
-} from '../application-cli-arguments'
+import { HOST_NODE_EXPOSE_GC_OPTION } from '../application-cli-arguments'
 import { HOST_MAIN_FILE_NAME } from '../host-main-file'
-
-/** The internal argument that turns an OpenWaggle process into the detached Session Host. */
-export const SESSION_HOST_INTERNAL_COMMAND = 'session-host-internal'
+import { appImageSessionHostLaunchCommand } from './appimage-session-host-launch'
 
 /** Passed to a Host launched by a GUI that measures its startup, which has no switches. */
 export const STARTUP_TIMINGS_ENVIRONMENT_VARIABLE = 'OPENWAGGLE_STARTUP_TIMINGS'
@@ -46,29 +40,11 @@ export function sessionHostNodeEntryPath(appPath: string) {
 const RUN_AS_NODE_ENVIRONMENT: Readonly<Record<string, string>> = { ELECTRON_RUN_AS_NODE: '1' }
 
 /**
- * The Linux display backend switches this process was started with, read from Electron's parsed
- * command line: the same source as the sibling forwarded switches, so an application argument that
- * merely reads like a switch (a prompt word after `--`, say) is never mistaken for one.
- */
-function displayBackendSwitches(commandLine: SessionHostLaunchSwitches) {
-  const valueSwitches = ['ozone-platform', 'ozone-platform-hint'].map(
-    (name) => `--${name}=${commandLine.getSwitchValue(name)}`,
-  )
-  // A switch the Host's parser cannot recognize as a runtime prefix would kill it at parse time,
-  // so forward exactly the values that parser accepts (applicationCliArguments).
-  return [
-    ...valueSwitches,
-    ...(commandLine.hasSwitch('disable-gpu') ? ['--disable-gpu'] : []),
-  ].filter((argument) => FORWARDED_DISPLAY_SWITCH.test(argument))
-}
-
-/**
  * How a Host is started (ADR 0084): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
  * the Host's Node entry, with V8's gc exposed for its idle slim. Without Chromium it needs none of
- * the window's sandbox, credential store or display switches. A packaged AppImage is the
- * exception: its executable lives in a mount that ends with the app, and the AppImage's own
- * launcher can reach the entry only through the app's command line, so that Host stays the Electron
- * process the AppImage starts, with the GUI's Chromium switches.
+ * the window's sandbox, credential store or display switches. A packaged AppImage runs from a
+ * mount that ends with the app, so its Host runs the same executable and entry from a mount of
+ * its own (`appimage-session-host-launch.ts`).
  */
 export function sessionHostLaunchCommand(input: {
   readonly platform: NodeJS.Platform
@@ -76,38 +52,24 @@ export function sessionHostLaunchCommand(input: {
   readonly executablePath: string
   readonly appPath: string
   readonly appImagePath?: string
-  readonly parentNoSandbox?: boolean
-  /** Chromium's --use-mock-keychain on the GUI: QA keeps credential prompts off the screen. */
-  readonly parentUseMockKeychain?: boolean
-  /** The value of the GUI's --password-store switch, which only Linux Chromium reads. */
-  readonly parentPasswordStore?: string
-  /** The GUI's display backend switches, which an AppImage Host repeats (FORWARDED_DISPLAY_SWITCH). */
-  readonly parentDisplaySwitches?: readonly string[]
 }) {
+  const entryPath = sessionHostNodeEntryPath(input.appPath)
   if (
     input.platform === 'linux' &&
     input.isPackaged &&
     input.appImagePath &&
     path.isAbsolute(input.appImagePath)
   ) {
-    // Restricted Linux environments may launch the GUI with this explicit Electron switch; never
-    // disable the sandbox by default.
-    const electronArguments = [
-      HOST_EXPOSE_GC_SWITCH,
-      ...(input.parentNoSandbox ? ['--no-sandbox'] : []),
-      ...(input.parentUseMockKeychain ? ['--use-mock-keychain'] : []),
-      ...(input.parentPasswordStore ? [`--password-store=${input.parentPasswordStore}`] : []),
-      ...(input.parentDisplaySwitches ?? []),
-    ]
-    return {
-      command: input.appImagePath,
-      args: [...electronArguments, SESSION_HOST_INTERNAL_COMMAND],
-      environment: {},
-    }
+    return appImageSessionHostLaunchCommand({
+      appImagePath: input.appImagePath,
+      executablePath: input.executablePath,
+      entryPath,
+      exposeGcOption: HOST_NODE_EXPOSE_GC_OPTION,
+    })
   }
   return {
     command: input.executablePath,
-    args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(input.appPath)],
+    args: [HOST_NODE_EXPOSE_GC_OPTION, entryPath],
     environment: RUN_AS_NODE_ENVIRONMENT,
   }
 }
@@ -124,33 +86,10 @@ export function sessionHostLaunch(
   }
 }
 
-/** The switches of this Electron process that its Host launch command depends on. */
+/** The switches of the Electron process that launches a Host. */
 export interface SessionHostLaunchSwitches {
   readonly hasSwitch: (name: string) => boolean
   readonly getSwitchValue: (name: string) => string
-}
-
-/** The command that launches a Host with the switches the launching process was started with. */
-export function sessionHostLaunchCommandFor(input: {
-  readonly platform: NodeJS.Platform
-  readonly isPackaged: boolean
-  readonly executablePath: string
-  readonly appPath: string
-  readonly appImagePath?: string
-  readonly commandLine: SessionHostLaunchSwitches
-}) {
-  const passwordStore = input.commandLine.getSwitchValue('password-store')
-  return sessionHostLaunchCommand({
-    platform: input.platform,
-    isPackaged: input.isPackaged,
-    executablePath: input.executablePath,
-    appPath: input.appPath,
-    parentNoSandbox: input.commandLine.hasSwitch('no-sandbox'),
-    parentUseMockKeychain: input.commandLine.hasSwitch('use-mock-keychain'),
-    ...(passwordStore ? { parentPasswordStore: passwordStore } : {}),
-    parentDisplaySwitches: displayBackendSwitches(input.commandLine),
-    ...(input.appImagePath ? { appImagePath: input.appImagePath } : {}),
-  })
 }
 
 /** Client-scoped OpenWaggle credentials and Electron execution switches a Host must not keep. */

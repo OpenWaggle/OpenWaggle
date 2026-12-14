@@ -33,7 +33,7 @@ import {
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
   sessionHostLaunch,
-  sessionHostLaunchCommandFor,
+  sessionHostLaunchCommand,
   sessionHostSafeEnvironment,
   startupTimingsRequestedBy,
 } from '../session-host/session-host-launch-command'
@@ -220,13 +220,12 @@ export function startSessionHostPrelaunch(input: SessionHostPrelaunchInput) {
       return result
     }
     const appImagePath = launchEnvironment(input).APPIMAGE
-    const command = sessionHostLaunchCommandFor({
+    const command = sessionHostLaunchCommand({
       platform: input.platform,
       isPackaged: input.app.isPackaged,
       executablePath: input.executablePath,
       appPath: input.app.getAppPath(),
       ...(appImagePath ? { appImagePath } : {}),
-      commandLine: input.app.commandLine,
     })
     const child = (input.spawn ?? spawnDetachedProcess)(
       sessionHostLaunch(command, prelaunchEnvironment(input, userDataRoot)),

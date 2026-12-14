@@ -21,25 +21,22 @@ import {
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
   sessionHostLaunch,
-  sessionHostLaunchCommandFor,
+  sessionHostLaunchCommand,
 } from './session-host-launch-command'
 import type { SessionHostOwnership } from './session-host-ownership'
 import { makeSharedOperations } from './shared-operations'
 
 export const HOST_TAKEOVER_TIMEOUT_MS = 15 * 60_000
 
-export { sessionHostLaunchCommand } from './session-host-launch-command'
-
 /** The command that launches a Host with the switches this process was started with. */
 export function currentSessionHostLaunchCommand() {
   const appImagePath = env.APPIMAGE
-  return sessionHostLaunchCommandFor({
+  return sessionHostLaunchCommand({
     platform: process.platform,
     isPackaged: appLifecycle.isPackaged(),
     executablePath: process.execPath,
     appPath: appPaths.appRoot(),
     ...(appImagePath ? { appImagePath } : {}),
-    commandLine: appLifecycle.commandLine,
   })
 }
 

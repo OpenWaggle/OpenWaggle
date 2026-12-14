@@ -1,15 +1,13 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
 import {
-  applicationCliArguments,
-  HOST_EXPOSE_GC_SWITCH,
-  HOST_NODE_EXPOSE_GC_OPTION,
-} from '../../application-cli-arguments'
+  APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
+  APPIMAGE_SESSION_HOST_SCRIPT,
+} from '../appimage-session-host-launch'
 import {
   sessionHostLaunch,
   sessionHostLaunchCommand,
-  sessionHostLaunchCommandFor,
-  type SessionHostLaunchSwitches,
   sessionHostNodeEntryPath,
   sessionHostSafeEnvironment,
 } from '../session-host-launch-command'
@@ -49,10 +47,6 @@ describe('Session Host launch command', () => {
           isPackaged,
           executablePath,
           appPath,
-          parentNoSandbox: true,
-          parentUseMockKeychain: true,
-          parentPasswordStore: 'basic',
-          parentDisplaySwitches: ['--ozone-platform=x11'],
         }),
       ).toEqual({
         command: executablePath,
@@ -68,7 +62,7 @@ describe('Session Host launch command', () => {
     )
   })
 
-  it('launches a packaged Linux Host from the stable AppImage mount source', () => {
+  it('starts a packaged AppImage Host from a mount of its own, through the launcher script', () => {
     expect(
       sessionHostLaunchCommand({
         platform: 'linux',
@@ -78,10 +72,30 @@ describe('Session Host launch command', () => {
         appImagePath: '/opt/OpenWaggle.AppImage',
       }),
     ).toEqual({
-      command: '/opt/OpenWaggle.AppImage',
-      args: [HOST_EXPOSE_GC_SWITCH, 'session-host-internal'],
+      command: '/bin/sh',
+      args: [
+        '-c',
+        APPIMAGE_SESSION_HOST_SCRIPT,
+        APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
+        '/opt/OpenWaggle.AppImage',
+        'openwaggle',
+        'resources/app.asar/out/main/host-main.js',
+        HOST_NODE_EXPOSE_GC_OPTION,
+      ],
       environment: {},
     })
+  })
+
+  it('starts an unpackaged Linux checkout with an APPIMAGE variable directly', () => {
+    expect(
+      sessionHostLaunchCommand({
+        platform: 'linux',
+        isPackaged: false,
+        executablePath: '/workspace/node_modules/electron/dist/electron',
+        appPath: '/workspace/OpenWaggle',
+        appImagePath: '/opt/OpenWaggle.AppImage',
+      }).command,
+    ).toBe('/workspace/node_modules/electron/dist/electron')
   })
 
   it('adds Electron as Node to the child environment, which strips an inherited one', () => {
@@ -99,107 +113,5 @@ describe('Session Host launch command', () => {
       args: command.args,
       environment: { HOME: '/home/me', PATH: '/bin', ELECTRON_RUN_AS_NODE: '1' },
     })
-  })
-})
-
-/**
- * A Linux desktop whose native Wayland (or GPU) stack is broken starts the app with Chromium's
- * display-backend switches; the detached Host is the same Electron runtime and needs them too
- * (Ubuntu 26.04 Wayland + Vulkan report, beta.43). Without the forwarding the Host dies on the
- * backend the user escaped, and the GUI shows its startup-timeout screen.
- */
-function switchesOf(values: Readonly<Record<string, string>>) {
-  const commandLine = {
-    hasSwitch: (name: string) => name in values,
-    getSwitchValue: (name: string) => values[name] ?? '',
-  } satisfies SessionHostLaunchSwitches
-  return commandLine
-}
-
-describe('Session Host inherited Linux display backend switches', () => {
-  const packagedAppImage = {
-    platform: 'linux' as const,
-    isPackaged: true,
-    executablePath: '/tmp/.mount_openwaggle/openwaggle',
-    appPath: '/tmp/.mount_openwaggle/resources/app.asar',
-    appImagePath: '/opt/OpenWaggle.AppImage',
-  }
-
-  it("forwards the GUI's --ozone-platform to the Host", () => {
-    expect(
-      sessionHostLaunchCommandFor({
-        ...packagedAppImage,
-        commandLine: switchesOf({ 'ozone-platform': 'x11' }),
-      }),
-    ).toEqual({
-      command: '/opt/OpenWaggle.AppImage',
-      args: [HOST_EXPOSE_GC_SWITCH, '--ozone-platform=x11', 'session-host-internal'],
-      environment: {},
-    })
-  })
-
-  it.each([
-    ['an --ozone-platform-hint', { 'ozone-platform-hint': 'auto' }, ['--ozone-platform-hint=auto']],
-    [
-      'an --ozone-platform with --disable-gpu',
-      { 'ozone-platform': 'x11', 'disable-gpu': '' },
-      ['--ozone-platform=x11', '--disable-gpu'],
-    ],
-  ])('forwards %s to the Host', (_label, values, expectedSwitches) => {
-    const { command, args } = sessionHostLaunchCommandFor({
-      ...packagedAppImage,
-      commandLine: switchesOf(values),
-    })
-
-    expect(command).toBe('/opt/OpenWaggle.AppImage')
-    expect(args).toEqual([HOST_EXPOSE_GC_SWITCH, ...expectedSwitches, 'session-host-internal'])
-  })
-
-  it('reads the switches from the parsed command line, not from the process arguments', () => {
-    // `openwaggle run -- --disable-gpu` is a legitimate invocation whose prompt word reads like a
-    // switch; scanning the process arguments would let that payload change the Host's GPU state.
-    const originalArgv = process.argv
-    process.argv = ['/opt/OpenWaggle.AppImage', 'run', '--', '--disable-gpu']
-    try {
-      expect(
-        sessionHostLaunchCommandFor({ ...packagedAppImage, commandLine: switchesOf({}) }).args,
-      ).toEqual([HOST_EXPOSE_GC_SWITCH, 'session-host-internal'])
-    } finally {
-      process.argv = originalArgv
-    }
-  })
-
-  it('drops the display switches from a Host that runs as Node, which has no display', () => {
-    expect(
-      sessionHostLaunchCommandFor({
-        platform: 'linux',
-        isPackaged: false,
-        executablePath: '/workspace/node_modules/electron/dist/electron',
-        appPath: '/workspace/OpenWaggle',
-        commandLine: switchesOf({ 'ozone-platform': 'x11', 'disable-gpu': '' }),
-      }).args,
-    ).toEqual([HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath('/workspace/OpenWaggle')])
-  })
-
-  it("does not forward an Ozone value the Host's parser would reject", () => {
-    const { args } = sessionHostLaunchCommandFor({
-      ...packagedAppImage,
-      commandLine: switchesOf({ 'ozone-platform': 'x11;rm -rf' }),
-    })
-
-    // A forwarded value outside applicationCliArguments' recognized charset would be a usage
-    // error before session-host-internal and kill the Host at parse time (the #499 failure mode).
-    expect(args).toEqual([HOST_EXPOSE_GC_SWITCH, 'session-host-internal'])
-  })
-
-  it('still routes the forwarded AppImage launch to the Host', () => {
-    const launch = sessionHostLaunchCommandFor({
-      ...packagedAppImage,
-      commandLine: switchesOf({ 'ozone-platform': 'x11', 'disable-gpu': '' }),
-    })
-
-    expect(applicationCliArguments([launch.command, ...launch.args], { isPackaged: true })).toEqual(
-      ['session-host-internal'],
-    )
   })
 })
