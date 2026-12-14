@@ -1,0 +1,77 @@
+import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
+import type { SessionInterruptedRun, SessionWorkspace } from '@shared/types/session'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useHostLostRunStore, useSessionStore } from '@/features/sessions/state'
+import { useShownInterruptedRun } from '../useShownInterruptedRun'
+
+const SESSION_ID = SessionId('session-lost')
+const BRANCH_ID = SessionBranchId('branch-main')
+const MODEL = SupportedModelId('openai/gpt-5.5')
+const LOST_AT = 5_000
+
+function workspace(interruptedRun?: SessionInterruptedRun) {
+  return fromPartial<SessionWorkspace>({
+    activeBranchId: BRANCH_ID,
+    tree: {
+      session: { id: SESSION_ID },
+      branches: [{ id: BRANCH_ID, ...(interruptedRun ? { interruptedRun } : {}) }],
+    },
+  })
+}
+
+function hostRecord(interruptedAt: number) {
+  const run: SessionInterruptedRun = {
+    runId: 'run-1',
+    sessionId: SESSION_ID,
+    branchId: BRANCH_ID,
+    runMode: 'classic',
+    model: MODEL,
+    interruptedAt,
+  }
+  return run
+}
+
+// QA round 6 of #599: a killed Host's Session kept saying "Working · Thinking for 2m".
+describe('the interrupted Run a transcript shows', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ sessions: [] })
+    useHostLostRunStore.setState({
+      runs: new Map([[SESSION_ID, { runId: 'run-1', lostAt: LOST_AT }]]),
+    })
+  })
+
+  it("is the window's own record of a Run it lost with the Host", () => {
+    const { result } = renderHook(() => useShownInterruptedRun(SESSION_ID, workspace(), MODEL))
+
+    expect(result.current).toMatchObject({
+      runId: 'run-1',
+      interruptedAt: LOST_AT,
+      hostStopped: true,
+    })
+  })
+
+  it("is the Host's own record once the Host that starts next records the Run", () => {
+    const { result, rerender } = renderHook(
+      ({ shown }) => useShownInterruptedRun(SESSION_ID, shown, MODEL),
+      { initialProps: { shown: workspace() } },
+    )
+
+    act(() => rerender({ shown: workspace(hostRecord(LOST_AT + 1)) }))
+
+    expect(result.current).toEqual(hostRecord(LOST_AT + 1))
+  })
+
+  it('is nothing once the Host says the Run ended some other way', () => {
+    useSessionStore.setState({
+      sessions: [
+        fromPartial({ id: SESSION_ID, latestRun: { status: 'completed', updatedAt: LOST_AT + 1 } }),
+      ],
+    })
+
+    const { result } = renderHook(() => useShownInterruptedRun(SESSION_ID, workspace(), MODEL))
+
+    expect(result.current).toBeUndefined()
+  })
+})

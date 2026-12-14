@@ -44,6 +44,11 @@ export interface AgentRunCompletedPayload {
   /** The Run was a Hive wake: no prompt of the user's started it, so none is retried. */
   readonly hiveWake?: true
   readonly continues?: true
+  /**
+   * The window settled the Run itself: the Host's event stream ended and nothing listens at its
+   * endpoint, so the Host exited before the Run finished. Never sent by a Host.
+   */
+  readonly hostLost?: true
 }
 
 export interface IpcSendChannelMap {

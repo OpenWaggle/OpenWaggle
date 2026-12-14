@@ -6,6 +6,10 @@ import { loadInBatches } from '@shared/utils/batches'
 import { useEffect } from 'react'
 import { isTerminalTransportEvent } from '@/features/chat/lib'
 import { useBackgroundRunStore, useChatStore } from '@/features/chat/state'
+import {
+  settleRunLostWithHost,
+  useHostLostRunStore,
+} from '@/features/sessions/state/host-lost-run-store'
 import { useSessionStatusStore } from '@/features/sessions/state/session-status-store'
 import { useSessionStore } from '@/features/sessions/state/session-store'
 import { subscribeAgentEvents } from '@/shared/lib/agent-event-hub'
@@ -182,17 +186,19 @@ export function useSessionStatusMonitor() {
       // the agent is doing rather than repeating that it is busy.
       setPhase(sessionId, phase?.label ?? null)
       if (!phase) return
+      useHostLostRunStore.getState().clear(sessionId)
       // Don't downgrade waggle-running to working
       if (activeWaggleSessions.has(sessionId)) return
       setTransientStatus(sessionId, 'working', phase.startedAt)
     })
 
-    const unsubCompleted = api.onRunCompleted(({ sessionId, continues }) => {
+    const unsubCompleted = api.onRunCompleted(({ sessionId, continues, hostLost, runId }) => {
       // The Session went straight on to a queued Follow-up; it is still running.
       if (continues) return
       completedDuringHydration.add(sessionId)
       activeWaggleSessions.delete(sessionId)
-      markRunCompleted(sessionId)
+      if (hostLost) settleRunLostWithHost(sessionId, runId)
+      else markRunCompleted(sessionId)
       if (sessionId === useChatStore.getState().activeSessionId) markVisited(sessionId)
       void useBackgroundRunStore.getState().reconcileTerminalRun(sessionId)
     })

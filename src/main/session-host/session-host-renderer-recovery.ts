@@ -6,6 +6,7 @@ import { awaitWithSignal } from './await-with-signal'
 import type { watchLocalSessionEvents } from './local-session-client'
 import { LocalSessionClientProtocolError } from './local-session-client-protocol-error'
 import type { ensureLocalSessionHost } from './local-session-host-launcher'
+import { type EndpointListenerProbe, type HostGoneWatch, noticeHostGone } from './session-host-gone'
 import type { LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
 
 export const REMOTE_RECONNECT_DELAY_MS = 250
@@ -48,6 +49,7 @@ export interface RemoteSessionHostRendererBridgeDependencies {
   readonly wait: (milliseconds: number, signal?: AbortSignal) => Promise<void>
   readonly logger: Pick<Logger, 'warn' | 'error'>
   readonly now?: () => number
+  readonly hasNoListener?: EndpointListenerProbe
 }
 
 interface RemoteSessionHostRendererPumpHandlers {
@@ -56,6 +58,7 @@ interface RemoteSessionHostRendererPumpHandlers {
    * next one delivers its snapshot. A resync is neither.
    */
   readonly onReachability?: (reachable: boolean) => void
+  readonly hostGone?: HostGoneWatch
   readonly onSnapshot: (snapshots: readonly BackgroundRunSnapshot[]) => void
   readonly onResyncRequired: (reason: string) => void
   readonly onEvent: (event: SessionHostEventEnvelope) => void
@@ -265,6 +268,13 @@ export async function runRemoteSessionHostRendererPump(input: {
     } catch (error) {
       if (input.signal.aborted) break
       input.handlers.onReachability?.(false)
+      await noticeHostGone({
+        endpoint: paths.endpoint,
+        probe: input.dependencies.hasNoListener,
+        watch: input.handlers.hostGone,
+        signal: input.signal,
+      })
+      if (input.signal.aborted) break
       markHealthyIfLongLived()
       recoveryAttempts += 1
       const recovery = await recoverRemoteRendererConnection({

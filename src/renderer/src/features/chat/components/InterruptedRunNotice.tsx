@@ -11,6 +11,8 @@ interface InterruptedRunNoticeProps {
   readonly runMode: RunMode
   readonly model: SupportedModelId | undefined
   readonly interruptedAt: number
+  /** The window settled the Run because the Session Host exited before it finished. */
+  readonly hostStopped?: boolean
   readonly onDismiss?: (runId: string, branchId: SessionBranchId) => void
 }
 
@@ -20,6 +22,7 @@ export function InterruptedRunNotice({
   runMode,
   model,
   interruptedAt,
+  hostStopped = false,
   onDismiss,
 }: InterruptedRunNoticeProps) {
   return (
@@ -31,8 +34,14 @@ export function InterruptedRunNotice({
             <div className="min-w-0">
               <p className="text-sm font-medium text-text-primary">Run interrupted</p>
               <p className="mt-1 text-sm text-text-tertiary">
-                OpenWaggle closed before this {runMode === 'waggle' ? 'Waggle' : 'standard'} run
-                finished. The latest session state was restored without auto-resuming.
+                {hostStopped ? (
+                  'The Session Host stopped before this run finished.'
+                ) : (
+                  <>
+                    OpenWaggle closed before this {runMode === 'waggle' ? 'Waggle' : 'standard'} run
+                    finished. The latest session state was restored without auto-resuming.
+                  </>
+                )}
               </p>
             </div>
             {onDismiss ? (

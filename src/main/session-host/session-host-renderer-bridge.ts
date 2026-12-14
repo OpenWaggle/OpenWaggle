@@ -40,6 +40,8 @@ import {
   runRemoteSessionHostRendererPump,
 } from './session-host-renderer-recovery'
 import { reportSessionHostReachability } from './gui-session-host-reachability'
+import { localSessionHostEndpointHasNoListener } from './local-session-host-connect-probe'
+import { relaysActiveRuns, settleRunsLostWithHost } from './session-host-lost-runs'
 import { relaySessionlessMachineEvent } from './session-host-sessionless-relay'
 
 const logger = createLogger('session-host/renderer-bridge')
@@ -276,6 +278,7 @@ export function startRemoteSessionHostRendererBridge(
         signal?.addEventListener('abort', abort, { once: true })
       }),
     logger,
+    hasNoListener: localSessionHostEndpointHasNoListener,
     ...dependencyOverrides,
   }
   const abortController = new AbortController()
@@ -291,6 +294,7 @@ export function startRemoteSessionHostRendererBridge(
     signal: abortController.signal,
     handlers: {
       onReachability: (reachable) => reportSessionHostReachability('event-stream', reachable),
+      hostGone: { worthProbing: relaysActiveRuns, onGone: settleRunsLostWithHost },
       onSnapshot: (snapshots) => {
         void reconcileDesktopNotifications()
         return reconcileRemoteRunSnapshots(snapshots)
