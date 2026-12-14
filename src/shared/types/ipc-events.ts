@@ -21,6 +21,7 @@ import type {
 import type { GuiStartupStatus } from './gui-startup'
 import type { AgentPhaseEventPayload } from './phase'
 import type { SessionHostEventEnvelope, SessionRunTerminalStatus } from './session-host-event'
+import type { SessionHostConnectionState } from './session-host-connection'
 import type { SessionPopOutDraftsRequest, SessionPopOutState } from './session-pop-out'
 import type { AgentTransportEvent } from './stream'
 import type { TerminalActivitySnapshot, TerminalWindowEventPayload } from './terminal'
@@ -146,6 +147,10 @@ export interface IpcEventChannelMap {
   /** A Desktop notification about a Launch schedule was clicked: open that task. */
   'desktop-notifications:open-scheduled-task': {
     payload: { readonly taskId: string }
+  }
+  /** The window lost its Session Host or reached it again (`app:get-session-host-connection`). */
+  'app:session-host-connection-changed': {
+    payload: SessionHostConnectionState
   }
   /** The paused desktop tools notice may have changed: read `app:get-native-admission-issue`. */
   'app:native-admission-changed': {

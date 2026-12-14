@@ -100,6 +100,8 @@ Quitting the desktop window does not stop the Session Host. The database recover
 
 If the Session Host stops or cannot start, the desktop app keeps trying to reach it and starts a new one as soon as it can. Until then, another process can hold your profile, for example a Session Host that is still shutting down.
 
+When the app has not reached the Session Host for 5 seconds, a banner at the top of the window says **OpenWaggle can't reach its Session Host. Reconnecting…**. In Settings it is at the bottom. The banner has no buttons and goes away by itself once the Session Host answers. A Session Host that stops for an update and comes straight back does not show it. A Session Host that is stopping still answers, so it shows no banner, and the actions it refuses say that it is stopping.
+
 A message you send while the app cannot reach the Session Host waits up to 30 seconds for it. If no Session Host answers in that time, OpenWaggle shows "The Session Host could not be reached, so your message was not sent." and puts the message back in the message box. Send it again once the app reaches the Session Host. Other actions wait the same 30 seconds and then say that the Session Host could not be reached.
 
 On macOS and Linux, the app notices when a Session Host it started exits before it is ready, for example because another Session Host holds your profile. It starts a new one as soon as your profile is free. On Windows the app cannot see that exit, so it can take up to 15 minutes before it starts another Session Host.

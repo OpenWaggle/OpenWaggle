@@ -16,4 +16,6 @@ export const startupApi = {
   getStartupStatus: invoke('app:get-startup-status'),
   retryStartup: invoke('app:retry-startup'),
   onStartupStatusChanged: on('app:startup-status-changed'),
+  getSessionHostConnection: invoke('app:get-session-host-connection'),
+  onSessionHostConnectionChanged: on('app:session-host-connection-changed'),
 }

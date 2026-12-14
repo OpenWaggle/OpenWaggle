@@ -16,6 +16,7 @@ import type {
   GhCliStatus,
 } from './feedback'
 import type { GuiStartupStatus } from './gui-startup'
+import type { SessionHostConnectionState } from './session-host-connection'
 import type { IpcAttachmentInvokeChannelMap } from './ipc-invoke-attachments'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
 import type { IpcTerminalInvokeChannelMap } from './ipc-invoke-terminal'
@@ -113,6 +114,10 @@ export interface IpcIntegrationInvokeChannelMap
   'app:get-logs-path': {
     args: []
     return: string
+  }
+  'app:get-session-host-connection': {
+    args: []
+    return: SessionHostConnectionState
   }
   'app:get-native-admission-issue': {
     args: []

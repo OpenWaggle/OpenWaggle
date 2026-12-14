@@ -39,6 +39,7 @@ import {
   type RemoteSessionHostRendererBridgeDependencies,
   runRemoteSessionHostRendererPump,
 } from './session-host-renderer-recovery'
+import { reportSessionHostReachability } from './gui-session-host-reachability'
 import { relaySessionlessMachineEvent } from './session-host-sessionless-relay'
 
 const logger = createLogger('session-host/renderer-bridge')
@@ -289,6 +290,7 @@ export function startRemoteSessionHostRendererBridge(
     dependencies,
     signal: abortController.signal,
     handlers: {
+      onReachability: (reachable) => reportSessionHostReachability('event-stream', reachable),
       onSnapshot: (snapshots) => {
         void reconcileDesktopNotifications()
         return reconcileRemoteRunSnapshots(snapshots)

@@ -51,6 +51,11 @@ export interface RemoteSessionHostRendererBridgeDependencies {
 }
 
 interface RemoteSessionHostRendererPumpHandlers {
+  /**
+   * Whether the stream reaches the Host: false when a subscription fails or closes, true when the
+   * next one delivers its snapshot. A resync is neither.
+   */
+  readonly onReachability?: (reachable: boolean) => void
   readonly onSnapshot: (snapshots: readonly BackgroundRunSnapshot[]) => void
   readonly onResyncRequired: (reason: string) => void
   readonly onEvent: (event: SessionHostEventEnvelope) => void
@@ -226,6 +231,7 @@ export async function runRemoteSessionHostRendererPump(input: {
           signal: input.signal,
           onSnapshot: (snapshots) => {
             markEstablished()
+            input.handlers.onReachability?.(true)
             input.handlers.onSnapshot(snapshots)
             if (!pendingResyncReason) return
             const reason = pendingResyncReason
@@ -258,6 +264,7 @@ export async function runRemoteSessionHostRendererPump(input: {
       }
     } catch (error) {
       if (input.signal.aborted) break
+      input.handlers.onReachability?.(false)
       markHealthyIfLongLived()
       recoveryAttempts += 1
       const recovery = await recoverRemoteRendererConnection({
