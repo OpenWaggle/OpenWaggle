@@ -25,6 +25,13 @@ function handleAgentStartEvent(context: AgentStreamEventContext) {
   signalStreamChange(context)
   clearLastAgentErrorInfo(context.subscribedSessionId)
   context.setError(undefined)
+  /*
+   * A Run starts: a failure kept from before (a send that failed, as a first send stopped by its
+   * worktree setup) is not its own. Kept, this Run's completion took that failure for its own,
+   * already shown, and left the Session "streaming" after the Run ended (QA round 17), when the
+   * launch card's Work locally sent the message again from outside this hook.
+   */
+  context.terminalRunErrorRef.current = undefined
   context.setStatus('streaming')
   if (!context.foregroundStreamActiveRef.current) {
     context.backgroundStreamingRef.current = true

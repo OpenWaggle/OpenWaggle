@@ -48,7 +48,7 @@ describe('Local Session revision 34: a message or start that sets the Session mo
     'sends a %s that names a model only to revision 34 or later',
     (operation) => {
       const payload = runStart(operation, 'openai/gpt-5.4')
-      expect(supportedRevisionsForCommand(payload)).toEqual([35])
+      expect(supportedRevisionsForCommand(payload)).toEqual([36])
       expect(() => decodeLocalSessionCommandPayloadForRevision(payload, 33)).toThrow(/revision 34/)
       expect(decodeLocalSessionCommandPayloadForRevision(payload, 34)).toEqual(payload)
       // Machine work took revision 35 (ADR 0079); the run-start model stays at 34.

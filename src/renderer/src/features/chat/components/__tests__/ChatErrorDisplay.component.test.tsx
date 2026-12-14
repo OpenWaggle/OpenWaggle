@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { workspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
 import { ChatErrorDisplay } from '../ChatErrorDisplay'
@@ -50,6 +51,31 @@ describe('ChatErrorDisplay', () => {
     )
 
     expect(screen.getByText(message)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
+  })
+
+  /*
+   * QA round 17: a run whose worktree's setup needs review showed "Something went wrong" under the
+   * launch card. The card now says what the setup needs, in Workspace setup's own words.
+   */
+  it('says what a blocked Workspace setup needs, in place of Something went wrong', () => {
+    const message = workspaceSetupBlockedMessage('review-required')
+    render(
+      <ChatErrorDisplay
+        error={new Error(`Error: ${message}`)}
+        lastUserMessage="continue"
+        dismissedError={null}
+        sessionId={null}
+        onDismiss={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(message).toBe(
+      'Workspace setup needs you to check it before it runs. Open Workspace setup in Project Actions or Session Summary and choose "Check the setup" or "Continue anyway".',
+    )
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
   })
 })

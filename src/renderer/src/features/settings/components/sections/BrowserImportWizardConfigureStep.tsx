@@ -62,7 +62,7 @@ export function BrowserImportConfigureStep({
               )
             })}
           </section>
-          <div aria-hidden="true" className="flex shrink-0 justify-center text-text-quaternary">
+          <div aria-hidden="true" className="flex shrink-0 justify-center text-text-muted">
             <ArrowDown className="size-4 sm:hidden" />
             <ArrowRight className="hidden size-4 sm:block" />
           </div>
@@ -98,7 +98,7 @@ export function BrowserImportConfigureStep({
           </p>
         ) : null}
       </div>
-      <p className="text-xs text-text-quaternary">
+      <p className="text-xs text-text-muted">
         This is a one-time copy. Future browser changes are not synced.
       </p>
       <WizardDialogFooter>

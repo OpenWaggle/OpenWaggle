@@ -10,6 +10,7 @@ import {
   validateGitWorktreeRemoval,
 } from './git/worktree'
 import { inspectLinkedWorktree } from './git/worktree-membership'
+import { submoduleRemovalRefusal } from './git/worktree-submodules'
 import {
   checkoutTopLevel,
   countUncommittedChanges,
@@ -33,6 +34,8 @@ export const GitWorktreeServiceLive = Layer.succeed(
       Effect.promise(() => countUnpublishedCommits(worktreePath)),
     countUncommittedChanges: (worktreePath) =>
       Effect.promise(() => countUncommittedChanges(worktreePath)),
+    checkSubmoduleRemoval: (worktreePath) =>
+      Effect.promise(() => submoduleRemovalRefusal(worktreePath)),
     // A packaged app runs from its bundle, which is no checkout, so this is null there.
     applicationCheckout: () =>
       Effect.promise(() =>

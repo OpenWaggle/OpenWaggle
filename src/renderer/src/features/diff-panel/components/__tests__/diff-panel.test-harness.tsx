@@ -1,5 +1,5 @@
 import type { GitFileDiff, GitStatusSummary } from '@shared/types/git'
-import { type ReactNode, type Ref, useImperativeHandle, useState } from 'react'
+import { type ReactNode, type Ref, useImperativeHandle, useLayoutEffect, useState } from 'react'
 import { expect } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 
@@ -81,11 +81,14 @@ export function StubCodeView({
 }: StubCodeViewProps) {
   const [scrolledItemId, setScrolledItemId] = useState<string | null>(null)
   useImperativeHandle(ref, () => ({ scrollTo: (target) => setScrolledItemId(target.id) }), [])
-  // As Pierre's CodeView does: two items of one id take the whole panel down.
-  const duplicate = items.find(
-    (item, index) => items.findIndex((other) => other.id === item.id) < index,
-  )
-  if (duplicate !== undefined) throw new Error(`CodeView.addItem: duplicate id "${duplicate.id}"`)
+  // As Pierre's CodeView does: two items of one id take the whole panel down, from the layout
+  // effect that hands the items to its instance, so the render that drew them has committed.
+  useLayoutEffect(() => {
+    const duplicate = items.find(
+      (item, index) => items.findIndex((other) => other.id === item.id) < index,
+    )
+    if (duplicate !== undefined) throw new Error(`CodeView.addItem: duplicate id "${duplicate.id}"`)
+  }, [items])
   return (
     <div
       data-scrolled-item-id={scrolledItemId ?? undefined}

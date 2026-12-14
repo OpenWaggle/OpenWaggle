@@ -106,6 +106,7 @@ vi.mock('../../store/session-details', () => ({
     },
   ]),
   clearSessionWorktree: vi.fn(async () => undefined),
+  forgetUnboundPendingWorktrees: vi.fn(async () => []),
   commitSessionDeletion: commitSessionDeletionMock,
   getSessionDeletion: getSessionDeletionMock,
   abandonSessionDeletion: abandonSessionDeletionMock,
@@ -172,9 +173,10 @@ function recoverPendingDeletions() {
 describe('SQLite Session projection deletion', () => {
   beforeEach(() => {
     commitSessionDeletionMock.mockReset()
-    commitSessionDeletionMock.mockResolvedValue(
-      deletionRecord('durable-delete-complete', { resumed: true }),
-    )
+    commitSessionDeletionMock.mockResolvedValue({
+      ...deletionRecord('durable-delete-complete', { resumed: true }),
+      unusedHandoffSeeds: [],
+    })
     deleteTurnCheckpointRefsMock.mockReset()
     deleteTurnCheckpointRefsMock.mockImplementation(
       async (_projectPath, _sessionId, beforeDelete) => {

@@ -18,6 +18,7 @@ type TestMock = Mock<(...args: unknown[]) => unknown>
 
 interface LifecycleMocks {
   readonly verifySessionWorkingPath: TestMock
+  readonly sessionFolderMissingSentence: TestMock
   readonly resolveSourceControlProvider: TestMock
   readonly runGit: TestMock
   readonly listChangeRequests: TestMock
@@ -35,6 +36,7 @@ interface LifecycleMocks {
 
 const hoistedLifecycleMocks: LifecycleMocks = vi.hoisted(() => ({
   verifySessionWorkingPath: vi.fn(),
+  sessionFolderMissingSentence: vi.fn(),
   resolveSourceControlProvider: vi.fn(),
   runGit: vi.fn(),
   listChangeRequests: vi.fn(),
@@ -93,15 +95,19 @@ vi.mock('../../ports/session-resource-repository', () => ({
 vi.mock('../../services/git/session-working-path', () => ({
   verifySessionWorkingPath: (...args: unknown[]) =>
     Effect.succeed(hoistedLifecycleMocks.verifySessionWorkingPath(...args)),
+  sessionFolderMissingSentence: (...args: unknown[]) =>
+    Effect.succeed(hoistedLifecycleMocks.sessionFolderMissingSentence(...args)),
 }))
 
 vi.mock('../../services/source-control/change-request-provider', () => ({
   resolveSourceControlProvider: hoistedLifecycleMocks.resolveSourceControlProvider,
 }))
 
-vi.mock('../../services/git/mutation-lock', () => ({
-  withGitMutationLock: (_path: string, effect: unknown) => effect,
-}))
+vi.mock('../../services/git/mutation-lock', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../services/git/mutation-lock')>()
+  // No lock is taken: the mutation runs as it is. What a caller says of its lock stays real.
+  return { ...original, withGitMutationLock: (_path: string, effect: unknown) => effect }
+})
 
 vi.mock('../../adapters/git/run-git', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../adapters/git/run-git')>()
@@ -189,6 +195,7 @@ export function resetLifecycleHandlers() {
   hoistedLifecycleMocks.registrationKinds.clear()
   hoistedLifecycleMocks.showMessageBox.mockReset().mockResolvedValue({ response: 0 })
   hoistedLifecycleMocks.verifySessionWorkingPath.mockReset().mockReturnValue(true)
+  hoistedLifecycleMocks.sessionFolderMissingSentence.mockReset().mockReturnValue(null)
   hoistedLifecycleMocks.runGit.mockReset().mockResolvedValue({
     code: 0,
     stdout: 'feat\n',

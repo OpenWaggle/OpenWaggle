@@ -7,7 +7,10 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceGenerationCheck } from '../../domain/workspace-generation'
-import { ActionCatalogService } from '../../ports/action-catalog-service'
+import {
+  ActionCatalogService,
+  type ActionCatalogServiceShape,
+} from '../../ports/action-catalog-service'
 import { ActionRunService } from '../../ports/action-run-service'
 import { GitWorktreeService } from '../../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
@@ -27,8 +30,11 @@ describe('native action management authority', () => {
 
   function fixture(projectPath = root, pending = false) {
     const start = vi.fn(() => Effect.succeed(fromPartial({ id: 'run' })))
-    const read = vi.fn(() =>
+    const read = vi.fn<ActionCatalogServiceShape['read']>(() =>
       Effect.succeed({ revision: 'one', actions: [], profiles: [], preparation: [] }),
+    )
+    const discover = vi.fn<ActionCatalogServiceShape['discover']>(() =>
+      Effect.fail(new Error('Discovery is not part of this test.')),
     )
     const getBound = vi.fn(() =>
       Effect.succeed({
@@ -66,7 +72,7 @@ describe('native action management authority', () => {
             SessionWorkspaceResourceRepository,
             fromPartial({ getBound, listManagedWorktreeRemovalCandidates }),
           ),
-          Effect.provideService(ActionCatalogService, fromPartial({ read })),
+          Effect.provideService(ActionCatalogService, fromPartial({ read, discover })),
           Effect.provideService(ActionRunService, fromPartial({ start })),
           Effect.provideService(GitWorktreeService, fromPartial({})),
           Effect.provideService(TerminalService, fromPartial({})),
@@ -76,7 +82,7 @@ describe('native action management authority', () => {
           ),
         ),
       )
-    return { run, start, read, getBound, preparationRead, inspectWorkspaceGeneration }
+    return { run, start, read, discover, getBound, preparationRead, inspectWorkspaceGeneration }
   }
 
   it.each(['failed', 'succeeded'] as const)(
@@ -102,6 +108,51 @@ describe('native action management authority', () => {
       })
     },
   )
+
+  // QA round 20: a worktree removed outside OpenWaggle refused every read, and the window logged each.
+  it.each(['catalog', 'discover'] as const)(
+    'answers a %s read in a Session folder that is gone instead of refusing it',
+    async (type) => {
+      const test = fixture()
+      const gone = join(root, 'removed-worktree')
+      test.getBound.mockReturnValue(
+        Effect.succeed({
+          id: 'bound-workspace',
+          projectPath: root,
+          kind: 'local' as const,
+          workingPath: gone,
+          pending: false,
+          worktreeBranch: null,
+        }),
+      )
+      // As the catalog adapter fails there: its realpath of the Workspace folder.
+      const inGoneFolder = Effect.tryPromise({
+        try: () => realpath(gone),
+        catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+      }).pipe(Effect.andThen(Effect.fail(new Error('The folder was expected to be gone.'))))
+      test.read.mockReturnValue(inGoneFolder)
+      test.discover.mockReturnValue(inGoneFolder)
+
+      await expect(
+        test.run({ scope: { projectPath: root, sessionId: 'session' }, operation: { type } }),
+      ).resolves.toEqual({
+        type: 'folder-missing',
+        message: "This Session's folder no longer exists.",
+      })
+    },
+  )
+
+  it('still refuses a catalog read that failed in a folder that exists', async () => {
+    const test = fixture()
+    test.read.mockReturnValue(Effect.fail(new Error('The manifest is not valid JSON.')))
+
+    await expect(
+      test.run({
+        scope: { projectPath: root, sessionId: 'session' },
+        operation: { type: 'catalog' },
+      }),
+    ).rejects.toThrow('The manifest is not valid JSON.')
+  })
 
   const pinnedCleanup = fromPartial<WorkspacePreparation['snapshot']['definitions'][number]>({
     definition: { id: 'cleanup', profileId: 'default', phase: 'cleanup' },

@@ -4,6 +4,7 @@ import {
   isReportableSendFailure,
   MessageDeliveredRunFailed,
   MessageNotDelivered,
+  modelSendRefusal,
   sendFailureText,
   wasMessageDelivered,
 } from '../message-delivery'
@@ -77,5 +78,24 @@ describe('sendFailureText', () => {
 
   it('keeps any other failure’s own message', () => {
     expect(sendFailureText(new Error('Network down'))).toBe('Network down')
+  })
+
+  // QA round 22 (D22-3): a Retry or a diff review on a model whose provider is signed out.
+  it('says why the window refused a model, keeping the capital of the model’s name', () => {
+    const sentence =
+      'Claude Fable 5 needs a sign-in to Anthropic. Connect Anthropic in Settings > Connections, or choose another model.'
+    const refusal = modelSendRefusal(new Error(sentence), 'anthropic/claude-fable-5')
+
+    expect(isReportableSendFailure(refusal)).toBe(true)
+    expect(sendFailureText(refusal)).toBe(`Not sent: ${sentence}`)
+    expect(sendFailureText(refusal, { refused: 'Review not sent' })).toBe(
+      `Review not sent: ${sentence}`,
+    )
+  })
+
+  it('says that a Session with no model needs one', () => {
+    expect(sendFailureText(modelSendRefusal(undefined, undefined))).toBe(
+      'Not sent: select a model before sending.',
+    )
   })
 })

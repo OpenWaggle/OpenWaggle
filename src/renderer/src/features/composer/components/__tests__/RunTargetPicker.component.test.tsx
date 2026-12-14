@@ -147,7 +147,9 @@ describe('RunTargetPicker', () => {
 
   it('flags a missing base ref on the trigger', () => {
     render(<RunTargetPicker strip={stripState({ baseRef: null })} />)
-    expect(screen.getByRole('button', { name: 'Run target: Select a branch' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run target: Select a branch' })).toHaveClass(
+      'text-error-text',
+    )
   })
 
   it('opens the menu on click and offers ref search', () => {

@@ -11,11 +11,19 @@ interface PanelErrorBoundaryProps {
   readonly name: string
   readonly children: ReactNode
   readonly className?: string
+  /**
+   * What the panel shows, such as its Session and checkout. A caught error belongs to it, so a
+   * new value clears the error screen; the children are not remounted.
+   */
+  readonly resetKey?: string
+  /** Called once a render error is caught, before anything renders the panel again. */
+  readonly onError?: () => void
 }
 
 interface PanelErrorBoundaryState {
   readonly hasError: boolean
   readonly message: string | null
+  readonly resetKey: string | undefined
 }
 
 /**
@@ -30,6 +38,12 @@ export class PanelErrorBoundary extends Component<
   override state: PanelErrorBoundaryState = {
     hasError: false,
     message: null,
+    resetKey: this.props.resetKey,
+  }
+
+  static getDerivedStateFromProps(props: PanelErrorBoundaryProps, state: PanelErrorBoundaryState) {
+    if (props.resetKey === state.resetKey) return null
+    return { hasError: false, message: null, resetKey: props.resetKey }
   }
 
   static getDerivedStateFromError(error: Error) {
@@ -44,6 +58,7 @@ export class PanelErrorBoundary extends Component<
       message: error.message,
       stack: errorInfo.componentStack,
     })
+    this.props.onError?.()
   }
 
   private readonly handleRetry = () => {

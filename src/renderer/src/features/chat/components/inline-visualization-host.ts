@@ -1,6 +1,7 @@
 import type { AgentSendPayload } from '@shared/types/agent'
 import type { SessionId } from '@shared/types/brand'
 import { api } from '@/shared/lib/ipc'
+import { refusalSummary, sendRefusalOf } from '../lib/message-delivery'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
 const MAX_EXTERNAL_LINK_LENGTH = 8_192
@@ -27,11 +28,16 @@ export async function deliverVisualizationFollowUp(input: {
   readonly payload: AgentSendPayload
   readonly send: (payload: AgentSendPayload) => Promise<void>
   readonly enqueue: (payload: AgentSendPayload) => Promise<void>
+  readonly showToast: (message: string) => void
 }) {
   try {
     await (input.isIdle ? input.send(input.payload) : input.enqueue(input.payload))
     return true
-  } catch {
+  } catch (error) {
+    // A refusal says why, as a starter prompt's or a Retry's does; the visualization is still told
+    // only that the follow-up did not go.
+    const refusal = sendRefusalOf(error)
+    if (refusal) input.showToast(refusalSummary(refusal, 'Follow-up not sent'))
     return false
   }
 }

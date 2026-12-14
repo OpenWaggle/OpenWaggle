@@ -16,7 +16,7 @@ describe('visualization follow-up delivery', () => {
     const send = vi.fn(async () => undefined)
 
     await expect(
-      deliverVisualizationFollowUp({ isIdle: false, payload, send, enqueue }),
+      deliverVisualizationFollowUp({ isIdle: false, payload, send, enqueue, showToast: vi.fn() }),
     ).resolves.toBe(true)
     expect(enqueue).toHaveBeenCalledWith(payload)
     expect(send).not.toHaveBeenCalled()
@@ -31,7 +31,7 @@ describe('visualization follow-up delivery', () => {
     const send = vi.fn(async () => undefined)
 
     await expect(
-      deliverVisualizationFollowUp({ isIdle: false, payload, send, enqueue }),
+      deliverVisualizationFollowUp({ isIdle: false, payload, send, enqueue, showToast: vi.fn() }),
     ).resolves.toBe(false)
   })
 })

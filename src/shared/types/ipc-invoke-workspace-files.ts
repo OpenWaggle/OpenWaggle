@@ -1,3 +1,4 @@
+import type { FolderMissingAnswer } from './folder-missing'
 import type { SyntaxResourceCatalog, SyntaxThemeImportPreview } from './syntax-resources'
 import type {
   WorkspaceAbsoluteFileExternalOpenInput,
@@ -42,7 +43,7 @@ export interface IpcWorkspaceFileInvokeChannelMap {
   }
   'workspace-files:search': {
     args: [projectPath: string, query: string, limit: number]
-    return: WorkspaceFileEntry[]
+    return: WorkspaceFileEntry[] | FolderMissingAnswer
   }
   'workspace-files:search-content': {
     args: [projectPath: string, query: string, limit: number]
@@ -54,7 +55,7 @@ export interface IpcWorkspaceFileInvokeChannelMap {
   }
   'workspace-files:read': {
     args: [projectPath: string, path: string]
-    return: WorkspaceFileReadResult
+    return: WorkspaceFileReadResult | FolderMissingAnswer
   }
   'workspace-files:read-with-encoding': {
     args: [projectPath: string, path: string, encoding: WorkspaceTextEncoding]
@@ -102,7 +103,7 @@ export interface IpcWorkspaceFileInvokeChannelMap {
   }
   'workspace-files:watch': {
     args: [projectPath: string]
-    return: string
+    return: string | FolderMissingAnswer
   }
   'workspace-files:unwatch': {
     args: [projectPath: string]

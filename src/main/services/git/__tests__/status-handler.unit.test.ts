@@ -112,7 +112,8 @@ describe('parseUnifiedDiff', () => {
         'diff --git a/f.ts b/f.ts',
         '--- a/f.ts',
         '+++ b/f.ts',
-        '@@ -1,3 +1,3 @@',
+        // Each hunk holds the lines its header counts, as Git writes it.
+        '@@ -1,2 +1,2 @@',
         '-old line 1',
         '+new line 1',
         ' context',

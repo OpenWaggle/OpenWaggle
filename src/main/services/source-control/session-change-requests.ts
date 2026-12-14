@@ -15,7 +15,7 @@ import {
 } from '../../adapters/source-control/repository-context'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
-import { verifySessionWorkingPath } from '../git/session-working-path'
+import { sessionFolderMissingSentence, verifySessionWorkingPath } from '../git/session-working-path'
 import { resolveSourceControlProvider } from './change-request-provider'
 import { findCurrentChangeRequest } from './fork-change-requests'
 import { sourceControlSettingsAccess } from './source-control-runtime'
@@ -33,6 +33,11 @@ export const NO_SOURCE_CONTROL_PROVIDER: SourceControlFailure = {
   ok: false,
   code: 'unknown',
   message: 'No supported source control provider.',
+}
+
+function folderMissingFailure(message: string) {
+  const failure: SourceControlFailure = { ok: false, code: 'unknown', message }
+  return failure
 }
 
 export type ResolvedChangeRequestProvider = NonNullable<
@@ -186,7 +191,9 @@ export function sessionRequestContext(
 ) {
   return Effect.gen(function* () {
     if (!(yield* verifySessionWorkingPath(sessionId, workingPath))) {
-      return SESSION_CHANGE_REQUEST_MISMATCH
+      // A worktree removed outside OpenWaggle is still the Session's; say that it is gone.
+      const missing = yield* sessionFolderMissingSentence(sessionId, workingPath)
+      return missing === null ? SESSION_CHANGE_REQUEST_MISMATCH : folderMissingFailure(missing)
     }
     const resolved = yield* Effect.promise(() => resolveSourceControlProvider(workingPath))
     if (!resolved) return NO_SOURCE_CONTROL_PROVIDER

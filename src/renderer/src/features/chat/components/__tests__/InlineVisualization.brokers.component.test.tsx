@@ -221,6 +221,7 @@ describe('InlineVisualization brokers', () => {
           payload,
           send,
           enqueue: vi.fn(),
+          showToast: vi.fn(),
         }),
     )
     apiMock.showConfirm.mockResolvedValue(true)

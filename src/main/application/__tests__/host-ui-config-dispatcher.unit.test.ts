@@ -216,6 +216,17 @@ describe('Host halves of the small splits', () => {
     )
   })
 
+  // QA round 21: opening a Session whose worktree was removed outside OpenWaggle logged two
+  // refusals here (ENOENT from realpath). A folder that is gone keeps no syntax resources.
+  it('answers a Session folder that is gone with no project resources', async () => {
+    const gone = path.join(await realProject('host-config-syntax-gone-'), 'removed-worktree')
+
+    // The Host still knows the removed worktree as the Session's root.
+    await expect(
+      dispatch('syntax-themes:list-project', [gone], { authorizedRoot: gone }),
+    ).resolves.toEqual({ themes: [], languages: [], appearances: [] })
+  })
+
   it('resolves a picked folder through a symlink, and keeps a path it cannot resolve', async () => {
     const parent = await realProject('host-config-pick-')
     await fs.mkdir(path.join(parent, 'real'))

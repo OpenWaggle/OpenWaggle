@@ -34,6 +34,8 @@ export function projectActionsQueryOptions(
         scope: scope ?? { projectPath },
         operation: { type: 'catalog' },
       })
+      if (result.type === 'no-workspace') throw new Error(result.message)
+      if (result.type === 'folder-missing') throw new Error(result.message)
       if (result.type !== 'catalog') throw new Error('Unexpected action catalog response.')
       return result.catalog.actions.map(({ definition }) => shortcutAction(definition))
     },

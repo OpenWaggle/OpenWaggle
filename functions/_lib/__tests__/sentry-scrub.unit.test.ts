@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ERROR_CODE_META } from '../../../src/shared/domain/error-classifier'
+import { ERROR_CODE_META } from '../../../src/shared/domain/error-code-meta'
 import { AGENT_ERROR_CODES, errorCode } from '../sentry-message'
 import {
   allowlistedContexts,

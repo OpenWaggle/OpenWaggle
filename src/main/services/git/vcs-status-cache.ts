@@ -1,5 +1,5 @@
 import type { LocalVcsStatusResult, RemoteVcsStatusResult } from '@shared/types/git'
-import { resolveGitWorktreeScope } from './mutation-lock'
+import { resolveGitWorktreeScope } from './mutation-lock-scope'
 import { getLocalVcsStatus, getRemoteVcsStatus } from './vcs-status-service'
 
 /** Short TTL for the network-free local status; longer for remote (runs `git fetch`). */

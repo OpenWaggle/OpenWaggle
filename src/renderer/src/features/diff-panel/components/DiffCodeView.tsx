@@ -16,6 +16,11 @@ import {
 } from '@/features/diff-panel/hooks/usePreparedDiffFileNavigation'
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
+import {
+  cardHeaderCountsArranger,
+  uncountedSidesKey,
+} from '@/features/diff-panel/lib/card-header-counts'
+import { fileChangeNote } from '@/features/diff-panel/lib/navigator-tree'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
@@ -23,7 +28,7 @@ import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre
 import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
 import { Spinner } from '@/shared/ui/Spinner'
 import { DiffLoadError } from './DiffLoadError'
-import { OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
+import { FileModeNote, OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
 import { InlineComment } from './InlineComment'
 import { PendingComment } from './PendingComment'
 
@@ -164,7 +169,10 @@ function buildPatchByPath(files: readonly GitFileDiff[]) {
   return new Map(files.map((file) => [file.path, file.diff] as const))
 }
 
-/** The header of a card without lines (a collapsed file item): the tree's note, then its counts. */
+/**
+ * The header of a card without lines: a collapsed file item's note and counts, as its tree row
+ * shows them, or a mode-only diff's mode, where a binary card says "Binary".
+ */
 function useOmittedCardHeader(files: readonly GitFileDiff[]) {
   const fileByPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files])
   const fileOf = useCallback(
@@ -174,6 +182,11 @@ function useOmittedCardHeader(files: readonly GitFileDiff[]) {
   )
   return {
     renderHeaderFilenameSuffix: (item: CodeViewItem<ReviewAnnotationMetadata>) => {
+      if (item.type === 'diff') {
+        const diffFile = fileByPath.get(item.fileDiff.name)
+        const note = diffFile === undefined ? null : fileChangeNote(diffFile)
+        return note === null ? null : <FileModeNote text={note} />
+      }
       const file = fileOf(item)
       return file === undefined ? null : <OmittedCardSuffix file={file} />
     },
@@ -247,6 +260,7 @@ export function DiffCodeView({
     review.onSetActiveComment,
   )
   usePreparedDiffFileNavigation(viewerRef, fileNavigation, preparedPaths)
+  const uncountedKey = uncountedSidesKey(shownFiles)
 
   const options = useMemo(
     () => ({
@@ -256,8 +270,9 @@ export function DiffCodeView({
       stickyHeaders: true,
       enableLineSelection: true,
       layout: CODE_VIEW_LAYOUT,
+      onPostRender: cardHeaderCountsArranger(uncountedKey),
     }),
-    [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines],
+    [viewOptions.syntaxTheme, viewOptions.diffView, viewOptions.wrapLines, uncountedKey],
   )
   const renderAnnotation = useDiffAnnotationRenderer(review, patchByPath)
   const omittedCardHeader = useOmittedCardHeader(shownFiles)

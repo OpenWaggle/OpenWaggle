@@ -3,6 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const recorded = vi.hoisted(() => {
   const adds: number[] = []
@@ -68,12 +69,12 @@ describe(
     it('hands Git the same pathspecs for 20 untracked files as for 200', async () => {
       const { repository } = await createRepositoryWithWorktree()
       await writeUntracked(repository, 0, 20)
-      const few = await getGitStatus(repository)
+      const few = await getGitStatus(repository).then(repositoryStatus)
       const fewAdds = [...recorded.adds]
       recorded.adds.length = 0
       await writeUntracked(repository, 20, 180)
 
-      const many = await getGitStatus(repository)
+      const many = await getGitStatus(repository).then(repositoryStatus)
 
       expect(fewAdds).toHaveLength(1)
       expect(recorded.adds).toEqual(fewAdds)
@@ -84,7 +85,7 @@ describe(
       const { repository } = await createRepositoryWithWorktree()
       await writeUntracked(repository, 0, MANY_FILES)
 
-      const status = await getGitStatus(repository)
+      const status = await getGitStatus(repository).then(repositoryStatus)
 
       expect(status.additions).toBe(MANY_FILES)
       expect(recorded.adds).toHaveLength(1)

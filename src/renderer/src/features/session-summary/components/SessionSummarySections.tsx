@@ -15,6 +15,7 @@ import {
   SessionSummarySection,
 } from './SessionSummaryPrimitives'
 import type { SourceControlSessionTerminal } from './use-source-control-attention-actions'
+import { DiffCounts } from '@/shared/ui/DiffCounts'
 
 const SUMMARY_RESOURCE_LIMIT = 3
 
@@ -110,12 +111,7 @@ export function WorkspaceSummarySection({
         <SessionSummaryRow
           icon={<FolderOpen className="size-4" />}
           label="Changes"
-          value={
-            <span>
-              <span className="text-success">+{gitStatus.additions}</span>{' '}
-              <span className="text-error">-{gitStatus.deletions}</span>
-            </span>
-          }
+          value={<DiffCounts additions={gitStatus.additions} deletions={gitStatus.deletions} />}
           onClick={onOpenDiff}
         />
       ) : null}

@@ -300,9 +300,10 @@ describe('mergeFileDiffsByPath', () => {
     ])
   })
 
-  it('leaves a binary file changed in place as Git prints it', () => {
+  // As the Working tree marks it: a binary row is a "Binary" card, not a diff without lines.
+  it('marks a binary file changed in place binary in a Turn', () => {
     expect(splitUnifiedDiffIntoFileDiffs(BINARY_MODIFIED_DIFF)).toEqual([
-      file('plain.dat', BINARY_MODIFIED_DIFF, 0, 0),
+      file('plain.dat', BINARY_MODIFIED_DIFF, 0, 0, 'binary'),
     ])
   })
 

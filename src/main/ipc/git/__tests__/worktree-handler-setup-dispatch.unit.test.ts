@@ -145,6 +145,7 @@ async function invokeCreate(payload: unknown) {
             list: () => Effect.die(new Error('not used')),
             countUnpublishedCommits: () => Effect.die(new Error('not used')),
             countUncommittedChanges: () => Effect.die(new Error('not used')),
+            checkSubmoduleRemoval: () => Effect.die(new Error('not used')),
             applicationCheckout: () => Effect.die(new Error('not used')),
           }),
         ),

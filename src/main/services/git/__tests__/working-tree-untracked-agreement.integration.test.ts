@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { readRevertAllCandidate, revertAllConfirmed } from '../working-tree-revert'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
+import { repositoryStatus } from './repository-status.test-support'
 
 const REAL_GIT_TEST_TIMEOUT_MS = 60_000
 
@@ -28,7 +29,7 @@ const ghost = { enabled: false, listingFails: false }
 async function expectTreeToMatchStatus(repository: string) {
   const diff = await getGitDiff(repository)
   if (!diff.ok) throw new Error(diff.message)
-  const status = await getGitStatus(repository)
+  const status = await getGitStatus(repository).then(repositoryStatus)
   const counts = (files: readonly { path: string; additions?: number; deletions?: number }[]) =>
     files.map((file) => `${file.path} +${String(file.additions)} -${String(file.deletions)}`).sort()
   expect(counts(diff.files)).toEqual(counts(status.changedFiles))
@@ -67,7 +68,7 @@ describe(
       ghost.enabled = false
       const repository = await mixedTree()
 
-      const status = await getGitStatus(repository)
+      const status = await getGitStatus(repository).then(repositoryStatus)
       const diff = await getGitDiff(repository)
       if (!diff.ok) throw new Error(diff.message)
       const listed = diff.files.map((file) => file.path)
@@ -173,9 +174,10 @@ describe(
 
       const row = diff.files.find((file) => file.path === 'kept.txt')
       expect(row?.omitted).toBeUndefined()
-      expect(row?.diff).toContain('\ndeleted file mode ')
-      // Status names the row as the tree shows it: the deletion a commit would record.
-      const status = await getGitStatus(repository)
+      // One row holds both sides Git lists, the staged deletion and the untracked file.
+      expect(row?.diff).toContain('\n-kept\n+kept\n')
+      // Status names the row by the staged deletion.
+      const status = await getGitStatus(repository).then(repositoryStatus)
       expect(status.changedFiles.find((file) => file.path === 'kept.txt')?.status).toBe('deleted')
     })
 

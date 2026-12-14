@@ -44,9 +44,14 @@ interface SessionWorktreeSetupDispatchInput {
   readonly pending?: PendingSessionWorktreeSetup
 }
 
+/**
+ * A report of how the Setup action's dispatch went, as details of the setup stage. It has no label
+ * and is no completion stage, so it starts and finishes no step: `worktree-created` finished every
+ * open step, and a setup that never ran read as done ("Running project setup" ticked, QA round 18).
+ */
 function progressWithDetails(input: SessionWorktreeSetupDispatchInput, details: readonly string[]) {
   return {
-    stage: 'worktree-created',
+    stage: 'running-setup',
     details,
     worktreePath: input.worktreePath,
     ...(input.branch ? { branch: input.branch } : {}),

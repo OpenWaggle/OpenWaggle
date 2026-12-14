@@ -70,7 +70,7 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('ls-tree -r -z --name-only HEAD', () => callback(null, '', ''))
           .with('ls-files -z', () => callback(null, '', ''))
           .with('ls-files --stage -z', () => callback(null, '', ''))
-          .with('reset --hard HEAD', () => callback(null, 'HEAD is now at abc123\n', ''))
+          .with('reset --hard HEAD --', () => callback(null, 'HEAD is now at abc123\n', ''))
           .with('clean -fd -- :/', () => callback(null, 'Removing untracked.txt\n', ''))
           // The fingerprint the Host checks again before it reverts (ADR 0079).
           .with('rev-parse --verify --quiet HEAD', () => callback(null, 'abc123\n', ''))
@@ -97,7 +97,7 @@ describe('registerGitHandlers working-tree actions', () => {
     })
     expect(execFileMock).toHaveBeenCalledWith(
       'git',
-      ['reset', '--hard', 'HEAD'],
+      ['reset', '--hard', 'HEAD', '--'],
       expect.objectContaining({ cwd: '/tmp/repo' }),
       expect.any(Function),
     )
@@ -202,10 +202,10 @@ describe('registerGitHandlers working-tree actions', () => {
           .with('-c core.quotePath=false status --porcelain=v1 -z', () =>
             callback(null, ' M modified.txt\n', ''),
           )
-          .with('-c core.quotePath=false diff --numstat -z HEAD', () =>
+          .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
             callback(null, '1\t0\tmodified.txt\n', ''),
           )
-          .with('rev-list --left-right --count HEAD...@{upstream}', () =>
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () =>
             callback(null, '0\t0\n', ''),
           )
           .with('add --all -- :/', () => callback(null, '', ''))
@@ -256,8 +256,10 @@ describe('registerGitHandlers working-tree actions', () => {
             }
             callback(null, '', '')
           })
-          .with('-c core.quotePath=false diff --numstat -z HEAD', () => callback(null, '', ''))
-          .with('rev-list --left-right --count HEAD...@{upstream}', () =>
+          .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
+            callback(null, '', ''),
+          )
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () =>
             callback(null, '0\t0\n', ''),
           )
           .with('add --all -- :/', () => callback(null, '', ''))
@@ -297,8 +299,10 @@ describe('registerGitHandlers working-tree actions', () => {
             statusCallCount += 1
             callback(null, '', '')
           })
-          .with('-c core.quotePath=false diff --numstat -z HEAD', () => callback(null, '', ''))
-          .with('rev-list --left-right --count HEAD...@{upstream}', () =>
+          .with('-c core.quotePath=false diff --raw --abbrev=7 --numstat -z HEAD', () =>
+            callback(null, '', ''),
+          )
+          .with('rev-list --left-right --count HEAD...@{upstream} --', () =>
             callback(null, '0\t0\n', ''),
           )
           .with('add --all -- :/', () => callback(null, '', ''))

@@ -107,6 +107,7 @@ export function useChatPanelSections() {
     status,
     send: handleSend,
     enqueue: followUpQueue.enqueue,
+    showToast,
   })
 
   useWaggleChat(activeSessionId)

@@ -100,4 +100,33 @@ describe('CommitDialog', () => {
     expect(await screen.findByText('No changes are available to commit.')).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  // What the Session Host answers when another OpenWaggle process keeps the repository's lock.
+  it('shows the sentence of a commit another OpenWaggle process kept waiting, whole', async () => {
+    const sentence =
+      'Another OpenWaggle process (number 4242) is changing the Git repository at /repo/.git and did not finish within 15 minutes. Try again when it has finished. If no other OpenWaggle is running, delete /repo/.git/openwaggle-mutation.lock and try again.'
+    const onCommit = vi.fn().mockResolvedValue({ ok: false, code: 'unknown', message: sentence })
+    const onClose = vi.fn()
+
+    render(
+      <CommitDialog
+        projectPath="/repo"
+        status={status()}
+        statusError={null}
+        isRefreshing={false}
+        isCommitting={false}
+        onRefresh={vi.fn()}
+        onCommit={onCommit}
+        onClose={onClose}
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Describe your changes'), {
+      target: { value: 'Change the seed' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Commit' }))
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
 })

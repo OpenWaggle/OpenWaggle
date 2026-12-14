@@ -67,6 +67,7 @@ const [
   chatsCapability,
   runStartModelCapability,
   machineWorkCapability,
+  refusalMessagesCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
@@ -119,6 +120,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(chatsCapability),
   Schema.Literal(runStartModelCapability),
   Schema.Literal(machineWorkCapability),
+  Schema.Literal(refusalMessagesCapability),
 ])
 
 export const localSessionNegotiationResultSchema = Schema.Union([

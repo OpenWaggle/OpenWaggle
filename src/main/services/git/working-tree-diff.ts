@@ -11,12 +11,19 @@ import {
   createDiffBudget,
   type DiffBudget,
   PINNED_DIFF_CONFIG,
-  PINNED_DIFF_OPTIONS,
   UNTRACKED_DIFF_FILE_LIMIT,
   WORKING_TREE_DIFF_BUDGET,
   WORKING_TREE_DIFF_HEADER_BUDGET,
 } from './bounded-diff-parse'
-import { DIFF_TOO_LARGE_MESSAGE, GIT_RAW_PATHS, SCRATCH_INDEX_CONFIG } from './status-constants'
+import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
+import {
+  DIFF_TOO_LARGE_MESSAGE,
+  GIT_RAW_PATHS,
+  NUMSTAT_GIT_MAX_BUFFER,
+  NUMSTAT_OPTIONS,
+  SCRATCH_INDEX_CONFIG,
+  UNTRACKED_NUMSTAT_OPTIONS,
+} from './status-constants'
 import { parseNumstat, withSubmoduleCounts } from './status-parse'
 import { inspectUntrackedFiles, type UntrackedFile, withIntentToAddIndex } from './untracked-files'
 import {
@@ -74,6 +81,8 @@ async function diffTracked(
 ) {
   const before = { ...budget }
   const parser = createBoundedDiffParser(budget)
+  // Paths start with `--`, or the revision does: a file named HEAD would make it ambiguous.
+  const paths = pathspecs.length > 0 ? pathspecs : ['--']
   const diffed = await streamGit(
     root,
     [
@@ -83,7 +92,7 @@ async function diffTracked(
       ...PINNED_DIFF_OPTIONS,
       '--find-renames',
       base,
-      ...pathspecs,
+      ...paths,
     ],
     (chunk) => parser.push(chunk),
     { env: englishGitMessages() },
@@ -95,15 +104,11 @@ async function diffTracked(
   // A file whose type changed is two sections of one path: one row, as the panel keys cards by path.
   const rows = mergeFileDiffsByPath(parser.end())
   if (!rows.some((row) => row.omitted === 'binary')) return { ok: true, rows } as const
-  const counted = await runGit(root, [
-    ...GIT_RAW_PATHS,
-    'diff',
-    '--numstat',
-    '-z',
-    '--find-renames',
-    base,
-    ...pathspecs,
-  ])
+  const counted = await runGit(
+    root,
+    [...GIT_RAW_PATHS, 'diff', ...NUMSTAT_OPTIONS, '--find-renames', base, ...paths],
+    { maxBuffer: NUMSTAT_GIT_MAX_BUFFER },
+  )
   const counts = counted.code === 0 ? parseNumstat(counted.stdout) : new Map()
   return { ok: true, rows: withThresholdCounts(rows, counts) } as const
 }
@@ -160,7 +165,13 @@ async function untrackedLineCounts(root: string, paths: readonly string[]) {
     withIntentToAddIndex(root, files, (env) =>
       runGit(
         root,
-        [...GIT_RAW_PATHS, ...SCRATCH_INDEX_CONFIG, 'diff', '--numstat', '-z', '--no-renames'],
+        [
+          ...GIT_RAW_PATHS,
+          ...SCRATCH_INDEX_CONFIG,
+          'diff',
+          ...UNTRACKED_NUMSTAT_OPTIONS,
+          '--no-renames',
+        ],
         { env },
       ),
     )
@@ -284,16 +295,15 @@ export async function getWorkingTreeDiff(projectPath: string) {
   const tracked = await readTrackedRows(root, base, submodules, budget)
   if (!tracked.ok) return failure('unknown', tracked.message || FAILED_TO_LOAD_DIFF_MESSAGE)
   const untracked = listing?.paths ?? []
-  const trackedPaths = new Set(tracked.rows.map((row) => row.path))
-  // A file taken out of the index but kept on disk is both: Status shows its deletion.
-  const untrackedRows = (await readUntrackedRows(root, untracked, budget)).filter(
-    (row) => !trackedPaths.has(row.path),
-  )
+  const untrackedRows = await readUntrackedRows(root, untracked, budget)
   if (budget.overflowed) return failure('diff-too-large', DIFF_TOO_LARGE_MESSAGE)
   const notListed = (listing?.total ?? 0) - untracked.length
   const result: GitDiffResult = {
     ok: true,
-    files: [...tracked.rows.map(withSubmoduleCounts), ...untrackedRows].sort(byPath),
+    // A path that is a staged deletion and an untracked file (`git rm --cached`) is one row of both.
+    files: [
+      ...mergeFileDiffsByPath([...tracked.rows.map(withSubmoduleCounts), ...untrackedRows]),
+    ].sort(byPath),
     ...(notListed > 0 ? { untrackedNotListed: notListed } : {}),
     ...(listing === null ? { untrackedUnavailable: true } : {}),
   }

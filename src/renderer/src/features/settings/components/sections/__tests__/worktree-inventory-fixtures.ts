@@ -7,6 +7,7 @@ import type {
   AutomaticWorktreeRemovalLog,
   AutomaticWorktreeRemovalSettings,
   WorktreeInventory,
+  WorktreeMeasurement,
   WorktreeInventoryEntry,
 } from '@shared/types/worktree-inventory'
 import type { WorktreeRemovalPreview } from '@shared/types/worktree-usage'
@@ -65,11 +66,9 @@ export function preview(
 export function createWorktreeApiMocks() {
   return {
     getWorktreeInventory: vi.fn<() => Promise<WorktreeInventory>>(),
-    measureWorktree: vi.fn(async (_projectPath: string, path: string) => ({
-      path,
-      reclaimableBytes: MEGABYTE,
-      measuredAt: 1,
-    })),
+    measureWorktree: vi.fn<(projectPath: string, path: string) => Promise<WorktreeMeasurement>>(
+      async (_projectPath, path) => ({ path, reclaimableBytes: MEGABYTE, measuredAt: 1 }),
+    ),
     archiveAndRemoveWorktree: vi.fn<() => Promise<GitWorktreeMutationResult>>(async () => ({
       ok: true,
       message: 'Removed.',

@@ -149,6 +149,34 @@ describe('Session Summary remote change-request state', () => {
     expect(onCreate).not.toHaveBeenCalled()
   })
 
+  // QA round 17: a worktree whose only change is inside a submodule read "+0 -0" here too.
+  it.each([
+    [0, 0, 'Changes'],
+    [4, 0, 'Changes+4'],
+  ])('writes the Changes of +%i -%i as %s', (additions, deletions, text) => {
+    render(
+      <WorkspaceSummarySection
+        input={{
+          ...input('loaded'),
+          gitStatus: {
+            branch: 'main',
+            additions,
+            deletions,
+            filesChanged: 1,
+            changedFiles: [],
+            clean: false,
+            ahead: 0,
+            behind: 0,
+          },
+        }}
+      />,
+    )
+
+    expect(screen.getByText('Changes').parentElement).toHaveTextContent(
+      new RegExp(`^${text.replace('+', '\\+')}$`),
+    )
+  })
+
   it('waits for detailed dirty-file status before opening the composer', () => {
     const onCreate = vi.fn()
     render(

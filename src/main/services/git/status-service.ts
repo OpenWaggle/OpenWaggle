@@ -1,9 +1,11 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
+import type { GitStatusUnavailable } from '@shared/types/git-status-read'
+import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
+import { missingSessionFolderSentence } from './missing-session-folder'
 import {
-  englishGitMessages,
   resolveRepositoryRoot,
   submoduleDiffConfig,
   trackedFilesOfFailedFilter,
@@ -15,16 +17,22 @@ import {
   DIFF_TOO_LARGE_MESSAGE,
   GIT_PARSE_INT_RADIX,
   GIT_RAW_PATHS,
+  NUMSTAT_OPTIONS,
 } from './status-constants'
 import { buildChangedFiles, type LineStats, parsePorcelain, parseUnifiedDiff } from './status-parse'
-import { resolveNumstat, resolveUntrackedStatus, successfulNumstat } from './status-untracked-stats'
+import {
+  numstatRead,
+  resolveNumstat,
+  resolveUntrackedStatus,
+  successfulNumstat,
+} from './status-untracked-stats'
 import { baseRevision, getWorkingTreeDiff } from './working-tree-diff'
 
 const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
 
 export async function getGitStatus(projectPath: string) {
-  await assertGitRepository(projectPath)
+  if (!(await isGitRepository(projectPath))) return statusUnavailable(projectPath)
   const results = await loadGitStatusCommandResults(projectPath)
   /*
    * A failed read is not a clean tree.
@@ -151,7 +159,7 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   }
   const result = await runGit(
     projectPath,
-    [...GIT_RAW_PATHS, 'diff', '--patch', '--find-renames', '--no-ext-diff', `${trimmed}...HEAD`],
+    [...GIT_RAW_PATHS, 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames', `${trimmed}...HEAD`, '--'],
     { maxBuffer: DIFF_GIT_MAX_BUFFER },
   )
   if (result.code !== 0) {
@@ -166,10 +174,13 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   return value
 }
 
-async function assertGitRepository(projectPath: string) {
-  if (!(await isGitRepository(projectPath))) {
-    throw new Error(NOT_A_REPOSITORY_MESSAGE)
-  }
+async function statusUnavailable(projectPath: string) {
+  const missing = await missingSessionFolderSentence(projectPath)
+  const answer: GitStatusUnavailable =
+    missing === null
+      ? { unavailable: 'not-git-repo', message: NOT_A_REPOSITORY_MESSAGE }
+      : { unavailable: 'folder-missing', message: missing }
+  return answer
 }
 
 /** Under `status.showUntrackedFiles=no` the numstats leave out what `git status` hides. */
@@ -192,10 +203,11 @@ async function loadGitStatusCommandResults(projectPath: string) {
   ] = await Promise.all([
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
-    runGit(projectPath, [...numstat, '--numstat', '-z', 'HEAD'], { env: englishGitMessages() }),
-    runGit(projectPath, [...numstat, '--cached', '--numstat', '-z']),
-    runGit(projectPath, [...numstat, '--numstat', '-z'], { env: englishGitMessages() }),
-    runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}']),
+    // Each revision ends with `--`: a file named HEAD at the top would make the name ambiguous.
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD', '--'], numstatRead(true)),
+    runGit(projectPath, [...numstat, '--cached', ...NUMSTAT_OPTIONS], numstatRead(false)),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS], numstatRead(true)),
+    runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}', '--']),
   ])
   const counted = await numstatAgainstBase(projectPath, numstat, numstatHeadResult)
   return {
@@ -223,9 +235,11 @@ async function numstatAgainstBase(
   if (numstatHeadResult.code === 0) return { base: 'HEAD', numstatHeadResult }
   const base = await baseRevision(projectPath)
   if (base === null || base === 'HEAD') return { base: 'HEAD', numstatHeadResult }
-  const counted = await runGit(projectPath, [...numstat, '--numstat', '-z', base], {
-    env: englishGitMessages(),
-  })
+  const counted = await runGit(
+    projectPath,
+    [...numstat, ...NUMSTAT_OPTIONS, base, '--'],
+    numstatRead(true),
+  )
   return { base, numstatHeadResult: counted }
 }
 
@@ -252,8 +266,8 @@ async function numstatsWithoutFailedFilter(
   if (filtered === null) return first
   const { pathspecs } = filtered
   const [numstatHeadResult, unstagedNumstatResult] = await Promise.all([
-    runGit(projectPath, [...numstat, '--numstat', '-z', base, ...pathspecs]),
-    runGit(projectPath, [...numstat, '--numstat', '-z', ...pathspecs]),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, base, ...pathspecs], numstatRead(false)),
+    runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, ...pathspecs], numstatRead(false)),
   ])
   return { numstatHeadResult, unstagedNumstatResult }
 }

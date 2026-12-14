@@ -7,8 +7,12 @@ const { existsSyncMock } = vi.hoisted(() => ({ existsSyncMock: vi.fn(() => true)
 
 vi.mock('node:fs', () => ({ existsSync: existsSyncMock }))
 
-const { requireSessionProjectPath, resolveSessionWorkingPath, sessionRootPath } =
-  await import('../session-manager')
+const {
+  requireSessionProjectPath,
+  resolveSessionWorkingPath,
+  sessionRootPath,
+  sessionWorkingFolderMissing,
+} = await import('../session-manager')
 
 function session(
   projectPath: string | null,
@@ -96,6 +100,19 @@ describe('Pi session manager helpers', () => {
     expect(() =>
       resolveSessionWorkingPath(session(null, { chatFolderPath: '/home/.openwaggle/chats/a' })),
     ).toThrow('The Chat folder /home/.openwaggle/chats/a is missing.')
+  })
+
+  // QA round 20: a read in a folder that is gone is answered as unknown, not refused.
+  it('tells a Session whose worktree or Chat folder is gone, where its working path would refuse', () => {
+    const worktree = session('/repo', { workspaceKind: 'worktree', worktreePath: '/wt/gone' })
+    const chat = session(null, { chatFolderPath: '/home/.openwaggle/chats/a' })
+    existsSyncMock.mockReturnValue(false)
+    expect([worktree, chat].map(sessionWorkingFolderMissing)).toEqual([true, true])
+    // The opened checkout and a worktree not made yet are not this Session's to lose.
+    expect(sessionWorkingFolderMissing(session('/repo'))).toBe(false)
+    expect(sessionWorkingFolderMissing(session('/repo', { workspaceKind: 'worktree' }))).toBe(false)
+    existsSyncMock.mockReturnValue(true)
+    expect([worktree, chat].map(sessionWorkingFolderMissing)).toEqual([false, false])
   })
 
   it('requireSessionProjectPath still rejects a session with no project', () => {

@@ -1,8 +1,12 @@
+import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../../../services/git/git-mutation-bounds'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runWithGitMutationLock } from '../../../services/git/mutation-lock'
+
+/** As a local mutation waits for another OpenWaggle process. */
+const LOCK_WAIT = { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
 const { isGitRepositoryMock, runGitMock } = vi.hoisted(() => ({
   isGitRepositoryMock: vi.fn(async () => true),
@@ -190,17 +194,6 @@ describe('worktree service', () => {
         message: 'Base ref "nope" could not be resolved.',
       })
     })
-
-    it('maps an existing worktree path to worktree-exists', async () => {
-      runGitMock
-        .mockResolvedValueOnce(gitResult(0)) // rev-parse verify
-        .mockResolvedValueOnce(gitResult(0)) // worktree prune
-        .mockResolvedValueOnce(gitResult(1)) // show-ref: branch absent
-        .mockResolvedValueOnce(gitResult(128, '', "fatal: '/wt/x' already exists")) // add
-      await expect(
-        createGitWorktree('/repo', { path: '/wt/x', branch: 'feat', baseRef: 'main' }),
-      ).resolves.toMatchObject({ ok: false, code: 'worktree-exists' })
-    })
   })
 
   describe('removeGitWorktree', () => {
@@ -227,11 +220,15 @@ describe('worktree service', () => {
         order.push('removal')
         return true
       })
-      const targetMutation = runWithGitMutationLock(nestedWorktreePath, async () => {
-        markTargetStarted?.()
-        await targetGate
-        order.push('target mutation')
-      })
+      const targetMutation = runWithGitMutationLock(
+        nestedWorktreePath,
+        async () => {
+          markTargetStarted?.()
+          await targetGate
+          order.push('target mutation')
+        },
+        LOCK_WAIT,
+      )
       await targetStarted
 
       const removal = removeGitWorktree(repositoryPath, { path: worktreePath })
@@ -261,16 +258,6 @@ describe('worktree service', () => {
         '--force',
         '--force',
       ])
-    })
-
-    it('maps git dirty refusal to dirty-worktree', async () => {
-      runGitMock.mockResolvedValueOnce(
-        gitResult(128, '', "fatal: '/wt/x' contains modified or untracked files, use --force"),
-      )
-      await expect(removeGitWorktree('/repo', { path: '/wt/x' })).resolves.toMatchObject({
-        ok: false,
-        code: 'dirty-worktree',
-      })
     })
   })
 

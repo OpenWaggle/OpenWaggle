@@ -18,6 +18,7 @@ import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-r
 import { managedWorktreeRoot } from '../services/git/session-worktree-path'
 import { SettingsService } from '../services/settings-service'
 import { listRetainedPreparation } from './retained-workspace-preparation'
+import { readGitState, readSubmoduleRefusal, submoduleCheckPermits } from './worktree-inventory-git'
 import {
   createCanonicalizer,
   gatherWorktreeUsageFacts,
@@ -179,20 +180,6 @@ function readCleanupFailures(
   })
 }
 
-function readGitState(worktreePath: string) {
-  return Effect.gen(function* () {
-    const gitWorktrees = yield* GitWorktreeService
-    const [uncommittedChangeCount, unpublishedCommitCount] = yield* Effect.all(
-      [
-        gitWorktrees.countUncommittedChanges(worktreePath),
-        gitWorktrees.countUnpublishedCommits(worktreePath),
-      ],
-      { concurrency: 'unbounded' },
-    )
-    return { uncommittedChangeCount, unpublishedCommitCount }
-  })
-}
-
 function projectName(settings: Settings, projectPath: string) {
   return settings.projectDisplayNames[projectPath] ?? (path.basename(projectPath) || projectPath)
 }
@@ -239,12 +226,18 @@ export function listWorktreeInventory(
       canonical,
       problems,
     )
+    const submodulePermits = yield* submoduleCheckPermits()
     const entries = yield* Effect.forEach(
       candidates,
       (candidate) =>
         Effect.gen(function* () {
           const usage = usageOfWorktree(candidate.canonicalPath, facts)
           const git = yield* readGitState(candidate.worktree.path)
+          const submoduleRefusal = yield* readSubmoduleRefusal(
+            candidate.worktree.path,
+            { ...usage, ...git },
+            submodulePermits,
+          )
           const cleanupFailure = cleanupFailures.get(candidate.canonicalPath)
           const worktreeFacts: WorktreeFacts = {
             managed: candidate.managed,
@@ -253,6 +246,7 @@ export function listWorktreeInventory(
             sessions: usage.sessions,
             blockers: usage.blockers,
             ...git,
+            submoduleRefusal,
             cleanupFailed: cleanupFailure !== undefined,
           }
           const classified = {

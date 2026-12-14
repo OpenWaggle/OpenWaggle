@@ -12,6 +12,7 @@ export function useVisualizationFollowUpDispatcher(input: {
   readonly status: AgentChatStatus
   readonly send: (payload: AgentSendPayload) => Promise<void>
   readonly enqueue: (payload: AgentSendPayload) => Promise<void>
+  readonly showToast: (message: string) => void
 }) {
   useEffect(() => {
     if (!input.sessionId) return
@@ -22,7 +23,8 @@ export function useVisualizationFollowUpDispatcher(input: {
         payload,
         send: input.send,
         enqueue: input.enqueue,
+        showToast: input.showToast,
       }),
     )
-  }, [input.enqueue, input.send, input.sessionId, input.status])
+  }, [input.enqueue, input.send, input.sessionId, input.showToast, input.status])
 }

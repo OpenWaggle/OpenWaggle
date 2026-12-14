@@ -86,6 +86,7 @@ export function operationLayer(
         list: () => Effect.succeed({ worktrees: [] }),
         countUnpublishedCommits: () => Effect.succeed(null),
         countUncommittedChanges: () => Effect.succeed(null),
+        checkSubmoduleRemoval: () => Effect.succeed(null),
         applicationCheckout: () => Effect.succeed(null),
       }),
     ),

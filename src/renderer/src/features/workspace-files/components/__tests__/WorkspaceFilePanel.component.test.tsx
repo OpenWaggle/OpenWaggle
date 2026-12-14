@@ -107,6 +107,41 @@ describe('WorkspaceFilePanel external open', () => {
     )
   })
 
+  // QA round 21: a Session opened with a file in its address, after its worktree was removed.
+  it("says the Session's folder is gone when the Host answers so for the open file", async () => {
+    const message = "This Session's worktree folder no longer exists."
+    mocks.readWorkspaceFile.mockResolvedValue({ type: 'folder-missing', message })
+    renderWithQueryClient(
+      <WorkspaceFilePanel
+        projectPath="/worktree-a"
+        relativePath="src/example.ts"
+        line={null}
+        onClose={vi.fn()}
+        onOpenFile={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  // Review C, round 8: narrowing on `message` took any read carrying one for a gone folder.
+  it('shows a file read that also carries a message as the file', async () => {
+    const withMessage = { ...FILE, message: 'A field this window does not know yet.' }
+    mocks.readWorkspaceFile.mockResolvedValue(withMessage)
+    renderWithQueryClient(
+      <WorkspaceFilePanel
+        projectPath="/project"
+        relativePath="src/example.ts"
+        line={null}
+        onClose={vi.fn()}
+        onOpenFile={vi.fn()}
+      />,
+    )
+
+    await vi.waitFor(() => expect(screen.queryByText('Loading file…')).toBeNull())
+    expect(screen.queryByText(withMessage.message)).toBeNull()
+  })
+
   it('opens the selected editor and remembers it for the primary action', async () => {
     mocks.openWorkspaceFileExternal.mockResolvedValue(undefined)
     renderWithQueryClient(

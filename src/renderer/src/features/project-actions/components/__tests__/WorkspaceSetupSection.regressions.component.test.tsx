@@ -145,6 +145,37 @@ describe('Workspace setup review regressions', () => {
       currentSection().queryByRole('button', { name: /Run setup|Retry setup/ }),
     ).not.toBeInTheDocument()
   })
+  /*
+   * QA round 20: after "Keep it off" the Host keeps the setup's status review-required, with its
+   * review sentence, until the next send settles it. The launch card read the setup's own state
+   * and said "kept off"; Session Summary said "Setup: review required" in red until Retry.
+   */
+  it.each([
+    ['disabled', 'Setup: kept off, it will be skipped'],
+    ['enabled', 'Setup: checked, it runs when the task starts'],
+  ] as const)(
+    'says a reviewed setup (%s) as the launch card does, not as review required',
+    async (review, line) => {
+      preparation = snapshot(COMMAND_SETUP, {
+        review,
+        setup: execution('review-required', {
+          error: 'Review this Workspace’s preparation snapshot before execution.',
+        }),
+      })
+      renderWithQueryClient(
+        <WorkspacePreparationStatus
+          scope={{ projectPath: '/repo', sessionId: SESSION }}
+          surface="summary"
+          worktree
+        />,
+      )
+
+      expect(await screen.findByText(line)).toBeVisible()
+      expect(screen.queryByText(/Review this Workspace/u)).not.toBeInTheDocument()
+      expect(currentSection().queryByRole('button', { name: 'Continue anyway' })).toBeNull()
+    },
+  )
+
   // Opening the review takes the right side and unmounts the panel; closing it remounts the
   // panel. The review opens by itself once per revision, not again on every remount.
   it('opens a required review by itself only once when the panel remounts', async () => {

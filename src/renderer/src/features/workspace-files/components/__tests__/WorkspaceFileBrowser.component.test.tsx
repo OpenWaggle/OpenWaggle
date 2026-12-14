@@ -46,4 +46,20 @@ describe('workspace file explorer search', () => {
     expect(await within(navigation).findByRole('button', { name: 'src' })).toBeInTheDocument()
     expect(within(navigation).getByRole('button', { name: 'example.ts' })).toBeInTheDocument()
   })
+
+  // QA round 21: a worktree removed outside OpenWaggle showed the raw refused call in red.
+  it("says the Session's folder is gone when the Host answers so", async () => {
+    const message = "This Session's worktree folder no longer exists."
+    searchWorkspaceFilesMock.mockResolvedValue({ type: 'folder-missing', message })
+    renderWithQueryClient(
+      <WorkspaceFileBrowser
+        projectPath="/worktree-a"
+        currentPath="src/example.ts"
+        onOpenFile={vi.fn()}
+        onMoveEntry={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
 })

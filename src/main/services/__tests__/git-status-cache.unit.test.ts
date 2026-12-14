@@ -46,7 +46,7 @@ describe('git status cache invalidation', () => {
 
     invalidateGitStatusCache(TREE_B)
 
-    expect(getCachedGitStatus(TREE_A, TTL_MS)?.branch).toBe('main')
+    expect(getCachedGitStatus(TREE_A, TTL_MS)).toMatchObject({ branch: 'main' })
     expect(getCachedGitStatus(TREE_B, TTL_MS)).toBeNull()
   })
 
@@ -81,7 +81,7 @@ describe('git status cache invalidation', () => {
     invalidateGitStatusCache(`${TREE_A}/src`)
 
     // TREE_B is a linked worktree living outside the checkout, so it is untouched.
-    expect(getCachedGitStatus(TREE_B, TTL_MS)?.branch).toBe('feature')
+    expect(getCachedGitStatus(TREE_B, TTL_MS)).toMatchObject({ branch: 'feature' })
   })
 
   // A response that started before an invalidation must not be written back

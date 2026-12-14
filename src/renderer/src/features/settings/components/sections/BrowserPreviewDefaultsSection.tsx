@@ -51,7 +51,7 @@ export function BrowserPreviewDefaultsSection() {
         update={update}
       />
       {error !== null ? (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-xs text-error-text">
           {error}
         </p>
       ) : null}

@@ -225,7 +225,7 @@ export async function revertAllGitChanges(projectPath: string, keepUntracked: bo
     )
   }
 
-  const resetResult = await runGit(inspection.repositoryPath, ['reset', '--hard', 'HEAD'])
+  const resetResult = await runGit(inspection.repositoryPath, ['reset', '--hard', 'HEAD', '--'])
   if (resetResult.code !== 0) {
     return workingTreeFailure(
       'unknown',

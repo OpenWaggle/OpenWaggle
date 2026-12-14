@@ -26,6 +26,7 @@ import { markTurnReplies } from '../lib/turn-reply-actions'
 import type { AgentInteractionEvent, ChatRow } from '../lib/types-chat-row'
 import { groupWaggleTurnRows, withWaggleTurnFailures } from '../lib/waggle-turn-rows'
 import { createWorktreeLaunchRows, isWorktreeCreatedEvent } from '../lib/worktree-launch-row-model'
+import { isInterruptedFirstSendLaunch } from '../state/background-run-launch-model'
 import type { AgentCompactionStatus } from './useAgentChat.types'
 
 interface BuildChatRowsParams {
@@ -117,6 +118,11 @@ function movedToProjectDivider(params: BuildChatRowsParams) {
     : { index, row: movedToProjectRow(params.sessionId, params.movedFromChat) }
 }
 
+function withoutErrorRow(rows: ChatRow[], from: number) {
+  const index = rows.findIndex((row, rowIndex) => rowIndex >= from && row.type === 'error')
+  if (index >= 0) rows.splice(index, 1)
+}
+
 export function buildChatRows(params: BuildChatRowsParams) {
   const rows: ChatRow[] = []
   const compactionRows = createCompactionStatusRows(
@@ -188,7 +194,16 @@ export function buildChatRows(params: BuildChatRowsParams) {
 
   appendLaunchRows()
   rows.push(...cards.withoutMessages)
+  const statusFrom = rows.length
   appendStatusRows(rows, { ...params, awaitingFirstRun: isAwaitingFirstRun(params, launchRows) })
+  // A failed launch's card says why, with Retry, Work locally and Cancel: no second card for the
+  // same failure, nor for an earlier one a refused Retry replaced. Only the error row goes; the
+  // error still keeps "Finishing" and "Starting session" from showing. A launch the renderer marked
+  // interrupted says nothing of the cause, so the Run's own error, such as a failed sign-in, stays.
+  const launch = params.worktreeLaunch
+  if (launch?.status === 'failed' && !isInterruptedFirstSendLaunch(launch)) {
+    withoutErrorRow(rows, statusFrom)
+  }
   appendInterruptedRunRow(rows, params)
   // After results nest into their calls: a message of hidden Worker waits leaves no row.
   // A failed Waggle response keeps its row, so its turn can still show the failure.

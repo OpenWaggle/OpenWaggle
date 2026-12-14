@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { desktopShellEnvironmentReady } from '../desktop-shell-environment-process'
-import { getEnvWithOverrides } from '../env'
+import { gitChildEnvironment } from './git/git-child-environment'
 
 const GIT_OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024
 const GIT_TIMEOUT_MS = 30_000
@@ -19,7 +19,8 @@ async function git(root: string, args: readonly string[], input?: string) {
       'git',
       ['-C', root, ...args],
       {
-        env: getEnvWithOverrides({}),
+        // Without what Git set for a command that started the app: the folder names the repository.
+        env: gitChildEnvironment({}),
         maxBuffer: GIT_OUTPUT_LIMIT_BYTES,
         timeout: GIT_TIMEOUT_MS,
         windowsHide: true,

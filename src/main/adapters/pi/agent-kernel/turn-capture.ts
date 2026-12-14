@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
+import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
 import { parseTurnDiffFilesFromUnifiedDiff } from '@shared/utils/turn-diff-parse'
 import { createLogger } from '../../../logger'
@@ -13,6 +14,7 @@ import {
   pruneTurnCheckpoints,
   recordTurnCheckpoint,
 } from '../../../store/turn-checkpoints'
+import { openWaggleCommitIdentity } from '../../git/openwaggle-commit-identity'
 import { DIFF_GIT_MAX_BUFFER, runGit } from '../../git/run-git'
 import { isPathInsideProject, physicalPath } from '../pi-session-project-paths'
 
@@ -206,8 +208,9 @@ async function createWorktreeSnapshot(projectPath: string) {
       const readTree = await runGit(projectPath, ['read-tree', 'HEAD'], { env })
       if (readTree.code !== 0) return null
     }
-    // -A stages modifications, deletions and untracked files; .gitignore still applies.
-    const add = await runGit(projectPath, ['add', '-A', '--', ':/'], { env })
+    // -A stages modifications, deletions and untracked files; .gitignore still applies. No
+    // pathspec: -A alone takes the whole tree, and GIT_LITERAL_PATHSPECS makes ":/" a file name.
+    const add = await runGit(projectPath, ['add', '-A'], { env })
     if (add.code !== 0) {
       logger.warn('Turn snapshot staging failed', { stderr: add.stderr })
       return null
@@ -222,14 +225,12 @@ async function createWorktreeSnapshot(projectPath: string) {
     // Nothing changed since HEAD — no snapshot needed.
     if (headTree.code === 0 && headTree.stdout.trim() === tree) return null
 
-    const commit = await runGit(projectPath, [
-      'commit-tree',
-      tree,
-      '-p',
-      headSha,
-      '-m',
-      'openwaggle-turn-checkpoint',
-    ])
+    const commit = await runGit(
+      projectPath,
+      ['commit-tree', tree, '-p', headSha, '-m', 'openwaggle-turn-checkpoint'],
+      // Written as OpenWaggle: a person with no Git identity still gets their Turn's snapshot.
+      { env: openWaggleCommitIdentity('turn-checkpoint') },
+    )
     if (commit.code !== 0) {
       logger.warn('Turn snapshot commit-tree failed', { stderr: commit.stderr })
       return null
@@ -288,7 +289,7 @@ async function computeIncrementalDiff(
     projectPath,
     // Paths are parsed out of this diff, so git must not C-quote them.
     [
-      ...['-c', 'core.quotePath=false', 'diff', '--patch', '--find-renames', '--no-ext-diff'],
+      ...['-c', 'core.quotePath=false', 'diff', ...PINNED_DIFF_OPTIONS, '--find-renames'],
       ...[from, to, '--', ':/'],
       ...excludedFolders.map((folder) => `:(exclude,literal)${folder}`),
     ],

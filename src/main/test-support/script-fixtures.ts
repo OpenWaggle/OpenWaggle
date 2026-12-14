@@ -38,6 +38,12 @@ export const SESSION_HOST_SCRIPT = {
   concurrentSessionWriter: path.join(FIXTURES, 'session-host', 'concurrent-session-writer.mts'),
 } as const
 
+/** Child processes of the Git tests: tests/fixtures/git/. */
+export const GIT_SCRIPT = {
+  /** `<common Git directory>`: takes its mutation lock, prints `held`, and holds it. */
+  mutationLockHolder: path.join(FIXTURES, 'git', 'mutation-lock-holder.mts'),
+} as const
+
 /** The data the concurrent Session writer worker starts with. */
 export interface ConcurrentSessionWriterData {
   readonly databasePath: string

@@ -30,6 +30,18 @@ const INTERRUPTED_WORKTREE_LAUNCH_MESSAGE =
 const INTERRUPTED_LOCAL_LAUNCH_MESSAGE =
   'Starting the session was interrupted before the task was delivered. Retry, or cancel to restore the draft.'
 
+/**
+ * Whether the renderer failed this launch itself ({@link interruptedFirstSendLaunch}): its
+ * sentence says nothing of the cause, so the Run's own error still has to be shown under it.
+ */
+export function isInterruptedFirstSendLaunch(launch: WorktreeLaunchSnapshot) {
+  return (
+    launch.status === 'failed' &&
+    (launch.errorMessage === INTERRUPTED_WORKTREE_LAUNCH_MESSAGE ||
+      launch.errorMessage === INTERRUPTED_LOCAL_LAUNCH_MESSAGE)
+  )
+}
+
 export function interruptedFirstSendLaunch(launch: WorktreeLaunchSnapshot | undefined) {
   if (launch?.status === 'failed') return launch
   const now = Date.now()

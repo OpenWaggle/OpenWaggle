@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { turnCheckpointSessionNamespace } from '@shared/utils/turn-checkpoint-ref'
+import { gitChildEnvironment } from './git-child-environment'
 import { runGit } from './run-git'
 
 export interface CheckpointRefSnapshot {
@@ -9,8 +10,10 @@ export interface CheckpointRefSnapshot {
 
 function updateRefsAtomically(projectPath: string, commands: readonly string[]) {
   return new Promise<void>((resolve, reject) => {
+    const env = gitChildEnvironment()
     const child = spawn('git', ['update-ref', '--stdin'], {
       cwd: projectPath,
+      ...(env ? { env } : {}),
       stdio: ['pipe', 'ignore', 'pipe'],
     })
     let stderr = ''

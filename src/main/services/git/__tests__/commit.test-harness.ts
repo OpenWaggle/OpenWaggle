@@ -59,7 +59,7 @@ export async function filesystemConflatesCase(directory: string) {
 }
 
 /** A repository with a submodule `library` at its commit; the library's source folder is gone. */
-export async function createRepositoryWithSubmodule() {
+export async function createRepositoryWithSubmodule(submodulePath = 'library') {
   const { repository } = await createRepositoryWithWorktree()
   const library = path.join(repository, 'library-source')
   await mkdir(library)
@@ -73,7 +73,7 @@ export async function createRepositoryWithSubmodule() {
     'submodule',
     'add',
     library,
-    'library',
+    submodulePath,
   ])
   await git(repository, ['commit', '-m', 'Add the library'])
   await rm(library, { recursive: true, force: true })
