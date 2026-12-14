@@ -22,7 +22,6 @@ import { systemIntegration } from './desktop-shell/system-integration'
 import { systemNotifications } from './desktop-shell/system-notifications'
 import { launchDetachedProcess } from './detached-process'
 import { getSafeChildEnv } from './env'
-import { launchWindowsHeadlessProcess } from './windows-headless-process'
 
 /**
  * The audited desktop UI boundary of the main process. Everything OS-visible goes through here,
@@ -31,6 +30,7 @@ import { launchWindowsHeadlessProcess } from './windows-headless-process'
  * or does nothing.
  */
 export { AutomationDesktopUiError, assertExternalApplicationLaunchAllowed, isAutomationMode }
+export { launchHeadlessBackgroundProcess } from './headless-background-process'
 
 /** The app window that has keyboard focus, a picture-in-picture viewer included. */
 export function getFocusedBrowserWindow() {
@@ -73,22 +73,6 @@ export function revealPath(targetPath: string) {
 
 export function showItemInFolder(targetPath: string) {
   return osShell.showItemInFolder(targetPath)
-}
-
-/**
- * Launch an OpenWaggle-owned process that is guaranteed not to create native UI.
- *
- * Unlike external applications, a headless authority such as the Session Host must remain
- * available during non-disruptive automation. Keeping detached process creation here makes that
- * exception explicit and preserves the repository's fail-closed desktop UI boundary.
- */
-export function launchHeadlessBackgroundProcess(input: {
-  readonly command: string
-  readonly args: readonly string[]
-  readonly environment: Readonly<Record<string, string | undefined>>
-}) {
-  if (process.platform === 'win32') return launchWindowsHeadlessProcess(input)
-  return launchDetachedProcess(input)
 }
 
 export function launchExternalApplication(command: string, args: readonly string[]) {
