@@ -24,6 +24,17 @@ describe('the newest app release', () => {
     ])
   })
 
+  it('skips an entry whose link has a malformed escape instead of failing the whole feed', () => {
+    const feed = DECEMBER_FEED.replace('/tag/v1.0.0-beta.53"', '/tag/v1.0.0-beta.%E0%A4%A"')
+
+    expect(releaseTagsFromFeed(feed)).toEqual([
+      'v1.0.0-beta.54',
+      'pi-waggle-v0.2.3',
+      'v1.0.0-beta.50',
+      'extension-sdk-v0.3.2',
+    ])
+  })
+
   it('ignores release URLs mentioned in release notes', () => {
     const notes =
       '<content type="html">&lt;a href="https://github.com/OpenWaggle/OpenWaggle/releases/tag/v9.0.0"&gt;next&lt;/a&gt; ' +

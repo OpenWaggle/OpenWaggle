@@ -67,6 +67,9 @@ const alternatives = APP_DOWNLOAD_PLATFORMS.map((platform) => ({
         <p data-app-download-note="windows" hidden class="max-w-md text-xs text-text-tertiary">
           Windows support is experimental and the installer is unsigned, so SmartScreen may warn you. <a href={WINDOWS_FIRST_RUN_PATH} class="underline underline-offset-4 hover:text-text-primary">Check the download</a> before you run it.
         </p>
+        <noscript>
+          <p class="max-w-md text-xs text-text-tertiary">Windows support is experimental and the installer is unsigned, so SmartScreen may warn you. <a href={WINDOWS_FIRST_RUN_PATH} class="underline underline-offset-4 hover:text-text-primary">Check the download</a> before you run it.</p>
+        </noscript>
         <ul class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-text-tertiary" aria-label="Other downloads">
           {alternatives.map(({ platform, href, name, caveat }) => (
             <li data-app-download-alternative={platform}>

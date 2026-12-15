@@ -62,9 +62,17 @@ describe('the /download redirect', () => {
     expect(logged).toEqual([{ path: '/download', outcome: 'accepted', status: 302, latency_ms: 0 }])
   })
 
-  it('sends a phone to the installation page without asking GitHub', async () => {
+  it.each([
+    ['a phone', '/download', { 'User-Agent': IPHONE }],
+    // The header and hero link /download on every page, so crawlers follow it.
+    [
+      'a crawler',
+      '/download?platform=windows',
+      { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    ],
+  ])('sends %s to the installation page without asking GitHub', async (_name, path, headers) => {
     let asked = false
-    const { response, logged } = await download('/download', { 'User-Agent': IPHONE }, async () => {
+    const { response, logged } = await download(path, headers, async () => {
       asked = true
       return 'v1.0.0-beta.54'
     })

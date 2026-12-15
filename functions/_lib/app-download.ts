@@ -6,8 +6,9 @@
  * (`pi-waggle-v…`), not the app.
  *
  * The platform is `?platform=` (the page sets it from the browser, `app-download-links.ts`), or
- * else the request's `Sec-CH-UA-Platform`, `Sec-CH-UA-Arch` and `User-Agent`, read only to pick a
- * file and never stored or forwarded. A request with no installer for it goes to the installation
+ * else the request's `User-Agent` and `Sec-CH-UA-Platform` (and `Sec-CH-UA-Arch`, which Chromium
+ * sends only to a site that asks for it, so an Intel Mac without the script gets Apple silicon),
+ * read only to pick a file and never stored or forwarded. Crawlers get the installation page. A request with no installer for it goes to the installation
  * page. The download click itself is counted by the page's beacon, with its UTM tags; this
  * Function counts nothing and writes only its log line.
  */
@@ -22,6 +23,7 @@ import {
   type PlatformHints,
 } from '../../website/src/lib/app-download'
 import type { AppReleaseResolver } from './app-release-tag'
+import { isLikelyCrawler } from './bot-filter'
 import type { BackgroundTasks, IncomingRequest } from './cloudflare'
 import type { StatisticsDependencies } from './dependencies'
 import { HTTP_STATUS } from './http'
@@ -74,7 +76,8 @@ async function downloadLocation(
 
 /**
  * Answers a Download button. Every request writes one log line under `/download`: `accepted`
- * when it went to an installer, `skipped` when no installer fits the system, and
+ * when it went to an installer, `skipped` when no installer fits the system or the client is a
+ * crawler, and
  * `forward_failed` when no app release could be found; the last two go to the installation page.
  */
 export async function handleAppDownloadRequest(
@@ -85,8 +88,10 @@ export async function handleAppDownloadRequest(
 ) {
   const startedAt = dependencies.now()
   const requested = new URL(request.url).searchParams.get(APP_DOWNLOAD_PLATFORM_PARAMETER)
-  const platform =
-    parseDownloadPlatform(requested) ?? detectDownloadPlatform(requestPlatformHints(request))
+  // A crawler following the site-wide link gets the page, not a large installer or a feed read.
+  const platform = isLikelyCrawler(request.headers.get('User-Agent') ?? '')
+    ? undefined
+    : (parseDownloadPlatform(requested) ?? detectDownloadPlatform(requestPlatformHints(request)))
   const { location, outcome } = await downloadLocation(platform, () => resolve(tasks))
   const response = redirect(location)
   const summary = { outcome, status: response.status }

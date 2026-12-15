@@ -45,8 +45,17 @@ const VERSION_PARTS = 5
 
 /** Release tags in the order the feed lists them, newest first. */
 export function releaseTagsFromFeed(feed: string) {
-  const tags = [...feed.matchAll(RELEASE_TAG_LINK)].map(([, tag]) => decodeURIComponent(tag ?? ''))
+  const tags = [...feed.matchAll(RELEASE_TAG_LINK)].flatMap(([, tag]) => decodedTag(tag ?? ''))
   return [...new Set(tags)]
+}
+
+/** The tag of one entry link, or none when its escapes are malformed, so one entry cannot fail all. */
+function decodedTag(encoded: string) {
+  try {
+    return [decodeURIComponent(encoded)]
+  } catch {
+    return []
+  }
 }
 
 /** `[major, minor, patch, channel rank, build]` of an app release tag, else `undefined`. */

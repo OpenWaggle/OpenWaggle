@@ -111,6 +111,11 @@ describe('installer names', () => {
     }
   })
 
+  it('keep crawlers off the redirect to an installer', () => {
+    const robots = readFileSync(new URL('../../../public/robots.txt', import.meta.url), 'utf8')
+    expect(robots.split(/\r?\n/u)).toContain('Disallow: /download')
+  })
+
   it('download from the release with the tag in its path', () => {
     expect(installerUrl('v1.0.0', 'linux')).toBe(
       'https://github.com/OpenWaggle/OpenWaggle/releases/download/v1.0.0/openwaggle-1.0.0-x86_64.AppImage',

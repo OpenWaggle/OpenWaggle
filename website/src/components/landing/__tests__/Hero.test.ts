@@ -48,6 +48,10 @@ describe('landing hero', () => {
     expect(html).toMatch(
       /platform=windows"[^>]*>Windows<\/a><span> · experimental \(unsigned\)<\/span>/,
     )
+    // Without a script the button cannot tell Windows, so every visitor sees the caveat.
+    expect(html).toMatch(
+      /<noscript>\s*<p[^>]*>Windows support is experimental and the installer is unsigned/,
+    )
     expect(html).toMatch(
       /data-app-download-note="windows" hidden[^>]*>\s*Windows support is experimental and the installer is unsigned/,
     )
