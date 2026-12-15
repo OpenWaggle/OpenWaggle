@@ -20,13 +20,17 @@ export function FirstRunOnboarding(props: Omit<FirstRunDialogProps, 'settingsLin
   const finish = useFirstRunStore((state) => state.finish)
   if (!visible || isPopOutWindow()) return null
 
-  // Settings is another screen, so leaving for it ends the first run like Skip does.
-  function settingsLink(label: ReactNode) {
+  // Settings is another screen, so leaving for it ends the first run like Skip does; `onLeave`
+  // lets the dialog save what it holds first.
+  function settingsLink(label: ReactNode, onLeave: () => void) {
     return (
       <Link
         to="/settings/$tab"
         params={{ tab: 'connections' }}
-        onClick={finish}
+        onClick={() => {
+          onLeave()
+          finish()
+        }}
         className="font-medium text-accent hover:underline"
       >
         {label}
