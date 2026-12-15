@@ -106,6 +106,20 @@ describe('the default access mode in the settings store', () => {
     expect(getSettings().defaultAuthorizationMode).toBe('ask-for-approval')
   })
 
+  it('never lets a failed first-start write replace a mode saved since', async () => {
+    await refuseSettingsWrites()
+    const { flushSettingsStoreForTests, getSettings, updateSettings } = await loadSettingsModule()
+    await flushSettingsStoreForTests()
+    await allowSettingsWrites()
+
+    // Another process that shares the database saves a mode, then this one writes something else.
+    await writeRawSetting('defaultAuthorizationMode', 'yolo')
+    updateSettings({ diffView: 'split' })
+    await restart()
+    expect(getSettings().diffView).toBe('split')
+    expect(getSettings().defaultAuthorizationMode).toBe('yolo')
+  })
+
   it('reloads a new install as Ask for Approval', async () => {
     const { getSettings, refreshSettingsStore } = await loadSettingsModule()
     await refreshSettingsStore()

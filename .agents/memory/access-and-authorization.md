@@ -122,9 +122,10 @@ saved no `defaultAuthorizationMode` until someone picked one, so an install that
 YOLO by inheritance. `withInitialAuthorizationMode` (`store/settings/initial-default-writes.ts`)
 decides on the first read: no saved current key at all is a new install (Ask), anything saved is an
 install from before the change (YOLO). `collectInitialDefaultWrites` saves the result with the other
-first-start defaults in one transaction (`writeInitialSettingsToDb`), and until it commits every
-later `writeStoredSettingsToDb` carries it in its own transaction: any saved key without the mode
-would make a new install look old on its next start. Tests: `settings-default-authorization-mode.unit.test.ts`. The local user's YOLO run
+first-start defaults in one transaction (`writeInitialSettingsToDb`). If that fails, every later
+`writeStoredSettingsToDb` of the process carries them with `ON CONFLICT DO NOTHING` (a value saved
+since, by any process, wins): any saved key without the mode would make a new install look old on
+its next start. Tests: `settings-default-authorization-mode.unit.test.ts`. The local user's YOLO run
 override for a new session (`run --yolo`, `hive launch --yolo`) is refused unless the global default
 is YOLO (`authorizeCeiling` in `local-session-command-authorization.ts`); that refusal carries a
 `detail` naming Settings > Permissions.
