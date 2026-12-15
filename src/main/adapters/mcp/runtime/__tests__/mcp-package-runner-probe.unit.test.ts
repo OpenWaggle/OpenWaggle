@@ -122,6 +122,11 @@ describe('package runner probe on Windows (review P1-2)', () => {
       command: 'npx.cmd',
       runs: 'C:\\Program Files\\nodejs\\npx.cmd',
     },
+    {
+      name: 'a dotted command with a PATHEXT extension added',
+      command: 'npx.v2',
+      runs: 'C:\\Later\\npx.v2.EXE',
+    },
     { name: 'a command PATH does not hold, unchanged', command: 'pnpm', runs: 'pnpm' },
     { name: 'a command with a folder, unchanged', command: 'C:\\n\\npx', runs: 'C:\\n\\npx' },
   ])('runs $name', ({ command, runs }) => {
@@ -130,6 +135,7 @@ describe('package runner probe on Windows (review P1-2)', () => {
       'c:\\program files\\nodejs\\npx.cmd',
       'c:\\program files\\nodejs\\npx',
       'c:\\later\\npx.exe',
+      'c:\\later\\npx.v2.exe',
     ])
     const spawned = probeSpawnOf(
       {

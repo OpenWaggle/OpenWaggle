@@ -59,4 +59,15 @@ x\"y
     expect(fromVariable.stdout).toBe(fromScript.stdout)
     expect(fromVariable.status).toBe(fromScript.status)
   })
+
+  it('fails instead of running nothing when the variable never reaches bash', () => {
+    const missing = spawnSync(shell.shell, [...shell.args, BASH_COMMAND_FROM_ENV], {
+      encoding: 'utf8',
+      env: getSafeChildEnv(),
+      windowsHide: true,
+    })
+
+    expect(missing.status).not.toBe(0)
+    expect(missing.stderr).toContain(BASH_COMMAND_ENV)
+  })
 })

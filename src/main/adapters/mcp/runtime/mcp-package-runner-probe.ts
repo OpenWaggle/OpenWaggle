@@ -55,11 +55,15 @@ export function windowsCommandPath(
   fileExists: (file: string) => boolean = isFile,
 ) {
   if (/[\\/:]/u.test(command)) return command
-  const extensions = path.win32.extname(command)
+  const pathExtensions = (readEnvironmentValue(env, 'PATHEXT') ?? DEFAULT_WINDOWS_PATH_EXTENSIONS)
+    .split(';')
+    .filter(Boolean)
+  // As `cmd.exe` does: a name that ends in a PATHEXT extension is tried as written; any other
+  // name, a dotted one (`python3.11`) too, gets each extension.
+  const extension = path.win32.extname(command).toLowerCase()
+  const extensions = pathExtensions.some((candidate) => candidate.toLowerCase() === extension)
     ? ['']
-    : (readEnvironmentValue(env, 'PATHEXT') ?? DEFAULT_WINDOWS_PATH_EXTENSIONS)
-        .split(';')
-        .filter(Boolean)
+    : pathExtensions
   const directories = (readEnvironmentValue(env, 'PATH') ?? '')
     .split(';')
     .map((directory) => directory.replace(/^"(.*)"$/u, '$1'))

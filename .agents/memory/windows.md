@@ -12,8 +12,10 @@ doubled only before a quote), but the MSYS runtime Git Bash is built on reads ev
 quoted argument as `\`, so commands lost half their backslashes, inside single quotes and quoted
 heredocs too. Only the legacy WSL launcher, which Pi feeds over stdin, was spared. The bash tool's
 `spawnHook` (`windows-bash-command.ts`) puts the command in `OPENWAGGLE_BASH_COMMAND` and has Bash
-run `export -n OPENWAGGLE_BASH_COMMAND; eval "$OPENWAGGLE_BASH_COMMAND"`, on Windows and only when
-Pi's `getShellConfig()` uses argv (resolved once per Run). PowerShell is not affected. Pi's own
+run `export -n OPENWAGGLE_BASH_COMMAND; eval "${OPENWAGGLE_BASH_COMMAND?}"`, on Windows and only
+when Pi's `getShellConfig()` uses argv (resolved once per Run). It runs as `-c` does except that a
+syntax error exits 1, not 2, with an `eval:` message prefix; `?` makes a bash that never got the
+variable fail instead of running nothing. PowerShell is not affected. Pi's own
 `!command` config values still go through `bash -c` on Windows; report upstream rather than patch.
 
 ## `cmd.exe` and a quoted bare batch name (#585)
