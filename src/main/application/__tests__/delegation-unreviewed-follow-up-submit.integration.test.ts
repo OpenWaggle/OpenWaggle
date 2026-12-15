@@ -1,3 +1,4 @@
+import * as SqlClient from 'effect/sql/SqlClient'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
@@ -23,8 +24,8 @@ function submitAs(callerId: string, key: string, summary: string) {
   })
 }
 
-function acceptRevisionOne() {
-  return controlCommandAs(QUEEN_CALLER_ID, 'queen-accept', {
+function acceptRevisionOne(callerId = QUEEN_CALLER_ID) {
+  return controlCommandAs(callerId, 'queen-accept', {
     operation: 'delegation-accept',
     sessionId: 'queen',
     delegationId: 'delegation-worker',
@@ -142,6 +143,36 @@ describe('a submission from new work the parent sent on an unreviewed result', (
     expect(result.delegation.state).toBe('ready_for_review')
     expect(result.updates.map((update) => update.kind)).toEqual(['submission', 'reply'])
     expect(result.wokenBeforeReply).toBe(true)
+  })
+
+  it('replays a reopening accept without reopening again', async () => {
+    const result = await duringSentRun('accept-replay.sqlite', QUEEN_CALLER_ID, () =>
+      Effect.gen(function* () {
+        const first = yield* acceptRevisionOne()
+        const again = yield* acceptRevisionOne()
+        const sql = yield* SqlClient.SqlClient
+        const reopens = yield* sql<{ readonly count: number }>`
+          SELECT COUNT(*) AS count FROM delegation_state_transitions
+          WHERE delegation_id = ${'delegation-worker'} AND from_state = ${'accepted'}
+        `
+        return { first, again, reopens: reopens[0]?.count }
+      }),
+    )
+
+    expect(result.steps.again.replayed).toBe(true)
+    expect(result.steps.again.outcome).toEqual(result.steps.first.outcome)
+    expect(result.steps.reopens).toBe(1)
+  })
+
+  it('reopens an accept the person makes during the Run', async () => {
+    const result = await duringSentRun('person-accepts.sqlite', QUEEN_CALLER_ID, () =>
+      acceptRevisionOne('gui:local-user').pipe(Effect.map((accept) => accept.outcome)),
+    )
+
+    expect(result.steps).toMatchObject({
+      delegationState: 'working',
+      reopenedForRunId: result.runId,
+    })
   })
 
   it('captures the reply of a reopened Run that does not submit', async () => {
