@@ -4,7 +4,7 @@ status: accepted
 
 # A Chat is a Session with no project and no sandbox
 
-OpenWaggle asked for a project folder before the first message, so someone who only wanted to ask a question had nowhere to start. A **Chat** is a Session that belongs to no project. OpenWaggle creates a **Chat folder** for it under `~/.openwaggle/chats/`, and the agent works there with the same access as a Session in a project. The default access mode stays YOLO (a new install defaults to Ask for Approval since the ADR 0023 amendment of 2026-12-15) and nothing confines the agent to the Chat folder. Chats get their own sidebar section above Projects, and the empty app opens on a new Chat.
+OpenWaggle asked for a project folder before the first message, so someone who only wanted to ask a question had nowhere to start. A **Chat** is a Session that belongs to no project. OpenWaggle creates a **Chat folder** for it under `~/.openwaggle/chats/`, and the agent works there with the same access as a Session in a project. A Chat uses the same default access mode as a Session in a project (YOLO when this was decided; Ask for Approval for a new install since the ADR 0023 amendment of 2026-12-15), and nothing confines the agent to the Chat folder. Chats get their own sidebar section above Projects, and the empty app opens on a new Chat.
 
 Issue #577 built this. The user docs are the Chats guide (`website/src/content/docs/using-openwaggle/chats.md`), and Approvals and permissions and Security and privacy repeat that a Chat is not a sandbox.
 
