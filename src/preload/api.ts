@@ -4,6 +4,7 @@ import { attachmentApi } from './attachment-api'
 import { browserPreviewApi } from './browser-preview-api'
 import { desktopNotificationsApi } from './desktop-notifications-api'
 import { invoke, on, send } from './electron-transport'
+import { onboardingApi } from './onboarding-api'
 import { scheduledTasksApi } from './scheduled-tasks-api'
 import { sessionCreationApi } from './session-creation-api'
 import { sessionDataApi } from './session-data-api'
@@ -314,8 +315,7 @@ export const api: OpenWaggleApi = {
   getAppVersion: invoke('app:get-version'),
   getDesktopNativeAdmissionIssue: invoke('app:get-native-admission-issue'),
   getUsageStatisticsBlock: invoke('app:get-usage-statistics-block'),
-  getUsageStatisticsHeardFromQuestion: invoke('app:get-usage-statistics-heard-from-question'),
-  answerUsageStatisticsHeardFrom: invoke('app:answer-usage-statistics-heard-from'),
+  ...onboardingApi,
   recoverDesktopNativeAdmission: invoke('app:recover-native-admission'),
   onDesktopNativeAdmissionChanged: on('app:native-admission-changed'),
   onUpdateStatus: on('updater:status-changed'),

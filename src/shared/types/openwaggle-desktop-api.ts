@@ -19,4 +19,8 @@ export interface OpenWaggleDesktopApi {
   /** The optional onboarding question "How did you hear about OpenWaggle?" (ADR 0044). */
   getUsageStatisticsHeardFromQuestion: IpcInvokeMethod<'app:get-usage-statistics-heard-from-question'>
   answerUsageStatisticsHeardFrom: IpcInvokeMethod<'app:answer-usage-statistics-heard-from'>
+  /** The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md). */
+  detectOllama: IpcInvokeMethod<'first-run:detect-ollama'>
+  connectOllama: IpcInvokeMethod<'first-run:connect-ollama'>
+  prepareSampleProject: IpcInvokeMethod<'first-run:prepare-sample-project'>
 }
