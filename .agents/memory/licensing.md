@@ -48,8 +48,8 @@ recorded as de minimis in the ADR.
 
 One `main` ruleset, `OpenWaggle main protections`: deletion, non-fast-forward, a required pull
 request, and eight required status checks — Commit Policy, Typecheck & Lint, Unit Tests,
-Integration & Component Tests, Node Integration Tests, MCP Conformance, Package Release Gate, and `license/cla`
-(CLA Assistant's commit status; it reports through the status API, not check runs). It carries one
+Integration & Component Tests, Node Integration Tests, MCP Conformance, Package Release Gate,
+and `license/cla` (CLA Assistant's commit status; it reports through the status API, not check runs). It carries one
 pre-existing bypass: `RepositoryRole` id `5`, the repository-admin role. That is what keeps an
 emergency default-branch change or a force push possible, since the ruleset otherwise blocks both;
 its cost is that the sole admin can also bypass a required check. Everyone else — including a
