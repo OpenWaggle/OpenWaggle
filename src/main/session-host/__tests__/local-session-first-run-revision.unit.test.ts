@@ -2,13 +2,17 @@ import { decodeHostUiV1Request } from '@shared/schemas/host-ui-protocol'
 import { requiredHostUiRevision } from '@shared/schemas/local-session-command-revision'
 import {
   HOST_UI_CONTRACT_VERSION,
-  HOST_UI_REVISION_36_FIRST_RUN_CHANNELS,
+  HOST_UI_REVISION_37_FIRST_RUN_CHANNELS,
 } from '@shared/types/host-ui-protocol'
-import { LOCAL_SESSION_PENDING_REPORTS_REVISION } from '@shared/types/local-session-protocol-revisions'
+import {
+  LOCAL_SESSION_CAPABILITIES,
+  LOCAL_SESSION_FIRST_RUN_REVISION,
+  LOCAL_SESSION_REVISION_36_CAPABILITIES,
+} from '@shared/types/local-session-protocol-revisions'
 import { describe, expect, it } from 'vitest'
 import { isAdmittedWhileDraining } from '../local-session-drain-admission'
 
-function hostUi(channel: (typeof HOST_UI_REVISION_36_FIRST_RUN_CHANNELS)[number]) {
+function hostUi(channel: (typeof HOST_UI_REVISION_37_FIRST_RUN_CHANNELS)[number]) {
   const request = decodeHostUiV1Request({
     contractVersion: HOST_UI_CONTRACT_VERSION,
     requestId: 'request-1',
@@ -18,14 +22,21 @@ function hostUi(channel: (typeof HOST_UI_REVISION_36_FIRST_RUN_CHANNELS)[number]
   return { contract: 'host-ui-v1', request }
 }
 
-describe('the first-run dialog channels on the Local Session protocol', () => {
-  it('need revision 36, so an older client never reaches them', () => {
-    for (const channel of HOST_UI_REVISION_36_FIRST_RUN_CHANNELS) {
-      expect([channel, requiredHostUiRevision({ channel, args: [] })]).toEqual([
-        channel,
-        LOCAL_SESSION_PENDING_REPORTS_REVISION,
-      ])
+/*
+ * Revision 36 shipped in beta.55 without the first-run dialog's channels, so a revision-36 Host
+ * would refuse them as unknown: they take revision 37.
+ */
+describe('the first-run dialog channels on the Local Session protocol (revision 37)', () => {
+  it('need revision 37, so a beta.55 Host never receives them', () => {
+    expect(LOCAL_SESSION_FIRST_RUN_REVISION).toBe(37)
+    for (const channel of HOST_UI_REVISION_37_FIRST_RUN_CHANNELS) {
+      expect([channel, requiredHostUiRevision({ channel, args: [] })]).toEqual([channel, 37])
     }
+  })
+
+  it('advertise their capability only from revision 37', () => {
+    expect(LOCAL_SESSION_CAPABILITIES).toContain('host-ui:first-run-v1')
+    expect(LOCAL_SESSION_REVISION_36_CAPABILITIES).not.toContain('host-ui:first-run-v1')
   })
 
   it('still probe Ollama while the Host drains, and write nothing then', () => {
