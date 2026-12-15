@@ -1,15 +1,18 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent'
 import { HIVE_TOOL_NAME } from '@shared/constants/hive'
+import { SAVE_NOTE_TOOL_NAME } from '@shared/constants/memory'
 import { OPENWAGGLE_DOCS_TOOL_NAME } from '@shared/constants/openwaggle-docs'
 
-/** Tools that never change files, whatever their arguments. */
+/** Tools that never change the workspace's files, whatever their arguments. */
 const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'read',
   'grep',
   'find',
   'ls',
   OPENWAGGLE_DOCS_TOOL_NAME,
+  // Writes a note to the Memory provider, outside every workspace.
+  SAVE_NOTE_TOOL_NAME,
   'preview_status',
   'preview_snapshot',
   'preview_wait_for',

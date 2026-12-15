@@ -9,6 +9,7 @@ import type {
 } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
+import { noteTextIsValid } from './agent-loop-note-approval-response'
 
 interface PendingInteraction {
   readonly interaction: Exclude<AgentLoopInteraction, { readonly kind: 'notify' }>
@@ -286,6 +287,10 @@ export function submitAgentLoopInteractionResponse(
 
   if (!selectedChoiceIsValid({ interaction: pending.interaction, response: input.response })) {
     return invalidResponse('Selected value is not one of the pending select choices.')
+  }
+
+  if (!noteTextIsValid({ interaction: pending.interaction, response: input.response })) {
+    return invalidResponse('Only an approved note save can carry edited note text.')
   }
 
   settlePending({ key, pending, response: input.response })

@@ -96,7 +96,7 @@ For an agent that archives its own session, see [When an agent archives its own 
 | Action | Capability | What it does |
 | --- | --- | --- |
 | `list` | `sessions:discover` | Lists sessions. |
-| `search` | `sessions:discover` | Searches sessions by title, task and other summary fields. |
+| `search` | `sessions:discover` | Searches sessions by title, task and other summary fields, and their transcripts with `sessions:read`. |
 | `read` | `sessions:read` | Reads a session's summary and state. |
 | `status` | `sessions:read` | Reads a session's current run and queue. |
 | `turns` | `sessions:read` | Pages through a session's turns. |
@@ -109,19 +109,29 @@ For an agent that archives its own session, see [When an agent archives its own 
 
 `wait` checks one condition: `idle`, `queue-empty`, `state-revision-after`, `report-delivered` or `correlated-reply`. It is a single wait, not a subscription, and it does not take up a run. Use `watch` for a stream of events.
 
-`list`, `search` and `delegations_list` look at the caller's current project by default: its main checkout and every worktree of it. These options change what they return:
+`list`, `search` and `delegations_list` look at the caller's current project by default: its main checkout and every worktree of it. In a chat, they look at the chat's own folder.
+
+An agent's `search` is how it finds what earlier sessions said, so the `hive` tool searches more by default:
+
+- From a chat it looks at every chat. From a session in a project it looks at that project. `catalogScope: "all"` looks at both.
+- It includes archived sessions.
+- With `sessions:read` it also searches transcript text.
+
+The CLI and the MCP tool keep the narrower defaults. These options change what the actions return:
 
 | Option | Effect |
 | --- | --- |
 | `catalogScope: "project"` | With `projectPath`, looks at another project. |
 | `catalogScope: "all"` | Looks at every session the caller can reach. |
 | `archived: true` | `list` returns only archived sessions. |
-| `includeArchived: true` | `search` includes archived sessions. Each result carries `archived`. |
+| `includeArchived` | `true` makes `search` include archived sessions, and `false` leaves them out. Each result carries `archived`. |
 | `parentSessionId` | `list` returns only that session's direct workers. |
-| `fullTranscript: true` | `search` also searches transcript text. Needs `sessions:read`. |
+| `fullTranscript` | `true` makes `search` also search transcript text, and `false` searches only summary fields. Needs `sessions:read`. |
 | `states` | `delegations_list` returns only delegations in these states. |
 
-Without options, `list` and `search` leave archived sessions out, and `delegations_list` returns delegations in every state, newest first. Every listed or read session reports its `depth` in its Hive, `0` for the top-level session.
+Without options, `list` leaves archived sessions out, and so does `search` from the CLI or MCP. `delegations_list` returns delegations in every state, newest first. Every listed or read session reports its `depth` in its Hive, `0` for the top-level session.
+
+`search` matches words. A session matches when it contains every word you search for, anywhere in it. A transcript match carries a `snippet` from its best matching message, the one with the most of your words, and the most recent of those. Its `transcriptMatch` names that message's `nodeId`, `runId` and `createdOrder`, so `items` with `afterCreatedOrder` can read what came after it.
 
 `agent_definitions_list` and `agent_definitions_search` read the caller's own project. With `projectPath` they read another project, which needs `sessions:create` and `sessions:discover`. A worker cannot read another project (`capability_denied`). A top-level session that cannot reach that project gets `target_scope_denied`. They refuse a folder that does not exist, or that is neither open in OpenWaggle nor has a session there.
 

@@ -1,7 +1,9 @@
 import { invoke, on } from './electron-transport'
+import { memoryApi } from './memory-api'
 
-/** Settings, Pi's tree preferences, and Settings > Web search keys (ADR 0077). */
+/** Settings, Pi's tree preferences, Settings > Web search keys (ADR 0077) and Settings > Memory. */
 export const settingsApi = {
+  ...memoryApi,
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),
   setEnabledModels: invoke('settings:set-enabled-models'),

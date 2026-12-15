@@ -137,10 +137,23 @@ export const sessionDeleteOptionsSchema = Schema.Struct({
   requireArchived: Schema.optionalKey(Schema.Boolean),
 }).annotate({ message: 'Session delete options are invalid.' })
 
+/** Deleting the notes the deleted Sessions saved too, when the person ticked it (#622). */
+const deleteSavedNotesField = Schema.optionalKey(
+  Schema.Boolean.annotate({
+    message: 'Session delete option deleteSavedNotes must be a boolean.',
+  }),
+)
+
 /**
  * The delete options the window may send on `sessions:delete`. `requireArchived` is the Host's
  * own guard for Archived items deletion, so the window cannot ask for it.
  */
-export const sessionDeleteRequestOptionsSchema = sessionDeleteOptionsSchema
-  .mapFields(Struct.pick(['removingProject']))
-  .annotate({ message: 'Session delete options are invalid.' })
+export const sessionDeleteRequestOptionsSchema = Schema.Struct({
+  ...sessionDeleteOptionsSchema.mapFields(Struct.pick(['removingProject'])).fields,
+  deleteSavedNotes: deleteSavedNotesField,
+}).annotate({ message: 'Session delete options are invalid.' })
+
+/** The options the window may send on `sessions:delete-archived-sessions`. */
+export const archivedSessionsDeleteRequestOptionsSchema = Schema.Struct({
+  deleteSavedNotes: deleteSavedNotesField,
+}).annotate({ message: 'Archived sessions delete options are invalid.' })

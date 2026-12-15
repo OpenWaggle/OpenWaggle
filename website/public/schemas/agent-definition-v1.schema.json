@@ -76,6 +76,10 @@
     "workspace": {
       "enum": ["share-parent", "local", "new-worktree"]
     },
+    "memory": {
+      "type": "boolean",
+      "description": "Notes: true by default, following the Session's rules. false gives the agent no notes and no note tools."
+    },
     "import": {
       "type": "object",
       "additionalProperties": false,

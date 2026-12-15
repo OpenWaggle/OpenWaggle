@@ -19,14 +19,16 @@ import { useState } from 'react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useSessionTitleRegeneration } from '@/features/session-title'
 import { copySessionLink } from '@/features/sessions/commands'
+import { searchForgetsSentence } from '@/features/sessions/lib'
+import { readSessionSavedNotes } from '@/queries/session-saved-notes'
 import { api } from '@/shared/lib/ipc'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
 import { useUIStore } from '@/shell/ui-store'
 import type { SidebarSessionActions } from '../model'
-import { ChatDeleteDialog } from './ChatDeleteDialog'
 import { ChatMoveDialog, MoveToProjectItem, useChatMove } from './SessionChatMoveMenu'
 import { SessionMenuButton } from './SessionMenuButton'
 import { SessionPopOutMenuItem } from './SessionRowPopOutButton'
+import { SessionDeleteDialog, type SessionDeleteDialogKind } from './SessionDeleteDialog'
 
 interface SessionItemContextMenuProps {
   readonly open: boolean
@@ -66,32 +68,39 @@ interface SessionRowMenuState {
   readonly movableChat?: { readonly title: string }
 }
 
-/** The confirmation Delete asks for: a Queen's or parent's names the Workers it takes along. */
+/**
+ * The native confirmation Delete asks for: a Queen's or parent's names the Workers it takes along,
+ * and every one says the agent no longer finds the Session in searches (#622 decision 20).
+ */
 function sessionDeleteConfirmation(directWorkerCount: number) {
+  const searches = searchForgetsSentence('session')
   return directWorkerCount > 0
     ? {
         title: 'Delete this session and its Workers?',
-        detail: 'Every Worker under this session is deleted with it. This cannot be undone.',
+        detail: `Every Worker under this session is deleted with it. This cannot be undone. ${searches}`,
       }
-    : { title: 'Delete this session?', detail: 'This cannot be undone.' }
+    : { title: 'Delete this session?', detail: `This cannot be undone. ${searches}` }
 }
 
 /**
- * Whether the Session owns a Chat folder that deleting it moves to the Trash. A Chat moved to a
- * project is no longer a Chat but still owns its folder, so the Host is asked, which answers by
- * ownership (ADR 0076). A failed answer leaves the ordinary confirmation.
+ * Which dialog a Session that is not a Chat gets: the app's own when it owns a Chat folder (ADR
+ * 0076), which the Host answers by ownership, or saved notes the person may delete with it (#622),
+ * else the native confirmation. A failed folder read counts as none; the notes read never fails.
  */
-function ownsChatFolder(sessionId: SessionId) {
-  return api.getChatFolderContents(sessionId).then(
-    (folder) => folder !== null,
-    () => false,
-  )
+async function sessionDeleteDialogKind(sessionId: SessionId) {
+  const [folder, notes] = await Promise.all([
+    api.getChatFolderContents(sessionId).catch(() => null),
+    readSessionSavedNotes([sessionId]),
+  ])
+  if (folder !== null) return 'moved-to-project'
+  return notes.length > 0 ? 'session' : null
 }
 
 /**
  * Delete asks first. A Chat's dialog says its folder moves to the Trash (ADR 0076), as does a
- * moved Session's, which names the folder; it is the app's own, outside the menu, so it stays open
- * after the menu closes. Any other Session asks natively.
+ * moved Session's, which names the folder; a Session that saved notes offers to delete them too
+ * (#622). The dialog is the app's own, outside the menu, so it stays open after the menu closes.
+ * Any other Session asks natively.
  */
 function useSessionDeleteConfirmation(input: {
   readonly sessionId: SessionId
@@ -101,7 +110,7 @@ function useSessionDeleteConfirmation(input: {
 }) {
   const { sessionId, state, actions, onClose } = input
   const showToast = useUIStore((store) => store.showToast)
-  const [folderDelete, setFolderDelete] = useState<'chat' | 'moved-to-project' | null>(null)
+  const [dialogKind, setDialogKind] = useState<SessionDeleteDialogKind | null>(null)
 
   async function confirmNatively() {
     const confirmation = sessionDeleteConfirmation(state.directWorkerCount ?? 0)
@@ -111,26 +120,26 @@ function useSessionDeleteConfirmation(input: {
   function confirm() {
     onClose()
     if (state.chat === true) {
-      setFolderDelete('chat')
+      setDialogKind('chat')
       return
     }
-    void ownsChatFolder(sessionId)
-      .then((owns) => (owns ? setFolderDelete('moved-to-project') : confirmNatively()))
+    void sessionDeleteDialogKind(sessionId)
+      .then((kind) => (kind ? setDialogKind(kind) : confirmNatively()))
       .catch((error: unknown) => {
         showToast(error instanceof Error ? error.message : String(error), 'error')
       })
   }
 
-  const dialog = folderDelete ? (
-    <ChatDeleteDialog
+  const dialog = dialogKind ? (
+    <SessionDeleteDialog
       sessionId={sessionId}
       title={state.title ?? ''}
+      kind={dialogKind}
       directWorkerCount={state.directWorkerCount ?? 0}
-      movedToProject={folderDelete === 'moved-to-project'}
-      onCancel={() => setFolderDelete(null)}
-      onDelete={() => {
-        setFolderDelete(null)
-        actions.delete(sessionId)
+      onCancel={() => setDialogKind(null)}
+      onDelete={(choice) => {
+        setDialogKind(null)
+        actions.delete(sessionId, choice)
       }}
     />
   ) : null

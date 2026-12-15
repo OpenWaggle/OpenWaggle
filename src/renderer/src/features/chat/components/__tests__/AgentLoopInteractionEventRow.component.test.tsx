@@ -1,6 +1,9 @@
 import { OPENWAGGLE_AGENT_LOOP } from '@shared/constants/agent-loop'
 import { SessionId } from '@shared/types/brand'
-import type { AgentTransportInteractionRequestEvent } from '@shared/types/stream'
+import type {
+  AgentTransportInteractionRequestEvent,
+  AgentTransportInteractionResolvedEvent,
+} from '@shared/types/stream'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { InteractionEventRow } from '../AgentLoopInteractionEventRow'
@@ -169,5 +172,73 @@ describe('InteractionEventRow layout', () => {
     )
 
     expect(screen.getByText(UNBROKEN_TOKEN)).toHaveClass('wrap-anywhere')
+  })
+})
+
+const AGENT_NOTE = 'Booking reference for the Lisbon flight is QX7K2P'
+const NOTE_REASON = 'This turn read a web page, so a save needs your OK.'
+
+function noteSaveRequest() {
+  return {
+    type: 'agent_interaction_request',
+    timestamp: 1,
+    interaction: {
+      interactionId: 'note-1',
+      sessionId: SessionId('session-1'),
+      runId: 'run-1',
+      kind: 'confirm',
+      source: 'pi-ui',
+      createdAt: 1,
+      purpose: 'user-input',
+      title: 'Save this note?',
+      message: `${AGENT_NOTE}\n\n${NOTE_REASON}`,
+      note: { change: 'save', text: AGENT_NOTE, reason: NOTE_REASON },
+    },
+  } satisfies AgentTransportInteractionRequestEvent
+}
+
+function noteAnswer(response: { readonly accepted: boolean; readonly noteText?: string }) {
+  return {
+    type: 'agent_interaction_resolved',
+    timestamp: 2,
+    runId: 'run-1',
+    interactionId: 'note-1',
+    kind: 'confirm',
+    status: 'resolved',
+    response: { kind: 'confirm', ...response },
+  } satisfies AgentTransportInteractionResolvedEvent
+}
+
+describe('InteractionEventRow note approvals', () => {
+  it('shows the text the user saved after editing, and says they edited it', () => {
+    const edited = 'Lisbon flight booking reference is QX7K2P (TAP, 14 March)'
+    render(
+      <InteractionEventRow
+        extensions={extensions}
+        item={{
+          request: noteSaveRequest(),
+          resolution: noteAnswer({ accepted: true, noteText: edited }),
+        }}
+      />,
+    )
+
+    expect(screen.getByText('Saved · edited by you')).toBeInTheDocument()
+    expect(screen.getByText(edited)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain(AGENT_NOTE)
+  })
+
+  it.each([
+    { accepted: true, label: 'Saved' },
+    { accepted: false, label: 'Not saved' },
+  ])('keeps the agent text when the answer is $label', ({ accepted, label }) => {
+    render(
+      <InteractionEventRow
+        extensions={extensions}
+        item={{ request: noteSaveRequest(), resolution: noteAnswer({ accepted }) }}
+      />,
+    )
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByText(AGENT_NOTE)).toBeInTheDocument()
   })
 })

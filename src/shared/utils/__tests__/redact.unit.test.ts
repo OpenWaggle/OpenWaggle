@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { redactSensitiveText } from '../redact'
+import { redactSecrets, redactSensitiveText, SECRET_REDACTION_RULES } from '../redact'
 
 describe('redactSensitiveText', () => {
   it('redacts private keys', () => {
@@ -79,5 +79,22 @@ describe('redactSensitiveText', () => {
 
   it('handles empty string', () => {
     expect(redactSensitiveText('')).toBe('')
+  })
+})
+
+describe('redactSecrets', () => {
+  it('names each kind of secret it removed once, never the value', () => {
+    const input = 'api_key=0123456789abcdef and AKIAABCDEFGHIJKLMNOP and AKIAQRSTUVWXYZ012345'
+    expect(redactSecrets(input, SECRET_REDACTION_RULES)).toEqual({
+      text: 'api_key=[REDACTED] and [REDACTED_ACCESS_KEY] and [REDACTED_ACCESS_KEY]',
+      kinds: ['access-key', 'labelled-credential'],
+    })
+  })
+
+  it('names nothing for text without secrets', () => {
+    expect(redactSecrets('plain words', SECRET_REDACTION_RULES)).toEqual({
+      text: 'plain words',
+      kinds: [],
+    })
   })
 })

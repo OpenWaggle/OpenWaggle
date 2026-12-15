@@ -6,6 +6,7 @@ import {
   createAgentToolAllowlistGuard,
 } from '../agent-run-context-extension'
 import { createDelegationSpecificationUpdateExtension } from '../delegation-specification-update-extension'
+import { createMemoryExtension } from '../memory-extension'
 import { createOrchestrationUpdateExtension } from '../orchestration-update-extension'
 import { createPeerAgentReportExtension } from '../peer-agent-report-extension'
 import { buildClassicRunMessages } from '../pi-run-result'
@@ -72,6 +73,7 @@ export type ClassicRunExtensionInput = Pick<
   | 'agentInstructions'
   | 'toolAllowlist'
   | 'mcpServerAllowlist'
+  | 'memory'
 > & {
   readonly sessionsExtensionFactory?: ExtensionFactory
   readonly extensionFactories?: readonly InlineExtension[]
@@ -106,6 +108,8 @@ export function classicRunInlineExtensions(input: ClassicRunExtensionInput) {
     orchestrationUpdates.factory,
     specificationUpdates.factory,
     input.sessionsExtensionFactory,
+    // The Run's notes in its opening and its note tools (#622); absent when it gets no Memory.
+    input.memory ? createMemoryExtension(input.memory) : undefined,
     ...(input.extensionFactories ?? []),
     ...(input.sessionIdentityContext
       ? [

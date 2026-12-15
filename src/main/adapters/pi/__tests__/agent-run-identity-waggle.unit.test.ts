@@ -24,7 +24,7 @@ function waggleRun(runIdentityContext: string, branch: SessionEntry[]) {
   let context: ContextHandler | undefined
   const pi = fromPartial<ExtensionAPI>({
     on: (event: string, handler: ContextHandler) => {
-      if (event === 'context') context = handler
+      if (event === 'context_with_system') context = handler
     },
     appendEntry: vi.fn((customType: string, data: unknown) => {
       branch.push(fromPartial<SessionEntry>({ type: 'custom', customType, data, timestamp: '' }))

@@ -4,7 +4,7 @@ import { Type } from 'typebox'
 export const sessionsToolCatalogScope = Type.Optional(
   Type.Union([Type.Literal('current'), Type.Literal('project'), Type.Literal('all')], {
     description:
-      'current (default): your project with every worktree of it. project: the project at projectPath. all: every Session you can reach.',
+      'current (default): your project with every worktree of it; in a Chat, its folder. search from a Chat defaults to every Chat instead. project: the project at projectPath. all: every Session you can reach.',
   }),
 )
 
@@ -37,10 +37,10 @@ export const sessionsToolListArchived = Type.Optional(
   }),
 )
 
-/** search leaves archived Sessions out by default; this adds them, marked archived: true. */
+/** search includes archived Sessions by default, marked archived: true; false leaves them out. */
 export const sessionsToolSearchIncludeArchived = Type.Optional(
   Type.Boolean({
     description:
-      'true also searches archived Sessions, which results mark archived: true; by default search leaves them out.',
+      'search includes archived Sessions by default and results mark them archived: true; false leaves them out.',
   }),
 )

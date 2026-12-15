@@ -3,19 +3,48 @@ import {
   resolveNextChatInstructionsSettings,
   resolveStoredChatInstructionsSettings,
 } from './chat-instructions-settings'
-import type { SETTINGS_KEY_CHAT_INSTRUCTIONS, SETTINGS_KEY_WEB_SEARCH } from './keys'
+import type {
+  SETTINGS_KEY_CHAT_INSTRUCTIONS,
+  SETTINGS_KEY_MEMORY_ALWAYS_LOADED_LIMIT,
+  SETTINGS_KEY_MEMORY_ASK_BEFORE_SAVING,
+  SETTINGS_KEY_MEMORY_BY_PROJECT,
+  SETTINGS_KEY_MEMORY_COMB_FOLDERS,
+  SETTINGS_KEY_MEMORY_FIRST_SAVE_EXPLANATION,
+  SETTINGS_KEY_MEMORY_IN_CHATS,
+  SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS,
+  SETTINGS_KEY_WEB_SEARCH,
+} from './keys'
+import {
+  resolveNextMemoryCombFolderSettings,
+  resolveStoredMemoryCombFolderSettings,
+} from './memory-comb-folder-settings'
+import {
+  resolveNextMemoryFirstSaveSettings,
+  resolveStoredMemoryFirstSaveSettings,
+} from './memory-first-save-settings'
+import { resolveNextMemorySettings, resolveStoredMemorySettings } from './memory-settings'
 import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 
 /**
- * The Chat instructions (ADR 0076) and Settings > Web search (ADR 0077), resolved together to keep
- * the settings snapshot within its line budget.
+ * The Chat instructions (ADR 0076), Settings > Memory (#622) and Settings > Web search (ADR 0077),
+ * resolved together to keep the settings snapshot within its line budget.
  */
 export function resolveStoredSettings(storedSettings: {
   readonly [SETTINGS_KEY_CHAT_INSTRUCTIONS]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_IN_CHATS]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_COMB_FOLDERS]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_ALWAYS_LOADED_LIMIT]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_BY_PROJECT]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_ASK_BEFORE_SAVING]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_FIRST_SAVE_EXPLANATION]?: unknown
   readonly [SETTINGS_KEY_WEB_SEARCH]?: unknown
 }) {
   return {
     ...resolveStoredChatInstructionsSettings(storedSettings),
+    ...resolveStoredMemoryCombFolderSettings(storedSettings),
+    ...resolveStoredMemorySettings(storedSettings),
+    ...resolveStoredMemoryFirstSaveSettings(storedSettings),
     ...resolveStoredWebSearchSettings(storedSettings),
   }
 }
@@ -23,6 +52,9 @@ export function resolveStoredSettings(storedSettings: {
 export function resolveNextSettings(current: Settings, partial: Partial<Settings>) {
   return {
     ...resolveNextChatInstructionsSettings(current, partial),
+    ...resolveNextMemoryCombFolderSettings(current, partial),
+    ...resolveNextMemorySettings(current, partial),
+    ...resolveNextMemoryFirstSaveSettings(current, partial),
     ...resolveNextWebSearchSettings(current, partial),
   }
 }

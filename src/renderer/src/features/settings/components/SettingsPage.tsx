@@ -18,6 +18,7 @@ import { ConnectionsSection } from './sections/ConnectionsSection'
 import { ExtensionsSection } from './sections/ExtensionsSection'
 import { GeneralSection } from './sections/GeneralSection'
 import { McpSection } from './sections/McpSection'
+import { MemorySection } from './sections/MemorySection'
 import { NotificationsSection } from './sections/NotificationsSection'
 import { PermissionsSection } from './sections/PermissionsSection'
 import { ShortcutsSection } from './sections/ShortcutsSection'
@@ -82,6 +83,7 @@ function SettingsTabContent({ tab }: { readonly tab: SettingsTab }) {
     .with('extensions', () => <ExtensionsSection />)
     .with('skills', () => <SkillsPanel />)
     .with('agents', () => <AgentsSettingsSection />)
+    .with('memory', () => <MemorySection />)
     .with('scheduled', () => <ScheduledTasksSettings />)
     .with('permissions', () => <PermissionsSection />)
     .with('mcp', () => <McpSection />)

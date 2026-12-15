@@ -127,3 +127,32 @@ export function listTurnDiffFiles(args: readonly unknown[]) {
     return yield* (yield* SessionProjectionRepository).listTurnDiffFiles(sessionId, validated)
   })
 }
+
+export function listTurnCheckpoints(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, 1)
+    return [
+      ...(yield* (yield* SessionProjectionRepository).listTurnCheckpoints(
+        yield* validateSessionId(args[0]),
+      )),
+    ]
+  })
+}
+
+export function getTurnDiff(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, TWO_ARGUMENTS)
+    const sessionId = yield* validateSessionId(args[0])
+    const turnId = yield* requiredString(args[1], 'Turn ID')
+    return yield* (yield* SessionProjectionRepository).getTurnDiff(sessionId, turnId)
+  })
+}
+
+export function getTurnDiffFiles(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, TWO_ARGUMENTS)
+    const sessionId = yield* validateSessionId(args[0])
+    const turnId = yield* requiredString(args[1], 'Turn ID')
+    return [...(yield* (yield* SessionProjectionRepository).getTurnDiffFiles(sessionId, turnId))]
+  })
+}

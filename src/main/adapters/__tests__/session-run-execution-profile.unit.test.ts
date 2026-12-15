@@ -2,6 +2,7 @@ import { DEFAULT_SESSION_AGENT_CAPABILITIES } from '@shared/types/session-capabi
 import { describe, expect, it } from 'vitest'
 import {
   narrowRunAuthorization,
+  resolvedRunSpecialization,
   resolveSessionRunExecution,
   type SessionRunExecutionProfileRow,
 } from '../session-run-execution-profile'
@@ -83,6 +84,32 @@ describe('Session run execution profile', () => {
       delegationState: 'working',
       directWorkerSessions: 0,
     })
+  })
+
+  it('turns notes off for every Run of a Session whose Agent definition says memory: false', () => {
+    const snapshot = (memory?: boolean) =>
+      JSON.stringify({
+        schemaVersion: 1,
+        name: 'reviewer',
+        description: 'Reviews implementation changes.',
+        instructions: 'Review the implementation.',
+        ...(memory === undefined ? {} : { memory }),
+        scope: 'project',
+        sourcePath: '/repo/.openwaggle/agents/reviewer.md',
+        contentDigest: '0'.repeat(64),
+      })
+    const off = resolveSessionRunExecution(
+      row({ resolved_agent_snapshot_json: snapshot(false) }),
+      'r',
+    )
+    expect(resolvedRunSpecialization(off)).toMatchObject({ agentMemoryOff: true })
+    for (const memory of [true, undefined]) {
+      const on = resolveSessionRunExecution(
+        row({ resolved_agent_snapshot_json: snapshot(memory) }),
+        'r',
+      )
+      expect(resolvedRunSpecialization(on)).not.toHaveProperty('agentMemoryOff')
+    }
   })
 
   it('names the Scheduled task that started a Run, and its kind only when the task still says', () => {

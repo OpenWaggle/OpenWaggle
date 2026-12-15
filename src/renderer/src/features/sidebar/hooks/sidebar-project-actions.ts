@@ -3,6 +3,7 @@ import type { KeptChatFolder } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
+import { searchForgetsSentence } from '@/features/sessions/lib'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { api } from '@/shared/lib/ipc'
 import type { ToastData } from '@/shell/ui-store'
@@ -203,9 +204,11 @@ async function removeProjectWith(
   const sessionCount = projectSessions.length
   const chatFolders =
     sessionCount > 0 ? await movedChatFoldersSentence(removal.projectSessions) : ''
+  // Deleting them takes their history out of the agent's searches (#622 decision 20).
+  const searches = sessionCount > 0 ? ` ${searchForgetsSentence('several')}` : ''
   const confirmed = await api.showConfirm(
     `Remove ${deps.displayProjectName(path)} and delete its ${sessionCount} session${sessionCount === 1 ? '' : 's'}?`,
-    `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently.${chatFolders} Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
+    `Project: ${deps.displayProjectName(path)}\nSessions started in OpenWaggle are deleted permanently.${chatFolders}${searches} Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.`,
   )
   if (!confirmed) return
 

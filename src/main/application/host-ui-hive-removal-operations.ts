@@ -7,7 +7,7 @@ import {
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
 import type { KeptChatFolder, SessionDeletionResult } from '@shared/types/chat-folder'
-import type { SessionDeleteOptions } from '@shared/types/session'
+import type { SessionDeleteOptions, SessionDeleteRequestOptions } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import {
@@ -16,6 +16,7 @@ import {
   SessionRepository,
 } from '../ports/session-repository'
 import { describeError, errorCauseChain, userFacingErrorDetail } from '../utils/describe-error'
+import { deleteSessionSavedNotes } from './memory/session-saved-notes'
 import { deleteSessionWithOptions, organizeSession } from './host-ui-session-lifecycle-operations'
 import {
   decodeSessionOperationArgument,
@@ -287,13 +288,11 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
   })
 }
 
-/** The window's delete options; `removingProject` defaults to false. */
+/** The window's delete options; each absent one is false. */
 function validateDeleteOptions(value: unknown) {
   return value === undefined
-    ? Effect.succeed({ removingProject: false })
-    : decodeSessionOperationArgument(sessionDeleteRequestOptionsSchema, value).pipe(
-        Effect.map((options) => ({ removingProject: options.removingProject === true })),
-      )
+    ? Effect.succeed<SessionDeleteRequestOptions>({})
+    : decodeSessionOperationArgument(sessionDeleteRequestOptionsSchema, value)
 }
 
 /**
@@ -305,8 +304,13 @@ export function deleteSession(args: readonly unknown[]) {
   return Effect.gen(function* () {
     yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
     const sessionId = yield* validateSessionId(args[0])
-    const options = yield* validateDeleteOptions(args[1])
-    const { keptChatFolders } = yield* deleteSessionWithHive(sessionId, options)
-    return { keptChatFolders } satisfies SessionDeletionResult
+    const { removingProject, deleteSavedNotes } = yield* validateDeleteOptions(args[1])
+    const { keptChatFolders } = yield* deleteSessionWithHive(sessionId, {
+      removingProject: removingProject === true,
+    })
+    // Only once the Session is gone: a deletion that failed keeps its notes with it.
+    if (deleteSavedNotes !== true) return { keptChatFolders } satisfies SessionDeletionResult
+    const savedNotes = yield* deleteSessionSavedNotes([sessionId])
+    return { keptChatFolders, savedNotes } satisfies SessionDeletionResult
   })
 }

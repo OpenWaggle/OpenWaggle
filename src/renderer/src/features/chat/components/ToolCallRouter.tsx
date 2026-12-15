@@ -6,6 +6,7 @@ import type { NestedToolCalls } from '@shared/types/tools'
 import { lazy, Suspense } from 'react'
 import { CODEMODE_TOOL_NAME } from '@/features/chat/lib/codemode-tool-view'
 import { nestedToolCallsView } from '@/features/chat/lib/nested-tool-call-view'
+import { isNoteToolName } from '@/features/chat/lib/note-tool-view'
 import { isHiddenSessionsToolCallJson } from '@/features/chat/lib/sessions-tool-visibility'
 import { parseToolArgs } from '@/features/chat/lib/tool-args'
 import type { ToolCallResultPayload } from '@/features/chat/lib/tool-call-block'
@@ -16,6 +17,7 @@ import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { ToolRowSessionContext } from '../hooks/ToolRowSessionContext'
 import { CodemodeToolCallBlock } from './CodemodeToolCallBlock'
 import { WithNestedToolCalls } from './NestedToolCallList'
+import { NoteToolCallBlock } from './NoteToolCallBlock'
 import { SessionsToolCallBlock } from './SessionsToolCallBlock'
 import { ToolCallBlock } from './ToolCallBlock'
 
@@ -69,7 +71,8 @@ function repairProposalFor(
 /**
  * A tool call's own card. A codemode card shows the script, its output, images and model calls;
  * the tool calls the script made come from Pi's nested call events and record, like any other
- * tool's. A hive-tool card names the Worker it acts on.
+ * tool's. A hive-tool card names the Worker it acts on, and a note tool's says what it saved or
+ * found (#622).
  */
 function ToolCallCard({
   part,
@@ -90,6 +93,18 @@ function ToolCallCard({
         {...(result === undefined ? {} : { result })}
         isStreaming={isStreaming}
         nestedCallsShown={nestedCallsShown}
+      />
+    )
+  }
+  if (isNoteToolName(part.name)) {
+    return (
+      <NoteToolCallBlock
+        toolCallId={part.id}
+        name={part.name}
+        args={part.arguments}
+        state={part.state}
+        {...(result === undefined ? {} : { result })}
+        isStreaming={isStreaming}
       />
     )
   }

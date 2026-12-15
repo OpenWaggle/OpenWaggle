@@ -31,6 +31,7 @@ import { READ_ONLY_HOST_UI_CHANNELS } from '../../application/host-ui-read-only-
 import { isAdmittedWhileDraining } from '../local-session-drain-admission'
 import { ATTACHMENTS_DRAIN_DECISIONS } from './drain-decisions/attachments'
 import { CONFIG_DRAIN_DECISIONS } from './drain-decisions/config'
+import { addAreaDecisions } from './drain-decisions/drain-decisions'
 import { GIT_DRAIN_DECISIONS } from './drain-decisions/git'
 import { PROVIDER_SIGN_IN_DRAIN_DECISIONS } from './drain-decisions/provider-sign-in'
 import { TERMINAL_DRAIN_DECISIONS } from './drain-decisions/terminal'
@@ -68,20 +69,6 @@ function hostUi(channel: HostBackedGuiChannel, args: readonly unknown[]) {
     ),
   })
   return { contract: 'host-ui-v1', request }
-}
-
-/** Adds an area's decisions to the lists the exhaustive test below checks. */
-function addAreaDecisions<
-  ReadOnly extends HostBackedGuiChannel,
-  Settling extends HostBackedGuiChannel,
->(
-  lists: Readonly<Record<'admitted' | 'refused' | 'settles', Set<HostBackedGuiChannel>>>,
-  channels: readonly ReadOnly[],
-  decisions: Readonly<Record<ReadOnly, 'admitted' | 'refused'> & Record<Settling, 'settles'>>,
-  settling: readonly Settling[],
-) {
-  for (const channel of channels) lists[decisions[channel]].add(channel)
-  for (const channel of settling) lists[decisions[channel]].add(channel)
 }
 
 describe('commands a draining Session Host still accepts', () => {
@@ -185,6 +172,8 @@ describe('commands a draining Session Host still accepts', () => {
       'sessions:list-hive-page',
       'sessions:list-hive-tree-page',
       'sessions:list-pending-reports',
+      'sessions:note-change-state',
+      'sessions:list-saved-notes',
       'sessions:list-archived-branches',
       'sessions:query-archived-items',
       'sessions:list-archived-item-refs',
@@ -224,6 +213,9 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
+      // Settings > Memory's notes page and counts read the notes folder and a small Host file.
+      'memory:list-notes',
+      'memory:activity-counts',
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

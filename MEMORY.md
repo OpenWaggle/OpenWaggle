@@ -49,6 +49,7 @@ Each line names a topic file and when to load it:
 - [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
 - [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, sidebar sections (Projects, and Chats per ADR 0076), naming Pi, Waggle scope.
 - [`windows`](.agents/memory/windows.md): touching how a process starts on Windows (agent bash through Git Bash, `cmd.exe` lines, package runners) or Windows startup paths.
+- [`memory-feature`](.agents/memory/memory-feature.md): touching the Memory feature (#622): Notes, the Memory provider port, Comb, `save_note`, or a Run's opening notes.
 - [`archive`](.agents/memory/archive.md): never by default; only for history of removed code paths.
 
 ## Adding memory

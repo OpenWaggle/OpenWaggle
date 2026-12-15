@@ -58,7 +58,7 @@ function chatFolderOfWorkingPath(sql: SqlClient.SqlClient, workingPath: string) 
  * A catalog query's `workingPath` means the caller's current project, with every worktree of it
  * (issue #352): rewrite it to that project before the catalog filters by `projectPath`. This runs
  * after authorization, which treats a query without `projectPath` as discovery bounded by the
- * caller's scope, so a Worker sees the Sessions of its Hive in its project. In a Chat folder it
+ * caller's scope, so a Worker sees itself and its own Workers in its project. In a Chat folder it
  * stays a `workingPath`, which the catalog reads as the Sessions bound there. An explicit
  * `projectPath` wins over `workingPath`.
  */

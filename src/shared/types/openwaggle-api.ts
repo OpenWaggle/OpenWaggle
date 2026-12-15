@@ -4,6 +4,7 @@ import type { OpenWaggleDesktopNotificationsApi } from './openwaggle-api-desktop
 import type { OpenWaggleWebSearchApi } from './openwaggle-api-web-search'
 import type { OpenWaggleFeedbackApi } from './openwaggle-api-feedback'
 import type { OpenWaggleGitApi } from './openwaggle-api-git'
+import type { OpenWaggleMemoryApi } from './openwaggle-api-memory'
 import type { OpenWaggleProjectConfigApi } from './openwaggle-api-project'
 import type { OpenWaggleScheduledTasksApi } from './openwaggle-api-scheduled-tasks'
 import type { OpenWaggleSessionCatalogApi } from './openwaggle-api-session-catalog'
@@ -42,6 +43,7 @@ export interface OpenWaggleApi
     OpenWaggleUpdaterApi,
     OpenWaggleExtensionApi,
     OpenWaggleMcpApi,
+    OpenWaggleMemoryApi,
     OpenWaggleSessionResourceApi,
     OpenWaggleWaggleApi,
     OpenWaggleSessionCatalogApi,
@@ -124,6 +126,8 @@ export interface OpenWaggleApi
   getChatFolderFiles: IpcInvokeMethod<'sessions:chat-folder-files'>
   /** How many of the Sessions own a Chat folder, for a delete of several (ADR 0076). */
   countOwnedChatFolders: IpcInvokeMethod<'sessions:owned-chat-folder-count'>
+  /** The notes Sessions saved, which their delete confirmation offers to delete too (#622). */
+  listSessionSavedNotes: IpcInvokeMethod<'sessions:list-saved-notes'>
   deleteSession: IpcInvokeMethod<'sessions:delete'>
   /** Stops Pi session discovery for a project the user is removing, before its Sessions are read. */
   beginProjectRemoval: IpcInvokeMethod<'sessions:begin-project-removal'>

@@ -1,6 +1,7 @@
 import type { RunMode, WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { SessionBranchId, SupportedModelId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
+import type { MemoryTranscriptMarker } from '@shared/types/memory'
 import type {
   AgentTransportCustomEvent,
   AgentTransportInteractionRequestEvent,
@@ -43,8 +44,11 @@ export interface MessageChatRow {
   assistantModel?: SupportedModelId
   waggle?: WaggleInfo
   waggleMeta?: WaggleMessageMetadata
-  /** Terminal message of a folded turn: render only its final text part. */
-  turnPresentation?: 'folded'
+  /**
+   * In a folded turn: `folded`, its terminal message, renders only its final text part and its note
+   * changes; `notes-only`, a message of the work that changed notes, renders only those (#622).
+   */
+  turnPresentation?: 'folded' | 'notes-only'
   /**
    * The settled turn's reply, which can be continued from, forked after, or copied
    * (`markTurnReplies`); `latest` is the transcript's last one.
@@ -99,6 +103,8 @@ export type ChatRow =
   | { type: 'agent-loop-custom-message'; event: AgentTransportCustomEvent }
   | { type: 'agent-loop-interaction'; item: AgentInteractionTranscriptItem }
   | { type: 'branch-summary'; id: string; summary: string }
+  /** Memory's line in the transcript: notes loaded, changed elsewhere, or unavailable (#622). */
+  | { type: 'memory-marker'; id: string; marker: MemoryTranscriptMarker }
   /** Where a Chat moved to a project, in its transcript (ADR 0076). */
   | { type: 'moved-to-project'; id: string; projectPath: string }
   | {

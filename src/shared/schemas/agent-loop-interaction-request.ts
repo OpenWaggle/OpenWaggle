@@ -58,6 +58,20 @@ export const agentLoopInteractionBaseSchema = Schema.Struct({
   kind: agentLoopInteractionKindSchema,
 })
 
+/**
+ * A note mutation that waits for the user's approval (#622 decision 15, ADR 0088): the agent asked
+ * to save a Note, or to remove some, in a Run that read outside content, or the user asked to
+ * approve every save. `text` is the note to save, or the notes to remove one per line; `reason` is
+ * the line that says why it asks; `replaces`, the text of the notes a correction replaces. Only a
+ * save can be edited before it is approved.
+ */
+export const agentLoopNoteApprovalSchema = Schema.Struct({
+  change: Schema.Literals(['save', 'remove']),
+  text: Schema.String,
+  reason: Schema.String,
+  replaces: Schema.optionalKey(Schema.Array(Schema.String)),
+})
+
 export const agentLoopConfirmInteractionSchema = Schema.Struct({
   ...agentLoopInteractionBaseFields,
   kind: Schema.Literal('confirm'),
@@ -66,6 +80,8 @@ export const agentLoopConfirmInteractionSchema = Schema.Struct({
   purpose: agentLoopConfirmPurposeSchema,
   /** Present only for `authorization`, naming what a kept approval would cover. */
   scopeKey: Schema.optionalKey(authorizationScopeKeySchema),
+  /** Present only for a note mutation's approval, always with the `user-input` purpose. */
+  note: Schema.optionalKey(agentLoopNoteApprovalSchema),
 })
 
 export const agentLoopSelectInteractionSchema = Schema.Struct({

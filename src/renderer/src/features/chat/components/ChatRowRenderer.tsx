@@ -16,6 +16,7 @@ import type { ChatRowRenderContext } from './ChatRowRenderContext'
 import { CompactionTimelineRow } from './CompactionTimelineRow'
 import { FailedTurnNotice } from './FailedTurnNotice'
 import { InterruptedRunNotice } from './InterruptedRunNotice'
+import { MemoryMarkerRow } from './MemoryMarkerRow'
 import { MessageBubble } from './MessageBubble'
 import { MovedToProjectDivider } from './MovedToProjectDivider'
 import { TurnFoldRow } from './TurnFoldRow'
@@ -114,6 +115,9 @@ function MessageRow({
         }}
         presentation={{
           turnFolded: row.turnPresentation === 'folded',
+          ...(row.turnPresentation === 'notes-only'
+            ? { notesOnly: true, hideAgentLabel: true }
+            : {}),
           replyActions: row.replyActions !== undefined,
         }}
         actions={context.actions}
@@ -238,6 +242,7 @@ export function ChatRowRenderer(props: ChatRowRendererProps) {
     .with('waggle-turn', (row) => <WaggleTurnRow row={row} context={context} />)
     .with('branch-summary', (row) => <BranchSummaryCard summary={row.summary} />)
     .with('moved-to-project', (row) => <MovedToProjectDivider projectPath={row.projectPath} />)
+    .with('memory-marker', (row) => <MemoryMarkerRow marker={row.marker} />)
     .with('compaction-summary', (row) => (
       <CompactionTimelineRow
         accessible
