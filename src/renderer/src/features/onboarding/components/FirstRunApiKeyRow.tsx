@@ -1,7 +1,7 @@
 import type { ProviderInfo } from '@shared/types/llm'
 import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
-import { KeyEditor } from '@/features/settings'
+import { KeyEditor } from '@/features/settings/components'
 import { useProviders } from '@/features/settings/hooks'
 import { Button } from '@/shared/ui/Button'
 

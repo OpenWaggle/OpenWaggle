@@ -106,8 +106,12 @@ async function renderWelcome(projectPath: string | null = null) {
   return { ...view, onSelectProjectPath, onSendPrompt, onOpenProject }
 }
 
+/** The first load of the card's lazy chunk imports the Settings view, which takes a while. */
+const LAZY_CARD_TIMEOUT_MS = 15_000
+
+/** The checklist's card, once its lazily loaded code has rendered. */
 function checklist() {
-  return screen.getByRole('region', { name: CHECKLIST })
+  return screen.findByRole('region', { name: CHECKLIST }, { timeout: LAZY_CARD_TIMEOUT_MS })
 }
 
 describe('WelcomeScreen first-run checklist', () => {
@@ -128,7 +132,7 @@ describe('WelcomeScreen first-run checklist', () => {
   it('offers subscription sign-in first, then an API key with a link to get one, beside the heard-from question', async () => {
     await renderWelcome()
 
-    const card = checklist()
+    const card = await checklist()
     const headings = within(card)
       .getAllByRole('heading', { level: 4 })
       .map((heading) => heading.textContent)
@@ -161,7 +165,7 @@ describe('WelcomeScreen first-run checklist', () => {
     apiMock.startOAuth.mockResolvedValue(undefined)
     await renderWelcome()
 
-    fireEvent.click(within(checklist()).getByRole('switch', { name: 'Connect Anthropic' }))
+    fireEvent.click(within(await checklist()).getByRole('switch', { name: 'Connect Anthropic' }))
 
     await waitFor(() => expect(apiMock.startOAuth).toHaveBeenCalledWith('anthropic'))
   })
@@ -176,12 +180,12 @@ describe('WelcomeScreen first-run checklist', () => {
         'anthropic/claude-sonnet-5-5',
       ]),
     )
-    await waitFor(() =>
-      expect(
-        within(checklist()).getByText('Using claude-sonnet-5-5 from Anthropic'),
-      ).toBeInTheDocument(),
-    )
-    expect(within(checklist()).getByRole('button', { name: 'Send this prompt' })).toBeEnabled()
+    expect(
+      await within(await checklist()).findByText('Using claude-sonnet-5-5 from Anthropic'),
+    ).toBeInTheDocument()
+    expect(
+      within(await checklist()).getByRole('button', { name: 'Send this prompt' }),
+    ).toBeEnabled()
 
     // A model the person later turns off is never turned on again.
     act(() => {
@@ -190,7 +194,7 @@ describe('WelcomeScreen first-run checklist', () => {
       })
     })
     expect(
-      await within(checklist()).findByText(/none of its models is enabled/u),
+      await within(await checklist()).findByText(/none of its models is enabled/u),
     ).toBeInTheDocument()
     expect(apiMock.setEnabledModels).toHaveBeenCalledOnce()
   })
@@ -254,7 +258,9 @@ describe('WelcomeScreen first-run checklist', () => {
     apiMock.prepareSampleProject.mockResolvedValue(SAMPLE_PATH)
     const { onSelectProjectPath, unmount } = await renderWelcome()
 
-    fireEvent.click(within(checklist()).getByRole('button', { name: 'Try the sample project' }))
+    fireEvent.click(
+      within(await checklist()).getByRole('button', { name: 'Try the sample project' }),
+    )
 
     await waitFor(() => expect(onSelectProjectPath).toHaveBeenCalledExactlyOnceWith(SAMPLE_PATH))
     unmount()
@@ -264,8 +270,8 @@ describe('WelcomeScreen first-run checklist', () => {
     })
     showProviders([ENV_ANTHROPIC])
     const { onSendPrompt } = await renderWelcome(SAMPLE_PATH)
-    expect(within(checklist()).getByText('The sample project')).toBeInTheDocument()
-    const send = within(checklist()).getByRole('button', { name: 'Send this prompt' })
+    expect(within(await checklist()).getByText('The sample project')).toBeInTheDocument()
+    const send = within(await checklist()).getByRole('button', { name: 'Send this prompt' })
     await waitFor(() => expect(send).toBeEnabled())
     fireEvent.click(send)
 
@@ -280,16 +286,20 @@ describe('WelcomeScreen first-run checklist', () => {
     )
     const { onSelectProjectPath } = await renderWelcome()
 
-    fireEvent.click(within(checklist()).getByRole('button', { name: 'Try the sample project' }))
+    fireEvent.click(
+      within(await checklist()).getByRole('button', { name: 'Try the sample project' }),
+    )
 
-    expect(await within(checklist()).findByRole('alert')).toHaveTextContent('EACCES')
+    expect(await within(await checklist()).findByRole('alert')).toHaveTextContent('EACCES')
     expect(onSelectProjectPath).not.toHaveBeenCalled()
   })
 
   it('hides for good when the person hides it', async () => {
     await renderWelcome()
 
-    fireEvent.click(within(checklist()).getByRole('button', { name: 'Hide the setup checklist' }))
+    fireEvent.click(
+      within(await checklist()).getByRole('button', { name: 'Hide the setup checklist' }),
+    )
 
     expect(screen.queryByRole('region', { name: CHECKLIST })).toBeNull()
     expect(useFirstRunStore.getState().status).toBe('done')
