@@ -71,6 +71,36 @@ describe("loading one of Pi's provider APIs from the emitted file", () => {
   })
 })
 
+/**
+ * What an `import()` of the API returns in the main build: Rolldown's `__toESM` over the stand-in's
+ * exports (rolldown/dist/shared/rolldown-runtime-*.mjs), run again on every `import()`.
+ */
+function importThroughRolldown(mod: object) {
+  const target = {}
+  Object.setPrototypeOf(target, Object.getPrototypeOf(mod))
+  if (!Reflect.get(mod, '__esModule') || !Object.hasOwn(mod, 'default')) {
+    Object.defineProperty(target, 'default', { value: mod, enumerable: true })
+  }
+  for (const key of Object.getOwnPropertyNames(mod)) {
+    if (Object.hasOwn(target, key)) continue
+    const descriptor = Object.getOwnPropertyDescriptor(mod, key)
+    Object.defineProperty(target, key, {
+      get: () => Reflect.get(mod, key),
+      enumerable: descriptor?.enumerable ?? true,
+    })
+  }
+  return target
+}
+
+function missingFile() {
+  const missing = new Error(`Cannot find module '${EMITTED_FILE}'`)
+  const node = runtime()
+  node.requireFile.mockImplementation(() => {
+    throw missing
+  })
+  return { missing, node }
+}
+
 describe("the main build's stand-in for one provider API", () => {
   it('returns the API module when the file loads', () => {
     expect(piProviderApiExports(API, EMITTED_FILE, runtime().runtime)).toBe(API_EXPORTS)
@@ -78,11 +108,7 @@ describe("the main build's stand-in for one provider API", () => {
 
   // Rolldown keeps a stand-in's exports after one evaluation, so they must not be an empty object.
   it("fails every read with the load's own error while the file cannot load", () => {
-    const missing = new Error(`Cannot find module '${EMITTED_FILE}'`)
-    const node = runtime()
-    node.requireFile.mockImplementation(() => {
-      throw missing
-    })
+    const { missing, node } = missingFile()
 
     const exports = piProviderApiExports(API, EMITTED_FILE, node.runtime)
 
@@ -92,16 +118,36 @@ describe("the main build's stand-in for one provider API", () => {
     expect(() => '__esModule' in exports).toThrow(missing)
   })
 
-  it('reads the API once the file loads again', () => {
+  // Each load that fails logs a warning (main-lazy-module-file.ts).
+  it('loads the file once for each request that fails', () => {
+    const { missing, node } = missingFile()
+
+    const exports = piProviderApiExports(API, EMITTED_FILE, node.runtime)
+    expect(() => importThroughRolldown(exports)).toThrow(missing)
+    expect(node.requireFile).toHaveBeenCalledTimes(1)
+
+    expect(() => importThroughRolldown(exports)).toThrow(missing)
+    expect(node.requireFile).toHaveBeenCalledTimes(2)
+  })
+
+  // Each load that succeeds schedules a compile cache flush (main-lazy-module-file.ts).
+  it('keeps the API module once the file loads again', () => {
     const node = runtime()
     node.requireFile.mockImplementationOnce(() => {
       throw new Error('Cannot find module')
     })
-
     const exports = piProviderApiExports(API, EMITTED_FILE, node.runtime)
+    expect(() => importThroughRolldown(exports)).toThrow('Cannot find module')
 
-    expect(Reflect.get(exports, 'stream')).toBe(API_EXPORTS.stream)
+    const api = importThroughRolldown(exports)
+    expect(Reflect.get(api, 'stream')).toBe(API_EXPORTS.stream)
+    expect(Reflect.get(api, 'streamSimple')).toBe(API_EXPORTS.streamSimple)
+    expect(Reflect.get(importThroughRolldown(exports), 'stream')).toBe(API_EXPORTS.stream)
     expect(Object.keys(exports)).toEqual(['stream', 'streamSimple'])
+
+    expect(node.requireFile).toHaveBeenCalledTimes(2)
+    expect(node.loads).toHaveLength(1)
+    expect(node.deferred).toHaveLength(1)
   })
 })
 

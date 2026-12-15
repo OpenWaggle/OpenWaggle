@@ -39,21 +39,37 @@ export function loadPiProviderApi(
 }
 
 /**
- * Exports that load the API again on every read, so each read fails with the load's own error
- * until a load succeeds. Their target is empty and extensible, so a property they report is
- * configurable, as the Proxy invariants require.
+ * Exports of a stand-in whose first load failed. Each `import()` of the API reads them through
+ * Rolldown's `__toESM`, whose first read here throws while the file cannot load, so a request makes
+ * one load and logs one warning (main-lazy-module-file.ts). The first read follows the stand-in's
+ * own failed load in the same request, so it throws that failure instead of loading again. Every
+ * later read loads again until a load succeeds; its exports are kept and returned from then on.
+ * Their target is empty and extensible, so a property they report is configurable, as the Proxy
+ * invariants require.
  */
-function exportsLoadedOnRead(load: () => object) {
+function exportsLoadedOnRead(load: () => object, firstFailure: unknown) {
+  let loaded: object | undefined
+  let unthrown: { readonly failure: unknown } | undefined = { failure: firstFailure }
+  const exports = () => {
+    if (loaded !== undefined) return loaded
+    if (unthrown !== undefined) {
+      const { failure } = unthrown
+      unthrown = undefined
+      throw failure
+    }
+    loaded = load()
+    return loaded
+  }
   const target: object = {}
   return new Proxy(target, {
     get: (_target, key) => {
-      const value: unknown = Reflect.get(load(), key)
+      const value: unknown = Reflect.get(exports(), key)
       return value
     },
-    has: (_target, key) => Reflect.has(load(), key),
-    ownKeys: () => Reflect.ownKeys(load()),
+    has: (_target, key) => Reflect.has(exports(), key),
+    ownKeys: () => Reflect.ownKeys(exports()),
     getOwnPropertyDescriptor: (_target, key) => {
-      const descriptor = Reflect.getOwnPropertyDescriptor(load(), key)
+      const descriptor = Reflect.getOwnPropertyDescriptor(exports(), key)
       return descriptor === undefined ? undefined : { ...descriptor, configurable: true }
     },
   })
@@ -65,7 +81,7 @@ function exportsLoadedOnRead(load: () => object) {
  * keeps its `module.exports` even when that evaluation throws, so a load that failed there would
  * leave every later `import()` of the API an empty object, and pi-ai would fail with "stream is
  * not a function" instead of why the file did not load. A failed load returns exports that load
- * again on every read instead: each request fails with the load's own error.
+ * again when read instead: each request fails with its load's own error, until a load succeeds.
  */
 export function piProviderApiExports(
   api: string,
@@ -76,7 +92,7 @@ export function piProviderApiExports(
   const load = () => loadPiProviderApi(api, file, runtime, peers)
   try {
     return load()
-  } catch {
-    return exportsLoadedOnRead(load)
+  } catch (failure) {
+    return exportsLoadedOnRead(load, failure)
   }
 }
