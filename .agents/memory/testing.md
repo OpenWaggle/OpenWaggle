@@ -181,7 +181,7 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 
 ## CI's Node integration step and Git version (PR #610, December 2026)
 
-- CI's "Integration tests of the main process on Node.js" step is `bun run test:node-runtime:integration:raw`; the Bun integration tier does not cover it. A module a plain-Node child script loads in a test must import relative `.ts` files by name and no path alias.
+- CI's Node Integration Tests job runs `bun run prepare:native:node && bun run test:node-runtime:integration:raw`; the Bun integration tier does not cover it. A module a plain-Node child script loads in a test must import relative `.ts` files by name and no path alias.
 - CI's ubuntu runner had Git 2.56.1 while this Mac had 2.53.0: Git 2.56 stops `git add` over a `.gitmodules` that sets `update = !command`. A Git-facing change can be run against a newer Git built in a scratch folder (not installed) before pushing.
 - A real-Git test with thousands of long paths commits with `--quiet`: the test harness's `git()` has Node's 1 MiB buffer. Building Git 2.56.1 without cargo needs `NO_RUST=YesPlease`.
 - A Session's scratch folder is emptied when the Session is archived, so a tool built there (the Git 2.56.1 build) must be checked with `--version` before each run.
@@ -195,3 +195,8 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 - `--ignore-missing` applies only to revisions Git reads after it, so put it before `--stdin`; in a shallow repository read a cut commit's parent from `log --pretty=raw`, since `<commit>~1` does not resolve past the cut.
 - `--exclude` patterns before `--branches`, `--tags` or `--remotes` match below `refs/heads/`, `refs/tags/` or `refs/remotes/`, so `--exclude=refs/remotes/x/*` before `--remotes` matches nothing. Simulate a newer Git's reflog message on a symref with `git symbolic-ref -m <message>`.
 - A Git remote on another machine in a test: `ssh://example.test/<folder>` with `core.sshCommand` pointing at a stand-in that execs the command here and `ssh.variant=simple` (`fakeSsh`), so fetch and push use Git's real SSH transport.
+
+## Measuring Vitest time (December 2026)
+
+- Vitest 5's summary prints phase percentages only; a reporter that sums each file's `setupFetchDuration`, `collectFetchDuration`, `setupDuration`, `collectDuration` and `result.duration` in `onTestRunEnd` gives seconds. For a local timing run, delete `node_modules/.vitest-cache` and `node_modules/.vite/vitest` first: CI starts without either.
+- `scripts/__tests__/release-ci-policy.unit.test.ts` is at the 300-line cap; new CI policy tests go in a sibling file.

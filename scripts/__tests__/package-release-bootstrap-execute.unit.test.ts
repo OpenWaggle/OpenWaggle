@@ -204,6 +204,7 @@ describe('package release namespace bootstrap execution', () => {
                 { context: 'Typecheck & Lint' },
                 { context: 'Unit Tests' },
                 { context: 'Integration & Component Tests' },
+                { context: 'Node Integration Tests' },
                 { context: 'MCP Conformance' },
                 { context: 'license/cla' },
               ],
