@@ -5,6 +5,7 @@ import {
   requestedWaggleRunId,
   sessionAgentCallerId,
 } from '../domain/session-control/root-session-project-reach'
+import { runSentByParentAgentSql } from './sqlite-worker-delegation-row'
 
 interface RunOnResult {
   readonly delegationId: string
@@ -85,34 +86,22 @@ export function wakeMayReplaceResult(
 /**
  * Whether Worker Run `runId`, which its parent's agent sent as new work on top of a result the
  * parent has not reviewed, may submit the next revision from inside the Run (ADR 0030, amended
- * 2026-12-14). The parent sent the Run (the intent's author is `session-agent:<parent>:<run>`
- * and it is not a Hive wake, as `parentSentRunSql` reads it), it is the Worker's current Run, it
- * started after the latest result, and it has not submitted yet. Only an explicit submission
- * counts: the Run's reply reaches the parent as an update and never becomes a result. Before,
- * the Host refused the submission (`delegation_not_contributable`) while the Hive tool told the
- * Worker it could submit, and the Worker's work never became a revision (PR #618 Hive).
+ * 2026-12-14). The parent sent the Run (`runSentByParentAgentSql`, the rule settlement uses to
+ * send that Run's reply as an update), it is the Worker's current Run, it started after the
+ * latest result, and it has not submitted yet. Only an explicit submission counts: the Run's reply
+ * reaches the parent as its own update, later, and never becomes a result. Before, the Host
+ * refused the submission (`delegation_not_contributable`) while the Hive tool told the Worker it
+ * could submit, and the Worker's work never became a revision (PR #618 Hive).
  */
-export function parentWorkMaySubmit(
-  sql: SqlClient.SqlClient,
-  input: RunOnResult & { readonly parentSessionId: string },
-) {
+export function parentWorkMaySubmit(sql: SqlClient.SqlClient, input: RunOnResult) {
   const runId = durableSessionRunId(input.runId)
-  const parentAgent = `session-agent:${input.parentSessionId}:`
   return sql<{ readonly submits: number }>`
     SELECT EXISTS (
       SELECT 1 FROM session_runs AS runs
+      JOIN delegation_contracts AS contracts ON contracts.id = ${input.delegationId}
       WHERE runs.id = ${runId}
         AND runs.session_id = ${input.workerSessionId}
-        AND COALESCE(json_extract(runs.intent_json, '$.hiveWake'), 0) != 1
-        AND substr(
-          COALESCE(
-            json_extract(runs.intent_json, '$.authorCallerId'),
-            json_extract(runs.intent_json, '$.callerId'),
-            ''
-          ),
-          1,
-          ${parentAgent.length}
-        ) = ${parentAgent}
+        AND ${runSentByParentAgentSql(sql)}
         AND ${currentRunSql(sql, input)}
         AND ${runAfterResultSql(sql, input)}
     ) AS submits

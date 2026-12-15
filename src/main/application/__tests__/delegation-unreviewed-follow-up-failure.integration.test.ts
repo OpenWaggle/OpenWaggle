@@ -204,8 +204,16 @@ describe('new work the parent sends on top of an unreviewed result', () => {
     }
   })
 
-  /** Sends new work as `callerId`, then submits from inside the Worker's Run it starts. */
-  function submitFromSentRun(name: string, callerId: string) {
+  /**
+   * Sends new work as `callerId`, then submits twice from inside the Worker's Run it starts, as
+   * `submitter` names that Run's agent, and notes whether the parent was woken before the Run
+   * ended.
+   */
+  function submitFromSentRun(
+    name: string,
+    callerId: string,
+    submitter = (runId: string) => `session-agent:worker:${runId}`,
+  ) {
     const hold = Effect.runSync(Deferred.make<void>())
     const worker = recordingExecutor({ holdFirstRun: hold })
     return run(name, worker.executor, (sql) =>
@@ -213,24 +221,26 @@ describe('new work the parent sends on top of an unreviewed result', () => {
         yield* sendWorkAs(callerId, 'send-work')
         yield* waitFor(() => worker.runs.length === 1)
         const runId = worker.runs[0]?.runId ?? ''
-        const submit = yield* controlCommandAs(`session-agent:worker:${runId}`, 'submit', {
+        const submit = yield* controlCommandAs(submitter(runId), 'submit', {
           operation: 'delegation-submit',
           sessionId: 'worker',
           delegationId: 'delegation-worker',
           summary: 'The error path is checked too.',
           evidence: [],
         })
-        const again = yield* controlCommandAs(`session-agent:worker:${runId}`, 'submit-again', {
+        const again = yield* controlCommandAs(submitter(runId), 'submit-again', {
           operation: 'delegation-submit',
           sessionId: 'worker',
           delegationId: 'delegation-worker',
           summary: 'Once more.',
           evidence: [],
         })
+        const wokenBeforeReply = wakeRequests.includes('queen')
         yield* Deferred.succeed(hold, undefined)
         yield* waitForSessionIdle('worker')
         return {
           runId,
+          wokenBeforeReply,
           submit: submit.outcome,
           again: again.outcome,
           delegation: yield* workerDelegation(sql),
@@ -242,19 +252,33 @@ describe('new work the parent sends on top of an unreviewed result', () => {
 
   // A Worker submitted from a follow_up its Queen sent on an unreviewed result, the Host refused
   // it (delegation_not_contributable), and the Queen waited for a revision that could not come.
-  it('takes a submission from inside the Run as the next revision, once', async () => {
-    const result = await submitFromSentRun('submitted.sqlite', QUEEN_CALLER_ID)
+  it.each([
+    ['its agent', (runId: string) => `session-agent:worker:${runId}`],
+    ['a Waggle it requested', (runId: string) => `session-agent:worker:waggle-of-${runId}`],
+  ] as const)(
+    'takes a submission from inside the Run, as %s, as the next revision once',
+    async (label, submitter) => {
+      const result = await submitFromSentRun(
+        `submitted-${label.length}.sqlite`,
+        QUEEN_CALLER_ID,
+        submitter,
+      )
 
-    expect(result.submit).toMatchObject({ effect: 'delegation-updated', submissionRevision: 2 })
-    expect(result.again).toMatchObject({ effect: 'rejected', code: 'delegation_not_contributable' })
-    expect(result.delegation.state).toBe('ready_for_review')
-    expect(result.delegation.submissions.map((row) => row.revision)).toEqual([1, 2])
-    expect(result.updates).toEqual([
-      { state: 'ready_for_review', kind: 'submission', source_run_id: result.runId },
-      { state: 'ready_for_review', kind: 'reply', source_run_id: result.runId },
-    ])
-    expect(wakeRequests).toContain('queen')
-  })
+      expect(result.submit).toMatchObject({ effect: 'delegation-updated', submissionRevision: 2 })
+      expect(result.again).toMatchObject({
+        effect: 'rejected',
+        code: 'delegation_not_contributable',
+      })
+      expect(result.delegation.state).toBe('ready_for_review')
+      expect(result.delegation.submissions.map((row) => row.revision)).toEqual([1, 2])
+      expect(result.updates).toEqual([
+        { state: 'ready_for_review', kind: 'submission', source_run_id: result.runId },
+        { state: 'ready_for_review', kind: 'reply', source_run_id: result.runId },
+      ])
+      // The submission wakes the parent; the reply follows as its own update.
+      expect(result.wokenBeforeReply).toBe(true)
+    },
+  )
 
   it('refuses a submission from a Run the person started', async () => {
     const result = await submitFromSentRun('person-submit.sqlite', 'gui:local-user')

@@ -103,11 +103,7 @@ function runAfterResultMaySubmit(
     runId: agent.runId,
   }
   return wakeMayReplaceResult(sql, { ...run, whileActive: true }).pipe(
-    Effect.flatMap((woken) =>
-      woken
-        ? Effect.succeed(true)
-        : parentWorkMaySubmit(sql, { ...run, parentSessionId: contract.parent_session_id }),
-    ),
+    Effect.flatMap((woken) => (woken ? Effect.succeed(true) : parentWorkMaySubmit(sql, run))),
   )
 }
 

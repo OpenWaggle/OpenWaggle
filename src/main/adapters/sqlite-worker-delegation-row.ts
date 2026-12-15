@@ -25,24 +25,32 @@ export interface WorkerDelegationRow {
 export const SETTLING_STATES = ['working', 'waiting', 'revision_requested']
 
 /**
- * Whether the parent's agent sent the settling Run as new work, by the rule that reopens an
- * accepted Delegation (`reopenAcceptedDelegationForParentRun`): the intent's author is a
+ * Whether the parent's agent sent Run `runs` as new work, by the rule that reopens an accepted
+ * Delegation (`reopenAcceptedDelegationForParentRun`): the intent's author is a
  * `session-agent:<parent>:<run>` caller, and the Run is not a Hive wake (the Host acting for the
- * Worker's own Workers). Read as 1 or 0.
+ * Worker's own Workers). Reads the `runs` and `contracts` rows of the enclosing query, so
+ * settlement (`parentSentRunSql`) and a submission from inside the Run (`parentWorkMaySubmit`)
+ * share one rule.
  */
+export function runSentByParentAgentSql(sql: SqlClient.SqlClient) {
+  return sql`(
+    COALESCE(json_extract(runs.intent_json, '$.hiveWake'), 0) != 1
+    AND substr(
+      COALESCE(
+        json_extract(runs.intent_json, '$.authorCallerId'),
+        json_extract(runs.intent_json, '$.callerId'),
+        ''
+      ),
+      1,
+      length(${'session-agent:'} || contracts.parent_session_id || ${':'})
+    ) = ${'session-agent:'} || contracts.parent_session_id || ${':'}
+  )`
+}
+
+/** Whether the parent's agent sent the settling Run as new work. Read as 1 or 0. */
 function parentSentRunSql(sql: SqlClient.SqlClient, runId: string) {
   return sql`(
-    SELECT COALESCE(json_extract(runs.intent_json, '$.hiveWake'), 0) != 1
-      AND substr(
-        COALESCE(
-          json_extract(runs.intent_json, '$.authorCallerId'),
-          json_extract(runs.intent_json, '$.callerId'),
-          ''
-        ),
-        1,
-        length(${'session-agent:'} || contracts.parent_session_id || ${':'})
-      ) = ${'session-agent:'} || contracts.parent_session_id || ${':'}
-    FROM session_runs AS runs WHERE runs.id = ${runId}
+    SELECT ${runSentByParentAgentSql(sql)} FROM session_runs AS runs WHERE runs.id = ${runId}
   )`
 }
 
