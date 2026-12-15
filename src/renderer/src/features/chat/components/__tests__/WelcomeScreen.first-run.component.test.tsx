@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { catalogProvider } from '@/test-utils/first-run-fixtures'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 
@@ -106,15 +106,22 @@ async function renderWelcome(projectPath: string | null = null) {
   return { ...view, onSelectProjectPath, onSendPrompt, onOpenProject }
 }
 
-/** The first load of the card's lazy chunk imports the Settings view, which takes a while. */
-const LAZY_CARD_TIMEOUT_MS = 15_000
+/**
+ * The card's lazy chunk imports the Settings view, whose first import can outlast a test's own
+ * timeout on a slow runner; it is imported once before the tests, so each lazy load is quick.
+ */
+const SETTINGS_VIEW_IMPORT_TIMEOUT_MS = 60_000
 
 /** The checklist's card, once its lazily loaded code has rendered. */
 function checklist() {
-  return screen.findByRole('region', { name: CHECKLIST }, { timeout: LAZY_CARD_TIMEOUT_MS })
+  return screen.findByRole('region', { name: CHECKLIST })
 }
 
 describe('WelcomeScreen first-run checklist', () => {
+  beforeAll(async () => {
+    await import('@/features/settings/components')
+  }, SETTINGS_VIEW_IMPORT_TIMEOUT_MS)
+
   beforeEach(() => {
     vi.clearAllMocks()
     apiMock.detectOllama.mockResolvedValue({ running: false, models: [] })
