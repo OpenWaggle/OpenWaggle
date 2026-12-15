@@ -216,6 +216,7 @@ describe('commands a draining Session Host still accepts', () => {
       // Settings > Memory's notes page and counts read the notes folder and a small Host file.
       'memory:list-notes',
       'memory:activity-counts',
+      'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

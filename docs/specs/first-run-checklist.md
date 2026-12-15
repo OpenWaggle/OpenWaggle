@@ -39,7 +39,7 @@ An upgraded install with Sessions therefore never sees it. A new profile with ke
 
 `first-run:detect-ollama` asks `http://127.0.0.1:11434/api/tags` with a 1.5 s timeout and returns the names of the pulled models that can chat (a model whose reported capabilities lack `completion`, such as an embedding model, is left out); anything else means "not running". `first-run:connect-ollama` takes no arguments: it probes Ollama again and adds the chat models Ollama reports (the window sends no names) as an `ollama` provider to Pi's `models.json` in Pi's agent directory (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`), exactly as Pi's models guide documents it (`openai-completions` at `http://127.0.0.1:11434/v1`, placeholder key `ollama`, one entry per pulled model). It writes beside the real file (through a symlinked `models.json`, keeping the link), with the file's own permissions (owner-only for a new file, since `models.json` can hold literal keys), and renames it over, removing the temporary file on failure. It only extends the file: an existing `ollama` provider is left as it is (`already-configured`), and a file that is not a JSON object, or whose `providers` is not an object, is never rewritten (`failed`, with the file's path, shown in the card). The provider catalog sees the change through the file's stamp, and the window reads the catalog again.
 
-The three channels are answered by the desktop window's process (`first-run-handler.ts`, port `FirstRunSetup`), not the Session Host: none needs Pi's SDK, and none changes a Host contract.
+The three channels act on the computer where the work lives, so the Session Host answers them (ADR 0079): the window relays each with `hostHandle` (`first-run-handler.ts`), and `host-ui-first-run-dispatcher.ts` routes them to the `FirstRunSetup` port, whose adapter finds Pi's agent directory with Pi's own `getAgentDir`. They are Host UI channels of Local Session revision 36 (`HOST_UI_REVISION_36_FIRST_RUN_CHANNELS`) and take no arguments. The probe only reads and stays answered while the Host drains for an update.
 
 ## Usage statistics
 
@@ -49,7 +49,7 @@ No new event, field or observation. The checklist goes through the paths that al
 | --- | --- | --- |
 | Subscription sign-in completes | `provider-connected` (Host, as in Settings) | `provider_within_first_day` |
 | API key saved | `provider-connected` (Host, as in Settings) | `provider_within_first_day` |
-| **Connect Ollama** adds Ollama to `models.json` | `provider-connected` (window's recorder) | `provider_within_first_day` |
+| **Connect Ollama** adds Ollama to `models.json` | `provider-connected` (Host, as for sign-in) | `provider_within_first_day` |
 | A key Pi found on the machine | none: nothing was connected; counted once a Run happens | `provider_within_first_day` (implied by `run_within_first_day`) |
 | A model enabled automatically | none | none |
 | **Open a folder…** or **Try the sample project** | `project-opened` (the settings write) | `project_within_first_day` |

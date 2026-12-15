@@ -5,28 +5,16 @@
  * existing `ollama` provider is left as it is, and a file that is not a JSON object is never
  * rewritten. The provider catalog notices the change through the file's stamp.
  */
-import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import { parseJsonUnknown, Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
 import type { OllamaConnectOutcome } from '@shared/types/first-run'
-import { readLiveEnv } from '../../env'
 import { OLLAMA_DEFAULT_ORIGIN } from '../first-run/ollama-detection'
 
 export const OLLAMA_PROVIDER_ID = 'ollama'
 const MODELS_FILE_NAME = 'models.json'
 const JSON_INDENT = 2
-
-/** Pi's agent directory, as Pi resolves it: `PI_CODING_AGENT_DIR` (with `~`), else `~/.pi/agent`. */
-export function piAgentDirectory(home = homedir()) {
-  const configured = readLiveEnv().PI_CODING_AGENT_DIR
-  if (!configured) return path.join(home, '.pi', 'agent')
-  if (configured === '~') return home
-  const homePrefix = '~/'
-  return configured.startsWith(homePrefix)
-    ? path.join(home, configured.slice(homePrefix.length))
-    : configured
-}
 
 /** A JSON object of Pi's: kept whole, with every key this module does not read. */
 const jsonObjectSchema = Schema.Record(Schema.String, Schema.Json)
@@ -72,14 +60,19 @@ async function fileMode(file: string) {
   }
 }
 
-/** The file a symlinked `models.json` (a dotfiles setup) points at, so the link is kept. */
+/**
+ * The file a symlinked `models.json` (a dotfiles setup) points at, so the link is kept. A link to
+ * a file that is missing (dotfiles not checked out) is refused rather than replaced.
+ */
 async function realFile(file: string) {
   try {
     return await realpath(file)
   } catch (error) {
-    if (isMissingFile(error)) return file
-    throw error
+    if (!isMissingFile(error)) throw error
   }
+  const link = await lstat(file).catch(() => null)
+  if (link?.isSymbolicLink()) throw new Error('it is a link to a file that does not exist')
+  return file
 }
 
 /**
@@ -93,6 +86,8 @@ async function writeModelsConfig(file: string, config: JsonObject) {
   try {
     await writeFile(temporary, `${JSON.stringify(config, null, JSON_INDENT)}\n`, {
       encoding: 'utf8',
+      // Never follows a file or link already at the temporary name.
+      flag: 'wx',
       mode: await fileMode(target),
     })
     await rename(temporary, target)
@@ -101,10 +96,7 @@ async function writeModelsConfig(file: string, config: JsonObject) {
   }
 }
 
-export async function addOllamaToPiModels(
-  models: readonly string[],
-  agentDir = piAgentDirectory(),
-) {
+export async function addOllamaToPiModels(models: readonly string[], agentDir = getAgentDir()) {
   if (models.length === 0) return failed('Ollama has no models yet. Pull one with `ollama pull`.')
   const file = path.join(agentDir, MODELS_FILE_NAME)
   let config: JsonObject | null
@@ -117,7 +109,7 @@ export async function addOllamaToPiModels(
     )
   }
   if (config === null) return failed(`${file} is not a JSON object. Add Ollama to it by hand.`)
-  const providers = jsonObject(config.providers ?? {})
+  const providers = jsonObject(config.providers === undefined ? {} : config.providers)
   if (providers === null) {
     return failed(`The "providers" entry of ${file} is not an object. Add Ollama to it by hand.`)
   }

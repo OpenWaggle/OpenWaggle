@@ -1,18 +1,12 @@
 /**
- * The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md): the desktop
- * window probes for a local Ollama, connects it, and writes the sample project itself.
+ * The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md). Finding Ollama,
+ * writing Pi's `models.json` and the sample project act on the computer where the work lives, so
+ * the Session Host answers them (ADR 0079) and the window relays each.
  */
-import {
-  connectOllamaOperation,
-  detectOllamaOperation,
-  prepareSampleProjectOperation,
-} from '../application/first-run-setup-operations'
-import { typedHandle } from './typed-ipc'
+import { hostHandle } from './typed-ipc'
 
 export function registerFirstRunHandlers() {
-  typedHandle('first-run:detect-ollama', () => detectOllamaOperation())
-
-  typedHandle('first-run:connect-ollama', () => connectOllamaOperation())
-
-  typedHandle('first-run:prepare-sample-project', () => prepareSampleProjectOperation())
+  hostHandle('first-run:detect-ollama')
+  hostHandle('first-run:connect-ollama')
+  hostHandle('first-run:prepare-sample-project')
 }
