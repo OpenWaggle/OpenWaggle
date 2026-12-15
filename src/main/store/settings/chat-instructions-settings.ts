@@ -1,7 +1,8 @@
 /**
  * The app-wide Chat settings. `chatInstructions` (ADR 0076): text the agent of every Chat gets
  * after its opening, empty by default. `memoryInChats` (#622): whether Chats read and save
- * Personal notes, off until its defaults ship, and `memoryAskBeforeSaving` (#622 decision 2),
+ * Personal notes; on by default, and saved off once for a profile that had Sessions when Memory
+ * shipped (`withInitialMemorySetup`, decision 17). `memoryAskBeforeSaving` (#622 decision 2):
  * whether every note save waits for the user's approval, off by default. A present value of the
  * wrong type is refused by persisted-settings validation rather than read as the default.
  */

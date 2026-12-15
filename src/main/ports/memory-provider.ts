@@ -71,6 +71,12 @@ export interface ListNotesBySourceSessionRequest {
 }
 
 /**
+ * What kind of provider stores the notes: the built-in Comb, one an extension package registers, or
+ * a mapped MCP server (decision 5). Usage statistics report it (decision 18).
+ */
+export type MemoryProviderKind = 'comb' | 'extension' | 'mcp'
+
+/**
  * Storage for Notes, and nothing else (#622 decisions 5 and 13): OpenWaggle decides when notes
  * load, who may save, how many always load and what leaves the computer. Comb is the built-in
  * provider; an extension package or a mapped MCP server can implement the same five operations.
@@ -78,6 +84,7 @@ export interface ListNotesBySourceSessionRequest {
  * costs nothing (decision 8). Results are notes, never errors, for what the scope does not hold.
  */
 export interface MemoryProviderShape {
+  readonly kind: MemoryProviderKind
   /** Add a note, or replace one with the same ID, and remove what it `replaces`. */
   readonly save: (request: SaveNoteRequest) => Effect.Effect<SaveNoteReceipt, MemoryProviderError>
   /** Every note of the scope, or of one load kind, oldest first. */

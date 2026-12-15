@@ -9,11 +9,11 @@ import {
 describe('Memory settings', () => {
   installSettingsStoreTestLifecycle()
 
-  it('start with Personal notes kept out of projects and an 800-token limit', async () => {
+  it('start a new profile with Personal notes used in projects and an 800-token limit', async () => {
     const { getSettings } = await loadSettingsModule()
 
     expect(getSettings()).toMatchObject({
-      memoryPersonalNotesInProjects: false,
+      memoryPersonalNotesInProjects: true,
       memoryAlwaysLoadedLimit: 800,
       memoryByProject: {},
     })
@@ -23,14 +23,14 @@ describe('Memory settings', () => {
     const settings = await loadSettingsModule()
 
     await settings.updateSettingsDurably({
-      memoryPersonalNotesInProjects: true,
+      memoryPersonalNotesInProjects: false,
       memoryAlwaysLoadedLimit: 1600,
       memoryByProject: { '/repo': { usePersonalNotes: false, keepProjectNotes: true } },
     })
     await settings.refreshSettingsStore()
 
     expect(settings.getSettings()).toMatchObject({
-      memoryPersonalNotesInProjects: true,
+      memoryPersonalNotesInProjects: false,
       memoryAlwaysLoadedLimit: 1600,
       memoryByProject: { '/repo': { usePersonalNotes: false, keepProjectNotes: true } },
     })

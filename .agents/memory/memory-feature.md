@@ -34,13 +34,13 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   returns `{reads, savesTo}` or `{reads, savesTo: null, readOnly: reason}`; the reason picks the
   read-only guidance appended to `search_notes`' description. A Worker works where its parent
   does. `run-memory.ts` passes `projectNotes: false` until stage 7, so only Personal notes load.
-- Settings: `memoryInChats` (off until slice 12) and `memoryAskBeforeSaving` (off, its switch
-  on Settings > Memory) in `chat-instructions-settings.ts`; `memoryFirstSaveExplanation` in
-  `memory-first-save-settings.ts`; `memoryPersonalNotesInProjects` (off),
+- Settings: `memoryInChats` (on by default since slice 12) and `memoryAskBeforeSaving` (off, its
+  switch on Settings > Memory) in `chat-instructions-settings.ts`; `memoryFirstSaveExplanation` in
+  `memory-first-save-settings.ts`; `memoryPersonalNotesInProjects` (on by default since slice 12),
   `memoryAlwaysLoadedLimit` (400/800/1600/3000, 800), `memoryByProject` (`usePersonalNotes` on,
   `keepProjectNotes` off; `projectMemorySettings` in `shared/domain`) in
-  `store/settings/memory-settings.ts`, and `memoryCombFolders` in
-  `memory-comb-folder-settings.ts`.
+  `store/settings/memory-settings.ts`, `memoryCombFolders` in `memory-comb-folder-settings.ts`, and
+  `memoryExistingUserSetup` (`not-needed`/`pending`/`answered`).
 - `memory: false` travels from the stored Agent-definition snapshot as `agentMemoryOff` through
   `resolvedRunSpecialization` into `AgentRunInput` and `WaggleExecutionContext` /
   `RequestedWaggleAuthority`. `toWaggleKernelExecutionContext` copies only kernel keys, so the
@@ -48,6 +48,30 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 - An Agent definition's `tools` never hides note tools: `agentRunContextAllowlists` adds the Run's
   `memory.tools` names to the allowlist. Semantic validation returns a `suggestions` entry for a
   listed note tool instead of an unknown-tool diagnostic.
+
+## First-time choice and usage statistics (slice 12, decisions 17 and 18)
+
+- New vs existing user is decided once per profile, on the first settings read of a build with
+  Memory, while `memoryExistingUserSetup` is unsaved (`store/settings/initial-defaults-read.ts`,
+  `withInitialMemorySetup` in `initial-default-writes.ts`): any row in `sessions` (archived and
+  Workers included) means existing, so both switches are saved off and the setup is `pending`;
+  none means new, both on, `not-needed`. A profile that had saved either switch (pre-release
+  builds) keeps it, `not-needed`. The three keys join the first-start write (`ON CONFLICT DO
+  NOTHING` retries), and the Sessions answer is cached per process, so a reload before that write
+  lands cannot flip a new user to existing. No database migration: a settings key keeps the ledger.
+- `pending` mounts `MemorySetupDialog` (`features/onboarding`, lazy in `WorkspaceShell`, main
+  window only). Turn on saves the two switches and `answered`; Not now, Escape or a click outside
+  saves only `answered`. The window closes at once; a failed save asks again next launch.
+- Usage statistics: the agent-run preflight forks `recordMemoryForUsageStatistics`, which goes
+  through the recorder port's `recordWhenEnabled`, so the store is listed only while statistics
+  are on. The day keeps the latest `memory` state; `install.active` gets `memory_chats`,
+  `memory_projects`, `memory_provider` (the port's `MemoryProviderShape.kind`), `memory_notes`
+  (Personal notes, expired included, bucketed), and `memory_saves` / `memory_saves_undone`: the
+  activity log's 30-day `saved` and `undone` counts (`readMemoryActivityCounts`, the same numbers
+  Settings > Memory shows), both left out when the log is missing or unreadable. Saves use the
+  notes buckets (`0`, `1-5`, `6-20`, `21-100`, `>100`), undone `0`, `1`, `2-5`, `>5`; the pair gives
+  decision 18's share of saves undone across installs. Every `MemoryProviderShape` wrapper
+  (`withSecretScrubbing` spreads the provider) and test fake must carry `kind`.
 
 ## Which notes count, and the always-loaded limit
 

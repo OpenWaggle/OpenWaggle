@@ -63,12 +63,28 @@ A downgrade, or a channel switch that installs an older build, does not send `up
 | `mcp_servers` | Catalog MCP servers whose tools the agent called that day, otherwise `custom` |
 | `skills` | Built-in skills used that day, otherwise `custom` |
 | `extensions_enabled` | Number of enabled extensions as a range: `0`, `1`, `2-5` or `>5`. Never their names |
+| Memory fields | Whether notes are on and how many exist. See [Memory fields](#memory-fields) |
 
 The app works out `first_this_week` and `first_this_month` on your machine, so the maintainer can count weekly and monthly active installs without an install ID.
 
 The endpoint stores `entry_points` as one combined value, in the order `app`, `cli`, `agent`: for example `app+cli`, `app+agent`, `cli+agent` or `app+cli+agent`. The totals never show how many installs used more than one.
 
 The app sends a feature flag, `mcp_servers` and `skills` only when they are `true` or not empty.
+
+### Memory fields
+
+These go with `install.active`. They describe Memory as the day's last run found it. They are numbers and on/off states only. Note text, titles and search words are never sent.
+
+| Field | Values |
+| --- | --- |
+| `memory_chats` | `true` when notes are on in chats |
+| `memory_projects` | `true` when **Use my Personal notes in projects** is on |
+| `memory_notes` | Number of Personal notes, expired ones included, as a range: `0`, `1-5`, `6-20`, `21-100` or `>100` |
+| `memory_saves` | Notes the agent saved in the last 30 days, as a range: `0`, `1-5`, `6-20`, `21-100` or `>100` |
+| `memory_saves_undone` | Saves you undid in the last 30 days, as a range: `0`, `1`, `2-5` or `>5` |
+| `memory_provider` | The kind of provider that keeps your notes: `comb` (built in), `extension` or `mcp`. Never its name |
+
+The two save counts are the ones **Settings > Memory** shows. The app leaves out `memory_notes` when it cannot read your notes, and `memory_saves` and `memory_saves_undone` when it cannot read its record of note changes. Versions before Memory send none of these fields.
 
 ## Run events
 

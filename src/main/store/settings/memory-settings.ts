@@ -1,16 +1,19 @@
 /**
- * Settings > Memory's rules (#622 decisions 10 and 16), beside `memoryInChats`:
- * `memoryPersonalNotesInProjects` ("Use my Personal notes in projects", off until stage 6 sets the
- * release defaults), `memoryAlwaysLoadedLimit` (tokens, 800 by default) and `memoryByProject`
- * (each project's "Use my Personal notes here" and "Keep notes for this project"). A present value
- * of the wrong type is refused by persisted-settings validation rather than read as the default.
+ * Settings > Memory's rules (#622 decisions 10, 16 and 17), beside `memoryInChats`:
+ * `memoryPersonalNotesInProjects` ("Use my Personal notes in projects"), `memoryAlwaysLoadedLimit`
+ * (tokens, 800 by default), `memoryByProject` (each project's "Use my Personal notes here" and
+ * "Keep notes for this project") and `memoryExistingUserSetup` (whether the dialog that offers
+ * Memory after the update is still to be shown; `withInitialMemorySetup` decides it once per
+ * profile). A present value of the wrong type is refused by persisted-settings validation rather
+ * than read as the default.
  */
-import { ALWAYS_LOADED_LIMITS } from '@shared/constants/memory'
+import { ALWAYS_LOADED_LIMITS, MEMORY_EXISTING_USER_SETUP_STATES } from '@shared/constants/memory'
 import type { ProjectMemorySettings } from '@shared/types/memory'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import {
   SETTINGS_KEY_MEMORY_ALWAYS_LOADED_LIMIT,
   SETTINGS_KEY_MEMORY_BY_PROJECT,
+  SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP,
   SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS,
 } from './keys'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
@@ -22,6 +25,13 @@ function resolvePersonalNotesInProjects(raw: unknown) {
 function resolveAlwaysLoadedLimit(raw: unknown) {
   return (
     ALWAYS_LOADED_LIMITS.find((limit) => limit === raw) ?? DEFAULT_SETTINGS.memoryAlwaysLoadedLimit
+  )
+}
+
+function resolveExistingUserSetup(raw: unknown) {
+  return (
+    MEMORY_EXISTING_USER_SETUP_STATES.find((state) => state === raw) ??
+    DEFAULT_SETTINGS.memoryExistingUserSetup
   )
 }
 
@@ -52,6 +62,7 @@ export function resolveStoredMemorySettings(storedSettings: {
   readonly [SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS]?: unknown
   readonly [SETTINGS_KEY_MEMORY_ALWAYS_LOADED_LIMIT]?: unknown
   readonly [SETTINGS_KEY_MEMORY_BY_PROJECT]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP]?: unknown
 }) {
   const has = (key: keyof typeof storedSettings) => Object.hasOwn(storedSettings, key)
   return {
@@ -68,6 +79,11 @@ export function resolveStoredMemorySettings(storedSettings: {
     memoryByProject: resolveByProject(
       has(SETTINGS_KEY_MEMORY_BY_PROJECT)
         ? storedSettings[SETTINGS_KEY_MEMORY_BY_PROJECT]
+        : undefined,
+    ),
+    memoryExistingUserSetup: resolveExistingUserSetup(
+      has(SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP)
+        ? storedSettings[SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP]
         : undefined,
     ),
   }
@@ -87,6 +103,10 @@ export function resolveNextMemorySettings(current: Settings, partial: Partial<Se
       partial.memoryByProject === undefined
         ? current.memoryByProject
         : resolveByProject(partial.memoryByProject),
+    memoryExistingUserSetup:
+      partial.memoryExistingUserSetup === undefined
+        ? current.memoryExistingUserSetup
+        : resolveExistingUserSetup(partial.memoryExistingUserSetup),
   }
 }
 
@@ -112,5 +132,11 @@ export function appendMemorySettingsWrites(
     partial.memoryByProject !== undefined,
     SETTINGS_KEY_MEMORY_BY_PROJECT,
     next.memoryByProject,
+  )
+  appendChangedSetting(
+    writes,
+    partial.memoryExistingUserSetup !== undefined,
+    SETTINGS_KEY_MEMORY_EXISTING_USER_SETUP,
+    next.memoryExistingUserSetup,
   )
 }

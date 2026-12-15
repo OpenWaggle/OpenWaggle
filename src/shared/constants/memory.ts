@@ -51,3 +51,11 @@ export const OPENWAGGLE_MEMORY_UPDATE_CUSTOM_TYPE = 'openwaggle-memory-update'
  * conversation shows a warning above its reply (#622 decision 20). Pi never sends it to the model.
  */
 export const OPENWAGGLE_MEMORY_UNAVAILABLE_CUSTOM_TYPE = 'openwaggle-memory-unavailable'
+
+/**
+ * Where a profile stands with the dialog that offers Memory to existing users (#622 decision 17):
+ * `not-needed` for a profile with no Sessions when Memory first shipped (notes on, no dialog) or
+ * one whose Memory switches were already saved; `pending` for a profile that had Sessions, until
+ * the dialog is answered; `answered` once Turn on, Not now or a dismissal closed it.
+ */
+export const MEMORY_EXISTING_USER_SETUP_STATES = ['not-needed', 'pending', 'answered'] as const

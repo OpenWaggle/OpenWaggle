@@ -151,6 +151,40 @@ describe('validateUsageStatisticsEvent', () => {
     })
   })
 
+  it.each([
+    ['without Memory fields (a build before Memory)', {}, { ok: true }],
+    [
+      'with every Memory field',
+      {
+        memory_chats: true,
+        memory_projects: false,
+        memory_notes: '21-100',
+        memory_saves: '6-20',
+        memory_saves_undone: '0',
+        memory_provider: 'comb',
+      },
+      { ok: true },
+    ],
+    ['with an exact note count', { memory_notes: '37' }, { ok: false, field: 'memory_notes' }],
+    ['with an exact save count', { memory_saves: '12' }, { ok: false, field: 'memory_saves' }],
+    ['with note text', { memory_provider: 'Answers in Spanish' }, { ok: false }],
+    ['with a provider name', { memory_provider: 'my-vault' }, { ok: false }],
+  ] as const)('install.active %s', (_case, extra, expected) => {
+    const event = {
+      name: 'install.active',
+      day: TODAY,
+      properties: {
+        first_this_week: true,
+        first_this_month: false,
+        install_age: '8-30d',
+        entry_points: ['app'],
+        extensions_enabled: '0',
+        ...extra,
+      },
+    }
+    expect(validateUsageStatisticsEvent(event, TODAY_EPOCH_DAY)).toMatchObject(expected)
+  })
+
   const onboarding = {
     name: 'install.onboarding',
     day: TODAY,

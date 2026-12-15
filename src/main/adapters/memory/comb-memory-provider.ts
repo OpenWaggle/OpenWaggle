@@ -147,6 +147,7 @@ function notesFromSession(
 
 export function createCombMemoryProvider(options: CombMemoryProviderOptions) {
   const provider: MemoryProviderShape = {
+    kind: 'comb',
     save: (request) =>
       Effect.gen(function* () {
         const { note } = request

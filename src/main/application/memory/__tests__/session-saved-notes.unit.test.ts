@@ -96,6 +96,7 @@ describe('the notes a deleted Session saved', () => {
     expect(await Effect.runPromise(listSessionSavedNotes(['chat-a']))).toEqual([])
 
     const unreachable: MemoryProviderShape = {
+      kind: 'comb',
       save: () => Effect.die('unused'),
       list: () => Effect.die('unused'),
       search: () => Effect.die('unused'),
