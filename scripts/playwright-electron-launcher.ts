@@ -15,6 +15,8 @@ interface PlaywrightElectronLaunchInput {
   readonly piAgentDir?: string
   /** Test-only child environment overrides applied after the safe inherited baseline. */
   readonly environment?: Readonly<Record<string, string>>
+  /** More Chromium switches, such as `--force-device-scale-factor=2` for a high-density capture. */
+  readonly extraArguments?: readonly string[]
 }
 
 /** The app's home inside its scratch profile, unless the caller chose another scratch one. */
@@ -81,7 +83,7 @@ export async function launchOpenWaggleElectron(input: PlaywrightElectronLaunchIn
   // Tools the app starts expect the home and Pi agent directories to exist.
   await fs.mkdir(playwrightElectronHome(input).piAgentDir, { recursive: true })
   return electron.launch({
-    args: playwrightElectronArguments(input),
+    args: [...playwrightElectronArguments(input), ...(input.extraArguments ?? [])],
     ...(input.executablePath === undefined ? {} : { executablePath: input.executablePath }),
     ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     env: buildPlaywrightElectronEnvironment(input),
