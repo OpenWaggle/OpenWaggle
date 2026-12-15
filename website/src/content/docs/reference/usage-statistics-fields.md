@@ -288,7 +288,7 @@ The openwaggle.ai website reports to the same endpoint, at `/api/v1/web`, and to
 | Channel | `search`, `social`, `referral` or `direct` |
 | Campaign | UTM tags in the link you followed |
 | Country | Two-letter country code |
-| Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page`. A Download button counts as `release_asset` |
+| Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page`. A click on a **Download** button counts as `release_asset`, even when it ends on the installation page |
 | Install command copies | Which command a docs **Copy** button copied, never the text: `install_command` for the install script or `homebrew_command` for Homebrew. Other code blocks send nothing |
 
 To count visitors, and to connect a landing page with a download click later that day, the endpoint derives a visitor key from your IP address, your browser's User-Agent, and a random salt for the current UTC day. PostHog receives the key, never the address or User-Agent. The salt expires at the next UTC midnight, or up to a minute later when the endpoint creates it in the last minute of a day, because Cloudflare KV keeps a value for at least a minute. The endpoint never uses a salt after its day ends. App reports never use a visitor key.
@@ -299,7 +299,7 @@ The site's Content Security Policy allows only the statistics endpoint. The endp
 
 ## App downloads
 
-The website's **Download** buttons link to `https://openwaggle.ai/download`, which redirects with a `302` to the installer for your system in the newest app release on GitHub. The page's script adds `?platform=` with `mac-arm64`, `mac-x64`, `windows` or `linux`. Without it, the endpoint picks the installer from the `Sec-CH-UA-Platform`, `Sec-CH-UA-Arch` and `User-Agent` headers, and sends a phone, a tablet or an unknown system to [Installation](/docs/getting-started/installation). It stores and forwards neither those headers nor your IP address, and it sends no event. The click itself is the page's `release_asset` download click, with the UTM tags of the page you clicked it on.
+The website's **Download** buttons link to `https://openwaggle.ai/download`, which redirects with a `302` to the installer for your system in the newest app release on GitHub. The page's script adds `?platform=` with `mac-arm64`, `mac-x64`, `windows` or `linux`. Without it, the endpoint picks the installer from the `Sec-CH-UA-Platform`, `Sec-CH-UA-Arch` and `User-Agent` headers, and sends a phone, a tablet or an unknown system to [Installation](/docs/getting-started/installation). It stores and forwards neither those headers nor your IP address, and it sends no event. The click itself is the page's `release_asset` download click, with the UTM tags of the page you clicked it on, even when the redirect ends on the installation page. Where the page already knows no installer fits, the button links to the installation page and the click counts as `installation_page`.
 
 ## Install script downloads
 
