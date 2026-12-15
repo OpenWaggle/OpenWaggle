@@ -8,7 +8,10 @@ import { UsageStatisticsRecorder } from '../../ports/usage-statistics-recorder'
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
 const recorded: UsageStatisticsObservation[] = []
 const connected: (readonly string[])[] = []
-const state: { outcome: OllamaConnectOutcome } = { outcome: { outcome: 'connected' } }
+const state: { outcome: OllamaConnectOutcome; running: boolean } = {
+  outcome: { outcome: 'connected' },
+  running: true,
+}
 
 vi.mock('electron', () => ({
   ipcMain: {
@@ -24,7 +27,10 @@ vi.mock('../../gui-runtime', () => {
   const provide = (effect: Effect.Effect<unknown, unknown, Services>) =>
     effect.pipe(
       Effect.provideService(FirstRunSetup, {
-        detectOllama: () => Effect.succeed({ running: true, models: ['phi4'] }),
+        detectOllama: () =>
+          Effect.sync(() =>
+            state.running ? { running: true, models: ['phi4'] } : { running: false, models: [] },
+          ),
         connectOllama: (models) =>
           Effect.sync(() => {
             connected.push(models)
@@ -58,6 +64,7 @@ describe('first-run IPC handlers', () => {
     recorded.length = 0
     connected.length = 0
     state.outcome = { outcome: 'connected' }
+    state.running = true
     registerFirstRunHandlers()
   })
 
@@ -80,23 +87,24 @@ describe('first-run IPC handlers', () => {
     async (outcome, observations) => {
       state.outcome = outcome
 
-      expect(await handlers.get('first-run:connect-ollama')?.({}, ['phi4'])).toEqual(outcome)
+      expect(await handlers.get('first-run:connect-ollama')?.({})).toEqual(outcome)
       expect(recorded).toEqual(observations)
     },
   )
 
-  it('refuses model lists that are not short lists of names before writing anything', async () => {
-    const connect = handlers.get('first-run:connect-ollama')
+  it('connects only the models Ollama reports now, whatever the window sends', async () => {
+    await handlers.get('first-run:connect-ollama')?.({}, ['not-pulled'])
 
-    await expect(connect?.({}, 'phi4')).rejects.toThrow()
-    await expect(connect?.({}, [''])).rejects.toThrow()
-    await expect(
-      connect?.(
-        {},
-        Array.from({ length: 65 }, (_, index) => `m${index}`),
-      ),
-    ).rejects.toThrow()
+    expect(connected).toEqual([['phi4']])
+  })
 
+  it('writes nothing and records nothing when Ollama stopped meanwhile', async () => {
+    state.running = false
+
+    expect(await handlers.get('first-run:connect-ollama')?.({})).toMatchObject({
+      outcome: 'failed',
+    })
     expect(connected).toEqual([])
+    expect(recorded).toEqual([])
   })
 })

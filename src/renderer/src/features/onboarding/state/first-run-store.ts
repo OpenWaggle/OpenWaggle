@@ -4,28 +4,25 @@ import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 
 /**
  * Where this profile is in its first run (docs/specs/first-run-checklist.md):
- * - `undecided`: not known yet; nothing shows until the Session catalog has been read.
- * - `active`: a profile with no Sessions at all; the Welcome screen shows the checklist.
- * - `done`: the first Session exists, the person hid the checklist, or the profile had Sessions
- *   when the checklist first looked. It never comes back.
+ * - `open`: the checklist may show, while the profile has no Session.
+ * - `done`: the Welcome screen saw a Session, or the person hid the checklist. It never comes back.
  */
-export type FirstRunStatus = 'undecided' | 'active' | 'done'
+type FirstRunStatus = 'open' | 'done'
 
 interface FirstRunState {
   readonly status: FirstRunStatus
   /** Models the checklist enabled itself, so it enables one at most once per provider. */
   readonly autoEnabledProviders: readonly string[]
-  readonly settle: (status: Exclude<FirstRunStatus, 'undecided'>) => void
+  readonly finish: () => void
   readonly recordAutoEnabled: (provider: string) => void
 }
 
 export const useFirstRunStore = create<FirstRunState>()(
   persist(
     (set) => ({
-      status: 'undecided',
+      status: 'open',
       autoEnabledProviders: [],
-      settle: (status) =>
-        set((state) => (state.status === 'done' || state.status === status ? state : { status })),
+      finish: () => set((state) => (state.status === 'done' ? state : { status: 'done' })),
       recordAutoEnabled: (provider) =>
         set((state) =>
           state.autoEnabledProviders.includes(provider)

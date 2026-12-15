@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useProviderStore } from '@/features/providers/state'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings'
@@ -38,7 +38,7 @@ function runnableEnabledModel(
  */
 export function useFirstRunChecklist() {
   const done = useFirstRunStore((state) => state.status === 'done')
-  const settle = useFirstRunStore((state) => state.settle)
+  const finish = useFirstRunStore((state) => state.finish)
   const autoEnabledProviders = useFirstRunStore((state) => state.autoEnabledProviders)
   const recordAutoEnabled = useFirstRunStore((state) => state.recordAutoEnabled)
   const catalogLoaded = useSessionStore((state) => state.sessionCatalogLoaded)
@@ -53,8 +53,8 @@ export function useFirstRunChecklist() {
 
   // The first Session ends the first run, wherever it was started.
   useEffect(() => {
-    if (catalogLoaded && hasSessions) settle('done')
-  }, [catalogLoaded, hasSessions, settle])
+    if (catalogLoaded && hasSessions) finish()
+  }, [catalogLoaded, hasSessions, finish])
 
   const modelReady = hasRunnableEnabledModel(providerModels, enabledModels)
   const autoEnable = (() => {
@@ -65,13 +65,19 @@ export function useFirstRunChecklist() {
     return model ? { provider: provider.provider, modelId: model.id } : null
   })()
 
-  // Enabling a model writes the person's settings, an outside system: once per provider.
+  /** Providers this screen already tried to enable a model for, so a write runs once at a time. */
+  const attempted = useRef(new Set<string>())
+
+  // Enabling a model writes the person's settings, an outside system. A provider counts as done
+  // only once the write succeeded; a failed write is tried again the next time the screen shows.
   useEffect(() => {
-    if (!autoEnable) return
-    recordAutoEnabled(autoEnable.provider)
-    setEnabledModels([...enabledModels, autoEnable.modelId]).catch((error: unknown) => {
-      logger.warn('Failed to enable the first-run model', { error: String(error) })
-    })
+    if (!autoEnable || attempted.current.has(autoEnable.provider)) return
+    attempted.current.add(autoEnable.provider)
+    setEnabledModels([...enabledModels, autoEnable.modelId])
+      .then(() => recordAutoEnabled(autoEnable.provider))
+      .catch((error: unknown) => {
+        logger.warn('Failed to enable the first-run model', { error: String(error) })
+      })
   }, [autoEnable, enabledModels, recordAutoEnabled, setEnabledModels])
 
   return {
@@ -79,6 +85,6 @@ export function useFirstRunChecklist() {
     providerConnected: connectedProviders(providerModels).length > 0,
     modelReady,
     model: runnableEnabledModel(providerModels, enabledModels),
-    hide: () => settle('done'),
+    hide: finish,
   }
 }

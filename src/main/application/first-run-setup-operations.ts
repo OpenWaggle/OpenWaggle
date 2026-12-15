@@ -4,6 +4,7 @@
  * finishing a sign-in; the sample project counts as a project when the window opens it, through
  * the same settings write that opens every other folder.
  */
+import type { OllamaConnectOutcome } from '@shared/types/first-run'
 import * as Effect from 'effect/Effect'
 import { FirstRunSetup } from '../ports/first-run-setup'
 import { recordUsageStatisticsObservation } from './usage-statistics-recording'
@@ -15,10 +16,18 @@ export function detectOllamaOperation() {
   })
 }
 
-export function connectOllamaOperation(models: readonly string[]) {
+/** Connects the chat models Ollama reports now; the window sends no names. */
+export function connectOllamaOperation() {
   return Effect.gen(function* () {
     const setup = yield* FirstRunSetup
-    const outcome = yield* setup.connectOllama(models)
+    const detection = yield* setup.detectOllama()
+    if (!detection.running) {
+      return {
+        outcome: 'failed',
+        message: 'Ollama is not running. Start it and try again.',
+      } satisfies OllamaConnectOutcome
+    }
+    const outcome = yield* setup.connectOllama(detection.models)
     if (outcome.outcome === 'connected') {
       yield* recordUsageStatisticsObservation({ kind: 'provider-connected' })
     }

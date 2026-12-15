@@ -117,7 +117,7 @@ describe('WelcomeScreen first-run checklist', () => {
     apiMock.setEnabledModels.mockResolvedValue(undefined)
     apiMock.getUsageStatisticsHeardFromQuestion.mockResolvedValue('ask')
     apiMock.getAuthAccountInfos.mockResolvedValue({})
-    useFirstRunStore.setState({ status: 'undecided', autoEnabledProviders: [] })
+    useFirstRunStore.setState({ status: 'open', autoEnabledProviders: [] })
     usePreferencesStore.setState({
       settings: { ...DEFAULT_SETTINGS, usageStatisticsEnabled: true, enabledModels: [] },
     })
@@ -195,6 +195,22 @@ describe('WelcomeScreen first-run checklist', () => {
     expect(apiMock.setEnabledModels).toHaveBeenCalledOnce()
   })
 
+  it('tries a failed model write again the next time the Welcome screen shows', async () => {
+    apiMock.setEnabledModels.mockRejectedValueOnce(new Error('settings are read-only'))
+    const { unmount } = await renderWelcome()
+    showProviders([ENV_ANTHROPIC])
+    await waitFor(() => expect(apiMock.setEnabledModels).toHaveBeenCalledOnce())
+    expect(useFirstRunStore.getState().autoEnabledProviders).toEqual([])
+    unmount()
+
+    await renderWelcome()
+
+    await waitFor(() => expect(apiMock.setEnabledModels).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(useFirstRunStore.getState().autoEnabledProviders).toEqual(['anthropic']),
+    )
+  })
+
   it('connects a running Ollama in one click and reads the catalog again', async () => {
     apiMock.detectOllama.mockResolvedValue({ running: true, models: ['qwen2.5-coder:7b'] })
     apiMock.connectOllama.mockResolvedValue({ outcome: 'connected' })
@@ -204,9 +220,7 @@ describe('WelcomeScreen first-run checklist', () => {
     expect(await screen.findByText(/is running with 1 model/u)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Connect Ollama' }))
 
-    await waitFor(() =>
-      expect(apiMock.connectOllama).toHaveBeenCalledExactlyOnceWith(['qwen2.5-coder:7b']),
-    )
+    await waitFor(() => expect(apiMock.connectOllama).toHaveBeenCalledOnce())
     await waitFor(() => expect(apiMock.getProviderModels).toHaveBeenCalled())
   })
 

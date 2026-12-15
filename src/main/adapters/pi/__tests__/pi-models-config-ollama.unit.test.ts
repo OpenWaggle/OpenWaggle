@@ -1,4 +1,14 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -50,6 +60,35 @@ describe('addOllamaToPiModels', () => {
       ...existing,
       providers: { ...existing.providers, ollama: { models: [{ id: 'phi4' }] } },
     })
+  })
+
+  it('keeps who may read the file, owner-only for a new one, and leaves no temporary file', async () => {
+    const file = path.join(agentDir, 'models.json')
+    await addOllamaToPiModels(['phi4'], agentDir)
+    expect((await stat(file)).mode & 0o777).toBe(0o600)
+
+    await writeFile(file, '{ "providers": {} }')
+    await chmod(file, 0o640)
+    await addOllamaToPiModels(['phi4'], agentDir)
+
+    expect((await stat(file)).mode & 0o777).toBe(0o640)
+    expect(await readdir(agentDir)).toEqual(['models.json'])
+  })
+
+  it('writes through a symlinked models.json instead of replacing the link', async () => {
+    const dotfiles = await mkdtemp(path.join(tmpdir(), 'openwaggle-dotfiles-'))
+    try {
+      const real = path.join(dotfiles, 'models.json')
+      await writeFile(real, '{}')
+      await symlink(real, path.join(agentDir, 'models.json'))
+
+      await addOllamaToPiModels(['phi4'], agentDir)
+
+      expect((await lstat(path.join(agentDir, 'models.json'))).isSymbolicLink()).toBe(true)
+      expect(await readFile(real, 'utf8')).toContain('"ollama"')
+    } finally {
+      await rm(dotfiles, { recursive: true, force: true })
+    }
   })
 
   it('leaves an Ollama provider the person configured as it is', async () => {

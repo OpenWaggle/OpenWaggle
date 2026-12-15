@@ -25,8 +25,8 @@ export function useOllamaConnection() {
   const queryClient = useQueryClient()
   const { data: detection } = useQuery(ollamaDetectionQuery)
   const connect = useMutation({
-    mutationFn: async (models: readonly string[]) => {
-      const outcome: OllamaConnectOutcome = await api.connectOllama(models)
+    mutationFn: async () => {
+      const outcome: OllamaConnectOutcome = await api.connectOllama()
       if (outcome.outcome !== 'failed') await reloadProviderCatalog()
       return outcome
     },
@@ -45,6 +45,6 @@ export function useOllamaConnection() {
     models: detection?.models ?? [],
     connecting: connect.isPending,
     failure,
-    connect: () => connect.mutate(detection?.models ?? []),
+    connect: () => connect.mutate(),
   }
 }
