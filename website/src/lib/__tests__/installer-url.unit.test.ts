@@ -49,7 +49,11 @@ describe('the openwaggle.ai/install shortcut', () => {
 
   // They cannot read install-command.ts, so they must not drift from it.
   it('is the command README.md and scripts/install.sh document', () => {
-    expect(read('../../../../README.md')).toContain(`\n${INSTALL_COMMAND}\n`)
+    // README.md tags its command with the campaign GitHub visitors come from; zsh needs the
+    // quotes around a URL with `?`.
+    expect(read('../../../../README.md')).toContain(
+      `\ncurl -fsSL "${INSTALL_SCRIPT_URL}?ref=github" | bash\n`,
+    )
     const script = read('../../../../scripts/install.sh')
     expect(script).toContain(`\n# Usage: ${INSTALL_COMMAND}\n`)
     expect(script).toContain(`\n# ${RAW_INSTALL_SCRIPT_URL}\n`)
@@ -85,12 +89,13 @@ describe('the openwaggle.ai/install shortcut', () => {
       encoding: 'utf8',
     })
     expect(pages.filter((page) => page.startsWith('install'))).toEqual([])
-    // Only the API and the shortcut's own Functions; a root `_middleware` would run first.
+    // Only the API, the Download buttons' redirect and the shortcut's own Functions; a root
+    // `_middleware` would run first.
     const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
       encoding: 'utf8',
     })
     expect(functions.filter((entry) => entry !== '_lib').sort()).toEqual(
-      ['api', ...SHORTCUT_FUNCTIONS].sort(),
+      ['api', 'download.ts', ...SHORTCUT_FUNCTIONS].sort(),
     )
     expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/install(?:\.sh)?\/?['"]/u)
   })
