@@ -92,6 +92,8 @@ export function ChatTranscript({ section, renderVisibleMessageRows }: ChatTransc
   const rowContext = useStableRowContext(section)
 
   if (surface === 'welcome') {
+    // The first-run checklist's prompt goes out like a Retry: a plain text message, refused with
+    // a toast when no model is selected.
     return (
       <div className="flex flex-1 overflow-y-auto chat-scroll">
         <WelcomeScreen
@@ -102,6 +104,7 @@ export function ChatTranscript({ section, renderVisibleMessageRows }: ChatTransc
             void onOpenProject()
           }}
           onSelectProjectPath={onSelectProjectPath}
+          onSendPrompt={section.onRetryText}
         />
       </div>
     )

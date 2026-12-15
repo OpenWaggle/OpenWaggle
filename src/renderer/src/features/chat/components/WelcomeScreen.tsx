@@ -2,7 +2,7 @@ import { ChevronDown, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 // The startup frame's inlined mark, already decoded, so the launch screen's mark never blinks.
 import openwaggleMark from '@/assets/openwaggle-mark.png?inline'
-import { HeardFromQuestion } from '@/features/onboarding'
+import { FirstRunChecklist, HeardFromQuestion } from '@/features/onboarding'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -13,6 +13,8 @@ interface WelcomeScreenProps {
   recentProjects: readonly string[]
   onOpenProject?: () => void
   onSelectProjectPath?: (path: string) => Promise<void> | void
+  /** Sends a first prompt as a new Session's first message, as a typed one would be. */
+  onSendPrompt: (prompt: string) => Promise<void>
 }
 
 const WELCOME_KICKER_CLASS = 'text-2xl font-normal tracking-tight text-text-secondary'
@@ -25,6 +27,7 @@ export function WelcomeScreen({
   recentProjects,
   onOpenProject,
   onSelectProjectPath,
+  onSendPrompt,
 }: WelcomeScreenProps) {
   const [projectMenuOpen, setProjectMenuOpen] = useState(false)
 
@@ -34,7 +37,8 @@ export function WelcomeScreen({
   }
 
   // `items-center-safe`: centred while it fits, from its top once it is taller than the chat (the
-  // heard-from question in a short window), so its overflow is all below, where scrolling reaches.
+  // first-run checklist or the heard-from question in a short window), so its overflow is all
+  // below, where scrolling reaches.
   return (
     <section
       aria-label="Welcome"
@@ -108,6 +112,12 @@ export function WelcomeScreen({
           // With no project the draft is a new Chat, which asks for no folder (ADR 0076).
           <h2 className={`mt-5 ${WELCOME_KICKER_CLASS}`}>What can I help with?</h2>
         )}
+        <FirstRunChecklist
+          projectPath={projectPath}
+          onOpenProject={() => onOpenProject?.()}
+          onSelectProjectPath={(path) => onSelectProjectPath?.(path)}
+          onSendPrompt={onSendPrompt}
+        />
         <HeardFromQuestion />
       </div>
     </section>
