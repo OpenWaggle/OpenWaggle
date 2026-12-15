@@ -16,6 +16,16 @@ On a new install, the new-chat screen asks how you heard about OpenWaggle. Answe
 
 You also need an account with an AI provider. OpenWaggle uses your account, so the provider's prices and usage limits apply. With a hosted model, your messages and the code the agent reads go to that provider.
 
+## Use the setup checklist
+
+On a new install, the new-chat screen shows **Get to your first reply**, a checklist with three steps:
+
+1. **Connect a model provider.** Sign in with a subscription you already have, connect an Ollama server running on your computer, or paste an API key. **Get a key** opens the provider's page for making one. If OpenWaggle already finds a key on your computer, such as one in an environment variable, this step is done when the app opens.
+2. **Choose where to work.** Choose **Open a folder…** for your own project, or **Try the sample project** for a tiny project with one bug that OpenWaggle makes on your computer. You can skip this step, because a chat needs no folder.
+3. **Send your first prompt.** **Send this prompt** sends the suggested question, or you can type your own in the message box.
+
+When you connect a provider, OpenWaggle turns on one of its models for you. Pick another in the model picker beside the message box at any time. The checklist goes away once you start your first session, and **Hide** removes it for good. The rest of this guide covers each step by hand.
+
 ## Connect a model
 
 A provider gives you access to models. You connect a provider once, then pick a model for each session.
