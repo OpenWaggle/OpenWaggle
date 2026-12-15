@@ -55,8 +55,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_36_CAPABILITIES)
   })
 
-  it.each([[[33]], [[34]], [[34, 33]]])(
-    'refuses a client that offers only %j, the beta.52 and beta.53 apps',
+  it.each([[[33]], [[34]], [[34, 33]], [[35]]])(
+    'refuses a client that offers only %j, the beta.52 to beta.54 apps',
     (offered) => {
       expect(negotiateLocalSessionProtocol(hello(offered), 'host')).toEqual({
         accepted: false,

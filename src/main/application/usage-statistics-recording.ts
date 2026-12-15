@@ -9,6 +9,7 @@ import * as Option from 'effect/Option'
 import type { SessionControlIntentSnapshot } from '../domain/session-control/message-aggregate'
 import type { RunStartSettings } from '../domain/session-control/run-start-settings'
 import type { UsageStatisticsObservation } from '../domain/usage-statistics/usage-statistics-observations'
+import { usageStatisticsFailureCode } from '../domain/usage-statistics/usage-statistics-run-mapping'
 import {
   UsageStatisticsRecorder,
   type UsageStatisticsRecorderShape,
@@ -62,6 +63,8 @@ export function recordRunFinishedForUsageStatistics(input: {
   readonly runId: string
   readonly intent: RunIntent
   readonly terminalStatus: UsageStatisticsRunFinish['terminalStatus']
+  /** The failed Run's error classification code; `undefined` leaves the executor's note. */
+  readonly failureCode?: string
   readonly waggle?: boolean
 }) {
   return withRecorder((recorder) =>
@@ -71,6 +74,9 @@ export function recordRunFinishedForUsageStatistics(input: {
       waggle: input.waggle ?? input.intent.waggle !== undefined,
       thinkingLevel: input.intent.thinkingLevel ?? DEFAULT_THINKING_LEVEL,
       terminalStatus: input.terminalStatus,
+      ...(input.failureCode === undefined
+        ? {}
+        : { failureCode: usageStatisticsFailureCode(input.failureCode) }),
     }),
   )
 }

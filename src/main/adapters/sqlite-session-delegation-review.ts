@@ -1,5 +1,6 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
+import { reopenAcceptForRunningParentWork } from './sqlite-delegation-accept-reopen'
 import { enqueueDelegationSpecificationUpdate } from './sqlite-session-delegation-specification-update'
 import {
   type DelegationContractRow,
@@ -38,6 +39,43 @@ function operationRefusal(
     return (yield* dependenciesSatisfied(sql, contract.id))
       ? undefined
       : rejectedDelegationOutcome(input, 'delegation_dependencies_unmet')
+  })
+}
+
+/**
+ * The review's outcome. An accept while new work the parent sent is still running on the Worker
+ * reopens the Delegation as `working` and names that Run (`reopenAcceptForRunningParentWork`).
+ */
+function reviewOutcome(
+  sql: SqlClient.SqlClient,
+  input: ExecuteDelegationInput,
+  contract: DelegationContractRow,
+  review: {
+    readonly state: 'accepted' | 'revision_requested'
+    readonly submissionRevision: number
+    readonly specificationRevision: number
+    readonly specificationChanged: boolean
+  },
+) {
+  return Effect.gen(function* () {
+    const reopenedForRunId =
+      review.state === 'accepted'
+        ? yield* reopenAcceptForRunningParentWork(sql, {
+            contract,
+            submissionRevision: review.submissionRevision,
+            callerId: input.callerId,
+            now: input.now,
+          })
+        : undefined
+    const outcome = updatedDelegationOutcome(
+      input,
+      contract,
+      reopenedForRunId === undefined ? review.state : 'working',
+      review.submissionRevision,
+      review.specificationRevision,
+      review.specificationChanged,
+    )
+    return reopenedForRunId === undefined ? outcome : { ...outcome, reopenedForRunId }
   })
 }
 
@@ -117,14 +155,13 @@ export function reviewDelegation(
         updated_at = ${input.now}
       WHERE id = ${contract.id}
     `
-    return updatedDelegationOutcome(
-      input,
-      contract,
+    return yield* reviewOutcome(sql, input, contract, {
       state,
-      command.submissionRevision,
+      submissionRevision: command.submissionRevision,
       specificationRevision,
-      command.operation === 'delegation-request-revision' &&
+      specificationChanged:
+        command.operation === 'delegation-request-revision' &&
         command.revisedSpecification !== undefined,
-    )
+    })
   })
 }

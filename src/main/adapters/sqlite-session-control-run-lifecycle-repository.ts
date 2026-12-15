@@ -67,6 +67,7 @@ function settledRunResponse(
       ...(workerUpdate?.orchestrationUpdate
         ? { orchestrationUpdate: workerUpdate.orchestrationUpdate }
         : {}),
+      ...(workerUpdate?.parentRunUnsignalled ? { parentRunUnsignalled: true as const } : {}),
     },
   } as const
 }

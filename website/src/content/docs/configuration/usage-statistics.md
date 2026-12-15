@@ -21,7 +21,7 @@ Usage statistics hold:
 - the app version, build and update channel, operating system and CPU architecture, and the UTC date, never a time of day
 - your country, which the endpoint adds from the request before it drops your IP address
 - when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
-- for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals
+- for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals, plus, for a run that failed, the kind of error as a fixed code such as `rate-limited`, never the error's text
 - once a day, which features the install used, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
 
 Usage statistics never contain:

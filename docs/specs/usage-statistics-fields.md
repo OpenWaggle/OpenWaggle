@@ -29,7 +29,7 @@ The Session Host sends `install.active` at most once per UTC day, only on a day 
 
 | Event | Fields |
 |---|---|
-| `run.finished` | `entry_point` (`app`, `cli`, `agent`); `provider` and `model` (Pi built-in catalog IDs, otherwise `custom`); `thinking_level` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `access_mode` (`ask-for-approval`, `yolo`); `waggle` (boolean); `result` (`completed`, `failed`, `interrupted`); `duration_s`; `input_tokens`; `output_tokens` |
+| `run.finished` | `entry_point` (`app`, `cli`, `agent`); `provider` and `model` (Pi built-in catalog IDs, otherwise `custom`); `thinking_level` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `access_mode` (`ask-for-approval`, `yolo`); `waggle` (boolean); `result` (`completed`, `failed`, `interrupted`); `failure_code`, only when `result` is `failed` (OpenWaggle's error classification code, one of `api-key-invalid`, `session-expired`, `insufficient-credits`, `rate-limited`, `provider-down`, `model-not-found`, `provider-unavailable`, `connection-reset`, `connection-corrupted`, `session-not-found`, `no-project`, `persist-failed`, `context-overflow`, `runtime-package-manager-unavailable`, `pi-session-file-deleted`, `worktree-preparation-mismatch`, `workspace-setup-blocked`, `unknown`; never message text); `duration_s`; `input_tokens`; `output_tokens` |
 | `run.compacted` | `mechanism` (`native`, `fallback`) |
 
 ## Daily feature flags
@@ -49,6 +49,8 @@ Computed on the machine and sent once, as `install.onboarding`, after the instal
 ## Limits
 
 The app bounds what one install sends for one UTC day: at most 20 `app.opened`, 5 `update.installed` and 150 Run events (`run.finished` and `run.compacted` together), and up to 32 entries each in `mcp_servers` and `skills`. A day goes in one request of at most 200 events and 256 KiB; events past a limit are dropped, never sent later. A day older than 35 days is dropped unsent, and each day is sent at most once: a request whose outcome is unknown is not repeated.
+
+`failure_code` is the code the Run's terminal error classifies as, the same code the app shows the error by; `unknown` when the Run failed with no classified error. The endpoint refuses it on a Run that did not fail, and accepts a failed Run without it, as builds before the field send.
 
 `access_mode` is the mode a Run resolved when it last asked for approval. A Run that never asked reports the mode it started under, from its own override, its Session's mode, the project default (from the project config, which a classic Run loads anyway and an explicit Waggle reads once when it starts; an unreadable one counts as `ask-for-approval`) and the global default, capped by the Session's execution ceiling. Grant and profile ceilings and revocations are consulted only when the Run asks for approval.
 

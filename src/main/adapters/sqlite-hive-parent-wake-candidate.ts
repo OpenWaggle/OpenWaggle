@@ -42,6 +42,9 @@ function runAuthorizationOverride(value: string | null) {
  * whose result is already in (`sqlite-hive-report-wake.ts`) and is addressed to that Worker's
  * parent or Queen. A Worker still on its task answers with its result, so its reports never wake,
  * and neither does a delivery recorded before reports could wake (`may_wake`, migration 90).
+ * An update with `may_wake` 0 never wakes either (migration 97): a Worker Run the Host lost long
+ * before it started again. A parent whose own Run the Host lost is not woken at all, since its
+ * latest Run is neither completed nor failed.
  */
 export function selectHiveParentWakeCandidate(
   sql: SqlClient.SqlClient,
@@ -61,6 +64,8 @@ export function selectHiveParentWakeCandidate(
           FROM session_orchestration_updates AS updates
           WHERE updates.parent_session_id = sessions.id
             AND updates.status = ${'pending'}
+            -- A Worker Run lost long ago waits for the parent's next Run (ADR 0030, 2026-12-14).
+            AND updates.may_wake = ${1}
             AND (
               updates.created_at > latest.created_at
               OR (

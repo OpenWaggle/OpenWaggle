@@ -199,7 +199,7 @@ describe('scrubErrorReportEvent', () => {
     )
 
     expect(event.exception?.values).toEqual([
-      { type: 'Error', value: 'unknown' },
+      { type: 'Error', value: 'connection-reset' },
       { type: 'Error', value: 'rate-limited', mechanism: HANDLED },
     ])
     expect(event.tags).toEqual({ [ERROR_REPORT_ORIGIN_TAG]: 'provider-response' })

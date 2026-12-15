@@ -1,5 +1,6 @@
 import { type SchemaType, Schema } from '@shared/schema'
 import { delegationVerificationOutcomeSchema } from '@shared/schemas/session-collaboration-control'
+import { ORCHESTRATION_UPDATE_KINDS } from '@shared/types/orchestration-update'
 import { DELEGATION_STATES } from '@shared/types/session-collaboration'
 import { sqliteIntegerSchema } from './sqlite-row-schema'
 
@@ -165,6 +166,18 @@ export const verificationEvidenceRowSchema = Schema.Struct({
 })
 export type VerificationEvidenceRow = SchemaType<typeof verificationEvidenceRowSchema>
 
+export const orchestrationUpdateRowSchema = Schema.Struct({
+  id: Schema.String,
+  kind: Schema.NullOr(Schema.Literals(ORCHESTRATION_UPDATE_KINDS)),
+  state: Schema.Literals(['ready_for_review', 'needs_attention']),
+  source_run_id: Schema.String,
+  submission_revision: nullableIntegerSchema,
+  summary: Schema.String,
+  status: Schema.Literals(['pending', 'delivered']),
+  created_at: sqliteIntegerSchema,
+})
+export type OrchestrationUpdateRow = SchemaType<typeof orchestrationUpdateRowSchema>
+
 export const delegationHistoryKindSchema = Schema.Literals([
   'amendment',
   'claim',
@@ -174,6 +187,7 @@ export const delegationHistoryKindSchema = Schema.Literals([
   'submission',
   'transition',
   'undeclared-write',
+  'update',
   'verification',
 ])
 
@@ -195,5 +209,6 @@ export const delegationHistoryHighWaterRowSchema = Schema.Struct({
   submission: sqliteIntegerSchema,
   transition: sqliteIntegerSchema,
   undeclared_write: sqliteIntegerSchema,
+  update: sqliteIntegerSchema,
   verification: sqliteIntegerSchema,
 })

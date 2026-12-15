@@ -27,6 +27,7 @@ import type {
   SessionWorktreePlan,
 } from './session'
 import type { HiveSessionCatalogPage, HiveTreeSessionCatalogPage } from './session-hive-catalog'
+import type { SessionPendingReport } from './session-pending-report'
 import type { SessionTitleRegenerationResult } from './session-title'
 import type { SessionDetailCursor, SessionWorkspaceRequest } from './session-transcript-window'
 import type { SessionTreeSearchCursor, SessionTreeSearchPage } from './session-tree-search'
@@ -160,6 +161,8 @@ export interface IpcSessionInvokeChannelMap {
     args: [sessionId: SessionId, limit: number, cursor?: string]
     return: HiveTreeSessionCatalogPage
   }
+  /** Reports sent to the Session that no model request has read yet, oldest first. */
+  'sessions:list-pending-reports': { args: [sessionId: SessionId]; return: SessionPendingReport[] }
   'sessions:list-archived-branches': {
     args: [limit: number, cursor?: string]
     return: SessionCatalogPage

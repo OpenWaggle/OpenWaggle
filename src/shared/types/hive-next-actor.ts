@@ -11,10 +11,11 @@ export type HiveNextActor = (typeof HIVE_NEXT_ACTORS)[number]
 
 /**
  * Why a Delegation is `needs_attention`, persisted by the Session Host (migration 74):
- * `run_failed` when the Host set it for a failed or interrupted Run, `worker_request` when the
- * Worker asked its parent for help with `delegation_state`.
+ * `run_failed` when the Host set it for a failed or interrupted Run, `run_lost` when that Run was
+ * cut off because the Session Host stopped (ADR 0030, amended 2026-12-14), `worker_request` when
+ * the Worker asked its parent for help with `delegation_state`.
  */
-export const HIVE_ATTENTION_CAUSES = ['run_failed', 'worker_request'] as const
+export const HIVE_ATTENTION_CAUSES = ['run_failed', 'run_lost', 'worker_request'] as const
 export type HiveAttentionCause = (typeof HIVE_ATTENTION_CAUSES)[number]
 
 /** A request a Run parked for the person: an authorization approval, or any other question. */
