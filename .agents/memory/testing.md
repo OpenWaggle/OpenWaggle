@@ -195,3 +195,8 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 - `--ignore-missing` applies only to revisions Git reads after it, so put it before `--stdin`; in a shallow repository read a cut commit's parent from `log --pretty=raw`, since `<commit>~1` does not resolve past the cut.
 - `--exclude` patterns before `--branches`, `--tags` or `--remotes` match below `refs/heads/`, `refs/tags/` or `refs/remotes/`, so `--exclude=refs/remotes/x/*` before `--remotes` matches nothing. Simulate a newer Git's reflog message on a symref with `git symbolic-ref -m <message>`.
 - A Git remote on another machine in a test: `ssh://example.test/<folder>` with `core.sshCommand` pointing at a stand-in that execs the command here and `ssh.variant=simple` (`fakeSsh`), so fetch and push use Git's real SSH transport.
+
+## Measuring Vitest time (December 2026)
+
+- Vitest 5's summary prints phase percentages only; a reporter that sums each file's `setupFetchDuration`, `collectFetchDuration`, `setupDuration`, `collectDuration` and `result.duration` in `onTestRunEnd` gives seconds. For a local timing run, delete `node_modules/.vitest-cache` and `node_modules/.vite/vitest` first: CI starts without either.
+- `scripts/__tests__/release-ci-policy.unit.test.ts` is at the 300-line cap; new CI policy tests go in a sibling file.
