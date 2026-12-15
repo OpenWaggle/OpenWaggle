@@ -109,6 +109,44 @@ describe('package runner probe on Windows (review P1-2)', () => {
     expect(probe.args.slice(-2)).toEqual(['node', probeScript])
   })
 
+  // `mcp.json` names the runner `npx`. Started as a quoted bare name, `npx.cmd` read `%~dp0` as the
+  // working folder, looked for `npx-cli.js` there, and every probe failed with MODULE_NOT_FOUND.
+  it.each([
+    {
+      name: 'the first PATH folder holding the command with a PATHEXT extension',
+      command: 'npx',
+      runs: 'C:\\Program Files\\nodejs\\npx.CMD',
+    },
+    {
+      name: 'a command that already has its extension',
+      command: 'npx.cmd',
+      runs: 'C:\\Program Files\\nodejs\\npx.cmd',
+    },
+    { name: 'a command PATH does not hold, unchanged', command: 'pnpm', runs: 'pnpm' },
+    { name: 'a command with a folder, unchanged', command: 'C:\\n\\npx', runs: 'C:\\n\\npx' },
+  ])('runs $name', ({ command, runs }) => {
+    // Windows file names ignore case.
+    const files = new Set([
+      'c:\\program files\\nodejs\\npx.cmd',
+      'c:\\program files\\nodejs\\npx',
+      'c:\\later\\npx.exe',
+    ])
+    const spawned = probeSpawnOf(
+      {
+        command,
+        args: ['--yes'],
+        cwd: 'C:\\work',
+        // Windows names it `Path`; a PATH entry may be quoted, and `.CMD` comes before the
+        // extensionless shell script npm installs beside it.
+        env: { Path: 'C:\\Empty;;"C:\\Program Files\\nodejs";C:\\Later', PATHEXT: '.EXE;.CMD' },
+      },
+      'win32',
+      (file) => files.has(file.toLowerCase()),
+    )
+
+    expect(argumentsCmdPasses(spawned.args[3] ?? '')).toEqual([runs, '--yes'])
+  })
+
   it('spawns the runner itself, with no shell, elsewhere', () => {
     const spawned = probeSpawnOf({ command: 'npx', args: ['a|b'], cwd: '/w', env: {} }, 'darwin')
     expect(spawned).toEqual({ file: 'npx', args: ['a|b'], windowsVerbatimArguments: false })
