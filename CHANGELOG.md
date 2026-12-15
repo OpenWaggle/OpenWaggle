@@ -214,6 +214,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **settings:** default new installs to Ask for Approval ([#623](https://github.com/OpenWaggle/OpenWaggle/pull/623))
 - **website:** send Download to the right installer and open the README with the Hive loop ([#620](https://github.com/OpenWaggle/OpenWaggle/pull/620))
 - **chat:** show when each prompt and reply was sent ([#614](https://github.com/OpenWaggle/OpenWaggle/pull/614))
 - **pop-out:** move a Session into its own always-on-top window ([#611](https://github.com/OpenWaggle/OpenWaggle/pull/611))
