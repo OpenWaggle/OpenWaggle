@@ -238,6 +238,17 @@ describe('WelcomeScreen first-run checklist', () => {
     expect(apiMock.getProviderModels).not.toHaveBeenCalled()
   })
 
+  it('says what to check when models.json already has an Ollama entry Pi cannot use', async () => {
+    apiMock.detectOllama.mockResolvedValue({ running: true, models: ['phi4'] })
+    apiMock.connectOllama.mockResolvedValue({ outcome: 'already-configured' })
+    apiMock.getProviderModels.mockResolvedValue(NOT_CONNECTED)
+    await renderWelcome()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Ollama' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already has an Ollama entry/u)
+  })
+
   it('opens the sample project, then suggests the prompt written for it', async () => {
     apiMock.prepareSampleProject.mockResolvedValue(SAMPLE_PATH)
     const { onSelectProjectPath, unmount } = await renderWelcome()

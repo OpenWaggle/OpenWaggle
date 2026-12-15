@@ -62,7 +62,8 @@ Opening the sample project counts as opening a project, because it is one. `hear
 
 - `src/renderer/src/features/chat/components/__tests__/WelcomeScreen.first-run.component.test.tsx`: order of the offers beside the heard-from card, sign-in, automatic model once, Ollama connect and its failure, the sample project and its prompt, Hide, and the Session catalog gate.
 - `src/renderer/src/features/onboarding/lib/__tests__/`: model choice, provider preference, the prompt for each workspace.
-- `src/main/adapters/first-run/__tests__/`, `src/main/adapters/pi/__tests__/pi-models-config-ollama.unit.test.ts`, `src/main/ipc/__tests__/first-run-handler.unit.test.ts`: the probe, the `models.json` write and refusals, the sample files, and that only an added Ollama records `provider-connected`.
+- `src/main/adapters/first-run/__tests__/`, `src/main/adapters/pi/__tests__/pi-models-config-ollama.unit.test.ts`: the probe, the `models.json` write and its refusals, permissions and links, and the sample files.
+- `src/main/application/__tests__/host-ui-first-run-dispatcher.unit.test.ts`: the channels take no arguments, Connect probes again, and only an added Ollama records `provider-connected`; `local-session-first-run-revision.unit.test.ts` pins revision 36 and the drain decisions.
 
 ## Not in this change
 

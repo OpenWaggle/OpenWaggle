@@ -8,6 +8,9 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 /** Ollama may be started while the checklist shows; it is probed again on focus after this. */
 const OLLAMA_PROBE_STALE_MS = 30_000
 
+const ALREADY_CONFIGURED_MESSAGE =
+  "Pi's models.json already has an Ollama entry, but Pi cannot use it yet. Check that entry, or Settings › Connections."
+
 const ollamaDetectionQuery = queryOptions({
   queryKey: queryKeys.firstRunOllama,
   queryFn: () => api.detectOllama(),
@@ -39,9 +42,12 @@ export function useOllamaConnection() {
   const failure =
     connect.data?.outcome === 'failed'
       ? connect.data.message
-      : connect.error
-        ? ipcFailureMessage(connect.error, 'Could not connect Ollama.')
-        : null
+      : // The offer shows only while no provider is connected, so an entry Pi cannot use.
+        connect.data?.outcome === 'already-configured'
+        ? ALREADY_CONFIGURED_MESSAGE
+        : connect.error
+          ? ipcFailureMessage(connect.error, 'Could not connect Ollama.')
+          : null
 
   return {
     running: detection?.running === true,
