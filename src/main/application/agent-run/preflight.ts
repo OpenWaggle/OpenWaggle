@@ -8,6 +8,7 @@ import type { AgentTransportEvent } from '@shared/types/stream'
 import { SettingsService } from '../../services/settings-service'
 import { invokesExtensionCommand } from '../agent-extension-commands'
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from '../extension-runtime-service'
+import { recordMemoryForUsageStatistics } from '../memory/memory-usage-statistics'
 import { createNoteMutationApproval } from '../memory/note-mutation-approval'
 import { loadRunMemory, type RunMemorySettings } from '../memory/run-memory'
 import type { RunToolRecord } from '../memory/run-tool-record'
@@ -91,6 +92,8 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
       settings,
       context: memoryContext,
     })
+    // Counting notes reads the store: it runs beside the Run and never delays it.
+    yield* Effect.forkDetach(recordMemoryForUsageStatistics(settings))
 
     return {
       ok: true,

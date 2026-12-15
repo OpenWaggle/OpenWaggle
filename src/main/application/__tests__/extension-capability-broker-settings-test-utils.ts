@@ -54,6 +54,10 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.memoryFirstSaveExplanation,
       partial.memoryFirstSaveExplanation,
     ),
+    memoryExistingUserSetup: nextSetting(
+      current.memoryExistingUserSetup,
+      partial.memoryExistingUserSetup,
+    ),
     recentProjects: nextSetting(current.recentProjects, partial.recentProjects),
     skillTogglesByProject: nextSetting(
       current.skillTogglesByProject,

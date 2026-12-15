@@ -19,6 +19,8 @@ import {
   buildUsageStatisticsDayReport,
   usageStatisticsExtensionsBucket,
   usageStatisticsInstallAge,
+  usageStatisticsMemoryCountBucket,
+  usageStatisticsMemoryUndoneBucket,
 } from '../usage-statistics-report'
 
 const TODAY = '2026-10-02'
@@ -216,6 +218,85 @@ describe('Usage statistics day report', () => {
       })
     }
     expectValidEvents(report.events)
+  })
+
+  it('buckets Memory counts', () => {
+    expect([0, 1, 5, 6, 20, 21, 100, 101].map(usageStatisticsMemoryCountBucket)).toEqual([
+      '0',
+      '1-5',
+      '1-5',
+      '6-20',
+      '6-20',
+      '21-100',
+      '21-100',
+      '>100',
+    ])
+    expect([0, 1, 2, 5, 6].map(usageStatisticsMemoryUndoneBucket)).toEqual([
+      '0',
+      '1',
+      '2-5',
+      '2-5',
+      '>5',
+    ])
+  })
+
+  it('reports Memory on an active day, as numbers and on/off states only (#622)', () => {
+    const report = buildUsageStatisticsDayReport({
+      day: '2026-10-01',
+      observations: day([
+        { kind: 'run-started', entryPoint: 'app' },
+        {
+          kind: 'memory',
+          state: {
+            notesInChats: true,
+            personalNotesInProjects: false,
+            provider: 'comb',
+            notes: 12,
+            saves: 30,
+            savesUndone: 2,
+          },
+        },
+      ]),
+      install: install({ firstSeenDay: '2026-09-20', onboardingReported: true, newReported: true }),
+    })
+
+    expect(report.events[0]?.properties).toMatchObject({
+      memory_chats: true,
+      memory_projects: false,
+      memory_provider: 'comb',
+      memory_notes: '6-20',
+      memory_saves: '21-100',
+      memory_saves_undone: '2-5',
+    })
+    expectValidEvents(report.events)
+  })
+
+  it('leaves out a Memory count that was not read, and Memory on a day without it', () => {
+    const withoutCounts = buildUsageStatisticsDayReport({
+      day: '2026-10-01',
+      observations: day([
+        { kind: 'run-started', entryPoint: 'app' },
+        {
+          kind: 'memory',
+          state: { notesInChats: false, personalNotesInProjects: false, provider: 'comb' },
+        },
+      ]),
+      install: install({ firstSeenDay: '2026-09-20', onboardingReported: true, newReported: true }),
+    })
+    const properties = withoutCounts.events[0]?.properties ?? {}
+    expect(properties).toMatchObject({ memory_chats: false, memory_projects: false })
+    expect(properties).not.toHaveProperty('memory_notes')
+    expect(properties).not.toHaveProperty('memory_saves')
+    expect(properties).not.toHaveProperty('memory_saves_undone')
+    expectValidEvents(withoutCounts.events)
+
+    const withoutMemory = buildUsageStatisticsDayReport({
+      day: '2026-10-01',
+      observations: day([{ kind: 'run-started', entryPoint: 'app' }]),
+      install: install({ firstSeenDay: '2026-09-20', onboardingReported: true, newReported: true }),
+    })
+    expect(Object.keys(withoutMemory.events[0]?.properties ?? {})).not.toContain('memory_chats')
+    expectValidEvents(withoutMemory.events)
   })
 
   it('says nothing for a later day without observations', () => {

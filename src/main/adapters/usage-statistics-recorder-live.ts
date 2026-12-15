@@ -25,6 +25,7 @@ import {
   recordUsageStatisticsRunStarted,
 } from '../usage-statistics/usage-statistics-runs'
 import { FetchUsageStatisticsTransportLive } from './fetch-usage-statistics-transport'
+import { recordUsageStatisticsWhenEnabled } from './usage-statistics-record-when-enabled'
 import {
   loadUsageStatisticsSessionFacts,
   type UsageStatisticsSessionFacts,
@@ -62,6 +63,7 @@ function recordStart(start: UsageStatisticsRunStart, facts: UsageStatisticsSessi
 export function makeUsageStatisticsRecorder(sql: SqlClient.SqlClient) {
   return {
     record: (observation) => Effect.sync(() => recordUsageStatistics(observation)),
+    recordWhenEnabled: recordUsageStatisticsWhenEnabled,
     runStarted: (start) =>
       Effect.suspend(() => {
         if (!isUsageStatisticsEnabled()) return Effect.void

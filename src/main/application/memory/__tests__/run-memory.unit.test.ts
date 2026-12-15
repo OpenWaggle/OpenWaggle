@@ -19,7 +19,12 @@ const chat = {
   chatFolderPath: '/home/.openwaggle/chats/2026-12-15-trip-chat0001',
 }
 const projectSession = { id: SessionId('project-1'), projectPath: '/repo' }
-const memoryOn = { ...DEFAULT_SETTINGS, memoryInChats: true }
+const memoryOff = {
+  ...DEFAULT_SETTINGS,
+  memoryInChats: false,
+  memoryPersonalNotesInProjects: false,
+}
+const memoryOn = { ...memoryOff, memoryInChats: true }
 const personalInProjects = { ...memoryOn, memoryPersonalNotesInProjects: true }
 const environment = { current: () => Effect.succeed('env-home') }
 
@@ -210,7 +215,7 @@ describe('Memory by Session kind and Run (#622 decisions 4 and 10)', () => {
   )
 
   it.each([
-    ['Memory is off for Chats', { settings: DEFAULT_SETTINGS }],
+    ['Memory is off for Chats', { settings: memoryOff }],
     ['the Agent definition says memory: false', { agentMemoryOff: true }],
     ['a Worker whose Agent definition says memory: false', { worker: true, agentMemoryOff: true }],
     ['a Session in a project with Personal notes in projects off', { session: projectSession }],

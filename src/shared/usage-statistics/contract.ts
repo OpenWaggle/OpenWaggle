@@ -44,6 +44,15 @@ export const USAGE_STATISTICS_INSTALL_AGES = [
   '>365d',
 ] as const
 export const USAGE_STATISTICS_EXTENSION_BUCKETS = ['0', '1', '2-5', '>5'] as const
+/**
+ * How many Personal notes exist, or how many notes the agent saved in the last 30 days (#622
+ * decision 18), as a range; never their text.
+ */
+export const USAGE_STATISTICS_MEMORY_COUNT_BUCKETS = ['0', '1-5', '6-20', '21-100', '>100'] as const
+/** How many saves the person undid in the last 30 days (#622 decision 18), as a range. */
+export const USAGE_STATISTICS_MEMORY_UNDONE_BUCKETS = ['0', '1', '2-5', '>5'] as const
+/** The kind of Memory provider that stores notes: the built-in Comb, an extension or MCP. */
+export const USAGE_STATISTICS_MEMORY_PROVIDERS = ['comb', 'extension', 'mcp'] as const
 export const USAGE_STATISTICS_THINKING_LEVELS = [
   'off',
   'minimal',
@@ -154,10 +163,25 @@ export const USAGE_STATISTICS_CONTEXT_FIELDS = {
 } as const satisfies Record<string, UsageStatisticsFieldSpec>
 
 /**
+ * Memory's daily fields on `install.active` (#622 decision 18): whether notes are on in Chats and
+ * in projects, how many Personal notes exist, how many notes were saved and how many of those saves
+ * were undone in the last 30 days (their share is decision 18's signal), and the provider kind.
+ * Numbers and on/off states only; never note text, titles or search words.
+ */
+const MEMORY_FIELDS = {
+  memory_chats: BOOLEAN,
+  memory_projects: BOOLEAN,
+  memory_notes: enumField(USAGE_STATISTICS_MEMORY_COUNT_BUCKETS),
+  memory_saves: enumField(USAGE_STATISTICS_MEMORY_COUNT_BUCKETS),
+  memory_saves_undone: enumField(USAGE_STATISTICS_MEMORY_UNDONE_BUCKETS),
+  memory_provider: enumField(USAGE_STATISTICS_MEMORY_PROVIDERS),
+} as const satisfies Record<string, UsageStatisticsFieldSpec>
+
+/**
  * Every event name and the only properties it may carry. Every listed property is required,
  * except those in {@link USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS}: the feature fields of
- * `install.active`, sent only when true or non-empty, the onboarding answer, and a failed Run's
- * `failure_code`.
+ * `install.active`, sent only when true or non-empty, its Memory fields, the onboarding answer,
+ * and a failed Run's `failure_code`.
  */
 export const USAGE_STATISTICS_EVENT_FIELDS = {
   'install.active': {
@@ -169,6 +193,7 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
     mcp_servers: IDENTIFIER_LIST,
     skills: IDENTIFIER_LIST,
     extensions_enabled: enumField(USAGE_STATISTICS_EXTENSION_BUCKETS),
+    ...MEMORY_FIELDS,
   },
   'install.new': {},
   'install.onboarding': {
@@ -198,14 +223,21 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
 export type UsageStatisticsEventName = keyof typeof USAGE_STATISTICS_EVENT_FIELDS
 
 /**
- * Fields an event may leave out: `install.active` feature flags and catalog lists, the
- * `install.onboarding` answer, absent when the question was skipped or declined, and
- * `run.finished` `failure_code`, absent unless the Run failed and from builds before it existed.
+ * Fields an event may leave out: `install.active` feature flags and catalog lists, its Memory
+ * fields, absent from builds before Memory, on a day no Run read the Memory settings, and (for
+ * the counts) when they could not be read, the `install.onboarding` answer, absent when the
+ * question was skipped or declined, and `run.finished` `failure_code`, absent unless the Run
+ * failed and from builds before it existed.
  */
 export const USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS: Readonly<
   Partial<Record<UsageStatisticsEventName, ReadonlySet<string>>>
 > = {
-  'install.active': new Set([...USAGE_STATISTICS_FEATURE_FLAGS, 'mcp_servers', 'skills']),
+  'install.active': new Set([
+    ...USAGE_STATISTICS_FEATURE_FLAGS,
+    'mcp_servers',
+    'skills',
+    ...Object.keys(MEMORY_FIELDS),
+  ]),
   'install.onboarding': new Set(['heard_from']),
   'run.finished': new Set(['failure_code']),
 }

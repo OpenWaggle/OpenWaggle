@@ -35,6 +35,7 @@ function recordingProvider() {
   const saves: SaveNoteRequest[] = []
   const searches: SearchNotesRequest[] = []
   const provider: MemoryProviderShape = {
+    kind: 'comb',
     save: (request) =>
       Effect.sync(() => {
         saves.push(request)
@@ -66,6 +67,11 @@ describe('withSecretScrubbing', () => {
         },
       },
     ])
+  })
+
+  it('keeps the kind of the provider it wraps, for usage statistics', () => {
+    const { provider } = recordingProvider()
+    expect(withSecretScrubbing({ ...provider, kind: 'extension' }).kind).toBe('extension')
   })
 
   it('scrubs the search words before the provider searches', async () => {

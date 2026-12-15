@@ -34,18 +34,21 @@ describe('chatInstructions setting', () => {
   })
 })
 
-/** **Memory** in Chats (#622): off until its first-time defaults ship (decision 17). */
+/**
+ * **Memory** in Chats (#622): on for a new profile (decision 17; the first-time choice for an
+ * upgraded one is in settings-memory-first-time.unit.test.ts).
+ */
 describe('memoryInChats setting', () => {
   installSettingsStoreTestLifecycle()
 
-  it('is off until the user turns it on, and stays on once saved', async () => {
+  it('is on for a new profile, and stays off once the user turns it off', async () => {
     const settings = await loadSettingsModule()
-    expect(settings.getSettings().memoryInChats).toBe(false)
+    expect(settings.getSettings().memoryInChats).toBe(true)
 
-    await settings.updateSettingsDurably({ memoryInChats: true })
+    await settings.updateSettingsDurably({ memoryInChats: false })
     await settings.refreshSettingsStore()
 
-    expect(settings.getSettings().memoryInChats).toBe(true)
+    expect(settings.getSettings().memoryInChats).toBe(false)
   })
 })
 

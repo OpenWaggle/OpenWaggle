@@ -56,20 +56,29 @@ export function forgetMemoryActivity(kind: MemoryActivityKind, noteIds: readonly
   })
 }
 
-/** The counts of the last 30 days; zero for each when the record cannot be read. */
-export function memoryActivityCounts(now: number = Date.now()) {
+/**
+ * The counts of the last 30 days, or `undefined` in a runtime without the record or when it cannot
+ * be read, so a caller can tell "none" from "not known". Never fails.
+ */
+export function readMemoryActivityCounts(now: number = Date.now()) {
   return Effect.gen(function* () {
     const log = yield* Effect.serviceOption(MemoryActivityLog)
-    const activities = Option.isNone(log)
-      ? []
-      : yield* log.value
-          .since(memoryActivityWindowStart(now))
-          .pipe(
-            Effect.catch((error) =>
-              logFailure('The note change counts could not be read')(error).pipe(Effect.as([])),
-            ),
-          )
-    const counts: MemoryActivityCounts = countMemoryActivity(activities, now)
-    return counts
+    if (Option.isNone(log)) return undefined
+    return yield* log.value.since(memoryActivityWindowStart(now)).pipe(
+      Effect.map((activities) => countMemoryActivity(activities, now)),
+      Effect.catch((error) =>
+        logFailure('The note change counts could not be read')(error).pipe(Effect.as(undefined)),
+      ),
+    )
   })
+}
+
+/** The counts of the last 30 days; zero for each when the record cannot be read. */
+export function memoryActivityCounts(now: number = Date.now()) {
+  return readMemoryActivityCounts(now).pipe(
+    Effect.map((read) => {
+      const counts: MemoryActivityCounts = read ?? countMemoryActivity([], now)
+      return counts
+    }),
+  )
 }

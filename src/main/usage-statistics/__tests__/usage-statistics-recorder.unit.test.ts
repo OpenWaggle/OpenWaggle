@@ -103,6 +103,22 @@ describe('Usage statistics recorder', () => {
     })
   })
 
+  it("keeps the day's Memory state in its file (#622)", async () => {
+    configureHost()
+    const state = {
+      notesInChats: true,
+      personalNotesInProjects: false,
+      provider: 'comb',
+      notes: 4,
+      saves: 6,
+      savesUndone: 1,
+    } as const
+    recordUsageStatistics({ kind: 'memory', state })
+    await flushUsageStatistics()
+
+    expect((await readHostFile()).days[DAY]?.memory).toEqual(state)
+  })
+
   it('turns a launch of a higher version into update.installed', async () => {
     configureHost('1.0.0-beta.4')
     await resetUsageStatisticsRecorderForTests()
