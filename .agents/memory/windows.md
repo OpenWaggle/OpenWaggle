@@ -2,8 +2,8 @@
 
 Windows-only behavior of the shells, `cmd.exe`, Git Bash (MSYS) and Electron paths that OpenWaggle
 works around. Load when touching how OpenWaggle starts a process on Windows (the agent's bash tool,
-`cmd.exe` lines, package runners), or Windows startup paths. Related findings stay in their topics:
-the MCP package-runner probe in `mcp`, the profile override in `session-host`.
+`cmd.exe` lines, package runners), or Windows startup paths. The MCP package-runner probe
+is also in `mcp`.
 
 The `windows-native-helpers.yml` lane (advisory, per PR when their files change) runs the Git Bash
 and `cmd.exe` tests below on a real Windows runner; `ci.yml` runs only on Ubuntu.
