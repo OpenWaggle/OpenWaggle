@@ -210,6 +210,22 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.55] - 2026-12-15
+
+### Features
+
+- **settings:** default new installs to Ask for Approval ([#623](https://github.com/OpenWaggle/OpenWaggle/pull/623))
+- **website:** send Download to the right installer and open the README with the Hive loop ([#620](https://github.com/OpenWaggle/OpenWaggle/pull/620))
+- **chat:** show when each prompt and reply was sent ([#614](https://github.com/OpenWaggle/OpenWaggle/pull/614))
+- **pop-out:** move a Session into its own always-on-top window ([#611](https://github.com/OpenWaggle/OpenWaggle/pull/611))
+
+### Fixes
+
+- **session-host:** stop Host memory growing with every image a Session's tools read ([#625](https://github.com/OpenWaggle/OpenWaggle/pull/625))
+- **windows:** start with a scratch home, keep bash backslashes, and resolve npx MCP launches ([#621](https://github.com/OpenWaggle/OpenWaggle/pull/621))
+- **hive:** tell the parent about every Worker run outcome and unstick Workers that asked for help ([#618](https://github.com/OpenWaggle/OpenWaggle/pull/618))
+- **git:** make the Changes panel, Workspace handoff and worktree removal safe with submodules and a person's own Git ([#610](https://github.com/OpenWaggle/OpenWaggle/pull/610))
+
 ## [1.0.0-beta.54] - 2026-12-10
 
 ### Features
