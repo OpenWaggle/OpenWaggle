@@ -13,6 +13,7 @@ import {
 import { cancelAgentLoopInteractionsForRun } from './agent-loop-interaction-broker'
 import {
   describeExplicitWaggleOutcome,
+  explicitWaggleFailureCode,
   explicitWaggleTerminalResult,
 } from './explicit-waggle-command-result'
 import { runRegisteredExplicitWaggle } from './explicit-waggle-command-runner'
@@ -209,10 +210,12 @@ export function executePreparedExplicitWaggle(
         captureRunResultResources(input.sessionId, input.runId, input.payload, waggleResult),
     })
     const terminal = explicitWaggleTerminalResult(result)
+    const failureCode = explicitWaggleFailureCode(result)
     yield* recordRunFinishedForUsageStatistics({
       runId: input.runId,
       intent: activation.intent,
       terminalStatus: terminal.terminalStatus,
+      ...(failureCode === undefined ? {} : { failureCode }),
       waggle: true,
     })
     const settlement = yield* settleExternalSessionRun({

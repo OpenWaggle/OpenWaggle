@@ -88,6 +88,7 @@ import {
   isHostUiSessionResourceChannel,
   isSessionChannelOutsideMachineAreas,
 } from './host-ui-session-resource-operation-dispatcher'
+import { listSessionPendingReports } from './host-ui-session-pending-reports'
 import { regenerateSessionTitleOperation } from './host-ui-session-title-operation'
 
 const TWO_ARGUMENTS = 2
@@ -154,6 +155,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:list-projects', () => listSessionProjectPage(args))
     .with('sessions:list-hive-page', () => listHiveSessionCatalogPage(args))
     .with('sessions:list-hive-tree-page', () => listHiveTreeSessionCatalogPage(args))
+    .with('sessions:list-pending-reports', () => listSessionPendingReports(args))
     .with('sessions:list-archived-branches', () => listArchivedSessionBranchCatalogPage(args))
     .with('sessions:query-archived-items', () => queryArchivedItems(args))
     .with('sessions:list-archived-item-refs', () => listArchivedItemRefs(args))

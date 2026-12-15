@@ -4,7 +4,7 @@ import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startSessionRun } from '../../application/session-control-service'
 import { SessionControlRunLifecycleRepository } from '../../ports/session-control-run-lifecycle-repository'
-import { clearWorkerRequestOnParentDelivery } from '../sqlite-delegation-attention'
+import { clearWorkerRequestOnAnswer } from '../sqlite-delegation-attention'
 import {
   closeHiveNextActorHost,
   message,
@@ -27,7 +27,10 @@ describe("Hive next actor: a Worker's request for help (#380)", () => {
       cause: 'worker_request',
       next: { nextActor: 'user', reason: 'stuck' },
     })
-    const activation = await withHost(() => startWorker('local-user', 'person'))
+    // A Scheduled task the person owns fires as them, but it is not the person answering.
+    const activation = await withHost(() =>
+      startWorker('local-user', 'scheduled-task-run:scheduled-run-1'),
+    )
     expect(activation).not.toHaveProperty('attentionCleared')
     // Another Session's agent is not the parent.
     await withHost(
@@ -251,7 +254,7 @@ describe("Hive next actor: a Worker's request for help (#380)", () => {
     })
   })
 
-  it('treats steering, a promotion, a replacement and a start from the parent as delivery, and nothing else', async () => {
+  it('treats steering, a promotion, a replacement and a start from the parent or the person as delivery, and nothing else', async () => {
     const cleared = await withHost((sql) =>
       Effect.gen(function* () {
         const results: Record<string, boolean> = {}
@@ -259,6 +262,7 @@ describe("Hive next actor: a Worker's request for help (#380)", () => {
           ['interrupt', 'session-agent:queen:run-q'],
           ['queue-pause', 'session-agent:queen:run-q'],
           ['steer', 'local-user'],
+          ['steer', 'profile:ci'],
           ['steer', 'session-agent:stranger:run-s'],
           ['steer', 'session-agent:queen:run-q'],
           ['promote', 'session-agent:queen:run-q'],
@@ -267,7 +271,7 @@ describe("Hive next actor: a Worker's request for help (#380)", () => {
         ] as const
         for (const [operation, callerId] of attempts) {
           yield* setWorkerState(sql, 'needs_attention')
-          const result = yield* clearWorkerRequestOnParentDelivery(sql, {
+          const result = yield* clearWorkerRequestOnAnswer(sql, {
             workerSessionId: 'worker',
             callerId,
             operation,
@@ -281,7 +285,8 @@ describe("Hive next actor: a Worker's request for help (#380)", () => {
     expect(cleared).toEqual({
       'interrupt by session-agent:queen:run-q': false,
       'queue-pause by session-agent:queen:run-q': false,
-      'steer by local-user': false,
+      'steer by local-user': true,
+      'steer by profile:ci': false,
       'steer by session-agent:stranger:run-s': false,
       'steer by session-agent:queen:run-q': true,
       'promote by session-agent:queen:run-q': true,

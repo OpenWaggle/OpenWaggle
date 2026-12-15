@@ -53,11 +53,11 @@ function migrateSettings(rows: readonly (readonly [string, string])[]) {
 }
 
 describe('default Workspace kind setting migration', () => {
-  it('is migration 96, the newest this binary supports', () => {
+  it('is migration 96, right before the orchestration update history', () => {
     // 95 belongs to package B of PR 1 (#597); this migration takes the id after it.
     expect(WORKSPACE_KIND_SETTING_MIGRATION.id).toBe(96)
-    expect(APP_MIGRATIONS.at(-1)).toBe(WORKSPACE_KIND_SETTING_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(WORKSPACE_KIND_SETTING_MIGRATION.id)
+    expect(APP_MIGRATIONS.at(-2)).toBe(WORKSPACE_KIND_SETTING_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(WORKSPACE_KIND_SETTING_MIGRATION.id + 1)
   })
 
   it('copies the old key to the new one and keeps the old key', async () => {

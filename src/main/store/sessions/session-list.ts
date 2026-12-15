@@ -9,6 +9,7 @@ import {
 import * as SqlClient from 'effect/sql/SqlClient'
 import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import * as Effect from 'effect/Effect'
+import { attentionReasonSql } from '../../adapters/sqlite-delegation-attention-reason'
 import { attentionCauseSql, parentWillActSql } from '../../adapters/sqlite-hive-next-actor-facts'
 import { runStoreEffect } from '../store-runtime'
 import { chatFolderPathColumn } from './chat-folder-path-column'
@@ -152,6 +153,7 @@ export function loadSessionLineageRows(sql: SqlClient.SqlClient, sessionIds: rea
       , COALESCE(delegation_contracts.state, legacy_lineage.delegation_state)
         AS delegation_state
       , ${sql.literal(attentionCauseSql('delegation_contracts'))} AS attention_cause
+      , ${sql.literal(attentionReasonSql('delegation_contracts'))} AS attention_reason
       , CASE WHEN delegation_contracts.id IS NULL THEN NULL
           ELSE ${sql.literal(parentWillActSql('delegation_contracts'))} END AS parent_will_act
       , session_derivations.source_session_id

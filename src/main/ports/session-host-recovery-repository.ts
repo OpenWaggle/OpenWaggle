@@ -4,6 +4,11 @@ import type { SessionHostRecoveryRepositoryError } from '../errors'
 export interface SessionHostRecoveryResult {
   readonly interruptedRunIds: readonly string[]
   readonly affectedSessionIds: readonly string[]
+  /**
+   * Parents to wake about Worker Runs the Host lost, once the wake can run: each lost Run was
+   * recent enough (ADR 0030, amended 2026-12-14).
+   */
+  readonly lostWorkerWakeParentIds?: readonly string[]
   readonly deniedAuthorizationRequestIds: readonly string[]
   readonly recoveredOperationIds: readonly string[]
   readonly pendingHandoffs: readonly {

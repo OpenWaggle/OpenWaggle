@@ -1,4 +1,5 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import type { OrchestrationUpdateKind } from '@shared/types/orchestration-update'
 import type { DelegationSpecificationInput } from '@shared/types/session-lifecycle'
 import { Context, type Effect } from 'effect'
 import type { SessionControlRepositoryError } from '../errors'
@@ -9,6 +10,10 @@ export interface PendingSessionOrchestrationUpdate {
   readonly workerSessionId: string
   readonly sourceRunId: string
   readonly state: 'ready_for_review' | 'needs_attention'
+  /** Absent on an update recorded before kinds existed (migration 97). */
+  readonly kind?: OrchestrationUpdateKind
+  /** The submission the update names, when it names one. */
+  readonly submissionRevision?: number
   readonly summary: string
   readonly createdAt: number
 }
