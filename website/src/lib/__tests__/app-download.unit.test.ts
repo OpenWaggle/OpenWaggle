@@ -56,6 +56,17 @@ describe('the installer for a browser', () => {
     ['Chrome on Windows', { userAgent: WINDOWS_CHROME, platform: 'Windows' }, 'windows'],
     ['Windows by User-Agent alone', { userAgent: WINDOWS_CHROME }, 'windows'],
     ['Firefox on Linux', { userAgent: LINUX_FIREFOX }, 'linux'],
+    // Only an x64 AppImage is built.
+    [
+      'Firefox on Linux ARM',
+      { userAgent: 'Mozilla/5.0 (X11; Linux aarch64; rv:133.0) Gecko/20100101 Firefox/133.0' },
+      undefined,
+    ],
+    [
+      'Chrome on Linux ARM',
+      { userAgent: LINUX_FIREFOX, platform: 'Linux', architecture: 'arm' },
+      undefined,
+    ],
     ['Chrome on Android', { userAgent: ANDROID_CHROME, platform: 'Android' }, undefined],
     ['Android by User-Agent alone', { userAgent: ANDROID_CHROME }, undefined],
     ['an iPhone', { userAgent: IPHONE_SAFARI }, undefined],

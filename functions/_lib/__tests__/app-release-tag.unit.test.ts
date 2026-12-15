@@ -4,6 +4,7 @@ import {
   edgeReleaseTagStore,
   type KnownReleaseTag,
   newestAppReleaseTag,
+  RELEASE_FEED_RETRY_MS,
   RELEASE_TAG_FRESH_MS,
   RELEASES_FEED_URL,
   type ReleaseTagStore,
@@ -21,6 +22,16 @@ describe('the newest app release', () => {
       'v1.0.0-beta.50',
       'extension-sdk-v0.3.2',
     ])
+  })
+
+  it('ignores release URLs mentioned in release notes', () => {
+    const notes =
+      '<content type="html">&lt;a href="https://github.com/OpenWaggle/OpenWaggle/releases/tag/v9.0.0"&gt;next&lt;/a&gt; ' +
+      'https://github.com/OpenWaggle/OpenWaggle/releases/tag/v9.0.0 </content></entry>'
+    const feed = DECEMBER_FEED.replace('</entry>', notes)
+
+    expect(releaseTagsFromFeed(feed)).not.toContain('v9.0.0')
+    expect(newestAppReleaseTag(releaseTagsFromFeed(feed))).toBe('v1.0.0-beta.54')
   })
 
   it.each<[string, readonly string[], string | undefined]>([
@@ -104,6 +115,25 @@ describe('the release resolver', () => {
     await clock.sleep(RELEASE_TAG_FRESH_MS)
     expect(await resolve()).toBe('v1.0.0-beta.54')
     expect(await resolve()).toBe('v1.0.0-beta.54')
+  })
+
+  it('waits before reading the feed again after a failure', async () => {
+    const { resolve, requests, clock } = resolverWith([
+      () => new Response(DECEMBER_FEED),
+      () => new Response('', { status: 503 }),
+      () => new Response(releasesFeed(['v1.0.0-beta.55'])),
+    ])
+
+    expect(await resolve()).toBe('v1.0.0-beta.54')
+    await clock.sleep(RELEASE_TAG_FRESH_MS)
+    expect(await resolve()).toBe('v1.0.0-beta.54')
+    await clock.sleep(RELEASE_FEED_RETRY_MS - 1)
+    expect(await resolve()).toBe('v1.0.0-beta.54')
+    expect(requests).toHaveLength(2)
+    await clock.sleep(1)
+    expect(await resolve()).toBe('v1.0.0-beta.54')
+    expect(await resolve()).toBe('v1.0.0-beta.55')
+    expect(requests).toHaveLength(3)
   })
 
   it('finds nothing when GitHub fails before any tag is known', async () => {

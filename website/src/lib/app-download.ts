@@ -119,6 +119,8 @@ const LINUX_USER_AGENT = /Linux|X11/u
 /** An iPad asking for the desktop site says Macintosh; a Mac has no touch screen. */
 const MAX_MAC_TOUCH_POINTS = 1
 const INTEL_ARCHITECTURE = 'x86'
+const ARM_ARCHITECTURE = 'arm'
+const ARM_LINUX_USER_AGENT = /aarch64|arm64|armv\d/iu
 
 function macPlatform(hints: PlatformHints) {
   if ((hints.maxTouchPoints ?? 0) > MAX_MAC_TOUCH_POINTS) return undefined
@@ -130,21 +132,38 @@ function macPlatform(hints: PlatformHints) {
   return platform
 }
 
+/** Only an x64 AppImage is built, so a Linux ARM machine has none. */
+function linuxPlatform(hints: PlatformHints) {
+  const arm =
+    hints.architecture?.toLowerCase() === ARM_ARCHITECTURE ||
+    ARM_LINUX_USER_AGENT.test(hints.userAgent)
+  const platform: AppDownloadPlatform | undefined = arm ? undefined : 'linux'
+  return platform
+}
+
+/**
+ * Whether the hints name this system: the Client Hints platform when there is one, else the
+ * User-Agent, which browsers freeze and trim.
+ */
+function namesSystem(hints: PlatformHints, clientHint: string, userAgent: RegExp) {
+  const name = hints.platform?.toLowerCase() ?? ''
+  return name === '' ? userAgent.test(hints.userAgent) : name === clientHint
+}
+
 /**
  * The installer that fits this browser's system, or `undefined` for a phone, a tablet, a
- * Chromebook or a system the hints do not name. A Client Hints platform wins over the
- * User-Agent, which browsers freeze and trim.
+ * Chromebook, a Linux ARM machine or a system the hints do not name.
  */
 export function detectDownloadPlatform(hints: PlatformHints) {
   const name = hints.platform?.toLowerCase() ?? ''
   if (NO_DESKTOP_INSTALLER_PLATFORMS.has(name)) return undefined
   if (name === '' && NO_DESKTOP_INSTALLER.test(hints.userAgent)) return undefined
-  if (name === 'macos' || (name === '' && MAC_USER_AGENT.test(hints.userAgent))) {
-    return macPlatform(hints)
+  if (namesSystem(hints, 'macos', MAC_USER_AGENT)) return macPlatform(hints)
+  if (namesSystem(hints, 'windows', WINDOWS_USER_AGENT)) {
+    return 'windows' satisfies AppDownloadPlatform
   }
-  const windows = name === 'windows' || (name === '' && WINDOWS_USER_AGENT.test(hints.userAgent))
-  if (windows) return 'windows' satisfies AppDownloadPlatform
-  const linux = name === 'linux' || (name === '' && LINUX_USER_AGENT.test(hints.userAgent))
-  const platform: AppDownloadPlatform | undefined = linux ? 'linux' : undefined
+  const platform: AppDownloadPlatform | undefined = namesSystem(hints, 'linux', LINUX_USER_AGENT)
+    ? linuxPlatform(hints)
+    : undefined
   return platform
 }

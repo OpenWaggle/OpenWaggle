@@ -107,13 +107,16 @@ async function browserArchitecture() {
   }
 }
 
-/** Points this page's Download links at the visitor's installer, then refines a Mac's chip. */
+/**
+ * Points this page's Download links at the visitor's installer, then refines it with Chromium's
+ * architecture: an Intel Mac, or a Linux ARM machine that has no installer.
+ */
 export async function enhanceDownloadLinks(document: Document) {
   const elements = pageElements(document)
   const hints = browserPlatformHints()
   const platform = detectDownloadPlatform(hints)
   showDownloadPlatform(elements, platform)
-  if (platform !== 'mac-arm64') return
+  if (platform !== 'mac-arm64' && platform !== 'linux') return
   const architecture = await browserArchitecture()
   if (architecture === undefined) return
   showDownloadPlatform(elements, detectDownloadPlatform({ ...hints, architecture }))

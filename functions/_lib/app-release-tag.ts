@@ -21,6 +21,8 @@ import { isRecord } from './http'
 export const RELEASES_FEED_URL = 'https://github.com/OpenWaggle/OpenWaggle/releases.atom'
 /** After this long, a known tag is still used but the feed is read again. */
 export const RELEASE_TAG_FRESH_MS = 5 * 60 * 1000
+/** After a failed read, the feed is not read again for this long, so an outage is not hammered. */
+export const RELEASE_FEED_RETRY_MS = 60 * 1000
 /** How long Cloudflare's cache keeps a location's copy of the tag. */
 const RELEASE_TAG_CACHE_SECONDS = 24 * 60 * 60
 /** A click with no known tag waits at most this long for GitHub before falling back. */
@@ -28,7 +30,12 @@ const RELEASES_FEED_TIMEOUT_MS = 8000
 /** The Cache API key of the copy; a name of its own, never a page of the site. */
 const RELEASE_TAG_CACHE_KEY = 'https://app-release-tag.openwaggle.internal/v1'
 
-const RELEASE_TAG_LINK = /\/OpenWaggle\/OpenWaggle\/releases\/tag\/([^"'<>\s?#]+)/gu
+/**
+ * The alternate link of a feed entry. Release notes in `<content>` are escaped, so a release URL
+ * they mention never matches; neither does the feed's own link, which names no tag.
+ */
+const RELEASE_TAG_LINK =
+  /<link\b[^>]*\bhref="https:\/\/github\.com\/OpenWaggle\/OpenWaggle\/releases\/tag\/([^"?#]+)"/gu
 const APP_RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d+))?$/u
 const CHANNEL_RANK: Readonly<Record<string, number>> = { beta: 1, rc: 2, stable: 3 }
 const STABLE_RANK = 3
@@ -160,7 +167,7 @@ export type AppReleaseResolver = (tasks: BackgroundTasks) => Promise<string | un
 /**
  * A resolver that answers from a known tag at once and reads the feed again after the response
  * once the tag is older than {@link RELEASE_TAG_FRESH_MS}, one read at a time. A failed read keeps
- * the tag it had.
+ * the tag it had, and the feed is not read again for {@link RELEASE_FEED_RETRY_MS}.
  */
 export function createAppReleaseResolver(
   dependencies: Pick<StatisticsDependencies, 'fetch' | 'now'>,
@@ -168,13 +175,20 @@ export function createAppReleaseResolver(
 ) {
   let known: KnownReleaseTag | undefined
   let reading: Promise<string | undefined> | undefined
+  let failedAt: number | undefined
   const read = async () => {
     const tag = await fetchNewestAppReleaseTag(dependencies.fetch).catch(() => undefined)
-    if (tag === undefined) return undefined
+    if (tag === undefined) {
+      failedAt = dependencies.now()
+      return undefined
+    }
+    failedAt = undefined
     known = { tag, readAt: dependencies.now() }
     await store?.write(known).catch(() => undefined)
     return tag
   }
+  const retryWaiting = () =>
+    failedAt !== undefined && dependencies.now() - failedAt < RELEASE_FEED_RETRY_MS
   const readOnce = () => {
     reading ??= read().finally(() => {
       reading = undefined
@@ -183,8 +197,9 @@ export function createAppReleaseResolver(
   }
   const resolve: AppReleaseResolver = async (tasks) => {
     known ??= await store?.read().catch(() => undefined)
-    if (known === undefined) return readOnce()
-    if (dependencies.now() - known.readAt >= RELEASE_TAG_FRESH_MS) tasks.waitUntil(readOnce())
+    if (known === undefined) return retryWaiting() ? undefined : readOnce()
+    const stale = dependencies.now() - known.readAt >= RELEASE_TAG_FRESH_MS
+    if (stale && !retryWaiting()) tasks.waitUntil(readOnce())
     return known.tag
   }
   return resolve
