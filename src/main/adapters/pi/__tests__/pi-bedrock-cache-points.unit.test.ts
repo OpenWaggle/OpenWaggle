@@ -97,7 +97,8 @@ describe('Amazon Bedrock cache points', () => {
       return parseBody(requests[0]?.body ?? '{}')
     })
 
-    // Bedrock documents tool checkpoints for Claude only; system ones still apply.
+    // The transport writes the tools cache point for Claude models only; forced caching still
+    // writes the system one.
     expect(body.toolConfig?.tools).toHaveLength(1)
     expect(JSON.stringify(body.toolConfig)).not.toContain('cachePoint')
     expect(body.system?.at(-1)).toEqual({ cachePoint: { type: 'default' } })
