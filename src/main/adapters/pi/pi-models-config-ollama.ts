@@ -5,7 +5,7 @@
  * existing `ollama` provider is left as it is, and a file that is not a JSON object is never
  * rewritten. The provider catalog notices the change through the file's stamp.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { parseJsonUnknown, Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
@@ -58,12 +58,47 @@ async function readModelsConfig(file: string) {
   return jsonObject(parseJsonUnknown(text))
 }
 
-/** Writes beside the file and renames it over, so Pi never reads half a file. */
+/** A new `models.json` may later hold literal keys, so only its owner reads it. */
+const NEW_FILE_MODE = 0o600
+const PERMISSION_BITS = 0o777
+
+/** The existing file's permission bits, or the owner-only mode for a new file. */
+async function fileMode(file: string) {
+  try {
+    return (await stat(file)).mode & PERMISSION_BITS
+  } catch (error) {
+    if (isMissingFile(error)) return NEW_FILE_MODE
+    throw error
+  }
+}
+
+/** The file a symlinked `models.json` (a dotfiles setup) points at, so the link is kept. */
+async function realFile(file: string) {
+  try {
+    return await realpath(file)
+  } catch (error) {
+    if (isMissingFile(error)) return file
+    throw error
+  }
+}
+
+/**
+ * Writes beside the real file, with its permissions, and renames it over, so Pi never reads half
+ * a file and a file holding keys never becomes readable by others.
+ */
 async function writeModelsConfig(file: string, config: JsonObject) {
   await mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, `${JSON.stringify(config, null, JSON_INDENT)}\n`, 'utf8')
-  await rename(temporary, file)
+  const target = await realFile(file)
+  const temporary = `${target}.${process.pid}.tmp`
+  try {
+    await writeFile(temporary, `${JSON.stringify(config, null, JSON_INDENT)}\n`, {
+      encoding: 'utf8',
+      mode: await fileMode(target),
+    })
+    await rename(temporary, target)
+  } finally {
+    await rm(temporary, { force: true })
+  }
 }
 
 export async function addOllamaToPiModels(

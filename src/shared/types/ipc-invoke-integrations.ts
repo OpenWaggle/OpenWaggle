@@ -141,9 +141,9 @@ export interface IpcIntegrationInvokeChannelMap
     args: []
     return: OllamaDetection
   }
-  /** Adds the running Ollama server's models to Pi's `models.json`. */
+  /** Probes Ollama again and adds the chat models it reports to Pi's `models.json`. */
   'first-run:connect-ollama': {
-    args: [models: readonly string[]]
+    args: []
     return: OllamaConnectOutcome
   }
   /** Writes the bundled sample project, once, and returns its folder. */
