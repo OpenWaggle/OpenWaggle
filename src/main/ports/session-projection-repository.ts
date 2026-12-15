@@ -19,6 +19,7 @@ import type {
 import type { TurnCheckpointSummary, TurnDiff, TurnDiffFileSummary } from '@shared/types/turn-diff'
 import { Context, type Effect } from 'effect'
 import type { SessionProjectionRepositoryError } from '../errors'
+import type { SessionContentRead } from './session-repository'
 
 /**
  * `removingProject` keeps a discovered Pi session's file without dismissing it, so it is listed
@@ -38,9 +39,14 @@ export interface SessionDeletionOutcome {
 export const NOTHING_KEPT: SessionDeletionOutcome = { keptChatFolderPath: null }
 
 export interface SessionProjectionRepositoryShape {
-  readonly get: (id: SessionId) => Effect.Effect<SessionDetail, SessionProjectionRepositoryError>
+  /** The Session with its active path's messages, their tool output whole unless `read` bounds it. */
+  readonly get: (
+    id: SessionId,
+    read?: SessionContentRead,
+  ) => Effect.Effect<SessionDetail, SessionProjectionRepositoryError>
   readonly getOptional: (
     id: SessionId,
+    read?: SessionContentRead,
   ) => Effect.Effect<SessionDetail | null, SessionProjectionRepositoryError>
   readonly list: (
     limit?: number,

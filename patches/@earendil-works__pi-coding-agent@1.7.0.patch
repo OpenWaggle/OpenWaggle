@@ -2473,7 +2473,7 @@ index 0d86c876d5645f3972b50675d3148fb64274f399..f46540df84d141291af1f4dcd9c2c7ca
          settingsManager,
          cwd,
 diff --git a/dist/core/session-manager.d.ts b/dist/core/session-manager.d.ts
-index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02c70b6467 100644
+index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..19681173046ab26a6ebb359d8da82b4e44a084ee 100644
 --- a/dist/core/session-manager.d.ts
 +++ b/dist/core/session-manager.d.ts
 @@ -1,5 +1,5 @@
@@ -2554,7 +2554,7 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
  export declare function getDefaultSessionDir(cwd: string, agentDir?: string): string;
  /** Exported for testing */
  export declare function loadEntriesFromFile(filePath: string): FileEntry[];
-@@ -226,6 +254,22 @@ partialSessions?: readonly SessionInfo[]) => void;
+@@ -226,6 +254,35 @@ partialSessions?: readonly SessionInfo[]) => void;
   * Use buildSessionContext() to get the resolved message list for the LLM, which
   * handles compaction summaries and follows the path from root to current leaf.
   */
@@ -2563,7 +2563,8 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
 +    /**
 +     * Parse only what was appended since the last cached parse of this file, when the rest of
 +     * the file is unchanged; otherwise parse it whole. The loaded entry objects may be shared
-+     * with other managers and must not be mutated.
++     * with other managers and must not be mutated. The `data` of an image block of 8 KiB or more
++     * stays in the file and is read when the property is: it throws if the file was replaced.
 +     */
 +    reuseParsedFile?: boolean;
 +}
@@ -2572,12 +2573,24 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
 + * when the rest of the file is unchanged. Returns a new array; its entry objects may be shared.
 + */
 +export declare function loadEntriesFromFileReusingParse(filePath: string): FileEntry[];
-+/** OpenWaggle patch: forget every parsed session file. */
++/** OpenWaggle patch: forget every parsed session file and every image data string read back. */
 +export declare function clearParsedSessionFileCache(): void;
++/**
++ * OpenWaggle patch: the image data the reused parses left in their files since the process
++ * started (blocks and bytes), how often and how much of it was read back, and the bytes of the
++ * strings read last that are still held.
++ */
++export declare function sessionImageDataStats(): {
++    fileBackedBlocks: number;
++    fileBackedBytes: number;
++    reads: number;
++    readBytes: number;
++    loadedBytes: number;
++};
  export declare class SessionManager {
      private sessionId;
      private sessionFile;
-@@ -240,7 +284,7 @@ export declare class SessionManager {
+@@ -240,7 +297,7 @@ export declare class SessionManager {
      private leafId;
      private constructor();
      /** Switch to a different session file (used for resume and branching) */
@@ -2586,7 +2599,7 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
      private _setSessionFile;
      newSession(options?: NewSessionOptions): string | undefined;
      private _loadEntries;
-@@ -275,7 +319,7 @@ export declare class SessionManager {
+@@ -275,7 +332,7 @@ export declare class SessionManager {
      /** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
      appendUsage(kind: string, provider: string, model: string, usage: Usage, note?: string): UsageEntry;
      /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
@@ -2595,7 +2608,7 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
      /** Append a custom entry (for extensions) as child of current leaf, then advance leaf. Returns entry id. */
      appendCustomEntry(customType: string, data?: unknown): string;
      /** Append a session info entry (e.g., display name). Returns entry id. */
-@@ -320,13 +364,13 @@ export declare class SessionManager {
+@@ -320,13 +377,13 @@ export declare class SessionManager {
       * Build the active, compaction-aware entry list for context/rendering.
       * Uses tree traversal from current leaf.
       */
@@ -2612,7 +2625,7 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
      /**
       * Get session header.
       */
-@@ -382,7 +426,7 @@ export declare class SessionManager {
+@@ -382,7 +439,7 @@ export declare class SessionManager {
       * @param sessionDir Optional session directory for /new or /branch. If omitted, derives from file's parent.
       * @param cwdOverride Optional cwd override instead of the session header cwd.
       */
@@ -2622,7 +2635,7 @@ index c042aaf3f7aff9aa8dca36a83a6d96cdbbfc949e..538fef0d2f450e07fe0045cf0ac10d02
       * Continue the most recent session, or create new if none.
       * @param cwd Working directory
 diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
-index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2ebeba9b8 100644
+index 129679cdfda1bd939828af147c255b72858a7f38..6dc84fa52e92375574ed5927d17005dcd3ae205b 100644
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js
 @@ -1,6 +1,6 @@
@@ -2945,7 +2958,7 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
  }
  /**
   * Compute the default session directory for a cwd.
-@@ -372,6 +585,170 @@ export function loadEntriesFromFile(filePath) {
+@@ -372,6 +585,396 @@ export function loadEntriesFromFile(filePath) {
          appendFileSync(resolvedFilePath, "\n");
      return entries;
  }
@@ -2968,6 +2981,210 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
 + */
 +const PARSED_FILE_CACHE_MAX_FILES = 4;
 +const PARSED_FILE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
++/**
++ * OpenWaggle patch: image data of a reused session file stays in the file.
++ *
++ * A tool result that read an image holds its base64 in the session file for good, and every open
++ * parsed all of it again: a 284 MB session whose images made up 254 MB held 276 MB of heap per
++ * open manager, 22 MB of it anything but image data, while its context after compaction held 6 MB
++ * of images. The loader that reuses parses now leaves the `data` string of an image block (8 KiB
++ * or more) in the file and gives the block a `data` accessor that reads those bytes when asked, so
++ * `JSON.stringify`, a spread and `structuredClone` see the same value as before. The last strings
++ * read are kept, up to 32 MiB for the process, for the images each request sends again.
++ *
++ * A read checks that the bytes are still the same JSON string (its `"data":"` before, its closing
++ * quote after, no quote between) and throws otherwise: a session file is append-only, so only a
++ * file replaced under a live manager fails it. Entries copied into another session file
++ * (`createBranchedSession`) get the strings themselves, and a file in an older format, which Pi
++ * rewrites on load, is parsed whole as before.
++ */
++const FILE_BACKED_IMAGE_DATA_MIN_BYTES = 8 * 1024;
++const FILE_BACKED_IMAGE_DATA_CACHE_MAX_BYTES = 32 * 1024 * 1024;
++const IMAGE_DATA_KEY = Buffer.from('"data":"');
++const JSON_QUOTE = 0x22;
++const JSON_ESCAPE = 0x5c;
++const LINE_FEED = 0x0a;
++/** Stands in for an image's data while its line is parsed; random, so no session text equals it. */
++const IMAGE_DATA_PLACEHOLDER_PREFIX = `\uE000pi-file-backed-image-data:${randomUUID()}:`;
++/** Entries with file-backed image data, each with the key paths to its image blocks. */
++const fileBackedImageBlockPaths = new WeakMap();
++/** The image data strings read last, oldest first. */
++const loadedImageData = new Map();
++let loadedImageDataBytes = 0;
++const imageDataStats = { fileBackedBlocks: 0, fileBackedBytes: 0, reads: 0, readBytes: 0 };
++/** How much image data the reused parses left in their files, and how much was read back since. */
++export function sessionImageDataStats() {
++    return { ...imageDataStats, loadedBytes: loadedImageDataBytes };
++}
++function readFileBackedImageData(location) {
++    const loaded = loadedImageData.get(location);
++    if (loaded !== undefined) {
++        loadedImageData.delete(location);
++        loadedImageData.set(location, loaded);
++        return loaded;
++    }
++    // Read with the key before and the quote after, which say the bytes are still that string.
++    const framed = Buffer.allocUnsafe(IMAGE_DATA_KEY.length + location.length + 1);
++    let filled = 0;
++    const fd = openSync(location.path, "r");
++    try {
++        while (filled < framed.length) {
++            const bytesRead = readSync(fd, framed, filled, framed.length - filled, location.offset - IMAGE_DATA_KEY.length + filled);
++            if (bytesRead === 0)
++                break;
++            filled += bytesRead;
++        }
++    }
++    finally {
++        closeSync(fd);
++    }
++    const end = IMAGE_DATA_KEY.length + location.length;
++    if (filled !== framed.length ||
++        !framed.subarray(0, IMAGE_DATA_KEY.length).equals(IMAGE_DATA_KEY) ||
++        framed[end] !== JSON_QUOTE ||
++        framed.subarray(IMAGE_DATA_KEY.length, end).includes(JSON_QUOTE)) {
++        throw new Error(`Session file no longer holds the image data of one of its entries: ${location.path}`);
++    }
++    const data = framed.toString("utf8", IMAGE_DATA_KEY.length, end);
++    imageDataStats.reads += 1;
++    imageDataStats.readBytes += location.length;
++    if (location.length <= FILE_BACKED_IMAGE_DATA_CACHE_MAX_BYTES) {
++        loadedImageData.set(location, data);
++        loadedImageDataBytes += location.length;
++        for (const oldest of loadedImageData.keys()) {
++            if (loadedImageDataBytes <= FILE_BACKED_IMAGE_DATA_CACHE_MAX_BYTES)
++                break;
++            loadedImageData.delete(oldest);
++            loadedImageDataBytes -= oldest.length;
++        }
++    }
++    return data;
++}
++function defineFileBackedImageData(block, location) {
++    Object.defineProperty(block, "data", {
++        enumerable: true,
++        configurable: true,
++        get: () => readFileBackedImageData(location),
++        set: (value) => {
++            Object.defineProperty(block, "data", { value, writable: true, enumerable: true, configurable: true });
++        },
++    });
++}
++/**
++ * Finds the image blocks whose `data` is a placeholder. Returns false when a placeholder sits
++ * anywhere else, so the caller parses the line whole instead.
++ */
++function collectFileBackedImageBlocks(value, path, locations, found) {
++    if (value === null || typeof value !== "object")
++        return true;
++    for (const [key, child] of Array.isArray(value) ? value.entries() : Object.entries(value)) {
++        if (typeof child === "string") {
++            const location = locations.get(child);
++            if (location === undefined)
++                continue;
++            if (key !== "data" || value.type !== "image")
++                return false;
++            found.push({ block: value, path: path.slice(), location });
++        }
++        else {
++            path.push(key);
++            const placed = collectFileBackedImageBlocks(child, path, locations, found);
++            path.pop();
++            if (!placed)
++                return false;
++        }
++    }
++    return true;
++}
++/**
++ * Parses one line's bytes. With `filePath`, a long `"data"` string that needs no unescaping is
++ * left out of the parse and, when it turns out to be an image block's, read from the file on use.
++ * `lineOffset` is where the line starts in that file.
++ */
++function parseSessionEntryBytes(line, filePath, lineOffset) {
++    if (filePath === undefined || line.length < FILE_BACKED_IMAGE_DATA_MIN_BYTES) {
++        return { entry: parseSessionEntryLine(line.toString("utf8")), fileBackedBytes: 0 };
++    }
++    const ranges = [];
++    let from = 0;
++    while (true) {
++        const key = line.indexOf(IMAGE_DATA_KEY, from);
++        if (key === -1)
++            break;
++        const start = key + IMAGE_DATA_KEY.length;
++        const end = line.indexOf(JSON_QUOTE, start);
++        if (end === -1)
++            break;
++        const escape = line.indexOf(JSON_ESCAPE, start);
++        if (end - start >= FILE_BACKED_IMAGE_DATA_MIN_BYTES && (escape === -1 || escape > end)) {
++            ranges.push({ start, end });
++            from = end + 1;
++        }
++        else {
++            from = start;
++        }
++    }
++    if (ranges.length === 0) {
++        return { entry: parseSessionEntryLine(line.toString("utf8")), fileBackedBytes: 0 };
++    }
++    const locations = new Map();
++    let text = "";
++    let position = 0;
++    let fileBackedBytes = 0;
++    for (const [index, range] of ranges.entries()) {
++        const placeholder = `${IMAGE_DATA_PLACEHOLDER_PREFIX}${index}`;
++        text += line.toString("utf8", position, range.start) + placeholder;
++        position = range.end;
++        locations.set(placeholder, { path: filePath, offset: lineOffset + range.start, length: range.end - range.start });
++        fileBackedBytes += range.end - range.start;
++    }
++    text += line.toString("utf8", position);
++    const entry = parseSessionEntryLine(text);
++    const found = [];
++    if (!entry || !collectFileBackedImageBlocks(entry, [], locations, found) || found.length !== ranges.length) {
++        return { entry: parseSessionEntryLine(line.toString("utf8")), fileBackedBytes: 0 };
++    }
++    for (const { block, location } of found)
++        defineFileBackedImageData(block, location);
++    fileBackedImageBlockPaths.set(entry, found.map(({ path }) => path));
++    imageDataStats.fileBackedBlocks += found.length;
++    imageDataStats.fileBackedBytes += fileBackedBytes;
++    return { entry, fileBackedBytes };
++}
++/** The entry, or a copy whose image blocks hold their data as strings, for writing it elsewhere. */
++function withImageDataInMemory(entry) {
++    const paths = fileBackedImageBlockPaths.get(entry);
++    if (paths === undefined)
++        return entry;
++    const copy = { ...entry };
++    for (const path of paths) {
++        let source = entry;
++        let target = copy;
++        for (const key of path) {
++            const child = source[key];
++            // Copied once per container; spreading the image block reads its data.
++            if (target[key] === child)
++                target[key] = Array.isArray(child) ? child.slice() : { ...child };
++            source = child;
++            target = target[key];
++        }
++    }
++    return copy;
++}
++/** Turns the entry's file-backed image data into strings in place, before its file is rewritten. */
++function keepImageDataInMemory(entry) {
++    const paths = fileBackedImageBlockPaths.get(entry);
++    if (paths === undefined)
++        return;
++    for (const path of paths) {
++        let block = entry;
++        for (const key of path)
++            block = block[key];
++        const data = block.data;
++        block.data = data;
++    }
++    fileBackedImageBlockPaths.delete(entry);
++}
 +const PARSED_FILE_CACHE_IDLE_MS = 10 * 60_000;
 +const PARSED_FILE_WINDOW_BYTES = 4096;
 +const parsedSessionFiles = new Map();
@@ -2987,39 +3204,56 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
 + * Parse complete lines from `start` to the end of the file. Returns undefined when the file does
 + * not end with a newline (a writer is mid-line, or the file needs Pi's repair), so the caller
 + * takes the full load, which handles that the way Pi always has.
++ *
++ * Lines are split as bytes, so each one's place in the file is known. Image data is left in the
++ * file (see FILE_BACKED_IMAGE_DATA_MIN_BYTES) when `fileBacked` says the file is in the current
++ * format, or once a header read from the start of the file says so.
 + */
-+function readCompleteLines(fd, start) {
++function readCompleteLines(fd, start, filePath, fileBacked) {
 +    const entries = [];
-+    const decoder = new StringDecoder("utf8");
 +    const buffer = Buffer.allocUnsafe(SESSION_READ_BUFFER_SIZE);
 +    let position = start;
-+    let pending = "";
++    let lineOffset = start;
++    let pending = [];
++    let fileBackedBytes = 0;
++    let imageDataFile = fileBacked ? filePath : undefined;
 +    while (true) {
 +        const bytesRead = readSync(fd, buffer, 0, buffer.length, position);
 +        if (bytesRead === 0)
 +            break;
-+        position += bytesRead;
-+        pending += decoder.write(buffer.subarray(0, bytesRead));
++        const chunk = buffer.subarray(0, bytesRead);
 +        let lineStart = 0;
-+        let newlineIndex = pending.indexOf("\n", lineStart);
++        let newlineIndex = chunk.indexOf(LINE_FEED);
 +        while (newlineIndex !== -1) {
-+            const entry = parseSessionEntryLine(pending.slice(lineStart, newlineIndex));
-+            if (entry)
-+                entries.push(entry);
++            const rest = chunk.subarray(lineStart, newlineIndex);
++            const line = pending.length === 0 ? rest : Buffer.concat([...pending, rest]);
++            pending = [];
++            const parsed = parseSessionEntryBytes(line, imageDataFile, lineOffset);
++            if (parsed.entry) {
++                // An older format is migrated and rewritten on load, which would move the data.
++                if (entries.length === 0 && start === 0 && parsed.entry.type === "session" && (parsed.entry.version ?? 1) >= CURRENT_SESSION_VERSION)
++                    imageDataFile = filePath;
++                entries.push(parsed.entry);
++                fileBackedBytes += parsed.fileBackedBytes;
++            }
 +            lineStart = newlineIndex + 1;
-+            newlineIndex = pending.indexOf("\n", lineStart);
++            lineOffset = position + lineStart;
++            newlineIndex = chunk.indexOf(LINE_FEED, lineStart);
 +        }
-+        pending = pending.slice(lineStart);
++        // The read buffer is reused, so an unfinished line's bytes are copied out of it.
++        if (lineStart < bytesRead)
++            pending.push(Buffer.from(chunk.subarray(lineStart)));
++        position += bytesRead;
 +    }
-+    pending += decoder.end();
 +    if (pending.length > 0)
 +        return undefined;
-+    return { entries, end: position };
++    return { entries, end: position, fileBackedBytes };
 +}
-+function cacheParsedSessionFile(path, fd, stats, entries, end) {
++function cacheParsedSessionFile(path, fd, stats, entries, end, fileBackedBytes) {
 +    parsedSessionFiles.delete(path);
 +    const header = entries[0];
-+    if (end > PARSED_FILE_CACHE_MAX_BYTES || header?.type !== "session" || (header.version ?? 1) < CURRENT_SESSION_VERSION)
++    // Image data left in the file is not held by the parse, so it does not count against the bound.
++    if (end - fileBackedBytes > PARSED_FILE_CACHE_MAX_BYTES || header?.type !== "session" || (header.version ?? 1) < CURRENT_SESSION_VERSION)
 +        return;
 +    const headLength = Math.min(PARSED_FILE_WINDOW_BYTES, end);
 +    const tailLength = Math.min(PARSED_FILE_WINDOW_BYTES, end);
@@ -3031,16 +3265,17 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
 +        head: readWindow(fd, 0, headLength),
 +        tail: readWindow(fd, end - tailLength, tailLength),
 +        entries,
++        fileBackedBytes,
 +        lastUsedAt: Date.now(),
 +    });
 +    let total = 0;
 +    for (const cached of parsedSessionFiles.values())
-+        total += cached.end;
++        total += cached.end - cached.fileBackedBytes;
 +    for (const [key, cached] of parsedSessionFiles) {
 +        if (parsedSessionFiles.size <= PARSED_FILE_CACHE_MAX_FILES && total <= PARSED_FILE_CACHE_MAX_BYTES)
 +            break;
 +        parsedSessionFiles.delete(key);
-+        total -= cached.end;
++        total -= cached.end - cached.fileBackedBytes;
 +    }
 +    if (parsedSessionFileSweep === undefined) {
 +        parsedSessionFileSweep = setInterval(() => {
@@ -3080,7 +3315,9 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
 +        const stats = fstatSync(fd);
 +        const cached = parsedSessionFiles.get(resolvedFilePath);
 +        if (cached && unchangedUpTo(fd, stats, cached)) {
-+            const appended = cached.end === stats.size ? { entries: [], end: cached.end } : readCompleteLines(fd, cached.end);
++            const appended = cached.end === stats.size
++                ? { entries: [], end: cached.end, fileBackedBytes: 0 }
++                : readCompleteLines(fd, cached.end, resolvedFilePath, true);
 +            if (appended) {
 +                const entries = appended.entries.length === 0 ? cached.entries : cached.entries.concat(appended.entries);
 +                if (appended.end === cached.end) {
@@ -3088,14 +3325,14 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
 +                    cached.mtimeMs = stats.size === cached.end ? stats.mtimeMs : cached.mtimeMs;
 +                }
 +                else {
-+                    cacheParsedSessionFile(resolvedFilePath, fd, stats, entries, appended.end);
++                    cacheParsedSessionFile(resolvedFilePath, fd, stats, entries, appended.end, cached.fileBackedBytes + appended.fileBackedBytes);
 +                }
 +                return entries.slice();
 +            }
 +        }
-+        const full = readCompleteLines(fd, 0);
++        const full = readCompleteLines(fd, 0, resolvedFilePath, false);
 +        if (full?.entries[0]?.type === "session") {
-+            cacheParsedSessionFile(resolvedFilePath, fd, stats, full.entries, full.end);
++            cacheParsedSessionFile(resolvedFilePath, fd, stats, full.entries, full.end, full.fileBackedBytes);
 +            return full.entries.slice();
 +        }
 +        parsedSessionFiles.delete(resolvedFilePath);
@@ -3108,6 +3345,8 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
 +/** Forget every parsed session file, e.g. when an idle process releases memory. */
 +export function clearParsedSessionFileCache() {
 +    parsedSessionFiles.clear();
++    loadedImageData.clear();
++    loadedImageDataBytes = 0;
 +    if (parsedSessionFileSweep !== undefined) {
 +        clearInterval(parsedSessionFileSweep);
 +        parsedSessionFileSweep = undefined;
@@ -3116,7 +3355,7 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
  /**
   * Inspect a physical line while searching for the first parsed session entry.
   * Blank and malformed lines are skipped to match loadEntriesFromFile().
-@@ -673,8 +1050,10 @@ export class SessionManager {
+@@ -673,8 +1276,10 @@ export class SessionManager {
          }
      }
      /** Switch to a different session file (used for resume and branching) */
@@ -3129,7 +3368,17 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
      }
      _setSessionFile(sessionFile, preloadedFileEntries) {
          this.sessionFile = resolvePath(sessionFile);
-@@ -902,7 +1281,7 @@ export class SessionManager {
+@@ -768,6 +1373,9 @@ export class SessionManager {
+     _rewriteFile() {
+         if (!this.persist || !this.sessionFile)
+             return;
++        // OpenWaggle patch: opening for writing empties the file an entry's image data may be in.
++        for (const entry of this.fileEntries)
++            keepImageDataInMemory(entry);
+         const fd = openSync(this.sessionFile, "w");
+         try {
+             for (const entry of this.fileEntries) {
+@@ -902,7 +1510,7 @@ export class SessionManager {
          return entry;
      }
      /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
@@ -3138,7 +3387,7 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
          const timestamp = new Date().toISOString();
          const systemMessage = getCurrentSystemMessage(this.buildSessionProjection().messages);
          const id = generateId(this.byId);
-@@ -917,6 +1296,7 @@ export class SessionManager {
+@@ -917,6 +1525,7 @@ export class SessionManager {
              details,
              usage,
              fromHook,
@@ -3146,7 +3395,7 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
              ...(systemMessage ? { systemMessage: { ...systemMessage, timestamp: new Date(timestamp).getTime() } } : {}),
          };
          this._appendEntry(entry);
-@@ -1099,19 +1479,37 @@ export class SessionManager {
+@@ -1099,19 +1708,37 @@ export class SessionManager {
       * Build the active, compaction-aware entry list for context/rendering.
       * Uses tree traversal from current leaf.
       */
@@ -3192,7 +3441,23 @@ index 129679cdfda1bd939828af147c255b72858a7f38..adf39b90ed26257f83f88b47c95b01d2
      }
      /**
       * Get session header.
-@@ -1348,11 +1746,16 @@ export class SessionManager {
+@@ -1251,13 +1878,13 @@ export class SessionManager {
+             pendingLabelIds.length = 0;
+             pathWithoutLabels.push(entry.type === "compaction"
+                 ? {
+-                    ...entry,
++                    ...withImageDataInMemory(entry),
+                     parentId: pathParentId,
+                     firstKeptEntryId: entry.firstKeptEntryId === entry.id
+                         ? entry.id
+                         : (replacementByLabelId.get(entry.firstKeptEntryId) ?? entry.firstKeptEntryId),
+                 }
+-                : { ...entry, parentId: pathParentId });
++                : { ...withImageDataInMemory(entry), parentId: pathParentId });
+             pathParentId = entry.id;
+         }
+         const newSessionId = createSessionId();
+@@ -1348,11 +1975,16 @@ export class SessionManager {
       * @param sessionDir Optional session directory for /new or /branch. If omitted, derives from file's parent.
       * @param cwdOverride Optional cwd override instead of the session header cwd.
       */
@@ -3410,7 +3675,7 @@ index 3b2f9558ea44c0abfb73ec32ecd721c7950be976..f05cc8e8c990ec362824b92120d27200
  /**
   * How the codemode tool presents tools that are both declared and callable from scripts:
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index bb8acdb1b034f89e8fcb86a5933fa513d49a8ef3..db2c238af382365fd82b58e8e6ef3d04772f49c6 100644
+index bb8acdb1b034f89e8fcb86a5933fa513d49a8ef3..61e4c6fa4a0f6c853d69f4d6629b90f49b59b0bb 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1,9 +1,9 @@
@@ -3430,7 +3695,7 @@ index bb8acdb1b034f89e8fcb86a5933fa513d49a8ef3..db2c238af382365fd82b58e8e6ef3d04
  export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.ts";
  export { AgentSessionRuntime, type AgentSessionRuntimeDiagnostic, type AgentSessionServices, type CreateAgentSessionFromServicesOptions, type CreateAgentSessionOptions, type CreateAgentSessionResult, type CreateAgentSessionRuntimeFactory, type CreateAgentSessionRuntimeResult, type CreateAgentSessionServicesOptions, createAgentSession, createAgentSessionFromServices, createAgentSessionRuntime, createAgentSessionServices, createBashTool, createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, type PromptTemplate, } from "./core/sdk.ts";
 -export { type BranchSummaryEntry, buildContextEntries, buildSessionContext, buildSessionProjection, type CompactionEntry, type ContextEditableContent, type ContextEditEntry, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, type FileEntry, getLatestCompactionEntry, type ModelChangeEntry, migrateSessionEntries, type NewSessionOptions, type ProjectedSessionEntry, parseSessionEntries, type SessionContext, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionProjection, type SessionTreeNode, sessionEntryToContextMessages, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
-+export { type BranchSummaryEntry, buildContextEntries, buildSessionContext, buildSessionProjection, type CompactionEntry, type ContextEditableContent, type ContextEditEntry, clearParsedSessionFileCache, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, estimateReconstructionMessageTokens, type FileEntry, getLatestCompactionEntry, type ModelChangeEntry, loadEntriesFromFileReusingParse, migrateSessionEntries, type SessionFileOpenOptions, type NewSessionOptions, type ProjectedSessionEntry, parseSessionEntries, type SessionContext, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionProjection, type SessionTreeNode, sessionEntryToContextMessages, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
++export { type BranchSummaryEntry, buildContextEntries, buildSessionContext, buildSessionProjection, type CompactionEntry, type ContextEditableContent, type ContextEditEntry, clearParsedSessionFileCache, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, estimateReconstructionMessageTokens, type FileEntry, getLatestCompactionEntry, type ModelChangeEntry, loadEntriesFromFileReusingParse, migrateSessionEntries, type SessionFileOpenOptions, type NewSessionOptions, type ProjectedSessionEntry, parseSessionEntries, type SessionContext, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionProjection, type SessionTreeNode, sessionEntryToContextMessages, sessionImageDataStats, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
  export { type CacheWarmingMode, type CompactionModelOverride, type CompactionSettings, type DefaultProjectTrust, type FullscreenExitOutput, type ImageSettings, type PackageSource, type QuietStartup, type RetrySettings, SettingsManager, type SettingsManagerCreateOptions, type TuiMode, } from "./core/settings-manager.ts";
 +export { type ClientIdentityTransform, setClientIdentityTransform, } from "./core/client-identity.ts";
  export { formatSkillsForPrompt, type LoadSkillsFromDirOptions, type LoadSkillsResult, loadSkills, loadSkillsFromDir, type Skill, type SkillFrontmatter, } from "./core/skills.ts";
@@ -3451,7 +3716,7 @@ index bb8acdb1b034f89e8fcb86a5933fa513d49a8ef3..db2c238af382365fd82b58e8e6ef3d04
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 diff --git a/dist/index.js b/dist/index.js
-index ab5cfccc3a90939e533b9118122189507a7af326..4dbfeab88a46d223dd2613d76cdd597d576fd4ac 100644
+index ab5cfccc3a90939e533b9118122189507a7af326..7354f7142a22bf2fd5e3cedc81e56fa6616ce0c5 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -5,7 +5,7 @@ export { CONFIG_DIR_NAME, getAgentDir, getDocsPath, getExamplesPath, getPackageD
@@ -3468,7 +3733,7 @@ index ab5cfccc3a90939e533b9118122189507a7af326..4dbfeab88a46d223dd2613d76cdd597d
  // Tool factories (for custom cwd)
  createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, } from "./core/sdk.js";
 -export { buildContextEntries, buildSessionContext, buildSessionProjection, CURRENT_SESSION_VERSION, getLatestCompactionEntry, migrateSessionEntries, parseSessionEntries, SessionManager, sessionEntryToContextMessages, } from "./core/session-manager.js";
-+export { buildContextEntries, buildSessionContext, buildSessionProjection, clearParsedSessionFileCache, CURRENT_SESSION_VERSION, estimateReconstructionMessageTokens, getLatestCompactionEntry, loadEntriesFromFileReusingParse, migrateSessionEntries, parseSessionEntries, SessionManager, sessionEntryToContextMessages, } from "./core/session-manager.js";
++export { buildContextEntries, buildSessionContext, buildSessionProjection, clearParsedSessionFileCache, CURRENT_SESSION_VERSION, estimateReconstructionMessageTokens, getLatestCompactionEntry, loadEntriesFromFileReusingParse, migrateSessionEntries, parseSessionEntries, SessionManager, sessionEntryToContextMessages, sessionImageDataStats, } from "./core/session-manager.js";
  export { SettingsManager, } from "./core/settings-manager.js";
 +// OpenWaggle patch: client identity of provider requests
 +export { setClientIdentityTransform, } from "./core/client-identity.js";
