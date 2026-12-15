@@ -145,7 +145,7 @@ Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **YOLO (Full Access)** | The access mode of every project and session that has not chosen its own. |
+| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **Ask for Approval** (**YOLO (Full Access)** on an install from 1.0.0-beta.54 or earlier that never chose one) | The access mode of every project and session that has not chosen its own. |
 | **Selected project** | **Use default**, **YOLO (Full Access)**, **Ask for Approval** | **Use default** | The access mode of the project chosen in the picker. Saved in the project's `.openwaggle/settings.json`. |
 | **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project. |
 
