@@ -11,7 +11,7 @@ import type { ResolvedSessionExecutionProfile } from '@shared/types/session-life
 import { THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
 import { valuesIn } from '@shared/utils/set-membership'
-import { parseResolvedAgentDefinitionSnapshot } from '../agents/agent-definition-parser'
+import { parseResolvedAgentDefinitionSnapshotJson } from '../agents/agent-definition-parser'
 import { heartbeatRunIdentity } from '../domain/scheduled-tasks/heartbeat-run-context'
 import {
   type ScheduledTaskRunFields,
@@ -65,6 +65,10 @@ export interface ResolvedSessionRunExecution {
   readonly runIdentityContext: string
   /** The Scheduled task whose run sent this Run's request, which its prompt's message records. */
   readonly scheduledTask?: MessageScheduledTaskOrigin
+  /** The Session is a Worker: it has a parent Session. */
+  readonly worker?: true
+  /** Its Agent definition says `memory: false`: the Run gets no notes (#622). */
+  readonly agentMemoryOff?: true
 }
 
 /** The Run's optional agent settings, with the keys it has no value for left out. */
@@ -72,6 +76,7 @@ export function resolvedRunSpecialization(execution: ResolvedSessionRunExecution
   const { agentInstructions, toolAllowlist, skillAllowlist, mcpServerAllowlist } = execution
   return {
     ...(agentInstructions === undefined ? {} : { agentInstructions }),
+    ...(execution.agentMemoryOff ? { agentMemoryOff: true as const } : {}),
     ...(toolAllowlist === undefined ? {} : { toolAllowlist }),
     ...(skillAllowlist === undefined ? {} : { skillAllowlist }),
     ...(mcpServerAllowlist === undefined ? {} : { mcpServerAllowlist }),
@@ -133,17 +138,6 @@ export function decodeSessionExecutionProfile(value: string) {
     ...(mcpServers ? { mcpServers } : {}),
     ...(sessionCapabilities ? { sessionCapabilities } : {}),
   }
-}
-
-function decodeAgentSnapshot(value: string | null) {
-  if (!value) return undefined
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(value)
-  } catch (cause) {
-    throw new Error('Invalid resolved Agent-definition snapshot JSON.', { cause })
-  }
-  return parseResolvedAgentDefinitionSnapshot(parsed)
 }
 
 function decodeGrantedCapabilities(value: string | null, isWorker: boolean) {
@@ -282,7 +276,7 @@ function runIdentityContext(row: SessionRunExecutionProfileRow, runId: string) {
 
 export function resolveSessionRunExecution(row: SessionRunExecutionProfileRow, runId: string) {
   const profile = decodeSessionExecutionProfile(row.profile_json)
-  const agentSnapshot = decodeAgentSnapshot(row.resolved_agent_snapshot_json)
+  const agentSnapshot = parseResolvedAgentDefinitionSnapshotJson(row.resolved_agent_snapshot_json)
   const sessionCapabilities = decodeCapabilities(
     row.capabilities_json,
     row.parent_session_id !== null,
@@ -296,6 +290,7 @@ export function resolveSessionRunExecution(row: SessionRunExecutionProfileRow, r
     ...(taskModel.thinkingLevel ? { thinkingLevel: taskModel.thinkingLevel } : {}),
     authorizationCeiling: row.authorization_ceiling,
     ...(agentSnapshot ? { agentInstructions: agentSnapshot.instructions } : {}),
+    ...(agentSnapshot?.memory === false ? { agentMemoryOff: true as const } : {}),
     ...(profile.tools ? { toolAllowlist: profile.tools } : {}),
     ...(profile.skills ? { skillAllowlist: profile.skills } : {}),
     ...(profile.mcpServers ? { mcpServerAllowlist: profile.mcpServers } : {}),
@@ -304,6 +299,7 @@ export function resolveSessionRunExecution(row: SessionRunExecutionProfileRow, r
     identityContext: sessionIdentityContext(row, profile, agentSnapshot),
     runIdentityContext: runIdentityContext(row, runId),
     ...(scheduledTask ? { scheduledTask } : {}),
+    ...(row.parent_session_id === null ? {} : { worker: true as const }),
   }
 }
 

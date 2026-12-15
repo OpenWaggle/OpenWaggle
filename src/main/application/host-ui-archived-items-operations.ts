@@ -5,6 +5,7 @@ import {
   archivedItemsRefsQuerySchema,
   archivedSessionIdsSchema,
 } from '@shared/schemas/archived-items'
+import { archivedSessionsDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
 import {
   type ArchivedItemChanged,
   type ArchivedItemChangeFailure,
@@ -31,7 +32,15 @@ import {
   unarchiveSessionWithHive,
 } from './host-ui-hive-removal-operations'
 import { mutateLocalUiSession } from './host-ui-session-lifecycle-operations'
-import { invalid, requireArgCount } from './host-ui-session-operation-validation'
+import {
+  invalid,
+  requireArgCount,
+  requireOptionalArgCount,
+} from './host-ui-session-operation-validation'
+import { deleteSessionSavedNotes } from './memory/session-saved-notes'
+
+/** The session IDs, and the options the window may add. */
+const DELETE_ARCHIVED_SESSIONS_MAX_ARGUMENTS = 2
 
 function decodeArgument<A, I>(schema: Schema.Codec<A, I>, value: unknown, label: string) {
   const decoded = safeDecodeUnknown(schema, value)
@@ -187,7 +196,8 @@ function deleteIfStillArchived(sessionId: SessionId) {
 }
 
 /**
- * `[sessionIds]`: permanently deletes archived sessions, after the user confirmed. Each delete
+ * `[sessionIds, options?]`: permanently deletes archived sessions, after the user confirmed, and
+ * with `deleteSavedNotes` the notes the deleted ones saved (#622). Each delete
  * requires the session to still be archived, checked inside the Host's removal fence, so one
  * restored elsewhere at any point in the batch is kept, never deleted. A session already gone is
  * reported as missing. Deleting a session deletes the archived Workers under it first; one the
@@ -196,8 +206,16 @@ function deleteIfStillArchived(sessionId: SessionId) {
  */
 export function deleteArchivedSessions(args: readonly unknown[]) {
   return Effect.gen(function* () {
-    yield* requireArgCount(args, 1)
+    yield* requireOptionalArgCount(args, 1, DELETE_ARCHIVED_SESSIONS_MAX_ARGUMENTS)
     const decoded = yield* decodeArgument(archivedSessionIdsSchema, args[0], 'Archived sessions')
+    const options =
+      args[1] === undefined
+        ? {}
+        : yield* decodeArgument(
+            archivedSessionsDeleteRequestOptionsSchema,
+            args[1],
+            'Archived sessions delete options',
+          )
     const sessionIds = [...new Set(decoded)]
     const states = yield* (yield* SessionRepository).readArchivedItemStates(
       sessionIds.map((sessionId) => ({ kind: 'session', sessionId }) as const),
@@ -232,12 +250,15 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
     }
     // A Session that failed before a later Hive deletion in the pass took it is deleted, not failed.
     failed = failed.filter((failure) => !deletedIds.has(failure.sessionId))
-    return {
+    const result: ArchivedSessionsDeletionResult = {
       deleted,
       skipped,
       missing,
       failed,
       keptChatFolders,
-    } satisfies ArchivedSessionsDeletionResult
+    }
+    // Only the notes of sessions that went: a kept or failed one keeps its notes with it.
+    if (options.deleteSavedNotes !== true) return result
+    return { ...result, savedNotes: yield* deleteSessionSavedNotes(deleted) }
   })
 }

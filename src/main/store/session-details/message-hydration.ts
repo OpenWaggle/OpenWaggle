@@ -11,6 +11,10 @@ import { isRecord } from '@shared/utils/validation'
 import { createLogger } from '../../logger'
 import { MESSAGE_ENTRY_TYPE, TOOL_RESULT_KIND } from './constants'
 import { describeError } from './errors'
+import {
+  hydrateMemoryMarkerMessage,
+  unavailableWarningsAfterTheirPrompt,
+} from './memory-marker-hydration'
 import { normalizeModelId, parseJsonValue } from './json'
 import type { SessionNodeRow, SessionRow } from './types'
 
@@ -160,6 +164,8 @@ function getCompactionReason(value: unknown) {
 }
 
 export function hydrateStructuralSessionMessage(row: SessionNodeRow) {
+  const memoryMarker = hydrateMemoryMarkerMessage(row)
+  if (memoryMarker) return memoryMarker
   const content = parseJsonValue(row.content_json)
   const summary = getStringField(content, 'summary')
   if (!summary) {
@@ -201,7 +207,11 @@ export function hydrateSessionMessages(nodeRows: readonly SessionNodeRow[]) {
   const messages: Message[] = []
 
   for (const row of nodeRows) {
-    if (row.kind === 'branch_summary' || row.kind === 'compaction_summary') {
+    if (
+      row.kind === 'branch_summary' ||
+      row.kind === 'compaction_summary' ||
+      row.kind === 'custom'
+    ) {
       const structuralMessage = hydrateStructuralSessionMessage(row)
       if (structuralMessage) messages.push(structuralMessage)
       continue
@@ -223,7 +233,7 @@ export function hydrateSessionMessages(nodeRows: readonly SessionNodeRow[]) {
     if (row.role !== null) messages.push(hydrateSessionMessage(row))
   }
 
-  return messages
+  return unavailableWarningsAfterTheirPrompt(messages)
 }
 
 /** The active branch the transcript shows, compacted history included (ADR 0048). */

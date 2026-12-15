@@ -26,7 +26,10 @@ export interface ChatReturn {
     id: SessionId,
     authorizationMode: AgentAuthorizationMode | null,
   ) => Promise<void>
-  deleteSession: (id: SessionId) => Promise<SessionDeletionResult>
+  deleteSession: (
+    id: SessionId,
+    options?: { readonly deleteSavedNotes?: boolean },
+  ) => Promise<SessionDeletionResult>
   updateSessionTitle: (id: SessionId, title: string) => void
   loadSessions: () => Promise<void>
 }

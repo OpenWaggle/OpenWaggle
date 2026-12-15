@@ -33,3 +33,33 @@ describe('chatInstructions setting', () => {
     expect(() => getSettings()).toThrow(/Saved settings are invalid.*chatInstructions/u)
   })
 })
+
+/** **Memory** in Chats (#622): off until its first-time defaults ship (decision 17). */
+describe('memoryInChats setting', () => {
+  installSettingsStoreTestLifecycle()
+
+  it('is off until the user turns it on, and stays on once saved', async () => {
+    const settings = await loadSettingsModule()
+    expect(settings.getSettings().memoryInChats).toBe(false)
+
+    await settings.updateSettingsDurably({ memoryInChats: true })
+    await settings.refreshSettingsStore()
+
+    expect(settings.getSettings().memoryInChats).toBe(true)
+  })
+})
+
+/** "Ask me before saving" (#622 decision 2): off, so only outside content asks before a save. */
+describe('memoryAskBeforeSaving setting', () => {
+  installSettingsStoreTestLifecycle()
+
+  it('is off until the user turns it on, and stays on once saved', async () => {
+    const settings = await loadSettingsModule()
+    expect(settings.getSettings().memoryAskBeforeSaving).toBe(false)
+
+    await settings.updateSettingsDurably({ memoryAskBeforeSaving: true })
+    await settings.refreshSettingsStore()
+
+    expect(settings.getSettings().memoryAskBeforeSaving).toBe(true)
+  })
+})

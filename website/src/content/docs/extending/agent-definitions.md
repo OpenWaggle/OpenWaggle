@@ -98,6 +98,7 @@ The body must not be empty. It is the agent's instructions. The full frontmatter
 | `sessionCapabilities` | No | The session capability IDs the agent keeps, such as `sessions:read`. [Hive actions and states](/docs/reference/hive) lists the actions each one allows. |
 | `authorizationMode` | No | `ask-for-approval` or `yolo`, within the caller's own limit. |
 | `workspace` | No | The default workspace: `share-parent`, `local` or `new-worktree`. |
+| `memory` | No | `false` gives the agent no notes and no note tools. Leave it out, or use `true`, to follow the session's notes rules. |
 
 `import` is written by `openwaggle agents import` to record where the file came from. Do not write it yourself.
 
@@ -114,6 +115,12 @@ Older definitions may list `mcp` or `mcp_run`, the names of OpenWaggle's former 
 The list also applies to tools a `codemode` script calls. A script cannot call a tool the definition does not list.
 
 OpenWaggle refuses a call to a tool outside the list before it asks you for approval. Pi extensions you install from files or packages load before OpenWaggle's own, so their `tool_call` handlers still see a refused call before OpenWaggle blocks it. The call is blocked either way.
+
+### Notes and `tools`
+
+When Memory is on, a session gets your notes by the rules for its kind. A worker reads the notes its parent reads and cannot save one. With `memory: false` the agent gets no notes at the start of its sessions, no `save_note` or `search_notes` tool, and no note updates. Use it for a role that should judge work on its own, such as a reviewer.
+
+`memory` decides the note tools, not `tools`. A definition with a `tools` list still gets the note tools its session is allowed. Listing `save_note` or `search_notes` in `tools` changes nothing, and `openwaggle agents validate` suggests `memory` instead.
 
 ## Turn a definition off
 
@@ -182,6 +189,8 @@ Import records where the file came from and what it looked like. `openwaggle age
 ### JSON output and exit codes
 
 Pass `--json` when another program reads the output. A command that succeeds prints the [Hive CLI envelope](/docs/developer-workflow/hive-cli#json-output), `{"schemaVersion":1,"type":"response","command":"agents validate","result":...}`, on stdout and exits with code 0.
+
+When `validate` has advice that leaves the definition valid, such as a note tool listed in `tools`, its result adds a `suggestions` list in the same shape as `diagnostics`, and it exits with code 0.
 
 `validate` and `explain` also print that envelope when they run but find the definition invalid. `validate` then reports `{"schemaVersion":1,"type":"response","command":"agents validate","result":{"valid":false,"diagnostics":[...]}}`, `explain` includes the failed `semanticValidation` in its result, and both exit with code 1.
 

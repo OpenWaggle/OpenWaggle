@@ -33,6 +33,7 @@ import {
 import { createWorktreeLaunchEventCollector } from './agent-run/worktree-launch-event'
 import { resolveLatestAssistantNodeId } from './agent-run-service'
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from './extension-runtime-service'
+import { waggleRunMemory } from './memory/run-memory'
 import { loadSessionForRun } from './pi-session-projection-refresh'
 import { assignSessionTitleFromUserText, hydratePayloadAttachments } from './run-handler-utils'
 import { mapPersistedRunResourceNodes } from './session-resource-node-mapping'
@@ -88,10 +89,10 @@ interface PreparedWaggleRun {
   readonly runtimeModel: SupportedModelId
   readonly compactionThresholdPercent: number
   readonly session: SessionDetail
-  /** What the kernel loads for this project: skill toggles and enabled extension packages. */
+  /** What the kernel loads for this project: skill toggles, extension packages and Memory. */
   readonly projectResources: Pick<
     AgentKernelRunInput,
-    'skillToggles' | 'enabledOpenWaggleExtensionPackagePaths'
+    'skillToggles' | 'enabledOpenWaggleExtensionPackagePaths' | 'memory'
   >
 }
 
@@ -139,6 +140,7 @@ function prepareWaggleRun(input: WaggleRunInput) {
         projectResources: {
           ...(skillToggles === undefined ? {} : { skillToggles }),
           enabledOpenWaggleExtensionPackagePaths,
+          ...(yield* waggleRunMemory(settings, session, input.agentMemoryOff === true)),
         },
       },
     }

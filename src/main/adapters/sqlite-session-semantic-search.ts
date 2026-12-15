@@ -15,6 +15,7 @@ import {
 } from './session-semantic-index-snapshot-cache'
 import { sessionSemanticQueryInferenceGate } from './session-semantic-inference-gate'
 import type { DiscoverySearchRequest } from './sqlite-session-discovery-window'
+import { chatSessionsFilter, narrowsSessionCatalog } from './sqlite-session-chat-filter'
 import {
   authorizedSessionScope,
   type SessionQuerySummaryRow,
@@ -42,7 +43,7 @@ function loadEligibleSemanticSessionIds(
 ) {
   const allowed = authorizedSessionScope(authority)
   const includeArchived = request.query.includeArchived ? 1 : 0
-  const hasCatalogFilter = Boolean(request.query.projectPath || request.query.workingPath)
+  const hasCatalogFilter = narrowsSessionCatalog(request.query)
   if (allowed.all === 1 && !hasCatalogFilter) {
     if (includeArchived === 1) return Effect.succeed<SemanticSessionFilter>({})
     return sql<{ readonly session_id: string }>`
@@ -69,6 +70,7 @@ function loadEligibleSemanticSessionIds(
         WHERE catalog_binding.session_id = sessions.id
           AND catalog_workspace.working_path = ${request.query.workingPath ?? null}
       ))
+      AND ${chatSessionsFilter(sql, request.query.chats)}
       AND (${allowed.all} = 1 OR sessions.project_path IN ${sql.in(allowed.projectPaths)}
         OR sessions.id IN ${sql.in(allowed.sessionIds)}
         OR COALESCE(session_spawn_lineage.hive_root_session_id, sessions.id)

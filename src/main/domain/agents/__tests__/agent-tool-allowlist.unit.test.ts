@@ -11,6 +11,13 @@ describe('Agent-definition tool allowlists', () => {
     ])
   })
 
+  // #622 decision 4: `memory`, not `tools`, decides the note tools.
+  it("lets the Run's note tools through whatever tools lists", () => {
+    const allows = agentToolAllowlist({ tools: ['read'], noteTools: ['search_notes'] })
+
+    expect(['read', 'search_notes', 'save_note'].filter(allows)).toEqual(['read', 'search_notes'])
+  })
+
   it('allows MCP tools by Pi name or pattern, and the tools that reach them', () => {
     const allows = agentToolAllowlist({ tools: ['read', 'mcp__docs__*', 'mcp__github__get_issue'] })
 

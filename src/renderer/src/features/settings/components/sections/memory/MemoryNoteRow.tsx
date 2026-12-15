@@ -1,0 +1,169 @@
+import type {
+  MemoryNoteSource,
+  MemoryNotesScope,
+  MemoryNoteView,
+} from '@shared/types/memory-notes-page'
+import { useNavigate } from '@tanstack/react-router'
+import { ArrowRightLeft, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { formatRelativeTime } from '@/shared/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { untilLabel } from './memory-notes-format'
+import { type MemoryNoteDraft, MemoryNoteEditor } from './MemoryNoteEditor'
+
+/** What every row of the list shares: the set it belongs to and what the person can do. */
+export interface MemoryNoteActions {
+  readonly scope: MemoryNotesScope
+  readonly editingId: string | null
+  readonly busy: boolean
+  readonly now: number
+  readonly onPin: (note: MemoryNoteView) => void
+  readonly onEdit: (note: MemoryNoteView | null) => void
+  readonly onSave: (note: MemoryNoteView, draft: MemoryNoteDraft) => void
+  readonly onMove: (note: MemoryNoteView) => void
+  readonly onDelete: (note: MemoryNoteView) => void
+}
+
+function Badge({ children, tone }: { readonly children: ReactNode; readonly tone?: 'error' }) {
+  return (
+    <span
+      className={
+        tone === 'error'
+          ? 'inline-flex items-center rounded-full border border-error/30 px-2 text-xs text-error-text'
+          : 'inline-flex items-center rounded-full border border-border px-2 text-xs text-text-secondary'
+      }
+    >
+      {children}
+    </span>
+  )
+}
+
+function NoteSource(props: { readonly source: MemoryNoteSource; readonly chat: boolean }) {
+  const navigate = useNavigate()
+  const { source } = props
+  if (source.kind === 'none') return <span>Written by you</span>
+  if (source.kind === 'deleted-session') {
+    return <span>From a deleted {props.chat ? 'Chat' : 'Session'}</span>
+  }
+  return (
+    <span className="min-w-0">
+      From{' '}
+      <Button
+        variant="unstyled"
+        className="text-text-secondary underline decoration-border underline-offset-2 hover:text-text-primary"
+        title={`Open “${source.title}”`}
+        onClick={() =>
+          void navigate({ to: '/sessions/$sessionId', params: { sessionId: source.sessionId } })
+        }
+      >
+        {source.title}
+      </Button>
+    </span>
+  )
+}
+
+function NoteMeta({
+  note,
+  actions,
+}: {
+  readonly note: MemoryNoteView
+  readonly actions: MemoryNoteActions
+}) {
+  const byUser = note.generatedBy === 'user'
+  return (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
+      <NoteSource source={note.source} chat={actions.scope.kind === 'personal'} />
+      <span aria-hidden="true">·</span>
+      <span>
+        {byUser ? 'edited by you' : 'saved by the agent'}{' '}
+        {formatRelativeTime(byUser ? note.updatedAt : note.createdAt, actions.now)}
+      </span>
+      {note.confirmedByUserAt === undefined ? null : <Badge>Confirmed by you</Badge>}
+      {note.expiresAt === undefined ? null : <Badge>{untilLabel(note.expiresAt)}</Badge>}
+      {note.overLimit ? <Badge tone="error">Not loaded: over the limit</Badge> : null}
+    </div>
+  )
+}
+
+function IconAction(props: {
+  readonly label: string
+  readonly icon: ReactNode
+  readonly disabled: boolean
+  readonly onClick: () => void
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={props.label}
+      title={props.label}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {props.icon}
+    </Button>
+  )
+}
+
+/** One note: its text, where it came from, its badges, and pin, edit, move and delete. */
+export function MemoryNoteRow(props: {
+  readonly note: MemoryNoteView
+  readonly expired: boolean
+  readonly actions: MemoryNoteActions
+}) {
+  const { note, actions } = props
+  if (actions.editingId === note.id) {
+    return (
+      <li className="border-t border-border px-5 py-3 first:border-t-0">
+        <MemoryNoteEditor
+          note={note}
+          busy={actions.busy}
+          onSave={(draft) => actions.onSave(note, draft)}
+          onCancel={() => actions.onEdit(null)}
+        />
+      </li>
+    )
+  }
+  const pinned = note.load === 'always'
+  return (
+    <li className="flex items-start gap-3 border-t border-border px-5 py-3 first:border-t-0">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-sm text-text-primary [overflow-wrap:anywhere]">{note.text}</span>
+        {note.details ? (
+          <span className="line-clamp-2 text-xs text-text-secondary">{note.details}</span>
+        ) : null}
+        <NoteMeta note={note} actions={actions} />
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {props.expired ? null : (
+          <IconAction
+            label={pinned ? 'Unpin: load on demand' : 'Pin: always load'}
+            icon={pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+            disabled={actions.busy}
+            onClick={() => actions.onPin(note)}
+          />
+        )}
+        <IconAction
+          label="Edit"
+          icon={<Pencil className="size-3.5" />}
+          disabled={actions.busy}
+          onClick={() => actions.onEdit(note)}
+        />
+        {actions.scope.kind === 'project' ? (
+          <IconAction
+            label="Move to Personal notes"
+            icon={<ArrowRightLeft className="size-3.5" />}
+            disabled={actions.busy}
+            onClick={() => actions.onMove(note)}
+          />
+        ) : null}
+        <IconAction
+          label="Delete"
+          icon={<Trash2 className="size-3.5" />}
+          disabled={actions.busy}
+          onClick={() => actions.onDelete(note)}
+        />
+      </div>
+    </li>
+  )
+}

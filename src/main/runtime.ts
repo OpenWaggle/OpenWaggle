@@ -14,6 +14,7 @@ import { FilesystemSessionExportResourceResolverLive } from './adapters/filesyst
 import { FilesystemSessionResourceStoreLive } from './adapters/filesystem-session-resource-store'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import { LocalSessionCredentialVerifierLive } from './adapters/local-session-credential-verifier'
+import { MemoryServicesLive } from './adapters/memory/memory-live'
 import { PiSessionTranscriptRepairLive } from './adapters/pi/agent-kernel/snapshot-entry-id-repair'
 import { PiAgentSteeringServiceLive } from './adapters/pi/pi-agent-steering-adapter'
 import { registerPiBundledOAuthFlows } from './adapters/pi/pi-bundled-oauth'
@@ -187,6 +188,7 @@ const SessionControlRunExecutorWithDependenciesLive = SessionControlRunExecutorL
       AppDatabaseLive,
       SessionControlPersistenceLive,
       PiSessionContinuationServicesLive.pipe(Layer.provide(ExtensionRuntimeSelectionLive)),
+      MemoryServicesLive,
     ),
   ),
 )
@@ -249,6 +251,7 @@ const AppLayer = Layer.mergeAll(
   FilesystemInlineVisualizationLive,
   DesktopServicesLive,
   UsageStatisticsServicesLive,
+  MemoryServicesLive, // Memory's Host UI channels; the Run executor's layer too, one instance.
 )
 
 let currentRuntime = ManagedRuntime.make(AppLayer)

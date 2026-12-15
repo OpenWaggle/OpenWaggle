@@ -10,9 +10,15 @@ export interface SidebarDraftBranch {
   readonly sourceNodeId: SessionNodeId
 }
 
+/** What the person chose in a Session's delete confirmation besides deleting it. */
+export interface SidebarSessionDeleteOptions {
+  readonly deleteSavedNotes: boolean
+}
+
 export interface SidebarSessionActions {
   readonly select: (id: SessionId) => void
-  readonly delete: (id: SessionId) => void
+  /** With `deleteSavedNotes`, the notes the Session saved go too (#622). */
+  readonly delete: (id: SessionId, options?: SidebarSessionDeleteOptions) => void
   readonly archive: (id: SessionId) => void
   readonly markUnread: (id: SessionId) => void
   readonly clone: (id: SessionId) => void

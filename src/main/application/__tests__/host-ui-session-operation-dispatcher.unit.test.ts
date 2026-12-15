@@ -34,6 +34,9 @@ import {
 
 const EXPECTED_SESSION_CHANNELS = [
   'sessions:list-pending-reports',
+  'sessions:note-change-state',
+  'sessions:revert-note-change',
+  'sessions:list-saved-notes',
   'sessions:create-chat',
   'sessions:chat-folder-contents',
   'sessions:chat-folder-files',

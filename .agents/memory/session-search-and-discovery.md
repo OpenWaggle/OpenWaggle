@@ -5,6 +5,13 @@ discovery (FTS5, vectors, backfill and ranking), and Settings > Archived items s
 Load when touching `pi-session-discovery*`, `sqlite-session-*search*`, semantic projection,
 or the archived-items query.
 
+## hive search works as history (#622 slice 8, December 2026)
+
+- The hive tool's `search` defaults (`sessions-tool-payload.ts` `searchQuery`): full transcript when the grant has `sessions:read`, archived Sessions included (`includeArchived: false` and `fullTranscript: false` narrow it), and reach by Session kind: a Chat (`source.chat`, no `catalogScope`) sends the query's `chats: true` (Chats and their Workers: `project_path IS NULL` plus a `chat-folder` binding, `sqlite-session-chat-filter.ts`, revision 36), anything else `current`. `list` and the CLI/MCP `hive search` keep the old defaults. A Chat's Worker gets `chats: true` too, but its scope is itself and its own Workers, all in the Chat folder, so it finds what it found before.
+- Evidence: `withBestTranscriptEvidence` (`sqlite-session-transcript-evidence.ts`) runs after the lexical rows, in `searchSessions` only: one statement matches each searched word (or the quoted phrase) as its own FTS query, counts the distinct words per message, takes per Session the message with the most, then the latest, and builds the snippet in TypeScript (`session-transcript-snippet.ts`, densest 240-character window). Keep `+search_rows.session_id IN (...)`: without the unary plus SQLite probes the `(session_id, search_rowid)` index once per listed Session for every FTS row, 20 times slower on a real Host.
+- The multi-word search used to find "the first message holding every word" with a correlated `rowid + MATCH` probe per message of every matching Session: 2 to 5 seconds per search on an 85,000-message Host, invisible while full-transcript search was opt-in. It is gone; only a quoted phrase still needs a message (its first, from the initial FTS scan). `sqlite-session-phrase-search-plan.unit.test.ts` guards both plans.
+- Word matching only: a Session matches when it has every word, so natural-language questions miss (stage-0 questions: 7 of 12 in the top 3 as sentences, 10 of 12 as keywords). The guideline tells the agent to search a few distinctive words.
+
 ## Settings > Archived items search (October 2026)
 
 - The page reads one Host query (`sessions:query-archived-items`, Local Session revision 25) that returns a page, the total, and every Archive facet count in one SQLite statement: a MATERIALIZED `matched` CTE of archived sessions plus archived branches of active sessions, a `facets` row LEFT JOINed to the page (an empty page still brings one row of NULL item columns). Each facet counts with the other facets applied but not its own.

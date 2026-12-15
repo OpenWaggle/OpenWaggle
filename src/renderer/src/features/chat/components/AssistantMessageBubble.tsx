@@ -11,6 +11,7 @@ import { SessionMessageImages } from '@/features/session-summary'
 import { Button } from '@/shared/ui/Button'
 import { StructuredPayload } from '@/shared/ui/StructuredPayload'
 import { getLastRenderableTextPartIndex } from '../lib/message-bubble-utils'
+import { isNoteChangeCall } from '../lib/note-tool-view'
 import { showsOnlyHiddenSessionsToolCalls } from '../lib/sessions-tool-visibility'
 import { useLiveStreamMessage } from '../state/live-stream-message-store'
 import { AgentLabel } from './AgentLabel'
@@ -139,6 +140,8 @@ interface AssistantMessageBubbleProps {
     readonly hideAgentLabel?: boolean
     /** Terminal message of a folded turn: render only its final text part. */
     readonly turnFolded?: boolean
+    /** A folded turn's message that changed notes: render only those changes (#622). */
+    readonly notesOnly?: boolean
   }
   actions?: MessageActions
 }
@@ -152,6 +155,23 @@ function agentLabelProps(
     ...(waggle === undefined ? {} : { waggle }),
   }
   return props
+}
+
+/**
+ * Which parts a message shows. ADR 0034: the turn fold owns collapsing. While active or in an
+ * expanded turn every part renders; a folded terminal message renders only its final text, and a
+ * folded turn's note changes stay in sight (#622).
+ */
+function partVisibility(
+  message: UIMessage,
+  presentation: AssistantMessageBubbleProps['presentation'],
+  live: boolean,
+) {
+  const notesOnly = presentation?.notesOnly === true
+  if (live || (presentation?.turnFolded !== true && !notesOnly)) return () => true
+  const finalTextIndex = notesOnly ? -1 : getLastRenderableTextPartIndex(message.parts)
+  return (part: UIMessage['parts'][number], index: number) =>
+    index === finalTextIndex || isNoteChangeCall(part)
 }
 
 /** Who wrote the message's quotable parts, and when, for a Transcript quote. */
@@ -181,10 +201,7 @@ export function AssistantMessageBubble({
   const isRunActive = run?.isRunActive
   const hideAgentLabel = presentation?.hideAgentLabel
   const turnFolded = presentation?.turnFolded === true
-  // ADR 0034: the turn fold owns collapsing. While active or in an expanded
-  // turn every part renders; a folded terminal message renders only its final text.
-  const renderAllParts = !turnFolded || !!isStreaming || !!isRunActive
-  const lastRenderableTextPartIndex = getLastRenderableTextPartIndex(message.parts)
+  const showsPart = partVisibility(message, presentation, !!isStreaming || !!isRunActive)
 
   const { toolResults, messageToolCallIds } = collectMessageToolState(message)
   if (showsOnlyHiddenSessionsToolCalls(message.parts)) return null
@@ -216,52 +233,51 @@ export function AssistantMessageBubble({
         <SessionMessageImages messageId={message.metadata?.sessionNodeId ?? message.id} />
 
         {message.parts.map((part, i) => {
-          const content =
-            !renderAllParts && i !== lastRenderableTextPartIndex
-              ? null
-              : matchBy(part, 'type')
-                  .with('text', (value) =>
-                    value.content.trim() ? (
-                      <StreamingText
-                        key={`${message.id}-text-${String(i)}`}
-                        text={value.content}
-                        isStreaming={!!isStreaming}
-                        visualizationSessionId={
-                          message.metadata?.visualizationSessionId ?? runtime.sessionId
-                        }
-                        visualizationInteractionSessionId={runtime.sessionId}
-                        quote={{ ...quote, kind: 'reply' }}
-                      />
-                    ) : null,
-                  )
-                  .with('tool-call', (value) => (
-                    <ToolCallRouter
-                      key={`tool-${value.id}`}
-                      part={value}
-                      toolResults={toolResults}
-                      sessionId={runtime.sessionId}
+          const content = !showsPart(part, i)
+            ? null
+            : matchBy(part, 'type')
+                .with('text', (value) =>
+                  value.content.trim() ? (
+                    <StreamingText
+                      key={`${message.id}-text-${String(i)}`}
+                      text={value.content}
                       isStreaming={!!isStreaming}
-                      extensionRegistry={runtime.extensions.registry}
-                      extensionProjectPaths={runtime.extensions.projectPaths}
+                      visualizationSessionId={
+                        message.metadata?.visualizationSessionId ?? runtime.sessionId
+                      }
+                      visualizationInteractionSessionId={runtime.sessionId}
+                      quote={{ ...quote, kind: 'reply' }}
                     />
-                  ))
-                  .with('thinking', (value) =>
-                    value.content.trim() ? (
-                      <StreamingText
-                        key={`${message.id}-thinking-${value.stepId ?? String(i)}`}
-                        text={value.content}
-                        isStreaming={!!isStreaming}
-                        className="prose-thinking italic"
-                        quote={{ ...quote, kind: 'reasoning' }}
-                      />
-                    ) : null,
-                  )
-                  .with('tool-result', (value) =>
-                    messageToolCallIds.has(value.toolCallId) ? null : (
-                      <StandaloneToolResult content={value.content} state={value.state} />
-                    ),
-                  )
-                  .otherwise(() => null)
+                  ) : null,
+                )
+                .with('tool-call', (value) => (
+                  <ToolCallRouter
+                    key={`tool-${value.id}`}
+                    part={value}
+                    toolResults={toolResults}
+                    sessionId={runtime.sessionId}
+                    isStreaming={!!isStreaming}
+                    extensionRegistry={runtime.extensions.registry}
+                    extensionProjectPaths={runtime.extensions.projectPaths}
+                  />
+                ))
+                .with('thinking', (value) =>
+                  value.content.trim() ? (
+                    <StreamingText
+                      key={`${message.id}-thinking-${value.stepId ?? String(i)}`}
+                      text={value.content}
+                      isStreaming={!!isStreaming}
+                      className="prose-thinking italic"
+                      quote={{ ...quote, kind: 'reasoning' }}
+                    />
+                  ) : null,
+                )
+                .with('tool-result', (value) =>
+                  messageToolCallIds.has(value.toolCallId) ? null : (
+                    <StandaloneToolResult content={value.content} state={value.state} />
+                  ),
+                )
+                .otherwise(() => null)
 
           if (content !== null) {
             return (

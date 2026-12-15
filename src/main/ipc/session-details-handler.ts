@@ -24,6 +24,7 @@ export function registerSessionDetailsHandlers() {
   hostHandle('sessions:chat-folder-contents')
   hostHandle('sessions:chat-folder-files')
   hostHandle('sessions:owned-chat-folder-count')
+  hostHandle('sessions:list-saved-notes')
   hostHandle('sessions:delete', { ...removal, ...sessionPopOutRemovalHooks.delete })
   hostHandle('sessions:begin-project-removal', removal)
   hostHandle('sessions:archive', { ...removal, ...sessionPopOutRemovalHooks.archive })

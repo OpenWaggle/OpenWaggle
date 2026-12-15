@@ -29,6 +29,7 @@ import {
   sessionQueryResponse,
 } from './sqlite-session-query-support'
 import type { SqliteSessionSemanticSearch } from './sqlite-session-semantic-search'
+import { withBestTranscriptEvidence } from './sqlite-session-transcript-evidence'
 import {
   loadSelectedSemanticEntries,
   prepareSemanticSearch,
@@ -69,7 +70,9 @@ function loadLexicalRowsForMode(
 ) {
   return mode === 'semantic'
     ? Effect.succeed<readonly DiscoverySearchRow[]>([])
-    : loadLexicalDiscoveryRows(sql, authority, request)
+    : loadLexicalDiscoveryRows(sql, authority, request).pipe(
+        Effect.flatMap((rows) => withBestTranscriptEvidence(sql, request, rows)),
+      )
 }
 
 function resumeDiscoveryWindow(input: {

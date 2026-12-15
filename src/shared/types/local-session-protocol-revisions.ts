@@ -146,7 +146,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 36 also adds two optional outcome keys a revision-35 client would reject: a report
  * outcome's `openHelpRequests` and `note` (ADR 0059, amended 2026-12-14), and an accept outcome's
  * `reopenedForRunId`, when work the parent sent was still running and the Delegation reopened as
- * `working` (ADR 0030, amended 2026-12-14).
+ * `working` (ADR 0030, amended 2026-12-14). A query `search` may set `chats: true` (#622).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

@@ -9,6 +9,7 @@ import type {
 } from '@shared/schemas/archived-items'
 import type { SessionId } from './brand'
 import type { KeptChatFolder } from './chat-folder'
+import type { SavedNotesDeletion } from './memory'
 
 /**
  * Archived items (CONTEXT.md): the archived sessions and archived branches of active sessions that
@@ -122,6 +123,11 @@ export interface ArchivedSessionsDeletionResult {
   readonly failed: readonly { readonly sessionId: SessionId; readonly message: string }[]
   /** Chat folders of deleted sessions that stayed on disk instead of moving to the Trash. */
   readonly keptChatFolders: readonly KeptChatFolder[]
+  /**
+   * What happened to the notes the deleted sessions saved, when the person asked to delete them
+   * (#622).
+   */
+  readonly savedNotes?: SavedNotesDeletion
 }
 
 /**

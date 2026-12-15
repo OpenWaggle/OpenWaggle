@@ -300,7 +300,7 @@ The meaning index is a local cache that OpenWaggle can rebuild. The transcript i
 
 A prepare, wait or search that is running holds a lease on its scope, so the cache never removes it mid-use. When a session or the current scope passes a limit, readiness becomes `partial`, with exact counts and a reason, instead of waiting forever. Semantic-only search may use what is indexed. Hybrid search reports `semantic_partial_coverage` and uses the complete word index. OpenWaggle marks the discovery window as truncated. `read --full` and full-transcript word search are always complete, because the cache does not limit them.
 
-A single-word or quoted full-transcript match names the transcript item, the run when known, and the item's position. A match for several unquoted words may combine words from several items. Then it names only the session, rather than pretending one item contains the whole query.
+A full-transcript match names one transcript item, the run when known, and the item's position, with a snippet from that item. It is the item with the most of your words, the most recent of those. For several unquoted words, the session may match with words spread over several items, so the named item can hold only some of them.
 
 Full-transcript search covers visible user and assistant text, attachment names, tool names, short success or failure outcomes, summaries, and visible OpenWaggle coordination messages. It never indexes raw item JSON, reasoning, tool arguments, textual tool results, or text extracted from attachments. It skips empty internal items.
 

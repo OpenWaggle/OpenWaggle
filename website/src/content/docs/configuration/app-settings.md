@@ -144,7 +144,7 @@ OpenWaggle checks each removal again just before it runs, so it keeps a worktree
 - While you search, the best matches come first. Otherwise the list groups items by when you archived them: Today, Yesterday, Earlier this week and so on. **Sort** switches to newest or oldest first.
 - **Restore** puts an item back in the sidebar, and the confirmation offers **Undo**, which archives it again with its original date. You can select several items, Shift-click to select a range, or select every match, up to 1,000 in the order the list shows, and restore them together. Changing the search or a filter clears the selection.
 - **Open** shows an archived session without restoring it. It keeps its archived notice and **Restore** button, and stays out of the sidebar until you restore it. Opening a branch opens the session it belongs to.
-- **Delete** deletes archived sessions for good after you confirm, once for the whole selection. You cannot undo it. OpenWaggle keeps a selected session that someone restored somewhere else in the meantime, for example in another window. You can restore archived branches here, but not delete them.
+- **Delete** deletes archived sessions for good after you confirm, once for the whole selection. You cannot undo it. The agent no longer finds them when it searches past sessions. If the selected sessions saved notes, the confirmation has one checkbox that deletes all of their notes too. It starts off, and **Show notes** lists them. OpenWaggle keeps a selected session that someone restored somewhere else in the meantime, for example in another window. You can restore archived branches here, but not delete them.
 
 The sidebar hides archived branches, and the full Session Tree still marks them.
 

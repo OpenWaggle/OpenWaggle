@@ -27,6 +27,8 @@ interface MessageBubbleProps {
     readonly hideAgentLabel?: boolean
     /** Terminal message of a folded turn: render only its final text part. */
     readonly turnFolded?: boolean
+    /** A folded turn's message that changed notes: render only those changes (#622). */
+    readonly notesOnly?: boolean
     /** The settled turn's reply, whose actions sit at the end of its turn. */
     readonly replyActions?: boolean
   }

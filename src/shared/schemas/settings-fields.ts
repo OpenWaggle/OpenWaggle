@@ -1,4 +1,5 @@
 import { PERCENT_BASE } from '@shared/constants/math'
+import { ALWAYS_LOADED_LIMITS } from '@shared/constants/memory'
 import { PI_SESSION_CONTINUATION_CHOICES } from '@shared/pi-session-continuation'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { appearancePreferencesSchema } from '@shared/schemas/appearance-preferences'
@@ -43,6 +44,11 @@ const togglesByProjectSchema = Schema.Record(
   Schema.String,
   Schema.Record(Schema.String, Schema.Boolean),
 )
+/** A project's Memory switches (#622 decision 10); a missing one is its default. */
+const projectMemorySettingsSchema = Schema.Struct({
+  usePersonalNotes: Schema.optionalKey(Schema.Boolean),
+  keepProjectNotes: Schema.optionalKey(Schema.Boolean),
+})
 
 /** Syntax theme selection for every present and future app appearance variant. */
 export const syntaxThemeSelectionsSchema = Schema.Struct({
@@ -93,6 +99,28 @@ export const settingsWireFields = {
   sessionTitleModel: sessionTitleModelInputSchema,
   /** Chat instructions (ADR 0076): added after the opening in every Chat; empty adds nothing. */
   chatInstructions: Schema.String,
+  /** Memory (#622): whether Chats read and save Personal notes. Off until its defaults ship. */
+  memoryInChats: Schema.Boolean,
+  /**
+   * Memory (#622): the folder Comb keeps Personal notes in, and each project's, by project path;
+   * null or no entry keeps the default in user data. Changing one does not move notes.
+   */
+  memoryCombFolders: Schema.Struct({
+    personal: Schema.NullOr(Schema.String),
+    projects: stringRecordSchema,
+  }),
+  /** Memory: "Use my Personal notes in projects". Off until its defaults ship (#622 stage 6). */
+  memoryPersonalNotesInProjects: Schema.Boolean,
+  /** Memory: the always-loaded limit in tokens, for each set of notes separately. */
+  memoryAlwaysLoadedLimit: Schema.Literals(ALWAYS_LOADED_LIMITS),
+  /** Memory: each project's switches, by project path; a project not listed has the defaults. */
+  memoryByProject: Schema.Record(Schema.String, projectMemorySettingsSchema),
+  /** Memory (#622 decision 2): "Ask me before saving" puts every note save behind an approval. */
+  memoryAskBeforeSaving: Schema.Boolean,
+  /** Memory: the saved row that shows the one-time explanation, and whether it was dismissed. */
+  memoryFirstSaveExplanation: Schema.NullOr(
+    Schema.Struct({ toolCallId: Schema.String, dismissed: Schema.Boolean }),
+  ),
   recentProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
   /** Named Agent definitions are enabled by default; false disables that name for one project. */
