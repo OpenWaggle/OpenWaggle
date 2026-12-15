@@ -33,20 +33,6 @@ describe('release CI policy', () => {
     )
   })
 
-  it('rejects removal of the real zsh dependency from the Linux test job', () => {
-    const installCommand = '            if sudo apt-get install --yes zsh; then break; fi\n'
-    const positions = [
-      ...compliantWorkflow.matchAll(/ {12}if sudo apt-get install --yes zsh; then break; fi\n/gu),
-    ]
-    expect(positions).toHaveLength(1)
-    for (const match of positions) {
-      const index = match.index
-      const withoutShell =
-        compliantWorkflow.slice(0, index) + compliantWorkflow.slice(index + installCommand.length)
-      expect(validateReleaseCiPolicy(withoutShell)).not.toEqual([])
-    }
-  })
-
   it('rejects an NSIS install that no longer proves makensis is present', () => {
     const probe = '          makensis -VERSION\n'
     expect(compliantWorkflow.split(probe)).toHaveLength(2)
@@ -64,8 +50,11 @@ describe('release CI policy', () => {
     '            sudo chmod go-w -- "$insecure_path"\n',
     "          /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'\n",
   ])('requires secure completion directories and a successful final audit: %s', (command) => {
-    expect(compliantWorkflow.split(command)).toHaveLength(2)
-    expect(validateReleaseCiPolicy(compliantWorkflow.replace(command, ''))).not.toEqual([])
+    const [beforeFirst = '', beforeSecond = '', rest = ''] = compliantWorkflow.split(command)
+    expect(compliantWorkflow.split(command)).toHaveLength(3)
+    // Integration & Component Tests holds the first install, Node Integration Tests the second.
+    expect(validateReleaseCiPolicy(beforeFirst + beforeSecond + command + rest)).not.toEqual([])
+    expect(validateReleaseCiPolicy(beforeFirst + command + beforeSecond + rest)).not.toEqual([])
     expect(validateReleaseCiPolicy(compliantWorkflow.replaceAll(command, ''))).not.toEqual([])
   })
 
@@ -220,7 +209,7 @@ describe('release CI policy', () => {
     ],
   ])('rejects %s jobs outside the stable job set', (_kind, workflow) => {
     expect(validateReleaseCiPolicy(workflow)).toContain(
-      'CI must expose exactly these stable job names: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, MCP Conformance, Session Performance, Detect Changed Surfaces, Package Consumer Rehearsal (Node 22.19.0), Website & Docs Rehearsal (Node 24.14.0), Classify Package Release Candidate, Build and attest package artifacts (Release Please PR only), Package Release Candidate, Package Release Gate.',
+      'CI must expose exactly these stable job names: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Node Integration Tests, MCP Conformance, Session Performance, Detect Changed Surfaces, Package Consumer Rehearsal (Node 22.19.0), Website & Docs Rehearsal (Node 24.14.0), Classify Package Release Candidate, Build and attest package artifacts (Release Please PR only), Package Release Candidate, Package Release Gate.',
     )
   })
 
