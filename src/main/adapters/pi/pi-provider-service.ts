@@ -12,6 +12,7 @@ import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-ext
 import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
+import { piProviderApiKeyPage } from './pi-provider-key-pages'
 
 function toDisplayName(id: string) {
   return id
@@ -73,9 +74,11 @@ function toCapabilities(provider: {
     credential?.type,
     provider.configuredAuthProviders.has(provider.provider),
   )
+  const apiKeyManagementUrl = piProviderApiKeyPage(provider.provider)
   return {
     id: provider.provider,
     displayName: getPiProviderDisplayName(provider.provider, provider.providerNames),
+    ...(apiKeyManagementUrl === undefined ? {} : { apiKeyManagementUrl }),
     auth: {
       ...state,
       supportsApiKey: supportsPiApiKeyAuthProvider(
