@@ -24,7 +24,7 @@ Turning a model on only adds it to the selector. A session that already uses ano
 
 ## Choose how much the agent can do alone
 
-Open **Permissions** and set **Default access mode**. **Ask for Approval** makes the agent ask before protected actions. It is not a read-only mode. The shipped default is **YOLO (Full Access)**. A project can have its own mode under **Selected project**, and **Use default** removes it. See [Approvals and permissions](/docs/configuration/approvals-permissions).
+Open **Permissions** and set **Default access mode**. **Ask for Approval** makes the agent ask before protected actions. It is not a read-only mode. A new install starts on **Ask for Approval**. If you used OpenWaggle before that became the default and never chose a mode, you keep **YOLO (Full Access)**. A project can have its own mode under **Selected project**, and **Use default** removes it. See [Approvals and permissions](/docs/configuration/approvals-permissions).
 
 ## Let agents share work
 
