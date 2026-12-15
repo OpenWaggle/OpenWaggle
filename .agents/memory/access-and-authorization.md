@@ -43,7 +43,7 @@ or `access-cli*`.
   grants written there could not be listed or revoked in Settings. Pass the durable project root
   explicitly and name the field so the cwd cannot be handed over by accident.
 - A lenient config read is wrong for a permission decision. `loadProjectConfig` logs and returns empty
-  on an invalid file, and empty falls through to the global default, which ships as full access, so one
+  on an invalid file, and empty falls through to the global default, which may be full access, so one
   bad field silently stopped a project from asking. Use a strict read where the answer is a permission
   and fail closed.
 - Project config writes are read-modify-write. Without per-path serialization two concurrent writes
@@ -114,3 +114,15 @@ YOLO shell needs a separate account, container, or operating-system sandbox for 
 ## A moved Chat's reach (December 2026, issue #577 slice 6)
 
 After a move the Session's authorization target is `{projectPath: project, workingPath: project, hiveRootSessionId: self}`, so `{projectPaths: [project]}` reaches it. Its earlier Workers still have no project: only `hiveRootSessionIds`/`sessionIds` reach them. Moving is local-ui-v1, which only `gui:local-user` may send.
+
+## Default access mode for new installs (December 2026)
+
+`DEFAULT_AGENT_AUTHORIZATION_MODE` is `ask-for-approval` (ADR 0023 amendment). The settings store
+saved no `defaultAuthorizationMode` until someone picked one, so an install that never picked ran
+YOLO by inheritance. `withInitialAuthorizationMode` (`store/settings/initial-default-writes.ts`)
+decides on the first read: no saved current key at all is a new install (Ask), anything saved is a
+pre-beta.55 install (YOLO). `collectInitialDefaultWrites` saves the result with the other
+first-start defaults in one transaction; a partial write would make a new install look old on its
+next start. Tests: `settings-default-authorization-mode.unit.test.ts`. The local user's YOLO run
+override for a new session (`run --yolo`, `hive launch --yolo`) is refused unless the global default
+is YOLO (`authorizeCeiling` in `local-session-command-authorization.ts`).

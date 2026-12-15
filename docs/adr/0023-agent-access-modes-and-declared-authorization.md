@@ -2,11 +2,13 @@
 
 Status: accepted
 
+Amended 2026-12-15: a new install defaults to `Ask for Approval` (see the Amendment below).
+
 Ponytail calls `ui.notify()` on every `session_start`. OpenWaggle turned each notification into an `agent_interaction_request` plus a synthesised `agent_interaction_resolved`, persisted both, and rendered them as two audit cards, replacing the real message with the literal word "Notification". The visible defect was noise, but the cause was that OpenWaggle had no model of why an agent was interrupting: a notification, a question, and a request for permission were one undifferentiated pipe, so nothing could be presented, automated, or remembered differently.
 
 ## Decision
 
-- Two authorization modes exist. `YOLO (Full Access)` is the default. `Ask for Approval` is the alternative. Nothing user-facing names the runtime.
+- Two authorization modes exist. `YOLO (Full Access)` is the default. `Ask for Approval` is the alternative. (Amended: a new install defaults to `Ask for Approval`.) Nothing user-facing names the runtime.
 - The mode is a live override chain, not a value copied at session creation. Precedence is session override, then project default, then global default, resolved when a request is raised. Absence at a level means inherit and never means full access. A session that was never overridden therefore follows a later change to its project or global default.
 - Every run also carries an Authorization ceiling from its initiating local-user identity, optional named CLI client profile, or derived spawn grant. The effective mode is the less permissive of that ceiling and the live override chain, so selecting inherit cannot elevate a restricted caller merely because the global or project default is YOLO. The zero-setup local-user identity permits YOLO under the user's normal settings; named external profiles default to an Ask for Approval ceiling that a user may explicitly raise only for a bounded project, session, or ancestry scope.
 - A run-creating command may request a live Run authorization override. It applies only to that run and its spawned descendants, is rejected when it exceeds the caller's Authorization ceiling, and never writes the session's persistent override. CLI `--yolo` is shorthand for this live override. Persistent session changes instead use the authorization-management operation and require `sessions:authorization`.
@@ -51,3 +53,10 @@ Ponytail calls `ui.notify()` on every `session_start`. OpenWaggle turned each no
 - Every purpose in the taxonomy has a producer. A purpose that nothing declares makes the rule about it unverifiable, which is what happened when external navigation and disclosure existed only in the glossary while both call sites fell back to user input.
 - Authorization state is keyed on the durable project root, never the run cwd. A worktree session runs elsewhere, and keying grants on the cwd wrote them where Settings could not list or revoke them.
 - Project config writes are serialized per project, because each one is read-modify-write and a run can raise several requests at once.
+
+## Amendment (2026-12-15): a new install defaults to Ask for Approval
+
+- The global default of a new install is `Ask for Approval` (`DEFAULT_AGENT_AUTHORIZATION_MODE`). A person who has not yet learned what the agent does should see each protected action before it runs, and full access stays one menu choice away.
+- An install that saved settings before 1.0.0-beta.55 but never chose a default keeps `YOLO (Full Access)`. The settings store saved no mode until someone picked one, so these installs ran with full access by inheriting the old default. On the first start after the update, `withInitialAuthorizationMode` (`src/main/store/settings/initial-default-writes.ts`) saves `yolo` for them, and `ask-for-approval` for an install with no saved settings at all. The choice is saved with the other first-start defaults in one transaction, so it is made once per install, and a saved mode is never touched.
+- Rejected: letting those installs inherit the new default. It moves in the safe direction, but agents and Hive Workers that ran unattended would start stopping on approval requests after an update nobody chose. A SQLite migration was also rejected: it would do the same with a new ledger id, and every new id stops the previous release from opening the database.
+- Consequence: under the new default, the local user's `--yolo` run override for a new session (`openwaggle run --yolo`, `hive launch --yolo`) is refused with `authorization_ceiling_exceeded`, as it already was for anyone who chose `Ask for Approval`. Choosing `YOLO (Full Access)` in Settings > Permissions allows it again.

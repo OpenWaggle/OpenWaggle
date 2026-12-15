@@ -6,7 +6,10 @@ import * as Effect from 'effect/Effect'
 import { SettingsStoreReadError } from '../errors'
 import { createLogger } from '../logger'
 import { publishSettingsStoreState, resetHostSnapshotForTests } from './authoritative-settings'
-import { collectInitialDefaultWrites } from './settings/initial-default-writes'
+import {
+  collectInitialDefaultWrites,
+  withInitialAuthorizationMode,
+} from './settings/initial-default-writes'
 import { CURRENT_SETTINGS_KEYS } from './settings/keys'
 import { validatePersistedSettings } from './settings/persisted-validation'
 import { collectSettingsPatchWrites } from './settings/persistence-plan'
@@ -102,13 +105,19 @@ export async function initializeSettingsStore() {
     try {
       const storedSettings = await listStoredSettings()
       validatePersistedSettings(storedSettings)
-      const built = buildSettingsSnapshot(storedSettings)
+      const built = buildSettingsSnapshot(withInitialAuthorizationMode(storedSettings))
       settingsCache = built.settings
       settingsReadError = null
       publishSettingsState({ ready: true })
 
-      for (const write of collectInitialDefaultWrites(storedSettings, built.settings)) {
-        void queueStoredSettingWrite(write.key, write.value).catch(() => undefined)
+      // One transaction: a partial write would make a new install look like an existing one on
+      // its next start, and `withInitialAuthorizationMode` would then pick the old default.
+      const initialWrites = collectInitialDefaultWrites(storedSettings, built.settings)
+      if (initialWrites.length > 0) {
+        void enqueueSettingsWrite(
+          () => writeStoredSettingsToDb(initialWrites),
+          'initial defaults',
+        ).catch(() => undefined)
       }
     } catch (error) {
       settingsReadError = toSettingsReadError(error)
@@ -134,7 +143,7 @@ export function refreshSettingsStore() {
     try {
       const storedSettings = await listStoredSettings()
       validatePersistedSettings(storedSettings)
-      settingsCache = buildSettingsSnapshot(storedSettings).settings
+      settingsCache = buildSettingsSnapshot(withInitialAuthorizationMode(storedSettings)).settings
       settingsReadError = null
       publishSettingsState({ ready: true })
     } catch (error) {
