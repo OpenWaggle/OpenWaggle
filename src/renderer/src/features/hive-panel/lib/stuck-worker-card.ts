@@ -36,6 +36,8 @@ export function stuckWorkerCard(
 ) {
   const lineage = session?.lineage
   if (session === null || lineage?.role !== 'worker' || lineage.historical === true) return null
+  // An archived Worker takes no message, so it offers nothing to do.
+  if (session.archived === true) return null
   const next = hiveMemberNextActor(session, liveStatus)
   if (next?.nextActor !== 'user' || next.reason !== 'stuck') return null
   const cause = causeOf(lineage)

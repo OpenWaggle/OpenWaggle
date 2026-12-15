@@ -79,7 +79,10 @@ describe('a stuck Worker in the Hive panel (ADR 0059)', () => {
       ),
     ).toBeInTheDocument()
     const answer = card.getByRole('textbox', { name: 'Answer Retry helper' })
-    expect(card.getByRole('button', { name: 'Send answer' })).toBeDisabled()
+    expect(card.getByRole('button', { name: 'Send answer' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
 
     fireEvent.click(answer)
     fireEvent.change(answer, { target: { value: '  Reuse it.  ' } })
@@ -89,8 +92,64 @@ describe('a stuck Worker in the Hive panel (ADR 0059)', () => {
       expect(sendMessage).toHaveBeenCalledWith(WORKER, { text: 'Reuse it.', attachments: [] }, ''),
     )
     await waitFor(() => expect(answer).toHaveValue(''))
+    // Focus goes back to the Worker's row, where the tree's keys work, not to the page.
+    expect(screen.getByRole('treeitem', { name: /Session: Retry helper\b/u })).toHaveFocus()
     // Working in the card never opens the Worker, as a click on its row would.
     expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('leaves the tree its keys and the row its menu', async () => {
+    await renderHive(ASKED)
+    const answer = screen.getByRole('textbox', { name: 'Answer Retry helper' })
+    answer.focus()
+
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowLeft']) {
+      fireEvent.keyDown(answer, { key })
+    }
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Open queen' }), { key: 'Enter' })
+    fireEvent.contextMenu(screen.getByRole('group', { name: 'Stuck: Retry helper' }))
+
+    expect(answer).toHaveFocus()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('says no run started when the Host keeps the answer as a follow-up', async () => {
+    sendMessage.mockResolvedValue({ outcome: 'queued' })
+    await renderHive(ASKED)
+
+    const answer = screen.getByRole('textbox', { name: 'Answer Retry helper' })
+    fireEvent.change(answer, { target: { value: 'Reuse it.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        'Retry helper kept it as a follow-up, so no run started. Open it to resume its queue.',
+        'neutral',
+      ),
+    )
+    expect(answer).toHaveValue('')
+  })
+
+  it.each([
+    [
+      'a cancelled run',
+      () => sendMessage.mockResolvedValue({ outcome: 'cancelled' }),
+      'The run was stopped before it answered.',
+    ],
+    ['a failed send', () => sendMessage.mockRejectedValue(new Error('Host closed')), 'Host closed'],
+  ])('keeps the answer after %s', async (_case, arrange, reason) => {
+    arrange()
+    await renderHive(ASKED)
+
+    const answer = screen.getByRole('textbox', { name: 'Answer Retry helper' })
+    fireEvent.change(answer, { target: { value: 'Reuse it.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(`Couldn't send to Retry helper: ${reason}`, 'error'),
+    )
+    expect(answer).toHaveValue('Reuse it.')
   })
 
   it('keeps the answer and says why when the Session Host refuses it', async () => {
@@ -126,9 +185,24 @@ describe('a stuck Worker in the Hive panel (ADR 0059)', () => {
       expect(sendMessage).toHaveBeenCalledWith(
         WORKER,
         { text: 'Also add tests.', attachments: [] },
-        'anthropic/claude',
+        '',
       ),
     )
+  })
+
+  it('says why when the Worker cannot be read for a Retry', async () => {
+    getSessionDetail.mockRejectedValue(new Error('Session not found'))
+    await renderHive({ delegationState: 'needs_attention', attentionCause: 'run_failed' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "Couldn't send to Retry helper: Session not found",
+        'error',
+      ),
+    )
+    expect(sendMessage).not.toHaveBeenCalled()
   })
 
   it('never sends a Hive wake notice again', async () => {
@@ -169,6 +243,17 @@ describe('a stuck Worker in the Hive panel (ADR 0059)', () => {
 
     const needsYou = await screen.findByRole('group', { name: 'Needs you Hive sessions' })
     expect(within(needsYou).getByRole('textbox', { name: 'Answer Retry helper' })).toBeVisible()
+  })
+
+  it('offers nothing for an archived Worker, which takes no message', async () => {
+    useHivePanelViewStore.setState({ showArchived: true })
+    listHiveTreeSessionCatalogPage.mockResolvedValue(
+      hivePage([{ ...stuckWorker(ASKED), archived: true }]),
+    )
+    renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
+
+    await screen.findByRole('treeitem', { name: /Session: Retry helper\b/u })
+    expect(screen.queryByRole('group', { name: 'Stuck: Retry helper' })).toBeNull()
   })
 
   it('shows nothing while the parent will pick the Worker up', async () => {

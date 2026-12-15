@@ -1,55 +1,63 @@
-import { getMessageText, type Message } from '@shared/types/agent'
-import type { AgentSendReport } from '@shared/types/agent'
+import { isTextPart, type AgentSendReport, type Message } from '@shared/types/agent'
 import { SessionId } from '@shared/types/brand'
-import { useChatStore } from '@/features/chat/state'
-import { usePreferencesStore } from '@/features/settings/state'
+import { DEFAULT_MODEL_REF } from '@shared/types/settings'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
-/** What became of a send from a stuck Worker's row: sent, or why it was not. */
+/**
+ * What became of a send from a stuck Worker's card: a Run started (`sent`); the Host kept it as a
+ * Follow-up because the Worker's queue is paused or busy, so no Run started (`queued`); or it was
+ * not delivered, with the reason (`failed`).
+ */
 export type StuckWorkerSendResult =
-  | { readonly sent: true }
-  | { readonly sent: false; readonly reason: string }
+  | { readonly status: 'sent' }
+  | { readonly status: 'queued' }
+  | { readonly status: 'failed'; readonly reason: string }
 
 /**
- * The text a Retry sends again: the last user message, as the chat's Retry sends it. A Hive wake
- * row holds the Host's notice, not a request, so it is never sent again.
+ * The text a Retry sends again: the last user message's text parts, joined as the chat's Retry
+ * joins them (`retryableLastUserMessage`). A Hive wake row holds the Host's notice, not a request,
+ * so it is never sent again.
  */
 export function lastUserMessageText(messages: readonly Message[]) {
   const last = [...messages].reverse().find((message) => message.role === 'user')
   if (last === undefined || last.metadata?.hiveWake === true) return null
-  const text = getMessageText(last)
-  return text.trim() === '' ? null : text
+  const text = last.parts
+    .filter(isTextPart)
+    .map((part) => part.text)
+    .join('\n')
+  return text === '' ? null : text
 }
 
 function sendResult(report: AgentSendReport) {
+  const outcome = report.outcome
   const result: StuckWorkerSendResult =
-    report.outcome === 'refused'
-      ? { sent: false, reason: report.message ?? report.code ?? 'The Session Host refused it.' }
-      : { sent: true }
+    outcome === 'refused'
+      ? {
+          status: 'failed',
+          reason: report.message ?? report.code ?? 'The Session Host refused it.',
+        }
+      : outcome === 'cancelled'
+        ? { status: 'failed', reason: 'The run was stopped before it answered.' }
+        : outcome === 'queued'
+          ? { status: 'queued' }
+          : { status: 'sent' }
   return result
 }
 
 /**
  * Sends `text` to the Worker as the person in the desktop app, which answers its help request or
- * starts its next Run (ADR 0059). The Host keeps the Session's own model for a message; the IPC
- * still names one, the Worker's when this window has read it.
+ * starts its next Run (ADR 0059). The Host runs the Session's own model for a message and ignores
+ * the one the IPC names.
  */
-async function sendAsPerson(
-  sessionId: SessionId,
-  text: string,
-  model = useChatStore.getState().sessionById.get(sessionId)?.executionModel,
-) {
+async function sendAsPerson(sessionId: SessionId, text: string) {
   try {
-    const report = await api.sendMessage(
-      sessionId,
-      { text, attachments: [] },
-      model ?? usePreferencesStore.getState().settings.selectedModel,
+    return sendResult(
+      await api.sendMessage(sessionId, { text, attachments: [] }, DEFAULT_MODEL_REF),
     )
-    return sendResult(report)
   } catch (error) {
     const result: StuckWorkerSendResult = {
-      sent: false,
+      status: 'failed',
       reason: ipcFailureMessage(error, 'The message could not be sent.'),
     }
     return result
@@ -67,17 +75,15 @@ export async function retryStuckWorker(workerId: string) {
   try {
     const detail = await api.getSessionDetail(sessionId)
     const text = detail === null ? null : lastUserMessageText(detail.messages)
-    if (detail !== null && text !== null) {
-      return await sendAsPerson(sessionId, text, detail.executionModel)
-    }
+    if (text !== null) return await sendAsPerson(sessionId, text)
     const nothing: StuckWorkerSendResult = {
-      sent: false,
+      status: 'failed',
       reason: 'It has no message to send again. Open it to continue.',
     }
     return nothing
   } catch (error) {
     const failed: StuckWorkerSendResult = {
-      sent: false,
+      status: 'failed',
       reason: ipcFailureMessage(error, 'Its last message could not be read.'),
     }
     return failed
