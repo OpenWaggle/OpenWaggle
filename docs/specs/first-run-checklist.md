@@ -23,7 +23,7 @@ The Welcome screen (the new-chat and new-session screen, `WelcomeScreen.tsx`) sh
 
 ## When it shows
 
-`useFirstRunChecklist` and the persisted `useFirstRunStore` (`localStorage` key `openwaggle:first-run:v1`, per profile, kept in memory only in a pop-out window):
+The card's code is a lazy chunk: a small eager gate (`useFirstRunVisible`) loads it only while the first run lasts, so an existing profile's launch carries none of it. `useFirstRunVisible` and the persisted `useFirstRunStore` (`localStorage` key `openwaggle:first-run:v1`, per profile, kept in memory only in a pop-out window):
 
 - Never before the Session catalog has been read (`sessionCatalogLoaded`), so an existing profile never sees it flash.
 - Only while the profile has no Session, active or archived.

@@ -1,7 +1,7 @@
+import type { ReactNode } from 'react'
+import { OAuthProviderRow } from '@/features/settings/components'
 import type { ProviderInfo } from '@shared/types/llm'
-import { Link } from '@tanstack/react-router'
 import { OllamaIcon } from '@/features/providers/components'
-import { OAuthProviderRow } from '@/features/settings'
 import { Button } from '@/shared/ui/Button'
 import { useOllamaConnection } from '../hooks/useOllamaConnection'
 import {
@@ -88,9 +88,11 @@ function OllamaOffer() {
 export function FirstRunProviderStep({
   providers,
   loading,
+  connectionsLink,
 }: {
   readonly providers: readonly ProviderInfo[]
   readonly loading: boolean
+  readonly connectionsLink: ReactNode
 }) {
   if (loading && providers.length === 0) {
     return <p className="text-xs text-text-tertiary">Looking for providers…</p>
@@ -125,17 +127,7 @@ export function FirstRunProviderStep({
           </ul>
         </div>
       ) : null}
-      <p className="text-xs text-text-tertiary">
-        Every other provider is in{' '}
-        <Link
-          to="/settings/$tab"
-          params={{ tab: 'connections' }}
-          className="font-medium text-accent hover:underline"
-        >
-          Settings › Connections
-        </Link>
-        .
-      </p>
+      <p className="text-xs text-text-tertiary">Every other provider is in {connectionsLink}.</p>
     </div>
   )
 }
