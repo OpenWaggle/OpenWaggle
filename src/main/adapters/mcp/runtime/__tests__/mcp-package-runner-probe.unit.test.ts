@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { PackageRunnerBypass } from '../mcp-package-runner-bypass'
 import { parsePackageRunnerCommand, probeCommand } from '../mcp-package-runner-launch'
-import { probeSpawnOf } from '../mcp-package-runner-probe'
+import { probeSpawnOf, windowsCommandPath } from '../mcp-package-runner-probe'
 import { launchInput, memoryStore, removeScratchDirectories } from './package-runner-fixtures'
 
 afterEach(removeScratchDirectories)
@@ -151,6 +151,31 @@ describe('package runner probe on Windows (review P1-2)', () => {
     )
 
     expect(argumentsCmdPasses(spawned.args[3] ?? '')).toEqual([runs, '--yes'])
+  })
+
+  it('tries the default extensions when PATHEXT is empty', () => {
+    const npx = 'C:\\nodejs\\npx.CMD'
+    expect(
+      windowsCommandPath('npx', { PATH: 'C:\\nodejs', PATHEXT: '' }, (file) => file === npx),
+    ).toBe(npx)
+  })
+
+  // An npm cmd-shim re-reads its arguments through `cmd.exe`; a shim PATH leads to keeps the
+  // double escape a shim named by its path gets.
+  it('escapes the arguments of a cmd-shim found on PATH twice', () => {
+    const shim = 'C:\\project\\node_modules\\.bin\\server.cmd'
+    const spawned = probeSpawnOf(
+      {
+        command: 'server',
+        args: ['a&b'],
+        cwd: 'C:\\work',
+        env: { PATH: 'C:\\project\\node_modules\\.bin' },
+      },
+      'win32',
+      (file) => file.toLowerCase() === shim.toLowerCase(),
+    )
+
+    expect(spawned.args[3]).toBe('""C:\\project\\node_modules\\.bin\\server.CMD" ^^^"a^^^&b^^^""')
   })
 
   it('spawns the runner itself, with no shell, elsewhere', () => {

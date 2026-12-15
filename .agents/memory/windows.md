@@ -5,6 +5,9 @@ works around. Load when touching how OpenWaggle starts a process on Windows (the
 `cmd.exe` lines, package runners), or Windows startup paths. Related findings stay in their topics:
 the MCP package-runner probe in `mcp`, the profile override in `session-host`.
 
+The `windows-native-helpers.yml` lane (advisory, per PR when their files change) runs the Git Bash
+and `cmd.exe` tests below on a real Windows runner; `ci.yml` runs only on Ubuntu.
+
 ## Agent bash: the command travels in a variable (#583)
 
 Pi runs Git Bash as `bash -c <command>`. Node quotes that argument for the C runtime (backslashes
@@ -24,7 +27,8 @@ variable fail instead of running nothing. PowerShell is not affected. Pi's own
 to the working folder instead of the file's. npm's `npx.cmd` finds `node.exe` and `npx-cli.js`
 through `%~dp0`, so it ran `node <cwd>\node_modules\npm\bin\npx-cli.js` and failed with
 MODULE_NOT_FOUND. Name a batch file by its full path in a `cmd.exe /c` line, as cross-spawn does
-(`windowsCommandPath` in `mcp-package-runner-probe.ts`).
+(`windowsCommandPath` in `mcp-package-runner-probe.ts`, which searches PATH only, not the working
+folder).
 
 ## Electron's default profile in a scratch home (#579)
 

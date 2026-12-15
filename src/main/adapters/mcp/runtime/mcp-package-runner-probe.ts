@@ -47,7 +47,8 @@ function isFile(file: string) {
 
 /**
  * The file a bare Windows command (`npx`) names on the probe's PATH, as cross-spawn resolves it
- * before handing it to `cmd.exe`. A command with a folder, or one PATH does not hold, is unchanged.
+ * before handing it to `cmd.exe`, though only PATH is searched, not the working folder first as
+ * `cmd.exe` does. A command with a folder, or one PATH does not hold, is unchanged.
  */
 export function windowsCommandPath(
   command: string,
@@ -55,7 +56,7 @@ export function windowsCommandPath(
   fileExists: (file: string) => boolean = isFile,
 ) {
   if (/[\\/:]/u.test(command)) return command
-  const pathExtensions = (readEnvironmentValue(env, 'PATHEXT') ?? DEFAULT_WINDOWS_PATH_EXTENSIONS)
+  const pathExtensions = (readEnvironmentValue(env, 'PATHEXT') || DEFAULT_WINDOWS_PATH_EXTENSIONS)
     .split(';')
     .filter(Boolean)
   // As `cmd.exe` does: a name that ends in a PATHEXT extension is tried as written; any other
