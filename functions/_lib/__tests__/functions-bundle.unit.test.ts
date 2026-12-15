@@ -7,7 +7,12 @@ import { describe, expect, it } from 'vitest'
 const ROOT = process.cwd()
 const FUNCTIONS_DIRECTORY = path.join(ROOT, 'functions')
 /** Every route file; wrangler bundles them into one Worker. */
-const ENTRIES = ['functions/api/v1/[[path]].ts', 'functions/install.sh.ts', 'functions/install.ts']
+const ENTRIES = [
+  'functions/api/v1/[[path]].ts',
+  'functions/download.ts',
+  'functions/install.sh.ts',
+  'functions/install.ts',
+]
 const BUILTINS: ReadonlySet<string> = new Set(builtinModules)
 /** Wrangler turns every `onRequest*` export of any file under functions/ into a route. */
 const ROUTE_EXPORT =
@@ -67,7 +72,7 @@ describe('Pages Functions bundle', () => {
     },
   )
 
-  it('declares routes only in the API catch-all and the install shortcut', () => {
+  it('declares routes only in the API catch-all, the Download redirect and the install shortcut', () => {
     const routeFiles = typeScriptFiles(FUNCTIONS_DIRECTORY)
       .filter((file) => ROUTE_EXPORT.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.relative(ROOT, file).split(path.sep).join('/'))

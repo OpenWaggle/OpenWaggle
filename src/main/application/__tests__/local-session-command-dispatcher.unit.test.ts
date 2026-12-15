@@ -1,7 +1,9 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { SessionAuthorizationTargetRepository } from '../../ports/session-authorization-target-repository'
+import { SettingsService } from '../../services/settings-service'
 import { authorizeLocalSessionCommand } from '../local-session-command-dispatcher'
 import {
   authorizationLayer,
@@ -24,6 +26,57 @@ describe('Local Session command authorization', () => {
       ),
     ).resolves.toBeUndefined()
   })
+
+  it.each([
+    { defaultAuthorizationMode: 'ask-for-approval' as const, refused: true },
+    { defaultAuthorizationMode: 'yolo' as const, refused: false },
+  ])(
+    'refuses the local user a YOLO launch unless the app default is YOLO ($defaultAuthorizationMode)',
+    async ({ defaultAuthorizationMode, refused }) => {
+      const layer = Layer.mergeAll(
+        authorizationLayer,
+        Layer.succeed(SettingsService, {
+          get: () => Effect.succeed({ ...DEFAULT_SETTINGS, defaultAuthorizationMode }),
+          update: () => Effect.void,
+          initialize: () => Effect.void,
+          flushForTests: () => Effect.void,
+        }),
+      )
+      const error = await Effect.runPromise(
+        authorizeLocalSessionCommand({
+          caller: localUser,
+          payload: {
+            contract: 'session-lifecycle-v2',
+            request: {
+              contractVersion: 2,
+              requestId: 'request-launch',
+              idempotencyKey: 'launch-once',
+              command: {
+                operation: 'launch',
+                projectPath: '/allowed-project',
+                objective: 'Investigate.',
+                attachmentIds: [],
+                workspace: { mode: 'local' },
+                runAuthorizationOverride: 'yolo',
+              },
+            },
+          },
+        }).pipe(
+          Effect.match({ onFailure: (failure) => failure, onSuccess: () => undefined }),
+          Effect.provide(layer),
+        ),
+      )
+      expect(error).toEqual(
+        refused
+          ? expect.objectContaining({
+              code: 'authorization_ceiling_exceeded',
+              detail:
+                'YOLO needs Default access mode set to YOLO (Full Access) in Settings > Permissions.',
+            })
+          : undefined,
+      )
+    },
+  )
 
   it('rejects YOLO explicitly when the target Session ceiling is Ask for Approval', async () => {
     const askTargetLayer = Layer.mergeAll(

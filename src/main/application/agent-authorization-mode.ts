@@ -48,7 +48,7 @@ async function readProjectDefault(projectPath: string | null) {
       error: cause instanceof Error ? cause.message : String(cause),
     })
     // Fail closed rather than fall through. Returning undefined here would defer to the global
-    // default, which ships as full access, so an unreadable project file would silently escalate a
+    // default, which may be full access, so an unreadable project file would silently escalate a
     // project that had chosen Ask for Approval.
     return FAIL_CLOSED_AUTHORIZATION_MODE
   }
