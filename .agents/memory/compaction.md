@@ -28,3 +28,5 @@ or the compaction transcript rows.
 ## Filed under "Product And UX Memory"
 
 - Manual compaction mirrors Pi TUI slash-command UX: `/compact` and `/compact <custom instructions>`, not context-meter-triggered compaction. The `/` chooser lists the GUI-only built-ins (`/compact`, `/fork`, `/clone`) first, matched by command name; Enter submits a built-in only when it is the whole draft, otherwise Enter/Tab/click completes it. Without that, a skill whose description merely mentioned "compact" captured Enter and manual compaction was unreachable.
+
+- "Nothing to compact" is an outcome, not an error: the Host refusal code is `nothing_to_compact` (kind `conflict`) and `agent:compact-session` resolves `{ status: 'nothing-to-compact', message }`, because Electron logs every rejected `ipcMain.handle` (PR #617).
