@@ -37,15 +37,40 @@ const HIVE_WORKERS: readonly HiveWorkerFixture[] = [
   { title: 'Draft the migration notes', delegationState: 'cancelled', archived: true },
 ]
 
-export function hiveWorkerFixtures() {
-  return HIVE_WORKERS
+/**
+ * The Hive the website shows, or the README's: the same Workers, but the README's queue
+ * verification is still working in its worktree, so its first image has no stuck row.
+ */
+export type HiveFixtureVariant = 'website' | 'readme'
+
+const README_HIVE_WORKERS: readonly HiveWorkerFixture[] = HIVE_WORKERS.map((worker) =>
+  worker.title === HIVE_STUCK_WORKER_TITLE
+    ? {
+        title: worker.title,
+        delegationState: 'working',
+        ...(worker.agentDefinitionName === undefined
+          ? {}
+          : { agentDefinitionName: worker.agentDefinitionName }),
+        ...(worker.worktreeIndex === undefined ? {} : { worktreeIndex: worker.worktreeIndex }),
+      }
+    : worker,
+)
+
+export function hiveWorkerFixtures(variant: HiveFixtureVariant = 'website') {
+  return variant === 'readme' ? README_HIVE_WORKERS : HIVE_WORKERS
+}
+
+/** The Queen's line about the queue verification Worker, matching its state in each variant. */
+const QUEUE_WORKER_LINES: Readonly<Record<HiveFixtureVariant, string>> = {
+  website: '- Queue and steering verification failed its last run and needs you.',
+  readme: '- Queue and steering verification is running in its own worktree.',
 }
 
 /**
  * The Queen's transcript also feeds Sources & outputs: a link the user gave, a web search and a
  * file the agent read (Sources), and a preview image it produced (Outputs).
  */
-function buildQueenMessages(now: number, project: ScreenshotProject) {
+function buildQueenMessages(now: number, project: ScreenshotProject, variant: HiveFixtureVariant) {
   return [
     {
       id: 'website-hive-user-1',
@@ -122,7 +147,7 @@ function buildQueenMessages(now: number, project: ScreenshotProject) {
           text: [
             'The Hive is running with four worker sessions:',
             '',
-            '- Queue and steering verification failed its last run and needs you.',
+            QUEUE_WORKER_LINES[variant],
             '- CLI and GUI synchronization is ready for my review.',
             '- The Hive user guide review is in progress, with a worker of its own checking the screenshots.',
             '- The security advisories summary is accepted.',
@@ -135,8 +160,12 @@ function buildQueenMessages(now: number, project: ScreenshotProject) {
   ]
 }
 
-export async function seedHiveExample(userDataDir: string, project: ScreenshotProject) {
-  console.info('[website-shots] seeding Hive example')
+export async function seedHiveExample(
+  userDataDir: string,
+  project: ScreenshotProject,
+  variant: HiveFixtureVariant = 'website',
+) {
+  console.info(`[website-shots] seeding the ${variant} Hive example`)
   const now = Date.now()
   return seedHive(
     userDataDir,
@@ -144,9 +173,9 @@ export async function seedHiveExample(userDataDir: string, project: ScreenshotPr
       title: HIVE_QUEEN_TITLE,
       projectPath: project.projectPath,
       updatedAt: now,
-      messages: buildQueenMessages(now, project),
+      messages: buildQueenMessages(now, project, variant),
     },
-    HIVE_WORKERS.map(({ worktreeIndex, ...worker }, index) => {
+    hiveWorkerFixtures(variant).map(({ worktreeIndex, ...worker }, index) => {
       const worktree = worktreeIndex === undefined ? undefined : project.worktrees[worktreeIndex]
       return {
         ...worker,

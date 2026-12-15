@@ -6,8 +6,16 @@ const README_URL = new URL('../../../../README.md', import.meta.url)
 const README = readFileSync(README_URL, 'utf8')
 const SITE_LINK = /https:\/\/openwaggle\.ai[^\s)"'<>]*/gu
 const LOCAL_SOURCE = /\b(?:src|href)="(?!https?:|#)([^"]+)"/gu
-/** GitHub renders a README image only under its own size limit, and a page loads it at once. */
-const MAX_README_IMAGE_BYTES = 5 * 1024 * 1024
+/** `bun run website:capture-screenshots -- --readme` captures it (website-screenshot-readme.ts). */
+const HERO_IMAGE = 'docs/media/readme/openwaggle-hive.png'
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const PNG_SIGNATURE_START = 0
+/** The IHDR chunk's width, right after the signature and the chunk's length and type. */
+const PNG_WIDTH_OFFSET = 16
+/** The 1600-pixel window at device scale 2, sharp on a high-density display. */
+const MIN_HERO_WIDTH_PX = 3200
+/** Every README view loads it; the captured image is about 420 kB. */
+const MAX_HERO_BYTES = 1024 * 1024
 
 // A GitHub link cannot carry ?ref=, so the README's links tell the website's statistics that a
 // visitor came from GitHub (docs/specs/usage-statistics-campaign-measurement.md).
@@ -29,15 +37,21 @@ describe('README links to openwaggle.ai', () => {
 })
 
 describe('README media', () => {
-  it('exist in the repository, and images stay small enough for GitHub to show', () => {
-    const sources = [...README.matchAll(LOCAL_SOURCE)].map(([, source]) => source ?? '')
-    expect(sources).toContain('docs/media/readme/openwaggle-hive-loop.gif')
+  const sources = [...README.matchAll(LOCAL_SOURCE)].map(([, source]) => source ?? '')
+
+  // The hero was an animated GIF linking an MP4, which GitHub only opened as a file page.
+  it('open with the captured Hive screenshot, not an animation or a video', () => {
+    expect(sources).toContain(HERO_IMAGE)
+    expect(sources.filter((source) => /\.(?:gif|mp4|webm|mov)$/iu.test(source))).toEqual([])
+  })
+
+  it('exist in the repository, and the hero is a 2x PNG small enough to load at once', () => {
     for (const source of sources) {
-      const file = new URL(`../../../../${source}`, import.meta.url)
-      expect(existsSync(file), source).toBe(true)
-      if (source.endsWith('.gif')) {
-        expect(readFileSync(file).byteLength, source).toBeLessThan(MAX_README_IMAGE_BYTES)
-      }
+      expect(existsSync(new URL(`../../../../${source}`, import.meta.url)), source).toBe(true)
     }
+    const hero = readFileSync(new URL(`../../../../${HERO_IMAGE}`, import.meta.url))
+    expect(hero.subarray(PNG_SIGNATURE_START, PNG_SIGNATURE.length)).toEqual(PNG_SIGNATURE)
+    expect(hero.readUInt32BE(PNG_WIDTH_OFFSET)).toBeGreaterThanOrEqual(MIN_HERO_WIDTH_PX)
+    expect(hero.byteLength).toBeLessThan(MAX_HERO_BYTES)
   })
 })

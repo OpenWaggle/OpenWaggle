@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/readme/openwaggle-hive-loop.mp4"><img src="docs/media/readme/openwaggle-hive-loop.gif" width="800" alt="The Hive panel of a Queen session named Ship 1.0, listing its Worker sessions with their workspace and state: Working, Ready for review, Finished its turn or Accepted" /></a>
+  <img src="docs/media/readme/openwaggle-hive.png" alt="OpenWaggle with a Queen session's conversation beside its Hive panel, which lists the Worker sessions with their workspace and state" />
 </p>
 
 OpenWaggle is an open-source (GPL-3.0) desktop app for coding with AI agents, built on [Pi](https://pi.dev/). The conversation, code diffs, a terminal and a browser preview share one window, on macOS, Windows and Linux. Use any model Pi supports, with your own API key or subscription. A [Hive](https://openwaggle.ai/docs/using-openwaggle/hives-and-sessions/?utm_source=github) splits a job across Worker sessions that run in parallel, each with its own transcript and, if you like, its own worktree. In [Waggle](https://openwaggle.ai/docs/using-openwaggle/waggle-mode/?utm_source=github) mode, two agents, each on its own model, take turns on one task, so one can propose a change while the other checks it.
