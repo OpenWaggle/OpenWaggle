@@ -3,15 +3,15 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 
 /**
- * Where this profile is in its first run (docs/specs/first-run-checklist.md):
- * - `open`: the checklist may show, while the profile has no Session.
- * - `done`: the Welcome screen saw a Session, or the person hid the checklist. It never comes back.
+ * Where this profile is in its first run (docs/specs/first-run-onboarding.md):
+ * - `open`: the first-run dialog may open, while the profile has no Session.
+ * - `done`: the Welcome screen saw a Session, or the person closed the dialog. It never comes back.
  */
 type FirstRunStatus = 'open' | 'done'
 
 interface FirstRunState {
   readonly status: FirstRunStatus
-  /** Models the checklist enabled itself, so it enables one at most once per provider. */
+  /** Models the dialog enabled itself, so it enables one at most once per provider. */
   readonly autoEnabledProviders: readonly string[]
   readonly finish: () => void
   readonly recordAutoEnabled: (provider: string) => void

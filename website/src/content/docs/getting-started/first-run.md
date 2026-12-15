@@ -12,19 +12,17 @@ OpenWaggle is a desktop app for working on code with an AI agent. You describe a
 
 Download the installer for your computer from [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), install it, and open the app. [Installation](/docs/getting-started/installation) has the steps for each platform, a one-line installer for the terminal, and the Homebrew command for macOS.
 
-On a new install, the new-chat screen asks how you heard about OpenWaggle. Answering is optional, and **Skip** hides the question. [Usage statistics and error reports](/docs/configuration/usage-statistics) explains what the app sends.
-
 You also need an account with an AI provider. OpenWaggle uses your account, so the provider's prices and usage limits apply. With a hosted model, your messages and the code the agent reads go to that provider.
 
-## Use the setup checklist
+## Use the welcome dialog
 
-On a new install, the new-chat screen shows **Get to your first reply**, a checklist with three steps:
+On a new install, OpenWaggle opens **Welcome to OpenWaggle**, a dialog with three pages. **Next** moves on once a page is done, and **Back** returns to the one before.
 
-1. **Connect a model provider.** Sign in with a subscription you already have, connect an Ollama server running on your computer, or paste an API key. **Get a key** opens the provider's page for making one. If OpenWaggle already finds a key on your computer, such as one in an environment variable, this step is done when the app opens.
-2. **Choose where to work.** Choose **Open a folder…** for your own project, or **Try the sample project** for a tiny project with one bug that OpenWaggle makes on your computer. You can skip this step, because a chat needs no folder.
-3. **Send your first prompt.** **Send this prompt** sends the suggested question, or you can type your own in the message box.
+1. **Connect a model provider.** Sign in with a subscription you already have, connect an Ollama server running on your computer, or paste an API key. **Get a key** opens the provider's page for making one. **Show all** lists every provider, with a search box. If OpenWaggle already finds a key on your computer, such as one in an environment variable, this page is done when the dialog opens, and the dialog starts on the next page.
+2. **Choose a project.** Choose **Open a folder…** for your own project, or **Try the sample project** for a tiny project with one bug that OpenWaggle makes on your computer.
+3. **Send your first prompt.** Pick one of the suggested prompts and click **Send prompt**. The dialog closes and the reply appears in a new session. This page may also ask how you heard about OpenWaggle. Answering is optional. [Usage statistics and error reports](/docs/configuration/usage-statistics) explains what the app sends.
 
-When you connect a provider, OpenWaggle turns on one of its models for you. Pick another in the model picker beside the message box at any time. The checklist goes away once you start your first session, and **Hide** removes it for good. The rest of this guide covers each step by hand.
+When you connect a provider, OpenWaggle turns on one of its models for you. Pick another in the model picker beside the message box at any time. **Skip for now** closes the dialog for good, and everything in it is also in **Settings**. The rest of this guide covers each step by hand.
 
 ## Connect a model
 

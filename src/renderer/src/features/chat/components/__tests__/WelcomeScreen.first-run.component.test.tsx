@@ -1,14 +1,6 @@
-import { SessionId } from '@shared/types/brand'
-import type { ProviderInfo } from '@shared/types/llm'
-import type { SessionSummary } from '@shared/types/session'
-import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { catalogProvider } from '@/test-utils/first-run-fixtures'
-import { renderInMemoryRouter } from '@/test-utils/memory-router'
-
+import { catalogProvider, ENV_ANTHROPIC, NOT_CONNECTED } from '@/test-utils/first-run-fixtures'
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     detectOllama: vi.fn(),
@@ -28,171 +20,97 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 import { useFirstRunStore } from '@/features/onboarding/state'
-import { useProviderStore } from '@/features/providers/state'
-import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings'
-import { createRendererQueryClient } from '@/queries/query-client'
-import { WelcomeScreen } from '../WelcomeScreen'
+import {
+  DIALOG,
+  dialog,
+  HEARD_FROM,
+  pageTitle,
+  renderWelcome,
+  resetFirstRun,
+  SETTINGS_VIEW_IMPORT_TIMEOUT_MS,
+  showProviders,
+  showSessions,
+} from './first-run-dialog.test-harness'
 
-const CHECKLIST = 'Get to your first reply'
-const SAMPLE_PATH = '/data/openwaggle/sample-projects/openwaggle-sample'
-
-const NOT_CONNECTED: ProviderInfo[] = [
-  catalogProvider({ provider: 'openai', displayName: 'OpenAI', models: ['gpt-6'] }),
-  catalogProvider({
-    provider: 'anthropic',
-    displayName: 'Anthropic',
-    models: ['claude-sonnet-5-5'],
-    supportsOAuth: true,
-    apiKeyManagementUrl: 'https://console.anthropic.com/settings/keys',
-  }),
-  catalogProvider({
-    provider: 'github-copilot',
-    displayName: 'GitHub Copilot',
-    models: ['gpt-6'],
-    supportsOAuth: true,
-  }),
-  catalogProvider({
-    provider: 'google',
-    displayName: 'Google',
-    models: ['gemini-pro-latest'],
-    apiKeyManagementUrl: 'https://aistudio.google.com/apikey',
-  }),
-]
-
-const ENV_ANTHROPIC = catalogProvider({
-  provider: 'anthropic',
-  displayName: 'Anthropic',
-  source: 'environment-or-custom',
-  models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
-  supportsOAuth: true,
-})
-
-function showProviders(providerModels: readonly ProviderInfo[]) {
-  act(() => {
-    useProviderStore.setState({
-      providerModels: [...providerModels],
-      baseProviderModels: [...providerModels],
-      isLoading: false,
-    })
-  })
-}
-
-function showSessions(count: number, loaded = true) {
-  const sessions = Array.from({ length: count }, (_, index) =>
-    fromPartial<SessionSummary>({ id: SessionId(`session-${index}`) }),
-  )
-  act(() => {
-    useSessionStore.setState({ sessions, archivedSessions: [], sessionCatalogLoaded: loaded })
-  })
-}
-
-async function renderWelcome(projectPath: string | null = null) {
-  const onSelectProjectPath = vi.fn()
-  const onSendPrompt = vi.fn(() => Promise.resolve())
-  const onOpenProject = vi.fn()
-  const view = await renderInMemoryRouter(
-    <QueryClientProvider client={createRendererQueryClient()}>
-      <WelcomeScreen
-        projectPath={projectPath}
-        hasProject={projectPath !== null}
-        recentProjects={[]}
-        onOpenProject={onOpenProject}
-        onSelectProjectPath={onSelectProjectPath}
-        onSendPrompt={onSendPrompt}
-      />
-    </QueryClientProvider>,
-  )
-  return { ...view, onSelectProjectPath, onSendPrompt, onOpenProject }
-}
-
-/**
- * The card's lazy chunk imports the Settings view, whose first import can outlast a test's own
- * timeout on a slow runner; it is imported once before the tests, so each lazy load is quick.
- */
-const SETTINGS_VIEW_IMPORT_TIMEOUT_MS = 60_000
-
-/** The checklist's card, once its lazily loaded code has rendered. */
-function checklist() {
-  return screen.findByRole('region', { name: CHECKLIST })
-}
-
-describe('WelcomeScreen first-run checklist', () => {
+describe('the first-run dialog: when it opens, and its provider page', () => {
   beforeAll(async () => {
     await import('@/features/settings/components')
   }, SETTINGS_VIEW_IMPORT_TIMEOUT_MS)
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-    apiMock.detectOllama.mockResolvedValue({ running: false, models: [] })
-    apiMock.setEnabledModels.mockResolvedValue(undefined)
-    apiMock.getUsageStatisticsHeardFromQuestion.mockResolvedValue('ask')
-    apiMock.getAuthAccountInfos.mockResolvedValue({})
-    useFirstRunStore.setState({ status: 'open', autoEnabledProviders: [] })
-    usePreferencesStore.setState({
-      settings: { ...DEFAULT_SETTINGS, usageStatisticsEnabled: true, enabledModels: [] },
-    })
-    showProviders(NOT_CONNECTED)
-    showSessions(0)
-  })
+  beforeEach(() => resetFirstRun(apiMock))
 
-  it('offers subscription sign-in first, then an API key with a link to get one, beside the heard-from question', async () => {
+  it('opens on the provider page: subscription sign-in first, then API keys with a link to get one', async () => {
     await renderWelcome()
 
-    const card = await checklist()
-    const headings = within(card)
-      .getAllByRole('heading', { level: 4 })
-      .map((heading) => heading.textContent)
-    expect(headings).toEqual([
-      'Connect a model provider',
-      'Sign in with a subscription you already have',
-      'Or use an API key',
-      'Choose where to work',
-      'Send your first prompt',
-    ])
+    const modal = await dialog()
+    expect(await pageTitle()).toBe('1. Connect a model provider')
     // Anthropic's subscription comes before GitHub Copilot's, as ordered for first runs.
-    const toggles = within(card).getAllByRole('switch')
-    expect(toggles.map((toggle) => toggle.getAttribute('aria-label'))).toEqual([
-      'Connect Anthropic',
-      'Connect GitHub Copilot',
-    ])
-    expect(within(card).getByRole('link', { name: 'Get a Google API key' })).toHaveAttribute(
+    expect(
+      within(modal)
+        .getAllByRole('switch')
+        .map((toggle) => toggle.getAttribute('aria-label')),
+    ).toEqual(['Connect Anthropic', 'Connect GitHub Copilot'])
+    expect(within(modal).getByRole('link', { name: 'Get a Google API key' })).toHaveAttribute(
       'href',
       'https://aistudio.google.com/apikey',
     )
-    // OpenAI has no key page in this catalog, so it is not offered here.
-    expect(within(card).queryByRole('button', { name: 'Paste a OpenAI API key' })).toBeNull()
-    expect(within(card).getByRole('button', { name: 'Send this prompt' })).toBeDisabled()
+    // OpenAI has no key page in this catalog, so only Show all lists it.
+    expect(within(modal).queryByRole('button', { name: 'Paste a OpenAI API key' })).toBeNull()
+    expect(within(modal).getByRole('button', { name: 'Next' })).toBeDisabled()
+    // The heard-from question waits for the last page; the Welcome screen asks nothing.
+    expect(screen.queryByRole('region', { name: HEARD_FROM })).toBeNull()
+  })
+
+  it('lists and searches every provider Pi reports, sending one that needs more than a key to Settings', async () => {
+    const { router } = await renderWelcome()
+
+    const modal = await dialog()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Show all 5 providers' }))
+
     expect(
-      await screen.findByRole('region', { name: 'How did you hear about OpenWaggle?' }),
+      within(modal).getByRole('button', { name: 'Paste a OpenAI API key' }),
     ).toBeInTheDocument()
+    const search = within(modal).getByRole('searchbox', { name: 'Search providers' })
+    fireEvent.change(search, { target: { value: 'goo' } })
+    expect(within(modal).queryByRole('button', { name: 'Paste a OpenAI API key' })).toBeNull()
+    expect(
+      within(modal).getByRole('button', { name: 'Paste a Google API key' }),
+    ).toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'nothing like it' } })
+    expect(within(modal).getByText('No provider matches “nothing like it”.')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'acme' } })
+    fireEvent.click(within(modal).getByRole('link', { name: 'Set up in Settings' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/connections'))
+    expect(useFirstRunStore.getState().status).toBe('done')
+    expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
   })
 
   it('starts the same sign-in as Settings from a subscription row', async () => {
     apiMock.startOAuth.mockResolvedValue(undefined)
     await renderWelcome()
 
-    fireEvent.click(within(await checklist()).getByRole('switch', { name: 'Connect Anthropic' }))
+    fireEvent.click(within(await dialog()).getByRole('switch', { name: 'Connect Anthropic' }))
 
     await waitFor(() => expect(apiMock.startOAuth).toHaveBeenCalledWith('anthropic'))
   })
 
-  it('enables a full-size model of a key Pi found on the machine, once, and marks the step done', async () => {
-    await renderWelcome()
-
+  it('enables a full-size model of a key Pi found on the machine, once, and opens on the project page', async () => {
     showProviders([ENV_ANTHROPIC])
+    await renderWelcome()
 
     await waitFor(() =>
       expect(apiMock.setEnabledModels).toHaveBeenCalledExactlyOnceWith([
         'anthropic/claude-sonnet-5-5',
       ]),
     )
-    expect(
-      await within(await checklist()).findByText('Using claude-sonnet-5-5 from Anthropic'),
-    ).toBeInTheDocument()
-    expect(
-      within(await checklist()).getByRole('button', { name: 'Send this prompt' }),
-    ).toBeEnabled()
+    await waitFor(async () => expect(await pageTitle()).toBe('2. Choose a project'))
+    fireEvent.click(within(await dialog()).getByRole('button', { name: 'Back' }))
+    expect(within(await dialog()).getByRole('status')).toHaveTextContent(
+      'Connected: Anthropic. New sessions use claude-sonnet-5-5',
+    )
 
     // A model the person later turns off is never turned on again.
     act(() => {
@@ -201,15 +119,30 @@ describe('WelcomeScreen first-run checklist', () => {
       })
     })
     expect(
-      await within(await checklist()).findByText(/none of its models is enabled/u),
+      await within(await dialog()).findByText(/none of its models is enabled/u),
     ).toBeInTheDocument()
+    expect(within(await dialog()).getByRole('button', { name: 'Next' })).toBeDisabled()
     expect(apiMock.setEnabledModels).toHaveBeenCalledOnce()
   })
 
-  it('tries a failed model write again the next time the Welcome screen shows', async () => {
-    apiMock.setEnabledModels.mockRejectedValueOnce(new Error('settings are read-only'))
-    const { unmount } = await renderWelcome()
+  it('stays on the provider page when a provider connects there, and moves on with Next', async () => {
+    await renderWelcome()
+    expect(await pageTitle()).toBe('1. Connect a model provider')
+
     showProviders([ENV_ANTHROPIC])
+
+    await waitFor(() => expect(apiMock.setEnabledModels).toHaveBeenCalledOnce())
+    const next = within(await dialog()).getByRole('button', { name: 'Next' })
+    await waitFor(() => expect(next).toBeEnabled())
+    expect(await pageTitle()).toBe('1. Connect a model provider')
+    fireEvent.click(next)
+    expect(await pageTitle()).toBe('2. Choose a project')
+  })
+
+  it('tries a failed model write again the next time the dialog opens', async () => {
+    apiMock.setEnabledModels.mockRejectedValueOnce(new Error('settings are read-only'))
+    showProviders([ENV_ANTHROPIC])
+    const { unmount } = await renderWelcome()
     await waitFor(() => expect(apiMock.setEnabledModels).toHaveBeenCalledOnce())
     expect(useFirstRunStore.getState().autoEnabledProviders).toEqual([])
     unmount()
@@ -235,92 +168,42 @@ describe('WelcomeScreen first-run checklist', () => {
     await waitFor(() => expect(apiMock.getProviderModels).toHaveBeenCalled())
   })
 
-  it('says why Ollama could not be connected', async () => {
+  it('offers no Ollama that Pi already lists', async () => {
     apiMock.detectOllama.mockResolvedValue({ running: true, models: ['phi4'] })
-    apiMock.connectOllama.mockResolvedValue({
-      outcome: 'failed',
-      message: '/home/ada/.pi/agent/models.json is not a JSON object. Add Ollama to it by hand.',
-    })
+    showProviders([...NOT_CONNECTED, catalogProvider({ provider: 'ollama', models: ['phi4'] })])
+    await renderWelcome()
+
+    await dialog()
+    expect(apiMock.detectOllama).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Connect Ollama' })).toBeNull()
+  })
+
+  it.each([
+    [
+      { outcome: 'failed', message: '/home/ada/.pi/agent/models.json is not a JSON object.' },
+      /not a JSON object/u,
+    ],
+    [{ outcome: 'already-configured' }, /already has an Ollama entry/u],
+  ])('says why Ollama could not be connected (%o)', async (outcome, message) => {
+    apiMock.detectOllama.mockResolvedValue({ running: true, models: ['phi4'] })
+    apiMock.connectOllama.mockResolvedValue(outcome)
     await renderWelcome()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Ollama' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/not a JSON object/u)
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
     expect(apiMock.getProviderModels).not.toHaveBeenCalled()
   })
 
-  it('says what to check when models.json already has an Ollama entry Pi cannot use', async () => {
-    apiMock.detectOllama.mockResolvedValue({ running: true, models: ['phi4'] })
-    apiMock.connectOllama.mockResolvedValue({ outcome: 'already-configured' })
-    apiMock.getProviderModels.mockResolvedValue(NOT_CONNECTED)
-    await renderWelcome()
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect Ollama' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/already has an Ollama entry/u)
-    expect(apiMock.getProviderModels).not.toHaveBeenCalled()
-  })
-
-  it('opens the sample project, then suggests the prompt written for it', async () => {
-    apiMock.prepareSampleProject.mockResolvedValue(SAMPLE_PATH)
-    const { onSelectProjectPath, unmount } = await renderWelcome()
-
-    fireEvent.click(
-      within(await checklist()).getByRole('button', { name: 'Try the sample project' }),
-    )
-
-    await waitFor(() => expect(onSelectProjectPath).toHaveBeenCalledExactlyOnceWith(SAMPLE_PATH))
-    unmount()
-
-    usePreferencesStore.setState({
-      settings: { ...usePreferencesStore.getState().settings, enabledModels: [] },
-    })
-    showProviders([ENV_ANTHROPIC])
-    const { onSendPrompt } = await renderWelcome(SAMPLE_PATH)
-    expect(within(await checklist()).getByText('The sample project')).toBeInTheDocument()
-    const send = within(await checklist()).getByRole('button', { name: 'Send this prompt' })
-    await waitFor(() => expect(send).toBeEnabled())
-    fireEvent.click(send)
-
-    expect(onSendPrompt).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('find and fix the bug in src/cart.js'),
-    )
-  })
-
-  it('says when the sample project could not be written', async () => {
-    apiMock.prepareSampleProject.mockRejectedValue(
-      new Error("Error invoking remote method 'first-run:prepare-sample-project': EACCES"),
-    )
-    const { onSelectProjectPath } = await renderWelcome()
-
-    fireEvent.click(
-      within(await checklist()).getByRole('button', { name: 'Try the sample project' }),
-    )
-
-    expect(await within(await checklist()).findByRole('alert')).toHaveTextContent('EACCES')
-    expect(onSelectProjectPath).not.toHaveBeenCalled()
-  })
-
-  it('hides for good when the person hides it', async () => {
-    await renderWelcome()
-
-    fireEvent.click(
-      within(await checklist()).getByRole('button', { name: 'Hide the setup checklist' }),
-    )
-
-    expect(screen.queryByRole('region', { name: CHECKLIST })).toBeNull()
-    expect(useFirstRunStore.getState().status).toBe('done')
-  })
-
-  it('waits for the Session catalog and never shows in a profile that has Sessions', async () => {
+  it('waits for the Session catalog and never opens in a profile that has Sessions', async () => {
     showSessions(0, false)
     await renderWelcome()
-    expect(screen.queryByRole('region', { name: CHECKLIST })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
 
     showSessions(2)
 
     await waitFor(() => expect(useFirstRunStore.getState().status).toBe('done'))
     showSessions(0)
-    expect(screen.queryByRole('region', { name: CHECKLIST })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
   })
 })

@@ -33,7 +33,7 @@ This page lists every event, field and value that OpenWaggle's anonymous usage s
 
 The three onboarding fields are `true` or `false`. The app works them out on your machine. Each says whether the install connected a provider, started a run, or opened a project during its first day.
 
-`heard_from` is your answer to the optional question "How did you hear about OpenWaggle?", which the new-chat screen asks until a new install sends `install.onboarding`. No other event carries it.
+`heard_from` is your answer to the optional question "How did you hear about OpenWaggle?", which the last page of the welcome dialog asks until a new install sends `install.onboarding`. No other event carries it.
 
 | Answer in the app | `heard_from` |
 | --- | --- |
@@ -47,7 +47,7 @@ The three onboarding fields are `true` or `false`. The app works them out on you
 | **A newsletter or blog** | `newsletter` |
 | **An AI assistant** | `ai_assistant` |
 | **Other** | `other` |
-| **Prefer not to say** or **Skip** | Not sent |
+| **Prefer not to say**, or no choice | Not sent |
 
 A downgrade, or a channel switch that installs an older build, does not send `update.installed`.
 

@@ -8,6 +8,7 @@ export function catalogProvider(input: {
   readonly source?: ProviderAuthSource
   readonly models?: readonly string[]
   readonly supportsOAuth?: boolean
+  readonly supportsApiKey?: boolean
   readonly apiKeyManagementUrl?: string
 }) {
   const source = input.source ?? 'none'
@@ -24,7 +25,7 @@ export function catalogProvider(input: {
       apiKeyConfigured: source === 'api-key' || source === 'environment-or-custom',
       apiKeySource: source === 'oauth' ? 'none' : source,
       oauthConnected: source === 'oauth',
-      supportsApiKey: true,
+      supportsApiKey: input.supportsApiKey ?? true,
       supportsOAuth: input.supportsOAuth ?? false,
     },
     models: (input.models ?? []).map((modelId) => ({
@@ -37,3 +38,43 @@ export function catalogProvider(input: {
     })),
   } satisfies ProviderInfo
 }
+
+/** A catalog with nothing connected: sign-ins, API keys, and one that needs more than a key. */
+export const NOT_CONNECTED: ProviderInfo[] = [
+  catalogProvider({ provider: 'openai', displayName: 'OpenAI', models: ['gpt-6'] }),
+  catalogProvider({
+    provider: 'anthropic',
+    displayName: 'Anthropic',
+    models: ['claude-sonnet-5-5'],
+    supportsOAuth: true,
+    apiKeyManagementUrl: 'https://console.anthropic.com/settings/keys',
+  }),
+  catalogProvider({
+    provider: 'github-copilot',
+    displayName: 'GitHub Copilot',
+    models: ['gpt-6'],
+    supportsOAuth: true,
+    supportsApiKey: false,
+  }),
+  catalogProvider({
+    provider: 'google',
+    displayName: 'Google',
+    models: ['gemini-pro-latest'],
+    apiKeyManagementUrl: 'https://aistudio.google.com/apikey',
+  }),
+  catalogProvider({
+    provider: 'acme-cloud',
+    displayName: 'Acme Cloud',
+    models: ['acme-1'],
+    supportsApiKey: false,
+  }),
+]
+
+/** Anthropic through a key Pi found on the machine. */
+export const ENV_ANTHROPIC = catalogProvider({
+  provider: 'anthropic',
+  displayName: 'Anthropic',
+  source: 'environment-or-custom',
+  models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
+  supportsOAuth: true,
+})

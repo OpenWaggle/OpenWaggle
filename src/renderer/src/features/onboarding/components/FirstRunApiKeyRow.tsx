@@ -6,7 +6,7 @@ import { useProviders } from '@/features/settings/hooks'
 import { Button } from '@/shared/ui/Button'
 
 /**
- * One API key provider in the first-run checklist: a link to where its keys are made, and the
+ * One API key provider in the first-run dialog: a link to where its keys are made, and the
  * same key editor as Settings > Connections, which saves the key through the Session Host.
  */
 export function FirstRunApiKeyRow({ providerInfo }: { readonly providerInfo: ProviderInfo }) {

@@ -1,14 +1,14 @@
 import type { ModelDisplayInfo, ProviderAuthSource, ProviderInfo } from '@shared/types/llm'
 
 /**
- * Which providers and model the first-run checklist offers and enables
- * (docs/specs/first-run-checklist.md). Every provider, model and credential comes from Pi's
+ * Which providers and model the first-run dialog suggests and enables
+ * (docs/specs/first-run-onboarding.md). Every provider, model and credential comes from Pi's
  * catalog; these lists only order what Pi reports, so the providers most people already have come
- * first, and a provider Pi does not report is never shown.
+ * first, a provider Pi does not report is never shown, and **Show all** lists every one Pi reports.
  */
 export const FIRST_RUN_SUBSCRIPTION_ORDER = ['anthropic', 'openai-codex', 'github-copilot']
 export const FIRST_RUN_API_KEY_ORDER = ['anthropic', 'openai', 'google', 'openrouter']
-/** How many API key providers the checklist lists; Settings > Connections has them all. */
+/** How many API key providers the dialog suggests before **Show all**. */
 export const FIRST_RUN_API_KEY_PROVIDER_LIMIT = 4
 
 /** A subscription sign-in first, then a saved key, then a key Pi found on the machine. */
@@ -60,7 +60,7 @@ function modelRank(model: ModelDisplayInfo) {
 }
 
 /**
- * The model the checklist enables for a provider: an available, physical model, preferring a
+ * The model the dialog enables for a provider: an available, physical model, preferring a
  * full-size tier and an alias over a dated snapshot, then the newest name. The person can change
  * it in the model picker at any time.
  */
@@ -74,7 +74,7 @@ export function recommendedModel(provider: ProviderInfo) {
   return best ?? null
 }
 
-/** The provider whose model the checklist enables: the one the person most likely meant to use. */
+/** The provider whose model the dialog enables: the one the person most likely meant to use. */
 export function preferredConnectedProvider(providers: readonly ProviderInfo[]) {
   const connected = orderProviders(connectedProviders(providers), FIRST_RUN_SUBSCRIPTION_ORDER)
   const [first] = [...connected].sort(
@@ -93,5 +93,15 @@ export function hasRunnableEnabledModel(
   const enabled = new Set(enabledModels)
   return providers.some((provider) =>
     provider.models.some((model) => model.available && enabled.has(model.id)),
+  )
+}
+
+/** Whether `provider` matches a search of the full provider list, by name or Pi's id. */
+export function providerMatchesSearch(provider: ProviderInfo, search: string) {
+  const query = search.trim().toLocaleLowerCase()
+  return (
+    query.length === 0 ||
+    provider.displayName.toLocaleLowerCase().includes(query) ||
+    provider.provider.toLocaleLowerCase().includes(query)
   )
 }
