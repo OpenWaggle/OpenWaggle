@@ -16,6 +16,7 @@ import {
   type WebDownloadTarget,
   type WebUtmParameter,
 } from '../../../functions/_lib/web-beacon-contract'
+import { APP_DOWNLOAD_PATH } from './app-download'
 import { CODE_COPY_CLASS, codeBlockText } from './docs-code-copy'
 import { INSTALL_SCRIPT_URL, RAW_INSTALL_SCRIPT_URL } from './install-command'
 
@@ -40,6 +41,11 @@ const INSTALL_SCRIPT_ADDRESSES: ReadonlySet<string> = new Set([
   `${INSTALL_SCRIPT_URL}/`,
   `${INSTALL_SCRIPT_URL}.sh`,
   RAW_INSTALL_SCRIPT_URL,
+])
+/** The site's Download buttons, which `functions/download.ts` sends to an installer. */
+const APP_DOWNLOAD_PATHS: ReadonlySet<string> = new Set([
+  APP_DOWNLOAD_PATH,
+  `${APP_DOWNLOAD_PATH}/`,
 ])
 const HOMEBREW_CASK = 'openwaggle/tap/openwaggle'
 const WHITESPACE = /\s+/u
@@ -95,13 +101,22 @@ export function downloadTarget(href: string, pageUrl: string) {
     const target: WebDownloadTarget | undefined = 'install_script'
     return target
   }
-  const sameSite = url.origin === parsedUrl(pageUrl)?.origin
-  if (sameSite && INSTALL_SHORTCUT_PATHS.has(url.pathname)) {
+  return url.origin === parsedUrl(pageUrl)?.origin ? sameSiteTarget(url.pathname) : undefined
+}
+
+/** What a link on openwaggle.ai itself downloads: a Download button, the script or the guide. */
+function sameSiteTarget(path: string) {
+  if (APP_DOWNLOAD_PATHS.has(path)) {
+    const target: WebDownloadTarget | undefined = 'release_asset'
+    return target
+  }
+  if (INSTALL_SHORTCUT_PATHS.has(path)) {
     const target: WebDownloadTarget | undefined = 'install_script'
     return target
   }
-  const target: WebDownloadTarget | undefined =
-    sameSite && INSTALLATION_PAGE_PATH.test(url.pathname) ? 'installation_page' : undefined
+  const target: WebDownloadTarget | undefined = INSTALLATION_PAGE_PATH.test(path)
+    ? 'installation_page'
+    : undefined
   return target
 }
 

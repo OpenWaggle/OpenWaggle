@@ -268,14 +268,14 @@ The endpoint writes one log line for each request it handles, with only these fi
 
 | Field | Values |
 | --- | --- |
-| `path` | The route, `/install` for any of the [install script](#install-script-downloads) addresses, or `(unknown)` for a path it does not serve |
+| `path` | The route, `/install` for any of the [install script](#install-script-downloads) addresses, `/download` for the [Download buttons](#app-downloads), or `(unknown)` for a path it does not serve |
 | `outcome` | `accepted`, `rejected`, `forward_failed`, `skipped` or `error` |
 | `field` | The name of a rejected field |
 | `accepted`, `rejected` | How many events it accepted and rejected |
 | `status` | The HTTP status code |
 | `latency_ms` | How long the request took |
 
-It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
+It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event, and a Download button's redirect sends nothing. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
 
 ## Website statistics
 
@@ -288,7 +288,7 @@ The openwaggle.ai website reports to the same endpoint, at `/api/v1/web`, and to
 | Channel | `search`, `social`, `referral` or `direct` |
 | Campaign | UTM tags in the link you followed |
 | Country | Two-letter country code |
-| Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page` |
+| Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page`. A Download button counts as `release_asset` |
 | Install command copies | Which command a docs **Copy** button copied, never the text: `install_command` for the install script or `homebrew_command` for Homebrew. Other code blocks send nothing |
 
 To count visitors, and to connect a landing page with a download click later that day, the endpoint derives a visitor key from your IP address, your browser's User-Agent, and a random salt for the current UTC day. PostHog receives the key, never the address or User-Agent. The salt expires at the next UTC midnight, or up to a minute later when the endpoint creates it in the last minute of a day, because Cloudflare KV keeps a value for at least a minute. The endpoint never uses a salt after its day ends. App reports never use a visitor key.
@@ -296,6 +296,10 @@ To count visitors, and to connect a landing page with a download click later tha
 If Cloudflare KV is unavailable, the endpoint uses a salt kept only in the memory of that server instance for that day, and never writes it anywhere. Visitors served by different instances then get different keys, so the visitor count may run a little high.
 
 The site's Content Security Policy allows only the statistics endpoint. The endpoint drops any beacon that carries `DNT: 1` or `Sec-GPC: 1`.
+
+## App downloads
+
+The website's **Download** buttons link to `https://openwaggle.ai/download`, which redirects with a `302` to the installer for your system in the newest app release on GitHub. The page's script adds `?platform=` with `mac-arm64`, `mac-x64`, `windows` or `linux`. Without it, the endpoint picks the installer from the `Sec-CH-UA-Platform`, `Sec-CH-UA-Arch` and `User-Agent` headers, and sends a phone, a tablet or an unknown system to [Installation](/docs/getting-started/installation). It stores and forwards neither those headers nor your IP address, and it sends no event. The click itself is the page's `release_asset` download click, with the UTM tags of the page you clicked it on.
 
 ## Install script downloads
 

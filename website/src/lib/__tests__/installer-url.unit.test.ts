@@ -85,12 +85,13 @@ describe('the openwaggle.ai/install shortcut', () => {
       encoding: 'utf8',
     })
     expect(pages.filter((page) => page.startsWith('install'))).toEqual([])
-    // Only the API and the shortcut's own Functions; a root `_middleware` would run first.
+    // Only the API, the Download buttons' redirect and the shortcut's own Functions; a root
+    // `_middleware` would run first.
     const functions = readdirSync(new URL('../../../../functions/', import.meta.url), {
       encoding: 'utf8',
     })
     expect(functions.filter((entry) => entry !== '_lib').sort()).toEqual(
-      ['api', ...SHORTCUT_FUNCTIONS].sort(),
+      ['api', 'download.ts', ...SHORTCUT_FUNCTIONS].sort(),
     )
     expect(read('../../../astro.config.ts')).not.toMatch(/['"]\/install(?:\.sh)?\/?['"]/u)
   })

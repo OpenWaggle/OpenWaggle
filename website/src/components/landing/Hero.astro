@@ -2,6 +2,15 @@
 import Button from '@/components/ui/Button.astro';
 import HoneycombBackground from '@/components/HoneycombBackground.astro';
 import ProductDemo from '@/components/landing/ProductDemo.astro';
+import {
+  APP_DOWNLOAD_PATH,
+  APP_DOWNLOAD_PLATFORMS,
+  APP_DOWNLOADS,
+  appDownloadHref,
+  GENERIC_DOWNLOAD_LABEL,
+  INSTALLATION_PAGE_PATH,
+  WINDOWS_FIRST_RUN_PATH,
+} from '@/lib/app-download';
 import { releaseStageLabel } from '@/lib/release-stage';
 import appPackage from '../../../../package.json';
 
@@ -12,6 +21,11 @@ interface Props {
 
 const { version = appPackage.version } = Astro.props;
 const stage = releaseStageLabel(version);
+const alternatives = APP_DOWNLOAD_PLATFORMS.map((platform) => ({
+  platform,
+  href: appDownloadHref(platform),
+  ...APP_DOWNLOADS[platform],
+}));
 ---
 
 <section class="relative isolate overflow-hidden">
@@ -47,8 +61,20 @@ const stage = releaseStageLabel(version);
       <p class="mt-6 max-w-xl text-balance text-lg leading-relaxed text-text-secondary">
         Pair two agents in a Waggle to pick apart each other's work, or hand the job to a Hive of Workers that keeps going after you move on. Missing something? Ask OpenWaggle to build it.
       </p>
-      <div class="mt-8">
-        <Button href="/docs/getting-started/installation/">Download OpenWaggle</Button>
+      <!-- The download links: lib/app-download-links.ts points them at the visitor's installer. -->
+      <div id="download" class="mt-8 flex scroll-mt-24 flex-col items-center gap-3">
+        <Button href={APP_DOWNLOAD_PATH} data-app-download><span data-app-download-label>{GENERIC_DOWNLOAD_LABEL}</span></Button>
+        <p data-app-download-note="windows" hidden class="max-w-md text-xs text-text-tertiary">
+          Windows support is experimental and the installer is unsigned, so SmartScreen may warn you. <a href={WINDOWS_FIRST_RUN_PATH} class="underline underline-offset-4 hover:text-text-primary">Check the download</a> before you run it.
+        </p>
+        <ul class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-text-tertiary" aria-label="Other downloads">
+          {alternatives.map(({ platform, href, name, caveat }) => (
+            <li data-app-download-alternative={platform}>
+              <a href={href} class="underline underline-offset-4 hover:text-text-primary">{name}</a>{caveat && <span> · {caveat}</span>}
+            </li>
+          ))}
+          <li><a href={INSTALLATION_PAGE_PATH} class="underline underline-offset-4 hover:text-text-primary">All install options</a></li>
+        </ul>
       </div>
       <p class="mt-4 text-xs text-text-tertiary">Free for macOS, Windows, and Linux · <a href="https://github.com/OpenWaggle/OpenWaggle" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-text-primary">Source on GitHub</a></p>
     </div>

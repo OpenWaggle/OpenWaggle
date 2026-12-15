@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import Header from '../Header.astro'
 
 describe('site header', () => {
-  it('points both Download links at the installation guide', async () => {
+  it("points both Download links at the site's installer redirect", async () => {
     const container = await AstroContainer.create()
     const html = await container.renderToString(Header, {
       request: new Request('https://openwaggle.ai/'),
@@ -11,7 +11,8 @@ describe('site header', () => {
     const downloads = [...html.matchAll(/<a\b[^>]*>Download<\/a>/g)].map(([link]) => link)
     expect(downloads).toHaveLength(2)
     for (const link of downloads) {
-      expect(link).toContain('href="/docs/getting-started/installation/"')
+      expect(link).toContain('href="/download"')
+      expect(link).toContain('data-app-download')
     }
   })
 
