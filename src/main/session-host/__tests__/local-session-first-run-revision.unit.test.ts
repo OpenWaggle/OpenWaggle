@@ -34,6 +34,10 @@ describe('the first-run dialog channels on the Local Session protocol (revision 
     }
   })
 
+  it('leave pending reports on revision 36, where beta.55 shipped them', () => {
+    expect(requiredHostUiRevision({ channel: 'sessions:list-pending-reports', args: [] })).toBe(36)
+  })
+
   it('advertise their capability only from revision 37', () => {
     expect(LOCAL_SESSION_CAPABILITIES).toContain('host-ui:first-run-v1')
     expect(LOCAL_SESSION_REVISION_36_CAPABILITIES).not.toContain('host-ui:first-run-v1')
