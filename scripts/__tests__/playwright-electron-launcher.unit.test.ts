@@ -66,4 +66,14 @@ describe('Playwright Electron launch isolation', () => {
       playwrightElectronArguments({ executablePath: '/Applications/OpenWaggle' }, platform),
     ).toEqual(switches)
   })
+
+  // `--readme` draws the README's image at device scale 2 through this switch.
+  it("adds the caller's Chromium switches after the app path and the credential store switches", () => {
+    expect(
+      playwrightElectronArguments(
+        { appPath: '/repo', extraArguments: ['--force-device-scale-factor=2'] },
+        'darwin',
+      ),
+    ).toEqual(['/repo', '--use-mock-keychain', '--force-device-scale-factor=2'])
+  })
 })

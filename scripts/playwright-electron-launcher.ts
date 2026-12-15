@@ -67,7 +67,7 @@ export function buildPlaywrightElectronEnvironment(input: {
  * macOS `safeStorage` otherwise blocks looking for a login keychain there.
  */
 export function playwrightElectronArguments(
-  input: Pick<PlaywrightElectronLaunchInput, 'appPath' | 'executablePath'>,
+  input: Pick<PlaywrightElectronLaunchInput, 'appPath' | 'executablePath' | 'extraArguments'>,
   platform: NodeJS.Platform = process.platform,
 ) {
   const credentialStoreSwitches = [
@@ -76,14 +76,14 @@ export function playwrightElectronArguments(
   ]
   const appPath =
     input.appPath === undefined && input.executablePath !== undefined ? [] : [input.appPath ?? '.']
-  return [...appPath, ...credentialStoreSwitches]
+  return [...appPath, ...credentialStoreSwitches, ...(input.extraArguments ?? [])]
 }
 
 export async function launchOpenWaggleElectron(input: PlaywrightElectronLaunchInput) {
   // Tools the app starts expect the home and Pi agent directories to exist.
   await fs.mkdir(playwrightElectronHome(input).piAgentDir, { recursive: true })
   return electron.launch({
-    args: [...playwrightElectronArguments(input), ...(input.extraArguments ?? [])],
+    args: playwrightElectronArguments(input),
     ...(input.executablePath === undefined ? {} : { executablePath: input.executablePath }),
     ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     env: buildPlaywrightElectronEnvironment(input),
