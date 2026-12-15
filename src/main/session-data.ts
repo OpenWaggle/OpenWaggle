@@ -13,18 +13,35 @@ export type AppStoragePaths = Pick<
   'userData' | 'setUserData' | 'setLogs' | 'setWebProfileData'
 >
 
+/**
+ * The profile this process uses, and whether it overrides Electron's default one. The GUI launches
+ * the Session Host with OPENWAGGLE_USER_DATA_DIR naming its own profile, even the default one. That
+ * is not an override, so the Host logs where the GUI does: bug reports and Open Logs read the
+ * Host's file beside the GUI's (ADR 0037).
+ */
+function profileOf(overrideUserDataPath: string | undefined, paths: AppStoragePaths) {
+  // Without an override, a default Electron cannot resolve still fails the start: there is no
+  // profile to start with.
+  if (overrideUserDataPath === undefined) return { path: paths.userData(), overridden: false }
+  let defaultUserDataPath: string
+  try {
+    defaultUserDataPath = paths.userData()
+  } catch {
+    // On Windows Electron throws "Failed to get 'userData' path" when the home folder has no
+    // AppData\Roaming, as the scratch homes of QA and the nightly canary do (#579). A default that
+    // cannot be resolved is not the profile the override names.
+    return { path: overrideUserDataPath, overridden: true }
+  }
+  return resolve(overrideUserDataPath) === resolve(defaultUserDataPath)
+    ? { path: defaultUserDataPath, overridden: false }
+    : { path: overrideUserDataPath, overridden: true }
+}
+
 export function configureAppStoragePaths(
   overrideUserDataPath?: string,
   paths: AppStoragePaths = appPaths,
 ) {
-  const defaultUserDataPath = paths.userData()
-  // The GUI launches the Session Host with OPENWAGGLE_USER_DATA_DIR naming its own profile, even
-  // the default one. That is not an override, so the Host logs where the GUI does: bug reports and
-  // Open Logs read the Host's file beside the GUI's (ADR 0037).
-  const overridden =
-    overrideUserDataPath !== undefined &&
-    resolve(overrideUserDataPath) !== resolve(defaultUserDataPath)
-  const userDataPath = overridden ? overrideUserDataPath : defaultUserDataPath
+  const { path: userDataPath, overridden } = profileOf(overrideUserDataPath, paths)
   paths.setUserData(userDataPath)
   mkdirSync(userDataPath, { recursive: true })
   // An overridden profile (QA, tests, OPENWAGGLE_USER_DATA_DIR) keeps its logs too, the shell's
