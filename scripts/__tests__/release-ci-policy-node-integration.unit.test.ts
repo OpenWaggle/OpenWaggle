@@ -19,6 +19,17 @@ describe('release CI policy for the Node.js integration tests', () => {
     }
   })
 
+  it('gives Node Integration Tests the timeout of Integration & Component Tests', () => {
+    // The slowest runner CPU took 13 minutes of Node.js tests (779 s) plus setup: 20 left too
+    // little headroom.
+    const timeoutOf = (jobKey: string) => {
+      const block = compliantWorkflow.slice(compliantWorkflow.indexOf(`  ${jobKey}:\n`))
+      return /^ {4}timeout-minutes: (\d+)$/mu.exec(block)?.[1]
+    }
+    expect(timeoutOf('test-integration-component')).toBe('25')
+    expect(timeoutOf('test-node-integration')).toBe('25')
+  })
+
   it('requires the Node.js integration tests in a job of their own', () => {
     const nodeJobStart = compliantWorkflow.indexOf('  test-node-integration:\n')
     const nodeJobEnd = compliantWorkflow.indexOf('  test-mcp-conformance:\n')

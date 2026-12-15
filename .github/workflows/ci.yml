@@ -249,7 +249,7 @@ jobs:
     # Skipped on the Release Please version-bump PR (see test-unit).
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
