@@ -247,6 +247,7 @@ describe('WelcomeScreen first-run checklist', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Ollama' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/already has an Ollama entry/u)
+    expect(apiMock.getProviderModels).not.toHaveBeenCalled()
   })
 
   it('opens the sample project, then suggests the prompt written for it', async () => {
