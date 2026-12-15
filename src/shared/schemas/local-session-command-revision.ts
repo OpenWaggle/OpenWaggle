@@ -110,9 +110,10 @@ function deletesSavedNotes(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
 }
 
 /**
- * Memory ships with revision 37, pending reports with 36, machine work with 35, Chats with 33,
- * Desktop notifications with 31, Settings > Worktrees across projects with 30, bounded Session
- * reads with 29, Settings > Archived items with 25, MCP configuration and more with 24.
+ * Memory and the first-run dialog ship with revision 37, pending reports with 36, machine work with
+ * 35, Chats with 33, Desktop notifications with 31, Settings > Worktrees across projects with 30,
+ * bounded Session reads with 29, Settings > Archived items with 25, MCP configuration and more
+ * with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
   if (
