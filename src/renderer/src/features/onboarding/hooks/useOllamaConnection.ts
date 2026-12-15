@@ -27,8 +27,11 @@ export function useOllamaConnection() {
   const connect = useMutation({
     mutationFn: async () => {
       const outcome: OllamaConnectOutcome = await api.connectOllama()
-      if (outcome.outcome !== 'failed') await reloadProviderCatalog()
-      return outcome
+      if (outcome.outcome === 'failed' || (await reloadProviderCatalog())) return outcome
+      return {
+        outcome: 'failed',
+        message: 'Ollama was added, but the model list could not be read. Restart OpenWaggle.',
+      } satisfies OllamaConnectOutcome
     },
     // Ollama's models may have changed while it was connected; the next probe reads them again.
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.firstRunOllama }),

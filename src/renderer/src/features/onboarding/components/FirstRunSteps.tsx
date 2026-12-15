@@ -4,8 +4,11 @@ import { useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { cn } from '@/shared/lib/cn'
+import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { FIRST_RUN_PROMPTS, firstRunWorkspace } from '../lib/first-run-prompts'
+
+const logger = createRendererLogger('onboarding/first-run')
 
 interface ChecklistStepProps {
   readonly number: number
@@ -128,6 +131,9 @@ export function FirstRunPromptStep({
     setSending(true)
     try {
       await onSendPrompt(prompt)
+    } catch (error) {
+      // The composer's send path shows its own toast; this only keeps the rejection handled.
+      logger.warn('Failed to send the first-run prompt', { error: String(error) })
     } finally {
       setSending(false)
     }

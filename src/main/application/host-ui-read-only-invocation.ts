@@ -20,6 +20,7 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     'sessions:list-pending-reports',
     'sessions:note-change-state',
     'sessions:list-saved-notes',
+    'first-run:detect-ollama',
     'sessions:list-archived-branches',
     'sessions:query-archived-items',
     'sessions:list-archived-item-refs',

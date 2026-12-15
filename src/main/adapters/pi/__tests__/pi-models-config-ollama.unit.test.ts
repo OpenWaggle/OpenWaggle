@@ -91,6 +91,22 @@ describe('addOllamaToPiModels', () => {
     }
   })
 
+  it('refuses a models.json link whose file is missing instead of replacing the link', async () => {
+    const link = path.join(agentDir, 'models.json')
+    await symlink(path.join(agentDir, 'dotfiles', 'models.json'), link)
+
+    expect(await addOllamaToPiModels(['phi4'], agentDir)).toMatchObject({ outcome: 'failed' })
+    expect((await lstat(link)).isSymbolicLink()).toBe(true)
+  })
+
+  it('never rewrites a file whose providers entry is null', async () => {
+    const file = path.join(agentDir, 'models.json')
+    await writeFile(file, '{ "providers": null }')
+
+    expect(await addOllamaToPiModels(['phi4'], agentDir)).toMatchObject({ outcome: 'failed' })
+    expect(await readFile(file, 'utf8')).toBe('{ "providers": null }')
+  })
+
   it('leaves an Ollama provider the person configured as it is', async () => {
     const existing = { providers: { ollama: { baseUrl: 'http://gpu-box:11434/v1', models: [] } } }
     await writeFile(path.join(agentDir, 'models.json'), JSON.stringify(existing))
