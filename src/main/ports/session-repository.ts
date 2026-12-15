@@ -67,6 +67,20 @@ export interface PersistSessionSnapshotInput {
   readonly piProjection?: PiSnapshotProjection
 }
 
+/**
+ * What a read takes of a Session's tool output. A Session's tool results hold every image and
+ * file its tools read, which can be hundreds of megabytes against a few of everything else.
+ * `bounded` leaves the output (result, details and nested calls) of each tool result larger than
+ * `BOUNDED_TOOL_RESULT_CONTENT_BYTES` in the database and returns a one-line note as its result.
+ * It suits a caller that reads the Session for its fields, its structure or its text.
+ */
+export interface SessionContentRead {
+  readonly toolOutput: 'bounded'
+}
+
+/** The read of a caller that never shows or forwards a past tool's output. */
+export const BOUNDED_TOOL_OUTPUT: SessionContentRead = { toolOutput: 'bounded' }
+
 export interface UpdateSessionRuntimeInput {
   readonly sessionId: SessionId
   readonly piSessionId?: string
@@ -165,8 +179,10 @@ export interface SessionRepositoryShape {
   readonly listHiveSubtree: (
     sessionId: SessionId,
   ) => Effect.Effect<readonly HiveSubtreeMember[], SessionProjectionRepositoryError>
+  /** Every node with its full content, unless `read` bounds the tool output. */
   readonly getTree: (
     sessionId: SessionId,
+    read?: SessionContentRead,
   ) => Effect.Effect<SessionContentTree | null, SessionProjectionRepositoryError>
   /**
    * The Session's node mutation revision, which bumps whenever an existing node is updated or

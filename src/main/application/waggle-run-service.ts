@@ -10,7 +10,7 @@ import { safeDecodeUnknown } from '@shared/schema'
 import { waggleConfigSchema } from '@shared/schemas/waggle'
 import type { AgentSendPayload, HydratedAgentSendPayload } from '@shared/types/agent'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
-import { SessionId, type SupportedModelId } from '@shared/types/brand'
+import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import type { WaggleConfig, WaggleStreamMetadata, WaggleTurnEvent } from '@shared/types/waggle'
@@ -23,7 +23,7 @@ import {
   AgentKernelService,
 } from '../ports/agent-kernel-service'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
-import { SessionRepository } from '../ports/session-repository'
+import { BOUNDED_TOOL_OUTPUT, SessionRepository } from '../ports/session-repository'
 import { SettingsService } from '../services/settings-service'
 import {
   appendDurableAgentLoopEvents,
@@ -51,7 +51,7 @@ import {
   waggleValidationErrorOutcome,
 } from './waggle-run/outcome'
 import { persistWaggleSnapshot } from './waggle-run/persistence'
-import { loadPersistedWaggleResourceProvenanceTree } from './waggle-run/resource-provenance'
+import { loadPersistedWaggleNodes } from './waggle-run/resource-provenance'
 import {
   clearDurableWaggleActiveRun,
   recordDurableWaggleRun,
@@ -166,7 +166,7 @@ function runPreparedWaggle(
   return Effect.gen(function* () {
     const sessionRepo = yield* SessionRepository
     const sessionProjectionRepo = yield* SessionProjectionRepository
-    const initialTree = yield* sessionRepo.getTree(SessionId(String(input.sessionId)))
+    const initialTree = yield* sessionRepo.getTree(input.sessionId, BOUNDED_TOOL_OUTPUT)
     const branchId = resolveWaggleBranchId({ sessionId: input.sessionId, tree: initialTree })
 
     yield* recordDurableWaggleRun({
@@ -231,7 +231,7 @@ function runPreparedWaggle(
     if (reachedAgent && worktreeCreatedEvent) {
       durableAgentLoopEvents.unshift(worktreeCreatedEvent)
     }
-    const existingTree = yield* sessionRepo.getTree(input.sessionId)
+    const existingTree = yield* sessionRepo.getTree(input.sessionId, BOUNDED_TOOL_OUTPUT)
     const sessionSnapshot = appendDurableAgentLoopEvents({
       snapshot: result.sessionSnapshot,
       events: durableAgentLoopEvents,
@@ -246,8 +246,8 @@ function runPreparedWaggle(
       waggleConfig: input.config,
     })
 
-    const persistedTree = yield* loadPersistedWaggleResourceProvenanceTree(sessionRepo, input)
-    const anchorNodeId = resolveLatestAssistantNodeId(sessionSnapshot.nodes, persistedTree?.nodes)
+    const saved = yield* loadPersistedWaggleNodes(sessionRepo, input, existingTree)
+    const anchorNodeId = resolveLatestAssistantNodeId(sessionSnapshot.nodes, saved.tree?.nodes)
     if (anchorNodeId) {
       yield* sessionProjectionRepo.setTurnCheckpointAnchor(
         input.sessionId,
@@ -256,7 +256,7 @@ function runPreparedWaggle(
       )
     }
 
-    const resources = mapPersistedRunResourceNodes(existingTree, persistedTree)
+    const resources = mapPersistedRunResourceNodes(saved.addedNodes)
 
     if (result.aborted || input.signal.aborted) {
       input.onTurnEvent({ type: 'collaboration-stopped', reason: 'User cancelled' })

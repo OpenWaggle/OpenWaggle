@@ -9,6 +9,7 @@ import type { SessionDetail } from '@shared/types/session'
 import { THINKING_LEVELS } from '@shared/types/settings'
 import { isAgentLoopAuditNode } from '@shared/utils/agent-loop-audit-node'
 import * as Effect from 'effect/Effect'
+import type { SessionContentRead } from '../../ports/session-repository'
 import { sessionAgentCallerBoundary } from '../../session-host/session-agent-run-ceiling'
 import { sessionIdsForQuery } from '../sessions/hydration'
 import { attachSessionLineage, loadSessionLineageRows } from '../sessions/session-list'
@@ -17,6 +18,7 @@ import { EMPTY_INDEX, MESSAGE_ENTRY_TYPE } from './constants'
 import { discoveredPiEntryNodeIdPrefix } from './discovered-pi-entry-node-ids'
 import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
+import { nodeContentJsonColumn } from './node-content-column'
 import { movedFromChat, movedFromChatColumns, movedFromChatJoin } from './session-moved-from-chat'
 import {
   getActivePathRows,
@@ -155,7 +157,7 @@ function selectSessionRow(sql: SqlClient.SqlClient, id: SessionId) {
   `.pipe(Effect.flatMap(decodeSqlRows(sessionRowSchema, 'sessions')))
 }
 
-function selectSessionNodeRows(sql: SqlClient.SqlClient, id: SessionId) {
+function selectSessionNodeRows(sql: SqlClient.SqlClient, id: SessionId, read?: SessionContentRead) {
   return sql`
     SELECT
       id,
@@ -165,7 +167,7 @@ function selectSessionNodeRows(sql: SqlClient.SqlClient, id: SessionId) {
       kind,
       role,
       timestamp_ms,
-      content_json,
+      ${nodeContentJsonColumn(sql, read)},
       metadata_json,
       branch_hint_id,
       path_depth,
@@ -235,7 +237,7 @@ export async function listSessionDetails(limit?: number, offset = 0) {
   return sessions.filter(isSessionDetail)
 }
 
-export async function getSessionDetail(id: SessionId) {
+export async function getSessionDetail(id: SessionId, read?: SessionContentRead) {
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -245,7 +247,7 @@ export async function getSessionDetail(id: SessionId) {
         return null
       }
 
-      const nodeRows = yield* selectSessionNodeRows(sql, id)
+      const nodeRows = yield* selectSessionNodeRows(sql, id, read)
       return hydrateSessionDetail(sessionRow, nodeRows)
     }),
   )

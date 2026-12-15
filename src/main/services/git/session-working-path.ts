@@ -4,6 +4,7 @@ import type { SessionId } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import { BOUNDED_TOOL_OUTPUT } from '../../ports/session-repository'
 import { missingSessionFolderSentence } from './missing-session-folder'
 import { resolveRepositoryRoot } from './repository-root'
 
@@ -14,7 +15,10 @@ import { resolveRepositoryRoot } from './repository-root'
  */
 export function sessionFolderMissingSentence(sessionId: SessionId, requestedWorkingPath: string) {
   return Effect.gen(function* () {
-    const session = yield* (yield* SessionProjectionRepository).getOptional(sessionId)
+    const session = yield* (yield* SessionProjectionRepository).getOptional(
+      sessionId,
+      BOUNDED_TOOL_OUTPUT,
+    )
     const expected = session ? resolveSessionWorkingDir(session, session.projectPath) : null
     if (!expected || path.resolve(expected) !== path.resolve(requestedWorkingPath)) return null
     return yield* Effect.promise(() => missingSessionFolderSentence(expected))
@@ -25,7 +29,7 @@ export function sessionFolderMissingSentence(sessionId: SessionId, requestedWork
 export function verifySessionWorkingPath(sessionId: SessionId, requestedWorkingPath: string) {
   return Effect.gen(function* () {
     const sessions = yield* SessionProjectionRepository
-    const session = yield* sessions.getOptional(sessionId)
+    const session = yield* sessions.getOptional(sessionId, BOUNDED_TOOL_OUTPUT)
     if (!session) return false
     const expectedWorkingPath = resolveSessionWorkingDir(session, session.projectPath)
     if (!expectedWorkingPath) return false
