@@ -1,55 +1,21 @@
-import path from 'node:path'
-import * as SqlClient from 'effect/sql/SqlClient'
-import type { SessionControlMutationRequest } from '@shared/types/session-control'
-import * as Deferred from 'effect/Deferred'
+import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
-import type * as Layer from 'effect/Layer'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  QUEEN_CALLER_ID,
-  seedHiveWorker,
-} from '../../adapters/__tests__/hive-worker-cleanup-fixture'
+import { describe, expect, it } from 'vitest'
+import { QUEEN_CALLER_ID } from '../../adapters/__tests__/hive-worker-cleanup-fixture'
 import { selectHiveParentWakeCandidate } from '../../adapters/sqlite-hive-parent-wake-candidate'
 import {
   RunStartRefused,
   type SessionControlRunExecutionInput,
   type SessionControlRunExecutorShape,
 } from '../../ports/session-control-run-executor'
-import { installHiveParentWakeHandler } from '../hive-parent-wake-request'
 import { installHostErrorReporter } from '../host-error-report'
-import { recordingExecutor, waitFor, workerDelegation } from './delegation-revision.test-support'
+import { waitFor, workerDelegation } from './delegation-revision.test-support'
 import {
-  commandHostLayer,
-  controlCommandAs,
-  seedQueenAuthority,
-  useHiveHostTestContext,
-  waitForSessionIdle,
-} from './hive-worker-cleanup-host.test-harness'
-
-const MORE_WORK = 'Now check the error path too.'
-
-type HostContext = Layer.Success<ReturnType<typeof commandHostLayer>>
-
-function sendWorkAs(
-  callerId: string,
-  key: string,
-  operation: 'follow-up' | 'message' = 'follow-up',
-) {
-  const command: SessionControlMutationRequest['command'] = {
-    operation,
-    sessionId: 'worker',
-    input: { text: MORE_WORK, attachmentIds: [] },
-  }
-  return controlCommandAs(callerId, key, command)
-}
-
-function pendingUpdates(sql: SqlClient.SqlClient) {
-  return sql<{ readonly state: string; readonly kind: string; readonly source_run_id: string }>`
-    SELECT state, kind, source_run_id FROM session_orchestration_updates
-    WHERE parent_session_id = ${'queen'} AND status = ${'pending'}
-    ORDER BY created_at, rowid
-  `
-}
+  pendingUpdates,
+  sendWorkAs,
+  useUnreviewedWorkerHost,
+} from './delegation-unreviewed-follow-up.test-support'
+import { waitForSessionIdle } from './hive-worker-cleanup-host.test-harness'
 
 /** Ends each Worker Run as listed, with a reply when it completes. */
 function workerRuns(outcomes: readonly ('failed' | 'completed')[]) {
@@ -79,38 +45,9 @@ type WorkerRuns = ReturnType<typeof workerRuns>
  * the result stays reviewable (ADR 0030, amended 2026-12-14).
  */
 describe('new work the parent sends on top of an unreviewed result', () => {
-  const host = useHiveHostTestContext('openwaggle-delegation-unreviewed-follow-up-failure-')
-  const wakeRequests: string[] = []
-  let releaseWakeHandler: (() => void) | undefined
-  beforeEach(() => {
-    wakeRequests.length = 0
-    releaseWakeHandler = installHiveParentWakeHandler((request) => {
-      wakeRequests.push(request.parentSessionId)
-    })
-  })
-  afterEach(() => releaseWakeHandler?.())
-
-  function run<A, E>(
-    name: string,
-    executor: SessionControlRunExecutorShape,
-    body: (sql: SqlClient.SqlClient) => Effect.Effect<A, E, HostContext>,
-  ) {
-    return Effect.runPromise(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient
-        yield* seedHiveWorker(sql, { state: 'ready_for_review' })
-        yield* seedQueenAuthority(sql, host.temporaryRoot)
-        // The wake candidate reads the column the Session Control test schema leaves out.
-        yield* sql.unsafe('ALTER TABLE sessions ADD COLUMN pi_session_file TEXT')
-        // The person started the Queen's last Run, so a wake may act for them.
-        yield* sql`
-          UPDATE session_runs SET intent_json = ${JSON.stringify({ callerId: 'gui:local-user' })}
-          WHERE id = ${'run-queen'}
-        `
-        return yield* body(sql)
-      }).pipe(Effect.provide(commandHostLayer(path.join(host.temporaryRoot, name), executor))),
-    )
-  }
+  const { wakeRequests, run } = useUnreviewedWorkerHost(
+    'openwaggle-delegation-unreviewed-follow-up-failure-',
+  )
 
   function sendAndSettle(sql: SqlClient.SqlClient, callerId: string, worker: WorkerRuns) {
     return Effect.gen(function* () {
@@ -202,92 +139,6 @@ describe('new work the parent sends on top of an unreviewed result', () => {
     } finally {
       release()
     }
-  })
-
-  /**
-   * Sends new work as `callerId`, then submits twice from inside the Worker's Run it starts, as
-   * `submitter` names that Run's agent, and notes whether the parent was woken before the Run
-   * ended.
-   */
-  function submitFromSentRun(
-    name: string,
-    callerId: string,
-    submitter = (runId: string) => `session-agent:worker:${runId}`,
-  ) {
-    const hold = Effect.runSync(Deferred.make<void>())
-    const worker = recordingExecutor({ holdFirstRun: hold })
-    return run(name, worker.executor, (sql) =>
-      Effect.gen(function* () {
-        yield* sendWorkAs(callerId, 'send-work')
-        yield* waitFor(() => worker.runs.length === 1)
-        const runId = worker.runs[0]?.runId ?? ''
-        const submit = yield* controlCommandAs(submitter(runId), 'submit', {
-          operation: 'delegation-submit',
-          sessionId: 'worker',
-          delegationId: 'delegation-worker',
-          summary: 'The error path is checked too.',
-          evidence: [],
-        })
-        const again = yield* controlCommandAs(submitter(runId), 'submit-again', {
-          operation: 'delegation-submit',
-          sessionId: 'worker',
-          delegationId: 'delegation-worker',
-          summary: 'Once more.',
-          evidence: [],
-        })
-        const wokenBeforeReply = wakeRequests.includes('queen')
-        yield* Deferred.succeed(hold, undefined)
-        yield* waitForSessionIdle('worker')
-        return {
-          runId,
-          wokenBeforeReply,
-          submit: submit.outcome,
-          again: again.outcome,
-          delegation: yield* workerDelegation(sql),
-          updates: yield* pendingUpdates(sql),
-        }
-      }),
-    )
-  }
-
-  // A Worker submitted from a follow_up its Queen sent on an unreviewed result, the Host refused
-  // it (delegation_not_contributable), and the Queen waited for a revision that could not come.
-  it.each([
-    ['its agent', (runId: string) => `session-agent:worker:${runId}`],
-    ['a Waggle it requested', (runId: string) => `session-agent:worker:waggle-of-${runId}`],
-  ] as const)(
-    'takes a submission from inside the Run, as %s, as the next revision once',
-    async (label, submitter) => {
-      const result = await submitFromSentRun(
-        `submitted-${label.length}.sqlite`,
-        QUEEN_CALLER_ID,
-        submitter,
-      )
-
-      expect(result.submit).toMatchObject({ effect: 'delegation-updated', submissionRevision: 2 })
-      expect(result.again).toMatchObject({
-        effect: 'rejected',
-        code: 'delegation_not_contributable',
-      })
-      expect(result.delegation.state).toBe('ready_for_review')
-      expect(result.delegation.submissions.map((row) => row.revision)).toEqual([1, 2])
-      expect(result.updates).toEqual([
-        { state: 'ready_for_review', kind: 'submission', source_run_id: result.runId },
-        { state: 'ready_for_review', kind: 'reply', source_run_id: result.runId },
-      ])
-      // The submission wakes the parent; the reply follows as its own update.
-      expect(result.wokenBeforeReply).toBe(true)
-    },
-  )
-
-  it('refuses a submission from a Run the person started', async () => {
-    const result = await submitFromSentRun('person-submit.sqlite', 'gui:local-user')
-
-    expect(result.submit).toMatchObject({
-      effect: 'rejected',
-      code: 'delegation_not_contributable',
-    })
-    expect(result.delegation.submissions.map((row) => row.revision)).toEqual([1])
   })
 
   it('records nothing for a Run the person started', async () => {

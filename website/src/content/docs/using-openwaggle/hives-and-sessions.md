@@ -124,7 +124,7 @@ A worker that ends its run with a reply but forgets to submit still has that rep
 
 A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report from a worker on new work never wakes the parent, so the worker sends its answer as its result, not only as a report.
 
-The parent can also send more work before it has reviewed a result. The result stays ready for review, and the parent can still accept it. Whatever the new run says when it ends, or the fact that it failed, comes back to the parent and wakes it if it is idle. To have the worker replace its result, the parent asks for a revision instead.
+The parent can also send more work before it has reviewed a result. The result stays ready for review, and the parent can still accept it. Whatever the new run says when it ends, or the fact that it failed, comes back to the parent and wakes it if it is idle. The worker can also submit a new revision from that run. If the parent accepts the earlier result while the new run is still going, the delegation reopens straight away, and the run's answer comes back as the next result. To have the worker replace its result, the parent asks for a revision instead.
 
 If OpenWaggle closes or crashes while a worker runs, that run is cut off. When you open OpenWaggle again, the worker's parent hears about it, and an idle parent starts a run if the worker was active in the last 2 hours. The worker's run does not start again by itself.
 
