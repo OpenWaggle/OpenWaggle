@@ -1,5 +1,5 @@
 /**
- * Probes a local Ollama server on its default port for the first-run checklist. Ollama answers
+ * Probes a local Ollama server on its default port for the first-run dialog. Ollama answers
  * `GET /api/tags` with the models it has pulled; anything else, or no answer in time, is "not
  * running". Only the model names leave this module.
  */
@@ -7,7 +7,7 @@ import { safeDecodeUnknown, Schema } from '@shared/schema'
 import type { OllamaDetection } from '@shared/types/first-run'
 
 export const OLLAMA_DEFAULT_ORIGIN = 'http://127.0.0.1:11434'
-/** An Ollama on this machine answers in milliseconds; the checklist must not wait for a missing one. */
+/** An Ollama on this machine answers in milliseconds; the dialog must not wait for a missing one. */
 const OLLAMA_PROBE_TIMEOUT_MS = 1_500
 /** More models than anyone pulls; the rest are left out of `models.json`. */
 const MAX_OLLAMA_MODELS = 64
@@ -15,7 +15,7 @@ const MAX_MODEL_NAME_LENGTH = 200
 
 const NOT_RUNNING = { running: false, models: [] } as const satisfies OllamaDetection
 
-/** Ollama's `/api/tags` answer: only what the checklist reads of it. */
+/** Ollama's `/api/tags` answer: only what the dialog reads of it. */
 const ollamaTagsSchema = Schema.Struct({ models: Schema.Array(Schema.Unknown) })
 const ollamaModelSchema = Schema.Struct({
   name: Schema.optionalKey(Schema.String),

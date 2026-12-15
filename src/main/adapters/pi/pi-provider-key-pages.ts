@@ -1,6 +1,6 @@
 /**
  * Where a provider's own site makes API keys, for the **Get a key** link of Settings >
- * Connections and the first-run checklist (docs/specs/first-run-checklist.md). Pi's catalog has no
+ * Connections and the first-run dialog (docs/specs/first-run-onboarding.md). Pi's catalog has no
  * such link, so this is a list of pages, not of providers: a provider Pi does not report is never
  * shown, and one missing here simply has no link.
  */

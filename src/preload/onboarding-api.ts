@@ -2,7 +2,7 @@ import { invoke } from './electron-transport'
 
 /**
  * The Welcome screen's onboarding: the optional "How did you hear about OpenWaggle?" question and
- * the first-run checklist. Kept beside api.ts for its line budget.
+ * the first-run dialog. Kept beside api.ts for its line budget.
  */
 export const onboardingApi = {
   getUsageStatisticsHeardFromQuestion: invoke('app:get-usage-statistics-heard-from-question'),

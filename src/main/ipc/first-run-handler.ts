@@ -1,5 +1,5 @@
 /**
- * The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md). Finding Ollama,
+ * The first-run dialog (docs/specs/first-run-onboarding.md). Finding Ollama,
  * writing Pi's `models.json` and the sample project act on the computer where the work lives, so
  * the Session Host answers them (ADR 0079) and the window relays each.
  */

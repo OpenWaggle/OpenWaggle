@@ -1,5 +1,5 @@
 /**
- * The bundled sample project the first-run checklist opens (docs/specs/first-run-checklist.md):
+ * The bundled sample project the first-run dialog opens (docs/specs/first-run-onboarding.md):
  * a tiny, dependency-free shopping-cart module with one deliberate bug and a test that shows it,
  * so a first prompt has something real to read and fix without the person's own repository. Its
  * text lives here, in the app, so preparing it needs no network.

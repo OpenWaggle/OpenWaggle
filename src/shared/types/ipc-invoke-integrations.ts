@@ -136,7 +136,7 @@ export interface IpcIntegrationInvokeChannelMap
     args: []
     return: DesktopNativeRecoveryOutcome
   }
-  /** The first-run checklist: whether a local Ollama server answers, and its models. */
+  /** The first-run dialog: whether a local Ollama server answers, and its models. */
   'first-run:detect-ollama': {
     args: []
     return: OllamaDetection

@@ -1,5 +1,5 @@
 /**
- * The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md): what the desktop
+ * The first-run dialog (docs/specs/first-run-onboarding.md): what the desktop
  * window finds on this machine and the one-click steps it offers before the first agent reply.
  */
 

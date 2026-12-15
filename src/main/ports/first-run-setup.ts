@@ -2,8 +2,8 @@ import type { OllamaConnectOutcome, OllamaDetection } from '@shared/types/first-
 import { Context, type Effect } from 'effect'
 
 /**
- * What the Welcome screen's first-run checklist finds on this machine and sets up in one click
- * (docs/specs/first-run-checklist.md). Only the desktop window offers it.
+ * What the first-run dialog finds on this machine and sets up in one click
+ * (docs/specs/first-run-onboarding.md). Only the desktop window offers it.
  */
 export interface FirstRunSetupShape {
   /** Whether a local Ollama server answers on its default port. Never fails. */
