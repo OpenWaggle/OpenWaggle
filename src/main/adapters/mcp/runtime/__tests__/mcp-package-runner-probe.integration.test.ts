@@ -96,19 +96,29 @@ describe('package runner probe timeout', () => {
    *
    * The stand-in writes the reason itself rather than taking it as an argument: `windowsCommandLine`
    * escapes a literal `>` as `^>` inside the quoted argument.
+   *
+   * Node prints a missing module's name before its stack and the error's properties, so the tail
+   * alone said `code: 'MODULE_NOT_FOUND'` without naming the module (#585).
    */
-  it("names the runner's own reason when the probe exits with a failure", async () => {
+  it.each([
+    {
+      name: "the runner's own reason",
+      script: PACKAGE_RUNNER_SCRIPT.overrideWithoutName,
+      reason: /exited with code 1\..*Override without name: @scope\/pkg>dep/u,
+    },
+    {
+      name: 'the module Node could not find, before the last lines',
+      script: PACKAGE_RUNNER_SCRIPT.moduleNotFound,
+      reason:
+        "exited with code 1. Error: Cannot find module 'C:\\work\\node_modules\\npm\\bin\\npx-cli.js' | code: 'MODULE_NOT_FOUND', | requireStack: [] | } | Node.js v24.20.0",
+    },
+  ])('names $name when the probe exits with a failure', async ({ script, reason }) => {
     const directory = mkdtempSync(path.join(tmpdir(), 'ow-runner-probe-'))
     directories.push(directory)
     const probe = createExecProbe({ timeoutMs: EXIT_WAIT_MS })
 
     await expect(
-      probe({
-        command: process.execPath,
-        args: [PACKAGE_RUNNER_SCRIPT.overrideWithoutName],
-        cwd: directory,
-        env: probeEnvironment(),
-      }),
-    ).rejects.toThrow(/exited with code 1\..*Override without name: @scope\/pkg>dep/u)
+      probe({ command: process.execPath, args: [script], cwd: directory, env: probeEnvironment() }),
+    ).rejects.toThrow(reason)
   })
 })

@@ -56,6 +56,8 @@ export const PACKAGE_RUNNER_SCRIPT = {
   hanging: path.join(FIXTURES, 'package-runner', 'hanging-runner.mts'),
   /** Fails the way npm 11 does on a `pkg>dep` override key, with its reason on stderr. */
   overrideWithoutName: path.join(FIXTURES, 'package-runner', 'override-without-name.mts'),
+  /** Fails the way Node does on a missing script: its error line, then its stack and properties. */
+  moduleNotFound: path.join(FIXTURES, 'package-runner', 'module-not-found.mts'),
 } as const
 
 /**
