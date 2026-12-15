@@ -81,6 +81,25 @@ export const WEBSITE_SCREENSHOTS = [
 
 export type WebsiteScreenshot = (typeof WEBSITE_SCREENSHOTS)[number]
 
+/**
+ * Every image under `docs/media/readme/`, the repository README's own. `--readme` captures them,
+ * and only them, from a run seeded for the README (`website-screenshot-readme.ts`), at twice CSS
+ * size from a window drawn at device scale 2, so text stays sharp on a high-density display.
+ */
+export const README_SCREENSHOTS = ['openwaggle-hive.png'] as const
+export type ReadmeScreenshot = (typeof README_SCREENSHOTS)[number]
+/** The flag that captures the README's images instead of the website's. */
+export const README_FLAG = '--readme'
+export type ScreenshotFile = WebsiteScreenshot | ReadmeScreenshot
+
+/** Whether this run captures the README's images instead of the website's. */
+export function capturesReadme(argv: readonly string[]) {
+  if (argv.includes(README_FLAG) && argv.includes('--only')) {
+    throw new Error(`${README_FLAG} captures only the README images; it takes no --only.`)
+  }
+  return argv.includes(README_FLAG)
+}
+
 /** The captures `--only` names, without the extension: `--only hive-sessions,session-summary`. */
 export function selectedScreenshots(argv: readonly string[]) {
   const flagIndex = argv.indexOf('--only')
@@ -105,7 +124,7 @@ export function selectedScreenshots(argv: readonly string[]) {
 export async function publishScreenshots(input: {
   readonly stagingDir: string
   readonly outputDir: string
-  readonly screenshots: readonly WebsiteScreenshot[]
+  readonly screenshots: readonly ScreenshotFile[]
 }) {
   const missing: string[] = []
   for (const file of input.screenshots) {
