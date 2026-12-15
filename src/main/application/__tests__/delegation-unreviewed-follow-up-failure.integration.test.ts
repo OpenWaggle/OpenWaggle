@@ -1,6 +1,7 @@
 import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionControlMutationRequest } from '@shared/types/session-control'
+import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,7 +17,7 @@ import {
 } from '../../ports/session-control-run-executor'
 import { installHiveParentWakeHandler } from '../hive-parent-wake-request'
 import { installHostErrorReporter } from '../host-error-report'
-import { waitFor, workerDelegation } from './delegation-revision.test-support'
+import { recordingExecutor, waitFor, workerDelegation } from './delegation-revision.test-support'
 import {
   commandHostLayer,
   controlCommandAs,
@@ -201,6 +202,68 @@ describe('new work the parent sends on top of an unreviewed result', () => {
     } finally {
       release()
     }
+  })
+
+  /** Sends new work as `callerId`, then submits from inside the Worker's Run it starts. */
+  function submitFromSentRun(name: string, callerId: string) {
+    const hold = Effect.runSync(Deferred.make<void>())
+    const worker = recordingExecutor({ holdFirstRun: hold })
+    return run(name, worker.executor, (sql) =>
+      Effect.gen(function* () {
+        yield* sendWorkAs(callerId, 'send-work')
+        yield* waitFor(() => worker.runs.length === 1)
+        const runId = worker.runs[0]?.runId ?? ''
+        const submit = yield* controlCommandAs(`session-agent:worker:${runId}`, 'submit', {
+          operation: 'delegation-submit',
+          sessionId: 'worker',
+          delegationId: 'delegation-worker',
+          summary: 'The error path is checked too.',
+          evidence: [],
+        })
+        const again = yield* controlCommandAs(`session-agent:worker:${runId}`, 'submit-again', {
+          operation: 'delegation-submit',
+          sessionId: 'worker',
+          delegationId: 'delegation-worker',
+          summary: 'Once more.',
+          evidence: [],
+        })
+        yield* Deferred.succeed(hold, undefined)
+        yield* waitForSessionIdle('worker')
+        return {
+          runId,
+          submit: submit.outcome,
+          again: again.outcome,
+          delegation: yield* workerDelegation(sql),
+          updates: yield* pendingUpdates(sql),
+        }
+      }),
+    )
+  }
+
+  // A Worker submitted from a follow_up its Queen sent on an unreviewed result, the Host refused
+  // it (delegation_not_contributable), and the Queen waited for a revision that could not come.
+  it('takes a submission from inside the Run as the next revision, once', async () => {
+    const result = await submitFromSentRun('submitted.sqlite', QUEEN_CALLER_ID)
+
+    expect(result.submit).toMatchObject({ effect: 'delegation-updated', submissionRevision: 2 })
+    expect(result.again).toMatchObject({ effect: 'rejected', code: 'delegation_not_contributable' })
+    expect(result.delegation.state).toBe('ready_for_review')
+    expect(result.delegation.submissions.map((row) => row.revision)).toEqual([1, 2])
+    expect(result.updates).toEqual([
+      { state: 'ready_for_review', kind: 'submission', source_run_id: result.runId },
+      { state: 'ready_for_review', kind: 'reply', source_run_id: result.runId },
+    ])
+    expect(wakeRequests).toContain('queen')
+  })
+
+  it('refuses a submission from a Run the person started', async () => {
+    const result = await submitFromSentRun('person-submit.sqlite', 'gui:local-user')
+
+    expect(result.submit).toMatchObject({
+      effect: 'rejected',
+      code: 'delegation_not_contributable',
+    })
+    expect(result.delegation.submissions.map((row) => row.revision)).toEqual([1])
   })
 
   it('records nothing for a Run the person started', async () => {

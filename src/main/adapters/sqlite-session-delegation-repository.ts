@@ -9,7 +9,7 @@ import { SessionControlRepositoryError } from '../errors'
 import { SessionDelegationRepository } from '../ports/session-delegation-repository'
 import { liveCallerMessageBlockReason } from './session-follow-up-authorization'
 import { revisionPendingForSubmittingRun } from './sqlite-delegation-revision-owed'
-import { wakeMayReplaceResult } from './sqlite-delegation-wake-replacement'
+import { parentWorkMaySubmit, wakeMayReplaceResult } from './sqlite-delegation-wake-replacement'
 import { decodeStoredSessionControlMutationOutcome } from './sqlite-session-control-outcome-decoder'
 import { updateDelegationCoordination } from './sqlite-session-delegation-coordination'
 import { reviewDelegation } from './sqlite-session-delegation-review'
@@ -84,10 +84,11 @@ function loadContract(sql: SqlClient.SqlClient, delegationId: string) {
 }
 
 /**
- * A Worker whose result waits for review may replace it from inside a Hive wake that started
- * after it (see `wakeMayReplaceResult`). Only that wake Run's own agent may.
+ * A Worker whose result waits for review may submit the next revision from inside a Hive wake
+ * that started after it (`wakeMayReplaceResult`), or from inside new work its parent's agent sent
+ * on top of it (`parentWorkMaySubmit`). Only that Run's own agent may.
  */
-function wokenAfterResult(
+function runAfterResultMaySubmit(
   sql: SqlClient.SqlClient,
   callerId: string,
   contract: DelegationContractRow,
@@ -96,12 +97,18 @@ function wokenAfterResult(
   if (contract.state !== 'ready_for_review' || agent?.sessionId !== contract.child_session_id) {
     return Effect.succeed(false)
   }
-  return wakeMayReplaceResult(sql, {
+  const run = {
     delegationId: contract.id,
     workerSessionId: contract.child_session_id,
     runId: agent.runId,
-    whileActive: true,
-  })
+  }
+  return wakeMayReplaceResult(sql, { ...run, whileActive: true }).pipe(
+    Effect.flatMap((woken) =>
+      woken
+        ? Effect.succeed(true)
+        : parentWorkMaySubmit(sql, { ...run, parentSessionId: contract.parent_session_id }),
+    ),
+  )
 }
 
 function submitDelegation(
@@ -117,7 +124,7 @@ function submitDelegation(
     }
     const contributable =
       ['working', 'waiting', 'needs_attention', 'revision_requested'].includes(contract.state) ||
-      (yield* wokenAfterResult(sql, input.callerId, contract))
+      (yield* runAfterResultMaySubmit(sql, input.callerId, contract))
     if (!contributable) return rejectedDelegationOutcome(input, 'delegation_not_contributable')
     if (yield* revisionPendingForSubmittingRun(sql, input.callerId, contract)) {
       return rejectedDelegationOutcome(input, 'delegation_revision_pending')
