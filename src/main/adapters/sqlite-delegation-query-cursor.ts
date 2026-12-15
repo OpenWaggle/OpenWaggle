@@ -19,6 +19,7 @@ const historyHighWaterSchema = Schema.Struct({
   submission: Schema.Number,
   transition: Schema.Number,
   'undeclared-write': Schema.Number,
+  update: Schema.Number,
   verification: Schema.Number,
 })
 

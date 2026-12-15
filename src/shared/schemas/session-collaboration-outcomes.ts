@@ -26,6 +26,11 @@ export const delegationUpdatedOutcomeSchema = Schema.Struct({
     Schema.check(SchemaCheck.nonNegative()),
   ),
   specificationChanged: Schema.optionalKey(Schema.Boolean),
+  /**
+   * An accept that reopened the Delegation as `working` at once, because new work the parent sent
+   * was still running on the Worker: that Run's id (ADR 0030, amended 2026-12-14).
+   */
+  reopenedForRunId: Schema.optionalKey(Schema.String),
 })
 
 export const delegationClaimsUpdatedOutcomeSchema = Schema.Struct({

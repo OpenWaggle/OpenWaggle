@@ -7,6 +7,7 @@ import type {
   DelegationSummaryRow,
   DependencyRow,
   EvidenceRow,
+  OrchestrationUpdateRow,
   ReviewRow,
   SpecificationRow,
   SubmissionRow,
@@ -31,6 +32,7 @@ interface DelegationReadRows {
   readonly undeclaredWrites: readonly UndeclaredWriteRow[]
   readonly conflicts: readonly ConflictRow[]
   readonly amendmentProposals: readonly AmendmentProposalRow[]
+  readonly updates: readonly OrchestrationUpdateRow[]
   readonly verifications: readonly VerificationRow[]
   readonly verificationEvidence: readonly VerificationEvidenceRow[]
   readonly nextCursor?: string
@@ -45,6 +47,41 @@ function claimTarget(claim: ClaimRow) {
         name: claim.target_value,
       }
     : { type: claim.target_kind, path: claim.target_value }
+}
+
+function orchestrationUpdate(row: OrchestrationUpdateRow) {
+  return {
+    updateId: row.id,
+    ...(row.kind === null ? {} : { kind: row.kind }),
+    state: row.state,
+    sourceRunId: row.source_run_id,
+    ...(row.submission_revision === null ? {} : { submissionRevision: row.submission_revision }),
+    summary: row.summary,
+    delivered: row.status === 'delivered',
+    createdAt: row.created_at,
+  }
+}
+
+function verification(
+  row: VerificationRow,
+  evidenceByVerification: ReadonlyMap<string, readonly VerificationEvidenceRow[]>,
+) {
+  return {
+    verificationId: row.id,
+    submissionRevision: row.submission_revision,
+    specificationRevision: row.specification_revision,
+    verifierSessionId: row.verifier_session_id,
+    verifiedBy: row.verified_by,
+    outcome: row.outcome,
+    summary: row.summary,
+    createdAt: row.created_at,
+    evidence: (evidenceByVerification.get(row.id) ?? []).map((item) => ({
+      kind: item.kind,
+      summary: item.summary,
+      ...(item.reference ? { reference: item.reference } : {}),
+      ...(item.provenance_json ? { provenance: parseSessionJson(item.provenance_json) } : {}),
+    })),
+  }
 }
 
 export function delegationReadResponse(rows: DelegationReadRows) {
@@ -148,22 +185,8 @@ export function delegationReadResponse(rows: DelegationReadRows) {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     })),
-    verifications: rows.verifications.map((row) => ({
-      verificationId: row.id,
-      submissionRevision: row.submission_revision,
-      specificationRevision: row.specification_revision,
-      verifierSessionId: row.verifier_session_id,
-      verifiedBy: row.verified_by,
-      outcome: row.outcome,
-      summary: row.summary,
-      createdAt: row.created_at,
-      evidence: (evidenceByVerification.get(row.id) ?? []).map((item) => ({
-        kind: item.kind,
-        summary: item.summary,
-        ...(item.reference ? { reference: item.reference } : {}),
-        ...(item.provenance_json ? { provenance: parseSessionJson(item.provenance_json) } : {}),
-      })),
-    })),
+    updates: rows.updates.map(orchestrationUpdate),
+    verifications: rows.verifications.map((row) => verification(row, evidenceByVerification)),
     ...(rows.nextCursor ? { nextCursor: rows.nextCursor } : {}),
   } satisfies Extract<SessionQueryOutcome, { readonly operation: 'delegations-read' }>
 }

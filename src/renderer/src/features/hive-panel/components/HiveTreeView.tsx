@@ -37,7 +37,8 @@ function keyTarget(key: string, items: readonly HiveTreeItem[], index: number) {
 /**
  * The Hive panel's default view (#377): a WAI-ARIA tree of the whole Hive, each Worker under the
  * Worker or Queen that spawned it. It is a flat tree (`aria-level`, `aria-setsize`,
- * `aria-posinset` on each `treeitem`) with one row in the tab order. Arrow keys move and expand,
+ * `aria-posinset` on each `treeitem`) with one row in the tab order; a stuck Worker's card adds
+ * its own controls to it. Arrow keys move and expand,
  * Home and End jump, and Enter opens the focused Session.
  */
 export function HiveTreeView({
@@ -99,6 +100,7 @@ export function HiveTreeView({
             tabbable={tabbableId === id}
             actions={{
               onOpen: () => onOpen(id),
+              onOpenSession: onOpen,
               onToggle: () => onToggle(item),
               onFocusItem: () => setFocusedId(id),
               onKeyDown,

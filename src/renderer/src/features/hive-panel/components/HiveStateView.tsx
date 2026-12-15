@@ -76,6 +76,7 @@ export function HiveStateView({
           row={{ session: root, parent: null }}
           isCurrent={currentSessionId !== null && String(root.id) === currentSessionId}
           onOpen={() => onOpen(String(root.id))}
+          onOpenSession={onOpen}
           isRoot
         />
       ) : null}
@@ -124,6 +125,7 @@ function HiveStateRows({
       }
       onOpen={() => shared.onOpen(String(row.session.id))}
       onSelectParent={shared.onSelectParent}
+      onOpenSession={shared.onOpen}
       isRoot={rootId !== null && String(row.session.id) === rootId}
     />
   ))

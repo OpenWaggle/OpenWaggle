@@ -66,6 +66,18 @@ export function explicitWaggleTerminalResult(result: ExplicitWaggleCommandResult
   }
 }
 
+/**
+ * The error classification code of a Waggle that failed, the way its terminal event reports it,
+ * or `undefined` when it did not fail.
+ */
+export function explicitWaggleFailureCode(result: ExplicitWaggleCommandResult) {
+  if (explicitWaggleTerminalResult(result).terminalStatus !== 'failed') return undefined
+  if (result.outcome === 'success') {
+    return result.lastError ? classifyAgentError(new Error(result.lastError)).code : undefined
+  }
+  return 'code' in result ? result.code : undefined
+}
+
 export function describeExplicitWaggleOutcome(result: ExplicitWaggleCommandResult) {
   const report: WaggleSendReport = matchBy(result, 'outcome')
     .with('success', () => ({ outcome: 'delivered' as const }))

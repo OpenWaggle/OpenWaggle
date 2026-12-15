@@ -1,5 +1,7 @@
 /** Pure mappings from Run facts to the values `run.finished` publishes. */
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import { isAgentErrorCode } from '@shared/types/errors'
+import type { UsageStatisticsFailureCode } from './usage-statistics-observations'
 import {
   isProfileCallerId,
   isSessionAgentCallerId,
@@ -62,6 +64,18 @@ export function usageStatisticsRunResult(
 ) {
   if (terminalStatus === 'completed' || terminalStatus === 'failed') return terminalStatus
   return 'interrupted' as const
+}
+
+/**
+ * The published `failure_code` of a failed Run: its error classification code, or `unknown` when
+ * it has none or the code is not a classifier code (a preflight refusal such as
+ * `provider-restricted`). Assigning the classifier's code type here is what keeps the published
+ * list complete: it compiles only while every classifier code is listed.
+ */
+export function usageStatisticsFailureCode(code: string | undefined) {
+  const failureCode: UsageStatisticsFailureCode =
+    code !== undefined && isAgentErrorCode(code) ? code : 'unknown'
+  return failureCode
 }
 
 export function usageStatisticsDurationSeconds(startedAt: number, endedAt: number) {

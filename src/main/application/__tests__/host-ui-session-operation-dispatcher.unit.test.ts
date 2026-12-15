@@ -33,6 +33,7 @@ import {
 } from '../host-ui-session-operation-dispatcher'
 
 const EXPECTED_SESSION_CHANNELS = [
+  'sessions:list-pending-reports',
   'sessions:create-chat',
   'sessions:chat-folder-contents',
   'sessions:chat-folder-files',
