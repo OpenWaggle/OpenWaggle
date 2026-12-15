@@ -9,10 +9,12 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { durableSessionRunId } from '../domain/session-control/root-session-project-reach'
+import type { UsageStatisticsFailureCode } from '../domain/usage-statistics/usage-statistics-observations'
 import {
   type UsageStatisticsStartAccess,
   usageStatisticsDurationSeconds,
   usageStatisticsEntryPointForCaller,
+  usageStatisticsFailureCode,
   usageStatisticsRunResult,
   usageStatisticsStartAccessMode,
   usageStatisticsTokenCount,
@@ -36,6 +38,8 @@ interface TrackedRun {
   inputTokens: number
   outputTokens: number
   requestedWaggle: boolean
+  /** The error classification of the Run's failure, noted by the Run executor. */
+  failureCode: UsageStatisticsFailureCode | null
 }
 
 const trackedRuns = new Map<string, TrackedRun>()
@@ -58,6 +62,7 @@ function trackedRun(runId: string) {
     inputTokens: 0,
     outputTokens: 0,
     requestedWaggle: false,
+    failureCode: null,
   }
   trackedRuns.set(runId, created)
   return created
@@ -158,6 +163,16 @@ function reportedAccessMode(run: TrackedRun) {
   })
 }
 
+/**
+ * Run executor hook: the Run failed with this error classification code. Only a Run already
+ * tracked is updated, so a Run that never started adds no entry; the latest note wins.
+ */
+export function noteUsageStatisticsRunFailure(runId: string, code: string) {
+  if (!isUsageStatisticsEnabled()) return
+  const run = trackedRuns.get(durableSessionRunId(runId))
+  if (run) run.failureCode = usageStatisticsFailureCode(code)
+}
+
 /** Pi adapter hook: one completed model response's token usage. */
 export function addUsageStatisticsRunTokens(runId: string, input: number, output: number) {
   if (!isUsageStatisticsEnabled()) return
@@ -177,6 +192,8 @@ export interface UsageStatisticsRunFinishFacts {
     | 'failed'
     | 'interrupted'
     | 'interrupted-by-interaction-timeout'
+  /** Why a failed Run failed, when the caller knows; otherwise what the executor noted. */
+  readonly failureCode?: UsageStatisticsFailureCode
 }
 
 /**
@@ -190,6 +207,7 @@ export function recordUsageStatisticsRunFinished(finish: UsageStatisticsRunFinis
   const now = clock()
   const waggle = finish.waggle || run.requestedWaggle
   if (waggle) recordUsageStatistics({ kind: 'feature', flag: 'waggle' })
+  const result = usageStatisticsRunResult(finish.terminalStatus)
   recordUsageStatistics({
     kind: 'run-finished',
     properties: {
@@ -199,7 +217,10 @@ export function recordUsageStatisticsRunFinished(finish: UsageStatisticsRunFinis
       thinking_level: run.thinkingLevel ?? finish.thinkingLevel,
       access_mode: reportedAccessMode(run),
       waggle,
-      result: usageStatisticsRunResult(finish.terminalStatus),
+      result,
+      ...(result === 'failed'
+        ? { failure_code: finish.failureCode ?? run.failureCode ?? 'unknown' }
+        : {}),
       duration_s: usageStatisticsDurationSeconds(run.startedAt ?? now, now),
       input_tokens: run.inputTokens,
       output_tokens: run.outputTokens,

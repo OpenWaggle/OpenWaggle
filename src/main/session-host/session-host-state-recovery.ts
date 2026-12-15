@@ -1,5 +1,6 @@
 import * as Effect from 'effect/Effect'
 import { reconcileInterruptedAgentRuns } from '../application/agent-run-service'
+import { requestHiveParentWakesAfterRecovery } from '../application/hive-parent-wake-request'
 import { recoverPendingManagedWorktreeRemovals } from '../application/host-ui-worktree-operation'
 import { recoverSessionExportsAfterHostLoss } from '../application/session-export-recovery'
 import { recoverPendingSessionHandoffs } from '../application/session-organization-service'
@@ -21,6 +22,7 @@ export function recoverHostState() {
     const projection = yield* SessionProjectionRepository
     const lifecyclePreparation = yield* SessionLifecyclePreparationService
     const recovery = yield* repository.recoverAfterHostLoss(Date.now())
+    yield* requestHiveParentWakesAfterRecovery(recovery.lostWorkerWakeParentIds ?? [])
     const removalRecovery = yield* recoverPendingManagedWorktreeRemovals(
       recovery.pendingWorktreeRemovals,
     )

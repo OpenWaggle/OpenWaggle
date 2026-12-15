@@ -10,6 +10,7 @@ import {
   USAGE_STATISTICS_CUSTOM_IDENTIFIER,
   type USAGE_STATISTICS_ENTRY_POINTS,
   USAGE_STATISTICS_EVENT_FIELDS,
+  type USAGE_STATISTICS_FAILURE_CODES,
   USAGE_STATISTICS_MAX_EVENT_AGE_DAYS,
   USAGE_STATISTICS_MAX_LIST_ITEMS,
   type USAGE_STATISTICS_RUN_RESULTS,
@@ -25,6 +26,7 @@ export type UsageStatisticsEntryPoint = (typeof USAGE_STATISTICS_ENTRY_POINTS)[n
 export type UsageStatisticsThinkingLevel = (typeof USAGE_STATISTICS_THINKING_LEVELS)[number]
 export type UsageStatisticsAccessMode = (typeof USAGE_STATISTICS_ACCESS_MODES)[number]
 export type UsageStatisticsRunResult = (typeof USAGE_STATISTICS_RUN_RESULTS)[number]
+export type UsageStatisticsFailureCode = (typeof USAGE_STATISTICS_FAILURE_CODES)[number]
 export type UsageStatisticsCompactionMechanism =
   (typeof USAGE_STATISTICS_COMPACTION_MECHANISMS)[number]
 
@@ -37,6 +39,8 @@ export interface UsageStatisticsRunFinishedProperties {
   readonly access_mode: UsageStatisticsAccessMode
   readonly waggle: boolean
   readonly result: UsageStatisticsRunResult
+  /** The failed Run's error classification; present only when `result` is `failed`. */
+  readonly failure_code?: UsageStatisticsFailureCode
   readonly duration_s: number
   readonly input_tokens: number
   readonly output_tokens: number

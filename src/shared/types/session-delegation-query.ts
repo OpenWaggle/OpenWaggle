@@ -1,3 +1,4 @@
+import type { OrchestrationUpdateKind } from './orchestration-update'
 import type { HiveNextActor } from './hive-next-actor'
 import type { DelegationClaimTarget, DelegationState } from './session-collaboration'
 
@@ -140,6 +141,22 @@ export interface DelegationReadQueryOutcome {
     readonly appliedSpecificationRevision?: number
     readonly createdAt: number
     readonly updatedAt: number
+  }[]
+  /**
+   * Every orchestration update the Worker's Runs and Delegation changes sent its parent, oldest
+   * first (ADR 0030, amended 2026-12-14): submissions, end-of-turn replies, failed or lost Runs
+   * and requests for help. None replaces another. `kind` is absent on an update recorded before
+   * kinds existed.
+   */
+  readonly updates: readonly {
+    readonly updateId: string
+    readonly kind?: OrchestrationUpdateKind
+    readonly state: 'ready_for_review' | 'needs_attention'
+    readonly sourceRunId: string
+    readonly submissionRevision?: number
+    readonly summary: string
+    readonly delivered: boolean
+    readonly createdAt: number
   }[]
   readonly verifications: readonly {
     readonly verificationId: string

@@ -11,6 +11,11 @@ export function scheduledTaskRunKey(runId: string, byAgent: boolean) {
   return byAgent ? `${AGENT_RUN_KEY_PREFIX}${runId}` : `${RUN_KEY_PREFIX}${runId}`
 }
 
+/** Whether a request key is any Scheduled task's firing (`scheduledTaskRunKey`). */
+export function isScheduledTaskRunKey(idempotencyKey: string | undefined) {
+  return idempotencyKey?.startsWith(RUN_KEY_PREFIX) === true
+}
+
 /** Whether a request key is a firing of an agent's work (`scheduledTaskRunKey`). */
 export function isAgentScheduledRunKey(idempotencyKey: string | undefined) {
   return idempotencyKey?.startsWith(AGENT_RUN_KEY_PREFIX) === true

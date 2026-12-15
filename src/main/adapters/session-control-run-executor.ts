@@ -4,6 +4,7 @@ import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { registerAgentLoopInteractionDeadline } from '../application/agent-loop-interaction-broker'
+import { explicitWaggleFailureCode } from '../application/explicit-waggle-command-result'
 import { prepareSessionForRun } from '../application/pi-session-projection-refresh'
 import { enforceScheduledTaskModel } from '../application/project-provider-restriction'
 import {
@@ -25,7 +26,9 @@ import {
   SessionControlAttachmentService,
   type SessionControlAttachmentServiceShape,
 } from '../ports/session-control-attachment-service'
+import { refusedPiSessionFile, shownStartFailure } from './session-control-run-start-refusal'
 import {
+  RunStartRefused,
   type SessionControlRunExecutionInput,
   SessionControlRunExecutor,
 } from '../ports/session-control-run-executor'
@@ -37,13 +40,20 @@ import type { SessionResourceImageValidator } from '../ports/session-resource-im
 import type { SessionResourceRepository } from '../ports/session-resource-repository'
 import type { SessionResourceStore } from '../ports/session-resource-store'
 import { SettingsService } from '../services/settings-service'
-import { noteUsageStatisticsRunProjectDefault } from '../usage-statistics/usage-statistics-runs'
+import {
+  noteUsageStatisticsRunFailure,
+  noteUsageStatisticsRunProjectDefault,
+} from '../usage-statistics/usage-statistics-runs'
 import { startStreamBuffer } from '../utils/stream-bridge'
 import { authorityDriftMonitorFor } from './session-authority-drift-monitor'
 import { captureRunContinuationServices } from './session-control-run-continuation-services'
 import { executeRegisteredRun } from './session-control-run-dispatch'
 import { loadRunExecutionProfile } from './session-control-run-executor-profile'
-import { publishRunStartFailure, terminalRunResult } from './session-control-run-result'
+import {
+  agentRunFailureCode,
+  publishRunStartFailure,
+  terminalRunResult,
+} from './session-control-run-result'
 import type { ResolvedSessionRunExecution } from './session-run-execution-profile'
 import {
   liveSessionAuthorityBlockReason,
@@ -137,7 +147,10 @@ function registerInteractionDeadline(input: {
       })
 }
 
-/** Everything a Run needs before it reaches Pi; a failure here ends the Run with its reason. */
+/**
+ * Everything a Run needs before it reaches Pi; a failure here ends the Run with its reason. Only
+ * the person's refusals are `RunStartRefused`; a SQL or profile failure stays a Host defect.
+ */
 function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionInput) {
   return Effect.gen(function* () {
     const settingsService = yield* SettingsService
@@ -147,7 +160,9 @@ function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionI
       input.sessionId,
     )
     if (authorityBlock) {
-      return yield* Effect.fail(new Error(`Run authority is no longer valid: ${authorityBlock}.`))
+      return yield* Effect.fail(
+        new RunStartRefused(new Error(`Run authority is no longer valid: ${authorityBlock}.`)),
+      )
     }
     // A discovered Session nobody opened is projected now, so its profile already holds the model
     // and thinking level `pi --resume` would continue with, unless the Run's message chose them;
@@ -155,16 +170,24 @@ function prepareRun(sql: SqlClient.SqlClient, input: SessionControlRunExecutionI
     yield* prepareSessionForRun(input.sessionId, input.runId, {
       ...(input.intent.modelId ? { modelId: input.intent.modelId } : {}),
       ...(input.intent.thinkingLevel ? { thinkingLevel: input.intent.thinkingLevel } : {}),
-    })
+    }).pipe(Effect.mapError(refusedPiSessionFile))
     const execution = yield* loadRunExecutionProfile(sql, input)
     const settings = yield* settingsService.get()
+    // A refused Heartbeat model, or a project config the person must fix.
     yield* enforceScheduledTaskModel({
       modelId: execution.scheduledTaskModelId,
       projectPath: execution.projectPath,
       settings,
-    })
+    }).pipe(Effect.mapError((error) => new RunStartRefused(error)))
     const authoritySnapshot = yield* loadSessionAuthoritySnapshot(sql, input.sessionId)
-    const allowModelMultiAgent = yield* modelMultiAgentEnabled(settings, execution, input.runId)
+    const allowModelMultiAgent = yield* modelMultiAgentEnabled(
+      settings,
+      execution,
+      input.runId,
+    ).pipe(
+      // An unreadable project config is the person's to fix.
+      Effect.mapError((error) => new RunStartRefused(error)),
+    )
     return { execution, authoritySnapshot, allowModelMultiAgent }
   })
 }
@@ -175,7 +198,12 @@ function executeRunAfterAttachmentAdmission(input: SessionControlRunExecutionInp
     const { execution, authoritySnapshot, allowModelMultiAgent } = yield* prepareRun(
       sql,
       input,
-    ).pipe(Effect.tapError((error) => Effect.sync(() => publishRunStartFailure(input, error))))
+    ).pipe(
+      Effect.tapError((error) =>
+        // No `run.finished` follows: a Run that never reached a model has no model to report.
+        Effect.sync(() => publishRunStartFailure(input, shownStartFailure(error))),
+      ),
+    )
     let interactionTimedOut = false
     const stopAuthorityWatch = authoritySnapshot
       ? authorityDriftMonitorFor(sql).watch({
@@ -230,6 +258,11 @@ function executeRunAfterAttachmentAdmission(input: SessionControlRunExecutionInp
           result.resourceResult,
         ),
     })
+    const failureCode =
+      registered.mode === 'waggle'
+        ? explicitWaggleFailureCode(registered.resourceResult)
+        : agentRunFailureCode(registered.result)
+    if (failureCode !== undefined) noteUsageStatisticsRunFailure(input.runId, failureCode)
     const ending = {
       ...(registered.terminalEventAt === undefined
         ? {}

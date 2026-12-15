@@ -2,7 +2,10 @@ import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { SessionId } from '@shared/types/brand'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { Context, type Effect } from 'effect'
-import type { UsageStatisticsObservation } from '../domain/usage-statistics/usage-statistics-observations'
+import type {
+  UsageStatisticsFailureCode,
+  UsageStatisticsObservation,
+} from '../domain/usage-statistics/usage-statistics-observations'
 
 export interface UsageStatisticsRunStart {
   readonly sessionId: SessionId
@@ -25,6 +28,8 @@ export interface UsageStatisticsRunFinish {
     | 'failed'
     | 'interrupted'
     | 'interrupted-by-interaction-timeout'
+  /** Why a failed Run failed, when the caller knows; the Run executor notes it otherwise. */
+  readonly failureCode?: UsageStatisticsFailureCode
 }
 
 /**

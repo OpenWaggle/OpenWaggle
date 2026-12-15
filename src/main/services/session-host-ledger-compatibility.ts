@@ -53,6 +53,7 @@ import {
   REPORT_DELIVERY_WAKE_MIGRATION_ID,
   SESSION_TITLE_PROVENANCE_MIGRATION_ID,
   WORKSPACE_KIND_SETTING_MIGRATION_ID,
+  ORCHESTRATION_UPDATE_HISTORY_MIGRATION_ID,
 } from './session-host-schema-identity'
 
 export const SESSION_HOST_ALPHA_BASELINE_ID = 26
@@ -158,6 +159,7 @@ const currentIdentities = [
   { id: SESSION_PROJECT_MOVE_MIGRATION_ID, name: 'session-project-moves' },
   { id: TERMINAL_OWNERSHIP_MIGRATION_ID, name: 'terminal-ownership-journal' },
   { id: WORKSPACE_KIND_SETTING_MIGRATION_ID, name: 'default-workspace-kind-setting' },
+  { id: ORCHESTRATION_UPDATE_HISTORY_MIGRATION_ID, name: 'orchestration-update-history' },
 ]
 
 export interface MigrationIdentity {

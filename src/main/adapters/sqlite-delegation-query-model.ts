@@ -10,6 +10,7 @@ import type {
   DelegationSummaryRow,
   DependencyRow,
   EvidenceRow,
+  OrchestrationUpdateRow,
   ReviewRow,
   SpecificationRow,
   SubmissionRow,
@@ -55,6 +56,7 @@ export interface DelegationHistoryRows {
   readonly undeclaredWrites: readonly HistoryRow<UndeclaredWriteRow>[]
   readonly conflicts: readonly HistoryRow<ConflictRow>[]
   readonly amendmentProposals: readonly HistoryRow<AmendmentProposalRow>[]
+  readonly updates: readonly HistoryRow<OrchestrationUpdateRow>[]
   readonly verifications: readonly HistoryRow<VerificationRow>[]
   readonly verificationEvidence: readonly VerificationEvidenceRow[]
 }
@@ -70,5 +72,6 @@ export const DELEGATION_HISTORY_KINDS: readonly DelegationHistoryKind[] = [
   'submission',
   'transition',
   'undeclared-write',
+  'update',
   'verification',
 ]

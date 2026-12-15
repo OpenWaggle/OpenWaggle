@@ -182,3 +182,7 @@ Responsive sidebar layout must retain the main subtree across docked/sheet break
 Closed responsive sidebars keep their content mounted for transitions and state retention. Pair `inert` with `aria-hidden` on the closed container so accessible-role queries and assistive navigation cannot expose offscreen controls. Exercise both docked and sheet breakpoints explicitly instead of relying on the runner's native viewport.
 
 Composer draft hydration must finish before editing or sending becomes available. The selected Session can render before its workspace arrives; restoring a blank scoped draft later erases newly typed slash commands. Existing Session draft keys must use that workspace's project path, not separately hydrated global project settings, or a second context switch can erase input after the first restore. New-session drafts still use the selected project.
+
+## Composer dock cards fed by the Host
+
+Pending reports (`useSessionPendingReports`) key under the Follow-up queue's key, so queue invalidation re-reads them. `ChatComposerDock` passes them into `QueuedMessages`: its tests render without a `QueryClientProvider`, so a `useQuery` inside it breaks them. The design-token lint reads "PR #610" as a colour.

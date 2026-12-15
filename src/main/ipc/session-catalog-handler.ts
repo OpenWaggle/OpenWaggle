@@ -6,4 +6,5 @@ export function registerSessionCatalogHandlers() {
   hostHandle('sessions:list-projects')
   hostHandle('sessions:list-hive-page')
   hostHandle('sessions:list-hive-tree-page')
+  hostHandle('sessions:list-pending-reports')
 }

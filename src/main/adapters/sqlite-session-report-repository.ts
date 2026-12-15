@@ -17,6 +17,7 @@ import {
   type ExecuteSessionReportInput,
   SessionReportRepository,
 } from '../ports/session-report-repository'
+import { openHelpRequestFields } from './sqlite-report-open-help-requests'
 import { decodeStoredSessionControlMutationOutcome } from './sqlite-session-control-outcome-decoder'
 import {
   listPendingReports,
@@ -231,6 +232,10 @@ function executeReport(sql: SqlClient.SqlClient, input: ExecuteSessionReportInpu
           ) VALUES (${input.reportId}, ${targetSessionId}, ${'pending'}, ${input.now}, ${1})
         `
       }
+      const helpRequestFields = yield* openHelpRequestFields(sql, {
+        sourceSessionId: source.session_id,
+        targetSessionIds: targetIds,
+      })
       const outcome = {
         operation: 'report',
         effect: 'accepted-report',
@@ -239,6 +244,7 @@ function executeReport(sql: SqlClient.SqlClient, input: ExecuteSessionReportInpu
         correlationId,
         targetSessionIds: targetIds,
         deliveryStates: targetIds.map((sessionId) => ({ sessionId, status: 'pending' as const })),
+        ...helpRequestFields,
       } as const
       yield* storeOutcome(sql, input, requestJson, outcome)
       return response(input, false, outcome)
