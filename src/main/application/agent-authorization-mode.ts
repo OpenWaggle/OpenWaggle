@@ -5,6 +5,7 @@ import {
 import type { SessionId } from '@shared/types/brand'
 import { getProjectPreferencesStrict } from '../config/project-config'
 import { createLogger } from '../logger'
+import { BOUNDED_TOOL_OUTPUT } from '../ports/session-repository'
 
 const logger = createLogger('agent-authorization-mode')
 
@@ -110,7 +111,8 @@ export async function resolveEffectiveAuthorizationMode(
       getSessionDetail,
     } = await import('../store/session-details')
     const [session, boundary, callerBoundary] = await Promise.all([
-      getSessionDetail(sessionId),
+      // Read for the Session's project and override, at every request a Run raises.
+      getSessionDetail(sessionId, BOUNDED_TOOL_OUTPUT),
       getSessionAuthorizationBoundary(sessionId),
       authorityCallerId ? getSessionCallerAuthorizationBoundary(authorityCallerId) : null,
     ])
