@@ -99,6 +99,7 @@ export function HiveTreeView({
             tabbable={tabbableId === id}
             actions={{
               onOpen: () => onOpen(id),
+              onOpenSession: onOpen,
               onToggle: () => onToggle(item),
               onFocusItem: () => setFocusedId(id),
               onKeyDown,

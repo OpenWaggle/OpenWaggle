@@ -42,8 +42,6 @@ export interface ComposerSectionParams {
   readonly handleCloseForkSelector: () => void
   readonly handleSelectForkTarget: (target: SessionForkTarget) => void
   readonly handleCloneToNewSession: () => void
-  /** Sends the last user message again, as a failed turn's Retry; absent when there is none. */
-  readonly retryLastRun?: () => Promise<void>
   readonly handleOpenProject: () => Promise<void>
   readonly handleSelectProjectPath: (path: string) => void
   readonly handleSetAuthorizationMode: (
@@ -123,6 +121,5 @@ export function useComposerSection(params: ComposerSectionParams) {
     onOpenProject: handleOpenProject,
     onSelectProjectPath: handleSelectProjectPath,
     onSetAuthorizationMode: handleSetAuthorizationMode,
-    ...(params.retryLastRun === undefined ? {} : { onRetryLastRun: params.retryLastRun }),
   }
 }

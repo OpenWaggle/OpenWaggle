@@ -1,8 +1,8 @@
 /**
  * The reason of the latest transition of the Delegation row `contracts` into `needs_attention`,
  * read only while it is in that state. For a Worker's help request it is the text the Worker gave
- * `delegation_state`; for a Host-set failure, the Host's own line. The Worker's chat shows it on
- * the stuck card (ADR 0059).
+ * `delegation_state`; for a Host-set failure, the Host's own line. The Hive panel shows it on a
+ * stuck Worker's card (ADR 0059).
  */
 export function attentionReasonSql(contracts: string) {
   return `CASE WHEN ${contracts}.state = 'needs_attention' THEN (

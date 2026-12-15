@@ -13,7 +13,6 @@ import { useWaggleStore } from '@/features/waggle/state'
 import { extensionContributionsQueryOptions } from '@/queries/extensions'
 import { buildDiffSection } from '../lib/diff-section'
 import { trackRoutedNode } from '../lib/follow-branch-head'
-import { retryableLastUserMessage } from '../lib/retryable-last-user-message'
 import { setComposerSessionAuthorizationMode } from '../lib/session-authorization-mode-action'
 import { sendStarterPrompt } from '../lib/starter-prompt-action'
 import type { ChatPanelSections } from '../model'
@@ -199,10 +198,6 @@ export function useChatPanelSections() {
   })
 
   const reveal = useTurnReveal(activeSessionId, navigate, messages.length)
-  // A failed turn's Retry, and a stuck Worker's: the last user message, sent again.
-  const retryText = (content: string) =>
-    sendStarterPrompt({ content, model, handleSendText: sendWorkflow.retryText, showToast })
-  const lastUserText = retryableLastUserMessage(messages)
 
   const transcript = useTranscriptSection({
     messages,
@@ -223,7 +218,8 @@ export function useChatPanelSections() {
     handleOpenProject,
     handleSelectProjectPath: selectProjectPath,
     // The transcript sends text only from a failed turn's Retry.
-    handleSendText: retryText,
+    handleSendText: (content) =>
+      sendStarterPrompt({ content, model, handleSendText: sendWorkflow.retryText, showToast }),
     openSettings,
     handleDismissInterruptedRun,
     handleBranchFromMessage,
@@ -272,7 +268,6 @@ export function useChatPanelSections() {
     handleCloneToNewSession: () => void sessionCopy.cloneCurrentSessionToNewSession(),
     handleOpenProject,
     handleSelectProjectPath: selectProjectPath,
-    ...(lastUserText === null ? {} : { retryLastRun: () => retryText(lastUserText) }),
     handleSetAuthorizationMode: (authorizationMode) =>
       setComposerSessionAuthorizationMode({
         activeSessionId,

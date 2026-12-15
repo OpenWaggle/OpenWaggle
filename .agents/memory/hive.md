@@ -35,6 +35,7 @@ Agents ignored them: one Hive spawned ~25 hand-written "independent code reviewe
 - Freshness: the Hive queries are read again on `session-state-changed`/`session-list-changed` and on transport `agent_interaction_request`/`agent_interaction_resolved` (`session-hive-events.ts`); the sidebar catalog re-reads a parent's loaded `needs_attention` Workers whenever the parent's state changes (`withStuckCandidateWorkers`), because their `parentWillAct` was read with them.
 - Query outcomes are not decoded exactly (`isSessionQueryResponse` is a shallow guard), so the additive `nextActor` kept Local Session protocol revision 27. Mutation outcomes are stored for replay and do not carry it. Desktop notifications (ADR 0062) later gate on Needs you as well: a Worker's Needs you and Stuck notify, its other outcomes do not.
 - The panel's grouped view is `by-next-actor` in `useHivePanelViewStore`; version 1 of `openwaggle:hive-panel:v1` maps a stored `by-state` to it.
+- A stuck Worker's actions live in the Hive panel, not its chat (PR #618, the maintainer's call: keep the composer light). `HiveStuckWorkerCard` renders under the row in both views, inside the tree's `treeitem`; the tree row's `isOwnEvent` skips events from `[data-stuck-worker-card]` so typing or clicking there never opens the Worker. Answer and Retry go through `agent:send-message` as `gui:local-user`; Retry reads `sessions:get-detail` for the last user message (`lastUserMessageText`, never a Hive wake).
 
 ## Hive wake: an idle parent is woken when its Workers report
 

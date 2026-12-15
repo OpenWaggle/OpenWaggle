@@ -79,12 +79,12 @@ Each row's **State** says who acts next and why. Turn on **By next actor** to gr
 
 **Needs you** holds only what you must unblock: a worker, or the Queen session itself, waiting for your approval or your answer, and a worker that is stuck. A worker is stuck when its last run failed or was interrupted, or it asked its parent for help, and its parent is not running and has nothing queued. No agent will pick it up, so its row says **Stuck — no agent will pick it up**. While the parent is running, the same worker waits for the parent instead.
 
-Open a stuck worker and the same heading sits above its message box, where questions and approvals appear, with what happened and what you can do:
+A stuck worker's row in the Hive panel opens a card under it, in the tree and in **By next actor**, that says what happened and what you can do. You don't have to open the worker:
 
-- A worker that asked for help shows its question, for example "Asked Prepare the 1.0 release for help: Reuse the retry helper or add one?" Choose **Answer it yourself** to type your answer in its message box, or **Open ‹parent›** to go to the parent.
+- A worker that asked for help shows its question, for example "Asked Prepare the 1.0 release for help: Reuse the retry helper or add one?" Type your answer in the box under it and press Enter or choose **Send answer**. The worker gets it as a message from you and goes back to work. Choose **Open ‹parent›** to go to the parent instead.
 - A worker whose last run failed, or was cut off when the app closed, says so. Choose **Retry** to send its last message again, or **Open ‹parent›**.
 
-The card goes away when the worker is no longer stuck, for example once its parent starts a run.
+The card goes away when the worker is no longer stuck, for example once you answer or its parent starts a run.
 
 The **Hive** row in the Session Summary counts the open session's direct workers by the same groups.
 

@@ -1,5 +1,4 @@
 import type { SessionId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
 import type { SessionStatus } from '@shared/types/session-status'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import { hiveMemberNextActor, hiveParentName } from '@/queries/session-hive-next-actor'
@@ -11,7 +10,7 @@ import { hiveMemberNextActor, hiveParentName } from '@/queries/session-hive-next
  */
 export type StuckWorkerCause = 'help-request' | 'run-failed' | 'run-lost'
 
-/** What the Worker's chat shows above its composer while it is stuck (ADR 0059). */
+/** What a stuck Worker's row in the Hive panel opens to show (ADR 0059). */
 export interface StuckWorkerCard {
   readonly cause: StuckWorkerCause
   readonly parentTitle: string
@@ -63,13 +62,4 @@ export function stuckWorkerCardText(card: StuckWorkerCard) {
       ? `Asked ${card.parentTitle} for help.`
       : `Asked ${card.parentTitle} for help: ${card.reason}${/[.!?…]$/u.test(card.reason) ? '' : '.'}`
   return `${asked} ${notRunning}, so no agent will pick this up.`
-}
-
-/**
- * Whether the renderer's summary of a Session says it is a live Worker, so its chat reads its Hive
- * facts; legacy task-runner ancestry is no Hive.
- */
-export function isLiveWorkerSummary(summary: SessionSummary | null | undefined) {
-  const lineage = summary?.lineage
-  return lineage?.role === 'worker' && lineage.historical !== true
 }

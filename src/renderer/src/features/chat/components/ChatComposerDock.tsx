@@ -15,7 +15,6 @@ import { useSessionPendingReports } from '../hooks/useSessionPendingReports'
 import { AgentCustomInteractionComposerFallback } from './AgentCustomInteractionComposerFallback'
 import { AgentInteractionComposerPrompt } from './AgentInteractionComposerPrompt'
 import { ChatComposerExtensionDialogs } from './ChatComposerExtensionDialogs'
-import { StuckWorkerCard } from './StuckWorkerCard'
 
 function runStatusTone(status: ChatComposerSectionState['status']) {
   if (status === 'streaming' || status === 'submitted') return 'running' as const
@@ -31,8 +30,8 @@ function projectDisplayName(projectPath: string | null) {
 
 /**
  * The cards docked above the composer: the branch summary prompt, the request that holds the Run,
- * a stuck Worker's card, extension interactions and status widgets, then the reports the Session
- * has not read and the queued messages, last, on the composer. The queue's shell is made to sit
+ * extension interactions and status widgets, then the reports the Session has not read and the
+ * queued messages, last, on the composer. The queue's shell is made to sit
  * on the composer, open at its bottom, so nothing comes between them:
  * whatever asks the user something goes above the queue, in the page as on screen, so Tab and the
  * dock's scroll keys meet it first.
@@ -94,7 +93,6 @@ export function ChatComposerDock({
             onRespond={onRespondAgentInteraction}
             projectName={projectDisplayName(section.session?.projectPath ?? null)}
           />
-          <StuckWorkerCard onRetry={section.onRetryLastRun} sessionId={section.activeSessionId} />
           <AgentCustomInteractionComposerFallback
             extensionProjectPaths={extensionProjectPaths}
             extensionRegistry={extensionRegistry}
