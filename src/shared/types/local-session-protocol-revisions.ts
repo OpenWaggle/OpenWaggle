@@ -1,5 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 37 as const
 export const LOCAL_SESSION_MEMORY_REVISION = 37 as const
+export const LOCAL_SESSION_FIRST_RUN_REVISION = 37 as const
 export const LOCAL_SESSION_REFUSAL_MESSAGES_REVISION = 36 as const
 export const LOCAL_SESSION_PENDING_REPORTS_REVISION = 36 as const
 export const LOCAL_SESSION_MACHINE_WORK_REVISION = 35 as const
@@ -143,7 +144,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * worktree removal keeps), a kind a revision-35 window does not know.
  * Revision 36 also adds `sessions:list-pending-reports`: the reports sent to a Session that no
  * model request has read yet, with each sender's title, which the composer lists read-only until a
- * model request reads them (ADR 0059, amended 2026-12-14), and the first-run dialog's channels.
+ * model request reads them (ADR 0059, amended 2026-12-14).
  * Revision 36 also adds two optional outcome keys a revision-35 client would reject: a report
  * outcome's `openHelpRequests` and `note` (ADR 0059, amended 2026-12-14), and an accept outcome's
  * `reopenedForRunId`, when work the parent sent was still running and the Delegation reopened as
@@ -158,6 +159,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * channel names exactly and would reject them, and a revision-36 client would reject the new
  * interaction fields, so the window narrows to 37: an older client is refused, and a revision-37
  * app that finds a revision-36 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 37 also carries the first-run dialog's Host UI channels (`first-run:detect-ollama`,
+ * `first-run:connect-ollama`, `first-run:prepare-sample-project`, `host-ui:first-run-v1`, #619),
+ * added before 37 shipped.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

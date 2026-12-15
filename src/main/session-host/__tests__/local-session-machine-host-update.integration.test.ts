@@ -16,7 +16,8 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const LIVE_RUN = { sessionId: 'session-live', runId: 'run-live' }
 
 /**
- * A released Host, revision 33 (beta.52), 34 (beta.53) or 35 (beta.54), with or without a Run to
+ * A released Host, revision 33 (beta.52), 34 (beta.53), 35 (beta.54) or 36 (beta.55), with or
+ * without a Run to
  * finish: it
  * refuses every newer client with `host_upgrade_pending` until it drains, as those releases do
  * (`negotiateLocalSessionProtocol`).
