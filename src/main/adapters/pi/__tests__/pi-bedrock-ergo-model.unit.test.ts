@@ -18,8 +18,9 @@ import {
  * levels: Ergo reads a nested `reasoning.effort`, and the flat `reasoning_effort` the 1.7.0 patch
  * sent was ignored (earendil-works/pi#12855). What OpenWaggle still owns for Ergo is the patched
  * Bedrock transport, which decides where cache points go: a model that is not Claude gets none by
- * default. AWS_BEDROCK_FORCE_CACHE still gives it the system cache points and withholds only the
- * tools one, which Bedrock documents for Claude alone (pi-bedrock-cache-points.unit.test.ts).
+ * default. AWS_BEDROCK_FORCE_CACHE gives it the system and conversation cache points, which share
+ * one gate (`supportsPromptCaching`); only the tools cache point stays withheld, as the transport
+ * writes it for Claude models alone (pi-bedrock-cache-points.unit.test.ts).
  */
 
 const GLOBAL_ERGO = 'global.amazon.ergo-1.0'
