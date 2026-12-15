@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import sharp from 'sharp'
-import type { WebsiteScreenshot } from './website-screenshot-manifest'
+import type { ScreenshotFile, WebsiteScreenshot } from './website-screenshot-manifest'
 import { drawOutline, type Region } from './website-screenshot-outline'
 import { blurFocusedControl, type CaptureContext, UI_TIMEOUT_MS } from './website-screenshot-ui'
 
@@ -136,7 +136,7 @@ async function optimizePng(image: Buffer, maxWidth?: number) {
 /** Writes the website image, and a copy beside the run's other QA evidence. */
 export async function writeScreenshot(
   context: CaptureContext,
-  file: WebsiteScreenshot,
+  file: ScreenshotFile,
   image: Buffer,
   options: WriteOptions = {},
 ) {
@@ -162,7 +162,7 @@ interface ShotOptions extends WriteOptions {
  */
 export async function shootRegion(
   context: CaptureContext,
-  file: WebsiteScreenshot,
+  file: ScreenshotFile,
   region: Region | (() => Promise<Region>),
   options: ShotOptions = {},
 ) {

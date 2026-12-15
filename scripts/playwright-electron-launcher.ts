@@ -15,6 +15,8 @@ interface PlaywrightElectronLaunchInput {
   readonly piAgentDir?: string
   /** Test-only child environment overrides applied after the safe inherited baseline. */
   readonly environment?: Readonly<Record<string, string>>
+  /** More Chromium switches, such as `--force-device-scale-factor=2` for a high-density capture. */
+  readonly extraArguments?: readonly string[]
 }
 
 /** The app's home inside its scratch profile, unless the caller chose another scratch one. */
@@ -65,7 +67,7 @@ export function buildPlaywrightElectronEnvironment(input: {
  * macOS `safeStorage` otherwise blocks looking for a login keychain there.
  */
 export function playwrightElectronArguments(
-  input: Pick<PlaywrightElectronLaunchInput, 'appPath' | 'executablePath'>,
+  input: Pick<PlaywrightElectronLaunchInput, 'appPath' | 'executablePath' | 'extraArguments'>,
   platform: NodeJS.Platform = process.platform,
 ) {
   const credentialStoreSwitches = [
@@ -74,7 +76,7 @@ export function playwrightElectronArguments(
   ]
   const appPath =
     input.appPath === undefined && input.executablePath !== undefined ? [] : [input.appPath ?? '.']
-  return [...appPath, ...credentialStoreSwitches]
+  return [...appPath, ...credentialStoreSwitches, ...(input.extraArguments ?? [])]
 }
 
 export async function launchOpenWaggleElectron(input: PlaywrightElectronLaunchInput) {
