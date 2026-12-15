@@ -27,6 +27,7 @@ import {
 import { piExtensionCommands } from './pi-extension-commands'
 import { offersPowerShellTool } from './powershell-availability'
 import { rememberRunExtensionCommands } from './run-extension-commands'
+import { createWindowsBashCommandHook } from './windows-bash-command'
 
 /**
  * Drop an evidence directory the Host inherited (for example a Host started from an agent shell),
@@ -93,8 +94,13 @@ export async function createPiSessionForRun(input: {
       OPENWAGGLE_AGENT_RUN: '1',
     },
   })
+  const windowsBashCommand = createWindowsBashCommandHook(process.platform)
   const customTools: ToolDefinition[] = [
-    defineTool(createBashToolDefinition(input.services.cwd, { spawnHook: markAgentRun })),
+    defineTool(
+      createBashToolDefinition(input.services.cwd, {
+        spawnHook: (context) => windowsBashCommand(markAgentRun(context)),
+      }),
+    ),
     ...(offersPowerShellTool(process.platform)
       ? [
           defineTool(

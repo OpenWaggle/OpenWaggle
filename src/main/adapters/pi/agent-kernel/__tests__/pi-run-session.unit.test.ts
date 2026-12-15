@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   createSession: vi.fn(),
   preparedEvidence: vi.fn(),
   offersPowerShell: vi.fn(),
+  shellConfig: vi.fn(() => ({ shell: 'C:\\Git\\bin\\bash.exe', args: ['-c'] })),
 }))
 
 vi.mock('@earendil-works/pi-coding-agent', () => ({
@@ -28,6 +29,7 @@ vi.mock('@earendil-works/pi-coding-agent', () => ({
     return { name: 'powershell' }
   },
   defineTool: (definition: unknown) => definition,
+  getShellConfig: mocks.shellConfig,
 }))
 vi.mock('../../../../utils/session-evidence-directory', () => ({
   SESSION_EVIDENCE_DIRECTORY_ENV: 'OPENWAGGLE_EVIDENCE_DIR',
@@ -41,6 +43,7 @@ vi.mock('../../pi-session-lifecycle', () => ({
 }))
 
 import { createPiSessionForRun } from '../pi-run-session'
+import { BASH_COMMAND_ENV, BASH_COMMAND_FROM_ENV } from '../windows-bash-command'
 
 beforeEach(() => {
   mocks.hooks.clear()
@@ -99,6 +102,38 @@ it('applies persisted removals to both Pi shell tools without mutating their amb
     })
     expect(context.env.HTTPS_PROXY).toBe('inherited')
   }
+})
+
+// On Windows the bash tool's command reaches Git Bash in a variable, after the Run's own
+// environment is applied; PowerShell keeps its command line (#583).
+it('hands the bash command to Git Bash in a variable on Windows, after the Run environment', async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  try {
+    await createPiSessionForRun(
+      fromPartial({
+        preparedEnvironment: { READY: 'yes' },
+        projectRoot: '/project',
+        workspacePath: '/workspace',
+        services: { cwd: '/workspace' },
+        sessionManager: { buildSessionContext: () => ({ messages: [] }) },
+      }),
+    )
+  } finally {
+    if (platform) Object.defineProperty(process, 'platform', platform)
+  }
+  const context = { command: String.raw`printf '%s' 'a\\b'`, cwd: '/workspace', env: {} }
+
+  expect(mocks.hooks.get('bash')?.(context)).toEqual({
+    command: BASH_COMMAND_FROM_ENV,
+    cwd: '/workspace',
+    env: expect.objectContaining({
+      READY: 'yes',
+      OPENWAGGLE_AGENT_RUN: '1',
+      [BASH_COMMAND_ENV]: context.command,
+    }),
+  })
+  expect(mocks.hooks.get('powershell')?.(context).command).toBe(context.command)
 })
 
 it('keeps current workspace paths authoritative for both Pi shell tools', async () => {

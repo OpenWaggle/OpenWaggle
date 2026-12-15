@@ -15,3 +15,8 @@
 # effect at once.
 /discord https://discord.gg/Ypah7Mytc8 302
 /discord/ https://discord.gg/Ypah7Mytc8 302
+# The Download buttons' /download is served by functions/download.ts, which redirects to the
+# installer for the visitor's platform in the newest app release. This rule answers only if
+# Functions stop running, and then sends the visitor to the installation page.
+/download /docs/getting-started/installation/ 302
+/download/ /docs/getting-started/installation/ 302

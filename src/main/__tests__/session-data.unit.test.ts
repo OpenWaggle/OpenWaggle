@@ -19,12 +19,15 @@ function createTempDirectory() {
   return tempDirectory
 }
 
-function createAppPathManager(defaultUserDataPath: string) {
+function createAppPathManager(defaultUserDataPath: string | Error) {
   const recordedPaths = new Map<'userData' | 'sessionData' | 'logs', string>()
 
   return {
     appPathManager: {
-      userData: () => defaultUserDataPath,
+      userData: () => {
+        if (defaultUserDataPath instanceof Error) throw defaultUserDataPath
+        return defaultUserDataPath
+      },
       setUserData: (value) => recordedPaths.set('userData', value),
       setLogs: (value) => recordedPaths.set('logs', value),
       setWebProfileData: (value) => recordedPaths.set('sessionData', value),
@@ -86,6 +89,33 @@ describe('configureAppStoragePaths', () => {
     configureAppStoragePaths(userDataPath, appPathManager)
 
     expect(getRecordedPath('logs')).toBe(join(userDataPath, 'logs'))
+  })
+
+  // On Windows Electron cannot resolve its default profile when the home folder has no
+  // AppData\Roaming, as the scratch homes of QA and the nightly canary do. The app threw while it
+  // loaded even though OPENWAGGLE_USER_DATA_DIR named a profile it could use (#579).
+  it('uses an override when Electron cannot resolve its default profile', () => {
+    const userDataPath = createTempDirectory()
+    const { appPathManager, getRecordedPath } = createAppPathManager(
+      new Error("Failed to get 'userData' path"),
+    )
+
+    configureAppStoragePaths(userDataPath, appPathManager)
+
+    expect(getRecordedPath('userData')).toBe(userDataPath)
+    expect(getRecordedPath('logs')).toBe(join(userDataPath, 'logs'))
+    expect(getRecordedPath('sessionData')).toBe(join(userDataPath, SESSION_DATA_DIRECTORY_NAME))
+  })
+
+  it('still fails without an override when Electron cannot resolve its default profile', () => {
+    const { appPathManager, getRecordedPath } = createAppPathManager(
+      new Error("Failed to get 'userData' path"),
+    )
+
+    expect(() => configureAppStoragePaths(undefined, appPathManager)).toThrow(
+      "Failed to get 'userData' path",
+    )
+    expect(getRecordedPath('userData')).toBeUndefined()
   })
 
   it("leaves Electron's own logs location for the default profile", () => {
