@@ -50,6 +50,10 @@ export interface AgentKernelRunControl {
 
 export interface AgentKernelRunInput {
   readonly preparedEnvironment?: PreparedEnvironment
+  /**
+   * Read with `BOUNDED_TOOL_OUTPUT`: a large tool result in `messages` holds a note in place of
+   * its output. The kernel takes the conversation from the Pi session file, never from here.
+   */
   readonly session: SessionDetail
   readonly runId: string
   readonly payload: HydratedAgentSendPayload
@@ -138,6 +142,7 @@ export interface CreateAgentKernelSessionResult {
 }
 
 export interface AgentKernelSessionInput {
+  /** May be a `BOUNDED_TOOL_OUTPUT` read, as for a Run: do not read tool output from `messages`. */
   readonly session: SessionDetail
   readonly model: SupportedModelId
   readonly compactionThresholdPercent?: number

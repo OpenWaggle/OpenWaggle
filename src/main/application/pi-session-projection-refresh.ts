@@ -14,7 +14,7 @@ import {
   type PiSessionProjectionState,
 } from '../ports/pi-session-discovery'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
-import { SessionRepository } from '../ports/session-repository'
+import { BOUNDED_TOOL_OUTPUT, SessionRepository } from '../ports/session-repository'
 import { SessionTitleRepository } from '../ports/session-title-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { hasAnyActiveRun, isSessionRemovalFenced } from './active-session-runs'
@@ -134,7 +134,7 @@ function refreshProjection(
     }
     if (busy()) return 'busy'
 
-    const existingTree = yield* (yield* SessionRepository).getTree(sessionId)
+    const existingTree = yield* (yield* SessionRepository).getTree(sessionId, BOUNDED_TOOL_OUTPUT)
     const persisted = yield* repository.persistExternal({
       sessionId,
       expectedRevision: state.revision,
@@ -294,12 +294,15 @@ export function openedSessionId(value: unknown) {
 
 /**
  * A Run's Session, after taking in what the Pi CLI added since it was last projected. A
- * discovered Session whose Pi file was deleted is refused.
+ * discovered Session whose Pi file was deleted is refused. Its tool output is bounded, because
+ * the Run holds the detail until it ends and never reads a past tool's output from it.
  */
 export function loadSessionForRun(sessionId: SessionId, runId?: RunId) {
   return Effect.andThen(
     prepareSessionForRun(sessionId, runId),
-    Effect.flatMap(SessionProjectionRepository, (repository) => repository.getOptional(sessionId)),
+    Effect.flatMap(SessionProjectionRepository, (repository) =>
+      repository.getOptional(sessionId, BOUNDED_TOOL_OUTPUT),
+    ),
   )
 }
 
