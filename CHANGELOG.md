@@ -220,6 +220,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **windows:** start with a scratch home, keep bash backslashes, and resolve npx MCP launches ([#621](https://github.com/OpenWaggle/OpenWaggle/pull/621))
 - **hive:** tell the parent about every Worker run outcome and unstick Workers that asked for help ([#618](https://github.com/OpenWaggle/OpenWaggle/pull/618))
 - **git:** make the Changes panel, Workspace handoff and worktree removal safe with submodules and a person's own Git ([#610](https://github.com/OpenWaggle/OpenWaggle/pull/610))
 
