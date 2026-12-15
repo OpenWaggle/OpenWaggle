@@ -16,7 +16,7 @@ export {
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
 /**
- * The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md): finding and
+ * The first-run dialog (docs/specs/first-run-onboarding.md): finding and
  * connecting an Ollama on the Host's computer and writing the sample project there (ADR 0079).
  */
 export const HOST_UI_REVISION_36_FIRST_RUN_CHANNELS = [
@@ -27,7 +27,7 @@ export const HOST_UI_REVISION_36_FIRST_RUN_CHANNELS = [
 /**
  * Pending reports ship with revision 36: the reports sent to a Session that no model request has
  * read yet, which the composer lists read-only until they are delivered. So does the first-run
- * checklist's machine work.
+ * dialog's machine work.
  */
 export const HOST_UI_REVISION_36_REQUIRED_CHANNELS = [
   'sessions:list-pending-reports',

@@ -143,7 +143,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * worktree removal keeps), a kind a revision-35 window does not know.
  * Revision 36 also adds `sessions:list-pending-reports`: the reports sent to a Session that no
  * model request has read yet, with each sender's title, which the composer lists read-only until a
- * model request reads them (ADR 0059, amended 2026-12-14), and the first-run checklist's channels.
+ * model request reads them (ADR 0059, amended 2026-12-14), and the first-run dialog's channels.
  * Revision 36 also adds two optional outcome keys a revision-35 client would reject: a report
  * outcome's `openHelpRequests` and `note` (ADR 0059, amended 2026-12-14), and an accept outcome's
  * `reopenedForRunId`, when work the parent sent was still running and the Delegation reopened as

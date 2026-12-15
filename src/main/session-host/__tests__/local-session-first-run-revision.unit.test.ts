@@ -18,7 +18,7 @@ function hostUi(channel: (typeof HOST_UI_REVISION_36_FIRST_RUN_CHANNELS)[number]
   return { contract: 'host-ui-v1', request }
 }
 
-describe('the first-run checklist channels on the Local Session protocol', () => {
+describe('the first-run dialog channels on the Local Session protocol', () => {
   it('need revision 36, so an older client never reaches them', () => {
     for (const channel of HOST_UI_REVISION_36_FIRST_RUN_CHANNELS) {
       expect([channel, requiredHostUiRevision({ channel, args: [] })]).toEqual([

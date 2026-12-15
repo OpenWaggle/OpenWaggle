@@ -9,7 +9,7 @@ import {
 import { areaChannelGuard } from './host-ui-area-dispatch'
 import { requireHostUiArgCount } from './host-ui-operation-validation'
 
-/** The first-run checklist's work on the Host's computer (docs/specs/first-run-checklist.md). */
+/** The first-run dialog's work on the Host's computer (docs/specs/first-run-onboarding.md). */
 export const isHostUiFirstRunChannel = areaChannelGuard(HOST_UI_REVISION_36_FIRST_RUN_CHANNELS)
 export type HostUiFirstRunChannel = (typeof HOST_UI_REVISION_36_FIRST_RUN_CHANNELS)[number]
 

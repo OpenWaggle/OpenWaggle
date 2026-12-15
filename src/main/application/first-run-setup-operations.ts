@@ -1,5 +1,5 @@
 /**
- * The Welcome screen's first-run checklist (docs/specs/first-run-checklist.md). Connecting Ollama
+ * The first-run dialog (docs/specs/first-run-onboarding.md). Connecting Ollama
  * counts as connecting a provider for the onboarding report, exactly like saving an API key or
  * finishing a sign-in; the sample project counts as a project when the window opens it, through
  * the same settings write that opens every other folder.
