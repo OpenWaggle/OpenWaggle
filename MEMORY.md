@@ -43,6 +43,7 @@ Each line names a topic file and when to load it:
 - [`tooling`](.agents/memory/tooling.md): touching lint, format, TypeScript config, dependencies, repository standards or scripts.
 - [`testing`](.agents/memory/testing.md): writing or debugging tests: tiers, timeouts, fixtures, temp files, component tests.
 - [`main-bundle`](.agents/memory/main-bundle.md): touching what the main bundle holds: a lazy module file beside it (`scripts/vite/main-lazy-modules.ts`), a stand-in for a package Pi imports, `check:main-bundle`, the bundle smoke, or a large main-process dependency.
+- [`host-memory`](.agents/memory/host-memory.md): reading a Session's nodes, messages or Pi entries in the Host, touching the Pi session-file patch, or diagnosing Host memory.
 - [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
 - [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
