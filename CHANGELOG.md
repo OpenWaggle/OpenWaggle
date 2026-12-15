@@ -214,6 +214,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **website:** send Download to the right installer and open the README with the Hive loop ([#620](https://github.com/OpenWaggle/OpenWaggle/pull/620))
 - **chat:** show when each prompt and reply was sent ([#614](https://github.com/OpenWaggle/OpenWaggle/pull/614))
 - **pop-out:** move a Session into its own always-on-top window ([#611](https://github.com/OpenWaggle/OpenWaggle/pull/611))
 
