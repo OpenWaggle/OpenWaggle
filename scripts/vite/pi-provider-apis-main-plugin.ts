@@ -54,10 +54,10 @@ export function mainBundleSource(plan: PiProviderApisPlan, dist: string) {
 /**
  * The CommonJS module an `import()` of the API `file` by pi-ai's `.lazy.js` module resolves to:
  * the API's exports, read from the emitted file. Rolldown evaluates it on that `import()`, not at
- * startup.
+ * startup, and only once, so a failed load must not throw here (`piProviderApiExports`).
  */
 export function apiStandInSource(file: string) {
-  return `module.exports = require(${JSON.stringify(comparablePath(LOADER_MODULE))}).loadPiProviderApi(${JSON.stringify(file)});\n`
+  return `module.exports = require(${JSON.stringify(comparablePath(LOADER_MODULE))}).piProviderApiExports(${JSON.stringify(file)});\n`
 }
 
 /**

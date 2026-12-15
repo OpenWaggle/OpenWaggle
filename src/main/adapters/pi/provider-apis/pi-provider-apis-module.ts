@@ -37,3 +37,46 @@ export function loadPiProviderApi(
   )
   return loaded.loadPiProviderApi(api, peers)
 }
+
+/**
+ * Exports that load the API again on every read, so each read fails with the load's own error
+ * until a load succeeds. Their target is empty and extensible, so a property they report is
+ * configurable, as the Proxy invariants require.
+ */
+function exportsLoadedOnRead(load: () => object) {
+  const target: object = {}
+  return new Proxy(target, {
+    get: (_target, key) => {
+      const value: unknown = Reflect.get(load(), key)
+      return value
+    },
+    has: (_target, key) => Reflect.has(load(), key),
+    ownKeys: () => Reflect.ownKeys(load()),
+    getOwnPropertyDescriptor: (_target, key) => {
+      const descriptor = Reflect.getOwnPropertyDescriptor(load(), key)
+      return descriptor === undefined ? undefined : { ...descriptor, configurable: true }
+    },
+  })
+}
+
+/**
+ * What the main build's stand-in for one provider API module exports (apiStandInSource in
+ * scripts/vite/pi-provider-apis-main-plugin.ts). Rolldown evaluates a CommonJS stand-in once and
+ * keeps its `module.exports` even when that evaluation throws, so a load that failed there would
+ * leave every later `import()` of the API an empty object, and pi-ai would fail with "stream is
+ * not a function" instead of why the file did not load. A failed load returns exports that load
+ * again on every read instead: each request fails with the load's own error.
+ */
+export function piProviderApiExports(
+  api: string,
+  file?: string,
+  runtime?: MainLazyModuleFileRuntime,
+  peers?: PiProviderApisPeers,
+) {
+  const load = () => loadPiProviderApi(api, file, runtime, peers)
+  try {
+    return load()
+  } catch {
+    return exportsLoadedOnRead(load)
+  }
+}

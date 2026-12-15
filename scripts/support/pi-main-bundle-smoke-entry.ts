@@ -27,6 +27,10 @@ import { checkBundledOAuthLoaders } from './pi-main-bundle-oauth-smoke'
 import { PI_MAIN_BUNDLE_SMOKE_MCP_SERVER } from './pi-main-bundle-smoke-files'
 import { expectNoBunReimplementedPackage } from './pi-main-bundle-smoke-loaded-modules'
 import { checkBundledProviderSdks } from './pi-main-bundle-provider-sdk-smoke'
+import {
+  checkMissingProviderApisFile,
+  PI_PROVIDER_APIS_MISSING_SMOKE_ENV,
+} from './pi-main-bundle-provider-apis-missing-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
 import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
 import { checkBundledMcpSdks } from './pi-main-bundle-mcp-sdk-smoke'
@@ -490,7 +494,16 @@ async function main() {
   }
 }
 
-main().then(
+/** The run without the Pi provider APIs module checks only what that changes. */
+async function missingProviderApisMain() {
+  const missingProviderApis = await checkMissingProviderApisFile()
+  process.stdout.write(`${JSON.stringify({ ok: true, missingProviderApis })}\n`)
+}
+
+;(process.env[PI_PROVIDER_APIS_MISSING_SMOKE_ENV] === '1'
+  ? missingProviderApisMain()
+  : main()
+).then(
   () => process.exit(0),
   (error: unknown) => {
     process.stderr.write(

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
-import { loadPiProviderApi } from '../pi-provider-apis-module'
+import { loadPiProviderApi, piProviderApiExports } from '../pi-provider-apis-module'
 import type { PiProviderApisPeers } from '../pi-provider-apis-module-contract'
 import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../pi-provider-apis-module-file'
 import { piProviderApisPeer, providePiProviderApisPeers } from '../pi-provider-apis-module-peers'
@@ -68,6 +68,40 @@ describe("loading one of Pi's provider APIs from the emitted file", () => {
     expect(() => loadPiProviderApi(API, EMITTED_FILE, node.runtime)).toThrow(
       `${EMITTED_FILE} is not the Pi provider APIs module`,
     )
+  })
+})
+
+describe("the main build's stand-in for one provider API", () => {
+  it('returns the API module when the file loads', () => {
+    expect(piProviderApiExports(API, EMITTED_FILE, runtime().runtime)).toBe(API_EXPORTS)
+  })
+
+  // Rolldown keeps a stand-in's exports after one evaluation, so they must not be an empty object.
+  it("fails every read with the load's own error while the file cannot load", () => {
+    const missing = new Error(`Cannot find module '${EMITTED_FILE}'`)
+    const node = runtime()
+    node.requireFile.mockImplementation(() => {
+      throw missing
+    })
+
+    const exports = piProviderApiExports(API, EMITTED_FILE, node.runtime)
+
+    expect(() => Reflect.get(exports, 'stream')).toThrow(missing)
+    expect(() => Reflect.get(exports, 'stream')).toThrow(missing)
+    expect(() => Object.keys(exports)).toThrow(missing)
+    expect(() => '__esModule' in exports).toThrow(missing)
+  })
+
+  it('reads the API once the file loads again', () => {
+    const node = runtime()
+    node.requireFile.mockImplementationOnce(() => {
+      throw new Error('Cannot find module')
+    })
+
+    const exports = piProviderApiExports(API, EMITTED_FILE, node.runtime)
+
+    expect(Reflect.get(exports, 'stream')).toBe(API_EXPORTS.stream)
+    expect(Object.keys(exports)).toEqual(['stream', 'streamSimple'])
   })
 })
 
