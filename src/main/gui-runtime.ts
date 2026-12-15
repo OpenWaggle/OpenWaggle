@@ -12,6 +12,7 @@ import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { ElectronBrowserPreviewAutomationServiceLive } from './adapters/electron/browser-preview/electron-browser-preview-automation-service'
 import { FilesystemDocsBundleLive } from './adapters/filesystem-docs-bundle-service'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
+import { FirstRunSetupLive } from './adapters/first-run/first-run-setup-live'
 import {
   GuiUsageStatisticsHeardFromLive,
   GuiUsageStatisticsRecorderLive,
@@ -30,6 +31,7 @@ const GuiLayer = Layer.mergeAll(
   GuiUsageStatisticsRecorderLive,
   GuiUsageStatisticsHeardFromLive,
   FilesystemDocsBundleLive,
+  FirstRunSetupLive,
 )
 
 export type GuiServices =

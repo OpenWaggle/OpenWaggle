@@ -12,6 +12,7 @@ import { registerExtensionBrokerHandlers } from './extension-broker-handler'
 import { registerExtensionFrameHandlers } from './extension-frame-handler'
 import { registerExtensionsHandlers } from './extensions-handler'
 import { registerFeedbackHandlers } from './feedback-handler'
+import { registerFirstRunHandlers } from './first-run-handler'
 import { registerGitHandlers } from './git'
 import { registerInlineVisualizationFrameHandlers } from './inline-visualization-frame-handler'
 import { registerMcpAppFrameHandlers } from './mcp-app-frame-handler'
@@ -74,6 +75,7 @@ export function registerAllIpcHandlers() {
   registerProvidersHandlers()
   registerUsageCostHandlers()
   registerUsageStatisticsHandlers()
+  registerFirstRunHandlers()
   registerScheduledTasksHandlers()
   registerBackgroundStartHandlers()
   registerTerminalHandlers()
