@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { catalogProvider, ENV_ANTHROPIC } from '@/test-utils/first-run-fixtures'
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: {
@@ -31,6 +32,7 @@ import {
   resetFirstRun,
   SAMPLE_PATH,
   SETTINGS_VIEW_IMPORT_TIMEOUT_MS,
+  showProviders,
 } from './first-run-dialog.test-harness'
 
 describe('the first-run dialog: its project and prompt pages, and closing it', () => {
@@ -67,6 +69,49 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
     )
     await waitFor(() => expect(useFirstRunStore.getState().status).toBe('done'))
     expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
+  })
+
+  it('opens a recent folder, and moves between the project and prompt pages', async () => {
+    enableEnvironmentModel()
+    const { onSelectProjectPath, unmount } = await renderWelcome(null, ['/Users/ada/code/shop'])
+
+    fireEvent.click(within(await dialog()).getByRole('button', { name: 'shop' }))
+    expect(onSelectProjectPath).toHaveBeenCalledExactlyOnceWith('/Users/ada/code/shop')
+
+    unmount()
+    await renderWelcome('/Users/ada/code/shop', ['/Users/ada/code/shop'])
+    const modal = await dialog()
+    expect(within(modal).getByText(/^3\. /u)).toHaveTextContent('3. Send your first prompt')
+    expect(within(modal).getAllByRole('radio')[0]).toHaveAccessibleName(/^Give me a short tour/u)
+    fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
+    expect(within(modal).getByRole('button', { name: 'shop' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(within(modal).getByRole('button', { name: 'Next' }))
+    expect(within(modal).getByRole('button', { name: 'Send prompt' })).toBeEnabled()
+  })
+
+  it('saves the heard-from choice when a link to Settings closes the dialog', async () => {
+    enableEnvironmentModel()
+    showProviders([
+      ENV_ANTHROPIC,
+      catalogProvider({ provider: 'acme-cloud', displayName: 'Acme Cloud', supportsApiKey: false }),
+    ])
+    await renderWelcome(SAMPLE_PATH)
+
+    const modal = await dialog()
+    const question = await within(modal).findByRole('region', { name: HEARD_FROM })
+    fireEvent.click(within(question).getByRole('button', { name: 'Reddit' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
+    fireEvent.click(within(modal).getByRole('button', { name: /^Show all/u }))
+    fireEvent.click(within(modal).getByRole('link', { name: 'Set up in Settings' }))
+
+    await waitFor(() =>
+      expect(apiMock.answerUsageStatisticsHeardFrom).toHaveBeenCalledExactlyOnceWith('reddit'),
+    )
+    expect(useFirstRunStore.getState().status).toBe('done')
   })
 
   it('says when the sample project could not be written', async () => {

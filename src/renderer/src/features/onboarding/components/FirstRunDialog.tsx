@@ -1,5 +1,6 @@
 import type { UsageStatisticsHeardFromAnswer } from '@shared/usage-statistics/heard-from'
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { projectName } from '@/shared/lib/format'
@@ -27,7 +28,7 @@ export interface FirstRunDialogProps {
    * Links to Settings › Connections, made by the eager caller: a router import here would split
    * the router's link module out of the first load into a chunk of its own.
    */
-  readonly settingsLink: SettingsLink
+  readonly settingsLink: (label: ReactNode, onLeave: () => void) => ReactNode
 }
 
 const PAGES = [
@@ -209,6 +210,9 @@ export function FirstRunDialog({
     if (heardFrom.visible && heardFromChoice !== null) heardFrom.answer(heardFromChoice)
   }
 
+  /** A link to Settings saves the heard-from choice, as every other way out does. */
+  const leaveForSettings: SettingsLink = (label) => settingsLink(label, saveHeardFrom)
+
   function close() {
     saveHeardFrom()
     finish()
@@ -261,7 +265,7 @@ export function FirstRunDialog({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
         {page === PROVIDER_PAGE ? (
-          <FirstRunProviderPage setup={setup} settingsLink={settingsLink} />
+          <FirstRunProviderPage setup={setup} settingsLink={leaveForSettings} />
         ) : page === PROJECT_PAGE ? (
           <FirstRunProjectPage
             projectPath={projectPath}

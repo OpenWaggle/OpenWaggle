@@ -44,6 +44,7 @@ export function showProviders(providerModels: readonly ProviderInfo[]) {
       providerModels: [...providerModels],
       baseProviderModels: [...providerModels],
       isLoading: false,
+      catalogHydrated: true,
     })
   })
 }
@@ -76,7 +77,10 @@ export interface WelcomeRender extends MemoryRouterRenderResult {
   readonly onOpenProject: Mock
 }
 
-export async function renderWelcome(projectPath: string | null = null) {
+export async function renderWelcome(
+  projectPath: string | null = null,
+  recentProjects: readonly string[] = [],
+) {
   const onSelectProjectPath = vi.fn()
   const onSendPrompt = vi.fn(() => Promise.resolve())
   const onOpenProject = vi.fn()
@@ -85,7 +89,7 @@ export async function renderWelcome(projectPath: string | null = null) {
       <WelcomeScreen
         projectPath={projectPath}
         hasProject={projectPath !== null}
-        recentProjects={[]}
+        recentProjects={recentProjects}
         onOpenProject={onOpenProject}
         onSelectProjectPath={onSelectProjectPath}
         onSendPrompt={onSendPrompt}

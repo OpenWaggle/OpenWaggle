@@ -20,6 +20,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 import { useFirstRunStore } from '@/features/onboarding/state'
+import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings'
 import {
   DIALOG,
@@ -139,11 +140,31 @@ describe('the first-run dialog: when it opens, and its provider page', () => {
     expect(await pageTitle()).toBe('2. Choose a project')
   })
 
-  it('tries a failed model write again the next time the dialog opens', async () => {
+  it('waits for the first provider catalog read before choosing the page it opens on', async () => {
+    act(() => {
+      useProviderStore.setState({
+        providerModels: [],
+        baseProviderModels: [],
+        isLoading: false,
+        catalogHydrated: false,
+      })
+    })
+    await renderWelcome()
+    expect(await within(await dialog()).findByText('Looking for providers…')).toBeInTheDocument()
+
+    showProviders([ENV_ANTHROPIC])
+
+    await waitFor(async () => expect(await pageTitle()).toBe('2. Choose a project'))
+  })
+
+  it('says no model is enabled when the write fails, and tries again the next time the dialog opens', async () => {
     apiMock.setEnabledModels.mockRejectedValueOnce(new Error('settings are read-only'))
     showProviders([ENV_ANTHROPIC])
     const { unmount } = await renderWelcome()
     await waitFor(() => expect(apiMock.setEnabledModels).toHaveBeenCalledOnce())
+    expect(
+      await within(await dialog()).findByText(/none of its models is enabled/u),
+    ).toBeInTheDocument()
     expect(useFirstRunStore.getState().autoEnabledProviders).toEqual([])
     unmount()
 
