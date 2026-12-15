@@ -125,4 +125,5 @@ pre-beta.55 install (YOLO). `collectInitialDefaultWrites` saves the result with 
 first-start defaults in one transaction; a partial write would make a new install look old on its
 next start. Tests: `settings-default-authorization-mode.unit.test.ts`. The local user's YOLO run
 override for a new session (`run --yolo`, `hive launch --yolo`) is refused unless the global default
-is YOLO (`authorizeCeiling` in `local-session-command-authorization.ts`).
+is YOLO (`authorizeCeiling` in `local-session-command-authorization.ts`); that refusal carries a
+`detail` naming Settings > Permissions.

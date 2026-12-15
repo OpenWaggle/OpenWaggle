@@ -67,7 +67,13 @@ describe('Local Session command authorization', () => {
         ),
       )
       expect(error).toEqual(
-        refused ? expect.objectContaining({ code: 'authorization_ceiling_exceeded' }) : undefined,
+        refused
+          ? expect.objectContaining({
+              code: 'authorization_ceiling_exceeded',
+              detail:
+                'YOLO needs Default access mode set to YOLO (Full Access) in Settings > Permissions.',
+            })
+          : undefined,
       )
     },
   )
