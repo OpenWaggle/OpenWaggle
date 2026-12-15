@@ -218,6 +218,25 @@ describe('agent interaction IPC handler', () => {
     })
   })
 
+  it('answers a Session whose last entry is already a compaction as an outcome', async () => {
+    const refusal = new LocalSessionClientProtocolError('already_compacted', 'Already compacted', {
+      errorKind: 'conflict',
+    })
+    dispatchLocalSessionCommandMock.mockReturnValueOnce(
+      Effect.fail(new Error(refusal.message, { cause: refusal })),
+    )
+
+    await expect(
+      Effect.runPromise(
+        getCompactionHandler()(
+          {},
+          SessionId('compacted-session'),
+          SupportedModelId('openai/gpt-5.5'),
+        ),
+      ),
+    ).resolves.toEqual({ status: 'already-compacted', message: 'Already compacted' })
+  })
+
   it('still fails a compaction the Host could not do', async () => {
     dispatchLocalSessionCommandMock.mockReturnValueOnce(
       Effect.fail(new Error('Compaction failed: 503 Service Unavailable')),

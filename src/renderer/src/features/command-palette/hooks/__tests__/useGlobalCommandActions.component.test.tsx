@@ -130,19 +130,16 @@ describe('useGlobalCommandActions', () => {
     expect(useChatStore.getState().activeSession?.title).toBe('Before')
   })
 
-  it('says a Session too small to compact is so, as an outcome, not an error', async () => {
-    ipc.compactSession.mockResolvedValue({
-      status: 'nothing-to-compact',
-      message: 'Nothing to compact (session too small)',
-    })
+  it.each([
+    { status: 'nothing-to-compact', message: 'Nothing to compact (session too small)' },
+    { status: 'already-compacted', message: 'Already compacted' },
+  ] as const)('says $message as an outcome, not an error', async (outcome) => {
+    ipc.compactSession.mockResolvedValue(outcome)
     const { result } = renderHook(() => useGlobalCommandActions())
 
     await act(() => result.current.actions.compactSession())
 
-    expect(toast()).toMatchObject({
-      message: 'Nothing to compact (session too small)',
-      variant: 'neutral',
-    })
+    expect(toast()).toMatchObject({ message: outcome.message, variant: 'neutral' })
     expect(useChatStore.getState().activeSession?.title).toBe('Before')
   })
 

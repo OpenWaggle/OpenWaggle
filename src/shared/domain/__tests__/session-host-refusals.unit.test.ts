@@ -82,6 +82,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'task_not_found',
   ],
   conflict: [
+    'already_compacted',
     'chat_worker_not_movable',
     'creator_identity_unsupported',
     'cursor_expired',

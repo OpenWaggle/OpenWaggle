@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { isNothingToCompact, NothingToCompactError } from '@shared/domain/nothing-to-compact'
+import { compactionRefusalOutcome, nothingToCompactError } from '@shared/domain/compaction-refusals'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createLocalSessionAuthenticator } from '../../session-host/local-session-authenticator'
@@ -84,7 +84,7 @@ describe('GUI Session Host command rejection', () => {
       idleGracePeriodMs: 60_000,
       authenticate: createLocalSessionAuthenticator({ localUserCredential: credential }),
       dispatch: async () => {
-        throw new NothingToCompactError()
+        throw nothingToCompactError()
       },
     })
     configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
@@ -103,6 +103,9 @@ describe('GUI Session Host command rejection', () => {
       message: 'Nothing to compact (session too small)',
       cause: { code: 'nothing_to_compact', errorKind: 'conflict' },
     })
-    expect(isNothingToCompact(failure)).toBe(true)
+    expect(compactionRefusalOutcome(failure)).toEqual({
+      status: 'nothing-to-compact',
+      message: 'Nothing to compact (session too small)',
+    })
   })
 })

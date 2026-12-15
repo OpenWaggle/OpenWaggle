@@ -71,7 +71,7 @@ async function compactSession(params: ChatSendWorkflowParams, customInstructions
       params.model,
       customInstructions,
     )
-    if (outcome.status === 'nothing-to-compact') {
+    if (outcome.status !== 'compacted') {
       params.showToast(outcome.message)
       return
     }

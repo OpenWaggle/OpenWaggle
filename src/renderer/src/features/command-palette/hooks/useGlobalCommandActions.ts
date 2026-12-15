@@ -151,7 +151,7 @@ export function useGlobalCommandActions() {
     }
     try {
       const outcome = await api.compactSession(activeSessionId, model)
-      if (outcome.status === 'nothing-to-compact') {
+      if (outcome.status !== 'compacted') {
         showToast(outcome.message)
         return
       }

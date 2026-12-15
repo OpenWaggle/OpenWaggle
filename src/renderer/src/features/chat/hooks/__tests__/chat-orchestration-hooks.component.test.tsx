@@ -253,17 +253,17 @@ describe('chat orchestration hooks', () => {
     expect(params.handleSend).not.toHaveBeenCalled()
   })
 
-  it('says a Session too small to compact is so, without refreshing it', async () => {
-    apiMock.compactSession.mockResolvedValue({
-      status: 'nothing-to-compact',
-      message: 'Nothing to compact (session too small)',
-    })
+  it.each([
+    { status: 'nothing-to-compact', message: 'Nothing to compact (session too small)' },
+    { status: 'already-compacted', message: 'Already compacted' },
+  ] as const)('says $message without refreshing the Session', async (outcome) => {
+    apiMock.compactSession.mockResolvedValue(outcome)
     const params = sendWorkflowParams()
     const { result } = renderHook(() => useChatSendWorkflow(params))
 
     await act(() => result.current.sendWithWaggle(payload('/compact')))
 
-    expect(params.showToast).toHaveBeenCalledWith('Nothing to compact (session too small)')
+    expect(params.showToast).toHaveBeenCalledWith(outcome.message)
     expect(params.refreshSession).not.toHaveBeenCalled()
     expect(params.handleSend).not.toHaveBeenCalled()
   })

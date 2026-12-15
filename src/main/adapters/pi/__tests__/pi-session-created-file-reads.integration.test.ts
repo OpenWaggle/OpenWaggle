@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
-import { isNothingToCompact } from '@shared/domain/nothing-to-compact'
+import { compactionRefusalOutcome } from '@shared/domain/compaction-refusals'
 import { type SessionId, SessionNodeId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
@@ -82,7 +82,9 @@ describe('A Session OpenWaggle created', () => {
         : ''
     expect(message).toMatch(/^Nothing to compact/)
     // The Host refuses it with its conflict code, which the window answers as an outcome.
-    expect(compacted._tag === 'Failure' && isNothingToCompact(compacted.failure)).toBe(true)
+    expect(
+      compacted._tag === 'Failure' && compactionRefusalOutcome(compacted.failure)?.status,
+    ).toBe('nothing-to-compact')
     expect(existsSync(file)).toBe(false)
     expect(existsSync(path.dirname(file))).toBe(folderBefore)
   })

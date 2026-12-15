@@ -4,7 +4,7 @@ import {
   agentLoopResponseInputSchema,
   toAgentLoopResponseInput,
 } from '@shared/schemas/agent-loop-interaction'
-import { NOTHING_TO_COMPACT_MESSAGE, isNothingToCompact } from '@shared/domain/nothing-to-compact'
+import { compactionRefusalOutcome } from '@shared/domain/compaction-refusals'
 import { agentSendPayloadSchema, toAgentSendPayload } from '@shared/schemas/validation'
 import type { AgentSendPayload } from '@shared/types/agent'
 import type { AgentLoopInteractionErrorCode } from '@shared/types/agent-loop-interaction'
@@ -244,14 +244,12 @@ function registerAgentCompactionHandlers() {
           }),
           (result) => ({ status: 'dispatched' as const, result }),
         )
-        // An expected outcome, answered as one: a failed IPC call is logged as an error.
-        const dispatched = yield* Effect.catchIf(dispatch, isNothingToCompact, () =>
-          Effect.succeed({
-            status: 'nothing-to-compact' as const,
-            message: NOTHING_TO_COMPACT_MESSAGE,
-          }),
-        )
-        if (dispatched.status === 'nothing-to-compact') return dispatched
+        // Expected outcomes, answered as such: a failed IPC call is logged as an error.
+        const dispatched = yield* Effect.catch(dispatch, (failure) => {
+          const refusal = compactionRefusalOutcome(failure)
+          return refusal ? Effect.succeed(refusal) : Effect.fail(failure)
+        })
+        if (dispatched.status !== 'dispatched') return dispatched
         const { result } = dispatched
         if (
           result.contract !== 'local-compaction-v1' ||

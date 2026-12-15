@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentSession, ContextUsage, SessionManager } from '@earendil-works/pi-coding-agent'
-import { asNothingToCompact, NothingToCompactError } from '@shared/domain/nothing-to-compact'
+import { asCompactionRefusal, nothingToCompactError } from '@shared/domain/compaction-refusals'
 import type { SessionUsageSummary } from '@shared/types/context-usage'
 import type { SessionDetail } from '@shared/types/session'
 import {
@@ -142,7 +142,7 @@ export async function compactPiSession(
   input: CompactAgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
   // A Session never run holds nothing to compact, and Pi is not opened for it.
-  if (!hasProjectedEntries(input.session)) throw new NothingToCompactError()
+  if (!hasProjectedEntries(input.session)) throw nothingToCompactError()
   assertPiSessionFileFor(input.session, 'compacting')
   return withPiSession(input, async (session) => {
     const unsubscribe = input.onEvent
@@ -170,7 +170,7 @@ export async function compactPiSession(
 
     try {
       const result = await session.compact(input.customInstructions).catch((error: unknown) => {
-        throw asNothingToCompact(error)
+        throw asCompactionRefusal(error)
       })
       return {
         summary: result.summary,

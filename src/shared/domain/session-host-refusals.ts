@@ -206,8 +206,9 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   // Another OpenWaggle process is changing the repository, and the handoff did not start.
   workspace_repository_busy: 'conflict',
   pi_session_file_unusable: 'conflict',
-  // A manual compaction of a Session too small to compact: an expected outcome.
+  // A manual compaction with nothing new to compact: expected outcomes (compaction-refusals.ts).
   nothing_to_compact: 'conflict',
+  already_compacted: 'conflict',
   session_worktree_missing: 'conflict',
   // Terminals a stopped Host or an older desktop app left may still run there (ADR 0079).
   terminals_in_doubt: 'conflict',
