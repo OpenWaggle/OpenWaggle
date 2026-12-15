@@ -16,6 +16,7 @@ import {
   useHiveRowView,
   useRowMenu,
 } from './HiveRowParts'
+import { HiveStuckWorkerCard } from './HiveStuckWorkerCard'
 
 export { HIVE_ROW_GRID_STYLE } from './HiveRowParts'
 
@@ -36,12 +37,15 @@ export function HiveTreeListItem({
   isCurrent,
   onOpen,
   onSelectParent,
+  onOpenSession,
   isRoot = false,
 }: {
   readonly row: HiveTreeRow
   readonly isCurrent: boolean
   readonly onOpen: () => void
   readonly onSelectParent?: (parentId: string) => void
+  /** Opens another Session of the Hive, as a stuck Worker's Open ‹parent› does. */
+  readonly onOpenSession: (sessionId: string) => void
   /** The hive root is the Queen even when it has no lineage row of its own (ADR 0030). */
   readonly isRoot?: boolean
 }) {
@@ -61,52 +65,58 @@ export function HiveTreeListItem({
     parent === null ? undefined : [...parent.ancestry, view.session.title].join(' › ')
 
   return (
-    <div className="group relative">
-      {isEditing ? (
-        // An input cannot live inside the row's button, so the editing row is a plain grid.
-        <div className={HIVE_ROW_CLASS} style={HIVE_ROW_GRID_STYLE}>
-          <span className="flex min-w-0 items-center">
-            <SessionTitleInput rename={rename} className="text-sm" />
-          </span>
-          <HiveWorkspaceCell view={view} />
-          <HiveStateCell view={view} />
-        </div>
-      ) : (
-        <Button
-          ref={returnFocusRef}
-          type="button"
-          variant="unstyled"
-          className={`${HIVE_ROW_CLASS} cursor-pointer`}
-          style={HIVE_ROW_GRID_STYLE}
-          data-hive-row={String(view.session.id)}
-          title={ancestry}
-          aria-current={isCurrent ? 'true' : undefined}
-          aria-label={hiveRowAccessibleName(view, parent?.title ?? null)}
-          onClick={onOpen}
-          onContextMenu={menu.openAtPointer}
-          onPointerEnter={prefetch.onPointerEnter}
-          onPointerLeave={prefetch.onPointerLeave}
-          onFocus={prefetch.onFocus}
-          onBlur={prefetch.onBlur}
-        >
-          {/* Glyphs on the title's first line, as in the tree, when the title wraps or the agent line adds a second. */}
-          <span className="flex min-w-0 items-start gap-1.5">
-            <span className="flex h-5 shrink-0 items-center gap-1.5">
-              <HiveRowGlyphs view={view} />
+    // The stuck card sits below the row's own box, so the ⋯ button stays centred on the row.
+    <div>
+      <div className="group relative">
+        {isEditing ? (
+          // An input cannot live inside the row's button, so the editing row is a plain grid.
+          <div className={HIVE_ROW_CLASS} style={HIVE_ROW_GRID_STYLE}>
+            <span className="flex min-w-0 items-center">
+              <SessionTitleInput rename={rename} className="text-sm" />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <HiveRowTitle view={view} />
-              <HiveAgentIdentity view={view} />
+            <HiveWorkspaceCell view={view} />
+            <HiveStateCell view={view} />
+          </div>
+        ) : (
+          <Button
+            ref={returnFocusRef}
+            type="button"
+            variant="unstyled"
+            className={`${HIVE_ROW_CLASS} cursor-pointer`}
+            style={HIVE_ROW_GRID_STYLE}
+            data-hive-row={String(view.session.id)}
+            title={ancestry}
+            aria-current={isCurrent ? 'true' : undefined}
+            aria-label={hiveRowAccessibleName(view, parent?.title ?? null)}
+            onClick={onOpen}
+            onContextMenu={menu.openAtPointer}
+            onPointerEnter={prefetch.onPointerEnter}
+            onPointerLeave={prefetch.onPointerLeave}
+            onFocus={prefetch.onFocus}
+            onBlur={prefetch.onBlur}
+          >
+            {/* Glyphs on the title's first line, as in the tree, when the title wraps or the agent line adds a second. */}
+            <span className="flex min-w-0 items-start gap-1.5">
+              <span className="flex h-5 shrink-0 items-center gap-1.5">
+                <HiveRowGlyphs view={view} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <HiveRowTitle view={view} />
+                <HiveAgentIdentity view={view} />
+              </span>
+              <HivePinnedBadge view={view} />
             </span>
-            <HivePinnedBadge view={view} />
-          </span>
-          <HiveWorkspaceCell view={view} />
-          <HiveStateCell view={view} />
-        </Button>
+            <HiveWorkspaceCell view={view} />
+            <HiveStateCell view={view} />
+          </Button>
+        )}
+        {isEditing ? null : <HiveSpawnedBy parent={parent} onSelect={onSelectParent} />}
+        {/* No row actions while renaming: the input owns the row, as in the sidebar. */}
+        {isEditing ? null : <HiveRowMenu view={view} menu={menu} onRename={rename.start} />}
+      </div>
+      {isEditing ? null : (
+        <HiveStuckWorkerCard session={view.session} onOpenSession={onOpenSession} />
       )}
-      {isEditing ? null : <HiveSpawnedBy parent={parent} onSelect={onSelectParent} />}
-      {/* No row actions while renaming: the input owns the row, as in the sidebar. */}
-      {isEditing ? null : <HiveRowMenu view={view} menu={menu} onRename={rename.start} />}
     </div>
   )
 }

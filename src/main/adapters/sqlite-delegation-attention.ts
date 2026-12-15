@@ -3,7 +3,11 @@ import { SessionId } from '@shared/types/brand'
 import type { HiveAttentionCause } from '@shared/types/hive-next-actor'
 import * as Effect from 'effect/Effect'
 import type { SessionControlRunIntent } from '../domain/session-control/message-aggregate'
-import { parseSessionAgentCallerId } from '../domain/session-control/root-session-project-reach'
+import { isScheduledTaskRunKey } from '../domain/scheduled-tasks/scheduled-task-run-key'
+import {
+  isLocalUserCallerId,
+  parseSessionAgentCallerId,
+} from '../domain/session-control/root-session-project-reach'
 import type {
   SessionControlDelegationAttentionCleared,
   SessionControlDelegationReopened,
@@ -23,7 +27,7 @@ interface AttentionContractRow {
   readonly attention_cause: HiveAttentionCause | null
 }
 
-/** The operations through which a parent delivers something to its Worker, in words (ADR 0059). */
+/** The operations that deliver something to a Worker, in words (ADR 0059). */
 const PARENT_DELIVERIES: ReadonlyMap<string, string> = new Map([
   ['follow-up', 'a Follow-up'],
   ['message', 'a message'],
@@ -147,34 +151,57 @@ function agentSessionOf(callerId: string) {
 }
 
 /**
- * The parent's agent delivered something to the Worker that asked it for help: a Follow-up, a
- * message (`message` or `start`), steering, a promotion or a replacement. The request is answered, so the Worker works
- * again (ADR 0059). A revision request moves the state itself; a failed Run waits for a new Run.
+ * Who answers a Worker's request for help by delivering to it (ADR 0059, amended 2026-12-14):
+ * its parent's agent, or the person (the desktop app or the CLI as the local user). A Scheduled
+ * task's firing runs as its owner but is not the person answering, and neither is another Session
+ * or a client profile. A report never answers: it changes no Delegation.
  */
-export function clearWorkerRequestOnParentDelivery(
+function answererOf(
+  contract: AttentionContractRow,
+  input: { readonly callerId: string; readonly idempotencyKey?: string },
+) {
+  const callerSessionId = agentSessionOf(input.callerId)
+  if (callerSessionId !== undefined) {
+    return callerSessionId === contract.parent_session_id
+      ? { actorSessionId: callerSessionId, who: 'The parent' }
+      : undefined
+  }
+  if (!isLocalUserCallerId(input.callerId) || isScheduledTaskRunKey(input.idempotencyKey)) {
+    return undefined
+  }
+  return { actorSessionId: contract.child_session_id, who: 'The person' }
+}
+
+/**
+ * The parent's agent or the person delivered something to the Worker that asked for help: a
+ * Follow-up, a message (`message` or `start`), steering, a promotion or a replacement. The request
+ * is answered, so the Worker works again (ADR 0059). A revision request moves the state itself; a
+ * failed Run waits for a new Run.
+ */
+export function clearWorkerRequestOnAnswer(
   sql: SqlClient.SqlClient,
   input: {
     readonly workerSessionId: string
     readonly callerId: string
     readonly operation: string
+    readonly idempotencyKey?: string
     readonly now: number
   },
 ) {
   return Effect.gen(function* () {
     const delivery = PARENT_DELIVERIES.get(input.operation)
     if (delivery === undefined) return undefined
-    const callerSessionId = agentSessionOf(input.callerId)
-    if (callerSessionId === undefined) return undefined
     const contract = yield* loadAttentionContract(sql, input.workerSessionId)
-    if (contract?.parent_session_id !== callerSessionId) return undefined
-    if (contract.state !== 'needs_attention' || contract.attention_cause !== 'worker_request') {
+    if (contract?.state !== 'needs_attention' || contract.attention_cause !== 'worker_request') {
       return undefined
     }
+    const answerer = answererOf(contract, input)
+    if (answerer === undefined) return undefined
     return yield* clearAttention(sql, {
       contract,
       state: 'working',
-      reason: `The parent answered with ${delivery}.`,
-      actorSessionId: callerSessionId,
+      reason: `${answerer.who} answered with ${delivery}.`,
+      actorSessionId: answerer.actorSessionId,
       authoredBy: input.callerId,
       now: input.now,
     })

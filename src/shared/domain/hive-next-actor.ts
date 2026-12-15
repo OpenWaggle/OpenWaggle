@@ -14,6 +14,7 @@ export type HiveNextActorReason =
   | 'stuck'
   | 'ready-for-review'
   | 'run-failed'
+  | 'run-lost'
   | 'asked-for-help'
   | 'finished-turn'
   | 'working'
@@ -49,9 +50,9 @@ function result(nextActor: HiveNextActor, reason: HiveNextActorReason) {
 function needsAttentionActor(facts: HiveNextActorFacts) {
   // No agent will pick it up: its parent is idle with nothing queued to deliver.
   if (facts.parentWillAct !== true) return result('user', 'stuck')
-  return facts.attentionCause === 'worker_request'
-    ? result('parent', 'asked-for-help')
-    : result('parent', 'run-failed')
+  if (facts.attentionCause === 'worker_request') return result('parent', 'asked-for-help')
+  if (facts.attentionCause === 'run_lost') return result('parent', 'run-lost')
+  return result('parent', 'run-failed')
 }
 
 /**

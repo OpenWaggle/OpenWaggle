@@ -72,6 +72,11 @@ export type SessionControlRunSettlementResult =
        * the Worker's result is already in: they are asked for a Hive wake now that it ended.
        */
       readonly reportWakeTargets?: readonly SessionId[]
+      /**
+       * A Worker Run its parent's agent sent ended and settlement told the parent nothing, which
+       * no Hive rule allows (ADR 0030, amended 2026-12-14): the coordinator reports it.
+       */
+      readonly parentRunUnsignalled?: true
       readonly scheduled?: {
         readonly followUpId: FollowUpId
         readonly runId: RunId
@@ -90,7 +95,7 @@ export type SessionControlRunSettlementResult =
 
 export type SessionControlWorkerSettlementUpdate = Pick<
   Extract<SessionControlRunSettlementResult, { readonly accepted: true }>,
-  'delegationUpdate' | 'orchestrationUpdate'
+  'delegationUpdate' | 'orchestrationUpdate' | 'parentRunUnsignalled'
 >
 
 export interface SessionControlRunLifecycleRepositoryShape {

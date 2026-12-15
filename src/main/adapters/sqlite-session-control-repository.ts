@@ -14,7 +14,7 @@ import {
   type SessionControlRepositoryShape,
 } from '../ports/session-control-repository'
 import { applyCurrentFollowUpAuthorization } from './session-follow-up-authorization'
-import { clearWorkerRequestOnParentDelivery } from './sqlite-delegation-attention'
+import { clearWorkerRequestOnAnswer } from './sqlite-delegation-attention'
 import { startsHiveWake } from './sqlite-hive-wake-admission'
 import { persistAndRecordStop } from './sqlite-run-interrupter'
 import { decodeStoredSessionControlMutationOutcome } from './sqlite-session-control-outcome-decoder'
@@ -198,10 +198,11 @@ function executeMutation(
           yield* persistAndRecordStop(sql, state, admittedDecision.state, input.callerId, now)
           // A Hive wake is the Host acting for the caller, not the parent answering a Worker.
           if (!startsWake) {
-            yield* clearWorkerRequestOnParentDelivery(sql, {
+            yield* clearWorkerRequestOnAnswer(sql, {
               workerSessionId: targetScope,
               callerId: input.callerId,
               operation,
+              idempotencyKey: input.request.idempotencyKey,
               now,
             })
           }

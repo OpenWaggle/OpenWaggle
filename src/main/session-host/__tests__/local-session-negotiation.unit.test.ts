@@ -49,6 +49,7 @@ describe('Local Session protocol negotiation', () => {
         'sessions:run-start-model-v1',
         'host:machine-work-v1',
         'sessions:refusal-messages-v1',
+        'host-ui:pending-reports-v1',
       ]),
     })
   })

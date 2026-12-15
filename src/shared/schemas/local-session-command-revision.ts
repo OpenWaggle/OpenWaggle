@@ -24,6 +24,7 @@ import {
   HOST_UI_REVISION_33_REQUIRED_CHANNELS,
   HOST_UI_REVISION_35_ARGUMENT_COUNTS,
   HOST_UI_REVISION_35_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_36_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
@@ -42,6 +43,7 @@ import {
   LOCAL_SESSION_MCP_CONFIGURATION_REVISION,
   LOCAL_SESSION_MCP_HOST_UI_REVISION,
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
+  LOCAL_SESSION_PENDING_REPORTS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
   LOCAL_SESSION_RESOURCE_HOST_UI_REVISION,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
@@ -88,11 +90,14 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Machine work ships with revision 35, Chats with 33, Desktop notifications with 31, Settings >
- * Worktrees across projects with 30, bounded Session reads with 29, Settings > Archived items with
- * 25, MCP configuration and more with 24.
+ * Pending reports ship with revision 36, machine work with 35, Chats with 33, Desktop
+ * notifications with 31, Settings > Worktrees across projects with 30, bounded Session reads with
+ * 29, Settings > Archived items with 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (includesChannel(HOST_UI_REVISION_36_REQUIRED_CHANNELS, request.channel)) {
+    return LOCAL_SESSION_PENDING_REPORTS_REVISION
+  }
   if (
     includesChannel(HOST_UI_REVISION_35_REQUIRED_CHANNELS, request.channel) ||
     usesArgumentAddedIn(HOST_UI_REVISION_35_ARGUMENT_COUNTS, request)

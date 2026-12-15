@@ -119,6 +119,7 @@ export const api: OpenWaggleApi = {
   listSessionProjectPage: invoke('sessions:list-projects'),
   listHiveSessionCatalogPage: invoke('sessions:list-hive-page'),
   listHiveTreeSessionCatalogPage: invoke('sessions:list-hive-tree-page'),
+  listSessionPendingReports: invoke('sessions:list-pending-reports'),
   getSessionDetail: invoke('sessions:get-detail'),
   dismissInterruptedSessionRun: invoke('sessions:dismiss-interrupted-run'),
   listSessionResources: invoke('sessions:resources:list'),

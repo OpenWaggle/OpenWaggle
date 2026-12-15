@@ -85,6 +85,10 @@ export function hiveNextActorLabel(reason: HiveNextActorReason, parent: string) 
       label: `Run failed, ${parent} notified`,
       hint: `Its last Run failed or was interrupted. The Host told ${parent}, which acts next.`,
     }))
+    .with('run-lost', () => ({
+      label: `Run cut off when the app closed, ${parent} notified`,
+      hint: `Its last Run stopped because OpenWaggle closed. The Host told ${parent}, which acts next.`,
+    }))
     .with('asked-for-help', () => ({
       label: `Asked ${parent} for help`,
       hint: `The Worker asked ${parent} for help and waits for an answer.`,

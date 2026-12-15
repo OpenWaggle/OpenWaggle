@@ -25,6 +25,8 @@ export interface HiveLineage {
   readonly delegationState?: HiveDelegationState | null
   /** Why the Delegation is `needs_attention` (ADR 0059). */
   readonly attentionCause?: HiveAttentionCause | null
+  /** What the Worker said when it asked for help: the reason of its `needs_attention`. */
+  readonly attentionReason?: string | null
   /** The parent will pick the Worker up without the person (ADR 0059). */
   readonly parentWillAct?: boolean
   readonly historical?: boolean

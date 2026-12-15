@@ -9,6 +9,7 @@ import {
   type SessionOrchestrationUpdateRepositoryShape,
 } from '../ports/session-orchestration-update-repository'
 import { selectHiveParentWakeCandidate } from './sqlite-hive-parent-wake-candidate'
+import { decodeOrchestrationUpdateKind } from './sqlite-orchestration-update-kind'
 
 interface PendingUpdateRow {
   readonly id: string
@@ -16,6 +17,8 @@ interface PendingUpdateRow {
   readonly worker_session_id: string
   readonly source_run_id: string
   readonly state: string
+  readonly kind: string | null
+  readonly submission_revision: number | null
   readonly summary: string
   readonly created_at: number
 }
@@ -48,21 +51,32 @@ function listPending(
   input: Parameters<SessionOrchestrationUpdateRepositoryShape['listPending']>[0],
 ) {
   return sql<PendingUpdateRow>`
-    SELECT id, delegation_id, worker_session_id, source_run_id, state, summary, created_at
+    SELECT id, delegation_id, worker_session_id, source_run_id, state, kind,
+      submission_revision, summary, created_at
     FROM session_orchestration_updates
     WHERE parent_session_id = ${input.parentSessionId} AND status = ${'pending'}
-    ORDER BY created_at, id
+    ORDER BY created_at, rowid
   `.pipe(
-    Effect.map((rows) =>
-      rows.map((row) => ({
-        updateId: row.id,
-        delegationId: row.delegation_id,
-        workerSessionId: row.worker_session_id,
-        sourceRunId: row.source_run_id,
-        state: decodeUpdateState(row.state),
-        summary: row.summary,
-        createdAt: row.created_at,
-      })),
+    // Decoded inside `Effect.try`, so a corrupt row fails as this repository's error.
+    Effect.flatMap((rows) =>
+      Effect.try(() =>
+        rows.map((row) => {
+          const kind = decodeOrchestrationUpdateKind(row.kind)
+          return {
+            updateId: row.id,
+            delegationId: row.delegation_id,
+            workerSessionId: row.worker_session_id,
+            sourceRunId: row.source_run_id,
+            state: decodeUpdateState(row.state),
+            ...(kind === undefined ? {} : { kind }),
+            ...(row.submission_revision === null
+              ? {}
+              : { submissionRevision: row.submission_revision }),
+            summary: row.summary,
+            createdAt: row.created_at,
+          }
+        }),
+      ),
     ),
     Effect.mapError((cause) => repositoryError('list-pending-orchestration-updates', cause)),
   )

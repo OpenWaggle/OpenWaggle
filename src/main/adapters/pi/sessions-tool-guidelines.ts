@@ -189,7 +189,7 @@ function nextActorGuideline(permits: Permits) {
     'user when only the person can unblock it (a parked approval or question, or stuck: it failed or asked for help and its parent has no active Run and nothing queued),',
     'parent when its parent agent acts next (review its result, see its failed Run, or answer its request for help),',
     'worker when it is working or revising, and none once its Delegation is accepted or cancelled.',
-    'A Delegation state the Host set for a failed Run clears when a new Run starts; a request for help clears when its parent delivers anything to it.',
+    'A Delegation state the Host set for a failed Run clears when a new Run starts. Answer a request for help with steer while the Worker runs, or follow_up or message when it is idle: that clears it, and so does the person messaging the Worker. A report does not answer it.',
   ].join(' ')
 }
 

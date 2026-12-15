@@ -83,6 +83,7 @@ The app sends `run.finished` when a run ends.
 | `access_mode` | `ask-for-approval` or `yolo` |
 | `waggle` | `true` if the run was part of a Waggle conversation |
 | `result` | `completed`, `failed` or `interrupted` |
+| `failure_code` | Why a failed run failed, as one of the [failure codes](#failure-codes). Sent only when `result` is `failed` |
 | `duration_s` | Run length in whole seconds, from 0 to 604,800 (one week) |
 | `input_tokens` | Input token total for the run, from 0 to 1,000,000,000,000 |
 | `output_tokens` | Output token total for the run, from 0 to 1,000,000,000,000 |
@@ -90,6 +91,31 @@ The app sends `run.finished` when a run ends.
 A provider outside the catalog makes both `provider` and `model` `custom`.
 
 `access_mode` is the mode in force when the run last asked for approval. A run that never asked reports the mode it started under: its own override, its session's mode, the project default, or the global default, limited by the session's ceiling. A project config that cannot be read counts as `ask-for-approval`.
+
+### Failure codes
+
+`failure_code` is the code the app shows a failed run's error by. It is never the error's text. A failed run whose error matched no code sends `unknown`.
+
+| Code | Failure |
+| --- | --- |
+| `api-key-invalid` | The provider refused the API key |
+| `session-expired` | The provider credentials expired |
+| `insufficient-credits` | The provider account has too few credits |
+| `rate-limited` | The provider rate-limited the request |
+| `provider-down` | The provider answered with a server error or said it was overloaded |
+| `model-not-found` | The provider does not have the model |
+| `provider-unavailable` | The app could not reach the provider |
+| `connection-reset` | The provider's connection dropped or timed out during the reply |
+| `connection-corrupted` | Part of the reply failed its encryption check |
+| `session-not-found` | The session no longer exists |
+| `no-project` | Waggle started without a project |
+| `persist-failed` | The reply finished but could not be saved |
+| `context-overflow` | The conversation no longer fits the model's context window |
+| `runtime-package-manager-unavailable` | npm could not run while Pi extensions loaded |
+| `pi-session-file-deleted` | The session's Pi session file cannot be used |
+| `worktree-preparation-mismatch` | The worktree no longer matches its saved preparation |
+| `workspace-setup-blocked` | The workspace's setup had not finished |
+| `unknown` | Any other failure |
 
 The app sends `run.compacted` when it compacts a conversation's context. Its one field, `mechanism`, is `native` when the model compacts its own context, or `fallback` for the portable summary.
 
