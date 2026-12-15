@@ -112,8 +112,8 @@ export async function initializeSettingsStore() {
       settingsReadError = null
       publishSettingsState({ ready: true })
 
-      // One transaction, retried with every later write until it commits: saved settings without
-      // an access mode would make a new install look like an existing one on its next start.
+      // One transaction. If it fails, every later write retries it, filling only unsaved keys:
+      // saved settings without an access mode would make a new install look old on its next start.
       const initialWrites = collectInitialDefaultWrites(storedSettings, built.settings)
       if (initialWrites.length > 0) {
         void enqueueSettingsWrite(

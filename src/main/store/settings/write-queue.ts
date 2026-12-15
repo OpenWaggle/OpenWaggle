@@ -73,6 +73,7 @@ export async function writeStoredSettingsToDb(writes: readonly SettingsPatchWrit
   // process's cache follows its snapshot.
   if (isAppDatabaseClientIsolated()) return
   const pendingInitialWrites = uncommittedInitialWrites
+  if (pendingInitialWrites.length === 0 && writes.length === 0) return
   await runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
