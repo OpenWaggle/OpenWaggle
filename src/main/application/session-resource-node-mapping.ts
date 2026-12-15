@@ -24,7 +24,8 @@ const NO_PERSISTED_RUN_NODES: PersistedRunNodes = { tree: null, addedNodes: [] }
  * added nodes are then read whole, because the Run's resources are captured from their output.
  *
  * A failed read is reported to `onReadFailure` and leaves the Run without resources to capture.
- * Its snapshot is already saved.
+ * Its snapshot is already saved. The tree is still returned when only the read of the added
+ * nodes failed, because the Run's checkpoint is anchored to a node of it.
  */
 export function loadPersistedRunNodes(input: {
   readonly sessions: SessionRepositoryShape
@@ -32,6 +33,13 @@ export function loadPersistedRunNodes(input: {
   readonly existingTree: SessionContentTree | null
   readonly onReadFailure: (error: unknown) => void
 }) {
+  const reportedAs =
+    <Fallback>(fallback: Fallback) =>
+    (error: unknown) =>
+      Effect.sync(() => {
+        input.onReadFailure(error)
+        return fallback
+      })
   return Effect.gen(function* () {
     const tree = yield* input.sessions.getTree(input.sessionId, BOUNDED_TOOL_OUTPUT)
     if (!tree) return NO_PERSISTED_RUN_NODES
@@ -41,20 +49,12 @@ export function loadPersistedRunNodes(input: {
     const addedNodeIds = tree.nodes.flatMap((node) =>
       node.message === undefined || existingNodeIds.has(String(node.id)) ? [] : [String(node.id)],
     )
-    const addedNodes = yield* input.sessions.getResourceProjectionNodes(
-      input.sessionId,
-      addedNodeIds,
-    )
+    const addedNodes = yield* input.sessions
+      .getResourceProjectionNodes(input.sessionId, addedNodeIds)
+      .pipe(Effect.catch(reportedAs<readonly SessionNode[]>([])))
     const nodes: PersistedRunNodes = { tree, addedNodes }
     return nodes
-  }).pipe(
-    Effect.catch((error) =>
-      Effect.sync(() => {
-        input.onReadFailure(error)
-        return NO_PERSISTED_RUN_NODES
-      }),
-    ),
-  )
+  }).pipe(Effect.catch(reportedAs(NO_PERSISTED_RUN_NODES)))
 }
 
 /**

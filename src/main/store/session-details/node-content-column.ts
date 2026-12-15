@@ -17,8 +17,10 @@ const CONTENT_BYTES = 'length(CAST(content_json AS BLOB))'
  * SQLite replaces the output in place, so the payload never becomes a JavaScript string. Read
  * whole, a Session whose tools read 270 MB of screenshots allocated twice that, the rows and then
  * their parsed messages, to return a branch id or a project path. A tool result node holds one
- * part. Content that is not JSON, or whose first part holds no tool result, comes back as it is
- * stored (`json_set` would otherwise create the path it was given).
+ * part. Content whose first part holds no tool result comes back as it is stored (`json_set`
+ * would otherwise create the path it was given). So would content that is not JSON, which the
+ * table cannot hold today: the `session_node_search_insert` trigger reads every inserted row's
+ * content with `json_each`.
  */
 const BOUNDED_CONTENT_JSON = `CASE
   WHEN kind = 'tool_result'

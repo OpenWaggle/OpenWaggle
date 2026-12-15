@@ -32,6 +32,15 @@ import { EmptyExtensionRuntimeLayer } from './extension-runtime-test-layer'
 
 const model = SupportedModelId('openai/gpt-5.4')
 const persistSnapshotMock = vi.fn()
+const anchorMock = vi.fn()
+const recordAnchor: SessionProjectionRepositoryShape['setTurnCheckpointAnchor'] = (
+  _sessionId,
+  _runId,
+  nodeId,
+) =>
+  Effect.sync(() => {
+    anchorMock(nodeId)
+  })
 let treeReadCount = 0
 
 interface RunServiceFakes {
@@ -47,7 +56,7 @@ function testLayer(fakes: RunServiceFakes) {
       SessionProjectionRepository.of(
         fromPartial<SessionProjectionRepositoryShape>({
           getOptional: fakes.getSession,
-          setTurnCheckpointAnchor: () => Effect.void,
+          setTurnCheckpointAnchor: recordAnchor,
         }),
       ),
     ),
@@ -151,6 +160,7 @@ describe('executeAgentRun resource provenance', () => {
   beforeEach(() => {
     treeReadCount = 0
     persistSnapshotMock.mockReset()
+    anchorMock.mockReset()
   })
 
   it('keeps a persisted run successful when the provenance refresh fails', async () => {
@@ -230,5 +240,36 @@ describe('executeAgentRun resource provenance', () => {
       resourceNodeIds: { 'added-result': 'added-result' },
       resourceBranchIds: { 'added-result': runServiceBranchId },
     })
+  })
+
+  it('anchors the checkpoint to the saved tree when only the read of the added nodes fails', async () => {
+    // Saving renamed the Run's assistant entry (ADR 0049): the snapshot's id names another
+    // Session's node, so the anchor must come from the saved tree even without the added nodes.
+    const renamed = treeNode('renamed-assistant', 0, toolResultMessage('renamed-assistant', 'x'))
+
+    const result = await Effect.runPromise(
+      executeAgentRun(runInput('run-added-nodes-read-failure')).pipe(
+        Effect.provide(
+          testLayer({
+            getSession: () => Effect.succeed(runServiceSession),
+            getTree: () =>
+              Effect.succeed({
+                ...runServiceSessionTree,
+                nodes: persistSnapshotMock.mock.calls.length === 0 ? [] : [renamed],
+              }),
+            getResourceProjectionNodes: () =>
+              Effect.fail(
+                new SessionProjectionRepositoryError({
+                  operation: 'getSessionResourceProjectionNodes',
+                  cause: new Error('database temporarily unavailable'),
+                }),
+              ),
+          }),
+        ),
+      ),
+    )
+
+    expect(result).toMatchObject({ outcome: 'success', resourceMessages: [] })
+    expect(anchorMock).toHaveBeenCalledExactlyOnceWith('renamed-assistant')
   })
 })
