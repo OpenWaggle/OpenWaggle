@@ -20,10 +20,12 @@ import {
 } from './settings/snapshot'
 import {
   chainWriteQueue,
+  clearUncommittedInitialWrites,
   describeError,
   enqueueSettingsWrite,
   flushWriteQueue,
   queueStoredSettingWrite,
+  writeInitialSettingsToDb,
   writeStoredSettingsToDb,
 } from './settings/write-queue'
 import { runStoreEffect } from './store-runtime'
@@ -110,12 +112,12 @@ export async function initializeSettingsStore() {
       settingsReadError = null
       publishSettingsState({ ready: true })
 
-      // One transaction: a partial write would make a new install look like an existing one on
-      // its next start, and `withInitialAuthorizationMode` would then pick the old default.
+      // One transaction, retried with every later write until it commits: saved settings without
+      // an access mode would make a new install look like an existing one on its next start.
       const initialWrites = collectInitialDefaultWrites(storedSettings, built.settings)
       if (initialWrites.length > 0) {
         void enqueueSettingsWrite(
-          () => writeStoredSettingsToDb(initialWrites),
+          () => writeInitialSettingsToDb(initialWrites),
           'initial defaults',
         ).catch(() => undefined)
       }
@@ -189,6 +191,7 @@ export async function flushSettingsStoreForTests() {
  */
 export async function resetSettingsStoreForTests() {
   await flushWriteQueue()
+  clearUncommittedInitialWrites()
   initializationPromise = null
   settingsReadError = null
   settingsCache = createDefaultSettingsSnapshot()

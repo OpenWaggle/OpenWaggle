@@ -1,5 +1,7 @@
 import { DEFAULT_AGENT_AUTHORIZATION_MODE } from '@shared/types/agent-authorization'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import * as Effect from 'effect/Effect'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { describe, expect, it } from 'vitest'
 import {
   collectInitialDefaultWrites,
@@ -18,6 +20,30 @@ async function restart() {
   await flushSettingsStoreForTests()
   await resetSettingsStoreForTests()
   await initializeSettingsStore()
+}
+
+/** Makes every settings write fail until `allowSettingsWrites`, as a locked or full disk would. */
+async function refuseSettingsWrites() {
+  const { runAppEffect } = await import('../../runtime')
+  await runAppEffect(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      yield* sql.unsafe(`
+        CREATE TRIGGER refuse_settings_writes BEFORE INSERT ON settings_store
+        BEGIN SELECT RAISE(ABORT, 'settings writes refused'); END
+      `)
+    }),
+  )
+}
+
+async function allowSettingsWrites() {
+  const { runAppEffect } = await import('../../runtime')
+  await runAppEffect(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      yield* sql.unsafe('DROP TRIGGER refuse_settings_writes')
+    }),
+  )
 }
 
 describe('the default access mode', () => {
@@ -63,6 +89,26 @@ describe('the default access mode in the settings store', () => {
     // The first start saved more than the mode. The next start must not read those as an
     // install from before the new default.
     await restart()
+    expect(getSettings().defaultAuthorizationMode).toBe('ask-for-approval')
+  })
+
+  it('keeps Ask for Approval on a new install whose first-start write failed', async () => {
+    await refuseSettingsWrites()
+    const { flushSettingsStoreForTests, getSettings, updateSettings } = await loadSettingsModule()
+    await flushSettingsStoreForTests()
+    await allowSettingsWrites()
+
+    // A later write commits other settings. Without the access mode beside them, the next start
+    // would read this install as one from before the new default.
+    updateSettings({ diffView: 'split' })
+    await restart()
+    expect(getSettings().diffView).toBe('split')
+    expect(getSettings().defaultAuthorizationMode).toBe('ask-for-approval')
+  })
+
+  it('reloads a new install as Ask for Approval', async () => {
+    const { getSettings, refreshSettingsStore } = await loadSettingsModule()
+    await refreshSettingsStore()
     expect(getSettings().defaultAuthorizationMode).toBe('ask-for-approval')
   })
 

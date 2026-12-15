@@ -42,10 +42,31 @@ export function flushWriteQueue() {
   return writeQueue
 }
 
-export async function writeStoredSettingsToDb(writes: readonly SettingsPatchWrite[]) {
+/**
+ * First-start defaults whose write has not committed. Every later write carries them in its own
+ * transaction, so no setting is ever saved without them: saved settings with no access mode read as
+ * an install from before Ask for Approval became the default (`withInitialAuthorizationMode`).
+ */
+let uncommittedInitialWrites: readonly SettingsPatchWrite[] = []
+
+export function clearUncommittedInitialWrites() {
+  uncommittedInitialWrites = []
+}
+
+/** Saves the first-start defaults, and keeps them pending for the next write if this one fails. */
+export function writeInitialSettingsToDb(writes: readonly SettingsPatchWrite[]) {
+  uncommittedInitialWrites = writes
+  return writeStoredSettingsToDb([])
+}
+
+export async function writeStoredSettingsToDb(requested: readonly SettingsPatchWrite[]) {
   // The desktop window has no database (A-F5): the Session Host persists Settings, and this
   // process's cache follows its snapshot.
   if (isAppDatabaseClientIsolated()) return
+  const initialWrites = uncommittedInitialWrites
+  // Initial defaults go first, so a later value for the same key wins.
+  const writes = [...initialWrites, ...requested]
+  if (writes.length === 0) return
   await runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -64,6 +85,7 @@ export async function writeStoredSettingsToDb(writes: readonly SettingsPatchWrit
       )
     }),
   )
+  if (uncommittedInitialWrites === initialWrites) uncommittedInitialWrites = []
 }
 
 export function queueStoredSettingWrite(key: string, value: unknown) {
