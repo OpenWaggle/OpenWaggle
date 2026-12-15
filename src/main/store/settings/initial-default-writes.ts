@@ -9,10 +9,11 @@ import type { SettingsPatchWrite } from './persistence-plan'
 import type { buildSettingsSnapshot } from './snapshot'
 
 /**
- * The default access mode up to 1.0.0-beta.54. Until then the app saved no access mode unless the
- * person picked one, so an install that never picked one ran with full access by inheriting it.
+ * The default access mode before Ask for Approval (ADR 0023 amendment, 2026-12-15). Until then the
+ * app saved no access mode unless the person picked one, so an install that never picked one ran
+ * with full access by inheriting it.
  */
-const PRE_BETA_55_DEFAULT_AUTHORIZATION_MODE: AgentAuthorizationMode = 'yolo'
+const LEGACY_DEFAULT_AUTHORIZATION_MODE: AgentAuthorizationMode = 'yolo'
 
 /**
  * The saved settings with an access mode, for an install that has never saved one.
@@ -32,7 +33,7 @@ export function withInitialAuthorizationMode(
     ...storedSettings,
     [SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE]: isNewInstall
       ? DEFAULT_SETTINGS.defaultAuthorizationMode
-      : PRE_BETA_55_DEFAULT_AUTHORIZATION_MODE,
+      : LEGACY_DEFAULT_AUTHORIZATION_MODE,
   }
 }
 

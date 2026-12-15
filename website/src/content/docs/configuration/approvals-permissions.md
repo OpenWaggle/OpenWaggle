@@ -10,7 +10,7 @@ The access mode decides whether the agent asks you before it takes a protected a
 
 ## Choose an access mode
 
-A new install of OpenWaggle starts with **Ask for Approval** as the default. An install from 1.0.0-beta.54 or earlier where you never chose a default keeps **YOLO (Full Access)**, the default it had, so updating never changes what the agent may do. Check the setting after you update.
+A new install of OpenWaggle starts with **Ask for Approval** as the default. If you used OpenWaggle before Ask for Approval became the default and never chose a mode, you keep **YOLO (Full Access)**, so updating never changes what the agent may do. Check **Settings > Permissions** after you update.
 
 1. Open **Settings > Permissions**.
 2. Set **Default access mode** to **Ask for Approval** or **YOLO (Full Access)**. Every project, chat and session that has not chosen its own mode uses it.

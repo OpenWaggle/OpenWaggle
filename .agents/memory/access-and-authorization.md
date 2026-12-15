@@ -121,7 +121,7 @@ After a move the Session's authorization target is `{projectPath: project, worki
 saved no `defaultAuthorizationMode` until someone picked one, so an install that never picked ran
 YOLO by inheritance. `withInitialAuthorizationMode` (`store/settings/initial-default-writes.ts`)
 decides on the first read: no saved current key at all is a new install (Ask), anything saved is a
-pre-beta.55 install (YOLO). `collectInitialDefaultWrites` saves the result with the other
+install from before the change (YOLO). `collectInitialDefaultWrites` saves the result with the other
 first-start defaults in one transaction; a partial write would make a new install look old on its
 next start. Tests: `settings-default-authorization-mode.unit.test.ts`. The local user's YOLO run
 override for a new session (`run --yolo`, `hive launch --yolo`) is refused unless the global default
