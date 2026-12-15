@@ -1,2 +1,1 @@
-export { FirstRunChecklist } from './components/FirstRunChecklist'
-export { HeardFromQuestion } from './components/HeardFromQuestion'
+export { FirstRunOnboarding } from './components/FirstRunOnboarding'

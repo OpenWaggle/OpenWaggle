@@ -2,7 +2,7 @@ import { ChevronDown, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 // The startup frame's inlined mark, already decoded, so the launch screen's mark never blinks.
 import openwaggleMark from '@/assets/openwaggle-mark.png?inline'
-import { FirstRunChecklist, HeardFromQuestion } from '@/features/onboarding'
+import { FirstRunOnboarding } from '@/features/onboarding'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -36,9 +36,8 @@ export function WelcomeScreen({
     void onSelectProjectPath?.(path)
   }
 
-  // `items-center-safe`: centred while it fits, from its top once it is taller than the chat (the
-  // first-run checklist or the heard-from question in a short window), so its overflow is all
-  // below, where scrolling reaches.
+  // `items-center-safe`: centred while it fits, from its top once it is taller than the chat (a
+  // short window), so its overflow is all below, where scrolling reaches.
   return (
     <section
       aria-label="Welcome"
@@ -112,13 +111,13 @@ export function WelcomeScreen({
           // With no project the draft is a new Chat, which asks for no folder (ADR 0076).
           <h2 className={`mt-5 ${WELCOME_KICKER_CLASS}`}>What can I help with?</h2>
         )}
-        <FirstRunChecklist
+        <FirstRunOnboarding
           projectPath={projectPath}
+          recentProjects={recentProjects}
           onOpenProject={() => onOpenProject?.()}
           onSelectProjectPath={(path) => onSelectProjectPath?.(path)}
           onSendPrompt={onSendPrompt}
         />
-        <HeardFromQuestion />
       </div>
     </section>
   )

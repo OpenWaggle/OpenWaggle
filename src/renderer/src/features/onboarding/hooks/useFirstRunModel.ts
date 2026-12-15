@@ -29,12 +29,12 @@ function runnableEnabledModel(
 }
 
 /**
- * Where the person is in the first-run checklist while it shows (docs/specs/first-run-checklist.md;
- * `useFirstRunVisible` decides that). A connected provider with no runnable enabled model gets its
- * recommended model enabled, once per provider.
+ * The model the first-run dialog's first page waits for (docs/specs/first-run-onboarding.md). A
+ * connected provider with no runnable enabled model gets its recommended model enabled, once per
+ * provider. `settling` holds while the catalog loads or that write is pending, so the dialog opens
+ * on the page that is really the first one left.
  */
-export function useFirstRunChecklist() {
-  const finish = useFirstRunStore((state) => state.finish)
+export function useFirstRunModel() {
   const autoEnabledProviders = useFirstRunStore((state) => state.autoEnabledProviders)
   const recordAutoEnabled = useFirstRunStore((state) => state.recordAutoEnabled)
   const providerModels = useProviderStore((state) => state.providerModels)
@@ -51,11 +51,11 @@ export function useFirstRunChecklist() {
     return model ? { provider: provider.provider, modelId: model.id } : null
   })()
 
-  /** Providers this screen already tried to enable a model for, so a write runs once at a time. */
+  /** Providers this dialog already tried to enable a model for, so a write runs once at a time. */
   const attempted = useRef(new Set<string>())
 
   // Enabling a model writes the person's settings, an outside system. A provider counts as done
-  // only once the write succeeded; a failed write is tried again the next time the screen shows.
+  // only once the write succeeded; a failed write is tried again the next time the dialog opens.
   useEffect(() => {
     if (!autoEnable || attempted.current.has(autoEnable.provider)) return
     attempted.current.add(autoEnable.provider)
@@ -67,9 +67,11 @@ export function useFirstRunChecklist() {
   }, [autoEnable, enabledModels, recordAutoEnabled, setEnabledModels])
 
   return {
+    providers: providerModels,
+    providersLoading: providersLoading && providerModels.length === 0,
     providerConnected: connectedProviders(providerModels).length > 0,
     modelReady,
     model: runnableEnabledModel(providerModels, enabledModels),
-    hide: finish,
+    settling: providersLoading || autoEnable !== null,
   }
 }

@@ -23,7 +23,8 @@ export const HeardFromConstants = {
   ] satisfies readonly HeardFromChoice[],
   /**
    * How often to look again while the answer is open: until the Session Host settles whether the
-   * Install is new, and while the card shows, so it goes once the Host sends `install.onboarding`.
+   * Install is new, and while the question shows, so it goes once the Host sends
+   * `install.onboarding`.
    */
   RefetchMs: 10_000,
 } as const

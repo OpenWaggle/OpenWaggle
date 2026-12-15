@@ -3,10 +3,10 @@ import { useSessionStore } from '@/features/sessions/state'
 import { useFirstRunStore } from '../state/first-run-store'
 
 /**
- * Whether the Welcome screen shows the first-run checklist (docs/specs/first-run-checklist.md):
- * only in a profile with no Sessions at all, once the catalog has been read, and never again once
- * the first Session exists or the person hid it. It stays in the first load, small, so the
- * checklist's own code loads only while the first run lasts.
+ * Whether the Welcome screen opens the first-run dialog (docs/specs/first-run-onboarding.md): only
+ * in a profile with no Sessions at all, once the catalog has been read, and never again once the
+ * first Session exists or the person closed it. It stays in the first load, small, so the dialog's
+ * own code loads only while the first run lasts.
  */
 export function useFirstRunVisible() {
   const done = useFirstRunStore((state) => state.status === 'done')

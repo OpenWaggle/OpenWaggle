@@ -34,7 +34,7 @@ Usage statistics never contain:
 - install, session, thread or turn identifiers
 - error text
 
-The app asks one optional question. Until a new install sends its first-day report, the new-chat screen asks "How did you hear about OpenWaggle?". You pick one of a fixed set of answers, never free text, and the app sends your choice once, with the onboarding report. **Prefer not to say** and **Skip** send nothing. The question never appears while statistics are off, and turning them off deletes an answer that has not gone out yet.
+The app asks one optional question. On a new install, the last page of the welcome dialog asks "How did you hear about OpenWaggle?". You pick one of a fixed set of answers, never free text. The app saves your choice when the dialog closes and sends it once, with the onboarding report. **Prefer not to say**, or no choice, sends nothing. The dialog asks only until the install sends its first-day report. The question never appears while statistics are off, and turning them off deletes an answer that has not gone out yet.
 
 A provider, model, MCP server or skill that is not in the public catalogs becomes `custom`. [Usage statistics fields](/docs/reference/usage-statistics-fields) lists every event, field and value. The statistics endpoint rejects anything that is not on that page.
 

@@ -1,0 +1,146 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { apiMock } = vi.hoisted(() => ({
+  apiMock: {
+    detectOllama: vi.fn(),
+    connectOllama: vi.fn(),
+    prepareSampleProject: vi.fn(),
+    setEnabledModels: vi.fn(),
+    getProviderModels: vi.fn(),
+    getAuthAccountInfos: vi.fn(),
+    startOAuth: vi.fn(),
+    getUsageStatisticsHeardFromQuestion: vi.fn(),
+    answerUsageStatisticsHeardFrom: vi.fn(),
+  },
+}))
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi(apiMock),
+}))
+
+import { useFirstRunStore } from '@/features/onboarding/state'
+import { usePreferencesStore } from '@/features/settings'
+import {
+  DIALOG,
+  dialog,
+  enableEnvironmentModel,
+  HEARD_FROM,
+  pageTitle,
+  renderWelcome,
+  resetFirstRun,
+  SAMPLE_PATH,
+  SETTINGS_VIEW_IMPORT_TIMEOUT_MS,
+} from './first-run-dialog.test-harness'
+
+describe('the first-run dialog: its project and prompt pages, and closing it', () => {
+  beforeAll(async () => {
+    await import('@/features/settings/components')
+  }, SETTINGS_VIEW_IMPORT_TIMEOUT_MS)
+
+  beforeEach(() => resetFirstRun(apiMock))
+
+  it('opens the sample project from the project page, then suggests prompts written for it', async () => {
+    enableEnvironmentModel()
+    apiMock.prepareSampleProject.mockResolvedValue(SAMPLE_PATH)
+    const { onSelectProjectPath, unmount } = await renderWelcome()
+
+    expect(await pageTitle()).toBe('2. Choose a project')
+    expect(within(await dialog()).getByRole('button', { name: 'Next' })).toBeDisabled()
+    fireEvent.click(within(await dialog()).getByRole('button', { name: /Try the sample project/u }))
+
+    await waitFor(() => expect(onSelectProjectPath).toHaveBeenCalledExactlyOnceWith(SAMPLE_PATH))
+    unmount()
+
+    const { onSendPrompt } = await renderWelcome(SAMPLE_PATH)
+    expect(await pageTitle()).toBe('3. Send your first prompt')
+    const modal = await dialog()
+    expect(within(modal).getByText(/the sample project/u)).toBeInTheDocument()
+    expect(within(modal).getAllByRole('radio')[0]).toBeChecked()
+    fireEvent.click(within(modal).getByRole('radio', { name: /Explain how this project/u }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Send prompt' }))
+
+    await waitFor(() =>
+      expect(onSendPrompt).toHaveBeenCalledExactlyOnceWith(
+        'Explain how this project is organized and what each file does.',
+      ),
+    )
+    await waitFor(() => expect(useFirstRunStore.getState().status).toBe('done'))
+    expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
+  })
+
+  it('says when the sample project could not be written', async () => {
+    enableEnvironmentModel()
+    apiMock.prepareSampleProject.mockRejectedValue(
+      new Error("Error invoking remote method 'first-run:prepare-sample-project': EACCES"),
+    )
+    const { onSelectProjectPath } = await renderWelcome()
+
+    fireEvent.click(within(await dialog()).getByRole('button', { name: /Try the sample project/u }))
+
+    expect(await within(await dialog()).findByRole('alert')).toHaveTextContent('EACCES')
+    expect(onSelectProjectPath).not.toHaveBeenCalled()
+  })
+
+  it('sends no heard-from answer when none was chosen, and asks nothing while statistics are off', async () => {
+    enableEnvironmentModel()
+    usePreferencesStore.setState({
+      settings: { ...usePreferencesStore.getState().settings, usageStatisticsEnabled: false },
+    })
+    await renderWelcome(SAMPLE_PATH)
+
+    const modal = await dialog()
+    expect(await pageTitle()).toBe('3. Send your first prompt')
+    expect(within(modal).queryByRole('region', { name: HEARD_FROM })).toBeNull()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Skip for now' }))
+
+    expect(apiMock.getUsageStatisticsHeardFromQuestion).not.toHaveBeenCalled()
+    expect(apiMock.answerUsageStatisticsHeardFrom).not.toHaveBeenCalled()
+  })
+
+  it('closes for good with Escape', async () => {
+    await renderWelcome()
+
+    fireEvent(await dialog(), new Event('cancel', { cancelable: true }))
+
+    await waitFor(() => expect(useFirstRunStore.getState().status).toBe('done'))
+    expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
+  })
+
+  it.each([
+    ['Send prompt', 'github'],
+    ['Skip for now', 'github'],
+  ])('saves the heard-from choice once, when %s closes the dialog', async (button, answer) => {
+    enableEnvironmentModel()
+    await renderWelcome(SAMPLE_PATH)
+
+    const modal = await dialog()
+    const question = await within(modal).findByRole('region', { name: HEARD_FROM })
+    fireEvent.click(within(question).getByRole('button', { name: 'Reddit' }))
+    fireEvent.click(within(question).getByRole('button', { name: 'GitHub' }))
+    expect(apiMock.answerUsageStatisticsHeardFrom).not.toHaveBeenCalled()
+    fireEvent.click(within(modal).getByRole('button', { name: button }))
+
+    await waitFor(() =>
+      expect(apiMock.answerUsageStatisticsHeardFrom).toHaveBeenCalledExactlyOnceWith(answer),
+    )
+  })
+
+  it.each([
+    [
+      'Skip for now',
+      (modal: HTMLElement) => within(modal).getByRole('button', { name: 'Skip for now' }),
+    ],
+    [
+      'Close',
+      (modal: HTMLElement) => within(modal).getByRole('button', { name: 'Close and skip setup' }),
+    ],
+  ])('closes for good with %s', async (_label, control) => {
+    await renderWelcome()
+
+    fireEvent.click(control(await dialog()))
+
+    expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull()
+    expect(useFirstRunStore.getState().status).toBe('done')
+  })
+})
