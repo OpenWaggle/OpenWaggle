@@ -1,0 +1,50 @@
+import type { OllamaConnectOutcome } from '@shared/types/first-run'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useProviderCatalogRetry } from '@/features/settings/hooks'
+import { queryKeys } from '@/queries/query-keys'
+import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+
+/** Ollama may be started while the checklist shows; it is probed again on focus after this. */
+const OLLAMA_PROBE_STALE_MS = 30_000
+
+const ollamaDetectionQuery = queryOptions({
+  queryKey: queryKeys.firstRunOllama,
+  queryFn: () => api.detectOllama(),
+  staleTime: OLLAMA_PROBE_STALE_MS,
+  refetchOnWindowFocus: true,
+})
+
+/**
+ * A local Ollama server for the first-run checklist, probed while the provider step shows (no
+ * provider is connected yet), and connected by adding its models to Pi's `models.json`, after
+ * which the provider catalog is read again so its models count as connected.
+ */
+export function useOllamaConnection() {
+  const reloadProviderCatalog = useProviderCatalogRetry()
+  const queryClient = useQueryClient()
+  const { data: detection } = useQuery(ollamaDetectionQuery)
+  const connect = useMutation({
+    mutationFn: async (models: readonly string[]) => {
+      const outcome: OllamaConnectOutcome = await api.connectOllama(models)
+      if (outcome.outcome !== 'failed') await reloadProviderCatalog()
+      return outcome
+    },
+    // Ollama's models may have changed while it was connected; the next probe reads them again.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.firstRunOllama }),
+  })
+  const failure =
+    connect.data?.outcome === 'failed'
+      ? connect.data.message
+      : connect.error
+        ? ipcFailureMessage(connect.error, 'Could not connect Ollama.')
+        : null
+
+  return {
+    running: detection?.running === true,
+    models: detection?.models ?? [],
+    connecting: connect.isPending,
+    failure,
+    connect: () => connect.mutate(detection?.models ?? []),
+  }
+}

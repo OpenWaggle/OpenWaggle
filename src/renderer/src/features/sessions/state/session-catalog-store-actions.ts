@@ -33,6 +33,8 @@ export interface SessionCatalogState {
   sessionsNextCursor: string | null
   hiveWorkersNextCursor: string | null
   sessionsLoadingMore: boolean
+  /** Whether a catalog read has landed, so an empty list means no Sessions rather than not read yet. */
+  sessionCatalogLoaded: boolean
   loadSessions: () => Promise<void>
   loadMoreSessions: () => Promise<void>
   refreshCatalogSessions: (sessionIds: readonly SessionId[]) => Promise<void>
@@ -103,6 +105,7 @@ async function loadCatalog(set: CatalogSet) {
         ),
         sessionsNextCursor: active.nextCursor ?? null,
         sessionsLoadingMore: false,
+        sessionCatalogLoaded: true,
       }
     })
   } catch (error) {
@@ -186,6 +189,7 @@ export function createSessionCatalogState(set: CatalogSet, get: CatalogGet) {
     sessionsNextCursor: null,
     hiveWorkersNextCursor: null,
     sessionsLoadingMore: false,
+    sessionCatalogLoaded: false,
     loadSessions,
     async loadMoreSessions() {
       const cursor = get().sessionsNextCursor

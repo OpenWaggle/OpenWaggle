@@ -217,7 +217,7 @@ export function useChatPanelSections() {
     extensionProjectPaths,
     handleOpenProject,
     handleSelectProjectPath: selectProjectPath,
-    // The transcript sends text only from a failed turn's Retry.
+    // The transcript sends text only from a failed turn's Retry and the first-run checklist.
     handleSendText: (content) =>
       sendStarterPrompt({ content, model, handleSendText: sendWorkflow.retryText, showToast }),
     openSettings,
