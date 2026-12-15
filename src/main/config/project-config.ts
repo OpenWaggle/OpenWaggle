@@ -197,7 +197,7 @@ export async function updateProjectConfig(
  *
  * `getProjectPreferences` is deliberately lenient: one bad field must not stop a project from
  * opening, so an invalid file is logged and treated as empty. That is wrong for the authorization
- * default, because "empty" falls through to the global default, which ships as full access. A
+ * default, because "empty" falls through to the global default, which may be full access. A
  * project deliberately set to Ask for Approval would silently stop asking after a hand edit, a
  * partial write, or a downgrade from a build that knows a newer grant capability.
  *
