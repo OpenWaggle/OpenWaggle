@@ -1,6 +1,6 @@
 import type { Message } from '@shared/types/agent'
 import { MessageId, SessionId, SupportedModelId } from '@shared/types/brand'
-import type { SessionDetail } from '@shared/types/session'
+import type { SessionDetail, SessionNode } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import type { WaggleConfig } from '@shared/types/waggle'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -123,6 +123,9 @@ const TestSettingsLayer = Layer.succeed(SettingsService, {
   flushForTests: () => Effect.void,
 })
 
+/** The nodes of the tree last read, which the nodes a snapshot added are then read from. */
+let lastTreeNodes: readonly SessionNode[] = []
+
 const TestSessionLayer = Layer.succeed(SessionRepository, {
   ...emptySessionCatalogMethods,
   list: () => Effect.succeed([]),
@@ -130,13 +133,14 @@ const TestSessionLayer = Layer.succeed(SessionRepository, {
   getTree: (requestedSessionId) =>
     Effect.suspend(() => {
       const result = getTreeMock(requestedSessionId)
-      return result instanceof SessionProjectionRepositoryError
-        ? Effect.fail(result)
-        : Effect.succeed(result)
+      if (result instanceof SessionProjectionRepositoryError) return Effect.fail(result)
+      lastTreeNodes = result?.nodes ?? []
+      return Effect.succeed(result)
     }),
   listResourceProjectionPage: () =>
     Effect.succeed({ nodes: [], throughCreatedOrder: null, hasMore: false }),
-  getResourceProjectionNodes: () => Effect.succeed([]),
+  getResourceProjectionNodes: (_sessionId, nodeIds) =>
+    Effect.sync(() => lastTreeNodes.filter((node) => nodeIds.includes(String(node.id)))),
   getWorkspace: () => Effect.succeed(null),
   persistSnapshot: (input: PersistSessionSnapshotInput) =>
     Effect.sync(() => {
@@ -289,6 +293,7 @@ export const TestLayer = Layer.mergeAll(
 )
 
 export function resetWaggleRunServiceMocks() {
+  lastTreeNodes = []
   harnessState.session = session
   harnessState.modelsNotInCatalog.clear()
   harnessState.providerRestrictions = DEFAULT_SETTINGS.providerRestrictions

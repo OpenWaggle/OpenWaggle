@@ -12,8 +12,11 @@ import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import { AgentKernelService } from '../ports/agent-kernel-service'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
-import type { ProjectedSessionNodeInput } from '../ports/session-repository'
-import { SessionRepository } from '../ports/session-repository'
+import {
+  BOUNDED_TOOL_OUTPUT,
+  type ProjectedSessionNodeInput,
+  SessionRepository,
+} from '../ports/session-repository'
 import { clearDurableActiveRun, recordDurableActiveRun } from './agent-run/active-run'
 import {
   appendDurableAgentLoopEvents,
@@ -28,6 +31,7 @@ import { createWorktreeLaunchEventCollector } from './agent-run/worktree-launch-
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from './extension-runtime-service'
 import { announceReplacedPiTranscript } from './pi-session-deleted-files'
 import {
+  loadPersistedRunNodes,
   mapPersistedRunResourceNodes,
   type PersistedRunResourceNodes,
 } from './session-resource-node-mapping'
@@ -126,7 +130,7 @@ export function executeAgentRun(input: AgentRunInput) {
     if (reachedAgent && worktreeCreatedEvent) {
       durableAgentLoopEvents.unshift(worktreeCreatedEvent)
     }
-    const existingTree = yield* sessionRepo.getTree(input.sessionId)
+    const existingTree = yield* sessionRepo.getTree(input.sessionId, BOUNDED_TOOL_OUTPUT)
     const sessionSnapshot = appendDurableAgentLoopEvents({
       snapshot: agentResult.sessionSnapshot,
       events: durableAgentLoopEvents,
@@ -147,23 +151,22 @@ export function executeAgentRun(input: AgentRunInput) {
     })
     announceReplacedPiTranscript(preflight.session, agentResult.piSessionFile)
 
-    const persistedTree = yield* sessionRepo.getTree(input.sessionId).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          logger.warn('Failed to reload persisted run tree for resource provenance', {
-            sessionId: input.sessionId,
-            runId: input.runId,
-            error: formatErrorMessage(error),
-          })
-          return null
+    const saved = yield* loadPersistedRunNodes({
+      sessions: sessionRepo,
+      sessionId: input.sessionId,
+      existingTree,
+      onReadFailure: (error) =>
+        logger.warn('Failed to reload persisted run tree for resource provenance', {
+          sessionId: input.sessionId,
+          runId: input.runId,
+          error: formatErrorMessage(error),
         }),
-      ),
-    )
-    persistedResources = mapPersistedRunResourceNodes(existingTree, persistedTree)
+    })
+    persistedResources = mapPersistedRunResourceNodes(saved.addedNodes)
 
     // WS6b: anchor this turn's checkpoint to the run's final assistant node so
     // the transcript can reveal its Turn diff (no-op when no checkpoint/anchor).
-    const anchorNodeId = resolveLatestAssistantNodeId(sessionSnapshot.nodes, persistedTree?.nodes)
+    const anchorNodeId = resolveLatestAssistantNodeId(sessionSnapshot.nodes, saved.tree?.nodes)
     if (anchorNodeId) {
       yield* sessionProjectionRepo.setTurnCheckpointAnchor(
         input.sessionId,
@@ -210,7 +213,10 @@ export function reconcileInterruptedAgentRuns() {
         sessionId: activeRun.sessionId,
         runId: activeRun.runId,
       }
-      const session = yield* sessionProjectionRepo.getOptional(activeRun.sessionId)
+      const session = yield* sessionProjectionRepo.getOptional(
+        activeRun.sessionId,
+        BOUNDED_TOOL_OUTPUT,
+      )
       if (!session) {
         yield* sessionRepo.clearActiveRun(identity)
         continue
@@ -230,7 +236,10 @@ export function reconcileInterruptedAgentRuns() {
         .pipe(
           Effect.flatMap((result) =>
             Effect.gen(function* () {
-              const existingTree = yield* sessionRepo.getTree(activeRun.sessionId)
+              const existingTree = yield* sessionRepo.getTree(
+                activeRun.sessionId,
+                BOUNDED_TOOL_OUTPUT,
+              )
               const sessionSnapshot = appendDurableAgentLoopEvents({
                 snapshot: result.sessionSnapshot,
                 events: [],

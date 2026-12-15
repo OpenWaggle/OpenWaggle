@@ -3,7 +3,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionResourceActivity, SessionResourceActor } from '@shared/types/session-resource'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
-import { SessionRepository } from '../ports/session-repository'
+import { BOUNDED_TOOL_OUTPUT, SessionRepository } from '../ports/session-repository'
 import { makeEventLoopSlicer } from '../utils/event-loop-slice'
 
 import { captureGeneratedImage } from './session-resource-capture-image'
@@ -255,10 +255,11 @@ function captureAssistantResources(
 ) {
   return Effect.gen(function* () {
     const sessions = yield* SessionRepository
-    const workspace = yield* sessions
-      .getWorkspace(input.sessionId)
+    // Read for the Session's working folder only.
+    const tree = yield* sessions
+      .getTree(input.sessionId, BOUNDED_TOOL_OUTPUT)
       .pipe(Effect.catch(() => Effect.succeed(null)))
-    const session = workspace?.tree.session ?? null
+    const session = tree?.session ?? null
     const workingPath = resolveSessionWorkingDir(session, session?.projectPath ?? null)
     const state: AssistantCaptureState = {
       slice,
