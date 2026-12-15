@@ -45,9 +45,12 @@ const {
     <Footer />
     <script>
       // Anonymous page-view and download-click beacons to /api/v1/web; see lib/usage-beacon.ts.
+      import { enhanceDownloadLinks } from '../lib/app-download-links';
       import { browserBeaconEnvironment, startUsageBeacon } from '../lib/usage-beacon';
 
       startUsageBeacon(browserBeaconEnvironment());
+      // Points the Download links at the visitor's installer; see lib/app-download-links.ts.
+      void enhanceDownloadLinks(document);
     </script>
   </body>
 </html>

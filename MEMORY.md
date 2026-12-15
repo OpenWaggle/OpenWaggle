@@ -48,6 +48,7 @@ Each line names a topic file and when to load it:
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
 - [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
 - [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, sidebar sections (Projects, and Chats per ADR 0076), naming Pi, Waggle scope.
+- [`windows`](.agents/memory/windows.md): touching how a process starts on Windows (agent bash through Git Bash, `cmd.exe` lines, package runners) or Windows startup paths.
 - [`archive`](.agents/memory/archive.md): never by default; only for history of removed code paths.
 
 ## Adding memory

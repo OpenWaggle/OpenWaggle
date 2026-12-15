@@ -1,5 +1,6 @@
 ---
 import Button from '@/components/ui/Button.astro';
+import { APP_DOWNLOAD_PATH } from '@/lib/app-download';
 import { DISCORD_URL } from '@/lib/community';
 
 const currentPath = Astro.url.pathname;
@@ -28,7 +29,7 @@ const isChangelogPage = currentPath.startsWith('/changelog');
         ]}
         aria-current={isChangelogPage ? 'page' : undefined}
       >Changelog</a>
-      <a href="/docs/getting-started/installation/" class="text-sm font-medium text-accent transition-colors hover:text-text-primary">Download</a>
+      <a href={APP_DOWNLOAD_PATH} data-app-download class="text-sm font-medium text-accent transition-colors hover:text-text-primary">Download</a>
       <a href="https://github.com/OpenWaggle/OpenWaggle" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary transition-colors hover:text-text-primary">GitHub</a>
       <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary transition-colors hover:text-text-primary">Discord</a>
     </nav>
@@ -55,7 +56,7 @@ const isChangelogPage = currentPath.startsWith('/changelog');
         class:list={['text-sm font-medium', isChangelogPage ? 'text-text-primary' : 'text-text-tertiary']}
         aria-current={isChangelogPage ? 'page' : undefined}
       >Changelog</a>
-      <a href="/docs/getting-started/installation/" class="text-sm font-medium text-accent">Download</a>
+      <a href={APP_DOWNLOAD_PATH} data-app-download class="text-sm font-medium text-accent">Download</a>
       <a href="https://github.com/OpenWaggle/OpenWaggle" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary">GitHub</a>
       <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-text-tertiary">Discord</a>
     </nav>
