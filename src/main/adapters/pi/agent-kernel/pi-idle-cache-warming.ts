@@ -1,7 +1,10 @@
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import type { PiCacheWarmingMode } from '@shared/types/settings'
 import type { PromptCacheWarming } from '../../../ports/prompt-cache-warming'
-import { currentOpenWagglePiAppSettings } from '../openwaggle-pi-app-settings'
+import {
+  currentOpenWagglePiAppSettings,
+  refreshPiUserAppSettings,
+} from '../openwaggle-pi-app-settings'
 import {
   disposeOpenWagglePiSession,
   emitOpenWagglePiSessionShutdown,
@@ -101,6 +104,7 @@ export class IdleCacheWarming implements PromptCacheWarming {
    */
   async prepareRun(sessionId: string) {
     this.#end(sessionId)
+    await refreshPiUserAppSettings()
     this.applyMode(currentOpenWagglePiAppSettings().cacheWarming)
   }
 
