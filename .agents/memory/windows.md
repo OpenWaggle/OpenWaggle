@@ -10,7 +10,7 @@ and `cmd.exe` tests below on a real Windows runner; `ci.yml` runs only on Ubuntu
 
 ## Agent bash: the command travels in a variable (#583, Pi 1.10)
 
-Pi runs Git Bash as `bash -c <command>`. Node quotes that argument for the C runtime (backslashes
+Pi before 1.10 ran Git Bash as `bash -c <command>`. Node quotes that argument for the C runtime (backslashes
 doubled only before a quote), but the MSYS runtime Git Bash is built on reads every `\\` inside a
 quoted argument as `\`, so commands lost half their backslashes, inside single quotes and quoted
 heredocs too. Only the legacy WSL launcher, which Pi feeds over stdin, was spared. Since Pi 1.10
