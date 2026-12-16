@@ -237,13 +237,36 @@ export function mainNodeBuiltinReason(moduleName: string, projectPath: string) {
   return `use ${replacement}.`
 }
 
-/** `process.getBuiltinModule('fs')` names a module as an import does. */
+/** A `getBuiltinModule` name worked out at run time, which no owner table can allow. */
+const COMPUTED = Symbol('computed')
+
+/**
+ * Whether `node` calls `getBuiltinModule`: `process.getBuiltinModule(…)`, the computed
+ * `process['getBuiltinModule'](…)`, or the function taken out of `process`.
+ */
+function callsGetBuiltinModule(node: ESTree.CallExpression) {
+  const { callee } = node
+  if (callee.type === 'Identifier') return callee.name === GET_BUILTIN_MODULE
+  if (callee.type !== 'MemberExpression') return false
+  const { property } = callee
+  if (property.type === 'Identifier' && !callee.computed) {
+    return property.name === GET_BUILTIN_MODULE
+  }
+  return property.type === 'Literal' && property.value === GET_BUILTIN_MODULE
+}
+
+/**
+ * The module a `getBuiltinModule` call names, as an import does: its string, `computed` when the
+ * name is worked out at run time, or null for any other call.
+ */
 function getBuiltinModuleSpecifier(node: ESTree.CallExpression) {
-  const { callee, arguments: args } = node
-  if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') return null
-  if (callee.property.name !== GET_BUILTIN_MODULE) return null
-  const first = args.at(0)
-  return first?.type === 'Literal' && typeof first.value === 'string' ? first.value : null
+  if (!callsGetBuiltinModule(node)) return null
+  const first = node.arguments.at(0)
+  if (first?.type === 'Literal' && typeof first.value === 'string') return first.value
+  if (first?.type === 'TemplateLiteral' && first.expressions.length === 0) {
+    return first.quasis.at(0)?.value.cooked ?? COMPUTED
+  }
+  return COMPUTED
 }
 
 function specifierOf(node: ESTree.Node) {
@@ -259,6 +282,9 @@ export const mainNodeBuiltinsRule: Rule = {
     schema: [],
     messages: {
       builtinOutsideOwner: 'Built-in module {{moduleName}} in src/main: {{reason}}',
+      builtinComputed:
+        'Built-in module named at run time in src/main: getBuiltinModule takes a string ' +
+        'literal, so the owner table (ADR 0083) can tell which module it is.',
     },
   },
   create(context) {
@@ -267,6 +293,10 @@ export const mainNodeBuiltinsRule: Rule = {
 
     function checkReference(node: ESTree.Node) {
       const specifier = specifierOf(node)
+      if (specifier === COMPUTED) {
+        context.report({ node, messageId: 'builtinComputed' })
+        return
+      }
       const moduleName = specifier === null ? null : builtinModuleName(specifier)
       if (moduleName === null) return
       const reason = mainNodeBuiltinReason(moduleName, projectPath)

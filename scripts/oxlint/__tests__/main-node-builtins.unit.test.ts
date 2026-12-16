@@ -21,12 +21,28 @@ describe('main node built-ins', () => {
       "export type Server = import('node:http').Server\n",
       "export const fs = require('fs')\n",
       "export const fs = process.getBuiltinModule('node:fs')\n",
+      "export const fs = process['getBuiltinModule']('node:fs')\n",
+      "const { getBuiltinModule } = process\nexport const fs = getBuiltinModule('fs')\n",
+      'export const fs = process.getBuiltinModule(`node:fs`)\n',
       "import { serve } from 'bun'\nexport const value = serve\n",
     ]
     for (const source of sources) {
       const messages = lint(source, 'src/main/services/example.ts')
       expect(messages, source).toHaveLength(1)
       expect(messages.at(0)?.message).toContain('Built-in module')
+    }
+  })
+
+  it('refuses a built-in module named at run time, even inside an owner folder', () => {
+    for (const source of [
+      'const name = "fs"\nexport const fs = process.getBuiltinModule(name)\n',
+      "export const load = (name: string) => process['getBuiltinModule'](`node:${name}`)\n",
+    ]) {
+      for (const filename of ['src/main/services/example.ts', 'src/main/adapters/platform/x.ts']) {
+        const messages = lint(source, filename)
+        expect(messages, `${filename}: ${source}`).toHaveLength(1)
+        expect(messages.at(0)?.message).toContain('named at run time')
+      }
     }
   })
 
