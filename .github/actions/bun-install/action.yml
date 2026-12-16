@@ -1,5 +1,5 @@
 name: Install dependencies with Bun
-description: Restores Bun's package cache unless told not to, then runs bun install --frozen-lockfile with bounded retries against transient registry and postinstall network failures, and optionally fetches the Electron binary the same way.
+description: Runs bun install --frozen-lockfile from the registry with bounded retries against transient registry and postinstall network failures, and optionally fetches the Electron binary the same way, from its download cache unless told not to.
 
 inputs:
   electron-binary:
@@ -11,27 +11,19 @@ inputs:
     required: false
     default: "false"
   package-cache:
-    description: Restore Bun's package cache. A job that signs, notarizes, attests or publishes sets "false".
+    description: Restore the Electron download cache. A job that signs, notarizes, attests or publishes sets "false".
     required: false
     default: "true"
 
 runs:
   using: composite
   steps:
-    # Bun does not check files it finds in ~/.bun/install/cache against the integrity in bun.lock:
-    # a file edited in the cache installs without an error. A restored cache is therefore code
-    # every later step runs, written by any earlier run that shares the key. Only jobs whose output
-    # ships nowhere restore it; a job that signs, notarizes, attests or publishes passes
-    # `package-cache: "false"` and downloads every package from the registry.
-    - name: Restore the Bun package cache
-      if: ${{ inputs.package-cache == 'true' }}
-      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
-      with:
-        path: ~/.bun/install/cache
-        key: bun-install-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
-        restore-keys: |
-          bun-install-${{ runner.os }}-${{ runner.arch }}-
-
+    # No job restores Bun's package cache (~/.bun/install/cache). It made every job slower: the
+    # cache had grown to 1.1 GB and took 25 to 40 s to restore, and `bun install` then took the
+    # same 15 to 20 s as an install from the registry (ci.yml jobs against release.yml's Build
+    # Linux, December 2026). Bun also does not check a cached file against the integrity in
+    # bun.lock, so a restored cache was code every later step ran.
+    #
     # Both CPU architectures, like pnpm's supportedArchitectures before: one macOS run packages
     # the arm64 and the x64 app, so it needs the x64 native optional packages too (#349).
     - name: Install dependencies

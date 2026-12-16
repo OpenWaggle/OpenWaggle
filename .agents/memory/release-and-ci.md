@@ -71,9 +71,9 @@ Two red checks from that investigation needed no code change. A CI run on the Re
 
 A long `bun run verify` pre-push (about 5 minutes) can outlast GitHub's idle SSH connection: the hook passes and `git push` then exits 141 without pushing. Push with `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=60"`, then confirm with `git ls-remote`.
 
-## Bun trusts its package cache; shipping jobs install without it (November 2026)
+## Bun trusts its package cache; no job restores it (November 2026, December 2026)
 
-Bun does not check files in `~/.bun/install/cache` against the integrity hashes in `bun.lock`: a file edited in the cache installs with no error under `bun install --frozen-lockfile`. A restored `actions/cache` entry is therefore code the job runs. Every job that signs, notarizes, attests or publishes installs from the registry: `release.yml` restores no cache, and `prepare-package-release` (ci.yml) and `release-please` (package-release.yml) pass `package-cache: "false"` to `.github/actions/bun-install`, which `package-release:validate` requires. Jobs whose output ships nowhere keep the cache.
+Bun does not check files in `~/.bun/install/cache` against the integrity hashes in `bun.lock`: a file edited in the cache installs with no error under `bun install --frozen-lockfile`. A restored `actions/cache` entry is therefore code the job runs. Every job that signs, notarizes, attests or publishes installs from the registry: `release.yml` restores no cache, and `prepare-package-release` (ci.yml) and `release-please` (package-release.yml) pass `package-cache: "false"` to `.github/actions/bun-install`, which `package-release:validate` requires. Since December 2026 no job restores it: it was also slower than the registry (`ci-reliability.md`). `package-cache` now only decides whether the action restores the Electron download cache.
 
 ## Cloudflare Pages builds the website with Bun (November 2026)
 
