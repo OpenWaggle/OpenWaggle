@@ -1,7 +1,8 @@
 /**
  * The unit tests `bun run verify` runs before a push: only those affected by the files changed
  * since the merge base with origin/main (committed, staged, unstaged or untracked), found through
- * Vitest's module graph as `vitest related` finds them. CI runs every tier on the pushed commit,
+ * Vitest's module graph as `vitest related` finds them. The graph follows a literal dynamic
+ * import such as `import('./x')`, not a computed one. CI runs every tier on the pushed commit,
  * and `bun run test:unit` still runs the whole tier.
  *
  *   bun --bun scripts/check/affected-unit-tests.ts [--base <ref>]
@@ -17,8 +18,9 @@
  *
  * What this misses, and CI catches: a test outside `scripts/` that reads a file from disk instead
  * of importing it (a fixture, a module's source text, a script it spawns by path), a test under
- * `scripts/` that reads TypeScript under `src/` or `packages/` as text, and a test that fails only
- * next to files this run leaves out.
+ * `scripts/` that reads TypeScript under `src/` or `packages/` as text, a module loaded through a
+ * computed import specifier (`import(variable)`, `vi.importActual(variable)`), and a test that
+ * fails only next to files this run leaves out.
  */
 import path from 'node:path'
 import micromatch from 'micromatch'
