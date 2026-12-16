@@ -9,7 +9,7 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 
 ## Rules
 
-- The reviewer is a fresh Hive Worker Session created from the `standards-reviewer` Agent definition (`.agents/agents/standards-reviewer.md`), with no memory of writing the code. It reviews against `.agents/standards.md`, reports only, and has no edit or write tools. Never review your own work and call it independent.
+- The reviewer is a fresh Hive Worker Session created from the `reviewer` Agent definition (`.agents/agents/reviewer.md`), with no memory of writing the code. It reviews against `.agents/standards.md`, reports only, and has no edit or write tools. Never review your own work and call it independent.
 - `bun run pr:ready` is the only way to mark ready. It refuses unless `--reviewed-sha` equals local `HEAD` and the PR head, runs `bun run check`, `test` and `build`, publishes the blast radius, posts the review evidence, then runs `gh pr ready`.
 - Any commit after a review makes it stale. Push, then review the new head. After replaying the branch onto a moved main (a lease push to the same `ow/*` branch, see the git-guardrails skill), the new round reviews only the replay's difference: `git range-diff origin/main <old-head> HEAD`.
 - Hooks always run; never skip them. When a hook or the gate fails, fix the cause. When the cause is outside the branch, stop and report it.
@@ -56,7 +56,7 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    Ask before committing or pushing anything the maintainer has not seen.
 
-2. Run a review round. Spawn a Worker with the `hive` tool, `agent: "standards-reviewer"` and `workspace: "share-parent"` so it reads this checkout. The definition carries the role, so the objective only names the change:
+2. Run a review round. Spawn a Worker with the `hive` tool, `agent: "reviewer"` and `workspace: "share-parent"` so it reads this checkout. The definition carries the role, so the objective only names the change:
 
    > Review PR #N (`git diff origin/main...HEAD`) at HEAD `<full sha>`.
 
