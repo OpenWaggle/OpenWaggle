@@ -78,7 +78,7 @@ The move is one way. A session in a project cannot become a chat.
 
 A deleted chat no longer shows up when the agent searches your past chats, and the dialog says so. If the chat saved notes, the dialog also has a checkbox, **Also delete the 2 notes this chat saved**, with the real count. It starts off, so the notes stay unless you tick it. **Show notes** lists them first. A session in a project gets the same checkbox, worded for a session.
 
-<!-- screenshot: memory-delete-chat: the delete dialog of a chat that saved notes, with the Also delete the 2 notes this chat saved checkbox and Show notes open -->
+![The delete dialog of a chat that saved notes, with Also delete the 2 notes this chat saved unticked and the two notes listed](/screenshots/memory-delete-chat.png)
 
 A session you moved out of **Chats** still owns the chat's folder, so deleting it moves that folder to the Trash too. Its confirmation names the folder it started in and how many files it holds, and says that the project's files stay. The confirmation for deleting several archived sessions at once says how many chat folders move to the Trash, and it counts chats and sessions moved out of **Chats** alike. The confirmation for removing a project says how many of its sessions came from **Chats**, because their chat folders move to the Trash with them. Removing the project also deletes the workers such a session started while it was a chat, which stay in its folder, and the confirmation counts them with the project's sessions. If the Trash refuses a chat folder, the project is still removed and OpenWaggle tells you where the folder stayed.
 

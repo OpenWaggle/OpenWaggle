@@ -61,6 +61,14 @@ import {
   captureSettingsWorktrees,
 } from './website-screenshot-hive-captures'
 import type { WebsiteScreenshot } from './website-screenshot-manifest'
+import {
+  captureMemoryApprovalCard,
+  captureMemoryChatMarkers,
+  captureMemoryDeleteChat,
+  captureMemorySavedRow,
+  captureMemorySettings,
+  captureMemorySetupDialog,
+} from './website-screenshot-memory-captures'
 import { capturePiSessionContinuePrompt } from './website-screenshot-pi-cli-captures'
 import { capturePromptRail } from './website-screenshot-prompt-rail-captures'
 import {
@@ -157,4 +165,10 @@ export const CAPTURES: Readonly<
   'visualization-choice.png': captureVisualizationChoice,
   'pi-session-continue-prompt.png': capturePiSessionContinuePrompt,
   'prompt-rail.png': capturePromptRail,
+  'memory-saved-row.png': captureMemorySavedRow,
+  'memory-approval-card.png': captureMemoryApprovalCard,
+  'memory-chat-markers.png': captureMemoryChatMarkers,
+  'memory-settings.png': captureMemorySettings,
+  'memory-delete-chat.png': captureMemoryDeleteChat,
+  'memory-setup-dialog.png': captureMemorySetupDialog,
 }
