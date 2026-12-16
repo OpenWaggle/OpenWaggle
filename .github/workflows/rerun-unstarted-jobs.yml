@@ -1,4 +1,4 @@
-# Reruns a Nightly job that GitHub cancelled because no hosted runner picked it up.
+# Reruns a Nightly or Release job that GitHub cancelled because no hosted runner picked it up.
 #
 # GitHub cancels a job that waited about 15 minutes for a hosted runner, with the annotation "The
 # job was not acquired by Runner of type hosted even after multiple attempts". No step ran, so the
@@ -10,13 +10,15 @@
 # failed on its own and stays failed. So does a job on a retired image ("The configuration ... is
 # not supported"), which would fail again however often it reran.
 #
-# Release is not listed. Rerunning the failed jobs of a release run is safe, but how a release run
-# behaves is the maintainer's decision.
+# Release is listed since 2026-12-16 (maintainer's decision): v1.0.0-beta.38, .44, .53 and .55 each
+# waited for a manual rerun, beta.55 for 15 hours. A rerun does what **Re-run failed jobs** does:
+# the same commit and workflow, and the version job's result, so the tag is not pushed again. The
+# release was approved when the maintainer merged its pull request.
 name: Rerun unstarted jobs
 
 on:
   workflow_run:
-    workflows: ["Nightly"]
+    workflows: ["Nightly", "Release"]
     types: [completed]
 
 permissions: {}

@@ -24,9 +24,9 @@ log; the annotation is the only evidence (`gh api repos/<repo>/check-runs/<job>/
   `verify-installers`), so at 24% per job about 4 in 10 releases need a manual rerun: beta.38,
   beta.44, beta.53 and beta.55 did (beta.55 was published 15 hours after its merge). Three of
   their five cancelled jobs were the installer check, whose own step takes 18 seconds.
-- `rerun-unstarted-jobs.yml` reruns such a job for Nightly, after ten minutes, twice at most. It
-  matches the annotation text, so a retired image ("The configuration … is not supported") is
-  not rerun. Release is not listed; adding it is a maintainer decision.
+- `rerun-unstarted-jobs.yml` reruns such a job for Nightly and Release, after ten minutes, twice
+  at most. It matches the annotation text, so a retired image ("The configuration … is not
+  supported") is not rerun. The maintainer added Release on 16 December.
 
 ## The nightly canary's 13-night streak (December 2026)
 
