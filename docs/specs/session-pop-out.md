@@ -644,7 +644,7 @@ The layout check measures the chat at small sizes in the running app. Its script
 the repository, so this section gives the method.
 
 - **App.** `bun run dev:debug` starts the app hidden, with an ephemeral profile and the DevTools
-  protocol on port 9223, where a script drives both pages (`.agents/skills/electron-qa/SKILL.md`).
+  protocol on the port it prints, 9223 to 9225, where a script drives both pages (`.agents/skills/electron-qa/SKILL.md`).
 - **Sizes.** Pop-outs at 420 × 400, 420 × 600, 560 × 700, 800 × 900 and 1200 × 900, at 100%, 110%
   and 125%, with a mouse, and the two smallest with touch too. Phone pages 320 × 568, 360 × 640,
   390 × 844 and 568 × 320 at 100% with touch. The main window at 1200 × 800 (alone, with the right
