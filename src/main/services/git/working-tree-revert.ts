@@ -15,7 +15,7 @@ import { runGit } from './shared'
 import { GIT_LITERAL_PATHS } from './status-constants'
 import { invalidateVcsStatus } from './vcs-status-cache'
 import { revertAllGitChanges } from './working-tree-service'
-import { fileModifiedMs, withFileSystem } from '../../platform/platform-file-errors'
+import { linkStatus } from '../../adapters/protected-files/protected-files'
 
 /** Paths whose file details are read at once while fingerprinting the working tree. */
 const STAT_BATCH_SIZE = 256
@@ -34,13 +34,16 @@ const UNREADABLE_TREE: GitWorkingTreeMutationResult = {
     'Git could not read the working tree to check it against what you confirmed, so nothing was reverted.',
 }
 
+/**
+ * A changed file's mode, size and modification and change times, with Node's fraction of a
+ * millisecond (main's `mtimeMs`): Effect's whole milliseconds would miss a second same-size edit
+ * within the same millisecond.
+ */
 async function fileDetails(root: string, gitPath: string) {
-  const details = await withFileSystem((fs) => fs.lstat(platformPath().join(root, gitPath))).catch(
-    () => null,
-  )
+  const details = await linkStatus(platformPath().join(root, gitPath)).catch(() => null)
   return details === null
     ? `${gitPath}\0missing`
-    : `${gitPath}\0${String(details.mode)}\0${String(details.size)}\0${String(fileModifiedMs(details))}`
+    : `${gitPath}\0${String(details.mode)}\0${String(details.size)}\0${String(details.modifiedMs)}\0${String(details.changedMs)}`
 }
 
 /**

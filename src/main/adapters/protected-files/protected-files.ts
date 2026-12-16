@@ -4,7 +4,8 @@
  * `O_DIRECTORY | O_NOFOLLOW`, a regular file opened `O_NOFOLLOW | O_NONBLOCK` (a FIFO cannot block
  * it), a file created only where nothing is yet (`O_CREAT | O_EXCL | O_NOFOLLOW`) whose descriptor
  * outlives its name, a descriptor handed to a child as one of its stdio or to a stream that takes
- * it over, and the change time and birth time that tell one version of a file from the next.
+ * it over, and the change time, birth time and fractional modification time that tell one version
+ * of a file from the next.
  * Everything else goes through FileSystem.
  */
 import { closeSync, constants, openSync, type Stats } from 'node:fs'

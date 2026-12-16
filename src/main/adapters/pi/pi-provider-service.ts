@@ -1,9 +1,8 @@
 import type { ProviderApiKeyAuthSource } from '@shared/types/llm'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
 import { ProviderLookupError } from '../../errors'
-import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { platformPath } from '../../platform/platform-services'
 import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-repository'
 import { ExtensionManagerService } from '../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
@@ -12,7 +11,7 @@ import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-ext
 import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
-import { fileModifiedMs, fileSizeBytes } from '../../platform/platform-file-errors'
+import { fileStatus } from '../protected-files/protected-files'
 
 function toDisplayName(id: string) {
   return id
@@ -116,13 +115,18 @@ function catalogSourceFiles(agentDir: string, projectPath: string | null | undef
   ]
 }
 
-function fileStamp(filePath: string) {
-  return runPlatformEffect(
-    FileSystem.FileSystem.use((fs) => fs.stat(filePath)).pipe(
-      Effect.map((info) => `${fileModifiedMs(info)}:${fileSizeBytes(info)}`),
-      Effect.orElseSucceed(() => null),
-    ),
-  )
+/**
+ * A source file's state: its modification time with Node's fraction of a millisecond, as main
+ * read it, and its size, so a same-size rewrite within one millisecond still reads again. Null
+ * when it cannot be read.
+ */
+async function fileStamp(filePath: string) {
+  try {
+    const status = await fileStatus(filePath)
+    return `${status.modifiedMs}:${status.size}`
+  } catch {
+    return null
+  }
 }
 
 /**
