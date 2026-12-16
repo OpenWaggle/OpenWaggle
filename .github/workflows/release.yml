@@ -262,10 +262,18 @@ jobs:
 
           # Pushes a commit the workflow built on top of the release PR's head; the push fails unless
           # it fast-forwards that head. Waits until the PR shows it, then makes it HEAD_SHA.
+          # Returns 1 when release-pr-update.yml moved the branch after this run read it, so Git
+          # refused the push: the caller validates the new head. Any other refusal ends the run.
           push_release_head() {
             local commit_sha="$1"
-            [[ "$commit_sha" =~ ^[0-9a-f]{40}$ ]]
-            git push origin "${commit_sha}:refs/heads/${RELEASE_BRANCH}"
+            [[ "$commit_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            if ! git push origin "${commit_sha}:refs/heads/${RELEASE_BRANCH}"; then
+              if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$HEAD_SHA" ]; then
+                echo "GitHub refused the push to the release branch." >&2
+                exit 1
+              fi
+              return 1
+            fi
             for PUSH_ATTEMPT in $(seq 1 30); do
               if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$commit_sha" ]; then
                 HEAD_SHA="$commit_sha"
@@ -276,6 +284,15 @@ jobs:
             done
             echo "The release PR did not show ${commit_sha}." >&2
             exit 1
+          }
+
+          # After a push that lost the branch to another update: go round again, three times at most.
+          retry_validation_after_lost_push() {
+            if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
+              echo "The release PR's head kept moving during validation; the next push to main prepares it."
+              exit 1
+            fi
+            echo "The release branch was updated by another run before this push; validating its new head."
           }
 
           verify_release_commit() {
@@ -293,7 +310,7 @@ jobs:
             if ! verify_release_tree "$parent_sha" "$commit_sha"; then
               # The ruleset does not require a branch to be up to date (ADR 0033), so this is how a
               # release PR merged before it listed main's latest commit shows up.
-              echo "::error title=The release PR was merged stale::Its release files do not match the commit it landed on, so ${TAG} is not published. Recovery: docs/release-and-versioning.md, \"A release PR merged stale\"."
+              echo "::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so ${TAG} is not published. The usual cause is a release PR merged stale. Recovery: docs/release-and-versioning.md, \"A release PR merged stale\"."
               exit 1
             fi
             if [[ "$VERSION" != *-* ]]; then
@@ -561,7 +578,10 @@ jobs:
                     --from "$MAIN_SHA" \
                     --onto "$HEAD_SHA" \
                     --message "chore(release): take main's release files before syncing v${VERSION}")
-                  push_release_head "$RESTORE_SHA"
+                  if ! push_release_head "$RESTORE_SHA"; then
+                    retry_validation_after_lost_push
+                    continue
+                  fi
                 fi
                 UPDATE_BASE_SHA="$HEAD_SHA"
                 # release-pr-update.yml also updates this branch on every push to main. When it
@@ -614,7 +634,10 @@ jobs:
                   --version "$VERSION" \
                   --parent "$HEAD_SHA" \
                   --message "chore(release): v${VERSION}")
-                push_release_head "$RELEASE_COMMIT_SHA"
+                if ! push_release_head "$RELEASE_COMMIT_SHA"; then
+                  retry_validation_after_lost_push
+                  continue
+                fi
               fi
               verify_release_tree "$MAIN_SHA" "$HEAD_SHA"
 

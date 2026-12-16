@@ -148,10 +148,15 @@ and 1,148 s, with the old head's green checks still standing. `release-pr-update
 that: on every push to `main` it calls GitHub's update-branch on the open release PR, which
 leaves a head without passing checks. A `release.yml` job started 3 to 4 s after its push and
 reached its prepare step at 16 to 28 s, so the update lands first; `release.yml` tolerates losing
-that race and a head that moves during its CI watch (`app-release-sync.integration.test.ts`,
-"with release-pr-update.yml updating the branch"). Recovery from a stale merge: revert the
+that race at its update-branch call and at either of its pushes, and a head that moves during its
+CI watch (`app-release-sync.integration.test.ts`, "with release-pr-update.yml updating the
+branch"). Recovery from a stale merge: revert the
 release commit, then dispatch the next version (docs/release-and-versioning.md, "A release PR
 merged stale"; proven only against the mocked GitHub of `app-release-train.integration.test.ts`).
+
+A workflow command's properties are split on commas, so an `::error title=…` with a comma loses
+everything after it (the runner keeps only pieces with `=`); the message after `::` may have
+them. Keep commas and colons out of titles.
 
 Not proven until it runs on `main`: that update-branch from a second workflow behaves as it does
 from `release.yml`, the conflict wording `release-pr-update.yml` matches ("merge conflict"), and

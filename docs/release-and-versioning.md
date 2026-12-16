@@ -23,9 +23,10 @@ The release workflow is Conventional Commit derived: when release-eligible commi
 ### A release PR merged stale
 
 A release PR merged in the seconds before `release-pr-update.yml` updated it lands without a
-line for the newest commit on `main`. The release run of that merge stops with **The release PR
-was merged stale** on its run page, pushes no tag and publishes nothing. `main` then carries the
-new version with no tag, and later runs wait for that tag with a notice. To recover:
+line for the newest commit on `main`. The release run of that merge stops with **The release
+commit does not match main** on its run page, pushes no tag and publishes nothing. A release
+commit edited by hand stops the same way. `main` then carries the new version with no tag, and
+later runs wait for that tag with a notice. To recover:
 
 1. Open a pull request that reverts the release commit (`git revert <release commit>`), titled
    for example `revert: the v1.0.0-beta.57 release commit, merged stale`, and merge it.
@@ -39,13 +40,13 @@ revert, against a local Git remote with a mocked GitHub API. It has not happened
 
 ### Required-Check Settings Runbook
 
-The workflow's job set and the repository ruleset must stay in sync. Apply these settings in the same admin window as the merge — between merge and swap, open PRs wait on a check that no longer reports (an administrator can use the ruleset's emergency bypass if something must land in that window):
+The workflow's job set and the repository ruleset must stay in sync. When a change renames or removes a required job, apply these settings in the same admin window as the merge: between merge and swap, open PRs wait on a check that no longer reports (an administrator can use the ruleset's emergency bypass if something must land in that window). The December 2026 change only adds jobs, so it has no such window, but its edits come after the merge, for the reason in step 2:
 
 1. `Settings → Rules → Rulesets → OpenWaggle main protections → required_status_checks`: set the required contexts to `Commit Policy`, `Typecheck & Lint`, `Unit Tests`, `Integration & Component Tests`, `Integration Tests (2/2)`, `Node Integration Tests (1/2)`, `Node Integration Tests (2/2)`, `MCP Conformance`, `Package Release Gate`, `license/cla` (ADR 0067). The three integration contexts after `Integration & Component Tests` are from December 2026, when the Node.js integration tests got jobs of their own and both tiers were split in two. The seven contexts deployed before are all still reported, so nothing waits on the edit; until it is made, the three new jobs run on every pull request without being required. `REQUIRED_CHECK_CONTEXTS` in `scripts/package-release-bootstrap-model.ts` is the list the bootstrap checks the ruleset against.
 2. In the same rule, turn off **Require branches to be up to date before merging** (ADR 0033, December 2026). Do this only after `.github/workflows/release-pr-update.yml` is on `main`: it is what keeps a stale release PR from merging.
 3. Remove the `merge_queue` rule from the same ruleset (ADR 0033): PRs merge directly once the required checks pass.
 
-`bun run package-release:bootstrap` reports a ruleset that still has the seven deployed contexts, or still requires up-to-date branches, as pending, and its `--execute` mode makes both edits in one request.
+`bun run package-release:bootstrap` reports a ruleset that still has the seven deployed contexts, or still requires up-to-date branches, as pending, and its `--execute` mode makes both edits in one request. Because that request also turns off up-to-date branches, run `--execute` only once `release-pr-update.yml` is on `main`, as step 2 says.
 
 macOS release artifacts are signed and notarized when the signing secrets below are configured; Windows and Linux artifacts are unsigned.
 

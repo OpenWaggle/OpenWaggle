@@ -35,6 +35,14 @@ fixture_other_run_updates_branch() {
   git -C "$TEST_AUTHOR" push origin "$TEST_BRANCH" >&2
   echo 'other-update' >> "$TEST_EVENTS"
 }
+# The other workflow moving the branch after this run read it and before this run's first push.
+git() {
+  if [ "$TEST_OTHER_UPDATE" = 'before-push' ] && [ "$1 $2" = 'push origin' ] && [ ! -f "$TEST_ADVANCED" ]; then
+    touch "$TEST_ADVANCED"
+    fixture_other_run_updates_branch
+  fi
+  command git "$@"
+}
 fixture_pr() {
   jq -nc --arg sha "$(git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH")" \
     --arg branch "$TEST_BRANCH" --arg status "$TEST_MERGE_STATUS" \
