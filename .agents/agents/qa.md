@@ -73,7 +73,8 @@ Stop the app before you submit, whether QA passed, failed or you gave up:
 bun run dev:debug:stop <port>
 ```
 
-It exits 0 only when the app's lease is gone and nothing listens on the port.
+It exits 0 only when your app's lease is gone and nothing listens on the port, or another
+launcher has taken the port since. Never use `--all`: it stops other Workers' apps.
 If it fails, put what it printed in your report. Do not submit with your app still running.
 
 ## Report

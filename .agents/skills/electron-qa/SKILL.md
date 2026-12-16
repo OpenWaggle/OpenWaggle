@@ -48,7 +48,7 @@ bun run dev:debug:stop 9224     # the app on one port
 bun run dev:debug:stop --all    # every hidden app started from this checkout
 ```
 
-It exits 0 only when the app's lease is gone and nothing listens on the port. It asks the launcher with a file in its lease directory and never signals a PID, so a lease left by a reboot or a killed launcher, whose PID is another process by now, is removed without touching that process; this takes about 15 seconds. Three things stop an app nobody stopped:
+It exits 0 only when the app's lease is gone and nothing listens on the port, or another launcher has taken the port since. `--all` also stops the apps of other Sessions that share this checkout, so a Worker stops only its own port. It asks the launcher with a file in its lease directory and never signals a PID, so a lease left by a reboot or a killed launcher, whose PID is another process by now, is removed without touching that process; this takes about 15 seconds. Three things stop an app nobody stopped:
 
 - **A time limit.** A launcher started without a terminal, as an agent's shell starts it, stops itself after 30 minutes. `OPENWAGGLE_QA_MAX_MINUTES=90` changes the limit and `0` removes it. A launcher started from a terminal has no limit unless the variable sets one.
 - **Its starter going away.** The launcher shuts down when the process that started it is gone, and on `SIGHUP` when its terminal closes.
@@ -142,7 +142,7 @@ If hidden screenshot capture fails, report QA as incomplete and ask the maintain
 ## Troubleshooting
 
 - Empty pages list: the app is not running, or you are using the MCP server of another port. Use the server the `ready` lines name.
-- `No hidden Electron QA port is free`: three hidden apps run already. `bun run dev:debug:stop --all` stops the ones this checkout started.
+- `No hidden Electron QA port is free`: three hidden apps run already, and the message names what holds each port. Wait for one to finish. Stop only an app you started, by its port; `bun run dev:debug:stop --all` is for the maintainer, or a parent that knows no other Session runs QA in this checkout.
 - `window.api` missing: connected to a non-Electron browser page or preload failed.
 - Stale UIDs: take a fresh snapshot after navigation or re-render.
 - Dev mode does not prove packaged behavior. Use packaged QA for packaged-only bugs.

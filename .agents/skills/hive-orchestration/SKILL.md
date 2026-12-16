@@ -73,15 +73,18 @@ End every implementer task with one of these lines:
 Work from `share-parent` is already in your tree.
 
 Work from a worktree comes back through the commit the implementer reports. Bring it into your
-checkout uncommitted, so it joins your tree the way shared work does:
+checkout as a patch, so it joins your tree the way shared work does: uncommitted, with the index
+untouched and your own uncommitted edits kept.
 
 ```bash
-git cherry-pick --no-commit <sha>
+git diff "$(git merge-base HEAD <sha>)" <sha> | git apply
 ```
 
-Resolve conflicts yourself, since you see every piece. When a patch is easier, for example to take
-part of the work, use `git -C <worktree> diff <base> | git apply --3way`. Never push a Worker's
-branch. The commits on the PR branch are the ones the `pr` skill makes with the maintainer's
+Add `-- <path>` to the diff to take part of the work. When a hunk lands on lines you changed, the
+patch stops and changes nothing: apply the rest with `--exclude=<path>` and merge that file by
+hand from `git show <sha>:<path>`, since you see every piece. `git cherry-pick --no-commit <sha>`
+gives conflict markers instead, but it stages what it picks and refuses to start while a file the
+commit touches has uncommitted changes. Never push a Worker's branch. The commits on the PR branch are the ones the `pr` skill makes with the maintainer's
 approval.
 
 ## After a Worker submits
@@ -115,13 +118,15 @@ Wait with `hive` `wait` (`timeoutMs` up to 270000, repeated). Do not poll transc
   rebuild them under each other. Run `qa` after the implementers in that checkout have finished.
 - A second app that starts in a checkout rebuilds `out/` for a few seconds. An app already running
   there can fail to load a lazy module in that window. Treat one odd failure right then as a retry.
-- A `qa` Worker stops its own app. After one was interrupted or failed, run
-  `bun run dev:debug:stop --all` in its checkout. It stops every hidden app started there and
-  fails if anything is left.
+- A `qa` Worker stops its own app. After one was interrupted or failed, stop its app with
+  `bun run dev:debug:stop <port>`. `--all` stops every hidden app started from the checkout,
+  other `qa` Workers' included, so use it only when none of them is running there. Both fail if
+  anything is left.
 
 ## Splitting below you
 
 An implementer may spawn any role and owns what it spawns. It gives its Workers files that do not
 overlap, brings their work together, checks the combined result and submits one result. You
-therefore get one result for each task you hand out. Cut tasks so an implementer rarely needs to
-split, and cut again yourself when one reports that its piece is too big.
+therefore get one result for each task you hand out. An implementer that another implementer
+spawned does not split again: it reports how it would cut its piece. Cut tasks so an implementer
+rarely needs to split, and cut again yourself when one reports that its piece is too big.
