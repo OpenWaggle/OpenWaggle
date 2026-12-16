@@ -119,7 +119,8 @@ describe("Scheduled tasks a Chat's agent sets up", () => {
       action: 'schedule_create',
       scheduleKind: 'launch',
       prompt: 'Plan the week.',
-      schedule: { kind: 'daily', at: '08:00' },
+      schedule: dailyFarFromNow(),
+      timeZone: 'UTC',
     }
     const calls =
       Promise.withResolvers<
