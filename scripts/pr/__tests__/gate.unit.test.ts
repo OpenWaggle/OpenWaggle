@@ -25,8 +25,38 @@ function publishedVerification(...changedPaths: string[]) {
   return section
     .split('\n')
     .filter((line) => line.startsWith('- '))
-    .map((line) => line.slice(2))
+    .map((line) => line.replace(/^- /, ''))
 }
+
+/** The commands the gate runs, as the report publishes them. */
+function gateCommands() {
+  vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  return gate().ran.map((script) => `bun run ${script}`)
+}
+
+const IPC_BULLET = 'Desktop QA of the changed IPC path'
+
+/** One changed path per `touches(...)` prefix of `verificationFor`, in branch order. */
+const BRANCHES = [
+  {
+    path: 'src/renderer/src/app.tsx',
+    bullet: 'React Doctor, and desktop QA with the `electron-qa` skill when practical',
+  },
+  { path: 'src/preload/index.ts', bullet: IPC_BULLET },
+  { path: 'src/main/ipc/handlers.ts', bullet: IPC_BULLET },
+  {
+    path: 'packages/pi-tools/src/index.ts',
+    bullet: '`api:snapshot:check` and `package-docs:check`; a `feat`, `fix` or `revert` title',
+  },
+  {
+    path: 'src/main/adapters/pi/session.ts',
+    bullet: 'Pi integration review against `.agents/skills/pi-integration/SKILL.md`',
+  },
+  {
+    path: 'website/src/content/docs/index.md',
+    bullet: 'Docs review against `.agents/skills/write-docs/SKILL.md`',
+  },
+] as const
 
 describe('the pr:ready gate', () => {
   afterEach(() => {
@@ -46,19 +76,17 @@ describe('the pr:ready gate', () => {
 
   // The PR body must not claim a command the gate did not run.
   it('publishes exactly the commands it runs', () => {
-    vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const commands = gate().ran.map((script) => `bun run ${script}`)
-    expect(publishedVerification('README.md')).toEqual(commands)
-    // One path per conditional branch of `verificationFor`, so a command added under any of them shows.
-    const everyBranch = publishedVerification(
-      'README.md',
-      'src/renderer/src/app.tsx',
-      'src/preload/index.ts',
-      'src/main/ipc/handlers.ts',
-      'packages/pi-tools/src/index.ts',
-      'src/main/adapters/pi/session.ts',
-      'website/src/content/docs/index.md',
-    )
-    expect(everyBranch.filter((line) => line.startsWith('bun run '))).toEqual(commands)
+    expect(publishedVerification('README.md')).toEqual(gateCommands())
+  })
+
+  // Each conditional branch of `verificationFor` adds its own advisory bullet after the commands.
+  it.each(BRANCHES)('publishes the commands and one bullet for $path', ({ path, bullet }) => {
+    expect(publishedVerification(path)).toEqual([...gateCommands(), bullet])
+  })
+
+  it('publishes every advisory bullet once, in order, when every branch applies', () => {
+    const bullets = [...new Set(BRANCHES.map(({ bullet }) => bullet))]
+    const paths = BRANCHES.map(({ path }) => path)
+    expect(publishedVerification('README.md', ...paths)).toEqual([...gateCommands(), ...bullets])
   })
 })
