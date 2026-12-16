@@ -10,7 +10,7 @@ import {
   setUpChatHiveHost,
   startPayload,
 } from './chat-hive.test-harness'
-import { chatScheduledTasks } from './chat-scheduled-tasks.test-support'
+import { chatScheduledTasks, dailyFarFromNow } from './chat-scheduled-tasks.test-support'
 
 /** A Chat's agent schedules work with the Hive tool (ADR 0076, issue #577 slice 8). */
 
@@ -54,7 +54,7 @@ describe("Scheduled tasks a Chat's agent sets up", () => {
         scheduleKind: 'launch',
         name: 'Morning brief',
         prompt: 'Summarize the news for today.',
-        schedule: { kind: 'daily', at: '08:00' },
+        schedule: dailyFarFromNow(),
         timeZone: 'UTC',
       })
       created.resolve({ heartbeat, launch })

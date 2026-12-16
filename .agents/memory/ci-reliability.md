@@ -92,7 +92,13 @@ unrelated branches.
   `session-embedding-model-background-download.unit.test.ts` had the same fixed waits and failed
   under the same delay, though never in CI; it waits on the first request or the `failed` state now.
 - `chat-hive.test-harness.ts`, "Scheduled tasks a Chat's agent sets up" (5, 9 and 10 December,
-  three branches): a fixed 10-second wait for the fired run's Session.
+  three branches): "Waited 10 seconds for the run fired now …". Fixed on 16 December, in the
+  test, and it was the time of day, not load: the test's Launch was `daily 08:00 UTC`, a daily
+  task fires up to 5 minutes early, and all three failing steps ran between 07:53 and 08:01 UTC.
+  The scheduler fired the task itself, so `run-now` was refused as already running and the run
+  count the test waited for never came. The schedule is now 12 hours from the test's clock
+  (`dailyFarFromNow`), and a refused `run-now` throws at once. A fake `Date` at 07:59:30 UTC
+  reproduces it in about half the runs. When a failure clusters at one hour, read the clock first.
 - `profile-credential-owned-files.unit.test.ts` (16 November, 2 December on `main`,
   9 December, all in the Bun step): the symlink and FIFO cases reached the 60-second timeout.
   Fixed on 16 December, and it was a product hang, not the test: `releaseValidatedChild` waited
