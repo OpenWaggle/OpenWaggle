@@ -17,9 +17,10 @@ export const BUILTIN_AND_NATIVE_TOOL_NAMES = [
   HIVE_TOOL_NAME,
 ] as const
 
-/** The web-access extension's tools; named only when the project's catalog lists them. */
+/** The web-access extension's tools; named only when the catalog lists them. */
 const WEB_SEARCH = 'web_search'
 const WEB_FETCH = 'fetch_content'
+export const WEB_ACCESS_TOOL_NAMES = [WEB_SEARCH, WEB_FETCH] as const
 const SHELL = ['bash', 'powershell'] as const
 
 /** What a Cursor `readonly` or a Claude Code `plan` Agent keeps: reading and searching. */

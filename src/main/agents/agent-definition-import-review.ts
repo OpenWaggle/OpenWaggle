@@ -26,7 +26,6 @@ const PRESENTATION_ONLY_FIELDS: ReadonlySet<string> = new Set([
   'experimental',
   // Gemini CLI's `kind: local`; `remote` is recorded as incompatible instead.
   'kind',
-  'sandbox_mode',
   'approval_policy',
   'model_provider',
   'mcp_servers',

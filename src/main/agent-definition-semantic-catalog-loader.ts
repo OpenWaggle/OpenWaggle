@@ -9,8 +9,12 @@ import {
 } from './adapters/pi/agent-definition-model-resolver'
 import { loadAgentDefinitionPiProjectServices } from './adapters/pi/agent-definition-semantic-catalog-services'
 import type { OpenWagglePiExtensionSelectionServices } from './adapters/pi/openwaggle-pi-extension-selection'
+import { webSearchRuntime } from './adapters/pi/web-access/web-search-runtime'
 import type { AgentDefinitionModelResolver } from './agents/agent-definition-import-model'
-import { BUILTIN_AND_NATIVE_TOOL_NAMES } from './agents/agent-definition-import-tool-names'
+import {
+  BUILTIN_AND_NATIVE_TOOL_NAMES,
+  WEB_ACCESS_TOOL_NAMES,
+} from './agents/agent-definition-import-tool-names'
 import { MCP_REACH_TOOL_NAMES } from './domain/agents/agent-tool-allowlist'
 import { legacyMcpServerAliases } from './domain/mcp/migration/legacy-server-references'
 import { readLiveEnv } from './env'
@@ -81,12 +85,19 @@ async function loadPiProjectCatalog(
   } satisfies PiCatalog
 }
 
-/** No project yet: no project skills or extension tools, so those stay unknown (undefined). */
+/**
+ * No project yet: no project skills or extension tools, so those stay unknown (undefined). The
+ * bundled web-access tools are in every Session while web search is on, so they are listed then.
+ */
 async function loadPiUserCatalog(input: LoadAgentDefinitionSemanticCatalogInput) {
   const { models, resolveModel } = await loadPiUserAgentDefinitionModels(piAgentDirFor(input))
   return {
     models,
-    tools: [...BUILTIN_AND_NATIVE_TOOL_NAMES, ...MCP_REACH_TOOL_NAMES],
+    tools: [
+      ...BUILTIN_AND_NATIVE_TOOL_NAMES,
+      ...MCP_REACH_TOOL_NAMES,
+      ...(webSearchRuntime().enabled ? WEB_ACCESS_TOOL_NAMES : []),
+    ],
     resolveModel,
     extensionMcpServers: [],
   } satisfies PiCatalog

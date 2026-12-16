@@ -25,7 +25,7 @@ import {
  * - A deny list (`disallowedTools`, OpenCode `tools: { write: false }` and deny rules, Codex
  *   `features.shell_tool = false`) is subtracted from the allowlist, or, with no allowlist, from
  *   the tools the project offers now, which also leaves out MCP tools and tools added later.
- * - Read-only modes (Cursor `readonly`, `claude-code`'s `permissionMode: plan`) keep only read, grep,
+ * - Read-only modes (Cursor `readonly`, Codex `sandbox_mode = "read-only"`, `claude-code`'s `permissionMode: plan`) keep only read, grep,
  *   find and ls, so read-only shell commands are lost.
  * - An OpenCode `ask` rule turns on `authorizationMode: ask-for-approval` for the whole Agent.
  *
@@ -42,6 +42,7 @@ interface CapabilityFields extends ImportPermissionFields {
   readonly readonly?: unknown
   readonly permissionMode?: unknown
   readonly features?: unknown
+  readonly sandbox_mode?: unknown
 }
 
 /** Codex's shell tool runs whichever shell the system has. */
@@ -199,6 +200,26 @@ function cursorReadonly(value: unknown, fields: Fields) {
   return [readOnly]
 }
 
+/**
+ * Codex's `sandbox_mode` in a custom agent file. `read-only` is read as read-only, like Cursor's
+ * `readonly`, so an explorer role never arrives able to write or run the shell; a writable sandbox
+ * leaves the tools as they are, and OpenWaggle's own approval mode applies.
+ */
+function codexSandbox(value: unknown, fields: Fields) {
+  if (value === undefined) return []
+  if (value === 'workspace-write' || value === 'danger-full-access') {
+    const detail =
+      'A writable sandbox: the tools are unchanged, and OpenWaggle’s approval mode applies.'
+    fields.push(field('sandbox_mode', 'mapped', detail, value))
+    return []
+  }
+  const detail =
+    'Read-only sandbox: only read, grep, find and ls are kept, so read-only shell commands are lost.'
+  fields.push(field('sandbox_mode', 'incompatible', detail, value))
+  const readOnly: Restriction = { readOnly: true }
+  return [readOnly]
+}
+
 function sourceRestrictions(context: ImportToolContext, known: CapabilityFields, fields: Fields) {
   const { sourceTool } = context
   const restrictions: Restriction[] = [
@@ -207,6 +228,7 @@ function sourceRestrictions(context: ImportToolContext, known: CapabilityFields,
     ...(sourceTool === 'opencode' ? openCodeToolMap(context, known.tools, fields) : []),
     ...(sourceTool === 'opencode' ? readImportPermissionRules(context, known, fields) : []),
     ...(sourceTool === 'codex' ? codexFeatures(known.features, fields) : []),
+    ...(sourceTool === 'codex' ? codexSandbox(known.sandbox_mode, fields) : []),
   ]
   return restrictions
 }
