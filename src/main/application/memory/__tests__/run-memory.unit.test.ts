@@ -216,6 +216,11 @@ describe('Memory by Session kind and Run (#622 decisions 4 and 10)', () => {
 
   it.each([
     ['Memory is off for Chats', { settings: memoryOff }],
+    // No note tools, so no note rows and no first-save explanation (#622 decisions 17 and 20).
+    [
+      'an existing user chose Not now in the dialog after the update',
+      { settings: { ...memoryOff, memoryExistingUserSetup: 'answered' } },
+    ],
     ['the Agent definition says memory: false', { agentMemoryOff: true }],
     ['a Worker whose Agent definition says memory: false', { worker: true, agentMemoryOff: true }],
     ['a Session in a project with Personal notes in projects off', { session: projectSession }],

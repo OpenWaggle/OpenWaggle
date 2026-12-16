@@ -1,6 +1,6 @@
 import type { MemoryTranscriptMarker } from '@shared/types/memory'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Library, RefreshCw, TriangleAlert } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -13,6 +13,7 @@ import {
   notesChangedLabel,
   overLimitCount,
 } from '../lib/memory-marker-view'
+import { MemoryIcon } from './MemoryIcon'
 
 type Marker<Kind extends MemoryTranscriptMarker['kind']> = Extract<
   MemoryTranscriptMarker,
@@ -63,7 +64,7 @@ function LoadedNotesLine({ marker }: { readonly marker: Marker<'loaded'> }) {
       <Toggle
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
-        icon={<Library aria-hidden="true" className="size-3.5 text-text-muted" />}
+        icon={<MemoryIcon badge="loaded" className="size-3.5 text-text-muted" />}
         label={loadedNotesLabel(marker)}
       />
       {expanded ? (
@@ -116,7 +117,7 @@ function NotesChangedDivider({ marker }: { readonly marker: Marker<'changed'> })
         <Toggle
           expanded={expanded}
           onToggle={() => setExpanded(!expanded)}
-          icon={<RefreshCw aria-hidden="true" className="size-3.5 text-text-muted" />}
+          icon={<MemoryIcon className="size-3.5 text-text-muted" />}
           label={notesChangedLabel(marker)}
         />
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
@@ -165,7 +166,7 @@ function MemoryUnavailableWarning({ marker }: { readonly marker: Marker<'unavail
       className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-text-secondary"
       data-memory-marker="unavailable"
     >
-      <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-warning" />
+      <MemoryIcon badge="unavailable" className="mt-0.5 size-3.5 shrink-0 text-warning" />
       <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {marker.openingKept
           ? 'Notes can’t be saved or searched for this message.'

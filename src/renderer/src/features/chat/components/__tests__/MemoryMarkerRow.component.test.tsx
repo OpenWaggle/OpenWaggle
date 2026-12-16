@@ -14,9 +14,16 @@ import { MemoryMarkerRow } from '../MemoryMarkerRow'
 
 beforeEach(() => vi.clearAllMocks())
 
+/** The sign on the row's brain icon, `''` for the plain brain; the icon is hidden from readers. */
+function memoryIconOf(container: HTMLElement) {
+  const icon = container.querySelector('[data-memory-icon]')
+  expect(icon).toHaveAttribute('aria-hidden', 'true')
+  return icon?.getAttribute('data-memory-icon')
+}
+
 describe('MemoryMarkerRow (Memory)', () => {
   it('opens the notes the Chat started with, and says how many went over the limit', () => {
-    renderWithQueryClient(
+    const { container } = renderWithQueryClient(
       <MemoryMarkerRow
         marker={{
           kind: 'loaded',
@@ -33,6 +40,7 @@ describe('MemoryMarkerRow (Memory)', () => {
       name: /2 Personal notes loaded · 1 over the limit/,
     })
     expect(screen.queryByText('Answers in Spanish')).toBeNull()
+    expect(memoryIconOf(container)).toBe('loaded')
     fireEvent.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -45,7 +53,7 @@ describe('MemoryMarkerRow (Memory)', () => {
   })
 
   it('opens the divider to the note another Chat added, named by that Chat', async () => {
-    renderWithQueryClient(
+    const { container } = renderWithQueryClient(
       <MemoryMarkerRow
         marker={{
           kind: 'changed',
@@ -70,6 +78,8 @@ describe('MemoryMarkerRow (Memory)', () => {
       />,
     )
 
+    // The plain brain: notes changed, without saying how.
+    expect(memoryIconOf(container)).toBe('')
     fireEvent.click(screen.getByRole('button', { name: /Notes changed in another Chat · 1 added/ }))
 
     expect(screen.getByText('Uses metric units')).toBeInTheDocument()
@@ -77,7 +87,7 @@ describe('MemoryMarkerRow (Memory)', () => {
   })
 
   it('warns above the reply when Memory was unavailable, with the way to its settings', () => {
-    renderWithQueryClient(
+    const { container } = renderWithQueryClient(
       <MemoryMarkerRow
         marker={{
           kind: 'unavailable',
@@ -90,6 +100,8 @@ describe('MemoryMarkerRow (Memory)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Notes weren’t loaded for this message. The notes folder ~/Obsidian/Notes can’t be read.',
     )
+    expect(memoryIconOf(container)).toBe('unavailable')
+    expect(container.querySelector('[data-memory-icon]')).toHaveClass('text-warning')
     fireEvent.click(screen.getByRole('button', { name: 'Open Memory settings' }))
     expect(mocks.navigate).toHaveBeenCalledOnce()
   })

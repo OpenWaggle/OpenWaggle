@@ -176,6 +176,8 @@ describe('Memory first-time choice in the settings store', () => {
       memoryInChats: true,
       memoryPersonalNotesInProjects: false,
       memoryExistingUserSetup: 'answered',
+      // Unclaimed, so the first save row explains Memory as it does to a new user (#622).
+      memoryFirstSaveExplanation: null,
     })
   })
 

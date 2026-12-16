@@ -214,7 +214,9 @@ provider, not on reads. Logs name kinds only.
   an unavailable warning below its prompt (above the reply). A row with buttons must not sit
   inside `role="separator"`: its children leave the accessibility tree.
 - Note tool rows come from the result details (`note-tool-view.ts`), never the arguments; a
-  failed or running call is a plain tool row. A folded turn keeps its `save_note` rows in sight
+  failed call is a plain tool row. A `save_note` still running is `NotePendingRow`: "Saving a
+  note…", or "… · waiting for you" while the Session has a note approval of the same change
+  (`useNoteApprovalWaiting`; an approval names no tool call, but asking is decided per Run). A folded turn keeps its `save_note` rows in sight
   (`turnPresentation: 'notes-only'`, ADR 0034 amendment), so Undo and the first-save explanation
   never hide. `saved` details carry `note` (the whole record, for Restore); a `declined` one
   (`change: 'save' | 'remove'`) is a "Not saved" / "Not removed" row with no Undo. A saved row adds
@@ -234,6 +236,15 @@ provider, not on reads. Logs name kinds only.
   activity `undone`; Restore forgets it.
 - The first-save explanation is claimed in the `memoryFirstSaveExplanation` Setting by the first
   plain save row to render, so it stays with that row; Turn off Memory flips `memoryInChats`.
+  An existing user who chose Turn on gets it too (the setup never claims it); Not now leaves
+  `memoryInChats` off, so the Run has no note tools and no rows.
+- Icons (maintainer's pick, December 2026): lucide `Brain` is Memory (Settings nav, the `memory`
+  tool kind, the changed divider, a "Changed since" row). `MemoryIcon` (`features/chat`) adds a
+  sign in the corner: check (loaded), plus (saved), pencil (updated; a replaced row fades it),
+  clock (pending save), search (searched), warning (unavailable, warning colour). Removed and
+  declined are `BrainOff`, undone is `Undo2`. The brain is cut round the sign with a CSS mask
+  (`.memory-icon-*` in `globals.css`), not drawn on a disc, so it reads on any background.
+  OpenWaggle ships only the dark Appearance (ADR 0015); light QA injects light tokens.
 
 ## Settings > Memory (slice 10)
 

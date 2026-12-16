@@ -1,5 +1,5 @@
 import type { NoteChange, NoteChangeState } from '@shared/types/memory'
-import { BookmarkCheck, BookmarkMinus, BookmarkPlus, BookmarkX, Undo2 } from 'lucide-react'
+import { BrainOff, Undo2 } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { useToolRowSessionId } from '../hooks/ToolRowSessionContext'
@@ -13,17 +13,33 @@ import {
   noteChangeTags,
 } from '../lib/note-tool-view'
 import { FirstSaveExplanation } from './FirstSaveExplanation'
+import { MemoryIcon } from './MemoryIcon'
 
 function isCorrection(change: NoteChange) {
   return change.kind === 'saved' && (change.replaced?.length ?? 0) > 0
 }
 
-function ChangeIcon({ change, undone }: { change: NoteChange; undone: boolean }) {
-  const className = 'size-3.5 shrink-0 text-text-muted'
-  if (undone) return <BookmarkX aria-hidden="true" className={className} />
-  if (change.kind === 'removed') return <BookmarkMinus aria-hidden="true" className={className} />
-  if (isCorrection(change)) return <BookmarkCheck aria-hidden="true" className={className} />
-  return <BookmarkPlus aria-hidden="true" className={className} />
+const ICON_CLASS = 'size-3.5 shrink-0 text-text-muted'
+
+/**
+ * The row's icon: the brain with a plus for a save, a pencil for a correction, crossed out for a
+ * removal, and Undo once undone. A replaced row keeps its pencil, faded as its text is; a row whose
+ * notes changed since is the plain brain.
+ */
+function ChangeIcon({
+  change,
+  state,
+}: {
+  readonly change: NoteChange
+  readonly state: NoteChangeState | null
+}) {
+  if (state === 'undone') return <Undo2 aria-hidden="true" className={ICON_CLASS} />
+  if (state === 'replaced') {
+    return <MemoryIcon badge="updated" className={cn(ICON_CLASS, 'opacity-70')} />
+  }
+  if (state === 'changed') return <MemoryIcon className={ICON_CLASS} />
+  if (change.kind === 'removed') return <BrainOff aria-hidden="true" className={ICON_CLASS} />
+  return <MemoryIcon badge={isCorrection(change) ? 'updated' : 'saved'} className={ICON_CLASS} />
 }
 
 /** What the row says once undone: the note is gone, the correction undone, the notes back. */
@@ -129,7 +145,7 @@ export function NoteChangeRow({
   return (
     <div data-note-change={change.kind} data-note-change-state={state ?? 'loading'}>
       <div className="flex min-h-6 items-center gap-2 py-0.5 text-sm text-text-muted">
-        <ChangeIcon change={change} undone={undone} />
+        <ChangeIcon change={change} state={state} />
         <span
           className={cn(
             'min-w-0 flex-1 [overflow-wrap:anywhere]',
@@ -185,7 +201,7 @@ export function NoteDeclinedRow({ declined }: { readonly declined: DeclinedNoteC
   return (
     <div data-note-change="declined">
       <div className="flex min-h-6 items-center gap-2 py-0.5 text-sm text-text-muted">
-        <BookmarkX aria-hidden="true" className="size-3.5 shrink-0 text-text-muted" />
+        <BrainOff aria-hidden="true" className={ICON_CLASS} />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <span className="font-medium text-text-secondary">{declinedNoteHeading(declined)}</span>
           <span aria-hidden="true"> · </span>

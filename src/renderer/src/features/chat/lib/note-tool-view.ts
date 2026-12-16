@@ -1,6 +1,7 @@
 import { SAVE_NOTE_TOOL_NAME, SEARCH_NOTES_TOOL_NAME } from '@shared/constants/memory'
 import { Schema } from '@shared/schema'
 import { saveNoteToolDetailsSchema, searchedNotesToolDetailsSchema } from '@shared/schemas/memory'
+import type { JsonObject } from '@shared/types/json'
 import type {
   NoteChange,
   SaveNoteToolDetails,
@@ -8,6 +9,7 @@ import type {
 } from '@shared/types/memory'
 import { Option } from 'effect'
 import { getResultError, getToolResultDetails, type ToolCallResultPayload } from './tool-call-block'
+import { stringArg } from './tool-label-parts'
 
 /** A save or removal the user declined when it waited for their approval (#622 decision 15). */
 export type DeclinedNoteChange = Extract<SaveNoteToolDetails, { readonly kind: 'declined' }>
@@ -107,4 +109,25 @@ export function noteChangeTags(change: NoteChange) {
 /** A declined row's lead words: nothing was saved, or nothing removed. */
 export function declinedNoteHeading(declined: DeclinedNoteChange) {
   return declined.change === 'save' ? 'Not saved' : 'Not removed'
+}
+
+/** What a `save_note` call still running asks for: a note saved, or the notes it names removed. */
+export function pendingNoteChange(args: JsonObject) {
+  return stringArg(args, 'text') === null ? ('remove' as const) : ('save' as const)
+}
+
+/**
+ * A `save_note` call still running, in plain words (#622): "Saving a note…", or "Saving a note ·
+ * waiting for you" while its approval card waits on the user.
+ */
+export function pendingNoteLabel(args: JsonObject, waiting: boolean) {
+  const replaces = args.replaces
+  const correcting = Array.isArray(replaces) && replaces.length > 0
+  const action =
+    pendingNoteChange(args) === 'remove'
+      ? 'Removing notes'
+      : correcting
+        ? 'Updating a note'
+        : 'Saving a note'
+  return waiting ? `${action} · waiting for you` : `${action}…`
 }
