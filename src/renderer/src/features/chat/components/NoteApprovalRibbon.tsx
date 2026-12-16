@@ -75,6 +75,23 @@ function ReplacedNotes({ texts }: { readonly texts: readonly string[] }) {
   )
 }
 
+/**
+ * The details a save keeps with the note, folded under the line: the user approves them too, so
+ * the card offers them, but they can run to a few paragraphs.
+ */
+function NoteDetails({ details }: { readonly details: string | undefined }) {
+  const displayDetails = useChatDisplayText(details ?? '')
+  if (details === undefined) return null
+  return (
+    <details className="mt-0.5 text-xs text-text-muted">
+      <summary className="cursor-pointer hover:text-text-primary">Details</summary>
+      <p className="mt-0.5 max-h-32 overflow-y-auto whitespace-pre-line text-text-secondary wrap-anywhere">
+        {displayDetails}
+      </p>
+    </details>
+  )
+}
+
 function NoteApprovalError({ message }: { readonly message: string }) {
   return (
     <p className="mt-2 text-xs leading-5 text-error wrap-anywhere" role="alert">
@@ -160,6 +177,7 @@ export function NoteApprovalRibbon({
             text={note.text}
             onDraft={setDraft}
           />
+          <NoteDetails details={note.details} />
           {note.replaces?.length ? <ReplacedNotes texts={note.replaces} /> : null}
           <p className="mt-0.5 text-xs text-text-muted wrap-anywhere">{reason}</p>
         </div>

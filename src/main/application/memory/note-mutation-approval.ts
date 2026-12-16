@@ -26,7 +26,13 @@ const logger = createLogger('memory')
  * merges, or the text of the notes to remove.
  */
 export type NoteMutation =
-  | { readonly kind: 'save'; readonly text: string; readonly replaces?: readonly string[] }
+  | {
+      readonly kind: 'save'
+      readonly text: string
+      /** The details saved with the note, already scrubbed. */
+      readonly details?: string
+      readonly replaces?: readonly string[]
+    }
   | { readonly kind: 'remove'; readonly texts: readonly string[] }
 
 /**
@@ -73,6 +79,11 @@ function replacedTexts(mutation: NoteMutation) {
   return mutation.kind === 'save' ? (mutation.replaces ?? []) : []
 }
 
+/** The details a save keeps with the note; none for a removal. */
+function savedDetails(mutation: NoteMutation) {
+  return mutation.kind === 'save' ? mutation.details : undefined
+}
+
 function titleOf(mutation: NoteMutation) {
   if (mutation.kind === 'remove') {
     return mutation.texts.length === 1 ? 'Remove this note?' : 'Remove these notes?'
@@ -88,6 +99,8 @@ function approvalInteraction(
   const text = mutationText(mutation)
   const replaces = replacedTexts(mutation)
   const replacing = replaces.length === 0 ? '' : `\n\nReplaces:\n${replaces.join('\n')}`
+  const details = savedDetails(mutation)
+  const detailing = details === undefined ? '' : `\n\nDetails:\n${details}`
   const interaction: AgentLoopConfirmInteraction = {
     interactionId: (input.newInteractionId ?? (() => crypto.randomUUID()))(),
     sessionId: input.sessionId,
@@ -97,10 +110,16 @@ function approvalInteraction(
     createdAt: (input.now ?? Date.now)(),
     title: titleOf(mutation),
     // What a surface without the note card shows: the command line, a notification, the transcript.
-    message: `${text}${replacing}\n\n${reason}`,
+    message: `${text}${detailing}${replacing}\n\n${reason}`,
     purpose: 'user-input',
     respondents: 'person',
-    note: { change: mutation.kind, text, reason, ...(replaces.length === 0 ? {} : { replaces }) },
+    note: {
+      change: mutation.kind,
+      text,
+      reason,
+      ...(replaces.length === 0 ? {} : { replaces }),
+      ...(details === undefined ? {} : { details }),
+    },
   }
   return interaction
 }
