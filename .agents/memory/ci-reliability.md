@@ -190,7 +190,7 @@ push and test on it at once, at load averages of 15 to 84. Measured:
   One failed on `git-handler-stacked-destination-gates.unit.test.ts`, whose `beforeEach` went over
   its 60 s limit and took 0.6 s when run alone. The other failed on
   `sqlite-session-export-selected-path-cache`, a unit test at the time, which went over its 30 s
-  limit and took 7.9 s when run alone.
+  limit and took 7.9 s when run alone, at a load nobody recorded.
 - Alone, the SQLite test (250,128 inserted rows, about 11 CPU-seconds) took 16 s at load 26 and
   over 30 s at load 21. The backfill progress test (512 image captures, about 3.5 CPU-seconds,
   15 s limit) took 4 s and 12.7 s alone, minutes apart.
