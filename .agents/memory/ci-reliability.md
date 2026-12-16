@@ -94,7 +94,12 @@ unrelated branches.
 - `chat-hive.test-harness.ts`, "Scheduled tasks a Chat's agent sets up" (5, 9 and 10 December,
   three branches): a fixed 10-second wait for the fired run's Session.
 - `profile-credential-owned-files.unit.test.ts` (16 November, 2 December on `main`,
-  9 December): the symlink and FIFO cases reach the 60-second test timeout.
+  9 December, all in the Bun step): the symlink and FIFO cases reached the 60-second timeout.
+  Fixed on 16 December, and it was a product hang, not the test: `releaseValidatedChild` waited
+  for the helper's `ready` with `stdout.once('data')`, while the caller already collected stdout
+  and validated first, so a `ready` that arrived early went to the caller's listener and parent
+  and helper waited on each other for good (`validated-child-process.ts`, testing.md). A 1.5 s
+  wait before the release makes three of the file's four tests hang without the fix.
 - Not seen since 17 November: `cli-shim-service.unit.test.ts` (five branches and `main`),
   `PiSessionContinuationSetting.component.test.tsx`,
   `ChangeRequestComposerRecovery.component.test.tsx`.
