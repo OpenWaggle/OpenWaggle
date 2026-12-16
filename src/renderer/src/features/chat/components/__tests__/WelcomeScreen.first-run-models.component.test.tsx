@@ -73,11 +73,11 @@ describe('the first-run dialog: its Models page', () => {
     const modal = await dialog()
 
     await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
-    expect(within(modal).getByText('· 1 of 18 on')).toBeInTheDocument()
+    expect(within(modal).getByText('· 1 of 16 on')).toBeInTheDocument()
     expect(within(modal).getByText('Recommended')).toBeInTheDocument()
     expect(within(modal).getAllByRole('checkbox')).toHaveLength(6)
-    fireEvent.click(within(modal).getByRole('button', { name: 'Show all 18 models' }))
-    expect(within(modal).getAllByRole('checkbox')).toHaveLength(18)
+    fireEvent.click(within(modal).getByRole('button', { name: 'Show all 16 models' }))
+    expect(within(modal).getAllByRole('checkbox')).toHaveLength(16)
 
     fireEvent.change(within(modal).getByRole('searchbox', { name: 'Search models' }), {
       target: { value: 'sonnet' },
@@ -86,13 +86,7 @@ describe('the first-run dialog: its Models page', () => {
       within(modal)
         .getAllByRole('checkbox')
         .map((box) => box.closest('label')?.textContent),
-    ).toEqual([
-      'claude-sonnet-4-5',
-      'claude-sonnet-4-5-20250929',
-      'claude-sonnet-4-6',
-      'claude-sonnet-5',
-      'claude-sonnet-5-5',
-    ])
+    ).toEqual(['claude-sonnet-4-6', 'claude-sonnet-5', 'claude-sonnet-5-5'])
   })
 
   it('turns models on and off, and saves the Default the person picks', async () => {
@@ -102,7 +96,7 @@ describe('the first-run dialog: its Models page', () => {
     const modal = await dialog()
     await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
 
-    fireEvent.click(within(modal).getByRole('button', { name: 'Show all 18 models' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Show all 16 models' }))
     fireEvent.click(within(modal).getByRole('checkbox', { name: 'claude-sonnet-5-5' }))
     await waitFor(() =>
       expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5', 'anthropic/claude-sonnet-5-5']),

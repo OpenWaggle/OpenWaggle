@@ -45,7 +45,7 @@ describe('an imported model name, resolved by Pi', () => {
     ['claude-code', 'sonnet', 'anthropic/claude-sonnet-5-5'],
     ['claude-code', 'opus', 'anthropic/claude-opus-5-5'],
     ['claude-code', 'haiku', 'anthropic/claude-haiku-5-5'],
-    ['claude-code', 'claude-sonnet-4-5', 'anthropic/claude-sonnet-4-5'],
+    ['claude-code', 'claude-sonnet-4-6', 'anthropic/claude-sonnet-4-6'],
     ['codex', 'gpt-6.2-sol', 'openai-codex/gpt-6.2-sol'],
     ['gemini-cli', 'gemini-3-flash-preview', 'google/gemini-3-flash-preview'],
     ['opencode', 'anthropic/claude-sonnet-5-5', 'anthropic/claude-sonnet-5-5'],
@@ -86,7 +86,7 @@ describe('an imported model name, resolved by Pi', () => {
     // Cursor's own model.
     ['cursor', 'composer-2.5[fast=false]', 'not found'],
     // Several providers serve it and none is signed in.
-    ['cursor', 'claude-sonnet-4-5', 'ambiguous'],
+    ['cursor', 'claude-sonnet-4-6', 'ambiguous'],
   ] as const)('%s %s is left out and dropped with Pi’s reason', (sourceTool, value, reason) => {
     const mapping = map(sourceTool, value)
     expect(mapping.model).toBeUndefined()
