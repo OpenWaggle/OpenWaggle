@@ -197,6 +197,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Opening a large session no longer closes the app's other connections to the Session Host.
 - Retrying an `openwaggle access profiles create` or `rotate` command after restarting your Mac no longer fails with "The credential destination directory changed after installation".
 - A slow or locked system keychain no longer freezes OpenWaggle while an MCP server connects, an MCP sign-in is saved, or an access profile's stored credential is read. The keychain is now read in the background.
+- A commit or checkout that OpenWaggle stopped, because you cancelled it or it passed its time limit, no longer finishes anyway. Before, Git could complete it when the hook or filter it was waiting for was stopped first, for example a pre-commit hook written as `slow-check || true`.
 
 ### Privacy
 
