@@ -143,8 +143,8 @@ export const NODE_BUILTIN_OWNERS: readonly BuiltinOwner[] = [
     reason:
       "Pi's synchronous hooks (a SettingsStorage, extensionsOverride, /mcp's config edit) use " +
       'their answer before they await anything, and FileSystem has no synchronous operation. ' +
-      'It reads a text file, tells whether a path exists, gives a real path and replaces a file ' +
-      'atomically; everything else in the code that has a hook goes through FileSystem.',
+      'It holds readTextFileSync, readTextFileIfPresentSync, pathExistsSync, entryKindSync, ' +
+      'realPathSync and writeFileAtomicallySync; other hook code goes through FileSystem.',
   },
   {
     owners: ['src/main/browser-import/'],
