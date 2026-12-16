@@ -35,15 +35,16 @@ const UNREADABLE_TREE: GitWorkingTreeMutationResult = {
 }
 
 /**
- * A changed file's mode, size and modification and change times, with Node's fraction of a
- * millisecond (main's `mtimeMs`): Effect's whole milliseconds would miss a second same-size edit
- * within the same millisecond.
+ * A changed file's mode, size and modification time, with Node's fraction of a millisecond (main's
+ * `mtimeMs`): Effect's whole milliseconds would miss a second same-size edit within the same
+ * millisecond. Not its change time: a chmod to the same mode or a backup tool's attribute touches
+ * that without changing what the revert would undo, and must not refuse it.
  */
 async function fileDetails(root: string, gitPath: string) {
   const details = await linkStatus(platformPath().join(root, gitPath)).catch(() => null)
   return details === null
     ? `${gitPath}\0missing`
-    : `${gitPath}\0${String(details.mode)}\0${String(details.size)}\0${String(details.modifiedMs)}\0${String(details.changedMs)}`
+    : `${gitPath}\0${String(details.mode)}\0${String(details.size)}\0${String(details.modifiedMs)}`
 }
 
 /**
