@@ -23,6 +23,7 @@ export const docsNav: NavSection[] = [
     items: [
       { title: 'Conversations and tools', slug: 'using-openwaggle/chat-and-tools' },
       { title: 'Chats', slug: 'using-openwaggle/chats' },
+      { title: 'Memory', slug: 'using-openwaggle/memory' },
       { title: 'Sessions from the Pi CLI', slug: 'using-openwaggle/pi-cli-sessions' },
       { title: 'Files, images, and voice', slug: 'using-openwaggle/attachments-voice' },
       { title: 'Codemode', slug: 'using-openwaggle/codemode' },

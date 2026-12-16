@@ -43,6 +43,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `models/transformers/` | The speech model for voice input, downloaded on first use |
 | `models/session-embedding/<revision>/` | The session search model, about 135 MB, downloaded on first use. Each file is checked against its pinned SHA-256 hash when it is downloaded. Each model revision has its own folder |
 | `syntax-resources/` | Syntax themes and grammars you imported in **Settings > Appearance** |
+| `memory/` | Your notes, unless you chose another folder in **Settings > Memory**. See [Memory notes](#memory-notes) |
 | `usage-statistics/` | Usage statistics recorded today and not yet sent. See [When statistics are sent](/docs/configuration/usage-statistics#when-statistics-are-sent). Also `last-known-setting.json`, the **Share anonymous usage statistics and error reports** value the Session Host last loaded. See [Error reports](/docs/configuration/usage-statistics#error-reports) |
 | `session-data/` | The window's browser profile: local storage, cookies and cache |
 | `shell-environment.json` | The environment read from your login shell at the last launch, so the next launch starts faster |
@@ -106,6 +107,24 @@ OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle
 OpenWaggle creates a folder for each [chat](/docs/using-openwaggle/chats) when you send its first message, at `~/.openwaggle/chats/<date>-<first words>-<code>`, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. The date is the local date, the words are up to six from the first message, and the code is the start of the session ID. The name never changes. The words keep only the letters a to z, without accents, and the digits. A first message with none of them, such as one that is only attachments or is written in another script, gets `chat` in their place, as in `2026-12-04-chat-3f9a2c1d`. On macOS and Linux, each chat's folder, and the `chats` folder when OpenWaggle creates it, can be opened only by your user account. The folder holds copies of the files you attach in the chat and the files the agent makes there.
 
 Archiving a chat keeps its folder. Deleting the chat moves the folder to the Trash, or the Recycle Bin on Windows, and so does deleting a session you moved from a chat to a project. A chat's workers work in the same folder and never delete it. Pi's session file for a chat is in Pi's `sessions/` folder, under the chat's folder as its working directory.
+
+## Memory notes
+
+[Memory](/docs/using-openwaggle/memory) keeps your Personal notes in `memory/personal/` in the app data folder:
+
+| Platform | Location |
+| --- | --- |
+| macOS | `~/Library/Application Support/openwaggle/memory/personal/` |
+| Windows | `%APPDATA%\openwaggle\memory\personal\` |
+| Linux | `~/.config/openwaggle/memory/personal/`, or `$XDG_CONFIG_HOME/openwaggle/memory/personal/` when `XDG_CONFIG_HOME` is set |
+
+Notes about a project, which come in a later version, go in `memory/projects/<project>-<hash>/` beside it. `<project>` is the project folder's name in lowercase, with every run of other characters than a to z and digits turned into `-`, up to 40 characters. `<hash>` is the first 16 hexadecimal digits of the SHA-256 of the project's full path, so two projects with the same name never share notes.
+
+OpenWaggle creates a default folder the first time it saves a note there. **Change folder…** in **Settings > Memory** points a set of notes at another folder, which must already exist. OpenWaggle never moves notes between folders.
+
+Each folder holds one Markdown file per note, named by the note's ID, which starts with `n_`. The note's fields are in the file's YAML frontmatter. `index.md` lists the notes, and `log.md` names each change by note ID only, so a corrected or removed note leaves none of its text behind. Comb, the built-in notes store, writes `index.md` and `log.md` only in a folder it made or one that had neither file, so a notes vault's own files stay as they were.
+
+The Session Host keeps a few Memory records of its own in `session-host/`, never in a notes folder: `memory-seen-notes/`, the notes each session was shown, `memory-activity.json`, the counts of the last 30 days in **Settings > Memory**, by note ID, `memory-replaced-notes.json`, the IDs of notes a correction replaced, and `environment-identity.json`, a random ID each note records as the computer that saved it.
 
 ## Temporary files
 

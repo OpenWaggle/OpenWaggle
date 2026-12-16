@@ -118,7 +118,7 @@ OpenWaggle refuses a call to a tool outside the list before it asks you for appr
 
 ### Notes and `tools`
 
-When Memory is on, a session gets your notes by the rules for its kind. A worker reads the notes its parent reads and cannot save one. With `memory: false` the agent gets no notes at the start of its sessions, no `save_note` or `search_notes` tool, and no note updates. Use it for a role that should judge work on its own, such as a reviewer.
+When Memory is on, a session gets your notes by the rules for its kind. A worker reads the notes its parent reads and cannot save one. With `memory: false` the agent gets no notes at the start of its sessions, no `save_note` or `search_notes` tool, and no note updates. Use it for a role that should judge work on its own, such as a reviewer. [Memory](/docs/using-openwaggle/memory) explains the rules for each kind of session.
 
 `memory` decides the note tools, not `tools`. A definition with a `tools` list still gets the note tools its session is allowed. Listing `save_note` or `search_notes` in `tools` changes nothing, and `openwaggle agents validate` suggests `memory` instead.
 
