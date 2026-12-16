@@ -14,9 +14,9 @@ function gate(failing?: string) {
 }
 
 /** The bullets of the "### Verification" section that `pr:ready` publishes in the PR. */
-function publishedVerification(changedPath: string) {
+function publishedVerification(...changedPaths: string[]) {
   const { report } = renderBlastRadius({
-    changedFiles: [{ path: changedPath, status: 'M' }],
+    changedFiles: changedPaths.map((path) => ({ path, status: 'M' as const })),
     headSha: 'a'.repeat(40),
     packageJson: {},
     range: 'a...b',
@@ -49,8 +49,16 @@ describe('the pr:ready gate', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const commands = gate().ran.map((script) => `bun run ${script}`)
     expect(publishedVerification('README.md')).toEqual(commands)
-    expect(publishedVerification('src/renderer/src/app.tsx').slice(0, commands.length)).toEqual(
-      commands,
+    // One path per conditional branch of `verificationFor`, so a command added under any of them shows.
+    const everyBranch = publishedVerification(
+      'README.md',
+      'src/renderer/src/app.tsx',
+      'src/preload/index.ts',
+      'src/main/ipc/handlers.ts',
+      'packages/pi-tools/src/index.ts',
+      'src/main/adapters/pi/session.ts',
+      'website/src/content/docs/index.md',
     )
+    expect(everyBranch.filter((line) => line.startsWith('bun run '))).toEqual(commands)
   })
 })
