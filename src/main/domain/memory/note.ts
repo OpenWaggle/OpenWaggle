@@ -113,9 +113,14 @@ type NormalizedText =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly reason: string }
 
+/** `raw` as one line: every run of whitespace, line breaks included, becomes one space. */
+export function noteTextAsOneLine(raw: string) {
+  return raw.replace(/\s+/g, ' ').trim()
+}
+
 /** A note's text as one line, or why it cannot be saved. */
 export function normalizeNoteText(raw: string) {
-  const text = raw.replace(/\s+/g, ' ').trim()
+  const text = noteTextAsOneLine(raw)
   let result: NormalizedText = { ok: true, text }
   if (!text) result = { ok: false, reason: 'The note text is empty.' }
   if (text.length > NOTE_TEXT_MAX_LENGTH) {

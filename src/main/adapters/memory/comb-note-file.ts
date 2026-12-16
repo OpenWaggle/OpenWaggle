@@ -13,7 +13,12 @@
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { parseDocument, stringify } from 'yaml'
 import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
-import { type Note, type NoteAuthor, type NoteId } from '../../domain/memory/note'
+import {
+  type Note,
+  type NoteAuthor,
+  type NoteId,
+  noteTextAsOneLine,
+} from '../../domain/memory/note'
 import { editFrontmatter, type FrontmatterEdit } from './comb-frontmatter-edit'
 
 export const COMB_NOTE_TYPE = 'Note'
@@ -87,7 +92,12 @@ export function rewriteCombNote(content: string, note: Note) {
   const parts = splitFrontmatter(content)
   if (!parts) return serializeCombNote(note)
   const edits: FrontmatterEdit[] = [
-    { path: ['description'], value: note.text },
+    {
+      path: ['description'],
+      value: note.text,
+      // A hand-written description that reads as this one line keeps its own form.
+      same: (existing) => typeof existing === 'string' && noteTextAsOneLine(existing) === note.text,
+    },
     {
       path: ['generated', 'by'],
       value: actorOf(note.generatedBy),
@@ -243,7 +253,9 @@ export function readCombNoteFile(content: string, id: NoteId) {
   const note: Note = {
     id,
     environmentId: fields['x-openwaggle-environment'],
-    text: fields.description,
+    // A hand-edited description may span lines (a `|` block, a quoted "\n"); the opening, updates,
+    // search and token counts all take a note's text as one line. The file stays as written.
+    text: noteTextAsOneLine(fields.description),
     ...(parts.body ? { details: parts.body } : {}),
     load: fields['x-openwaggle-load'],
     ...(expiresAt === undefined ? {} : { expiresAt }),
