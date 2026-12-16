@@ -37,6 +37,8 @@ import {
 } from './website-screenshot-readme'
 import { createScheduledTasks, scheduledTaskFixtures } from './website-screenshot-scheduled-tasks'
 import { type CaptureContext, recordFailureEvidence, WINDOW_SIZE } from './website-screenshot-ui'
+import { MEMORY_SCENARIOS } from './website-screenshot-memory-scenarios'
+import { settleMemory } from './website-screenshot-memory-setup'
 import { WAGGLE_SCENARIO } from './website-screenshot-waggle-captures'
 import { scriptEnv } from './support/env'
 
@@ -96,6 +98,8 @@ async function launchApp(
     homeDir: profile.homeDir,
     hidden: true,
     extraArguments,
+    // The Run's own extensions (note tools, the hive tool), which automation otherwise leaves out.
+    environment: { OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS: '1' },
   })
   const page = await closingOnFailure(app, async () => {
     const firstWindow = await app.firstWindow()
@@ -240,7 +244,11 @@ async function main() {
   // directory's auth.json and models.json, written before the first launch.
   let model: FixtureModelServer | null = null
   try {
-    model = await startFixtureModelServer([...MODEL_SCENARIOS, WAGGLE_SCENARIO])
+    model = await startFixtureModelServer([
+      ...MODEL_SCENARIOS,
+      WAGGLE_SCENARIO,
+      ...MEMORY_SCENARIOS,
+    ])
     await writeFixturePiAgent({ ...profile, model })
     const project = await createScreenshotProject({
       rootDir: ROOT_DIR,
@@ -273,6 +281,9 @@ async function main() {
     console.info('[website-shots] screenshot capture complete')
   } finally {
     if (page) {
+      await settleMemory(page).catch((error: unknown) => {
+        console.warn('[website-shots] could not settle the Memory Chats', error)
+      })
       await settleEssentials(page).catch((error: unknown) => {
         console.warn('[website-shots] could not settle the essentials Sessions', error)
       })
