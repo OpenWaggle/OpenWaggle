@@ -19,7 +19,7 @@ export const FIRST_RUN_PAGES = [
     id: 'models',
     step: 'Models',
     title: 'Choose your models',
-    description: 'Each provider starts with Pi’s default model. Turn on the ones you want.',
+    description: 'Each provider starts with its recommended model. Turn on the ones you want.',
   },
   {
     id: 'setup',

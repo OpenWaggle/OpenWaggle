@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { expect, type Mock, vi } from 'vitest'
+import { useAutomaticModels } from '@/features/onboarding'
 import { useFirstRunStore } from '@/features/onboarding/state'
 import { useProviderStore } from '@/features/providers/state'
 import { useSessionStore } from '@/features/sessions/state'
@@ -83,15 +84,23 @@ export interface WelcomeRender extends MemoryRouterRenderResult {
   readonly onOpenProject: Mock
 }
 
+/** The app root's hook that keeps a model on, for tests of the dialog and the root together. */
+function AppRoot() {
+  useAutomaticModels()
+  return null
+}
+
 export async function renderWelcome(
   projectPath: string | null = null,
   recentProjects: readonly string[] = [],
+  options: { readonly withAppRoot?: boolean } = {},
 ) {
   const onSelectProjectPath = vi.fn()
   const onSendPrompt = vi.fn(() => Promise.resolve())
   const onOpenProject = vi.fn()
   const view = await renderInMemoryRouter(
     <QueryClientProvider client={createRendererQueryClient()}>
+      {options.withAppRoot ? <AppRoot /> : null}
       <WelcomeScreen
         projectPath={projectPath}
         hasProject={projectPath !== null}

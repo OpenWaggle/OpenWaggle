@@ -1,12 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings'
-import { createRendererLogger } from '@/shared/lib/logger'
 import { isPopOutWindow } from '@/shared/lib/window-role'
 import { automaticModels } from '../lib/first-run-model'
+import { updateEnabledModels } from '../state/enabled-models-writes'
 import { useFirstRunStore } from '../state/first-run-store'
-
-const logger = createRendererLogger('onboarding/automatic-models')
 
 /**
  * Turns on a connected provider's starting models when no enabled model can run, wherever the
@@ -21,7 +19,6 @@ export function useAutomaticModels() {
   const catalogReady = useProviderStore((state) => state.catalogHydrated && !state.isLoading)
   const settingsLoaded = usePreferencesStore((state) => state.isLoaded)
   const enabledModels = usePreferencesStore((state) => state.settings.enabledModels)
-  const setEnabledModels = usePreferencesStore((state) => state.setEnabledModels)
 
   const next =
     catalogReady && settingsLoaded && !isPopOutWindow()
@@ -35,12 +32,9 @@ export function useAutomaticModels() {
   useEffect(() => {
     if (!next || attempted.current.has(next.provider)) return
     attempted.current.add(next.provider)
-    const enabled = new Set<string>(enabledModels)
-    const added = next.modelIds.filter((modelId) => !enabled.has(modelId))
-    setEnabledModels([...enabledModels, ...added])
-      .then(() => recordAutoEnabled(next.provider))
-      .catch((error: unknown) => {
-        logger.warn('Failed to turn on a starting model', { error: String(error) })
-      })
-  }, [next, enabledModels, recordAutoEnabled, setEnabledModels])
+    const added = next.modelIds
+    void updateEnabledModels((current) => [...new Set([...current, ...added])]).then((saved) => {
+      if (saved) recordAutoEnabled(next.provider)
+    })
+  }, [next, recordAutoEnabled])
 }
