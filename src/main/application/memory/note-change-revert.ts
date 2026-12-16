@@ -75,6 +75,7 @@ function unwritableMessage(change: NoteChange, action: 'undo' | 'restore') {
   return older ? NOT_RESTORABLE_MESSAGE : NOT_WRITABLE_MESSAGE
 }
 const REPLACED_MESSAGE = 'A later correction replaced this note, so it was left as it is.'
+const UNDO_STOPPED_MESSAGE = 'The Undo of these notes stopped partway. Undo again to finish.'
 
 function overLimitMessage(neededTokens: number, limitTokens: number) {
   return `Restoring this note would take always-loaded notes to about ${String(neededTokens)} tokens, over the limit of ${String(limitTokens)}. Unpin or shorten another note in Settings > Memory first.`
@@ -127,12 +128,12 @@ function currentState(input: NoteChangeInput) {
     const { notes } = yield* input.provider.list({ scope: input.scope, expiry: 'all' })
     const held = new Map(notes.map((note) => [note.id, note]))
     const replacedIds = yield* replacedIdsOf(input)
-    const stoppedUndo = yield* stoppedUndoOf(input.stoppedUndos, rowOf(input))
-    return {
-      state: noteChangeState(input.change, held, replacedIds, stoppedUndo),
-      held,
-      stoppedUndo,
-    }
+    const recorded = yield* stoppedUndoOf(input.stoppedUndos, rowOf(input))
+    const state = noteChangeState(input.change, held, replacedIds, recorded)
+    // The notes moved on since the Undo stopped, so its record can never be resumed.
+    if (state !== 'changed' && state !== 'replaced') return { state, held, stoppedUndo: recorded }
+    yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), recorded)
+    return { state, held, stoppedUndo: new Set<string>() }
   })
 }
 
@@ -243,6 +244,20 @@ function activityIdsOf(change: NoteChange) {
   return change.kind === 'saved' ? [change.noteId] : change.notes.map((note) => note.id)
 }
 
+/** Already done. A Restore while an Undo is left to finish (stale window, double press) keeps it. */
+function alreadyDone(
+  input: RevertNoteChangeOperationInput,
+  state: NoteChangeState,
+  held: ReadonlyMap<string, Note>,
+  stoppedUndo: ReadonlySet<string>,
+) {
+  if (input.action === 'restore' && partlyUndone(input.change, held, stoppedUndo)) {
+    return Effect.succeed(result(state, UNDO_STOPPED_MESSAGE))
+  }
+  const row = rowOf(input)
+  return forgetStoppedUndo(input.stoppedUndos, row, stoppedUndo).pipe(Effect.as(result(state)))
+}
+
 /**
  * Undoes an applied change or restores an undone one. The state is read again first, so a row
  * that is behind (the notes changed in another Session or in Settings) changes nothing.
@@ -253,10 +268,7 @@ export function revertNoteChange(input: RevertNoteChangeOperationInput) {
     const target: NoteChangeState = input.action === 'undo' ? 'undone' : 'applied'
     const { state, held, stoppedUndo } = yield* currentState(input)
     // Already done, from another window or a second press: nothing to write.
-    if (state === target) {
-      yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), stoppedUndo)
-      return result(state)
-    }
+    if (state === target) return yield* alreadyDone(input, state, held, stoppedUndo)
     if (state === 'replaced') return result(state, REPLACED_MESSAGE)
     if (state !== expected) return result(state, CHANGED_MESSAGE)
     // Undo again after one that stopped partway writes back only the notes it left.

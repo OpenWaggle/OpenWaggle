@@ -264,7 +264,8 @@ rewrites a hand-edited note. Logs name kinds only.
   `toolCallId`, which `NoteChangeReference` carries; forgotten with the Session). Only with that
   record, while the left notes are still gone and the others are back as they were
   (`partlyUndone`), does `noteChangeState` read `applied`; Undo again writes only the left notes
-  and clears the record. Never infer a partial Undo from the notes alone: a full Undo followed by
+  and clears the record. A Restore that arrives then (stale window, double press) writes nothing
+  and keeps the record; a state read that finds `changed` or `replaced` forgets it as stale. Never infer a partial Undo from the notes alone: a full Undo followed by
   a delete or a correction elsewhere leaves the same shape, and must read `changed`, or Undo
   again would bring back a deleted note. Activity counts only the notes each call wrote.
 - The first-save explanation is claimed in the `memoryFirstSaveExplanation` Setting by the first
