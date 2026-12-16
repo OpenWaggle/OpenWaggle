@@ -278,7 +278,8 @@ export const GATES: readonly CheckGate[] = [
   { id: 'check', summary: 'full static verification (CI Typecheck & Lint)', steps: STATIC_STEPS },
   {
     id: 'verify',
-    summary: 'pre-push: commit policy, typecheck, format, lint, standards, no-cheating, unit tests',
-    steps: ['commits', ...FAST_STEPS, 'test-unit'],
+    summary:
+      'pre-push: commit policy, typecheck, format, lint, standards, no-cheating, affected unit tests',
+    steps: ['commits', ...FAST_STEPS, 'test-unit-affected'],
   },
 ]

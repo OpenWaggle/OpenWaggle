@@ -179,9 +179,32 @@ every open pull request until an admin edits the ruleset. Add jobs under new nam
 deployed ones reporting. The estimate was 13 minutes down to about 8; measure it on paired runs
 (release-and-ci.md, "Node Integration Tests is its own job").
 
-## Timeouts in the local pre-push under load
+## Timeouts in the local pre-push under load (December 2026)
 
-On 16 December, with a load average of 12 to 20, two pushes each failed on one unit test of
-19,192 that passes alone: `git-handler-stacked-destination-gates.unit.test.ts` (60 s
-`beforeEach`, 0.6 s alone) and `sqlite-session-export-selected-path-cache.unit.test.ts` (30 s
-test, 7.9 s alone). Check `uptime` before reading a pre-push timeout as a regression.
+The pre-push hook ran the whole unit tier (2,887 files, 19,226 tests) on every feature push, and
+CI then ran the same tier on the same commit. The Mac has 10 cores and several agent Sessions
+push and test on it at once, at load averages of 15 to 84. Measured:
+
+- Seven pushes of PR #631 in a row failed on a unit test the branch does not touch, each one
+  over its wall-clock limit. On 16 December, at load 12 to 20, two pushes had failed the same way
+  on `git-handler-stacked-destination-gates.unit.test.ts` (60 s `beforeEach`, 0.6 s alone) and
+  `sqlite-session-export-selected-path-cache.unit.test.ts` (30 s test, 7.9 s alone).
+- Alone, the SQLite test (250,128 inserted rows, about 11 CPU-seconds) took 16 s at load 26 and
+  over 30 s at load 21. The backfill progress test (512 image captures, about 3.5 CPU-seconds,
+  15 s limit) took 4 s and 12.7 s alone, minutes apart.
+- A whole-tier hook run took 91 s at load 10 and 763 s at load 58.
+- 175 CI runs on pull requests in 7 days, across 22 pull requests: about 25 pushes a day, each
+  of which ran the whole tier locally first.
+- Vitest's module graph named 341 of the 2,887 files as affected by #631's changes.
+
+The maintainer's decisions:
+
+- The hook's `bun run verify` runs only the unit tests affected by the files changed since the
+  merge base with `origin/main` (`scripts/check/affected-unit-tests.ts`, `.agents/verification.md`
+  "Pre-Push Baseline"); CI and `prepush:main` still run every tier. The step passes Vitest the
+  changed files as `related` instead of using `--changed`, so it can add every `scripts/` unit test
+  when a file the graph cannot see changes (a workflow, a doc). For #631 that is 597 files: 312
+  from the graph plus the 285 under `scripts/`. Finding them took Vitest 2 to 18 s in the runs measured, and the whole `verify` took 49 s at load 9 to 14.
+- No machine-wide queue for test runs: the maintainer does not want pushes waiting in line.
+
+Check `uptime` before reading a pre-push timeout as a regression.
