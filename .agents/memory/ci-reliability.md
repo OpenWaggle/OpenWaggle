@@ -112,3 +112,22 @@ release PRs first, such as a merge queue whose `merge_group` Commit Policy run v
 release tree against `merge_group.base_sha`. `ci.yml` still has its `merge_group` trigger. CLA
 Assistant posts `license/cla` on pull request heads only, so a queue needs that status on merge
 group commits too.
+
+The rule entered the ruleset model on 26 August 2026 (`5a3b89db2`), before the merge queue, and
+no ADR discusses it; ADR 0033 lists "`main` can briefly go red from a semantic conflict between
+two independently-green PRs" as accepted. It caught nothing in the sample: of 20 updates of a
+green pull request onto newer `main` (2 to 15 December, 13 pull requests), 18 were green after
+and 2 runs were cancelled by a newer push. The maintainer decided on 16 December to turn it off
+once release PRs have their own guard.
+
+How long a release PR stays stale after a push to `main`: `release.yml` pushed its new head a
+median 35 s later (p90 49 s, 41 pushes in December). The prepare run holds the `release-prepare`
+concurrency group while it watches CI, so a second push inside that watch waited 122, 180, 509
+and 1,148 s. Until the new head exists the old one keeps its green checks.
+
+## Timeouts in the local pre-push under load
+
+On 16 December, with a load average of 12 to 20, two pushes each failed on one unit test of
+19,192 that passes alone: `git-handler-stacked-destination-gates.unit.test.ts` (60 s
+`beforeEach`, 0.6 s alone) and `sqlite-session-export-selected-path-cache.unit.test.ts` (30 s
+test, 7.9 s alone). Check `uptime` before reading a pre-push timeout as a regression.
