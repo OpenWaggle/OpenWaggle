@@ -12,6 +12,11 @@ const { apiMock } = vi.hoisted(() => ({
     startOAuth: vi.fn(),
     getUsageStatisticsHeardFromQuestion: vi.fn(),
     answerUsageStatisticsHeardFrom: vi.fn(),
+    previewMcpImports: vi.fn(),
+    applyMcpImports: vi.fn(),
+    updateSettings: vi.fn(),
+    discoverAgentDefinitionImports: vi.fn(),
+    manageAgentDefinitions: vi.fn(),
   },
 }))
 
@@ -98,20 +103,23 @@ describe('the first-run dialog: when it opens, and its provider page', () => {
     await waitFor(() => expect(apiMock.startOAuth).toHaveBeenCalledWith('anthropic'))
   })
 
-  it('enables a full-size model of a key Pi found on the machine, once, and opens on the project page', async () => {
+  it("turns on Pi's default for a key Pi found on the machine, once, and opens on the Models page", async () => {
     showProviders([ENV_ANTHROPIC])
     await renderWelcome()
 
     await waitFor(() =>
       expect(apiMock.setEnabledModels).toHaveBeenCalledExactlyOnceWith([
-        'anthropic/claude-sonnet-5-5',
+        'anthropic/claude-opus-5-5',
       ]),
     )
-    await waitFor(async () => expect(await pageTitle()).toBe('2. Choose a project'))
-    fireEvent.click(within(await dialog()).getByRole('button', { name: 'Back' }))
-    expect(within(await dialog()).getByRole('status')).toHaveTextContent(
-      'Connected: Anthropic. New sessions use claude-sonnet-5-5',
+    await waitFor(async () => expect(await pageTitle()).toBe('2. Choose your models'))
+    const modal = await dialog()
+    expect(within(modal).getByRole('checkbox', { name: /claude-opus-5-5/u })).toBeChecked()
+    expect(within(modal).getByRole('status')).toHaveTextContent(
+      'New sessions start on claude-opus-5-5',
     )
+    fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
+    expect(within(modal).getByRole('status')).toHaveTextContent('Connected: Anthropic.')
 
     // A model the person later turns off is never turned on again.
     act(() => {
@@ -119,10 +127,9 @@ describe('the first-run dialog: when it opens, and its provider page', () => {
         settings: { ...usePreferencesStore.getState().settings, enabledModels: [] },
       })
     })
-    expect(
-      await within(await dialog()).findByText(/none of its models is enabled/u),
-    ).toBeInTheDocument()
-    expect(within(await dialog()).getByRole('button', { name: 'Next' })).toBeDisabled()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Next' }))
+    expect(await within(modal).findByText('Pick at least one Anthropic model')).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: 'Next' })).toBeDisabled()
     expect(apiMock.setEnabledModels).toHaveBeenCalledOnce()
   })
 
@@ -137,7 +144,7 @@ describe('the first-run dialog: when it opens, and its provider page', () => {
     await waitFor(() => expect(next).toBeEnabled())
     expect(await pageTitle()).toBe('1. Connect a model provider')
     fireEvent.click(next)
-    expect(await pageTitle()).toBe('2. Choose a project')
+    expect(await pageTitle()).toBe('2. Choose your models')
   })
 
   it('waits for the first provider catalog read before choosing the page it opens on', async () => {
@@ -154,16 +161,16 @@ describe('the first-run dialog: when it opens, and its provider page', () => {
 
     showProviders([ENV_ANTHROPIC])
 
-    await waitFor(async () => expect(await pageTitle()).toBe('2. Choose a project'))
+    await waitFor(async () => expect(await pageTitle()).toBe('2. Choose your models'))
   })
 
-  it('says no model is enabled when the write fails, and tries again the next time the dialog opens', async () => {
+  it('asks for a model when the write fails, and tries again the next time the dialog opens', async () => {
     apiMock.setEnabledModels.mockRejectedValueOnce(new Error('settings are read-only'))
     showProviders([ENV_ANTHROPIC])
     const { unmount } = await renderWelcome()
     await waitFor(() => expect(apiMock.setEnabledModels).toHaveBeenCalledOnce())
     expect(
-      await within(await dialog()).findByText(/none of its models is enabled/u),
+      await within(await dialog()).findByText('Pick at least one Anthropic model'),
     ).toBeInTheDocument()
     expect(useFirstRunStore.getState().autoEnabledProviders).toEqual([])
     unmount()

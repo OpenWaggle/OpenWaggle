@@ -13,6 +13,11 @@ const { apiMock } = vi.hoisted(() => ({
     startOAuth: vi.fn(),
     getUsageStatisticsHeardFromQuestion: vi.fn(),
     answerUsageStatisticsHeardFrom: vi.fn(),
+    previewMcpImports: vi.fn(),
+    applyMcpImports: vi.fn(),
+    updateSettings: vi.fn(),
+    discoverAgentDefinitionImports: vi.fn(),
+    manageAgentDefinitions: vi.fn(),
   },
 }))
 
@@ -27,7 +32,7 @@ import {
   dialog,
   enableEnvironmentModel,
   HEARD_FROM,
-  pageTitle,
+  moveTo,
   renderWelcome,
   resetFirstRun,
   SAMPLE_PATH,
@@ -47,7 +52,7 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
     apiMock.prepareSampleProject.mockResolvedValue(SAMPLE_PATH)
     const { onSelectProjectPath, unmount } = await renderWelcome()
 
-    expect(await pageTitle()).toBe('2. Choose a project')
+    await moveTo('4. Choose a project')
     expect(within(await dialog()).getByRole('button', { name: 'Next' })).toBeDisabled()
     fireEvent.click(within(await dialog()).getByRole('button', { name: /Try the sample project/u }))
 
@@ -55,7 +60,7 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
     unmount()
 
     const { onSendPrompt } = await renderWelcome(SAMPLE_PATH)
-    expect(await pageTitle()).toBe('3. Send your first prompt')
+    await moveTo('5. Send your first prompt')
     const modal = await dialog()
     expect(within(modal).getByText(/the sample project/u)).toBeInTheDocument()
     expect(within(modal).getAllByRole('radio')[0]).toBeChecked()
@@ -75,13 +80,14 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
     enableEnvironmentModel()
     const { onSelectProjectPath, unmount } = await renderWelcome(null, ['/Users/ada/code/shop'])
 
+    await moveTo('4. Choose a project')
     fireEvent.click(within(await dialog()).getByRole('button', { name: 'shop' }))
     expect(onSelectProjectPath).toHaveBeenCalledExactlyOnceWith('/Users/ada/code/shop')
 
     unmount()
     await renderWelcome('/Users/ada/code/shop', ['/Users/ada/code/shop'])
+    await moveTo('5. Send your first prompt')
     const modal = await dialog()
-    expect(within(modal).getByText(/^3\. /u)).toHaveTextContent('3. Send your first prompt')
     expect(within(modal).getAllByRole('radio')[0]).toHaveAccessibleName(/^Give me a short tour/u)
     fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
     expect(within(modal).getByRole('button', { name: 'shop' })).toHaveAttribute(
@@ -99,12 +105,14 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
       catalogProvider({ provider: 'acme-cloud', displayName: 'Acme Cloud', supportsApiKey: false }),
     ])
     await renderWelcome(SAMPLE_PATH)
+    await moveTo('5. Send your first prompt')
 
     const modal = await dialog()
     const question = await within(modal).findByRole('region', { name: HEARD_FROM })
     fireEvent.click(within(question).getByRole('button', { name: 'Reddit' }))
-    fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
-    fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
+    for (const _page of [4, 3, 2, 1]) {
+      fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
+    }
     fireEvent.click(within(modal).getByRole('button', { name: /^Show all/u }))
     fireEvent.click(within(modal).getByRole('link', { name: 'Set up in Settings' }))
 
@@ -121,6 +129,7 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
     )
     const { onSelectProjectPath } = await renderWelcome()
 
+    await moveTo('4. Choose a project')
     fireEvent.click(within(await dialog()).getByRole('button', { name: /Try the sample project/u }))
 
     expect(await within(await dialog()).findByRole('alert')).toHaveTextContent('EACCES')
@@ -133,9 +142,9 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
       settings: { ...usePreferencesStore.getState().settings, usageStatisticsEnabled: false },
     })
     await renderWelcome(SAMPLE_PATH)
+    await moveTo('5. Send your first prompt')
 
     const modal = await dialog()
-    expect(await pageTitle()).toBe('3. Send your first prompt')
     expect(within(modal).queryByRole('region', { name: HEARD_FROM })).toBeNull()
     fireEvent.click(within(modal).getByRole('button', { name: 'Skip for now' }))
 
@@ -158,6 +167,7 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
   ])('saves the heard-from choice once, when %s closes the dialog', async (button, answer) => {
     enableEnvironmentModel()
     await renderWelcome(SAMPLE_PATH)
+    await moveTo('5. Send your first prompt')
 
     const modal = await dialog()
     const question = await within(modal).findByRole('region', { name: HEARD_FROM })
