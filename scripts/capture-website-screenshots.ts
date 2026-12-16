@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type ElectronApplication, expect, type Page } from '@playwright/test'
-import { stopElectronQaSessionHost } from './electron-qa-shutdown'
 import { launchOpenWaggleElectron } from './playwright-electron-launcher'
 import { CAPTURES } from './website-screenshot-captures'
 import { MODEL_SCENARIOS } from './website-screenshot-essentials-scenarios'
@@ -36,6 +35,11 @@ import {
   README_SCREENSHOT_DIRECTORY,
 } from './website-screenshot-readme'
 import { createScheduledTasks, scheduledTaskFixtures } from './website-screenshot-scheduled-tasks'
+import {
+  createScratchProfile,
+  releaseScratchProfile,
+  type ScratchProfile,
+} from './website-screenshot-scratch-profile'
 import { type CaptureContext, recordFailureEvidence, WINDOW_SIZE } from './website-screenshot-ui'
 import { MEMORY_SCENARIOS } from './website-screenshot-memory-scenarios'
 import { settleMemory } from './website-screenshot-memory-setup'
@@ -44,16 +48,8 @@ import { scriptEnv } from './support/env'
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCREENSHOT_OUTPUT_DIR = path.join(ROOT_DIR, 'website', 'public', 'screenshots')
-/** The scratch profile's parent on macOS and Linux: its short paths show in Settings > Worktrees. */
-const POSIX_TEMP_DIR = '/tmp'
 /** `node` and the script path come before the user's arguments. */
 const USER_ARGUMENT_OFFSET = 2
-
-interface ScratchProfile {
-  readonly root: string
-  readonly userDataDir: string
-  readonly homeDir: string
-}
 
 /** What a run captures: the website's images, or the README's (`--readme`). */
 interface CaptureRun {
@@ -194,14 +190,6 @@ function observeRendererErrors(page: Page) {
   return errors
 }
 
-/**
- * The scratch profile's parent. Its path shows in Settings > Worktrees and the Hive, so it uses
- * the plain system temporary directory rather than an agent's long per-Session scratch path.
- */
-function scratchBase() {
-  return process.platform === 'win32' ? os.tmpdir() : POSIX_TEMP_DIR
-}
-
 async function evidenceDirectory() {
   const base = scriptEnv().OPENWAGGLE_EVIDENCE_DIR
   if (base) {
@@ -226,12 +214,8 @@ async function runCaptures(context: CaptureContext, captures: CaptureRun['captur
 async function main() {
   const run = captureRun(process.argv.slice(USER_ARGUMENT_OFFSET))
   const screenshots = run.captures.map(([file]) => file)
-  const root = await fs.realpath(await fs.mkdtemp(path.join(scratchBase(), 'openwaggle-shots-')))
-  const profile = {
-    root,
-    userDataDir: path.join(root, 'user-data'),
-    homeDir: path.join(root, 'home'),
-  }
+  const profile = await createScratchProfile()
+  const { root } = profile
   // Captures land here first and replace the website's images only when every one succeeded.
   const stagingDir = path.join(root, 'screenshots')
   await fs.mkdir(stagingDir)
@@ -293,22 +277,6 @@ async function main() {
     await model?.close()
     await releaseScratchProfile(profile)
   }
-}
-
-/**
- * The Session Host is detached from the GUI and would keep the profile's SQLite files open, so it
- * is stopped first. A Host that did not stop keeps its profile: deleting files a live Host holds
- * open is worse than leaving a scratch directory behind.
- */
-async function releaseScratchProfile(profile: ScratchProfile) {
-  try {
-    await stopElectronQaSessionHost(profile.userDataDir)
-  } catch (error) {
-    console.error(`[website-shots] Session Host shutdown failed; kept ${profile.root}`, error)
-    process.exitCode = 1
-    return
-  }
-  await fs.rm(profile.root, { recursive: true, force: true })
 }
 
 void main().catch((error: unknown) => {
