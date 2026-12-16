@@ -18,7 +18,8 @@ export function grantPendingAuthorizationsForSession(input: { readonly sessionId
         kind: 'confirm',
         response: { kind: 'confirm', accepted: true },
       },
-      'approval',
+      // Full access answers on the person's behalf, so it never settles one only a person may.
+      { respondent: 'automation', channel: 'approval' },
     )
     if (result.ok) granted += 1
   }

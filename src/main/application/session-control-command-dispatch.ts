@@ -61,7 +61,11 @@ type Commands<Operation extends Command['operation']> = Extract<
   { readonly operation: Operation }
 >
 
-/** The desktop user without a profile: the only caller that may edit or adopt a Follow-up. */
+/**
+ * The desktop user without a profile, the app's window: the only caller that may edit or adopt a
+ * Follow-up, and the person surface that answers an interaction only a person may answer. A
+ * Paired client joins it when pairing ships (ADR 0080).
+ */
 function isDesktopUserCaller(input: ExecuteCommandInput) {
   return (
     input.callerId === FOLLOW_UP_EDIT_CALLER_ID &&
@@ -183,6 +187,7 @@ function executeActiveRunCommand(
     .with('request-respond', 'approval-respond', (command) =>
       respondToSessionInteraction({
         callerId,
+        respondent: isDesktopUserCaller(input) ? 'person' : 'automation',
         request: { ...request, command } satisfies SessionInteractionResponseMutationRequest,
       }),
     )

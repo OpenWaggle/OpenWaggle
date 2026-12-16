@@ -2361,6 +2361,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - **Memory** depends on no **Agent harness**. Each one needs an adapter that puts text at the start of a Session, adds a message to a running one and offers the note tools.
 - A **Chat** reads and saves **Personal notes**. A Session in a project reads **Personal notes** when the user allows them there, and reads and saves that project's **Project notes** only when the project keeps them.
 - A **Worker Session**, a Waggle Run and any Run a **Scheduled task** started, a **Heartbeat**'s included, read what their Session reads and save no **Notes**. The rule applies to each Run, so the user's next message in a Chat that a **Heartbeat** woke can save.
+- Only a person answers a **Note**'s approval, in the desktop app (or a **Paired client** once pairing ships). No agent, CLI, MCP client or **Authorization mode** can, so a Note marked confirmed by the user was seen by one.
 - A Run under an **Agent definition** with `memory: false` gets no **Notes** at all: none in its opening, no note tools and no updates.
 - **Notes** belong to one **Environment**; **Project notes** belong to the Environment that holds the project folder.
 - Deleting a Session keeps the **Notes** it produced unless the user also deletes them, and the agent can no longer find that Session by searching.

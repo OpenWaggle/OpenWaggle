@@ -79,7 +79,7 @@ In these tables, `<session>` is a session ID or a session link copied from the d
 | A notice (`notify`) | `--acknowledge`, though a notice never waits for an answer, so the Session Host never has one pending |
 | An extension's own request (`custom`) | `--value-file <path>` or `--value-file -` with one JSON value, or `--dismiss` for no value |
 
-`--dismiss` on a yes-or-no request declines it, as closing the dialog does. `--value-file -` reads the JSON value from stdin. An option that does not fit the request's kind fails as a usage error (exit 2) and names the options that fit. `requests-list` shows only the requests the caller may answer. When the request is not there, the CLI asks the Session Host why, with an answer that cannot settle anything, and fails with the reason:
+`--dismiss` on a yes-or-no request declines it, as closing the dialog does. `--value-file -` reads the JSON value from stdin. An option that does not fit the request's kind fails as a usage error (exit 2) and names the options that fit. `requests-list` shows the requests the caller may answer, and also any Memory note approval to a caller that may read the session. A note approval waits for a person in the desktop app, so `request-respond` on one fails with `interaction-requires-person` (exit 4), even for a profile with `sessions:respond`. When the request is not there, the CLI asks the Session Host why, with an answer that cannot settle anything, and fails with the reason:
 
 - `capability_denied` (exit 4) when the caller lacks `sessions:respond`.
 - `interaction-mismatch` (exit 6) for a pending approval request the caller may not answer.

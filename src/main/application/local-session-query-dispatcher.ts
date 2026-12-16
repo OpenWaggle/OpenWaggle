@@ -1,5 +1,4 @@
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
-import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type {
   LocalSessionCallerIdentity,
   LocalSessionProfileAuthority,
@@ -23,7 +22,7 @@ import {
   profileAuthorityForCapabilities,
   refreshNamedProfileCaller,
 } from './local-session-command-authorization'
-import { authorizeTargetForCaller } from './local-session-derived-authority'
+import { canListInteraction } from './local-session-request-listing'
 import { refreshBeforeSessionQuery } from './pi-session-projection-refresh'
 
 function resolveAuthorizedSessionQueryCaller(
@@ -180,18 +179,6 @@ function answerRemovedSession(
       },
     } as const),
   )
-}
-
-function canListInteraction(
-  caller: LocalSessionCallerIdentity,
-  target: Parameters<typeof authorizeTargetForCaller>[1],
-  interaction: AgentLoopInteraction,
-) {
-  const required =
-    interaction.kind === 'confirm' && interaction.purpose === 'authorization'
-      ? 'sessions:approve'
-      : 'sessions:respond'
-  return authorizeTargetForCaller(caller, target, [required]).authorized
 }
 
 export function dispatchSessionRequestsListQuery(

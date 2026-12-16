@@ -88,4 +88,28 @@ describe('openwaggle_hive refusal messages', () => {
       }),
     ).toThrow(new Error('workspace_unavailable (conflict): handoff was rejected.'))
   })
+
+  // An MCP client (Claude, Codex, a script) told to approve a planted note learns it cannot.
+  it('tells an MCP client that a note approval waits for a person in the app', () => {
+    const sentence = 'Only a person can answer a note approval; it is waiting in the app.'
+    expect(() =>
+      assertSuccessfulMcpSessionResult({
+        contract: 'session-control-v2',
+        response: {
+          contractVersion: 2,
+          requestId: 'note',
+          idempotencyKey: 'note',
+          replayed: false,
+          outcome: {
+            operation: 'request-respond',
+            effect: 'rejected',
+            sessionId: 'session-1',
+            code: 'interaction-requires-person',
+            kind: 'authorization',
+            message: sentence,
+          },
+        },
+      }),
+    ).toThrow(new Error(`interaction-requires-person (authorization): ${sentence}`))
+  })
 })
