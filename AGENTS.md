@@ -19,7 +19,8 @@ Use `bun` only: `bun install`, `bun run <script>`, `bun run --filter <package> <
 ```bash
 bun install              # Install from bun.lock (Bun version: packageManager / .bun-version)
 bun run dev              # Electron dev app
-bun run dev:debug        # Hidden Electron dev app with CDP on port 9223
+bun run dev:debug        # Hidden Electron dev app with CDP on the first free port of 9223-9225
+bun run dev:debug:stop   # Stop a hidden app: <port>, or --all for this checkout's
 bun run build            # Production build
 bun run typecheck        # One bun check -b over node, web and renderer tests
 bun run lint             # oxfmt check + type-aware `bun lint` (oxlint.config.mts) + repository standards
@@ -63,13 +64,14 @@ OpenWaggle is an Electron desktop coding-agent UI on top of Pi.
   the product path rather than an external orchestrator.
 - For Hive work, use the native `hive` tool to spawn durable Worker Sessions, then wait, read,
   and review their results. A Worker has its own transcript and may use the same checkout or a
-  separate worktree; choose the Workspace deliberately. Discover optional Agent definitions
-  instead of assuming named roles exist. Use `report` for peer context, `follow_up` for a later
+  separate worktree. Before you spawn one, load `.agents/skills/hive-orchestration/SKILL.md`: it
+  says which Agent definition fits (`explorer`, `implementer`, `reviewer`, `qa`), which Workspace
+  to choose and how the work comes back. Use `report` for peer context, `follow_up` for a later
   Run, and `steer` only for the exact active Run. See the
   [Hive guide](website/src/content/docs/using-openwaggle/hives-and-sessions.md) and
   [agent domain map](docs/agents/domain.md).
 - Whenever a product, architecture, release, or process decision is needed, run the `grill-with-docs` skill (`.agents/skills/grill-with-docs/SKILL.md`) instead of deciding unilaterally or asking an ad-hoc list of questions.
-- Do not commit, push, reset, clean, checkout, restore, or delete branches unless the maintainer explicitly approves that exact action.
+- Do not commit, push, reset, clean, checkout, restore, or delete branches unless the maintainer explicitly approves that exact action. One exception: an `implementer` Worker in its own worktree commits locally on that worktree's branch, and never pushes.
 - PR workflow: `/pr` opens a draft, `/ready` gets an independent review and marks it ready, and `/babysit` runs as soon as a PR leaves draft (`.agents/skills/{pr,ready,babysit}`). Invoking one approves the commits and pushes it makes on the current branch; never merge, and never force push, except a lease push that replays your own `ow/*` PR branch onto main (see the git-guardrails skill).
 - Do not use destructive commands to resolve local conflicts. Ask if unrelated work blocks the task.
 - Prefer additive or isolated changes when another agent is active.

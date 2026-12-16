@@ -161,7 +161,7 @@ For renderer interaction, preload, IPC, or main-process behavior that affects th
 bun run dev:debug
 ```
 
-Then load `.agents/skills/electron-qa/SKILL.md` and verify through the real Electron app on CDP port 9223:
+Then load `.agents/skills/electron-qa/SKILL.md` and verify through the real Electron app on the CDP port the launcher prints (9223 to 9225):
 
 - app page is reachable
 - `window.api` exists
