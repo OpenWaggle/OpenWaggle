@@ -129,10 +129,11 @@ export function knownPermanentMacosBuildFailure(log: string) {
 
 /**
  * GitHub shows a step's `::error` lines on the run page. The fix is in the title too, because the
- * page cuts long messages.
+ * page cuts long messages. The title has no comma or colon: the runner splits a command's
+ * properties on commas, so one would cut the title there.
  */
 const APPLE_AGREEMENT_ANNOTATION =
-  '::error title=Apple refused to notarize. Sign the developer agreement, then re-run failed jobs::' +
+  '::error title=Apple refused to notarize. Sign the developer agreement and then re-run failed jobs::' +
   'Apple answered 403: the developer account has an agreement that is unsigned or expired. ' +
   'The account holder signs it at https://developer.apple.com/account (or App Store Connect, Business). ' +
   'Then "Re-run failed jobs" on this run publishes this version. A new version is not needed.'

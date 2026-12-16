@@ -65,7 +65,7 @@ describe('macOS build failure CLI', () => {
     expect(result.stdout).toBe('')
     // On its own line: Node may print a warning about the script's module type before it.
     expect(result.stderr).toMatch(
-      /^::error title=Apple refused to notarize\. Sign the developer agreement, then re-run failed jobs::.*A new version is not needed\.$/mu,
+      /^::error title=Apple refused to notarize\. Sign the developer agreement and then re-run failed jobs::.*A new version is not needed\.$/mu,
     )
   })
 
