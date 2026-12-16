@@ -23,6 +23,7 @@ export function getHostUiProviderModels(
       provider: provider.id,
       displayName: provider.displayName,
       apiKeyManagementUrl: provider.apiKeyManagementUrl,
+      defaultModelId: provider.defaultModelId,
       auth: provider.auth,
       models: provider.models
         .flatMap((model) => (scope === 'available' && !model.available ? [] : [model]))

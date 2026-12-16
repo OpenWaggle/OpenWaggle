@@ -23,6 +23,23 @@ afterEach(() => {
 })
 
 describe('createPiProviderCatalogSnapshot', () => {
+  it("names Pi's default model of each signed-in provider, and only those", async () => {
+    const root = await createTempProject()
+    vi.stubEnv('HOME', path.join(root, 'home'))
+    vi.stubEnv('PI_CODING_AGENT_DIR', path.join(root, 'pi-agent'))
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-test')
+    vi.stubEnv('GEMINI_API_KEY', '')
+
+    try {
+      const snapshot = await createPiProviderCatalogSnapshot(null)
+
+      expect(snapshot.defaultModels.get('anthropic')).toBe('claude-opus-5-5')
+      expect(snapshot.defaultModels.has('google')).toBe(false)
+    } finally {
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  })
+
   it('keeps Pi services available when built-in Visualize installation fails', async () => {
     const install = vi.fn(async () => {
       throw new Error('read-only agent directory')
