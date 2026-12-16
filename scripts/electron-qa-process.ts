@@ -24,53 +24,77 @@ function killWindowsProcessTree(pid: number) {
   })
 }
 
-function signalChildGroup(child: ChildProcess, signal: NodeJS.Signals) {
-  if (!child.pid) return
+function signalProcessGroup(pid: number, signal: NodeJS.Signals) {
   try {
-    if (process.platform === 'win32') child.kill(signal)
-    else process.kill(-child.pid, signal)
+    process.kill(-pid, signal)
   } catch (error) {
     if (errorCode(error) !== 'ESRCH') throw error
   }
 }
 
-function isChildProcessGroupAlive(child: ChildProcess) {
-  if (!child.pid) return false
-  if (process.platform === 'win32') {
-    return child.exitCode === null && child.signalCode === null
-  }
+/** A POSIX process group by its leader's PID; on Windows, where there are none, the process. */
+function isProcessGroupAlive(pid: number) {
   try {
-    process.kill(-child.pid, 0)
+    process.kill(process.platform === 'win32' ? pid : -pid, 0)
     return true
   } catch (error) {
     return errorCode(error) !== 'ESRCH'
   }
 }
 
-async function waitForChildProcessGroupExit(child: ChildProcess) {
+async function waitForProcessGroupExit(pid: number) {
   const deadline = Date.now() + TERMINATION_TIMEOUT_MS
   while (Date.now() < deadline) {
-    if (!isChildProcessGroupAlive(child)) return true
+    if (!isProcessGroupAlive(pid)) return true
     await delay(PROCESS_GROUP_POLL_INTERVAL_MS)
   }
-  return !isChildProcessGroupAlive(child)
+  return !isProcessGroupAlive(pid)
 }
 
-export async function stopElectronQaChild(child: ChildProcess) {
+/**
+ * Stops the Electron app by the PID of the process the launcher started, which leads its own
+ * process group on POSIX. Taking a PID, not a child handle, lets the watchdog stop the app of a
+ * launcher that is already dead.
+ */
+export async function stopElectronQaProcessGroup(pid: number) {
+  if (!isProcessGroupAlive(pid)) return
   if (process.platform === 'win32') {
-    if (!child.pid || !isChildProcessGroupAlive(child)) return
-    await killWindowsProcessTree(child.pid)
-    if (!(await waitForChildProcessGroupExit(child))) {
+    await killWindowsProcessTree(pid)
+    if (!(await waitForProcessGroupExit(pid))) {
       throw new Error('Electron QA process tree remained alive after taskkill.')
     }
     return
   }
-  if (!isChildProcessGroupAlive(child)) return
-  signalChildGroup(child, 'SIGTERM')
-  if (await waitForChildProcessGroupExit(child)) return
-  signalChildGroup(child, 'SIGKILL')
-  if (!(await waitForChildProcessGroupExit(child))) {
+  signalProcessGroup(pid, 'SIGTERM')
+  if (await waitForProcessGroupExit(pid)) return
+  signalProcessGroup(pid, 'SIGKILL')
+  if (!(await waitForProcessGroupExit(pid))) {
     throw new Error('Electron QA process group did not exit after SIGKILL.')
+  }
+}
+
+export async function stopElectronQaChild(child: ChildProcess) {
+  // A child that never started has no PID. On Windows nothing outlives an exited child under its
+  // PID, which may already be another process's; a POSIX group can outlive its leader.
+  const exited = child.exitCode !== null || child.signalCode !== null
+  if (!child.pid || (process.platform === 'win32' && exited)) return
+  await stopElectronQaProcessGroup(child.pid)
+}
+
+/**
+ * Asks a launcher, by PID, to stop. POSIX sends SIGTERM, which the launcher answers with its own
+ * shutdown. Windows has no signal a process can handle, so its whole tree is killed and the caller
+ * recovers the lease the launcher could not release.
+ */
+export async function terminateQaLauncher(pid: number) {
+  if (process.platform === 'win32') {
+    await killWindowsProcessTree(pid)
+    return
+  }
+  try {
+    process.kill(pid, 'SIGTERM')
+  } catch (error) {
+    if (errorCode(error) !== 'ESRCH') throw error
   }
 }
 

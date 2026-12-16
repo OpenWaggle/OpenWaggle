@@ -59,6 +59,7 @@ const scriptEnvSchema = Schema.Struct({
   OPENWAGGLE_QA_CDP_PORT: optionalString,
   OPENWAGGLE_QA_CLI_BOUNDARY_DIR: optionalString,
   OPENWAGGLE_QA_FIXTURE_ROOT: optionalString,
+  OPENWAGGLE_QA_MAX_MINUTES: optionalString,
   OPENWAGGLE_USER_DATA_DIR: optionalString,
   OWPERF_COMPILE_CACHE_DIR: optionalString,
   OWPERF_KEEP_PROFILE: optionalString,

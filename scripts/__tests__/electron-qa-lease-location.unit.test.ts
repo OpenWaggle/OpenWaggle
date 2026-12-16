@@ -58,12 +58,10 @@ describe('Electron QA lease location', () => {
       roots.push(host, scratch)
       vi.stubEnv('OPENWAGGLE_HOST_TMPDIR', host)
       vi.stubEnv('TMPDIR', scratch)
-      // A port nothing else uses, so the test never meets a real QA lease.
-      vi.stubEnv('OPENWAGGLE_QA_CDP_PORT', String(40_000 + (process.pid % 20_000)))
       vi.resetModules()
       const { acquireQaLease, releaseQaLease } = await import('../electron-qa-lease')
 
-      const lease = await acquireQaLease('/project')
+      const lease = await acquireQaLease('/project', 9223)
       try {
         expect(path.dirname(lease.directory)).toBe(host)
         expect(path.dirname(lease.metadata.profilePath)).toBe(host)

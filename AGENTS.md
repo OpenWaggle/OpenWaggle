@@ -19,7 +19,8 @@ Use `bun` only: `bun install`, `bun run <script>`, `bun run --filter <package> <
 ```bash
 bun install              # Install from bun.lock (Bun version: packageManager / .bun-version)
 bun run dev              # Electron dev app
-bun run dev:debug        # Hidden Electron dev app with CDP on port 9223
+bun run dev:debug        # Hidden Electron dev app with CDP on the first free port of 9223-9225
+bun run dev:debug:stop   # Stop a hidden app: <port>, or --all for this checkout's
 bun run build            # Production build
 bun run typecheck        # One bun check -b over node, web and renderer tests
 bun run lint             # oxfmt check + type-aware `bun lint` (oxlint.config.mts) + repository standards

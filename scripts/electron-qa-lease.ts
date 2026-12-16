@@ -6,15 +6,6 @@ import { isMatching, P } from '@diegogbrisa/ts-match'
 import lockfile from 'proper-lockfile'
 import { scriptEnv } from './support/env'
 
-const DEFAULT_QA_CDP_PORT = 9223
-
-/** Overridable so parallel worktrees on one machine can run their own hidden QA app
- * while another worktree holds the default port (lease directory keys off this value). */
-const { OPENWAGGLE_QA_CDP_PORT: configuredQaCdpPort } = scriptEnv()
-export const QA_CDP_PORT =
-  configuredQaCdpPort !== undefined && Number(configuredQaCdpPort) > 0
-    ? Number(configuredQaCdpPort)
-    : DEFAULT_QA_CDP_PORT
 const QA_PROFILE_PREFIX = 'openwaggle-qa-profile-'
 const QA_ARTIFACT_PREFIX = 'openwaggle-qa-evidence-'
 const QA_LEASE_CANDIDATE_PREFIX = 'openwaggle-qa-lease-candidate-'
@@ -27,10 +18,11 @@ export function qaSharedTemporaryDirectory(environment: NodeJS.ProcessEnv = proc
   return scriptEnv(environment).OPENWAGGLE_HOST_TMPDIR || os.tmpdir()
 }
 const QA_SHARED_TEMPORARY_DIRECTORY = qaSharedTemporaryDirectory()
-const QA_LEASE_DIRECTORY = path.join(
-  QA_SHARED_TEMPORARY_DIRECTORY,
-  `openwaggle-qa-${QA_CDP_PORT}.lease`,
-)
+
+/** One lease per CDP port, so each hidden QA app on the machine holds its own. */
+export function qaLeaseDirectory(port: number, root = QA_SHARED_TEMPORARY_DIRECTORY) {
+  return path.join(root, `openwaggle-qa-${port}.lease`)
+}
 const QA_LEASE_METADATA = 'metadata.json'
 const QA_LEASE_VERSION = 1
 const CLEANUP_RETRY_COUNT = 10
@@ -51,7 +43,7 @@ const QA_PROFILE_REMOVE_OPTIONS = {
 const leaseMetadataPattern = {
   version: P.literal(QA_LEASE_VERSION),
   launcherPid: P.integer,
-  port: P.literal(QA_CDP_PORT),
+  port: P.integer,
   profilePath: P.string,
   artifactsPath: P.string,
   projectPath: P.string,
@@ -60,7 +52,7 @@ const leaseMetadataPattern = {
 export interface QaLeaseMetadata {
   readonly version: typeof QA_LEASE_VERSION
   readonly launcherPid: number
-  readonly port: typeof QA_CDP_PORT
+  readonly port: number
   readonly profilePath: string
   readonly artifactsPath: string
   readonly projectPath: string
@@ -72,6 +64,9 @@ export interface QaLease {
   readonly automationIdentity: string
 }
 
+/** The port is taken: a live launcher holds its lease, or another process listens on it. */
+export class QaSlotBusyError extends Error {}
+
 function errorCode(error: unknown) {
   if (typeof error !== 'object' || error === null || !('code' in error)) return null
   return typeof error.code === 'string' ? error.code : null
@@ -79,7 +74,7 @@ function errorCode(error: unknown) {
 
 export function parseQaLeaseMetadata(value: unknown) {
   if (!isMatching(leaseMetadataPattern, value)) return null
-  if (value.launcherPid <= 0) return null
+  if (value.launcherPid <= 0 || value.port <= 0) return null
   return value
 }
 
@@ -100,7 +95,7 @@ export function isOwnedQaTemporaryPath(
   )
 }
 
-function isProcessAlive(pid: number) {
+export function isProcessAlive(pid: number) {
   try {
     process.kill(pid, 0)
     return true
@@ -114,6 +109,24 @@ async function readLeaseMetadata(directory: string) {
     await fs.readFile(path.join(directory, QA_LEASE_METADATA), 'utf8'),
   )
   return parseQaLeaseMetadata(raw)
+}
+
+/** The lease on a port, or null when no launcher has one. Invalid metadata throws. */
+export async function readQaLease(port: number) {
+  const directory = qaLeaseDirectory(port)
+  const text = await fs
+    .readFile(path.join(directory, QA_LEASE_METADATA), 'utf8')
+    .catch((error: unknown) => {
+      if (errorCode(error) === 'ENOENT') return null
+      throw error
+    })
+  if (text === null) return null
+  const raw: unknown = JSON.parse(text)
+  const metadata = parseQaLeaseMetadata(raw)
+  if (metadata === null) {
+    throw new Error(`QA lease metadata is invalid. Inspect the lease: ${directory}`)
+  }
+  return { directory, metadata }
 }
 
 async function withLeaseMutationLock<T>(leaseDirectory: string, operation: () => Promise<T>) {
@@ -152,8 +165,8 @@ async function recoverStaleLeaseUnderLock(leaseDirectory: string) {
     )
   }
   if (isProcessAlive(metadata.launcherPid)) {
-    throw new Error(
-      `Hidden Electron QA is already owned by launcher PID ${metadata.launcherPid} on port ${QA_CDP_PORT}.`,
+    throw new QaSlotBusyError(
+      `Hidden Electron QA is already owned by launcher PID ${metadata.launcherPid} on port ${metadata.port}.`,
     )
   }
   if (!isOwnedQaTemporaryPath(metadata.profilePath, QA_PROFILE_PREFIX)) {
@@ -171,13 +184,15 @@ async function recoverStaleLeaseUnderLock(leaseDirectory: string) {
   console.info(`[electron-qa] recovered stale lease from launcher PID ${metadata.launcherPid}`)
 }
 
-export function recoverStaleQaLease(leaseDirectory = QA_LEASE_DIRECTORY) {
+export function recoverStaleQaLease(leaseDirectory: string) {
   return withLeaseMutationLock(leaseDirectory, () => recoverStaleLeaseUnderLock(leaseDirectory))
 }
 
-export function acquireQaLease(projectPath: string) {
-  return withLeaseMutationLock(QA_LEASE_DIRECTORY, async () => {
-    await recoverStaleLeaseUnderLock(QA_LEASE_DIRECTORY)
+/** Takes the lease on one port, or throws `QaSlotBusyError` when a live launcher holds it. */
+export function acquireQaLease(projectPath: string, port: number) {
+  const leaseDirectory = qaLeaseDirectory(port)
+  return withLeaseMutationLock(leaseDirectory, async () => {
+    await recoverStaleLeaseUnderLock(leaseDirectory)
     const profilePath = await fs.mkdtemp(
       path.join(QA_SHARED_TEMPORARY_DIRECTORY, QA_PROFILE_PREFIX),
     )
@@ -190,7 +205,7 @@ export function acquireQaLease(projectPath: string) {
     const metadata = {
       version: QA_LEASE_VERSION,
       launcherPid: process.pid,
-      port: QA_CDP_PORT,
+      port,
       profilePath,
       artifactsPath,
       projectPath,
@@ -202,10 +217,10 @@ export function acquireQaLease(projectPath: string) {
         `${JSON.stringify(metadata, null, JSON_INDENT_SPACES)}\n`,
         'utf8',
       )
-      await fs.rename(candidateDirectory, QA_LEASE_DIRECTORY)
+      await fs.rename(candidateDirectory, leaseDirectory)
       return {
         metadata,
-        directory: QA_LEASE_DIRECTORY,
+        directory: leaseDirectory,
         automationIdentity: randomUUID(),
       }
     } catch (error) {
