@@ -114,7 +114,7 @@ describe('the first-run dialog: its project and prompt pages, and closing it', (
       fireEvent.click(within(modal).getByRole('button', { name: 'Back' }))
     }
     fireEvent.click(within(modal).getByRole('button', { name: /^Show all/u }))
-    fireEvent.click(within(modal).getByRole('link', { name: 'Set up in Settings' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Set up in Settings' }))
 
     await waitFor(() =>
       expect(apiMock.answerUsageStatisticsHeardFrom).toHaveBeenCalledExactlyOnceWith('reddit'),

@@ -48,7 +48,7 @@ The page offers the plans that are ready and install a new definition. One that 
 
 ## When it opens and closes
 
-The dialog's code is a lazy chunk: a small eager gate (`FirstRunOnboarding`, with `useFirstRunVisible`) in the Welcome screen loads it only while the first run lasts, so an existing profile's launch carries none of it. It opens:
+The dialog's code is a lazy chunk: a small eager gate (`FirstRunOnboarding`, with `useFirstRunVisible`) in the Welcome screen loads it only while the first run lasts, so an existing profile's launch carries none of it. The dialog imports nothing the first load holds: the gate hands it the model rule, the enabled-models write queue and the first-run store as `FIRST_RUN_HOST` (`lib/first-run-host.ts`), and its link to Settings uses `navigate` rather than the router's `Link`, so the launch makes no more requests than without onboarding (`scripts/__tests__/renderer-first-run-chunk-imports.unit.test.ts`). It opens:
 
 - Never before the Session catalog has been read (`sessionCatalogLoaded`), so an existing profile never sees it flash.
 - Only while the profile has no Session, active or archived, and never in a Session pop-out.

@@ -4,7 +4,7 @@ import {
 } from '@shared/types/agent-authorization'
 import type { AgentDefinitionImportSource } from '@shared/types/agent-definition'
 import type { ReactNode } from 'react'
-import { MCP_IMPORT_SOURCE_LABELS } from '@/features/settings'
+import { MCP_IMPORT_SOURCE_LABELS } from '@/features/settings/components'
 import { agentName, type useFirstRunSetup } from '../hooks/useFirstRunSetup'
 
 type FirstRunSetup = ReturnType<typeof useFirstRunSetup>

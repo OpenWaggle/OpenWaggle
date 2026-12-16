@@ -6,7 +6,8 @@ import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 import type { useFirstRunModel } from '../hooks/useFirstRunModel'
 import type { useFirstRunModelChoices } from '../hooks/useFirstRunModelChoices'
-import { enabledModelsOf, piDefaultModel, runnableModels } from '../lib/first-run-model'
+import type { FirstRunRule } from '../lib/first-run-host'
+import { enabledModelsOf } from '../lib/first-run-models-page'
 
 /** How many models a provider lists before **Show all**. */
 const SHORT_LIST_SIZE = 6
@@ -27,12 +28,18 @@ const NOT_ENABLED_RANK = 2
 const NOT_PI_DEFAULT_RANK = 1
 
 /** Enabled models first, then Pi's default, then Pi's order. */
-function listedModels(provider: ProviderInfo, enabled: ReadonlySet<string>, query: string) {
-  const piDefault = piDefaultModel(provider)
+function listedModels(
+  rule: FirstRunRule,
+  provider: ProviderInfo,
+  enabled: ReadonlySet<string>,
+  query: string,
+) {
+  const piDefault = rule.piDefaultModel(provider)
   const rank = (model: ModelDisplayInfo) =>
     (enabled.has(model.id) ? 0 : NOT_ENABLED_RANK) +
     (model.id === piDefault?.id ? 0 : NOT_PI_DEFAULT_RANK)
-  return runnableModels(provider)
+  return rule
+    .runnableModels(provider)
     .map((model, index) => ({ model, index }))
     .filter(({ model }) => modelMatches(model, query))
     .sort((left, right) => rank(left.model) - rank(right.model) || left.index - right.index)
@@ -104,14 +111,17 @@ function ProviderModels({
   readonly query: string
 }) {
   const [showAll, setShowAll] = useState(false)
-  const enabled = new Set(enabledModelsOf(provider, setup.enabledModels).map((model) => model.id))
+  const { rule } = setup
+  const enabled = new Set(
+    enabledModelsOf(rule, provider, setup.enabledModels).map((model) => model.id),
+  )
   // Ordered by what was on when the list appeared, so a row never moves under the pointer.
   const [firstEnabled] = useState(() => enabled)
-  const listed = listedModels(provider, firstEnabled, query)
+  const listed = listedModels(rule, provider, firstEnabled, query)
   const shortLength = Math.max(SHORT_LIST_SIZE, firstEnabled.size)
   const shown = showAll || query.length > 0 ? listed : listed.slice(0, shortLength)
-  const total = runnableModels(provider).length
-  const piDefault = piDefaultModel(provider)
+  const total = rule.runnableModels(provider).length
+  const piDefault = rule.piDefaultModel(provider)
 
   return (
     <section className="flex flex-col gap-1.5" aria-label={`${provider.displayName} models`}>

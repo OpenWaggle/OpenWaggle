@@ -9,7 +9,7 @@ import { mainWindowStorage } from '@/shared/lib/main-window-storage'
  */
 type FirstRunStatus = 'open' | 'done'
 
-interface FirstRunState {
+export interface FirstRunState {
   readonly status: FirstRunStatus
   /** Models the dialog enabled itself, so it enables one at most once per provider. */
   readonly autoEnabledProviders: readonly string[]

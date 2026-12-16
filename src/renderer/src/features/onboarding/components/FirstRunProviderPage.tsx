@@ -1,5 +1,5 @@
 import type { ProviderInfo } from '@shared/types/llm'
-import { ChevronLeft, ChevronRight, CircleCheck, Search } from 'lucide-react'
+import { ChevronRight, CircleCheck, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { OAuthProviderRow } from '@/features/settings/components'
@@ -11,10 +11,8 @@ import { useOllamaConnection } from '../hooks/useOllamaConnection'
 import {
   FIRST_RUN_API_KEY_ORDER,
   FIRST_RUN_API_KEY_PROVIDER_LIMIT,
-  FIRST_RUN_SUBSCRIPTION_ORDER,
-  orderProviders,
   providerMatchesSearch,
-} from '../lib/first-run-model'
+} from '../lib/first-run-providers'
 import { FirstRunApiKeyRow } from './FirstRunApiKeyRow'
 
 /** Pi's id for a local Ollama, as Connect Ollama writes it to `models.json`. */
@@ -28,22 +26,18 @@ type FirstRunModel = ReturnType<typeof useFirstRunModel>
 /** A link to Settings › Connections that also ends the first run, made by the eager caller. */
 export type SettingsLink = (label: ReactNode) => ReactNode
 
-function subscriptionProviders(providers: readonly ProviderInfo[]) {
+function subscriptionProviders({ providers, rule }: FirstRunModel) {
   const signIn = providers.filter((provider) => provider.auth.supportsOAuth)
-  return orderProviders(signIn, FIRST_RUN_SUBSCRIPTION_ORDER).slice(
-    0,
-    FIRST_RUN_SUBSCRIPTION_ORDER.length,
-  )
+  return rule.orderProviders(signIn, rule.subscriptionOrder).slice(0, rule.subscriptionOrder.length)
 }
 
-function suggestedApiKeyProviders(providers: readonly ProviderInfo[]) {
+function suggestedApiKeyProviders({ providers, rule }: FirstRunModel) {
   const withKeys = providers.filter(
     (provider) => provider.auth.supportsApiKey && provider.apiKeyManagementUrl !== undefined,
   )
-  return orderProviders(withKeys, FIRST_RUN_API_KEY_ORDER).slice(
-    0,
-    FIRST_RUN_API_KEY_PROVIDER_LIMIT,
-  )
+  return rule
+    .orderProviders(withKeys, FIRST_RUN_API_KEY_ORDER)
+    .slice(0, FIRST_RUN_API_KEY_PROVIDER_LIMIT)
 }
 
 function ProviderGroup({
@@ -234,8 +228,8 @@ export function FirstRunProviderPage({
     return <p className="text-xs text-text-tertiary">Looking for providers…</p>
   }
   const ollamaListed = setup.providers.some((provider) => provider.provider === OLLAMA_PROVIDER)
-  const subscriptions = subscriptionProviders(setup.providers)
-  const keys = suggestedApiKeyProviders(setup.providers)
+  const subscriptions = subscriptionProviders(setup)
+  const keys = suggestedApiKeyProviders(setup)
 
   return (
     <div className="flex flex-col gap-3">
@@ -261,7 +255,8 @@ export function FirstRunProviderPage({
         variant="link"
         size="none"
         className="self-start text-xs"
-        leftIcon={showAll ? <ChevronLeft className="size-3.5" /> : undefined}
+        // ChevronRight turned around: ChevronLeft would be an icon chunk of its own.
+        leftIcon={showAll ? <ChevronRight className="size-3.5 rotate-180" /> : undefined}
         rightIcon={showAll ? undefined : <ChevronRight className="size-3.5" />}
         onClick={() => setShowAll((all) => !all)}
       >
