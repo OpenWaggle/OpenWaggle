@@ -1,17 +1,21 @@
 /**
  * Stops hidden QA apps and proves they are gone. `bun run dev:debug:stop <port>` stops the app on
- * one port; `--all` stops every app started from this checkout. It exits 0 only when the launcher
- * has exited, its lease is gone and nothing listens on the port.
+ * one port; `--all` stops every app started from this checkout. It exits 0 only when the app's
+ * lease is gone and nothing listens on the port, or another launcher has taken it since.
+ *
+ * It never signals the PID a lease names: see `electron-qa-stop-request.ts`.
  */
 import fs from 'node:fs/promises'
 import { isProcessAlive, QaSlotBusyError, readQaLease } from './electron-qa-lease'
-import { terminateQaLauncher } from './electron-qa-process'
 import { reapQaApp } from './electron-qa-reap'
 import { assertQaPortAvailable, QA_SLOTS, qaPortCandidates } from './electron-qa-slot'
+import { isQaStopRequestPending, requestQaStop } from './electron-qa-stop-request'
 import { isInvokedDirectly } from './support/direct-invocation'
 
 /** The launcher's own shutdown takes a final screenshot (up to 30 s) and stops the Session Host. */
 const STOP_TIMEOUT_MS = 90_000
+/** A launcher looks for a request twice a second; a busy machine can delay that by seconds. */
+const ACKNOWLEDGE_TIMEOUT_MS = 15_000
 const POLL_INTERVAL_MS = 250
 const USAGE_EXIT_CODE = 2
 const FIRST_ARGUMENT_INDEX = 2
@@ -20,10 +24,12 @@ const USAGE = 'Usage: bun run dev:debug:stop <port> | --all'
 interface StopQaAppDependencies {
   readonly readLease: typeof readQaLease
   readonly isProcessAlive: (pid: number) => boolean
-  readonly terminate: (pid: number) => Promise<void>
+  readonly requestStop: (leaseDirectory: string) => Promise<boolean>
+  readonly isRequestPending: (leaseDirectory: string) => Promise<boolean>
   readonly reap: (input: { leaseDirectory: string; profilePath: string }) => Promise<void>
   readonly isPortFree: (port: number) => Promise<boolean>
   readonly timeoutMs: number
+  readonly acknowledgeTimeoutMs: number
 }
 
 async function isQaPortFree(port: number) {
@@ -39,10 +45,12 @@ async function isQaPortFree(port: number) {
 const defaultDependencies: StopQaAppDependencies = {
   readLease: readQaLease,
   isProcessAlive,
-  terminate: terminateQaLauncher,
+  requestStop: requestQaStop,
+  isRequestPending: isQaStopRequestPending,
   reap: reapQaApp,
   isPortFree: isQaPortFree,
   timeoutMs: STOP_TIMEOUT_MS,
+  acknowledgeTimeoutMs: ACKNOWLEDGE_TIMEOUT_MS,
 }
 
 function delay(milliseconds: number) {
@@ -63,6 +71,32 @@ function findListener(port: number) {
 }
 
 /**
+ * Asks the lease's launcher to stop and waits for it. Returns `unanswered` when nothing took the
+ * request: the PID the lease names is alive, but it is another process (the lease outlived a
+ * reboot, or its launcher was killed and the PID reused) or a launcher that is stuck.
+ */
+async function askLauncherToStop(
+  lease: NonNullable<Awaited<ReturnType<typeof readQaLease>>>,
+  dependencies: StopQaAppDependencies,
+) {
+  const { launcherPid, port, profilePath } = lease.metadata
+  if (!dependencies.isProcessAlive(launcherPid)) return 'gone'
+  if (!(await dependencies.requestStop(lease.directory))) return 'gone'
+  const taken = await waitUntil(
+    async () => !(await dependencies.isRequestPending(lease.directory)),
+    dependencies.acknowledgeTimeoutMs,
+  )
+  if (!taken) return 'unanswered'
+  const released = await waitUntil(async () => {
+    if (!dependencies.isProcessAlive(launcherPid)) return true
+    const current = await dependencies.readLease(port)
+    return current === null || current.metadata.profilePath !== profilePath
+  }, dependencies.timeoutMs)
+  if (!released) throw new Error(`Launcher PID ${launcherPid} on port ${port} did not stop.`)
+  return 'gone'
+}
+
+/**
  * Stops the hidden QA app on one port and returns what happened. Throws when something is left:
  * a launcher that would not stop, or a port still in use after it did.
  */
@@ -77,32 +111,37 @@ export async function stopQaApp(
       `Port ${port} is in use, but no hidden QA launcher holds it. ${findListener(port)}`,
     )
   }
-  const { launcherPid } = lease.metadata
-  if (dependencies.isProcessAlive(launcherPid)) {
-    await dependencies.terminate(launcherPid)
-    const stopped = await waitUntil(
-      () => !dependencies.isProcessAlive(launcherPid),
-      dependencies.timeoutMs,
-    )
-    if (!stopped) {
-      throw new Error(`Launcher PID ${launcherPid} on port ${port} did not stop.`)
-    }
-  }
+  const { launcherPid, profilePath } = lease.metadata
+  const launcher = await askLauncherToStop(lease, dependencies)
   // A launcher that stopped cleanly removed its lease and profile. One that was killed left them,
   // and a Session Host: its watchdog clears those, and this does when the watchdog is gone too.
-  await dependencies.reap({
-    leaseDirectory: lease.directory,
-    profilePath: lease.metadata.profilePath,
-  })
-  if (await waitUntil(() => dependencies.isPortFree(port), dependencies.timeoutMs)) {
-    return `stopped the hidden QA app on port ${port}`
+  // A lease another launcher took meanwhile is not this one's to clear.
+  await dependencies
+    .reap({ leaseDirectory: lease.directory, profilePath })
+    .catch((error: unknown) => {
+      if (!(error instanceof QaSlotBusyError)) throw error
+    })
+  const successor = async () => {
+    const current = await dependencies.readLease(port)
+    return current !== null && current.metadata.profilePath !== profilePath ? current : null
   }
-  const successor = await dependencies.readLease(port)
-  if (successor !== null && successor.metadata.launcherPid !== launcherPid) {
-    return `stopped the hidden QA app on port ${port}; launcher PID ${successor.metadata.launcherPid} took the port since`
+  await waitUntil(
+    async () => (await successor()) !== null || (await dependencies.isPortFree(port)),
+    dependencies.timeoutMs,
+  )
+  const next = await successor()
+  if (next !== null) {
+    return `stopped the hidden QA app on port ${port}; launcher PID ${next.metadata.launcherPid} took the port since`
+  }
+  if (await dependencies.isPortFree(port)) {
+    return launcher === 'unanswered'
+      ? `removed an abandoned lease on port ${port}: PID ${launcherPid} did not answer as its launcher`
+      : `stopped the hidden QA app on port ${port}`
   }
   throw new Error(
-    `Launcher PID ${launcherPid} stopped, but port ${port} is still in use: its Electron app outlived it. ${findListener(port)}`,
+    launcher === 'unanswered'
+      ? `PID ${launcherPid} did not answer as the launcher of port ${port}, so its lease was removed, but the port is still in use. ${findListener(port)}`
+      : `Launcher PID ${launcherPid} stopped, but port ${port} is still in use: its Electron app outlived it. ${findListener(port)}`,
   )
 }
 

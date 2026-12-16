@@ -157,7 +157,7 @@ GitHub's Linux runner completion directories can fail `compaudit`, leaving inter
 ## Hidden Electron QA with a faux model (December 2026, #577)
 
 - A faux router that finds the prompt by a marker must skip the Host's run-identity message: it carries the Session title, which is the first prompt, so a later prompt matched the first one. Match only text that starts with the marker; a prompt with attachments is still one `user` text block with `[Attachment: …]` lines after it.
-- Stop the QA app with `bun run dev:debug:stop <port>`, which signals the `launcherPid` in `$OPENWAGGLE_HOST_TMPDIR/openwaggle-qa-<port>.lease/metadata.json` and checks the port closed. `pgrep -f start-electron-qa.ts` also matches the `bash -c` wrapper; killing that used to leave the app on the port, and since December 2026 the launcher shuts down when its parent is gone.
+- Stop the QA app with `bun run dev:debug:stop <port>`, which leaves a stop request in `$OPENWAGGLE_HOST_TMPDIR/openwaggle-qa-<port>.lease/` for the launcher and checks the port closed. `pgrep -f start-electron-qa.ts` also matches the `bash -c` wrapper; killing that used to leave the app on the port, and since December 2026 the launcher shuts down when its parent is gone.
 - Seed Host data (a Chat moved to a project) with `sqlite3` on `<profile>/session-host/session-host.sqlite` while the app runs, then reload the page.
 
 ## A test's in-process Session Host drains before the test closes it (PR #580)

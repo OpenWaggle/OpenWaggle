@@ -51,11 +51,23 @@ const systemClock: QaSelfStopClock = {
 }
 
 /**
+ * Whether the process that started the launcher is gone. On POSIX an orphan's parent PID changes;
+ * on Windows it does not, so the starter's own liveness is checked too. `starterPid` must be read
+ * when the launcher starts: read after its starter died, the parent PID is already the new one.
+ */
+export function isQaLauncherOrphaned(input: {
+  readonly starterPid: number
+  readonly currentParentPid: number
+  readonly isProcessAlive: (pid: number) => boolean
+}) {
+  return input.currentParentPid !== input.starterPid || !input.isProcessAlive(input.starterPid)
+}
+
+/**
  * Calls `onStop` once when the launcher should stop on its own: the process that started it is
  * gone, or its lifetime is over. Signals cover a terminal that closes; this covers a starter that
- * was killed, which sends the launcher nothing. On POSIX an orphan's parent PID changes; on
- * Windows it does not, so the starter's own liveness is checked too. Returns a function that ends
- * the watch.
+ * was killed, which sends the launcher nothing. `parentPid` is the starter's PID as read when the
+ * launcher started. Returns a function that ends the watch.
  */
 export function watchQaLauncher(input: {
   readonly lifetimeMinutes: number | null
@@ -69,7 +81,12 @@ export function watchQaLauncher(input: {
   const { lifetimeMinutes, parentPid } = input
   const startedAt = clock.now()
   const reasonToStop = () => {
-    if (input.currentParentPid() !== parentPid || !input.isProcessAlive(parentPid)) {
+    const orphaned = isQaLauncherOrphaned({
+      starterPid: parentPid,
+      currentParentPid: input.currentParentPid(),
+      isProcessAlive: input.isProcessAlive,
+    })
+    if (orphaned) {
       return { kind: 'orphaned', parentPid } satisfies QaSelfStopReason
     }
     if (lifetimeMinutes !== null && clock.now() - startedAt >= lifetimeMinutes * MS_PER_MINUTE) {

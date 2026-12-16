@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   describeQaSelfStop,
+  isQaLauncherOrphaned,
   qaLifetimeMinutes,
   type QaSelfStopReason,
   watchQaLauncher,
@@ -75,6 +76,27 @@ describe('Electron QA launcher self-stop', () => {
       )
     },
   )
+
+  it.each([
+    {
+      name: 'its starter is alive and still its parent',
+      parent: PARENT_PID,
+      alive: true,
+      expected: false,
+    },
+    // POSIX hands an orphan to another parent; the starter's PID may already be reused and alive.
+    { name: 'it has another parent', parent: 1, alive: true, expected: true },
+    // Windows keeps the dead starter's PID as the parent.
+    { name: 'its starter is dead', parent: PARENT_PID, alive: false, expected: true },
+  ])('is orphaned only when not ($name)', ({ parent, alive, expected }) => {
+    expect(
+      isQaLauncherOrphaned({
+        starterPid: PARENT_PID,
+        currentParentPid: parent,
+        isProcessAlive: () => alive,
+      }),
+    ).toBe(expected)
+  })
 
   it('stops when its lifetime is over, and not before', () => {
     const { advance, onStop } = watch({ lifetimeMinutes: 30 })

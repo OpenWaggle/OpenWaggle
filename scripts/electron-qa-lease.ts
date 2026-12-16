@@ -148,7 +148,14 @@ async function withLeaseMutationLock<T>(leaseDirectory: string, operation: () =>
   }
 }
 
-async function recoverStaleLeaseUnderLock(leaseDirectory: string) {
+/**
+ * Removes a lease whose launcher is gone, with its profile, and throws `QaSlotBusyError` for one
+ * that is held. A lease counts as held while its launcher's PID is alive. A PID proves little,
+ * though: after a reboot, or once a launcher was killed, it can belong to any process. So a caller
+ * that knows a lease is abandoned names it by `abandonedProfilePath`, which no two leases share:
+ * that lease is removed whatever its PID is now, and a lease another launcher took since is held.
+ */
+async function recoverStaleLeaseUnderLock(leaseDirectory: string, abandonedProfilePath?: string) {
   const leaseStats = await fs.lstat(leaseDirectory).catch((error: unknown) => {
     if (errorCode(error) === 'ENOENT') return null
     throw error
@@ -164,7 +171,11 @@ async function recoverStaleLeaseUnderLock(leaseDirectory: string) {
       `QA lease metadata is invalid. Inspect the lease before removing it: ${leaseDirectory}`,
     )
   }
-  if (isProcessAlive(metadata.launcherPid)) {
+  const held =
+    abandonedProfilePath === undefined
+      ? isProcessAlive(metadata.launcherPid)
+      : metadata.profilePath !== abandonedProfilePath
+  if (held) {
     throw new QaSlotBusyError(
       `Hidden Electron QA is already owned by launcher PID ${metadata.launcherPid} on port ${metadata.port}.`,
     )
@@ -184,8 +195,10 @@ async function recoverStaleLeaseUnderLock(leaseDirectory: string) {
   console.info(`[electron-qa] recovered stale lease from launcher PID ${metadata.launcherPid}`)
 }
 
-export function recoverStaleQaLease(leaseDirectory: string) {
-  return withLeaseMutationLock(leaseDirectory, () => recoverStaleLeaseUnderLock(leaseDirectory))
+export function recoverStaleQaLease(leaseDirectory: string, abandonedProfilePath?: string) {
+  return withLeaseMutationLock(leaseDirectory, () =>
+    recoverStaleLeaseUnderLock(leaseDirectory, abandonedProfilePath),
+  )
 }
 
 /** Takes the lease on one port, or throws `QaSlotBusyError` when a live launcher holds it. */

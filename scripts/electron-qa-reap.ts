@@ -7,7 +7,7 @@ interface QaReapDependencies {
   readonly stopElectron: (pid: number) => Promise<void>
   readonly profileExists: (profilePath: string) => Promise<boolean>
   readonly stopSessionHost: (profilePath: string) => Promise<void>
-  readonly recoverLease: (leaseDirectory: string) => Promise<void>
+  readonly recoverLease: (leaseDirectory: string, abandonedProfilePath: string) => Promise<void>
 }
 
 const defaultDependencies: QaReapDependencies = {
@@ -27,7 +27,8 @@ const defaultDependencies: QaReapDependencies = {
  * shell's timeout kills its process group, runs no handler, and its app is in another process
  * group, so nothing else stops it. Every step runs even when an earlier one fails, and the Host
  * goes after Electron, which would start a new Host for the one that stopped. `electronPid` is
- * absent when the caller only has the lease.
+ * absent when the caller only has the lease. The caller must know the lease is abandoned: it is
+ * removed even when its launcher's PID is alive, since that PID may be another process by now.
  */
 export async function reapQaApp(
   input: {
@@ -48,7 +49,9 @@ export async function reapQaApp(
         await dependencies.stopSessionHost(profilePath)
       }
     },
-    () => dependencies.recoverLease(leaseDirectory),
+    // The caller found this lease abandoned; the profile path names it, so a lease another
+    // launcher took meanwhile is left alone.
+    () => dependencies.recoverLease(leaseDirectory, profilePath),
   ]
   const errors: unknown[] = []
   for (const step of steps) {

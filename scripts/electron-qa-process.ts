@@ -81,23 +81,6 @@ export async function stopElectronQaChild(child: ChildProcess) {
   await stopElectronQaProcessGroup(child.pid)
 }
 
-/**
- * Asks a launcher, by PID, to stop. POSIX sends SIGTERM, which the launcher answers with its own
- * shutdown. Windows has no signal a process can handle, so its whole tree is killed and the caller
- * recovers the lease the launcher could not release.
- */
-export async function terminateQaLauncher(pid: number) {
-  if (process.platform === 'win32') {
-    await killWindowsProcessTree(pid)
-    return
-  }
-  try {
-    process.kill(pid, 'SIGTERM')
-  } catch (error) {
-    if (errorCode(error) !== 'ESRCH') throw error
-  }
-}
-
 export function observeElectronQaChildExit(child: ChildProcess) {
   if (child.exitCode !== null) return Promise.resolve(child.exitCode)
   if (child.signalCode !== null) return Promise.resolve(1)

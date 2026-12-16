@@ -2,17 +2,18 @@
  * The hidden QA launcher's watchdog. The launcher starts it detached, in its own process group,
  * with one JSON argument, and it does nothing while the launcher lives. When the launcher is gone
  * and still holds its lease, it died without its own shutdown (SIGKILL, a crash), so the watchdog
- * stops the app, its Session Host and removes the profile and lease. It always exits once the
- * launcher has.
+ * stops the app, its Session Host and removes the profile and lease. It exits once the launcher
+ * has, and also once the launcher's lease is gone or another launcher's: the launcher's PID can
+ * be another process's by then, and waiting on that process would never end.
  *
  * It idles for as long as the app runs, so it loads nothing until the launcher is gone: the lease
- * and cleanup modules are imported then, and the job is checked with plain guards.
+ * and cleanup modules are imported then, and the job and the lease are read with plain guards.
  */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { QaLease, readQaLease } from './electron-qa-lease'
+import type { QaLease } from './electron-qa-lease'
 import type { reapQaApp } from './electron-qa-reap'
 import { isInvokedDirectly } from './support/direct-invocation'
 
@@ -23,9 +24,15 @@ export interface QaWatchdogJob {
   readonly launcherPid: number
   readonly electronPid: number
   readonly port: number
+  readonly leaseDirectory: string
+  /** Names the launcher's lease: no two leases share a profile. */
+  readonly profilePath: string
   /** Where the watchdog says what it did; it has no terminal. */
   readonly logPath: string
 }
+
+const LEASE_METADATA_FILE = 'metadata.json'
+const JOB_TEXT_FIELDS = ['leaseDirectory', 'profilePath', 'logPath'] as const
 
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
@@ -40,8 +47,7 @@ function isQaWatchdogJob(value: unknown): value is QaWatchdogJob {
     isPositiveInteger(value.electronPid) &&
     'port' in value &&
     isPositiveInteger(value.port) &&
-    'logPath' in value &&
-    typeof value.logPath === 'string'
+    JOB_TEXT_FIELDS.every((field) => typeof Reflect.get(value, field) === 'string')
   )
 }
 
@@ -56,25 +62,36 @@ const WATCHDOG_ENTRY = fileURLToPath(import.meta.url)
 
 /**
  * Starts the watchdog that stops the app if this launcher is killed outright. It is detached, in
- * its own process group, so whatever kills the launcher's group leaves it running.
+ * its own process group, so whatever kills the launcher's group leaves it running. A spawn that
+ * fails reports through `onError`, not by throwing: without the listener the failure would be an
+ * uncaught exception that ends the launcher with its app running.
  */
-export function startQaWatchdog(lease: Pick<QaLease, 'metadata'>, electronPid: number) {
+export function startQaWatchdog(
+  lease: Pick<QaLease, 'directory' | 'metadata'>,
+  electronPid: number,
+  onError: (error: Error) => void,
+  executable = process.execPath,
+) {
   const job = {
     launcherPid: process.pid,
     electronPid,
     port: lease.metadata.port,
+    leaseDirectory: lease.directory,
+    profilePath: lease.metadata.profilePath,
     logPath: path.join(lease.metadata.artifactsPath, 'qa-watchdog.log'),
   } satisfies QaWatchdogJob
-  spawn(process.execPath, [WATCHDOG_ENTRY, JSON.stringify(job)], {
+  const watchdog = spawn(executable, [WATCHDOG_ENTRY, JSON.stringify(job)], {
     detached: true,
     stdio: 'ignore',
-  }).unref()
+  })
+  watchdog.once('error', onError)
+  watchdog.unref()
 }
 
 interface QaWatchdogDependencies {
   readonly isProcessAlive: (pid: number) => boolean
   readonly wait: (milliseconds: number) => Promise<void>
-  readonly readLease: typeof readQaLease
+  readonly holdsLease: (job: QaWatchdogJob) => Promise<boolean>
   readonly reap: typeof reapQaApp
 }
 
@@ -88,10 +105,27 @@ function isProcessAlive(pid: number) {
   }
 }
 
+/** Whether the lease is still the one the watched launcher took. */
+export async function qaLauncherHoldsLease(job: QaWatchdogJob) {
+  const text = await fs
+    .readFile(path.join(job.leaseDirectory, LEASE_METADATA_FILE), 'utf8')
+    .catch((error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null
+      throw error
+    })
+  if (text === null) return false
+  const metadata: unknown = JSON.parse(text)
+  return (
+    typeof metadata === 'object' &&
+    metadata !== null &&
+    Reflect.get(metadata, 'profilePath') === job.profilePath
+  )
+}
+
 const defaultDependencies: QaWatchdogDependencies = {
   isProcessAlive,
   wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-  readLease: async (port) => (await import('./electron-qa-lease')).readQaLease(port),
+  holdsLease: qaLauncherHoldsLease,
   reap: async (input) => (await import('./electron-qa-reap')).reapQaApp(input),
 }
 
@@ -104,14 +138,14 @@ export async function watchQaLauncherExit(
   dependencies: QaWatchdogDependencies = defaultDependencies,
 ) {
   while (dependencies.isProcessAlive(job.launcherPid)) {
+    // A clean shutdown released the lease, and another launcher may hold the port by now.
+    if (!(await dependencies.holdsLease(job))) return 'released'
     await dependencies.wait(POLL_INTERVAL_MS)
   }
-  const lease = await dependencies.readLease(job.port)
-  // A clean shutdown released the lease, and another launcher may hold the port by now.
-  if (lease === null || lease.metadata.launcherPid !== job.launcherPid) return 'released'
+  if (!(await dependencies.holdsLease(job))) return 'released'
   await dependencies.reap({
-    leaseDirectory: lease.directory,
-    profilePath: lease.metadata.profilePath,
+    leaseDirectory: job.leaseDirectory,
+    profilePath: job.profilePath,
     electronPid: job.electronPid,
   })
   return 'reaped'

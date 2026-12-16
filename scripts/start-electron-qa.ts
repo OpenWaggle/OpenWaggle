@@ -3,9 +3,15 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { AUTOMATION_IDENTITY_QUERY_PARAM } from '@shared/constants/electron-automation'
-import { isProcessAlive, type QaLease, releaseQaLease } from './electron-qa-lease'
+import { isProcessAlive, type QaLease, readQaLease, releaseQaLease } from './electron-qa-lease'
 import { observeElectronQaChildExit, stopElectronQaChild } from './electron-qa-process'
-import { describeQaSelfStop, qaLifetimeMinutes, watchQaLauncher } from './electron-qa-self-stop'
+import {
+  describeQaSelfStop,
+  isQaLauncherOrphaned,
+  qaLifetimeMinutes,
+  watchQaLauncher,
+} from './electron-qa-self-stop'
+import { describeQaStopRequest, watchQaStopRequests } from './electron-qa-stop-request'
 import {
   captureRequiredQaEvidence,
   completeElectronQaShutdown,
@@ -179,12 +185,20 @@ async function connectWhenReady(child: ChildProcess, automationIdentity: string,
 }
 
 async function run() {
+  // Read first: once the starter has died, the parent PID is the new parent's.
+  const starterPid = process.ppid
   const projectPath = await fs.realpath(process.cwd())
   const projectStats = await fs.stat(projectPath)
   if (!projectStats.isDirectory()) throw new Error(`QA project is not a directory: ${projectPath}`)
 
   const lifetimeMinutes = qaLifetimeMinutes(process.env, process.stdin.isTTY)
   const releaseStartLock = await lockQaStart(projectPath)
+  // The wait for the lock can be minutes; an app started for a starter that died meanwhile would
+  // have nobody to use it.
+  if (isQaLauncherOrphaned({ starterPid, currentParentPid: process.ppid, isProcessAlive })) {
+    await releaseStartLock()
+    throw new Error(`The process that started this launcher (PID ${starterPid}) is gone.`)
+  }
   const lease = await acquireQaSlot(projectPath)
     .then(async (acquired) => {
       await prepareQaHome(acquired)
@@ -197,7 +211,6 @@ async function run() {
   const { port } = lease.metadata
   const child = startElectron(lease)
   const childExitPromise = observeElectronQaChildExit(child)
-  if (child.pid !== undefined) startQaWatchdog(lease, child.pid)
   let connection: QaConnection | null = null
   let evidenceCaptured = false
   // Held in an object because the signal handler, not this function's flow, starts the shutdown.
@@ -234,7 +247,7 @@ async function run() {
   for (const signal of stopSignals) process.once(signal, onSignal)
   const stopWatching = watchQaLauncher({
     lifetimeMinutes,
-    parentPid: process.ppid,
+    parentPid: starterPid,
     currentParentPid: () => process.ppid,
     isProcessAlive,
     onStop: (reason) => {
@@ -243,7 +256,22 @@ async function run() {
     },
   })
 
+  const stopRequests = { leaseLost: false }
+  const stopTakingRequests = watchQaStopRequests(lease, readQaLease, (request) => {
+    stopRequests.leaseLost = request === 'lease-lost'
+    console.info(`[electron-qa] stopping: ${describeQaStopRequest(request)}`)
+    onSignal()
+  })
+
   try {
+    if (child.pid !== undefined) {
+      startQaWatchdog(lease, child.pid, (error) => {
+        // Without its watchdog, an app whose launcher is killed outright would run for good.
+        console.error('[electron-qa] stopping: the watchdog could not start', error)
+        onSignal()
+        process.exitCode = 1
+      })
+    }
     connection = await Promise.race([
       connectWhenReady(child, lease.automationIdentity, port),
       childExitPromise.then(() => {
@@ -265,7 +293,10 @@ async function run() {
       console.error('[electron-qa] shutdown failed', error)
       process.exitCode = 1
     })
-    await releaseQaLease(lease)
+    // Requests are taken until here, so a stop asked during the shutdown still finds a launcher.
+    stopTakingRequests()
+    // A lease that was taken away is not this launcher's to remove.
+    if (!stopRequests.leaseLost) await releaseQaLease(lease)
   }
 }
 

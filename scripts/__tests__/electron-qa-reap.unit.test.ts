@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { reapQaApp } from '../electron-qa-reap'
 
 const LEASE = { leaseDirectory: '/tmp/openwaggle-qa-9223.lease', profilePath: '/tmp/profile' }
@@ -46,6 +46,17 @@ describe('reaping a hidden QA app whose launcher died', () => {
     await reapQaApp(LEASE, dependencies)
 
     expect(order).toEqual(['lease'])
+  })
+
+  it("names the abandoned lease by its profile, so a successor's lease is left alone", async () => {
+    const recoverLease = vi.fn(() => Promise.resolve())
+
+    await reapQaApp(LEASE, { ...cleanup().dependencies, recoverLease })
+
+    expect(recoverLease).toHaveBeenCalledExactlyOnceWith(
+      '/tmp/openwaggle-qa-9223.lease',
+      '/tmp/profile',
+    )
   })
 
   it('keeps cleaning up after a step fails, then reports the failure', async () => {
