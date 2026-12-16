@@ -55,7 +55,9 @@ Windows installer check's CLI timing out at 30 s (beta.31). Two more causes hit 
 already failed: Electron's download answering 504 during the build (beta.35) and EBUSY in the
 Windows installer check (beta.42, fixed by #472). The tag is pushed before the builds, so
 beta.33, 34, 35, 40 and 41 are tags with no release. Nothing checks the Apple account before
-the tag.
+the tag. Since 16 December `scripts/macos-build-failure.ts` puts that 403 on the run page with
+its fix (sign the agreement, then **Re-run failed jobs** on the same run); the maintainer chose
+that over a daily account check, and chose no new alerting for red runs (GitHub's email stays).
 
 A `release.yml` run for an ordinary push takes 15.6 minutes (median of 154) because it watches
 the release PR's CI, which runs the whole app suite on a tree that differs from `main` by

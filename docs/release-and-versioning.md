@@ -60,6 +60,12 @@ Platform trust for v1:
   runner failure fails the job. Rerunning the failed jobs reuses the version job's result, but a
   rerun uses the workflow as it was at the release commit. A workflow fix only reaches the next
   release.
+- When Apple refuses to notarize because the developer account has an unsigned or expired
+  agreement (notarytool reports `HTTP status code: 403. A required agreement is missing or has
+  expired`), the build fails on the first attempt and the run page shows an error that says so.
+  The account holder signs the agreement at <https://developer.apple.com/account>, and **Re-run
+  failed jobs** on the same run then publishes that version. No new version is needed:
+  `1.0.0-beta.40` to `beta.42` were three versions and five attempts for this one cause.
 - `build-macos` checks its own installers (both DMGs and both ZIPs exist, and the arm64 DMG mounts
   and holds an executable app) before it uploads them; there is no separate macOS check job.
   GitHub cancels a macOS arm64 job that waited 15 minutes for a runner ("not acquired by Runner

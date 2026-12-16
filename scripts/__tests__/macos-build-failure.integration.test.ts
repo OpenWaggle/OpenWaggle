@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
+  APPLE_AGREEMENT_LOG,
   HDIUTIL_ATTACH_LOG,
   RUNNER_OFFLINE_LOG,
   STAPLE_CONNECTION_LOST_LOG,
@@ -54,6 +55,18 @@ describe('macOS build failure CLI', () => {
     const result = runCli(writeLog('⨯ The identity is not valid for code signing'))
     expect(result.status).toBe(1)
     expect(result.stdout).toBe('')
+    expect(result.stderr).not.toContain('::error')
+  })
+
+  it('puts the cause and the fix on the run page when Apple wants an agreement signed', () => {
+    const result = runCli(writeLog(APPLE_AGREEMENT_LOG))
+    expect(result.status).toBe(1)
+    // The release step reads stdout as the reason to rebuild, so the annotation is on stderr.
+    expect(result.stdout).toBe('')
+    // On its own line: Node may print a warning about the script's module type before it.
+    expect(result.stderr).toMatch(
+      /^::error title=Apple refused to notarize\. Sign the developer agreement, then re-run failed jobs::.*A new version is not needed\.$/mu,
+    )
   })
 
   it('exits 1 with usage when the log path is missing', () => {
