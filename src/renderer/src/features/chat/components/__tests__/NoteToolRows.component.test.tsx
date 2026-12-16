@@ -80,6 +80,14 @@ function settleSettings(explanation: (typeof DEFAULT_SETTINGS)['memoryFirstSaveE
   })
 }
 
+/** The row's text without what is hidden from assistive technology, spaces collapsed. */
+function spokenText(element: Element | null) {
+  const copy = element?.cloneNode(true)
+  if (!(copy instanceof Element)) return ''
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove()
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim()
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.state.mockResolvedValue('applied')
@@ -135,6 +143,10 @@ describe('save_note rows (Memory)', () => {
     expect(screen.getByText('Answers in English')).toBeInTheDocument()
     expect(screen.getByText('Answers in Spanish')).toBeInTheDocument()
     expect(memoryIconOf(container)).toBe('updated')
+    // What a screen reader hears: the visible separators are hidden from it.
+    expect(spokenText(screen.getByText('Updated in Personal notes').parentElement)).toBe(
+      'Updated in Personal notes: from Answers in English to Answers in Spanish',
+    )
   })
 
   it('shows a removal with the brain crossed out', async () => {

@@ -154,11 +154,14 @@ export function NoteChangeRow({
         >
           <span className="font-medium text-text-secondary">{heading}</span>
           <span aria-hidden="true"> · </span>
+          {/* A screen reader hears "Updated in Personal notes: from old to new". */}
+          <span className="sr-only">: </span>
           {before === null ? null : (
             <>
+              <span className="sr-only">from </span>
               <span className="text-text-tertiary line-through">{before}</span>
               <span aria-hidden="true"> → </span>
-              <span className="sr-only">, now </span>
+              <span className="sr-only"> to </span>
             </>
           )}
           <span className="text-text-primary">{after}</span>
