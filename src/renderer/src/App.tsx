@@ -8,6 +8,7 @@ import {
   useGuiStartupStatus,
   useStaticStartupFrameUntil,
 } from '@/features/app-startup'
+import { useAutomaticModels } from '@/features/onboarding'
 import { useProviderCatalogRecovery } from '@/features/providers/hooks'
 import { usePreferences, useSettingsSetup } from '@/features/settings/hooks'
 import { router, useInitialRouteLoadSettled } from '@/router'
@@ -85,6 +86,7 @@ function AppSettingsErrorView({
 export function App() {
   const retrySettings = useSettingsSetup()
   useProviderCatalogRecovery()
+  useAutomaticModels()
 
   const { isLoaded, loadError } = usePreferences()
   const initialRouteLoadSettled = useInitialRouteLoadSettled()

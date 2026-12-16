@@ -131,39 +131,23 @@ function OllamaOffer() {
   )
 }
 
-/** The model the first page settled on, or why a connected provider has none to run. */
-function ModelStatus({
-  setup,
-  settingsLink,
-}: {
-  readonly setup: FirstRunModel
-  readonly settingsLink: SettingsLink
-}) {
-  if (setup.model) {
-    return (
-      <p
-        role="status"
-        className="flex items-start gap-2 rounded-md border border-success/25 bg-success/6 px-3 py-2 text-xs text-text-secondary"
-      >
-        <CircleCheck className="mt-px size-3.5 shrink-0 text-success" />
-        <span>
-          <span className="font-medium text-text-primary">
-            Connected: {setup.model.providerName}.
-          </span>{' '}
-          New sessions use {setup.model.name}; change it any time in the model picker.
-        </span>
-      </p>
-    )
-  }
-  if (setup.providerConnected && !setup.settling) {
-    return (
-      <p className="text-xs text-text-tertiary">
-        A provider is connected, but none of its models is enabled. Turn one on in{' '}
-        {settingsLink('Settings › Connections')}.
-      </p>
-    )
-  }
-  return null
+/** The providers connected so far; their models are the next page's. */
+function ConnectedStatus({ setup }: { readonly setup: FirstRunModel }) {
+  if (setup.connected.length === 0) return null
+  return (
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-md border border-success/25 bg-success/6 px-3 py-2 text-xs text-text-secondary"
+    >
+      <CircleCheck className="mt-px size-3.5 shrink-0 text-success" />
+      <span>
+        <span className="font-medium text-text-primary">
+          Connected: {setup.connected.map((provider) => provider.displayName).join(', ')}.
+        </span>{' '}
+        Next, choose which of their models to use.
+      </span>
+    </p>
+  )
 }
 
 /** Every provider Pi reports, by how it connects, narrowed by a search. */
@@ -255,7 +239,7 @@ export function FirstRunProviderPage({
 
   return (
     <div className="flex flex-col gap-3">
-      <ModelStatus setup={setup} settingsLink={settingsLink} />
+      <ConnectedStatus setup={setup} />
       {ollamaListed ? null : <OllamaOffer />}
       {showAll ? (
         <AllProviders providers={setup.providers} settingsLink={settingsLink} />

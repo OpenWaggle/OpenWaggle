@@ -3,9 +3,9 @@ import type { ProviderInfo } from '@shared/types/llm'
 import type { SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { type Mock, vi } from 'vitest'
+import { expect, type Mock, vi } from 'vitest'
 import { useFirstRunStore } from '@/features/onboarding/state'
 import { useProviderStore } from '@/features/providers/state'
 import { useSessionStore } from '@/features/sessions/state'
@@ -32,9 +32,15 @@ export interface FirstRunApiMock {
   readonly startOAuth: Mock
   readonly getUsageStatisticsHeardFromQuestion: Mock
   readonly answerUsageStatisticsHeardFrom: Mock
+  readonly previewMcpImports: Mock
+  readonly applyMcpImports: Mock
+  readonly updateSettings: Mock
+  readonly discoverAgentDefinitionImports: Mock
+  readonly manageAgentDefinitions: Mock
 }
 
 export const DIALOG = 'Welcome to OpenWaggle'
+const FIRST_RUN_PAGE_COUNT = 5
 export const HEARD_FROM = 'How did you hear about OpenWaggle?'
 export const SAMPLE_PATH = '/data/openwaggle/sample-projects/openwaggle-sample'
 
@@ -116,6 +122,27 @@ export async function pageTitle() {
   return within(await dialog()).getByText(/^\d\. /u).textContent
 }
 
+/** Other tools' files with no MCP server in them. */
+export const NOTHING_TO_IMPORT = { candidates: [], unavailableSources: [], errors: [] }
+
+/** Other tools' folders with no agent definition in them. */
+export const NO_AGENTS_FOUND = { plans: [], errors: [], truncated: false }
+
+/** Presses **Next** until the dialog shows the page titled `title`. */
+export async function moveTo(title: string) {
+  for (let step = 0; step < FIRST_RUN_PAGE_COUNT; step += 1) {
+    const current = await pageTitle()
+    if (current === title) return
+    const next = within(await dialog()).getByRole('button', {
+      name: /^(?:Next|Import \d+ and continue)$/u,
+    })
+    await waitFor(() => expect(next).toBeEnabled())
+    fireEvent.click(next)
+    await waitFor(async () => expect(await pageTitle()).not.toBe(current))
+  }
+  expect(await pageTitle()).toBe(title)
+}
+
 /** A new profile with nothing connected and statistics on, before each test. */
 export function resetFirstRun(apiMock: FirstRunApiMock) {
   vi.clearAllMocks()
@@ -125,6 +152,9 @@ export function resetFirstRun(apiMock: FirstRunApiMock) {
   apiMock.getUsageStatisticsHeardFromQuestion.mockResolvedValue('ask')
   apiMock.answerUsageStatisticsHeardFrom.mockResolvedValue(undefined)
   apiMock.getAuthAccountInfos.mockResolvedValue({})
+  apiMock.previewMcpImports.mockResolvedValue(NOTHING_TO_IMPORT)
+  apiMock.discoverAgentDefinitionImports.mockResolvedValue(NO_AGENTS_FOUND)
+  apiMock.updateSettings.mockResolvedValue({ ok: true })
   useFirstRunStore.setState({ status: 'open', autoEnabledProviders: [] })
   usePreferencesStore.setState({
     settings: { ...DEFAULT_SETTINGS, usageStatisticsEnabled: true, enabledModels: [] },
