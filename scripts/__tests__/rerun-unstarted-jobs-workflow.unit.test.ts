@@ -142,10 +142,13 @@ describe('the workflow that reruns jobs no runner picked up', () => {
     return (await runStep('Find the jobs no runner picked up', {})).outputs
   }
 
-  it('runs after Nightly, only for a run that did not pass, and gives it two reruns at most', async () => {
+  it('runs after Nightly and Release, only for a run that did not pass, and gives it two reruns at most', async () => {
     const workflow = await readWorkflow()
 
-    expect(workflow.on.workflow_run).toEqual({ workflows: ['Nightly'], types: ['completed'] })
+    expect(workflow.on.workflow_run).toEqual({
+      workflows: ['Nightly', 'Release'],
+      types: ['completed'],
+    })
     expect(workflow.jobs.rerun.if).toBe(
       "github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3",
     )
