@@ -10,7 +10,9 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionContentTree } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
+import type { SessionContentRead } from '../../ports/session-repository'
 import type { SessionNodeRow } from '../session-details'
+import { nodeContentJsonColumn } from '../session-details/node-content-column'
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX } from './constants'
 import {
@@ -28,11 +30,11 @@ import {
 import { attachSessionLineage, loadSessionLineageRows } from './session-list'
 import type { SessionBranchRow, SessionBranchStateRow } from './types'
 
-export async function getSessionTree(sessionId: SessionId) {
+export async function getSessionTree(sessionId: SessionId, read?: SessionContentRead) {
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      const data = yield* loadSessionTreeRows(sql, sessionId)
+      const data = yield* loadSessionTreeRows(sql, sessionId, read)
       const sessionRow = data.sessionRows[EMPTY_INDEX]
       if (!sessionRow) return null
 
@@ -64,10 +66,14 @@ export async function getSessionTree(sessionId: SessionId) {
   )
 }
 
-function loadSessionTreeRows(sql: SqlClient.SqlClient, sessionId: SessionId) {
+function loadSessionTreeRows(
+  sql: SqlClient.SqlClient,
+  sessionId: SessionId,
+  read?: SessionContentRead,
+) {
   return Effect.gen(function* () {
     const sessionRows = yield* loadSessionRows(sql, sessionId)
-    const nodeRows = yield* loadNodeRows(sql, sessionId)
+    const nodeRows = yield* loadNodeRows(sql, sessionId, read)
     const branchRows = yield* loadBranchRows(sql, sessionId)
     const branchStateRows = yield* loadBranchStateRows(sql, branchRows)
     const uiStateRows = yield* loadTreeUiRows(sql, sessionId)
@@ -86,7 +92,7 @@ function loadSessionRows(sql: SqlClient.SqlClient, sessionId: SessionId) {
   `.pipe(Effect.flatMap(decodeSqlRows(sessionSummaryRowSchema, 'sessions')))
 }
 
-function loadNodeRows(sql: SqlClient.SqlClient, sessionId: SessionId) {
+function loadNodeRows(sql: SqlClient.SqlClient, sessionId: SessionId, read?: SessionContentRead) {
   return sql<SessionNodeRow>`
     SELECT
       id,
@@ -96,7 +102,7 @@ function loadNodeRows(sql: SqlClient.SqlClient, sessionId: SessionId) {
       kind,
       role,
       timestamp_ms,
-      content_json,
+      ${nodeContentJsonColumn(sql, read)},
       metadata_json,
       branch_hint_id,
       path_depth,

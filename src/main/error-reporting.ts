@@ -27,6 +27,7 @@ import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
 import { usageStatisticsEnv } from './usage-statistics-env'
+import { installHostErrorReporter } from './application/host-error-report'
 import { describeError } from './error-description'
 import { createLogger } from './logger'
 import type { ErrorReporter, ErrorReportOrigin } from './ports/error-reporter'
@@ -159,6 +160,8 @@ export function startErrorReporting(processKind: ErrorReportingProcess) {
   // Only a Host whose Settings loaded saves the Setting, so a Host that fails before then (and
   // may not own the profile) never writes the file. Not awaited: it never delays reporting.
   if (processKind === 'session-host') void recordLastKnownSetting().catch(() => undefined)
+  // The Host also reports handled errors and broken Hive rules (ADR 0030, amended 2026-12-14).
+  if (processKind === 'session-host') installHostErrorReporter(reportError)
   startup = beginErrorReporting(processKind)
   return startup
 }

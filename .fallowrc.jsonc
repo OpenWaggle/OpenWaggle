@@ -51,6 +51,9 @@
     // The entry the build makes pi-interactive-module.js from
     // (scripts/vite/pi-interactive-lazy-module.ts).
     "src/main/adapters/pi/interactive/pi-interactive-module-entry.ts",
+    // The entry the build makes pi-provider-apis-module.js from
+    // (scripts/vite/pi-provider-apis-lazy-module.ts).
+    "src/main/adapters/pi/provider-apis/pi-provider-apis-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -197,7 +200,11 @@
     // What the Pi interactive module's entry imports, a module its build writes
     // (pi-interactive-roots.d.ts, scripts/vite/pi-interactive-lazy-module.ts); no package has
     // this name.
-    "openwaggle:pi-interactive-roots"
+    "openwaggle:pi-interactive-roots",
+    // What the Pi provider APIs module's entry imports, a module its build writes
+    // (pi-provider-apis.d.ts, scripts/vite/pi-provider-apis-lazy-module.ts); no package has this
+    // name.
+    "openwaggle:pi-provider-apis"
   ],
   // Tools a maintainer's machine provides, outside node_modules: the AWS CLI for
   // scripts/evaluate-agent-context-aws.ts and the sqlite3 shell for the perf warm template.

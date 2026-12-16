@@ -49,6 +49,11 @@ export function publishRunStartFailure(input: SessionControlRunExecutionInput, e
   })
 }
 
+/** The error classification code of a classic Run that failed, or `undefined`. */
+export function agentRunFailureCode(result: AgentRunResult) {
+  return 'code' in result ? result.code : undefined
+}
+
 export function terminalRunResult(result: AgentRunResult, interactionTimedOut: boolean) {
   const latestAssistantMessage =
     result.outcome === 'success'

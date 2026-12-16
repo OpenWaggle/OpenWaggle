@@ -19,6 +19,7 @@ import {
   addUsageStatisticsRunTokens,
   markUsageStatisticsRunStart,
   noteUsageStatisticsRunAccessMode,
+  noteUsageStatisticsRunFailure,
   noteUsageStatisticsRunModel,
   noteUsageStatisticsRunProjectDefault,
   recordUsageStatisticsRunFinished,
@@ -129,6 +130,44 @@ describe('Usage statistics Run tracking', () => {
       ).ok,
     ).toBe(true)
     expect(harness.observations).toContainEqual({ kind: 'feature', flag: 'waggle' })
+  })
+
+  it.each([
+    ['the code the executor noted', ['connection-reset'], {}, 'connection-reset'],
+    ['the latest note', ['rate-limited', 'connection-reset'], {}, 'connection-reset'],
+    ['unknown when nothing was noted', [], {}, 'unknown'],
+    ['unknown for a code outside the classifier', ['provider-restricted'], {}, 'unknown'],
+    [
+      'the code the caller passed over a note',
+      ['rate-limited'],
+      { failureCode: 'provider-down' },
+      'provider-down',
+    ],
+  ] as const)('reports a failed Run with failure_code: %s', (_case, notes, extra, expected) => {
+    start('run-1')
+    noteUsageStatisticsRunModel('run-1', { provider: 'openai', model: 'gpt-5' }, 'high')
+    for (const code of notes) noteUsageStatisticsRunFailure('run-1', code)
+
+    finish('run-1', { terminalStatus: 'failed', ...extra })
+
+    const properties = finishedEvent()
+    expect(properties).toMatchObject({ result: 'failed', failure_code: expected })
+    expect(
+      validateUsageStatisticsEvent(
+        { name: 'run.finished', day: '2024-10-04', properties },
+        ANY_DAY_EPOCH,
+      ).ok,
+    ).toBe(true)
+  })
+
+  it('sends no failure_code for a Run that did not fail, even after a noted failure', () => {
+    start('run-1')
+    noteUsageStatisticsRunModel('run-1', { provider: 'openai', model: 'gpt-5' }, 'high')
+    noteUsageStatisticsRunFailure('run-1', 'persist-failed')
+
+    finish('run-1', { terminalStatus: 'completed' })
+
+    expect(finishedEvent()).not.toHaveProperty('failure_code')
   })
 
   it('includes the project default the Run loaded at its start', () => {

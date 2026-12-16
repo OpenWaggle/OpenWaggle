@@ -9,13 +9,33 @@ import type { HiveParentWakeQuery } from '../ports/session-orchestration-update-
 export type HiveParentWakeRequest = HiveParentWakeQuery
 
 let installedHandler: ((request: HiveParentWakeRequest) => void) | null = null
+const wakesAwaitingHandler = new Set<string>()
 
-/** The Session Host installs the handler that runs wakes (`hive-parent-wake-installer.ts`). */
+/**
+ * The Session Host installs the handler that runs wakes (`hive-parent-wake-installer.ts`). Wakes
+ * that startup recovery asked for before it ran are requested then.
+ */
 export function installHiveParentWakeHandler(handler: (request: HiveParentWakeRequest) => void) {
   installedHandler = handler
+  const awaiting = [...wakesAwaitingHandler]
+  wakesAwaitingHandler.clear()
+  for (const parentSessionId of awaiting) handler({ parentSessionId })
   return () => {
     if (installedHandler === handler) installedHandler = null
   }
+}
+
+/**
+ * Startup recovery found Worker Runs the Host lost (ADR 0030, amended 2026-12-14). Recovery runs
+ * before the Host installs the wake handler, so these wait for it instead of being dropped.
+ */
+export function requestHiveParentWakesAfterRecovery(parentSessionIds: readonly string[]) {
+  return Effect.sync(() => {
+    for (const parentSessionId of parentSessionIds) {
+      if (installedHandler) installedHandler({ parentSessionId })
+      else wakesAwaitingHandler.add(parentSessionId)
+    }
+  })
 }
 
 /** Ask the Host to wake `parentSessionId` if it needs it. Never blocks and never fails. */

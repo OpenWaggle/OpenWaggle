@@ -8,7 +8,9 @@
  * SDK class sends, and that the SDK's file loaded for its first request and not before. One
  * Anthropic case answers with an API error first, which Pi handles only for the SDK's own error
  * class. Nothing leaves the machine. Not run: OpenRouter images and Vertex AI, which use the same
- * stand-ins. Amazon Bedrock has a smoke of its own (pi-main-bundle-bedrock-smoke.ts).
+ * stand-ins. Amazon Bedrock has a smoke of its own (pi-main-bundle-bedrock-smoke.ts). Pi's request
+ * code of each API, which reaches its SDK, is in a file of its own too
+ * (pi-provider-apis-module-file.ts): it must load for the first request, not before.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -17,6 +19,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
 import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/openai-module-file'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
 import { ANTHROPIC_CASE, ANTHROPIC_STRICT_TOOLS_CASE } from './pi-main-bundle-anthropic-smoke'
 
 const loadPi = () => import('@earendil-works/pi-coding-agent')
@@ -312,6 +315,9 @@ export async function checkBundledProviderSdks(
   const requested = new Set<string>()
   try {
     await writeModels(path.join(agentDir, 'models.json'), server.origin)
+    if (moduleFileLoaded(bundleDirectory, PI_PROVIDER_APIS_MODULE_FILE_NAME)) {
+      throw smokeFailure(`${PI_PROVIDER_APIS_MODULE_FILE_NAME} loaded before any model request`)
+    }
     for (const sdk of PROVIDER_SDK_CASES) {
       // The first case of a file also shows that nothing before it loaded the file.
       if (!requested.has(sdk.fileName) && moduleFileLoaded(bundleDirectory, sdk.fileName)) {
@@ -332,8 +338,10 @@ export async function checkBundledProviderSdks(
       if (sdk.requests !== undefined && requests !== sdk.requests) {
         throw smokeFailure(`${sdk.provider} sent ${String(requests)} requests through its SDK`)
       }
-      if (!moduleFileLoaded(bundleDirectory, sdk.fileName)) {
-        throw smokeFailure(`Pi answered through ${sdk.api} without ${sdk.fileName}`)
+      for (const fileName of [sdk.fileName, PI_PROVIDER_APIS_MODULE_FILE_NAME]) {
+        if (!moduleFileLoaded(bundleDirectory, fileName)) {
+          throw smokeFailure(`Pi answered through ${sdk.api} without ${fileName}`)
+        }
       }
       results.push(`${sdk.api} through ${sdk.fileName}: ${text}`)
     }

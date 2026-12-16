@@ -21,6 +21,7 @@ const runtimeMocks = vi.hoisted(() => ({
   createSessionManagerForSession: vi.fn(),
   disposeOpenWagglePiSession: vi.fn(),
   getPiAgentDir: vi.fn(),
+  mkdir: vi.fn(async () => undefined),
   resolveSessionWorkingPath: vi.fn(),
   sessionManagerCreate: vi.fn(),
 }))
@@ -29,6 +30,8 @@ vi.mock('@earendil-works/pi-coding-agent', () => ({
   createAgentSessionRuntime: runtimeMocks.createAgentSessionRuntime,
   SessionManager: { create: runtimeMocks.sessionManagerCreate },
 }))
+
+vi.mock('node:fs/promises', () => ({ mkdir: runtimeMocks.mkdir }))
 
 vi.mock('../../pi-session-directory', () => ({
   resolvePiSessionDirectory: (cwd: string) => `${cwd}/.pi-sessions`,
@@ -151,5 +154,7 @@ describe('Pi session runtime', () => {
     })
     // In the directory `pi` keeps this folder's sessions in, so `pi --resume` finds it.
     expect(runtimeMocks.sessionManagerCreate).toHaveBeenCalledWith('/repo', '/repo/.pi-sessions')
+    // Pi creates the folder only with the first file; a missing one would read as out of reach.
+    expect(runtimeMocks.mkdir).toHaveBeenCalledWith('/repo', { recursive: true })
   })
 })

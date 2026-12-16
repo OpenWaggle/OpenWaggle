@@ -21,7 +21,7 @@ Usage statistics hold:
 - the app version, build and update channel, operating system and CPU architecture, and the UTC date, never a time of day
 - your country, which the endpoint adds from the request before it drops your IP address
 - when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
-- for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals
+- for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals, plus, for a run that failed, the kind of error as a fixed code such as `rate-limited`, never the error's text
 - once a day, which features the install used, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
 
 Usage statistics never contain:
@@ -116,7 +116,7 @@ Search terms that bring people to the site come from Google Search Console, whic
 The totals PostHog receives identify no one, so they are not personal data under the GDPR. Five things can be personal data:
 
 - your IP address, while the endpoint handles a request
-- your IP address in Cloudflare's rate-limiting rule for `/api/v1/` and the install script address, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
+- your IP address in Cloudflare's rate-limiting rule for `/api/v1/`, the install script address and the Download redirect, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
 - a stored statistics entry, which holds one install's report for one UTC day until the daily job publishes it, at most 45 days after that day ends
 - a weekly or monthly entry, which holds only the once-per-week or once-per-month facts of one install's day until its week or month is published, at most 45 days after the week or month ends
 - a website visitor key, until that day's random value expires

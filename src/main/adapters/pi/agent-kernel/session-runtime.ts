@@ -1,3 +1,5 @@
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
 import {
   type AgentSession,
   type AgentSessionServices,
@@ -232,8 +234,13 @@ export async function createPiSession(projectPath: string) {
     physicalPath(projectPath),
     resolvePiSessionDirectory(projectPath),
   )
+  const sessionFile = sessionManager.getSessionFile()
+  // Pi 1.8 creates the folder only when it writes the first file. OpenWaggle reads a recorded file
+  // whose folder is missing as out of reach (`unavailabilityOf`), never as one not written yet, so
+  // the folder is created here, where Pi created it before.
+  if (sessionFile) await mkdir(path.dirname(sessionFile), { recursive: true })
   return {
     piSessionId: sessionManager.getSessionId(),
-    ...piSessionFileField(sessionManager.getSessionFile()),
+    ...piSessionFileField(sessionFile),
   }
 }

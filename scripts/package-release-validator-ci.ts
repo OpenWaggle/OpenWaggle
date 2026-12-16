@@ -9,9 +9,9 @@ import {
 
 const CI_WORKFLOW_PATH = '.github/workflows/ci.yml'
 // Occurrences of the exact `== 'release-please--branches--main'` guard in ci.yml: two
-// rehearsal triggers, the gate's release-pr CI_TIER selector, and the three release-pr skip
+// rehearsal triggers, the gate's release-pr CI_TIER selector, and the four release-pr skip
 // conditions on the test jobs (each identity-scoped with `github.head_ref == '...'`).
-const REHEARSAL_BRANCH_GUARD_COUNT = 6
+const REHEARSAL_BRANCH_GUARD_COUNT = 7
 
 export function validateCiWorkflow(ciWorkflowText: string, violations: string[]) {
   validateYaml(CI_WORKFLOW_PATH, ciWorkflowText, violations)
@@ -286,6 +286,10 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
       [
         '- test-integration-component',
         `${CI_WORKFLOW_PATH} Package Release Gate must depend on integration and component tests.`,
+      ],
+      [
+        '- test-node-integration',
+        `${CI_WORKFLOW_PATH} Package Release Gate must depend on Node integration tests.`,
       ],
       [
         '- test-mcp-conformance',

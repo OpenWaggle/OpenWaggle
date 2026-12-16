@@ -78,6 +78,7 @@ export function compatibleRuleset(
     { context: 'Typecheck & Lint' },
     { context: 'Unit Tests' },
     { context: 'Integration & Component Tests' },
+    { context: 'Node Integration Tests' },
     { context: 'MCP Conformance' },
     { context: 'license/cla' },
   ],

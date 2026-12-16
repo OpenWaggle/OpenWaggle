@@ -54,6 +54,12 @@ export interface SessionLineageSummary extends SessionLineageFacts {
   readonly activeDirectWorkerCount: number
   readonly delegationId?: string
   readonly delegationState?: DelegationState
+  /**
+   * While the Delegation is `needs_attention`: the reason of the transition into it, which the
+   * Worker gave when it asked for help (`delegation_state`). It is the Worker agent's own text, cut
+   * to `MAX_ATTENTION_REASON_LENGTH` characters by the Host.
+   */
+  readonly attentionReason?: string
   /** Navigation-only ancestry from the retired MCP task runner, never Host authority. */
   readonly historical?: boolean
 }

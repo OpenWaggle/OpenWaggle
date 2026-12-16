@@ -10,7 +10,7 @@ import type {
 } from './agent-loop-interaction'
 import type { SessionId } from './brand'
 import type { CliShimMutationResult, CliShimStatus } from './cli-shim'
-import type { ContextCompactionResult, ContextUsageSnapshot } from './context-usage'
+import type { ContextUsageSnapshot, ManualCompactionOutcome } from './context-usage'
 import type {
   DocsDiscoveryView,
   DocsListInput,
@@ -142,7 +142,7 @@ export interface IpcCoreInvokeChannelMap
   }
   'agent:compact-session': {
     args: [sessionId: SessionId, model: SupportedModelId, customInstructions?: string]
-    return: ContextCompactionResult
+    return: ManualCompactionOutcome
   }
   'settings:get': {
     args: []

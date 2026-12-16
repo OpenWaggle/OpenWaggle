@@ -1,5 +1,6 @@
 /** How the package-runner probe is spawned (D1.2, review R5 P1-2). */
 import { type ChildProcess, spawn } from 'node:child_process'
+import { statSync } from 'node:fs'
 import path from 'node:path'
 import { readEnvironmentValue } from '../../../environment-paths'
 import { asarUnpackedPath } from '../../../utils/asar-unpacked-path'
@@ -21,6 +22,8 @@ const PROBE_OUTPUT_BYTES = 1_000_000
 const PROBE_STDERR_BYTES = 2_000
 /** How many of the runner's last non-empty stderr lines the failure message names. */
 const PROBE_STDERR_LINE_COUNT = 4
+/** The line a Node error starts with: `Error: Cannot find module '…'`. */
+const NODE_ERROR_LINE = /^(?:[A-Z]\w*)?Error(?: \[\w+\])?: /u
 /** How long `taskkill` may take before only the probe's root process is killed. */
 const TREE_KILL_TIMEOUT_MS = 1_000
 
@@ -31,19 +34,72 @@ export type PackageRunnerProbe = (input: {
   readonly env: Readonly<Record<string, string>>
 }) => Promise<string>
 
+/** The extensions `cmd.exe` tries for a bare command when PATHEXT is not set. */
+const DEFAULT_WINDOWS_PATH_EXTENSIONS = '.COM;.EXE;.BAT;.CMD'
+
+function isFile(file: string) {
+  try {
+    return statSync(file).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The file a bare Windows command (`npx`) names on the probe's PATH, as cross-spawn resolves it
+ * before handing it to `cmd.exe`, though only PATH is searched, not the working folder first as
+ * `cmd.exe` does. A command with a folder, or one PATH does not hold, is unchanged.
+ */
+export function windowsCommandPath(
+  command: string,
+  env: Readonly<Record<string, string>>,
+  fileExists: (file: string) => boolean = isFile,
+) {
+  if (/[\\/:]/u.test(command)) return command
+  const pathExtensions = (readEnvironmentValue(env, 'PATHEXT') || DEFAULT_WINDOWS_PATH_EXTENSIONS)
+    .split(';')
+    .filter(Boolean)
+  // As `cmd.exe` does: a name that ends in a PATHEXT extension is tried as written; any other
+  // name, a dotted one (`python3.11`) too, gets each extension.
+  const extension = path.win32.extname(command).toLowerCase()
+  const extensions = pathExtensions.some((candidate) => candidate.toLowerCase() === extension)
+    ? ['']
+    : pathExtensions
+  const directories = (readEnvironmentValue(env, 'PATH') ?? '')
+    .split(';')
+    .map((directory) => directory.replace(/^"(.*)"$/u, '$1'))
+    .filter(Boolean)
+  for (const directory of directories) {
+    for (const extension of extensions) {
+      const file = path.win32.join(directory, `${command}${extension}`)
+      if (fileExists(file)) return file
+    }
+  }
+  return command
+}
+
 /** How a probe is spawned: never through Node's `shell`, which leaves arguments unquoted. */
 export function probeSpawnOf(
   input: Parameters<PackageRunnerProbe>[0],
   platform: NodeJS.Platform = process.platform,
+  fileExists: (file: string) => boolean = isFile,
 ) {
   if (platform !== 'win32') {
     return { file: input.command, args: [...input.args], windowsVerbatimArguments: false }
   }
   // `npx.cmd` needs `cmd.exe` (Node refuses to spawn a `.cmd` without it), which gets one line
-  // escaped for it.
+  // escaped for it. The runner is named by its full path: `cmd.exe` runs a batch file invoked as a
+  // quoted bare name (`"npx"`) with `%~dp0` set to the working folder instead of the file's, so
+  // `npx.cmd` looked for `node_modules\npm\bin\npx-cli.js` in the server's folder and every probe
+  // failed with MODULE_NOT_FOUND (#585).
   return {
     file: readEnvironmentValue(input.env, 'ComSpec') ?? 'cmd.exe',
-    args: ['/d', '/s', '/c', windowsCommandLine(input.command, input.args)],
+    args: [
+      '/d',
+      '/s',
+      '/c',
+      windowsCommandLine(windowsCommandPath(input.command, input.env, fileExists), input.args),
+    ],
     windowsVerbatimArguments: true,
   }
 }
@@ -63,7 +119,11 @@ function stderrTail(stderr: string) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
-  return lines.slice(-PROBE_STDERR_LINE_COUNT).join(' | ')
+  const tail = lines.slice(-PROBE_STDERR_LINE_COUNT)
+  // Node's own error line comes before its stack and the error's properties, so the tail alone
+  // said MODULE_NOT_FOUND without naming the module (#585).
+  const error = lines.find((line) => NODE_ERROR_LINE.test(line))
+  return (error === undefined || tail.includes(error) ? tail : [error, ...tail]).join(' | ')
 }
 
 /** Kills the process itself; one that already exited (ESRCH) or cannot be signalled is left. */

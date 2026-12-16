@@ -62,6 +62,7 @@ describe('the mcp.json schema agrees with the runtime merge', () => {
       { base: { enabled: false, exposure: 'hidden' } },
     ],
     ['a timeout', { fs: { command: 'x', timeout: 120, description: 'Files', enabled: true } }],
+    ['the stateless MCP revision', { r: { url: 'https://x.dev/mcp', protocol: '2026-07-28' } }],
   ])('accepts %s', async (_name, servers) => {
     expect(await publishedSchemaErrors(MCP, file(servers))).toEqual([])
     expect(mcpFileErrorsAtRuntime(file(servers), ['base'])).toEqual([])
@@ -71,6 +72,7 @@ describe('the mcp.json schema agrees with the runtime merge', () => {
     ['a server name with a space', { 'my docs': { command: 'x' } }],
     ['args that are not strings', { fs: { command: 'x', args: [1] } }],
     ['a zero timeout', { fs: { command: 'x', timeout: 0 } }],
+    ['an MCP revision Pi does not speak', { fs: { command: 'x', protocol: '2025-11-25' } }],
     ['an unknown exposure', { fs: { command: 'x', exposure: 'visible' } }],
     ['a file URL', { r: { url: 'file:///tmp/mcp' } }],
     ['a ws URL for an SSE server', { r: { type: 'sse', url: 'ws://localhost/mcp' } }],

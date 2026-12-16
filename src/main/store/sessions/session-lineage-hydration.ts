@@ -3,6 +3,7 @@ import { SessionId, SessionNodeId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import type { DelegationState } from '@shared/types/session-collaboration'
 import { THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
+import { shortAttentionReason } from '../../adapters/sqlite-delegation-attention-reason'
 import { decodeAttentionCause } from '../../adapters/sqlite-hive-next-actor-facts'
 
 export interface SessionLineageRow {
@@ -22,6 +23,8 @@ export interface SessionLineageRow {
   readonly delegation_id: string | null
   readonly delegation_state: DelegationState | null
   readonly attention_cause: string | null
+  /** The reason of the transition into `needs_attention`; null in any other state. */
+  readonly attention_reason: string | null
   /** 1 or 0 for a Host Delegation; null for retired task-runner lineage. */
   readonly parent_will_act: number | null
   readonly source_session_id: string | null
@@ -77,8 +80,10 @@ function profileAgentFacts(profileJson: string | null) {
 /** What the next-actor rule needs from the Host (ADR 0059); live parts are added by the caller. */
 function nextActorFacts(row: SessionLineageRow) {
   const attentionCause = decodeAttentionCause(row.attention_cause)
+  const attentionReason = shortAttentionReason(row.attention_reason)
   return {
     ...(attentionCause ? { attentionCause } : {}),
+    ...(attentionCause && attentionReason ? { attentionReason } : {}),
     ...(row.parent_will_act === null ? {} : { parentWillAct: row.parent_will_act === 1 }),
   }
 }

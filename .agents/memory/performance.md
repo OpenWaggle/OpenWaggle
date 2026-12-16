@@ -117,3 +117,8 @@ Tried and not kept: one group over every `$initial` module with `entriesAware` (
 - When a small module is shared by the first load and lazy chunks, writing its few lines out in the first-load caller removes the extra chunk only if no chat-surface chunk imports it either (`diff-counts.ts`: `HeaderDiffToggleButton` and `DiffStatLabel` hold copies of the rule, each pinned to `shownDiffCounts` by a test).
 - PR #610's startup growth is 58 modules and about 115 KB, of which the Workspace handoff is 43 modules and about 89 KB; deduplicating helpers saved 1.1 KB. Only a lazy module of OpenWaggle's own handoff code, with its shared-state modules (mutation lock, mutation bounds, logger) handed over as peers, would return the budgets to main's; every lazy module so far is a package.
 - After PR #610, `main.startup.modules` sits at its stored 5,136 exactly: one more main-side module measures 5,137 and fails `perf-budgets`.
+
+## Dependency batch budgets (PR #617, December 2026)
+
+- To check for test or build tools in the main bundle, grep `out/main/.vite/main-chunks.json` for vitest/vite/rolldown. In PR #617 none was there: a +16 `main.startup.modules` recorded in the vitest commit was growth from the earlier Effect 4.2.1 upgrade, which had not rerun the budget step.
+- `renderer.initial.bytes` is two quanta over main (measured 1,812,769; budget 1,818,624 against 1,802,240): lexical 0.54 (+9.6 KB, one ESM module the composer store, mention nodes and command palette import at first load) and @tanstack/hotkeys 0.34 (+5.7 KB). The maintainer accepted it in PR #617: moving lexical out of the first load would delay the composer.

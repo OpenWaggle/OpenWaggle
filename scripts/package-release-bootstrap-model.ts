@@ -43,15 +43,25 @@ export const REQUIRED_CHECK_CONTEXTS = [
   'Typecheck & Lint',
   'Unit Tests',
   'Integration & Component Tests',
+  'Node Integration Tests',
   'MCP Conformance',
   // CLA Assistant reports through the commit-status API; ADR 0067 requires it on main.
   'license/cla',
 ] as const
 
+/**
+ * The required checks of the ruleset deployed before Node Integration Tests left Integration &
+ * Component Tests for a job of its own. `--execute` adds the missing check to a ruleset that has
+ * exactly these, and refuses any other set.
+ */
 export const DEPLOYED_LEGACY_CHECK_CONTEXTS = [
+  'Package Release Gate',
   'Commit Policy',
   'Typecheck & Lint',
-  'Unit & Component Tests',
+  'Unit Tests',
+  'Integration & Component Tests',
+  'MCP Conformance',
+  'license/cla',
 ] as const
 
 export function isJsonObject(value: unknown): value is JsonObject {

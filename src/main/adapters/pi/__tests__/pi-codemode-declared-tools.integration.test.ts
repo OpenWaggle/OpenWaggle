@@ -7,9 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createPiRuntimeServices } from '../pi-provider-catalog'
 
 /**
- * With codemode on, Pi appended "Codemode: `tools.<name>(args)` resolves to a string." to the
- * description of every declared tool (82 tools cost 3.6k tokens on every request). The codemode
- * description now says it once; only tools that resolve to something else keep the line.
+ * With codemode on, Pi 1.7 appended "Codemode: `tools.<name>(args)` resolves to a string." to the
+ * description of every declared tool (82 tools cost 3.6k tokens on every request), until a patch
+ * said it once in the codemode description. Since Pi 1.9.0 Pi does the same itself: its codemode
+ * description names the tools offered to the model, and only tools that resolve to something
+ * other than their text keep the line.
  */
 
 const directories: string[] = []
@@ -58,7 +60,7 @@ describe('declared tools with codemode on', () => {
   it('describe a string-returning tool without a per-tool codemode line', async () => {
     const tools = await firstRequestTools()
 
-    expect(tools.get('codemode')).toContain('Tools declared to you are callable this way too')
+    expect(tools.get('codemode')).toContain('the tools you are offered')
     const declared = [...tools].filter(([name]) => name !== 'codemode')
     expect(declared.length).toBeGreaterThan(3)
     for (const [, description] of declared) {

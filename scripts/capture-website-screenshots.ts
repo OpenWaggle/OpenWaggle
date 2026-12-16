@@ -15,11 +15,13 @@ import {
   seedBrowserSession,
   seedMarketingSession,
 } from './website-screenshot-fixture'
-import { seedHiveExample } from './website-screenshot-hive-fixture'
+import { type HiveFixtureVariant, seedHiveExample } from './website-screenshot-hive-fixture'
 import {
+  capturesReadme,
   publishScreenshots,
+  README_SCREENSHOTS,
+  type ScreenshotFile,
   selectedScreenshots,
-  type WebsiteScreenshot,
 } from './website-screenshot-manifest'
 import { type FixtureModelServer, startFixtureModelServer } from './website-screenshot-model-server'
 import { writeFixturePiAgent } from './website-screenshot-pi-agent'
@@ -28,6 +30,11 @@ import {
   SCREENSHOT_WORKTREE_IDS,
   type ScreenshotProject,
 } from './website-screenshot-project'
+import {
+  README_CAPTURES,
+  README_DEVICE_SCALE_ARGUMENTS,
+  README_SCREENSHOT_DIRECTORY,
+} from './website-screenshot-readme'
 import { createScheduledTasks, scheduledTaskFixtures } from './website-screenshot-scheduled-tasks'
 import { type CaptureContext, recordFailureEvidence, WINDOW_SIZE } from './website-screenshot-ui'
 import { WAGGLE_SCENARIO } from './website-screenshot-waggle-captures'
@@ -46,7 +53,41 @@ interface ScratchProfile {
   readonly homeDir: string
 }
 
-async function launchApp(profile: ScratchProfile, projectPath: string) {
+/** What a run captures: the website's images, or the README's (`--readme`). */
+interface CaptureRun {
+  readonly hive: HiveFixtureVariant
+  readonly extraArguments: readonly string[]
+  readonly outputDir: string
+  readonly captures: readonly (readonly [
+    ScreenshotFile,
+    (context: CaptureContext) => Promise<void>,
+  ])[]
+}
+
+function captureRun(argv: readonly string[]) {
+  if (capturesReadme(argv)) {
+    const run: CaptureRun = {
+      hive: 'readme',
+      extraArguments: README_DEVICE_SCALE_ARGUMENTS,
+      outputDir: path.join(ROOT_DIR, README_SCREENSHOT_DIRECTORY),
+      captures: README_SCREENSHOTS.map((file) => [file, README_CAPTURES[file]] as const),
+    }
+    return run
+  }
+  const run: CaptureRun = {
+    hive: 'website',
+    extraArguments: [],
+    outputDir: SCREENSHOT_OUTPUT_DIR,
+    captures: selectedScreenshots(argv).map((file) => [file, CAPTURES[file]] as const),
+  }
+  return run
+}
+
+async function launchApp(
+  profile: ScratchProfile,
+  projectPath: string,
+  extraArguments: readonly string[],
+) {
   console.info('[website-shots] launching the built app, hidden')
   const app = await launchOpenWaggleElectron({
     cwd: projectPath,
@@ -54,6 +95,7 @@ async function launchApp(profile: ScratchProfile, projectPath: string) {
     userDataDir: profile.userDataDir,
     homeDir: profile.homeDir,
     hidden: true,
+    extraArguments,
   })
   const page = await closingOnFailure(app, async () => {
     const firstWindow = await app.firstWindow()
@@ -105,16 +147,20 @@ async function closingOnFailure<T>(app: ElectronApplication, step: () => Promise
 }
 
 /** Seeds the Host database the first launch created, then restarts so the GUI reads it fresh. */
-async function launchSeededApp(profile: ScratchProfile, project: ScreenshotProject) {
-  const first = await launchApp(profile, project.projectPath)
+async function launchSeededApp(
+  profile: ScratchProfile,
+  project: ScreenshotProject,
+  run: CaptureRun,
+) {
+  const first = await launchApp(profile, project.projectPath, run.extraArguments)
   const hive = await closingOnFailure(first.app, async () => {
     await configureProject(first.page, project.projectPath)
     await seedMarketingSession(profile.userDataDir, project.projectPath)
     await seedBrowserSession(profile.userDataDir, project.projectPath)
-    return seedHiveExample(profile.userDataDir, project)
+    return seedHiveExample(profile.userDataDir, project, run.hive)
   })
   await first.app.close()
-  const launched = await launchApp(profile, project.projectPath)
+  const launched = await launchApp(profile, project.projectPath, run.extraArguments)
   await closingOnFailure(launched.app, async () => {
     await createScheduledTasks(
       launched.page,
@@ -162,10 +208,10 @@ async function evidenceDirectory() {
   return fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-website-shots-evidence-'))
 }
 
-async function runCaptures(context: CaptureContext, screenshots: readonly WebsiteScreenshot[]) {
-  for (const screenshot of screenshots) {
+async function runCaptures(context: CaptureContext, captures: CaptureRun['captures']) {
+  for (const [screenshot, capture] of captures) {
     try {
-      await CAPTURES[screenshot](context)
+      await capture(context)
     } catch (error) {
       await recordFailureEvidence(context, screenshot.replace(/\.png$/, ''))
       throw error
@@ -174,7 +220,8 @@ async function runCaptures(context: CaptureContext, screenshots: readonly Websit
 }
 
 async function main() {
-  const screenshots = selectedScreenshots(process.argv.slice(USER_ARGUMENT_OFFSET))
+  const run = captureRun(process.argv.slice(USER_ARGUMENT_OFFSET))
+  const screenshots = run.captures.map(([file]) => file)
   const root = await fs.realpath(await fs.mkdtemp(path.join(scratchBase(), 'openwaggle-shots-')))
   const profile = {
     root,
@@ -202,7 +249,7 @@ async function main() {
       worktreeIds: SCREENSHOT_WORKTREE_IDS,
     })
     await addFeatureProjectFiles(project, profile.homeDir)
-    const launched = await launchSeededApp(profile, project)
+    const launched = await launchSeededApp(profile, project, run)
     app = launched.app
     page = launched.page
     const rendererErrors = observeRendererErrors(launched.page)
@@ -217,12 +264,12 @@ async function main() {
         model,
         seedFeatureSessionsOnce: launched.seedFeatureSessionsOnce,
       },
-      screenshots,
+      run.captures,
     )
     if (rendererErrors.length > 0) {
       throw new Error(`Screenshot capture saw renderer errors: ${rendererErrors.join(' | ')}`)
     }
-    await publishScreenshots({ stagingDir, outputDir: SCREENSHOT_OUTPUT_DIR, screenshots })
+    await publishScreenshots({ stagingDir, outputDir: run.outputDir, screenshots })
     console.info('[website-shots] screenshot capture complete')
   } finally {
     if (page) {

@@ -175,9 +175,13 @@ describe('package release namespace bootstrap GitHub policy', () => {
 
   it('upgrades the deployed ruleset checks without weakening its review policy', async () => {
     const legacyRuleset = compatibleRuleset([
+      { context: 'Package Release Gate' },
       { context: 'Commit Policy' },
       { context: 'Typecheck & Lint' },
-      { context: 'Unit & Component Tests' },
+      { context: 'Unit Tests' },
+      { context: 'Integration & Component Tests' },
+      { context: 'MCP Conformance' },
+      { context: 'license/cla' },
     ])
     const detailKey = 'gh api --hostname github.com repos/OpenWaggle/OpenWaggle/rulesets/42'
     const updateKey =
@@ -205,6 +209,7 @@ describe('package release namespace bootstrap GitHub policy', () => {
     expect(mutation?.input).toContain('"context":"Package Release Gate"')
     expect(mutation?.input).toContain('"context":"Unit Tests"')
     expect(mutation?.input).toContain('"context":"Integration & Component Tests"')
+    expect(mutation?.input).toContain('"context":"Node Integration Tests"')
     expect(mutation?.input).toContain('"context":"MCP Conformance"')
     expect(mutation?.input).toContain('"require_extra_approval_for_unattributed_changes":true')
     expect(mutation?.input).toContain('"automatic_copilot_code_review_enabled":false')
@@ -212,9 +217,13 @@ describe('package release namespace bootstrap GitHub policy', () => {
 
   it('reports the prior managed ruleset as pending during preflight', async () => {
     const legacyRuleset = compatibleRuleset([
+      { context: 'Package Release Gate' },
       { context: 'Commit Policy' },
       { context: 'Typecheck & Lint' },
-      { context: 'Unit & Component Tests' },
+      { context: 'Unit Tests' },
+      { context: 'Integration & Component Tests' },
+      { context: 'MCP Conformance' },
+      { context: 'license/cla' },
     ])
     const { dependencies, requests } = createDependencies(rulesetOverrides(legacyRuleset))
 
@@ -248,6 +257,7 @@ describe('package release namespace bootstrap GitHub policy', () => {
       { context: 'Typecheck & Lint' },
       { context: 'Unit Tests' },
       { context: 'Integration & Component Tests' },
+      { context: 'Node Integration Tests' },
       { context: 'MCP Conformance' },
       { context: 'license/cla' },
       {},

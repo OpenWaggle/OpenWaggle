@@ -1,125 +1,62 @@
 import { BUNFIG, parseMinimumReleaseAgeExcludes } from './support/bun-workspace'
 
-/** What the release-age exclusion check reads of `bunfig.toml` and the clock. */
-interface ReleaseAgeInput {
-  readonly bunfig: string
-  readonly now: Date
-}
+/**
+ * Pi packages are always exempt from Bun's seven-day minimum release age, so OpenWaggle can take a
+ * Pi release as soon as a person who upgrades Pi on their own machine would, with the same models
+ * and behaviour (maintainer policy, docs/dependency-updates.md). `minimumReleaseAgeExcludes`
+ * therefore names every Pi package by its bare name, which Bun reads as every version of it.
+ * Packages outside Pi keep exact `name@version` exceptions.
+ */
+const PI_SCOPE = '@earendil-works/'
+const PI_PACKAGE = /^@earendil-works\/pi-[a-z0-9-]+$/
 
 /**
- * Temporary Pi entries in `minimumReleaseAgeExcludes` must name when the last-published package of
- * the excluded release passes Bun's seven-day minimum release age, and the check fails from then
- * on, so the exceptions cannot linger after they stop being needed.
+ * The marker that dated the temporary Pi exclusions before Pi packages became always exempt; a
+ * leftover one would claim an expiry that no longer exists.
  */
-const RELEASE_AGE_EXPIRY_MARKER = 'pi-runtime-release-age-exclusions-expire'
-
-/** A matched-release package name and one exact version, such as `pi-ai` and `1.2.0`. */
-const EXACT_PI_PACKAGE = /^@earendil-works\/(?:pi-[a-z0-9-]+|chord)$/
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+const RETIRED_EXPIRY_MARKER = 'pi-runtime-release-age-exclusions-expire'
 
 /**
- * The `@earendil-works/` items of `install.minimumReleaseAgeExcludes`, read as TOML (quotes and
- * trailing comments included). Bun reads `name@1.2.0 || 1.2.1` as one exclusion per version, so a
- * union becomes one entry per version; an item that is not one package at exact versions is
- * inexact.
+ * The Pi exemptions `minimumReleaseAgeExcludes` must hold: every package of the `pi-runtime`
+ * catalog and every other Pi package the lockfile resolves (`@earendil-works/pi-schema`), each by
+ * its bare name, and nothing else from Pi's scope.
  */
-function piReleaseAgeEntries(bunfig: string) {
+export function releaseAgeExemptionProblems(
+  bunfig: string,
+  /** `@earendil-works/pi-*` names of the catalog and the lockfile. */
+  required: ReadonlySet<string>,
+) {
   let items: readonly string[]
   try {
     items = parseMinimumReleaseAgeExcludes(bunfig)
   } catch (error) {
-    return {
-      exact: [],
-      inexact: [],
-      invalid: error instanceof Error ? error.message : String(error),
-    }
+    return [`${BUNFIG} is unreadable: ${error instanceof Error ? error.message : String(error)}`]
   }
-  const exact: string[] = []
-  const inexact: string[] = []
-  for (const item of items.filter((candidate) => candidate.startsWith('@earendil-works/'))) {
-    const separator = item.indexOf('@', 1)
-    const name = separator > 0 ? item.slice(0, separator) : item
-    const versions =
-      separator > 0
-        ? item
-            .slice(separator + 1)
-            .split('||')
-            .map((part) => part.trim())
-        : []
-    if (
-      !EXACT_PI_PACKAGE.test(name) ||
-      versions.length === 0 ||
-      !versions.every((part) => EXACT_VERSION.test(part))
-    ) {
-      inexact.push(item)
-    } else {
-      exact.push(...versions.map((part) => `${name}@${part}`))
-    }
-  }
-  return { exact, inexact, invalid: undefined }
-}
-
-/**
- * Temporary exceptions cover exactly the matched-release packages the lockfile resolves, each at
- * one exact version: one for a package nothing installs exempts nothing and
- * only lingers, and a wildcard or range would exempt every later Pi release from every check.
- */
-export function releaseAgeExclusionProblems(
-  input: ReleaseAgeInput,
-  version: string,
-  /** `<package>@<version>` of every matched-release package the lockfile resolves. */
-  expected: ReadonlySet<string>,
-) {
-  const { exact, inexact, invalid } = piReleaseAgeEntries(input.bunfig)
-  if (invalid) return [`${BUNFIG} is unreadable: ${invalid}`]
-  const inexactProblems = inexact.length
-    ? [
-        `minimumReleaseAgeExcludes may name Pi packages only at one exact version: ${inexact.join(', ')}.`,
-      ]
-    : []
-  const ageEntries = new Set(exact)
-  if (ageEntries.size === 0) {
-    // The marker only dates entries; once they are gone it would claim exclusions that do not exist.
-    return input.bunfig.includes(`# ${RELEASE_AGE_EXPIRY_MARKER}`)
-      ? [
-          ...inexactProblems,
-          `The ${RELEASE_AGE_EXPIRY_MARKER} line has no Pi minimumReleaseAgeExcludes entries left to date; remove it.`,
-        ]
-      : inexactProblems
-  }
-  const missing = [...expected].filter((entry) => !ageEntries.has(entry))
-  const unneeded = [...ageEntries].filter((entry) => !expected.has(entry))
-  const problems: string[] = [...inexactProblems]
-  if (missing.length > 0 || unneeded.length > 0) {
+  const piItems = items.filter((item) => item.startsWith(PI_SCOPE))
+  const notBareNames = piItems.filter((item) => !PI_PACKAGE.test(item))
+  const exempt = new Set(piItems.filter((item) => PI_PACKAGE.test(item)))
+  const missing = [...required].filter((name) => !exempt.has(name)).sort()
+  const unneeded = [...exempt].filter((name) => !required.has(name)).sort()
+  const problems: string[] = []
+  if (notBareNames.length > 0) {
     problems.push(
-      `minimumReleaseAgeExcludes must be empty or contain exactly the ${expected.size} Pi release and companion packages the lockfile resolves at ${version}: ${[
-        ...missing.map((entry) => `missing ${entry}`),
-        ...unneeded.map((entry) => `unneeded ${entry}`),
-      ].join(', ')}.`,
+      `minimumReleaseAgeExcludes names each Pi package by its bare name, with no version, range or wildcard, since every release of it is exempt: ${notBareNames.join(', ')}.`,
     )
   }
-  return [...problems, ...releaseAgeExclusionExpiryProblems(input, version)]
-}
-
-function releaseAgeExclusionExpiryProblems(input: ReleaseAgeInput, version: string) {
-  const pattern = `^\\s*# ${RELEASE_AGE_EXPIRY_MARKER}: (\\d{4}-\\d{2}-\\d{2})(T\\d{2}:\\d{2}:\\d{2}Z)?$`
-  const [, date, time] = input.bunfig.match(new RegExp(pattern, 'm')) ?? []
-  // A bare date is midnight UTC; a rolled-over date such as 2026-02-30 does not round-trip.
-  const expiry = date && `${date}${time ?? 'T00:00:00Z'}`
-  const expiryTime = expiry ? Date.parse(expiry) : Number.NaN
-  if (
-    !expiry ||
-    Number.isNaN(expiryTime) ||
-    new Date(expiryTime).toISOString().replace('.000Z', 'Z') !== expiry
-  ) {
-    return [
-      `Temporary Pi minimumReleaseAgeExcludes entries need a "# ${RELEASE_AGE_EXPIRY_MARKER}: YYYY-MM-DD" or "YYYY-MM-DDTHH:MM:SSZ" line naming when every ${version} package is seven days old.`,
-    ]
+  if (missing.length > 0) {
+    problems.push(
+      `minimumReleaseAgeExcludes must exempt every Pi package the pi-runtime catalog pins or the lockfile resolves; add ${missing.map((name) => `"${name}"`).join(', ')}.`,
+    )
   }
-  if (input.now.getTime() >= expiryTime) {
-    return [
-      `Remove the temporary Pi minimumReleaseAgeExcludes entries and their ${RELEASE_AGE_EXPIRY_MARKER} line: Pi ${version} passed Bun's seven-day minimum release age at ${expiry}.`,
-    ]
+  if (unneeded.length > 0) {
+    problems.push(
+      `minimumReleaseAgeExcludes exempts Pi packages neither the pi-runtime catalog nor the lockfile has; remove ${unneeded.join(', ')}.`,
+    )
   }
-  return []
+  if (bunfig.includes(`# ${RETIRED_EXPIRY_MARKER}`)) {
+    problems.push(
+      `Remove the ${RETIRED_EXPIRY_MARKER} line: Pi packages are always exempt, so their exclusions no longer expire.`,
+    )
+  }
+  return problems
 }

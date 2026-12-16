@@ -9,6 +9,10 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 
 - A run that ends with raw `<digits>:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/.../e_aes.cc.inc:86x:` (#442, #504, Bedrock after the Mac slept) is a TLS record from the provider that failed its AEAD check: Node's TLS wrap prints the BoringSSL error queue with a thread-id prefix (`code: ERR_SSL_BAD_DECRYPT`). Reproduce it on Electron's BoringSSL with `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron` running an https client behind a TCP proxy that flips one byte of a server record after the handshake; Node's OpenSSL 3 says `decryption failed or bad record mac`. A local `node:crypto` wrong-key decrypt reads `error:1e000065:...` without the prefix. It is classified `connection-corrupted` (retryable) and the pi-ai patch makes Pi retry it. Sentry reports from that machine were renderer unhandled rejections scrubbed to `Error: unknown` with no stack, so the GitHub report's logs were the only evidence.
 
+## Dropped provider connections are `connection-reset` (December 2026)
+
+- A Worker Run on anthropic failed after `Request timed out.` twice, then `terminated: read ECONNRESET` four times (Pi retried each), and showed "Something went wrong": only a bare `terminated` matched (`provider-unavailable`), so the prefixed form was `unknown`. `connection-reset` ("The connection to the provider dropped") now takes a connection cut or timed out after the request went out: `terminated` and `terminated:…`, `ECONNRESET`, `ECONNABORTED`, `EPIPE`, a bare `ETIMEDOUT` (a read timeout; `connect ETIMEDOUT` never sent the request and stays `provider-unavailable`, PR #618 review), `socket hang up`, `other side closed`, `connection reset`, `Request timed out`, `stream ended before message_stop`. It is checked before `provider-unavailable`, which keeps refused, DNS, connect-timeout and `fetch failed` failures, so `fetch failed: read ECONNRESET` is a reset. `connection-corrupted` (TLS BAD_DECRYPT) stays separate. A new code also goes in `USAGE_STATISTICS_FAILURE_CODES` (contract) and `AGENT_ERROR_CODES` (`functions/_lib/sentry-message.ts`); unit tests keep both equal to `ERROR_CODE_META`.
+
 ## Expired provider credentials, refused Title models, empty legacy files (#357, October 2026)
 
 - AWS SSO expiry ("Token is expired. To refresh this SSO session run 'aws sso login'...") ended Runs
@@ -32,9 +36,10 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   next request uses the new key. The pi-ai patch gives each new client `credentialDefaultProvider:
   defaultProvider({ ...init, ignoreCache: true })`: the files are read again whenever a client
   resolves credentials, so once per client for static keys and on each refresh (about hourly) for
-  SSO or assume-role, never per request; pi-ai 1.7.0 pins `@aws-sdk/credential-provider-node`
-  below the version its Bedrock client resolves, so the root `overrides` pin it to the client's version under
-  `@earendil-works/pi-ai` (until 1.6.0 a `packageExtensions` entry added it), and
+  SSO or assume-role, never per request; pi-ai 1.10.0 pins `@aws-sdk/credential-provider-node`
+  3.972.82 while its Bedrock client takes `^3.972.82`, so a root (not pi-ai-scoped) `overrides`
+  entry keeps one copy; scoped under pi-ai it left the client a nested older copy (until 1.6.0 a
+  `packageExtensions` entry added it), and
   `pi-bedrock-rotated-credentials.unit.test.ts` checks both resolve to one copy. A retry that also
   fails on its credentials (expired or refused) drops the clients again, before the Run sees the
   failure; that saves the next request a failed attempt and the 2 s retry. Dropping is Host-wide

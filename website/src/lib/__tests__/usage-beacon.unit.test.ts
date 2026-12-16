@@ -87,6 +87,26 @@ describe('website beacons', () => {
     ])
   })
 
+  // The campaign measurement audit: the hero's Download button used to open the installation
+  // page, and the download that followed there carried no UTM tags.
+  it("counts a Download button click as a release download with the landing page's UTM tags", () => {
+    const { sent, beaconEnvironment, follow } = environment({
+      page: () => ({ href: 'https://openwaggle.ai/?utm_source=github', referrer: '' }),
+    })
+    startUsageBeacon(beaconEnvironment)
+    follow('https://openwaggle.ai/download?platform=windows')
+
+    expect(sent.slice(1).map(({ body }) => JSON.parse(body))).toEqual([
+      {
+        type: 'download_click',
+        target: 'release_asset',
+        path: '/',
+        referrer: '',
+        utm_source: 'github',
+      },
+    ])
+  })
+
   it('sends a download click with the page and its UTM tags when an install command is copied', () => {
     const { sent, beaconEnvironment, copy } = environment()
     startUsageBeacon(beaconEnvironment)
@@ -153,6 +173,9 @@ describe('download links', () => {
     ],
     ['https://openwaggle.ai/install', 'install_script'],
     ['/install/', 'install_script'],
+    // The site's Download buttons, which functions/download.ts sends to an installer.
+    ['/download?platform=mac-arm64', 'release_asset'],
+    ['https://openwaggle.ai/download/', 'release_asset'],
     ['/install.sh', 'install_script'],
     ['/docs/getting-started/installation/', 'installation_page'],
     ['https://openwaggle.ai/docs/getting-started/installation', 'installation_page'],
@@ -165,7 +188,9 @@ describe('download links', () => {
     'https://github.com/someone/else/releases',
     'https://evil.example/docs/getting-started/installation/',
     'https://evil.example/install',
+    'https://evil.example/download?platform=windows',
     '/installer',
+    '/downloads',
     '/docs/getting-started/first-run/',
     'mailto:privacy@openwaggle.ai',
   ])('ignores %s', (href) => {

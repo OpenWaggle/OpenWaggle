@@ -97,6 +97,13 @@
           "type": "string",
           "description": "What the server is for, shown to the agent."
         },
+        "protocol": {
+          "enum": [
+            "auto",
+            "2026-07-28"
+          ],
+          "description": "The MCP protocol revision. auto (default): start with initialize, and use 2026-07-28 when the server rejects it. 2026-07-28: always the stateless revision."
+        },
         "timeout": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -245,6 +252,13 @@
         "description": {
           "type": "string",
           "description": "What the server is for, shown to the agent."
+        },
+        "protocol": {
+          "enum": [
+            "auto",
+            "2026-07-28"
+          ],
+          "description": "The MCP protocol revision. auto (default): start with initialize, and use 2026-07-28 when the server rejects it. 2026-07-28: always the stateless revision."
         },
         "timeout": {
           "type": "number",

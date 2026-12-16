@@ -9,7 +9,7 @@ import {
   SessionControlOperationJournal,
   type SessionControlOperationJournalShape,
 } from '../ports/session-control-operation-journal'
-import { clearWorkerRequestOnParentDelivery } from './sqlite-delegation-attention'
+import { clearWorkerRequestOnAnswer } from './sqlite-delegation-attention'
 import { persistAndRecordStop } from './sqlite-run-interrupter'
 import { decodeStoredSessionControlMutationOutcome } from './sqlite-session-control-outcome-decoder'
 import { loadSessionControlState, persistSessionControlState } from './sqlite-session-control-state'
@@ -256,11 +256,12 @@ function completeExternalOperation(
           }
         }
         if (recordedOutcome.effect !== 'rejected') {
-          // Steering, a promotion or a replacement from the parent answers a Worker's request.
-          yield* clearWorkerRequestOnParentDelivery(sql, {
+          // Steering, a promotion or a replacement from the parent or the person answers a request.
+          yield* clearWorkerRequestOnAnswer(sql, {
             workerSessionId: targetScope,
             callerId: input.callerId,
             operation,
+            idempotencyKey: input.request.idempotencyKey,
             now,
           })
         }

@@ -11,6 +11,12 @@ const SCANNED_DIRECTORIES = ['src', 'public']
 const BUNDLED_DOCS = join('src', 'content', 'docs')
 const TEXT_FILE = /\.(?:astro|ts|mdx?|css|txt|json|webmanifest|svg|html)$/u
 const STALE_WORDING = [/\bunsigned\b/iu, /\bsessions cli\b/iu, /\bopenwaggle sessions\b/iu]
+// macOS builds are signed, but Windows builds ship unsigned until a signer is funded (ADR 0069).
+// The Download buttons (lib/app-download.ts, the landing hero) say so in these words only.
+const WINDOWS_UNSIGNED_WORDING = [
+  "caveat: 'experimental (unsigned)'",
+  'Windows support is experimental and the installer is unsigned',
+]
 // A hard-coded release stage goes stale at the next promotion; the hero derives it instead.
 const HARD_CODED_STAGE = /\b(?:alpha|beta|release candidate)\b/iu
 
@@ -24,9 +30,12 @@ function websiteFiles() {
 }
 
 describe('website wording outside the bundled docs', () => {
-  it('does not call the app unsigned or refer to the retired Sessions CLI', () => {
+  it('does not call the app unsigned, except Windows on the Download buttons, or refer to the retired Sessions CLI', () => {
     const offenders = websiteFiles().flatMap((file) => {
-      const text = readFileSync(join(WEBSITE_ROOT, file), 'utf8')
+      const text = WINDOWS_UNSIGNED_WORDING.reduce(
+        (remaining, wording) => remaining.replaceAll(wording, ''),
+        readFileSync(join(WEBSITE_ROOT, file), 'utf8'),
+      )
       return STALE_WORDING.filter((pattern) => pattern.test(text)).map(
         (pattern) => `${file}: ${pattern}`,
       )

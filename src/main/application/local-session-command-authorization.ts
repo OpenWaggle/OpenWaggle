@@ -150,6 +150,10 @@ function requestedCeilings(caller: LocalSessionCallerIdentity, target: unknown) 
   ] satisfies readonly (string | undefined)[]
 }
 
+/** Names the remedy for the YOLO refusal every new install meets on its first `run --yolo`. */
+const GLOBAL_DEFAULT_LIMITS_YOLO_DETAIL =
+  'YOLO needs Default access mode set to YOLO (Full Access) in Settings > Permissions.'
+
 function authorizeCeiling(
   caller: LocalSessionCallerIdentity,
   payload: AuthorizedLocalSessionCommandPayload,
@@ -167,7 +171,10 @@ function authorizeCeiling(
     const snapshot = yield* settings.get()
     if (snapshot.defaultAuthorizationMode !== 'yolo') {
       return yield* Effect.fail(
-        new LocalSessionCommandAuthorizationError({ code: 'authorization_ceiling_exceeded' }),
+        new LocalSessionCommandAuthorizationError({
+          code: 'authorization_ceiling_exceeded',
+          detail: GLOBAL_DEFAULT_LIMITS_YOLO_DETAIL,
+        }),
       )
     }
   })

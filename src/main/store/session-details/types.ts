@@ -122,7 +122,7 @@ export interface CreateSessionInput {
   readonly piSessionFile?: string
   /** Workspace kind the session is born with (defaults to 'local' when omitted). */
   readonly workspaceKind?: WorkspaceKind
-  /** Authorization mode the session is born with (defaults to YOLO when omitted). */
+  /** Authorization mode the session is born with (inherits the project or app mode when omitted). */
   readonly authorizationMode?: AgentAuthorizationMode
   /** The Session a fork or clone copies; it keeps that Session's MCP off when it was off. */
   readonly copyMcpSwitchFrom?: SessionId

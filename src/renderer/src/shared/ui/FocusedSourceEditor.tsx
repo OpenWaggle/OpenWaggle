@@ -1,18 +1,12 @@
 import { Editor, type EditorChange, type EditorOptions, type EditorType } from '@pierre/diffs/edit'
-import {
-  EditProvider,
-  File,
-  useWorkerPool,
-  Virtualizer,
-  WorkerPoolContextProvider,
-} from '@pierre/diffs/react'
+import { EditProvider, File, Virtualizer } from '@pierre/diffs/react'
 import type { WorkspaceDocumentChange } from '@shared/types/workspace-files'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useSyntaxTheme } from '@/shared/hooks/useSyntaxTheme'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { pierreLanguageId } from '@/shared/lib/syntax/pierre-syntax-runtime'
-import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
+import { PierreWorkerPool } from '@/shared/ui/PierreWorkerPool'
 
 const EDITOR_OVERSCROLL_PX = 600
 const EDITOR_OBSERVER_MARGIN_PX = 1_200
@@ -24,14 +18,6 @@ function toWorkspaceChange(change: EditorChange) {
     rangeLength: change.end - change.start,
     text: change.text,
   }
-}
-
-function FocusedEditorWorkerTheme({ theme }: { readonly theme: string }) {
-  const workerPool = useWorkerPool()
-  useEffect(() => {
-    void workerPool?.setRenderOptions({ theme })
-  }, [theme, workerPool])
-  return null
 }
 
 export function FocusedSourceEditor({
@@ -106,11 +92,7 @@ export function FocusedSourceEditor({
       data-syntax-theme={shikiTheme}
       onKeyDownCapture={handleKeyDown}
     >
-      <WorkerPoolContextProvider
-        poolOptions={PIERRE_WORKER_POOL_OPTIONS}
-        highlighterOptions={{ langs: [editorLanguage], theme: shikiTheme }}
-      >
-        <FocusedEditorWorkerTheme theme={shikiTheme} />
+      <PierreWorkerPool theme={shikiTheme} langs={[editorLanguage]}>
         <EditProvider createEditor={createEditor}>
           <Virtualizer
             className="h-full overflow-auto"
@@ -133,7 +115,7 @@ export function FocusedSourceEditor({
             />
           </Virtualizer>
         </EditProvider>
-      </WorkerPoolContextProvider>
+      </PierreWorkerPool>
     </section>
   )
 }

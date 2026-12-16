@@ -10,6 +10,7 @@
 import {
   MCP_EXPOSURES,
   MCP_OVERRIDE_KEYS,
+  MCP_PROTOCOLS,
   MCP_SERVER_NAME,
 } from '../src/main/domain/mcp/config/mcp-server-config'
 import { publishedSchemaRoot } from './published-json-schemas-effect'
@@ -59,6 +60,11 @@ function valueMap(description: string) {
 const baseProperties = {
   enabled: { type: 'boolean', description: 'false keeps the server without connecting to it.' },
   description: { type: 'string', description: 'What the server is for, shown to the agent.' },
+  protocol: {
+    enum: [...MCP_PROTOCOLS],
+    description:
+      'The MCP protocol revision. auto (default): start with initialize, and use 2026-07-28 when the server rejects it. 2026-07-28: always the stateless revision.',
+  },
   timeout: {
     type: 'number',
     exclusiveMinimum: 0,

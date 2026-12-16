@@ -150,7 +150,11 @@ export function useGlobalCommandActions() {
       return
     }
     try {
-      await api.compactSession(activeSessionId, model)
+      const outcome = await api.compactSession(activeSessionId, model)
+      if (outcome.status !== 'compacted') {
+        showToast(outcome.message)
+        return
+      }
       await Promise.all([refreshSession(activeSessionId), refreshSessionWorkspace(activeSessionId)])
       showToast('Session compacted.', 'success')
     } catch (error) {
