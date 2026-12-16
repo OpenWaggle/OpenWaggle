@@ -145,7 +145,7 @@
     },
     "packages/extension-react": {
       "name": "@openwaggle/extension-react",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "dependencies": {
         "@openwaggle/extension-sdk": "workspace:^",
       },
@@ -162,14 +162,14 @@
     },
     "packages/extension-sdk": {
       "name": "@openwaggle/extension-sdk",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "effect": "4.2.1",
       },
     },
     "packages/pi-waggle": {
       "name": "@openwaggle/pi-waggle",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "dependencies": {
         "@openwaggle/waggle-core": "workspace:^",
       },
