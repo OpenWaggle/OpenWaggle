@@ -110,7 +110,7 @@ export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost
         name,
         prompt,
         enabled: true,
-        schedule: { kind: 'daily', at: '08:00' },
+        schedule: dailyFarFromNow(),
         timeZone: 'UTC',
         target: { kind: 'launch', projectPath: null, archiveFinishedSessions },
       },
