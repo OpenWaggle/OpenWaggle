@@ -84,8 +84,13 @@ unrelated branches.
   1 ms gap between the two signals Git won 26 of 30 times; without an injected gap it did not
   reproduce on a Mac (0 of 500), so that CI hit this window is inferred.
 - `session-embedding-model-files.unit.test.ts`, "starts a download … no sooner than the retry
-  time" (2 and 14 December): reads `offline` after advancing the clock and sometimes gets
-  `downloading`.
+  time" (2 and 14 December, both in the Node.js step): read `downloading` where it expected
+  `offline`. Fixed on 16 December, in the test: an availability read starts `ensure()` without
+  waiting for it, `ensure()` checks the disk before it reads the clock, and the test moved the
+  clock after a fixed 20 ms. The test now awaits that `ensure()` call's refusal. A 30 ms delay on
+  each file-size read reproduces it every time; without one it did not fail in 95 runs on a Mac.
+  `session-embedding-model-background-download.unit.test.ts` had the same fixed waits and failed
+  under the same delay, though never in CI; it waits on the first request or the `failed` state now.
 - `chat-hive.test-harness.ts`, "Scheduled tasks a Chat's agent sets up" (5, 9 and 10 December,
   three branches): a fixed 10-second wait for the fired run's Session.
 - `profile-credential-owned-files.unit.test.ts` (16 November, 2 December on `main`,
