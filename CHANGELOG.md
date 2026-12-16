@@ -214,6 +214,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **composer:** show attachment progress and return the caret to the composer ([#630](https://github.com/OpenWaggle/OpenWaggle/pull/630))
 - **deps:** move Pi to 1.10.0 and every free dependency to latest ([#617](https://github.com/OpenWaggle/OpenWaggle/pull/617))
 
 ## [1.0.0-beta.55] - 2026-12-15
