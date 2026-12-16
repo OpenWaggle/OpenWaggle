@@ -66,10 +66,10 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
     ...ROW,
     ...(options.withoutStore ? {} : { stoppedUndos }),
   })
-  const undo = async (change: NoteChange) => {
+  const revert = (action: 'undo' | 'restore') => async (change: NoteChange) => {
     written.length = 0
     return Effect.runPromise(
-      revertNoteChange({ ...input(change), action: 'undo', alwaysLoadedLimit: 800 }).pipe(
+      revertNoteChange({ ...input(change), action, alwaysLoadedLimit: 800 }).pipe(
         Effect.provideService(MemoryActivityLog, activity),
       ),
     )
@@ -89,7 +89,8 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
   return {
     save: saveIn('chat-1'),
     saveIn,
-    undo,
+    undo: revert('undo'),
+    restore: revert('restore'),
     state,
     texts,
     deleteNote,
@@ -176,6 +177,38 @@ describe('an Undo whose second write fails', () => {
     })
     expect(written()).toEqual([])
     expect(await texts()).toEqual([])
+  })
+
+  it('keeps the record when a Restore arrives while the Undo is left to finish', async () => {
+    const { save, undo, restore, texts, recorded, failSave, written } = await harness()
+    const { work, correction } = await correctionOfTwo(save)
+    failSave(2)
+    await undo(correction)
+
+    // A stale window or a second press: the row reads applied, but nothing is written.
+    expect(await restore(correction)).toEqual({
+      state: 'applied',
+      message: expect.stringContaining('Undo again to finish'),
+    })
+    expect(written()).toEqual([])
+    expect(await texts()).toEqual(['Lives in Lisbon.'])
+    expect(await recorded()).toEqual([work])
+
+    expect(await undo(correction)).toEqual({ state: 'undone' })
+    expect(written()).toEqual(['Works from home.'])
+    expect(await recorded()).toBeUndefined()
+  })
+
+  it('forgets the record once the notes changed since the Undo stopped', async () => {
+    const { save, undo, state, deleteNote, recorded, failSave } = await harness()
+    const { city, work, correction } = await correctionOfTwo(save)
+    failSave(2)
+    await undo(correction)
+    expect(await recorded()).toEqual([work])
+    await deleteNote(city)
+
+    expect(await state(correction)).toBe('changed')
+    expect(await recorded()).toBeUndefined()
   })
 
   it('records nothing when the first write fails, as nothing changed', async () => {
