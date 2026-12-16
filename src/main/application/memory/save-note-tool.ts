@@ -11,23 +11,19 @@
  * always-loaded limit is checked, and then, in a Run that read outside content or once the user
  * asked to approve every save, the change waits for the user (decision 15) with the scrubbed text.
  * They can decline it, edit a save's text (scrubbed and checked again) or approve it; an approved
- * note is confirmed by them. A removal goes through the same approval. Only then does the
- * provider write, and `onWritten` hears it.
+ * note is confirmed by them. A removal goes through the same approval. After an approval the notes a
+ * correction or removal names are read again, and one changed or deleted while the card waited
+ * stops the change. Only then does the provider write, and `onWritten` hears it.
  */
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { NOTE_LOAD_KINDS, SAVE_NOTE_TOOL_NAME } from '@shared/constants/memory'
 import * as Effect from 'effect/Effect'
-import {
-  type AlwaysLoadedSaveCheck,
-  checkAlwaysLoadedSave,
-} from '../../domain/memory/always-loaded-limit'
 import {
   formatNoteId,
   NOTE_DETAILS_MAX_LENGTH,
   NOTE_ID_RANDOM_BYTES,
   NOTE_TEXT_MAX_LENGTH,
   type Note,
-  type NoteId,
   type NoteScope,
   normalizeNoteDetails,
   normalizeNoteText,
@@ -39,17 +35,20 @@ import {
 } from '../../domain/memory/note-arguments'
 import type { OwnNoteWrite } from '../../domain/memory/note-changes'
 import { scrubNoteForSaving } from '../../domain/memory/note-secrets'
-import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
-import type {
-  AgentKernelMemoryTool,
-  AgentKernelMemoryToolResult,
-} from '../../ports/agent-kernel-memory'
+import type { AgentKernelMemoryTool } from '../../ports/agent-kernel-memory'
 import type { EnvironmentIdentityShape } from '../../ports/environment-identity'
 import type { MemoryProviderShape } from '../../ports/memory-provider'
 import { findReplacedNotes } from './note-corrections'
+import { alwaysLoadedRefusal } from './save-note-limit'
 import type { NoteMutationApproval } from './note-mutation-approval'
-import { answeredSave, notSaved, removeNotesAfterApproval, savedResult } from './save-note-approval'
+import {
+  answeredSave,
+  notSaved,
+  recheckAnsweredSave,
+  removeNotesAfterApproval,
+  savedResult,
+} from './save-note-approval'
 
 const logger = createLogger('memory')
 
@@ -114,39 +113,6 @@ export interface SaveNoteToolInput {
   readonly randomBytes?: (length: number) => Uint8Array
   /** After each write, before the agent reads the result; never fails. */
   readonly onWritten?: (write: OwnNoteWrite) => Effect.Effect<void>
-}
-
-/** A full always-loaded set: the agent can shorten, merge or demote the note, and try again. */
-function overLimit(check: Extract<AlwaysLoadedSaveCheck, { fits: false }>) {
-  const result: AgentKernelMemoryToolResult = {
-    text: `The note was not saved: always-loaded notes would take about ${check.neededTokens} tokens, over their limit of ${check.limitTokens} (they take ${check.currentTokens} now). Shorten the note, merge it into a note already saved, or save it with load "on-demand" so search_notes finds it when needed. No note was changed.`,
-    details: null,
-    isError: true,
-  }
-  return result
-}
-
-/**
- * Whether `note` fits the always-loaded limit of its scope, without the notes it replaces; an
- * on-demand note always does.
- */
-function checkLimit(
-  input: SaveNoteToolInput,
-  note: Note,
-  replaces: readonly NoteId[],
-  now: number,
-) {
-  if (note.load !== 'always') return Effect.succeed<AlwaysLoadedSaveCheck>({ fits: true })
-  return input.provider.list({ scope: input.scope, load: 'always' }).pipe(
-    Effect.map(({ notes }) =>
-      checkAlwaysLoadedSave({
-        alwaysLoaded: notesInEffect(notes, now),
-        note,
-        replaces,
-        limitTokens: input.alwaysLoadedLimit,
-      }),
-    ),
-  )
 }
 
 type SaveNoteArguments = typeof saveNoteArgumentsSchema.Type
@@ -219,8 +185,8 @@ function saveAfterApproval(
       updatedAt: now,
       generatedBy: 'agent',
     }
-    const limit = yield* checkLimit(input, proposed, decoded.replaces, now)
-    if (!limit.fits) return overLimit(limit)
+    const overLimit = yield* alwaysLoadedRefusal(input, proposed, decoded.replaces, now)
+    if (overLimit) return overLimit
     const decision = yield* Effect.promise(() =>
       input.approval.decide({
         kind: 'save',
@@ -240,18 +206,30 @@ function saveAfterApproval(
       decision,
     )
     if (!answer.ok) return answer.result
+    const rechecked = yield* recheckAnsweredSave(
+      { ...input, now: clock(input) },
+      { answer, askedAt: now, expiresAt: decoded.expiresAt, replaced },
+    )
+    if (!rechecked.ok) return rechecked.result
+    const { answeredAt } = rechecked
     const note: Note = {
       ...proposed,
       text: answer.text,
+      createdAt: answeredAt,
+      updatedAt: answeredAt,
       // The user wrote the text they edited (OKF `generated`).
       generatedBy: answer.edited ? 'user' : 'agent',
-      ...(answer.confirmed ? { confirmedByUserAt: now } : {}),
+      ...(answer.confirmed ? { confirmedByUserAt: answeredAt } : {}),
     }
-    // A card waits on the user: other saves may fill the limit meanwhile, and an edit changes the
-    // note. Only a go-ahead, which never waited, keeps the first check.
+    // Other saves may fill the limit while a card waits, and an edit changes the note.
     if (answer.confirmed) {
-      const answeredLimit = yield* checkLimit(input, note, decoded.replaces, now)
-      if (!answeredLimit.fits) return overLimit(answeredLimit)
+      const answeredOverLimit = yield* alwaysLoadedRefusal(
+        input,
+        note,
+        decoded.replaces,
+        answeredAt,
+      )
+      if (answeredOverLimit) return answeredOverLimit
     }
     const receipt = yield* input.provider.save({
       scope: input.scope,
@@ -260,13 +238,17 @@ function saveAfterApproval(
     })
     if (input.onWritten) yield* input.onWritten({ saved: receipt.note, removed: receipt.replaced })
     const replacedIds = new Set<string>(receipt.replaced)
-    const removed = replaced.filter((old) => replacedIds.has(old.id))
+    const removed = rechecked.replaced.filter((old) => replacedIds.has(old.id))
     return savedResult(input.scope, receipt.note, removed, answer)
   })
 }
 
+function clock(input: SaveNoteToolInput) {
+  return input.now ?? Date.now
+}
+
 function saveNote(input: SaveNoteToolInput, args: unknown) {
-  const now = (input.now ?? Date.now)()
+  const now = clock(input)()
   const decoded = decodeArguments(args, now)
   if (!decoded.ok) return Effect.succeed(notSaved(decoded.reason))
   const action = decoded.kind === 'remove' ? 'removed' : 'saved'

@@ -12,7 +12,13 @@ import {
   scrubNoteForSaving,
 } from '../../domain/memory/note-secrets'
 import type { AgentKernelMemoryToolResult } from '../../ports/agent-kernel-memory'
-import { noteRecord, noteScopeLabel, type RemoveNotesInput, removeNotes } from './note-corrections'
+import {
+  findReplacedNotes,
+  noteRecord,
+  noteScopeLabel,
+  type RemoveNotesInput,
+  removeNotes,
+} from './note-corrections'
 import type { NoteMutationApproval, NoteMutationDecision } from './note-mutation-approval'
 
 export function notSaved(reason: string, action: 'saved' | 'removed' = 'saved') {
@@ -26,6 +32,39 @@ export function notSaved(reason: string, action: 'saved' | 'removed' = 'saved') 
 }
 
 const UNANSWERED_REASON = "It needed the user's approval, and the Run ended before they answered."
+
+/** The notes a correction or removal named were changed or deleted while the card waited. */
+function notesChangedWhileWaiting(action: 'saved' | 'removed') {
+  return notSaved(
+    "The notes it names changed while it waited for the user's approval, in another Session or in Settings, so nothing changed. Search the notes again before you change them.",
+    action,
+  )
+}
+
+/**
+ * The notes a correction or removal acts on, read again once the user answered: the card showed
+ * them as they were, and a note changed or deleted meanwhile must not go. Null when any is gone or
+ * its text or details differ from what the card showed.
+ */
+function recheckShownNotes(
+  input: Pick<RemoveNotesInput, 'provider' | 'scope'>,
+  shown: readonly Note[],
+) {
+  return Effect.gen(function* () {
+    if (shown.length === 0) return shown
+    const found = yield* findReplacedNotes(
+      input.provider,
+      input.scope,
+      shown.map((note) => note.id),
+    )
+    if (!found.ok) return null
+    const unchanged = found.notes.every((fresh, index) => {
+      const before = shown[index]
+      return fresh.text === before?.text && fresh.details === before.details
+    })
+    return unchanged ? found.notes : null
+  })
+}
 
 /**
  * The user declined the change. A correction or removal names the notes it would have changed;
@@ -126,6 +165,37 @@ export function answeredSave(proposed: ProposedSave, decision: NoteMutationDecis
   return editedSave(proposed, decision.editedText)
 }
 
+/**
+ * What a save reads again once the user answered its card: time passed, and the notes it replaces
+ * may have changed meanwhile. A go-ahead never waited, so it keeps the first reads. The result has
+ * the time of the answer and the replaced notes as they are now, or why nothing is saved.
+ */
+export function recheckAnsweredSave(
+  input: Pick<RemoveNotesInput, 'provider' | 'scope'> & { readonly now: () => number },
+  save: {
+    readonly answer: Extract<AnsweredSave, { ok: true }>
+    readonly askedAt: number
+    readonly expiresAt: number | undefined
+    readonly replaced: readonly Note[]
+  },
+) {
+  return Effect.gen(function* () {
+    if (!save.answer.confirmed) {
+      return { ok: true, answeredAt: save.askedAt, replaced: save.replaced } as const
+    }
+    const answeredAt = input.now()
+    if (save.expiresAt !== undefined && save.expiresAt <= answeredAt) {
+      const passed = notSaved(
+        `"until" passed while the note waited for the user's approval; save it without "until", or with a later one.`,
+      )
+      return { ok: false, result: passed } as const
+    }
+    const replaced = yield* recheckShownNotes(input, save.replaced)
+    if (replaced === null) return { ok: false, result: notesChangedWhileWaiting('saved') } as const
+    return { ok: true, answeredAt, replaced } as const
+  })
+}
+
 export function savedResult(
   scope: NoteScope,
   note: Note,
@@ -181,10 +251,14 @@ export function removeNotesAfterApproval(
       )
     }
     if (decision.kind === 'unanswered') return notSaved(UNANSWERED_REASON, 'removed')
+    // A go-ahead never waited; an approval did, and the notes may have changed meanwhile.
+    const notes =
+      decision.kind === 'approved' ? yield* recheckShownNotes(input, input.notes) : input.notes
+    if (notes === null) return notesChangedWhileWaiting('removed')
     return yield* removeNotes({
       provider: input.provider,
       scope: input.scope,
-      notes: input.notes,
+      notes,
       confirmedByUser: decision.kind === 'approved',
       ...(input.onWritten ? { onWritten: input.onWritten } : {}),
     })
