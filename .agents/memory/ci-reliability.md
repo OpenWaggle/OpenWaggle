@@ -186,9 +186,11 @@ CI then ran the same tier on the same commit. The Mac has 10 cores and several a
 push and test on it at once, at load averages of 15 to 84. Measured:
 
 - Seven pushes of PR #631 in a row failed on a unit test the branch does not touch, each one
-  over its wall-clock limit. On 16 December, at load 12 to 20, two pushes had failed the same way
-  on `git-handler-stacked-destination-gates.unit.test.ts` (60 s `beforeEach`, 0.6 s alone) and
-  `sqlite-session-export-selected-path-cache`, then a unit test (30 s test, 7.9 s alone).
+  over its wall-clock limit. On 16 December, at load 12 to 20, two pushes had failed the same way.
+  One failed on `git-handler-stacked-destination-gates.unit.test.ts`, whose `beforeEach` went over
+  its 60 s limit and took 0.6 s when run alone. The other failed on
+  `sqlite-session-export-selected-path-cache`, a unit test at the time, which went over its 30 s
+  limit and took 7.9 s when run alone.
 - Alone, the SQLite test (250,128 inserted rows, about 11 CPU-seconds) took 16 s at load 26 and
   over 30 s at load 21. The backfill progress test (512 image captures, about 3.5 CPU-seconds,
   15 s limit) took 4 s and 12.7 s alone, minutes apart.
