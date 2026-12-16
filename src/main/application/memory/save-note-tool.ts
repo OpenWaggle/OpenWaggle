@@ -225,6 +225,8 @@ function saveAfterApproval(
       input.approval.decide({
         kind: 'save',
         text: proposed.text,
+        // The person confirms what is saved: the details too, not only the line.
+        ...(proposed.details === undefined ? {} : { details: proposed.details }),
         replaces: replaced.map((old) => old.text),
       }),
     )
@@ -245,9 +247,11 @@ function saveAfterApproval(
       generatedBy: answer.edited ? 'user' : 'agent',
       ...(answer.confirmed ? { confirmedByUserAt: now } : {}),
     }
-    if (answer.edited) {
-      const editedLimit = yield* checkLimit(input, note, decoded.replaces, now)
-      if (!editedLimit.fits) return overLimit(editedLimit)
+    // A card waits on the user: other saves may fill the limit meanwhile, and an edit changes the
+    // note. Only a go-ahead, which never waited, keeps the first check.
+    if (answer.confirmed) {
+      const answeredLimit = yield* checkLimit(input, note, decoded.replaces, now)
+      if (!answeredLimit.fits) return overLimit(answeredLimit)
     }
     const receipt = yield* input.provider.save({
       scope: input.scope,

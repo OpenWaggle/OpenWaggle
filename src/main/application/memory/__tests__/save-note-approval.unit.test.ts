@@ -21,6 +21,8 @@ async function harness(answers: readonly NoteMutationDecision[] = []) {
   const asked: NoteMutation[] = []
   const written: OwnNoteWrite[] = []
   let answered = 0
+  /** Runs once while the card waits, before the user's answer arrives. */
+  let whileAsking: (() => Promise<unknown>) | undefined
   const tool = createSaveNoteTool({
     scope: PERSONAL_NOTES,
     sourceSessionId: 'chat-1',
@@ -28,11 +30,14 @@ async function harness(answers: readonly NoteMutationDecision[] = []) {
     environment: { current: () => Effect.succeed('env-home') },
     alwaysLoadedLimit: LIMIT,
     approval: {
-      decide: (mutation) => {
+      decide: async (mutation) => {
         asked.push(mutation)
         const answer = answers[answered] ?? { kind: 'go-ahead' }
         answered += 1
-        return Promise.resolve(answer)
+        const waiting = whileAsking
+        whileAsking = undefined
+        await waiting?.()
+        return answer
       },
     },
     onWritten: (write) => Effect.sync(() => void written.push(write)),
@@ -45,7 +50,10 @@ async function harness(answers: readonly NoteMutationDecision[] = []) {
     const texts = await Promise.all(names.map((name) => readFile(path.join(folder, name), 'utf8')))
     return texts.join('\n')
   }
-  return { tool, asked, written, notes, folderText }
+  const onceWhileAsking = (run: () => Promise<unknown>) => {
+    whileAsking = run
+  }
+  return { tool, asked, written, notes, folderText, onceWhileAsking }
 }
 
 /** A note that takes most of the limit on its own. */
@@ -113,6 +121,27 @@ describe('save_note: secrets, then the limit, then the approval, then the write'
     expect(await folderText()).not.toContain(API_KEY)
   })
 
+  it('asks with the scrubbed details it saves with the note', async () => {
+    const { tool, asked, notes } = await harness([{ kind: 'approved' }])
+
+    await tool.execute({ text: 'Has a side-project key.', details: `The key is ${API_KEY}.` })
+
+    expect(asked).toEqual([
+      {
+        kind: 'save',
+        text: 'Has a side-project key.',
+        details: 'The key is [REDACTED_API_KEY].',
+        replaces: [],
+      },
+    ])
+    expect(await notes()).toEqual([
+      expect.objectContaining({
+        details: 'The key is [REDACTED_API_KEY].',
+        confirmedByUserAt: NOW,
+      }),
+    ])
+  })
+
   it('never asks about a note over the always-loaded limit', async () => {
     const { tool, asked, notes } = await harness()
     await tool.execute({ text: LONG_TEXT })
@@ -166,6 +195,18 @@ describe('save_note: secrets, then the limit, then the approval, then the write'
     expect(result).toMatchObject({ isError: true, details: null })
     expect(result.text).toContain('over their limit')
     expect(await notes()).toHaveLength(1)
+    expect(written).toHaveLength(1)
+  })
+
+  it('checks the limit again after the user approved, since other saves may have filled it meanwhile', async () => {
+    const { tool, notes, written, onceWhileAsking } = await harness([{ kind: 'approved' }])
+    onceWhileAsking(() => tool.execute({ text: LONG_TEXT }))
+
+    const result = await tool.execute({ text: `${LONG_TEXT.slice(0, 270)} too` })
+
+    expect(result).toMatchObject({ isError: true, details: null })
+    expect(result.text).toContain('over their limit')
+    expect((await notes()).map((note) => note.text)).toEqual([LONG_TEXT])
     expect(written).toHaveLength(1)
   })
 

@@ -166,6 +166,8 @@ function getCompactionReason(value: unknown) {
 export function hydrateStructuralSessionMessage(row: SessionNodeRow) {
   const memoryMarker = hydrateMemoryMarkerMessage(row)
   if (memoryMarker) return memoryMarker
+  // Every other custom row (Pi extensions' state) shows nothing; it is not parsed for a summary.
+  if (row.kind === 'custom') return null
   const content = parseJsonValue(row.content_json)
   const summary = getStringField(content, 'summary')
   if (!summary) {

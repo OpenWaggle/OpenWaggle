@@ -67,6 +67,18 @@ describe('the card before a note save (Memory, decision 15)', () => {
     ])
   })
 
+  it('offers the details the save keeps with the note', () => {
+    const details = 'Flight TP 1234 on 3 March.\nSeat 12A.'
+    const interaction = {
+      ...noteApproval(),
+      note: { ...noteApproval().note, details },
+    } satisfies AgentLoopInteraction
+    render(<AgentInteractionComposerPrompt interactions={[interaction]} onRespond={vi.fn()} />)
+    const disclosure = screen.getByText('Details').closest('details')
+    expect(disclosure).not.toBeNull()
+    expect(disclosure).toHaveTextContent('Flight TP 1234 on 3 March. Seat 12A.')
+  })
+
   it('names the note a correction replaces', () => {
     const interaction = {
       ...noteApproval(),

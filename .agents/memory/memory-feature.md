@@ -183,8 +183,9 @@ text, so it applies the limit too.
   tests pass `quietRunMemoryContext()` (`agent-run/__tests__/preflight-test-support.ts`). A Waggle
   saves nothing and gets `UNASKABLE_NOTE_APPROVAL`.
 - The approval (`application/memory/note-mutation-approval.ts`) is a `confirm` interaction with
-  purpose `user-input` and a `note: { change, text, reason, replaces? }` field, raised through
-  `requestAgentLoopInteraction` on the Run's wrapped `onEvent` so the transcript records it. The
+  purpose `user-input` and a `note: { change, text, reason, replaces?, details? }` field
+  (`details`: the scrubbed details a save keeps, folded under **Details** on the card and in the
+  message, so the confirmation covers them), raised through `requestAgentLoopInteraction` on the Run's wrapped `onEvent` so the transcript records it. The
   confirm response may carry `noteText` (the user's edit); the broker refuses it on anything but
   an approved save (`agent-loop-note-approval-response.ts`). A stopped Run settles the card with
   its fallback, so `signal.aborted` after the answer means unanswered, not declined. The renderer

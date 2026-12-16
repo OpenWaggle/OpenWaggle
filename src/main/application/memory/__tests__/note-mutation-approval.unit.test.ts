@@ -114,6 +114,18 @@ describe('the approval before a note mutation', () => {
     await decided
   })
 
+  it('shows the details a save keeps, so the user approves what is saved', async () => {
+    const { approval, cards } = approvalWith({ outside: WEB_PAGE })
+    const decided = approval.decide({ ...SAVE, details: 'Flight TP 1234 on 3 March.' })
+    expect(cards[0]).toMatchObject({
+      message:
+        'Booking reference QX7K2P\n\nDetails:\nFlight TP 1234 on 3 March.\n\nThis turn read a web page, so a save needs your OK.',
+      note: { change: 'save', text: SAVE.text, details: 'Flight TP 1234 on 3 March.' },
+    })
+    answer(cards[0], { kind: 'confirm', accepted: false })
+    await decided
+  })
+
   it('asks before a removal too, which cannot be edited', async () => {
     const { approval, cards } = approvalWith({ outside: WEB_PAGE })
     const decided = approval.decide({ kind: 'remove', texts: ['Answers in Spanish.'] })
