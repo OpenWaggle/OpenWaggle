@@ -74,7 +74,7 @@ describe('desktop app release publication', () => {
       /app-release-notes\.ts check --version "\$VERSION"[\s\S]*?exit 1\n\s+fi\n\s+verify_promotion HEAD\n\s+fi\n/u,
     )
     expect(WORKFLOW).toMatch(
-      /verify_release_tree "\$parent_sha" "\$commit_sha"\n\s+if \[\[ "\$VERSION" != \*-\* \]\]; then\n\s+verify_promotion "\$commit_sha"\n\s+fi\n\s+\}/u,
+      /if ! verify_release_tree "\$parent_sha" "\$commit_sha"; then\n[\s\S]*?exit 1\n\s+fi\n\s+if \[\[ "\$VERSION" != \*-\* \]\]; then\n\s+verify_promotion "\$commit_sha"\n\s+fi\n\s+\}/u,
     )
     // Both calls happen before any branch, PR, or tag exists.
     const firstGuard = WORKFLOW.indexOf('verify_promotion HEAD')

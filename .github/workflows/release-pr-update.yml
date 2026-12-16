@@ -1,0 +1,83 @@
+# Updates the open release PR as soon as main moves, so that it cannot be merged stale.
+#
+# The `main` ruleset does not require a pull request to be up to date with main (ADR 0033,
+# "Follow-up: pull requests merge without being up to date"). One pull request must be: the
+# release PR, whose CHANGELOG.md entry lists every commit since the last release. Merged without
+# main's latest commit, it fails release.yml's check of the merged release commit, and the
+# release has to be recovered by hand (docs/release-and-versioning.md, "A release PR merged
+# stale").
+#
+# release.yml brings the release PR up to date itself, but its prepare run holds one concurrency
+# group while it watches CI, so a push inside that watch waited 2 to 19 minutes in December 2026
+# (.agents/memory/ci-reliability.md). Until then the old head kept its green checks. This workflow
+# has no such wait: it asks GitHub to merge main into the release branch, which gives the PR a new
+# head without passing checks, and GitHub then refuses to merge it. release.yml writes the release
+# files on that head and CI runs again.
+#
+# A release PR that conflicts with main is left alone: GitHub does not merge a conflicting pull
+# request, and release.yml resolves the conflict when it runs.
+name: Update release PR
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-pr-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update the release PR branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Merge main into the open release PR
+        run: |
+          set -euo pipefail
+          # Only branches of this repository: a fork cannot create `app-release-v*` here.
+          prs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select((.head.ref | startswith("app-release-v")) and .head.repo.full_name == env.GITHUB_REPOSITORY) | .number')
+          if [ -z "$prs" ]; then
+            echo "::notice::No release PR is open."
+            exit 0
+          fi
+          failed=0
+          for pr in $prs; do
+            updated=false
+            for attempt in 1 2 3; do
+              head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.head.sha')
+              missing=$(gh api "repos/$GITHUB_REPOSITORY/compare/$head...$GITHUB_SHA" --jq '.ahead_by')
+              if [ "$missing" = "0" ]; then
+                echo "::notice::Release PR #$pr already holds $GITHUB_SHA."
+                updated=true
+                break
+              fi
+              if refusal=$(gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/update-branch" \
+                -f "expected_head_sha=$head" 2>&1 >/dev/null); then
+                echo "::notice::Release PR #$pr is being updated with $GITHUB_SHA; its checks start over."
+                updated=true
+                break
+              fi
+              state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.mergeable_state')
+              if [ "$state" = "dirty" ] || grep -qi 'merge conflict' <<<"$refusal"; then
+                echo "::notice::Release PR #$pr conflicts with main, so GitHub does not merge it; release.yml resolves the conflict."
+                updated=true
+                break
+              fi
+              echo "GitHub refused to update release PR #$pr ($attempt/3): $refusal" >&2
+              sleep 5
+            done
+            if [ "$updated" != "true" ]; then
+              echo "::error title=Release PR #$pr was not updated::It may still show passing checks from before $GITHUB_SHA. Do not merge it until its checks have run again."
+              failed=1
+            fi
+          done
+          exit "$failed"

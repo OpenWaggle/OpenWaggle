@@ -23,6 +23,18 @@ fixture_advance_main() {
     touch "$TEST_ADVANCED"
   fi
 }
+# What GitHub's update-branch does: a merge of main into the release branch.
+fixture_update_branch() {
+  git -C "$TEST_AUTHOR" fetch origin main "$TEST_BRANCH" >&2
+  git -C "$TEST_AUTHOR" switch -C "$TEST_BRANCH" "origin/$TEST_BRANCH" >&2
+  git -C "$TEST_AUTHOR" merge --no-ff origin/main -m 'Merge main into release' >&2
+}
+# release-pr-update.yml, the workflow that updates the release branch on every push to main.
+fixture_other_run_updates_branch() {
+  fixture_update_branch
+  git -C "$TEST_AUTHOR" push origin "$TEST_BRANCH" >&2
+  echo 'other-update' >> "$TEST_EVENTS"
+}
 fixture_pr() {
   jq -nc --arg sha "$(git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH")" \
     --arg branch "$TEST_BRANCH" --arg status "$TEST_MERGE_STATUS" \
@@ -66,9 +78,12 @@ gh() {
         return 1
       fi
       test "$6" = "expected_head_sha=$(git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH")"
-      git -C "$TEST_AUTHOR" fetch origin main "$TEST_BRANCH" >&2
-      git -C "$TEST_AUTHOR" switch -C "$TEST_BRANCH" "origin/$TEST_BRANCH" >&2
-      git -C "$TEST_AUTHOR" merge --no-ff origin/main -m 'Merge main into release' >&2
+      if [ "$TEST_OTHER_UPDATE" = 'wins' ]; then
+        fixture_other_run_updates_branch
+        echo "gh: expected head sha didn't match current head ref. (HTTP 422)" >&2
+        return 1
+      fi
+      fixture_update_branch
       if [ "$TEST_TAMPER_ON_UPDATE" = 'true' ]; then
         echo 'unexpected change' > "$TEST_AUTHOR/unexpected.txt"
         git -C "$TEST_AUTHOR" add unexpected.txt
@@ -105,8 +120,16 @@ gh() {
       ;;
     'run watch')
       echo "ci $3" >> "$TEST_EVENTS"
-      if [ "$TEST_ADVANCE_DURING" = 'ci' ]; then fixture_advance_main; fi
+      if [ "$TEST_ADVANCE_DURING" = 'ci' ] && [ ! -f "$TEST_ADVANCED" ]; then
+        fixture_advance_main
+        case "$TEST_OTHER_UPDATE" in
+          during-ci) fixture_other_run_updates_branch ;;
+          # GitHub cancels the run of a head that a newer one replaced.
+          cancels-ci) fixture_other_run_updates_branch; return 1 ;;
+        esac
+      fi
       if [ "$TEST_CLOSE_DURING_CI" = 'true' ]; then touch "$TEST_PR_CLOSED"; fi
+      if [ "$TEST_CI_FAILS" = 'true' ]; then return 1; fi
       ;;
     *) echo "Unexpected gh command: $*" >&2; return 1 ;;
   esac
@@ -119,7 +142,9 @@ sleep() {
 
 /** Runs one workflow step's script under the GitHub mock; a failing step resolves, not rejects. */
 export function runStep(script: string, cwd: string, env: NodeJS.ProcessEnv) {
-  return execFile('bash', ['-c', `${GITHUB_MOCK}\n${script}`], { cwd, env }).then(
+  // The step runs with `set -u`: a fixture that does not use these still has to define them.
+  const fixture = { TEST_OTHER_UPDATE: '', TEST_CI_FAILS: '', ...env }
+  return execFile('bash', ['-c', `${GITHUB_MOCK}\n${script}`], { cwd, env: fixture }).then(
     (output) => ({ succeeded: true, ...output }),
     (error: unknown) => {
       assertMatching({ stdout: P.string, stderr: P.string }, error)

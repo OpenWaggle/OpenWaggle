@@ -290,7 +290,12 @@ jobs:
               --subject "$commit_subject")" = "$VERSION"
             local parent_sha
             parent_sha=$(git rev-parse "${commit_sha}^")
-            verify_release_tree "$parent_sha" "$commit_sha"
+            if ! verify_release_tree "$parent_sha" "$commit_sha"; then
+              # The ruleset does not require a branch to be up to date (ADR 0033), so this is how a
+              # release PR merged before it listed main's latest commit shows up.
+              echo "::error title=The release PR was merged stale::Its release files do not match the commit it landed on, so ${TAG} is not published. Recovery: docs/release-and-versioning.md, \"A release PR merged stale\"."
+              exit 1
+            fi
             if [[ "$VERSION" != *-* ]]; then
               verify_promotion "$commit_sha"
             fi
@@ -559,9 +564,18 @@ jobs:
                   push_release_head "$RESTORE_SHA"
                 fi
                 UPDATE_BASE_SHA="$HEAD_SHA"
-                gh api --method PUT \
+                # release-pr-update.yml also updates this branch on every push to main. When it
+                # wins, GitHub refuses this update because the head has already moved; the wait
+                # below then finds the new head. Any other refusal leaves the head and fails.
+                if ! gh api --method PUT \
                   "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/update-branch" \
-                  -f "expected_head_sha=${HEAD_SHA}" >/dev/null
+                  -f "expected_head_sha=${HEAD_SHA}" >/dev/null; then
+                  if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$HEAD_SHA" ]; then
+                    echo "GitHub refused to update the release branch." >&2
+                    exit 1
+                  fi
+                  echo "The release branch was updated by another run; validating its new head."
+                fi
                 for UPDATE_ATTEMPT in $(seq 1 30); do
                   UPDATED_SHA=$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')
                   if [ "$UPDATED_SHA" != "$HEAD_SHA" ]; then
@@ -637,11 +651,11 @@ jobs:
                 echo "PR-associated CI is in terminal state: ${RUN_CONCLUSION}."
                 exit 1
               fi
-              gh run watch "$RUN_ID" --exit-status
+              CI_PASSED=true
+              gh run watch "$RUN_ID" --exit-status || CI_PASSED=false
 
               AFTER_VALIDATION=$(gh pr view "$PR_URL" \
                 --json headRefOid,state)
-              test "$(jq -er '.headRefOid' <<<"$AFTER_VALIDATION")" = "$HEAD_SHA"
               AFTER_VALIDATION_STATE=$(jq -er '.state' <<<"$AFTER_VALIDATION")
               if [ "$AFTER_VALIDATION_STATE" = "MERGED" ]; then
                 echo "Release PR merged after validation; its protected-merge run owns publication."
@@ -650,6 +664,20 @@ jobs:
               fi
               exit_if_release_pr_closed "$AFTER_VALIDATION_STATE"
               test "$AFTER_VALIDATION_STATE" = "OPEN"
+              # Main advanced during CI and release-pr-update.yml updated the branch: the head
+              # that CI validated is gone, whatever its result. Validate the new one from the top.
+              if [ "$(jq -er '.headRefOid' <<<"$AFTER_VALIDATION")" != "$HEAD_SHA" ]; then
+                if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
+                  echo "The release PR's head kept moving during validation; the next push to main prepares it."
+                  exit 1
+                fi
+                echo "The release PR's head moved during CI; validating the new head."
+                continue
+              fi
+              if [ "$CI_PASSED" != "true" ]; then
+                echo "PR-associated CI did not pass for ${HEAD_SHA}."
+                exit 1
+              fi
               git fetch origin "+refs/heads/main:refs/remotes/origin/main"
               MAIN_SHA=$(git rev-parse origin/main)
               if git merge-base --is-ancestor "$MAIN_SHA" "$HEAD_SHA"; then
