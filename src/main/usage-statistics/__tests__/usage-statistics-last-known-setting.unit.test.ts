@@ -1,16 +1,28 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Settings } from '@shared/types/settings'
 import { fromPartial } from '@total-typescript/shoehorn'
-import * as Effect from 'effect/Effect'
-import * as PlatformError from 'effect/PlatformError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 const store = vi.hoisted(() => {
   const state: { listener?: (settings: Settings | undefined) => void } = {}
   return state
+})
+
+const fsFaults = vi.hoisted(() => ({ failRename: false }))
+
+// The Setting is written synchronously (adapters/exit-writes), with Node's own file system.
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    renameSync: (...args: Parameters<typeof actual.renameSync>) => {
+      if (fsFaults.failRename) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+      return actual.renameSync(...args)
+    },
+  }
 })
 
 vi.mock('../../logger', () => ({
@@ -32,7 +44,6 @@ import {
 
 let userData = ''
 let stopRecording: (() => void) | undefined
-let restoreFileSystem: (() => void) | undefined
 
 function record() {
   stopRecording = recordLastKnownUsageStatisticsSetting(userData)
@@ -46,24 +57,18 @@ function publish(usageStatisticsEnabled: boolean | undefined) {
   )
 }
 
-/** Every rename on the platform FileSystem fails, as while antivirus holds the file. */
+/** Every rename fails, as while antivirus holds the file. */
 function failRenames() {
-  restoreFileSystem = installFileSystemOverrides({
-    rename: (from) =>
-      Effect.fail(
-        PlatformError.systemError({
-          _tag: 'Busy',
-          module: 'FileSystem',
-          method: 'rename',
-          pathOrDescriptor: from,
-        }),
-      ),
-  }).restore
+  fsFaults.failRename = true
 }
 
 function allowRenames() {
-  restoreFileSystem?.()
-  restoreFileSystem = undefined
+  fsFaults.failRename = false
+}
+
+/** The saved Setting, read synchronously: nothing else runs between a change and this read. */
+function savedNow() {
+  return JSON.parse(readFileSync(lastKnownSettingPath(userData), 'utf8'))
 }
 
 const noStore = async () => false
@@ -85,28 +90,24 @@ describe('last known Usage statistics Setting', () => {
     await rm(userData, { recursive: true, force: true })
   })
 
-  it('saves the Setting, so a Host that fails next still has it', async () => {
+  it('saves the Setting before returning, so a Host that fails next still has it', async () => {
     record()
     publish(false)
 
-    await vi.waitFor(async () =>
-      expect(await usageStatisticsSettingWithoutSettings(userData, noStore)).toBe(false),
-    )
+    expect(savedNow()).toEqual({ usageStatisticsEnabled: false })
+    expect(await usageStatisticsSettingWithoutSettings(userData, noStore)).toBe(false)
   })
 
   it('never leaves an earlier on behind when turning statistics off cannot be saved', async () => {
     record()
     publish(true)
-    await vi.waitFor(async () =>
-      expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(true),
-    )
+    expect(savedNow()).toEqual({ usageStatisticsEnabled: true })
 
     failRenames()
     publish(false)
 
-    await vi.waitFor(async () =>
-      expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(undefined),
-    )
+    expect(existsSync(lastKnownSettingPath(userData))).toBe(false)
+    expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(undefined)
   })
 
   it('retries a Setting it could not save until it is saved', async () => {
@@ -114,47 +115,38 @@ describe('last known Usage statistics Setting', () => {
     failRenames()
     record()
     publish(false)
-    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1))
     expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(undefined)
 
     allowRenames()
-    await vi.advanceTimersByTimeAsync(60_000)
+    vi.advanceTimersByTime(60_000)
 
-    await vi.waitFor(async () =>
-      expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(false),
-    )
+    expect(savedNow()).toEqual({ usageStatisticsEnabled: false })
   })
 
-  it('tries once more, synchronously, when the process exits', async () => {
+  it('tries once more when the process exits', () => {
     const once = vi.spyOn(process, 'once')
     failRenames()
     record()
     publish(true)
+    allowRenames()
+
     const onExit = once.mock.calls.find(([event]) => event === 'exit')?.[1]
     once.mockRestore()
     expect(onExit).toBeTypeOf('function')
-    // The asynchronous save failed and waits for its retry.
-    await vi.waitFor(async () =>
-      expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(undefined),
-    )
-
     if (typeof onExit === 'function') onExit(0)
 
-    expect(await usageStatisticsSettingWithoutSettings(userData, withStore)).toBe(true)
+    expect(savedNow()).toEqual({ usageStatisticsEnabled: true })
   })
 
   it('saves the Setting each time the Session Host loads or changes it', async () => {
     record()
     publish(undefined)
     publish(false)
-    await vi.waitFor(async () =>
-      expect(await savedFile()).toEqual({ usageStatisticsEnabled: false }),
-    )
+    expect(savedNow()).toEqual({ usageStatisticsEnabled: false })
 
     publish(true)
-    await vi.waitFor(async () =>
-      expect(await savedFile()).toEqual({ usageStatisticsEnabled: true }),
-    )
+    expect(savedNow()).toEqual({ usageStatisticsEnabled: true })
+    expect(await savedFile()).toEqual({ usageStatisticsEnabled: true })
     expect(await usageStatisticsSettingWithoutSettings(userData)).toBe(true)
   })
 

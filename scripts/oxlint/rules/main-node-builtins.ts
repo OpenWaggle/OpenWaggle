@@ -102,10 +102,12 @@ export const NODE_BUILTIN_OWNERS: readonly BuiltinOwner[] = [
     owners: ['src/main/adapters/exit-writes/'],
     modules: ['fs'],
     reason:
-      "Writes that must finish before the process exits: a process 'exit' listener, or one the " +
-      'app runs as it quits, cannot wait for an asynchronous operation, and FileSystem has no ' +
-      'synchronous one. It replaces a file durably (mkdir, open, write, fsync, rename) or removes ' +
-      'one; every other read and write goes through FileSystem.',
+      'Durable synchronous writes that must land before returning or at exit: a process ' +
+      "'exit' listener, or one the app runs as it quits, cannot wait for an asynchronous " +
+      'operation, a change that must be on disk before its call returns (the Usage statistics ' +
+      'Setting turned off, ADR 0045) cannot either, and FileSystem has no synchronous one. It ' +
+      'replaces a file durably (mkdir, open, write, fsync, rename) or removes one; every other ' +
+      'read and write goes through FileSystem.',
   },
   {
     owners: ['src/main/adapters/http-server/'],

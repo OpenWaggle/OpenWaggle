@@ -12,7 +12,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { replaceFileBeforeExit } from '../adapters/exit-writes/exit-writes'
+import { replaceFileSync } from '../adapters/exit-writes/exit-writes'
 import { fileText } from '../adapters/platform-file-access'
 import { createLogger } from '../logger'
 import { runPlatformEffect } from '../platform/platform-services'
@@ -129,7 +129,7 @@ export function removeStaleUsageStatisticsTemporaryFiles(filePath: string, label
 /** Replaces the file synchronously as the process exits; false, logged, when it cannot. */
 function writeBeforeExit(filePath: string, temporaryPath: string, text: string, label: string) {
   try {
-    replaceFileBeforeExit(filePath, text, { temporaryPath, mode: PRIVATE_FILE_MODE })
+    replaceFileSync(filePath, text, { temporaryPath, mode: PRIVATE_FILE_MODE })
     return true
   } catch (error) {
     logger.warn('Usage statistics state could not be saved before exit', {

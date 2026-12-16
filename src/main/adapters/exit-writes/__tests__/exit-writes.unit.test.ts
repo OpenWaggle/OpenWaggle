@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import { removeFileBeforeExit, replaceFileBeforeExit } from '../exit-writes'
+import { removeFileSync, replaceFileSync } from '../exit-writes'
 
 const PRIVATE_FILE_MODE = 0o600
 
@@ -11,11 +11,11 @@ describe('writes before the process exits', () => {
     const root = await temporaryTestDirectory('ow-exit-writes-')
     const filePath = path.join(root, 'nested', 'state.json')
 
-    replaceFileBeforeExit(filePath, '{"count":1}', {
+    replaceFileSync(filePath, '{"count":1}', {
       temporaryPath: `${filePath}.exit.tmp`,
       mode: PRIVATE_FILE_MODE,
     })
-    replaceFileBeforeExit(filePath, '{"count":2}', {
+    replaceFileSync(filePath, '{"count":2}', {
       temporaryPath: `${filePath}.exit.tmp`,
       mode: PRIVATE_FILE_MODE,
     })
@@ -34,7 +34,7 @@ describe('writes before the process exits', () => {
     await fs.mkdir(path.join(filePath, 'occupied'), { recursive: true })
 
     expect(() =>
-      replaceFileBeforeExit(filePath, '{}', { temporaryPath: `${filePath}.exit.tmp` }),
+      replaceFileSync(filePath, '{}', { temporaryPath: `${filePath}.exit.tmp` }),
     ).toThrow()
     expect((await fs.readdir(root)).sort()).toEqual(['state.json'])
   })
@@ -44,8 +44,8 @@ describe('writes before the process exits', () => {
     const filePath = path.join(root, 'state.json')
     await fs.writeFile(filePath, '{}')
 
-    expect(removeFileBeforeExit(filePath)).toBe(true)
-    expect(removeFileBeforeExit(filePath)).toBe(true)
+    expect(removeFileSync(filePath)).toBe(true)
+    expect(removeFileSync(filePath)).toBe(true)
     await expect(fs.stat(filePath)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })
