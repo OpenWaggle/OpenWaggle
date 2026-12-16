@@ -24,7 +24,8 @@ function hostUi(channel: (typeof HOST_UI_REVISION_37_FIRST_RUN_CHANNELS)[number]
 
 /*
  * Revision 36 shipped in beta.55 without the first-run dialog's channels, so a revision-36 Host
- * would refuse them as unknown: they take revision 37.
+ * would refuse them as unknown: they take revision 37, and so does finding other tools' Agent
+ * definitions for its "Bring your setup" page.
  */
 describe('the first-run dialog channels on the Local Session protocol (revision 37)', () => {
   it('need revision 37, so a beta.55 Host never receives them', () => {
@@ -47,5 +48,14 @@ describe('the first-run dialog channels on the Local Session protocol (revision 
     expect(isAdmittedWhileDraining(hostUi('first-run:detect-ollama'))).toBe(true)
     expect(isAdmittedWhileDraining(hostUi('first-run:connect-ollama'))).toBe(false)
     expect(isAdmittedWhileDraining(hostUi('first-run:prepare-sample-project'))).toBe(false)
+    // Planning the Agent definitions it finds loads Pi's model catalog.
+    expect(isAdmittedWhileDraining(hostUi('agent-definitions:discover-imports'))).toBe(false)
+  })
+
+  it('carry finding other tools’ Agent definitions, which a beta.55 Host does not know', () => {
+    expect(HOST_UI_REVISION_37_REQUIRED_CHANNELS).toContain('agent-definitions:discover-imports')
+    expect(
+      requiredHostUiRevision({ channel: 'agent-definitions:discover-imports', args: [] }),
+    ).toBe(LOCAL_SESSION_FIRST_RUN_REVISION)
   })
 })

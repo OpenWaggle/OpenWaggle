@@ -43,30 +43,35 @@ const agentDefinitionDocumentSchema = Schema.Struct({
 })
 
 const projectPathSchema = { projectPath: Schema.String }
-const sourceImportSchema = {
-  ...projectPathSchema,
+const sourceFieldsSchema = {
   sourcePath: Schema.String,
   sourceTool: Schema.optionalKey(sourceToolSchema),
   sourceName: Schema.optionalKey(Schema.String),
-  targetScope: scopeSchema,
 }
+/** An import into a project, or into the user scope with no project (the first-run dialog). */
+const projectImportTarget = { ...projectPathSchema, targetScope: scopeSchema }
+const userImportTarget = { targetScope: Schema.Literal('user') }
 
-const importApplySchema = Schema.Union([
-  Schema.Struct({
-    operation: Schema.Literal('import-apply'),
-    ...sourceImportSchema,
-    expectedSourceDigest: Schema.String,
-    replaceExisting: Schema.Literal(true),
-    expectedContentDigest: Schema.String,
-  }),
-  Schema.Struct({
-    operation: Schema.Literal('import-apply'),
-    ...sourceImportSchema,
-    expectedSourceDigest: Schema.String,
-    replaceExisting: Schema.optionalKey(Schema.Literal(false)),
-    expectedContentDigest: Schema.optionalKey(Schema.String),
-  }),
-])
+function importApplySchemas<const Target extends Schema.Struct.Fields>(target: Target) {
+  return [
+    Schema.Struct({
+      operation: Schema.Literal('import-apply'),
+      ...sourceFieldsSchema,
+      ...target,
+      expectedSourceDigest: Schema.String,
+      replaceExisting: Schema.Literal(true),
+      expectedContentDigest: Schema.String,
+    }),
+    Schema.Struct({
+      operation: Schema.Literal('import-apply'),
+      ...sourceFieldsSchema,
+      ...target,
+      expectedSourceDigest: Schema.String,
+      replaceExisting: Schema.optionalKey(Schema.Literal(false)),
+      expectedContentDigest: Schema.optionalKey(Schema.String),
+    }),
+  ] as const
+}
 
 export const agentDefinitionManagementCommandSchema = Schema.Union([
   Schema.Struct({ operation: Schema.Literal('list'), ...projectPathSchema }),
@@ -92,8 +97,18 @@ export const agentDefinitionManagementCommandSchema = Schema.Union([
     scope: scopeSchema,
     expectedContentDigest: Schema.optionalKey(Schema.String),
   }),
-  Schema.Struct({ operation: Schema.Literal('import-plan'), ...sourceImportSchema }),
-  importApplySchema,
+  Schema.Struct({
+    operation: Schema.Literal('import-plan'),
+    ...sourceFieldsSchema,
+    ...projectImportTarget,
+  }),
+  Schema.Struct({
+    operation: Schema.Literal('import-plan'),
+    ...sourceFieldsSchema,
+    ...userImportTarget,
+  }),
+  ...importApplySchemas(projectImportTarget),
+  ...importApplySchemas(userImportTarget),
   Schema.Struct({
     operation: Schema.Literal('refresh-plan'),
     ...projectPathSchema,
@@ -110,3 +125,9 @@ export const agentDefinitionManagementCommandSchema = Schema.Union([
     replaceModified: Schema.optionalKey(Schema.Boolean),
   }),
 ])
+
+/** The optional argument of `agent-definitions:discover-imports`. */
+export const agentDefinitionImportDiscoveryRequestSchema = Schema.Struct({
+  projectPath: Schema.optionalKey(Schema.String),
+  targetScope: Schema.optionalKey(scopeSchema),
+})

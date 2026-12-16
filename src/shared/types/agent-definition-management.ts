@@ -36,7 +36,50 @@ export interface AgentDefinitionImportPlan {
   readonly diagnostics: readonly string[]
   readonly document?: AgentDefinitionDocument
   readonly existingContentDigest?: string
+  /**
+   * True when a person should look at this import before it is installed: the plan is blocked
+   * or would replace a definition, or a field was dropped or translated only approximately
+   * (see `reviewReasons`). A presentation-only field the source tool uses for its own UI, such
+   * as `color`, never sets it.
+   */
+  readonly needsReview: boolean
+  /** One sentence per reason, in field order; empty when `needsReview` is false. */
+  readonly reviewReasons: readonly string[]
 }
+
+/** Agent definition files of other tools found on this computer, each planned for import. */
+export interface AgentDefinitionImportDiscoveryRequest {
+  /** Also look in this project's folders. Leave it out before a project is chosen. */
+  readonly projectPath?: string
+  /** Where the plans would install; `user` (the default) needs no project. */
+  readonly targetScope?: AgentDefinitionWritableScope
+}
+
+export interface AgentDefinitionImportDiscoveryError {
+  readonly sourcePath: string
+  readonly sourceTool: AgentDefinitionImportSource
+  readonly message: string
+}
+
+export interface AgentDefinitionImportDiscovery {
+  /** One plan per file found, in the order of the folders searched. */
+  readonly plans: readonly AgentDefinitionImportPlan[]
+  /** Files found but not planned (unreadable, too large, a link out of its folder). */
+  readonly errors: readonly AgentDefinitionImportDiscoveryError[]
+  /** True when a folder held more files than the scan reads; the rest were skipped. */
+  readonly truncated: boolean
+}
+
+/** Where an import installs: any scope inside a project, or the user scope without one. */
+type AgentDefinitionImportTarget =
+  | {
+      readonly projectPath: string
+      readonly targetScope: AgentDefinitionWritableScope
+    }
+  | {
+      readonly projectPath?: never
+      readonly targetScope: 'user'
+    }
 
 export type AgentDefinitionManagementCommand =
   | { readonly operation: 'list'; readonly projectPath: string }
@@ -62,25 +105,21 @@ export type AgentDefinitionManagementCommand =
       readonly scope: AgentDefinitionWritableScope
       readonly expectedContentDigest?: string
     }
-  | {
+  | ({
       readonly operation: 'import-plan'
-      readonly projectPath: string
       readonly sourcePath: string
       readonly sourceTool?: AgentDefinitionImportSource | 'auto'
       readonly sourceName?: string
-      readonly targetScope: AgentDefinitionWritableScope
-    }
-  | {
+    } & AgentDefinitionImportTarget)
+  | ({
       readonly operation: 'import-apply'
-      readonly projectPath: string
       readonly sourcePath: string
       readonly sourceTool?: AgentDefinitionImportSource | 'auto'
       readonly sourceName?: string
-      readonly targetScope: AgentDefinitionWritableScope
       readonly expectedSourceDigest: string
       readonly replaceExisting?: boolean
       readonly expectedContentDigest?: string
-    }
+    } & AgentDefinitionImportTarget)
   | {
       readonly operation: 'refresh-plan'
       readonly projectPath: string

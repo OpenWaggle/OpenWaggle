@@ -56,6 +56,8 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     'skills:get-preview',
     'agent-definitions:list-display',
     'agent-definitions:get-preview',
+    // Reads other tools' Agent folders and plans each file; it writes nothing.
+    'agent-definitions:discover-imports',
     'git:change-request:panel',
     'git:change-request:merge-candidate',
     'git:session:verify-working-path',
