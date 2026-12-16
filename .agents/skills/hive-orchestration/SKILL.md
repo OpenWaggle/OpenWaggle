@@ -77,15 +77,17 @@ checkout as a patch, so it joins your tree the way shared work does: uncommitted
 untouched and your own uncommitted edits kept.
 
 ```bash
-git diff "$(git merge-base HEAD <sha>)" <sha> | git apply
+git diff --binary "$(git merge-base HEAD <sha>)" <sha> | git apply
 ```
 
 Add `-- <path>` to the diff to take part of the work. When a hunk lands on lines you changed, the
 patch stops and changes nothing: apply the rest with `--exclude=<path>` and merge that file by
 hand from `git show <sha>:<path>`, since you see every piece. `git cherry-pick --no-commit <sha>`
 gives conflict markers instead, but it stages what it picks and refuses to start while a file the
-commit touches has uncommitted changes. Never push a Worker's branch. The commits on the PR branch are the ones the `pr` skill makes with the maintainer's
-approval.
+commit touches has uncommitted changes.
+
+Never push a Worker's branch. The commits on the PR branch are the ones the `pr` skill makes with
+the maintainer's approval.
 
 ## After a Worker submits
 
