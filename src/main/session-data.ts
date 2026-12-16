@@ -40,15 +40,19 @@ function profileOf(overrideUserDataPath: string | undefined, paths: AppStoragePa
 /**
  * Points this process at its profile, and creates the profile's folders before Electron is ready
  * (`boot/profile-directories.ts`, synchronous: Chromium opens its profile before an asynchronous
- * platform effect could finish).
+ * platform effect could finish). A command or the Session Host fails at once when a profile folder
+ * cannot be made; the desktop window passes `best-effort` and fails where the profile is used.
  */
 export function configureAppStoragePaths(
   overrideUserDataPath?: string,
   paths: AppStoragePaths = appPaths,
+  options: { readonly profileFolders?: 'required' | 'best-effort' } = {},
 ) {
   const { path: userDataPath, overridden } = profileOf(overrideUserDataPath, paths)
   paths.setUserData(userDataPath)
-  prepareProfileDirectories(() => userDataPath)
+  prepareProfileDirectories(() => userDataPath, {
+    required: (options.profileFolders ?? 'required') === 'required',
+  })
   // An overridden profile (QA, tests, OPENWAGGLE_USER_DATA_DIR) keeps its logs too, the shell's
   // and the Session Host's file, instead of writing to the real ~/Library/Logs/<app>.
   if (overridden) {

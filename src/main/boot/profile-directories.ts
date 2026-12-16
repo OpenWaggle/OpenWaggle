@@ -32,17 +32,32 @@ function repairChromiumDipsDatabaseOnce(sessionDataPath: string) {
 /**
  * Creates the profile and Chromium's profile under it, and repairs Chromium's DIPS database once,
  * before Chromium opens it. `userDataPath` is the one `configureAppStoragePaths` sets: the
- * `OPENWAGGLE_USER_DATA_DIR` override, else Electron's default. Best effort: a profile that cannot
- * be created fails where it is first used, with that operation's error.
+ * `OPENWAGGLE_USER_DATA_DIR` override, else Electron's default. With `required` (a command, the
+ * Session Host), a profile folder that cannot be made fails the start at once with Node's error
+ * for it (`EACCES: permission denied, mkdir '…'`), as before ADR 0083. Without it (the desktop
+ * window), a profile that cannot be created fails where it is first used, with that operation's
+ * error. The DIPS repair is best effort either way.
  */
-export function prepareProfileDirectories(userDataPath: () => string) {
+export function prepareProfileDirectories(
+  userDataPath: () => string,
+  options: { readonly required?: boolean } = {},
+) {
+  let sessionDataPath: string
   try {
-    const sessionDataPath = join(userDataPath(), SESSION_DATA_DIRECTORY_NAME)
+    const profile = userDataPath()
+    sessionDataPath = join(profile, SESSION_DATA_DIRECTORY_NAME)
+    // The profile first, then Chromium's under it, so a failure names the folder main named.
+    mkdirSync(profile, { recursive: true })
     mkdirSync(sessionDataPath, { recursive: true })
+  } catch (error) {
+    // Electron's default may not resolve (#579), or the folder cannot be written.
+    if (options.required) throw error
+    return
+  }
+  try {
     repairChromiumDipsDatabaseOnce(sessionDataPath)
   } catch {
-    // Electron's default may not resolve (#579), or the folder cannot be written; not repaired,
-    // so no marker was written and the next launch tries again.
+    // Not repaired, so no marker was written and the next launch tries again.
   }
 }
 

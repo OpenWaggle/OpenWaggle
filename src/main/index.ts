@@ -267,7 +267,9 @@ function registerAppLifecycle() {
 }
 
 function startApp(launch: Extract<TopLevelCliLaunch, { readonly kind: 'gui' }>) {
-  configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR)
+  configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR, appPaths, {
+    profileFolders: 'best-effort',
+  })
   prepareDesktopUi()
 
   const singleInstance = env.OPENWAGGLE_DISABLE_SINGLE_INSTANCE !== '1'
