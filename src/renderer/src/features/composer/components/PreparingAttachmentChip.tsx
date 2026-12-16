@@ -57,7 +57,6 @@ export function PreparingAttachmentChip({
       <span
         role="progressbar"
         aria-label={`Attaching ${attachment.name}`}
-        aria-valuetext={`${elapsed} elapsed`}
         className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-bg-tertiary"
       >
         <span className="attachment-progress-indeterminate block h-full w-1/3 rounded-full bg-accent" />

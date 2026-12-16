@@ -39,6 +39,7 @@ export function useComposerAttachments({
   const attachmentError = useComposerStore((s) => s.attachmentError)
   const activeDraftContextKey = useComposerStore((s) => s.activeDraftContextKey)
   const preparing = useComposerActivityStore((s) => s.preparing)
+  const preparingAttachments = preparingAttachmentsIn(preparing, activeDraftContextKey)
   const setAttachmentError = useComposerStore((s) => s.setAttachmentError)
   const addAttachments = useComposerStore((s) => s.addAttachments)
   const removeAttachment = useComposerStore((s) => s.removeAttachment)
@@ -54,7 +55,8 @@ export function useComposerAttachments({
     ...(disabled === undefined ? {} : { disabled }),
     projectPath,
     attachments,
-    preparingPendingCount: textAttachment.preparingPendingCount,
+    // A file still being prepared holds its slot, so a second pick cannot pass the limit.
+    preparingPendingCount: textAttachment.preparingPendingCount + preparingAttachments.length,
     addAttachments,
     setAttachmentError,
     ...(onToast === undefined ? {} : { onToast }),
@@ -63,7 +65,7 @@ export function useComposerAttachments({
   return {
     attachments,
     attachmentError,
-    preparingAttachments: preparingAttachmentsIn(preparing, activeDraftContextKey),
+    preparingAttachments,
     pendingTextAttachmentChips: textAttachment.pendingTextAttachmentChips,
     hasPreparingTextAttachment: textAttachment.hasPreparingTextAttachment,
     checkAndConvertPaste: textAttachment.checkAndConvertPaste,

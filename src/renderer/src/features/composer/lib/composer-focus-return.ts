@@ -3,7 +3,9 @@ import { focusComposerInput } from './focus-composer-input'
 
 /**
  * Remembers where focus is as an attachment starts preparing, and returns what to call once it is
- * in the draft: the caret goes back to the composer so the person can keep writing. Focus that is
+ * in the draft: the caret goes back to the composer so the person can keep writing. That holds
+ * wherever focus was when it started (the + menu, a quote's toolbar, the terminal a selection came
+ * from), because adding the attachment is the person's step toward the message. Focus that is
  * already in the composer stays where it is, caret included. Focus the person moved somewhere else
  * while the attachment was prepared stays there too.
  */

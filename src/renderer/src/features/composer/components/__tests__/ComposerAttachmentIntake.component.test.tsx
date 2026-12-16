@@ -2,7 +2,9 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+import { $getRoot } from 'lexical'
 import { appendContextAttachmentToComposer } from '../../lib/context-attachment'
+import { setEditorDraft } from '../../lib/lexical-utils'
 import { useComposerStore } from '../../state/composer-store'
 import { Composer } from '../Composer'
 
@@ -70,6 +72,11 @@ function pickFiles(files: readonly File[]) {
   fireEvent.change(screen.getByLabelText('Attach files'), { target: { files } })
 }
 
+function dropOnComposer(files: readonly File[]) {
+  const zone = screen.getByRole('region', { name: 'Composer file drop zone' })
+  fireEvent.drop(zone, { dataTransfer: { files, types: ['Files'] } })
+}
+
 function attachedNames() {
   return useComposerStore.getState().attachments.map(({ name }) => name)
 }
@@ -134,6 +141,46 @@ describe('returning the caret to the composer after an attachment lands', () => 
 
     expect(attachedNames()).toEqual(['Quote.md'])
     expect(messageInput()).toHaveFocus()
+  })
+
+  it('focuses the composer once a dropped file attaches', async () => {
+    apiMock.prepareAttachments.mockResolvedValue([
+      { attachment: prepared('shot.png', 'image'), fileIndex: 0 },
+    ])
+    await renderComposer()
+    focusOutsideComposer()
+
+    dropOnComposer([new File(['a'], 'shot.png', { type: 'image/png' })])
+
+    await waitFor(() => expect(attachedNames()).toEqual(['shot.png']))
+    await waitFor(() => expect(messageInput()).toHaveFocus())
+  })
+
+  it('keeps the caret where it was for a screenshot pasted into the composer', async () => {
+    const preparation = deferred<unknown>()
+    apiMock.readClipboardImage.mockResolvedValue({
+      bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+      mimeType: 'image/png',
+    })
+    apiMock.prepareImageAttachment.mockReturnValue(preparation.promise)
+    await renderComposer()
+    const editor = useComposerStore.getState().lexicalEditor
+    if (editor === null) throw new Error('The composer registered no editor')
+    act(() => {
+      setEditorDraft(editor, 'hello world', null)
+      editor.update(() => $getRoot().selectStart(), { discrete: true })
+    })
+    expect(window.getSelection()?.anchorOffset).toBe(0)
+
+    pasteIntoComposer()
+    await act(async () => {
+      preparation.resolve(prepared('pasted-image.png', 'image'))
+      await preparation.promise
+    })
+
+    await waitFor(() => expect(attachedNames()).toEqual(['pasted-image.png']))
+    expect(messageInput()).toHaveFocus()
+    expect(window.getSelection()?.anchorOffset).toBe(0)
   })
 
   it('leaves focus where the person moved it while the attachment was prepared', async () => {
@@ -230,6 +277,25 @@ describe('showing progress while an attachment is prepared', () => {
       await expect(attaching).rejects.toThrow('Host unavailable')
     })
     await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument())
+  })
+
+  it('counts files still being prepared against the attachment limit', async () => {
+    const preparation = deferred<unknown>()
+    apiMock.prepareAttachments.mockReturnValueOnce(preparation.promise)
+    apiMock.prepareAttachments.mockResolvedValueOnce([])
+    await renderComposer()
+    pickFiles([new File(['a'], 'a.txt'), new File(['b'], 'b.txt'), new File(['c'], 'c.txt')])
+    await screen.findByRole('progressbar', { name: 'Attaching c.txt' })
+
+    pickFiles([new File(['d'], 'd.txt'), new File(['e'], 'e.txt'), new File(['f'], 'f.txt')])
+
+    await waitFor(() => expect(apiMock.prepareAttachments).toHaveBeenCalledTimes(2))
+    const [, secondPick] = apiMock.prepareAttachments.mock.calls[1] ?? []
+    expect(secondPick).toHaveLength(2)
+    await act(async () => {
+      preparation.resolve([])
+      await preparation.promise
+    })
   })
 
   it('shows nothing for an attachment that is ready at once', async () => {
