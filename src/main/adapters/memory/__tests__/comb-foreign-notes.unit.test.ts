@@ -39,6 +39,8 @@ const IDS = {
   folder: id(6),
   mismatched: id(7),
   folded: id(8),
+  block: id(9),
+  quoted: id(10),
 }
 
 /** An Obsidian-style vault: settings, subfolders, other concepts, and notes in every state. */
@@ -68,6 +70,8 @@ async function writeVault(vault: string, outside: string) {
       'x-openwaggle-source-session: null',
       '>-\n  Prefers metric\n  units.',
     ),
+    [IDS.block]: noteFile(IDS.block, 'x-c: 3', '|\n  Works from\n  Lisbon.'),
+    [IDS.quoted]: noteFile(IDS.quoted, 'x-d: 4', '"Drinks tea\\n  without   sugar."'),
   }
   for (const [noteId, text] of Object.entries(files)) {
     await writeFile(path.join(vault, `${noteId}.md`), text)
@@ -101,6 +105,8 @@ describe('Comb in a folder other tools write to', () => {
     expect(notes.map((note) => [note.id, note.text])).toEqual([
       [IDS.kept, 'Answers in Spanish.'],
       [IDS.folded, 'Prefers metric units.'],
+      [IDS.block, 'Works from Lisbon.'],
+      [IDS.quoted, 'Drinks tea without sugar.'],
     ])
     expect(notes[0]).toMatchObject({ generatedBy: 'user', details: 'Body text.' })
     expect(notes[1]?.sourceSessionId).toBeUndefined()
@@ -108,6 +114,31 @@ describe('Comb in a folder other tools write to', () => {
       provider.search({ scope: PERSONAL_NOTES, query: 'french' }),
     )
     expect(found.results).toEqual([])
+  })
+
+  it('reads a description written over several lines as one line, and leaves the file as written', async () => {
+    const { vault, provider } = await vaultComb()
+    const blockFile = path.join(vault, `${IDS.block}.md`)
+    const before = await readFile(blockFile, 'utf8')
+
+    const found = await Effect.runPromise(
+      provider.search({ scope: PERSONAL_NOTES, query: 'lisbon' }),
+    )
+    const block = (await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES }))).notes.find(
+      (note) => note.id === IDS.block,
+    )
+    if (!block) throw new Error('The block note was not read')
+    expect(found.results.map((result) => result.note.text)).toEqual(['Works from Lisbon.'])
+    expect(await readFile(blockFile, 'utf8')).toBe(before)
+
+    await Effect.runPromise(
+      provider.save({ scope: PERSONAL_NOTES, note: { ...block, load: 'on-demand' } }),
+    )
+    const rewritten = await readFile(blockFile, 'utf8')
+    expect(rewritten).toContain('description: |\n  Works from\n  Lisbon.\n')
+    expect(parse(rewritten.split('---\n')[1] ?? '')).toMatchObject({
+      'x-openwaggle-load': 'on-demand',
+    })
   })
 
   it('keeps the keys other tools wrote when it rewrites a note, and writes no OKF lifecycle keys', async () => {
