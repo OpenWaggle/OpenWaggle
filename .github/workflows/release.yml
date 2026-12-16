@@ -268,7 +268,10 @@ jobs:
             local commit_sha="$1"
             [[ "$commit_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
             if ! git push origin "${commit_sha}:refs/heads/${RELEASE_BRANCH}"; then
-              if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$HEAD_SHA" ]; then
+              # The branch itself, not the pull request, which shows a new head seconds later.
+              local remote_head
+              remote_head=$(git ls-remote origin "refs/heads/${RELEASE_BRANCH}" | cut -f1) || exit 1
+              if [ -z "$remote_head" ] || [ "$remote_head" = "$HEAD_SHA" ]; then
                 echo "GitHub refused the push to the release branch." >&2
                 exit 1
               fi
@@ -286,13 +289,23 @@ jobs:
             exit 1
           }
 
-          # After a push that lost the branch to another update: go round again, three times at most.
-          retry_validation_after_lost_push() {
+          # After release-pr-update.yml moved the branch under this run: go round again, three
+          # times at most, once the pull request shows a head other than the one just validated.
+          retry_validation_after_moved_head() {
             if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
               echo "The release PR's head kept moving during validation; the next push to main prepares it."
               exit 1
             fi
-            echo "The release branch was updated by another run before this push; validating its new head."
+            echo "The release branch was updated by another run; validating its new head."
+            for MOVED_ATTEMPT in $(seq 1 30); do
+              if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" != "$HEAD_SHA" ]; then
+                return 0
+              fi
+              echo "Waiting for the release PR to show its new head (${MOVED_ATTEMPT}/30)."
+              sleep 2
+            done
+            echo "The release PR did not show its new head." >&2
+            exit 1
           }
 
           verify_release_commit() {
@@ -310,7 +323,7 @@ jobs:
             if ! verify_release_tree "$parent_sha" "$commit_sha"; then
               # The ruleset does not require a branch to be up to date (ADR 0033), so this is how a
               # release PR merged before it listed main's latest commit shows up.
-              echo "::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so ${TAG} is not published. The usual cause is a release PR merged stale. Recovery: docs/release-and-versioning.md, \"A release PR merged stale\"."
+              echo "::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so ${TAG} is not published. The lines above say what differs. The usual cause is a release PR merged stale. Recovery: docs/release-and-versioning.md, \"A release PR merged stale\"."
               exit 1
             fi
             if [[ "$VERSION" != *-* ]]; then
@@ -563,7 +576,10 @@ jobs:
               git fetch origin \
                 "+refs/heads/main:refs/remotes/origin/main" \
                 "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"
-              test "$(git rev-parse "origin/${RELEASE_BRANCH}")" = "$HEAD_SHA"
+              if [ "$(git rev-parse "origin/${RELEASE_BRANCH}")" != "$HEAD_SHA" ]; then
+                retry_validation_after_moved_head
+                continue
+              fi
               MAIN_SHA=$(git rev-parse origin/main)
               verify_release_branch_base "$MAIN_SHA" "$HEAD_SHA"
 
@@ -579,7 +595,7 @@ jobs:
                     --onto "$HEAD_SHA" \
                     --message "chore(release): take main's release files before syncing v${VERSION}")
                   if ! push_release_head "$RESTORE_SHA"; then
-                    retry_validation_after_lost_push
+                    retry_validation_after_moved_head
                     continue
                   fi
                 fi
@@ -611,7 +627,10 @@ jobs:
               git fetch origin \
                 "+refs/heads/main:refs/remotes/origin/main" \
                 "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"
-              test "$(git rev-parse "origin/${RELEASE_BRANCH}")" = "$HEAD_SHA"
+              if [ "$(git rev-parse "origin/${RELEASE_BRANCH}")" != "$HEAD_SHA" ]; then
+                retry_validation_after_moved_head
+                continue
+              fi
               MAIN_SHA=$(git rev-parse origin/main)
               if ! git merge-base --is-ancestor "$MAIN_SHA" "$HEAD_SHA"; then
                 if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
@@ -635,7 +654,7 @@ jobs:
                   --parent "$HEAD_SHA" \
                   --message "chore(release): v${VERSION}")
                 if ! push_release_head "$RELEASE_COMMIT_SHA"; then
-                  retry_validation_after_lost_push
+                  retry_validation_after_moved_head
                   continue
                 fi
               fi

@@ -121,10 +121,35 @@ describe('desktop app release branch synchronization', () => {
 
       expect(result.succeeded, result.stderr).toBe(true)
       expect(result.events).toEqual(['other-update', `ci ${result.head}`])
-      expect(result.stdout).toContain('updated by another run before this push')
+      expect(result.stdout).toContain('updated by another run; validating its new head')
       expect(result.manifest).toBe(result.expectedManifest)
       expectCurrentEntry(result)
     })
+
+    it.each(['before-fetch', 'after-update'] as const)(
+      'validates the new head when the branch moves between its read and its fetch (%s)',
+      async (otherUpdate) => {
+        const result = await runReleaseSync({ otherUpdate })
+
+        expect(result.succeeded, result.stderr).toBe(true)
+        expect(result.events.slice(-2)).toEqual(['other-update', `ci ${result.head}`])
+        expect(result.stdout).toContain('updated by another run; validating its new head')
+        expectCurrentEntry(result)
+      },
+    )
+
+    it.each(['every-push', 'every-ci'] as const)(
+      'gives up after three heads, each replaced before it was validated (%s)',
+      async (otherUpdate) => {
+        const result = await runReleaseSync({ otherUpdate })
+
+        expect(result.succeeded).toBe(false)
+        expect(result.stdout).toContain("The release PR's head kept moving during validation")
+        expect(result.events.filter((event) => event === 'other-update')).toHaveLength(3)
+        expect(result.tags).toBe('')
+        expect(result.outputs).toBe('')
+      },
+    )
 
     it.each(['during-ci', 'cancels-ci'] as const)(
       'validates the new head when the branch is updated while CI runs (%s)',
