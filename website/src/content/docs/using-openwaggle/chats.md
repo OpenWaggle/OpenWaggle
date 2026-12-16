@@ -35,6 +35,8 @@ The agent in a chat gets OpenWaggle's own opening instructions for a general ass
 
 To add your own, open **Settings > General** and write them in **Chat instructions**, under **Chats**. Put there what every chat should know, such as the language to answer in. OpenWaggle saves the text when you click away from the box or leave Settings, and each chat's agent reads it after OpenWaggle's instructions from its next message. Sessions in a project don't get it.
 
+With [Memory](/docs/using-openwaggle/memory) on, the agent in every chat also reads your Personal notes and can save new ones.
+
 If you wrote your own `SYSTEM.md` in Pi's agent folder, it replaces OpenWaggle's opening in a chat, as it replaces Pi's in a project. The agent is still told the chat's folder, and your chat instructions still follow.
 
 ## Work with files
@@ -75,6 +77,8 @@ The move is one way. A session in a project cannot become a chat.
 **Delete session** asks first. The dialog says that the chat's folder moves to the Trash, the Recycle Bin on Windows, and how many files are in it. A worker of a chat shares its parent's folder, so deleting the worker leaves the folder alone. Deleting a chat also deletes the workers under it. In three cases OpenWaggle still deletes the chat, leaves the folder where it is and tells you the path: the folder cannot be moved to the Trash, the folder is not inside `~/.openwaggle/chats/`, or another session still works in it.
 
 A deleted chat no longer shows up when the agent searches your past chats, and the dialog says so. If the chat saved notes, the dialog also has a checkbox, **Also delete the 2 notes this chat saved**, with the real count. It starts off, so the notes stay unless you tick it. **Show notes** lists them first. A session in a project gets the same checkbox, worded for a session.
+
+<!-- screenshot: memory-delete-chat: the delete dialog of a chat that saved notes, with the Also delete the 2 notes this chat saved checkbox and Show notes open -->
 
 A session you moved out of **Chats** still owns the chat's folder, so deleting it moves that folder to the Trash too. Its confirmation names the folder it started in and how many files it holds, and says that the project's files stay. The confirmation for deleting several archived sessions at once says how many chat folders move to the Trash, and it counts chats and sessions moved out of **Chats** alike. The confirmation for removing a project says how many of its sessions came from **Chats**, because their chat folders move to the Trash with them. Removing the project also deletes the workers such a session started while it was a chat, which stay in its folder, and the confirmation counts them with the project's sessions. If the Trash refuses a chat folder, the project is still removed and OpenWaggle tells you where the folder stayed.
 

@@ -95,6 +95,14 @@ A file inside the session's working folder can open inside OpenWaggle. A file ou
 
 A [chat](/docs/using-openwaggle/chats) has no project, but it is not a sandbox. Its agent can read and change files anywhere your user account can, run commands and reach the network, exactly like a session in a project. Its folder in `~/.openwaggle/chats/` is where the agent puts the files it makes and where OpenWaggle copies the files you attach. It is not a limit. Deleting the chat moves that folder to the Trash.
 
+## Memory notes
+
+[Memory](/docs/using-openwaggle/memory) keeps short notes about you on your computer, in a folder of Markdown files. The default folder is `memory/personal/` in the app data folder, and [Data and file locations](/docs/reference/data-locations#memory-notes) gives the full path on each platform. You can open it, choose another one, or turn Memory off in **Settings > Memory**.
+
+Notes go to the model's provider like the rest of the conversation. The always-loaded notes are part of the start of the conversation, so they go with every request, and a search of your notes adds the notes it finds. OpenWaggle removes text that looks like a secret before it saves a note, but it cannot recognize every secret. The usage statistics count notes and saves, never their text. See [Memory fields](/docs/reference/usage-statistics-fields#memory-fields).
+
+A save after the agent read outside content, such as a web page, waits for your approval, and only a person can give it. These checks cover the agent's note tool. An agent that can run shell commands can still write to the notes folder directly. See [Limits](/docs/using-openwaggle/memory#limits).
+
 ## Browser previews
 
 When **Settings > General > Open web links in** is set to **OpenWaggle**, web links open in a browser preview that belongs to the session. The page runs in a sandbox with Node integration turned off. The preview refuses every permission request except clipboard writes, which Chromium sanitizes. It blocks downloads, device access, certificate exceptions, user names and passwords in URLs, popups you have not allowed, and navigation to anything other than HTTP or HTTPS. You can always open the current page in your system browser instead.

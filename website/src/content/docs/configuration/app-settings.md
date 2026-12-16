@@ -36,6 +36,10 @@ A project's `.openwaggle/settings.json` can set its own values for **Agent-creat
 
 Below the limits, pick a project to read its agent definitions, and turn each one on or off for new sessions. OpenWaggle has no built-in roles and no editor for them. You write the Markdown files in your project. See [Agent definitions](/docs/extending/agent-definitions).
 
+## Choose what the agent remembers
+
+**Memory** turns notes on or off in chats and in projects, lists every note the agent saved, and shows the folder they are kept in. See [Memory](/docs/using-openwaggle/memory).
+
 ## Give every chat the same instructions
 
 **General > Chats > Chat instructions** is text that the agent of every [chat](/docs/using-openwaggle/chats) reads after OpenWaggle's own instructions, such as the language to answer in. Sessions in a project don't get it. OpenWaggle saves it when you click away from the box or leave Settings.
