@@ -120,7 +120,9 @@ describe.skipIf(process.platform === 'win32')('superviseGitChild', () => {
     supervision.dispose()
   })
 
-  it('stops a running Git with its tree, deepest first, then frees its output', async () => {
+  // A process signalled after its child sees the child die first and may go on: Git writes a file
+  // unfiltered when a filter that is not required dies, and then exits 0.
+  it('stops a running Git, then its tree from the top down, then frees its output', async () => {
     const { child, exit } = fakeChild()
     const supervision = superviseGitChild(child, { timeoutMs: LIMIT_MS, signal: undefined })
 
@@ -128,9 +130,9 @@ describe.skipIf(process.platform === 'win32')('superviseGitChild', () => {
     answerPs()
     await vi.advanceTimersByTimeAsync(0)
     expect(signals).toEqual([
-      { pid: HOOK_CHILD_PID, signal: 'SIGTERM' },
-      { pid: HOOK_PID, signal: 'SIGTERM' },
       { pid: GIT_PID, signal: 'SIGTERM' },
+      { pid: HOOK_PID, signal: 'SIGTERM' },
+      { pid: HOOK_CHILD_PID, signal: 'SIGTERM' },
     ])
     expect(child.destroyOutput).toHaveBeenCalledOnce()
     exit()
