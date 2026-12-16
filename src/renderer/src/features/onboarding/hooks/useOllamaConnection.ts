@@ -9,7 +9,7 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 const OLLAMA_PROBE_STALE_MS = 30_000
 
 const ALREADY_CONFIGURED_MESSAGE =
-  "Pi's models.json already has an Ollama entry, but Pi cannot use it yet. Check that entry, or Settings › Connections."
+  'Your models.json already has an Ollama entry that cannot be used yet. Check that entry, or Settings › Connections.'
 
 const ollamaDetectionQuery = queryOptions({
   queryKey: queryKeys.firstRunOllama,

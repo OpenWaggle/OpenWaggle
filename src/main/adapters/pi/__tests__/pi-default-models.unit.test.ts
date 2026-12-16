@@ -2,7 +2,24 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+const probe = vi.hoisted(() => ({ failNext: false }))
+
+vi.mock('@earendil-works/pi-coding-agent', async (importOriginal) => {
+  const pi = await importOriginal<typeof import('@earendil-works/pi-coding-agent')>()
+  return {
+    ...pi,
+    createAgentSession: async (...args: Parameters<typeof pi.createAgentSession>) => {
+      if (probe.failNext) {
+        probe.failNext = false
+        throw new Error('createAgentSession changed')
+      }
+      return pi.createAgentSession(...args)
+    },
+  }
+})
+
 import {
   PI_ANTHROPIC_MODEL_IDS,
   PI_XAI_MODEL_IDS,
@@ -84,6 +101,16 @@ describe('piDefaultModels', () => {
     const defaults = await piDefaultModels(runtime, agentDir, ['not-a-provider'])
 
     expect(defaults.size).toBe(0)
+  })
+
+  it('asks again after a probe that failed, instead of keeping no default', async () => {
+    // The probe fails once, as a Pi upgrade that changed createAgentSession would.
+    probe.failNext = true
+
+    expect(await piDefaultModels(runtime, agentDir, ['deepseek'])).toEqual(new Map())
+    expect((await piDefaultModels(runtime, agentDir, ['deepseek'])).get('deepseek')).toBeTypeOf(
+      'string',
+    )
   })
 
   it('leaves the runtime as it was', async () => {

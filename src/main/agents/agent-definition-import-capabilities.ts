@@ -213,8 +213,11 @@ function codexSandbox(value: unknown, fields: Fields) {
     fields.push(field('sandbox_mode', 'mapped', detail, value))
     return []
   }
+  // Anything else, an unknown value included, is read as read-only.
   const detail =
-    'Read-only sandbox: only read, grep, find and ls are kept, so read-only shell commands are lost.'
+    value === 'read-only'
+      ? 'Read-only sandbox: only read, grep, find and ls are kept, so read-only shell commands are lost.'
+      : 'An unknown sandbox, read as read-only: only read, grep, find and ls are kept.'
   fields.push(field('sandbox_mode', 'incompatible', detail, value))
   const readOnly: Restriction = { readOnly: true }
   return [readOnly]
@@ -263,7 +266,9 @@ export function mapImportedCapabilities(input: {
   const allowed = allowlist && !allowlist.all ? allowlist.names : undefined
   const restrictions = sourceRestrictions(input.context, input.metadata, fields)
   const tools = combinedTools(input.context, allowed, restrictions)
-  if (allowed === undefined && tools !== undefined) {
+  // A read-only mode already says what it keeps; this note is for a list cut from today's tools.
+  const onlyReadOnly = restrictions.every((restriction) => restriction.readOnly === true)
+  if (allowed === undefined && tools !== undefined && !onlyReadOnly) {
     fields.push({
       sourceField: '$tools',
       targetField: 'tools',
