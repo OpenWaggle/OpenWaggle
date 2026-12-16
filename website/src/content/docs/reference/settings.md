@@ -156,7 +156,7 @@ A project in the picker shows one switch for that project instead:
 
 Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
 
-The notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path:
+The notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
 
 | Control | What it does |
 | --- | --- |

@@ -5,6 +5,7 @@ import { usePreferencesStore } from '@/features/settings/state/preferences-store
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { tildifyPath } from '@/shared/lib/tildify-path'
 import { Button } from '@/shared/ui/Button'
 import { useRefreshMemoryNotes } from './use-memory-notes'
 
@@ -13,7 +14,8 @@ const logger = createRendererLogger('settings/memory')
 /**
  * Where Comb keeps the set of notes (#622 decision 21), with Open folder and Change folder…. The
  * Session Host runs on this computer (ADR 0079 stage 1), so its folder opens here; a client of a
- * remote Environment (ADR 0080) shows only the path until Reveal is settled there.
+ * remote Environment (ADR 0080) shows only the path until Reveal is settled there. The path shows
+ * the home directory as `~`; its title and Open folder keep the full path.
  */
 export function MemoryFolderCard(props: {
   readonly scope: MemoryNotesScope
@@ -63,7 +65,7 @@ export function MemoryFolderCard(props: {
             Kept by Comb, the built-in notes store
           </span>
           <code className="truncate font-mono text-xs text-text-tertiary" title={folder.path}>
-            {folder.path}
+            {tildifyPath(folder.path)}
           </code>
         </div>
         <Button size="xs" leftIcon={<FolderOpen className="size-3.5" />} onClick={openFolder}>

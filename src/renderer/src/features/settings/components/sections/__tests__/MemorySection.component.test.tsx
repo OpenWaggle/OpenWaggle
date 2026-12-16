@@ -14,6 +14,7 @@ import { usePreferencesStore } from '@/features/settings/state/preferences-store
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 
 const PROJECT = '/work/openwaggle'
+const PERSONAL_FOLDER = '/Users/me/Library/Application Support/openwaggle/memory/personal'
 const NOW = Date.now()
 const DAY = 86_400_000
 
@@ -64,7 +65,7 @@ function personalPage() {
   const page: MemoryNotesPage = {
     kind: 'loaded',
     scope: { kind: 'personal' },
-    folder: { path: '/data/memory/personal', chosen: false },
+    folder: { path: PERSONAL_FOLDER, chosen: false },
     alwaysLoaded: { notes: [SPANISH, LAURA], tokens: 900, limitTokens: 800, overLimit: 1 },
     onDemand: [BOOKING],
     expired: [],
@@ -98,6 +99,7 @@ function createApi() {
     selectMemoryFolder: vi.fn(() => Promise.resolve<string | null>('/Users/me/Vault')),
     updateSettings: vi.fn(() => Promise.resolve({ ok: true } as const)),
     openPath: vi.fn(() => Promise.resolve(undefined)),
+    getHomeDirectory: vi.fn(() => '/Users/me'),
   }
 }
 
@@ -226,7 +228,11 @@ it('turns on Ask me before saving, the setting save approvals read', async () =>
 
 it('changes the notes folder without moving notes, and shows a project with only its Personal notes switch', async () => {
   renderWithQueryClient(<MemorySection />)
-  expect(await screen.findByText('/data/memory/personal')).toBeInTheDocument()
+  // The home directory reads as ~; the title and Open folder keep the full path.
+  const folder = await screen.findByText('~/Library/Application Support/openwaggle/memory/personal')
+  expect(folder).toHaveAttribute('title', PERSONAL_FOLDER)
+  fireEvent.click(screen.getByRole('button', { name: 'Open folder' }))
+  expect(api.openPath).toHaveBeenCalledWith(PERSONAL_FOLDER)
   expect(screen.getByText(/does not move your notes/)).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Change folder…' }))
