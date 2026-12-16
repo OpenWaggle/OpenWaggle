@@ -41,6 +41,7 @@ Each line names a topic file and when to load it:
 - [`electron-shell`](.agents/memory/electron-shell.md): touching Electron main-process startup, the desktop shell ports and Electron adapters, packaging, native addons, hidden QA, visualizations or `bun run dev:debug`.
 - [`persistence-and-migrations`](.agents/memory/persistence-and-migrations.md): adding a migration or touching SQLite schemas, settings keys or `src/main/services/database-*`.
 - [`release-and-ci`](.agents/memory/release-and-ci.md): touching `.github/workflows/`, release scripts, signing, updater artifacts or the commit policy.
+- [`ci-reliability`](.agents/memory/ci-reliability.md): a nightly, release or CI run is red or slow, or before changing a runner, a cache, a required check or the `main` ruleset: measured failure causes, flaky tests and timings.
 - [`tooling`](.agents/memory/tooling.md): touching lint, format, TypeScript config, dependencies, repository standards or scripts.
 - [`testing`](.agents/memory/testing.md): writing or debugging tests: tiers, timeouts, fixtures, temp files, component tests.
 - [`main-bundle`](.agents/memory/main-bundle.md): touching what the main bundle holds: a lazy module file beside it (`scripts/vite/main-lazy-modules.ts`), a stand-in for a package Pi imports, `check:main-bundle`, the bundle smoke, or a large main-process dependency.
