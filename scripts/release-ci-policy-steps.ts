@@ -17,10 +17,18 @@ export const IMMUTABLE_ACTIONS = [ACTION_CHECKOUT, ACTION_SETUP_BUN, ACTION_SETU
 export const REQUIRED_COMMANDS = new Map<string, string>([
   ['Typecheck & Lint', 'bun scripts/check/output-budget.ts check'],
   ['Unit Tests', 'bun run test:unit'],
-  ['Integration & Component Tests', 'bun run test:integration && bun run test:component'],
   [
-    'Node Integration Tests',
-    'bun run prepare:native:node && bun run test:node-runtime:integration:raw',
+    'Integration & Component Tests',
+    'bun run test:integration --shard=1/2 && bun run test:component',
+  ],
+  ['Integration Tests (2/2)', 'bun run test:integration --shard=2/2'],
+  [
+    'Node Integration Tests (1/2)',
+    'bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2',
+  ],
+  [
+    'Node Integration Tests (2/2)',
+    'bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=2/2',
   ],
   ['MCP Conformance', 'bun run prepare:native:node && bun run test:mcp:conformance'],
 ])
@@ -28,7 +36,7 @@ export const CONCURRENCY_GROUP =
   'group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.head_sha || github.ref }}'
 export const CONCURRENCY_CANCEL_LINE =
   "cancel-in-progress: ${{ github.event_name != 'merge_group' }}"
-// Jobs permitted an exact job-level `if`. The four app-test jobs carry only the Release
+// Jobs permitted an exact job-level `if`. The six app-test jobs carry only the Release
 // Please skip (source is unchanged on that authenticated version-bump branch, so re-running
 // is redundant); the two rehearsals run on pull requests, merge-queue results and full
 // dispatches, scoped to the paths they rehearse. Asserted exactly, so no job here can carry
@@ -38,7 +46,9 @@ const RELEASE_PR_SKIP =
 export const ALLOWED_JOB_CONDITIONS: ReadonlyMap<string, readonly string[]> = new Map([
   ['Unit Tests', [RELEASE_PR_SKIP]],
   ['Integration & Component Tests', [RELEASE_PR_SKIP]],
-  ['Node Integration Tests', [RELEASE_PR_SKIP]],
+  ['Integration Tests (2/2)', [RELEASE_PR_SKIP]],
+  ['Node Integration Tests (1/2)', [RELEASE_PR_SKIP]],
+  ['Node Integration Tests (2/2)', [RELEASE_PR_SKIP]],
   ['MCP Conformance', [RELEASE_PR_SKIP]],
   [
     'Package Consumer Rehearsal (Node 22.19.0)',
@@ -178,13 +188,43 @@ const NODE_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code
 
 /*
  * The same for the main process's integration tests, where child_process, SQLite, node-pty,
- * worker_threads and fs do the real work. They run in a job of their own, beside Integration &
+ * worker_threads and fs do the real work. They run in jobs of their own, beside Integration &
  * Component Tests: in one job their tests took 16 to 26 minutes on a 4-vCPU runner, depending on
- * its CPU, past the 25-minute timeout on the slowest. The job builds the natives for Node itself,
+ * its CPU, past the 25-minute timeout on the slowest. Each job builds the natives for Node itself,
  * needs zsh for the terminal and setup-command tests, and needs no Electron binary.
+ *
+ * Both integration tiers run as two halves in two jobs (Vitest's `--shard=<n>/2`, which splits
+ * the test files by a hash of their path; the halves together are every file). One job per tier
+ * took 11 to 13 minutes and decided how long a CI run takes
+ * (.agents/memory/ci-reliability.md). The first Bun half shares its job with the component tests,
+ * under the job name the `main` ruleset already required, so no required check stopped reporting
+ * when the tiers were split.
  */
-const NODE_RUNTIME_INTEGRATION_STEP =
-  '      - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw'
+const INTEGRATION_SHARD_COUNT = 2
+function integrationSteps(shard: number) {
+  const bun = `bun run test:integration --shard=${String(shard)}/${String(INTEGRATION_SHARD_COUNT)}`
+  const node = `bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=${String(shard)}/${String(INTEGRATION_SHARD_COUNT)}`
+  return {
+    bun: [
+      DISPATCH_GUARD_STEP,
+      CHECKOUT_STEP,
+      BUN_SETUP_STEP,
+      NODE_SETUP_STEP,
+      INSTALL_COMPOSITE_WITH_ELECTRON_STEP,
+      TERMINAL_SHELLS_INSTALL_STEP,
+      `      - run: ${shard === 1 ? `${bun} && bun run test:component` : bun}`,
+    ],
+    node: [
+      DISPATCH_GUARD_STEP,
+      CHECKOUT_STEP,
+      BUN_SETUP_STEP,
+      NODE_SETUP_STEP,
+      INSTALL_COMPOSITE_STEP,
+      TERMINAL_SHELLS_INSTALL_STEP,
+      `      - run: ${node}`,
+    ],
+  }
+}
 
 export const EXPECTED_STEPS = new Map<string, readonly string[]>([
   [
@@ -226,30 +266,10 @@ export const EXPECTED_STEPS = new Map<string, readonly string[]>([
       NODE_RUNTIME_UNIT_STEP,
     ],
   ],
-  [
-    'Integration & Component Tests',
-    [
-      DISPATCH_GUARD_STEP,
-      CHECKOUT_STEP,
-      BUN_SETUP_STEP,
-      NODE_SETUP_STEP,
-      INSTALL_COMPOSITE_WITH_ELECTRON_STEP,
-      TERMINAL_SHELLS_INSTALL_STEP,
-      '      - run: bun run test:integration && bun run test:component',
-    ],
-  ],
-  [
-    'Node Integration Tests',
-    [
-      DISPATCH_GUARD_STEP,
-      CHECKOUT_STEP,
-      BUN_SETUP_STEP,
-      NODE_SETUP_STEP,
-      INSTALL_COMPOSITE_STEP,
-      TERMINAL_SHELLS_INSTALL_STEP,
-      NODE_RUNTIME_INTEGRATION_STEP,
-    ],
-  ],
+  ['Integration & Component Tests', integrationSteps(1).bun],
+  ['Integration Tests (2/2)', integrationSteps(2).bun],
+  ['Node Integration Tests (1/2)', integrationSteps(1).node],
+  ['Node Integration Tests (2/2)', integrationSteps(2).node],
   [
     'MCP Conformance',
     [

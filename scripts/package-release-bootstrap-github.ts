@@ -23,7 +23,7 @@ import {
   isCompatibleEnvironment,
   isCompatibleRepositoryMergePolicy,
   isCompatibleRuleset,
-  isRulesetMissingRequiredChecks,
+  isRulesetAwaitingUpgrade,
 } from './package-release-bootstrap-policy'
 import type {
   BootstrapDependencies,
@@ -143,9 +143,7 @@ async function inspectRuleset(projectRoot: string, dependencies: BootstrapDepend
   const managed = await readManagedRuleset(projectRoot, dependencies)
   if (managed.state !== 'found') return managed.state
   if (isCompatibleRuleset(managed.ruleset)) return 'compatible' as const
-  return isRulesetMissingRequiredChecks(managed.ruleset)
-    ? ('pending' as const)
-    : ('conflict' as const)
+  return isRulesetAwaitingUpgrade(managed.ruleset) ? ('pending' as const) : ('conflict' as const)
 }
 
 async function inspectRepositoryMergePolicy(
@@ -257,8 +255,10 @@ export async function createAndVerifyRuleset(
     return
   }
 
-  if (isRulesetMissingRequiredChecks(managed.ruleset)) {
-    dependencies.writeLine(`[github] add required checks to ${MANAGED_RULESET_NAME}`)
+  if (isRulesetAwaitingUpgrade(managed.ruleset)) {
+    dependencies.writeLine(
+      `[github] bring ${MANAGED_RULESET_NAME} up to the required checks and merge rules`,
+    )
     await runMutation(dependencies, {
       args: [
         ...GH_API_ARGS,
