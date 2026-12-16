@@ -118,6 +118,7 @@ describe('save_note rows (Memory)', () => {
     expect(container.querySelector('.lucide-undo-2')).toBeInTheDocument()
     expect(mocks.revert).toHaveBeenCalledWith({
       sessionId: 'chat-current',
+      toolCallId: 'tc-1',
       change: SAVED,
       action: 'undo',
     })

@@ -4,7 +4,8 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
 import { createFileMemoryActivityLog } from '../../../adapters/memory/file-memory-activity-log'
-import { PERSONAL_NOTES } from '../../../domain/memory/note'
+import { createFileStoppedUndosStore } from '../../../adapters/memory/file-stopped-undos-store'
+import { NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { MemoryActivityLog } from '../../../ports/memory-activity-log'
 import { MemoryProviderError, type MemoryProviderShape } from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
@@ -17,54 +18,86 @@ interface SaveNoteArgs {
   readonly replaces?: readonly string[]
 }
 
-/** Undo over Comb whose second save fails once, as when the notes folder goes offline. */
-async function harness() {
+const ROW = { sessionId: 'chat-1', toolCallId: 'call-correction' }
+
+/**
+ * Undo over Comb with the Host's record of stopped Undos. `failSave(n)` makes the nth save from
+ * then fail once, as when the notes folder goes offline; `written` lists the notes Undo saved.
+ */
+async function harness(options: { readonly withoutStore?: boolean } = {}) {
   const root = await temporaryTestDirectory('note-change-revert-partial-')
   const comb = createCombMemoryProvider({ personalFolder: path.join(root, 'personal') })
-  let saves = 0
+  let failAt: number | null = null
+  const written: string[] = []
   const failing: MemoryProviderShape = {
     ...comb,
     save: (request) => {
-      saves += 1
-      return saves === 2
-        ? Effect.fail(new MemoryProviderError('unavailable', 'The notes folder is offline.'))
-        : comb.save(request)
+      if (failAt !== null) {
+        failAt -= 1
+        if (failAt === 0) {
+          failAt = null
+          return Effect.fail(new MemoryProviderError('unavailable', 'The notes folder is offline.'))
+        }
+      }
+      written.push(request.note.text)
+      return comb.save(request)
     },
   }
   const activity = createFileMemoryActivityLog(path.join(root, 'activity.json'))
-  const saveNote = createSaveNoteTool({
-    scope: PERSONAL_NOTES,
-    sourceSessionId: 'chat-1',
-    provider: comb,
-    environment: { current: () => Effect.succeed('env-home') },
-    alwaysLoadedLimit: 800,
-    approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
-  })
-  const save = async (args: SaveNoteArgs) => {
-    const { details } = await saveNote.execute(args)
+  const stoppedUndos = createFileStoppedUndosStore(path.join(root, 'stopped-undos.json'))
+  const saveNoteIn = (sessionId: string) =>
+    createSaveNoteTool({
+      scope: PERSONAL_NOTES,
+      sourceSessionId: sessionId,
+      provider: comb,
+      environment: { current: () => Effect.succeed('env-home') },
+      alwaysLoadedLimit: 800,
+      approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+    })
+  const saveIn = (sessionId: string) => async (args: SaveNoteArgs) => {
+    const { details } = await saveNoteIn(sessionId).execute(args)
     if (details?.kind !== 'saved' && details?.kind !== 'removed') throw new Error('Not changed')
     return details
   }
-  const undo = (change: NoteChange) =>
-    Effect.runPromise(
-      revertNoteChange({
-        provider: failing,
-        scope: PERSONAL_NOTES,
-        change,
-        action: 'undo',
-        sessionId: 'chat-1',
-        alwaysLoadedLimit: 800,
-      }).pipe(Effect.provideService(MemoryActivityLog, activity)),
+  const input = (change: NoteChange) => ({
+    provider: failing,
+    scope: PERSONAL_NOTES,
+    change,
+    ...ROW,
+    ...(options.withoutStore ? {} : { stoppedUndos }),
+  })
+  const undo = async (change: NoteChange) => {
+    written.length = 0
+    return Effect.runPromise(
+      revertNoteChange({ ...input(change), action: 'undo', alwaysLoadedLimit: 800 }).pipe(
+        Effect.provideService(MemoryActivityLog, activity),
+      ),
     )
-  const state = (change: NoteChange) =>
-    Effect.runPromise(readNoteChangeState({ provider: comb, scope: PERSONAL_NOTES, change }))
-  const texts = async () =>
+  }
+  const state = (change: NoteChange) => Effect.runPromise(readNoteChangeState(input(change)))
+  const notes = async () =>
     (await Effect.runPromise(comb.list({ scope: PERSONAL_NOTES, expiry: 'all' }))).notes
-      .map((note) => note.text)
-      .sort()
+  const texts = async () => (await notes()).map((note) => note.text).sort()
+  const deleteNote = (id: string) =>
+    Effect.runPromise(comb.delete({ scope: PERSONAL_NOTES, ids: [NoteId(id)] }))
+  const recorded = () => Effect.runPromise(stoppedUndos.remaining(ROW))
   const counted = async () =>
     (await Effect.runPromise(activity.since(0))).map((entry) => [entry.kind, entry.noteId])
-  return { save, undo, state, texts, counted }
+  const failSave = (nth: number) => {
+    failAt = nth
+  }
+  return {
+    save: saveIn('chat-1'),
+    saveIn,
+    undo,
+    state,
+    texts,
+    deleteNote,
+    recorded,
+    counted,
+    failSave,
+    written: () => [...written],
+  }
 }
 
 function idOf(change: NoteChange) {
@@ -72,15 +105,21 @@ function idOf(change: NoteChange) {
   return change.noteId
 }
 
+async function correctionOfTwo(save: (args: SaveNoteArgs) => Promise<NoteChange>) {
+  const city = await save({ text: 'Lives in Lisbon.' })
+  const work = await save({ text: 'Works from home.' })
+  const correction = await save({
+    text: 'Lives in Porto and works from home.',
+    replaces: [idOf(city), idOf(work)],
+  })
+  return { city: idOf(city), work: idOf(work), correction }
+}
+
 describe('an Undo whose second write fails', () => {
   it('says which notes of a correction came back, and finishes when undone again', async () => {
-    const { save, undo, state, texts, counted } = await harness()
-    const city = await save({ text: 'Lives in Lisbon.' })
-    const work = await save({ text: 'Works from home.' })
-    const correction = await save({
-      text: 'Lives in Porto and works from home.',
-      replaces: [idOf(city), idOf(work)],
-    })
+    const { save, undo, state, texts, recorded, counted, failSave, written } = await harness()
+    const { work, correction } = await correctionOfTwo(save)
+    failSave(2)
 
     expect(await undo(correction)).toEqual({
       state: 'applied',
@@ -90,18 +129,23 @@ describe('an Undo whose second write fails', () => {
     })
     expect(await texts()).toEqual(['Lives in Lisbon.'])
     expect(await state(correction)).toBe('applied')
+    expect(await recorded()).toEqual([work])
     expect(await counted()).toEqual([['undone', idOf(correction)]])
 
+    // Undo again writes only the note the first Undo left, and forgets the record.
     expect(await undo(correction)).toEqual({ state: 'undone' })
+    expect(written()).toEqual(['Works from home.'])
     expect(await texts()).toEqual(['Lives in Lisbon.', 'Works from home.'])
+    expect(await recorded()).toBeUndefined()
     expect(await counted()).toEqual([['undone', idOf(correction)]])
   })
 
   it('counts only the removed notes it brought back, and brings back the rest when undone again', async () => {
-    const { save, undo, texts, counted } = await harness()
+    const { save, undo, texts, counted, failSave } = await harness()
     const city = await save({ text: 'Lives in Lisbon.' })
     const work = await save({ text: 'Works from home.' })
     const removal = await save({ replaces: [idOf(city), idOf(work)] })
+    failSave(2)
 
     expect(await undo(removal)).toMatchObject({
       state: 'applied',
@@ -116,5 +160,72 @@ describe('an Undo whose second write fails', () => {
       ['undone', idOf(city)],
       ['undone', idOf(work)],
     ])
+  })
+
+  it('never brings back a note the person deleted after the Undo stopped', async () => {
+    const { save, undo, state, texts, deleteNote, failSave, written } = await harness()
+    const { city, correction } = await correctionOfTwo(save)
+    failSave(2)
+    await undo(correction)
+    await deleteNote(city)
+
+    expect(await state(correction)).toBe('changed')
+    expect(await undo(correction)).toEqual({
+      state: 'changed',
+      message: expect.stringContaining('changed since'),
+    })
+    expect(written()).toEqual([])
+    expect(await texts()).toEqual([])
+  })
+
+  it('records nothing when the first write fails, as nothing changed', async () => {
+    const { save, undo, state, texts, recorded, failSave } = await harness()
+    const { correction } = await correctionOfTwo(save)
+    failSave(1)
+
+    expect(await undo(correction)).toMatchObject({ state: 'unavailable' })
+    expect(await texts()).toEqual(['Lives in Porto and works from home.'])
+    expect(await recorded()).toBeUndefined()
+    expect(await state(correction)).toBe('applied')
+  })
+
+  it('offers no Undo again without the Host’s record of stopped Undos', async () => {
+    const { save, undo, state, failSave } = await harness({ withoutStore: true })
+    const { correction } = await correctionOfTwo(save)
+    failSave(2)
+
+    const outcome = await undo(correction)
+    expect(outcome).toEqual({ state: 'changed', message: expect.stringContaining('came back') })
+    expect(outcome.message).not.toContain('Undo again')
+    expect(await state(correction)).toBe('changed')
+  })
+})
+
+describe('a full Undo whose notes changed since', () => {
+  it('reads changed when one restored note was deleted, and does not bring it back', async () => {
+    const { save, undo, state, texts, deleteNote, written } = await harness()
+    const { city, correction } = await correctionOfTwo(save)
+    expect(await undo(correction)).toEqual({ state: 'undone' })
+    await deleteNote(city)
+
+    expect(await state(correction)).toBe('changed')
+    expect(await undo(correction)).toEqual({
+      state: 'changed',
+      message: expect.stringContaining('changed since'),
+    })
+    expect(written()).toEqual([])
+    expect(await texts()).toEqual(['Works from home.'])
+  })
+
+  it('reads changed when another Session corrected a restored note', async () => {
+    const { save, saveIn, undo, state, texts, written } = await harness()
+    const { city, correction } = await correctionOfTwo(save)
+    expect(await undo(correction)).toEqual({ state: 'undone' })
+    await saveIn('chat-2')({ text: 'Lives in Madrid.', replaces: [city] })
+
+    expect(await state(correction)).toBe('changed')
+    expect(await undo(correction)).toMatchObject({ state: 'changed' })
+    expect(written()).toEqual([])
+    expect(await texts()).toEqual(['Lives in Madrid.', 'Works from home.'])
   })
 })

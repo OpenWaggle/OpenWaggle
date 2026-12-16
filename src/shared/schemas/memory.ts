@@ -144,11 +144,13 @@ export const searchedNotesToolDetailsSchema: Schema.Codec<SearchedNotesToolDetai
 
 export const revertNoteChangeInputSchema: Schema.Codec<RevertNoteChangeInput> = Schema.Struct({
   sessionId: Schema.String,
+  toolCallId: Schema.String,
   change: noteChangeSchema,
   action: Schema.Literals(['undo', 'restore']),
 })
 
 export const noteChangeReferenceSchema: Schema.Codec<NoteChangeReference> = Schema.Struct({
   sessionId: Schema.String,
+  toolCallId: Schema.String,
   change: noteChangeSchema,
 })

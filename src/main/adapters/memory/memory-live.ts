@@ -15,6 +15,7 @@ import { MemoryProvider, MemoryProviderError } from '../../ports/memory-provider
 import { MemoryStoreFolders } from '../../ports/memory-store-folder'
 import { ReplacedNotesStore } from '../../ports/replaced-notes-store'
 import { SeenNotesStore } from '../../ports/seen-notes-store'
+import { StoppedUndosStore } from '../../ports/stopped-undos-store'
 import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
 import { sessionHostStateRoot } from '../../session-host/local-session-host-layout'
 import {
@@ -26,6 +27,7 @@ import { createCombMemoryProvider } from './comb-memory-provider'
 import { createFileMemoryActivityLog } from './file-memory-activity-log'
 import { createFileReplacedNotesStore } from './file-replaced-notes-store'
 import { createFileSeenNotesStore } from './file-seen-notes-store'
+import { createFileStoppedUndosStore } from './file-stopped-undos-store'
 
 /** Comb's default folders under user data: Personal notes, and a folder per project. */
 const COMB_ROOT_DIRECTORY = 'memory'
@@ -40,6 +42,8 @@ const SEEN_NOTES_DIRECTORY = 'memory-seen-notes'
 const ACTIVITY_FILE = 'memory-activity.json'
 /** The notes corrections replaced, by ID, so their save rows read "Replaced" (#622). */
 const REPLACED_NOTES_FILE = 'memory-replaced-notes.json'
+/** The Undos of note changes that stopped partway, so their rows offer Undo again (#622). */
+const STOPPED_UNDOS_FILE = 'memory-stopped-undos.json'
 
 /** Comb's folders: the defaults under user data, and the ones chosen in Settings > Memory. */
 function combFolderOptions(settings: SettingsServiceShape) {
@@ -101,6 +105,11 @@ export const MemoryServicesLive = Layer.mergeAll(
   Layer.sync(ReplacedNotesStore, () =>
     createFileReplacedNotesStore(
       path.join(sessionHostStateRoot(appPaths.userData()), REPLACED_NOTES_FILE),
+    ),
+  ),
+  Layer.sync(StoppedUndosStore, () =>
+    createFileStoppedUndosStore(
+      path.join(sessionHostStateRoot(appPaths.userData()), STOPPED_UNDOS_FILE),
     ),
   ),
 )

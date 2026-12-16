@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
 import { createFileMemoryActivityLog } from '../../../adapters/memory/file-memory-activity-log'
 import { createFileSeenNotesStore } from '../../../adapters/memory/file-seen-notes-store'
+import { createFileStoppedUndosStore } from '../../../adapters/memory/file-stopped-undos-store'
 import {
   formatNoteId,
   type Note,
@@ -20,6 +21,7 @@ import {
   type MemoryProviderShape,
 } from '../../../ports/memory-provider'
 import { SeenNotesStore } from '../../../ports/seen-notes-store'
+import { StoppedUndosStore } from '../../../ports/stopped-undos-store'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { prepareRunMemory } from '../run-memory'
 import {
@@ -183,5 +185,21 @@ describe('the notes a deleted Session saved', () => {
 
     expect(await Effect.runPromise(seenNotes.read('chat-a'))).toBeUndefined()
     expect(await readdir(path.join(root, 'seen'))).toEqual([])
+  })
+
+  it('forgets the Undos a deleted Session left stopped partway, and only its own', async () => {
+    const { root, run } = await harness()
+    const stoppedUndos = createFileStoppedUndosStore(path.join(root, 'stopped-undos.json'))
+    const gone = { sessionId: 'chat-gone', toolCallId: 'call-1' }
+    const open = { sessionId: 'chat-open', toolCallId: 'call-1' }
+    await Effect.runPromise(stoppedUndos.record(gone, ['n_a']))
+    await Effect.runPromise(stoppedUndos.record(open, ['n_b']))
+
+    await run(
+      forgetSeenNotes('chat-gone').pipe(Effect.provideService(StoppedUndosStore, stoppedUndos)),
+    )
+
+    expect(await Effect.runPromise(stoppedUndos.remaining(gone))).toBeUndefined()
+    expect(await Effect.runPromise(stoppedUndos.remaining(open))).toEqual(['n_b'])
   })
 })

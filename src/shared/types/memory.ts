@@ -240,6 +240,8 @@ export type NoteChangeState = 'applied' | 'undone' | 'replaced' | 'changed' | 'u
 /** A `save_note` change the user undoes or restores from its row in a Session's conversation. */
 export interface NoteChangeReference {
   readonly sessionId: string
+  /** The row's `save_note` tool call, which tells this change from any other. */
+  readonly toolCallId: string
   readonly change: NoteChange
 }
 

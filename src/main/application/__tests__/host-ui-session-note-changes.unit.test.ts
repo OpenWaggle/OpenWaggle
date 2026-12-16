@@ -32,20 +32,26 @@ const withSettings = Effect.provideService(SettingsService, {
 describe('note change rows over the Host UI channels (#622)', () => {
   it('answers unavailable without a Memory provider', async () => {
     expect(
-      await Effect.runPromise(readSessionNoteChangeState([{ sessionId: 'chat-1', change }])),
+      await Effect.runPromise(
+        readSessionNoteChangeState([{ sessionId: 'chat-1', toolCallId: 'call-1', change }]),
+      ),
     ).toBe('unavailable')
     expect(
       await Effect.runPromise(
-        revertSessionNoteChange([{ sessionId: 'chat-1', change, action: 'undo' }]).pipe(
-          withSettings,
-        ),
+        revertSessionNoteChange([
+          { sessionId: 'chat-1', toolCallId: 'call-1', change, action: 'undo' },
+        ]).pipe(withSettings),
       ),
     ).toEqual({ state: 'unavailable', message: expect.any(String) })
   })
 
   it('refuses a change that does not decode', async () => {
     const refused = await Effect.runPromise(
-      Effect.flip(readSessionNoteChangeState([{ sessionId: 'chat-1', change: { kind: 'saved' } }])),
+      Effect.flip(
+        readSessionNoteChangeState([
+          { sessionId: 'chat-1', toolCallId: 'call-1', change: { kind: 'saved' } },
+        ]),
+      ),
     )
     expect(refused.message).toContain('change')
   })
@@ -62,7 +68,7 @@ describe('note change rows over the Host UI channels (#622)', () => {
       approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
     }).execute({ text: 'Answers in Spanish' })
     if (saved.details?.kind !== 'saved') throw new Error('Expected a saved note')
-    const reference = { sessionId: 'chat-1', change: saved.details }
+    const reference = { sessionId: 'chat-1', toolCallId: 'call-1', change: saved.details }
     const run = <A>(effect: Effect.Effect<A, Error, MemoryProvider | SettingsService>) =>
       Effect.runPromise(effect.pipe(Effect.provideService(MemoryProvider, provider), withSettings))
 
