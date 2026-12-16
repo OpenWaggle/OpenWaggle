@@ -87,7 +87,7 @@ describe('the first-run dialog: when it opens, and its provider page', () => {
     expect(within(modal).getByText('No provider matches “nothing like it”.')).toBeInTheDocument()
 
     fireEvent.change(search, { target: { value: 'acme' } })
-    fireEvent.click(within(modal).getByRole('link', { name: 'Set up in Settings' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Set up in Settings' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/connections'))
     expect(useFirstRunStore.getState().status).toBe('done')

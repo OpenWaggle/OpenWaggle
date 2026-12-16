@@ -7,8 +7,8 @@ import { useFirstRunModel } from '../hooks/useFirstRunModel'
 import { useFirstRunModelChoices } from '../hooks/useFirstRunModelChoices'
 import { useFirstRunSetup } from '../hooks/useFirstRunSetup'
 import { useHeardFromQuestion } from '../hooks/useHeardFromQuestion'
+import type { FirstRunHost } from '../lib/first-run-host'
 import { firstRunPrompts } from '../lib/first-run-prompts'
-import { useFirstRunStore } from '../state/first-run-store'
 import {
   blockedReason,
   DialogFooter,
@@ -38,6 +38,8 @@ export interface FirstRunDialogProps {
    * the router's link module out of the first load into a chunk of its own.
    */
   readonly settingsLink: (label: ReactNode, onLeave: () => void) => ReactNode
+  /** The first load's model rule, write queue and first-run store (FIRST_RUN_HOST). */
+  readonly host: FirstRunHost
 }
 
 const LAST_PAGE = FIRST_RUN_PAGES.length - 1
@@ -71,11 +73,12 @@ export function FirstRunDialog({
   onSelectProjectPath,
   onSendPrompt,
   settingsLink,
+  host,
 }: FirstRunDialogProps) {
   const headingId = useId()
-  const finish = useFirstRunStore((state) => state.finish)
-  const setup = useFirstRunModel()
-  const choices = useFirstRunModelChoices(setup)
+  const finish = () => host.store.getState().finish()
+  const setup = useFirstRunModel(host.rule)
+  const choices = useFirstRunModelChoices(setup, host)
   const imports = useFirstRunSetup()
   const heardFrom = useHeardFromQuestion()
   const [page, setPage] = useFirstRunPage(setup)

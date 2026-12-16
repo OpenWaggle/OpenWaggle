@@ -1,15 +1,12 @@
 import type { ProviderAuthSource, ProviderInfo } from '@shared/types/llm'
 
 /**
- * Which providers and model the first-run dialog suggests and enables
- * (docs/specs/first-run-onboarding.md). Every provider, model and credential comes from Pi's
+ * Which providers and models the first run prefers and enables (docs/specs/first-run-onboarding.md),
+ * read by the app root's useAutomaticModels and, through FIRST_RUN_HOST, by the dialog. Every provider, model and credential comes from Pi's
  * catalog; these lists only order what Pi reports, so the providers most people already have come
  * first, a provider Pi does not report is never shown, and **Show all** lists every one Pi reports.
  */
 export const FIRST_RUN_SUBSCRIPTION_ORDER = ['anthropic', 'openai-codex', 'github-copilot']
-export const FIRST_RUN_API_KEY_ORDER = ['anthropic', 'openai', 'google', 'openrouter']
-/** How many API key providers the dialog suggests before **Show all**. */
-export const FIRST_RUN_API_KEY_PROVIDER_LIMIT = 4
 
 /** A subscription sign-in first, then a saved key, then a key Pi found on the machine. */
 const SOURCE_PREFERENCE: readonly ProviderAuthSource[] = [
@@ -68,16 +65,10 @@ export function startingModels(provider: ProviderInfo) {
   return piDefault ? [piDefault] : []
 }
 
-/** The enabled models of `provider` that can run now. */
-export function enabledModelsOf(provider: ProviderInfo, enabledModels: readonly string[]) {
-  const enabled = new Set(enabledModels)
-  return runnableModels(provider).filter((model) => enabled.has(model.id))
-}
-
 /** Connected providers, the one the person most likely meant to use first. */
 export function preferredConnectedProviders(providers: readonly ProviderInfo[]) {
   const connected = orderProviders(connectedProviders(providers), FIRST_RUN_SUBSCRIPTION_ORDER)
-  return [...connected].sort(
+  return connected.sort(
     (left, right) =>
       orderIndex(SOURCE_PREFERENCE, left.auth.source) -
       orderIndex(SOURCE_PREFERENCE, right.auth.source),
@@ -97,16 +88,6 @@ export function hasRunnableEnabledModel(
   const enabled = new Set(enabledModels)
   return providers.some((provider) =>
     provider.models.some((model) => model.available && enabled.has(model.id)),
-  )
-}
-
-/** Whether `provider` matches a search of the full provider list, by name or Pi's id. */
-export function providerMatchesSearch(provider: ProviderInfo, search: string) {
-  const query = search.trim().toLocaleLowerCase()
-  return (
-    query.length === 0 ||
-    provider.displayName.toLocaleLowerCase().includes(query) ||
-    provider.provider.toLocaleLowerCase().includes(query)
   )
 }
 
@@ -130,56 +111,4 @@ export function automaticModels(
     }
   }
   return null
-}
-
-/**
- * What the Models page turns on as it opens: the starting models of every connected provider
- * that has no enabled model and was not done before.
- */
-export function modelsPageStartingModels(
-  providers: readonly ProviderInfo[],
-  enabledModels: readonly string[],
-  done: readonly string[],
-) {
-  const doneProviders = new Set(done)
-  return connectedProviders(providers).flatMap((provider) => {
-    if (doneProviders.has(provider.provider)) return []
-    if (enabledModelsOf(provider, enabledModels).length > 0) return []
-    const models = startingModels(provider)
-    return models.length > 0
-      ? [{ provider: provider.provider, modelIds: models.map((model) => model.id) }]
-      : []
-  })
-}
-
-/**
- * The model new Sessions start on, as the Models page shows it: the saved default when it is
- * on and can run, otherwise the first enabled model of the most likely provider.
- */
-export function shownDefaultModel(
-  providers: readonly ProviderInfo[],
-  enabledModels: readonly string[],
-  selectedModel: string,
-) {
-  for (const provider of providers) {
-    const saved = enabledModelsOf(provider, enabledModels).find(
-      (model) => model.id === selectedModel,
-    )
-    if (saved) return saved
-  }
-  for (const provider of preferredConnectedProviders(providers)) {
-    const [first] = enabledModelsOf(provider, enabledModels)
-    if (first) return first
-  }
-  return null
-}
-
-/** Connected providers with no enabled model: the Models page waits for one model each. */
-export function providersWithoutModels(
-  providers: readonly ProviderInfo[],
-  enabledModels: readonly string[],
-) {
-  return connectedProviders(providers).filter(
-    (provider) => enabledModelsOf(provider, enabledModels).length === 0,
-  )
 }

@@ -8,13 +8,19 @@ import {
   automaticModels,
   FIRST_RUN_SMALL_CATALOG_SIZE,
   hasRunnableEnabledModel,
-  modelsPageStartingModels,
   piDefaultModel,
   preferredConnectedProvider,
-  providersWithoutModels,
-  shownDefaultModel,
   startingModels,
 } from '../first-run-model'
+import { FIRST_RUN_HOST } from '../first-run-host'
+import {
+  modelsPageStartingModels,
+  providersWithoutModels,
+  shownDefaultModel,
+} from '../first-run-models-page'
+
+/** The rule the first load hands the dialog, as FirstRunOnboarding does. */
+const { rule } = FIRST_RUN_HOST
 
 const anthropic = catalogProvider({
   provider: 'anthropic',
@@ -91,7 +97,7 @@ describe('automaticModels', () => {
 describe('modelsPageStartingModels', () => {
   it('starts every connected provider that has no enabled model and was not done', () => {
     expect(
-      modelsPageStartingModels([anthropic, envOpenai, xai], ['openai/gpt-6-sol'], ['xai']),
+      modelsPageStartingModels(rule, [anthropic, envOpenai, xai], ['openai/gpt-6-sol'], ['xai']),
     ).toEqual([{ provider: 'anthropic', modelIds: ['anthropic/claude-opus-5-5'] }])
   })
 })
@@ -99,27 +105,27 @@ describe('modelsPageStartingModels', () => {
 describe('shownDefaultModel', () => {
   it('shows the saved default when it is on and can run', () => {
     const enabled = ['openai/gpt-6.2-sol', 'anthropic/claude-opus-5-5']
-    expect(shownDefaultModel([envOpenai, anthropic], enabled, 'openai/gpt-6.2-sol')?.id).toBe(
+    expect(shownDefaultModel(rule, [envOpenai, anthropic], enabled, 'openai/gpt-6.2-sol')?.id).toBe(
       'openai/gpt-6.2-sol',
     )
   })
 
   it('otherwise prefers a sign-in over a key found on the machine, whatever was on first', () => {
     const enabled = ['openai/gpt-6.2-sol', 'anthropic/claude-opus-5-5']
-    expect(shownDefaultModel([envOpenai, anthropic], enabled, '')?.id).toBe(
+    expect(shownDefaultModel(rule, [envOpenai, anthropic], enabled, '')?.id).toBe(
       'anthropic/claude-opus-5-5',
     )
-    expect(shownDefaultModel([envOpenai, anthropic], enabled, 'google/gone')?.id).toBe(
+    expect(shownDefaultModel(rule, [envOpenai, anthropic], enabled, 'google/gone')?.id).toBe(
       'anthropic/claude-opus-5-5',
     )
-    expect(shownDefaultModel([envOpenai, anthropic], [], '')).toBeNull()
+    expect(shownDefaultModel(rule, [envOpenai, anthropic], [], '')).toBeNull()
   })
 })
 
 describe('providersWithoutModels', () => {
   it('lists connected providers with no enabled model', () => {
     expect(
-      providersWithoutModels([anthropic, envOpenai], ['openai/gpt-6.2-sol']).map(
+      providersWithoutModels(rule, [anthropic, envOpenai], ['openai/gpt-6.2-sol']).map(
         (provider) => provider.provider,
       ),
     ).toEqual(['anthropic'])
