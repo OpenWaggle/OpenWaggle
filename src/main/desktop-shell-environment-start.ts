@@ -92,6 +92,13 @@ export function startDesktopShellEnvironment(options: StartDesktopShellEnvironme
   const { cache } = options
   const { key } = posix
   let fromCache = false
+  // Without another process's refresh to wait for, the login shell starts with the process,
+  // beside the cache read: the read is asynchronous (ADR 0083) and waits behind the startup's
+  // module loading, so a probe started after it finished about 100 ms later than main's, which
+  // read the cache synchronously. Its result is applied after the cached one, as before.
+  const probeAtOnce = options.refreshedElsewhere === undefined ? posix.probe() : null
+  // Handled where it is awaited; this only keeps an early failure from being reported unhandled.
+  probeAtOnce?.catch(() => undefined)
   // The cache is read ahead, as the process starts; nothing waits for it but `ready`.
   const cachedApplied = (key && cache ? cache.read(key, now()) : Promise.resolve(null)).then(
     async (cached) => {
@@ -107,7 +114,7 @@ export function startDesktopShellEnvironment(options: StartDesktopShellEnvironme
       await posix.apply(fresh, 'cache')
       return
     }
-    const resolved = await posix.probe()
+    const resolved = await (probeAtOnce ?? posix.probe())
     const writesCache = key !== null && options.writeCache !== false
     if (resolvedNothing(resolved)) {
       // A Host waiting for this refresh learns at once that it has to probe itself.
