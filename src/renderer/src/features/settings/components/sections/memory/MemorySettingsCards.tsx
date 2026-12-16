@@ -78,7 +78,7 @@ export function PersonalMemorySettings() {
       </Row>
       <Row
         label="Ask me before saving"
-        description="Every save waits for your OK. A save after the agent read a web page always does."
+        description="Every save waits for your OK. A save after the agent read outside content, such as a web page, always does."
       >
         <ToggleSwitch
           label="Ask me before saving"
