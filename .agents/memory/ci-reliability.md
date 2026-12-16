@@ -38,7 +38,9 @@ Every scheduled Nightly from 1 to 14 December failed in `Packaged canary Windows
 even with `OPENWAGGLE_USER_DATA_DIR` set, and Electron throws on Windows when the home folder
 has no `AppData\Roaming`, as the smoke's scratch home does. #621 (15 December) fixed it and the
 next scheduled run passed. The canary caught it the first night; the fix took 14 days because
-the canary gates nothing and no pull request runs that path on Windows. The macOS leg failed in
+the canary gates nothing, tells nobody, and no pull request runs that path on Windows. The issue
+(#579) was opened on 4 December by an agent that hit the error during other QA, not from the
+red canary, and waited in `needs-triage` for 11 days. The macOS leg failed in
 the same period for capacity (four runs) and once on the syntax budget. Electron Bench's
 `Nightly A/B win32-x64` failed ten times for the same error, and keeps failing until its base
 (`main` 24 hours earlier) contains #621 too.
