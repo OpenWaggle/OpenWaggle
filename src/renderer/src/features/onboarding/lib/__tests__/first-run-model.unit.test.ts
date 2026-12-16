@@ -144,6 +144,16 @@ describe('preferredConnectedProvider', () => {
     expect(preferredConnectedProvider(providers.slice(0, 2))?.provider).toBe('google')
     expect(preferredConnectedProvider(providers.slice(3))).toBeNull()
   })
+
+  it("never reorders the provider store's own list", () => {
+    const providers = [
+      catalogProvider({ provider: 'openai', source: 'environment-or-custom', models: ['gpt-6'] }),
+      catalogProvider({ provider: 'openai-codex', source: 'oauth', models: ['gpt-6'] }),
+    ]
+    const before = [...providers]
+    preferredConnectedProvider(providers)
+    expect(providers).toEqual(before)
+  })
 })
 
 describe('hasRunnableEnabledModel', () => {

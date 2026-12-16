@@ -2,9 +2,10 @@ import type { ProviderAuthSource, ProviderInfo } from '@shared/types/llm'
 
 /**
  * Which providers and models the first run prefers and enables (docs/specs/first-run-onboarding.md),
- * read by the app root's useAutomaticModels and, through FIRST_RUN_HOST, by the dialog. Every provider, model and credential comes from Pi's
- * catalog; these lists only order what Pi reports, so the providers most people already have come
- * first, a provider Pi does not report is never shown, and **Show all** lists every one Pi reports.
+ * read by the app root's useAutomaticModels and, through FIRST_RUN_HOST, by the dialog. Every
+ * provider, model and credential comes from Pi's catalog; these lists only order what Pi reports,
+ * so the providers most people already have come first, a provider Pi does not report is never
+ * shown, and **Show all** lists every one Pi reports.
  */
 export const FIRST_RUN_SUBSCRIPTION_ORDER = ['anthropic', 'openai-codex', 'github-copilot']
 
@@ -20,7 +21,7 @@ function orderIndex(order: readonly string[], provider: string) {
   return index === -1 ? order.length : index
 }
 
-/** `providers` reordered by `order`, the rest after them in Pi's order. */
+/** `providers` reordered by `order`, the rest after them in Pi's order, as a new array. */
 export function orderProviders(providers: readonly ProviderInfo[], order: readonly string[]) {
   return providers
     .map((provider, index) => ({ provider, index }))
@@ -68,6 +69,7 @@ export function startingModels(provider: ProviderInfo) {
 /** Connected providers, the one the person most likely meant to use first. */
 export function preferredConnectedProviders(providers: readonly ProviderInfo[]) {
   const connected = orderProviders(connectedProviders(providers), FIRST_RUN_SUBSCRIPTION_ORDER)
+  // `orderProviders` returns a new array, so sorting it leaves the provider store's list alone.
   return connected.sort(
     (left, right) =>
       orderIndex(SOURCE_PREFERENCE, left.auth.source) -
