@@ -9,10 +9,12 @@ function isEditableNow(root: HTMLElement) {
 /**
  * Lexical's `focus()` only places its selection, and in Chromium placing a selection inside the
  * input does not move focus off the button that has it, so the root takes focus itself. Focusing
- * the root puts the caret at its start, so the caret goes to the end after it.
+ * the root puts the caret at its start, so the caret goes to the end after it. A root that cannot
+ * take focus, behind an open modal dialog, gets no selection either.
  */
 function focusAtEnd(editor: LexicalEditor, root: HTMLElement) {
   if (!root.contains(document.activeElement)) root.focus({ preventScroll: true })
+  if (!root.contains(document.activeElement)) return
   editor.update(() => $getRoot().selectEnd(), { discrete: true })
 }
 
