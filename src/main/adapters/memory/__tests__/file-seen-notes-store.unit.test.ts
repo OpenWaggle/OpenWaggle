@@ -79,4 +79,14 @@ describe('the file record of the notes each Session was shown', () => {
 
     expect(await Effect.runPromise(createFileSeenNotesStore(folder).read('chat-a'))).toBeUndefined()
   })
+
+  it('reads a record that is not JSON as none, and the next update writes it again', async () => {
+    const folder = await temporaryTestDirectory('seen-notes-')
+    await writeFile(path.join(folder, 'chat-a.json'), '{"version":1,"revis')
+    const store = createFileSeenNotesStore(folder)
+
+    expect(await Effect.runPromise(store.read('chat-a'))).toBeUndefined()
+    await Effect.runPromise(store.update('chat-a', (previous) => previous ?? seen(1, 'Uses bun.')))
+    expect(await Effect.runPromise(store.read('chat-a'))).toEqual(seen(1, 'Uses bun.'))
+  })
 })

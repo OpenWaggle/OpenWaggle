@@ -12,6 +12,7 @@ import { MemoryProvider } from '../ports/memory-provider'
 import { ReplacedNotesStore } from '../ports/replaced-notes-store'
 import { SeenNotesStore } from '../ports/seen-notes-store'
 import { SessionRepository } from '../ports/session-repository'
+import { SettingsService } from '../services/settings-service'
 import {
   decodeSessionOperationArgument,
   requireArgCount,
@@ -78,11 +79,13 @@ export function revertSessionNoteChange(args: readonly unknown[]) {
       return unavailable
     }
     const seenNotes = yield* Effect.serviceOption(SeenNotesStore)
+    const settings = yield* (yield* SettingsService).get()
     return yield* revertNoteChange({
       ...target,
       change: input.change,
       sessionId: input.sessionId,
       action: input.action,
+      alwaysLoadedLimit: settings.memoryAlwaysLoadedLimit,
       ...(Option.isSome(seenNotes) ? { seenNotes: seenNotes.value } : {}),
     })
   })

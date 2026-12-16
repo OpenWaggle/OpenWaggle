@@ -34,7 +34,7 @@ async function readValue<Value>(options: JsonStateFileOptions<Value>) {
     if (isEnoent(error)) return options.empty
     throw error
   }
-  const decoded = safeDecodeUnknown(options.schema, parsedOrUndefined(raw))
+  const decoded = safeDecodeUnknown(options.schema, parseJsonOrUndefined(raw))
   if (!decoded.success) {
     logger.warn(options.unreadable, { file: options.file, issues: decoded.issues })
     return options.empty
@@ -43,7 +43,7 @@ async function readValue<Value>(options: JsonStateFileOptions<Value>) {
 }
 
 /** The file's JSON, or undefined when it is not JSON, which then fails to decode like any shape. */
-function parsedOrUndefined(raw: string) {
+export function parseJsonOrUndefined(raw: string) {
   try {
     return parseJsonUnknown(raw)
   } catch {

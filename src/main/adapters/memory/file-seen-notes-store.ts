@@ -5,12 +5,13 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { parseJsonUnknown, safeDecodeUnknown, Schema } from '@shared/schema'
+import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { isEnoent } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import { NoteId } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
 import type { SeenNotesRecord, SeenNotesStoreShape } from '../../ports/seen-notes-store'
+import { parseJsonOrUndefined } from './json-state-file'
 
 const logger = createLogger('memory')
 
@@ -47,7 +48,9 @@ async function readRecord(file: string) {
     if (isEnoent(error)) return undefined
     throw error
   }
-  const decoded = safeDecodeUnknown(seenNotesFileSchema, parseJsonUnknown(raw))
+  // Text that is not JSON (a write cut short, a hand edit) is unreadable like any wrong shape, so
+  // the next update writes the file again instead of failing on it forever.
+  const decoded = safeDecodeUnknown(seenNotesFileSchema, parseJsonOrUndefined(raw))
   if (!decoded.success) {
     // The Session then counts as one that was shown no notes: its next Run lists every note.
     logger.warn('Ignored an unreadable record of the notes a Session was shown', {

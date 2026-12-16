@@ -131,7 +131,8 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 
 ## The opening notes stay as the Session began
 
-`memory-extension.ts` sets the `openwaggle_memory` prompt section in `before_agent_start` and
+`memory-extension.ts` sets the `openwaggle_memory` prompt section (a note's own
+`<openwaggle_memory>`/`</openwaggle_memory>` becomes `&lt;…`, so it cannot end it) in `before_agent_start` and
 freezes it per Session: the first Run with Memory appends a plain `openwaggle-memory-opening`
 entry (`{text, notes, sets}`), and later Runs reuse the latest one on the branch, so a note saved
 since then does not change the opening. An opening that loaded nothing and left nothing out is
@@ -241,7 +242,9 @@ provider, not on reads. Logs name kinds only.
   is gone and in `ReplacedNotesStore`, which the Run's `onWritten` fills with a correction's
   `removed` IDs and a revert's saves empty again (Undo of the correction brings the note back).
   Writes are recorded as the Session's own, so other Sessions get them as updates. Undo records
-  activity `undone`; Restore forgets it.
+  activity `undone`; Restore forgets it. The window sends the change, so every record goes through
+  `restoredNote` (`domain/memory/restored-note.ts`, shared with Settings' Undo of a delete) and a
+  Restore's pinned note must fit the always-loaded limit; Undo is never limited.
 - The first-save explanation is claimed in the `memoryFirstSaveExplanation` Setting by the first
   plain save row to render, so it stays with that row; Turn off Memory flips `memoryInChats`.
   An existing user who chose Turn on gets it too (the setup never claims it); Not now leaves
