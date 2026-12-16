@@ -208,6 +208,9 @@ The maintainer's decisions:
   measured, and the whole `verify` took 49 s at load 9 to 14.
 - The SQLite and backfill tests above moved to the integration tier, which runs them on Bun and,
   under `src/main`, on Node in CI (testing.md has the rule: seconds of CPU means integration).
+- `bun run pr:ready` runs `check` and `build` and no longer the tests (`scripts/pr/gate.ts`), with
+  the per-file rerun of a failed tier and its four-worker cap removed: the hook runs the affected
+  unit tests on each push and CI runs every tier on the pushed commit.
 - No machine-wide queue for test runs: the maintainer does not want pushes waiting in line.
 
 Check `uptime` before reading a pre-push timeout as a regression.
