@@ -10,7 +10,7 @@
  *
  * A package outside that closure may still be read for a few files: Pi resolves its README, docs,
  * examples, themes and HTML export templates from its package directory
- * (src/main/adapters/pi/pi-package-directory.ts). Inside the closure, some packages ship builds for
+ * (src/main/boot/pi-package-directory.ts). Inside the closure, some packages ship builds for
  * other runtimes that Node never resolves (`PACKAGE_UNLOADED_FILES`).
  */
 import fs from 'node:fs'
