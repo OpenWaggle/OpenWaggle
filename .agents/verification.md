@@ -20,7 +20,11 @@ Run `bun run check:changed` after each edit (a few seconds), then `bun run verif
 bun run verify
 ```
 
-`bun run verify` is the fast, deterministic pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, and unit tests. The husky pre-push hook runs it for every feature-branch push. Run it before pushing rather than discovering these failures from a red CI run.
+`bun run verify` is the pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, no-cheating, and the unit tests affected by the files changed since that merge base, committed or not (`scripts/check/affected-unit-tests.ts`). The husky pre-push hook runs it for every feature-branch push. Run it before pushing rather than discovering these failures from a red CI run.
+
+Vitest finds the affected tests through its module graph, as `vitest related` does, dynamic imports included, and runs the whole tier itself when a `package.json`, the tier config, a file the config imports or a setup file changed. The step also runs the whole tier when there is no merge base (no `origin/main`) or `bun.lock`, `bunfig.toml` or `patches/` changed, and runs nothing, a pass, when no file changed. A change to any file that is not TypeScript under `src/` or `packages/` adds every unit test under `scripts/` (3,176 tests, about 13 s), because those tests read workflows, actions, docs and configs from disk and the module graph does not see such a read.
+
+A push can still miss a test outside `scripts/` that reads a file from disk instead of importing it (a fixture, a module's source text, a script it spawns by path), a `scripts/` test that reads TypeScript under `src/` or `packages/` as text, and a failure that shows only next to files the run left out. CI runs every tier on the pushed commit and catches them. `bun run test:unit` is still the whole tier, and a push to `main` still runs every tier (`prepush:main`).
 
 ## Git Hooks And Agent Guardrails
 
@@ -140,7 +144,7 @@ Every Vitest config runs its tests in `Pacific/Kiritimati` (UTC+14), whatever th
 
 Component hooks keep Vitest's 10 s deadline. Import a large module graph once in a `beforeAll` with `COLD_IMPORT_TIMEOUT_MS` (`src/renderer/src/test-utils/cold-import.ts`), never in a `beforeEach`; `scripts/test-support/cold-import-hooks.ts` fails the unit tier otherwise.
 
-The unit tier runs in the pre-push hook next to about 1,500 other files, so keep it in-process. A test that spawns many real child processes belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
+The pre-push hook runs the unit tests a branch affects, often hundreds of files, on a machine other agents load too, so keep the unit tier in-process. A test that spawns many real child processes belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
 
 ## Renderer Work
 

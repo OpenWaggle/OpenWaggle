@@ -2,9 +2,9 @@
  * The steps that run tests: the advisory `coverage-uniqueness` step, which names a test file this
  * branch adds that covers nothing the nightly index has no other test covering (.agents/standards.md,
  * Testing) and fails nothing (`scripts/coverage-uniqueness.ts`, `test-advisory.yml`), and the unit
- * tier with the native modules it loads.
+ * tests affected by the branch's changes, with the native modules they load.
  */
-import { bunRuntimePackageBin, bunScript } from './step-helpers'
+import { bunRuntimeScript, bunScript } from './step-helpers'
 import type { CheckStep } from './step-model'
 
 export const TEST_STEPS: readonly CheckStep[] = [
@@ -31,12 +31,14 @@ export const TEST_STEPS: readonly CheckStep[] = [
     hint: 'bun run prepare:native:node',
   },
   {
-    id: 'test-unit',
-    summary: 'unit tests (vitest.unit.config.ts)',
-    commands: [[...bunRuntimePackageBin('vitest', 'vitest'), 'run', '-c', 'vitest.unit.config.ts']],
+    id: 'test-unit-affected',
+    summary: 'unit tests affected by the changes since the merge base with origin/main',
+    commands: [bunRuntimeScript('scripts/check/affected-unit-tests.ts')],
     dependsOn: ['native-node'],
+    // Any file can change which tests run, and so can the merge base, which is no file: the step
+    // must never be cached.
     inputs: ['**'],
     findings: 'vitest',
-    hint: 'rerun one file: bun run test:unit:raw <file>',
+    hint: 'rerun one file: bun run test:unit:raw <file>; the whole tier: bun run test:unit',
   },
 ]

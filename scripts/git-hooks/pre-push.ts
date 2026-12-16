@@ -6,8 +6,9 @@
  * branch under `refs/heads/ow/`, which may be replayed onto a moved `main` (the guardrail only
  * lets that through as a lease push naming the expected remote sha). A push over a remote
  * commit this clone has never fetched is always refused, since the lease needs that sha.
- * Otherwise the hook runs the fast verify, or the full gate for a push to `main`. Deleting a ref
- * runs nothing.
+ * Otherwise the hook runs `bun run verify` (the static checks and the unit tests the branch's
+ * changes affect, `scripts/check/affected-unit-tests.ts`), or for a push to `main` the full gate
+ * with every test tier. Deleting a ref runs nothing.
  */
 import { spawnSync } from 'node:child_process'
 

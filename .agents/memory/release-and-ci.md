@@ -18,7 +18,7 @@ or ambiguous ancestry. Queue runs use their event `merge_group.base_sha`. An emp
 `--from` falls back to bootstrap history and loses
 the ancestry needed to recognize already-released upstream package syncs.
 
-`scripts/check-conventional-commits.ts` rejected a `mockup:` subject in CI after the agent pushed — the check was deterministic, ~1s, and documented nowhere agents read. Now `bun run verify` (commit policy vs the `origin/main` merge base + typecheck + lint + unit tests) runs in the husky pre-push hook for feature branches; `prepush:main` still guards pushes to `main`.
+`scripts/check-conventional-commits.ts` rejected a `mockup:` subject in CI after the agent pushed — the check was deterministic, ~1s, and documented nowhere agents read. Now `bun run verify` (commit policy vs the `origin/main` merge base + typecheck + lint + the unit tests the branch affects, since December 2026) runs in the husky pre-push hook for feature branches; `prepush:main` still guards pushes to `main`.
 
 ## Agents replay their own PR branch instead of opening a new PR (November 2026)
 
@@ -69,7 +69,7 @@ Two red checks from that investigation needed no code change. A CI run on the Re
 
 ## Filed under "Usage statistics notice"
 
-A long `bun run verify` pre-push (about 5 minutes) can outlast GitHub's idle SSH connection: the hook passes and `git push` then exits 141 without pushing. Push with `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=60"`, then confirm with `git ls-remote`.
+A long `bun run verify` pre-push can outlast GitHub's idle SSH connection: the hook passes and `git push` then exits 141 without pushing. With the whole unit tier it took about 5 minutes, and up to 763 s at load 58; since December 2026 it runs only the affected unit tests, but a branch that changes `bun.lock` or has no merge base still runs the whole tier. Push with `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=60"`, then confirm with `git ls-remote`.
 
 ## Bun trusts its package cache; no job restores it (November 2026, December 2026)
 
