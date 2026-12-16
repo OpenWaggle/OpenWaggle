@@ -110,7 +110,10 @@ export type MemoryNotesCommandResult =
   | { readonly kind: 'done' }
   /** The deleted notes, for the page's Undo. */
   | { readonly kind: 'deleted'; readonly notes: readonly NoteRecord[] }
-  /** Nothing changed, and why, in a sentence for the person. */
+  /**
+   * Nothing changed, and why, in a sentence for the person; a restore that stopped partway names
+   * the notes it brought back, and the page keeps its Undo to finish it.
+   */
   | { readonly kind: 'refused'; readonly message: string }
 
 /**

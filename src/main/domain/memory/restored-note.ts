@@ -22,3 +22,12 @@ export function restoredNote(record: NoteRecord) {
   }
   return note
 }
+
+/**
+ * Whether the scope already holds `note` with the same text and details: an earlier write that
+ * stopped partway wrote it, so writing the notes again skips it.
+ */
+export function alreadyRestored(current: ReadonlyMap<string, Note>, note: Note) {
+  const held = current.get(note.id)
+  return held !== undefined && held.text === note.text && held.details === note.details
+}

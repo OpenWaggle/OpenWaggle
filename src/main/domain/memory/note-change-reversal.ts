@@ -29,10 +29,29 @@ function lacks(current: CurrentNotes, note: Pick<NoteRecord, 'id'>) {
 }
 
 /**
+ * An Undo that stopped partway: the notes the change wrote are gone, and some of those it took
+ * away are back as they were while the others are still gone. Only that Undo brings a note back
+ * with its ID, so no change elsewhere leaves the notes like this.
+ */
+function partlyUndone(
+  current: CurrentNotes,
+  wrote: readonly Pick<NoteRecord, 'id'>[],
+  tookAway: readonly Pick<NoteRecord, 'id' | 'text'>[],
+) {
+  return (
+    wrote.every((note) => lacks(current, note)) &&
+    tookAway.every((note) => holds(current, note) || lacks(current, note)) &&
+    tookAway.some((note) => holds(current, note)) &&
+    tookAway.some((note) => lacks(current, note))
+  )
+}
+
+/**
  * Where the change stands against the notes the scope holds now, by ID and text: `applied` while
- * its notes are as it left them; `replaced` when a later correction replaced every note it wrote
- * (`replacedIds`, the notes corrections took away and nothing saved again) and none it took away
- * is back; `undone` while the notes are as they were before it; `changed` otherwise.
+ * its notes are as it left them, or while an Undo that stopped partway is left to finish;
+ * `replaced` when a later correction replaced every note it wrote (`replacedIds`, the notes
+ * corrections took away and nothing saved again) and none it took away is back; `undone` while
+ * the notes are as they were before it; `changed` otherwise.
  */
 export function noteChangeState(
   change: NoteChange,
@@ -54,7 +73,9 @@ export function noteChangeState(
       ? 'replaced'
       : undone
         ? 'undone'
-        : 'changed'
+        : partlyUndone(current, wrote, tookAway)
+          ? 'applied'
+          : 'changed'
   return state
 }
 

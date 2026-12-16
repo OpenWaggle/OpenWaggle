@@ -254,7 +254,11 @@ provider, not on reads. Logs name kinds only.
   Writes are recorded as the Session's own, so other Sessions get them as updates. Undo records
   activity `undone`; Restore forgets it. The window sends the change, so every record goes through
   `restoredNote` (`domain/memory/restored-note.ts`, shared with Settings' Undo of a delete) and a
-  Restore's pinned note must fit the always-loaded limit; Undo is never limited.
+  Restore's pinned note must fit the always-loaded limit; Undo is never limited. A write that
+  fails partway (an Undo bringing back two or more notes) reports the notes that came back with
+  the state read again; `noteChangeState` reads that partly undone state as `applied`, and Undo
+  again skips notes already held with the same text and details (`alreadyRestored`). Activity
+  counts only the notes each call wrote.
 - The first-save explanation is claimed in the `memoryFirstSaveExplanation` Setting by the first
   plain save row to render, so it stays with that row; Turn off Memory flips `memoryInChats`.
   An existing user who chose Turn on gets it too (the setup never claims it); Not now leaves
@@ -276,7 +280,9 @@ provider, not on reads. Logs name kinds only.
   demand, expired) with each note's source from `noteSourcesOf` (`{kind: 'none'}` for a note
   written in Settings). `notes-management.ts` edits (keeps unknown fields, `generatedBy: user`),
   pins within the limit, deletes with Undo (`restore` re-saves the records, confirmation
-  included), deletes the expired, and moves a Project note to Personal notes.
+  included, skips notes already held as they were, and on a failure partway returns `refused`
+  naming the notes that came back, so the page keeps Undo), deletes the expired, and moves a
+  Project note to Personal notes.
 - Until stage 7 the page lists Personal notes only. A project in the picker shows just "Use my
   Personal notes here"; "Keep notes for this project", the project folder card and list, and
   "Move to Personal notes" are hidden. `keepProjectNotes`, per-project Comb folders and the

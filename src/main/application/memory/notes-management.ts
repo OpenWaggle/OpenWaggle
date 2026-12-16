@@ -4,7 +4,8 @@
  * goes through the active Memory provider, so an open Session sees the change at its next message
  * as an update from Settings (decision 3). Pinning, and an edit that makes the always-loaded set
  * larger, respect the limit. Nothing here throws: a refused or failed change is a sentence for the
- * person, and nothing changed.
+ * person, and nothing changed, except a restore that stopped partway, which names the notes it
+ * brought back.
  */
 import { match } from '@diegogbrisa/ts-match'
 import type { NoteRecord } from '@shared/types/memory'
@@ -15,6 +16,7 @@ import type {
 } from '@shared/types/memory-notes-page'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
+import * as Result from 'effect/Result'
 import type { AlwaysLoadedSaveCheck } from '../../domain/memory/always-loaded-limit'
 import {
   type Note,
@@ -25,7 +27,7 @@ import {
 } from '../../domain/memory/note'
 import { parseNoteUntil } from '../../domain/memory/note-arguments'
 import { checkAlwaysLoadedChange } from '../../domain/memory/notes-page-groups'
-import { restoredNote } from '../../domain/memory/restored-note'
+import { alreadyRestored, restoredNote } from '../../domain/memory/restored-note'
 import { createLogger } from '../../logger'
 import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-provider'
 import { SettingsService } from '../../services/settings-service'
@@ -202,9 +204,20 @@ function deleteExpiredNotes(context: ManageContext, scope: NoteScope) {
     .pipe(Effect.flatMap(({ notes }) => deleteNotes(context, scope, notes)))
 }
 
+/** A restore that failed: nothing changed, or which notes came back before it stopped. */
+function restoreFailed(restored: readonly Note[], error: Error) {
+  if (restored.length === 0) return refused(`Nothing changed: ${error.message}`)
+  const texts = restored.map((note) => `“${note.text}”`).join(', ')
+  return refused(
+    `Only some notes came back: ${texts}. The others could not be restored: ${error.message} Undo again to restore them.`,
+  )
+}
+
 /**
  * Undo of a delete: the notes as they were, whatever the limit says now, since the person only
- * takes back their own change. The deletes leave the counts.
+ * takes back their own change. The deletes of the notes it writes leave the counts. A note the scope
+ * already holds as it was, written by an Undo that stopped partway, is skipped, so Undo again
+ * finishes the restore.
  */
 function restoreNotes(
   context: ManageContext,
@@ -214,14 +227,22 @@ function restoreNotes(
     const notes = command.notes.map(restoredNote)
     const valid = notes.filter((note): note is Note => note !== null)
     if (valid.length !== notes.length) return refused('These notes cannot be restored.')
-    yield* Effect.forEach(valid, (note) => context.provider.save({ scope: command.scope, note }), {
-      discard: true,
-    })
+    const held = new Map((yield* allNotes(context, command.scope)).map((note) => [note.id, note]))
+    const restored: Note[] = []
+    let failure: Error | null = null
+    for (const note of valid.filter((candidate) => !alreadyRestored(held, candidate))) {
+      const saved = yield* Effect.result(context.provider.save({ scope: command.scope, note }))
+      if (Result.isFailure(saved)) {
+        failure = saved.failure
+        break
+      }
+      restored.push(note)
+    }
     yield* forgetMemoryActivity(
       'deleted',
-      valid.map((note) => note.id),
+      restored.map((note) => note.id),
     )
-    return DONE
+    return failure === null ? DONE : restoreFailed(restored, failure)
   })
 }
 
