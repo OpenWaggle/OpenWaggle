@@ -10,6 +10,7 @@ import * as path from 'node:path'
 import { isNoteId, type Note, type NoteId, type NoteScope } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
 import { MemoryProviderError } from '../../ports/memory-provider'
+import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
 import {
   type CombIndexReading,
@@ -38,6 +39,8 @@ const logger = createLogger('comb')
 
 const INDEX_FILE = 'index.md'
 const LOG_FILE = 'log.md'
+/** Note files read at once: a store of thousands of notes would open as many files together. */
+const NOTE_READ_CONCURRENCY = 32
 const WRITE_LOCK = '.comb-write'
 /** Another Host's write takes milliseconds; a lock held longer belongs to a stuck process. */
 const WRITE_LOCK_WAIT_MS = 10_000
@@ -96,7 +99,9 @@ async function readStoredNote(root: string, id: NoteId) {
 
 async function readStoredNotes(root: string) {
   const ids = await listNoteIds(root)
-  const stored = await Promise.all(ids.map((id) => readStoredNote(root, id)))
+  const stored = await mapWithConcurrency(ids, NOTE_READ_CONCURRENCY, (id) =>
+    readStoredNote(root, id),
+  )
   return stored
     .filter((entry): entry is StoredNote => entry !== null)
     .sort(

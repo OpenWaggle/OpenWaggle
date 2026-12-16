@@ -64,7 +64,9 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   saves only `answered`. The window closes at once; a failed save asks again next launch.
 - Usage statistics: the agent-run preflight forks `recordMemoryForUsageStatistics`, which goes
   through the recorder port's `recordWhenEnabled`, so the store is listed only while statistics
-  are on. The day keeps the latest `memory` state; `install.active` gets `memory_chats`,
+  are on, and only for the first Run of each UTC day per process (`memoryUsageStatisticsDailyGate`,
+  claimed before the read); a switch changed later that day shows the next day. The day keeps the
+  latest `memory` state; `install.active` gets `memory_chats`,
   `memory_projects`, `memory_provider` (the port's `MemoryProviderShape.kind`), `memory_notes`
   (Personal notes, expired included, bucketed), and `memory_saves` / `memory_saves_undone`: the
   activity log's 30-day `saved` and `undone` counts (`readMemoryActivityCounts`, the same numbers

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
 import { testComb, testNote, YESTERDAY } from '../../../adapters/memory/__tests__/comb-test-support'
 import type { MemoryActivity } from '../../../domain/memory/memory-activity'
@@ -11,7 +11,10 @@ import { MemoryActivityLog, type MemoryActivityLogShape } from '../../../ports/m
 import { MemoryProvider, type MemoryProviderShape } from '../../../ports/memory-provider'
 import { UsageStatisticsRecorder } from '../../../ports/usage-statistics-recorder'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import { recordMemoryForUsageStatistics } from '../memory-usage-statistics'
+import {
+  memoryUsageStatisticsDailyGate,
+  recordMemoryForUsageStatistics,
+} from '../memory-usage-statistics'
 
 const SETTINGS = { ...DEFAULT_SETTINGS, memoryInChats: true, memoryPersonalNotesInProjects: false }
 const DAY_MS = 86_400_000
@@ -30,6 +33,7 @@ async function recorded(
   provider: MemoryProviderShape | null,
   enabled = true,
   log?: MemoryActivityLogShape,
+  firstToday = memoryUsageStatisticsDailyGate(),
 ) {
   const observations: UsageStatisticsObservation[] = []
   const recorder = UsageStatisticsRecorder.of({
@@ -45,7 +49,7 @@ async function recorded(
     runStarted: () => Effect.void,
     runFinished: () => Effect.void,
   })
-  const recording = recordMemoryForUsageStatistics(SETTINGS).pipe(
+  const recording = recordMemoryForUsageStatistics(SETTINGS, firstToday).pipe(
     Effect.provideService(UsageStatisticsRecorder, recorder),
   )
   const effect = log ? recording.pipe(Effect.provideService(MemoryActivityLog, log)) : recording
@@ -142,6 +146,33 @@ describe('Memory usage statistics', () => {
         state: { notesInChats: true, personalNotesInProjects: false, provider: 'comb' },
       },
     ])
+  })
+
+  it('counts notes once a day, not on every Run', async () => {
+    const { provider, save } = await testComb()
+    await save(testNote({ text: 'Answers in Spanish.' }))
+    const list = vi.spyOn(provider, 'list')
+    let now = Date.UTC(2026, 11, 16, 9)
+    const firstToday = memoryUsageStatisticsDailyGate(() => now)
+
+    const first = await recorded(provider, true, undefined, firstToday)
+    now += 6 * 60 * 60 * 1000
+    const later = await recorded(provider, true, undefined, firstToday)
+    now = Date.UTC(2026, 11, 17, 0, 1)
+    const nextDay = await recorded(provider, true, undefined, firstToday)
+
+    expect(first).toHaveLength(1)
+    expect(later).toEqual([])
+    expect(nextDay).toHaveLength(1)
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not use up the day while statistics are off', async () => {
+    const { provider } = await testComb()
+    const firstToday = memoryUsageStatisticsDailyGate(() => Date.UTC(2026, 11, 16, 9))
+
+    expect(await recorded(provider, false, undefined, firstToday)).toEqual([])
+    expect(await recorded(provider, true, undefined, firstToday)).toHaveLength(1)
   })
 
   it('records nothing without a Memory provider or while statistics are off', async () => {
