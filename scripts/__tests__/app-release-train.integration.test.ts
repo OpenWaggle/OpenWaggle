@@ -137,7 +137,7 @@ describe.concurrent(
 
       expect(result.succeeded).toBe(false)
       expect(result.stdout).toContain(
-        '::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so v1.0.0-rc.2 is not published. The usual cause is a release PR merged stale.',
+        '::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so v1.0.0-rc.2 is not published. The lines above say what differs. The usual cause is a release PR merged stale.',
       )
       expect(result.tags['v1.0.0-rc.2']).toBeUndefined()
     })

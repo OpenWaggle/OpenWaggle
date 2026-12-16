@@ -35,12 +35,31 @@ fixture_other_run_updates_branch() {
   git -C "$TEST_AUTHOR" push origin "$TEST_BRANCH" >&2
   echo 'other-update' >> "$TEST_EVENTS"
 }
-# The other workflow moving the branch after this run read it and before this run's first push.
-git() {
-  if [ "$TEST_OTHER_UPDATE" = 'before-push' ] && [ "$1 $2" = 'push origin' ] && [ ! -f "$TEST_ADVANCED" ]; then
+# A new commit on main, which release-pr-update.yml then merges into the release branch.
+fixture_main_moves_and_other_run_updates() {
+  git -C "$TEST_AUTHOR" switch main >&2
+  git -C "$TEST_AUTHOR" commit --allow-empty -m "fix: change $(wc -l < "$TEST_EVENTS" | tr -d ' ')" >&2
+  git -C "$TEST_AUTHOR" push origin main >&2
+  fixture_other_run_updates_branch
+}
+fixture_once() {
+  if [ ! -f "$TEST_ADVANCED" ]; then
     touch "$TEST_ADVANCED"
-    fixture_other_run_updates_branch
+    "$@"
   fi
+}
+# The other workflow moving the branch under this run's own Git commands (TEST_OTHER_UPDATE).
+git() {
+  case "$TEST_OTHER_UPDATE:$1 $2" in
+    'before-push:push origin') fixture_once fixture_other_run_updates_branch ;;
+    'before-fetch:fetch origin')
+      if [ -f "$TEST_ADVANCED.read" ]; then fixture_once fixture_other_run_updates_branch; fi
+      ;;
+    'after-update:fetch origin')
+      if [ -f "$TEST_ADVANCED.updated" ]; then fixture_once fixture_main_moves_and_other_run_updates; fi
+      ;;
+    'every-push:push origin') fixture_main_moves_and_other_run_updates ;;
+  esac
   command git "$@"
 }
 fixture_pr() {
@@ -75,7 +94,10 @@ gh() {
       case "$*" in
         *'--jq .number') echo 221 ;;
         *'--jq .headRefOid') fixture_pr | jq -r '.headRefOid' ;;
-        *) fixture_pr ;;
+        *)
+          fixture_pr
+          if [ "$TEST_OTHER_UPDATE" = 'before-fetch' ]; then touch "$TEST_ADVANCED.read"; fi
+          ;;
       esac
       ;;
     'api --method')
@@ -99,6 +121,7 @@ gh() {
       fi
       git -C "$TEST_AUTHOR" push origin "$TEST_BRANCH" >&2
       echo 'update' >> "$TEST_EVENTS"
+      if [ "$TEST_OTHER_UPDATE" = 'after-update' ]; then touch "$TEST_ADVANCED.updated"; fi
       if [ "$TEST_ADVANCE_DURING" = 'update' ]; then fixture_advance_main; fi
       ;;
     'api --paginate')
@@ -128,6 +151,7 @@ gh() {
       ;;
     'run watch')
       echo "ci $3" >> "$TEST_EVENTS"
+      if [ "$TEST_OTHER_UPDATE" = 'every-ci' ]; then fixture_main_moves_and_other_run_updates; fi
       if [ "$TEST_ADVANCE_DURING" = 'ci' ] && [ ! -f "$TEST_ADVANCED" ]; then
         fixture_advance_main
         case "$TEST_OTHER_UPDATE" in

@@ -148,9 +148,11 @@ and 1,148 s, with the old head's green checks still standing. `release-pr-update
 that: on every push to `main` it calls GitHub's update-branch on the open release PR, which
 leaves a head without passing checks. A `release.yml` job started 3 to 4 s after its push and
 reached its prepare step at 16 to 28 s, so the update lands first; `release.yml` tolerates losing
-that race at its update-branch call and at either of its pushes, and a head that moves during its
-CI watch (`app-release-sync.integration.test.ts`, "with release-pr-update.yml updating the
-branch"). Recovery from a stale merge: revert the
+that race at its update-branch call, at either of its fetches and at either of its pushes, and a
+head that moves during its CI watch; after three moved heads it stops and the next push to `main`
+prepares the PR (`app-release-sync.integration.test.ts`, "with release-pr-update.yml updating the
+branch"). A refused push is judged by `git ls-remote`, because the pull request shows a new head
+seconds after the branch has it. Recovery from a stale merge: revert the
 release commit, then dispatch the next version (docs/release-and-versioning.md, "A release PR
 merged stale"; proven only against the mocked GitHub of `app-release-train.integration.test.ts`).
 

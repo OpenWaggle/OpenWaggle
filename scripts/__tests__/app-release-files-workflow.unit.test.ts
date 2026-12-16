@@ -15,7 +15,7 @@ describe('desktop app release files in the release workflow', () => {
     // The exact check runs on the head whose CI is awaited, after any rewrite of the files. A
     // rewrite whose push lost the branch to another update starts the validation over instead.
     expect(WORKFLOW).toMatch(
-      /if ! push_release_head "\$RELEASE_COMMIT_SHA"; then\n\s+retry_validation_after_lost_push\n\s+continue\n\s+fi\n\s+fi\n\s+verify_release_tree "\$MAIN_SHA" "\$HEAD_SHA"\n\n\s+RUN_ID=""/u,
+      /if ! push_release_head "\$RELEASE_COMMIT_SHA"; then\n\s+retry_validation_after_moved_head\n\s+continue\n\s+fi\n\s+fi\n\s+verify_release_tree "\$MAIN_SHA" "\$HEAD_SHA"\n\n\s+RUN_ID=""/u,
     )
     // Before the files are written again, only the release files may differ, before and after
     // GitHub's merge of main.
