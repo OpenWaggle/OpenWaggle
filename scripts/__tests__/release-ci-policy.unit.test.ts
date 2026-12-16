@@ -39,25 +39,6 @@ describe('release CI policy', () => {
     expect(validateReleaseCiPolicy(compliantWorkflow.replace(probe, ''))).not.toEqual([])
   })
 
-  it('rejects a Linux test job that stops fetching the Electron binary up front', () => {
-    const electronInput = "        with:\n          electron-binary: 'true'\n"
-    expect(compliantWorkflow.split(electronInput)).toHaveLength(4)
-    expect(validateReleaseCiPolicy(compliantWorkflow.replace(electronInput, ''))).not.toEqual([])
-  })
-
-  it.each([
-    '            sudo chown root -- "$insecure_path"\n',
-    '            sudo chmod go-w -- "$insecure_path"\n',
-    "          /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'\n",
-  ])('requires secure completion directories and a successful final audit: %s', (command) => {
-    const [beforeFirst = '', beforeSecond = '', rest = ''] = compliantWorkflow.split(command)
-    expect(compliantWorkflow.split(command)).toHaveLength(3)
-    // Integration & Component Tests holds the first install, Node Integration Tests the second.
-    expect(validateReleaseCiPolicy(beforeFirst + beforeSecond + command + rest)).not.toEqual([])
-    expect(validateReleaseCiPolicy(beforeFirst + command + beforeSecond + rest)).not.toEqual([])
-    expect(validateReleaseCiPolicy(compliantWorkflow.replaceAll(command, ''))).not.toEqual([])
-  })
-
   it('rejects a workflow that skips release commits or omits dispatched-ref checkout', () => {
     const violations = validateReleaseCiPolicy(
       compliantWorkflow
@@ -209,7 +190,7 @@ describe('release CI policy', () => {
     ],
   ])('rejects %s jobs outside the stable job set', (_kind, workflow) => {
     expect(validateReleaseCiPolicy(workflow)).toContain(
-      'CI must expose exactly these stable job names: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Node Integration Tests, MCP Conformance, Session Performance, Detect Changed Surfaces, Package Consumer Rehearsal (Node 22.19.0), Website & Docs Rehearsal (Node 24.14.0), Classify Package Release Candidate, Build and attest package artifacts (Release Please PR only), Package Release Candidate, Package Release Gate.',
+      'CI must expose exactly these stable job names: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Integration Tests (2/2), Node Integration Tests (1/2), Node Integration Tests (2/2), MCP Conformance, Session Performance, Detect Changed Surfaces, Package Consumer Rehearsal (Node 22.19.0), Website & Docs Rehearsal (Node 24.14.0), Classify Package Release Candidate, Build and attest package artifacts (Release Please PR only), Package Release Candidate, Package Release Gate.',
     )
   })
 

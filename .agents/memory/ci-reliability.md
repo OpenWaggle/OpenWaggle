@@ -104,32 +104,54 @@ Bun's package cache made installs slower and is gone: restoring 1.1 GB took 25 t
 `release.yml`'s Build Linux, 28 s for the whole action in `prepare-package-release`). On Windows
 the action's median was 202 to 230 s against 166 s for `release.yml`'s uncached install.
 
-## Why a clean pull request must be updated before merging
+## Pull requests merge without being up to date (decided 16 December 2026)
 
-The `main` ruleset sets `strict_required_status_checks_policy: true`, and
-`scripts/package-release-bootstrap-model.ts` and `-policy.ts` pin it. 17 of the 30 pull requests
-merged before 16 December carry a merge of `main` (18 in all) or a force push (6), each a full
-CI run.
-The rule also carries the app release: `verify_release_commit` in `release.yml` requires the
-merged release commit's parent to be the `main` its CHANGELOG entry was written from. Without
-the rule a stale release PR can merge, the check fails closed, and the next release PR waits
-for a `v<current>` tag that never comes. Turning the rule off therefore needs a replacement for
-release PRs first, such as a merge queue whose `merge_group` Commit Policy run verifies the
-release tree against `merge_group.base_sha`. `ci.yml` still has its `merge_group` trigger. CLA
-Assistant posts `license/cla` on pull request heads only, so a queue needs that status on merge
-group commits too.
+Until then the `main` ruleset set `strict_required_status_checks_policy: true`: 17 of the 30
+pull requests merged before 16 December carry a merge of `main` (18 in all) or a force push (6),
+each a full CI run. The rule entered the ruleset model on 26 August 2026 (`5a3b89db2`), before
+the merge queue, and no ADR discussed it; ADR 0033 already listed "`main` can briefly go red from
+a semantic conflict between two independently-green PRs" as accepted. It caught nothing in the
+sample: of 20 updates of a green pull request onto newer `main` (2 to 15 December, 13 pull
+requests), 18 were green after and 2 runs were cancelled by a newer push.
 
-The rule entered the ruleset model on 26 August 2026 (`5a3b89db2`), before the merge queue, and
-no ADR discusses it; ADR 0033 lists "`main` can briefly go red from a semantic conflict between
-two independently-green PRs" as accepted. It caught nothing in the sample: of 20 updates of a
-green pull request onto newer `main` (2 to 15 December, 13 pull requests), 18 were green after
-and 2 runs were cancelled by a newer push. The maintainer decided on 16 December to turn it off
-once release PRs have their own guard.
+The maintainer turned it off (ADR 0033, last follow-up) and turned down a merge queue: it would
+cost 8 to 13 minutes per merge and changes to the CI contract for a guarantee that had found
+nothing. `REQUIRE_UP_TO_DATE_BRANCHES` in `scripts/package-release-bootstrap-model.ts` is the
+setting; `package-release:bootstrap` reports a ruleset that still has the rule as pending.
 
-How long a release PR stays stale after a push to `main`: `release.yml` pushed its new head a
-median 35 s later (p90 49 s, 41 pushes in December). The prepare run holds the `release-prepare`
+The release PR is the exception, because `verify_release_commit` in `release.yml` builds the
+merged release commit's files again from its parent. A stale release PR that merges fails that
+check, `main` keeps the new version with no tag, and every later run waits for the tag. How long
+a release PR stayed stale after a push to `main`: `release.yml` pushed its new head a median 35 s
+later (p90 49 s, 41 pushes in December), but the prepare run holds the `release-prepare`
 concurrency group while it watches CI, so a second push inside that watch waited 122, 180, 509
-and 1,148 s. Until the new head exists the old one keeps its green checks.
+and 1,148 s, with the old head's green checks still standing. `release-pr-update.yml` closes
+that: on every push to `main` it calls GitHub's update-branch on the open release PR, which
+leaves a head without passing checks. A `release.yml` job started 3 to 4 s after its push and
+reached its prepare step at 16 to 28 s, so the update lands first; `release.yml` tolerates losing
+that race and a head that moves during its CI watch (`app-release-sync.integration.test.ts`,
+"with release-pr-update.yml updating the branch"). Recovery from a stale merge: revert the
+release commit, then dispatch the next version (docs/release-and-versioning.md, "A release PR
+merged stale"; proven only against the mocked GitHub of `app-release-train.integration.test.ts`).
+
+Not proven until it runs on `main`: that update-branch from a second workflow behaves as it does
+from `release.yml`, the conflict wording `release-pr-update.yml` matches ("merge conflict"), and
+the ten-second figure.
+
+Other decisions of the same day: no new alerting for red runs (GitHub's email stays; a Discord
+message per red run was judged noise, an automatic issue not worth it); no test skip on the
+release PR, whose CI run is now the only one that tests the exact release tree before it ships;
+the tag stays before the builds, because that is what lets the next release go on after a failed
+one.
+
+## Integration tiers run as halves (16 December 2026)
+
+Each integration tier is two jobs with Vitest's `--shard=<n>/2` (the Bun tier's 549 files split
+275 and 274). The first Bun half shares `Integration & Component Tests` with the component
+tests: that name was in the deployed ruleset, and a required check that stops reporting blocks
+every open pull request until an admin edits the ruleset. Add jobs under new names and keep the
+deployed ones reporting. The estimate was 13 minutes down to about 8; measure it on paired runs
+(release-and-ci.md, "Node Integration Tests is its own job").
 
 ## Timeouts in the local pre-push under load
 

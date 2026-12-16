@@ -1,7 +1,7 @@
 import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 const CLI_ARGUMENT_START_INDEX = 2
-const EXPECTED_ARGUMENT_COUNT = 11
+const EXPECTED_ARGUMENT_COUNT = 13
 
 const GATE_TIERS = ['full', 'fast', 'release-pr'] as const
 export type PackageReleaseGateTier = (typeof GATE_TIERS)[number]
@@ -20,7 +20,9 @@ export type PackageReleaseGateResults = Readonly<
     | 'rehearsalPackageResult'
     | 'rehearsalWebsiteResult'
     | 'testIntegrationComponentResult'
-    | 'testNodeIntegrationResult'
+    | 'testIntegrationSecondHalfResult'
+    | 'testNodeIntegrationFirstHalfResult'
+    | 'testNodeIntegrationSecondHalfResult'
     | 'testUnitResult',
     string
   >
@@ -47,7 +49,9 @@ const REQUIRED_JOB_NAMES_BY_TIER: Readonly<
     'changesResult',
     'testUnitResult',
     'testIntegrationComponentResult',
-    'testNodeIntegrationResult',
+    'testIntegrationSecondHalfResult',
+    'testNodeIntegrationFirstHalfResult',
+    'testNodeIntegrationSecondHalfResult',
     'mcpConformanceResult',
     'candidateResult',
   ],
@@ -56,7 +60,9 @@ const REQUIRED_JOB_NAMES_BY_TIER: Readonly<
     'checkResult',
     'testUnitResult',
     'testIntegrationComponentResult',
-    'testNodeIntegrationResult',
+    'testIntegrationSecondHalfResult',
+    'testNodeIntegrationFirstHalfResult',
+    'testNodeIntegrationSecondHalfResult',
     'mcpConformanceResult',
     'candidateResult',
   ],
@@ -81,8 +87,10 @@ const JOB_LABELS: Readonly<Record<keyof PackageReleaseGateResults, string>> = {
   mcpConformanceResult: 'MCP conformance',
   rehearsalPackageResult: 'package consumer rehearsal',
   rehearsalWebsiteResult: 'website and docs rehearsal',
-  testIntegrationComponentResult: 'integration and component tests',
-  testNodeIntegrationResult: 'Node integration tests',
+  testIntegrationComponentResult: 'integration (1/2) and component tests',
+  testIntegrationSecondHalfResult: 'integration tests (2/2)',
+  testNodeIntegrationFirstHalfResult: 'Node integration tests (1/2)',
+  testNodeIntegrationSecondHalfResult: 'Node integration tests (2/2)',
   testUnitResult: 'unit tests',
 }
 
@@ -96,7 +104,9 @@ const RESULT_KEYS = [
   'changesResult',
   'testUnitResult',
   'testIntegrationComponentResult',
-  'testNodeIntegrationResult',
+  'testIntegrationSecondHalfResult',
+  'testNodeIntegrationFirstHalfResult',
+  'testNodeIntegrationSecondHalfResult',
   'mcpConformanceResult',
   'rehearsalPackageResult',
   'rehearsalWebsiteResult',
@@ -139,7 +149,9 @@ function readGateResults(args: readonly (string | undefined)[]) {
     changesResult,
     testUnitResult,
     testIntegrationComponentResult,
-    testNodeIntegrationResult,
+    testIntegrationSecondHalfResult,
+    testNodeIntegrationFirstHalfResult,
+    testNodeIntegrationSecondHalfResult,
     mcpConformanceResult,
     rehearsalPackageResult,
     rehearsalWebsiteResult,
@@ -154,7 +166,9 @@ function readGateResults(args: readonly (string | undefined)[]) {
     rehearsalPackageResult: rehearsalPackageResult ?? '',
     rehearsalWebsiteResult: rehearsalWebsiteResult ?? '',
     testIntegrationComponentResult: testIntegrationComponentResult ?? '',
-    testNodeIntegrationResult: testNodeIntegrationResult ?? '',
+    testIntegrationSecondHalfResult: testIntegrationSecondHalfResult ?? '',
+    testNodeIntegrationFirstHalfResult: testNodeIntegrationFirstHalfResult ?? '',
+    testNodeIntegrationSecondHalfResult: testNodeIntegrationSecondHalfResult ?? '',
     testUnitResult: testUnitResult ?? '',
   } satisfies PackageReleaseGateResults
 }
@@ -162,7 +176,7 @@ function readGateResults(args: readonly (string | undefined)[]) {
 export function runPackageReleaseGateCli(args: readonly string[]) {
   if (args.length !== EXPECTED_ARGUMENT_COUNT) {
     throw new Error(
-      'Usage: package-release-gate.ts <tier> <commit-policy-result> <check-result> <changes-result> <test-unit-result> <test-integration-component-result> <test-node-integration-result> <test-mcp-conformance-result> <rehearsal-package-result> <rehearsal-website-result> <candidate-result>.',
+      'Usage: package-release-gate.ts <tier> <commit-policy-result> <check-result> <changes-result> <test-unit-result> <test-integration-component-result> <test-integration-2-result> <test-node-integration-1-result> <test-node-integration-2-result> <test-mcp-conformance-result> <rehearsal-package-result> <rehearsal-website-result> <candidate-result>.',
     )
   }
   const [tier, ...resultArgs] = args

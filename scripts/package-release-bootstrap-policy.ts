@@ -4,6 +4,7 @@ import {
   DEPLOYED_LEGACY_CHECK_CONTEXTS,
   MANAGED_RULESET_NAME,
   REPOSITORY,
+  REQUIRE_UP_TO_DATE_BRANCHES,
   REQUIRED_CHECK_CONTEXTS,
 } from './package-release-bootstrap-model'
 
@@ -57,7 +58,7 @@ const pullRequestParametersSchema = Schema.Struct({
 
 const statusCheckParametersSchema = Schema.Struct({
   do_not_enforce_on_create: Schema.Literal(true),
-  strict_required_status_checks_policy: Schema.Literal(true),
+  strict_required_status_checks_policy: Schema.Boolean,
   required_status_checks: Schema.Array(Schema.Unknown),
 })
 
@@ -112,6 +113,11 @@ function ruleParameters(ruleset: ManagedRuleset, type: string) {
   return ruleset.rules.find((rule) => rule.type === type)?.parameters
 }
 
+function requiresUpToDateBranches(ruleset: ManagedRuleset) {
+  const parameters = ruleParameters(ruleset, 'required_status_checks')
+  return isStatusCheckParameters(parameters) && parameters.strict_required_status_checks_policy
+}
+
 function hasStatusChecks(ruleset: ManagedRuleset, expected: readonly string[]) {
   const parameters = ruleParameters(ruleset, 'required_status_checks')
   if (!isStatusCheckParameters(parameters)) return false
@@ -140,11 +146,24 @@ function hasManagedRulesetShape(value: unknown): value is ManagedRuleset {
 }
 
 export function isCompatibleRuleset(value: unknown) {
-  return hasManagedRulesetShape(value) && hasStatusChecks(value, REQUIRED_CHECK_CONTEXTS)
+  return (
+    hasManagedRulesetShape(value) &&
+    hasStatusChecks(value, REQUIRED_CHECK_CONTEXTS) &&
+    requiresUpToDateBranches(value) === REQUIRE_UP_TO_DATE_BRANCHES
+  )
 }
 
-export function isRulesetMissingRequiredChecks(value: unknown) {
-  return hasManagedRulesetShape(value) && hasStatusChecks(value, DEPLOYED_LEGACY_CHECK_CONTEXTS)
+/**
+ * The ruleset as it was deployed before the last policy change, which `--execute` brings up to
+ * date: the deployed required checks, or today's with the up-to-date rule as it used to be.
+ */
+export function isRulesetAwaitingUpgrade(value: unknown) {
+  if (!hasManagedRulesetShape(value)) return false
+  if (hasStatusChecks(value, DEPLOYED_LEGACY_CHECK_CONTEXTS)) return true
+  return (
+    hasStatusChecks(value, REQUIRED_CHECK_CONTEXTS) &&
+    requiresUpToDateBranches(value) !== REQUIRE_UP_TO_DATE_BRANCHES
+  )
 }
 
 export const isCompatibleRepositoryMergePolicy = Schema.is(repositoryMergePolicySchema)
