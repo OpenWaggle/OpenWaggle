@@ -2,12 +2,8 @@ import { McpOAuthCredentialStore } from '@earendil-works/pi-coding-agent'
 import { mcpNamespace } from '@earendil-works/pi-mcp'
 import type { McpOAuthServerStore, McpOAuthState } from '@earendil-works/pi-mcp/oauth'
 import { isRecord } from '@shared/utils/validation'
-import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import * as Path from 'effect/Path'
-import * as Stream from 'effect/Stream'
-import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
-import { untilAborted } from '../until-aborted'
+import { platformPath } from '../../../platform/platform-services'
+import { type NativeFileWatch, watchPathNatively } from '../../file-watching/native-file-watch'
 import type { McpOAuthStorageBackend, States } from '../../mcp/credentials/mcp-oauth-state-backend'
 
 /**
@@ -77,9 +73,8 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
   private readonly options: OpenWaggleMcpCredentialStoreOptions
   /** The merged states as last read or written. */
   private known: States = {}
-  /** The directories being watched; each watch runs until `close()` aborts this. */
-  private readonly watchers = new Set<string>()
-  private readonly stopWatching = new AbortController()
+  /** The running watch of each watched directory. */
+  private readonly watchers = new Map<string, NativeFileWatch>()
   private closed = false
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -168,7 +163,7 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
   close() {
     this.closed = true
     clearTimeout(this.refreshTimer)
-    this.stopWatching.abort()
+    for (const watcher of this.watchers.values()) watcher.close()
     this.watchers.clear()
   }
 
@@ -205,8 +200,11 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
 
   /**
    * Watches the directories, not the files: a write replaces a file by renaming over it, and a
-   * file may not exist yet. A directory that does not exist yet, or whose watch fails, is tried
-   * again on the next call; until then `tokens()` still reads again after each call.
+   * file may not exist yet. The watch is the operating system's own (adapters/file-watching): it
+   * does not hold the process open, and an event with no file name, which says the watcher lost
+   * track of what changed, reads the states again too. A directory that does not exist yet, or
+   * whose watch fails, is tried again on the next call; until then `tokens()` still reads again
+   * after each call.
    */
   private watchFiles() {
     if (this.closed) return
@@ -219,29 +217,18 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
           .filter((watched) => path.dirname(watched) === directory)
           .map((watched) => path.basename(watched)),
       )
-      this.watchers.add(directory)
-      runPlatformEffect(this.watchDirectory(directory, names)).then(
-        () => this.watchers.delete(directory),
-        () => this.watchers.delete(directory),
-      )
+      try {
+        const watcher = watchPathNatively(directory, { recursive: false }, (fileName) => {
+          if (fileName === null || names.has(fileName)) this.scheduleRefresh()
+        })
+        watcher.onError(() => {
+          watcher.close()
+          this.watchers.delete(directory)
+        })
+        this.watchers.set(directory, watcher)
+      } catch {
+        // Not there yet: tried again on the next call.
+      }
     }
-  }
-
-  /** Refreshes on each change to one of `names` in `directory`, until the store closes. */
-  private watchDirectory(directory: string, names: ReadonlySet<string>) {
-    const stop = this.stopWatching.signal
-    const refresh = () => this.scheduleRefresh()
-    return Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      yield* fs.watch(directory).pipe(
-        Stream.interruptWhen(untilAborted(stop)),
-        Stream.runForEach((event) =>
-          Effect.sync(() => {
-            if (names.has(path.basename(event.path))) refresh()
-          }),
-        ),
-      )
-    })
   }
 }
