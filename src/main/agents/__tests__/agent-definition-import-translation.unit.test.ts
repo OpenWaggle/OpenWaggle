@@ -262,9 +262,16 @@ describe('an import never allows more than its source', () => {
       'name = "explorer"\ndescription = "Explores"\ndeveloper_instructions = "Explore."\nsandbox_mode = "read-only"\n',
     )
     expect(explorer.document?.tools).toEqual(['read', 'grep', 'find', 'ls'])
+    // The sandbox says what it keeps; no note about a list cut from today's tools.
     expect(
-      importPlanReview({ status: 'ready', fields: explorer.fields, diagnostics: [] }).needsReview,
-    ).toBe(true)
+      importPlanReview({ status: 'ready', fields: explorer.fields, diagnostics: [] }).reviewReasons,
+    ).toEqual([expect.stringMatching(/^sandbox_mode: Read-only sandbox/)])
+
+    const unknown = await mapCodexAgent(
+      { sourcePath: '/home/me/.codex/agents/odd.toml', catalog: CATALOG },
+      'name = "odd"\ndescription = "Odd"\ndeveloper_instructions = "Look."\nsandbox_mode = "Read-Only"\n',
+    )
+    expect(unknown.document?.tools).toEqual(['read', 'grep', 'find', 'ls'])
 
     const writer = await mapCodexAgent(
       { sourcePath: '/home/me/.codex/agents/writer.toml', catalog: CATALOG },

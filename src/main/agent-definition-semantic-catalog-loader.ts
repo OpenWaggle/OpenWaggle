@@ -87,7 +87,8 @@ async function loadPiProjectCatalog(
 
 /**
  * No project yet: no project skills or extension tools, so those stay unknown (undefined). The
- * bundled web-access tools are in every Session while web search is on, so they are listed then.
+ * bundled web-access tools are listed while web search is on as the last Run applied it (on by
+ * default before any Run). A stale value only lists tools a Session may not offer: never wider.
  */
 async function loadPiUserCatalog(input: LoadAgentDefinitionSemanticCatalogInput) {
   const { models, resolveModel } = await loadPiUserAgentDefinitionModels(piAgentDirFor(input))
