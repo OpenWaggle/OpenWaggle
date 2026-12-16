@@ -86,8 +86,10 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     [34, 'beta.53', []],
     [35, 'beta.54', [LIVE_RUN]],
     [35, 'beta.54', []],
+    [36, 'beta.55', [LIVE_RUN]],
+    [36, 'beta.55', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-36 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-37 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
@@ -124,12 +126,12 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [36] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [37] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 36,
+        revision: 37,
         hostInstanceId: 'host-current',
         capabilities: expect.arrayContaining(['host:machine-work-v1']),
       })

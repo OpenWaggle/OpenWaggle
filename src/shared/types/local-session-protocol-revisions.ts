@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 36 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 37 as const
+export const LOCAL_SESSION_MEMORY_REVISION = 37 as const
 export const LOCAL_SESSION_REFUSAL_MESSAGES_REVISION = 36 as const
 export const LOCAL_SESSION_PENDING_REPORTS_REVISION = 36 as const
 export const LOCAL_SESSION_MACHINE_WORK_REVISION = 35 as const
@@ -146,191 +147,18 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 36 also adds two optional outcome keys a revision-35 client would reject: a report
  * outcome's `openHelpRequests` and `note` (ADR 0059, amended 2026-12-14), and an accept outcome's
  * `reopenedForRunId`, when work the parent sent was still running and the Delegation reopened as
- * `working` (ADR 0030, amended 2026-12-14). A query `search` may set `chats: true` (#622).
+ * `working` (ADR 0030, amended 2026-12-14).
+ * Revision 37 adds Memory (#622, ADR 0088); revision 36 shipped in beta.55. Its Host UI channels
+ * (`HOST_UI_REVISION_37_REQUIRED_CHANNELS`) read and revert a `save_note` change from the
+ * conversation, list the notes Sessions saved, and serve Settings > Memory; `sessions:delete` and
+ * `sessions:delete-archived-sessions` take `deleteSavedNotes` and answer with `savedNotes`. A query
+ * `search` may set `chats: true`. An interaction may name its `respondents` and carry a `note`
+ * approval, and the answer an automated caller gives one only a person answers is refused with
+ * `interaction-requires-person`. A revision-36 Host decodes the query, the delete options and the
+ * channel names exactly and would reject them, and a revision-36 client would reject the new
+ * interaction fields, so the window narrows to 37: an older client is refused, and a revision-37
+ * app that finds a revision-36 Host waits for it to drain (`host_upgrade_pending`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 
-export const LOCAL_SESSION_REVISION_2_CAPABILITIES = [
-  'events:subscribe',
-  'events:replay',
-  'sessions:mutate-v2',
-  'sessions:query-v2',
-  'sessions:snapshot',
-  'access:profiles-v1',
-  'ui:mutate-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_3_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_2_CAPABILITIES,
-  'waggle:run-v1',
-  'waggle:cancel-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_4_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_3_CAPABILITIES,
-  'ui:compact-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_5_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_4_CAPABILITIES,
-  'host-ui:invoke-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_6_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_5_CAPABILITIES,
-] as const
-
-export const LOCAL_SESSION_REVISION_7_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_6_CAPABILITIES,
-  'host-ui:mcp-auth-v2',
-] as const
-
-export const LOCAL_SESSION_REVISION_8_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_7_CAPABILITIES,
-  'sessions:steer-receipt-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_9_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_8_CAPABILITIES,
-  'host-ui:workspace-authorization-v1',
-  'host-ui:visualization-source-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_10_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_9_CAPABILITIES,
-  'host-ui:authorization-grants-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_11_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_10_CAPABILITIES,
-  'desktop:services-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_12_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_11_CAPABILITIES,
-  'host-ui:session-project-catalog-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_13_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_12_CAPABILITIES,
-  'host-ui:turn-diff-files-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_14_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_13_CAPABILITIES,
-  'updates:channel-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_15_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_14_CAPABILITIES,
-  'events:worktree-launch-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_16_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_15_CAPABILITIES,
-  'host-ui:session-resources-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_17_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_16_CAPABILITIES,
-  'host-ui:native-actions-v1',
-  'host-ui:project-model-persistence-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_18_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_17_CAPABILITIES,
-  'events:launch-steps-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_19_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_18_CAPABILITIES,
-  'host:stop-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_20_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_19_CAPABILITIES,
-  'host-ui:session-title-regeneration-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_21_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_20_CAPABILITIES,
-  'sessions:follow-up-edit-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_22_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_21_CAPABILITIES,
-  'events:run-snapshot-content-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_23_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_22_CAPABILITIES,
-  'host-ui:source-control-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_24_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_23_CAPABILITIES,
-  'host-ui:mcp-configuration-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_25_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_24_CAPABILITIES,
-  'host-ui:archived-items-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_26_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_25_CAPABILITIES,
-  'scheduled-tasks:v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_27_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_26_CAPABILITIES,
-  'sessions:hive-defaults-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_28_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_27_CAPABILITIES,
-  'scheduled-tasks:heartbeat-efficiency-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_29_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_28_CAPABILITIES,
-  'host-ui:session-data-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_30_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_29_CAPABILITIES,
-  'host-ui:worktree-inventory-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_31_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_30_CAPABILITIES,
-  'host-ui:desktop-notifications-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_32_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_31_CAPABILITIES,
-  'sessions:refusal-kinds-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_33_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_32_CAPABILITIES,
-  'host-ui:chats-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_34_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_33_CAPABILITIES,
-  'sessions:run-start-model-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_35_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_34_CAPABILITIES,
-  'host:machine-work-v1',
-] as const
-
-export const LOCAL_SESSION_REVISION_36_CAPABILITIES = [
-  ...LOCAL_SESSION_REVISION_35_CAPABILITIES,
-  'sessions:refusal-messages-v1',
-  'host-ui:pending-reports-v1',
-] as const
-
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_36_CAPABILITIES
+export * from './local-session-protocol-capabilities'

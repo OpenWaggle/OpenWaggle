@@ -106,7 +106,7 @@ export const sessionSearchQuerySchema = Schema.Struct({
   workingPath: Schema.optionalKey(pathValue),
   /**
    * Only Chats (ADR 0076) and their Workers: Sessions with no project that work in a Chat folder.
-   * A Chat's `hive search` sends it by default (#622 decision 1). Revision 36; a revision-35 Host
+   * A Chat's `hive search` sends it by default (#622 decision 1). Revision 37; a revision-36 Host
    * decodes the query exactly and would reject it.
    */
   chats: Schema.optionalKey(Schema.Literal(true)),

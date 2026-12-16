@@ -1,6 +1,7 @@
 import type { SchemaType } from '@shared/schema'
 import type { hostUiV1RequestSchema, hostUiWireValueSchema } from '@shared/schemas/host-ui-protocol'
 import { HOST_UI_REVISION_35_REQUIRED_CHANNELS } from './host-ui-machine-channels/revision-35'
+import { HOST_UI_REVISION_37_REQUIRED_CHANNELS } from './host-ui-revision-37'
 import type { IpcInvokeChannel } from './ipc'
 
 export {
@@ -8,25 +9,18 @@ export {
   HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
   HOST_UI_REVISION_35_REQUIRED_CHANNELS,
 } from './host-ui-machine-channels/revision-35'
+export {
+  HOST_UI_REVISION_37_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_37_REQUIRED_CHANNELS,
+} from './host-ui-revision-37'
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
 /**
  * Pending reports ship with revision 36: the reports sent to a Session that no model request has
- * read yet, which the composer lists read-only until they are delivered. So does Memory (#622):
- * Undo and Restore of a `save_note` change from its row in the conversation and the read of where
- * it stands; Settings > Memory's notes page (one set of notes, the changes the page makes, and the
- * local counts); and the notes Sessions saved, which their delete confirmation offers to delete
- * too: `sessions:delete` and `sessions:delete-archived-sessions` take `deleteSavedNotes`, and their
- * results carry `savedNotes`.
+ * read yet, which the composer lists read-only until they are delivered.
  */
 export const HOST_UI_REVISION_36_REQUIRED_CHANNELS = [
   'sessions:list-pending-reports',
-  'sessions:note-change-state',
-  'sessions:revert-note-change',
-  'sessions:list-saved-notes',
-  'memory:list-notes',
-  'memory:manage-notes',
-  'memory:activity-counts',
 ] as const satisfies readonly IpcInvokeChannel[]
 /**
  * Chats ship with revision 33: creating a Session with no project, reading the Chat folder a
@@ -222,6 +216,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
+  ...HOST_UI_REVISION_37_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_36_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_35_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_33_REQUIRED_CHANNELS,
