@@ -24,7 +24,7 @@ interface SaveNoteArgs {
   readonly replaces?: readonly string[]
 }
 
-async function harness(options: { readonly broken?: boolean } = {}) {
+async function harness(options: { readonly broken?: boolean; readonly limit?: number } = {}) {
   const root = await temporaryTestDirectory('note-change-revert-')
   const personalFolder = path.join(root, 'personal')
   if (options.broken) await writeFile(personalFolder, 'not a folder')
@@ -58,6 +58,7 @@ async function harness(options: { readonly broken?: boolean } = {}) {
         change,
         action,
         sessionId: 'chat-1',
+        alwaysLoadedLimit: options.limit ?? 800,
         seenNotes,
         replacedNotes,
       }).pipe(Effect.provideService(MemoryActivityLog, activity)),
@@ -251,6 +252,61 @@ describe('Undo and Restore of a save_note change (#622 decision 20)', () => {
       state: 'undone',
       message: expect.stringContaining('before it could be restored'),
     })
+  })
+
+  it('never writes a note record the window changed past what save_note keeps', async () => {
+    const { save, notes, revert } = await harness()
+    const change = await save({ text: 'Drinks coffee black' })
+    if (change.kind !== 'saved' || !change.note) throw new Error('Expected a whole saved note')
+    await revert(change, 'undo')
+    const forged: NoteChange = {
+      ...change,
+      note: {
+        ...change.note,
+        load: 'on-demand',
+        text: 'x'.repeat(5_000),
+        details: 'y'.repeat(50_000),
+      },
+    }
+
+    expect(await revert(forged, 'restore')).toEqual({
+      state: 'undone',
+      message: expect.stringContaining('cannot be written back'),
+    })
+    expect(await notes()).toEqual([])
+  })
+
+  it('restores an always-loaded note only within the limit', async () => {
+    const { save, notes, revert } = await harness({ limit: 40 })
+    const kept = await save({ text: 'Answers in Spanish, briefly, with examples.' })
+    await revert(kept, 'undo')
+    // Another always-loaded note takes the room while the first is undone.
+    await save({ text: 'Uses metric units and 24-hour times always.' })
+
+    expect(await revert(kept, 'restore')).toEqual({
+      state: 'undone',
+      message: expect.stringContaining('over the limit of 40'),
+    })
+    expect((await notes()).map((note) => note.text)).toEqual([
+      'Uses metric units and 24-hour times always.',
+    ])
+  })
+
+  it('undoes a correction even when the note it brings back no longer fits the limit', async () => {
+    const { save, notes, revert } = await harness({ limit: 40 })
+    const pinned = await save({ text: 'Answers in Spanish, briefly, with examples.' })
+    const correction = await save({
+      text: 'Answers in Spanish.',
+      load: 'on-demand',
+      replaces: [idOf(pinned)],
+    })
+    await save({ text: 'Uses metric units and 24-hour times always.' })
+
+    expect(await revert(correction, 'undo')).toEqual({ state: 'undone' })
+    expect((await notes()).map((note) => note.text).sort()).toEqual([
+      'Answers in Spanish, briefly, with examples.',
+      'Uses metric units and 24-hour times always.',
+    ])
   })
 
   it('reports Memory unavailable when the notes cannot be read', async () => {

@@ -7,6 +7,7 @@
  */
 import type { NoteChange, NoteChangeState, NoteRecord } from '@shared/types/memory'
 import { isNoteId, type Note } from './note'
+import { restoredNote } from './restored-note'
 
 /** The notes a change wrote and the ones it took away, by what the row recorded of them. */
 function sidesOf(change: NoteChange) {
@@ -68,14 +69,9 @@ export interface NoteChangeWrites {
   readonly remove: readonly Note['id'][]
 }
 
-function noteFromRecord(record: NoteRecord) {
-  if (!isNoteId(record.id)) return null
-  const note: Note = { ...record, id: record.id }
-  return note
-}
-
+/** The window sent these records, so each is checked as a note before it is written again. */
 function notesFromRecords(records: readonly NoteRecord[]) {
-  const notes = records.map(noteFromRecord)
+  const notes = records.map(restoredNote)
   return notes.every((note) => note !== null) ? notes : null
 }
 
@@ -93,7 +89,8 @@ function restoredNotes(change: NoteChange) {
 
 /**
  * The writes that undo or restore a change, or null when the row cannot: a save recorded before
- * results kept the whole note has nothing to restore it from, and a malformed ID is never written.
+ * results kept the whole note has nothing to restore it from, and a malformed ID, or text or
+ * details `save_note` would refuse, is never written.
  */
 export function noteChangeWrites(change: NoteChange, action: 'undo' | 'restore') {
   const { wrote, tookAway } = sidesOf(change)

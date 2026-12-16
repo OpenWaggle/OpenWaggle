@@ -17,9 +17,7 @@ import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import type { AlwaysLoadedSaveCheck } from '../../domain/memory/always-loaded-limit'
 import {
-  isNoteId,
   type Note,
-  NoteId,
   type NoteScope,
   normalizeNoteDetails,
   normalizeNoteText,
@@ -27,6 +25,7 @@ import {
 } from '../../domain/memory/note'
 import { parseNoteUntil } from '../../domain/memory/note-arguments'
 import { checkAlwaysLoadedChange } from '../../domain/memory/notes-page-groups'
+import { restoredNote } from '../../domain/memory/restored-note'
 import { createLogger } from '../../logger'
 import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-provider'
 import { SettingsService } from '../../services/settings-service'
@@ -201,22 +200,6 @@ function deleteExpiredNotes(context: ManageContext, scope: NoteScope) {
   return context.provider
     .list({ scope, expiry: 'expired' })
     .pipe(Effect.flatMap(({ notes }) => deleteNotes(context, scope, notes)))
-}
-
-/** A note the page sent back for Undo, checked like any note before it is saved again. */
-function restoredNote(record: NoteRecord) {
-  if (!isNoteId(record.id)) return null
-  const text = normalizeNoteText(record.text)
-  const details = normalizeNoteDetails(record.details)
-  if (!text.ok || !details.ok) return null
-  const { details: _details, ...rest } = record
-  const note: Note = {
-    ...rest,
-    id: NoteId(record.id),
-    text: text.text,
-    ...(details.text === undefined ? {} : { details: details.text }),
-  }
-  return note
 }
 
 /**

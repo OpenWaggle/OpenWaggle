@@ -1,10 +1,12 @@
 import path from 'node:path'
 import type { SaveNoteToolDetails } from '@shared/types/memory'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../adapters/memory/comb-memory-provider'
 import { PERSONAL_NOTES } from '../../domain/memory/note'
 import { MemoryProvider } from '../../ports/memory-provider'
+import { SettingsService } from '../../services/settings-service'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import { createSaveNoteTool } from '../memory/save-note-tool'
 import {
@@ -20,6 +22,13 @@ const change: SaveNoteToolDetails = {
   load: 'always',
 }
 
+const withSettings = Effect.provideService(SettingsService, {
+  get: () => Effect.succeed(DEFAULT_SETTINGS),
+  update: () => Effect.void,
+  initialize: () => Effect.void,
+  flushForTests: () => Effect.void,
+})
+
 describe('note change rows over the Host UI channels (#622)', () => {
   it('answers unavailable without a Memory provider', async () => {
     expect(
@@ -27,7 +36,9 @@ describe('note change rows over the Host UI channels (#622)', () => {
     ).toBe('unavailable')
     expect(
       await Effect.runPromise(
-        revertSessionNoteChange([{ sessionId: 'chat-1', change, action: 'undo' }]),
+        revertSessionNoteChange([{ sessionId: 'chat-1', change, action: 'undo' }]).pipe(
+          withSettings,
+        ),
       ),
     ).toEqual({ state: 'unavailable', message: expect.any(String) })
   })
@@ -52,8 +63,8 @@ describe('note change rows over the Host UI channels (#622)', () => {
     }).execute({ text: 'Answers in Spanish' })
     if (saved.details?.kind !== 'saved') throw new Error('Expected a saved note')
     const reference = { sessionId: 'chat-1', change: saved.details }
-    const run = <A>(effect: Effect.Effect<A, Error, MemoryProvider>) =>
-      Effect.runPromise(effect.pipe(Effect.provideService(MemoryProvider, provider)))
+    const run = <A>(effect: Effect.Effect<A, Error, MemoryProvider | SettingsService>) =>
+      Effect.runPromise(effect.pipe(Effect.provideService(MemoryProvider, provider), withSettings))
 
     expect(await run(readSessionNoteChangeState([reference]))).toBe('applied')
     expect(await run(revertSessionNoteChange([{ ...reference, action: 'undo' }]))).toEqual({

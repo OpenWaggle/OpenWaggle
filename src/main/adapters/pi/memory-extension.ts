@@ -174,8 +174,22 @@ function sessionOpening(
   return storeOpening(pi, loaded)
 }
 
+/** The section's own tag, opening or closing, with any spaces or case a model would still read. */
+const MEMORY_SECTION_TAG = new RegExp(`<(\\s*/?\\s*${MEMORY_PROMPT_SECTION})`, 'giu')
+
+/**
+ * The opening with every `<openwaggle_memory>` or `</openwaggle_memory>` a note holds made plain
+ * text (`&lt;`), so a note cannot end the section early and write the rest of itself as the
+ * system prompt. It is done here, where the section is set, rather than by refusing the tag when a
+ * note is saved: notes also come from other tools, a hand edit or a synced folder, and an opening a
+ * Session stored before this change is set through here too. Other tags in a note stay as written.
+ */
+function neutralizedMemorySection(opening: string) {
+  return opening.replace(MEMORY_SECTION_TAG, '&lt;$1')
+}
+
 function setMemorySection(sections: PromptSections, opening: string) {
-  if (opening) sections[MEMORY_PROMPT_SECTION] = opening
+  if (opening) sections[MEMORY_PROMPT_SECTION] = neutralizedMemorySection(opening)
   else delete sections[MEMORY_PROMPT_SECTION]
 }
 
