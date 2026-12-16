@@ -73,7 +73,7 @@ function ModelRow({
       </label>
       {isPiDefault ? (
         <span className="shrink-0 rounded-full border border-accent/50 px-1.5 text-xs text-accent">
-          Pi default
+          Recommended
         </span>
       ) : null}
       {enabled ? (
@@ -149,8 +149,7 @@ function ProviderModels({
       ) : null}
       {enabled.size === 0 ? (
         <p className="text-xs text-warning">
-          {piDefault ? '' : `Pi has no default model for ${provider.displayName}. `}Pick at least
-          one.
+          {piDefault ? '' : `No recommended model for ${provider.displayName}. `}Pick at least one.
         </p>
       ) : null}
     </section>

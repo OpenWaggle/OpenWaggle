@@ -3,6 +3,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  PI_ANTHROPIC_MODEL_IDS,
+  PI_XAI_MODEL_IDS,
+} from '@shared/__tests__/fixtures/pi-catalog-model-ids'
 import { addOllamaToPiModels } from '../pi-models-config-ollama'
 import { piDefaultModels } from '../pi-default-models'
 
@@ -29,6 +33,13 @@ afterAll(async () => {
 })
 
 describe('piDefaultModels', () => {
+  it("keeps the renderer's onboarding fixtures to model ids Pi lists", () => {
+    const ids = (provider: string) => runtime.getModels(provider).map((model) => model.id)
+
+    expect(ids('anthropic')).toEqual(expect.arrayContaining(PI_ANTHROPIC_MODEL_IDS))
+    expect(ids('xai')).toEqual(expect.arrayContaining(PI_XAI_MODEL_IDS))
+  })
+
   it("reads Pi's own default model of each provider", async () => {
     const defaults = await piDefaultModels(runtime, agentDir, [
       'anthropic',

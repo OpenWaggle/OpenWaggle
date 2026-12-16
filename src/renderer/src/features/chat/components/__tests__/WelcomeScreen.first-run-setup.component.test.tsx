@@ -179,6 +179,49 @@ describe('the first-run dialog: its Bring your setup page', () => {
     })
   })
 
+  it('imports servers and agents in one click, and an agent that fails fails alone', async () => {
+    apiMock.previewMcpImports.mockResolvedValue({
+      candidates: [GITHUB_SERVER],
+      unavailableSources: [],
+      errors: [],
+    })
+    apiMock.applyMcpImports.mockResolvedValue({
+      imported: [],
+      skipped: [],
+      secrets: [],
+      existingSecrets: [],
+      view: { files: [], servers: [] },
+    })
+    apiMock.discoverAgentDefinitionImports.mockResolvedValue({
+      plans: [
+        { ...agentPlan('reviewer', { needsReview: false }), sourceName: 'reviewer' },
+        agentPlan('deployer', { needsReview: true, reviewReasons: ['Its tools were narrowed.'] }),
+      ],
+      errors: [],
+      truncated: false,
+    })
+    apiMock.manageAgentDefinitions.mockImplementation(async (command: { sourcePath: string }) => {
+      if (command.sourcePath.includes('deployer')) throw new Error('deployer.toml changed')
+      return { operation: 'import-apply', name: 'reviewer', scope: 'user', destinationPath: '' }
+    })
+    showProviders([ENV_ANTHROPIC])
+    await renderWelcome()
+    await moveTo('3. Bring your setup')
+    const modal = await dialog()
+
+    // The person read why and checks the agent that needs review too.
+    fireEvent.click(await within(modal).findByRole('checkbox', { name: /deployer/u }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Import 3 and continue' }))
+
+    expect(await within(modal).findByRole('alert')).toHaveTextContent('deployer.toml changed')
+    expect(await pageTitle()).toBe('3. Bring your setup')
+    expect(apiMock.applyMcpImports).toHaveBeenCalledOnce()
+    expect(apiMock.manageAgentDefinitions).toHaveBeenCalledTimes(2)
+    expect(apiMock.manageAgentDefinitions).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceName: 'reviewer', targetScope: 'user' }),
+    )
+  })
+
   it('always asks the approval mode, even when nothing was found', async () => {
     showProviders([ENV_ANTHROPIC])
     await renderWelcome()

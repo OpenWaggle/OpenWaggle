@@ -74,7 +74,7 @@ describe('the first-run dialog: its Models page', () => {
 
     await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
     expect(within(modal).getByText('· 1 of 18 on')).toBeInTheDocument()
-    expect(within(modal).getByText('Pi default')).toBeInTheDocument()
+    expect(within(modal).getByText('Recommended')).toBeInTheDocument()
     expect(within(modal).getAllByRole('checkbox')).toHaveLength(6)
     fireEvent.click(within(modal).getByRole('button', { name: 'Show all 18 models' }))
     expect(within(modal).getAllByRole('checkbox')).toHaveLength(18)
@@ -169,7 +169,7 @@ describe('the first-run dialog: its Models page', () => {
     const modal = await dialog()
     await waitFor(async () => expect(await pageTitle()).toBe('2. Choose your models'))
 
-    expect(within(modal).getByText(/Pi has no default model for Acme/u)).toBeInTheDocument()
+    expect(within(modal).getByText(/No recommended model for Acme/u)).toBeInTheDocument()
     expect(within(modal).getByRole('button', { name: 'Next' })).toBeDisabled()
     expect(apiMock.setEnabledModels).not.toHaveBeenCalled()
     fireEvent.click(within(modal).getByRole('checkbox', { name: 'a-3' }))

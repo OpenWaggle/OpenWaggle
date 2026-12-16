@@ -74,11 +74,13 @@ async function piStartingModel(
   }
 }
 
+/** A failed probe is not kept, so the next catalog read asks again. */
 async function askPi(
   runtime: ModelRuntime,
   cwd: string,
   provider: string,
   models: readonly PiModel[],
+  key: string,
 ) {
   try {
     // One model is the answer either way, so it cannot tell a default from a first model.
@@ -88,6 +90,7 @@ async function askPi(
     return first === reversed ? first : undefined
   } catch (error) {
     logger.warn("Could not read Pi's default model", { provider, error: String(error) })
+    answers.delete(key)
     return undefined
   }
 }
@@ -103,7 +106,7 @@ export async function piDefaultModels(
     const models = all.filter((model) => model.provider === provider && !isPiVirtualModel(model))
     if (models.length === 0) return [provider, undefined] as const
     const key = JSON.stringify([provider, models.map((model) => model.id)])
-    const answer = answers.get(key) ?? askPi(runtime, cwd, provider, models)
+    const answer = answers.get(key) ?? askPi(runtime, cwd, provider, models, key)
     answers.set(key, answer)
     return [provider, await answer] as const
   })
