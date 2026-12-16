@@ -79,7 +79,7 @@ export const NOT_CONNECTED: ProviderInfo[] = [
   }),
 ]
 
-/** Anthropic through a key Pi found on the machine, with Pi 1.7.0's catalog and default. */
+/** Anthropic through a key Pi found on the machine, with Pi 1.10.0's catalog and default. */
 export const ENV_ANTHROPIC = catalogProvider({
   provider: 'anthropic',
   displayName: 'Anthropic',
