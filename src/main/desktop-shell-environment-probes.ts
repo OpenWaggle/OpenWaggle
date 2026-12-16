@@ -139,9 +139,12 @@ function probeOutput(input: ShellEnvironmentCommand) {
   return Effect.scoped(
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner
-      // On POSIX the probe leads its own process group (the spawner's default), and closing the
-      // scope kills that group: a descendant that keeps stdout open dies with it. On Windows the
-      // spawner ends the tree with taskkill.
+      // On POSIX the probe leads its own process group (the spawner's default). As before ADR
+      // 0083, only a probe that misses its deadline or writes past the bound has its group (its
+      // tree on Windows, through taskkill) killed: a descendant holding stdout dies with it. A
+      // probe that exits keeps what it started, such as an agent an rc file starts in the
+      // background. The spawner kills the group of a referenced child when its scope closes, or
+      // at a non-zero exit, so the child is unreferenced and referenced again only to be killed.
       const handle = yield* spawner.spawn(
         ChildProcess.make(input.command, [...input.args], {
           stdin: 'ignore',
@@ -152,8 +155,12 @@ function probeOutput(input: ShellEnvironmentCommand) {
           ...(input.env ? { env: { ...input.env } } : {}),
         }),
       )
+      const reference = yield* handle.unref
+      let exited = false
+      yield* Effect.addFinalizer(() => (exited ? Effect.void : Effect.ignore(reference)))
       const output = yield* boundedOutput(handle.stdout)
       const status = yield* handle.exitStatus
+      exited = true
       if (status._tag === 'Exited' && status.code === 0) return output
       const reason = status._tag === 'Exited' ? `exit-${status.code}` : 'exit-signal'
       return yield* Effect.fail(new ProbeFailed({ reason }))

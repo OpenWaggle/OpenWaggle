@@ -1,3 +1,5 @@
+import { readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runBoundedShellEnvironmentCommand } from '../desktop-shell-environment-probes'
 import { installFakeChildProcessSpawner } from '../test-support/fake-child-process-spawner'
@@ -6,10 +8,23 @@ const PROBE_TIMEOUT_MS = 200
 const POSIX = process.platform !== 'win32'
 
 let restore: (() => void) | null = null
+const helpers: number[] = []
+
+function isRunning(processId: number) {
+  try {
+    process.kill(processId, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 
 afterEach(() => {
   restore?.()
   restore = null
+  for (const helper of helpers.splice(0)) {
+    if (isRunning(helper)) process.kill(helper, 'SIGKILL')
+  }
 })
 
 function fakeSpawner() {
@@ -106,6 +121,42 @@ describe('bounded desktop shell environment probes', () => {
       expect(Date.now() - started).toBeLessThan(5_000)
     },
   )
+
+  // POSIX only: it runs a real /bin/sh probe whose rc-file-like helper detaches from its stdout.
+  it.runIf(POSIX)('leaves a helper the probe started running once the probe succeeds', async () => {
+    const output = await runBoundedShellEnvironmentCommand({
+      probe: 'login-shell',
+      command: '/bin/sh',
+      args: ['-c', 'sleep 30 >/dev/null 2>&1 & printf "%s" "$!"'],
+      timeoutMs: 5_000,
+    })
+    const helper = Number(output)
+    helpers.push(helper)
+
+    await new Promise((settle) => setTimeout(settle, 100))
+    expect(isRunning(helper)).toBe(true)
+  })
+
+  // POSIX only: it runs a real /bin/sh probe.
+  it.runIf(POSIX)('kills what the probe started when it misses its deadline', async () => {
+    let helper = 0
+    const pidFile = `${tmpdir()}/ow-probe-helper-${process.pid}-${Date.now()}`
+    try {
+      await runBoundedShellEnvironmentCommand({
+        probe: 'login-shell',
+        command: '/bin/sh',
+        args: ['-c', `sleep 30 >/dev/null 2>&1 & echo $! > "${pidFile}"; sleep 30`],
+        timeoutMs: PROBE_TIMEOUT_MS,
+      })
+      helper = Number(readFileSync(pidFile, 'utf8'))
+      helpers.push(helper)
+    } finally {
+      rmSync(pidFile, { force: true })
+    }
+
+    await new Promise((settle) => setTimeout(settle, 100))
+    expect(isRunning(helper)).toBe(false)
+  })
 
   it('settles empty when the command cannot start', async () => {
     await expect(
