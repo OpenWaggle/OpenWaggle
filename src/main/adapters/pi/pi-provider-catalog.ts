@@ -17,6 +17,7 @@ import {
   createOpenWagglePiSettingsManager,
 } from './openwaggle-pi-settings-storage'
 import { registerPiBundledBedrockProvider } from './pi-bundled-bedrock'
+import { piDefaultModels } from './pi-default-models'
 import { findPiToolCapableModel } from './pi-model-reference'
 import {
   createOpenWaggleGlobalPiResourceLoaderOptions,
@@ -150,6 +151,7 @@ function buildProviderNameMap(modelRuntime: ModelRuntime) {
 
 export async function createPiProviderCatalogSnapshotFromServices(services: AgentSessionServices) {
   const { modelRuntime } = services
+  const configuredAuthProviders = buildConfiguredAuthProviderSet(modelRuntime)
   const snapshot: ProviderCatalogSnapshot = {
     availabilitySettled: piProviderAvailabilitySettled(services),
     providers: listPiProvidersFromModels(listPiProviderModelsFromRuntime(modelRuntime)),
@@ -157,7 +159,8 @@ export async function createPiProviderCatalogSnapshotFromServices(services: Agen
     apiKeyProviders: buildApiKeyProviderSet(modelRuntime),
     oauthProviders: buildOAuthProviderSet(modelRuntime),
     credentials: await buildAuthCredentialMap(modelRuntime),
-    configuredAuthProviders: buildConfiguredAuthProviderSet(modelRuntime),
+    configuredAuthProviders,
+    defaultModels: await piDefaultModels(modelRuntime, services.cwd, configuredAuthProviders),
     extensionLoadErrors: getPiRuntimeExtensionLoadErrors(services),
   }
   return snapshot
