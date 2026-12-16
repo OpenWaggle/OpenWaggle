@@ -115,6 +115,10 @@ async function baseTree() {
   execFileSync('tar', ['-x', '-C', tree], { input: archive })
   await mkdir(path.dirname(path.join(tree, ENTRY)), { recursive: true })
   await copyFile(path.join(repoRoot, ENTRY), path.join(tree, ENTRY))
+  // A base from before ADR 0083 has no platform services to install: the entry's import of them
+  // resolves to an empty module there.
+  const install = path.join(tree, 'src/main/install-node-platform-services.ts')
+  if (!existsSync(install)) await writeFile(install, 'export {}\n')
   return tree
 }
 
