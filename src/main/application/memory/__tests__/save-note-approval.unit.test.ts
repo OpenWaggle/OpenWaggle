@@ -1,60 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises'
-import path from 'node:path'
-import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
-import type { OwnNoteWrite } from '../../../domain/memory/note-changes'
-import { PERSONAL_NOTES } from '../../../domain/memory/note'
-import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import type { NoteMutation, NoteMutationDecision } from '../note-mutation-approval'
-import { createSaveNoteTool } from '../save-note-tool'
-
-const NOW = Date.UTC(2026, 11, 15, 12)
-const API_KEY = 'sk-A1b2C3d4E5f6G7h8I9j0K1l2'
-/** Tokens: room for one long note, not two. */
-const LIMIT = 150
-
-/** save_note over Comb with an approval that records what it was asked and answers `answers`. */
-async function harness(answers: readonly NoteMutationDecision[] = []) {
-  const folder = path.join(await temporaryTestDirectory('save-note-approval-'), 'personal')
-  const provider = createCombMemoryProvider({ personalFolder: folder, now: () => NOW })
-  const asked: NoteMutation[] = []
-  const written: OwnNoteWrite[] = []
-  let answered = 0
-  /** Runs once while the card waits, before the user's answer arrives. */
-  let whileAsking: (() => Promise<unknown>) | undefined
-  const tool = createSaveNoteTool({
-    scope: PERSONAL_NOTES,
-    sourceSessionId: 'chat-1',
-    provider,
-    environment: { current: () => Effect.succeed('env-home') },
-    alwaysLoadedLimit: LIMIT,
-    approval: {
-      decide: async (mutation) => {
-        asked.push(mutation)
-        const answer = answers[answered] ?? { kind: 'go-ahead' }
-        answered += 1
-        const waiting = whileAsking
-        whileAsking = undefined
-        await waiting?.()
-        return answer
-      },
-    },
-    onWritten: (write) => Effect.sync(() => void written.push(write)),
-    now: () => NOW,
-  })
-  const notes = async () =>
-    (await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))).notes
-  const folderText = async () => {
-    const names = await readdir(folder).catch(() => [])
-    const texts = await Promise.all(names.map((name) => readFile(path.join(folder, name), 'utf8')))
-    return texts.join('\n')
-  }
-  const onceWhileAsking = (run: () => Promise<unknown>) => {
-    whileAsking = run
-  }
-  return { tool, asked, written, notes, folderText, onceWhileAsking }
-}
+import type { NoteMutationDecision } from '../note-mutation-approval'
+import { API_KEY, harness, NOW } from './save-note-approval.test-support'
 
 /** A note that takes most of the limit on its own. */
 const LONG_TEXT = `Keeps ${'a long list of preferences '.repeat(12)}`.slice(0, 280).trim()
@@ -208,6 +154,35 @@ describe('save_note: secrets, then the limit, then the approval, then the write'
     expect(result.text).toContain('over their limit')
     expect((await notes()).map((note) => note.text)).toEqual([LONG_TEXT])
     expect(written).toHaveLength(1)
+  })
+
+  it('stamps an approved note with the time of the answer, not of the ask', async () => {
+    const answeredAt = NOW + 5 * 60_000
+    const { tool, notes } = await harness([{ kind: 'approved' }], { answeredAt })
+
+    await tool.execute({ text: 'Booking QX7K2P' })
+
+    expect(await notes()).toEqual([
+      expect.objectContaining({
+        createdAt: answeredAt,
+        updatedAt: answeredAt,
+        confirmedByUserAt: answeredAt,
+      }),
+    ])
+  })
+
+  it('saves nothing when its "until" passed while the user answered', async () => {
+    const until = new Date(NOW + 60_000).toISOString()
+    const { tool, notes, written } = await harness([{ kind: 'approved' }], {
+      answeredAt: NOW + 2 * 60_000,
+    })
+
+    const result = await tool.execute({ text: 'Boards at gate 12.', until })
+
+    expect(result).toMatchObject({ isError: true, details: null })
+    expect(result.text).toContain('"until" passed while the note waited')
+    expect(await notes()).toEqual([])
+    expect(written).toEqual([])
   })
 
   it('asks about a correction with the notes it replaces, and keeps them when declined', async () => {

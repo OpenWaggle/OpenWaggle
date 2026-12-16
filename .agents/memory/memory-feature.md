@@ -90,7 +90,11 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 - Order of a save: decode, scrub secrets, check the limit, ask for approval (with the scrubbed
   text), write, `onWritten`. An edited approval's text is scrubbed and checked against the limit
   again. A removal is asked as `{kind: 'remove', texts}`; a correction's card names the notes it
-  replaces ("Update this note?"). Removals and declines live in `save-note-approval.ts`.
+  replaces ("Update this note?"). Removals and declines live in `save-note-approval.ts`. After an
+  `approved` answer (a go-ahead never waited) `recheckAnsweredSave` / `removeNotesAfterApproval`
+  take a fresh `now` (stamps, `until`, the limit) and read the named notes again: one gone or with
+  other text or details than the card showed changes nothing ("changed while it waited"), and the
+  result's `replaced` / `notes` are the fresh records.
 - Saved details (`shared/types/memory.ts`, decoded by `saveNoteToolDetailsSchema`): `kind:
   'saved'` (with `confirmedByUser`, `editedByUser`, `expiresAt`, `replaced`, `removedSecrets`
   kinds, `note`) or `'declined'` (with `change` and the `noteIds` it would have changed); a
