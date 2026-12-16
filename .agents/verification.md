@@ -72,7 +72,7 @@ Windows. If an older host selects WinPTY and loses output, preparation still fai
 
 The manual `windows-terminal-diagnostics.yml` workflow accepts an exact `head_sha`,
 `runtime` (`electron` or `node`), and `profile` (`runtime` or `all-backends`). It runs
-only native preparation/probes, caches the Windows Bun package cache, and retains diagnostic
+only native preparation/probes and retains diagnostic
 logs. `all-backends` forces system ConPTY, bundled ConPTY, and WinPTY through the same
 assertions. WinPTY currently fails the burst check because its 3,000-row console
 screen buffer loses the beginning before scraping. Do not treat a green runtime

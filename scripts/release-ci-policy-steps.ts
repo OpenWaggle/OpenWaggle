@@ -82,9 +82,9 @@ const NODE_SETUP_STEP = `      - uses: ${ACTION_SETUP_NODE}
           node-version: 24.14.0
           package-manager-cache: false`
 /*
- * Install runs through the repo-owned composite action, which restores Bun's package cache (these
- * jobs ship nothing) and retries transient registry/postinstall network failures (for example
- * onnxruntime binary downloads) instead of red a whole run on one timeout.
+ * Install runs through the repo-owned composite action, which installs from the registry and
+ * retries transient registry/postinstall network failures (for example onnxruntime binary
+ * downloads) instead of red a whole run on one timeout.
  */
 const INSTALL_COMPOSITE_STEP = '      - uses: ./.github/actions/bun-install'
 /*
