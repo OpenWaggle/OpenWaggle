@@ -259,7 +259,11 @@ function moveToPersonal(
     const project: NoteScope = { kind: 'project', projectPath: command.projectPath }
     const { note } = yield* findNote(context, project, command.noteId)
     if (!note) return refused(GONE)
-    yield* context.provider.save({ scope: PERSONAL_NOTES, note: { ...note, load: 'on-demand' } })
+    yield* context.provider.save({
+      scope: PERSONAL_NOTES,
+      note: { ...note, load: 'on-demand' },
+      movedFrom: project,
+    })
     yield* context.provider.delete({ scope: project, ids: [note.id] })
     return DONE
   })

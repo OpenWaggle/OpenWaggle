@@ -222,7 +222,10 @@ changes nothing. `save_note` scrubs first, tells the agent the kinds removed, an
 whose text was only a secret; `search_notes` scrubs its query the same way; and
 `withSecretScrubbing` (`application/memory/`) wraps the provider in `memory-live.ts`, so every
 caller's save and search is scrubbed for every provider. Notes are scrubbed on the way to a
-provider, not on reads. Logs name kinds only.
+provider, not on reads. The wrapper scrubs only text and details the save changes: when a save
+holds something to scrub it reads the stored note (in the request's `movedFrom` scope for a move
+to Personal notes) and passes through the fields that match, so a pin, unpin or move never
+rewrites a hand-edited note. Logs name kinds only.
 ## Memory in the conversation (decision 20)
 
 - Markers: `memory-marker-hydration.ts` turns the opening, `openwaggle-memory-unavailable` (a plain

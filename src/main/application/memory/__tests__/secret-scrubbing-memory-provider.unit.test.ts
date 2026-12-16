@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
-import { NoteId, type Note, PERSONAL_NOTES } from '../../../domain/memory/note'
+import { NoteId, type Note, type NoteScope, PERSONAL_NOTES } from '../../../domain/memory/note'
 import type { AgentKernelMemoryTool } from '../../../ports/agent-kernel-memory'
 import type {
   MemoryProviderShape,
@@ -95,6 +95,55 @@ describe('withSecretScrubbing', () => {
     expect(written.join('\n')).toContain('[REDACTED_API_KEY]')
     expect(written.join('\n')).not.toContain(API_KEY)
     expect(written.join('\n')).not.toContain(AWS_KEY)
+  })
+})
+
+describe('withSecretScrubbing over notes it already holds', () => {
+  /** Comb with `note` written straight to its files, as a person hand-editing them would. */
+  async function combHolding(scope: NoteScope = PERSONAL_NOTES) {
+    const root = await temporaryTestDirectory('scrubbing-held-')
+    const comb = createCombMemoryProvider({ personalFolder: path.join(root, 'personal') })
+    await Effect.runPromise(comb.save({ scope, note }))
+    const held = async (heldScope: NoteScope = PERSONAL_NOTES) =>
+      (await Effect.runPromise(comb.list({ scope: heldScope, expiry: 'all' }))).notes
+    return { scrubbing: withSecretScrubbing(comb), held }
+  }
+
+  it('keeps the stored text and details when a pin toggle sends them back unchanged', async () => {
+    const { scrubbing, held } = await combHolding()
+
+    await Effect.runPromise(
+      scrubbing.save({ scope: PERSONAL_NOTES, note: { ...note, load: 'on-demand' } }),
+    )
+
+    expect(await held()).toEqual([{ ...note, load: 'on-demand' }])
+  })
+
+  it('scrubs a text the save changes, and keeps the unchanged details', async () => {
+    const { scrubbing, held } = await combHolding()
+
+    await Effect.runPromise(
+      scrubbing.save({ scope: PERSONAL_NOTES, note: { ...note, text: `New key ${API_KEY}` } }),
+    )
+
+    expect(await held()).toEqual([
+      { ...note, text: 'New key [REDACTED_API_KEY]', details: note.details },
+    ])
+  })
+
+  it('keeps the text of a note it moves from another scope', async () => {
+    const project: NoteScope = { kind: 'project', projectPath: '/work/jotter' }
+    const { scrubbing, held } = await combHolding(project)
+
+    await Effect.runPromise(
+      scrubbing.save({
+        scope: PERSONAL_NOTES,
+        note: { ...note, load: 'on-demand' },
+        movedFrom: project,
+      }),
+    )
+
+    expect(await held()).toEqual([{ ...note, load: 'on-demand' }])
   })
 })
 

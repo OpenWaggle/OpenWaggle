@@ -26,6 +26,12 @@ export interface SaveNoteRequest {
    * that saves nothing is `delete`.
    */
   readonly replaces?: readonly NoteId[]
+  /**
+   * The scope the note moves from, such as a Project note moved to Personal notes: it held the
+   * note with this ID there, as OpenWaggle read it. A provider may ignore it; OpenWaggle's secret
+   * scrubbing compares the note against it.
+   */
+  readonly movedFrom?: NoteScope
 }
 
 export interface SaveNoteReceipt {
