@@ -3,9 +3,10 @@
  * a Run that read outside content, or any save once the user turned on "Ask me before saving",
  * waits on an inline NEEDS DECISION card: Don't save, Edit… or Save note. The agent's tool call
  * waits with it. It is a question addressed to the user (`user-input`), so no access mode answers
- * it on their behalf, and only a person may answer it (`respondents: 'person'`): the Host refuses
- * an answer from another agent, the CLI or an MCP client, so a planted note never reads
- * "Confirmed by you" without a person having seen it (ADR 0088, amended 2026-12-16).
+ * it on their behalf, and only the desktop app may answer it (`respondents: 'person'`): the Host
+ * refuses an answer from an agent's tools, the CLI or an MCP client, so a planted note does not
+ * read "Confirmed by you" through those paths (ADR 0088, amended 2026-12-16). A same-user program
+ * holding the local credential, an agent's shell included, can still pose as the app.
  */
 import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'

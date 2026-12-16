@@ -197,6 +197,11 @@ text, so it applies the limit too.
   `interaction-requires-person` plus a `message`; full access passes `automation`. Session agents
   never hold `sessions:respond` anyway; the CLI/`mcp serve --owner` owner authority and profiles
   could. `requests-list` shows person-only requests to any reader (`sessions:read`).
+  Real guarantee: "person" is the `gui:local-user` caller ID, which the authenticator gives any
+  hello with `clientKind: 'gui'` and the local-user credential. A same-user process holding that
+  credential, an agent's bash in a full-access Session included, can claim it. So the approval
+  guards against agent tools, the CLI and MCP, not arbitrary programs; binding it to a real
+  person surface is the ADR 0080 pairing question. Do not describe it as stronger.
 - Hidden QA: Memory's tools come from an inline first-party extension, which automation hides
   ("Tool save_note not found") unless the app starts with
   `OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1`.
