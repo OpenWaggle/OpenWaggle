@@ -69,6 +69,35 @@ describe("the user's Pi settings without a working folder watch", () => {
     }
   })
 
+  it('reads again a same-size rewrite made within the same millisecond', async () => {
+    watching.fail = true
+    const stop = await follow({ cacheWarming: 'idle' })
+    try {
+      const file = path.join(agentDir, 'settings.json')
+      await fs.writeFile(file, '{"cacheWarming":"idle"}')
+      await refreshPiUserAppSettings()
+      const before = await fs.stat(file)
+
+      await fs.writeFile(file, '{"cacheWarming":"off" }')
+      // The same inode, size and whole millisecond: only the fraction of the millisecond differs.
+      const wholeMs = Math.floor(before.mtimeMs)
+      const fraction = before.mtimeMs - wholeMs === 0.5 ? 0.25 : 0.5
+      await fs.utimes(file, before.atime, (wholeMs + fraction) / 1000)
+      const after = await fs.stat(file)
+      expect([after.ino, after.size, Math.floor(after.mtimeMs)]).toEqual([
+        before.ino,
+        before.size,
+        wholeMs,
+      ])
+
+      await refreshPiUserAppSettings()
+
+      expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'off' })
+    } finally {
+      stop()
+    }
+  })
+
   it('keeps what it read when nothing changed', async () => {
     const stop = await follow({ cacheWarming: 'idle' })
     try {

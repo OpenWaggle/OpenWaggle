@@ -2,8 +2,8 @@ import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
-import * as Option from 'effect/Option'
 import { type NativeFileWatch, watchPathNatively } from '../file-watching/native-file-watch'
+import { fileStatus } from '../protected-files/protected-files'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import {
   type OpenWagglePiAppSettings,
@@ -64,11 +64,15 @@ export function readPiUserAppSettingsFile() {
   return piUserSettings
 }
 
-/** What tells one version of the file from the next: its identity, size and change time. */
+/**
+ * What tells one version of the file from the next: its inode, size, and modification and change
+ * times with Node's fraction of a millisecond (protected-files' `fileStatus`), so a same-size
+ * rewrite within one millisecond is a new version; Effect's `File.Info` keeps whole milliseconds.
+ */
 function fileVersion(file: string) {
-  return FileSystem.FileSystem.use((fs) => fs.stat(file)).pipe(
-    Effect.map((info) =>
-      [Option.getOrNull(info.ino), info.size, Option.getOrNull(info.mtime)?.getTime()].join(':'),
+  return Effect.tryPromise(() => fileStatus(file)).pipe(
+    Effect.map((status) =>
+      [status.inode, status.size, status.modifiedMs, status.changedMs].join(':'),
     ),
     Effect.orElseSucceed(() => 'unreadable'),
   )
