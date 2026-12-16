@@ -1,3 +1,6 @@
+// A process of its own: it installs the main process's platform services before any main module
+// it loads reads them (ADR 0083), as start-electron-qa.ts and the other launchers run no composition root.
+import '../src/main/install-node-platform-services'
 import os from 'node:os'
 import { performance } from 'node:perf_hooks'
 import { isMachineStreamEvent } from '@shared/schemas/local-session-machine'
