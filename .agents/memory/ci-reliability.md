@@ -78,8 +78,11 @@ Ordered by last sighting; each failed on a commit that passed on a rerun, on `ma
 unrelated branches.
 
 - `workspace-handoff-submodule-limit.integration.test.ts` (15 December, `main` and a README
-  PR): `applyWorkspaceHandoffSeed` resolved instead of refusing, so the `sleep 600` smudge filter
-  did not block the checkout.
+  PR): `applyWorkspaceHandoffSeed` resolved instead of refusing. Fixed on 16 December, and it was
+  a product race, not the test: a stop signalled Git's filter before Git, and Git, seeing the
+  filter die, wrote the file unfiltered and exited 0 (`git-process-tree.ts`, testing.md). With a
+  1 ms gap between the two signals Git won 26 of 30 times; without an injected gap it did not
+  reproduce on a Mac (0 of 500), so that CI hit this window is inferred.
 - `session-embedding-model-files.unit.test.ts`, "starts a download … no sooner than the retry
   time" (2 and 14 December): reads `offline` after advancing the clock and sometimes gets
   `downloading`.
