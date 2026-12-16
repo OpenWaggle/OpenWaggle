@@ -7,6 +7,7 @@ import {
   MCP_REACH_TOOL_NAMES,
 } from '../domain/agents/agent-tool-allowlist'
 import { mcpNamespace } from '../domain/mcp/config/mcp-server-config'
+import type { AgentDefinitionModelResolver } from './agent-definition-import-model'
 
 export type AgentDefinitionSemanticResource = 'model' | 'tool' | 'skill' | 'mcp-server'
 
@@ -20,6 +21,8 @@ export interface AgentDefinitionSemanticCatalog {
   /** Names and stable instance IDs are both valid MCP references. */
   readonly mcpServers?: readonly string[]
   readonly loadDiagnostics?: readonly string[]
+  /** Pi's model matching, which imports use to translate another tool's model names. */
+  readonly resolveModel?: AgentDefinitionModelResolver
 }
 
 export interface AgentDefinitionSemanticDiagnostic {

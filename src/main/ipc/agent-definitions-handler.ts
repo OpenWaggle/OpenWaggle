@@ -12,6 +12,7 @@ export function registerAgentDefinitionsHandlers() {
   hostHandle('agent-definitions:list-display')
   hostHandle('agent-definitions:get-preview')
   hostHandle('agent-definitions:set-enabled')
+  hostHandle('agent-definitions:discover-imports')
   typedHandle('agent-definitions:select-source', (event) =>
     Effect.gen(function* () {
       const owner = browserWindowFromWebContents(event.sender)
