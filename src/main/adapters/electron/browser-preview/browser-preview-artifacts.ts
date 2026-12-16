@@ -1,5 +1,3 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { BrowserPreviewAttachmentMetadata, PreparedAttachment } from '@shared/types/agent'
 import type {
@@ -8,6 +6,8 @@ import type {
   BrowserPreviewScreenshotArtifact,
 } from '@shared/types/browser-preview-controls'
 import { BROWSER_PREVIEW_CAPTURE_LIMITS } from '@shared/types/browser-preview-controls'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { NativeImage, Rectangle, WebContents } from 'electron'
 import { app, nativeImage } from 'electron'
 import {
@@ -19,6 +19,7 @@ import { electronClipboard } from '../electron-clipboard'
 import { captureBrowserPreviewPage } from './browser-preview-capture'
 import { assertBrowserPreviewContentsAvailable } from './browser-preview-quarantine'
 import { showItemInFolder } from '../../../desktop-ui'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 
 const ARTIFACT_DIRECTORY_NAME = 'browser-preview-artifacts'
 const PNG_MIME_TYPE = 'image/png'
@@ -227,8 +228,13 @@ export class BrowserPreviewArtifactStore {
   ) {
     if (screenshot.sizeBytes > ATTACHMENT.MAX_SIZE_BYTES) return null
     const resolvedPath = await this.storage.resolveOwnedArtifact(screenshot.path)
-    const stats = await fs.stat(resolvedPath)
-    if (!stats.isFile() || stats.size !== screenshot.sizeBytes) {
+    const stats = await runPlatformEffect(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        return yield* fs.stat(resolvedPath)
+      }),
+    )
+    if (stats.type !== 'File' || Number(stats.size) !== screenshot.sizeBytes) {
       throw new Error('Browser preview annotation screenshot changed before it was attached.')
     }
     // The Session Host prepared and holds it; the window records nothing (ADR 0079).
@@ -258,7 +264,9 @@ let defaultArtifactStore: BrowserPreviewArtifactStore | null = null
 
 export function getBrowserPreviewArtifactStore() {
   defaultArtifactStore ??= new BrowserPreviewArtifactStore(
-    new BrowserPreviewArtifactStorage(path.join(app.getPath('userData'), ARTIFACT_DIRECTORY_NAME)),
+    new BrowserPreviewArtifactStorage(
+      platformPath().join(app.getPath('userData'), ARTIFACT_DIRECTORY_NAME),
+    ),
   )
   return defaultArtifactStore
 }

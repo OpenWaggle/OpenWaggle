@@ -29,9 +29,9 @@ function warmingPiSession() {
 
 let uninstallPiRuntimeIntegration: () => void = () => undefined
 
-beforeEach(() => {
+beforeEach(async () => {
   // The Host's composition root passes the authoritative settings to the warming sessions.
-  uninstallPiRuntimeIntegration = installPiRuntimeIntegration()
+  uninstallPiRuntimeIntegration = await installPiRuntimeIntegration()
   publishSettingsStoreState(true, chosenCacheWarming('idle'), false)
 })
 
@@ -50,7 +50,7 @@ describe('turning prompt cache warming between runs off', () => {
 
       publishSettingsStoreState(true, chosenCacheWarming(mode), false)
 
-      expect(idleCacheWarming.borrow('session-a')).toBeUndefined()
+      expect(await idleCacheWarming.borrow('session-a')).toBeUndefined()
       expect(session.dispose).toHaveBeenCalledOnce()
     },
   )
@@ -62,7 +62,7 @@ describe('turning prompt cache warming between runs off', () => {
 
     publishSettingsStoreState(true, chosenCacheWarming('off'), false)
 
-    expect(idleCacheWarming.borrow('session-a')).toBe(session)
+    expect(await idleCacheWarming.borrow('session-a')).toBe(session)
   })
 
   it('keeps them while the setting stays between runs', async () => {
@@ -72,7 +72,7 @@ describe('turning prompt cache warming between runs off', () => {
 
     publishSettingsStoreState(true, chosenCacheWarming('idle'), false)
 
-    expect(idleCacheWarming.borrow('session-a')).toBe(session)
+    expect(await idleCacheWarming.borrow('session-a')).toBe(session)
   })
 
   it('does not start warming for a Run that ends after the setting left between runs', async () => {
@@ -101,7 +101,7 @@ describe('a Session closed while its Run is ending', () => {
       idleCacheWarming.settle('session-closing', session, { aborted: false }),
     ).resolves.toBe('disposed')
 
-    expect(idleCacheWarming.borrow('session-closing')).toBeUndefined()
+    expect(await idleCacheWarming.borrow('session-closing')).toBeUndefined()
     expect(session.dispose).toHaveBeenCalledOnce()
   })
 })
@@ -154,7 +154,7 @@ describe('warming sessions and the Host lifecycle', () => {
 
     expect(olderAppendUsage).toThrow()
 
-    expect(warming.borrow('session-a')).toBe(newer)
+    expect(await warming.borrow('session-a')).toBe(newer)
     await warming.stop()
     rmSync(directory, { recursive: true, force: true })
   })

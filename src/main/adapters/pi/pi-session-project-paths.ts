@@ -1,6 +1,6 @@
-import { realpathSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
 
 /**
  * Which project a Pi session belongs to, from the folder its header records (ADR 0051).
@@ -8,7 +8,7 @@ import path from 'node:path'
 
 /** Pi's directory-name encoding of a working directory, without the closing `--`. */
 export function encodedPathPrefix(directory: string) {
-  return `--${path
+  return `--${platformPath()
     .resolve(directory)
     .replace(/^[/\\]/, '')
     .replace(/[/\\:]/g, '-')}`
@@ -19,6 +19,7 @@ export function sessionDirectoryMayBelongTo(directoryName: string, projectPrefix
 }
 
 export function isPathInsideProject(candidate: string, projectPath: string) {
+  const path = platformPath()
   const relative = path.relative(path.resolve(projectPath), path.resolve(candidate))
   if (path.isAbsolute(relative)) return false
   return relative !== '..' && !relative.startsWith(`..${path.sep}`)
@@ -35,12 +36,16 @@ export interface ProjectLocation {
  * symbolic link, or under `/tmp` on macOS, is matched by both its path and the folder it resolves
  * to. A path that cannot be resolved is matched as written.
  */
-export async function projectLocations(projectPaths: readonly string[]) {
-  return Promise.all(
-    projectPaths.map(async (projectPath) => ({
-      projectPath,
-      physicalPath: await realpath(projectPath).catch(() => projectPath),
-    })),
+export function projectLocations(projectPaths: readonly string[]) {
+  return runPlatformEffect(
+    Effect.forEach(
+      projectPaths,
+      (projectPath) =>
+        physicalPathOf(projectPath).pipe(
+          Effect.map((physical) => ({ projectPath, physicalPath: physical })),
+        ),
+      { concurrency: 'unbounded' },
+    ),
   )
 }
 
@@ -60,21 +65,23 @@ export function owningProject(cwd: string, projects: readonly ProjectLocation[])
 }
 
 /**
- * The physical folder a path resolves to, as Pi's `process.cwd()` reports it when `pi` runs there;
- * the path as written when it cannot be resolved.
+ * The physical folder a path resolves to, as Pi's `process.cwd()` reports it when `pi` runs there:
+ * in the letter case the file system stores, which `getcwd` gives and Effect's `realPath` does not
+ * on a case-insensitive volume. The path as written when it cannot be resolved.
  */
+export function physicalPathOf(directory: string) {
+  return realPathAsStored(directory).pipe(Effect.orElseSucceed(() => directory))
+}
+
+/** {@link physicalPathOf} for Promise code. */
 export function physicalPath(directory: string) {
-  try {
-    return realpathSync(directory)
-  } catch {
-    return directory
-  }
+  return runPlatformEffect(physicalPathOf(directory))
 }
 
 /** Whether `candidate` is inside the project, by its path or the folder it resolves to. */
 export function isInsideProjectLocation(candidate: string, projectPath: string) {
-  return (
-    isPathInsideProject(candidate, projectPath) ||
-    isPathInsideProject(candidate, physicalPath(projectPath))
+  if (isPathInsideProject(candidate, projectPath)) return Effect.succeed(true)
+  return physicalPathOf(projectPath).pipe(
+    Effect.map((physical) => isPathInsideProject(candidate, physical)),
   )
 }

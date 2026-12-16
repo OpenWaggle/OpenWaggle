@@ -50,8 +50,9 @@ async function unreadableRecord(checkout: Checkout, tree: string | null) {
     await dropRecord(checkout, 'its record cannot be read and the checkout is as it was')
     return null
   }
+  const workspace = await workspaceFolderName(checkout.workingPath)
   throw new Error(
-    `A handoff into ${workspaceFolderName(checkout.workingPath)} was not finished, and this version of OpenWaggle cannot read what it recorded, so it cannot put the Workspace back. Look at the Workspace with "git status", commit or discard what it holds, and hand off again. To keep the Workspace as it is, drop the record: ${dropRecordCommand(checkout.workingPath)}`,
+    `A handoff into ${workspace} was not finished, and this version of OpenWaggle cannot read what it recorded, so it cannot put the Workspace back. Look at the Workspace with "git status", commit or discard what it holds, and hand off again. To keep the Workspace as it is, drop the record: ${dropRecordCommand(checkout.workingPath)}`,
   )
 }
 
@@ -78,8 +79,9 @@ export async function recoverInterruptedApply(checkout: Checkout) {
       marker.writer?.systemStart === undefined
         ? ' If the OpenWaggle that began it has stopped and its number went to another program, the handoff is taken back once that program ends.'
         : ''
+    const workspace = await workspaceFolderName(checkout.workingPath)
     throw new Error(
-      `Another OpenWaggle process (number ${String(marker.writer?.pid)}) is writing a handoff into ${workspaceFolderName(checkout.workingPath)}. Hand off again when it has finished.${reused}`,
+      `Another OpenWaggle process (number ${String(marker.writer?.pid)}) is writing a handoff into ${workspace}. Hand off again when it has finished.${reused}`,
     )
   }
   try {
@@ -116,8 +118,9 @@ export async function recoverInterruptedApply(checkout: Checkout) {
     })
   } catch (failure) {
     const detail = failure instanceof Error ? failure.message : String(failure)
+    const workspace = await workspaceFolderName(checkout.workingPath)
     throw new Error(
-      `A handoff into ${workspaceFolderName(checkout.workingPath)} was not finished, and the Workspace could not be put back as it was before that handoff: ${detail} Commit or discard what the Workspace holds now, then hand off again.`,
+      `A handoff into ${workspace} was not finished, and the Workspace could not be put back as it was before that handoff: ${detail} Commit or discard what the Workspace holds now, then hand off again.`,
       { cause: failure },
     )
   }

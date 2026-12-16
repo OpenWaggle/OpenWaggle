@@ -80,6 +80,7 @@ describe('Usage statistics JSON file', () => {
     await writeFile(filePath(), '{"count":')
 
     const file = open()
+    await file.ready
     expect(file.read()).toEqual({ count: -1 })
     await file.flush()
 
@@ -111,6 +112,7 @@ describe('Usage statistics JSON file', () => {
 
   it('writes a pending change synchronously before the process exits', async () => {
     const file = open(60_000)
+    await file.ready
     file.update(() => ({ count: 3 }))
 
     file.flushSync()
@@ -139,7 +141,7 @@ describe('Usage statistics JSON file', () => {
     await writeFile(path.join(directory, 'other.json.4242.tmp'), '{}')
 
     // A reader of another process's file must not touch that process's temporary files.
-    readUsageStatisticsJsonFile({
+    await readUsageStatisticsJsonFile({
       filePath: filePath(),
       label: 'state.json',
       decode: decodeCounter,
@@ -152,7 +154,24 @@ describe('Usage statistics JSON file', () => {
       'state.json.4243.exit.tmp',
     ])
 
-    expect(open().read()).toEqual({ count: 4 })
+    const owned = open()
+    await owned.ready
+    expect(owned.read()).toEqual({ count: 4 })
     expect((await readdir(directory)).sort()).toEqual(['other.json.4242.tmp', 'state.json'])
+  })
+
+  it('keeps what the file holds when changes and flushes come before it was read', async () => {
+    await writeFile(filePath(), JSON.stringify({ count: 4 }))
+
+    const file = open()
+    file.update((current) => ({ count: current.count + 1 }))
+    // Neither the exit write nor a flush may replace the file before it was read.
+    file.flushSync()
+    const flushed = file.flush()
+    expect(await readCounter()).toEqual({ count: 4 })
+    await flushed
+
+    expect(file.read()).toEqual({ count: 5 })
+    expect(await readCounter()).toEqual({ count: 5 })
   })
 })

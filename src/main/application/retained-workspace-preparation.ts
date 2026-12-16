@@ -1,6 +1,5 @@
-import { stat } from 'node:fs/promises'
-import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import {
   describeCleanupBlockedByGeneration,
   preparationPinsCleanup,
@@ -8,6 +7,7 @@ import {
 import { createLogger } from '../logger'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { WorkspacePreparationService } from '../ports/workspace-preparation-service'
+import { failureCode, failureMessage, isMissingPath } from '../platform/platform-file-errors'
 
 const logger = createLogger('workspace-preparation')
 
@@ -16,37 +16,29 @@ export function listRetainedPreparation(projectPath: string) {
   return Effect.gen(function* () {
     const repository = yield* SessionWorkspaceResourceRepository
     const preparation = yield* WorkspacePreparationService
+    const fs = yield* FileSystem.FileSystem
     const candidates = yield* repository.listManagedWorktreeRemovalCandidates()
     const results = yield* Effect.forEach(
       candidates.filter((workspace) => workspace.projectPath === projectPath),
       (workspace) =>
         Effect.gen(function* () {
-          const exists = yield* Effect.tryPromise({
-            try: async () => {
-              try {
-                return (await stat(workspace.workingPath)).isDirectory()
-              } catch (error) {
-                // Not a folder Git could remove, so there is no cleanup recovery to offer.
-                if (
-                  isEnoent(error) ||
-                  isNodeError(error, 'ENOTDIR') ||
-                  isNodeError(error, 'ELOOP')
-                ) {
-                  return false
-                }
-                throw error
-              }
-            },
-            catch: (cause) => {
-              const reason = cause instanceof Error ? cause.message : String(cause)
+          const exists = yield* fs.stat(workspace.workingPath).pipe(
+            Effect.map((info) => info.type === 'Directory'),
+            // Not a folder Git could remove, so there is no cleanup recovery to offer.
+            Effect.catchIf(
+              (error) => isMissingPath(error) || failureCode(error) === 'ELOOP',
+              () => Effect.succeed(false),
+            ),
+            Effect.mapError((cause) => {
+              const reason = failureMessage(cause)
               logger.warn('Could not inspect a retained worktree', {
                 workspaceId: workspace.id,
                 workspacePath: workspace.workingPath,
                 error: reason,
               })
               return new Error(`Could not inspect ${workspace.workingPath}: ${reason}`, { cause })
-            },
-          })
+            }),
+          )
           if (!exists) return null
           const scope = {
             workspaceId: workspace.id,

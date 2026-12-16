@@ -1,6 +1,6 @@
-import { type FSWatcher as NativeWatcher, watch as watchNative } from 'node:fs'
-import path from 'node:path'
 import { createLogger } from '../logger'
+import { platformPath } from '../platform/platform-services'
+import { type NativeFileWatch, watchPathNatively } from './file-watching/native-file-watch'
 import type { WorkspaceGitIgnoreFilter } from './workspace-git-ignore-filter'
 
 /** File watcher backends of the workspace file watcher (D10), and the paths they leave out. */
@@ -27,7 +27,7 @@ export function ignored(candidatePath: string) {
 }
 
 export function relativeTo(projectRoot: string, changedPath: string) {
-  const relative = path.relative(projectRoot, changedPath).replaceAll('\\', '/')
+  const relative = platformPath().relative(projectRoot, changedPath).replaceAll('\\', '/')
   return relative && relative !== '..' && !relative.startsWith('../') ? relative : undefined
 }
 
@@ -50,23 +50,20 @@ const NATIVE_EVENT_WITHOUT_PATH =
  */
 export function nativeBackend(projectRoot: string, events: BackendEvents) {
   return new Promise<WatchBackend>((resolve, reject) => {
-    let watcher: NativeWatcher
+    let watcher: NativeFileWatch
     try {
-      watcher = watchNative(projectRoot, { recursive: true, persistent: false }, (_event, name) => {
-        if (typeof name === 'string') events.onChange(path.join(projectRoot, name))
-        else events.onError(new Error(NATIVE_EVENT_WITHOUT_PATH))
+      watcher = watchPathNatively(projectRoot, { recursive: true }, (name) => {
+        if (name === null) events.onError(new Error(NATIVE_EVENT_WITHOUT_PATH))
+        else events.onChange(platformPath().join(projectRoot, name))
       })
     } catch (error) {
       reject(error)
       return
     }
-    const onError = (error: unknown) => events.onError(error)
-    watcher.on('error', onError)
+    const stopErrors = watcher.onError((error) => events.onError(error))
     resolve({
       close: async () => watcher.close(),
-      stopErrors: () => {
-        watcher.removeListener('error', onError)
-      },
+      stopErrors,
     })
   })
 }
@@ -138,15 +135,12 @@ export function watchExternalGitExclude(
 ) {
   const excludeFile = gitIgnore?.excludeFile
   if (!excludeFile || relativeTo(projectRoot, excludeFile) === GIT_EXCLUDE_PATH) return undefined
+  const path = platformPath()
   try {
-    const watcher = watchNative(
-      path.dirname(excludeFile),
-      { persistent: false },
-      (_event, name) => {
-        if (name === null || name === path.basename(excludeFile)) onChange()
-      },
-    )
-    watcher.on('error', (error) =>
+    const watcher = watchPathNatively(path.dirname(excludeFile), { recursive: false }, (name) => {
+      if (name === null || name === path.basename(excludeFile)) onChange()
+    })
+    watcher.onError((error) =>
       logger.warn('Could not watch the repository info/exclude', {
         projectRoot,
         error: error.message,

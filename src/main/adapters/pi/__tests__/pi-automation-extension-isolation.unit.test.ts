@@ -46,7 +46,7 @@ it('excludes project/user extensions but retains trusted built-ins during automa
     extensionsOverride: expect.any(Function),
   })
   expect(
-    createOpenWagglePiResourceLoaderOptions(projectPath, {
+    await createOpenWagglePiResourceLoaderOptions(projectPath, {
       enabledOpenWaggleExtensionPackagePaths: [projectPath],
       extensionFactories: [inlineFactory],
       trustedExtensionFactories: [trustedFactory],
@@ -76,7 +76,7 @@ it("keeps Pi's built-in codemode and tool search during automation", async () =>
 })
 
 it('retains trusted Session directory guidance during automation, after the stable sections', async () => {
-  const options = createOpenWagglePiResourceLoaderOptions('/project', {
+  const options = await createOpenWagglePiResourceLoaderOptions('/project', {
     systemPromptAppendices: ['Collaborative browser guidance'],
   })
   // Empty, not absent: Pi then adds no APPEND_SYSTEM.md, as when the appendices were passed here.
@@ -132,7 +132,7 @@ it("loads the Run's built-in MCP extension by its builtin path during live QA", 
 
   try {
     expect(
-      createOpenWagglePiResourceLoaderOptions(projectPath, { extensionFactories: [mcp] }),
+      await createOpenWagglePiResourceLoaderOptions(projectPath, { extensionFactories: [mcp] }),
     ).toMatchObject({
       additionalExtensionPaths: ['builtin:codemode', 'builtin:tool-search', 'builtin:mcp'],
       noExtensions: true,
@@ -190,7 +190,7 @@ it('ignores the QA extension files outside automation', async () => {
 
     expect(services.modelRuntime.getProvider(providerId)).toBeUndefined()
     expect(
-      createOpenWagglePiResourceLoaderOptions(projectPath).additionalExtensionPaths,
+      (await createOpenWagglePiResourceLoaderOptions(projectPath)).additionalExtensionPaths,
     ).not.toContain(fixturePath)
   } finally {
     Object.assign(env, { OPENWAGGLE_AUTOMATION: '1' })

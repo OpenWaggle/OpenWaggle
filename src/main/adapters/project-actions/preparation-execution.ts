@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import { stripVTControlCharacters } from 'node:util'
 import type { ActionInvocation } from '@shared/types/action-definitions'
 import type { PreparationPhase } from '@shared/types/workspace-preparation'
+import { stripVTControlCharacters } from '@shared/utils/vt-control-characters'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import { createTerminalHistorySanitizer } from '../terminal/terminal-history-sanitizer'
 import type { PreparationDependencies } from './managed-workspace-preparation'
@@ -28,7 +27,7 @@ export async function executeWorkspacePreparation(input: {
     [phase]: {
       ...EMPTY_PREPARATION_EXECUTION,
       status: 'running',
-      attemptId: randomUUID(),
+      attemptId: globalThis.crypto.randomUUID(),
       startedAt: Date.now(),
     },
   }

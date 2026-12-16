@@ -1,8 +1,8 @@
-import path from 'node:path'
 import type { AgentDefinitionDocument } from '@shared/types/agent-definition'
 import type { AgentDefinitionImportFieldPlan } from '@shared/types/agent-definition-management'
 import { parse } from 'smol-toml'
 import { readBoundedAgentDefinitionSource } from './agent-definition-source-reader'
+import { platformPath } from '../platform/platform-services'
 
 const REASONING_LEVELS: readonly NonNullable<AgentDefinitionDocument['reasoning']>[] = [
   'off',
@@ -47,6 +47,7 @@ interface CodexImportInput {
 }
 
 async function selectedRecord(input: CodexImportInput, content: string) {
+  const path = platformPath()
   const root = record(parse(content)) ?? {}
   const rootFields: CodexAgentFields = root
   const agents = record(rootFields.agents)
@@ -112,6 +113,7 @@ function identity(input: {
   readonly fields: AgentDefinitionImportFieldPlan[]
   readonly diagnostics: string[]
 }) {
+  const path = platformPath()
   const name = normalizedName(
     input.selectedName ?? path.basename(input.sourcePath, path.extname(input.sourcePath)),
   )

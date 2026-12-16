@@ -85,7 +85,7 @@ describe('the cached login-shell environment', () => {
   })
 
   it('uses the cached environment at once, then applies the refreshed one over it', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/cached/bin:/usr/bin', SSH_AUTH_SOCK: '/tmp/old-agent' } },
       NOW - 1_000,
@@ -105,38 +105,42 @@ describe('the cached login-shell environment', () => {
     // Rebuilt from the launch environment: the cached entries do not linger.
     expect(env).toHaveProperty('PATH', '/fresh/bin:/usr/bin:/bin')
     expect(env).toHaveProperty('SSH_AUTH_SOCK', '/tmp/new-agent')
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).toEqual({
+    await expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).resolves.toEqual({
       environment: { PATH: '/fresh/bin:/usr/bin', SSH_AUTH_SOCK: '/tmp/new-agent' },
       resolvedAt: NOW,
     })
   })
 
   it('keeps the cached environment when the refresh finds nothing', async () => {
-    fileShellEnvironmentCache(cacheFile).write(KEY, { environment: { PATH: '/cached/bin' } }, NOW)
+    await fileShellEnvironmentCache(cacheFile).write(
+      KEY,
+      { environment: { PATH: '/cached/bin' } },
+      NOW,
+    )
     const shell = slowLoginShell('')
     const { env, started } = launch(shell.runCommand)
     shell.answer.resolve()
     await started.refreshed
 
     expect(env).toHaveProperty('PATH', '/cached/bin:/usr/bin:/bin')
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).toEqual({
+    await expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).resolves.toEqual({
       environment: { PATH: '/cached/bin' },
       resolvedAt: NOW,
     })
   })
 
-  it("does not use another shell's, another HOME's, or a month-old environment", () => {
+  it("does not use another shell's, another HOME's, or a month-old environment", async () => {
     const cache = fileShellEnvironmentCache(cacheFile)
-    cache.write(KEY, { environment: { PATH: '/cached/bin' } }, NOW)
+    await cache.write(KEY, { environment: { PATH: '/cached/bin' } }, NOW)
 
-    expect(cache.read({ ...KEY, shell: '/bin/bash' }, NOW)).toBeNull()
-    expect(cache.read({ ...KEY, home: '/Users/other' }, NOW)).toBeNull()
-    expect(cache.read(KEY, NOW + SHELL_ENVIRONMENT_CACHE_MAX_AGE_MS + 1)).toBeNull()
-    expect(cache.read(KEY, NOW)).not.toBeNull()
+    await expect(cache.read({ ...KEY, shell: '/bin/bash' }, NOW)).resolves.toBeNull()
+    await expect(cache.read({ ...KEY, home: '/Users/other' }, NOW)).resolves.toBeNull()
+    await expect(cache.read(KEY, NOW + SHELL_ENVIRONMENT_CACHE_MAX_AGE_MS + 1)).resolves.toBeNull()
+    await expect(cache.read(KEY, NOW)).resolves.not.toBeNull()
   })
 
   it('never reads or writes a variable outside the probe allowlist', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/cached/bin', OPENAI_API_KEY: 'sk-secret' } },
       NOW,
@@ -146,7 +150,7 @@ describe('the cached login-shell environment', () => {
     const raw = JSON.parse(await readFile(cacheFile, 'utf8'))
     raw.environment.ELECTRON_RUN_AS_NODE = '1'
     await writeFile(cacheFile, JSON.stringify(raw))
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).toEqual({
+    await expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).resolves.toEqual({
       environment: { PATH: '/cached/bin' },
       resolvedAt: NOW,
     })
@@ -163,13 +167,14 @@ describe('the cached login-shell environment', () => {
   })
 
   it('refreshes from the launch environment, not from the one the cache applied', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/stale/venv/bin:/usr/bin:/bin' } },
       NOW - 1_000,
     )
     const shell = inheritingLoginShell('/opt/homebrew/bin')
     const { env, started } = launch(shell.runCommand)
+    await started.ready
     expect(env).toHaveProperty('PATH', '/stale/venv/bin:/usr/bin:/bin')
     await started.refreshed
 
@@ -177,14 +182,14 @@ describe('the cached login-shell environment', () => {
     expect(shell.inherited[0]).toHaveProperty('PATH', '/usr/bin:/bin')
     // A PATH entry only the cache had is gone, from the process and from the cache.
     expect(env).toHaveProperty('PATH', '/opt/homebrew/bin:/usr/bin:/bin')
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).toEqual({
+    await expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)).resolves.toEqual({
       environment: { PATH: '/opt/homebrew/bin:/usr/bin:/bin' },
       resolvedAt: NOW,
     })
   })
 
   it("never lets a cached desktop-session value replace the launch's", async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/usr/bin', XDG_SESSION_TYPE: 'x11' } },
       NOW - 1_000,
@@ -197,14 +202,14 @@ describe('the cached login-shell environment', () => {
     await started.refreshed
     expect(shell.inherited[0]).toHaveProperty('XDG_SESSION_TYPE', 'wayland')
     expect(env).toHaveProperty('XDG_SESSION_TYPE', 'wayland')
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)?.environment).toHaveProperty(
+    expect((await fileShellEnvironmentCache(cacheFile).read(KEY, NOW))?.environment).toHaveProperty(
       'XDG_SESSION_TYPE',
       'wayland',
     )
   })
 
   it('resets a cached variable the refresh no longer reports to its launch value', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/usr/bin', SSH_AUTH_SOCK: '/tmp/old-agent' } },
       NOW - 1_000,
@@ -217,9 +222,9 @@ describe('the cached login-shell environment', () => {
     await started.refreshed
     expect(shell.inherited[0]).not.toHaveProperty('SSH_AUTH_SOCK')
     expect('SSH_AUTH_SOCK' in env).toBe(false)
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)?.environment).not.toHaveProperty(
-      'SSH_AUTH_SOCK',
-    )
+    expect(
+      (await fileShellEnvironmentCache(cacheFile).read(KEY, NOW))?.environment,
+    ).not.toHaveProperty('SSH_AUTH_SOCK')
   })
 })
 
@@ -229,7 +234,7 @@ describe('a Session Host launched by the desktop app', () => {
   /** The Host's start: it reads the cache but never writes it, and waits for the app's refresh. */
   function launchHost(input: {
     readonly runCommand: ShellEnvironmentCommandRunner
-    readonly duringWait?: (elapsedMs: number) => void
+    readonly duringWait?: (elapsedMs: number) => Promise<void>
   }) {
     let clock = NOW
     const env: Record<string, string | undefined> = {
@@ -248,14 +253,18 @@ describe('a Session Host launched by the desktop app', () => {
       now: () => clock,
       sleep: async (milliseconds) => {
         clock += milliseconds
-        input.duringWait?.(clock - NOW)
+        await input.duringWait?.(clock - NOW)
       },
     })
     return { env, started }
   }
 
   it("runs no login shell when the app's refresh for this launch is already cached", async () => {
-    fileShellEnvironmentCache(cacheFile).write(KEY, { environment: { PATH: '/fresh/bin' } }, SINCE)
+    await fileShellEnvironmentCache(cacheFile).write(
+      KEY,
+      { environment: { PATH: '/fresh/bin' } },
+      SINCE,
+    )
     const runCommand = vi.fn(async () => captured('PATH', '/probed/bin'))
     const { env, started } = launchHost({ runCommand })
 
@@ -266,7 +275,7 @@ describe('a Session Host launched by the desktop app', () => {
   })
 
   it("applies the app's refresh once it is written, still without a login shell", async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/old/bin' } },
       NOW - 1e6,
@@ -274,9 +283,13 @@ describe('a Session Host launched by the desktop app', () => {
     const runCommand = vi.fn(async () => captured('PATH', '/probed/bin'))
     const { env, started } = launchHost({
       runCommand,
-      duringWait: (elapsedMs) => {
+      duringWait: async (elapsedMs) => {
         if (elapsedMs !== 300) return
-        fileShellEnvironmentCache(cacheFile).write(KEY, { environment: { PATH: '/app/bin' } }, NOW)
+        await fileShellEnvironmentCache(cacheFile).write(
+          KEY,
+          { environment: { PATH: '/app/bin' } },
+          NOW,
+        )
       },
     })
     await started.ready
@@ -288,7 +301,7 @@ describe('a Session Host launched by the desktop app', () => {
   })
 
   it('probes itself when the app has not refreshed in time, and leaves the cache to the app', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/old/bin' } },
       NOW - 1e6,
@@ -302,7 +315,7 @@ describe('a Session Host launched by the desktop app', () => {
     expect(runCommand).toHaveBeenCalled()
     expect(env).toHaveProperty('PATH', '/terminal/venv/bin:/usr/bin:/bin')
     // A Host's environment can be a terminal's; it never becomes every launch's.
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)?.environment).toHaveProperty(
+    expect((await fileShellEnvironmentCache(cacheFile).read(KEY, NOW))?.environment).toHaveProperty(
       'PATH',
       '/old/bin',
     )

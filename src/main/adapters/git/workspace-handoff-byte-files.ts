@@ -1,12 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
-import { chmod, copyFile, lstat, mkdir, readdir, rename, rm, stat, symlink } from 'node:fs/promises'
-import path from 'node:path'
-import { finished } from 'node:stream/promises'
+import * as Effect from 'effect/Effect'
+import { platformPath, platformPathFor } from '../../platform/platform-services'
 import { runGit } from './run-git'
-import { streamGitInto } from './stream-git'
+import { streamGitIntoFile } from './stream-git'
 import { makesLinks } from './workspace-handoff-disk-entries'
 import { checkoutTop, hashFiles, regularFilesOf, treeChanges } from './workspace-handoff-tree-files'
+import { failureCode, failureMessage, withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * A handoff gives some files bytes that no checkout writes: a file as the source held it on disk.
@@ -37,20 +35,12 @@ async function scratchFolderOf(workingPath: string) {
   if (gitDir.code !== 0) {
     throw new Error(`Finding the Git directory of a checkout failed: ${gitDir.stderr.trim()}`)
   }
-  return path.join(gitDir.stdout.trim(), SCRATCH_FOLDER)
+  return platformPath().join(gitDir.stdout.trim(), SCRATCH_FOLDER)
 }
 
-/** Why the scratch file could not be written, in the system's words; null when it could. */
-function writeFailure(closed: Promise<void>) {
-  return closed.then(
-    () => null,
-    (error: unknown) => {
-      if (!(error instanceof Error)) return String(error)
-      // A stream that was only cut off has no word of its own: Git's failure is the cause then.
-      const isCutOff = 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE'
-      return isCutOff ? null : error.message
-    },
-  )
+/** A file or link name of ours in `folder`. */
+function scratchPath(folder: string) {
+  return platformPath().join(folder, globalThis.crypto.randomUUID())
 }
 
 /**
@@ -63,17 +53,12 @@ function writeFailure(closed: Promise<void>) {
  * read first and is what the person is told.
  */
 async function blobToScratch(top: string, folder: string, blob: string) {
-  const scratch = path.join(folder, randomUUID())
-  const file = createWriteStream(scratch, { flags: 'wx' })
-  const closed = finished(file)
-  // A failure is read where the file is closed, below; until then it must not go unheard.
-  closed.catch(() => undefined)
-  const read = await streamGitInto(top, ['cat-file', 'blob', blob], file)
-  // Git has ended, so nothing more is written: a file still open is closed here.
-  if (read.code !== 0) file.destroy()
-  const unwritten = await writeFailure(closed)
-  if (unwritten !== null) {
-    throw new Error(`Writing a file's bytes into the Git directory failed: ${unwritten}`)
+  const scratch = scratchPath(folder)
+  const read = await streamGitIntoFile(top, ['cat-file', 'blob', blob], scratch)
+  if (read.writeError !== null) {
+    throw new Error(
+      `Writing a file's bytes into the Git directory failed: ${failureMessage(read.writeError)}`,
+    )
   }
   if (read.code !== 0) {
     throw new Error(
@@ -84,7 +69,7 @@ async function blobToScratch(top: string, folder: string, blob: string) {
 }
 
 function isAnotherDisk(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'EXDEV'
+  return failureCode(error) === 'EXDEV'
 }
 
 /**
@@ -94,21 +79,21 @@ function isAnotherDisk(error: unknown) {
  */
 async function moveOnto(scratch: string, destination: string) {
   try {
-    await rename(scratch, destination)
+    await withFileSystem((fs) => fs.rename(scratch, destination))
   } catch (error) {
     if (!isAnotherDisk(error)) throw error
+    const path = platformPath()
     const beside = path.join(
       path.dirname(destination),
-      `${BESIDE_PREFIX}${randomUUID()}${BESIDE_SUFFIX}`,
+      `${BESIDE_PREFIX}${globalThis.crypto.randomUUID()}${BESIDE_SUFFIX}`,
     )
-    try {
-      await copyFile(scratch, beside)
-      await chmod(beside, (await stat(scratch)).mode & PERMISSION_BITS)
-      await rename(beside, destination)
-    } catch (failure) {
-      await rm(beside, { force: true })
-      throw failure
-    }
+    await withFileSystem((fs) =>
+      Effect.gen(function* () {
+        yield* fs.copyFile(scratch, beside)
+        yield* fs.chmod(beside, (yield* fs.stat(scratch)).mode & PERMISSION_BITS)
+        yield* fs.rename(beside, destination)
+      }).pipe(Effect.tapError(() => Effect.ignore(fs.remove(beside, { force: true })))),
+    )
   }
 }
 
@@ -129,9 +114,11 @@ export type FileKind = 'plain' | 'executable' | 'link'
  * executable bits `kind` asks for, set where the file can be read as Git sets them.
  */
 async function permissionsFor(destination: string, kind: FileKind | undefined) {
-  if (kind === undefined) return (await stat(destination)).mode & PERMISSION_BITS
-  const there = await lstat(destination).catch(() => null)
-  const bits = there?.isFile() ? there.mode & PERMISSION_BITS : DEFAULT_PERMISSIONS
+  if (kind === undefined) {
+    return (await withFileSystem((fs) => fs.stat(destination))).mode & PERMISSION_BITS
+  }
+  const there = await withFileSystem((fs) => fs.lstat(destination)).catch(() => null)
+  const bits = there?.type === 'File' ? there.mode & PERMISSION_BITS : DEFAULT_PERMISSIONS
   const withoutExecute = bits & ~EXECUTE_BITS
   return kind === 'executable'
     ? withoutExecute | ((bits & READ_BITS) >> READ_TO_EXECUTE)
@@ -142,15 +129,16 @@ async function permissionsFor(destination: string, kind: FileKind | undefined) {
 async function writeLink(top: string, folder: string, blob: string, destination: string) {
   const text = await runGit(top, ['cat-file', 'blob', blob])
   if (text.code !== 0) throw new Error(`Reading a link's text failed: ${text.stderr.trim()}`)
-  const scratch = path.join(folder, randomUUID())
-  await symlink(text.stdout, scratch)
+  const scratch = scratchPath(folder)
+  await withFileSystem((fs) => fs.symlink(text.stdout, scratch))
   try {
-    await rename(scratch, destination)
+    await withFileSystem((fs) => fs.rename(scratch, destination))
   } catch (error) {
     if (!isAnotherDisk(error)) throw error
     // A link cannot be copied across disks; this one is made in place.
-    await rm(destination, { force: true })
-    await symlink(text.stdout, destination)
+    await withFileSystem((fs) =>
+      Effect.andThen(fs.remove(destination, { force: true }), fs.symlink(text.stdout, destination)),
+    )
   }
 }
 
@@ -158,31 +146,35 @@ async function writeLink(top: string, folder: string, blob: string, destination:
 async function writeThroughScratch(workingPath: string, files: readonly ByteSource[]) {
   if (files.length === 0) return
   const [top, folder] = await Promise.all([checkoutTop(workingPath), scratchFolderOf(workingPath)])
-  await mkdir(folder, { recursive: true })
+  await withFileSystem((fs) => fs.makeDirectory(folder, { recursive: true }))
   const fill = async (file: ByteSource) => {
     if (!('copyOf' in file)) return blobToScratch(top, folder, file.blob)
-    const scratch = path.join(folder, randomUUID())
-    await copyFile(file.copyOf, scratch)
+    const scratch = scratchPath(folder)
+    await withFileSystem((fs) => fs.copyFile(file.copyOf, scratch))
     return scratch
   }
   // A checkout that makes no links holds one as a plain file with the link's text.
   const links = files.some((file) => file.kind === 'link') && (await makesLinks(workingPath))
   const write = async (given: ByteSource) => {
     const file: ByteSource = given.kind === 'link' && !links ? { ...given, kind: 'plain' } : given
-    const destination = path.join(top, file.path)
+    const destination = platformPath().join(top, file.path)
     if (file.kind === 'link' && 'blob' in file) {
       await writeLink(top, folder, file.blob, destination)
       return
     }
-    const scratch = await fill(file)
-    await chmod(scratch, await permissionsFor(destination, file.kind))
+    // The scratch copy lives in `folder`, removed below whatever happens.
+    const [scratch, permissions] = await Promise.all([
+      fill(file),
+      permissionsFor(destination, file.kind),
+    ])
+    await withFileSystem((fs) => fs.chmod(scratch, permissions))
     await moveOnto(scratch, destination)
   }
   try {
     // One at a time: each is a Git child, or the copy of a file that can be large.
     await files.reduce((done, file) => done.then(() => write(file)), Promise.resolve())
   } finally {
-    await rm(folder, { recursive: true, force: true })
+    await withFileSystem((fs) => fs.remove(folder, { recursive: true, force: true }))
   }
 }
 
@@ -204,7 +196,7 @@ export function writeCopies(
 
 /** The folders, from the checkout's top, a handoff's byte files can have been left in. */
 function foldersOf(paths: readonly string[]) {
-  return [...new Set(['.', ...paths.map((name) => path.posix.dirname(name))])]
+  return [...new Set(['.', ...paths.map((name) => platformPathFor('posix').dirname(name))])]
 }
 
 /**
@@ -219,7 +211,8 @@ export async function removeLeftoverByteFiles(input: {
   readonly snapshotRef: string
 }) {
   const { projectPath, workingPath, snapshotRef } = input
-  await rm(await scratchFolderOf(workingPath), { recursive: true, force: true })
+  const scratchFolder = await scratchFolderOf(workingPath)
+  await withFileSystem((fs) => fs.remove(scratchFolder, { recursive: true, force: true }))
   const kept = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', `${snapshotRef}^2`])
   if (kept.code !== 0) return
   const [files, changes, top] = await Promise.all([
@@ -228,21 +221,28 @@ export async function removeLeftoverByteFiles(input: {
     checkoutTop(workingPath),
   ])
   const folders = foldersOf(changes.map((change) => change.path))
-  const listed = await Promise.all(
-    folders.map((folder) => readdir(path.join(top, folder)).catch(() => [])),
+  const path = platformPath()
+  const listed = await withFileSystem((fs) =>
+    Effect.forEach(
+      folders,
+      (folder) => fs.readDirectory(path.join(top, folder)).pipe(Effect.orElseSucceed(() => [])),
+      { concurrency: 'unbounded' },
+    ),
   )
   const candidates = folders.flatMap((folder, index) =>
     (listed[index] ?? [])
       .filter((name) => BESIDE_FILE.test(name) || (folder === '.' && UNPACKED_FILE.test(name)))
-      .map((name) => path.posix.join(folder, name))
+      .map((name) => platformPathFor('posix').join(folder, name))
       .filter((name) => !files.has(name)),
   )
   if (candidates.length === 0) return
   const bytes = new Set([...files.values()].map((file) => file.object))
   const onDisk = await hashFiles(workingPath, candidates, { raw: true })
-  await Promise.all(
-    candidates
-      .filter((_name, index) => bytes.has(onDisk[index] ?? ''))
-      .map((name) => rm(path.join(top, name), { force: true })),
+  const leftovers = candidates.filter((_name, index) => bytes.has(onDisk[index] ?? ''))
+  await withFileSystem((fs) =>
+    Effect.forEach(leftovers, (name) => fs.remove(path.join(top, name), { force: true }), {
+      concurrency: 'unbounded',
+      discard: true,
+    }),
   )
 }

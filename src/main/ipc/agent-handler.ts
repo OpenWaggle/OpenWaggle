@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   agentLoopResponseInputSchema,
@@ -73,8 +72,8 @@ function registerAgentRunHandlers() {
             contract: 'session-control-v2',
             request: {
               contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-              requestId: randomUUID(),
-              idempotencyKey: randomUUID(),
+              requestId: globalThis.crypto.randomUUID(),
+              idempotencyKey: globalThis.crypto.randomUUID(),
               command: {
                 operation: 'message',
                 sessionId,
@@ -131,7 +130,7 @@ function registerAgentInteractionHandlers() {
           contract: 'session-query-v2',
           request: {
             contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-            requestId: randomUUID(),
+            requestId: globalThis.crypto.randomUUID(),
             query: { operation: 'requests-list', sessionId: normalized.sessionId },
           },
         },
@@ -164,8 +163,8 @@ function registerAgentInteractionHandlers() {
           contract: 'session-control-v2',
           request: {
             contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-            requestId: randomUUID(),
-            idempotencyKey: randomUUID(),
+            requestId: globalThis.crypto.randomUUID(),
+            idempotencyKey: globalThis.crypto.randomUUID(),
             command: {
               operation: authorization ? 'approval-respond' : 'request-respond',
               sessionId: normalized.sessionId,
@@ -228,7 +227,7 @@ function registerAgentCompactionHandlers() {
     'agent:compact-session',
     (_event, sessionId: SessionId, model: SupportedModelId, customInstructions?: string) =>
       Effect.gen(function* () {
-        const requestId = randomUUID()
+        const requestId = globalThis.crypto.randomUUID()
         const dispatch = Effect.map(
           dispatchGuiSessionCommand({
             caller: { callerId: 'gui:local-user' },

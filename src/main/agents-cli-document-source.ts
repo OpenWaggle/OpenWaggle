@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from './platform/platform-services'
 import {
   type AgentDefinitionSemanticCatalogLoader,
   executeAgentDefinitionManagement,
@@ -51,7 +51,9 @@ export async function readAgentsCliDocumentSource(input: {
 }) {
   const argument = required(input.argument, input.label)
   if (argument !== '-') {
-    return readBoundedAgentDefinitionSource({ sourcePath: path.resolve(input.cwd, argument) })
+    return readBoundedAgentDefinitionSource({
+      sourcePath: platformPath().resolve(input.cwd, argument),
+    })
   }
   const content = await input.readStdin()
   if (Buffer.byteLength(content, 'utf8') > MAX_AGENT_DEFINITION_SOURCE_BYTES) {

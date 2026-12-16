@@ -1,6 +1,8 @@
 import path from 'node:path'
 import type { SessionExportManifest, SessionExportNodeRecord } from '@shared/types/session-export'
 import type { SessionExportOperationRecord } from '../../ports/session-export-operation-repository'
+import { createExclusiveFile } from '../protected-files/exclusive-files'
+import { openGuardedFile } from '../protected-files/protected-files'
 
 export const exportManifest: SessionExportManifest = {
   schemaVersion: 1,
@@ -64,4 +66,26 @@ export function exportOperation(
     updatedAt: 1,
   }
   return record
+}
+
+/** A file opened as the resource resolver opens it, with the size and identity it authorizes. */
+export async function authorizedResource(filePath: string) {
+  const sourceHandle = await openGuardedFile(filePath)
+  const [status, identity] = await Promise.all([
+    sourceHandle.status(),
+    sourceHandle.exactIdentity(),
+  ])
+  return {
+    sourceHandle,
+    expectedSize: status.size,
+    expectedIdentity: { dev: identity.device, ino: identity.inode },
+  }
+}
+
+/** A new exclusive file holding `text`, open to read and write, as the export opens its own. */
+export async function exclusiveFileWith(filePath: string, text = '') {
+  const file = await createExclusiveFile(filePath, 0o600)
+  const bytes = new TextEncoder().encode(text)
+  if (bytes.byteLength > 0) await file.write(bytes, 0, bytes.byteLength, 0)
+  return file
 }

@@ -1,7 +1,8 @@
-import { mkdir } from 'node:fs/promises'
-import path from 'node:path'
-import { setTimeout } from 'node:timers/promises'
 import Database from 'better-sqlite3'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../platform/platform-services.ts'
 
 const OWNERSHIP_HANDOFF_RETRY_MS = 5
 const OWNERSHIP_HANDOFF_TIMEOUT_MS = 1000
@@ -24,7 +25,8 @@ export function isSessionHostOwnershipHeld(error: unknown) {
 
 /*
  * Opened with better-sqlite3, the library of the Host's database connection, so a Host process
- * links one SQLite. This module imports nothing local: a test runs it in a plain Node child.
+ * links one SQLite. A test runs this module in a plain Node child, so its one local import, the
+ * platform services, names its file with its extension; the child installs the services itself.
  */
 function tryAcquireOwnershipDatabase(ownershipPath: string) {
   const database = new Database(ownershipPath, { timeout: NO_BUSY_TIMEOUT_MS })
@@ -54,17 +56,28 @@ export async function acquireSessionHostOwnership(
   targetPath: string,
   options: AcquireSessionHostOwnershipOptions = {},
 ) {
-  await mkdir(path.dirname(targetPath), { recursive: true })
-  const deadline = performance.now() + (options.timeoutMs ?? OWNERSHIP_HANDOFF_TIMEOUT_MS)
-  let database = tryAcquireOwnershipDatabase(`${targetPath}.ownership.sqlite`)
-  while (!database) {
-    if (performance.now() >= deadline) {
-      throw Object.assign(new Error('Session Host ownership is already held.'), { code: 'ELOCKED' })
-    }
-    await setTimeout(OWNERSHIP_HANDOFF_RETRY_MS)
-    database = tryAcquireOwnershipDatabase(`${targetPath}.ownership.sqlite`)
-  }
-  const ownedDatabase = database
+  const timeoutMs = options.timeoutMs ?? OWNERSHIP_HANDOFF_TIMEOUT_MS
+  const ownedDatabase = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.makeDirectory(path.dirname(targetPath), { recursive: true })
+      const deadline = performance.now() + timeoutMs
+      let database = tryAcquireOwnershipDatabase(`${targetPath}.ownership.sqlite`)
+      while (!database) {
+        if (performance.now() >= deadline) {
+          return yield* Effect.fail(
+            Object.assign(new Error('Session Host ownership is already held.'), {
+              code: 'ELOCKED',
+            }),
+          )
+        }
+        yield* Effect.sleep(OWNERSHIP_HANDOFF_RETRY_MS)
+        database = tryAcquireOwnershipDatabase(`${targetPath}.ownership.sqlite`)
+      }
+      return database
+    }),
+  )
   let releasePromise: Promise<void> | null = null
   return {
     targetPath,

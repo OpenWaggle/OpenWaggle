@@ -1,8 +1,8 @@
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import type { GitWorkingTreeMutationFailure, GitWorkingTreeMutationResult } from '@shared/types/git'
 import { isGitRepository, runGit } from './shared'
 import { untrackedFilesHidden } from './repository-root'
+import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 
 const REVERTED: GitWorkingTreeMutationResult = {
   ok: true,
@@ -19,9 +19,9 @@ function nulSeparatedPaths(stdout: string) {
 
 async function pathExistsWithType(filePath: string) {
   try {
-    return await lstat(filePath)
+    return await withFileSystem((fs) => fs.lstat(filePath))
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null
+    if (isNotFound(error)) return null
     throw error
   }
 }
@@ -36,7 +36,7 @@ function hasIndexedDescendant(indexPaths: ReadonlySet<string>, gitPath: string) 
 
 async function isNestedRepository(filePath: string, isDirectory: boolean) {
   if (!isDirectory) return false
-  return (await pathExistsWithType(path.join(filePath, '.git'))) !== null
+  return (await pathExistsWithType(platformPath().join(filePath, '.git'))) !== null
 }
 
 /**
@@ -78,7 +78,8 @@ async function directoryObstructsRestore(
     if (keepUntracked) return true
     // Git emits a trailing slash for directories it will not descend into, i.e. nested repos.
     if (!entry.endsWith('/')) continue
-    if ((await pathExistsWithType(path.join(repositoryPath, entry, '.git'))) !== null) return true
+    const dotGit = platformPath().join(repositoryPath, entry, '.git')
+    if ((await pathExistsWithType(dotGit)) !== null) return true
   }
   return false
 }
@@ -122,7 +123,7 @@ async function findTrackedRestoreObstruction(
     const segments = trackedPath.split('/')
     for (let segmentCount = 1; segmentCount <= segments.length; segmentCount += 1) {
       const gitPath = segments.slice(0, segmentCount).join('/')
-      const filePath = path.join(ctx.repositoryPath, ...segments.slice(0, segmentCount))
+      const filePath = platformPath().join(ctx.repositoryPath, ...segments.slice(0, segmentCount))
       const file = await pathExistsWithType(filePath)
       if (!file) break
       const isHeadFile = segmentCount === segments.length
@@ -130,7 +131,7 @@ async function findTrackedRestoreObstruction(
         ctx,
         gitPath,
         filePath,
-        file.isDirectory(),
+        file.type === 'Directory',
         isHeadFile,
       )
       if (verdict === 'obstruction') return gitPath

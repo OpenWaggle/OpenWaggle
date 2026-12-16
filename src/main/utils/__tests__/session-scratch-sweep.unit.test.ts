@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   configureSessionScratchNamespace,
@@ -11,6 +12,8 @@ import {
   sessionScratchRoot,
 } from '../session-scratch-directory'
 import { sweepSessionScratchDirectories } from '../session-scratch-sweep'
+import { nodeFileSystem, systemFailure } from './node-file-system-test-support'
+import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000
@@ -62,22 +65,27 @@ describe('Session scratch sweep', () => {
 
   it('keeps a directory a Run retained while the sweep was reading it', async () => {
     const directory = await prepareSessionScratchDirectory('session-racing', root)
-    const lstat = fs.lstat.bind(fs)
+    const node = nodeFileSystem()
     let release: (() => Promise<void>) | undefined
-    const spy = vi.spyOn(fs, 'lstat').mockImplementation(async (target, options) => {
-      const stats = await lstat(target, options)
-      // The Session is unarchived and its Run starts while the sweep awaits this lstat.
-      if (target === directory && !release) {
-        release = retainSessionScratchDirectory('session-racing', root)
-      }
-      return stats
+    const racing = installFileSystemOverrides({
+      lstat: (target) =>
+        node.lstat(target).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              // The Session is unarchived and its Run starts while the sweep awaits this lstat.
+              if (target === directory && !release) {
+                release = retainSessionScratchDirectory('session-racing', root)
+              }
+            }),
+          ),
+        ),
     })
     try {
       await expect(
         sweepSessionScratchDirectories([], root, Date.now() + TWO_HOURS_MS),
       ).resolves.toBe(0)
     } finally {
-      spy.mockRestore()
+      racing.restore()
     }
 
     expect((await fs.stat(directory)).isDirectory()).toBe(true)
@@ -309,17 +317,19 @@ describe('Session scratch sweep', () => {
       prepareSessionScratchDirectory('session-stuck', root),
       prepareSessionScratchDirectory('session-stale', root),
     ])
-    const rm = fs.rm.bind(fs)
-    const spy = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
-      if (target === stuck) throw Object.assign(new Error('denied'), { code: 'EACCES' })
-      return rm(target, options)
+    const node = nodeFileSystem()
+    const denied = installFileSystemOverrides({
+      remove: (target, options) =>
+        target === stuck
+          ? systemFailure('PermissionDenied', 'remove', target)
+          : node.remove(target, options),
     })
     try {
       await expect(
         sweepSessionScratchDirectories([], root, Date.now() + TWO_HOURS_MS),
       ).resolves.toBe(1)
     } finally {
-      spy.mockRestore()
+      denied.restore()
     }
     await expect(fs.access(stale)).rejects.toMatchObject(missing)
   })

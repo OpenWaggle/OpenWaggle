@@ -23,7 +23,7 @@ export interface PiMcpServerRuntimeRoots {
   readonly piAgentDir: string
 }
 
-type ConnectionStates = ReturnType<McpConnectionPool['connectionStates']>
+type ConnectionStates = Awaited<ReturnType<McpConnectionPool['connectionStates']>>
 
 function toolViews(entry: McpServerEntry, known: McpKnownServerState | undefined) {
   return (known?.tools ?? []).map((tool) => ({
@@ -60,7 +60,7 @@ function knownInspection(entry: McpServerEntry, known: McpKnownServerState) {
   }
 }
 
-function serverStatus(
+async function serverStatus(
   entry: McpServerEntry,
   pool: McpConnectionPool,
   projectPath: string | null,
@@ -73,7 +73,7 @@ function serverStatus(
   }
   const identity = mcpServerIdentity(entry.name, entry.config)
   const known = knownMcpServerState(identity)
-  const live = pool.connectionStates(identity, projectPath)
+  const live = await pool.connectionStates(identity, projectPath)
   if (live.length > 0) {
     const view: McpServerStatusView = {
       ...base,
@@ -137,10 +137,13 @@ export async function getMcpServerStatuses(
   }
   const checkedAt = Date.now()
   const signedIn = await Promise.all(config.loaded.servers.map((entry) => mcpSignedIn(entry)))
-  return [
-    ...config.loaded.servers.map((entry, index) =>
+  const configured = await Promise.all(
+    config.loaded.servers.map((entry, index) =>
       serverStatus(entry, pool, input.projectPath, signedIn[index]),
     ),
+  )
+  return [
+    ...configured,
     ...[...config.unavailable].map(([name, error]) => {
       // A server that is off is not checked, whatever it lacks.
       const off = config.merged.servers.some(

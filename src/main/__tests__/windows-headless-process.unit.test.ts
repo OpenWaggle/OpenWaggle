@@ -1,12 +1,10 @@
-import type * as ChildProcessModule from 'node:child_process'
+import * as PlatformError from 'effect/PlatformError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pipedChildProcess } from '../test-support/piped-child-process'
+import {
+  installScriptedSpawner,
+  type ScriptedChildOptions,
+} from '../test-support/scripted-child-process'
 
-const mocks = vi.hoisted(() => ({ spawn: vi.fn() }))
-vi.mock('node:child_process', async (importOriginal) => ({
-  ...(await importOriginal<typeof ChildProcessModule>()),
-  spawn: mocks.spawn,
-}))
 vi.mock('electron', () => ({}))
 vi.mock('../env', () => ({ env: {}, getSafeChildEnv: () => ({}) }))
 
@@ -21,27 +19,32 @@ const launch = {
   environment: { PATH: 'C:\\Windows', PROVIDER_API_KEY: 'private-provider-fixture' },
 }
 
-function childProcess() {
-  const child = pipedChildProcess()
-  vi.spyOn(child, 'kill').mockImplementation(() => true)
-  vi.spyOn(child, 'unref').mockImplementation(() => undefined)
-  mocks.spawn.mockImplementation(() => {
-    queueMicrotask(() => child.emit('spawn'))
-    return child
+let spawner: ReturnType<typeof installScriptedSpawner>
+let spawns = 0
+
+function brokenPipe(method: string) {
+  return PlatformError.systemError({ _tag: 'Unknown', module: 'Stream', method })
+}
+
+function childProcess(options: ScriptedChildOptions = {}) {
+  const child = spawner.prepare(options)
+  void child.spawned.then(() => {
+    spawns += 1
   })
-  const input: Buffer[] = []
-  child.stdin.on('data', (chunk: Buffer) => input.push(chunk))
-  return { child, inputText: () => Buffer.concat(input).toString('utf8') }
+  return { child }
 }
 
 describe('Windows headless process launch boundary', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.stubGlobal('process', { ...process, platform: 'win32' })
+    spawner = installScriptedSpawner()
+    spawns = 0
   })
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    spawner.restore()
   })
 
   it('rejects embedded NUL arguments before any process is started', async () => {
@@ -49,7 +52,7 @@ describe('Windows headless process launch boundary', () => {
     await expect(
       launchHeadlessBackgroundProcess({ ...launch, args: ['session-host-internal\0ignored'] }),
     ).rejects.toThrow('NUL')
-    expect(mocks.spawn).not.toHaveBeenCalled()
+    expect(spawns).toBe(0)
   })
 
   it.each([
@@ -59,32 +62,35 @@ describe('Windows headless process launch boundary', () => {
     childProcess()
     const pending = launchHeadlessBackgroundProcess({ ...launch, environment })
     await expect(pending).rejects.toThrow('environment must not contain NUL')
-    expect(mocks.spawn).not.toHaveBeenCalled()
+    expect(spawns).toBe(0)
   })
 
   it('isolates the native launch while preserving authorized environment without exposing it in argv or input', async () => {
-    const { child, inputText } = childProcess()
+    const { child } = childProcess()
     const pending = launchHeadlessBackgroundProcess(launch)
 
-    expect(mocks.spawn).toHaveBeenCalledExactlyOnceWith(
-      'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
-      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-'],
-      {
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: launch.environment,
-      },
-    )
+    const command = await child.spawned
+    expect(command.command).toBe('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+    expect(command.args).toEqual(['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-'])
+    expect(command.options).toMatchObject({
+      windowsHide: true,
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: launch.environment,
+    })
+    expect(command.options.extendEnv).toBeUndefined()
     expect(WINDOWS_HEADLESS_PROCESS_SCRIPT).not.toContain('ExecutionPolicy')
-    expect(inputText()).toBe(
+    await vi.waitFor(() => expect(child.stdinEnded()).toBe(true))
+    expect(child.stdin()).toBe(
       windowsPowerShellHelperInput(WINDOWS_HEADLESS_PROCESS_SCRIPT, {
         command: launch.command,
         commandLine: '"C:\\Program Files\\OpenWaggle\\OpenWaggle.exe" "session-host-internal"',
       }),
     )
-    expect(inputText()).not.toContain(launch.environment.PROVIDER_API_KEY)
-    child.stdout.write('\u001b[?1h\u001b[?1lOW_HEADLESS_LAUNCHED')
-    child.emit('close', 0)
+    expect(child.stdin()).not.toContain(launch.environment.PROVIDER_API_KEY)
+    child.stdout('\u001b[?1h\u001b[?1lOW_HEADLESS_LAUNCHED')
+    child.exit(0)
 
     await expect(pending).resolves.toBeUndefined()
     expect(child.kill).not.toHaveBeenCalled()
@@ -96,10 +102,11 @@ describe('Windows headless process launch boundary', () => {
     const pending = launchHeadlessBackgroundProcess(launch).then(() => {
       settled = true
     })
-    child.stdout.write('OW_HEADLESS_LAUNCHED')
-    await Promise.resolve()
+    await child.spawned
+    child.stdout('OW_HEADLESS_LAUNCHED')
+    await new Promise((resolve) => setTimeout(resolve, 10))
     expect(settled).toBe(false)
-    child.emit('close', 0)
+    child.exit(0)
     await pending
     expect(settled).toBe(true)
   })
@@ -110,7 +117,7 @@ describe('Windows headless process launch boundary', () => {
       await expect(launchHeadlessBackgroundProcess({ ...launch, command })).rejects.toThrow(
         'absolute .exe',
       )
-      expect(mocks.spawn).not.toHaveBeenCalled()
+      expect(spawns).toBe(0)
     },
   )
 
@@ -118,7 +125,7 @@ describe('Windows headless process launch boundary', () => {
     await expect(
       launchHeadlessBackgroundProcess({ ...launch, args: ['x'.repeat(32_766)] }),
     ).rejects.toThrow('command-line limit')
-    expect(mocks.spawn).not.toHaveBeenCalled()
+    expect(spawns).toBe(0)
   })
 
   it('quotes spaces, empty arguments, Unicode, quotes, and backslashes according to Windows CRT parsing', () => {
@@ -139,8 +146,8 @@ describe('Windows headless process launch boundary', () => {
   it('reports only controlled Win32 diagnostics, never unrestricted helper stderr', async () => {
     const { child } = childProcess()
     const pending = launchHeadlessBackgroundProcess(launch)
-    child.stderr.write(`unexpected private-provider-fixture\nOW_HEADLESS_ERROR:create-process:2\n`)
-    child.emit('close', 1)
+    child.stderr(`unexpected private-provider-fixture\nOW_HEADLESS_ERROR:create-process:2\n`)
+    child.exit(1)
     await expect(pending).rejects.toThrow(
       'Windows headless process launch failed at create-process (Win32 code 2).',
     )
@@ -154,36 +161,31 @@ describe('Windows headless process launch boundary', () => {
   ])('rejects unconfirmed helper completion %j/%j', async (code, output) => {
     const { child } = childProcess()
     const pending = launchHeadlessBackgroundProcess(launch)
-    child.stdout.write(output)
-    child.emit('close', code)
+    child.stdout(output)
+    if (code === null) child.exit(null, 'SIGTERM')
+    else child.exit(code)
     await expect(pending).rejects.toThrow('did not confirm')
   })
 
   it('propagates a spawn error without an insecure direct-launch fallback', async () => {
-    const { child } = childProcess()
+    const { child } = childProcess({
+      failSpawn: PlatformError.systemError({
+        _tag: 'NotFound',
+        module: 'ChildProcess',
+        method: 'spawn',
+      }),
+    })
     const pending = launchHeadlessBackgroundProcess(launch)
-    child.emit('error', new Error('ENOENT'))
     await expect(pending).rejects.toThrow('helper could not start')
-    expect(mocks.spawn).toHaveBeenCalledOnce()
-    expect(child.kill).toHaveBeenCalledOnce()
+    expect(spawns).toBe(1)
+    // No process started, so there is none to stop.
+    expect(child.kill).not.toHaveBeenCalled()
   })
 
   it('fails and stops only its helper if the input pipe errors', async () => {
-    const { child } = childProcess()
+    const { child } = childProcess({ failInput: brokenPipe('stdin') })
     const pending = launchHeadlessBackgroundProcess(launch)
-    child.stdin.emit('error', new Error('EPIPE'))
     await expect(pending).rejects.toThrow('input could not be delivered')
-    expect(child.kill).toHaveBeenCalledOnce()
-  })
-
-  it('cleans up its helper when delivering input throws synchronously', async () => {
-    const { child } = childProcess()
-    vi.spyOn(child.stdin, 'end').mockImplementation(() => {
-      throw new Error('EPIPE')
-    })
-    await expect(launchHeadlessBackgroundProcess(launch)).rejects.toThrow(
-      'input could not be delivered',
-    )
     expect(child.kill).toHaveBeenCalledOnce()
   })
 
@@ -192,7 +194,8 @@ describe('Windows headless process launch boundary', () => {
     async (stream) => {
       const { child } = childProcess()
       const pending = launchHeadlessBackgroundProcess(launch)
-      child[stream].emit('error', new Error('EIO'))
+      await child.spawned
+      child.failOutput(stream, brokenPipe(stream))
       await expect(pending).rejects.toThrow('output could not be read')
       expect(child.kill).toHaveBeenCalledOnce()
     },
@@ -201,8 +204,9 @@ describe('Windows headless process launch boundary', () => {
   it('bounds helper output and ignores subsequent completion after failure', async () => {
     const { child } = childProcess()
     const pending = launchHeadlessBackgroundProcess(launch)
-    child.stderr.write(Buffer.alloc(64 * 1024 + 1))
-    child.emit('close', 0)
+    await child.spawned
+    child.stderr(new Uint8Array(64 * 1024 + 1))
+    child.exit(0)
     await expect(pending).rejects.toThrow('output limit')
     expect(child.kill).toHaveBeenCalledOnce()
   })
@@ -215,6 +219,6 @@ describe('Windows headless process launch boundary', () => {
     await vi.advanceTimersByTimeAsync(20_000)
     await rejection
     expect(child.kill).toHaveBeenCalledOnce()
-    expect(mocks.spawn).toHaveBeenCalledOnce()
+    expect(spawns).toBe(1)
   })
 })

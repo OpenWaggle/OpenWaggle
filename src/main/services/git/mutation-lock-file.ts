@@ -1,9 +1,17 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { platformPath } from '../../platform/platform-services.ts'
 import { type GitMutationLockStop, gitMutationLockRefusal } from './mutation-lock-refusal.ts'
+import {
+  canWriteBeside,
+  createLock,
+  done,
+  type Failure,
+  failureOf,
+  pause,
+  readText,
+  removeFile,
+} from './mutation-lock-file-system.ts'
 import * as processes from './process-start.ts'
+import { fileModifiedMs, withFileSystem } from '../../platform/platform-file-errors.ts'
 
 type Holder = processes.ProcessRecord
 
@@ -36,10 +44,6 @@ const SHOWN_TEXT_LENGTH = 200
 export const PASSING_FAILURES = new Set(['EMFILE', 'ENFILE', 'EBUSY', 'EAGAIN', 'EINTR'])
 const MAYBE_PASSING = new Set(['EPERM', 'EACCES'])
 
-const worked = () => true
-const failed = () => false
-const done = () => null
-
 /** A file its creator has not written yet is empty for a moment; one that stays so is left over. */
 const UNWRITTEN_GRACE_MS = 10_000
 /** How often, and how far apart, a lock file that cannot be removed is tried for at a release. */
@@ -58,8 +62,8 @@ async function leftOver(lock: string, text: string, own: Holder, watch: processe
   const answer = (why: LeftOver | null) => why
   const holder = processes.parseProcessRecord(text)
   if (holder === null) {
-    const written = await fs.stat(lock).catch(() => null)
-    const isFresh = written !== null && Date.now() - written.mtimeMs < UNWRITTEN_GRACE_MS
+    const written = await withFileSystem((fs) => fs.stat(lock)).catch(() => null)
+    const isFresh = written !== null && Date.now() - fileModifiedMs(written) < UNWRITTEN_GRACE_MS
     return answer(isFresh ? null : 'never-written')
   }
   // This process holds its own lock for the repository, so the file was left behind. The start is
@@ -76,17 +80,17 @@ async function leftOver(lock: string, text: string, own: Holder, watch: processe
  */
 async function removeLeftOver(lock: string, judged: string) {
   const answer = (outcome: 'removed' | 'changed') => outcome
-  const now = await fs.readFile(lock, 'utf8').catch(() => null)
+  const now = await readText(lock).catch(() => null)
   if (now !== judged) return answer('changed')
-  const aside = `${lock}.${randomUUID()}`
-  const stuck = await fs.rename(lock, aside).then(done, failureOf)
+  const aside = `${lock}.${globalThis.crypto.randomUUID()}`
+  const stuck = await withFileSystem((fs) => fs.rename(lock, aside)).then(done, failureOf)
   if (stuck !== null) {
-    const still = await fs.readFile(lock, 'utf8').catch(() => null)
+    const still = await readText(lock).catch(() => null)
     return still === judged ? stuck : answer('changed')
   }
-  const taken = await fs.readFile(aside, 'utf8').catch(() => null)
-  if (taken !== judged) await fs.link(aside, lock).catch(() => undefined)
-  await fs.rm(aside, { force: true })
+  const taken = await readText(aside).catch(() => null)
+  if (taken !== judged) await withFileSystem((fs) => fs.link(aside, lock)).catch(() => undefined)
+  await removeFile(aside)
   return answer(taken === judged ? 'removed' : 'changed')
 }
 
@@ -98,11 +102,6 @@ async function removeLeftOver(lock: string, judged: string) {
  */
 export class GitMutationLockBusyError extends Error {
   override readonly name = 'GitMutationLockBusyError'
-}
-
-interface Failure {
-  readonly code: string
-  readonly reason: string
 }
 
 /**
@@ -134,7 +133,7 @@ export interface GitMutationLockWaitSignals {
 
 /** The lock file of the repository whose common Git directory is `gitDir`. */
 export function gitMutationLockFile(gitDir: string) {
-  return path.join(gitDir, LOCK_FILE)
+  return platformPath().join(gitDir, LOCK_FILE)
 }
 
 const notLocked = () => Promise.resolve()
@@ -156,38 +155,6 @@ type Stuck = Exclude<GitMutationLockStop['kind'], 'held'>
 
 const attempt = (made: Attempt) => made
 
-export function failureOf(error: unknown) {
-  const code = error instanceof Error && 'code' in error ? String(error.code) : 'unknown'
-  const failure: Failure = { code, reason: error instanceof Error ? error.message : String(error) }
-  return failure
-}
-
-/**
- * Makes the lock file with `content`, or says why not. A file that was made and could not be
- * written, on a full disk, is removed again: left empty it would be another process's to wait for.
- */
-async function createLock(lock: string, content: string) {
-  const handle = await fs.open(lock, 'wx').catch(failureOf)
-  if ('code' in handle) return handle
-  const failure = await handle.writeFile(content).then(
-    () => handle.close().then(() => null, failureOf),
-    async (error: unknown) => {
-      await handle.close().catch(() => undefined)
-      return failureOf(error)
-    },
-  )
-  if (failure) await fs.rm(lock, { force: true }).catch(() => undefined)
-  return failure
-}
-
-/** Whether a file can be made in the lock's folder at all, under a name no one else uses. */
-async function canWriteBeside(lock: string) {
-  const probe = `${lock}.${randomUUID()}`
-  const made = await fs.writeFile(probe, '', { flag: 'wx' }).then(worked, failed)
-  if (made) await fs.rm(probe, { force: true }).catch(() => undefined)
-  return made
-}
-
 /** What a failure to make the lock file, or to take away this process's own, means for the mutation. */
 async function afterFailure(lock: string, failure: Failure, what: Stuck) {
   if (PASSING_FAILURES.has(failure.code)) return attempt({ kind: 'blocked', what, ...failure })
@@ -206,7 +173,7 @@ interface Taking {
 
 /** The lock file is there: whose it is, and taking it away when it is no one's. */
 async function againstTheFile({ lock, own, watch, report }: Taking) {
-  const text = await fs.readFile(lock, 'utf8').catch(failureOf)
+  const text = await readText(lock).catch(failureOf)
   if (typeof text !== 'string') {
     // Gone again between the two: its holder gave it back. One that cannot be read is someone's.
     return attempt(text.code === 'ENOENT' ? { kind: 'again' } : { kind: 'held', text: '' })
@@ -231,10 +198,10 @@ async function againstTheFile({ lock, own, watch, report }: Taking) {
 /** Removes the lock file where it still says `content`, or says why it could not. */
 export async function removeOwnLockFile(lock: string, content: string) {
   // Only this process's own: a lock that was taken over is the other process's to give back.
-  const held = await fs.readFile(lock, 'utf8').catch(failureOf)
+  const held = await readText(lock).catch(failureOf)
   // A file that is there and cannot be read may still be this process's: not removed, not done.
   if (typeof held !== 'string') return held.code === 'ENOENT' ? null : held
-  return held === content ? fs.rm(lock, { force: true }).then(() => null, failureOf) : null
+  return held === content ? removeFile(lock).then(() => null, failureOf) : null
 }
 
 /**
@@ -247,7 +214,7 @@ async function giveBack({ lock, report }: Taking, content: string) {
   let triesLeft = RELEASE_TRIES - 1
   while (failure !== null && triesLeft > 0) {
     triesLeft -= 1
-    await sleep(RELEASE_RETRY_MS)
+    await pause(RELEASE_RETRY_MS)
     failure = await removeOwnLockFile(lock, content)
   }
   if (failure !== null) report({ kind: 'not-released', lock, content, ...failure })
@@ -292,7 +259,8 @@ export async function acquireGitMutationFileLock(
   const lock = gitMutationLockFile(gitDir)
   const report = (event: GitMutationLockEvent) => signals.report?.(event)
   // lstat: a HEAD that is a link (core.preferSymlinkRefs) to a branch with no commit leads nowhere.
-  const noHead = await fs.lstat(path.join(gitDir, HEAD_FILE)).then(done, failureOf)
+  const head = platformPath().join(gitDir, HEAD_FILE)
+  const noHead = await withFileSystem((fs) => fs.lstat(head)).then(done, failureOf)
   if (noHead !== null) {
     report({ kind: 'not-locked', lock, ...noHead })
     return notLocked
@@ -313,7 +281,7 @@ export async function acquireGitMutationFileLock(
           gitMutationLockRefusal({ stop: stopOf(last), gitDir, lock, hostIsStopping, waitLimitMs }),
         )
       }
-      await sleep(POLL_MS)
+      await pause(POLL_MS)
     }
     last = await tryToTake(taking)
   }

@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs'
-import path from 'node:path'
 import type {
   CreateAgentSessionServicesOptions,
   ExtensionFactory,
@@ -7,12 +5,16 @@ import type {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent'
 import { normalizeSkillId } from '@shared/utils/skill-id'
+import * as Effect from 'effect/Effect'
 import { env } from '../../env'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { isPathInside } from '../../utils/paths'
 import { preparedSessionEvidenceDirectory } from '../../utils/session-evidence-directory'
+import { pathListDelimiter } from '../platform/platform-info'
 import { createChatSystemPromptExtension, type PiChatPromptOptions } from './chat-system-prompt'
 import type { OpenWagglePiAppSettings } from './openwaggle-pi-settings-app-overlay'
 import type { OpenWaggleExtensionPiResourceRoot } from './openwaggle-pi-settings-resources'
+import { pathExists } from './pi-file-info'
 import {
   openWagglePiBuiltInExtensionPaths,
   openWagglePiBuiltInExtensions,
@@ -57,33 +59,22 @@ const OPENWAGGLE_CATALOG_SKILL_ROOT_SEGMENTS = [
   ['.agents', 'skills'] as const,
 ] as const
 
-function getOpenWaggleSkillsRoot(projectPath: string) {
-  return path.join(projectPath, ...OPENWAGGLE_SKILLS_ROOT_SEGMENTS)
-}
-
-function getOpenWagglePromptsRoot(projectPath: string) {
-  return path.join(projectPath, ...OPENWAGGLE_PROMPTS_ROOT_SEGMENTS)
-}
-
-function getOpenWaggleThemesRoot(projectPath: string) {
-  return path.join(projectPath, ...OPENWAGGLE_THEMES_ROOT_SEGMENTS)
-}
-
-function includeExistingPath(filePath: string) {
-  return existsSync(filePath) ? [filePath] : []
-}
-
-function getEnabledOpenWaggleExtensionPackagePaths(packagePaths: readonly string[] = []) {
-  return packagePaths.flatMap(includeExistingPath)
+/** Which of `paths` are there, asked in one platform run, so the options can be built at once. */
+function existingPaths(paths: readonly string[]) {
+  return runPlatformEffect(
+    Effect.forEach(paths, (candidate) => pathExists(candidate), { concurrency: 'unbounded' }),
+  ).then((there) => new Set(paths.filter((_, index) => there[index])))
 }
 
 function getOpenWaggleCatalogSkillRoots(projectPath: string) {
+  const path = platformPath()
   return OPENWAGGLE_CATALOG_SKILL_ROOT_SEGMENTS.map((segments) =>
     path.join(projectPath, ...segments),
   )
 }
 
 function getCatalogSkillIdForPiSkill(projectPath: string, skillFilePath: string) {
+  const path = platformPath()
   const resolvedSkillFilePath = path.resolve(skillFilePath)
   for (const skillRoot of getOpenWaggleCatalogSkillRoots(projectPath)) {
     const resolvedSkillRoot = path.resolve(skillRoot)
@@ -137,7 +128,7 @@ function allowFirstPartyExtensionFactoriesForAutomation() {
 /** Pi extension files a QA run names, the only executable extensions automation loads. */
 function automationQaExtensionPaths() {
   return (env.OPENWAGGLE_AUTOMATION_PI_EXTENSIONS ?? '')
-    .split(path.delimiter)
+    .split(pathListDelimiter())
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0)
 }
@@ -229,7 +220,7 @@ function extraBuiltInExtensionPaths(extensions: readonly InlineExtension[]) {
     .filter((extensionPath) => !known.has(extensionPath))
 }
 
-function configuredResourcePaths(
+async function configuredResourcePaths(
   projectPath: string,
   options: PiRuntimeServicesOptions,
   settingsManager: SettingsManager | undefined,
@@ -252,16 +243,20 @@ function configuredResourcePaths(
       additionalThemePaths: [],
     }
   }
+  const path = platformPath()
+  const packagePaths = disableExtensions
+    ? []
+    : (options.enabledOpenWaggleExtensionPackagePaths ?? [])
+  const skillsRoot = path.join(projectPath, ...OPENWAGGLE_SKILLS_ROOT_SEGMENTS)
+  const promptsRoot = path.join(projectPath, ...OPENWAGGLE_PROMPTS_ROOT_SEGMENTS)
+  const themesRoot = path.join(projectPath, ...OPENWAGGLE_THEMES_ROOT_SEGMENTS)
+  const there = await existingPaths([...packagePaths, skillsRoot, promptsRoot, themesRoot])
+  const existing = (paths: readonly string[]) => paths.filter((candidate) => there.has(candidate))
   return {
-    additionalExtensionPaths: disableExtensions
-      ? builtInExtensionPaths
-      : getEnabledOpenWaggleExtensionPackagePaths(options.enabledOpenWaggleExtensionPackagePaths),
-    additionalSkillPaths: [
-      ...builtInSkillPaths,
-      ...includeExistingPath(getOpenWaggleSkillsRoot(projectPath)),
-    ],
-    additionalPromptTemplatePaths: includeExistingPath(getOpenWagglePromptsRoot(projectPath)),
-    additionalThemePaths: includeExistingPath(getOpenWaggleThemesRoot(projectPath)),
+    additionalExtensionPaths: disableExtensions ? builtInExtensionPaths : existing(packagePaths),
+    additionalSkillPaths: [...builtInSkillPaths, ...existing([skillsRoot])],
+    additionalPromptTemplatePaths: existing([promptsRoot]),
+    additionalThemePaths: existing([themesRoot]),
   }
 }
 
@@ -279,7 +274,7 @@ export function createOpenWaggleGlobalPiResourceLoaderOptions() {
   } satisfies PiResourceLoaderOptions
 }
 
-export function createOpenWagglePiResourceLoaderOptions(
+export async function createOpenWagglePiResourceLoaderOptions(
   projectPath: string,
   options: PiRuntimeServicesOptions = {},
   settingsManager?: SettingsManager,
@@ -290,14 +285,14 @@ export function createOpenWagglePiResourceLoaderOptions(
   const appendices = systemPromptAppendices(options)
   const extensionFactories = configuredExtensionFactories(options, disableExtensions, appendices)
   return {
-    ...configuredResourcePaths(
+    ...(await configuredResourcePaths(
       projectPath,
       options,
       settingsManager,
       builtInSkillPaths,
       disableExtensions,
       extensionFactories,
-    ),
+    )),
     skillsOverride: (base) =>
       filterDisabledCatalogSkills(projectPath, skillToggles, base, options.skillAllowlist),
     // An explicit empty list keeps Pi from adding an APPEND_SYSTEM.md, as passing the

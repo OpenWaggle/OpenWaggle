@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { match } from '@diegogbrisa/ts-match'
 import { Schema } from '@shared/schema'
 import {
@@ -90,7 +89,7 @@ function runConfirmedStackedAction(args: readonly unknown[]) {
       return yield* runConfirmedStackedGitActionOperation({
         projectPath,
         options,
-        operationId: options.operationId ?? randomUUID(),
+        operationId: options.operationId ?? globalThis.crypto.randomUUID(),
         confirmedTargetIdentity,
       })
     }),

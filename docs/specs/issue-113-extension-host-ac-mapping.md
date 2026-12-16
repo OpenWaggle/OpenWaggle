@@ -109,7 +109,7 @@ Slice 1 should start first because it defines package manifests and export maps.
 
 - Dynamic runtime registration: implemented in `src/main/application/extension-capability-broker-runtime.ts`, `src/shared/extension-sdk-runtime.ts`, the broker schemas/types, and `src/main/application/extension-contribution-registry-cache.ts`.
 - Trusted renderer runtime: `src/renderer/src/features/extensions/components/ExtensionContributionRuntimeHost.tsx` routes `trusted-renderer` entries through the isolated extension frame host instead of importing them into the app renderer global.
-- Trusted main network enforcement: implemented by `src/main/extensions/trusted-main-network-egress.ts`, `src/main/extensions/trusted-main-network-http-guard.ts`, and `src/main/extensions/trusted-main-network-socket-guard.ts`.
+- Trusted main network enforcement: implemented by `src/main/adapters/extension-egress/trusted-main-network-egress.ts`, `src/main/adapters/extension-egress/trusted-main-network-http-guard.ts`, and `src/main/adapters/extension-egress/trusted-main-network-socket-guard.ts`.
 
 ## Documentation Status
 

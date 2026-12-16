@@ -1,5 +1,3 @@
-import { mkdir } from 'node:fs/promises'
-import path from 'node:path'
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { AUDIO_RECORDING } from '@shared/constants/audio-config'
 import { DOUBLE_FACTOR } from '@shared/constants/math'
@@ -16,6 +14,8 @@ import * as Effect from 'effect/Effect'
 import { recordUsageStatisticsObservation } from '../application/usage-statistics-recording'
 import { appPaths } from '../desktop-shell/app-paths'
 import { typedHandle } from './typed-ipc'
+import { platformPath } from '../platform/platform-services'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const PCM16_SIGNED_NORMALIZATION_FACTOR = 32768
 
@@ -142,6 +142,7 @@ function mapTranscriptionError(error: unknown) {
 }
 
 async function loadTranscriber(model: VoiceModel) {
+  const path = platformPath()
   const existing = transcriberPromises[model]
   if (existing) return existing
 
@@ -151,7 +152,7 @@ async function loadTranscriber(model: VoiceModel) {
     assertTransformersModule(imported)
 
     const cacheDir = path.join(appPaths.userData(), 'models', 'transformers')
-    await mkdir(cacheDir, { recursive: true })
+    await withFileSystem((fs) => fs.makeDirectory(cacheDir, { recursive: true }))
 
     imported.env.allowLocalModels = true
     imported.env.allowRemoteModels = true

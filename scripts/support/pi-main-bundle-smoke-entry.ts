@@ -13,7 +13,9 @@
  * dynamically because the Pi SDK boundary rule confines static imports to `src/main/adapters/pi/`;
  * the literal specifier is still inlined into the one main chunk.
  */
-// Like src/main/index.ts: before any Pi module reads its package.json.
+// Like src/main/index.ts: the platform services, then Pi's package folder before any Pi module
+// reads its package.json.
+import '../../src/main/install-node-platform-services'
 import '../../src/main/apply-pi-package-directory'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'

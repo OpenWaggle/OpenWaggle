@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
@@ -13,8 +12,8 @@ export function sessionControlPayload(command: SessionControlMutationCommand) {
     contract: 'session-control-v2',
     request: {
       contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       command,
     },
   } satisfies LocalSessionCommandPayload

@@ -7,11 +7,24 @@ const git = vi.hoisted(() => ({
   run: vi.fn<(path: string, args: string[]) => Promise<GitExecResult>>(),
 }))
 
+/**
+ * Git as the tests script it: `probe` answers whether a folder is a work tree, `run` every other
+ * command. Status asks the first in its own `rev-parse --is-inside-work-tree --abbrev-ref HEAD`,
+ * which prints that answer on its first line and the branch on the next.
+ */
+async function scriptedGit(path: string, args: string[]) {
+  if (!args.includes('--is-inside-work-tree')) return git.run(path, args)
+  const withoutProbe = args.filter((arg) => arg !== '--is-inside-work-tree')
+  const [inside, head] = await Promise.all([git.probe(path), git.run(path, withoutProbe)])
+  const result: GitExecResult = { ...head, stdout: `${String(inside)}\n${head.stdout}` }
+  return result
+}
+
 // Git process execution is the boundary; the Session Host's real status and branch readers run.
 vi.mock('../../../adapters/git/run-git', async (original) => ({
   ...(await original<typeof import('../../../adapters/git/run-git')>()),
   isGitRepository: git.probe,
-  runGit: git.run,
+  runGit: scriptedGit,
 }))
 vi.mock('../../../utils/broadcast', () => ({ broadcastToWindows: vi.fn() }))
 

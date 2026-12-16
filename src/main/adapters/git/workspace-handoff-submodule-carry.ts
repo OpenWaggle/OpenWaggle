@@ -158,7 +158,7 @@ export async function planSubmoduleCarries(input: {
         folder,
         target: await inspectSubmoduleCheckout(
           folder,
-          namedSubmodule(entry.path, 'target', input.workingPath),
+          await namedSubmodule(entry.path, 'target', input.workingPath),
         ),
         parentGitDir,
         moduleDir: moduleGitDir(parentGitDir, entry.moduleName ?? entry.path),

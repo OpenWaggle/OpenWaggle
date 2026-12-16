@@ -80,10 +80,10 @@ describe('migrateOpenWaggleMcpFiles on disk', () => {
     expect(await readJson(projectFile)).toEqual({ mcpServers: { local: { command: 'local' } } })
     // The project's backup is kept in the user's OpenWaggle data, never in the repository.
     expect(await readdir(path.dirname(projectFile))).toEqual(['mcp.json'])
-    expect(await readJson(migrationBackupPath(projectFile, homeDir))).toEqual({
+    expect(await readJson(await migrationBackupPath(projectFile, homeDir))).toEqual({
       mcpServers: { local: { command: 'local', required: true } },
     })
-    expect(path.relative(homeDir, migrationBackupPath(projectFile, homeDir))).toMatch(
+    expect(path.relative(homeDir, await migrationBackupPath(projectFile, homeDir))).toMatch(
       /^\.openwaggle\/mcp\/backups\/[^/]+\/mcp\.json\.pre-adr-0048\.bak$/,
     )
     expect((await readdir(path.join(homeDir, '.openwaggle'))).sort()).toEqual([
@@ -123,9 +123,9 @@ describe('migrateOpenWaggleMcpFiles on disk', () => {
       mcpServers: { own: { command: 'own-mcp' } },
     })
     // The global file's backup is the one beside it, whichever path reaches it.
-    expect(migrationBackupPath(path.join(projectPath, '.openwaggle', 'mcp.json'), homeDir)).toBe(
-      migrationBackupPath(openwaggleGlobal, homeDir),
-    )
+    expect(
+      await migrationBackupPath(path.join(projectPath, '.openwaggle', 'mcp.json'), homeDir),
+    ).toBe(await migrationBackupPath(openwaggleGlobal, homeDir))
   })
 
   describe('with a link whose target is missing, such as an unmounted dotfiles checkout', () => {

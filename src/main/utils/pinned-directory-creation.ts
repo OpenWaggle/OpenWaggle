@@ -1,28 +1,21 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
+import { linkStatus, openPinnedDirectory } from '../adapters/protected-files/protected-files'
 import { getSafeChildEnv } from '../env'
-import { spawnChildScript } from './child-script-spawn'
-import {
-  PINNED_DIRECTORY_CREATOR_FILE_NAME,
-  type PinnedDirectoryCreatorJob,
-} from './pinned-directory-creator-job'
+import { platformPath } from '../platform/platform-services'
+import { spawnChildScript } from '../adapters/process-entries/child-script-launcher'
+import { type PinnedDirectoryCreatorJob } from './pinned-directory-creator-job'
 import { releaseValidatedChild, waitForChildExit } from './validated-child-process'
 
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
-
-/** The creator entry the main build emits beside the main bundle (pinned-directory-creator-entry.ts). */
-const PINNED_DIRECTORY_CREATOR_ENTRY = path.join(__dirname, PINNED_DIRECTORY_CREATOR_FILE_NAME)
+/** The creator entry the main build emits beside the main bundle (process-entries/pinned-directory-creator-entry.ts). */
+const PINNED_DIRECTORY_CREATOR_ENTRY = processEntryPaths.pinnedDirectoryCreator()
 
 async function nearestExistingDirectory(targetDirectory: string) {
+  const path = platformPath()
   let candidate = path.resolve(targetDirectory)
   const components: string[] = []
   while (true) {
     try {
-      const handle = await fs.open(candidate, OPEN_DIRECTORY_NO_FOLLOW)
+      const handle = await openPinnedDirectory(candidate)
       return { directory: candidate, handle, components: components.reverse() }
     } catch (error) {
       if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
@@ -35,12 +28,13 @@ async function nearestExistingDirectory(targetDirectory: string) {
 }
 
 async function nearestExistingWindowsDirectory(targetDirectory: string) {
+  const path = platformPath()
   let candidate = path.resolve(targetDirectory)
   const components: string[] = []
   while (true) {
     try {
-      const stats = await fs.lstat(candidate)
-      if (stats.isSymbolicLink() || !stats.isDirectory()) {
+      const stats = await linkStatus(candidate)
+      if (stats.kind !== 'directory') {
         throw new Error('Directory creation encountered an untrusted path component.')
       }
       return { directory: candidate, stats, components: components.reverse() }
@@ -118,17 +112,16 @@ async function ensureWindowsDirectoryPathPinned(
   for (const [index, component] of existing.components.entries()) {
     const expectedIdentity = await createPinnedComponent({
       parentDirectory: currentDirectory,
-      parentIdentity: `${currentStats.dev}:${currentStats.ino}`,
+      parentIdentity: `${currentStats.device}:${currentStats.inode}`,
       component,
       index,
       input,
     })
-    const nextDirectory = path.join(currentDirectory, component)
-    const nextStats = await fs.lstat(nextDirectory)
+    const nextDirectory = platformPath().join(currentDirectory, component)
+    const nextStats = await linkStatus(nextDirectory)
     if (
-      nextStats.isSymbolicLink() ||
-      !nextStats.isDirectory() ||
-      `${nextStats.dev}:${nextStats.ino}` !== expectedIdentity
+      nextStats.kind !== 'directory' ||
+      `${nextStats.device}:${nextStats.inode}` !== expectedIdentity
     ) {
       throw new Error('Directory component changed after its pinned creation.')
     }
@@ -154,18 +147,18 @@ export async function ensureDirectoryPathPinned(input: {
   try {
     if (existing.components.length === 0) return
     for (const [index, component] of existing.components.entries()) {
-      const stats = await currentHandle.stat()
+      const stats = await currentHandle.status()
       const expectedIdentity = await createPinnedComponent({
         parentDirectory: currentDirectory,
-        parentIdentity: `${stats.dev}:${stats.ino}`,
+        parentIdentity: `${stats.device}:${stats.inode}`,
         component,
         index,
         input,
       })
-      const nextDirectory = path.join(currentDirectory, component)
-      const nextHandle = await fs.open(nextDirectory, OPEN_DIRECTORY_NO_FOLLOW)
-      const nextStats = await nextHandle.stat()
-      if (`${nextStats.dev}:${nextStats.ino}` !== expectedIdentity) {
+      const nextDirectory = platformPath().join(currentDirectory, component)
+      const nextHandle = await openPinnedDirectory(nextDirectory)
+      const nextStats = await nextHandle.status()
+      if (`${nextStats.device}:${nextStats.inode}` !== expectedIdentity) {
         await nextHandle.close()
         throw new Error('Directory component changed after its pinned creation.')
       }

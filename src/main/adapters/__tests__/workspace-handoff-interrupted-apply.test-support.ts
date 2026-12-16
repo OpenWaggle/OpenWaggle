@@ -83,7 +83,7 @@ function wrapSteps() {
     return {
       ...real,
       // Git has written a file's bytes to a new file, which is not yet moved onto its path.
-      streamGitInto: stopping(real.streamGitInto, (_cwd, args) =>
+      streamGitIntoFile: stopping(real.streamGitIntoFile, (_cwd, args) =>
         args[0] === 'cat-file' && args[1] === 'blob' ? BYTES_OUT_OF_GIT : '',
       ),
     }

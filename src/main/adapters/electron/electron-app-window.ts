@@ -1,5 +1,5 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { platformPath } from '../../platform/platform-services'
+import { homeDirectory } from '../platform/platform-info'
 import { homeDirectoryRendererArguments } from '@shared/home-directory-argument'
 import { type WindowRole, windowRoleRendererArguments } from '@shared/window-role-argument'
 import { app, type BrowserWindow, type Input } from 'electron'
@@ -58,10 +58,10 @@ function installDevToolsShortcut(window: BrowserWindow) {
  */
 export function appWindowWebPreferences(role: WindowRole) {
   const webPreferences = {
-    preload: join(__dirname, '../preload/index.js'),
+    preload: platformPath().join(__dirname, '../preload/index.js'),
     additionalArguments: [
       ...errorReportingRendererArguments(),
-      ...homeDirectoryRendererArguments(homedir()),
+      ...homeDirectoryRendererArguments(homeDirectory()),
       ...windowRoleRendererArguments(role),
     ],
     ...SECURE_WEB_PREFERENCES,

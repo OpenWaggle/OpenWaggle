@@ -1,12 +1,16 @@
-import { open, stat } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { runPlatformEffect } from '../../platform/platform-services'
 import type { PiSessionPromptOrigin } from '../../ports/pi-session-discovery'
 import { OPENWAGGLE_USER_INPUT_CUSTOM_TYPE } from './agent-kernel/user-input-projection'
+import { readFileBytes } from './pi-file-info'
 import {
   type PiSessionEntry,
   type PiSessionMessage,
   parsePiSessionObjectLine,
 } from './pi-session-jsonl-entry'
 import { OPENWAGGLE_RUN_BOUNDARY_CUSTOM_TYPE } from './run-attribution-extension'
+import { fileModifiedMs, fileSizeBytes } from '../../platform/platform-file-errors'
 
 /**
  * Who wrote a Pi session file's latest prompt: an OpenWaggle Run or something else, such as the
@@ -85,26 +89,28 @@ function nextScan(scan: OriginScan, entry: PiSessionEntry) {
   return result
 }
 
-async function readFrom(file: string, offset: number, size: number) {
-  const handle = await open(file, 'r')
-  try {
-    const buffer = Buffer.alloc(Math.max(0, size - offset))
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
-    return buffer.subarray(0, bytesRead)
-  } finally {
-    await handle.close()
-  }
+function readFrom(file: string, offset: number, size: number) {
+  return runPlatformEffect(readFileBytes(file, Math.max(0, size - offset), offset))
 }
 
-function scanBytes(scan: OriginScan, bytes: Buffer) {
+function scanBytes(scan: OriginScan, bytes: Uint8Array) {
   // A last line without its newline may still be being written; it is read next time.
   const end = bytes.lastIndexOf(NEWLINE) + 1
   let current = scan
-  for (const line of bytes.subarray(0, end).toString('utf8').split('\n')) {
+  for (const line of new TextDecoder().decode(bytes.subarray(0, end)).split('\n')) {
     const entry = parsePiSessionObjectLine(line)
     if (entry !== null) current = nextScan(current, entry)
   }
   return { scan: current, consumed: end }
+}
+
+function fileState(file: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(file)).pipe(
+      Effect.map((info) => ({ size: fileSizeBytes(info), mtimeMs: fileModifiedMs(info) })),
+      Effect.orElseSucceed(() => null),
+    ),
+  )
 }
 
 export function createPiSessionPromptOrigins() {
@@ -120,12 +126,8 @@ export function createPiSessionPromptOrigins() {
 
   /** Null when the file is missing or has no prompt yet. */
   const lastPromptOrigin = async (file: string) => {
-    let stats: { readonly size: number; readonly mtimeMs: number }
-    try {
-      stats = await stat(file)
-    } catch {
-      return null
-    }
+    const stats = await fileState(file)
+    if (stats === null) return null
     const known = files.get(file)
     if (known?.size === stats.size && known.mtimeMs === stats.mtimeMs) return known.scan.origin
     // A file that shrank was rewritten, as when `pi --resume` upgrades an older format.

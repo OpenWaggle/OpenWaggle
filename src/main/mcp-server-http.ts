@@ -1,6 +1,10 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { McpServerFactory } from '@modelcontextprotocol/server'
+import type {
+  NodeIncomingMessage,
+  NodeServerResponse,
+} from './adapters/http-server/node-http-server'
+import { loadHttpServer } from './adapters/http-server/http-server'
+import { constantTimeEqual, sha256 } from './adapters/platform/hashing'
 import { mcpNodeRequestLike } from './mcp-node-request-like'
 import {
   McpHttpRequestBodyCapacityError,
@@ -28,19 +32,16 @@ const HTTP_TOO_MANY_REQUESTS = 429
 const HTTP_INTERNAL_SERVER_ERROR = 500
 
 function digest(value: string) {
-  return createHash('sha256').update(value).digest()
+  return sha256(value, 'hex')
 }
 
-function authorized(request: Request, expectedDigest: Buffer) {
+function authorized(request: Request, expectedDigest: string) {
   return authorizedHeader(request.headers.get('authorization') ?? undefined, expectedDigest)
 }
 
-function authorizedHeader(header: string | undefined, expectedDigest: Buffer) {
+function authorizedHeader(header: string | undefined, expectedDigest: string) {
   if (!header?.startsWith('Bearer ')) return false
-  const received = digest(header.slice('Bearer '.length))
-  return (
-    received.byteLength === expectedDigest.byteLength && timingSafeEqual(received, expectedDigest)
-  )
+  return constantTimeEqual(digest(header.slice('Bearer '.length)), expectedDigest)
 }
 
 function firstHeaderValue(value: string | string[] | undefined) {
@@ -48,7 +49,7 @@ function firstHeaderValue(value: string | string[] | undefined) {
   return value?.[0]
 }
 
-function requestPath(request: IncomingMessage) {
+function requestPath(request: NodeIncomingMessage) {
   try {
     return new URL(request.url ?? '/', 'http://localhost').pathname
   } catch {
@@ -57,8 +58,8 @@ function requestPath(request: IncomingMessage) {
 }
 
 function rejectRawRequest(
-  request: IncomingMessage,
-  response: ServerResponse,
+  request: NodeIncomingMessage,
+  response: NodeServerResponse,
   status: number,
   message: string,
   headers: Readonly<Record<string, string>> = {},
@@ -74,9 +75,9 @@ function rejectRawRequest(
 
 function validateRawRequest(
   sdk: McpServerSdk,
-  request: IncomingMessage,
-  response: ServerResponse,
-  expectedDigest: Buffer,
+  request: NodeIncomingMessage,
+  response: NodeServerResponse,
+  expectedDigest: string,
   maxRequestBodyBytes: number,
 ) {
   const path = requestPath(request)
@@ -130,8 +131,8 @@ function validateRawRequest(
 }
 
 function respondToRequestFailure(
-  request: IncomingMessage,
-  response: ServerResponse,
+  request: NodeIncomingMessage,
+  response: NodeServerResponse,
   error: unknown,
   onerror?: (error: Error) => void,
 ) {
@@ -165,7 +166,7 @@ function respondToRequestFailure(
 
 function makeLoopbackRequestListener(input: {
   readonly sdk: McpServerSdk
-  readonly expectedDigest: Buffer
+  readonly expectedDigest: string
   readonly nodeHandler: ReturnType<McpServerSdk['toNodeHandler']>
   readonly bodyPolicy: ReturnType<typeof resolveMcpHttpRequestBodyPolicy>
   readonly onerror?: (error: Error) => void
@@ -174,7 +175,7 @@ function makeLoopbackRequestListener(input: {
     maxConcurrentBodies: input.bodyPolicy.maxConcurrentBodies,
     maxAggregateBytes: input.bodyPolicy.maxAggregateBytes,
   })
-  return (request: IncomingMessage, response: ServerResponse) => {
+  return (request: NodeIncomingMessage, response: NodeServerResponse) => {
     const validated = validateRawRequest(
       input.sdk,
       request,
@@ -264,37 +265,28 @@ export async function serveDualEraMcpLoopbackHttp(
   const nodeHandler = sdk.toNodeHandler(authenticatedHandler, {
     ...(input.onerror ? { onerror: input.onerror } : {}),
   })
-  const server = createServer(
-    makeLoopbackRequestListener({
-      sdk,
-      expectedDigest,
-      nodeHandler,
-      bodyPolicy,
-      ...(input.onerror ? { onerror: input.onerror } : {}),
-    }),
-  )
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(input.port, LOOPBACK_HOST, resolve)
+  const listener = makeLoopbackRequestListener({
+    sdk,
+    expectedDigest,
+    nodeHandler,
+    bodyPolicy,
+    ...(input.onerror ? { onerror: input.onerror } : {}),
   })
-  const address = server.address()
-  if (!address || typeof address === 'string') {
-    server.close()
-    await handler.close()
-    throw new Error('Loopback MCP server did not expose a TCP address.')
-  }
+  const listening = await loadHttpServer()
+    .then(({ serveNodeHttpListener }) =>
+      serveNodeHttpListener({ port: input.port, host: LOOPBACK_HOST }, listener),
+    )
+    .catch(async (error: unknown) => {
+      await handler.close()
+      throw error
+    })
   let closed = false
   return {
-    url: `http://${LOOPBACK_HOST}:${String(address.port)}${MCP_PATH}`,
+    url: `http://${LOOPBACK_HOST}:${String(listening.port)}${MCP_PATH}`,
     close: async () => {
       if (closed) return
       closed = true
-      await Promise.all([
-        handler.close(),
-        new Promise<void>((resolve, reject) =>
-          server.close((error) => (error ? reject(error) : resolve())),
-        ),
-      ])
+      await Promise.all([handler.close(), listening.close()])
     },
   }
 }

@@ -9,7 +9,10 @@ import { LOCAL_SESSION_MACHINE_WORK_REVISION } from '@shared/types/local-session
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
-import { type Mock, vi } from 'vitest'
+import { afterAll, beforeAll, type Mock, vi } from 'vitest'
+import { answeringLikeExecFile } from '../../adapters/git/__tests__/exec-file-script.test-support'
+import { installFakeChildProcesses } from '../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../test-support/platform-file-system'
 import { unusedGitSessionStore } from '../../application/__tests__/git-host-test-services'
 import type { dispatchHostUiGitOperation } from '../../application/host-ui-git-dispatcher'
 import type { DesktopDialogsShape } from '../../ports/desktop-shell/dialogs'
@@ -54,6 +57,9 @@ export const showMessageBoxMock: ShowMessageBoxMock = mocks.showMessageBoxMock
 export const typedHandleMock: TestMock = mocks.typedHandleMock
 /** Each call the window made to the Session Host, as `(channel, args)`. */
 export const hostCallsMock: TestMock = mocks.hostCalls
+
+/** What Status asks Git first: whether the folder is a work tree, then its branch on the next line. */
+export const STATUS_WORK_TREE_AND_BRANCH = 'rev-parse --is-inside-work-tree --abbrev-ref HEAD'
 
 class RelayedHostResultDouble {
   readonly value: unknown
@@ -137,38 +143,15 @@ vi.mock('../../application/gui-session-command-router', () => ({
 }))
 
 /*
- * Git whose output can pass any buffer is streamed through `spawn` (the revert fingerprint). It
- * answers from the same `execFileMock`, so a test scripts every Git command in one place.
+ * Every Git command the Host runs, and Git whose output is streamed (the revert fingerprint),
+ * answers from `execFileMock`, so a test scripts every Git command in one place.
  */
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:child_process')>()
-  const { EventEmitter } = await import('node:events')
-  const { PassThrough } = await import('node:stream')
-  const git = {
-    execFile: mocks.execFileMock,
-    spawn: (command: string, args: string[], options: unknown) => {
-      const stdout = new PassThrough()
-      const child = Object.assign(new EventEmitter(), { stdout })
-      const answer = (error: unknown, output: unknown) => {
-        const code =
-          error === null || error === undefined
-            ? 0
-            : typeof Reflect.get(Object(error), 'code') === 'number'
-              ? Reflect.get(Object(error), 'code')
-              : 1
-        // After the caller attached its listeners to the child it got back.
-        setImmediate(() => {
-          stdout.on('end', () => child.emit('close', code))
-          stdout.end(typeof output === 'string' ? output : '')
-        })
-      }
-      Reflect.apply(mocks.execFileMock, undefined, [command, args, options, answer])
-      return child
-    },
-  }
-  // The Host's module graph reads the rest of the module, and its default export, too.
-  return { ...actual, ...git, default: { ...actual, ...git } }
+beforeAll(() => {
+  installFakeChildProcesses(
+    answeringLikeExecFile((...call) => Reflect.apply(mocks.execFileMock, undefined, call)),
+  )
 })
+afterAll(restoreNodePlatformServices)
 
 vi.mock('../../desktop-shell/desktop-windows', () => ({
   desktopWindows: { fromSurface: mocks.fromWebContentsMock },

@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { editDistance } from './top-level-cli-edit-distance'
 import { renamedGroupMessage } from './top-level-cli-renamed-groups'
 import { routeSessionLinkLaunch, type SessionLinkLaunchRoute } from './top-level-cli-session-link'
@@ -72,9 +71,18 @@ const GROUP_HELP_FLAG_ARGUMENT_COUNT = 2
 
 export type CliPathKind = 'directory' | 'file' | 'missing'
 
+/** The path operations routing needs, given by the caller so the boot shim loads no Effect. */
+export interface TopLevelCliPathOperations {
+  readonly isAbsolute: (path: string) => boolean
+  readonly join: (...paths: string[]) => string
+  readonly resolve: (...paths: string[]) => string
+  readonly dirname: (path: string) => string
+}
+
 export interface TopLevelCliEnvironment {
   readonly workingDirectory: string
   readonly homeDirectory: string
+  readonly path: TopLevelCliPathOperations
   readonly pathKind: (absolutePath: string) => CliPathKind
   /**
    * Packaged builds are launched by people and desktop shells, never with an app path, so a
@@ -141,7 +149,7 @@ function suggestOption(name: string) {
   )
 }
 
-function looksLikePath(value: string) {
+function looksLikePath(value: string, environment: TopLevelCliEnvironment) {
   return (
     value === '.' ||
     value === '..' ||
@@ -151,7 +159,7 @@ function looksLikePath(value: string) {
     HOME_PREFIXES.some((prefix) => value.startsWith(prefix)) ||
     value.includes('/') ||
     value.includes('\\') ||
-    path.isAbsolute(value) ||
+    environment.path.isAbsolute(value) ||
     /^[A-Za-z]:/.test(value)
   )
 }
@@ -159,8 +167,8 @@ function looksLikePath(value: string) {
 function resolveUserPath(value: string, environment: TopLevelCliEnvironment) {
   if (value === '~') return environment.homeDirectory
   const prefix = HOME_PREFIXES.find((candidate) => value.startsWith(candidate))
-  if (prefix) return path.join(environment.homeDirectory, value.slice(prefix.length))
-  return path.resolve(environment.workingDirectory, value)
+  if (prefix) return environment.path.join(environment.homeDirectory, value.slice(prefix.length))
+  return environment.path.resolve(environment.workingDirectory, value)
 }
 
 function usageError(message: string) {
@@ -276,10 +284,10 @@ function routeWord(first: string, argv: readonly string[], environment: TopLevel
     }
     return {
       kind: 'open-project',
-      projectPath: path.dirname(candidatePath),
+      projectPath: environment.path.dirname(candidatePath),
     } satisfies TopLevelCliRoute
   }
-  if (looksLikePath(first)) return usageError(`no such directory: '${first}'.`)
+  if (looksLikePath(first, environment)) return usageError(`no such directory: '${first}'.`)
   return usageError(unknownCommand(first))
 }
 

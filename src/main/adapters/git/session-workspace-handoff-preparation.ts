@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../platform/hashing'
 import { SessionWorkspaceHandoffPreparationError } from '../../ports/session-workspace-handoff-service'
 import { createLogger } from '../../logger'
 import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
@@ -20,10 +20,10 @@ export function preparedWorkspaceId(input: {
   readonly sessionId: string
   readonly idempotencyKey: string
 }) {
-  const digest = createHash('sha256')
-    .update(`${input.callerId}\0${input.sessionId}\0${input.idempotencyKey}`)
-    .digest('hex')
-    .slice(0, WORKSPACE_ID_DIGEST_LENGTH)
+  const digest = sha256(
+    `${input.callerId}\0${input.sessionId}\0${input.idempotencyKey}`,
+    'hex',
+  ).slice(0, WORKSPACE_ID_DIGEST_LENGTH)
   return `workspace-${digest}`
 }
 

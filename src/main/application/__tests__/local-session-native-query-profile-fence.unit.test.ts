@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import { LOCAL_SESSION_PROFILE_MANAGEMENT_CONTRACT_VERSION } from '@shared/types/local-session-profile-management'
@@ -20,6 +19,7 @@ import {
   PROJECT_PATH,
   profileManagementRequest,
 } from './local-session-profile-management.test-support'
+import { installStalledRealPath } from '../../test-support/platform-file-system'
 
 const PROFILE = {
   id: 'origin-profile',
@@ -230,19 +230,15 @@ async function runRace(input: {
   expect(persist).toHaveBeenCalledOnce()
 }
 
+let restoreFileSystem: (() => void) | undefined
+
 async function runCanonicalizationRace(operation: 'update' | 'revoke') {
   let markCanonicalizing!: () => void
   const canonicalizing = new Promise<void>((resolve) => {
     markCanonicalizing = resolve
   })
-  const stalled = new Promise<string>(() => undefined)
-  vi.spyOn(fs, 'realpath').mockImplementation(async (candidate) => {
-    if (String(candidate) === STALLED_PROJECT_PATH) {
-      markCanonicalizing()
-      return stalled
-    }
-    return PROJECT_PATH
-  })
+  // Project paths are canonicalized through the platform FileSystem; the stalled one never answers.
+  restoreFileSystem = installStalledRealPath(STALLED_PROJECT_PATH, markCanonicalizing).restore
 
   const persist = vi.fn(async (request) => managementResponse(operation, request))
   const layer = Layer.mergeAll(
@@ -286,7 +282,11 @@ async function runCanonicalizationRace(operation: 'update' | 'revoke') {
 }
 
 describe('Pi-native Session query profile fencing', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    restoreFileSystem?.()
+    restoreFileSystem = undefined
+  })
 
   it.each(['read', 'search', 'requests-list'] as const)(
     'aborts and drains a blocked %s observation before profile reduction persists',

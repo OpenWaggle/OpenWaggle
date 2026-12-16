@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { pullCurrentBranchFastForward } from '../../adapters/git/remote-sync'
 import { networkGitOptions } from '../../adapters/git/run-git'
 import { runWithGitNetworkLock } from './mutation-lock'
@@ -159,7 +158,7 @@ function pinnedPushUrlConfig(target: GitPinnedPushTarget | undefined) {
   }
   const key = `remote.${target.remote}.pushurl`
   const aliases = target.pushUrls.map((url) => ({
-    alias: `openwaggle-push-${randomUUID()}:`,
+    alias: `openwaggle-push-${globalThis.crypto.randomUUID()}:`,
     url,
   }))
   // Git applies url.*.insteadOf even to an explicit remote pushurl. Give each approved URL an

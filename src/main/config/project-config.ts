@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import { decodeUnknownOrThrow, parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
 import { projectSettingsFileSchema } from '@shared/schemas/validation'
 import {
@@ -8,7 +5,9 @@ import {
   authorizationScopeKeysMatch,
 } from '@shared/types/agent-authorization-grants'
 import { isEnoent, isNodeError } from '@shared/utils/node-error'
+import { readFileText, writeFileAtomically } from '../adapters/platform-file-access'
 import { createLogger } from '../logger'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import {
   type ParsedProjectSettingsFile,
   type ProjectPreferencesUpdate,
@@ -17,6 +16,7 @@ import {
   scopedAuthorizationGrant,
 } from './project-config-parsing'
 import { enqueueProjectConfigWrite } from './project-config-write-queue'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 export type { ProjectPreferencesUpdate }
 
@@ -28,15 +28,11 @@ const EMPTY_SETTINGS_JSON = '{}\n'
 const logger = createLogger('project-config')
 
 function getConfigDirectoryPath(projectPath: string) {
-  return join(projectPath, OPENWAGGLE_CONFIG_DIR)
+  return platformPath().join(projectPath, OPENWAGGLE_CONFIG_DIR)
 }
 
 export function getProjectSettingsPath(projectPath: string) {
-  return join(getConfigDirectoryPath(projectPath), PROJECT_SETTINGS_FILE_NAME)
-}
-
-function getConfigTempPath(configPath: string) {
-  return `${configPath}.${randomUUID()}.tmp`
+  return platformPath().join(getConfigDirectoryPath(projectPath), PROJECT_SETTINGS_FILE_NAME)
 }
 
 function parseSettingsJson(raw: string) {
@@ -51,7 +47,7 @@ async function readValidatedProjectSettings(
   },
 ) {
   try {
-    const raw = await readFile(filePath, 'utf-8')
+    const raw = await readFileText(filePath)
     if (options.strict && raw.trim().length === 0) {
       throw new Error('Empty project settings file cannot be used for permission-sensitive reads.')
     }
@@ -69,17 +65,22 @@ async function readValidatedProjectSettings(
   } catch (error) {
     if (isEnoent(error)) {
       if (options.strict) {
+        const directoryPath = platformPath().dirname(filePath)
         try {
-          await lstat(filePath)
+          await withFileSystem((fs) => fs.lstat(filePath))
           throw new Error('Project settings file exists but cannot be read.', { cause: error })
         } catch (fileError) {
           if (!isEnoent(fileError)) throw fileError
         }
-        const directory = await lstat(dirname(filePath)).catch((directoryError: unknown) => {
-          if (isEnoent(directoryError)) return null
-          throw directoryError
-        })
-        if (directory?.isSymbolicLink()) await stat(dirname(filePath))
+        const directory = await withFileSystem((fs) => fs.lstat(directoryPath)).catch(
+          (directoryError: unknown) => {
+            if (isEnoent(directoryError)) return null
+            throw directoryError
+          },
+        )
+        if (directory?.type === 'SymbolicLink') {
+          await withFileSystem((fs) => fs.stat(directoryPath))
+        }
       }
       return null
     }
@@ -116,16 +117,18 @@ export async function loadProjectConfigStrict(projectPath: string) {
 async function ensureSettingsFile(projectPath: string, configPath: string) {
   const configDir = getConfigDirectoryPath(projectPath)
 
-  await mkdir(configDir, { recursive: true })
+  await withFileSystem((fs) => fs.makeDirectory(configDir, { recursive: true }))
 
   try {
-    await stat(configPath)
+    await withFileSystem((fs) => fs.stat(configPath))
   } catch (error) {
     if (!isEnoent(error)) {
       throw error
     }
     try {
-      await writeFile(configPath, EMPTY_SETTINGS_JSON, { encoding: 'utf-8', flag: 'wx' })
+      await withFileSystem((fs) =>
+        fs.writeFileString(configPath, EMPTY_SETTINGS_JSON, { flag: 'wx' }),
+      )
     } catch (writeError) {
       if (!isNodeError(writeError, 'EEXIST')) throw writeError
     }
@@ -167,15 +170,7 @@ async function updateProjectSettingsFile(
   )
 
   const serialized = `${JSON.stringify(next, null, JSON_INDENT_SPACES)}\n`
-  const tempPath = getConfigTempPath(configPath)
-
-  try {
-    await writeFile(tempPath, serialized, 'utf-8')
-    await rename(tempPath, configPath)
-  } catch (error) {
-    await rm(tempPath, { force: true }).catch(() => undefined)
-    throw error
-  }
+  await runPlatformEffect(writeFileAtomically(configPath, serialized, {}))
 
   return next
 }

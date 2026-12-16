@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../platform/hashing'
 import { match } from '@diegogbrisa/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { safeDecodeUnknown } from '@shared/schema'
@@ -128,7 +128,7 @@ async function authorize(
           requesterId: 'openwaggle:source-control',
           requester: 'Source Control',
           capability: 'actions.execute',
-          resource: createHash('sha256').update(JSON.stringify(request)).digest('hex'),
+          resource: sha256(JSON.stringify(request), 'hex'),
         },
         ...(signal ? { signal } : {}),
       })

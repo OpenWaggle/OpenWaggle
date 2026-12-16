@@ -1,6 +1,3 @@
-import { constants } from 'node:fs'
-import { access, lstat, readFile, stat } from 'node:fs/promises'
-import path from 'node:path'
 import {
   type FileEntry,
   getAgentDir,
@@ -10,7 +7,8 @@ import {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent'
 import type { SessionDetail } from '@shared/types/session'
-import { Effect, Layer } from 'effect'
+import { Effect, FileSystem, Layer, Path } from 'effect'
+import { runPlatformEffect } from '../../platform/platform-services'
 import {
   type PiSessionContinuation,
   type PiSessionFileRead,
@@ -32,13 +30,10 @@ import { onlyUsageAppendedAfter } from './agent-kernel/usage-only-appends'
 import { createPiSessionDiscoveryScanner } from './pi-session-discovery'
 import { createPiSessionPromptOrigins } from './pi-session-prompt-origin'
 import { isPiVirtualModel } from './pi-virtual-models'
+import { fileModifiedMs, fileSizeBytes, isNotFound } from '../../platform/platform-file-errors'
 
 function toError(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
-}
-
-function errorCode(cause: unknown) {
-  return cause instanceof Error && 'code' in cause ? cause.code : undefined
 }
 
 /**
@@ -48,34 +43,50 @@ function errorCode(cause: unknown) {
  * not be read (`file`). A file out of reach is never taken as a deletion, which would remove a
  * discovered Session.
  */
-async function fileAvailability(file: string) {
-  try {
-    await stat(file)
-    await access(file, constants.R_OK)
-    return 'present' as const
-  } catch (cause) {
-    if (errorCode(cause) !== 'ENOENT') return 'file' as const
-  }
-  // `stat` follows a link; `lstat` finds a link whose target is gone.
-  const entry = await lstat(file).then(
-    () => true,
-    () => false,
-  )
-  if (entry) return 'file' as const
-  return stat(path.dirname(file)).then(
-    (folder) => (folder.isDirectory() ? 'deleted' : 'folder'),
-    () => 'folder',
+function fileAvailability(file: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const readable = yield* fs.stat(file).pipe(
+        Effect.andThen(fs.access(file, { readable: true })),
+        Effect.as('present' as const),
+        Effect.catch((error) =>
+          Effect.succeed(isNotFound(error) ? ('missing' as const) : ('file' as const)),
+        ),
+      )
+      if (readable !== 'missing') return readable
+      // `stat` follows a link; `lstat` finds a link whose target is gone.
+      const entry = yield* fs.lstat(file).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      )
+      if (entry) return 'file' as const
+      return yield* fs.stat(path.dirname(file)).pipe(
+        Effect.map((folder) =>
+          folder.type === 'Directory' ? ('deleted' as const) : ('folder' as const),
+        ),
+        Effect.orElseSucceed(() => 'folder' as const),
+      )
+    }),
   )
 }
 
-async function fingerprintOf(file: string) {
-  try {
-    const stats = await stat(file)
-    return { size: stats.size, mtimeMs: stats.mtimeMs }
-  } catch {
-    // Pi writes a session file only once it has something to keep.
-    return null
-  }
+function fingerprintOf(file: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(file)).pipe(
+      Effect.map((info) => ({ size: fileSizeBytes(info), mtimeMs: fileModifiedMs(info) })),
+      // Pi writes a session file only once it has something to keep.
+      Effect.orElseSucceed(() => null),
+    ),
+  )
+}
+
+/** The whole file, as the Pi session file tail helpers read it. */
+function readSessionFileBytes(file: string) {
+  return runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.readFile(file))).then((bytes) =>
+    Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+  )
 }
 
 /**
@@ -180,10 +191,10 @@ async function onlyUsageAppendedAfterTail(input: ReadSnapshotInput, size: number
   const tail = input.projectedTail
   if (!tail || size <= tail.offset) return false
   if (size - tail.offset > MAX_USAGE_ONLY_APPEND_BYTES) return false
-  if (!piSessionFileStillHasTail(input.piSessionFile, tail)) return false
+  if (!(await piSessionFileStillHasTail(input.piSessionFile, tail))) return false
   const appended = await readPiSessionFileAfterTail(input.piSessionFile, tail, size)
   if (!appended || appended.length !== size - tail.offset) return false
-  const text = appended.toString('utf8')
+  const text = new TextDecoder().decode(appended)
   if (!text.endsWith('\n')) return false
   return text
     .split('\n')
@@ -213,8 +224,8 @@ async function readSnapshot(input: ReadSnapshotInput) {
     const read: PiSessionFileRead = { kind: 'unchanged', fingerprint }
     return read
   }
-  const content = await readFile(file)
-  const fileEntries = parseSessionEntries(content.toString('utf8'))
+  const content = await readSessionFileBytes(file)
+  const fileEntries = parseSessionEntries(new TextDecoder().decode(content))
   if (!fileEntries.some((entry) => entry.type === 'session')) {
     throw new Error(`Pi session file has no session header: ${file}`)
   }
@@ -250,14 +261,14 @@ async function readSnapshot(input: ReadSnapshotInput) {
  * and recorded folders in any case. A copy found is continued; a folder that cannot be read may
  * hold a newer one, so without one found what a Run would continue is unknown.
  */
-function continuationOf(session: SessionDetail) {
-  const runDirectory = runDirectoryOf(session)
-  const file = findExistingPiSessionFile(session, runDirectory)
+async function continuationOf(session: SessionDetail) {
+  const runDirectory = await runDirectoryOf(session)
+  const file = await findExistingPiSessionFile(session, runDirectory)
   if (file) {
     const continuation: PiSessionContinuation = { kind: 'file', file }
     return continuation
   }
-  const folder = unsearchablePiSessionFolder(session, runDirectory)
+  const folder = await unsearchablePiSessionFolder(session, runDirectory)
   const continuation: PiSessionContinuation = folder
     ? { kind: 'unsearchable', folder }
     : { kind: 'new' }
@@ -282,7 +293,7 @@ export function createPiSessionFiles(options: { readonly sessionsRoot?: string }
           availability === 'folder' || availability === 'file' ? availability : undefined,
         ),
       ),
-    continuedFile: (session) => Effect.sync(() => continuationOf(session)),
+    continuedFile: (session) => Effect.promise(() => continuationOf(session)),
     readSnapshot: (input) => Effect.tryPromise({ try: () => readSnapshot(input), catch: toError }),
   } satisfies PiSessionFilesShape
 }

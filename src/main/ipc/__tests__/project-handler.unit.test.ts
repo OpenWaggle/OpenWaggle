@@ -112,7 +112,7 @@ describe('registerProjectHandlers', () => {
     registerProjectHandlers()
     const take = getRegisteredHandler('project:take-open-request')
 
-    requestOpenProject(projectPath)
+    await requestOpenProject(projectPath)
 
     await expect(take?.({})).resolves.toBe(await fs.realpath(projectPath))
     await expect(take?.({})).resolves.toBeNull()

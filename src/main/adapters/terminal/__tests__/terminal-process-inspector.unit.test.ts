@@ -8,10 +8,8 @@ import {
 } from '../terminal-process-inspector'
 import { parsePosixProcessMetadataRow, readProcessTty } from '../terminal-process-probes'
 import { refreshTerminalProcessPids } from '../terminal-process-tree'
-
-const execFileMock = vi.hoisted(() => vi.fn())
-
-vi.mock('node:child_process', () => ({ execFile: execFileMock }))
+import { installProbeSpawner } from './terminal-probe-spawner.test-support'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 
 function row(pid: number, ppid: number, pgid: number, tpgid: number, name: string) {
   return {
@@ -34,7 +32,7 @@ function table(...rows: readonly ProcessRow[]) {
 
 describe('terminal process inspector', () => {
   afterEach(() => {
-    execFileMock.mockReset()
+    restoreNodePlatformServices()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -153,30 +151,18 @@ describe('terminal process inspector', () => {
   })
 
   it('aborts a timed-out tty snapshot before it can launch the second-stage ps probe', async () => {
-    vi.useFakeTimers()
-    let probeSignal: AbortSignal | undefined
-    let probeTimeout: number | undefined
-    execFileMock.mockImplementation(
-      (
-        _command: string,
-        _args: readonly string[],
-        options: { readonly signal?: AbortSignal; readonly timeout?: number },
-      ) => {
-        probeSignal = options.signal
-        probeTimeout = options.timeout
-        return undefined
-      },
-    )
+    // Effect's scheduler runs on setImmediate, which must stay real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const probes = installProbeSpawner(() => 'hang')
 
     const refresh = refreshTerminalProcessPids(42, [], [], 'ttys001', 'darwin:16:1', false, 10)
     await vi.advanceTimersByTimeAsync(10)
 
     await expect(refresh).resolves.toMatchObject({ reliable: false })
-    expect(probeSignal?.aborted).toBe(true)
-    expect(probeTimeout).toBe(10)
-    expect(execFileMock).toHaveBeenCalledOnce()
+    expect(probes).toHaveLength(1)
+    expect(probes[0]?.interrupted).toBe(true)
 
     await vi.advanceTimersByTimeAsync(4_000)
-    expect(execFileMock).toHaveBeenCalledOnce()
+    expect(probes).toHaveLength(1)
   })
 })

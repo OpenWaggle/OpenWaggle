@@ -155,7 +155,7 @@ export function reportCompletedUsageStatisticsDays(
   const effect: Effect.Effect<UsageStatisticsReportOutcome, unknown> = Effect.gen(function* () {
     if (!dependencies.isEnabled()) return { status: 'disabled' } as const
     const today = usageStatisticsDay(dependencies.now())
-    const guiDays = pruneUsageStatisticsDays(dependencies.readGuiDays(), today)
+    const guiDays = pruneUsageStatisticsDays(yield* dependencies.readGuiDays(), today)
     const prepared = yield* prepareHostState(dependencies, today)
     if (!prepared.saved) return { status: 'retry', sentDays: 0, reason: 'state not saved' } as const
     if (prepared.evidencePending) {
@@ -167,7 +167,7 @@ export function reportCompletedUsageStatisticsDays(
     // Only `install.onboarding` carries the onboarding answer, so it is read only while unsent.
     const heardFrom = dependencies.file.read().install.onboardingReported
       ? undefined
-      : dependencies.readGuiHeardFrom()
+      : yield* dependencies.readGuiHeardFrom()
     let sentDays = 0
     for (const day of days) {
       if (!dependencies.isEnabled()) return { status: 'disabled' } as const

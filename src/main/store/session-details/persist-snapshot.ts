@@ -107,15 +107,12 @@ export function persistSessionSnapshotWithSql(
   })
 }
 
-/**
- * Persists a snapshot with the Pi file state it was read from (ADR 0051). `piFileState` defaults
- * to the file as it is now, which is right after Pi wrote it in the same process.
- */
+/** Persists a snapshot with the Pi file state it was read from (ADR 0051). */
 export function persistPiSessionSnapshotWithSql(
   sql: SqlClient.SqlClient,
   input: PersistSessionSnapshotInput,
   now: number,
-  piFileState: PiSessionFileState | null = statPiSessionFile(input.piSessionFile),
+  piFileState: PiSessionFileState | null,
 ) {
   return Effect.gen(function* () {
     // Nodes a Pi projection kept from the Session's current projection are as stored (D6). Every
@@ -157,13 +154,18 @@ function projectedPiEntries(input: PersistSessionSnapshotInput) {
   }
 }
 
+/**
+ * Persists a snapshot with the Pi file as it is now, which is right after Pi wrote it in the same
+ * process; the file is read before the transaction starts.
+ */
 export async function persistSessionSnapshot(input: PersistSessionSnapshotInput) {
   const now = Date.now()
+  const piFileState = await statPiSessionFile(input.piSessionFile)
 
   await runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      yield* sql.withTransaction(persistPiSessionSnapshotWithSql(sql, input, now))
+      yield* sql.withTransaction(persistPiSessionSnapshotWithSql(sql, input, now, piFileState))
     }),
   )
 }

@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { validateAuthorizedProjectPath } from '../project-path-validation'
+import { validateAuthorizedProjectPath, validateProjectPath } from '../project-path-validation'
+import { otherCaseOf, temporaryVolumeIgnoresCase } from './case-insensitive-volume-test-support'
 
 describe('validateAuthorizedProjectPath', () => {
   let temporaryRoot = ''
@@ -32,6 +33,21 @@ describe('validateAuthorizedProjectPath', () => {
       Effect.runPromise(validateAuthorizedProjectPath(aliasPath, [projectPath])),
     ).resolves.toBe(await fs.realpath(projectPath))
   })
+
+  // Only a case-insensitive volume (macOS APFS by default) holds one folder under two spellings.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    "answers a project's canonical path for a differently cased spelling of it",
+    async () => {
+      const canonical = await fs.realpath(projectPath)
+
+      await expect(Effect.runPromise(validateProjectPath(otherCaseOf(projectPath)))).resolves.toBe(
+        canonical,
+      )
+      await expect(
+        Effect.runPromise(validateAuthorizedProjectPath(otherCaseOf(projectPath), [projectPath])),
+      ).resolves.toBe(canonical)
+    },
+  )
 
   it('fails closed for existing directories outside the authorized roots', async () => {
     await expect(

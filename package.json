@@ -18,14 +18,17 @@
     "perf:first-turn-prefix": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run -c vitest.integration.config.ts scripts/perf/first-turn-prefix",
     "perf:first-turn-prefix:packaged": "bun scripts/perf/first-turn-prefix-packaged.ts",
     "perf:generate-profile": "bun scripts/perf/generate-profile.ts",
+    "perf:git-status": "bun scripts/node-script-bundle.ts --run scripts/perf/git-status.ts",
     "perf:hive-memory": "bun scripts/perf/hive-memory.ts",
     "perf:ab": "bun scripts/perf-gate/ab-local.ts",
     "perf:budgets:update": "bun scripts/perf-gate/budgets.ts update",
     "perf:startup": "bun scripts/perf/startup.ts",
     "perf:streaming": "bun scripts/perf/streaming.ts",
+    "perf:terminal-io": "OPENWAGGLE_PERF_TERMINAL_IO=1 VITE_CONFIG_NATIVE_IGNORE_WARNING=true node node_modules/vitest/vitest.mjs run -c vitest.integration.config.ts scripts/perf/terminal-io",
     "perf:idle-host": "bun scripts/perf/idle-host.ts",
     "stats:report": "bun scripts/usage-stats-report.ts",
     "perf:session-open": "bun scripts/perf/session-open.ts",
+    "perf:local-session-transport": "bun scripts/node-script-bundle.ts --run scripts/perf/local-session-transport.ts",
     "pr:create": "bun scripts/pr/create.ts",
     "pr:ready": "bun scripts/pr/ready.ts",
     "pr:watch": "bun scripts/pr/watch.ts",
@@ -298,6 +301,7 @@
     }
   },
   "overrides": {
+    "@effect/platform-node-shared": "4.2.1",
     "@hono/node-server": "2.1.11",
     "@huggingface/transformers": {
       "onnxruntime-node": "1.23.2"
@@ -343,7 +347,8 @@
     "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
     "@earendil-works/pi-ai@1.10.0": "patches/@earendil-works__pi-ai@1.10.0.patch",
     "@earendil-works/pi-coding-agent@1.10.0": "patches/@earendil-works__pi-coding-agent@1.10.0.patch",
-    "jsdom@31.0.1": "patches/jsdom@31.0.1.patch"
+    "jsdom@31.0.1": "patches/jsdom@31.0.1.patch",
+    "@effect/platform-node-shared@4.2.1": "patches/@effect__platform-node-shared@4.2.1.patch"
   },
   "trustedDependencies": [
     "better-sqlite3",

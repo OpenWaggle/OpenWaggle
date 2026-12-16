@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownExactOrThrow, Schema, unknownField } from '@shared/schema'
 import { sessionExportManifestSchema } from '@shared/schemas/session-export-operation'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
@@ -159,7 +158,7 @@ export async function streamSessionExport(input: {
         contract: 'session-query-v2',
         request: {
           contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           query: continuationQuery({
             sessionId: input.sessionId,
             afterCreatedOrder: page.nextCreatedOrder,

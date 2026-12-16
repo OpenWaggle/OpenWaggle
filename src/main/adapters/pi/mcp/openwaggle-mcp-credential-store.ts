@@ -1,9 +1,13 @@
-import { type FSWatcher, watch } from 'node:fs'
-import path from 'node:path'
 import { McpOAuthCredentialStore } from '@earendil-works/pi-coding-agent'
 import { mcpNamespace } from '@earendil-works/pi-mcp'
 import type { McpOAuthServerStore, McpOAuthState } from '@earendil-works/pi-mcp/oauth'
 import { isRecord } from '@shared/utils/validation'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import * as Stream from 'effect/Stream'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
+import { untilAborted } from '../until-aborted'
 import type { McpOAuthStorageBackend, States } from '../../mcp/credentials/mcp-oauth-state-backend'
 
 /**
@@ -73,7 +77,9 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
   private readonly options: OpenWaggleMcpCredentialStoreOptions
   /** The merged states as last read or written. */
   private known: States = {}
-  private readonly watchers = new Map<string, FSWatcher>()
+  /** The directories being watched; each watch runs until `close()` aborts this. */
+  private readonly watchers = new Set<string>()
+  private readonly stopWatching = new AbortController()
   private closed = false
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -162,7 +168,7 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
   close() {
     this.closed = true
     clearTimeout(this.refreshTimer)
-    for (const watcher of this.watchers.values()) watcher.close()
+    this.stopWatching.abort()
     this.watchers.clear()
   }
 
@@ -199,11 +205,12 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
 
   /**
    * Watches the directories, not the files: a write replaces a file by renaming over it, and a
-   * file may not exist yet. A directory that does not exist yet is tried again on the next call;
-   * until then `tokens()` still reads again after each call.
+   * file may not exist yet. A directory that does not exist yet, or whose watch fails, is tried
+   * again on the next call; until then `tokens()` still reads again after each call.
    */
   private watchFiles() {
     if (this.closed) return
+    const path = platformPath()
     for (const file of this.options.watchedFiles) {
       const directory = path.dirname(file)
       if (this.watchers.has(directory)) continue
@@ -212,18 +219,29 @@ export class OpenWaggleMcpCredentialStore extends McpOAuthCredentialStore {
           .filter((watched) => path.dirname(watched) === directory)
           .map((watched) => path.basename(watched)),
       )
-      try {
-        const watcher = watch(directory, { persistent: false }, (_event, fileName) => {
-          if (fileName === null || names.has(fileName)) this.scheduleRefresh()
-        })
-        watcher.on('error', () => {
-          watcher.close()
-          this.watchers.delete(directory)
-        })
-        this.watchers.set(directory, watcher)
-      } catch {
-        // Not there yet: tried again on the next call.
-      }
+      this.watchers.add(directory)
+      runPlatformEffect(this.watchDirectory(directory, names)).then(
+        () => this.watchers.delete(directory),
+        () => this.watchers.delete(directory),
+      )
     }
+  }
+
+  /** Refreshes on each change to one of `names` in `directory`, until the store closes. */
+  private watchDirectory(directory: string, names: ReadonlySet<string>) {
+    const stop = this.stopWatching.signal
+    const refresh = () => this.scheduleRefresh()
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.watch(directory).pipe(
+        Stream.interruptWhen(untilAborted(stop)),
+        Stream.runForEach((event) =>
+          Effect.sync(() => {
+            if (names.has(path.basename(event.path))) refresh()
+          }),
+        ),
+      )
+    })
   }
 }

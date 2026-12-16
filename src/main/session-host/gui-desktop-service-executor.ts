@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { desktopServiceCommandSchema } from '@shared/schemas/desktop-service'
 import {
@@ -172,7 +171,7 @@ export function makeGuiDesktopServiceExecutor(services: {
   }
 
   return {
-    guiInstanceId: randomUUID(),
+    guiInstanceId: globalThis.crypto.randomUUID(),
     isIdle: () => running.size === 0,
     execute,
     reconcile: fences.reconcile,

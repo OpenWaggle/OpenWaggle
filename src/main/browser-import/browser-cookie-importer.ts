@@ -1,7 +1,7 @@
-import path from 'node:path'
 import type { BrowserImportInput, BrowserImportSource } from '@shared/types/browser-import'
 import type { BrowserProfile } from '@shared/types/browser-profile'
 import { browserPreviewViews } from '../desktop-shell/browser-preview-views'
+import { platformPath } from '../platform/platform-services'
 import type { BrowserProfileCookieJar } from '../ports/desktop-shell/browser-preview-views'
 import { type BrowserCookieReadResult, boundedSkippedDomains } from './browser-cookie-model'
 import { BrowserImportError, browserImportError } from './browser-import-errors'
@@ -101,7 +101,7 @@ function readSourceCookies(
       ? { linuxSecretApplication: definition.linuxSecretApplication }
       : {}),
     ...(context.platform === 'win32' && root
-      ? { windowsLocalStatePath: path.join(root, 'Local State') }
+      ? { windowsLocalStatePath: platformPath().join(root, 'Local State') }
       : {}),
   })
 }

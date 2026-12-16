@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import type { SessionsToolParameters } from './sessions-tool-parameters'
@@ -86,8 +85,8 @@ function rootPayload(
     ...rootAttachmentTransport(input),
     request: {
       contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       command,
     },
   }
@@ -121,8 +120,8 @@ function workerPayload(input: WorkerParameters, source: SessionsToolSource) {
     ...attachmentTransport(input),
     request: {
       contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       command: {
         operation: 'spawn',
         parentSessionId: source.sessionId,
@@ -177,8 +176,8 @@ function forkPayload(
     contract: 'session-lifecycle-v2',
     request: {
       contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       command: {
         operation: 'fork',
         sourceSessionId: input.sessionId ?? source.sessionId,

@@ -1,7 +1,9 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
 import type { WorkspaceFilePage, WorkspaceTextEncoding } from '@shared/types/workspace-files'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../platform/platform-services'
 import {
   detectWorkspaceTextEncodingMarker,
   hasBinaryBytes,
@@ -9,8 +11,8 @@ import {
   workspaceFilePreviewKind,
 } from './workspace-file-content'
 import { readBoundedFileRange } from './workspace-file-handle-reader'
-import { resolveExistingWorkspaceFile } from './workspace-file-paths'
-import { vscodeLanguageAssociation } from './workspace-language-detection'
+import { existingWorkspaceFile } from './workspace-file-paths'
+import { languageAssociation } from './workspace-language-detection'
 
 const FILE_KIND_SAMPLE_BYTES = 8 * 1024
 const TEXT_ENCODING_MARKER_BYTES = 3
@@ -51,26 +53,38 @@ function decodeCompletePage(buffer: Uint8Array, encoding: WorkspaceTextEncoding)
   throw new Error('This source page contains invalid text for its declared encoding.')
 }
 
-export async function readWorkspaceFilePage(input: {
+function binaryPageError() {
+  return new Error('Binary files cannot be opened in the paged source view.')
+}
+
+export function readWorkspaceFilePage(input: {
   readonly projectPath: string
   readonly path: string
   readonly offset: number
   readonly limit: number
 }) {
-  const resolved = await resolveExistingWorkspaceFile(input)
-  const requestedOffset = Math.min(input.offset, resolved.stats.size)
-  const handle = await fs.open(resolved.realFilePath, 'r')
-  try {
-    const markerBuffer = await readBoundedFileRange(
-      handle,
-      Math.min(TEXT_ENCODING_MARKER_BYTES, resolved.stats.size),
+  return runPlatformEffect(workspaceFilePage(input))
+}
+
+function workspaceFilePage(input: {
+  readonly projectPath: string
+  readonly path: string
+  readonly offset: number
+  readonly limit: number
+}) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const resolved = yield* existingWorkspaceFile(input)
+    const size = resolved.stats.size
+    const requestedOffset = Math.min(input.offset, size)
+    const file = yield* fs.open(resolved.realFilePath, { flag: 'r' })
+    const markerBuffer = yield* readBoundedFileRange(
+      file,
+      Math.min(TEXT_ENCODING_MARKER_BYTES, size),
       0,
     )
-    const sample = await readBoundedFileRange(
-      handle,
-      Math.min(FILE_KIND_SAMPLE_BYTES, resolved.stats.size),
-      0,
-    )
+    const sample = yield* readBoundedFileRange(file, Math.min(FILE_KIND_SAMPLE_BYTES, size), 0)
     const marker = detectWorkspaceTextEncodingMarker(markerBuffer)
     const extension = path.extname(resolved.relativePath).toLowerCase()
     const sampledKind = workspaceFilePreviewKind(extension, sample)
@@ -79,7 +93,7 @@ export async function readWorkspaceFilePage(input: {
       sampledKind === 'pdf' ||
       (hasBinaryBytes(sample) && marker.encoding === 'utf-8')
     ) {
-      throw new Error('Binary files cannot be opened in the paged source view.')
+      return yield* Effect.fail(binaryPageError())
     }
 
     let decodeOffset = Math.max(requestedOffset, marker.byteLength)
@@ -92,9 +106,9 @@ export async function readWorkspaceFilePage(input: {
     const readLimit = Math.min(
       Math.max(input.limit, TEXT_PAGE_BOUNDARY_BYTES),
       WORKSPACE_EDITOR_PERFORMANCE.SOURCE_PAGE_MAX_BYTES,
-      resolved.stats.size - decodeOffset,
+      size - decodeOffset,
     )
-    let pageBuffer = await readBoundedFileRange(handle, Math.max(0, readLimit), decodeOffset)
+    let pageBuffer = yield* readBoundedFileRange(file, Math.max(0, readLimit), decodeOffset)
     if (marker.encoding === 'utf-8' || marker.encoding === 'utf-8-bom') {
       let leadingContinuationBytes = 0
       while (isUtf8ContinuationByte(pageBuffer[leadingContinuationBytes])) {
@@ -103,22 +117,23 @@ export async function readWorkspaceFilePage(input: {
       decodeOffset += leadingContinuationBytes
       pageBuffer = pageBuffer.subarray(leadingContinuationBytes)
     }
-    const decoded = decodeCompletePage(pageBuffer, marker.encoding)
+    const decoded = yield* Effect.try({
+      try: () => decodeCompletePage(pageBuffer, marker.encoding),
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+    })
     const endOffset = decodeOffset + decoded.bytesDecoded
     const language =
-      (await vscodeLanguageAssociation(resolved.projectRoot, resolved.relativePath)) ??
+      (yield* languageAssociation(resolved.projectRoot, resolved.relativePath)) ??
       LANGUAGE_BY_EXTENSION[extension]
     return {
       path: resolved.relativePath,
-      size: resolved.stats.size,
+      size,
       offset: requestedOffset < marker.byteLength ? 0 : decodeOffset,
       endOffset,
-      nextOffset: endOffset < resolved.stats.size ? endOffset : null,
+      nextOffset: endOffset < size ? endOffset : null,
       content: decoded.content,
       encoding: marker.encoding,
       ...(language ? { language } : {}),
     } satisfies WorkspaceFilePage
-  } finally {
-    await handle.close()
-  }
+  }).pipe(Effect.scoped)
 }

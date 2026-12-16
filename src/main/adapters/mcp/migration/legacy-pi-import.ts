@@ -5,9 +5,9 @@
  * copy the old importer made. Do not "improve" these rules: the fingerprints
  * already written to users' files depend on every detail.
  */
-import { createHash } from 'node:crypto'
 import { isRecord } from '@shared/utils/validation'
 import { type LegacyServerFields, legacyServerFields } from './legacy-entry-fields'
+import { sha256 as sha256Digest } from '../../platform/hashing'
 
 type LegacyValue = string | number | boolean | null | LegacyValue[] | { [key: string]: LegacyValue }
 
@@ -27,7 +27,7 @@ const LEGACY_COMPATIBILITY_PROFILES = new Set([
 ])
 
 function sha256(value: string) {
-  return createHash('sha256').update(value).digest('hex')
+  return sha256Digest(value, 'hex')
 }
 
 function canonicalize(value: unknown): unknown {

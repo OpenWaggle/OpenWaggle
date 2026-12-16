@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http'
+import type { NodeIncomingMessage } from './adapters/http-server/node-http-server'
 
 const MAX_REQUEST_BODY_BYTES = 64 * 1024 * 1024
 const DEFAULT_MAX_CONCURRENT_REQUEST_BODIES = 8
@@ -115,7 +115,7 @@ export function makeMcpHttpRequestBodyAdmission(input: {
 }
 
 export function readMcpHttpRequestBody(input: {
-  readonly request: IncomingMessage
+  readonly request: NodeIncomingMessage
   readonly maxRequestBodyBytes: number
   readonly timeoutMs: number
   readonly retainChunk: (bytes: number) => boolean

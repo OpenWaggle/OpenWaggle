@@ -30,7 +30,7 @@ describe('closing MCP servers a configuration change turned off', () => {
       '': {},
     }
 
-    await closeTurnedOffMcpServers(pool, (projectPath) =>
+    await closeTurnedOffMcpServers(pool, async (projectPath) =>
       Object.entries(enabled[projectPath ?? ''] ?? {}).map(([name, on]) => ({
         name,
         enabled: on,
@@ -47,7 +47,7 @@ describe('closing MCP servers a configuration change turned off', () => {
     const closeServer = vi.fn(async () => undefined)
     const pool = { closeServer, serverConnections: () => [connection('a', 'docs', '/p1')] }
 
-    await closeTurnedOffMcpServers(pool, () => undefined)
+    await closeTurnedOffMcpServers(pool, async () => undefined)
 
     expect(closeServer).not.toHaveBeenCalled()
   })
@@ -59,7 +59,7 @@ describe('closing MCP servers a configuration change turned off', () => {
       serverConnections: () => [{ ...connection('a', 'jira', '/p1'), fromExtension: true }],
     }
 
-    await closeTurnedOffMcpServers(pool, () => [])
+    await closeTurnedOffMcpServers(pool, async () => [])
 
     expect(closeServer).not.toHaveBeenCalled()
   })

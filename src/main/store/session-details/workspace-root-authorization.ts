@@ -1,7 +1,7 @@
-import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'
+import { platformPath } from '../../platform/platform-services'
 
 /**
  * A Workspace a Session works in, or a Chat folder a Session owns: a Chat moved to a project keeps
@@ -20,6 +20,7 @@ const BELONGS_TO_A_SESSION = `(
 
 /** Exact indexed roots only. Workspace resources must still belong to a Session. */
 export function findSessionWorkspaceRoot(requestedPath: string, canonicalPath: string) {
+  const path = platformPath()
   const candidates = [...new Set([path.resolve(requestedPath), canonicalPath])]
   return runStoreEffect(
     Effect.gen(function* () {

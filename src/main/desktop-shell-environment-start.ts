@@ -14,7 +14,7 @@ export interface StartedDesktopShellEnvironment {
   readonly ready: Promise<void>
   /** Settles once the probe has run and its result is applied (and cached). */
   readonly refreshed: Promise<void>
-  /** Whether `ready` came from the cache. */
+  /** Whether `ready` came from the cache; false until the cache has been read. */
   readonly fromCache: boolean
 }
 
@@ -51,9 +51,9 @@ async function awaitRefreshElsewhere(input: {
   const sleep = input.sleep ?? defaultSleep
   const deadline = input.now() + elsewhere.timeoutMs
   while (true) {
-    const entry = cache.read(key, input.now())
+    const entry = await cache.read(key, input.now())
     if (entry && entry.resolvedAt >= elsewhere.since) return entry
-    const failedAt = cache.refreshFailedAt(key)
+    const failedAt = await cache.refreshFailedAt(key)
     if (failedAt !== null && failedAt >= elsewhere.since) return null
     if (input.now() >= deadline) return null
     await sleep(REFRESH_ELSEWHERE_POLL_MS)
@@ -91,29 +91,40 @@ export function startDesktopShellEnvironment(options: StartDesktopShellEnvironme
   const posix = preparePosixShellEnvironment(options)
   const { cache } = options
   const { key } = posix
-  const cached = key ? (cache?.read(key, now()) ?? null) : null
-  if (cached) posix.apply(cached, 'cache')
-  const refreshed = awaitRefreshElsewhere({ ...options, cache, key, now }).then(async (fresh) => {
+  let fromCache = false
+  // The cache is read ahead, as the process starts; nothing waits for it but `ready`.
+  const cachedApplied = (key && cache ? cache.read(key, now()) : Promise.resolve(null)).then(
+    async (cached) => {
+      if (!cached) return null
+      await posix.apply(cached, 'cache')
+      fromCache = true
+      return cached
+    },
+  )
+  const refreshed = cachedApplied.then(async (cached) => {
+    const fresh = await awaitRefreshElsewhere({ ...options, cache, key, now })
     if (fresh) {
-      posix.apply(fresh, 'cache')
+      await posix.apply(fresh, 'cache')
       return
     }
     const resolved = await posix.probe()
     const writesCache = key !== null && options.writeCache !== false
     if (resolvedNothing(resolved)) {
       // A Host waiting for this refresh learns at once that it has to probe itself.
-      if (writesCache) cache?.markRefreshFailed(key, now())
+      if (writesCache) await cache?.markRefreshFailed(key, now())
       // A failed probe keeps what the cache gave; it is retried on the next launch.
       if (cached) return
     }
-    posix.apply(resolved, 'probe')
+    await posix.apply(resolved, 'probe')
     if (writesCache && !resolvedNothing(resolved)) {
-      cache?.write(key, posix.cacheable(resolved, cached), now())
+      await cache?.write(key, posix.cacheable(resolved, cached), now())
     }
   })
   return {
-    ready: cached ? Promise.resolve() : refreshed,
+    ready: cachedApplied.then((cached) => (cached ? undefined : refreshed)),
     refreshed,
-    fromCache: cached !== null,
+    get fromCache() {
+      return fromCache
+    },
   } satisfies StartedDesktopShellEnvironment
 }

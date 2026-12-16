@@ -1,10 +1,11 @@
-import { readdir } from 'node:fs/promises'
-import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import {
   BROWSER_IMPORT_LIMITS,
   type BrowserImportSourceProfile,
 } from '@shared/types/browser-import'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 
 const SAFARI_DEFAULT_PROFILE_ID = 'DefaultProfile'
 const SAFARI_PROFILE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
@@ -46,23 +47,26 @@ function declaredSafariProfiles(metadataPath: string) {
   }
 }
 
-async function scannedSafariProfiles(storesRoot: string) {
-  try {
-    const entries = await readdir(storesRoot, { withFileTypes: true })
-    return entries
-      .filter((entry) => entry.isDirectory() && SAFARI_PROFILE_UUID.test(entry.name))
-      .sort((left, right) => left.name.localeCompare(right.name))
-      .slice(0, BROWSER_IMPORT_LIMITS.SOURCE_PROFILES)
-      .map((entry) => ({
-        directory: path.join(storesRoot, entry.name, 'Cookies'),
-        name: entry.name,
-      }))
-  } catch {
-    return []
-  }
+function scannedSafariProfiles(storesRoot: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readDirectoryEntries(storesRoot)).pipe(
+      Effect.map((entries) =>
+        entries
+          .filter((entry) => entry.type === 'Directory' && SAFARI_PROFILE_UUID.test(entry.name))
+          .sort((left, right) => left.name.localeCompare(right.name))
+          .slice(0, BROWSER_IMPORT_LIMITS.SOURCE_PROFILES)
+          .map((entry) => ({
+            directory: platformPath().join(storesRoot, entry.name, 'Cookies'),
+            name: entry.name,
+          })),
+      ),
+      Effect.orElseSucceed(() => []),
+    ),
+  )
 }
 
 export async function listSafariProfiles(cookieRoot: string) {
+  const path = platformPath()
   const libraryRoot = path.dirname(cookieRoot)
   const declared = declaredSafariProfiles(path.join(libraryRoot, 'Safari', 'SafariTabs.db'))
   const defaultProfile = declared.find(

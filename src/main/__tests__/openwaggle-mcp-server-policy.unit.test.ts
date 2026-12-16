@@ -1,8 +1,11 @@
-import { mkdir, mkdtemp, realpath, rename, rm, symlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rename, rm, stat, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { assertProjectAllowed } from '../openwaggle-mcp-workspace-policy'
+import {
+  assertProjectAllowed,
+  canonicalizeExistingProjectPath,
+} from '../openwaggle-mcp-workspace-policy'
 
 let temporaryRoot = ''
 
@@ -30,7 +33,7 @@ describe('hosted MCP workspace policy', () => {
     await symlink(outside, link)
     const grantedRoot = await realpath(workspace)
 
-    expect(() => assertProjectAllowed(options([grantedRoot]), link)).toThrow(
+    await expect(assertProjectAllowed(options([grantedRoot]), link)).rejects.toThrow(
       'outside this server profile',
     )
   })
@@ -43,12 +46,12 @@ describe('hosted MCP workspace policy', () => {
     await symlink(outside, link)
     const grantedRoot = await realpath(workspace)
 
-    expect(() =>
+    await expect(
       assertProjectAllowed(options([grantedRoot]), path.join(link, 'new-project')),
-    ).toThrow('outside this server profile')
-    expect(() =>
+    ).rejects.toThrow('outside this server profile')
+    await expect(
       assertProjectAllowed(options([grantedRoot]), path.join(workspace, 'new-project')),
-    ).toThrow(
+    ).rejects.toThrow(
       `Project ${JSON.stringify(path.join(await realpath(workspace), 'new-project'))} does not exist`,
     )
   })
@@ -60,7 +63,7 @@ describe('hosted MCP workspace policy', () => {
     await symlink(path.join(temporaryRoot, 'missing-outside'), link)
     const grantedRoot = await realpath(workspace)
 
-    expect(() => assertProjectAllowed(options([grantedRoot]), link)).toThrow(
+    await expect(assertProjectAllowed(options([grantedRoot]), link)).rejects.toThrow(
       'unresolved symbolic link',
     )
   })
@@ -75,8 +78,22 @@ describe('hosted MCP workspace policy', () => {
     await rename(workspace, displaced)
     await symlink(outside, workspace)
 
-    expect(() => assertProjectAllowed(options([grantedRoot]), outside)).toThrow(
+    await expect(assertProjectAllowed(options([grantedRoot]), outside)).rejects.toThrow(
       'Workspace grant changed after this server started',
     )
+  })
+
+  it('names a project in the letter case the file system stores', async () => {
+    const workspace = path.join(temporaryRoot, 'Workspace')
+    await mkdir(workspace)
+    const typed = path.join(temporaryRoot, 'workspace')
+    // Only a case-insensitive volume (macOS by default) finds the folder under another case.
+    const caseInsensitive = await stat(typed).then(
+      () => true,
+      () => false,
+    )
+    if (!caseInsensitive) return
+
+    await expect(canonicalizeExistingProjectPath(typed)).resolves.toBe(await realpath(workspace))
   })
 })

@@ -81,7 +81,7 @@ export function indexFlagsRecord(flags: IndexFlags) {
 
 /** The flags a snapshot records, or null for one taken before they were recorded. */
 export async function readSnapshotIndexFlags(projectPath: string, snapshot: string) {
-  const pieces: Buffer[] = []
+  const pieces: Uint8Array[] = []
   // The commit that keeps the files' bytes holds the flags; its message can be long.
   const read = await streamGit(projectPath, ['cat-file', 'commit', `${snapshot}^2`], (chunk) =>
     pieces.push(chunk),

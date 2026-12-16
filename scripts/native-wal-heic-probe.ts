@@ -19,9 +19,9 @@ import {
 
 /**
  * The packaged probe's checks of the WAL checkpoint and HEIC decode worker entries
- * (sqlite-wal-checkpoint-worker-entry.ts, heic-decode-worker-entry.ts, as the main build emits
- * them): each runs its real work from the main build's directory, loading its packages as the app
- * does.
+ * (process-entries/sqlite-wal-checkpoint-worker-entry.ts and heic-decode-worker-entry.ts, as the
+ * main build emits them): each runs its real work from the main build's directory, loading its
+ * packages as the app does.
  */
 
 /** How long the checkpoint entry gets to open the database, checkpoint it and close. */

@@ -62,7 +62,7 @@ describe("a global change waiting on another kept project's migration lock", () 
   it("lets Pi's /mcp change through from another project's Run, with no Settings write", async () => {
     const { homeDir, piAgentDir, other, release, migrateOne, options } = await keptWaitingProject()
     const globalFile = path.join(homeDir, '.openwaggle', 'mcp.json')
-    const refusal = mcpUpdateRefusal(
+    const refusal = await mcpUpdateRefusal(
       { homeDir, piAgentDir, projectPath: other },
       { migrate: migrateOne, pendingKeptProjects: options.pendingKeptProjects },
     )
@@ -80,7 +80,9 @@ describe("a global change waiting on another kept project's migration lock", () 
 
     await Effect.runPromise(service.getView({ projectPath: null }))
 
-    await vi.waitFor(() => expect(pendingMcpFileMigration(homeDir, null, 'global')).toBeUndefined())
+    await vi.waitFor(async () =>
+      expect(await pendingMcpFileMigration(homeDir, null, 'global')).toBeUndefined(),
+    )
   })
 
   it('refuses a global import, then lets it through once the lock is free', async () => {

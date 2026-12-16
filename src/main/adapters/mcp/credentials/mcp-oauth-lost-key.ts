@@ -1,12 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import { readFile, rename } from 'node:fs/promises'
 import type { McpOAuthEncryption } from './mcp-oauth-state-backend'
 import { isKeychainTimeout, keychainAnswer } from './mcp-oauth-keychain'
 import { decodeOwnLayer, isMissing, StoreDecryptError } from './mcp-oauth-store-file'
+import { readFileText } from '../../platform-file-access'
+import { withFileSystem } from '../../../platform/platform-file-errors'
 
 /** Whether the keychain seals and opens a new value right now: it answers, and it has a key. */
 async function keychainWorks(encryption: McpOAuthEncryption) {
-  const probe = randomUUID()
+  const probe = globalThis.crypto.randomUUID()
   try {
     const sealed = await keychainAnswer(encryption, (keychain) =>
       keychain.encryptStringAsync(probe),
@@ -37,7 +37,7 @@ export async function setAsideStoreOfLostKey(
 ) {
   let text: string
   try {
-    text = await readFile(storePath, 'utf8')
+    text = await readFileText(storePath)
   } catch (error) {
     if (isMissing(error)) return false
     throw error
@@ -50,7 +50,7 @@ export async function setAsideStoreOfLostKey(
     if (!(error instanceof StoreDecryptError) || isKeychainTimeout(error)) return false
   }
   const asidePath = `${storePath}.undecryptable-${Date.now()}`
-  await rename(storePath, asidePath)
+  await withFileSystem((fs) => fs.rename(storePath, asidePath))
   warn(
     'OpenWaggle MCP sign-ins were sealed by a key the keychain no longer has; they were moved aside',
     {

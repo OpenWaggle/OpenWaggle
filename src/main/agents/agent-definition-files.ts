@@ -1,7 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import fs, { type FileHandle } from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { AgentDefinitionDocument, AgentDefinitionScope } from '@shared/types/agent-definition'
 import { assertFilesystemWriteScope } from '../utils/filesystem-write-scope'
 import { ensureDirectoryPathPinned } from '../utils/pinned-directory-creation'
@@ -12,45 +10,64 @@ import {
   agentDefinitionDocumentDigest,
   serializeAgentDefinition,
 } from './agent-definition-serializer'
-import { MAX_AGENT_DEFINITION_SOURCE_BYTES } from './agent-definition-source-reader'
+import {
+  MAX_AGENT_DEFINITION_SOURCE_BYTES,
+  readCappedAgentDefinitionSource,
+} from './agent-definition-source-reader'
 import { ensureTrustedAgentDefinitionRoot } from './agent-definition-trusted-root'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { homeDirectory, temporaryDirectory } from '../adapters/platform/platform-info'
+import {
+  fileIdentityOf,
+  fileIdentityText,
+  sameFileIdentity,
+} from '../adapters/filesystem/file-identity'
+import {
+  openGuardedFile,
+  openPinnedDirectory,
+  type ProtectedFileHandle,
+} from '../adapters/protected-files/protected-files'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const OWNER_FILE_MODE = 0o600
 const OWNER_DIRECTORY_MODE = 0o700
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
 
 async function bindWindowsDefinitionDirectory(directory: string, rootPath: string) {
-  const [bound, current, canonicalDirectory] = await Promise.all([
-    fs.lstat(directory),
-    fs.stat(directory),
-    fs.realpath(directory),
-  ])
+  const path = platformPath()
+  const [bound, current, canonicalDirectory] = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* Effect.all(
+        [fs.lstat(directory), fs.stat(directory), realPathAsStored(directory)],
+        { concurrency: 'unbounded' },
+      )
+    }),
+  )
   const relative = path.relative(rootPath, canonicalDirectory)
+  const identity = fileIdentityOf(bound)
   if (
-    bound.isSymbolicLink() ||
-    !bound.isDirectory() ||
-    bound.dev !== current.dev ||
-    bound.ino !== current.ino ||
+    bound.type !== 'Directory' ||
+    !sameFileIdentity(identity, fileIdentityOf(current)) ||
     relative.startsWith('..') ||
     path.isAbsolute(relative)
   ) {
     throw new Error('Agent definition directory changed while it was being bound.')
   }
-  return `${bound.dev}:${bound.ino}`
+  return fileIdentityText(identity)
 }
 
 async function bindDescriptorDefinitionDirectory(directory: string) {
-  const directoryHandle = await fs.open(directory, OPEN_DIRECTORY_NO_FOLLOW)
+  const directoryHandle = await openPinnedDirectory(directory)
   try {
-    const [bound, current] = await Promise.all([directoryHandle.stat(), fs.stat(directory)])
-    if (bound.dev !== current.dev || bound.ino !== current.ino) {
+    const [bound, current] = await Promise.all([
+      directoryHandle.status(),
+      withFileSystem((fs) => fs.stat(directory)),
+    ])
+    if (!sameFileIdentity(bound, fileIdentityOf(current))) {
       throw new Error('Agent definition directory changed while it was being bound.')
     }
-    return `${bound.dev}:${bound.ino}`
+    return fileIdentityText(bound)
   } finally {
     await directoryHandle.close()
   }
@@ -64,7 +81,8 @@ async function confinedDefinitionDestination(input: {
   readonly beforeDirectoryMutation?: (component: string, index: number) => Promise<void>
   readonly platform: NodeJS.Platform
 }) {
-  const root = input.scope === 'user' ? (input.userHome ?? os.homedir()) : input.projectPath
+  const path = platformPath()
+  const root = input.scope === 'user' ? (input.userHome ?? homeDirectory()) : input.projectPath
   if (input.scope === 'user') await ensureTrustedAgentDefinitionRoot(root, input.platform)
   const lexicalDestination = agentDefinitionPath(input)
   const initial = await assertFilesystemWriteScope({
@@ -102,37 +120,36 @@ async function confinedDefinitionDestination(input: {
 }
 
 async function currentFile(destinationPath: string) {
-  let handle: FileHandle | undefined
+  let handle: ProtectedFileHandle | undefined
   try {
-    const entry = await fs.lstat(destinationPath)
-    if (entry.isSymbolicLink() || !entry.isFile()) {
+    const entry = await withFileSystem((fs) => fs.lstat(destinationPath))
+    if (entry.type !== 'File') {
       throw new Error('Agent definition destination is not a regular file.')
     }
-    handle = await fs.open(
-      destinationPath,
-      filesystemConstants.O_RDONLY | (filesystemConstants.O_NOFOLLOW ?? 0),
-    )
-    const stats = await handle.stat()
-    const current = await fs.stat(destinationPath)
-    if (!stats.isFile()) {
+    handle = await openGuardedFile(destinationPath)
+    const stats = await handle.status()
+    const current = await withFileSystem((fs) => fs.stat(destinationPath))
+    if (stats.kind !== 'file') {
       throw new Error('Agent definition destination is not a regular file.')
     }
     if (
-      stats.dev !== entry.dev ||
-      stats.ino !== entry.ino ||
-      stats.dev !== current.dev ||
-      stats.ino !== current.ino
+      !sameFileIdentity(stats, fileIdentityOf(entry)) ||
+      !sameFileIdentity(stats, fileIdentityOf(current))
     ) {
       throw new Error('Agent definition destination changed while it was being bound.')
     }
     if (stats.size > MAX_AGENT_DEFINITION_SOURCE_BYTES) {
       throw new Error('Agent definition destination exceeds the 1 MiB size limit.')
     }
-    const markdown = await handle.readFile('utf8')
+    const read = await readCappedAgentDefinitionSource(handle)
+    if (read.bytesRead > MAX_AGENT_DEFINITION_SOURCE_BYTES) {
+      throw new Error('Agent definition destination exceeds the 1 MiB size limit.')
+    }
+    const markdown = read.text()
     return {
       markdown,
       digest: agentDefinitionDocumentDigest(markdown),
-      identity: `${stats.dev}:${stats.ino}`,
+      identity: fileIdentityText(stats),
     }
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
@@ -154,6 +171,7 @@ export async function writeAgentDefinitionFile(input: {
   readonly beforeDirectoryMutation?: (component: string, index: number) => Promise<void>
   readonly platform?: NodeJS.Platform
 }) {
+  const path = platformPath()
   const platform = input.platform ?? process.platform
   const markdown = serializeAgentDefinition(input.document)
   const parsed = parseAgentDefinition(markdown)
@@ -171,25 +189,27 @@ export async function writeAgentDefinitionFile(input: {
     if (input.expectedContentDigest && current?.digest !== input.expectedContentDigest) {
       throw new Error('Agent definition changed since it was loaded.')
     }
-    const workingRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-agent-definition-'))
-    await fs.chmod(workingRoot, OWNER_DIRECTORY_MODE)
+    const workingRoot = await withFileSystem((fs) =>
+      fs.makeTempDirectory({
+        directory: temporaryDirectory(),
+        prefix: 'openwaggle-agent-definition-',
+      }),
+    )
     const sourcePath = path.join(workingRoot, 'definition.pending')
-    let sourceHandle: FileHandle | undefined
+    let sourceHandle: ProtectedFileHandle | undefined
     try {
-      await fs.writeFile(sourcePath, markdown, {
-        encoding: 'utf8',
-        flag: 'wx',
-        mode: OWNER_FILE_MODE,
-      })
-      sourceHandle = await fs.open(
-        sourcePath,
-        filesystemConstants.O_RDONLY | (filesystemConstants.O_NOFOLLOW ?? 0),
+      await withFileSystem((fs) =>
+        Effect.andThen(
+          fs.chmod(workingRoot, OWNER_DIRECTORY_MODE),
+          fs.writeFileString(sourcePath, markdown, { flag: 'wx', mode: OWNER_FILE_MODE }),
+        ),
       )
+      sourceHandle = await openGuardedFile(sourcePath)
       await mutateDefinitionInBoundDirectory({
         rootPath,
         directory,
         destinationPath,
-        pendingName: `.${parsed.name}.${randomUUID()}.pending`,
+        pendingName: `.${parsed.name}.${globalThis.crypto.randomUUID()}.pending`,
         mode: current ? 'replace' : 'create',
         ...(current ? { expectedIdentity: current.identity } : {}),
         ...(current ? { expectedContentDigest: current.digest } : {}),
@@ -202,7 +222,7 @@ export async function writeAgentDefinitionFile(input: {
       })
     } finally {
       await sourceHandle?.close().catch(() => undefined)
-      await fs.rm(workingRoot, { recursive: true, force: true })
+      await withFileSystem((fs) => fs.remove(workingRoot, { recursive: true, force: true }))
     }
     return {
       name: parsed.name,
@@ -223,6 +243,7 @@ export async function deleteAgentDefinitionFile(input: {
   readonly beforeMutationSpawn?: () => Promise<void>
   readonly platform?: NodeJS.Platform
 }) {
+  const path = platformPath()
   const platform = input.platform ?? process.platform
   const { rootPath, destinationPath, directoryIdentity } = await confinedDefinitionDestination({
     ...input,

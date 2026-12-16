@@ -18,6 +18,7 @@ import { TerminalService } from '../../ports/terminal-service'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import { manageProjectActions } from '../action-management'
+import { runPlatformEffect } from '../../platform/platform-services'
 
 describe('native action management authority', () => {
   let root = ''
@@ -63,7 +64,7 @@ describe('native action management authority', () => {
         { id: 'unrelated', projectPath: tmpdir(), workingPath: root },
       ])
     const run = (request: ActionManagementRequest) =>
-      Effect.runPromise(
+      runPlatformEffect(
         manageProjectActions(request).pipe(
           Effect.provideService(WorkspaceProjectAuthorization, {
             authorize: () => Effect.succeed(root),

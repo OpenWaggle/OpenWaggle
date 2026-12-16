@@ -1,5 +1,4 @@
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { workingFolderRoots } from './mcp-working-folder-roots'
 import type { McpTransportFactory } from '@earendil-works/pi-coding-agent'
 import { resolveDeferredMcpSecrets } from '../../mcp/config/mcp-deferred-secrets'
 import type { McpRuntimeConfig } from '../../mcp/config/mcp-runtime-config'
@@ -77,7 +76,7 @@ export function openWaggleMcpTransport(
           authProvider: authorized,
         })
       },
-      roots: () => [{ uri: pathToFileURL(cwd).href, name: path.basename(cwd) }],
+      roots: () => workingFolderRoots(cwd),
     })
   }) satisfies McpTransportFactory
 }

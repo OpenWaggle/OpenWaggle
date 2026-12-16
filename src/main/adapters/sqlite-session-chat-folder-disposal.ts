@@ -1,6 +1,6 @@
-import { lstat, realpath } from 'node:fs/promises'
-import path from 'node:path'
 import type { SessionId } from '@shared/types/brand'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../logger'
 import { chatFoldersRoot } from '../services/chat-folder-path'
 import type {
@@ -8,6 +8,9 @@ import type {
   readDeletedSessionChatFolder,
 } from '../store/session-details'
 import type { SessionDeletionRecord } from '../store/session-details/session-deletion-journal'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
+import { isPlatformFailure } from '../platform/platform-file-errors'
 
 const logger = createLogger('sqlite-session-projection/chat-folder')
 
@@ -20,14 +23,16 @@ export interface ChatFolderDisposalDependencies {
   readonly trashChatFolder: (folderPath: string) => Promise<void>
 }
 
-async function folderExists(folderPath: string) {
-  try {
-    await lstat(folderPath)
-    return true
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
-    throw error
-  }
+function folderExists(folderPath: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.lstat(folderPath)).pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'NotFound'),
+        () => Effect.succeed(false),
+      ),
+    ),
+  )
 }
 
 /**
@@ -35,8 +40,13 @@ async function folderExists(folderPath: string) {
  * link there to a folder elsewhere is not. That folder itself is not.
  */
 async function isAmongChatFolders(folderPath: string) {
+  const path = platformPath()
   try {
-    const [root, folder] = await Promise.all([realpath(chatFoldersRoot()), realpath(folderPath)])
+    const [root, folder] = await runPlatformEffect(
+      Effect.all([realPathAsStored(chatFoldersRoot()), realPathAsStored(folderPath)], {
+        concurrency: 'unbounded',
+      }),
+    )
     const relative = path.relative(root, folder)
     return (
       relative !== '' &&

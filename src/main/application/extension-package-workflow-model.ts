@@ -1,5 +1,3 @@
-import { Buffer } from 'node:buffer'
-import { createHash } from 'node:crypto'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
 import { openWaggleExtensionManifestSchema } from '@shared/schemas/extensions'
@@ -16,6 +14,7 @@ import type {
   ExtensionProposePackageWriteInput,
 } from '@shared/types/extension-package-workflow'
 import type { ExtensionPackageScope } from '../extensions/types'
+import { type Sha256Hasher, sha256, sha256Hasher } from '../adapters/platform/hashing'
 
 const EXTENSION_PACKAGE_WORKFLOW_PROPOSAL_VERSION = '2'
 
@@ -145,9 +144,7 @@ export function validateExtensionPackageWriteManifestIdentity(input: {
 }
 
 function packageFileContentHash(content: string) {
-  return createHash(OPENWAGGLE_EXTENSION.HASH.ALGORITHM)
-    .update(content)
-    .digest(OPENWAGGLE_EXTENSION.HASH.ENCODING)
+  return sha256(content, OPENWAGGLE_EXTENSION.HASH.ENCODING)
 }
 
 function packageProposalFileView(file: ExtensionPackageFileWrite) {
@@ -162,7 +159,7 @@ function totalProposalBytes(files: readonly ExtensionPackageWriteProposalFileVie
   return files.reduce((totalBytes, file) => totalBytes + file.byteLength, 0)
 }
 
-function updateHash(hash: ReturnType<typeof createHash>, label: string, value: string) {
+function updateHash(hash: Sha256Hasher, label: string, value: string) {
   hash.update(String(Buffer.byteLength(label, 'utf8')))
   hash.update(OPENWAGGLE_EXTENSION.HASH.FIELD_SEPARATOR)
   hash.update(label)
@@ -178,7 +175,7 @@ function baseWorkflowProposalHash(input: {
   readonly extensionId: string
   readonly scope: ExtensionPackageScope
 }) {
-  const hash = createHash(OPENWAGGLE_EXTENSION.HASH.ALGORITHM)
+  const hash = sha256Hasher()
   updateHash(hash, 'proposal-version', EXTENSION_PACKAGE_WORKFLOW_PROPOSAL_VERSION)
   updateHash(hash, 'operation', input.operation)
   updateHash(hash, 'extension-id', input.extensionId)

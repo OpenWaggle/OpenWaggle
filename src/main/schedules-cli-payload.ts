@@ -1,7 +1,4 @@
 import { namedGroups } from '@shared/utils/regex-named-groups'
-import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import {
   ISO_WEEKDAYS,
   type IsoWeekday,
@@ -12,8 +9,11 @@ import {
   type TaskSchedule,
 } from '@shared/types/scheduled-task'
 import { sessionIdFromReference } from '@shared/utils/session-link'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { CommandCliUsageError } from './command-cli-option-contract'
 import { hasFlag, option, type ParsedArguments } from './mcp-cli-arguments'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 import {
   assertHeartbeatCliCanFinish,
   heartbeatSettingsFromOptions,
@@ -103,6 +103,15 @@ function notificationPolicy(value: string | undefined) {
   throw new CommandCliUsageError('--notify must be every-run or failures-only.')
 }
 
+function readTextFile(file: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.readFileString(file, 'utf8')
+    }),
+  )
+}
+
 async function promptFrom(arguments_: ParsedArguments, words: readonly string[]) {
   const file = option(arguments_, 'prompt-file')
   const inline = option(arguments_, 'prompt')
@@ -110,7 +119,7 @@ async function promptFrom(arguments_: ParsedArguments, words: readonly string[])
   if (sources.length > 1) {
     throw new CommandCliUsageError('Give the prompt once: --prompt, --prompt-file, or words.')
   }
-  if (file) return (await readFile(file, 'utf8')).trimEnd()
+  if (file) return (await readTextFile(file)).trimEnd()
   if (inline) return inline
   return words.length > 0 ? words.join(' ') : undefined
 }
@@ -185,7 +194,7 @@ function listCommand(arguments_: ParsedArguments) {
   const session = option(arguments_, 'session')
   return {
     operation: 'list',
-    ...(project ? { projectPath: path.resolve(project) } : {}),
+    ...(project ? { projectPath: platformPath().resolve(project) } : {}),
     ...(session ? { sessionId: sessionIdFromReference(session, '--session') } : {}),
   } satisfies ScheduledTasksCommand
 }
@@ -243,7 +252,7 @@ export function schedulesCliRequest(
 ) {
   return {
     contractVersion: SCHEDULED_TASKS_CONTRACT_VERSION,
-    requestId: randomUUID(),
+    requestId: globalThis.crypto.randomUUID(),
     ...(idempotencyKey ? { idempotencyKey } : {}),
     command,
   }

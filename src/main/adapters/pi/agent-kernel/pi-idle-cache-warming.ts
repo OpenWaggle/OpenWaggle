@@ -11,10 +11,11 @@ import {
   DEFAULT_MAX_IDLE_MS,
   DEFAULT_MAX_SESSIONS,
   DEFAULT_POLL_MS,
-  fileChangedElsewhere,
+  checkFileChangedElsewhere,
   type IdleCacheWarmingClock,
   type IdleCacheWarmingOptions,
   isWarming,
+  keptWarmingSession,
   piFileState,
   type SettledRun,
   systemClock,
@@ -67,12 +68,13 @@ export class IdleCacheWarming implements PromptCacheWarming {
       return await this.#settleForIdleCompaction(sessionId, session, run)
     }
     await emitOpenWagglePiSessionShutdown(session)
+    const fileState = await piFileState(session.sessionFile)
     // The Session may have been archived, or warming turned off or stopped, during the shutdown.
     if (!this.#mayWarm(sessionId, session, run)) {
       session.dispose()
       return 'disposed' as const
     }
-    this.#keep(sessionId, session)
+    this.#keep(sessionId, session, fileState)
     logger.debug('Keeping the prompt cache warm between runs', { sessionId })
     return 'warming' as const
   }
@@ -103,15 +105,16 @@ export class IdleCacheWarming implements PromptCacheWarming {
   }
 
   /** The warming session, for reads that would otherwise open the Session's Pi file again. */
-  borrow(sessionId: string) {
+  async borrow(sessionId: string) {
     const warming = this.#warmingBySessionId.get(sessionId)
     if (!warming) return undefined
     // Its view of the file is stale once another writer continued the Session.
-    if (fileChangedElsewhere(warming)) {
+    if (await checkFileChangedElsewhere(warming)) {
       this.#end(sessionId, warming)
       return undefined
     }
-    return warming.session
+    // Ended while the file was read, as when a Run opened the Session meanwhile.
+    return warming.ended ? undefined : warming.session
   }
 
   applyMode(mode: PiCacheWarmingMode) {
@@ -180,11 +183,15 @@ export class IdleCacheWarming implements PromptCacheWarming {
       return 'disposed' as const
     }
     await emitOpenWagglePiSessionShutdown(session)
+    const fileState = await piFileState(session.sessionFile)
     if (!this.#mayCompact(sessionId, run)) {
       session.dispose()
       return 'disposed' as const
     }
-    const kept = this.#keep(sessionId, session, { plan, abort: new AbortController() })
+    const kept = this.#keep(sessionId, session, fileState, {
+      plan,
+      abort: new AbortController(),
+    })
     if (kept.compaction) {
       kept.compaction.cancelTimer = this.#clock.after(
         Math.max(0, plan.dueAt - this.#clock.now()),
@@ -200,7 +207,7 @@ export class IdleCacheWarming implements PromptCacheWarming {
   async #computeIdleCompaction(sessionId: string, kept: WarmingSession) {
     const compaction = kept.compaction
     if (!compaction || this.#warmingBySessionId.get(sessionId) !== kept) return
-    if (fileChangedElsewhere(kept)) {
+    if (await checkFileChangedElsewhere(kept)) {
       this.#end(sessionId, kept)
       return
     }
@@ -227,6 +234,8 @@ export class IdleCacheWarming implements PromptCacheWarming {
     const warming = this.#warmingBySessionId.get(sessionId)
     if (!warming || (expected && warming !== expected)) return
     this.#warmingBySessionId.delete(sessionId)
+    warming.ended = true
+    warming.stopWatching.abort()
     warming.compaction?.cancelTimer?.()
     warming.compaction?.abort.abort()
     // The extensions were shut down when the Run ended; this cancels Pi's warming timer.
@@ -259,38 +268,31 @@ export class IdleCacheWarming implements PromptCacheWarming {
     for (const [sessionId, warming] of [...this.#warmingBySessionId]) {
       if (
         (!warming.compaction && !isWarming(warming.session)) ||
-        now - warming.settledAt >= this.#maxIdleMs ||
-        fileChangedElsewhere(warming)
+        now - warming.settledAt >= this.#maxIdleMs
       ) {
         this.#end(sessionId, warming)
+        continue
       }
+      void checkFileChangedElsewhere(warming).then((changed) => {
+        if (changed) this.#end(sessionId, warming)
+      })
     }
   }
 
   /** Pi records each refresh with `appendUsage`; it is refused once another writer appended. */
-  #guardRefreshWrites(sessionId: string, warming: WarmingSession) {
-    const manager = warming.session.sessionManager
-    const appendUsage = manager.appendUsage.bind(manager)
-    manager.appendUsage = (...args) => {
-      if (fileChangedElsewhere(warming)) {
-        this.#end(sessionId, warming)
-        // Pi's warmer treats a failed refresh as best effort and records nothing.
-        throw new Error('The Pi session file changed outside its warming session.')
-      }
-      const entry = appendUsage(...args)
-      warming.fileState = piFileState(warming.session.sessionFile)
-      return entry
-    }
-  }
-
-  #keep(sessionId: string, session: AgentSession, compaction?: WarmingSession['compaction']) {
-    const warming: WarmingSession = {
+  #keep(
+    sessionId: string,
+    session: AgentSession,
+    fileState: WarmingSession['fileState'],
+    compaction?: WarmingSession['compaction'],
+  ) {
+    const kept = {
       session,
       settledAt: this.#clock.now(),
-      fileState: piFileState(session.sessionFile),
+      fileState,
       ...(compaction ? { compaction } : {}),
     }
-    this.#guardRefreshWrites(sessionId, warming)
+    const warming = keptWarmingSession(kept, () => this.#end(sessionId, warming))
     this.#warmingBySessionId.set(sessionId, warming)
     for (const oldest of this.#warmingBySessionId.keys()) {
       if (this.#warmingBySessionId.size <= this.#maxSessions) break

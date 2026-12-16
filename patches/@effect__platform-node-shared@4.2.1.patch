@@ -1,0 +1,35 @@
+diff --git a/dist/NodeSocket.js b/dist/NodeSocket.js
+index ca3fa6bc2ce2d93d911cd028a63ddf5f455e04fb..31348efa6a3beb46e7e13fb6ac7a785b33466fd8 100644
+--- a/dist/NodeSocket.js
++++ b/dist/NodeSocket.js
+@@ -346,7 +346,12 @@ export const fromDuplex = (open, options) => Effect.withFiber(fiber => {
+     };
+   }).pipe(Effect.updateContext(input => Context.merge(openServices, input)));
+   const reader = disableReconnects ? Effect.suspend(() => terminalError !== undefined ? Effect.fail(terminalError) : Effect.tapError(connect, error => Effect.sync(() => terminate(error)))) : connect;
+-  const awaitDrain = conn => Effect.callback(resume => {
++  // A destroyed socket emits no further drain, error or close event (OpenWaggle patch, Effect issue TBD).
++  const awaitDrain = conn => conn.destroyed ? Effect.fail(new Socket.SocketError({
++    reason: new Socket.SocketWriteError({
++      cause: new Error("socket closed")
++    })
++  })) : Effect.callback(resume => {
+     function cleanup() {
+       conn.off("drain", onDrain);
+       conn.off("error", onError);
+diff --git a/src/NodeSocket.ts b/src/NodeSocket.ts
+index 3d9b3d2360d7131e7eaf68a492726b9b8099ebf1..4d0eab9a82a0312f1f18ecb20227c6ebc57c9a62 100644
+--- a/src/NodeSocket.ts
++++ b/src/NodeSocket.ts
+@@ -441,8 +441,11 @@ export const fromDuplex = <RO>(
+       )
+       : connect
+ 
++    // A destroyed socket emits no further drain, error or close event (OpenWaggle patch, Effect issue TBD).
+     const awaitDrain = (conn: Duplex) =>
+-      Effect.callback<void, Socket.SocketError>((resume) => {
++      conn.destroyed
++        ? Effect.fail(new Socket.SocketError({ reason: new Socket.SocketWriteError({ cause: new Error("socket closed") }) }))
++        : Effect.callback<void, Socket.SocketError>((resume) => {
+         function cleanup() {
+           conn.off("drain", onDrain)
+           conn.off("error", onError)

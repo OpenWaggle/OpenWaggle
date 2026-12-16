@@ -2,7 +2,7 @@
  * The Usage & Cost view, answered by the Session Host from the Pi session files on its own disk
  * (ADR 0079). The window relays both channels.
  */
-import os from 'node:os'
+import { homeDirectory, temporaryDirectory } from '../adapters/platform/platform-info'
 import { usageCostQuerySchema, usageCostSessionQuerySchema } from '@shared/schemas/usage-cost'
 import * as Effect from 'effect/Effect'
 import { UsageCostScannerService } from '../ports/usage-cost'
@@ -26,8 +26,8 @@ function usageCostService(context: UsageCostServiceContext) {
  */
 function serviceContext() {
   const defaults: UsageCostServiceContext = {
-    homePath: os.homedir(),
-    temporaryRoots: ['/private/tmp', '/tmp', os.tmpdir()],
+    homePath: homeDirectory(),
+    temporaryRoots: ['/private/tmp', '/tmp', temporaryDirectory()],
     displayNames: {},
     knownProjects: [],
   }

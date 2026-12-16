@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { type SaveWebSearchKeyInput, webSearchKeyField } from '@shared/types/web-search'
 import { appPaths } from '../../desktop-shell/app-paths'
 import { secureStorage } from '../../desktop-shell/secure-storage'
@@ -6,6 +5,7 @@ import { createLogger } from '../../logger'
 import { keychainAnswer } from '../mcp/credentials/mcp-oauth-keychain'
 import { createEncryptedMcpSecretVault } from '../mcp/encrypted-mcp-secret-vault-service'
 import type { McpVaultEncryption } from '../mcp/mcp-vault-encryption'
+import { platformPath } from '../../platform/platform-services'
 
 const logger = createLogger('web-search/keys')
 
@@ -103,6 +103,8 @@ let liveStore: WebSearchKeyStore | undefined
 
 /** This build's web search keys, in its user data next to its MCP state (ADR 0032). */
 export function webSearchKeyStore() {
-  liveStore ??= createWebSearchKeyStore(path.join(appPaths.userData(), 'web-search-keys.json'))
+  liveStore ??= createWebSearchKeyStore(
+    platformPath().join(appPaths.userData(), 'web-search-keys.json'),
+  )
   return liveStore
 }

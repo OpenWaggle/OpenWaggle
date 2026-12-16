@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { assertSessionExportBranchSelection } from '@shared/session-export-selection'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import {
@@ -92,7 +91,7 @@ export function buildSessionsToolExportPayload(input: ExportInput) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'export',
         sessionId: input.sessionId,

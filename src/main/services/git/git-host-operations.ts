@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { pathExists } from '../../adapters/git/platform-files'
 import { GIT_CACHE } from '@shared/constants/time'
 import type {
   GitBranchCheckoutPayload,
@@ -143,12 +143,12 @@ export function listWorktrees(projectPath: string) {
  * agent a fresh empty tree.
  */
 export function checkWorktree(rawPath: unknown) {
-  return Effect.sync(() => {
+  return Effect.promise(async () => {
     const worktreePath = typeof rawPath === 'string' ? rawPath.trim() : ''
     if (worktreePath.length === 0) {
       return { exists: false, recorded: false } satisfies SessionWorktreeCheck
     }
-    return { exists: existsSync(worktreePath), recorded: true } satisfies SessionWorktreeCheck
+    return { exists: await pathExists(worktreePath), recorded: true } satisfies SessionWorktreeCheck
   })
 }
 

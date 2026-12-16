@@ -20,8 +20,18 @@ import { recordMcpFileMigrationOutcome } from './migration-health'
 import { isInside, managedWorktreesRoot, projectMcpPaths } from './migration-paths'
 
 /** Whether two spellings reach the same file or folder. */
-export function sameMigrationLocation(left: string, right: string) {
-  return left === right || realLocation(left) === realLocation(right)
+export async function sameMigrationLocation(left: string, right: string) {
+  if (left === right) return true
+  const [realLeft, realRight] = await Promise.all([realLocation(left), realLocation(right)])
+  return realLeft === realRight
+}
+
+/** Whether any of `candidates` reaches the same file or folder as `location`. */
+export async function someSameLocation(candidates: readonly string[], location: string) {
+  const same = await Promise.all(
+    candidates.map((candidate) => sameMigrationLocation(candidate, location)),
+  )
+  return same.includes(true)
 }
 
 /** How many of the spelling's old servers state.json has switches for under that spelling. */
@@ -76,11 +86,12 @@ async function oneSpellingPerProject(
   projects: readonly string[],
   input: { readonly sources: McpFileSources; readonly state: LegacyStateFile },
 ) {
+  const folders = await Promise.all(projects.map((projectPath) => realLocation(projectPath)))
   const byFolder = new Map<string, string[]>()
-  for (const projectPath of projects) {
-    const folder = realLocation(projectPath)
+  projects.forEach((projectPath, index) => {
+    const folder = folders[index] ?? projectPath
     byFolder.set(folder, [...(byFolder.get(folder) ?? []), projectPath])
-  }
+  })
   const spellings = await Promise.all(
     [...byFolder.values()].map((folderSpellings) => oldSpelling(folderSpellings, input)),
   )
@@ -119,14 +130,13 @@ export async function migrationProjects(input: {
   )
   const spellings = await oneSpellingPerProject([...new Set(projects)], { sources, state })
   // Only the projects asked for or named by the old state; a known one only lends its spelling.
-  return spellings.filter((spelling) =>
-    wanted.some((projectPath) => sameMigrationLocation(projectPath, spelling)),
-  )
+  const asked = await Promise.all(spellings.map((spelling) => someSameLocation(wanted, spelling)))
+  return spellings.filter((_spelling, index) => asked[index])
 }
 
 /** Whether the old on/off state is kept for the project, by its real folder. */
-export function keepsEnablement(kept: readonly string[] | null, projectPath: string) {
-  return kept?.some((candidate) => sameMigrationLocation(candidate, projectPath)) === true
+export async function keepsEnablement(kept: readonly string[] | null, projectPath: string) {
+  return kept !== null && (await someSameLocation(kept, projectPath))
 }
 
 /**
@@ -146,12 +156,14 @@ export async function presentMigrationProjects(fs: McpMigrationFs, projects: rea
   )
   for (const check of checks) {
     const { projectPath, folderGone } = settledValue(check)
-    if (folderGone) {
-      recordMcpFileMigrationOutcome(projectMcpPaths(projectPath).openwaggle)
-      gone.push(projectPath)
-    } else {
-      present.push(projectPath)
-    }
+    if (folderGone) gone.push(projectPath)
+    else present.push(projectPath)
   }
+  // Forgotten in this order: the record queues each outcome behind the one before.
+  await Promise.all(
+    gone.map((projectPath) =>
+      recordMcpFileMigrationOutcome(projectMcpPaths(projectPath).openwaggle),
+    ),
+  )
   return { present, gone }
 }

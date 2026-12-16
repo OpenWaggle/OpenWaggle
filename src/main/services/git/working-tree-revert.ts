@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto'
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
+import { sha256Hasher } from '../../adapters/platform/hashing'
 import type { GitRevertAllCandidate, GitWorkingTreeMutationResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import { nulSeparatedEntries, streamGitOutput } from '../../adapters/git/stream-git'
@@ -16,6 +15,7 @@ import { runGit } from './shared'
 import { GIT_LITERAL_PATHS } from './status-constants'
 import { invalidateVcsStatus } from './vcs-status-cache'
 import { revertAllGitChanges } from './working-tree-service'
+import { fileModifiedMs, withFileSystem } from '../../platform/platform-file-errors'
 
 /** Paths whose file details are read at once while fingerprinting the working tree. */
 const STAT_BATCH_SIZE = 256
@@ -35,10 +35,12 @@ const UNREADABLE_TREE: GitWorkingTreeMutationResult = {
 }
 
 async function fileDetails(root: string, gitPath: string) {
-  const details = await lstat(path.join(root, gitPath)).catch(() => null)
+  const details = await withFileSystem((fs) => fs.lstat(platformPath().join(root, gitPath))).catch(
+    () => null,
+  )
   return details === null
     ? `${gitPath}\0missing`
-    : `${gitPath}\0${String(details.mode)}\0${String(details.size)}\0${String(details.mtimeMs)}`
+    : `${gitPath}\0${String(details.mode)}\0${String(details.size)}\0${String(fileModifiedMs(details))}`
 }
 
 /**
@@ -51,7 +53,7 @@ async function fileDetails(root: string, gitPath: string) {
  * Null only when Git cannot read the tree.
  */
 async function workingTreeFingerprint(root: string, keepUntracked: boolean) {
-  const status = createHash('sha256')
+  const status = sha256Hasher()
   const changed = new Set<string>()
   const changedEntries = nulSeparatedEntries((entry) => changed.add(entry))
   const [head, statusCode, changedCode] = await Promise.all([
@@ -84,7 +86,7 @@ async function workingTreeFingerprint(root: string, keepUntracked: boolean) {
   ])
   changedEntries.end()
   if (statusCode !== 0 || changedCode !== 0) return null
-  const hash = createHash('sha256')
+  const hash = sha256Hasher()
   hash.update(keepUntracked ? 'keeps-untracked\0' : 'deletes-untracked\0')
   hash.update(head.code === 0 ? head.stdout.trim() : 'no-head')
   hash.update('\0\0')

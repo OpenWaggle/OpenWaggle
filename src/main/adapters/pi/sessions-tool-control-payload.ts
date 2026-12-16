@@ -1,5 +1,4 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { agentLoopResponseSchema } from '@shared/schemas/agent-loop-interaction'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
@@ -37,8 +36,8 @@ function controlRequest(
     ...(attachmentPaths?.length ? { transport: { attachmentPaths } } : {}),
     request: {
       contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       command,
     },
   } satisfies LocalSessionCommandPayload

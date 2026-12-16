@@ -1,10 +1,10 @@
-import path from 'node:path'
 import {
   MCP_REGISTRY_PACKAGE_TYPES,
   type McpRegistryInstallMethod,
   type McpRegistryInstallOptionView,
 } from '@shared/types/mcp-registry'
 import type { McpRegistryEntry } from '../../../ports/mcp-registry-service'
+import { platformPath } from '../../../platform/platform-services'
 import { piServerName } from '../import/import-identity'
 import type { RegistryServerRecord } from './registry-client'
 import type { OciImageResolver } from './registry-oci-resolver'
@@ -169,5 +169,5 @@ export async function createRegistryEntry(
 
 /** `~/.openwaggle/mcp/registry-cache`, where verified MCPB bundles are unpacked. */
 export function registryCacheRoot(homeDir: string) {
-  return path.join(homeDir, '.openwaggle', 'mcp', 'registry-cache')
+  return platformPath().join(homeDir, '.openwaggle', 'mcp', 'registry-cache')
 }

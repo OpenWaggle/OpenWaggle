@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import { Schema } from '@shared/schema'
 import type { LocalSessionCliClientInput } from './local-session-cli-client'
@@ -76,7 +75,7 @@ function transcriptRequest(
     contract: 'session-query-v2' as const,
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'items' as const,
         sessionId,

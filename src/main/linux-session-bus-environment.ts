@@ -17,18 +17,20 @@ interface SessionBusEnvironment {
   readonly XDG_RUNTIME_DIR?: string
 }
 
+/** Where the user's session bus socket may be, in the order `fillLinuxSessionBusAddress` tries. */
+export function linuxSessionBusPaths(env: SessionBusEnvironment, uid: number | undefined) {
+  const runtimeDirectories = [env.XDG_RUNTIME_DIR?.trim()]
+  if (uid !== undefined) runtimeDirectories.push(`/run/user/${uid}`)
+  return runtimeDirectories
+    .filter((directory): directory is string => Boolean(directory))
+    .map((directory) => `${directory.replace(/\/+$/u, '')}/bus`)
+}
+
 export function fillLinuxSessionBusAddress(
   env: SessionBusEnvironment,
   input: LinuxSessionBusEnvironmentInput,
 ) {
   if (input.platform !== 'linux' || env.DBUS_SESSION_BUS_ADDRESS?.trim()) return
-  const runtimeDirectories = [env.XDG_RUNTIME_DIR?.trim()]
-  if (input.uid !== undefined) runtimeDirectories.push(`/run/user/${input.uid}`)
-  for (const runtimeDirectory of runtimeDirectories) {
-    if (!runtimeDirectory) continue
-    const busPath = `${runtimeDirectory.replace(/\/+$/u, '')}/bus`
-    if (!input.exists(busPath)) continue
-    env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${busPath}`
-    return
-  }
+  const busPath = linuxSessionBusPaths(env, input.uid).find((path) => input.exists(path))
+  if (busPath !== undefined) env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${busPath}`
 }

@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { sessionTranscriptSearchContentSql } from '../services/session-transcript-search-content-sql'
@@ -17,6 +16,7 @@ import {
   maintainTranscriptSemanticStorage,
   releaseTranscriptSemanticLease,
 } from './sqlite-session-transcript-semantic-storage'
+import { sha256 } from './platform/hashing'
 
 const DEFAULT_TRANSCRIPT_PROJECTION_BATCH_SIZE = 128
 export const TRANSCRIPT_EMBEDDING_INFERENCE_BATCH_SIZE = 8
@@ -34,7 +34,7 @@ interface TranscriptProjectionRow {
 }
 
 function sourceHash(value: string) {
-  return createHash('sha256').update(value).digest('hex')
+  return sha256(value, 'hex')
 }
 
 function loadProjectionRows(sql: SqlClient.SqlClient, limit: number) {
@@ -165,7 +165,7 @@ function publishProjectionBatch(
 }
 
 export class SqliteSessionTranscriptSemanticProjection {
-  readonly #preparationOperationId = randomUUID()
+  readonly #preparationOperationId = globalThis.crypto.randomUUID()
   #lastMaintenanceAt = 0
 
   private readonly sql: SqlClient.SqlClient
@@ -218,7 +218,7 @@ export class SqliteSessionTranscriptSemanticProjection {
         yield* maintainTranscriptSemanticStorage(this.sql, maintenanceNow)
         this.#lastMaintenanceAt = Date.now()
       }
-      const batchOperationId = randomUUID()
+      const batchOperationId = globalThis.crypto.randomUUID()
       const rows = yield* this.sql.withTransaction(
         Effect.gen({ self: this }, function* () {
           const selected = yield* loadProjectionRows(this.sql, limit)

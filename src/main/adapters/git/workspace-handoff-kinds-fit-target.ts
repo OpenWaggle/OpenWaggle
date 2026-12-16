@@ -101,5 +101,7 @@ export async function assertKindsFitTarget(input: {
   const unreadable =
     (links ? null : firstUnreadable(files, indexed, 'core.symlinks')) ??
     (modes ? null : firstUnreadable(files, indexed, 'core.fileMode'))
-  if (unreadable) throw new Error(sentence(unreadable, namedWorkspace('target', workingPath)))
+  if (unreadable) {
+    throw new Error(sentence(unreadable, await namedWorkspace('target', workingPath)))
+  }
 }

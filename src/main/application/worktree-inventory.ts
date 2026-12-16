@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type { GitWorktreeInfo } from '@shared/types/git'
 import type { Settings } from '@shared/types/settings'
 import type {
@@ -25,6 +24,7 @@ import {
   isWithin,
   usageOfWorktree,
 } from './worktree-usage'
+import { platformPath } from '../platform/platform-services'
 
 /** Bounded parallel `git worktree list` reads, one per known project. */
 const PROJECT_READ_CONCURRENCY = 4
@@ -42,6 +42,7 @@ interface ListedRepository {
 }
 
 function knownProjectPaths(settings: Settings, managedProjects: readonly string[]) {
+  const path = platformPath()
   const paths = [
     ...(settings.projectPath ? [settings.projectPath] : []),
     ...settings.recentProjects,
@@ -181,6 +182,7 @@ function readCleanupFailures(
 }
 
 function projectName(settings: Settings, projectPath: string) {
+  const path = platformPath()
   return settings.projectDisplayNames[projectPath] ?? (path.basename(projectPath) || projectPath)
 }
 

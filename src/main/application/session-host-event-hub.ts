@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   SessionHostEventCursor,
   SessionHostEventEnvelope,
@@ -53,7 +52,7 @@ export class SessionHostEventHub {
   private readonly replayViews: SessionHostEventReplayViews
 
   constructor(options: SessionHostEventHubOptions = {}) {
-    this.hostInstanceId = options.hostInstanceId ?? randomUUID()
+    this.hostInstanceId = options.hostInstanceId ?? globalThis.crypto.randomUUID()
     this.replayCapacity = options.replayCapacity ?? DEFAULT_REPLAY_CAPACITY
     this.subscriberCapacity = options.subscriberCapacity ?? DEFAULT_SUBSCRIBER_CAPACITY
     this.replayByteCapacity = options.replayByteCapacity ?? DEFAULT_REPLAY_BYTE_CAPACITY

@@ -145,7 +145,7 @@ describe("Pi's session directory", () => {
       messages: [],
     })
 
-    const manager = createSessionManagerForSession(session, worktree)
+    const manager = await createSessionManagerForSession(session, worktree)
 
     // The worktree may be deleted; `pi --resume` in the project finds the Session there.
     expect(manager.getSessionDir()).toBe(path.join(fixture.project, '.pi', 'sessions'))
@@ -167,7 +167,9 @@ describe("Pi's session directory", () => {
     if (!detail) throw new Error('The discovered Session is missing.')
     // It continues in the folder pi ran in, though that is under the link's physical path.
     const { resolveSessionWorkingPath } = await import('../agent-kernel/session-manager')
-    expect(resolveSessionWorkingPath(detail)).toBe(path.join(fixture.project, 'packages', 'core'))
+    expect(await resolveSessionWorkingPath(detail)).toBe(
+      path.join(fixture.project, 'packages', 'core'),
+    )
   })
 
   it('keeps a new Session of a project opened through a link where pi run there would', async () => {

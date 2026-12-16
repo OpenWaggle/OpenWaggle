@@ -1,4 +1,4 @@
-import os from 'node:os'
+import { osPlatform } from '../platform/platform-info'
 import type { TerminalPortPreview } from '@shared/types/terminal'
 import {
   commonDevPortCandidates,
@@ -137,7 +137,7 @@ async function updateTerminalPortPreviews(scan: TerminalListeningPortScan | null
  */
 export async function readListeningPorts(processPids?: readonly number[]) {
   const scan =
-    os.platform() === 'win32'
+    osPlatform() === 'win32'
       ? await readWindowsListeningPortScan()
       : await readPosixListeningPortScan(processPids)
   await updateTerminalPortPreviews(scan)

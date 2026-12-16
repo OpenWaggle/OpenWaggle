@@ -1,7 +1,15 @@
-import { createHash } from 'node:crypto'
-import fs from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import { sha256Hasher } from './platform/hashing'
+import { fileSizeBytes } from '../platform/platform-file-errors'
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/u
+/**
+ * Bytes copied per read and write. In 64 KiB steps, as Node's read stream read, a 10 MB copy on
+ * the platform FileSystem took longer than the stream did; in 1 MiB steps it is faster.
+ */
+const COPY_CHUNK_BYTES = 1024 * 1024
 
 interface CopyBoundedSessionResourceFileInput {
   readonly sourcePath: string
@@ -11,71 +19,78 @@ interface CopyBoundedSessionResourceFileInput {
   readonly maxSizeBytes: number
 }
 
-function validateLimits(input: CopyBoundedSessionResourceFileInput) {
-  if (
-    !Number.isSafeInteger(input.expectedSizeBytes) ||
-    input.expectedSizeBytes < 0 ||
-    !Number.isSafeInteger(input.maxSizeBytes) ||
-    input.maxSizeBytes <= 0 ||
-    input.expectedSizeBytes > input.maxSizeBytes ||
-    (input.expectedSha256 !== undefined && !SHA256_PATTERN.test(input.expectedSha256))
-  ) {
-    throw new Error('Session resource file copy limits are invalid.')
-  }
+function limitsAreValid(input: CopyBoundedSessionResourceFileInput) {
+  return (
+    Number.isSafeInteger(input.expectedSizeBytes) &&
+    input.expectedSizeBytes >= 0 &&
+    Number.isSafeInteger(input.maxSizeBytes) &&
+    input.maxSizeBytes > 0 &&
+    input.expectedSizeBytes <= input.maxSizeBytes &&
+    (input.expectedSha256 === undefined || SHA256_PATTERN.test(input.expectedSha256))
+  )
 }
 
-async function writeChunk(handle: fs.FileHandle, chunk: Buffer) {
-  let offset = 0
-  while (offset < chunk.byteLength) {
-    const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset, null)
-    if (bytesWritten <= 0) throw new Error('Session resource file copy made no progress.')
-    offset += bytesWritten
-  }
-}
+const sizeChanged = () =>
+  Effect.fail(new Error('Session resource source size changed before it could be copied.'))
 
-export async function copyBoundedSessionResourceFile(input: CopyBoundedSessionResourceFileInput) {
-  validateLimits(input)
-  const hash = createHash('sha256')
-  const sourceHandle = await fs.open(input.sourcePath, 'r')
-  let sizeBytes = 0
-  try {
-    const stats = await sourceHandle.stat()
-    if (
-      !stats.isFile() ||
-      stats.size !== input.expectedSizeBytes ||
-      stats.size > input.maxSizeBytes
-    ) {
-      throw new Error('Session resource source size changed before it could be copied.')
-    }
-    const targetHandle = await fs.open(input.temporaryPath, 'wx')
-    try {
-      for await (const chunk of sourceHandle.createReadStream({ autoClose: false })) {
-        if (!Buffer.isBuffer(chunk)) throw new Error('Session resource source emitted text data.')
+/** Copies the open `source` into a new file at the temporary path, hashing what it copies. */
+function copyInto(source: FileSystem.File, input: CopyBoundedSessionResourceFileInput) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const target = yield* fs.open(input.temporaryPath, { flag: 'wx' })
+      const hash = sha256Hasher()
+      let sizeBytes = 0
+      while (true) {
+        const read = yield* source.readAlloc(COPY_CHUNK_BYTES)
+        if (Option.isNone(read)) break
+        const chunk = read.value
         if (
           chunk.byteLength > input.expectedSizeBytes - sizeBytes ||
           chunk.byteLength > input.maxSizeBytes - sizeBytes
         ) {
-          throw new Error('Session resource source exceeds its allowed size.')
+          return yield* Effect.fail(new Error('Session resource source exceeds its allowed size.'))
         }
-        await writeChunk(targetHandle, chunk)
+        yield* target.writeAll(chunk)
         hash.update(chunk)
         sizeBytes += chunk.byteLength
       }
-      if (sizeBytes !== input.expectedSizeBytes) {
-        throw new Error('Session resource source size changed before it could be copied.')
-      }
+      if (sizeBytes !== input.expectedSizeBytes) return yield* sizeChanged()
       const sha256 = hash.digest('hex')
       if (input.expectedSha256 && sha256 !== input.expectedSha256) {
-        throw new Error('Session resource source contents changed before it could be copied.')
+        return yield* Effect.fail(
+          new Error('Session resource source contents changed before it could be copied.'),
+        )
       }
-      await targetHandle.close()
       return { sha256, sizeBytes }
-    } catch (cause) {
-      await targetHandle.close().catch(() => {})
-      await fs.rm(input.temporaryPath, { force: true }).catch(() => {})
-      throw cause
-    }
-  } finally {
-    await sourceHandle.close().catch(() => {})
-  }
+    }),
+  ).pipe(
+    Effect.onError(() =>
+      Effect.ignore(
+        FileSystem.FileSystem.use((fs) => fs.remove(input.temporaryPath, { force: true })),
+      ),
+    ),
+  )
+}
+
+/**
+ * Copies the regular file at `sourcePath` to a new file at `temporaryPath`, refusing a source whose
+ * size is not the expected one or whose contents do not hash to the expected digest.
+ */
+export function copyBoundedSessionResourceFile(input: CopyBoundedSessionResourceFileInput) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      if (!limitsAreValid(input)) {
+        return yield* Effect.fail(new Error('Session resource file copy limits are invalid.'))
+      }
+      const fs = yield* FileSystem.FileSystem
+      const source = yield* fs.open(input.sourcePath)
+      const info = yield* source.stat
+      const size = fileSizeBytes(info)
+      if (info.type !== 'File' || size !== input.expectedSizeBytes || size > input.maxSizeBytes) {
+        return yield* sizeChanged()
+      }
+      return yield* copyInto(source, input)
+    }),
+  )
 }

@@ -1,6 +1,11 @@
-import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
+import {
+  type ChildRunResult,
+  exitedCleanly,
+  runChildProcess,
+} from '../../adapters/git/child-process-run.ts'
+import { platformPath } from '../../platform/platform-services.ts'
+import * as Effect from 'effect/Effect'
+import { withFileSystem } from '../../platform/platform-file-errors.ts'
 
 /*
  * When a process started, as the system tells it. A process number is given to another program
@@ -51,25 +56,27 @@ export function linuxProcessStart(stat: string, bootId: string) {
 
 /** Reads a Linux process's start below `proc`, which a test points at a folder of its own. */
 export async function readLinuxProcessStart(pid: number, proc = LINUX_PROC) {
-  const texts = await Promise.all([
-    readFile(path.join(proc, String(pid), 'stat'), 'utf8'),
-    readFile(path.join(proc, 'sys', 'kernel', 'random', 'boot_id'), 'utf8'),
-  ]).catch(() => null)
-  return texts === null ? null : linuxProcessStart(...texts)
+  const path = platformPath()
+  const files = [
+    path.join(proc, String(pid), 'stat'),
+    path.join(proc, 'sys', 'kernel', 'random', 'boot_id'),
+  ]
+  const texts = await withFileSystem((fs) =>
+    Effect.all(
+      files.map((file) => fs.readFileString(file, 'utf8')),
+      { concurrency: 'unbounded' },
+    ),
+  ).catch(() => null)
+  return texts === null ? null : linuxProcessStart(texts[0] ?? '', texts[1] ?? '')
 }
 
-function readStartWithPs(pid: number) {
-  return new Promise<string | null>((resolve) => {
-    execFile(
-      PS,
-      ['-o', 'lstart=', '-p', String(pid)],
-      { env: SAME_FOR_EVERY_ASKER, timeout: READ_LIMIT_MS },
-      (error, stdout) => {
-        const started = error ? '' : stdout.trim()
-        resolve(started === '' ? null : started)
-      },
-    )
+async function readStartWithPs(pid: number) {
+  const run = await runChildProcess(PS, ['-o', 'lstart=', '-p', String(pid)], {
+    env: SAME_FOR_EVERY_ASKER,
+    timeoutMs: READ_LIMIT_MS,
   })
+  const started = exitedCleanly(run) ? run.stdout.trim() : ''
+  return started === '' ? null : started
 }
 
 /** A cold PowerShell takes a second or two to start; one that takes this long is given up on. */
@@ -114,32 +121,31 @@ export async function askWindowsProcessStart(pid: number) {
   const env = getWindowsSecurityChildEnv()
   const command = helper.windowsPowerShellExecutable(env.SystemRoot)
   const askedAt = Date.now()
-  return new Promise<{
-    readonly start: string | null
-    readonly command: string
-    readonly tookMs: number
-    readonly stdout: string
-    readonly stderr: string
-    readonly failure: { message: string; code: unknown; killed: unknown; signal: unknown } | null
-  }>((resolve) => {
-    const child = execFile(
-      command,
-      [...helper.WINDOWS_POWERSHELL_HELPER_ARGUMENTS],
-      { env, timeout: WINDOWS_READ_LIMIT_MS, windowsHide: true },
-      (error, stdout, stderr) => {
-        const start = error
-          ? null
-          : windowsProcessStart(helper.windowsPowerShellHelperOutput(stdout))
-        const failure = error
-          ? { message: error.message, code: error.code, killed: error.killed, signal: error.signal }
-          : null
-        resolve({ start, command, tookMs: Date.now() - askedAt, stdout, stderr, failure })
-      },
-    )
-    // A helper that could not start, or ended early, answers through the callback above.
-    child.stdin?.on('error', () => undefined)
-    child.stdin?.end(helper.windowsPowerShellHelperInput(WINDOWS_SCRIPT, pid))
+  const run = await runChildProcess(command, [...helper.WINDOWS_POWERSHELL_HELPER_ARGUMENTS], {
+    env,
+    input: helper.windowsPowerShellHelperInput(WINDOWS_SCRIPT, pid),
+    timeoutMs: WINDOWS_READ_LIMIT_MS,
   })
+  const { stdout, stderr } = run
+  const isAnswered = exitedCleanly(run)
+  const start = isAnswered
+    ? windowsProcessStart(helper.windowsPowerShellHelperOutput(stdout))
+    : null
+  const failure = isAnswered ? null : helperFailure(run)
+  return { start, command, tookMs: Date.now() - askedAt, stdout, stderr, failure }
+}
+
+/** How the Windows helper failed, for a test on Windows to show. */
+function helperFailure(run: ChildRunResult) {
+  const { exit, error, timedOut } = run
+  const code = exit?._tag === 'Exited' ? exit.code : (error?.reason._tag ?? null)
+  const signal = exit?._tag === 'Signaled' ? exit.signal : null
+  const message =
+    error?.message ??
+    (timedOut
+      ? `Windows PowerShell did not answer within ${String(WINDOWS_READ_LIMIT_MS)} ms`
+      : `Windows PowerShell ended with ${signal ?? `code ${String(code)}`}`)
+  return { message, code, killed: timedOut, signal }
 }
 
 async function readWindowsProcessStart(pid: number) {

@@ -1,10 +1,14 @@
-import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import type { FileHandle } from 'node:fs/promises'
-import { link, open, realpath, rename, stat, unlink } from 'node:fs/promises'
-import path from 'node:path'
+import * as Deferred from 'effect/Deferred'
+import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
+import * as Option from 'effect/Option'
+import * as Stream from 'effect/Stream'
+import * as ChildProcess from 'effect/process/ChildProcess'
+import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
+import { processEntryPaths } from './process-entries/process-entry-paths'
 import { getSafeChildEnv } from '../env'
-import { spawnChildScript } from '../utils/child-script-spawn'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { spawnChildScript } from './process-entries/child-script-launcher'
 import { assertFilesystemWriteScope } from '../utils/filesystem-write-scope'
 import {
   abortValidatedChild,
@@ -15,14 +19,15 @@ import {
   DARWIN_BOUND_INSTALL,
   LINUX_BOUND_INSTALL,
 } from './filesystem-session-export-bound-installer-scripts'
-import {
-  SESSION_EXPORT_COPY_INSTALL_FILE_NAME,
-  type SessionExportCopyInstallJob,
-} from './session-export-copy-install-job'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
+import { ChildOutput } from './git/child-process-run'
+import { openPinnedDirectory } from './protected-files/protected-files'
+import { type SessionExportCopyInstallJob } from './session-export-copy-install-job'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const INSTALL_DIAGNOSTIC_LIMIT = 4096
-/** The copy-install entry the main build emits beside the main bundle (session-export-copy-install-entry.ts). */
-const COPY_INSTALL_ENTRY = path.join(__dirname, SESSION_EXPORT_COPY_INSTALL_FILE_NAME)
+/** The copy-install entry the main build emits beside the main bundle (process-entries/session-export-copy-install-entry.ts). */
+const COPY_INSTALL_ENTRY = processEntryPaths.sessionExportCopyInstall()
 
 interface BoundArtifactInstallInput {
   readonly sourcePath: string
@@ -35,7 +40,8 @@ interface BoundArtifactInstallInput {
 }
 
 interface BoundArtifactDescriptorInstallInput {
-  readonly sourceHandle: FileHandle
+  /** The open artifact; its descriptor becomes the copy-install child's fourth stdio. */
+  readonly sourceHandle: { readonly descriptor: number }
   readonly sourceDigest: string
   readonly destinationPath: string
   readonly destinationRoot: string
@@ -55,12 +61,16 @@ export function sameFilesystemEntry(
   return BigInt(left.dev) === BigInt(right.dev) && BigInt(left.ino) === BigInt(right.ino)
 }
 
-async function openDirectoryNoFollow(directory: string) {
-  const { constants } = await import('node:fs')
-  return open(
-    directory,
-    constants.O_RDONLY | (constants.O_DIRECTORY ?? 0) | (constants.O_NOFOLLOW ?? 0),
-  )
+/** A directory pinned without following a link, with its exact device and inode. */
+async function pinDirectory(directory: string) {
+  const handle = await openPinnedDirectory(directory)
+  try {
+    const identity = await handle.exactIdentity()
+    return { handle, identity: { dev: identity.device, ino: identity.inode } }
+  } catch (error) {
+    await handle.close().catch(() => undefined)
+    throw error
+  }
 }
 
 async function installUnscopedWindowsArtifact(input: BoundArtifactInstallInput) {
@@ -69,18 +79,21 @@ async function installUnscopedWindowsArtifact(input: BoundArtifactInstallInput) 
       'Secure scoped artifact installation is unavailable on win32 because descriptor-relative rename is not supported; use streaming stdout export instead.',
     )
   }
-  if (input.overwriteExisting) {
-    await rename(input.sourcePath, input.destinationPath)
-    return
-  }
-  await link(input.sourcePath, input.destinationPath)
-  await unlink(input.sourcePath)
+  await withFileSystem((fs) =>
+    input.overwriteExisting
+      ? fs.rename(input.sourcePath, input.destinationPath)
+      : Effect.andThen(
+          fs.link(input.sourcePath, input.destinationPath),
+          fs.remove(input.sourcePath),
+        ),
+  )
 }
 
 async function assertAuthorizedDestination(input: BoundArtifactInstallInput) {
   if (!input.destinationRoot) return
+  const path = platformPath()
   const canonicalDestination = path.join(
-    await realpath(path.dirname(input.destinationPath)),
+    await runPlatformEffect(realPathAsStored(path.dirname(input.destinationPath))),
     path.basename(input.destinationPath),
   )
   const scope = await assertFilesystemWriteScope({
@@ -99,7 +112,8 @@ async function assertDirectoryStillBound(
   directory: string,
   expectedDirectory: { readonly dev: number | bigint; readonly ino: number | bigint },
 ) {
-  const currentDirectory = await stat(directory, { bigint: true })
+  const current = await withFileSystem((fs) => fs.stat(directory))
+  const currentDirectory = { dev: current.dev, ino: Option.getOrElse(current.ino, () => -1n) }
   if (!sameFilesystemEntry(expectedDirectory, currentDirectory)) {
     throw new Error('The export destination directory changed during installation.')
   }
@@ -109,6 +123,7 @@ function boundInstallArguments(
   input: BoundArtifactInstallInput,
   directoryStats: { readonly dev: number | bigint; readonly ino: number | bigint },
 ) {
+  const path = platformPath()
   return [
     '-c',
     (input.platform ?? process.platform) === 'darwin' ? DARWIN_BOUND_INSTALL : LINUX_BOUND_INSTALL,
@@ -121,36 +136,63 @@ function boundInstallArguments(
   ]
 }
 
+/**
+ * Runs the bound install script in the pinned directory. The script checks the directory and the
+ * artifact, prints `ready` and waits for a line on its standard input; it gets that line only
+ * after `afterSpawn` ran, and is stopped instead when that fails.
+ */
 async function runBoundInstall(
   input: BoundArtifactInstallInput,
   directory: string,
   directoryStats: { readonly dev: number | bigint; readonly ino: number | bigint },
 ) {
-  const child = spawn('/bin/sh', boundInstallArguments(input, directoryStats), {
-    cwd: directory,
-    env: getSafeChildEnv(),
-    stdio: ['pipe', 'pipe', 'pipe'],
-  })
-  let diagnostic = ''
-  child.stderr?.setEncoding('utf8')
-  child.stderr?.on('data', (chunk: string) => {
-    if (diagnostic.length >= INSTALL_DIAGNOSTIC_LIMIT) return
-    diagnostic += chunk.slice(0, INSTALL_DIAGNOSTIC_LIMIT - diagnostic.length)
-  })
-  const exitCodePromise = waitForChildExit(child)
-  await releaseValidatedChild({
-    child,
-    label: 'Descriptor-bound export helper',
-    ...(input.afterSpawn ? { afterValidation: input.afterSpawn } : {}),
-  })
-  const exitCode = await exitCodePromise
+  const diagnostic = new ChildOutput(INSTALL_DIAGNOSTIC_LIMIT)
+  const exitCode = await runPlatformEffect(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const spawner = yield* ChildProcessSpawner
+        const release = yield* Deferred.make<void>()
+        const handle = yield* spawner.spawn(
+          ChildProcess.make('/bin/sh', boundInstallArguments(input, directoryStats), {
+            cwd: directory,
+            env: getSafeChildEnv(),
+            detached: false,
+            stdin: Stream.fromEffect(Deferred.await(release)).pipe(
+              Stream.map(() => new TextEncoder().encode('\n')),
+            ),
+          }),
+        )
+        // Read to its end, past what is kept, so a long diagnostic cannot fill the pipe.
+        const stderr = yield* Stream.runForEach(handle.stderr, (chunk) =>
+          Effect.sync(() => diagnostic.add(chunk)),
+        ).pipe(Effect.ignore, Effect.forkScoped)
+        const ready = yield* Stream.runHead(handle.stdout)
+        if (Option.isNone(ready)) {
+          const exited = yield* handle.exitCode
+          yield* Fiber.join(stderr)
+          return yield* Effect.fail(
+            new Error(`Descriptor-bound export helper exited before validation (${exited}).`),
+          )
+        }
+        if (input.afterSpawn) {
+          yield* Effect.tryPromise({ try: input.afterSpawn, catch: (cause) => cause })
+        }
+        yield* Deferred.succeed(release, undefined)
+        const exited = yield* handle.exitCode
+        yield* Fiber.join(stderr)
+        return exited
+      }),
+    ),
+  )
   if (exitCode === 0) return
+  const diagnosticText = diagnostic.text().trim()
   throw new Error(
-    `The descriptor-bound export installation failed with exit code ${exitCode}${diagnostic ? `: ${diagnostic.trim()}` : '.'}`,
+    `The descriptor-bound export installation failed with exit code ${exitCode}${diagnosticText ? `: ${diagnosticText}` : '.'}`,
   )
 }
 
 export async function installArtifactInBoundDirectory(input: BoundArtifactInstallInput) {
+  const path = platformPath()
   const directory = path.dirname(input.destinationPath)
   if (path.dirname(input.sourcePath) !== directory) {
     throw new Error('The staged export artifact must share its destination directory.')
@@ -162,14 +204,13 @@ export async function installArtifactInBoundDirectory(input: BoundArtifactInstal
   if (input.destinationRoot) {
     throw new Error('Scoped export installation requires an open staging descriptor.')
   }
-  const directoryHandle = await openDirectoryNoFollow(directory)
+  const pinned = await pinDirectory(directory)
   try {
-    const directoryStats = await directoryHandle.stat({ bigint: true })
     await assertAuthorizedDestination(input)
-    await assertDirectoryStillBound(directory, directoryStats)
-    await runBoundInstall(input, directory, directoryStats)
+    await assertDirectoryStillBound(directory, pinned.identity)
+    await runBoundInstall(input, directory, pinned.identity)
   } finally {
-    await directoryHandle.close()
+    await pinned.handle.close()
   }
 }
 
@@ -182,15 +223,16 @@ export async function installArtifactDescriptorInBoundDirectory(
       'Secure scoped artifact installation is unavailable on win32; use streaming stdout export instead.',
     )
   }
+  const path = platformPath()
   const directory = path.dirname(input.destinationPath)
-  const directoryHandle = await openDirectoryNoFollow(directory)
-  let rootHandle: FileHandle | undefined
+  const pinned = await pinDirectory(directory)
+  let pinnedRoot: Awaited<ReturnType<typeof pinDirectory>> | undefined
   try {
-    rootHandle = await openDirectoryNoFollow(input.destinationRoot)
-    const directoryStats = await directoryHandle.stat({ bigint: true })
-    await rootHandle.stat({ bigint: true })
-    const expectedCanonicalDirectory = await realpath(directory)
-    const pendingName = input.pendingName ?? `.openwaggle-export-${randomUUID()}.pending`
+    pinnedRoot = await pinDirectory(input.destinationRoot)
+    const directoryStats = pinned.identity
+    const expectedCanonicalDirectory = await runPlatformEffect(realPathAsStored(directory))
+    const pendingName =
+      input.pendingName ?? `.openwaggle-export-${globalThis.crypto.randomUUID()}.pending`
     const job = {
       pendingName,
       destinationName: path.basename(input.destinationPath),
@@ -202,7 +244,7 @@ export async function installArtifactDescriptorInBoundDirectory(
     const child = spawnChildScript(COPY_INSTALL_ENTRY, job, {
       cwd: directory,
       env: getSafeChildEnv(),
-      stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle.fd],
+      stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle.descriptor],
     })
     const exitCodePromise = waitForChildExit(child)
     try {
@@ -213,7 +255,7 @@ export async function installArtifactDescriptorInBoundDirectory(
         overwriteExisting: input.overwriteExisting,
         expectedArtifact: { dev: 0, ino: 0 },
       })
-      if ((await realpath(directory)) !== expectedCanonicalDirectory) {
+      if ((await runPlatformEffect(realPathAsStored(directory))) !== expectedCanonicalDirectory) {
         throw new Error('The export destination directory changed during installation.')
       }
       await assertDirectoryStillBound(directory, directoryStats)
@@ -231,6 +273,6 @@ export async function installArtifactDescriptorInBoundDirectory(
       throw new Error(`The descriptor-bound export copy-install failed (${exitCode}).`)
     }
   } finally {
-    await Promise.all([directoryHandle.close(), rootHandle?.close()])
+    await Promise.all([pinned.handle.close(), pinnedRoot?.handle.close()])
   }
 }

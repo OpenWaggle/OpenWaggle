@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionSocket } from './local-session-socket'
 
 const DEFAULT_PROFILE_ADMISSION_DRAIN_TIMEOUT_MS = 1000
 const DEFAULT_PROFILE_INVALIDATION_CLOSE_TIMEOUT_MS = 1000
@@ -25,7 +25,10 @@ export async function drainLocalSessionProfileAdmission(
 export class LocalSessionInvalidationCloser {
   private timer: ReturnType<typeof setTimeout> | undefined
 
-  disconnect(socket: Socket, timeoutMs = DEFAULT_PROFILE_INVALIDATION_CLOSE_TIMEOUT_MS) {
+  disconnect(
+    socket: LocalSessionSocket,
+    timeoutMs = DEFAULT_PROFILE_INVALIDATION_CLOSE_TIMEOUT_MS,
+  ) {
     socket.end()
     if (this.timer) return
     this.timer = setTimeout(() => socket.destroy(), timeoutMs)

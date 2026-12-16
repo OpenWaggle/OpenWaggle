@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { isActiveWorkerTask } from '@shared/domain/active-worker-task'
 import { sessionDeleteRequestOptionsSchema } from '@shared/schemas/session-operation-requests'
 import {
@@ -72,7 +71,7 @@ function archiveWorkersUnder(rootSessionId: SessionId, purpose: 'archive' | 'del
         organizeSession(
           { operation: 'archive', sessionId: worker.sessionId },
           'session-archived',
-          `${hiveArchiveIdempotencyPrefix(rootSessionId)}${randomUUID()}`,
+          `${hiveArchiveIdempotencyPrefix(rootSessionId)}${globalThis.crypto.randomUUID()}`,
         ),
       )
       if (Result.isFailure(outcome)) failures.push(outcome.failure)

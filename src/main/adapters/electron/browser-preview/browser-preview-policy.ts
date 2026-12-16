@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { isBrowserPreviewUrl, normalizeBrowserPreviewUrl } from '@shared/schemas/browser-preview'
 import type {
   BrowserPreviewKeyEvent,
@@ -124,7 +124,7 @@ export function browserPreviewKeyEventForInput(previewId: string, input: Input) 
  * beside the app's. Electron runs it in the main frame's isolated world only.
  */
 export function browserPreviewPagePreloadPath() {
-  return path.join(__dirname, '../preload', BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME)
+  return platformPath().join(__dirname, '../preload', BROWSER_PREVIEW_PAGE_PRELOAD_FILE_NAME)
 }
 
 export function browserPreviewWebPreferences(profileId: string) {

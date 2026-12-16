@@ -23,7 +23,7 @@ export const GuiUsageStatisticsRecorderLive = Layer.succeed(UsageStatisticsRecor
 
 export const GuiUsageStatisticsHeardFromLive = Layer.succeed(UsageStatisticsHeardFrom, {
   question: () =>
-    Effect.sync(guiUsageStatisticsHeardFromQuestion).pipe(
+    Effect.promise(guiUsageStatisticsHeardFromQuestion).pipe(
       Effect.catchCause(() => Effect.succeed('skip' as const)),
     ),
   answer: (answer) =>

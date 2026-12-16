@@ -1,4 +1,3 @@
-import type * as FileSystem from 'node:fs/promises'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,19 +5,16 @@ import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorizati
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { runPlatformEffect } from '../../platform/platform-services'
+import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 const mocks = vi.hoisted(() => ({
   invokeHost: vi.fn(),
   handle: vi.fn<(channel: string, listener: (...args: unknown[]) => unknown) => void>(),
-  rename: vi.fn<typeof FileSystem.rename>(),
 }))
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof FileSystem>()
-  mocks.rename.mockImplementation(actual.rename)
-  return { ...actual, rename: mocks.rename, default: { ...actual, rename: mocks.rename } }
-})
 vi.mock('electron', () => ({ ipcMain: { handle: mocks.handle } }))
 vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUiRaw: mocks.invokeHost,
@@ -57,8 +53,11 @@ const originalKey: AgentAuthorizationScopeKey = {
 
 describe('CLI-started Host and attached GUI project writes', () => {
   let projectPath = ''
+  let restoreFileSystem: (() => void) | undefined
 
   afterEach(async () => {
+    restoreFileSystem?.()
+    restoreFileSystem = undefined
     await fs.rm(projectPath, { recursive: true, force: true })
   })
 
@@ -77,7 +76,6 @@ describe('CLI-started Host and attached GUI project writes', () => {
       const ownerConfig = await import('../../config/project-config')
       const ownerGrants = await import('../../application/agent-authorization-grants')
       const { dispatchHostUiRequest } = await import('../../application/host-ui-request-dispatcher')
-      const actualFs = await vi.importActual<typeof FileSystem>('node:fs/promises')
       await ownerConfig.grantProjectAuthorization(projectPath, originalKey)
       const ownerReceived = deferred()
       mocks.handle.mockReset()
@@ -111,11 +109,22 @@ describe('CLI-started Host and attached GUI project writes', () => {
 
       const stagedWrite = deferred()
       const releaseWrite = deferred()
-      mocks.rename.mockImplementationOnce(async (from, to) => {
-        stagedWrite.resolve()
-        await releaseWrite.promise
-        await actualFs.rename(from, to)
-      })
+      const nodeFileSystem = await runPlatformEffect(FileSystem.FileSystem.use(Effect.succeed))
+      let held = false
+      // Holds the Host's next settings write between staging its file and renaming it in place.
+      restoreFileSystem = installFileSystemOverrides({
+        rename: (from, to) => {
+          if (held) return nodeFileSystem.rename(from, to)
+          held = true
+          return Effect.andThen(
+            Effect.promise(async () => {
+              stagedWrite.resolve()
+              await releaseWrite.promise
+            }),
+            nodeFileSystem.rename(from, to),
+          )
+        },
+      }).restore
       const addedKey = { ...originalKey, requesterId: 'server-b' }
       const pendingOwnerWrite =
         writer === 'preferences'

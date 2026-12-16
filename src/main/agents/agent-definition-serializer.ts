@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
 import type { AgentDefinitionDocument } from '@shared/types/agent-definition'
 import { stringify } from 'yaml'
 import { parseAgentDefinition } from './agent-definition-parser'
+import { sha256 } from '../adapters/platform/hashing'
 
 const FRONTMATTER_ORDER: readonly (keyof Omit<AgentDefinitionDocument, 'instructions'>)[] = [
   '$schema',
@@ -29,11 +29,11 @@ function frontmatter(definition: AgentDefinitionDocument) {
 }
 
 export function agentDefinitionSemanticDigest(definition: Omit<AgentDefinitionDocument, 'import'>) {
-  return createHash('sha256').update(JSON.stringify(definition)).digest('hex')
+  return sha256(JSON.stringify(definition), 'hex')
 }
 
 export function agentDefinitionDocumentDigest(markdown: string) {
-  return createHash('sha256').update(markdown).digest('hex')
+  return sha256(markdown, 'hex')
 }
 
 export function serializeAgentDefinition(definition: AgentDefinitionDocument) {

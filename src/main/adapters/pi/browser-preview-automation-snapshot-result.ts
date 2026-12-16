@@ -1,4 +1,4 @@
-import { Buffer } from 'node:buffer'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import type {
   BrowserPreviewAutomationActionEvent,
   BrowserPreviewAutomationConsoleEntry,
@@ -170,9 +170,7 @@ export function boundedBrowserPreviewSnapshotSummary(
     return false
   }
 
-  while (
-    Buffer.byteLength(JSON.stringify(build())) > BROWSER_PREVIEW_AUTOMATION_LIMITS.RESULT_BYTES
-  ) {
+  while (utf8ByteLength(JSON.stringify(build())) > BROWSER_PREVIEW_AUTOMATION_LIMITS.RESULT_BYTES) {
     if (!reduce()) {
       throw new Error('Browser preview snapshot metadata exceeded the 64 KB result limit.')
     }

@@ -1,10 +1,11 @@
-import { stat } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type {
   BrowserImportSourceId,
   BrowserImportSourceProfile,
 } from '@shared/types/browser-import'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
+import { platformPath, platformPathFor, runPlatformEffect } from '../platform/platform-services'
 
 export type BrowserImportEngine = 'chromium' | 'firefox' | 'safari'
 
@@ -28,7 +29,7 @@ export interface BrowserImportSourceDefinition {
 }
 
 function macApplicationSupport(context: BrowserImportPathContext, ...segments: readonly string[]) {
-  return path.join(context.home, 'Library', 'Application Support', ...segments)
+  return platformPath().join(context.home, 'Library', 'Application Support', ...segments)
 }
 
 function chromiumSource(input: {
@@ -54,14 +55,15 @@ function chromiumSource(input: {
     userDataDirectory: (context) => {
       if (context.platform === 'darwin') return macApplicationSupport(context, ...input.macSegments)
       if (context.platform === 'linux' && input.linuxSegments) {
-        return path.join(context.home, '.config', ...input.linuxSegments)
+        return platformPath().join(context.home, '.config', ...input.linuxSegments)
       }
       if (context.platform === 'win32' && input.windowsSegments) {
         const base =
           input.windowsBase === 'roaming'
-            ? (context.appData ?? path.win32.join(context.home, 'AppData', 'Roaming'))
-            : (context.localAppData ?? path.win32.join(context.home, 'AppData', 'Local'))
-        return path.win32.join(base, ...input.windowsSegments)
+            ? (context.appData ?? platformPathFor('win32').join(context.home, 'AppData', 'Roaming'))
+            : (context.localAppData ??
+              platformPathFor('win32').join(context.home, 'AppData', 'Local'))
+        return platformPathFor('win32').join(base, ...input.windowsSegments)
       }
       return undefined
     },
@@ -140,9 +142,12 @@ export const BROWSER_IMPORT_SOURCES: readonly BrowserImportSourceDefinition[] = 
     platforms: ['darwin', 'linux', 'win32'],
     userDataDirectory: (context) => {
       if (context.platform === 'darwin') return macApplicationSupport(context, 'Firefox')
-      if (context.platform === 'linux') return path.join(context.home, '.mozilla', 'firefox')
-      return path.win32.join(
-        context.appData ?? path.win32.join(context.home, 'AppData', 'Roaming'),
+      if (context.platform === 'linux') {
+        return platformPath().join(context.home, '.mozilla', 'firefox')
+      }
+      const windows = platformPathFor('win32')
+      return windows.join(
+        context.appData ?? windows.join(context.home, 'AppData', 'Roaming'),
         'Mozilla',
         'Firefox',
       )
@@ -154,7 +159,7 @@ export const BROWSER_IMPORT_SOURCES: readonly BrowserImportSourceDefinition[] = 
     engine: 'safari',
     platforms: ['darwin'],
     userDataDirectory: (context) =>
-      path.join(
+      platformPath().join(
         context.home,
         'Library',
         'Containers',
@@ -184,16 +189,20 @@ interface FirefoxProfileSection {
 
 function resolveFirefoxProfileDirectory(candidate: string, root: string, isRelative: boolean) {
   if (!isRelative) {
-    const resolved = path.normalize(candidate)
-    return path.isAbsolute(resolved) ? resolved : undefined
+    const resolved = platformPath().normalize(candidate)
+    return platformPath().isAbsolute(resolved) ? resolved : undefined
   }
-  if (path.isAbsolute(candidate)) return undefined
-  const resolved = path.resolve(root, candidate)
-  const relative = path.relative(root, resolved)
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+  if (platformPath().isAbsolute(candidate)) return undefined
+  const resolved = platformPath().resolve(root, candidate)
+  const relative = platformPath().relative(root, resolved)
+  if (
+    relative === '..' ||
+    relative.startsWith(`..${platformPath().sep}`) ||
+    platformPath().isAbsolute(relative)
+  ) {
     return undefined
   }
-  return path.normalize(candidate)
+  return platformPath().normalize(candidate)
 }
 
 function firefoxSourceProfile(section: FirefoxProfileSection | null, root: string) {
@@ -251,20 +260,20 @@ export function cookieDatabaseCandidates(
     const defaultProfile = profileDirectory === '.' || profileDirectory === 'Default'
     const profileRoot = defaultProfile
       ? root
-      : path.isAbsolute(profileDirectory)
+      : platformPath().isAbsolute(profileDirectory)
         ? profileDirectory
-        : path.join(root, profileDirectory)
-    const current = path.join(profileRoot, 'Cookies.binarycookies')
+        : platformPath().join(root, profileDirectory)
+    const current = platformPath().join(profileRoot, 'Cookies.binarycookies')
     return defaultProfile
-      ? [current, path.join(context.home, 'Library', 'Cookies', 'Cookies.binarycookies')]
+      ? [current, platformPath().join(context.home, 'Library', 'Cookies', 'Cookies.binarycookies')]
       : [current]
   }
-  const profileRoot = path.isAbsolute(profileDirectory)
+  const profileRoot = platformPath().isAbsolute(profileDirectory)
     ? profileDirectory
     : context.platform === 'win32'
-      ? path.win32.join(root, profileDirectory)
-      : path.join(root, profileDirectory)
-  const pathForPlatform = context.platform === 'win32' ? path.win32 : path
+      ? platformPathFor('win32').join(root, profileDirectory)
+      : platformPath().join(root, profileDirectory)
+  const pathForPlatform = context.platform === 'win32' ? platformPathFor('win32') : platformPath()
   if (definition.engine === 'firefox') return [pathForPlatform.join(profileRoot, 'cookies.sqlite')]
   return [
     pathForPlatform.join(profileRoot, 'Network', 'Cookies'),
@@ -272,23 +281,26 @@ export function cookieDatabaseCandidates(
   ]
 }
 
-async function regularFile(filePath: string) {
-  try {
-    return (await stat(filePath)).isFile()
-  } catch {
-    return false
-  }
+function regularFile(filePath: string) {
+  return FileSystem.FileSystem.use((fs) => fs.stat(filePath)).pipe(
+    Effect.map((info) => info.type === 'File'),
+    Effect.orElseSucceed(() => false),
+  )
 }
 
-export async function resolveCookieDatabase(
+export function resolveCookieDatabase(
   definition: BrowserImportSourceDefinition,
   context: BrowserImportPathContext,
   profileDirectory: string,
 ) {
-  for (const candidate of cookieDatabaseCandidates(definition, context, profileDirectory)) {
-    if (await regularFile(candidate)) return candidate
-  }
-  return undefined
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      for (const candidate of cookieDatabaseCandidates(definition, context, profileDirectory)) {
+        if (yield* regularFile(candidate)) return candidate
+      }
+      return undefined
+    }),
+  )
 }
 
 export function browserImportSourceDefinition(sourceId: BrowserImportSourceId) {

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { SESSION_RESOURCE_PROTOCOL } from '@shared/constants/session-resource-protocol'
 import type { SessionId } from '@shared/types/brand'
 import { trustedOrigins } from './desktop-shell/trusted-origins'
@@ -53,7 +52,7 @@ interface SessionResourceProtocolDependencies {
 
 const registrations = new Map<string, RegisteredSessionResourceContent>()
 let protocolRegistered = false
-let createToken: () => string = randomUUID
+let createToken: () => string = () => globalThis.crypto.randomUUID()
 let currentTime = Date.now
 let registrationTtlMs = DEFAULT_REGISTRATION_TTL_MS
 let maxRegistrationsPerOwner = DEFAULT_MAX_REGISTRATIONS_PER_OWNER
@@ -251,7 +250,7 @@ export function registerSessionResourceProtocolOnce(
 ) {
   if (protocolRegistered) return
   protocolRegistered = true
-  createToken = dependencies.createToken ?? randomUUID
+  createToken = dependencies.createToken ?? (() => globalThis.crypto.randomUUID())
   currentTime = dependencies.now ?? Date.now
   registrationTtlMs = dependencies.registrationTtlMs ?? DEFAULT_REGISTRATION_TTL_MS
   maxRegistrationsPerOwner =

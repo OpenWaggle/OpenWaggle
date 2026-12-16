@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { delegationSpecificationSchema } from '@shared/schemas/session-lifecycle'
 import type {
@@ -82,7 +81,7 @@ function requestsListPayload(sessionId: string) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: { operation: 'requests-list', sessionId },
     },
   } satisfies LocalSessionCommandPayload
@@ -93,7 +92,7 @@ function delegationReadPayload(delegationId: string, cursor?: string) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: { operation: 'delegations-read', delegationId, ...(cursor ? { cursor } : {}) },
     },
   } satisfies LocalSessionCommandPayload

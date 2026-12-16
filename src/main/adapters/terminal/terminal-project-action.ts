@@ -1,5 +1,5 @@
-import { Buffer } from 'node:buffer'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import type { TerminalInputIntent } from '@shared/types/terminal'
 import type { TerminalProjectActionState, TerminalRecord } from './terminal-records'
 
@@ -58,7 +58,7 @@ export function clearTerminalProjectAction(record: TerminalRecord, dropUndeliver
         part.intent?.kind !== 'project-action' || part.intent.executionId !== action.executionId,
     )
     record.pendingInputBytes = record.pendingInput.reduce(
-      (total, part) => total + Buffer.byteLength(part.data, 'utf8'),
+      (total, part) => total + utf8ByteLength(part.data),
       0,
     )
   }

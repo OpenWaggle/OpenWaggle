@@ -1,7 +1,8 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rmdir } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
+import * as Effect from 'effect/Effect'
+import { makeAsyncContext } from '../platform/async-context'
+import { removeEmptyFolder } from './platform-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * A Workspace handoff keeps refs of its own in a submodule's repository and moves the checkout
@@ -25,22 +26,35 @@ import path from 'node:path'
 const NO_HOOKS_FOLDER = 'openwaggle-no-hooks'
 
 /** The empty folder the Git children of the current piece of work look for their hooks in. */
-const scopes = new AsyncLocalStorage<string>()
+const scopes = makeAsyncContext<string>()
 
 /**
  * The options a Git child started now takes before its own arguments: the ones that leave it
  * without a hook inside {@link withoutPersonHooks}, none outside.
  */
 export function gitChildHookOptions() {
-  const folder = scopes.getStore()
+  const folder = scopes.get()
   return folder === undefined ? [] : ['-c', `core.hooksPath=${folder}`]
 }
 
 /** Removes the empty folders under `root`, then `root` itself once it is empty. */
-async function removeEmptyFolders(root: string) {
-  const names = await readdir(root).catch(() => [])
-  await Promise.all(names.map((name) => rmdir(path.join(root, name)).catch(() => undefined)))
-  await rmdir(root).catch(() => undefined)
+function removeEmptyFolders(root: string) {
+  const path = platformPath()
+  // `remove` without `recursive` removes a folder only while it is empty.
+  return withFileSystem((fs) =>
+    Effect.gen(function* () {
+      const names = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => []))
+      yield* Effect.forEach(
+        names,
+        (name) => Effect.ignore(removeEmptyFolder(fs, path.join(root, name))),
+        {
+          concurrency: 'unbounded',
+          discard: true,
+        },
+      )
+      yield* Effect.ignore(removeEmptyFolder(fs, root))
+    }),
+  )
 }
 
 /**
@@ -54,11 +68,12 @@ async function removeEmptyFolders(root: string) {
  * runs may be removed with the rest: Git finds no hook under a folder that is not there either.
  */
 export async function withoutPersonHooks<Result>(gitDir: string, work: () => Promise<Result>) {
-  if (scopes.getStore() !== undefined) return work()
-  const root = path.join(gitDir, NO_HOOKS_FOLDER)
-  const folder = path.join(root, randomUUID())
-  await mkdir(root).catch(() => undefined)
-  await mkdir(folder).catch(() => undefined)
+  if (scopes.get() !== undefined) return work()
+  const root = platformPath().join(gitDir, NO_HOOKS_FOLDER)
+  const folder = platformPath().join(root, globalThis.crypto.randomUUID())
+  await withFileSystem((fs) =>
+    Effect.andThen(Effect.ignore(fs.makeDirectory(root)), Effect.ignore(fs.makeDirectory(folder))),
+  )
   try {
     return await scopes.run(folder, work)
   } finally {

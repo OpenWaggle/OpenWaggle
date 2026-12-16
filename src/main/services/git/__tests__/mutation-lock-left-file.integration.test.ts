@@ -3,7 +3,13 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { installGitDrainProbe } from '../git-mutation-bounds'
 import { runWithGitMutationLock } from '../mutation-lock'
 import { gitMutationLockFile } from '../mutation-lock-file'
@@ -23,35 +29,33 @@ vi.mock('../git-mutation-bounds', async (importOriginal) => ({
   GIT_LEFT_LOCK_RETRY_MS: 40,
 }))
 
-type FileSystem = typeof import('node:fs/promises')
-
 /**
  * How often removing the lock file fails next, in place of the system, and how often it was
  * tried; and how often reading it throws next, as nothing in the system does.
  */
 const system = vi.hoisted(() => ({ failures: 0, tried: 0, throws: 0 }))
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
-  const rm: typeof real.rm = async (file, options) => {
-    if (!String(file).endsWith('openwaggle-mutation.lock')) return real.rm(file, options)
-    system.tried += 1
-    if (system.failures > 0) {
-      system.failures -= 1
-      throw Object.assign(new Error('EBUSY: as the test says'), { code: 'EBUSY' })
-    }
-    return real.rm(file, options)
-  }
-  const readFile = new Proxy(real.readFile, {
-    apply: (read, self, args: unknown[]) => {
-      const isLock = String(args[0]).endsWith('openwaggle-mutation.lock')
-      if (!isLock || system.throws === 0) return Reflect.apply(read, self, args)
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    remove: (file, options) => {
+      if (!file.endsWith('openwaggle-mutation.lock')) return real.remove(file, options)
+      system.tried += 1
+      if (system.failures > 0) {
+        system.failures -= 1
+        return Effect.fail(systemFailure({ code: 'EBUSY', method: 'remove', path: file }))
+      }
+      return real.remove(file, options)
+    },
+    readFileString: (file, encoding) => {
+      if (!file.endsWith('openwaggle-mutation.lock') || system.throws === 0) {
+        return real.readFileString(file, encoding)
+      }
       system.throws -= 1
       throw new Error('thrown, as the test says')
     },
-  })
-  return { ...real, rm, readFile, default: { ...real.default, rm, readFile } }
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const logged = vi.hoisted(() => {
   const lines: { level: string; message: string }[] = []

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   DESKTOP_SERVICE_LIMITS,
   type DesktopCommandEnvelope,
@@ -58,7 +57,7 @@ export class DesktopServiceCommandQueue {
     if (signal.aborted) {
       return Promise.reject(new Error('Desktop operation was cancelled before dispatch.'))
     }
-    const commandId = randomUUID()
+    const commandId = globalThis.crypto.randomUUID()
     return new Promise<DesktopServiceResult>((resolve, reject) => {
       const settle = (result: DesktopServiceResult | Error) => {
         if (!this.pending.delete(commandId)) return

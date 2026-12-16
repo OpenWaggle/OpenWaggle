@@ -54,6 +54,10 @@ vi.mock('../../../mcp/config/mcp-runtime-config', () => ({
     }
   },
 }))
+// The `/mcp` refusal reads where the MCP files lead when the extension loads; nothing waits here.
+vi.mock('../openwaggle-mcp-configuration', () => ({
+  openWaggleMcpUpdateRefusal: async () => () => undefined,
+}))
 vi.mock('../openwaggle-mcp-credentials', () => ({
   getOpenWaggleMcpCredentials: () => ({}),
   openWaggleMcpLogPath: () => '/tmp/mcp.log',

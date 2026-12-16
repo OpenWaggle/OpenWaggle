@@ -102,12 +102,12 @@ describe('Pi entry node ids', () => {
     expect(snapshot.nodes[0]?.id).toBe(first)
   })
 
-  it('resumes a prefixed node as the Pi entry it names', () => {
+  it('resumes a prefixed node as the Pi entry it names', async () => {
     const { sessionManager, first } = piSession()
     const file = sessionManager.getSessionFile()
     if (!file) throw new Error('Pi did not write the session file.')
 
-    const reopened = createSessionManagerForSession(
+    const reopened = await createSessionManagerForSession(
       discoveredSession({
         piSessionFile: file,
         resumePosition: { nodeId: SessionNodeId(`${PREFIX}${first}`), piEntryCount: 4 },

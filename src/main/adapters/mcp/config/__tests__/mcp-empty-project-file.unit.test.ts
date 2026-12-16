@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createFilesystemMcpConfigurationService } from '../filesystem-mcp-configuration-service'
 import { mcpConfigFileLocations } from '../mcp-config-files'
 import { removeEmptyOpenWaggleProjectFile } from '../mcp-empty-project-file'
+import { temporaryVolumeIgnoresCase } from '../../../../utils/__tests__/case-insensitive-volume-test-support'
 
 /**
  * A change that leaves OpenWaggle's project file with nothing in it removes the file, so turning a
@@ -104,7 +105,7 @@ describe("OpenWaggle's emptied project MCP file", () => {
 
   it.skipIf(process.platform === 'win32')(
     'is never removed through a symlinked .openwaggle folder',
-    () => {
+    async () => {
       // Dotfiles: the project's folder links to the global one, or to a dotfiles checkout.
       const dotfiles = path.join(root, 'dotfiles', '.openwaggle')
       write(owGlobal(), {})
@@ -114,8 +115,8 @@ describe("OpenWaggle's emptied project MCP file", () => {
       mkdirSync(other, { recursive: true })
       symlinkSync(dotfiles, path.join(other, '.openwaggle'))
 
-      removeEmptyOpenWaggleProjectFile(owProject(), homeDir)
-      removeEmptyOpenWaggleProjectFile(path.join(other, '.openwaggle', 'mcp.json'), homeDir)
+      await removeEmptyOpenWaggleProjectFile(owProject(), homeDir)
+      await removeEmptyOpenWaggleProjectFile(path.join(other, '.openwaggle', 'mcp.json'), homeDir)
 
       expect(existsSync(owGlobal())).toBe(true)
       expect(existsSync(path.join(dotfiles, 'mcp.json'))).toBe(true)
@@ -124,17 +125,34 @@ describe("OpenWaggle's emptied project MCP file", () => {
 
   it.skipIf(process.platform === 'win32')(
     'is read once when the project folder links to the global one',
-    () => {
+    async () => {
       write(owGlobal(), {})
       symlinkSync(path.dirname(owGlobal()), path.join(projectPath, '.openwaggle'))
 
-      const files = mcpConfigFileLocations({
+      const files = await mcpConfigFileLocations({
         homeDir,
         piAgentDir: path.join(homeDir, '.pi', 'agent'),
         projectPath,
       })
 
       expect(files.map((file) => file.fileId)).not.toContain('project-openwaggle')
+    },
+  )
+
+  // Runs where the temporary folder's volume ignores letter case (macOS by default): only there is
+  // the home folder `Home` also `home`, so a project typed `home` is the home folder.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    'is never removed as the global file typed in another letter case',
+    async () => {
+      homeDir = path.join(root, 'Home')
+      write(owGlobal(), {})
+
+      await removeEmptyOpenWaggleProjectFile(
+        path.join(root, 'home', '.openwaggle', 'mcp.json'),
+        homeDir,
+      )
+
+      expect(existsSync(owGlobal())).toBe(true)
     },
   )
 })

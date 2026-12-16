@@ -1,7 +1,14 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { Writable } from 'node:stream'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import type * as FileSystem from 'effect/FileSystem'
+import * as Sink from 'effect/Sink'
+import * as Stream from 'effect/Stream'
+import { makeHandle } from 'effect/process/ChildProcessSpawner'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { systemFailure } from '../git/__tests__/file-system-doubles.test-support'
+import { installAlteredPlatform } from '../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../test-support/platform-file-system'
 import {
   applyWorkspaceHandoffSeed,
   captureWorkspaceHandoffSeed,
@@ -14,7 +21,7 @@ import {
 } from './workspace-handoff-git.test-support'
 
 const MIB = 1024 * 1024
-/** Far more than a write stream's high-water mark (16 KiB) and Git's pipe pieces (64 KiB). */
+/** Far more than a pipe's high-water mark (16 KiB) and Git's pipe pieces (64 KiB). */
 const LARGE = 8 * MIB
 /** What a file the handoff writes may hold in memory at once, waiting for the disk. */
 const HELD_AT_MOST = MIB
@@ -25,67 +32,78 @@ const LINE = 'a line of text that the source holds with CRLF\r\n'
 
 /**
  * The most bytes a scratch file of the handoff held unwritten at once, and after how many bytes
- * the disk is full (never, while null).
+ * the disk is full (never, while null). Held is what `git cat-file` printed that main code took
+ * and the disk has not yet.
  */
-const scratch = vi.hoisted(() => {
-  const state: { mostHeld: number; fullAfter: number | null; written: number } = {
-    mostHeld: 0,
-    fullAfter: null,
-    written: 0,
-  }
-  return state
-})
-
-vi.mock('node:fs', async (importOriginal) => {
-  const real = await importOriginal<typeof import('node:fs')>()
-  const createWriteStream: typeof real.createWriteStream = (file, options) => {
-    const stream = real.createWriteStream(file, options)
-    if (!String(file).includes('openwaggle-handoff-bytes')) return stream
-    if (scratch.fullAfter === null) slowDown(stream)
-    else fillUp(stream, scratch.fullAfter)
-    return stream
-  }
-  return { ...real, default: { ...real, createWriteStream }, createWriteStream }
-})
-
-/** Each piece reaches the disk only after a while; what waits for it is counted. */
-function slowDown(stream: Writable) {
-  const write = stream._write.bind(stream)
-  stream._write = (chunk, encoding, callback) => {
-    scratch.mostHeld = Math.max(scratch.mostHeld, stream.writableLength)
-    setTimeout(() => write(chunk, encoding, callback), SLOW_DISK_MS)
-  }
-  // Pieces that waited together reach the disk together, through `_writev`.
-  const writev = stream._writev?.bind(stream)
-  if (writev) {
-    stream._writev = (chunks, callback) => {
-      scratch.mostHeld = Math.max(scratch.mostHeld, stream.writableLength)
-      setTimeout(() => writev(chunks, callback), SLOW_DISK_MS)
-    }
-  }
+const scratch: { mostHeld: number; fullAfter: number | null; taken: number; written: number } = {
+  mostHeld: 0,
+  fullAfter: null,
+  taken: 0,
+  written: 0,
 }
 
-/** The disk takes `room` bytes and then fails every piece as a full disk does. */
-function fillUp(stream: Writable, room: number) {
-  const isFullAfter = (bytes: number) => {
-    scratch.written += bytes
-    return scratch.written > room
-  }
-  const full = () =>
-    Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' })
-  const write = stream._write.bind(stream)
-  stream._write = (chunk, encoding, callback) => {
-    if (isFullAfter(Buffer.byteLength(chunk))) callback(full())
-    else write(chunk, encoding, callback)
-  }
-  const writev = stream._writev?.bind(stream)
-  if (writev) {
-    stream._writev = (chunks, callback) => {
-      const bytes = chunks.reduce((sum, piece) => sum + Buffer.byteLength(piece.chunk), 0)
-      if (isFullAfter(bytes)) callback(full())
-      else writev(chunks, callback)
-    }
-  }
+const isScratchFile = (file: string) => file.includes('openwaggle-handoff-bytes')
+
+beforeAll(() => {
+  installAlteredPlatform({
+    spawn: (real) => (command) =>
+      Effect.map(real.spawn(command), (handle) => {
+        const isBlobRead = command._tag === 'StandardCommand' && command.args.includes('cat-file')
+        if (!isBlobRead) return handle
+        const stdout = Stream.tap(handle.stdout, (chunk) =>
+          Effect.sync(() => {
+            scratch.taken += chunk.byteLength
+            scratch.mostHeld = Math.max(scratch.mostHeld, scratch.taken - scratch.written)
+          }),
+        )
+        return makeHandle({ ...handle, stdout })
+      }),
+    fileSystem: (real) => ({
+      sink: (file, options) =>
+        isScratchFile(file) ? scratchSink(real, file, options) : real.sink(file, options),
+    }),
+  })
+})
+afterAll(restoreNodePlatformServices)
+
+/** The pieces of `chunks` as one. */
+function concatenated(chunks: readonly Uint8Array[]) {
+  return chunks.length === 1 && chunks[0] !== undefined ? chunks[0] : Buffer.concat(chunks)
+}
+
+/**
+ * The disk of a scratch file: each piece reaches it only after a while, or, once it holds
+ * `fullAfter` bytes, every piece fails as a full disk does.
+ */
+function scratchSink(
+  real: FileSystem.FileSystem,
+  file: string,
+  options: Parameters<FileSystem.FileSystem['sink']>[1],
+) {
+  const opened = real.open(file, { ...options, flag: options?.flag ?? 'w' })
+  return Sink.unwrap(
+    Effect.map(opened, (handle) =>
+      Sink.forEachArray((chunks: readonly Uint8Array[]) => {
+        const chunk = concatenated(chunks)
+        const { fullAfter } = scratch
+        if (fullAfter !== null && scratch.written + chunk.byteLength > fullAfter) {
+          const message = 'ENOSPC: no space left on device, write'
+          return Effect.fail(
+            systemFailure({ code: 'ENOSPC', method: 'write', path: file, message }),
+          )
+        }
+        const wait = fullAfter === null ? Effect.sleep(SLOW_DISK_MS) : Effect.void
+        return wait.pipe(
+          Effect.andThen(handle.writeAll(chunk)),
+          Effect.tap(() =>
+            Effect.sync(() => {
+              scratch.written += chunk.byteLength
+            }),
+          ),
+        )
+      }),
+    ),
+  )
 }
 
 /*
@@ -107,7 +125,7 @@ describe('a Workspace handoff of a large file', () => {
     await git(repository, ['commit', '-m', 'text=auto'])
     target = path.join(temporaryRoot, 'existing')
     await git(repository, ['worktree', 'add', '-b', 'existing', target, 'HEAD'])
-    Object.assign(scratch, { mostHeld: 0, fullAfter: null, written: 0 })
+    Object.assign(scratch, { mostHeld: 0, fullAfter: null, taken: 0, written: 0 })
   })
 
   afterEach(async () => {

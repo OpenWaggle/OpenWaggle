@@ -200,9 +200,9 @@ export class McpPooledConnection {
     return new Error(`MCP server "${this.serverName}" connection is closed`)
   }
 
-  private start() {
-    if (this.isClosed) return Promise.reject(this.closedConnectionError())
-    if (this.lazyStart?.waiting) return Promise.resolve()
+  private async start() {
+    if (!this.isClosed && (await this.lazyStart?.defersStart())) return
+    if (this.isClosed) throw this.closedConnectionError()
     return this.slot.start()
   }
 

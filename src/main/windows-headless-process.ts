@@ -1,10 +1,10 @@
-import { spawn } from 'node:child_process'
-import { win32 } from 'node:path'
+import { matchBy } from '@diegogbrisa/ts-match'
 import { env } from './env'
+import { runPlatformEffect } from './platform/platform-services'
 import { WINDOWS_HEADLESS_PROCESS_SCRIPT } from './windows-headless-process-source'
 import {
-  WINDOWS_POWERSHELL_HELPER_ARGUMENTS,
-  windowsPowerShellExecutable,
+  runWindowsPowerShellHelper,
+  type WindowsPowerShellHelperOutcome,
   windowsPowerShellHelperInput,
   windowsPowerShellHelperOutput,
 } from './windows-powershell-helper'
@@ -20,13 +20,16 @@ interface WindowsHeadlessLaunchInput {
   readonly environment: Readonly<Record<string, string | undefined>>
 }
 
+/** A drive-rooted (`C:\\…`) or rooted (`\\…`, UNC) Windows path, as Node's `win32.isAbsolute` reads it. */
+const WINDOWS_ABSOLUTE_PATH = /^(?:[A-Za-z]:)?[\\/]/u
+
 function quoteArgument(argument: string) {
   // Windows CRT parsing doubles backslashes before a quote and the closing quote.
   return `"${argument.replace(/(\\*)"/gu, '$1$1\\"').replace(/(\\+)$/u, '$1$1')}"`
 }
 
 export function windowsHeadlessCommandLine(command: string, args: readonly string[]) {
-  if (!command || !win32.isAbsolute(command) || !/\.exe$/iu.test(command)) {
+  if (!command || !WINDOWS_ABSOLUTE_PATH.test(command) || !/\.exe$/iu.test(command)) {
     throw new Error('The Windows headless executable must be an absolute .exe path.')
   }
   const values = [command, ...args]
@@ -48,14 +51,14 @@ export class WindowsHeadlessLaunchError extends Error {
   readonly stage: string
   readonly win32Code: number | null
   readonly exitCode: number | null
-  readonly signalCode: NodeJS.Signals | null
+  readonly signalCode: string | null
 
   constructor(
     message: string,
     stage: string,
     win32Code: number | null,
     exitCode: number | null = null,
-    signalCode: NodeJS.Signals | null = null,
+    signalCode: string | null = null,
     options?: ErrorOptions,
   ) {
     super(message, options)
@@ -67,7 +70,7 @@ export class WindowsHeadlessLaunchError extends Error {
   }
 }
 
-function helperFailure(stderr: string, exitCode: number | null, signalCode: NodeJS.Signals | null) {
+function helperFailure(stderr: string, exitCode: number | null, signalCode: string | null) {
   const match = /OW_HEADLESS_ERROR:(compile|read-input|create-process):(-?\d+)/u.exec(stderr)
   const [, stage, code] = match ?? []
   return new WindowsHeadlessLaunchError(
@@ -94,82 +97,51 @@ export async function launchWindowsHeadlessProcess(input: WindowsHeadlessLaunchI
     command: input.command,
     commandLine,
   })
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(
-      windowsPowerShellExecutable(env.SystemRoot),
-      [...WINDOWS_POWERSHELL_HELPER_ARGUMENTS],
-      {
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...input.environment },
-      },
-    )
-    let settled = false
-    let stdout = ''
-    let stderr = ''
-    let outputBytes = 0
-    const fail = (error: Error) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      child.kill()
-      reject(error)
-    }
-    const timer = setTimeout(() => {
-      fail(
-        new WindowsHeadlessLaunchError(
-          'Timed out starting the Windows headless process.',
-          'timeout',
-          null,
-        ),
-      )
-    }, HELPER_TIMEOUT_MS)
-    const collect = (target: 'stdout' | 'stderr', chunk: Buffer) => {
-      if (settled) return
-      outputBytes += chunk.byteLength
-      if (outputBytes > MAX_HELPER_OUTPUT_BYTES) {
-        fail(new Error('Windows headless process helper exceeded its output limit.'))
-        return
+  const outcome = await runPlatformEffect(
+    runWindowsPowerShellHelper({
+      input: helperInput,
+      systemRoot: env.SystemRoot,
+      env: input.environment,
+      timeoutMs: HELPER_TIMEOUT_MS,
+      maxOutputBytes: MAX_HELPER_OUTPUT_BYTES,
+      outputBound: 'together',
+    }),
+  )
+  throwUnlessLaunched(outcome)
+}
+
+function throwUnlessLaunched(outcome: WindowsPowerShellHelperOutcome) {
+  matchBy(outcome, 'kind')
+    .with('exited', ({ exitCode, signalCode, stdout, stderr }) => {
+      if (exitCode !== 0 || windowsPowerShellHelperOutput(stdout) !== HELPER_SUCCESS) {
+        throw helperFailure(stderr, exitCode, signalCode)
       }
-      if (target === 'stdout') stdout += chunk.toString('utf8')
-      else stderr += chunk.toString('utf8')
-    }
-    child.stdout.on('data', (chunk: Buffer) => collect('stdout', chunk))
-    child.stderr.on('data', (chunk: Buffer) => collect('stderr', chunk))
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.once('error', (error) =>
-        fail(new Error('Windows launch output could not be read.', { cause: error })),
-      )
-    }
-    child.stdin.once('error', (error) =>
-      fail(new Error('Windows launch input could not be delivered.', { cause: error })),
-    )
-    child.once('error', (error) =>
-      fail(
-        new WindowsHeadlessLaunchError(
-          'Windows headless process helper could not start.',
-          'spawn',
-          null,
-          null,
-          null,
-          { cause: error },
-        ),
-      ),
-    )
-    child.once('close', (code, signal) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      if (code !== 0 || windowsPowerShellHelperOutput(stdout) !== HELPER_SUCCESS) {
-        reject(helperFailure(stderr, code, signal))
-        return
-      }
-      resolve()
     })
-    try {
-      child.stdin.end(helperInput)
-    } catch (error) {
-      fail(new Error('Windows launch input could not be delivered.', { cause: error }))
-    }
-  })
+    .with('timed-out', () => {
+      throw new WindowsHeadlessLaunchError(
+        'Timed out starting the Windows headless process.',
+        'timeout',
+        null,
+      )
+    })
+    .with('output-limit', () => {
+      throw new Error('Windows headless process helper exceeded its output limit.')
+    })
+    .with('spawn-failed', ({ cause }) => {
+      throw new WindowsHeadlessLaunchError(
+        'Windows headless process helper could not start.',
+        'spawn',
+        null,
+        null,
+        null,
+        { cause },
+      )
+    })
+    .with('input-failed', ({ cause }) => {
+      throw new Error('Windows launch input could not be delivered.', { cause })
+    })
+    .with('output-failed', ({ cause }) => {
+      throw new Error('Windows launch output could not be read.', { cause })
+    })
+    .exhaustive()
 }

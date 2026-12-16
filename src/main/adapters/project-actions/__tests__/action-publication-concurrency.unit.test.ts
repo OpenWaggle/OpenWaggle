@@ -1,7 +1,11 @@
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { mkdir, open, readdir, readFile, rename, symlink, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EMPTY_ACTION_MANIFEST } from '../../../domain/project-action-catalog'
+import { installPlatformServices } from '../../../platform/platform-services'
 import { createActionCatalog } from '../action-catalog'
 import { serializeActionManifest } from '../action-manifest-file'
 import {
@@ -16,36 +20,45 @@ import {
   scope,
   shared,
 } from './action-catalog.test-harness'
+import { nodePlatformServices } from '../../../test-support/platform-file-system'
 
-const hooks = vi.hoisted(() => ({
+const hooks = {
   beforeRename: async (_source: string, _target: string) => {},
   beforeLink: async (_source: string, _target: string) => {},
   afterRename: async (_source: string, _target: string) => {},
   afterLink: async (_source: string, _target: string) => {},
-}))
-vi.mock('node:fs/promises', async (original) => {
-  const actual = await original<typeof import('node:fs/promises')>()
-  return {
-    ...actual,
-    rename: async (...args: Parameters<typeof actual.rename>) => {
-      await hooks.beforeRename(String(args[0]), String(args[1]))
-      await actual.rename(...args)
-      await hooks.afterRename(String(args[0]), String(args[1]))
-    },
-    link: async (...args: Parameters<typeof actual.link>) => {
-      await hooks.beforeLink(String(args[0]), String(args[1]))
-      await actual.link(...args)
-      await hooks.afterLink(String(args[0]), String(args[1]))
-    },
+}
+
+/** Node's services with a FileSystem whose rename and link run the hooks around the real call. */
+function servicesWithHooks() {
+  const services = nodePlatformServices()
+  const fs = Context.get(services, FileSystem.FileSystem)
+  const hooked: FileSystem.FileSystem = {
+    ...fs,
+    rename: (source, target) =>
+      Effect.promise(() => hooks.beforeRename(source, target)).pipe(
+        Effect.andThen(fs.rename(source, target)),
+        Effect.andThen(Effect.promise(() => hooks.afterRename(source, target))),
+      ),
+    link: (source, target) =>
+      Effect.promise(() => hooks.beforeLink(source, target)).pipe(
+        Effect.andThen(fs.link(source, target)),
+        Effect.andThen(Effect.promise(() => hooks.afterLink(source, target))),
+      ),
   }
-})
+  return Context.add(services, FileSystem.FileSystem, hooked)
+}
 
 installActionCatalogFixture()
 beforeEach(() => {
+  installPlatformServices(servicesWithHooks())
   hooks.beforeRename = async () => {}
   hooks.afterRename = async () => {}
   hooks.beforeLink = async () => {}
   hooks.afterLink = async () => {}
+})
+afterEach(() => {
+  installPlatformServices(nodePlatformServices())
 })
 
 const external = {

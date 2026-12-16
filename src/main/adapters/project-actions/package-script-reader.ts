@@ -1,6 +1,7 @@
-import { access, lstat } from 'node:fs/promises'
-import { posix, resolve } from 'node:path'
 import { match, P } from '@diegogbrisa/ts-match'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Result from 'effect/Result'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
 import {
   ACTION_DEFINITION_LIMITS,
@@ -8,10 +9,10 @@ import {
   type ProjectTaskDiscovery,
   type ProjectTaskReference,
 } from '@shared/types/action-definitions'
-import { isEnoent } from '@shared/utils/node-error'
 import glob from 'fast-glob'
 import micromatch from 'micromatch'
 import { parseDocument } from 'yaml'
+import { platformPathFor, runPlatformEffect } from '../../platform/platform-services'
 import {
   isInvocableTaskName,
   limitDiscoveredTasks,
@@ -19,7 +20,8 @@ import {
   sameTaskReference,
   taskReadError,
 } from './task-discovery-types'
-import { readTaskSource, resolveActionPath } from './task-source-files'
+import { actionPathWithin, isFolderChain, readTaskSource } from './task-source-files'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 const stringList = Schema.Array(Schema.String)
 const manifestSchema = Schema.Struct({
@@ -87,18 +89,24 @@ async function runnerFor(workspace: string, directory: string, declared: string 
     // Lockfiles only establish presence; they can legitimately be larger than a task source.
     // Checked at once, then read in LOCKFILES order as if each were checked in turn.
     const directory = searchDirectory
-    const checks = await Promise.allSettled(
-      LOCKFILES.map(async ([file, manager]) => {
-        await access(await resolveActionPath(workspace, posix.join(directory, file)))
-        return manager
-      }),
+    const checks = await runPlatformEffect(
+      Effect.forEach(
+        LOCKFILES,
+        ([file, manager]) =>
+          actionPathWithin(workspace, platformPathFor('posix').join(directory, file)).pipe(
+            Effect.flatMap((path) => FileSystem.FileSystem.use((fs) => fs.access(path))),
+            Effect.as(manager),
+            Effect.result,
+          ),
+        { concurrency: 'unbounded' },
+      ),
     )
     for (const check of checks) {
-      if (check.status === 'fulfilled') {
-        runners.add(check.value)
+      if (Result.isSuccess(check)) {
+        runners.add(check.success)
         continue
       }
-      if (!isEnoent(check.reason)) throw check.reason
+      if (!isPlatformFailure(check.failure, 'NotFound')) throw check.failure
     }
     if (runners.size > 1) {
       return {
@@ -109,7 +117,7 @@ async function runnerFor(workspace: string, directory: string, declared: string 
     const runner = runners.values().next().value
     if (runner) return { runner }
     if (searchDirectory === '.') return { runner: 'npm' }
-    searchDirectory = posix.dirname(searchDirectory)
+    searchDirectory = platformPathFor('posix').dirname(searchDirectory)
   }
 }
 
@@ -164,6 +172,7 @@ async function packageSources(
   if (matches.length > ACTION_DEFINITION_LIMITS.WORKSPACE_PACKAGES) {
     throw new Error('Too many workspace packages to discover safely.')
   }
+  const posix = platformPathFor('posix')
   return [
     ...new Set([
       'package.json',
@@ -178,7 +187,7 @@ async function requestedPackageSource(
   reference: ProjectTaskReference,
 ) {
   const directory = reference.directory
-  if (reference.source !== posix.join(directory, 'package.json')) return []
+  if (reference.source !== platformPathFor('posix').join(directory, 'package.json')) return []
   if (directory === '.') return ['package.json']
   const segments = directory.split('/')
   if (
@@ -204,17 +213,7 @@ async function requestedPackageSource(
   ) {
     return []
   }
-  for (let depth = 1; depth <= segments.length; depth += 1) {
-    const path = resolve(workspace, ...segments.slice(0, depth))
-    try {
-      const metadata = await lstat(path)
-      if (metadata.isSymbolicLink() || !metadata.isDirectory()) return []
-    } catch (error) {
-      if (isEnoent(error)) return []
-      throw error
-    }
-  }
-  return [reference.source]
+  return (await isFolderChain(workspace, segments)) ? [reference.source] : []
 }
 
 /** One package source's tasks and diagnostics. Only a source that was read checks the task limit. */
@@ -229,7 +228,7 @@ async function packageSourceTasks(
   try {
     const manifest = source === 'package.json' ? root : await packageManifest(workspace, source)
     if (manifest === null) return { source, tasks, diagnostics, read: false }
-    const directory = posix.dirname(source)
+    const directory = platformPathFor('posix').dirname(source)
     const runner = await runnerFor(
       workspace,
       directory,

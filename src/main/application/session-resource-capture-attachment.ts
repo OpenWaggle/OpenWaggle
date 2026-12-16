@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { AgentSendPayload } from '@shared/types/agent'
 import type { SessionId } from '@shared/types/brand'
@@ -260,7 +259,9 @@ export function captureAttachment(input: CaptureAttachmentInput) {
     if (occurrenceExists && unavailableResource?.available !== false) return false
     const store = yield* SessionResourceStore
     const resourceId =
-      unavailableResource?.available === false ? unavailableResource.id : randomUUID()
+      unavailableResource?.available === false
+        ? unavailableResource.id
+        : globalThis.crypto.randomUUID()
     const storedResult = yield* storeAttachment(
       input,
       id,

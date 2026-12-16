@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionSocket } from './local-session-socket'
 import { decodeLocalSessionClientHello } from '@shared/schemas/local-session-protocol'
 import { errorCode } from '@shared/utils/node-error'
 import { negotiateLocalSessionProtocol } from './local-session-negotiation'
@@ -51,7 +51,7 @@ function describeAuthenticationFailure(error: unknown) {
 
 interface LocalSessionHandshakeInput {
   readonly value: unknown
-  readonly socket: Socket
+  readonly socket: LocalSessionSocket
   readonly dependencies: LocalSessionServerDependencies
   readonly budget: LocalSessionAuthenticationBudget
   readonly signal: AbortSignal

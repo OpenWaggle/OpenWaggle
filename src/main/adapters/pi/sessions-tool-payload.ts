@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import {
   SESSION_QUERY_CONTRACT_VERSION,
@@ -105,7 +104,11 @@ function catalogPayload(
         }
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
+    request: {
+      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
+      requestId: globalThis.crypto.randomUUID(),
+      query,
+    },
   }
   return payload
 }
@@ -135,7 +138,11 @@ function readPayload(
           : { operation: input.action, sessionId: input.sessionId }
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
+    request: {
+      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
+      requestId: globalThis.crypto.randomUUID(),
+      query,
+    },
   }
   return payload
 }
@@ -145,7 +152,7 @@ function itemsPayload(input: Extract<SessionsToolParameters, { action: 'items' }
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'items',
         sessionId: input.sessionId,
@@ -216,7 +223,11 @@ function delegationQueryPayload(
         : delegationListQuery(input, source)
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
+    request: {
+      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
+      requestId: globalThis.crypto.randomUUID(),
+      query,
+    },
   }
   return payload
 }

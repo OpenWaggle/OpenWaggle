@@ -1,22 +1,25 @@
-import type { ChildProcess } from 'node:child_process'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { getSafeChildEnv } from '../env'
-import { spawnChildScript } from '../utils/child-script-spawn'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
 import {
-  AGENT_DEFINITION_CATALOG_READER_FILE_NAME,
+  fileIdentityOf,
+  fileIdentityText,
+  sameFileIdentity,
+} from '../adapters/filesystem/file-identity'
+import { openPinnedDirectory } from '../adapters/protected-files/protected-files'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
+import { getSafeChildEnv } from '../env'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { spawnChildScript } from '../adapters/process-entries/child-script-launcher'
+import {
   type AgentDefinitionCatalogReaderJob,
   MAX_DEFINITION_BYTES,
 } from './agent-definition-catalog-reader-job'
+import { withFileSystem } from '../platform/platform-file-errors'
 
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
 const MAX_CATALOG_OUTPUT_BYTES = 96 * 1024 * 1024
-/** The reader entry the main build emits beside the main bundle (agent-definition-catalog-reader-entry.ts). */
-const CATALOG_READER_ENTRY = path.join(__dirname, AGENT_DEFINITION_CATALOG_READER_FILE_NAME)
+/** The reader entry the main build emits beside the main bundle (process-entries/agent-definition-catalog-reader-entry.ts). */
+const CATALOG_READER_ENTRY = processEntryPaths.agentDefinitionCatalogReader()
 
 export interface BoundAgentDefinitionSource {
   readonly name: string
@@ -33,44 +36,54 @@ function filesystemCode(error: unknown) {
   return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
+/** The directory's stat and its real path, read in one run. */
+function statAndRealPath(directory: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* Effect.all([fs.stat(directory), realPathAsStored(directory)], {
+        concurrency: 'unbounded',
+      })
+    }),
+  )
+}
+
+function isOutside(canonicalRoot: string, canonicalDirectory: string) {
+  const paths = platformPath()
+  const confined = paths.relative(canonicalRoot, canonicalDirectory)
+  return confined.startsWith('..') || paths.isAbsolute(confined)
+}
+
 async function bindWindowsCatalogDirectory(current: string, canonicalRoot: string) {
-  const [bound, visible, canonicalDirectory] = await Promise.all([
-    fs.lstat(current),
-    fs.stat(current),
-    fs.realpath(current),
+  const [bound, [visible, canonicalDirectory]] = await Promise.all([
+    withFileSystem((fs) => fs.lstat(current)),
+    statAndRealPath(current),
   ])
-  const confined = path.relative(canonicalRoot, canonicalDirectory)
+  const identity = fileIdentityOf(bound)
   if (
-    bound.isSymbolicLink() ||
-    !bound.isDirectory() ||
-    bound.dev !== visible.dev ||
-    bound.ino !== visible.ino ||
-    confined.startsWith('..') ||
-    path.isAbsolute(confined)
+    bound.type !== 'Directory' ||
+    !sameFileIdentity(identity, fileIdentityOf(visible)) ||
+    isOutside(canonicalRoot, canonicalDirectory)
   ) {
     throw new Error('Agent definition catalog directory changed outside its selected scope.')
   }
-  return { path: current, identity: `${bound.dev}:${bound.ino}` }
+  return { path: current, identity: fileIdentityText(identity) }
 }
 
 async function bindDescriptorCatalogDirectory(current: string, canonicalRoot: string) {
-  const handle = await fs.open(current, OPEN_DIRECTORY_NO_FOLLOW)
+  const handle = await openPinnedDirectory(current)
   try {
-    const [bound, visible, canonicalDirectory] = await Promise.all([
-      handle.stat(),
-      fs.stat(current),
-      fs.realpath(current),
+    const [bound, [visible, canonicalDirectory]] = await Promise.all([
+      handle.status(),
+      statAndRealPath(current),
     ])
-    const confined = path.relative(canonicalRoot, canonicalDirectory)
     if (
-      bound.dev !== visible.dev ||
-      bound.ino !== visible.ino ||
-      confined.startsWith('..') ||
-      path.isAbsolute(confined)
+      !sameFileIdentity(bound, fileIdentityOf(visible)) ||
+      isOutside(canonicalRoot, canonicalDirectory)
     ) {
       throw new Error('Agent definition catalog directory changed outside its selected scope.')
     }
-    return { path: current, identity: `${bound.dev}:${bound.ino}` }
+    return { path: current, identity: fileIdentityText(bound) }
   } finally {
     await handle.close()
   }
@@ -81,28 +94,30 @@ async function confinedDirectory(input: {
   readonly directory: string
   readonly platform: NodeJS.Platform
 }) {
+  const paths = platformPath()
   let canonicalRoot: string
   try {
-    canonicalRoot = await fs.realpath(input.root)
+    canonicalRoot = await runPlatformEffect(realPathAsStored(input.root))
   } catch (error) {
     if (filesystemCode(error) === 'ENOENT') return undefined
     throw error
   }
-  const relative = path.relative(path.resolve(input.root), path.resolve(input.directory))
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  const relative = paths.relative(paths.resolve(input.root), paths.resolve(input.directory))
+  if (relative.startsWith('..') || paths.isAbsolute(relative)) {
     throw new Error('Agent definition catalog directory is outside its selected scope.')
   }
   let current = canonicalRoot
-  for (const component of relative.split(path.sep).filter(Boolean)) {
-    current = path.join(current, component)
-    let stats: Awaited<ReturnType<typeof fs.lstat>>
+  for (const component of relative.split(paths.sep).filter(Boolean)) {
+    current = paths.join(current, component)
+    const entry = current
+    let stats: FileSystem.File.Info
     try {
-      stats = await fs.lstat(current)
+      stats = await withFileSystem((fs) => fs.lstat(entry))
     } catch (error) {
       if (filesystemCode(error) === 'ENOENT') return undefined
       throw error
     }
-    if (stats.isSymbolicLink() || !stats.isDirectory()) {
+    if (stats.type !== 'Directory') {
       throw new Error('Agent definition catalog directories must not be symbolic links.')
     }
   }
@@ -111,7 +126,7 @@ async function confinedDirectory(input: {
     : bindDescriptorCatalogDirectory(current, canonicalRoot)
 }
 
-async function readChildOutput(child: ChildProcess) {
+async function readChildOutput(child: ReturnType<typeof spawnChildScript>) {
   const chunks: Buffer[] = []
   let bytes = 0
   child.stdout?.on('data', (chunk: Buffer) => {

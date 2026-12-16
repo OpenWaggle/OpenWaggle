@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   isFollowUpEditCommand,
   isRunStartModelCommand,
@@ -123,7 +122,7 @@ export async function executeLocalSessionCommand(input: {
     if (minimumRevision !== undefined && negotiation.revision < minimumRevision) {
       throw new LocalSessionHostUnavailableError(unsupportedRevisionMessage(input.payload))
     }
-    const requestId = randomUUID()
+    const requestId = globalThis.crypto.randomUUID()
     await writeLocalSessionFrame(socket, {
       kind: 'command',
       requestId,

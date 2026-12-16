@@ -4,24 +4,12 @@ import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machine-channels/attachments'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 const userData = vi.hoisted(() => ({ path: '' }))
 vi.mock('../../desktop-shell/app-paths', () => ({
   appPaths: { userData: () => userData.path },
 }))
-
-const writeFailure = vi.hoisted(() => ({ next: false }))
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:fs/promises')>()
-  const writeFile: typeof actual.writeFile = async (...args) => {
-    if (writeFailure.next) {
-      writeFailure.next = false
-      throw new Error('disk full')
-    }
-    return actual.writeFile(...args)
-  }
-  return { ...actual, default: { ...actual, writeFile }, writeFile }
-})
 
 import {
   appendImageUploadPart,
@@ -29,6 +17,7 @@ import {
   completeImageUpload,
   resetImageUploadsForTests,
 } from '../attachment-image-upload'
+import { systemFailure } from './node-file-system-test-support'
 
 const IDLE_MS = 2 * 60 * 1000
 const PART = new Uint8Array([1, 2, 3])
@@ -53,7 +42,6 @@ async function uploadDirectories() {
 describe('pasted image uploads', () => {
   beforeEach(async () => {
     userData.path = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-image-upload-'))
-    writeFailure.next = false
   })
 
   afterEach(async () => {
@@ -187,11 +175,16 @@ describe('pasted image uploads', () => {
 
   it('deletes what it received when writing a part fails', async () => {
     await startUpload(1)
-    writeFailure.next = true
-
-    await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
-      'disk full',
-    )
+    const diskFull = installFileSystemOverrides({
+      writeFile: (target) => systemFailure('Unknown', 'writeFile', target, 'disk full'),
+    })
+    try {
+      await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(
+        'disk full',
+      )
+    } finally {
+      diskFull.restore()
+    }
 
     expect(await uploadDirectories()).toEqual([])
     await expect(appendImageUploadPart(uploadId(1), PART.byteLength, PART)).rejects.toThrow(

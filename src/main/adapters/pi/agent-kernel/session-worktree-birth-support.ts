@@ -1,10 +1,12 @@
 import type { GitWorktreeCreatePayload } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
+import { runPlatformEffect } from '../../../platform/platform-services'
 import { resolveWorkspaceWorktreePath } from '../../../services/git/session-worktree-path'
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import { runGit } from '../../git/run-git'
 import { createGitWorktree } from '../../git/worktree'
 import { applyHandoffToNewWorktree } from '../../git/worktree-handoff-birth'
+import { pathExists } from '../pi-file-info'
 import {
   applyWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,
@@ -39,6 +41,16 @@ export function requireBirthableWorkspace(workspace: BoundWorkspaceResource) {
   throw new Error(
     `This session's Workspace is ${workspace.lifecycleState}. Repair it or hand the Session to another Workspace.`,
   )
+}
+
+/** Whether something is at `folder`; any failure to tell reads as nothing there. */
+export function folderIsThere(folder: string) {
+  return runPlatformEffect(pathExists(folder))
+}
+
+/** Whether `candidatePath` is there and is a worktree of the repository at `repositoryPath`. */
+export async function isLiveWorktreeOf(repositoryPath: string, candidatePath: string) {
+  return (await folderIsThere(candidatePath)) && (await isWorktreeOf(repositoryPath, candidatePath))
 }
 
 export async function isWorktreeOf(repositoryPath: string, candidatePath: string) {

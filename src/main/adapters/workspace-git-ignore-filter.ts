@@ -1,6 +1,6 @@
-import { execFile } from 'node:child_process'
-import path from 'node:path'
+import { platformPath } from '../platform/platform-services'
 import { desktopShellEnvironmentReady } from '../desktop-shell-environment-process'
+import { runChildProcess } from './git/child-process-run'
 import { gitChildEnvironment } from './git/git-child-environment'
 
 const GIT_OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024
@@ -14,27 +14,17 @@ const GIT_TIMEOUT_MS = 30_000
  */
 async function git(root: string, args: readonly string[], input?: string) {
   await desktopShellEnvironmentReady()
-  return new Promise<{ readonly code: number; readonly stdout: string }>((resolve, reject) => {
-    const child = execFile(
-      'git',
-      ['-C', root, ...args],
-      {
-        // Without what Git set for a command that started the app: the folder names the repository.
-        env: gitChildEnvironment({}),
-        maxBuffer: GIT_OUTPUT_LIMIT_BYTES,
-        timeout: GIT_TIMEOUT_MS,
-        windowsHide: true,
-      },
-      (error, stdout) => {
-        if (!error) return resolve({ code: 0, stdout })
-        const code = typeof error.code === 'number' ? error.code : -1
-        // `check-ignore` exits 1 when nothing is ignored.
-        if (code === 1) return resolve({ code, stdout })
-        reject(error)
-      },
-    )
-    if (input !== undefined) child.stdin?.end(input)
+  const run = await runChildProcess('git', ['-C', root, ...args], {
+    // Without what Git set for a command that started the app: the folder names the repository.
+    env: gitChildEnvironment({}),
+    ...(input === undefined ? {} : { input }),
+    maxBuffer: GIT_OUTPUT_LIMIT_BYTES,
+    timeoutMs: GIT_TIMEOUT_MS,
   })
+  const code = run.exit?._tag === 'Exited' ? run.exit.code : -1
+  // `check-ignore` exits 1 when nothing is ignored.
+  if (code === 0 || code === 1) return { code, stdout: run.stdout }
+  throw new Error(`git ${args.join(' ')} failed: ${run.error?.message ?? run.stderr}`)
 }
 
 /** `a/b/c.ts` -> `a/`, `a/b/`: the folders of a root-relative path, as git names directories. */
@@ -88,7 +78,7 @@ export class WorkspaceGitIgnoreFilter {
     const excludePath = exclude?.stdout.trim()
     const filter = new WorkspaceGitIgnoreFilter(
       root,
-      excludePath ? path.resolve(root, excludePath) : undefined,
+      excludePath ? platformPath().resolve(root, excludePath) : undefined,
     )
     await filter.reload()
     return filter

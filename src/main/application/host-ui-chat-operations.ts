@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { Schema } from '@shared/schema'
 import { SessionId, sessionIdSchema } from '@shared/types/brand'
 import type { OwnedChatFolder } from '@shared/types/chat-folder'
@@ -45,8 +44,8 @@ export function createChat(args: readonly unknown[]) {
         contract: 'session-lifecycle-v2',
         request: {
           contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-          requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
+          idempotencyKey: globalThis.crypto.randomUUID(),
           command: {
             operation: 'create',
             chat: { firstMessage },

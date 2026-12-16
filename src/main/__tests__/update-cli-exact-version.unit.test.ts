@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { installedVersion, spawnMock, writeCliStdoutMock } = vi.hoisted(() => ({
+const { installedVersion, writeCliStdoutMock } = vi.hoisted(() => ({
   installedVersion: { value: '1.0.0-beta.25' },
-  spawnMock: vi.fn(),
   writeCliStdoutMock: vi.fn(() => Promise.resolve()),
 }))
 
-vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
@@ -22,6 +20,7 @@ vi.mock('../cli-stdout', () => ({ writeCliStdout: writeCliStdoutMock }))
 vi.mock('../host-cli', () => ({ stopHostForUpdate: vi.fn() }))
 
 import type { ParsedArguments } from '../mcp-cli-arguments'
+import { installFakeChildProcessSpawner } from '../test-support/fake-child-process-spawner'
 import { installExactVersion, UpdateCliUsageError } from '../update-cli-exact-version'
 
 const parsed: ParsedArguments = { positionals: [], options: new Map(), passthrough: [] }
@@ -35,13 +34,17 @@ function stubRelease(tag: string) {
 }
 
 describe('exact-version update', () => {
+  let spawner: ReturnType<typeof installFakeChildProcessSpawner>
+
   beforeEach(() => {
     vi.clearAllMocks()
     installedVersion.value = '1.0.0-beta.25'
+    spawner = installFakeChildProcessSpawner()
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    spawner.restore()
   })
 
   it.each(['v1.0.0', 'v1.0.0-rc.1', 'v1.0.0-beta.26'])(
@@ -80,7 +83,7 @@ describe('exact-version update', () => {
       `OpenWaggle ${tag} is older than the installed 1.0.0-beta.25. Downgrades are unsupported`,
     )
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(spawnMock).not.toHaveBeenCalled()
+    expect(spawner.spawned).toEqual([])
     expect(writeCliStdoutMock).not.toHaveBeenCalled()
   })
 

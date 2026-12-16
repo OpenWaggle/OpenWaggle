@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
@@ -109,7 +108,7 @@ export function recentRunsQuery(target: RunTarget, cursor?: string) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'turns',
         sessionId: target.sessionId,

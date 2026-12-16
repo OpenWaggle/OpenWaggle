@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SqlError } from 'effect/sql/SqlError'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
@@ -143,7 +142,7 @@ export class SqliteSessionTranscriptSemanticSearch {
     request: DiscoverySearchRequest,
   ) {
     return Effect.gen({ self: this }, function* () {
-      const operationId = randomUUID()
+      const operationId = globalThis.crypto.randomUUID()
       const rows = yield* loadEligibleSessionIds(this.sql, authority, request)
       const truncated = rows.length > TRANSCRIPT_SEMANTIC_SESSION_SCOPE_LIMIT
       const sessionIds = rows

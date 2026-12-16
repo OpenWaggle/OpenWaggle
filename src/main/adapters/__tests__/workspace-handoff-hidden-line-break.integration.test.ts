@@ -98,7 +98,7 @@ describe('a file Git is told not to look at whose name holds a line break', () =
       await editUnderTheFlag(path.join(target, 'lib'))
 
       await expect(captureTarget()).rejects.toThrow(
-        refusal(`lib/${ODD_NAME}`, `the target Workspace (${workspaceFolderName(target)})`),
+        refusal(`lib/${ODD_NAME}`, `the target Workspace (${await workspaceFolderName(target)})`),
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -110,7 +110,7 @@ describe('a file Git is told not to look at whose name holds a line break', () =
       await editUnderTheFlag(target)
 
       await expect(captureTarget()).rejects.toThrow(
-        refusal(ODD_NAME, `the target Workspace (${workspaceFolderName(target)})`),
+        refusal(ODD_NAME, `the target Workspace (${await workspaceFolderName(target)})`),
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,

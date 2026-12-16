@@ -1,9 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
 import type { AttachmentOrigin } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 import { rememberPreparedAttachment } from '../utils/attachment-registry'
 import { assertPromptTextSize } from '../utils/attachment-text-size'
@@ -21,6 +18,8 @@ import {
   promptAttachmentNameArgumentSchema,
 } from './host-attachment-arguments'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { homeDirectory } from '../adapters/platform/platform-info'
 
 /** Host UI calls come only from the desktop app's local user, who owns what they prepare. */
 const DESKTOP_ATTACHMENT_OWNER = 'gui:local-user'
@@ -51,7 +50,7 @@ export function prepareHostAttachments(input: {
       baseDirectory: input.baseDirectory,
       entries: input.entries,
       ownerCallerId: DESKTOP_ATTACHMENT_OWNER,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       ...(input.forChat ? { forChat: true } : {}),
     })
     configureHostAttachmentRegistry()
@@ -89,7 +88,7 @@ export function prepareChatAttachmentsOperation(rawPaths: unknown) {
   return Effect.gen(function* () {
     const paths = yield* decodeSessionOperationArgument(attachmentPathsArgumentSchema, rawPaths)
     return yield* prepareHostAttachments({
-      baseDirectory: os.homedir(),
+      baseDirectory: homeDirectory(),
       entries: paths.map((filePath) => ({ path: filePath })),
       forChat: true,
     })
@@ -105,6 +104,7 @@ export function prepareTextAttachmentOperation(
   rawOperationId: unknown,
   rawName?: unknown,
 ) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const text = yield* decodeSessionOperationArgument(attachmentTextArgumentSchema, rawText)
     yield* decodeSessionOperationArgument(operationIdArgumentSchema, rawOperationId)
@@ -118,8 +118,8 @@ export function prepareTextAttachmentOperation(
       try: async () => {
         const target = await createTempPromptPath(name)
         await writePromptTextFile(target, text)
-        const stats = await fs.stat(target)
-        if (!stats.isFile()) {
+        const stats = await runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.stat(target)))
+        if (stats.type !== 'File') {
           throw new Error(`Temporary prompt attachment is not a file: ${path.basename(target)}`)
         }
         return target

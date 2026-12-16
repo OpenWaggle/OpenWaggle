@@ -1,26 +1,18 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-type ToolCallback = (error: Error | null, out: string) => void
+import {
+  installFakeChildProcesses,
+  type FakeChildAnswer,
+} from '../../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 
 interface ToolCall {
   readonly file: string
   readonly args: readonly string[]
-  readonly options: { readonly timeout?: number }
-  readonly callback: ToolCallback
+  readonly answer: (answer: FakeChildAnswer) => void
 }
 
+/** Each process tool run waiting for its answer. */
 const toolCalls: ToolCall[] = []
-
-vi.mock('node:child_process', () => ({
-  execFile: (
-    file: string,
-    args: readonly string[],
-    options: { readonly timeout?: number },
-    callback: ToolCallback,
-  ) => {
-    toolCalls.push({ file, args, options, callback })
-  },
-}))
 
 // The module reads the platform when it loads.
 const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
@@ -54,6 +46,12 @@ function taskkill() {
 beforeEach(() => {
   vi.useFakeTimers()
   toolCalls.length = 0
+  installFakeChildProcesses(
+    (run) =>
+      new Promise<FakeChildAnswer>((answer) =>
+        toolCalls.push({ file: run.command, args: run.args, answer }),
+      ),
+  )
   signals.length = 0
   vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
     signals.push({ pid, signal })
@@ -62,6 +60,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  restoreNodePlatformServices()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -82,17 +81,16 @@ describe('superviseGitChild on Windows', () => {
     await vi.advanceTimersByTimeAsync(LIMIT_MS)
     const call = taskkill()
     expect(call.args).toEqual(['/pid', String(GIT_PID), '/T', '/F'])
-    expect(call.options.timeout).toBe(TASKKILL_TIMEOUT_MS)
     let gone = false
     void supervision.gone().then(() => {
       gone = true
     })
-    call.callback(new Error('Access is denied.'), '')
+    call.answer({ code: 1, stderr: 'Access is denied.' })
     await vi.advanceTimersByTimeAsync(0)
 
     expect(signals).toEqual([{ pid: GIT_PID, signal: 'SIGKILL' }])
     expect(child.destroyOutput).toHaveBeenCalledOnce()
-    // Done without waiting for Git's exit: runGit waits for that through execFile's answer, so the
+    // Done without waiting for Git's exit: runGit waits for that itself, so the
     // stop adds only taskkill's 2 s at most (ADR 0079).
     expect(gone).toBe(true)
     exit()
@@ -105,11 +103,9 @@ describe('superviseGitChild on Windows', () => {
     const supervision = superviseGitChild(child, { timeoutMs: LIMIT_MS, signal: undefined })
 
     await vi.advanceTimersByTimeAsync(LIMIT_MS)
-    const call = taskkill()
-    // execFile kills a tool that passes its timeout and answers with the kill.
-    await vi.advanceTimersByTimeAsync(call.options.timeout ?? 0)
-    call.callback(Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' }), '')
-    await vi.advanceTimersByTimeAsync(0)
+    // taskkill never answers: it is stopped at its timeout.
+    taskkill()
+    await vi.advanceTimersByTimeAsync(TASKKILL_TIMEOUT_MS)
 
     expect(signals).toEqual([{ pid: GIT_PID, signal: 'SIGKILL' }])
     exit()
@@ -131,7 +127,7 @@ describe('superviseGitChild on Windows', () => {
     await vi.advanceTimersByTimeAsync(LIMIT_MS)
     const call = taskkill()
     during.exit()
-    call.callback(null, '')
+    call.answer({})
     await vi.advanceTimersByTimeAsync(0)
     await late.gone()
 

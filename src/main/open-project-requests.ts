@@ -1,8 +1,11 @@
-import { realpathSync, statSync } from 'node:fs'
-import path from 'node:path'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { realPathAsStored } from './adapters/filesystem/real-path-as-stored'
 import { isDesktopInstanceProbe } from './desktop-instance-probe'
 import { createLogger } from './logger'
+import { runPlatformEffect } from './platform/platform-services'
 import type { SystemIntegrationShape } from './ports/desktop-shell/system-integration'
 import { requestOpenSessionLink } from './session-link-requests'
 import { broadcastToWindows } from './utils/broadcast'
@@ -23,36 +26,45 @@ const pendingProjectPaths: string[] = []
 const PENDING_PROJECT_LIMIT = 8
 
 /**
- * The same canonical form the folder picker stores: the native realpath restores the
- * on-disk letter case (`~/desktop` becomes `~/Desktop`), so one project never appears twice
- * in recent projects or keys its preferences under two paths.
+ * The same canonical form the folder picker stores: the real path in its on-disk letter case
+ * (`~/desktop` becomes `~/Desktop`), so one project never appears twice in recent projects or
+ * keys its preferences under two paths.
  */
 function canonicalDirectory(projectPath: string) {
-  if (!path.isAbsolute(projectPath)) return null
-  try {
-    const resolved = realpathSync.native(projectPath)
-    return statSync(resolved).isDirectory() ? resolved : null
-  } catch {
-    return null
-  }
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    if (!path.isAbsolute(projectPath)) return null
+    const resolved = yield* realPathAsStored(projectPath)
+    const info = yield* fs.stat(resolved)
+    return info.type === 'Directory' ? resolved : null
+  }).pipe(Effect.orElseSucceed(() => null))
 }
+
+/** Requests in the order they came, each settled after the one before. */
+let requestsSettled: Promise<void> = Promise.resolve()
 
 /**
  * Remember a project the user asked to open from the command line and tell renderers to
  * take it. The renderer pulls the request, so one opened before its window has loaded is
- * not lost and a reload never opens it twice.
+ * not lost and a reload never opens it twice. Settles once the request is waiting or refused.
  */
 export function requestOpenProject(projectPath: string) {
-  const directory = canonicalDirectory(projectPath)
-  if (!directory) {
-    logger.warn('Ignoring a request to open a project that is not an absolute directory', {
-      projectPath,
+  const settled = requestsSettled
+    .then(() => runPlatformEffect(canonicalDirectory(projectPath)))
+    .then((directory) => {
+      if (!directory) {
+        logger.warn('Ignoring a request to open a project that is not an absolute directory', {
+          projectPath,
+        })
+        return
+      }
+      if (pendingProjectPaths.at(-1) !== directory) pendingProjectPaths.push(directory)
+      if (pendingProjectPaths.length > PENDING_PROJECT_LIMIT) pendingProjectPaths.shift()
+      broadcastToWindows('app:open-project-requested', null)
     })
-    return
-  }
-  if (pendingProjectPaths.at(-1) !== directory) pendingProjectPaths.push(directory)
-  if (pendingProjectPaths.length > PENDING_PROJECT_LIMIT) pendingProjectPaths.shift()
-  broadcastToWindows('app:open-project-requested', null)
+  requestsSettled = settled
+  return settled
 }
 
 /** The oldest waiting request, or `null`; each request is handed out once. */
@@ -76,7 +88,9 @@ function acceptSecondInstanceData(additionalData: unknown) {
   if (decoded.data.openSessionLink !== undefined) {
     return requestOpenSessionLink(decoded.data.openSessionLink)
   }
-  if (decoded.data.openProjectPath !== undefined) requestOpenProject(decoded.data.openProjectPath)
+  if (decoded.data.openProjectPath !== undefined) {
+    void requestOpenProject(decoded.data.openProjectPath)
+  }
   return true
 }
 
@@ -119,7 +133,7 @@ export function claimAppInstance(input: {
       if (acceptSecondInstanceData(additionalData)) input.revealWindow()
     })
   }
-  if (input.openProjectPath) requestOpenProject(input.openProjectPath)
+  if (input.openProjectPath) void requestOpenProject(input.openProjectPath)
   if (input.openSessionLink) requestOpenSessionLink(input.openSessionLink)
   return 'primary' as const
 }

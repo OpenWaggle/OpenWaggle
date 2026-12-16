@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../../platform/hashing'
 import {
   DEFAULT_BROWSER_PROFILE_ID,
   INCOGNITO_BROWSER_PROFILE_ID,
@@ -30,7 +30,7 @@ function scopeBytes(profileId: string) {
 export function browserPreviewPartition(profileId: string) {
   if (profileId === DEFAULT_BROWSER_PROFILE_ID) return LEGACY_DEFAULT_PARTITION
   if (profileId === INCOGNITO_BROWSER_PROFILE_ID) return INCOGNITO_PARTITION
-  const digest = createHash('sha256').update(scopeBytes(profileId)).digest('hex')
+  const digest = sha256(scopeBytes(profileId), 'hex')
   return `${PERSISTENT_PROFILE_PREFIX}${digest.slice(0, PARTITION_HASH_LENGTH)}`
 }
 

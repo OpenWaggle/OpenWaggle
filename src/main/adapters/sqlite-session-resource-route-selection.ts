@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResourceRouteSelection } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
+import { sha256Hasher } from './platform/hashing'
 
 interface SessionActiveBranchRow {
   readonly last_active_branch_id: string | null
@@ -18,7 +18,7 @@ export interface SessionResourceCatalogIdentity {
 }
 
 function routePathIdentity(pathNodeIds: readonly string[]) {
-  const hash = createHash('sha256')
+  const hash = sha256Hasher()
   for (const nodeId of pathNodeIds) {
     hash.update(nodeId)
     hash.update('\0')

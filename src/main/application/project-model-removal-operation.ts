@@ -1,7 +1,7 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
+import { PlatformServicesLive, platformPath } from '../platform/platform-services'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
 
 /**
  * Removes one project's personal default model. The project directory may already be gone — moved
@@ -36,6 +36,14 @@ function restoreProjectModelEntry(
   return effect
 }
 
+/** `target` through any symlink, or as given when it cannot be resolved. */
+function realPathOrAsGiven(target: string) {
+  return realPathAsStored(target).pipe(
+    Effect.orElseSucceed(() => target),
+    Effect.provide(PlatformServicesLive),
+  )
+}
+
 /**
  * Resolves one project reference to its stored identity: the recorded alias mapping when present,
  * otherwise the realpath of the directory (or the raw path when the directory is gone).
@@ -46,7 +54,7 @@ export function resolveReferenceIdentity(settings: SettingsServiceShape, referen
       const recorded = yield* settings.resolveProjectPathAlias(referencePath)
       if (recorded !== undefined) return recorded
     }
-    return yield* Effect.promise(() => fs.realpath(referencePath).catch(() => referencePath))
+    return yield* realPathOrAsGiven(referencePath)
   })
 }
 
@@ -75,6 +83,7 @@ function removeStaleAliasRecords(
 }
 
 export function removeProjectModelOperation(rawProjectPath: unknown, rawRemainingPaths?: unknown) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const projectPath = typeof rawProjectPath === 'string' ? rawProjectPath.trim() : ''
     if (!projectPath || !path.isAbsolute(projectPath)) {
@@ -88,9 +97,7 @@ export function removeProjectModelOperation(rawProjectPath: unknown, rawRemainin
     const recordedCanonical = settings.resolveProjectPathAlias
       ? yield* settings.resolveProjectPathAlias(projectPath)
       : undefined
-    const canonicalPath =
-      recordedCanonical ??
-      (yield* Effect.promise(() => fs.realpath(projectPath).catch(() => projectPath)))
+    const canonicalPath = recordedCanonical ?? (yield* realPathOrAsGiven(projectPath))
     // While another surviving project reference resolves to the same identity — an upgraded
     // profile can list both the alias and its canonical path — the model must stay for it.
     const remainingPaths = Array.isArray(rawRemainingPaths)

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +18,9 @@ const project = path.join(root, 'project')
 const file = path.join(root, 'notes.txt')
 mkdirSync(project, { recursive: true })
 writeFileSync(file, 'x')
+
+/** Requests settle in order, so a refused one settles after every request before it. */
+const requestsSettled = () => requestOpenProject('settle-the-earlier-requests')
 
 function fakeHost(lockGranted: boolean) {
   const listeners: SecondInstanceListener[] = []
@@ -53,28 +56,38 @@ beforeEach(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 describe('command-line project requests', () => {
-  it('holds one canonical request until a renderer takes it', () => {
-    requestOpenProject(project)
+  it('holds one canonical request until a renderer takes it', async () => {
+    await requestOpenProject(project)
 
     expect(mocks.broadcast).toHaveBeenCalledWith('app:open-project-requested', null)
     expect(takeOpenProjectRequest()).toBe(realpathSync.native(project))
     expect(takeOpenProjectRequest()).toBeNull()
   })
 
-  it('hands out several waiting requests oldest first, without repeating one', () => {
-    requestOpenProject(project)
-    requestOpenProject(project)
-    requestOpenProject(root)
+  it('hands out several waiting requests oldest first, without repeating one', async () => {
+    void requestOpenProject(project)
+    void requestOpenProject(project)
+    await requestOpenProject(root)
 
     expect(takeOpenProjectRequest()).toBe(realpathSync.native(project))
     expect(takeOpenProjectRequest()).toBe(realpathSync.native(root))
     expect(takeOpenProjectRequest()).toBeNull()
   })
 
-  it('ignores relative paths, files, and missing paths', () => {
-    requestOpenProject('project')
-    requestOpenProject(file)
-    requestOpenProject(path.join(root, 'missing'))
+  it('restores the on-disk letter case where the volume ignores it', async () => {
+    const respelled = path.join(root, 'PROJECT')
+
+    await requestOpenProject(respelled)
+
+    expect(takeOpenProjectRequest()).toBe(
+      existsSync(respelled) ? realpathSync.native(project) : null,
+    )
+  })
+
+  it('ignores relative paths, files, and missing paths', async () => {
+    void requestOpenProject('project')
+    void requestOpenProject(file)
+    await requestOpenProject(path.join(root, 'missing'))
 
     expect(takeOpenProjectRequest()).toBeNull()
     expect(mocks.broadcast).not.toHaveBeenCalled()
@@ -82,7 +95,7 @@ describe('command-line project requests', () => {
 })
 
 describe('app instance claim', () => {
-  it('opens the requested project in the first instance once it owns the lock', () => {
+  it('opens the requested project in the first instance once it owns the lock', async () => {
     const { host, lockData } = fakeHost(true)
 
     const claim = claimAppInstance({
@@ -94,10 +107,11 @@ describe('app instance claim', () => {
 
     expect(claim).toBe('primary')
     expect(lockData).toEqual([{ openProjectPath: project }])
+    await requestsSettled()
     expect(takeOpenProjectRequest()).toBe(realpathSync.native(project))
   })
 
-  it('hands the project to the running app and opens nothing itself when the lock is taken', () => {
+  it('hands the project to the running app and opens nothing itself when the lock is taken', async () => {
     const { host, lockData, listeners } = fakeHost(false)
 
     const claim = claimAppInstance({
@@ -110,10 +124,11 @@ describe('app instance claim', () => {
     expect(claim).toBe('secondary')
     expect(lockData).toEqual([{ openProjectPath: project }])
     expect(listeners).toEqual([])
+    await requestsSettled()
     expect(takeOpenProjectRequest()).toBeNull()
   })
 
-  it('reveals a window for every later launch and accepts only a valid project', () => {
+  it('reveals a window for every later launch and accepts only a valid project', async () => {
     const { host, lockData, launchAgain } = fakeHost(true)
     const revealWindow = vi.fn()
     claimAppInstance({ host, singleInstance: true, revealWindow })
@@ -121,22 +136,25 @@ describe('app instance claim', () => {
 
     launchAgain({ openProjectPath: project })
     expect(revealWindow).toHaveBeenCalledTimes(1)
+    await requestsSettled()
     expect(takeOpenProjectRequest()).toBe(realpathSync.native(project))
 
     launchAgain({ unexpected: true })
     launchAgain({ openProjectPath: 'relative' })
     launchAgain(undefined)
     expect(revealWindow).toHaveBeenCalledTimes(4)
+    await requestsSettled()
     expect(takeOpenProjectRequest()).toBeNull()
   })
 
-  it('ignores launch data that sets a field to undefined, which a launch never sends', () => {
+  it('ignores launch data that sets a field to undefined, which a launch never sends', async () => {
     const { host, launchAgain } = fakeHost(true)
     const revealWindow = vi.fn()
     claimAppInstance({ host, singleInstance: true, revealWindow })
 
     launchAgain({ openProjectPath: project, openSessionLink: undefined })
     expect(revealWindow).toHaveBeenCalledTimes(1)
+    await requestsSettled()
     expect(takeOpenProjectRequest()).toBeNull()
   })
 
@@ -192,7 +210,7 @@ describe('app instance claim', () => {
     expect(takeOpenProjectRequest()).toBeNull()
   })
 
-  it('skips the lock when single-instance mode is disabled', () => {
+  it('skips the lock when single-instance mode is disabled', async () => {
     const { host, lockData } = fakeHost(false)
 
     expect(
@@ -204,6 +222,7 @@ describe('app instance claim', () => {
       }),
     ).toBe('primary')
     expect(lockData).toEqual([])
+    await requestsSettled()
     expect(takeOpenProjectRequest()).toBe(realpathSync.native(project))
   })
 })

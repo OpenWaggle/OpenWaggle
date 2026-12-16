@@ -1,6 +1,13 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
-import { describe, expect, it } from 'vitest'
-import { openWagglePiAppSettingsFrom } from '../openwaggle-pi-app-settings'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  followPiUserAppSettingsFile,
+  openWagglePiAppSettingsFrom,
+  readPiUserAppSettingsFile,
+} from '../openwaggle-pi-app-settings'
 
 function settings(overrides: Partial<Settings>) {
   return { ...DEFAULT_SETTINGS, ...overrides }
@@ -38,5 +45,43 @@ describe('the OpenWaggle settings handed to Pi', () => {
     expect(
       openWagglePiAppSettingsFrom(chosen, () => ({ cacheWarming: 'idle', codemodeEnabled: false })),
     ).toEqual({ cacheWarming: 'streaming', codemodeEnabled: true })
+  })
+})
+
+describe("following the user's own Pi settings file", () => {
+  it('has read the file when it resolves, and reads it again when it changes', async () => {
+    const agentDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pi-app-settings-'))
+    const file = path.join(agentDir, 'settings.json')
+    await fs.writeFile(file, JSON.stringify({ cacheWarming: 'off' }))
+    const stop = await followPiUserAppSettingsFile(agentDir)
+    try {
+      // Read before it resolved: a Run started now never sees OpenWaggle's defaults instead.
+      expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'off' })
+
+      await fs.writeFile(file, JSON.stringify({ cacheWarming: 'idle' }))
+      await vi.waitFor(() => expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'idle' }))
+    } finally {
+      stop()
+      await fs.rm(agentDir, { recursive: true, force: true })
+    }
+    expect(readPiUserAppSettingsFile()).toEqual({})
+  })
+
+  it('reads a settings file Pi creates after it started following the folder', async () => {
+    const agentDir = path.join(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pi-app-settings-')),
+      'agent',
+    )
+    const stop = await followPiUserAppSettingsFile(agentDir)
+    try {
+      expect(readPiUserAppSettingsFile()).toEqual({})
+      await fs.writeFile(path.join(agentDir, 'settings.json'), '{"cacheWarming":"streaming"}')
+      await vi.waitFor(() =>
+        expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'streaming' }),
+      )
+    } finally {
+      stop()
+      await fs.rm(path.dirname(agentDir), { recursive: true, force: true })
+    }
   })
 })

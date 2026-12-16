@@ -1,5 +1,3 @@
-import { realpath, stat } from 'node:fs/promises'
-import path from 'node:path'
 import { isMatching } from '@diegogbrisa/ts-match'
 import type {
   LocalSessionCommandPayload,
@@ -13,10 +11,14 @@ import {
   ALL_AGENT_DEFINITIONS,
   discoverAgentDefinitions,
 } from '../../agents/agent-definition-discovery'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { suggestAgentDefinition } from '../../domain/agents/agent-definition-suggestion'
 import { createLogger } from '../../logger'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { agentDefinitionProjectProbe } from '../../session-host/agent-definition-project-probe'
 import { describeError } from '../../utils/describe-error'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
 import { shortDescription } from './available-agents-prompt'
 import {
   permitsSessionsToolAction,
@@ -62,10 +64,15 @@ export function queryAgentDefinitionsForTool(
   })
 }
 
-/** Every spelling of a directory: as given, then its real path when a symlink makes them differ. */
+/**
+ * Every spelling of a directory: as given, then its real path, in the letter case the file system
+ * stores, when a symlink or the typed case makes them differ.
+ */
 async function directorySpellings(directory: string) {
-  const given = path.resolve(directory)
-  const real = await realpath(given).catch(() => given)
+  const given = platformPath().resolve(directory)
+  const real = await runPlatformEffect(
+    realPathAsStored(given).pipe(Effect.orElseSucceed(() => given)),
+  )
   return new Set([given, real])
 }
 
@@ -85,10 +92,12 @@ async function projectHasSessions(projectPath: string, send: SendSessionCommand)
   return outcome.operation === 'list' && 'sessions' in outcome && outcome.sessions.length > 0
 }
 
-async function isDirectory(directory: string) {
-  return stat(directory).then(
-    (stats) => stats.isDirectory(),
-    () => false,
+function isDirectory(directory: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(directory)).pipe(
+      Effect.map((info) => info.type === 'Directory'),
+      Effect.orElseSucceed(() => false),
+    ),
   )
 }
 
@@ -119,7 +128,7 @@ export async function agentDefinitionProjectForTool(
   const ownProject = { projectPath: own, enabledByName: source.agentDefinitionToggles ?? {} }
   const requested = params.projectPath
   if (requested === undefined) return ownProject
-  if (!path.isAbsolute(requested)) {
+  if (!platformPath().isAbsolute(requested)) {
     throw new Error(`${params.action} refused: projectPath must be an absolute project path.`)
   }
   const resolved = await (source.resolveAgentDefinitionProject ?? resolveAgentDefinitionProject)(

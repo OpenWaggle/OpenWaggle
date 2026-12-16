@@ -187,17 +187,18 @@ export async function createPiRuntimeServices(
     runtimeExcludedNpmPackageNames: OPENWAGGLE_EXCLUDED_PI_NPM_PACKAGE_NAMES,
     appSettings: options.appSettings ?? currentOpenWagglePiAppSettings(),
   })
+  const resourceLoaderOptions = await createOpenWagglePiResourceLoaderOptions(
+    projectPath,
+    options,
+    settingsManager,
+    visualizeSkillPaths,
+  )
   return await withNpmCompatibleProcessEnv(() =>
     createSettledAgentSessionServices({
       cwd: projectPath,
       agentDir,
       settingsManager,
-      resourceLoaderOptions: createOpenWagglePiResourceLoaderOptions(
-        projectPath,
-        options,
-        settingsManager,
-        visualizeSkillPaths,
-      ),
+      resourceLoaderOptions,
     }),
   )
 }

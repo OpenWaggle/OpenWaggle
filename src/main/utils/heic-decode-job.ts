@@ -1,9 +1,9 @@
 /**
  * The HEIC decode worker's contract (heic-decode-worker-entry.ts): the job the GUI or the Session
  * Host hands it as `workerData`, and the one reply it posts back. It imports nothing but
- * `node:module`, so neither side bundles a schema library or the decoder.
+ * the package resolver (`node:module`), so neither side bundles a schema library or the decoder.
  */
-import { createRequire } from 'node:module'
+import { resolvePackage } from '../adapters/platform/package-resolution'
 
 /** The file the main build emits the HEIC decode worker entry to, beside the main bundle. */
 export const HEIC_DECODE_WORKER_FILE_NAME = 'heic-decode-worker-entry.js'
@@ -26,8 +26,8 @@ export interface HeicDecoderFiles {
  * `node_modules`.
  */
 export function resolveHeicDecoderFiles(fromFile: string) {
-  const decoder = createRequire(fromFile).resolve('heic-decode/lib.js')
-  const resolveFromDecoder = createRequire(decoder).resolve
+  const decoder = resolvePackage('heic-decode/lib.js', fromFile)
+  const resolveFromDecoder = (specifier: string) => resolvePackage(specifier, decoder)
   return {
     decoder,
     libheif: resolveFromDecoder('libheif-js/libheif-wasm/libheif.js'),

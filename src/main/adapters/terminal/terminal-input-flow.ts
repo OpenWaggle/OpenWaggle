@@ -1,5 +1,5 @@
-import { Buffer } from 'node:buffer'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import type {
   TerminalInputIntent,
   TerminalInputReleaseResult,
@@ -77,7 +77,7 @@ function drainPendingInput(record: TerminalRecord) {
   while (record.pendingInput.length > 0) {
     const part = record.pendingInput[0]
     if (part === undefined) break
-    const byteLength = Buffer.byteLength(part.data, 'utf8')
+    const byteLength = utf8ByteLength(part.data)
     try {
       live.pty.write(part.data)
     } catch (error) {
@@ -123,7 +123,7 @@ export function makeTerminalInputFlow(deps: TerminalInputFlowDeps) {
     intent: TerminalInputIntent | undefined,
     deferUntilLaunch: boolean,
   ) => {
-    const acceptedBytes = Buffer.byteLength(data, 'utf8')
+    const acceptedBytes = utf8ByteLength(data)
     if (acceptedBytes === 0) {
       return { status: 'rejected', acceptedBytes: 0, reason: 'empty' } satisfies TerminalWriteResult
     }

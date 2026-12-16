@@ -1,6 +1,3 @@
-import { constants as fsConstants } from 'node:fs'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { InlineVisualizationReadResult } from '@shared/types/inline-visualization'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
@@ -19,13 +16,27 @@ import {
   sessionDirectory,
   stageVisualizationSessionDeletion,
 } from './filesystem-inline-visualization-deletion'
+import { platformPath } from '../platform/platform-services'
+import {
+  linkStatus,
+  openGuardedFile,
+  type ProtectedFileHandle,
+} from './protected-files/protected-files'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const VISUALIZATION_FILENAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\.html$/
 const MAX_VISUALIZATION_SOURCE_BYTES = 5 * 1024 * 1024
 const INITIAL_VISUALIZATION_READ_BYTES = 64 * 1024
 const READ_BUFFER_GROWTH_FACTOR = 2
 
+/**
+ * The source's path and the identity of the file there, when it lies inside one of the authorized
+ * roots with no link from the root down to it. With no link below the root, the path is inside
+ * the root's real folder; the opened descriptor must then be that same file. The statuses are in
+ * the numbers the opened descriptor's status uses, so the two compare.
+ */
 async function resolveAuthorizedSource(sourcePath: string, authorizedRoots: readonly string[]) {
+  const path = platformPath()
   if (!path.isAbsolute(sourcePath)) return null
   const normalizedSourcePath = path.normalize(sourcePath)
 
@@ -34,23 +45,23 @@ async function resolveAuthorizedSource(sourcePath: string, authorizedRoots: read
     .find((root) => isPathInsideDirectory(root, normalizedSourcePath))
   if (!lexicalRoot) return null
 
-  const rootLstat = await fs.lstat(lexicalRoot)
-  if (rootLstat.isSymbolicLink() || !rootLstat.isDirectory()) return null
-  const realRoot = await fs.realpath(lexicalRoot)
+  const rootStatus = await linkStatus(lexicalRoot)
+  if (rootStatus.kind !== 'directory') return null
   const relativeSourcePath = path.relative(lexicalRoot, normalizedSourcePath)
   let currentPath = lexicalRoot
-  let sourceLstat = rootLstat
+  let sourceStatus = rootStatus
   for (const segment of relativeSourcePath.split(path.sep)) {
     if (!segment) continue
     currentPath = path.join(currentPath, segment)
-    sourceLstat = await fs.lstat(currentPath)
-    if (sourceLstat.isSymbolicLink()) return null
+    sourceStatus = await linkStatus(currentPath)
+    if (sourceStatus.kind === 'symbolic-link') return null
   }
-  if (!sourceLstat.isFile()) return null
-
-  const realSourcePath = await fs.realpath(normalizedSourcePath)
-  if (!isPathInsideDirectory(realRoot, realSourcePath)) return null
-  return { realSourcePath, device: sourceLstat.dev, inode: sourceLstat.ino }
+  if (sourceStatus.kind !== 'file') return null
+  return {
+    sourcePath: normalizedSourcePath,
+    device: sourceStatus.device,
+    inode: sourceStatus.inode,
+  }
 }
 
 async function resolveSessionSource(
@@ -66,7 +77,7 @@ async function resolveSessionSource(
   ])
 }
 
-async function readVisualizationSource(sourceHandle: fs.FileHandle, initialSize: number) {
+async function readVisualizationSource(sourceHandle: ProtectedFileHandle, initialSize: number) {
   const maximumReadBytes = MAX_VISUALIZATION_SOURCE_BYTES + 1
   let buffer = Buffer.allocUnsafe(
     Math.min(maximumReadBytes, Math.max(INITIAL_VISUALIZATION_READ_BYTES, initialSize + 1)),
@@ -81,7 +92,7 @@ async function readVisualizationSource(sourceHandle: fs.FileHandle, initialSize:
       buffer.copy(expanded, 0, 0, totalBytesRead)
       buffer = expanded
     }
-    const { bytesRead } = await sourceHandle.read(
+    const bytesRead = await sourceHandle.read(
       buffer,
       totalBytesRead,
       buffer.length - totalBytesRead,
@@ -101,6 +112,7 @@ export function makeFilesystemInlineVisualizationService(
     readonly beforeSourceRead?: () => Promise<void>
   } = {},
 ) {
+  const path = platformPath()
   return {
     prepareSession: (sessionId) =>
       Effect.tryPromise({
@@ -110,7 +122,9 @@ export function makeFilesystemInlineVisualizationService(
     deleteSession: (sessionId) =>
       Effect.tryPromise({
         try: async () => {
-          await fs.rm(sessionDirectory(userDataPath, sessionId), { recursive: true, force: true })
+          await withFileSystem((fs) =>
+            fs.remove(sessionDirectory(userDataPath, sessionId), { recursive: true, force: true }),
+          )
         },
         catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
       }),
@@ -152,30 +166,27 @@ export function makeFilesystemInlineVisualizationService(
             } satisfies InlineVisualizationReadResult
           }
           await dependencies.beforeSourceOpen?.()
-          const sourceHandle = await fs.open(
-            resolved.realSourcePath,
-            fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW,
-          )
+          const sourceHandle = await openGuardedFile(resolved.sourcePath)
           try {
-            const openedStats = await sourceHandle.stat()
+            const openedStatus = await sourceHandle.status()
             if (
-              !openedStats.isFile() ||
-              openedStats.dev !== resolved.device ||
-              openedStats.ino !== resolved.inode
+              openedStatus.kind !== 'file' ||
+              openedStatus.device !== resolved.device ||
+              openedStatus.inode !== resolved.inode
             ) {
               return {
                 status: 'unavailable',
                 reason: 'invalid-path',
               } satisfies InlineVisualizationReadResult
             }
-            if (openedStats.size > MAX_VISUALIZATION_SOURCE_BYTES) {
+            if (openedStatus.size > MAX_VISUALIZATION_SOURCE_BYTES) {
               return {
                 status: 'unavailable',
                 reason: 'too-large',
               } satisfies InlineVisualizationReadResult
             }
             await dependencies.beforeSourceRead?.()
-            const contents = await readVisualizationSource(sourceHandle, openedStats.size)
+            const contents = await readVisualizationSource(sourceHandle, openedStatus.size)
             if (contents === null) {
               return {
                 status: 'unavailable',

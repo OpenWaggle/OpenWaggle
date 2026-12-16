@@ -1,17 +1,33 @@
-import { describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeFileInfo, systemFailure } from './file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 
 const fs = vi.hoisted(() => ({ gitEntries: new Set<string>() }))
 const git = vi.hoisted(() => ({ runGit: vi.fn() }))
 vi.mock('../run-git', () => ({ runGit: git.runGit }))
-vi.mock('node:fs/promises', () => ({
-  realpath: async (path: string) => path,
-  lstat: async (path: string) => {
-    if (fs.gitEntries.has(path)) return {}
-    throw Object.assign(new Error('missing'), { code: 'ENOENT' })
-  },
-}))
 
 import { resolveOwningProjectPath } from '../owning-project-path'
+
+// Every folder the stored-case real path walks is there, in the case it is typed; a `.git` entry
+// is there only where the test puts one.
+beforeAll(() => {
+  installFileSystemOverrides(() => ({
+    realPath: (path) => Effect.succeed(path),
+    stat: () => Effect.succeed(fakeFileInfo('Directory')),
+    readDirectory: () => Effect.succeed([]),
+    lstat: (path) =>
+      fs.gitEntries.has(path)
+        ? Effect.succeed(fakeFileInfo('File'))
+        : path.endsWith('/.git')
+          ? Effect.fail(systemFailure({ code: 'ENOENT', method: 'lstat', path }))
+          : Effect.succeed(fakeFileInfo('Directory')),
+  }))
+})
+afterAll(restoreNodePlatformServices)
 
 describe('resolveOwningProjectPath', () => {
   it('keeps a folder git reports is not a repository as its own project', async () => {

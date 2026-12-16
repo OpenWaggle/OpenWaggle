@@ -4,6 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoundWorkspaceResource } from '../../../../store/session-details'
 import { session } from './session-worktree-birth-test-helpers'
+import { answerExistsInEachTest } from '../../../../test-support/platform-file-system'
 
 const mocks = vi.hoisted(() => ({
   existsSync: vi.fn((candidate: string) => !candidate.includes('/.openwaggle/worktrees/')),
@@ -32,7 +33,8 @@ const mocks = vi.hoisted(() => ({
   ),
 }))
 
-vi.mock('node:fs', () => ({ existsSync: mocks.existsSync }))
+// Whether a folder is there, as the code asks the platform FileSystem.
+answerExistsInEachTest(mocks.existsSync)
 vi.mock('../../../git/run-git', () => ({ runGit: mocks.runGit }))
 vi.mock('../session-branch-freshness', () => ({
   resolveFreshWorktreeBaseRef: mocks.resolveFreshWorktreeBaseRef,

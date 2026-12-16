@@ -1,8 +1,8 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { isNodeError } from '@shared/utils/node-error'
 import { isRecord } from '@shared/utils/validation'
+import { platformPath } from '../../../platform/platform-services'
+import { readFileText } from '../../platform-file-access'
 import { writtenMcpServers } from '../mcp-config-server-maps'
+import { isMissingPath } from '../../../platform/platform-file-errors'
 
 /**
  * The MCP configuration files of ADR 0051, lowest priority first: Pi's and OpenWaggle's global
@@ -14,6 +14,7 @@ export function mcpConfigFilePaths(input: {
   readonly piAgentDir?: string
   readonly projectPath: string
 }) {
+  const path = platformPath()
   const paths = [
     path.join(input.piAgentDir ?? path.join(input.homeDir, '.pi', 'agent'), 'mcp.json'),
     path.join(input.homeDir, '.openwaggle', 'mcp.json'),
@@ -25,16 +26,12 @@ export function mcpConfigFilePaths(input: {
   return [...new Set(paths.map((filePath) => path.resolve(filePath)))]
 }
 
-function isMissingFile(error: unknown) {
-  return isNodeError(error, 'ENOENT') || isNodeError(error, 'ENOTDIR')
-}
-
 async function readServerNames(filePath: string) {
   let raw: string
   try {
-    raw = await readFile(filePath, 'utf-8')
+    raw = await readFileText(filePath)
   } catch (error) {
-    if (isMissingFile(error)) return []
+    if (isMissingPath(error)) return []
     throw error
   }
   if (!raw.trim()) return []

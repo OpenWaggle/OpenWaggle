@@ -1,4 +1,3 @@
-import type { Socket } from 'node:net'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -7,6 +6,7 @@ import {
 } from '../gui-machine-connection'
 import { GuiMachineRequestInvalidError } from '../gui-machine-request'
 import type { LocalSessionFrameReader } from '../local-session-client-connection'
+import type { LocalSessionClientSocket } from '../local-session-client-socket'
 import { LocalSessionClientProtocolError } from '../local-session-client-protocol-error'
 
 const paths = {
@@ -23,7 +23,7 @@ const paths = {
 /** A Host that accepts the connection and drops it at once, as a crashing Host does. */
 function droppingHost(beforeDrop: () => void = () => undefined) {
   const open: GuiMachineConnectionDependencies['open'] = async () => ({
-    socket: fromPartial<Socket>({ destroy: vi.fn() }),
+    socket: fromPartial<LocalSessionClientSocket>({ destroy: vi.fn() }),
     reader: fromPartial<LocalSessionFrameReader>({
       next: () => {
         beforeDrop()

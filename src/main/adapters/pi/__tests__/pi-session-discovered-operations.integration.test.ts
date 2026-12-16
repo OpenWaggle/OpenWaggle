@@ -169,7 +169,7 @@ describe('Operations on a discovered Pi session', () => {
       forkSession([sessionId, FAKE_PROVIDER_MODEL, String(secondUser)], position),
     )
 
-    expect(resolveSessionWorkingPath(fork.session)).toBe(cwd)
+    expect(await resolveSessionWorkingPath(fork.session)).toBe(cwd)
   })
 
   it('compacts and keeps the summary pointing at a prefixed node', async () => {

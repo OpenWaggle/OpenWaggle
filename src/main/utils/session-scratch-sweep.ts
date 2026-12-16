@@ -1,5 +1,9 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { ownedBy } from './platform-file-results'
 import {
   removeStaleEvidenceDirectory,
   SESSION_EVIDENCE_DIRECTORY_NAME,
@@ -13,31 +17,48 @@ import {
   sessionScratchDirectoryPath,
   sessionScratchRoot,
 } from './session-scratch-directory'
+import { fileModifiedMs, isNotFound } from '../platform/platform-file-errors'
 
 const HOUR_MS = 60 * 60 * 1000
 /** A directory this young may belong to a Session created after the sweep read the catalog. */
 const SWEEP_MINIMUM_AGE_MS = HOUR_MS
 /** An unmarked namespace of another profile untouched this long belongs to one that is gone. */
 const ABANDONED_NAMESPACE_AGE_MS = 7 * 24 * HOUR_MS
+/** Scratch directories read and removed at once by a sweep. */
+const SWEEP_CONCURRENCY = 8
 
-function hasErrorCode(error: unknown, code: string) {
-  return error instanceof Error && 'code' in error && error.code === code
+function isOwnedPrivateDirectory(directory: string) {
+  return FileSystem.FileSystem.use((fs) => fs.lstat(directory)).pipe(
+    Effect.map((stats) => stats.type === 'Directory' && ownedBy(stats, process.getuid?.())),
+  )
 }
 
-async function isOwnedPrivateDirectory(directory: string) {
-  const stats = await fs.lstat(directory)
-  const uid = process.getuid?.()
-  return stats.isDirectory() && !stats.isSymbolicLink() && (uid === undefined || stats.uid === uid)
+/** `isOwnedPrivateDirectory`, with any failure to tell read as not one. */
+function isOwnedPrivateDirectoryOrNot(directory: string) {
+  return isOwnedPrivateDirectory(directory).pipe(Effect.orElseSucceed(() => false))
 }
 
-async function newestModification(directory: string) {
-  const stats = await fs.lstat(directory)
-  let newest = stats.mtimeMs
-  for (const name of await fs.readdir(directory)) {
-    const child = await fs.lstat(path.join(directory, name)).catch(() => undefined)
-    if (child) newest = Math.max(newest, child.mtimeMs)
-  }
-  return newest
+function newestModification(directory: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    let newest = fileModifiedMs(yield* fs.lstat(directory))
+    for (const name of yield* fs.readDirectory(directory)) {
+      const child = yield* fs.lstat(path.join(directory, name)).pipe(Effect.option)
+      if (Option.isSome(child)) newest = Math.max(newest, fileModifiedMs(child.value))
+    }
+    return newest
+  })
+}
+
+/** Removes `directory` and everything in it; answers whether it is gone. */
+function removedWhole(directory: string) {
+  return FileSystem.FileSystem.use((fs) =>
+    fs.remove(directory, { recursive: true, force: true }),
+  ).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  )
 }
 
 /**
@@ -45,62 +66,70 @@ async function newestModification(directory: string) {
  * it names is gone, such as a throwaway `bun run dev:debug` profile, and never while that profile
  * exists: its own Host sweeps its Sessions. An unmarked one goes once nothing touched it for a week.
  */
-async function namespaceAbandoned(namespace: string, now: number) {
-  const marker = await fs
-    .readFile(path.join(namespace, SCRATCH_NAMESPACE_OWNER_FILE), 'utf8')
-    .catch(() => undefined)
-  // An empty, partial, or relative marker says nothing about the profile: treat it as unmarked.
-  const recorded = marker?.endsWith(SCRATCH_NAMESPACE_OWNER_TERMINATOR)
-    ? marker.slice(0, -SCRATCH_NAMESPACE_OWNER_TERMINATOR.length)
-    : undefined
-  const owner = recorded && path.isAbsolute(recorded) ? recorded : undefined
-  const newest = await newestModification(namespace).catch(() => now)
-  if (owner === undefined) return now - newest >= ABANDONED_NAMESPACE_AGE_MS
-  if (now - newest < SWEEP_MINIMUM_AGE_MS) return false
-  return fs.stat(owner).then(
-    () => false,
-    (error: unknown) => hasErrorCode(error, 'ENOENT'),
-  )
+function namespaceAbandoned(namespace: string, now: number) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const marker = yield* fs
+      .readFileString(path.join(namespace, SCRATCH_NAMESPACE_OWNER_FILE), 'utf8')
+      .pipe(Effect.orElseSucceed(() => undefined))
+    // An empty, partial, or relative marker says nothing about the profile: treat it as unmarked.
+    const recorded = marker?.endsWith(SCRATCH_NAMESPACE_OWNER_TERMINATOR)
+      ? marker.slice(0, -SCRATCH_NAMESPACE_OWNER_TERMINATOR.length)
+      : undefined
+    const owner = recorded && path.isAbsolute(recorded) ? recorded : undefined
+    const newest = yield* newestModification(namespace).pipe(Effect.orElseSucceed(() => now))
+    if (owner === undefined) return now - newest >= ABANDONED_NAMESPACE_AGE_MS
+    if (now - newest < SWEEP_MINIMUM_AGE_MS) return false
+    return yield* fs.stat(owner).pipe(
+      Effect.as(false),
+      Effect.catch((error) => Effect.succeed(isNotFound(error))),
+    )
+  })
 }
 
-async function sweepAbandonedNamespaces(root: string, now: number) {
-  const userDirectory = path.dirname(root)
-  const ownNamespace = path.basename(root)
-  let removed = 0
-  for (const name of await fs.readdir(userDirectory)) {
-    if (name === ownNamespace) continue
-    const namespace = path.join(userDirectory, name)
-    if (!(await isOwnedPrivateDirectory(namespace).catch(() => false))) continue
-    if (!(await namespaceAbandoned(namespace, now))) continue
-    const gone = await fs.rm(namespace, { recursive: true, force: true }).then(
-      () => true,
-      () => false,
-    )
-    if (gone) removed += 1
-  }
-  return removed
+function sweepAbandonedNamespaces(root: string, now: number) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const userDirectory = path.dirname(root)
+    const ownNamespace = path.basename(root)
+    let removed = 0
+    for (const name of yield* fs.readDirectory(userDirectory)) {
+      if (name === ownNamespace) continue
+      const namespace = path.join(userDirectory, name)
+      if (!(yield* isOwnedPrivateDirectoryOrNot(namespace))) continue
+      if (!(yield* namespaceAbandoned(namespace, now))) continue
+      if (yield* removedWhole(namespace)) removed += 1
+    }
+    return removed
+  })
 }
 
 /**
  * Remove Sessions' evidence directories that nothing has written to for a week. They outlive
  * archiving on purpose, so a Queen can show an archived Worker's screenshots, but not forever.
  */
-async function pruneStaleEvidence(root: string, now: number) {
-  const evidenceRoot = path.join(root, SESSION_EVIDENCE_DIRECTORY_NAME)
-  if (!(await isOwnedPrivateDirectory(evidenceRoot).catch(() => false))) return 0
-  let removed = 0
-  for (const name of await fs.readdir(evidenceRoot)) {
-    const directory = path.join(evidenceRoot, name)
-    if (!(await isOwnedPrivateDirectory(directory).catch(() => false))) continue
-    const newest = await newestModification(directory).catch(() => now)
-    if (now - newest < ABANDONED_NAMESPACE_AGE_MS) continue
-    // A Session idle for a week may have just started a Run that is about to write evidence.
-    const gone = await removeStaleEvidenceDirectory(directory, () =>
-      scratchDirectoryInUse(path.join(root, name)),
-    )
-    if (gone) removed += 1
-  }
-  return removed
+function pruneStaleEvidence(root: string, now: number) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const evidenceRoot = path.join(root, SESSION_EVIDENCE_DIRECTORY_NAME)
+    if (!(yield* isOwnedPrivateDirectoryOrNot(evidenceRoot))) return 0
+    let removed = 0
+    for (const name of yield* fs.readDirectory(evidenceRoot)) {
+      const directory = path.join(evidenceRoot, name)
+      if (!(yield* isOwnedPrivateDirectoryOrNot(directory))) continue
+      const newest = yield* newestModification(directory).pipe(Effect.orElseSucceed(() => now))
+      if (now - newest < ABANDONED_NAMESPACE_AGE_MS) continue
+      // A Session idle for a week may have just started a Run that is about to write evidence.
+      const gone = yield* Effect.promise(() =>
+        removeStaleEvidenceDirectory(directory, () => scratchDirectoryInUse(path.join(root, name))),
+      )
+      if (gone) removed += 1
+    }
+    return removed
+  })
 }
 
 /**
@@ -117,32 +146,46 @@ export async function sweepSessionScratchDirectories(
 ) {
   const live = new Set(
     Array.from(liveSessionIds, (sessionId) =>
-      path.basename(sessionScratchDirectoryPath(sessionId, root)),
+      platformPath().basename(sessionScratchDirectoryPath(sessionId, root)),
     ),
   )
   // Mark this Host's namespace so other profiles' Hosts keep it while this profile exists.
   await markSessionScratchNamespace(root).catch(() => undefined)
-  let entries: string[]
-  try {
-    if (!(await isOwnedPrivateDirectory(path.dirname(root)))) return 0
-    entries = (await isOwnedPrivateDirectory(root).catch(() => false)) ? await fs.readdir(root) : []
-  } catch (error) {
-    if (hasErrorCode(error, 'ENOENT')) return 0
-    throw error
-  }
-  let removed = 0
-  for (const name of entries) {
-    // Evidence outlives archiving; it is pruned on its own schedule below.
-    if (live.has(name) || name === SESSION_EVIDENCE_DIRECTORY_NAME) continue
-    const directory = path.join(root, name)
-    const stats = await fs.lstat(directory).catch(() => undefined)
-    if (!stats?.isDirectory() || stats.isSymbolicLink()) continue
-    if (now - stats.mtimeMs < SWEEP_MINIMUM_AGE_MS) continue
-    // Retention is checked after the awaits above, right before removing. One directory that
-    // cannot be removed (for example a read-only file a tool left) does not stop the sweep.
-    if (await removeUnretainedScratchDirectory(directory)) removed += 1
-  }
-  return (
-    removed + (await sweepAbandonedNamespaces(root, now)) + (await pruneStaleEvidence(root, now))
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const entries = yield* Effect.gen(function* () {
+        if (!(yield* isOwnedPrivateDirectory(path.dirname(root)))) return null
+        return (yield* isOwnedPrivateDirectoryOrNot(root)) ? yield* fs.readDirectory(root) : []
+      }).pipe(
+        Effect.catch((error) => (isNotFound(error) ? Effect.succeed(null) : Effect.fail(error))),
+      )
+      if (entries === null) return 0
+      // Evidence outlives archiving; it is pruned on its own schedule below.
+      const candidates = entries.filter(
+        (name) => !live.has(name) && name !== SESSION_EVIDENCE_DIRECTORY_NAME,
+      )
+      const swept = yield* Effect.forEach(
+        candidates,
+        (name) =>
+          Effect.gen(function* () {
+            const directory = path.join(root, name)
+            const stats = yield* fs.lstat(directory).pipe(Effect.option)
+            if (Option.isNone(stats) || stats.value.type !== 'Directory') return false
+            if (now - fileModifiedMs(stats.value) < SWEEP_MINIMUM_AGE_MS) return false
+            // Retention is checked after the read above, right before removing. One directory
+            // that cannot be removed (a read-only file a tool left) does not stop the sweep.
+            return yield* Effect.promise(() => removeUnretainedScratchDirectory(directory))
+          }),
+        { concurrency: SWEEP_CONCURRENCY },
+      )
+      const removed = swept.filter(Boolean).length
+      return (
+        removed +
+        (yield* sweepAbandonedNamespaces(root, now)) +
+        (yield* pruneStaleEvidence(root, now))
+      )
+    }),
   )
 }

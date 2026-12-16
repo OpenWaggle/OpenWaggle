@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type {
   AgentDefinitionDocument,
   AgentDefinitionImportSource,
@@ -6,6 +5,7 @@ import type {
 import type { AgentDefinitionImportFieldPlan } from '@shared/types/agent-definition-management'
 import { parseDocument } from 'yaml'
 import { isAgentDefinitionName } from './agent-definition-name'
+import { platformPath } from '../platform/platform-services'
 
 const FRONTMATTER_BODY_CAPTURE = 2
 
@@ -44,6 +44,7 @@ function split(markdown: string) {
 }
 
 function normalizedName(value: unknown, sourcePath: string) {
+  const path = platformPath()
   const filename = path
     .basename(sourcePath)
     .replace(/\.agent\.md$/i, '')

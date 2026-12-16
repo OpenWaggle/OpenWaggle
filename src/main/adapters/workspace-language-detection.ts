@@ -1,19 +1,21 @@
-import { constants as FS_CONSTANTS } from 'node:fs'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { isPlatformError } from 'effect/PlatformError'
 import { parse } from 'jsonc-parser'
+import { runPlatformEffect } from '../platform/platform-services'
+import { osPlatform } from './platform/platform-info'
 import {
   type GlobMatchOperationBudget,
   MAX_WORKSPACE_ASSOCIATION_GLOB_CODE_UNITS,
   matchesWorkspaceAssociationGlob,
 } from './workspace-association-glob'
+import { readBoundedFileRange } from './workspace-file-handle-reader'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
 
 interface AssociationCacheEntry {
-  readonly changedAt: number
-  readonly device: number
-  readonly inode: number
-  readonly modifiedAt: number
-  readonly size: number
+  /** The settings text the associations were parsed from. */
+  readonly source: string
   readonly associations: Readonly<Record<string, string>>
 }
 
@@ -86,103 +88,99 @@ function parsedAssociations(source: string) {
   return associations
 }
 
-function isMissingSettingsFile(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
-}
-
-function isWithinProjectRoot(projectRoot: string, candidate: string) {
+function isWithinProjectRoot(path: Path.Path, projectRoot: string, candidate: string) {
   const relative = path.relative(projectRoot, candidate)
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
 }
 
-async function readBoundedSettings(handle: Awaited<ReturnType<typeof fs.open>>) {
-  const buffer = Buffer.alloc(MAX_VSCODE_SETTINGS_BYTES + 1)
-  let bytesRead = 0
-  while (bytesRead < buffer.length) {
-    const result = await handle.read(buffer, bytesRead, buffer.length - bytesRead, bytesRead)
-    if (result.bytesRead === 0) break
-    bytesRead += result.bytesRead
-  }
-  return buffer.subarray(0, bytesRead)
+const NOT_REGULAR_SETTINGS = 'VS Code workspace settings must be a regular non-symlink file.'
+const OVERSIZED_SETTINGS = 'VS Code workspace settings are limited to 1 MiB.'
+
+function readSettingsAssociations(projectRoot: string, settingsPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const settingsLinkStats = yield* fs.lstat(settingsPath)
+    if (settingsLinkStats.type !== 'File') {
+      return yield* Effect.fail(new Error(NOT_REGULAR_SETTINGS))
+    }
+    // Without a link in `.vscode`, the settings file is inside the project by its path. Through a
+    // linked `.vscode`, both real paths are compared, in the case the volume stores.
+    let openPath = settingsPath
+    if ((yield* fs.lstat(path.dirname(settingsPath))).type === 'SymbolicLink') {
+      const [canonicalRoot, canonicalSettingsPath] = yield* Effect.all(
+        [realPathAsStored(projectRoot), realPathAsStored(settingsPath)],
+        { concurrency: 'unbounded' },
+      )
+      if (!isWithinProjectRoot(path, canonicalRoot, canonicalSettingsPath)) {
+        return yield* Effect.fail(
+          new Error('VS Code workspace settings must stay inside the project root.'),
+        )
+      }
+      openPath = canonicalSettingsPath
+    }
+    // Windows has no O_NOFOLLOW, and Effect refuses `noFollow` there; the lstat above stands in.
+    const file = yield* fs.open(openPath, { noFollow: osPlatform() !== 'win32' })
+    const stats = yield* file.stat
+    if (stats.type !== 'File') return yield* Effect.fail(new Error(NOT_REGULAR_SETTINGS))
+    if (Number(stats.size) > MAX_VSCODE_SETTINGS_BYTES) {
+      return yield* Effect.fail(new Error(OVERSIZED_SETTINGS))
+    }
+    const bytes = yield* readBoundedFileRange(file, MAX_VSCODE_SETTINGS_BYTES + 1, 0)
+    if (bytes.length > MAX_VSCODE_SETTINGS_BYTES) {
+      return yield* Effect.fail(new Error(OVERSIZED_SETTINGS))
+    }
+    const source = new TextDecoder().decode(bytes)
+    const cached = associationCache.get(projectRoot)
+    if (cached?.source === source) return cached.associations
+    const associations = parsedAssociations(source)
+    associationCache.set(projectRoot, { source, associations })
+    return associations
+  }).pipe(Effect.scoped)
 }
 
-async function vscodeAssociations(projectRoot: string) {
-  const settingsPath = path.join(projectRoot, '.vscode', 'settings.json')
-  let cacheKey = projectRoot
-  try {
-    const settingsLinkStats = await fs.lstat(settingsPath)
-    if (!settingsLinkStats.isFile() || settingsLinkStats.isSymbolicLink()) {
-      throw new Error('VS Code workspace settings must be a regular non-symlink file.')
-    }
-    const [canonicalRoot, canonicalSettingsPath] = await Promise.all([
-      fs.realpath(projectRoot),
-      fs.realpath(settingsPath),
-    ])
-    cacheKey = canonicalRoot
-    if (!isWithinProjectRoot(canonicalRoot, canonicalSettingsPath)) {
-      throw new Error('VS Code workspace settings must stay inside the project root.')
-    }
-    const handle = await fs.open(
-      canonicalSettingsPath,
-      FS_CONSTANTS.O_RDONLY | FS_CONSTANTS.O_NOFOLLOW,
+/**
+ * The project's `files.associations`. The settings file is read on every call and parsed again
+ * only when its text changed: Effect's file metadata has no change time, so a cache keyed on
+ * metadata could miss a rewrite within one millisecond that kept the size.
+ */
+function vscodeAssociations(projectRoot: string) {
+  return Effect.gen(function* () {
+    const path = yield* Path.Path
+    const settingsPath = path.join(projectRoot, '.vscode', 'settings.json')
+    return yield* readSettingsAssociations(projectRoot, settingsPath).pipe(
+      Effect.catch((error) => {
+        associationCache.delete(projectRoot)
+        return isPlatformError(error) && error.reason._tag === 'NotFound'
+          ? Effect.succeed<Readonly<Record<string, string>>>({})
+          : Effect.fail(error)
+      }),
     )
-    try {
-      const stats = await handle.stat()
-      if (!stats.isFile()) {
-        throw new Error('VS Code workspace settings must be a regular non-symlink file.')
-      }
-      if (stats.size > MAX_VSCODE_SETTINGS_BYTES) {
-        throw new Error('VS Code workspace settings are limited to 1 MiB.')
-      }
-      const cached = associationCache.get(canonicalRoot)
-      if (
-        cached?.changedAt === stats.ctimeMs &&
-        cached.device === stats.dev &&
-        cached.inode === stats.ino &&
-        cached.modifiedAt === stats.mtimeMs &&
-        cached.size === stats.size
-      ) {
-        return cached.associations
-      }
-      const source = await readBoundedSettings(handle)
-      if (source.length > MAX_VSCODE_SETTINGS_BYTES) {
-        throw new Error('VS Code workspace settings are limited to 1 MiB.')
-      }
-      const associations = parsedAssociations(source.toString('utf8'))
-      associationCache.set(canonicalRoot, {
-        associations,
-        changedAt: stats.ctimeMs,
-        device: stats.dev,
-        inode: stats.ino,
-        modifiedAt: stats.mtimeMs,
-        size: stats.size,
-      })
-      return associations
-    } finally {
-      await handle.close()
-    }
-  } catch (error) {
-    associationCache.delete(cacheKey)
-    if (isMissingSettingsFile(error)) return {}
-    throw error
-  }
+  })
 }
 
-export async function vscodeLanguageAssociation(projectRoot: string, relativePath: string) {
-  const normalized = relativePath.replaceAll('\\', '/')
-  const basename = normalized.slice(normalized.lastIndexOf('/') + 1)
-  const associations = await vscodeAssociations(projectRoot)
-  const matchBudget = {
-    expandedOperations: { remaining: MAX_ASSOCIATION_MATCH_OPERATIONS },
-    remainingBraceAlternatives: MAX_ASSOCIATION_BRACE_ALTERNATIVES,
-    remainingSimplePatterns: MAX_ASSOCIATION_SIMPLE_PATTERNS,
-    simpleOperations: { remaining: MAX_ASSOCIATION_MATCH_OPERATIONS },
-  }
-  for (const [glob, language] of Object.entries(associations)) {
-    const candidate = glob.includes('/') ? normalized : basename
-    if (matchesAssociation(glob, candidate, matchBudget)) return language
-  }
-  return null
+/** The language `files.associations` in the project's VS Code settings gives a file, if any. */
+export function languageAssociation(projectRoot: string, relativePath: string) {
+  return Effect.gen(function* () {
+    const normalized = relativePath.replaceAll('\\', '/')
+    const basename = normalized.slice(normalized.lastIndexOf('/') + 1)
+    const associations = yield* vscodeAssociations(projectRoot)
+    const matchBudget = {
+      expandedOperations: { remaining: MAX_ASSOCIATION_MATCH_OPERATIONS },
+      remainingBraceAlternatives: MAX_ASSOCIATION_BRACE_ALTERNATIVES,
+      remainingSimplePatterns: MAX_ASSOCIATION_SIMPLE_PATTERNS,
+      simpleOperations: { remaining: MAX_ASSOCIATION_MATCH_OPERATIONS },
+    }
+    for (const [glob, language] of Object.entries(associations)) {
+      const candidate = glob.includes('/') ? normalized : basename
+      if (matchesAssociation(glob, candidate, matchBudget)) return language
+    }
+    return null
+  })
+}
+
+export function vscodeLanguageAssociation(projectRoot: string, relativePath: string) {
+  return runPlatformEffect(languageAssociation(projectRoot, relativePath))
 }
 
 export function shebangLanguage(source: string) {

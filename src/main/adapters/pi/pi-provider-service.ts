@@ -1,9 +1,9 @@
-import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { ProviderApiKeyAuthSource } from '@shared/types/llm'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { ProviderLookupError } from '../../errors'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { ExtensionLifecycleRepository } from '../../ports/extension-lifecycle-repository'
 import { ExtensionManagerService } from '../../ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from '../../ports/extension-project-overrides-repository'
@@ -12,6 +12,7 @@ import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-ext
 import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
+import { fileModifiedMs, fileSizeBytes } from '../../platform/platform-file-errors'
 
 function toDisplayName(id: string) {
   return id
@@ -103,22 +104,25 @@ export const PROVIDER_CATALOG_CACHE_TTL_MS = 10_000
  * `auth.json`, so it reaches the Host's next read at once.
  */
 function catalogSourceFiles(agentDir: string, projectPath: string | null | undefined) {
-  const global = ['auth.json', 'models.json', 'settings.json'].map((file) => join(agentDir, file))
+  const path = platformPath()
+  const global = ['auth.json', 'models.json', 'settings.json'].map((file) =>
+    path.join(agentDir, file),
+  )
   if (!projectPath) return global
   return [
     ...global,
-    join(projectPath, '.pi', 'settings.json'),
-    join(projectPath, '.openwaggle', 'settings.json'),
+    path.join(projectPath, '.pi', 'settings.json'),
+    path.join(projectPath, '.openwaggle', 'settings.json'),
   ]
 }
 
-async function fileStamp(filePath: string) {
-  try {
-    const { mtimeMs, size } = await stat(filePath)
-    return `${mtimeMs}:${size}`
-  } catch {
-    return null
-  }
+function fileStamp(filePath: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(filePath)).pipe(
+      Effect.map((info) => `${fileModifiedMs(info)}:${fileSizeBytes(info)}`),
+      Effect.orElseSucceed(() => null),
+    ),
+  )
 }
 
 /**

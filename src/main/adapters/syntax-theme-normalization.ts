@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import type { SyntaxAppearanceVariant } from '@shared/types/syntax'
 import type {
@@ -9,6 +8,7 @@ import type {
 } from '@shared/types/syntax-resources'
 import { syntaxResourceSlug, toJsonObject } from './syntax-resource-import-utils'
 import { isSourceObject, themeSourceSchema, themeTokenRulesSchema } from './syntax-source-schemas'
+import { sha256 } from './platform/hashing'
 
 type ThemeSource = SchemaType<typeof themeSourceSchema>
 
@@ -69,7 +69,7 @@ export function normalizedTheme(input: {
   const variant = input.forcedVariant ?? inferredVariant(type, input.label)
   const settings = tokenRules(source.settings ?? source.tokenColors)
   if (settings.length === 0) throw new Error(`Theme "${input.label}" has no TextMate token rules.`)
-  const revision = createHash('sha256').update(JSON.stringify({ original, resolved })).digest('hex')
+  const revision = sha256(JSON.stringify({ original, resolved }), 'hex')
   const declaredIdentity = input.declaredIdentity
     ? `:${syntaxResourceSlug(input.declaredIdentity)}`
     : ''

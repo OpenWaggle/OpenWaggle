@@ -200,3 +200,10 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 
 - Vitest 5's summary prints phase percentages only; a reporter that sums each file's `setupFetchDuration`, `collectFetchDuration`, `setupDuration`, `collectDuration` and `result.duration` in `onTestRunEnd` gives seconds. For a local timing run, delete `node_modules/.vitest-cache` and `node_modules/.vite/vitest` first: CI starts without either.
 - `scripts/__tests__/release-ci-policy.unit.test.ts` is at the 300-line cap; new CI policy tests go in a sibling file.
+
+## Tests of code on Effect platform services (PR 2a, December 2026)
+
+- `vi.mock('node:fs')` and `vi.mock('node:child_process')` do not reach code on the platform services: override the installed services (`src/main/test-support/platform-file-system.ts`, `platform-doubles.ts`) and restore them, because reused workers keep installed services across files. Mock `adapters/platform/platform-info`, never `node:os`.
+- `vi.useFakeTimers()` fakes `setImmediate`, which Effect's scheduler uses: fake only `setTimeout`/`clearTimeout` in tests of code on `runPlatformEffect`.
+- A child script that imports main code installs the platform services itself and imports with `.ts` extensions; a component-tier harness that runs Host code imports `install-node-platform-services`.
+- A letter-case test of real paths must run on the Node tier and use `it.runIf(CASE_INSENSITIVE_VOLUME)` (no-cheating refuses a skip inside a test).

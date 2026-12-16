@@ -1,5 +1,4 @@
-import { lstat, stat } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from './run-git'
 import { streamGit } from './stream-git'
 import { writeCopies } from './workspace-handoff-byte-files'
@@ -10,6 +9,7 @@ import {
   hashFiles,
   regularFilesOf,
 } from './workspace-handoff-tree-files'
+import { fileSizeBytes, withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * Git LFS in a handoff. Git stores a pointer for a file kept with LFS, and LFS keeps the file's
@@ -67,13 +67,16 @@ export async function lfsObjectsFolder(cwd: string) {
     throw new Error(`Finding a repository's Git LFS folder failed: ${gitDir.stderr.trim()}`)
   }
   const named = storage.code === 0 ? storage.stdout.trim() : ''
-  return path.join(path.resolve(gitDir.stdout.trim(), named === '' ? 'lfs' : named), 'objects')
+  return platformPath().join(
+    platformPath().resolve(gitDir.stdout.trim(), named === '' ? 'lfs' : named),
+    'objects',
+  )
 }
 
 /** The file that holds the bytes `pointer` names, in the folder {@link lfsObjectsFolder} answers. */
 export function lfsObjectFile(objectsFolder: string, pointer: Pick<LfsPointer, 'id'>) {
   const { id } = pointer
-  return path.join(
+  return platformPath().join(
     objectsFolder,
     id.slice(0, ID_FOLDER_LENGTH),
     id.slice(ID_FOLDER_LENGTH, ID_FOLDER_LENGTH + ID_FOLDER_LENGTH),
@@ -83,12 +86,14 @@ export function lfsObjectFile(objectsFolder: string, pointer: Pick<LfsPointer, '
 
 /** Whether `objectsFolder` holds the bytes `pointer` names, all of them. */
 export async function holdsLfsObject(objectsFolder: string, pointer: LfsPointer) {
-  const held = await stat(lfsObjectFile(objectsFolder, pointer)).catch(() => null)
-  return held !== null && held.isFile() && held.size === pointer.size
+  const held = await withFileSystem((fs) => fs.stat(lfsObjectFile(objectsFolder, pointer))).catch(
+    () => null,
+  )
+  return held !== null && held.type === 'File' && fileSizeBytes(held) === pointer.size
 }
 
 async function batch(cwd: string, format: readonly string[], blobs: readonly string[]) {
-  const pieces: Buffer[] = []
+  const pieces: Uint8Array[] = []
   const read = await streamGit(cwd, ['cat-file', ...format], (chunk) => pieces.push(chunk), {
     input: `${blobs.join('\n')}\n`,
   })
@@ -171,9 +176,11 @@ export async function writeLfsFiles(workingPath: string, written: readonly Writt
       kept.map(async (file) => {
         const pointer = pointers.get(file.blob)
         if (pointer === undefined || filters.get(file.path) !== LFS_FILTER) return null
-        const onDisk = await lstat(path.join(top, file.path)).catch(() => null)
+        const onDisk = await withFileSystem((fs) =>
+          fs.lstat(platformPath().join(top, file.path)),
+        ).catch(() => null)
         // A file too long to be a pointer has its bytes, and is not read to see that.
-        if (!onDisk?.isFile() || onDisk.size >= POINTER_MAX_BYTES) return null
+        if (onDisk?.type !== 'File' || fileSizeBytes(onDisk) >= POINTER_MAX_BYTES) return null
         if (!(await holdsLfsObject(objects, pointer))) return null
         return { path: file.path, stored: file.blob, copyOf: lfsObjectFile(objects, pointer) }
       }),

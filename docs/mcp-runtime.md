@@ -492,7 +492,12 @@ a lease on the pool, which can answer without a server process:
   fingerprint without the Run's working directory, and project (`mcp-tool-catalogs.ts`), in
   `<userData>/mcp/tool-catalogs/`. A catalog younger than a day is served: a Session's Pi client gets
   `initialize`, `tools/list` and `ping` from it at once, so its tools are registered before the
-  first model request of every Run instead of mid-Run.
+  first model request of every Run instead of mid-Run. The store reads and writes asynchronously
+  (ADR 0083): a connection reads its catalog while it is made, and its lazy start answers nothing
+  until the read decided whether the server waits. Pi's `loadConfig` is synchronous, so a Run's MCP
+  extension reads its servers' catalogs once when it loads (`readMcpToolCatalogs`) for the
+  cached descriptions and App tools; a server a Pi extension registered is read on its first
+  lookup and found from the next one.
 - **Cold wave.** Several Sessions starting a server whose catalog is missing or stale (a Hive's
   first wave) do not each start it: the first starts it and lists its tools itself once
   initialized; the others wait for that catalog (`McpCatalogFills`, at most 30 s) and are then
@@ -662,7 +667,7 @@ Session's) is one project (`project-spellings.ts`): records, this process's atte
 failures are matched by real location, and the project is migrated under the spelling the old
 state.json used for it, the one it names, else the one whose server keys it holds, so its old
 switches are found. Real locations resolve the deepest part of a path that exists
-(`realLocation`, `realpathSync.native`, so case is the stored one on macOS and Windows), so
+(`realLocation`, through `realPathAsStored`, so case is the stored one on macOS and Windows), so
 two spellings of a project with no `.openwaggle` folder yet agree. Limit: a project file's
 backup is found by the spelling it was migrated under (`migrationBackupPath` hashes that path),
 so a later legacy read through another spelling (old sign-ins, old server names) reads the
@@ -701,6 +706,8 @@ are migrated again (`migratePendingKeptProjects`) before a global or everywhere 
 Settings or the CLI and before a global import, awaited; when Settings > MCP opens (`getView`),
 started without waiting; and in the background when Pi's `/mcp` change to a global file is
 refused, since Pi asks synchronously (one retry at a time, so the next `/mcp` can go through).
+That refusal checks the migration failures recorded when Pi asks against where the files led when
+the Run's MCP extension loaded (`mcpUpdateRefusal`), as real locations are read asynchronously.
 Each pass skips the project the call has just migrated, does nothing when the call's own
 migration hit a lock timeout (`lastMcpMigrationLockTimeout` changed, whether or not it recorded
 a failure), and stops at the first project whose migration waits for the lock again, refusing

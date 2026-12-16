@@ -161,13 +161,14 @@ describe('diff loading returns typed results', () => {
      * changed files. The renderer's guard against exactly this only sees a rejected call, so Commit offered
      * nothing to commit and the quick action showed a clean tree, both silently.
      */
-    // `getGitStatus` asserts the repository through `isGitRepository` before reading anything.
-    isGitRepositoryMock.mockResolvedValue(true)
-    runGitMock.mockImplementation(async (_path: string, args: readonly string[]) =>
-      args.includes('--porcelain=v1')
-        ? { code: 1, stdout: '', stderr: 'fatal: Unable to create index.lock: File exists' }
-        : { code: 0, stdout: '', stderr: '' },
-    )
+    // `getGitStatus` reads that the folder is a work tree from its `rev-parse`.
+    runGitMock.mockImplementation(async (_path: string, args: readonly string[]) => {
+      if (args.includes('--porcelain=v1')) {
+        return { code: 1, stdout: '', stderr: 'fatal: Unable to create index.lock: File exists' }
+      }
+      const stdout = args.includes('--is-inside-work-tree') ? 'true\nmain\n' : ''
+      return { code: 0, stdout, stderr: '' }
+    })
 
     await expect(getGitStatus('/repo')).rejects.toThrow(/index\.lock/u)
   })

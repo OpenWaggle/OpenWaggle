@@ -1,4 +1,3 @@
-import type { Buffer } from 'node:buffer'
 import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BROWSER_PREVIEW_LIMITS } from '@shared/types/browser-preview'
 import type { WebContents } from 'electron'
@@ -51,7 +50,7 @@ function validPngDataUrl(value: unknown): value is string {
 function rasterRequest(
   requestId: number,
   mime: string,
-  buffer: Buffer,
+  buffer: Uint8Array,
   dimensions: BrowserPreviewImageDimensions,
 ) {
   const scale = Math.min(
@@ -145,7 +144,7 @@ async function logicalRasterResult(execution: Promise<unknown>, signal: AbortSig
 export async function rasterizeBrowserPreviewFavicon(
   contents: WebContents,
   mime: string,
-  buffer: Buffer,
+  buffer: Uint8Array,
   dimensions: BrowserPreviewImageDimensions,
   signal: AbortSignal,
 ) {

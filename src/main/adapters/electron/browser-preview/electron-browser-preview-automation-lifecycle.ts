@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { Effect } from 'effect'
 import { browserPreviewManager } from './browser-preview'
 import { navigateBrowserPreviewAndWait } from './browser-preview-automation-navigation'
@@ -57,7 +56,7 @@ export function makeBrowserPreviewAutomationLifecycleOperations(
           })
           const defaults = yield* browserPreviewAutomationDefaults(settings)
           const profileId = target?.profileId ?? defaults.profileId
-          const previewId = target?.previewId ?? `preview-${randomUUID()}`
+          const previewId = target?.previewId ?? `preview-${globalThis.crypto.randomUUID()}`
           const visible = input.open ?? defaults.autoShow
           yield* browserPreviewAutomationPromiseEffect((signal) =>
             browserPreviewOwnerRegistry.requestOpen(

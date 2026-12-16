@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto'
-import path from 'node:path'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResourceActivity, SessionResourceActor } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
 import type { SessionResourceRepositoryShape } from '../ports/session-resource-repository'
 import type { SessionResourceStoreShape } from '../ports/session-resource-store'
+import { sha256 as sha256Digest } from '../adapters/platform/hashing'
+import { platformPath } from '../platform/platform-services'
 
 export function sha256(bytes: Uint8Array) {
-  return createHash('sha256').update(bytes).digest('hex')
+  return sha256Digest(bytes, 'hex')
 }
 
 function extensionForMimeType(mimeType: string) {
@@ -19,6 +19,7 @@ function extensionForMimeType(mimeType: string) {
 }
 
 export function imageFileName(title: string, mimeType: string) {
+  const path = platformPath()
   return path.extname(title) ? title : `${title}${extensionForMimeType(mimeType)}`
 }
 

@@ -6,7 +6,7 @@ import { env } from './env'
 import { SESSION_CLI_EXIT } from './session-cli-exit-status'
 import { configureAppStoragePaths } from './session-data'
 import { topLevelCliAnswer } from './top-level-cli-answer'
-import { nodeTopLevelCliEnvironment } from './top-level-cli-environment'
+import { nodeTopLevelCliEnvironment } from './boot/top-level-cli-environment'
 import {
   exitAfterCliOutput,
   hideCliFromDock,

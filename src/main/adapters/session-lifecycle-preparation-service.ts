@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-import { rm } from 'node:fs/promises'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { isChatLifecycleCommand } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
@@ -48,6 +46,12 @@ import {
   lifecycleRootForCommand,
   prepareLifecycleWorkspacePlan,
 } from './session-lifecycle-workspace-plan'
+import { withFileSystem } from '../platform/platform-file-errors'
+
+/** Removes `file` if it is there; a failure is a defect, as the `rm` this replaced made it. */
+function removeFile(file: string) {
+  return Effect.promise(() => withFileSystem((fs) => fs.remove(file, { force: true })))
+}
 
 function preparationError(operation: string, cause: unknown) {
   return new SessionLifecyclePreparationError({ operation, cause })
@@ -78,7 +82,7 @@ function cleanupFailedPreparation(
   piSessionFile: string | undefined,
 ) {
   if (!piSessionFile) return deletePreparationAttempt(sql, attemptId)
-  return Effect.promise(() => rm(piSessionFile, { force: true })).pipe(
+  return removeFile(piSessionFile).pipe(
     Effect.flatMap(() => deletePreparationAttempt(sql, attemptId)),
     Effect.catch(() =>
       sql`
@@ -96,7 +100,7 @@ function cleanupFailedPreparation(
 function discardAttempt(sql: SqlClient.SqlClient, attempt: PreparedSessionLifecycleAttempt) {
   return Effect.gen(function* () {
     const file = attempt.session.piSessionFile
-    if (file) yield* Effect.promise(() => rm(file, { force: true }))
+    if (file) yield* removeFile(file)
     yield* removeEmptyChatFolder(provisionedChatFolder(attempt.workspacePlan))
     yield* deletePreparationAttempt(sql, attempt.attemptId)
   })
@@ -121,7 +125,7 @@ function recoverPendingAttempts(sql: SqlClient.SqlClient) {
     for (const row of rows) {
       const file = row.pi_session_file
       if (row.committed_session_id === null) {
-        if (file) yield* Effect.promise(() => rm(file, { force: true }))
+        if (file) yield* removeFile(file)
         yield* removeUncommittedChatFolder(sql, row.session_id)
       }
       yield* deletePreparationAttempt(sql, row.attempt_id)
@@ -162,7 +166,7 @@ function prepareLifecycleAttempt(
 ) {
   const { sql, kernel, settingsService, thinkingLevelDefaults, providerService } = dependencies
   return Effect.suspend(() => {
-    const attemptId = randomUUID()
+    const attemptId = globalThis.crypto.randomUUID()
     let piSessionFile: string | undefined
     let chatFolder: string | undefined
     return Effect.gen(function* () {

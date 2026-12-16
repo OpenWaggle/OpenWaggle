@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { isTaskScheduleJittered } from '@shared/domain/scheduled-tasks/task-schedule'
 import type { BackgroundRunSnapshot } from '@shared/types/background-run'
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
@@ -95,7 +94,7 @@ export const defaultStatusCliDependencies: StatusCliDependencies = {
         contract: 'session-query-v2',
         request: {
           contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           query,
         },
       },
@@ -108,7 +107,7 @@ export const defaultStatusCliDependencies: StatusCliDependencies = {
         contract: 'scheduled-tasks-v1',
         request: {
           contractVersion: SCHEDULED_TASKS_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           command: { operation: 'list' },
         },
       },

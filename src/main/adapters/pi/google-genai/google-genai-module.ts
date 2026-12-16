@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
@@ -14,7 +14,7 @@ const isGoogleGenAiModule = providerSdkModuleShape(GOOGLE_GENAI_SDK_IMPORTS)
  * entry after the load (main-lazy-module-file.ts), and returns the class and enums Pi imports.
  */
 export function loadGoogleGenAiModule(
-  file: string = path.join(__dirname, GOOGLE_GENAI_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, GOOGLE_GENAI_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(

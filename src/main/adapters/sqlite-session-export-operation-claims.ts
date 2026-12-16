@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import {
   SESSION_EXPORT_GLOBAL_CONCURRENCY_LIMIT,
@@ -11,7 +10,7 @@ import {
 } from './sqlite-session-export-operation-row'
 
 export function claimExportExecution(sql: SqlClient.SqlClient, operationId: string, now: number) {
-  const executionToken = randomUUID()
+  const executionToken = globalThis.crypto.randomUUID()
   return sql.withTransaction(
     Effect.gen(function* () {
       yield* sql`
@@ -43,7 +42,7 @@ export function claimExportExecution(sql: SqlClient.SqlClient, operationId: stri
 }
 
 export function claimNextExportExecution(sql: SqlClient.SqlClient, now: number) {
-  const executionToken = randomUUID()
+  const executionToken = globalThis.crypto.randomUUID()
   return sql.withTransaction(
     Effect.gen(function* () {
       yield* sql`

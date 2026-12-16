@@ -1,5 +1,7 @@
-import { readdir, readlink } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import { pathExists } from './platform-files'
+import type { PlatformError } from 'effect/PlatformError'
+import { platformPath } from '../../platform/platform-services'
 import { withoutPersonHooks } from './git-child-hooks'
 import type { ApplyMarker } from './workspace-handoff-apply-marker'
 import { removeLeftoverByteFiles } from './workspace-handoff-byte-files'
@@ -13,8 +15,9 @@ import {
   treeOf,
 } from './workspace-handoff-submodule-carry'
 import { takeBackHidden } from './workspace-handoff-submodule-hidden'
-import { exists, inspectSubmoduleCheckout, submoduleGit } from './workspace-handoff-submodule-state'
+import { inspectSubmoduleCheckout, submoduleGit } from './workspace-handoff-submodule-state'
 import { hashFiles } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * How far an interrupted apply got with each submodule is not recorded step by step: a record
@@ -55,17 +58,32 @@ async function objectsTheHandoffBrought(carry: SubmoduleCarry) {
 
 /** The files and links under a submodule's folder, as paths from it, without its `.git`. */
 async function filesOf(folder: string) {
-  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => [])
-  return entries
-    .filter((entry) => !entry.isDirectory())
-    .map((entry) => ({
-      name: path
-        .relative(folder, path.join(entry.parentPath, entry.name))
-        .split(path.sep)
-        .join('/'),
-      link: entry.isSymbolicLink(),
-    }))
-    .filter((file) => file.name !== GIT_FILE)
+  const path = platformPath()
+  interface Found {
+    readonly name: string
+    readonly link: boolean
+  }
+  const noneFound: Found[] = []
+  const files = await withFileSystem((fs) => {
+    const walk = (parts: readonly string[]): Effect.Effect<Found[], PlatformError> =>
+      fs.readDirectoryEntries(path.join(folder, ...parts)).pipe(
+        Effect.flatMap((entries) =>
+          Effect.forEach(
+            entries,
+            (entry) =>
+              entry.type === 'Directory'
+                ? walk([...parts, entry.name])
+                : Effect.succeed([
+                    { name: [...parts, entry.name].join('/'), link: entry.type === 'SymbolicLink' },
+                  ]),
+            { concurrency: 'unbounded' },
+          ),
+        ),
+        Effect.map((found) => found.flat()),
+      )
+    return walk([])
+  }).catch(() => noneFound)
+  return files.filter((file) => file.name !== GIT_FILE)
 }
 
 /**
@@ -84,10 +102,17 @@ async function assertOnlyWhatTheHandoffBrought(carry: SubmoduleCarry) {
   const links = files.filter((file) => file.link)
   const names = plain.map((file) => file.name)
   // As Git stores each file, and as it is: the handoff keeps a file's own bytes where they differ.
-  const [hashed, asItIs, texts] = await Promise.all([
+  const [hashed, asItIs, linkObjects] = await Promise.all([
     names.length === 0 ? [] : hashFiles(carry.folder, names, { raw: false }),
     names.length === 0 ? [] : hashFiles(carry.folder, names, { raw: true }),
-    Promise.all(links.map((file) => readlink(path.join(carry.folder, file.name)))),
+    Promise.all(
+      links.map(async (file) =>
+        linkObject(
+          await withFileSystem((fs) => fs.readLink(platformPath().join(carry.folder, file.name))),
+          carry.entry.seed.commit,
+        ),
+      ),
+    ),
   ])
   const isBrought = (file: { readonly name: string }, index: number) => {
     const objects = brought.get(file.name)
@@ -95,12 +120,9 @@ async function assertOnlyWhatTheHandoffBrought(carry: SubmoduleCarry) {
   }
   const foreign =
     plain.some((file, index) => !isBrought(file, index)) ||
-    links.some(
-      (file, index) =>
-        !brought.get(file.name)?.has(linkObject(texts[index] ?? '', carry.entry.seed.commit)),
-    )
+    links.some((file, index) => !brought.get(file.name)?.has(linkObjects[index] ?? ''))
   if (foreign) throw kept
-  if (!(await exists(carry.moduleDir))) return
+  if (!(await pathExists(carry.moduleDir))) return
   const { seed } = carry.entry
   const fetched = await submoduleGit(carry.moduleDir, ['cat-file', '-e', `${seed.commit}^{commit}`])
   // With the reflogs: a commit a person made and stepped back from is reached by nothing else.
@@ -114,8 +136,8 @@ async function assertOnlyWhatTheHandoffBrought(carry: SubmoduleCarry) {
 /** Whether the apply began a checkout the target did not have, and nothing else is in it. */
 async function createdProgress(carry: SubmoduleCarry) {
   const [entries, repository] = await Promise.all([
-    readdir(carry.folder).catch(() => []),
-    exists(carry.moduleDir),
+    withFileSystem((fs) => fs.readDirectory(carry.folder)).catch(() => []),
+    pathExists(carry.moduleDir),
   ])
   const created = entries.length > 0 || repository
   if (created) await assertOnlyWhatTheHandoffBrought(carry)

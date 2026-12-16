@@ -1,9 +1,10 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { WorkspaceContentMatch } from '@shared/types/workspace-files'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { showItemInFolder } from '../desktop-ui'
+import { runPlatformEffect } from '../platform/platform-services'
 import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { applyWorkspaceDocumentEdits, writeWorkspaceFile } from './workspace-document-writer'
 import {
@@ -22,6 +23,7 @@ import {
 } from './workspace-file-index'
 import { readWorkspaceFilePage } from './workspace-file-pages'
 import {
+  existingWorkspaceFileBelow,
   resolveExistingWorkspaceEntry,
   resolveExistingWorkspaceFile,
   workspaceFileError,
@@ -32,6 +34,7 @@ import { searchIndexedFiles } from './workspace-file-search'
 
 const MAX_CONTENT_SEARCH_BYTES = 1024 * 1024
 const CONTENT_SEARCH_CONCURRENCY = 12
+const utf8Decoder = new TextDecoder()
 
 /** Bumped by a newer search or a cancel of one owner in one project: only its search ends. */
 const contentSearchGenerationByOwner = new Map<string, number>()
@@ -70,42 +73,65 @@ async function searchWorkspaceContent(
   const matches: WorkspaceContentMatch[] = []
   let cursor = 0
 
-  async function worker() {
+  function collectMatches(entry: (typeof index.entries)[number], data: Uint8Array) {
+    const lines = utf8Decoder.decode(data).split(/\r?\n/u)
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      if (matches.length >= input.limit) break
+      const lineText = lines[lineIndex] ?? ''
+      const matchStart = lineText.toLowerCase().indexOf(lowerQuery)
+      if (matchStart < 0) continue
+      matches.push({
+        path: entry.path,
+        basename: entry.basename,
+        lineNumber: lineIndex + 1,
+        lineText: lineText.trim(),
+        matchStart,
+        matchLength: query.length,
+      })
+    }
+  }
+
+  const worker = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
     while (current() && cursor < index.entries.length && matches.length < input.limit) {
       const entry = index.entries[cursor]
       cursor += 1
       if (!entry) continue
-      try {
-        const resolved = await resolveExistingWorkspaceFile({
-          projectPath: projectRoot,
-          path: entry.path,
-        })
-        if (resolved.stats.size > MAX_CONTENT_SEARCH_BYTES) continue
-        const data = await fs.readFile(resolved.realFilePath)
-        if (hasBinaryBytes(data)) continue
-        const lines = data.toString('utf8').split(/\r?\n/u)
-        for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-          if (matches.length >= input.limit) break
-          const lineText = lines[lineIndex] ?? ''
-          const matchStart = lineText.toLowerCase().indexOf(lowerQuery)
-          if (matchStart < 0) continue
-          matches.push({
-            path: entry.path,
-            basename: entry.basename,
-            lineNumber: lineIndex + 1,
-            lineText: lineText.trim(),
-            matchStart,
-            matchLength: query.length,
-          })
-        }
-      } catch {
+      const data = yield* existingWorkspaceFileBelow(projectRoot, entry.path).pipe(
+        Effect.flatMap((resolved) =>
+          resolved.stats.size > MAX_CONTENT_SEARCH_BYTES
+            ? Effect.succeed(null)
+            : fs.readFile(resolved.realFilePath),
+        ),
         // Files may disappear while the index is being searched.
-      }
+        Effect.orElseSucceed(() => null),
+      )
+      if (data && !hasBinaryBytes(data)) collectMatches(entry, data)
     }
-  }
+  })
 
-  await Promise.all(Array.from({ length: CONTENT_SEARCH_CONCURRENCY }, () => worker()))
+  // One run for the whole search: its workers share the platform services.
+  await runPlatformEffect(
+    Effect.all(
+      Array.from({ length: CONTENT_SEARCH_CONCURRENCY }, () => worker),
+      { concurrency: 'unbounded', discard: true },
+    ),
+  )
   return matches.slice(0, input.limit)
+}
+
+function absoluteFilePath(candidate: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    if (!path.isAbsolute(candidate)) {
+      return yield* Effect.fail(new Error('File path must be absolute.'))
+    }
+    const filePath = yield* fs.realPath(candidate)
+    const stats = yield* fs.stat(filePath)
+    if (stats.type !== 'File') return yield* Effect.fail(new Error('Path must resolve to a file.'))
+    return filePath
+  })
 }
 
 function cancelWorkspaceContentSearch(scope: ContentSearchScope) {
@@ -197,10 +223,7 @@ export const FilesystemWorkspaceFileLive = Layer.succeed(
     openAbsoluteFile: (input) =>
       Effect.tryPromise({
         try: async () => {
-          if (!path.isAbsolute(input.path)) throw new Error('File path must be absolute.')
-          const filePath = await fs.realpath(input.path)
-          const stats = await fs.stat(filePath)
-          if (!stats.isFile()) throw new Error('Path must resolve to a file.')
+          const filePath = await runPlatformEffect(absoluteFilePath(input.path))
           await openWorkspaceFileInExternalEditor({
             editor: input.editor,
             filePath,

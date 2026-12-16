@@ -4,14 +4,18 @@
  * once, so Pi registers the same tools before the first model request of every Run, and a stdio
  * server's process starts only when a request needs it: a tool call, resources, prompts.
  */
-import { createHash } from 'node:crypto'
 import { isRecord } from '@shared/utils/validation'
-import type { McpObservedResultContext, McpPooledConnectionOptions } from './mcp-connection-support'
+import type {
+  McpCatalogStart,
+  McpObservedResultContext,
+  McpPooledConnectionOptions,
+} from './mcp-connection-support'
 import {
   MCP_TOOL_CATALOG_MAX_AGE_MS,
   type McpToolCatalog,
   type McpToolCatalogStore,
 } from './mcp-tool-catalog-store'
+import { sha256Hasher } from '../../platform/hashing'
 
 export {
   fileBackedMcpToolCatalogStore,
@@ -33,7 +37,7 @@ export function mcpToolCatalogKey(input: {
   readonly connectionFingerprint: string
   readonly projectPath: string | null
 }) {
-  return createHash('sha256')
+  return sha256Hasher()
     .update(`${input.identity}\0${input.connectionFingerprint}\0${input.projectPath ?? ''}`)
     .digest('hex')
     .slice(0, CATALOG_KEY_LENGTH)
@@ -55,21 +59,22 @@ export class McpConnectionCatalog {
   private served: McpToolCatalog | undefined
   /** Set on the connection that fills a missing catalog for others (`McpCatalogFills`). */
   filled: (() => void) | undefined
+  private isClosed = false
 
   private readonly store: McpToolCatalogStore
   private readonly key: string
   private readonly now: () => number
 
+  /** Serves nothing until `reload` has read the stored catalog (`loadMcpConnectionCatalog`). */
   constructor(store: McpToolCatalogStore, key: string, now: () => number = Date.now) {
     this.store = store
     this.key = key
     this.now = now
-    this.reload()
   }
 
   /** Reads the stored catalog again, as another connection may have filled it; fresh or not. */
-  reload() {
-    const stored = this.store.read(this.key)
+  async reload() {
+    const stored = await this.store.read(this.key)
     const age = stored ? this.now() - stored.savedAt : Number.POSITIVE_INFINITY
     this.served = stored && age >= 0 && age < MCP_TOOL_CATALOG_MAX_AGE_MS ? stored : undefined
     return this.canServe
@@ -77,7 +82,17 @@ export class McpConnectionCatalog {
 
   /** The connection closed: a fill it owed others ends, filled or not. */
   closed() {
+    this.isClosed = true
     this.filled?.()
+  }
+
+  /** This connection fills the missing catalog; `done` ends the fill (now, if it closed). */
+  owesFill(done: () => void) {
+    if (this.isClosed) {
+      done()
+      return
+    }
+    this.filled = done
   }
 
   /** A fresh catalog exists, so the connection can answer without its server. */
@@ -120,18 +135,28 @@ export class McpConnectionCatalog {
 
   /** The server failed to start: the next Session starts it and shows the failure. */
   forget() {
-    this.store.forget(this.key)
+    void this.store.forget(this.key)
   }
 
+  /** Saved, then the Sessions waiting for the fill read it. */
   private save() {
     if (!this.initialize) return
-    this.store.write(this.key, {
-      initialize: this.initialize.value,
-      toolsPages: { ...this.pages },
-      savedAt: this.now(),
-    })
-    this.filled?.()
+    const filled = this.filled
+    void this.store
+      .write(this.key, {
+        initialize: this.initialize.value,
+        toolsPages: { ...this.pages },
+        savedAt: this.now(),
+      })
+      .then(() => filled?.())
   }
+}
+
+/** A server's stored catalog, read. */
+export async function loadMcpConnectionCatalog(store: McpToolCatalogStore, key: string) {
+  const catalog = new McpConnectionCatalog(store, key)
+  await catalog.reload()
+  return catalog
 }
 
 /** How long a Session waits for another Session's server to fill a missing catalog, at most. */
@@ -214,17 +239,27 @@ export function mcpConnectionCatalogOptions(
   fills?: McpCatalogFills,
 ) {
   if (!store || spec.catalogKey === undefined) return observeResult ? { observeResult } : {}
-  const catalog = new McpConnectionCatalog(store, spec.catalogKey)
+  const { catalogKey } = spec
+  const catalog = new McpConnectionCatalog(store, catalogKey)
   const lazyStart = spec.lazyStart === true
-  const joined =
-    lazyStart && fills && !catalog.canServe
-      ? fills.join(spec.catalogKey, spec.catalogFillWaitMs)
-      : undefined
-  if (joined && 'done' in joined) catalog.filled = joined.done
+  // Read while the connection is made: its lazy start waits for it before answering anything.
+  const catalogStart = lazyStart
+    ? catalog.reload().then((canServe) => {
+        const start: McpCatalogStart | undefined = canServe ? {} : undefined
+        if (canServe || !fills) return start
+        const joined = fills.join(catalogKey, spec.catalogFillWaitMs)
+        if ('done' in joined) {
+          catalog.owesFill(joined.done)
+          return undefined
+        }
+        const waiting: McpCatalogStart = { fill: joined.fill }
+        return waiting
+      })
+    : undefined
   return {
     catalog,
     lazyStart,
-    ...(joined && 'fill' in joined ? { catalogFill: joined.fill } : {}),
+    ...(catalogStart ? { catalogStart } : {}),
     observeResult: (
       method: string,
       params: unknown,

@@ -43,21 +43,20 @@ function toConfigurationError(error: unknown) {
     : new McpConfigurationError({ reason: 'io', message: describe(error) })
 }
 
-function serversIn(reader: McpConfigFileReader, filePath: string) {
-  const text = reader.readText(filePath)
+async function serversIn(reader: McpConfigFileReader, filePath: string) {
+  const text = await reader.readText(filePath)
   if (!text?.trim()) return {}
   const parsed: unknown = JSON.parse(text)
   return mcpConfigServerMaps(parsed).mcpServers ?? {}
 }
 
 /** Servers already in OpenWaggle's files, so earlier imports and taken names are recognised. */
-function targetServers(reader: McpConfigFileReader, roots: McpConfigFileRoots) {
-  return {
-    global: serversIn(reader, openWaggleMcpConfigPath(roots, 'global')),
-    ...(roots.projectPath
-      ? { project: serversIn(reader, openWaggleMcpConfigPath(roots, 'project')) }
-      : {}),
-  }
+async function targetServers(reader: McpConfigFileReader, roots: McpConfigFileRoots) {
+  const [global, project] = await Promise.all([
+    serversIn(reader, openWaggleMcpConfigPath(roots, 'global')),
+    roots.projectPath ? serversIn(reader, openWaggleMcpConfigPath(roots, 'project')) : undefined,
+  ])
+  return { global, ...(project ? { project } : {}) }
 }
 
 function displayTarget(entry: PiMcpEntry) {
@@ -94,14 +93,14 @@ export function createFilesystemMcpImportService(options: FilesystemMcpImportSer
     piAgentDir: options.piAgentDir,
     projectPath,
   })
-  const preview = (input: McpImportPreviewRequest) =>
+  const preview = async (input: McpImportPreviewRequest) =>
     previewMcpImports({
       homeDir: options.homeDir,
       projectPath: input.projectPath,
       ...(options.platform ? { platform: options.platform } : {}),
       ...(input.sources ? { sources: input.sources } : {}),
       ...(options.readSourceText ? { readText: options.readSourceText } : {}),
-      targetServers: targetServers(reader, roots(input.projectPath)),
+      targetServers: await targetServers(reader, roots(input.projectPath)),
     })
 
   const apply = async (input: McpImportApplyRequest, write: McpImportEntryWriter) => {
@@ -113,7 +112,7 @@ export function createFilesystemMcpImportService(options: FilesystemMcpImportSer
     }
     // A project at the home folder, or whose .openwaggle links to the global folder, has no file
     // of its own: its .openwaggle/mcp.json is the global one.
-    const hasProjectFile = mcpConfigFileLocations(roots(input.projectPath)).some(
+    const hasProjectFile = (await mcpConfigFileLocations(roots(input.projectPath))).some(
       (file) => file.fileId === 'project-openwaggle',
     )
     if (input.target === 'project' && !hasProjectFile) {
@@ -122,15 +121,17 @@ export function createFilesystemMcpImportService(options: FilesystemMcpImportSer
         message: `${PROJECT_FILE_IS_GLOBAL} Import for all projects instead: choose All projects in Settings, or leave out -l and --project in the CLI.`,
       })
     }
-    const current = await preview(input)
+    const [current, servers, merged] = await Promise.all([
+      preview(input),
+      targetServers(reader, roots(input.projectPath)),
+      loadMcpMergedConfig(roots(input.projectPath), reader),
+    ])
     return applyMcpImports({
       preview: current,
       fingerprints: input.fingerprints,
       target: input.target,
-      targetServers: targetServers(reader, roots(input.projectPath))[input.target] ?? {},
-      otherServerNames: loadMcpMergedConfig(roots(input.projectPath), reader).servers.map(
-        (server) => server.name,
-      ),
+      targetServers: servers[input.target] ?? {},
+      otherServerNames: merged.servers.map((server) => server.name),
       conflictPolicy: input.conflictPolicy,
       now: options.now ?? (() => new Date()),
       write: async (target, writes) => {

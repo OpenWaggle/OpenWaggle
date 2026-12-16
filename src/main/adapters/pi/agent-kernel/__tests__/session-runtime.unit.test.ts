@@ -1,6 +1,8 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
+import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPiSession, createPiSessionRuntime, withPiSession } from '../session-runtime'
+import { overrideFileSystemInEachTest } from '../../../../test-support/platform-file-system'
 
 interface RuntimeFactoryOptions {
   readonly cwd: string
@@ -21,7 +23,7 @@ const runtimeMocks = vi.hoisted(() => ({
   createSessionManagerForSession: vi.fn(),
   disposeOpenWagglePiSession: vi.fn(),
   getPiAgentDir: vi.fn(),
-  mkdir: vi.fn(async () => undefined),
+  mkdir: vi.fn((_path: string, _options?: unknown) => undefined),
   resolveSessionWorkingPath: vi.fn(),
   sessionManagerCreate: vi.fn(),
 }))
@@ -31,7 +33,10 @@ vi.mock('@earendil-works/pi-coding-agent', () => ({
   SessionManager: { create: runtimeMocks.sessionManagerCreate },
 }))
 
-vi.mock('node:fs/promises', () => ({ mkdir: runtimeMocks.mkdir }))
+// The folders it makes, as the code asks the platform FileSystem.
+overrideFileSystemInEachTest({
+  makeDirectory: (path, options) => Effect.sync(() => runtimeMocks.mkdir(path, options)),
+})
 
 vi.mock('../../pi-session-directory', () => ({
   resolvePiSessionDirectory: (cwd: string) => `${cwd}/.pi-sessions`,

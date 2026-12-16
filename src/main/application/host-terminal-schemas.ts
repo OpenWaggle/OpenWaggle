@@ -1,6 +1,5 @@
-import { Buffer } from 'node:buffer'
-import path from 'node:path'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { type DecodingSchema, decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { terminalInputIncarnationSchema } from '@shared/schemas/terminal'
 import {
@@ -11,13 +10,14 @@ import {
 } from '@shared/schemas/terminal-requests'
 import * as Effect from 'effect/Effect'
 import { TerminalRequestInvalidError } from '../ports/terminal-service'
+import { platformPath } from '../platform/platform-services'
 
 /** The shared open input, with the absolute Working path only Node can check here. */
 export const terminalOpenInputSchema = sharedTerminalOpenInputSchema.pipe(
   Schema.check(
     Schema.makeFilter(
       (input) =>
-        path.isAbsolute(input.cwd) || {
+        platformPath().isAbsolute(input.cwd) || {
           path: ['cwd'],
           issue: 'Terminal Working path must be absolute.',
         },
@@ -69,10 +69,9 @@ export const terminalOutputAckSchema = Schema.Struct({
 export const terminalWriteSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.maxLength(TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES)),
   Schema.check(
-    Schema.makeFilter(
-      (data) => Buffer.byteLength(data, 'utf8') <= TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES,
-      { message: 'Terminal input exceeds the byte limit.' },
-    ),
+    Schema.makeFilter((data) => utf8ByteLength(data) <= TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES, {
+      message: 'Terminal input exceeds the byte limit.',
+    }),
   ),
 )
 

@@ -1,7 +1,11 @@
 import type { McpServerEntry } from '@earendil-works/pi-coding-agent'
 import { describe, expect, it } from 'vitest'
 import { memoryMcpToolCatalogStore } from '../../../mcp/pool/mcp-connection-catalog'
-import { mcpToolCatalogKeyOf, withCachedMcpDescriptions } from '../mcp-tool-catalogs'
+import {
+  mcpToolCatalogKeyOf,
+  readMcpToolCatalogs,
+  withCachedMcpDescriptions,
+} from '../mcp-tool-catalogs'
 
 const datadog: McpServerEntry = {
   name: 'datadog',
@@ -11,10 +15,10 @@ const datadog: McpServerEntry = {
 const config = { transports: new Map([['datadog', 'stdio' as const]]) }
 
 describe('MCP tool catalogs at Run start (C9)', () => {
-  it('describes a server by its cached instructions, so <mcp_servers> never changes', () => {
+  it('describes a server by its cached instructions, so <mcp_servers> never changes', async () => {
     const store = memoryMcpToolCatalogStore()
     const key = mcpToolCatalogKeyOf({ entry: datadog, config, projectPath: null })
-    store.write(key, {
+    await store.write(key, {
       initialize: { instructions: 'Query Datadog logs and metrics.\nMore detail.' },
       toolsPages: {},
       savedAt: Date.now(),
@@ -25,10 +29,14 @@ describe('MCP tool catalogs at Run start (C9)', () => {
       source: 'x',
     }
 
+    const keyOf = (entry: McpServerEntry) =>
+      mcpToolCatalogKeyOf({ entry, config, projectPath: null })
+    const catalogs = await readMcpToolCatalogs([datadog, described].map(keyOf), store)
+
     const loaded = withCachedMcpDescriptions(
       { servers: [datadog, described], errors: [] },
-      (entry) => mcpToolCatalogKeyOf({ entry, config, projectPath: null }),
-      store,
+      keyOf,
+      catalogs,
     )
 
     expect(loaded.servers.map((entry) => entry.config.description)).toEqual([

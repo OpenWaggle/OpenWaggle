@@ -1,6 +1,7 @@
-import { readdir, stat } from 'node:fs/promises'
-import path from 'node:path'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import type {
   DiscoveredPiSession,
   PiSessionDiscoveryInput,
@@ -15,6 +16,7 @@ import {
   projectLocations,
   sessionDirectoryMayBelongTo,
 } from './pi-session-project-paths'
+import { fileModifiedMs, fileSizeBytes } from '../../platform/platform-file-errors'
 
 /**
  * Pi session discovery (ADR 0051): finds Pi sessions the `pi` CLI created inside an OpenWaggle
@@ -47,21 +49,26 @@ interface FileVersion {
   readonly mtimeMs: number
 }
 
-async function fileState(file: string) {
-  try {
-    const stats = await stat(file)
-    return { size: stats.size, mtimeMs: stats.mtimeMs }
-  } catch {
-    return null
-  }
+function fileState(file: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(file)).pipe(
+      Effect.map((info) => ({
+        size: fileSizeBytes(info),
+        mtimeMs: fileModifiedMs(info),
+      })),
+      Effect.orElseSucceed(() => null),
+    ),
+  )
 }
 
-async function readDirectoryNames(directory: string) {
-  try {
-    return await readdir(directory)
-  } catch {
-    return []
-  }
+const NO_NAMES: readonly string[] = []
+
+function readDirectoryNames(directory: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readDirectory(directory)).pipe(
+      Effect.orElseSucceed(() => NO_NAMES),
+    ),
+  )
 }
 
 /**
@@ -119,7 +126,7 @@ export function createPiSessionDiscoveryScanner(
     const discovered: DiscoveredPiSession[] = []
     for (const name of await readDirectoryNames(directory)) {
       if (!name.endsWith(PI_SESSION_FILE_SUFFIX)) continue
-      const file = path.join(directory, name)
+      const file = platformPath().join(directory, name)
       listedFiles.add(file)
       if (isKnownFile(file)) continue
       const session = await discoveredSession(file, projectPaths)
@@ -149,6 +156,7 @@ export function createPiSessionDiscoveryScanner(
       const custom = resolveDirectory(projectPath)
       if (custom) customDirectories.add(custom)
     }
+    const path = platformPath()
     const sessionsRoot = options.sessionsRoot ?? path.join(getAgentDir(), 'sessions')
     const projects = await projectLocations(projectPaths)
     const prefixes = [

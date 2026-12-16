@@ -14,13 +14,15 @@
  * and a long outage costs a request every half hour. A copy bundled with the app (an older package, or a build that still ships it) is used
  * when present, without a download.
  */
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { matchBy } from '@diegogbrisa/ts-match'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import {
   downloadModelFile,
   fileHashMatches,
+  modelFileSize,
   removeStaleDownloads,
+  verifiedModelDirectory,
 } from './session-embedding-model-download'
 
 export interface SessionEmbeddingModelFile {
@@ -132,14 +134,6 @@ function isOffline(error: unknown) {
   )
 }
 
-async function fileSize(filePath: string) {
-  try {
-    return (await fs.stat(filePath)).size
-  } catch {
-    return null
-  }
-}
-
 export interface SessionEmbeddingModelFilesOptions {
   readonly modelId: string
   readonly revision: string
@@ -229,16 +223,13 @@ export class SessionEmbeddingModelFiles {
   }
 
   #modelDirectory(root: string) {
-    return path.join(root, ...this.#options.modelId.split('/'))
+    return platformPath().join(root, ...this.#options.modelId.split('/'))
   }
 
-  async #complete(root: string) {
-    const directory = this.#modelDirectory(root)
-    if ((await fileSize(path.join(directory, VERIFIED_MANIFEST))) === null) return false
-    for (const file of this.#options.files) {
-      if ((await fileSize(path.join(directory, file.path))) !== file.bytes) return false
-    }
-    return true
+  #complete(root: string) {
+    return runPlatformEffect(
+      verifiedModelDirectory(this.#modelDirectory(root), VERIFIED_MANIFEST, this.#options.files),
+    )
   }
 
   #set(availability: SessionEmbeddingModelAvailability) {
@@ -265,10 +256,11 @@ export class SessionEmbeddingModelFiles {
       this.#set({ state: 'downloading', receivedBytes, totalBytes })
       // Partial files a killed download left; this is the only download, as `ensure` shares it.
       await removeStaleDownloads(directory)
+      const path = platformPath()
       for (const file of this.#options.files) {
         const target = path.join(directory, file.path)
         if (
-          (await fileSize(target)) === file.bytes &&
+          (await runPlatformEffect(modelFileSize(target))) === file.bytes &&
           (await fileHashMatches(target, file.sha256))
         ) {
           progress(file.bytes)
@@ -276,9 +268,11 @@ export class SessionEmbeddingModelFiles {
         }
         await this.#fetchFile(file, target, progress)
       }
-      await fs.writeFile(
-        path.join(directory, VERIFIED_MANIFEST),
-        `${JSON.stringify({ id: this.#options.modelId, revision: this.#options.revision, files: this.#options.files }, null, JSON_INDENT)}\n`,
+      const manifest = `${JSON.stringify({ id: this.#options.modelId, revision: this.#options.revision, files: this.#options.files }, null, JSON_INDENT)}\n`
+      await runPlatformEffect(
+        FileSystem.FileSystem.use((fs) =>
+          fs.writeFileString(path.join(directory, VERIFIED_MANIFEST), manifest),
+        ),
       )
     } catch (error) {
       this.#failures += 1
