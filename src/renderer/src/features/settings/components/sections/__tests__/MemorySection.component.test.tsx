@@ -217,6 +217,12 @@ it('reads the notes again each time it opens, since chats change them meanwhile'
 it('turns on Ask me before saving, the setting save approvals read', async () => {
   renderWithQueryClient(<MemorySection />)
   const ask = await screen.findByRole('switch', { name: 'Ask me before saving' })
+  // Not only web pages: any outside content makes a save wait.
+  expect(
+    screen.getByText(
+      'Every save waits for your OK. A save after the agent read outside content, such as a web page, always does.',
+    ),
+  ).toBeInTheDocument()
   expect(ask).toHaveAttribute('aria-checked', 'false')
 
   fireEvent.click(ask)
