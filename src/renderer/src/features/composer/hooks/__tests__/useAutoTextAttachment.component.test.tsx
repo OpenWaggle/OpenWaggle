@@ -19,6 +19,7 @@ describe('useAutoTextAttachment when the conversion fails', () => {
     const { result } = renderHook(() =>
       useAutoTextAttachment({
         attachments: [],
+        preparingCount: 0,
         addAttachments,
         removeAttachment: vi.fn(),
         setAttachmentError,

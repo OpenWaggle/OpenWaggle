@@ -46,6 +46,7 @@ export function useComposerAttachments({
   const textAttachment = useAutoTextAttachment({
     ...(disabled === undefined ? {} : { disabled }),
     attachments,
+    preparingCount: preparingAttachments.length,
     addAttachments,
     removeAttachment,
     setAttachmentError,

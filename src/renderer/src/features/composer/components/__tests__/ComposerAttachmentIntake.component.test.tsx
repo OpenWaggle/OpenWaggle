@@ -133,7 +133,7 @@ describe('returning the caret to the composer after an attachment lands', () => 
     expect(elsewhere).toHaveFocus()
   })
 
-  it('does not take focus for an attachment that lands after a switch to another draft', async () => {
+  it('does not return focus to the composer after a switch to another draft', async () => {
     await renderComposer()
     const elsewhere = focusOutsideComposer()
     const returnFocus = captureComposerFocusReturn()

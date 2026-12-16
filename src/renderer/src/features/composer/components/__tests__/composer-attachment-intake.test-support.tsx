@@ -29,10 +29,16 @@ export function deferred<Value>() {
 }
 
 /** jsdom has no ClipboardEvent, so the test gives one the shape Chromium uses. */
-export function pasteIntoComposer() {
+/** Pastes `text`, or with none a clipboard that holds only an image. */
+export function pasteIntoComposer(text = '') {
   const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'clipboardData', {
-    value: { files: [], getData: () => '', items: [], types: ['Files'] },
+    value: {
+      files: [],
+      getData: (type: string) => (type === 'text/plain' ? text : ''),
+      items: [],
+      types: text ? ['text/plain'] : ['Files'],
+    },
   })
   fireEvent(messageInput(), event)
 }

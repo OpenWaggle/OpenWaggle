@@ -36,6 +36,9 @@ vi.mock('@/shared/lib/ipc', async () => ({
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/features/sessions/hooks', () => ({ useProject: () => ({ projectPath: '/repo' }) }))
 
+/** Over the 12,000 characters at which a paste becomes an attachment. */
+const LONG_PASTE_CHARACTERS = 12_001
+
 beforeAll(installClipboardEvent)
 
 beforeEach(() => {
@@ -154,6 +157,43 @@ describe('showing progress while an attachment is prepared', () => {
     await expect(
       appendContextAttachmentToComposer({ text: 'quoted', name: 'Quote.md', subject: 'the quote' }),
     ).rejects.toThrow('Remove an attachment before adding the quote')
+    expect(apiMock.prepareAttachmentFromText).not.toHaveBeenCalled()
+    await act(async () => {
+      preparation.resolve([])
+      await preparation.promise
+    })
+  })
+
+  it('holds the slot of a long paste being prepared against picked files', async () => {
+    const paste = deferred<unknown>()
+    apiMock.prepareAttachmentFromText.mockReturnValueOnce(paste.promise)
+    apiMock.prepareAttachments.mockResolvedValue([])
+    await renderComposer()
+    pasteIntoComposer('x'.repeat(LONG_PASTE_CHARACTERS))
+    await waitFor(() => expect(apiMock.prepareAttachmentFromText).toHaveBeenCalledOnce())
+
+    pickFiles(['a', 'b', 'c', 'd', 'e'].map((name) => new File([name], `${name}.txt`)))
+
+    await waitFor(() => expect(apiMock.prepareAttachments).toHaveBeenCalledOnce())
+    const [, picked] = apiMock.prepareAttachments.mock.calls[0] ?? []
+    expect(picked).toHaveLength(4)
+    await act(async () => {
+      paste.resolve(prepared('Pasted Text 1.md', 'text'))
+      await paste.promise
+    })
+  })
+
+  it('leaves a long paste as text while files being prepared fill the draft', async () => {
+    const preparation = deferred<unknown>()
+    apiMock.prepareAttachments.mockReturnValue(preparation.promise)
+    await renderComposer()
+    pickFiles(['a', 'b', 'c', 'd', 'e'].map((name) => new File([name], `${name}.txt`)))
+
+    pasteIntoComposer('x'.repeat(LONG_PASTE_CHARACTERS))
+
+    await waitFor(() =>
+      expect(useComposerStore.getState().input).toHaveLength(LONG_PASTE_CHARACTERS),
+    )
     expect(apiMock.prepareAttachmentFromText).not.toHaveBeenCalled()
     await act(async () => {
       preparation.resolve([])

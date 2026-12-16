@@ -93,14 +93,15 @@ function showPreparing(
   }))
   const ids = new Set<string>(entries.map(({ id }) => id))
   useComposerActivityStore.setState((state) => ({ preparing: [...state.preparing, ...entries] }))
-  const timer = setTimeout(() => {
-    if (!chip) return
-    useComposerActivityStore.setState((state) => ({
-      preparing: state.preparing.map((entry) =>
-        ids.has(entry.id) ? { ...entry, shown: true } : entry,
-      ),
-    }))
-  }, SHOW_PREPARING_AFTER_MS)
+  const timer = chip
+    ? setTimeout(() => {
+        useComposerActivityStore.setState((state) => ({
+          preparing: state.preparing.map((entry) =>
+            ids.has(entry.id) ? { ...entry, shown: true } : entry,
+          ),
+        }))
+      }, SHOW_PREPARING_AFTER_MS)
+    : undefined
   const settle = () => {
     clearTimeout(timer)
     useComposerActivityStore.setState((state) =>
