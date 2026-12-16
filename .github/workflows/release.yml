@@ -800,6 +800,41 @@ jobs:
       - name: Smoke packaged macOS PTY runtime
         run: bun run packaged-app:smoke
 
+      # The installers are checked here, on the runner that built them, not in a second macOS job.
+      # Every macOS job is one more chance that GitHub has no arm64 runner: of the five release
+      # jobs it cancelled for that from v1.0.0-beta.38 to beta.55, three were the separate check
+      # (.agents/memory/ci-reliability.md). What this no longer covers is the copy the release
+      # job downloads: download-artifact checks its digest, and the release job compares the
+      # release's assets with it before publishing.
+      - name: Verify macOS installers
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.new_version }}
+        run: |
+          set -euo pipefail
+          ARM64_DMG="dist/openwaggle-${RELEASE_VERSION}-arm64.dmg"
+          test -f "$ARM64_DMG"
+          test -f "dist/openwaggle-${RELEASE_VERSION}-x64.dmg"
+          test -f "dist/openwaggle-${RELEASE_VERSION}-arm64.zip"
+          test -f "dist/openwaggle-${RELEASE_VERSION}-x64.zip"
+
+          # hdiutil fails now and then on hosted runners (see the build step). A failed attach
+          # here must not cost a rebuild and a second notarization.
+          MOUNT_POINT=""
+          for ATTACH_ATTEMPT in 1 2 3; do
+            if ATTACH_OUTPUT="$(hdiutil attach -nobrowse -readonly "$ARM64_DMG")"; then
+              MOUNT_POINT="$(awk -F'\t' '/\/Volumes\// { print $NF; exit }' <<<"$ATTACH_OUTPUT")"
+              break
+            fi
+            echo "hdiutil could not attach ${ARM64_DMG} (${ATTACH_ATTEMPT}/3)." >&2
+            sleep 10
+          done
+          test -n "$MOUNT_POINT"
+          trap 'hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true' EXIT
+          APP_PATH=$(find "$MOUNT_POINT" -maxdepth 1 -name '*.app' | head -n 1)
+          test -d "$APP_PATH"
+          test -x "$APP_PATH/Contents/MacOS/OpenWaggle"
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: macos-artifacts
@@ -972,11 +1007,7 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             artifact_name: linux-artifacts
-          # Same image as build-macos. macos-latest (macos-26 arm64) once had no free runner,
-          # so GitHub cancelled this job and the release was skipped.
-          - os: macos-15
-            platform: macos
-            artifact_name: macos-artifacts
+          # No macOS entry: build-macos checks its own installers ("Verify macOS installers").
           - os: windows-latest
             platform: windows
             artifact_name: windows-artifacts
@@ -1050,29 +1081,6 @@ jobs:
 
           test -x "$HOME/.local/bin/openwaggle"
           test -f "$HOME/.local/share/applications/openwaggle.desktop"
-
-      - name: Verify macOS installers
-        if: matrix.platform == 'macos'
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION='${{ needs.version.outputs.new_version }}'
-          ARTIFACT_DIR="$RUNNER_TEMP/release/macos"
-          ARM64_DMG="openwaggle-${VERSION}-arm64.dmg"
-          X64_DMG="openwaggle-${VERSION}-x64.dmg"
-          ARM64_ZIP="openwaggle-${VERSION}-arm64.zip"
-          X64_ZIP="openwaggle-${VERSION}-x64.zip"
-          test -f "$ARTIFACT_DIR/$ARM64_DMG"
-          test -f "$ARTIFACT_DIR/$X64_DMG"
-          test -f "$ARTIFACT_DIR/$ARM64_ZIP"
-          test -f "$ARTIFACT_DIR/$X64_ZIP"
-
-          MOUNT_POINT="$(hdiutil attach -nobrowse -readonly "$ARTIFACT_DIR/$ARM64_DMG" | awk -F'\t' '/\/Volumes\// { print $NF; exit }')"
-          trap 'hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true' EXIT
-          APP_PATH=$(find "$MOUNT_POINT" -maxdepth 1 -name '*.app' | head -n 1)
-          test -d "$APP_PATH"
-          APP_BINARY="$APP_PATH/Contents/MacOS/OpenWaggle"
-          test -x "$APP_BINARY"
 
       - name: Verify Windows installer
         if: matrix.platform == 'windows'
