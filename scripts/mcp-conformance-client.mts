@@ -6,6 +6,9 @@
  * OpenWaggle's hardened fetch and client capabilities (ADR 0051). Pi's client negotiates
  * `2024-11-05` to `2025-11-25`; newer revisions are not exercised.
  */
+// A process of its own: it installs the main process's platform services before any main module
+// it loads reads them (ADR 0083), as start-electron-qa.ts and the other launchers run no composition root.
+import '../src/main/install-node-platform-services'
 import { McpClient, StreamableHttpTransport } from '@earendil-works/pi-mcp'
 import { McpSessionConnectionPool } from '../src/main/adapters/mcp/pool/mcp-session-connection-pool'
 import { openWaggleMcpConnectionHooks } from '../src/main/adapters/pi/mcp/mcp-session-context'
