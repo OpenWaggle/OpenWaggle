@@ -8,6 +8,8 @@ import { PR_SCRATCH_DIRECTORY } from './cli'
  * on the pushed commit.
  */
 const GATE_SCRIPTS = ['check', 'build'] as const
+/** What the gate runs, as the PR body's "### Verification" section lists it. */
+export const GATE_COMMANDS = GATE_SCRIPTS.map((script) => `bun run ${script}`)
 const FAILURE_TAIL_LINES = 60
 const MS_PER_SECOND = 1000
 const GATE_LOG = /^gate-.*\.log$/
