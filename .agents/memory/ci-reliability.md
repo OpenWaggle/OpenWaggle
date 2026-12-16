@@ -20,10 +20,12 @@ log; the annotation is the only evidence (`gh api repos/<repo>/check-runs/<job>/
   workflows land in that window because GitHub starts them hours after their cron time: of
   Nightly's 25 scheduled runs from 20 November to 16 December (`17 4 * * *`), 22 started
   between 12:38 and 22:42 UTC, and 2 and 15 December had no run.
-- A release acquires a macOS runner twice (`build-macos`, then the macOS leg of
-  `verify-installers`), so at 24% per job about 4 in 10 releases need a manual rerun: beta.38,
-  beta.44, beta.53 and beta.55 did (beta.55 was published 15 hours after its merge). Three of
-  their five cancelled jobs were the installer check, whose own step takes 18 seconds.
+- Until 16 December a release acquired a macOS runner twice (`build-macos`, then the macOS leg
+  of `verify-installers`), so at 24% per job about 4 in 10 releases needed a manual rerun:
+  beta.38, beta.44, beta.53 and beta.55 did (beta.55 was published 15 hours after its merge).
+  Three of their five cancelled jobs were the installer check, whose own step takes 18 seconds.
+  `build-macos` now runs that check on `dist/` before the upload, and
+  `app-release-macos-installer-check.unit.test.ts` keeps `build-macos` the only macOS job.
 - `rerun-unstarted-jobs.yml` reruns such a job for Nightly and Release, after ten minutes, twice
   at most. It matches the annotation text, so a retired image ("The configuration … is not
   supported") is not rerun. The maintainer added Release on 16 December.
