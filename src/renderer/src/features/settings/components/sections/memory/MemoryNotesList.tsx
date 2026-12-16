@@ -9,8 +9,6 @@ import type {
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { projectMemorySettings } from '@shared/domain/project-memory-settings'
-import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import type { MemoryNoteDraft } from './MemoryNoteEditor'
@@ -119,10 +117,6 @@ function useNoteActions(scope: MemoryNotesScope, now: number) {
     },
     onSave: (note, draft: MemoryNoteDraft) =>
       run({ operation: 'edit', scope, noteId: note.id, ...draft }, () => setEditingId(null)),
-    onMove: (note) =>
-      scope.kind === 'project'
-        ? run({ operation: 'move-to-personal', projectPath: scope.projectPath, noteId: note.id })
-        : undefined,
     onDelete: (note) => run({ operation: 'delete', scope, noteIds: [note.id] }),
   }
   return {
@@ -158,14 +152,6 @@ function DeletionLine(props: {
   )
 }
 
-function useKeepsProjectNotes(scope: MemoryNotesScope) {
-  const byProject = usePreferencesStore((state) => state.settings.memoryByProject)
-  return (
-    scope.kind === 'personal' ||
-    projectMemorySettings(byProject, scope.projectPath).keepProjectNotes
-  )
-}
-
 function LoadedNotes(props: {
   readonly page: Extract<MemoryNotesPage, { kind: 'loaded' }>
   readonly scope: MemoryNotesScope
@@ -173,17 +159,7 @@ function LoadedNotes(props: {
   readonly readAt: number
 }) {
   const { page } = props
-  const keeps = useKeepsProjectNotes(props.scope)
   const notes = useNoteActions(props.scope, props.readAt)
-  const total = page.alwaysLoaded.notes.length + page.onDemand.length + page.expired.length
-  if (!keeps && total === 0) {
-    return (
-      <p className="rounded-lg border border-border bg-bg px-5 py-3 text-xs text-text-tertiary">
-        This project keeps no notes. Turn on “Keep notes for this project” to let its Sessions save
-        them.
-      </p>
-    )
-  }
   return (
     <div className="space-y-3">
       <NoteGroup

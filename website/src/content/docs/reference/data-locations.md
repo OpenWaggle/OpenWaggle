@@ -120,7 +120,7 @@ Archiving a chat keeps its folder. Deleting the chat moves the folder to the Tra
 
 Notes about a project, which come in a later version, go in `memory/projects/<project>-<hash>/` beside it. `<project>` is the project folder's name in lowercase, with every run of other characters than a to z and digits turned into `-`, up to 40 characters. `<hash>` is the first 16 hexadecimal digits of the SHA-256 of the project's full path, so two projects with the same name never share notes.
 
-OpenWaggle creates a default folder the first time it saves a note there. **Change folder…** in **Settings > Memory** points a set of notes at another folder, which must already exist. OpenWaggle never moves notes between folders.
+OpenWaggle creates a default folder the first time it saves a note there. **Change folder…** in **Settings > Memory** points your Personal notes at another folder, which must already exist. OpenWaggle never moves notes between folders.
 
 Each folder holds one Markdown file per note, named by the note's ID, which starts with `n_`. The note's fields are in the file's YAML frontmatter. `index.md` lists the notes, and `log.md` names each change by note ID only, so a corrected or removed note leaves none of its text behind. Comb, the built-in notes store, writes `index.md` and `log.md` only in a folder it made or one that had neither file, so a notes vault's own files stay as they were.
 

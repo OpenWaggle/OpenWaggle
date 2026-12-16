@@ -4,7 +4,7 @@ import type {
   MemoryNoteView,
 } from '@shared/types/memory-notes-page'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRightLeft, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -20,7 +20,6 @@ export interface MemoryNoteActions {
   readonly onPin: (note: MemoryNoteView) => void
   readonly onEdit: (note: MemoryNoteView | null) => void
   readonly onSave: (note: MemoryNoteView, draft: MemoryNoteDraft) => void
-  readonly onMove: (note: MemoryNoteView) => void
   readonly onDelete: (note: MemoryNoteView) => void
 }
 
@@ -105,7 +104,7 @@ function IconAction(props: {
   )
 }
 
-/** One note: its text, where it came from, its badges, and pin, edit, move and delete. */
+/** One note: its text, where it came from, its badges, and pin, edit and delete. */
 export function MemoryNoteRow(props: {
   readonly note: MemoryNoteView
   readonly expired: boolean
@@ -149,14 +148,6 @@ export function MemoryNoteRow(props: {
           disabled={actions.busy}
           onClick={() => actions.onEdit(note)}
         />
-        {actions.scope.kind === 'project' ? (
-          <IconAction
-            label="Move to Personal notes"
-            icon={<ArrowRightLeft className="size-3.5" />}
-            disabled={actions.busy}
-            onClick={() => actions.onMove(note)}
-          />
-        ) : null}
         <IconAction
           label="Delete"
           icon={<Trash2 className="size-3.5" />}

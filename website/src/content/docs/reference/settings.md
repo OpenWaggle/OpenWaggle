@@ -139,21 +139,20 @@ Below the limits, pick a project to read its agent definitions and turn each one
 
 ## Memory
 
-A picker at the top chooses which notes the page shows: **Personal notes**, or a project, such as **Project · jotter**. **Personal notes** shows these settings:
+A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the notes folder card and the notes list:
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
 | **Notes in Chats** | On, off | On on a new install. Off if you had sessions before Memory, until you turn it on | Chats read your Personal notes and save new ones. |
 | **Use my Personal notes in projects** | On, off | Same as **Notes in Chats** | Sessions in projects read your Personal notes. They never save to them. |
 | **Ask me before saving** | On, off | Off | Every save, correction and removal waits for your approval. One after outside content always does. |
-| **Always-loaded limit** | 400, 800, 1,600 or 3,000 tokens | 800 tokens | How much pinned notes may take at the start of a session. Applies to each set of notes separately. |
+| **Always-loaded limit** | 400, 800, 1,600 or 3,000 tokens | 800 tokens | How much pinned notes may take at the start of a session. |
 
-A project in the picker shows two switches for that project instead:
+A project in the picker shows one switch for that project instead:
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
 | **Use my Personal notes here** | On, off | On | Sessions in this project read your Personal notes. Dimmed and off while **Use my Personal notes in projects** is off. |
-| **Keep notes for this project** | On, off | Off | For notes about the project, which are not available yet. Turning it on does not make sessions save notes. |
 
 Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
 
@@ -162,10 +161,10 @@ The notes folder card reads **Kept by Comb, the built-in notes store**, with the
 | Control | What it does |
 | --- | --- |
 | **Open folder** | Shows the folder in your file manager. |
-| **Change folder…** | Picks another folder for this set of notes. |
+| **Change folder…** | Picks another folder for your Personal notes. |
 | **Use the default folder** | Goes back to the default folder. Shown only after you chose one. |
 
-The default folders are `memory/personal/` and `memory/projects/<project>-<hash>/` in the app data folder. See [Data and file locations](/docs/reference/data-locations#memory-notes). Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds. OpenWaggle never creates a folder you chose. If it is missing, such as on a drive that is not connected, the notes cannot be read, and runs continue without them and say so.
+The default folder is `memory/personal/` in the app data folder. See [Data and file locations](/docs/reference/data-locations#memory-notes). Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds. OpenWaggle never creates a folder you chose. If it is missing, such as on a drive that is not connected, the notes cannot be read, and runs continue without them and say so.
 
 The notes list has three groups:
 

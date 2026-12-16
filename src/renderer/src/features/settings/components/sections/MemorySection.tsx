@@ -6,12 +6,15 @@ import { MemoryActivityLine } from './memory/MemoryActivityLine'
 import { MemoryFolderCard } from './memory/MemoryFolderCard'
 import { MemoryNotesList } from './memory/MemoryNotesList'
 import { MemoryScopePicker } from './memory/MemoryScopePicker'
-import { PersonalMemorySettings, ProjectMemorySwitches } from './memory/MemorySettingsCards'
+import { PersonalMemorySettings, ProjectMemorySwitch } from './memory/MemorySettingsCards'
 import { useMemoryNotes } from './memory/use-memory-notes'
 
+const PERSONAL_NOTES: MemoryNotesScope = { kind: 'personal' }
+
 /**
- * Settings > Memory (#622 decision 20): the rules for notes, Comb's folder, and every note of the
- * chosen set grouped as Sessions load them, with the local counts of the last 30 days.
+ * Settings > Memory (#622 decision 20): the rules for notes, Comb's folder, and every Personal
+ * note grouped as Sessions load them, with the local counts of the last 30 days. A project shows
+ * only its "Use my Personal notes here" switch until Project notes ship (stage 7).
  *
  * The page never names the Environment: the desktop app is connected to one Session Host, on this
  * computer (ADR 0079 stage 1). When a client can reach more than one Environment (ADR 0080), the
@@ -19,8 +22,9 @@ import { useMemoryNotes } from './memory/use-memory-notes'
  */
 export function MemorySection() {
   const { projects, displayNames } = useResourceProject()
-  const [scope, setScope] = useState<MemoryNotesScope>({ kind: 'personal' })
-  const notes = useMemoryNotes(scope)
+  const [scope, setScope] = useState<MemoryNotesScope>(PERSONAL_NOTES)
+  // Only Personal notes are listed: Project notes ship in stage 7 of #622.
+  const notes = useMemoryNotes(PERSONAL_NOTES)
   const page = notes.data
 
   return (
@@ -40,12 +44,19 @@ export function MemorySection() {
         />
       </div>
       {scope.kind === 'personal' ? (
-        <PersonalMemorySettings />
+        <>
+          <PersonalMemorySettings />
+          <MemoryFolderCard scope={scope} folder={page?.folder ?? null} />
+          <MemoryNotesList scope={scope} query={notes} />
+        </>
       ) : (
-        <ProjectMemorySwitches projectPath={scope.projectPath} />
+        <>
+          <ProjectMemorySwitch projectPath={scope.projectPath} />
+          <p className="text-xs text-text-tertiary">
+            Notes about the project itself come in a later version.
+          </p>
+        </>
       )}
-      <MemoryFolderCard scope={scope} folder={page?.folder ?? null} />
-      <MemoryNotesList key={JSON.stringify(scope)} scope={scope} query={notes} />
       <MemoryActivityLine />
     </SettingsSectionContainer>
   )

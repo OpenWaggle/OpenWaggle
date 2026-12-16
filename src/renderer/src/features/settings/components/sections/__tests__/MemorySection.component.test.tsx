@@ -224,7 +224,7 @@ it('turns on Ask me before saving, the setting save approvals read', async () =>
   await waitFor(() => expect(ask).toHaveAttribute('aria-checked', 'true'))
 })
 
-it('changes the notes folder without moving notes, and shows a project with its switches', async () => {
+it('changes the notes folder without moving notes, and shows a project with only its Personal notes switch', async () => {
   renderWithQueryClient(<MemorySection />)
   expect(await screen.findByText('/data/memory/personal')).toBeInTheDocument()
   expect(screen.getByText(/does not move your notes/)).toBeInTheDocument()
@@ -239,11 +239,16 @@ it('changes the notes folder without moving notes, and shows a project with its 
   fireEvent.change(screen.getByRole('combobox', { name: 'Notes to show' }), {
     target: { value: `project:${PROJECT}` },
   })
-  expect(await screen.findByText(/This project keeps no notes/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('switch', { name: 'Keep notes for this project' }))
+  expect(await screen.findByText(/Notes about the project itself come/)).toBeInTheDocument()
+  // Project notes ship in stage 7: until then the page has no control for them.
+  expect(screen.queryByRole('switch', { name: 'Keep notes for this project' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Move to Personal notes' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Change folder…' })).toBeNull()
+  expect(api.listMemoryNotes).not.toHaveBeenCalledWith({ kind: 'project', projectPath: PROJECT })
+  fireEvent.click(screen.getByRole('switch', { name: 'Use my Personal notes here' }))
   await waitFor(() =>
     expect(api.updateSettings).toHaveBeenLastCalledWith({
-      memoryByProject: { [PROJECT]: { usePersonalNotes: true, keepProjectNotes: true } },
+      memoryByProject: { [PROJECT]: { usePersonalNotes: false, keepProjectNotes: false } },
     }),
   )
 })

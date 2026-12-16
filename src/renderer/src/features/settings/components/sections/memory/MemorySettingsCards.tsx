@@ -111,8 +111,11 @@ export function PersonalMemorySettings() {
   )
 }
 
-/** One project's two switches (#622 decision 10). */
-export function ProjectMemorySwitches({ projectPath }: { readonly projectPath: string }) {
+/**
+ * One project's switch (#622 decision 10). "Keep notes for this project" stays hidden until
+ * Project notes ship (stage 7): no Run reads or saves them yet, so the switch would do nothing.
+ */
+export function ProjectMemorySwitch({ projectPath }: { readonly projectPath: string }) {
   const byProject = usePreferencesStore((state) => state.settings.memoryByProject)
   const inProjects = usePreferencesStore((state) => state.settings.memoryPersonalNotesInProjects)
   const setProjectMemory = usePreferencesStore((state) => state.setProjectMemory)
@@ -137,18 +140,6 @@ export function ProjectMemorySwitches({ projectPath }: { readonly projectPath: s
           disabled={!inProjects}
           onCheckedChange={(next) =>
             write(() => setProjectMemory(projectPath, { usePersonalNotes: next }))
-          }
-        />
-      </Row>
-      <Row
-        label="Keep notes for this project"
-        description="Sessions here save notes about this project. They stay on this computer and are never committed."
-      >
-        <ToggleSwitch
-          label="Keep notes for this project"
-          checked={switches.keepProjectNotes}
-          onCheckedChange={(next) =>
-            write(() => setProjectMemory(projectPath, { keepProjectNotes: next }))
           }
         />
       </Row>

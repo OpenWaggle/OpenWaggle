@@ -262,6 +262,10 @@ provider, not on reads. Logs name kinds only.
   written in Settings). `notes-management.ts` edits (keeps unknown fields, `generatedBy: user`),
   pins within the limit, deletes with Undo (`restore` re-saves the records, confirmation
   included), deletes the expired, and moves a Project note to Personal notes.
+- Until stage 7 the page lists Personal notes only. A project in the picker shows just "Use my
+  Personal notes here"; "Keep notes for this project", the project folder card and list, and
+  "Move to Personal notes" are hidden. `keepProjectNotes`, per-project Comb folders and the
+  `move-to-personal` command stay in the settings format and the Host, unused by the UI.
 - Counts (`MemoryActivityLog`, 30 days, ID and kind only): `saved` from `onWritten` (approved and
   edited saves included), `undone` from conversation Undo, `deleted` from the page and from
   deleting a Session's notes, `edited` from the page. "Confirmed by you" reads
