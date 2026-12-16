@@ -39,6 +39,9 @@ describe('asking a hidden QA launcher to stop', () => {
 
     await expect(requestQaStop(directory, PROFILE)).resolves.toBe(true)
     await expect(isQaStopRequestPending(directory)).resolves.toBe(true)
+    // One finished file: a launcher never reads a request that is still being written.
+    await expect(fs.readdir(directory)).resolves.toEqual(['stop-requested'])
+    await expect(fs.readFile(path.join(directory, 'stop-requested'), 'utf8')).resolves.toBe(PROFILE)
 
     await expect(takeQaStopRequest(lease(), held)).resolves.toBe('requested')
     await expect(isQaStopRequestPending(directory)).resolves.toBe(false)

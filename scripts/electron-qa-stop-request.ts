@@ -12,6 +12,7 @@
  * directory is found by its port, so a request written just as one launcher released the port and
  * the next took it lands in the next one's lease; that launcher removes it and keeps running.
  */
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { QaLease, readQaLease } from './electron-qa-lease'
@@ -25,11 +26,14 @@ function isMissing(error: unknown) {
 
 /**
  * Leaves the request for the launcher of the lease `profilePath` names. False when the lease
- * directory is already gone.
+ * directory is already gone. The file is renamed into place: a launcher that read it between its
+ * creation and its content would find no profile path, and remove it as another lease's.
  */
 export async function requestQaStop(leaseDirectory: string, profilePath: string) {
+  const draft = path.join(leaseDirectory, `${STOP_REQUEST_FILE}.${randomUUID()}.tmp`)
   try {
-    await fs.writeFile(path.join(leaseDirectory, STOP_REQUEST_FILE), profilePath)
+    await fs.writeFile(draft, profilePath)
+    await fs.rename(draft, path.join(leaseDirectory, STOP_REQUEST_FILE))
     return true
   } catch (error) {
     if (isMissing(error)) return false
