@@ -3,14 +3,15 @@
  * writes, the decoded-layer cache, and taking over the store every build shared before.
  */
 import * as Effect from 'effect/Effect'
-import * as Option from 'effect/Option'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { lenientStringRecordSchema } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
 import { isKeychainTimeout, KeychainTimeoutError, keychainAnswer } from './mcp-oauth-keychain'
 import type { McpOAuthEncryption, McpOAuthStateBackendOptions } from './mcp-oauth-state-backend'
 import { readFileText, throughTemporaryFile, writeFileAtomically } from '../../platform-file-access'
+import { fileStatus } from '../../protected-files/protected-files'
 import {
+  failureCode,
   failureMessage,
   isPlatformFailure,
   withFileSystem,
@@ -33,8 +34,9 @@ const FILE_MODE = 0o600
 const DIRECTORY_MODE = 0o700
 const JSON_INDENT = 2
 
+/** Nothing is at the path: a platform `NotFound`, or Node's `ENOENT` from `fileStatus`. */
 export function isMissing(error: unknown) {
-  return isPlatformFailure(error, 'NotFound')
+  return isPlatformFailure(error, 'NotFound') || failureCode(error) === 'ENOENT'
 }
 
 /** The store is sealed by a key this process cannot use now: another build's, or a refused keychain. */
@@ -174,11 +176,14 @@ async function readLegacyStore(
   }
 }
 
+/**
+ * The store file's version: inode, size, and modification and change times with Node's fraction
+ * of a millisecond (main's `mtimeMs`), so a same-size rewrite in place within one millisecond is a
+ * new version. Effect's `File.Info` keeps whole milliseconds only.
+ */
 async function fileVersion(filePath: string) {
-  const stats = await withFileSystem((fs) => fs.stat(filePath))
-  const inode = Option.getOrElse(stats.ino, () => 0n)
-  const modified = Option.match(stats.mtime, { onNone: () => 0, onSome: (date) => date.getTime() })
-  return `${String(inode)}:${String(stats.size)}:${String(modified)}`
+  const status = await fileStatus(filePath)
+  return `${status.inode}:${status.size}:${status.modifiedMs}:${status.changedMs}`
 }
 
 /**

@@ -133,6 +133,15 @@ export function closeDescriptor(descriptor: number) {
   closeSync(descriptor)
 }
 
+/**
+ * The status of the file `path` names, through a link. Its modification and change times keep
+ * Node's fraction of a millisecond, which Effect's whole-millisecond `File.Info` drops: a cache
+ * keyed on them sees a rewrite within the same millisecond.
+ */
+export async function fileStatus(path: string) {
+  return statusOf(await fs.stat(path))
+}
+
 /** The status of `path` itself, not of a link's target. */
 export async function linkStatus(path: string) {
   return statusOf(await fs.lstat(path))
