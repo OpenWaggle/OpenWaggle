@@ -188,7 +188,7 @@ push and test on it at once, at load averages of 15 to 84. Measured:
 - Seven pushes of PR #631 in a row failed on a unit test the branch does not touch, each one
   over its wall-clock limit. On 16 December, at load 12 to 20, two pushes had failed the same way
   on `git-handler-stacked-destination-gates.unit.test.ts` (60 s `beforeEach`, 0.6 s alone) and
-  `sqlite-session-export-selected-path-cache.unit.test.ts` (30 s test, 7.9 s alone).
+  `sqlite-session-export-selected-path-cache`, then a unit test (30 s test, 7.9 s alone).
 - Alone, the SQLite test (250,128 inserted rows, about 11 CPU-seconds) took 16 s at load 26 and
   over 30 s at load 21. The backfill progress test (512 image captures, about 3.5 CPU-seconds,
   15 s limit) took 4 s and 12.7 s alone, minutes apart.
@@ -204,7 +204,10 @@ The maintainer's decisions:
   "Pre-Push Baseline"); CI and `prepush:main` still run every tier. The step passes Vitest the
   changed files as `related` instead of using `--changed`, so it can add every `scripts/` unit test
   when a file the graph cannot see changes (a workflow, a doc). For #631 that is 597 files: 312
-  from the graph plus the 285 under `scripts/`. Finding them took Vitest 2 to 18 s in the runs measured, and the whole `verify` took 49 s at load 9 to 14.
+  from the graph plus the 285 under `scripts/`. Finding them took Vitest 2 to 18 s in the runs
+  measured, and the whole `verify` took 49 s at load 9 to 14.
+- The SQLite and backfill tests above moved to the integration tier, which runs them on Bun and,
+  under `src/main`, on Node in CI (testing.md has the rule: seconds of CPU means integration).
 - No machine-wide queue for test runs: the maintainer does not want pushes waiting in line.
 
 Check `uptime` before reading a pre-push timeout as a regression.

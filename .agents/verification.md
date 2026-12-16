@@ -144,7 +144,7 @@ Every Vitest config runs its tests in `Pacific/Kiritimati` (UTC+14), whatever th
 
 Component hooks keep Vitest's 10 s deadline. Import a large module graph once in a `beforeAll` with `COLD_IMPORT_TIMEOUT_MS` (`src/renderer/src/test-utils/cold-import.ts`), never in a `beforeEach`; `scripts/test-support/cold-import-hooks.ts` fails the unit tier otherwise.
 
-The pre-push hook runs the unit tests a branch affects, often hundreds of files, on a machine other agents load too, so keep the unit tier in-process. A test that spawns many real child processes belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
+The pre-push hook runs the unit tests a branch affects, often hundreds of files, on a machine other agents load too, so keep the unit tier in-process and cheap. A test that spawns many real child processes, or needs seconds of CPU (hundreds of thousands of SQLite rows, hundreds of image encodes), belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
 
 ## Renderer Work
 
