@@ -41,6 +41,14 @@ export interface ReleaseSyncOptions {
   mainNotes?: boolean
   /** GitHub's update-branch fails once, and the next run starts from what the failed one left. */
   updateFailsOnce?: boolean
+  /**
+   * release-pr-update.yml updates the branch too: before this run reads the PR (`before`), between
+   * its read and its own update, which GitHub then refuses (`wins`), or while CI runs on the head
+   * this run wrote, after main advanced (`during-ci`; `cancels-ci` when that also ends the CI run).
+   */
+  otherUpdate?: 'before' | 'wins' | 'during-ci' | 'cancels-ci'
+  /** CI fails for the head this run wrote. */
+  ciFails?: boolean
   workflow?: string
 }
 
@@ -125,6 +133,12 @@ export async function runReleaseSync(options: ReleaseSyncOptions = {}) {
     if (options.mainNotes) await fs.writeFile(path.join(author, 'CHANGELOG.md'), MAIN_NOTES)
     const mainSha = await commitManifest(manifest, 'feat: project actions (#7)')
     await git(author, 'push', '--follow-tags', 'origin', 'main', RELEASE_BRANCH)
+    if (options.otherUpdate === 'before') {
+      await git(author, 'switch', RELEASE_BRANCH)
+      await git(author, 'merge', '--no-ff', 'main', '-m', 'Merge main into release')
+      await git(author, 'push', 'origin', RELEASE_BRANCH)
+      await git(author, 'switch', 'main')
+    }
     const futureMain = options.advanceDuring
       ? await commitManifest(
           { ...manifest, homepage: 'https://example.test/new' },
@@ -167,6 +181,8 @@ export async function runReleaseSync(options: ReleaseSyncOptions = {}) {
       TEST_FUTURE_MAIN: futureMain,
       TEST_UPDATE_FAILS_ONCE: String(options.updateFailsOnce === true),
       TEST_UPDATE_FAILED: path.join(directory, 'update-failed'),
+      TEST_OTHER_UPDATE: options.otherUpdate ?? '',
+      TEST_CI_FAILS: String(options.ciFails === true),
     }
     const first = await runStep(step, runner, stepEnv)
     const result = options.updateFailsOnce ? await runStep(step, runner, stepEnv) : first
