@@ -1,8 +1,8 @@
 import {
   ArrowRightLeft,
   Binoculars,
-  Bookmark,
   Box,
+  Brain,
   CirclePlay,
   CodeXml,
   FilePenLine,
@@ -40,7 +40,7 @@ const TOOL_KIND_ICONS: Record<ToolKind, ToolKindIconComponent> = {
   goals: Goal,
   waggle: ArrowRightLeft,
   web: Globe,
-  memory: Bookmark,
+  memory: Brain,
   other: Box,
 }
 

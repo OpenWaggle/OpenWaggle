@@ -65,6 +65,14 @@ function renderCall(name: string, details: unknown, id = 'tc-1') {
   )
 }
 
+/** The sign on the row's brain icon, `''` for the plain brain; the icon is hidden from readers. */
+function memoryIconOf(container: HTMLElement) {
+  const icon = container.querySelector('[data-memory-icon]')
+  if (icon === null) return null
+  expect(icon).toHaveAttribute('aria-hidden', 'true')
+  return icon.getAttribute('data-memory-icon')
+}
+
 function settleSettings(explanation: (typeof DEFAULT_SETTINGS)['memoryFirstSaveExplanation']) {
   usePreferencesStore.setState({
     isLoaded: true,
@@ -85,10 +93,11 @@ describe('save_note rows (Memory)', () => {
       mocks.state.mockResolvedValue('undone')
       return { state: 'undone' }
     })
-    renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
+    const { container } = renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
 
     expect(await screen.findByText('Saved to Personal notes')).toBeInTheDocument()
     expect(screen.getByText('Answers in Spanish')).toBeInTheDocument()
+    expect(memoryIconOf(container)).toBe('saved')
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Undo: Saved to Personal notes · Answers in Spanish',
@@ -97,6 +106,8 @@ describe('save_note rows (Memory)', () => {
 
     expect(await screen.findByRole('button', { name: /^Restore:/ })).toBeInTheDocument()
     expect(screen.getByText('Removed')).toBeInTheDocument()
+    expect(memoryIconOf(container)).toBeNull()
+    expect(container.querySelector('.lucide-undo-2')).toBeInTheDocument()
     expect(mocks.revert).toHaveBeenCalledWith({
       sessionId: 'chat-current',
       change: SAVED,
@@ -105,7 +116,7 @@ describe('save_note rows (Memory)', () => {
   })
 
   it('shows a correction as old → new', async () => {
-    renderCall(SAVE_NOTE_TOOL_NAME, {
+    const { container } = renderCall(SAVE_NOTE_TOOL_NAME, {
       ...SAVED,
       replaced: [
         {
@@ -123,13 +134,39 @@ describe('save_note rows (Memory)', () => {
     expect(await screen.findByText('Updated in Personal notes')).toBeInTheDocument()
     expect(screen.getByText('Answers in English')).toBeInTheDocument()
     expect(screen.getByText('Answers in Spanish')).toBeInTheDocument()
+    expect(memoryIconOf(container)).toBe('updated')
+  })
+
+  it('shows a removal with the brain crossed out', async () => {
+    const { container } = renderCall(SAVE_NOTE_TOOL_NAME, {
+      kind: 'removed',
+      scope: 'personal',
+      notes: [
+        {
+          id: 'n_en',
+          environmentId: 'local',
+          text: 'Answers in English',
+          load: 'always',
+          createdAt: 1,
+          updatedAt: 1,
+          generatedBy: 'agent',
+        },
+      ],
+    })
+
+    expect(await screen.findByText('Removed from Personal notes')).toBeInTheDocument()
+    expect(memoryIconOf(container)).toBeNull()
+    expect(container.querySelector('.lucide-brain-off')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('reads Replaced, with no Restore, when a later correction replaced the note', async () => {
     mocks.state.mockResolvedValue('replaced')
-    renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
+    const { container } = renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
 
     expect(await screen.findByText('Replaced')).toBeInTheDocument()
+    // The pencil of a correction, faded as the struck-out row is.
+    expect(memoryIconOf(container)).toBe('updated')
+    expect(container.querySelector('[data-memory-icon]')).toHaveClass('opacity-70')
     expect(screen.queryByRole('button', { name: /^Restore:/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Undo:/ })).toBeNull()
   })
@@ -150,7 +187,7 @@ describe('save_note rows (Memory)', () => {
   })
 
   it('shows a declined save as Not saved, with nothing to undo', async () => {
-    renderCall(SAVE_NOTE_TOOL_NAME, {
+    const { container } = renderCall(SAVE_NOTE_TOOL_NAME, {
       kind: 'declined',
       change: 'save',
       scope: 'personal',
@@ -159,6 +196,7 @@ describe('save_note rows (Memory)', () => {
 
     expect(await screen.findByText('Not saved')).toBeInTheDocument()
     expect(screen.getByText('Booking QX7K2P')).toBeInTheDocument()
+    expect(container.querySelector('.lucide-brain-off')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Undo:/ })).toBeNull()
     expect(mocks.state).not.toHaveBeenCalled()
   })
@@ -168,7 +206,7 @@ describe('save_note rows (Memory)', () => {
       mocks.state.mockResolvedValue('changed')
       return { state: 'changed', message: 'This note changed since, so it was left as it is.' }
     })
-    renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
+    const { container } = renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
 
     fireEvent.click(await screen.findByRole('button', { name: /^Undo:/ }))
 
@@ -176,6 +214,7 @@ describe('save_note rows (Memory)', () => {
       await screen.findByText('This note changed since, so it was left as it is.'),
     ).toBeInTheDocument()
     expect(screen.getByText('Changed since')).toBeInTheDocument()
+    expect(memoryIconOf(container)).toBe('')
     expect(screen.queryByRole('button', { name: /^Undo:/ })).toBeNull()
   })
 
@@ -232,6 +271,7 @@ describe('search_notes rows (Memory)', () => {
     })
 
     const toggle = await screen.findByRole('button', { name: /Searched notes/ })
+    expect(memoryIconOf(toggle)).toBe('searched')
     expect(toggle).toHaveTextContent('Searched notes · “tax spreadsheet” · 1 found')
     fireEvent.click(toggle)
 

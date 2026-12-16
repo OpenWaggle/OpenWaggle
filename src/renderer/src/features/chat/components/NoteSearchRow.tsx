@@ -1,10 +1,11 @@
 import type { SearchedNotesToolDetails } from '@shared/types/memory'
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { useToolRowSessionId } from '../hooks/ToolRowSessionContext'
 import { noteSourceLabel, useNoteSourceTitles } from '../hooks/useNoteSourceTitles'
+import { MemoryIcon } from './MemoryIcon'
 
 function foundLabel(count: number) {
   return count === 0 ? 'none found' : `${String(count)} found`
@@ -24,7 +25,7 @@ export function NoteSearchRow({ search }: { readonly search: SearchedNotesToolDe
   const found = search.notes.length
   const summary = (
     <>
-      <Search aria-hidden="true" className="size-3.5 shrink-0 text-text-muted" />
+      <MemoryIcon badge="searched" className="size-3.5 shrink-0 text-text-muted" />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-medium text-text-secondary">Searched notes</span>
         {' · '}
