@@ -47,13 +47,16 @@ function answer(
   response: AgentLoopInteractionResponse,
 ) {
   if (!card) throw new Error('Expected an approval card')
-  return submitAgentLoopInteractionResponse({
-    sessionId: SESSION_ID,
-    runId: 'run-1',
-    interactionId: card.interactionId,
-    kind: 'confirm',
-    response,
-  })
+  return submitAgentLoopInteractionResponse(
+    {
+      sessionId: SESSION_ID,
+      runId: 'run-1',
+      interactionId: card.interactionId,
+      kind: 'confirm',
+      response,
+    },
+    { respondent: 'person' },
+  )
 }
 
 describe('the approval before a note mutation', () => {
@@ -102,6 +105,8 @@ describe('the approval before a note mutation', () => {
         title: 'Save this note?',
         message: `Booking reference QX7K2P\n\n${reason}`,
         purpose: 'user-input',
+        // Only a person answers it: the Host refuses an agent, the CLI and MCP.
+        respondents: 'person',
         note: { change: 'save', text: 'Booking reference QX7K2P', reason },
       }),
     ])
@@ -114,6 +119,7 @@ describe('the approval before a note mutation', () => {
     const decided = approval.decide({ kind: 'remove', texts: ['Answers in Spanish.'] })
     expect(cards[0]).toMatchObject({
       title: 'Remove this note?',
+      respondents: 'person',
       note: { change: 'remove', text: 'Answers in Spanish.' },
     })
     expect(answer(cards[0], { kind: 'confirm', accepted: true, noteText: 'x' })).toMatchObject({

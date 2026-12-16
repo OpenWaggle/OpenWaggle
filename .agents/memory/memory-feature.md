@@ -188,6 +188,12 @@ text, so it applies the limit too.
   routes a confirm with `note` to `NoteApprovalRibbon` before the authorization check. An
   approved note gets `confirmedByUserAt`; an edited one is `generatedBy: 'user'`, and its settled
   row shows the saved text with "Saved · edited by you".
+- Only a person answers it (ADR 0088/0030, amended 2026-12-16): the interaction carries
+  `respondents: 'person'`; `submitAgentLoopInteractionResponse` takes `{respondent, channel}` and
+  refuses `automation` (every caller but the unscoped `gui:local-user`, `isDesktopUserCaller`) with
+  `interaction-requires-person` plus a `message`; full access passes `automation`. Session agents
+  never hold `sessions:respond` anyway; the CLI/`mcp serve --owner` owner authority and profiles
+  could. `requests-list` shows person-only requests to any reader (`sessions:read`).
 - Hidden QA: Memory's tools come from an inline first-party extension, which automation hides
   ("Tool save_note not found") unless the app starts with
   `OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1`.

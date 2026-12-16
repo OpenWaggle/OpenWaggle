@@ -101,13 +101,16 @@ function searchThenSave(query: string, folder: string) {
           if (interaction.kind !== 'confirm') return
           cards.push(interaction)
           queueMicrotask(() => {
-            submitAgentLoopInteractionResponse({
-              sessionId: turn.sessionId,
-              runId: turn.runId,
-              interactionId: interaction.interactionId,
-              kind: 'confirm',
-              response: { kind: 'confirm', accepted: true },
-            })
+            submitAgentLoopInteractionResponse(
+              {
+                sessionId: turn.sessionId,
+                runId: turn.runId,
+                interactionId: interaction.interactionId,
+                kind: 'confirm',
+                response: { kind: 'confirm', accepted: true },
+              },
+              { respondent: 'person' },
+            )
           })
         },
       },

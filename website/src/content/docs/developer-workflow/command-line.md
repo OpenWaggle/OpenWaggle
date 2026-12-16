@@ -133,7 +133,7 @@ Text the agent controls, such as tool arguments and approval messages, can conta
 | Reader of stdout goes away | Interrupts the run and exits, as with `openwaggle run ... \| head -1` |
 | Run replaced or deleted | Says so and exits instead of waiting |
 
-You can answer an approval in the desktop app instead, and the terminal prompt goes away. Without a terminal, the command `run` prints is `openwaggle hive request-respond`, or `openwaggle hive approval-respond` for an approval.
+You can answer an approval in the desktop app instead, and the terminal prompt goes away. Without a terminal, the command `run` prints is `openwaggle hive request-respond`, or `openwaggle hive approval-respond` for an approval. A Memory note approval is never asked in the terminal. `run` tells you to answer it in the desktop app, the only place that can.
 
 After a Ctrl-C the session stays saved. Continue it with `openwaggle hive follow-up <session-id> --text "..."`, or open it in the app.
 

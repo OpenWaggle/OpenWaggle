@@ -144,6 +144,8 @@ function interactionGuideline(permits: Permits) {
   if (!permits('requests_list')) return undefined
   return [
     'Use requests_list to inspect parked interactions.',
+    // ADR 0088, amended 2026-12-16: a note approval waits for the person, so stop trying.
+    'One with respondents: person (a note approval) waits for the person in the app; no agent, CLI or MCP client can answer it.',
     permits('request_respond') ? 'request_respond cannot approve Authorization;' : '',
     permits('approval_respond')
       ? 'approval_respond requires an explicit delegated approval grant.'

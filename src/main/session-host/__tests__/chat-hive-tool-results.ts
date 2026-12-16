@@ -10,14 +10,14 @@ export interface HiveToolResult {
 
 /**
  * A value a test passes to the `hive` tool: a scalar, a list of ids, or an object such as a target
- * (`{ type, sessionId }`) or a schedule (`{ kind, everyMinutes }`).
+ * (`{ type, sessionId }`), a schedule (`{ kind, everyMinutes }`) or a response (`{ kind, accepted }`).
  */
 type HiveToolParam =
   | string
   | number
   | boolean
   | readonly string[]
-  | Readonly<Record<string, string | number>>
+  | Readonly<Record<string, string | number | boolean>>
   | undefined
 
 export type HiveToolCall = (params: Record<string, HiveToolParam>) => Promise<HiveToolResult>

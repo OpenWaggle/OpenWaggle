@@ -80,13 +80,16 @@ function approveAuthorizations(event: AgentTransportEvent) {
   if (event.type !== 'agent_interaction_request' || event.interaction.kind !== 'confirm') return
   const { interaction } = event
   setTimeout(() => {
-    submitAgentLoopInteractionResponse({
-      sessionId: interaction.sessionId,
-      runId: interaction.runId,
-      interactionId: interaction.interactionId,
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: true },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId: interaction.sessionId,
+        runId: interaction.runId,
+        interactionId: interaction.interactionId,
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: true },
+      },
+      { respondent: 'person' },
+    )
   }, 0)
 }
 

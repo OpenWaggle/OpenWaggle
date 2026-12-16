@@ -3,7 +3,9 @@
  * a Run that read outside content, or any save once the user turned on "Ask me before saving",
  * waits on an inline NEEDS DECISION card: Don't save, Edit… or Save note. The agent's tool call
  * waits with it. It is a question addressed to the user (`user-input`), so no access mode answers
- * it on their behalf.
+ * it on their behalf, and only a person may answer it (`respondents: 'person'`): the Host refuses
+ * an answer from another agent, the CLI or an MCP client, so a planted note never reads
+ * "Confirmed by you" without a person having seen it (ADR 0088, amended 2026-12-16).
  */
 import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
@@ -96,6 +98,7 @@ function approvalInteraction(
     // What a surface without the note card shows: the command line, a notification, the transcript.
     message: `${text}${replacing}\n\n${reason}`,
     purpose: 'user-input',
+    respondents: 'person',
     note: { change: mutation.kind, text, reason, ...(replaces.length === 0 ? {} : { replaces }) },
   }
   return interaction

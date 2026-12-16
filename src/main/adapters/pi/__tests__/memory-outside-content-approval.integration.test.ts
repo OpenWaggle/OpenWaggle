@@ -67,13 +67,16 @@ async function chatRun(answer: Answer) {
         cards.push(interaction)
         // The broker holds the card once the event is out; the user answers after that.
         queueMicrotask(() => {
-          submitAgentLoopInteractionResponse({
-            sessionId: SESSION_ID,
-            runId: RUN_ID,
-            interactionId: interaction.interactionId,
-            kind: 'confirm',
-            response: answer(interaction),
-          })
+          submitAgentLoopInteractionResponse(
+            {
+              sessionId: SESSION_ID,
+              runId: RUN_ID,
+              interactionId: interaction.interactionId,
+              kind: 'confirm',
+              response: answer(interaction),
+            },
+            { respondent: 'person' },
+          )
         })
       },
     },
