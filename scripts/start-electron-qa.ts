@@ -256,9 +256,7 @@ async function run() {
     },
   })
 
-  const stopRequests = { leaseLost: false }
   const stopTakingRequests = watchQaStopRequests(lease, readQaLease, (request) => {
-    stopRequests.leaseLost = request === 'lease-lost'
     console.info(`[electron-qa] stopping: ${describeQaStopRequest(request)}`)
     onSignal()
   })
@@ -295,8 +293,7 @@ async function run() {
     })
     // Requests are taken until here, so a stop asked during the shutdown still finds a launcher.
     stopTakingRequests()
-    // A lease that was taken away is not this launcher's to remove.
-    if (!stopRequests.leaseLost) await releaseQaLease(lease)
+    await releaseQaLease(lease)
   }
 }
 

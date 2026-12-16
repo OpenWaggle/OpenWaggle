@@ -71,6 +71,7 @@ function world(
       isPortFree: () => Promise.resolve(state.leaseGone && (input.portCloses ?? true)),
       timeoutMs: 0,
       acknowledgeTimeoutMs: 0,
+      watchdogHeadStartMs: 0,
     },
   }
 }
@@ -82,7 +83,11 @@ describe('stopping a hidden QA app', () => {
     await expect(stopQaApp(PORT, dependencies)).resolves.toBe(
       'stopped the hidden QA app on port 9224',
     )
-    expect(requestStop).toHaveBeenCalledExactlyOnceWith('/tmp/openwaggle-qa-9224.lease')
+    // The request names the lease by its profile, so a launcher that took the port since ignores it.
+    expect(requestStop).toHaveBeenCalledExactlyOnceWith(
+      '/tmp/openwaggle-qa-9224.lease',
+      '/tmp/profile',
+    )
     expect(reap).toHaveBeenCalledExactlyOnceWith({
       leaseDirectory: '/tmp/openwaggle-qa-9224.lease',
       profilePath: '/tmp/profile',
@@ -95,6 +100,31 @@ describe('stopping a hidden QA app', () => {
     await expect(stopQaApp(PORT, dependencies)).resolves.toContain('stopped')
     expect(requestStop).not.toHaveBeenCalled()
     expect(reap).toHaveBeenCalledOnce()
+  })
+
+  it('lets the watchdog of a killed launcher stop the app before clearing its lease', async () => {
+    // The watchdog holds the Electron PID; a lease cleared first would send it away.
+    const { dependencies, reap } = world({ pidAlive: false })
+    const state = { reads: 0 }
+    const WATCHDOG_REAPS_AT_READ = 3
+    const readLease = () => {
+      state.reads += 1
+      return Promise.resolve(state.reads >= WATCHDOG_REAPS_AT_READ ? null : lease())
+    }
+    const readsWhenReaped: number[] = []
+    reap.mockImplementation(() => {
+      readsWhenReaped.push(state.reads)
+      return Promise.resolve()
+    })
+
+    await stopQaApp(PORT, {
+      ...dependencies,
+      readLease,
+      isPortFree: () => Promise.resolve(true),
+      watchdogHeadStartMs: 5_000,
+    })
+
+    expect(readsWhenReaped).toEqual([WATCHDOG_REAPS_AT_READ])
   })
 
   it('removes a lease whose PID is another process now, which never answers', async () => {

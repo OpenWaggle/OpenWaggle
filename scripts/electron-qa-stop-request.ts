@@ -7,6 +7,10 @@
  * The launcher removes the file when it sees it, which tells the requester a launcher is there,
  * and then shuts down as it does on `SIGTERM`. A request nobody removes was never seen by a
  * launcher: the lease is abandoned.
+ *
+ * The file holds the profile path of the lease it is for, which no two leases share. A lease
+ * directory is found by its port, so a request written just as one launcher released the port and
+ * the next took it lands in the next one's lease; that launcher removes it and keeps running.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -19,10 +23,13 @@ function isMissing(error: unknown) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
-/** Leaves the request for the launcher. False when the lease directory is already gone. */
-export async function requestQaStop(leaseDirectory: string) {
+/**
+ * Leaves the request for the launcher of the lease `profilePath` names. False when the lease
+ * directory is already gone.
+ */
+export async function requestQaStop(leaseDirectory: string, profilePath: string) {
   try {
-    await fs.writeFile(path.join(leaseDirectory, STOP_REQUEST_FILE), '')
+    await fs.writeFile(path.join(leaseDirectory, STOP_REQUEST_FILE), profilePath)
     return true
   } catch (error) {
     if (isMissing(error)) return false
@@ -50,9 +57,10 @@ export function describeQaStopRequest(request: QaStopRequest) {
 }
 
 /**
- * The launcher's check. It takes the request by removing the file. It also reports a lease that
- * is gone or another launcher's: whoever removed it took this launcher for dead, and an app
- * without a lease could never be found or stopped again.
+ * The launcher's check. It takes the request by removing the file, and stops only for one that
+ * names its own lease. It also reports a lease that is gone or another launcher's: whoever
+ * removed it took this launcher for dead, and an app without a lease could never be found or
+ * stopped again.
  */
 export async function takeQaStopRequest(
   lease: Pick<QaLease, 'directory' | 'metadata'>,
@@ -62,9 +70,11 @@ export async function takeQaStopRequest(
   if (current === null || current.metadata.profilePath !== lease.metadata.profilePath) {
     return 'lease-lost'
   }
+  const requestPath = path.join(lease.directory, STOP_REQUEST_FILE)
   try {
-    await fs.rm(path.join(lease.directory, STOP_REQUEST_FILE))
-    return 'requested'
+    const requestedFor = await fs.readFile(requestPath, 'utf8')
+    await fs.rm(requestPath)
+    return requestedFor === lease.metadata.profilePath ? 'requested' : null
   } catch (error) {
     if (isMissing(error)) return null
     throw error

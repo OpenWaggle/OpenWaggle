@@ -247,16 +247,19 @@ export function acquireQaLease(projectPath: string, port: number) {
   })
 }
 
+/**
+ * Removes the launcher's profile and its lease. The profile is this launcher's alone. The lease
+ * directory is not: once something took this launcher for dead and removed its lease, the port's
+ * lease is gone or another launcher's, and it is left as it is.
+ */
 export function releaseQaLease(lease: QaLease) {
   return withLeaseMutationLock(lease.directory, async () => {
     if (!isOwnedQaTemporaryPath(lease.metadata.profilePath, QA_PROFILE_PREFIX)) {
       throw new Error(`Refusing to remove an untrusted QA profile: ${lease.metadata.profilePath}`)
     }
-    const currentMetadata = await readLeaseMetadata(lease.directory).catch(() => null)
-    if (currentMetadata?.launcherPid !== process.pid) {
-      throw new Error(`Refusing to remove a QA lease no longer owned by PID ${process.pid}.`)
-    }
     await fs.rm(lease.metadata.profilePath, QA_PROFILE_REMOVE_OPTIONS)
+    const currentMetadata = await readLeaseMetadata(lease.directory).catch(() => null)
+    if (currentMetadata?.profilePath !== lease.metadata.profilePath) return
     await fs.rm(lease.directory, { force: true, recursive: true })
   })
 }

@@ -16,6 +16,11 @@ import { isInvokedDirectly } from './support/direct-invocation'
 const STOP_TIMEOUT_MS = 90_000
 /** A launcher looks for a request twice a second; a busy machine can delay that by seconds. */
 const ACKNOWLEDGE_TIMEOUT_MS = 15_000
+/**
+ * A killed launcher's watchdog notices within a second and holds the Electron PID, which a lease
+ * does not. Clearing the lease before the watchdog looks would send it away with the app running.
+ */
+const WATCHDOG_HEAD_START_MS = 5_000
 const POLL_INTERVAL_MS = 250
 const USAGE_EXIT_CODE = 2
 const FIRST_ARGUMENT_INDEX = 2
@@ -24,12 +29,13 @@ const USAGE = 'Usage: bun run dev:debug:stop <port> | --all'
 interface StopQaAppDependencies {
   readonly readLease: typeof readQaLease
   readonly isProcessAlive: (pid: number) => boolean
-  readonly requestStop: (leaseDirectory: string) => Promise<boolean>
+  readonly requestStop: (leaseDirectory: string, profilePath: string) => Promise<boolean>
   readonly isRequestPending: (leaseDirectory: string) => Promise<boolean>
   readonly reap: (input: { leaseDirectory: string; profilePath: string }) => Promise<void>
   readonly isPortFree: (port: number) => Promise<boolean>
   readonly timeoutMs: number
   readonly acknowledgeTimeoutMs: number
+  readonly watchdogHeadStartMs: number
 }
 
 async function isQaPortFree(port: number) {
@@ -51,6 +57,7 @@ const defaultDependencies: StopQaAppDependencies = {
   isPortFree: isQaPortFree,
   timeoutMs: STOP_TIMEOUT_MS,
   acknowledgeTimeoutMs: ACKNOWLEDGE_TIMEOUT_MS,
+  watchdogHeadStartMs: WATCHDOG_HEAD_START_MS,
 }
 
 function delay(milliseconds: number) {
@@ -80,19 +87,25 @@ async function askLauncherToStop(
   dependencies: StopQaAppDependencies,
 ) {
   const { launcherPid, port, profilePath } = lease.metadata
-  if (!dependencies.isProcessAlive(launcherPid)) return 'gone'
-  if (!(await dependencies.requestStop(lease.directory))) return 'gone'
-  const taken = await waitUntil(
-    async () => !(await dependencies.isRequestPending(lease.directory)),
-    dependencies.acknowledgeTimeoutMs,
-  )
-  if (!taken) return 'unanswered'
-  const released = await waitUntil(async () => {
-    if (!dependencies.isProcessAlive(launcherPid)) return true
+  const leaseReleased = async () => {
     const current = await dependencies.readLease(port)
     return current === null || current.metadata.profilePath !== profilePath
-  }, dependencies.timeoutMs)
-  if (!released) throw new Error(`Launcher PID ${launcherPid} on port ${port} did not stop.`)
+  }
+  if (dependencies.isProcessAlive(launcherPid)) {
+    if (!(await dependencies.requestStop(lease.directory, profilePath))) return 'gone'
+    const taken = await waitUntil(
+      async () => !(await dependencies.isRequestPending(lease.directory)),
+      dependencies.acknowledgeTimeoutMs,
+    )
+    if (!taken) return 'unanswered'
+    const released = await waitUntil(
+      async () => !dependencies.isProcessAlive(launcherPid) || (await leaseReleased()),
+      dependencies.timeoutMs,
+    )
+    if (!released) throw new Error(`Launcher PID ${launcherPid} on port ${port} did not stop.`)
+  }
+  // The launcher is dead. If it still holds its lease it was killed, and its watchdog comes first.
+  await waitUntil(leaseReleased, dependencies.watchdogHeadStartMs)
   return 'gone'
 }
 

@@ -11,10 +11,11 @@ import {
 
 const PORT = 9224
 const INTERVAL_MS = 5
+const PROFILE = '/tmp/profile'
 
 describe('asking a hidden QA launcher to stop', () => {
   let directory = ''
-  const metadata = (profilePath = '/tmp/profile') => ({
+  const metadata = (profilePath = PROFILE) => ({
     version: 1 as const,
     launcherPid: 500,
     port: PORT,
@@ -36,7 +37,7 @@ describe('asking a hidden QA launcher to stop', () => {
   it('leaves a request that waits until a launcher takes it', async () => {
     await expect(takeQaStopRequest(lease(), held)).resolves.toBeNull()
 
-    await expect(requestQaStop(directory)).resolves.toBe(true)
+    await expect(requestQaStop(directory, PROFILE)).resolves.toBe(true)
     await expect(isQaStopRequestPending(directory)).resolves.toBe(true)
 
     await expect(takeQaStopRequest(lease(), held)).resolves.toBe('requested')
@@ -44,10 +45,18 @@ describe('asking a hidden QA launcher to stop', () => {
     await expect(takeQaStopRequest(lease(), held)).resolves.toBeNull()
   })
 
+  it('removes a request meant for the launcher that held the port before, and runs on', async () => {
+    // The requester read the old lease, and this launcher took the port before the file landed.
+    await requestQaStop(directory, '/tmp/previous-profile')
+
+    await expect(takeQaStopRequest(lease(), held)).resolves.toBeNull()
+    await expect(isQaStopRequestPending(directory)).resolves.toBe(false)
+  })
+
   it('has nothing to ask once the lease is gone', async () => {
     await fs.rm(directory, { recursive: true })
 
-    await expect(requestQaStop(directory)).resolves.toBe(false)
+    await expect(requestQaStop(directory, PROFILE)).resolves.toBe(false)
     await expect(isQaStopRequestPending(directory)).resolves.toBe(false)
   })
 
@@ -55,7 +64,7 @@ describe('asking a hidden QA launcher to stop', () => {
     { name: 'removed', current: null },
     { name: "another launcher's", current: { directory: '', metadata: metadata('/tmp/next') } },
   ])('tells the launcher its lease was $name', async ({ current }) => {
-    await requestQaStop(directory)
+    await requestQaStop(directory, PROFILE)
 
     await expect(takeQaStopRequest(lease(), () => Promise.resolve(current))).resolves.toBe(
       'lease-lost',
@@ -66,10 +75,10 @@ describe('asking a hidden QA launcher to stop', () => {
     const onStop = vi.fn()
     const stopWatching = watchQaStopRequests(lease(), held, onStop, INTERVAL_MS)
     try {
-      await requestQaStop(directory)
+      await requestQaStop(directory, PROFILE)
       await vi.waitFor(() => expect(onStop).toHaveBeenCalledExactlyOnceWith('requested'))
 
-      await requestQaStop(directory)
+      await requestQaStop(directory, PROFILE)
       await vi.waitFor(async () => expect(await isQaStopRequestPending(directory)).toBe(false))
       expect(onStop).toHaveBeenCalledOnce()
     } finally {
@@ -81,7 +90,7 @@ describe('asking a hidden QA launcher to stop', () => {
     const onStop = vi.fn()
     watchQaStopRequests(lease(), held, onStop, INTERVAL_MS)()
 
-    await requestQaStop(directory)
+    await requestQaStop(directory, PROFILE)
     await new Promise((resolve) => setTimeout(resolve, INTERVAL_MS * 4))
 
     expect(onStop).not.toHaveBeenCalled()
