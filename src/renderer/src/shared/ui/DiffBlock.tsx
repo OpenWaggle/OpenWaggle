@@ -1,10 +1,10 @@
-import { PatchDiff, useWorkerPool, WorkerPoolContextProvider } from '@pierre/diffs/react'
+import { PatchDiff } from '@pierre/diffs/react'
 import { shouldVirtualizeSyntaxSource } from '@shared/syntax-highlighting-performance'
 import type { DiffView } from '@shared/types/settings'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre-syntax-runtime'
-import { PIERRE_WORKER_POOL_OPTIONS } from '@/shared/lib/syntax/pierre-worker-pool'
+import { PierreWorkerPool } from '@/shared/ui/PierreWorkerPool'
 import { SourceView } from './SourceView'
 
 /**
@@ -34,14 +34,6 @@ function completeUnifiedPatch(patch: string) {
 function withoutFileHeaders(patch: string) {
   const firstHunk = patch.search(/^@@ /mu)
   return firstHunk > 0 ? patch.slice(firstHunk) : patch
-}
-
-function DiffBlockWorkerTheme({ theme }: { readonly theme: string }) {
-  const workerPool = useWorkerPool()
-  useEffect(() => {
-    void workerPool?.setRenderOptions({ theme })
-  }, [theme, workerPool])
-  return null
 }
 
 export function DiffBlock({
@@ -95,14 +87,10 @@ export function DiffBlock({
   }
   registerPendingPierreSyntaxResources()
   return (
-    <WorkerPoolContextProvider
-      poolOptions={PIERRE_WORKER_POOL_OPTIONS}
-      highlighterOptions={{ theme }}
-    >
-      <DiffBlockWorkerTheme theme={theme} />
+    <PierreWorkerPool theme={theme}>
       <div className={cn('diff-chrome overflow-auto', className)}>
         <PatchDiff patch={completeUnifiedPatch(patch)} options={options} />
       </div>
-    </WorkerPoolContextProvider>
+    </PierreWorkerPool>
   )
 }

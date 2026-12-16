@@ -16,7 +16,8 @@ const mocks = vi.hoisted(() => ({
   createSession: vi.fn(),
   preparedEvidence: vi.fn(),
   offersPowerShell: vi.fn(),
-  shellConfig: vi.fn(() => ({ shell: 'C:\\Git\\bin\\bash.exe', args: ['-c'] })),
+  // A custom Windows shell, for which Pi 1.10 keeps the command on its command line.
+  shellConfig: vi.fn(() => ({ shell: 'C:\\msys64\\usr\\bin\\zsh.exe', args: ['-c'] })),
 }))
 
 vi.mock('@earendil-works/pi-coding-agent', () => ({
@@ -43,7 +44,6 @@ vi.mock('../../pi-session-lifecycle', () => ({
 }))
 
 import { createPiSessionForRun } from '../pi-run-session'
-import { BASH_COMMAND_ENV, BASH_COMMAND_FROM_ENV } from '../windows-bash-command'
 
 beforeEach(() => {
   mocks.hooks.clear()
@@ -104,9 +104,9 @@ it('applies persisted removals to both Pi shell tools without mutating their amb
   }
 })
 
-// On Windows the bash tool's command reaches Git Bash in a variable, after the Run's own
-// environment is applied; PowerShell keeps its command line (#583).
-it('hands the bash command to Git Bash in a variable on Windows, after the Run environment', async () => {
+// Pi 1.10 hands Git Bash its command in a variable (#583, earendil-works/pi#12340) and keeps any
+// other shell's on its command line, so OpenWaggle passes the command on as the agent wrote it.
+it('hands Pi the bash command unchanged on Windows, after the Run environment', async () => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')
   Object.defineProperty(process, 'platform', { value: 'win32' })
   try {
@@ -124,15 +124,13 @@ it('hands the bash command to Git Bash in a variable on Windows, after the Run e
   }
   const context = { command: String.raw`printf '%s' 'a\\b'`, cwd: '/workspace', env: {} }
 
-  expect(mocks.hooks.get('bash')?.(context)).toEqual({
-    command: BASH_COMMAND_FROM_ENV,
+  const bash = mocks.hooks.get('bash')?.(context)
+  expect(bash).toEqual({
+    command: context.command,
     cwd: '/workspace',
-    env: expect.objectContaining({
-      READY: 'yes',
-      OPENWAGGLE_AGENT_RUN: '1',
-      [BASH_COMMAND_ENV]: context.command,
-    }),
+    env: expect.objectContaining({ READY: 'yes', OPENWAGGLE_AGENT_RUN: '1' }),
   })
+  expect(Object.keys(bash?.env ?? {}).filter((name) => name.endsWith('BASH_COMMAND'))).toEqual([])
   expect(mocks.hooks.get('powershell')?.(context).command).toBe(context.command)
 })
 

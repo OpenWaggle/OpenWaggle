@@ -275,12 +275,10 @@ export class LocalSessionFrameDecoder {
   }
 
   push(chunk: Buffer, maxFrames = Number.POSITIVE_INFINITY) {
-    if (
-      !(
-        maxFrames === Number.POSITIVE_INFINITY ||
-        (Number.isSafeInteger(maxFrames) && maxFrames > 0)
-      )
-    ) {
+    if (!(
+      maxFrames === Number.POSITIVE_INFINITY ||
+      (Number.isSafeInteger(maxFrames) && maxFrames > 0)
+    )) {
       throw new Error('Local Session frame decode limit must be a positive safe integer.')
     }
     if (chunk.byteLength > 0) {

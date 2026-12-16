@@ -37,6 +37,10 @@ export const PROVIDER_META: Partial<Record<Provider, ProviderMeta>> = {
     icon: GeminiIcon,
     iconClassName: 'text-info-text',
   },
+  'google-ai-ultra': {
+    icon: GeminiIcon,
+    iconClassName: 'text-info-text',
+  },
   xai: {
     icon: getProviderIcon('xai'),
     iconClassName: 'text-warning',

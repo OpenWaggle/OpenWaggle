@@ -7,12 +7,12 @@ import {
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import {
   DEFAULT_SESSION_AGENT_CAPABILITIES,
-  SESSION_CAPABILITIES,
   type SessionCapability,
 } from '@shared/types/session-capability'
 import { valuesIn } from '@shared/utils/set-membership'
 import * as Effect from 'effect/Effect'
 import { sessionAgentRunReachesEveryProject } from '../adapters/session-agent-run-project-reach'
+import { decodedCapabilities } from '../adapters/session-follow-up-authority-support'
 import { decodeSessionExecutionProfile } from '../adapters/session-run-execution-profile'
 import { runInitiatorCeiling } from './session-agent-run-ceiling'
 import { decodeSessionAuthoritySnapshot } from './session-authority-snapshot'
@@ -43,27 +43,6 @@ interface DerivedAuthorityRow {
   readonly authorization_ceiling: 'yolo' | 'ask-for-approval'
 }
 
-function decodeCapabilities(value: string | null) {
-  if (!value) {
-    const result: readonly SessionCapability[] = []
-    return result
-  }
-  try {
-    const parsed: unknown = JSON.parse(value)
-    const result: readonly SessionCapability[] = Array.isArray(parsed)
-      ? parsed.filter(
-          (candidate): candidate is SessionCapability =>
-            typeof candidate === 'string' &&
-            SESSION_CAPABILITIES.some((capability) => capability === candidate),
-        )
-      : []
-    return result
-  } catch {
-    const result: readonly SessionCapability[] = []
-    return result
-  }
-}
-
 function assertLiveAuthority(row: AuthorityRow | undefined, sessionId: string) {
   if (!row) throw new Error(`Hive tool source Session was not found: ${sessionId}`)
   if (row.historical_parent_session_id !== null && row.parent_session_id === null) {
@@ -86,7 +65,7 @@ function effectiveCapabilities(row: AuthorityRow) {
   const worker = row.parent_session_id !== null
   const executionProfile = decodeSessionExecutionProfile(row.profile_json)
   const granted = worker
-    ? decodeCapabilities(row.capabilities_json)
+    ? decodedCapabilities(row.capabilities_json)
     : [...DEFAULT_SESSION_AGENT_CAPABILITIES]
   const constrained = executionProfile.sessionCapabilities
     ? valuesIn(granted, executionProfile.sessionCapabilities)
@@ -280,7 +259,7 @@ export function resolveSessionToolAgentCaller(
       derivedSessionAuthorities: derived.map((authority) => ({
         sessionId: authority.child_session_id,
         capabilities: valuesIn(
-          decodeCapabilities(authority.capabilities_json),
+          decodedCapabilities(authority.capabilities_json),
           effective.capabilities,
         ),
         authorizationCeiling:

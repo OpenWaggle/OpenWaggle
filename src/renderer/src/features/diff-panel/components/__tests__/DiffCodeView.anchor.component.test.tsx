@@ -231,7 +231,7 @@ describe('review comment anchoring', () => {
 
     expect(pierreMocks.workerProvider).toHaveBeenCalledWith({
       poolOptions: expect.objectContaining({ poolSize: 1 }),
-      highlighterOptions: { theme: 'github-dark' },
+      highlighterOptions: { theme: 'github-dark', useTokenTransformer: true },
     })
   })
 
@@ -267,7 +267,10 @@ describe('review comment anchoring', () => {
     )
 
     await waitFor(() =>
-      expect(pierreMocks.setRenderOptions).toHaveBeenLastCalledWith({ theme: 'github-light' }),
+      expect(pierreMocks.setRenderOptions).toHaveBeenLastCalledWith({
+        theme: 'github-light',
+        useTokenTransformer: true,
+      }),
     )
   })
 

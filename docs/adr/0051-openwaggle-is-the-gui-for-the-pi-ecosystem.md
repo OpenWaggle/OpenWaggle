@@ -24,7 +24,7 @@ Pi 1.0 made MCP, codemode, tool search, virtual models, and related features par
 - **Everything else in the Pi coding agent is supported in v1**, including virtual models (with the routed model shown, and the context meter using the limits of the model that answered), cache warming, image and classifier models, mid-conversation system messages, and new sign-in methods. Terminal-only features count as supported when the GUI offers the same capability. `pi-waggle` supports them literally.
 - **Pi Durable is outside v1.** It is a developer library with nothing for a user to carry. OpenWaggle's later relationship to it is a client that attaches to and steers Pi Durable apps, not a replacement for the Pi coding-agent kernel.
 - **The UI may name Pi for Pi-owned resources**, such as Pi's files, sessions, settings, and ecosystem ("Pi, all projects", `~/.pi/agent/mcp.json`); it still never names Pi as the runtime doing something.
-- **Release gate.** All of this lands on `main` before the v1 RC, delivered as beta builds. Pi versions follow the existing 7-day minimum release age, and the version on `main` at RC is the one v1 ships with.
+- **Release gate.** All of this lands on `main` before the v1 RC, delivered as beta builds. Pi versions are exempt from the 7-day minimum release age (amended 2026-12, below), and the version on `main` at RC is the one v1 ships with.
 
 ## Considered Options
 
@@ -52,3 +52,6 @@ Measured across real Sessions, direct MCP tool schemas were about 22k tokens on 
 
 Considered: a prompted one-time suggestion to switch (the research's first proposal), a per-server token-cost warning in Settings, and switching to tool search automatically above a token threshold, as some other coding agents do. Rejected: each leaves the cost in place for every user who does not act, and Workers multiply it.
 
+## Amendment (2026-12): Pi releases are exempt from the minimum release age
+
+Pi portability includes Pi's models, providers, sign-ins and fixes, which reach a `pi` user the day Pi ships them. Holding each Pi release for the seven-day `minimumReleaseAge` left OpenWaggle a week behind the `pi` CLI on the same machine. The maintainer decided that every `@earendil-works/pi-*` package is always exempt: `minimumReleaseAgeExcludes` in `bunfig.toml` names each by its bare name, and `check:pi-runtime` fails when a Pi package the `pi-runtime` catalog pins or `bun.lock` resolves is missing from it. This replaces the temporary exact-version Pi entries and their expiry marker. The exemption covers Pi's own packages only; a dependency a Pi release moves to a version younger than seven days still needs its own exact entry. Each Pi upgrade is still reviewed by hand, because the `pi-ai` and `pi-coding-agent` patches are re-ported every time, and Pi packages still go through `check:provenance` ([dependency updates](../dependency-updates.md#supply-chain-settings)).

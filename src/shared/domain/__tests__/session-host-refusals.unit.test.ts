@@ -82,6 +82,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'task_not_found',
   ],
   conflict: [
+    'already_compacted',
     'chat_worker_not_movable',
     'creator_identity_unsupported',
     'cursor_expired',
@@ -120,6 +121,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'machine_lane_backpressure',
     'model_provider_restricted',
     'model_requires_idle_session',
+    'nothing_to_compact',
     'parent_capacity_reached',
     'parent_concurrency_limit_reached',
     'parent_run_changed',

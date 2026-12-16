@@ -6,11 +6,11 @@
       "quantum": 1
     },
     "package.runtime.files": {
-      "value": 1576,
+      "value": 1560,
       "quantum": 8
     },
     "package.runtime.bytes": {
-      "value": 42467328,
+      "value": 42205184,
       "quantum": 262144
     },
     "main.boot.bytes": {
@@ -38,7 +38,7 @@
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 10289152,
+      "value": 10485760,
       "quantum": 65536
     },
     "main.startup.modules": {
@@ -50,7 +50,7 @@
       "quantum": 16
     },
     "main.workers.bytes": {
-      "value": 145408,
+      "value": 150528,
       "quantum": 1024
     },
     "preload.bytes": {
@@ -62,7 +62,7 @@
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 1802240,
+      "value": 1818624,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
@@ -70,15 +70,15 @@
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {
-      "value": 166912,
+      "value": 184320,
       "quantum": 1024
     },
     "renderer.focused-editor.bytes": {
-      "value": 179200,
+      "value": 112640,
       "quantum": 1024
     },
     "renderer.focused-editor-worker.bytes": {
-      "value": 47104,
+      "value": 40960,
       "quantum": 1024
     },
     "renderer.assets.files": {
@@ -86,7 +86,7 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 17956864,
+      "value": 18087936,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {

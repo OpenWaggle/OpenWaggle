@@ -20,12 +20,14 @@
  */
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { copyFile, rm } from 'node:fs/promises'
+import { copyFile, rename, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { build } from 'electron-vite'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
 import { nodeRuntime } from './support/node-runtime'
+import { PI_PROVIDER_APIS_MISSING_SMOKE_ENV } from './support/pi-main-bundle-provider-apis-missing-smoke'
 import {
   PI_MAIN_BUNDLE_SMOKE_EXTENSION,
   PI_MAIN_BUNDLE_SMOKE_MCP_SERVER,
@@ -142,8 +144,21 @@ async function main() {
       { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       PI_MAIN_BUNDLE_SMOKE_UNDICI_FIRST.fileName,
     )
+    // Last: the bundle without its Pi provider APIs module, which nothing after this needs.
+    const providerApis = path.join(SMOKE_OUT_DIR, PI_PROVIDER_APIS_MODULE_FILE_NAME)
+    await rename(providerApis, `${providerApis}.removed`)
+    await runSmoke('node, provider APIs module missing', nodeRuntime().execPath, {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: undefined,
+      [PI_PROVIDER_APIS_MISSING_SMOKE_ENV]: '1',
+    })
+    await runSmoke('electron-as-node, provider APIs module missing', electronBinary(), {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      [PI_PROVIDER_APIS_MISSING_SMOKE_ENV]: '1',
+    })
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, an extension that renders components of the Pi terminal UI through the Pi interactive module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, an extension that renders components of the Pi terminal UI through the Pi interactive module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server; without the Pi provider APIs module, two requests fail with its missing-file error.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })

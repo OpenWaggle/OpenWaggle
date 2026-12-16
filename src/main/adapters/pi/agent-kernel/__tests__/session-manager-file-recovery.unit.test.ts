@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -51,11 +52,13 @@ afterEach(async () => {
 })
 
 /**
- * The Session as preparation records it: Pi session id and the file of a manager created in the
- * opened checkout. Pi writes a file only on the first assistant message, so that file never exists.
+ * The Session as preparation (`createPiSession`) records it: Pi session id and the file of a
+ * manager created in the opened checkout, whose folder preparation creates. Pi writes a file only
+ * on the first assistant message, so that file never exists.
  */
 function preparedSession() {
   const prepared = SessionManager.create(projectPath)
+  mkdirSync(prepared.getSessionDir(), { recursive: true })
   return fromPartial<SessionDetail>({
     messages: [],
     piSessionId: prepared.getSessionId(),

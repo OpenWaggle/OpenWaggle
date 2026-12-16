@@ -8,18 +8,18 @@ is also in `mcp`.
 The `windows-native-helpers.yml` lane (advisory, per PR when their files change) runs the Git Bash
 and `cmd.exe` tests below on a real Windows runner; `ci.yml` runs only on Ubuntu.
 
-## Agent bash: the command travels in a variable (#583)
+## Agent bash: the command travels in a variable (#583, Pi 1.10)
 
-Pi runs Git Bash as `bash -c <command>`. Node quotes that argument for the C runtime (backslashes
-doubled only before a quote), but the MSYS runtime Git Bash is built on reads every `\\` inside a
-quoted argument as `\`, so commands lost half their backslashes, inside single quotes and quoted
-heredocs too. Only the legacy WSL launcher, which Pi feeds over stdin, was spared. The bash tool's
-`spawnHook` (`windows-bash-command.ts`) puts the command in `OPENWAGGLE_BASH_COMMAND` and has Bash
-run `export -n OPENWAGGLE_BASH_COMMAND; eval "${OPENWAGGLE_BASH_COMMAND?}"`, on Windows and only
-when Pi's `getShellConfig()` uses argv (resolved once per Run). It runs as `-c` does except that a
-syntax error exits 1, not 2, with an `eval:` message prefix; `?` makes a bash that never got the
-variable fail instead of running nothing. PowerShell is not affected. Pi's own
-`!command` config values still go through `bash -c` on Windows; report upstream rather than patch.
+Pi before 1.10 ran Git Bash as `bash -c <command>`. Node quotes that argument for the C runtime
+(backslashes doubled only before a quote), but the MSYS runtime Git Bash is built on reads every
+`\\` inside a quoted argument as `\`, so commands lost half their backslashes, inside single quotes
+and quoted heredocs too. Only the legacy WSL launcher, which Pi feeds over stdin, was spared. Since
+Pi 1.10 (earendil-works/pi#12340) Pi itself hands Git Bash the command in `PI_BASH_COMMAND`
+(`commandTransport: 'env'`; its runner unsets the variable and fails when it is missing), so
+OpenWaggle's own hook is gone and `pi-run-session.ts` passes only `spawnHook: markAgentRun`. A
+custom Windows shell whose executable is not `bash`/`bash.exe` (or a WindowsApps stub) stays on
+argv. The Git Bash integration test runs in the `windows-native-helpers` workflow. PowerShell is not
+affected. Pi 1.10 sends its own `!command` config values the same way.
 
 ## `cmd.exe` and a quoted bare batch name (#585)
 

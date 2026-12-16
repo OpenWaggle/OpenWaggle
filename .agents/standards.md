@@ -134,7 +134,7 @@ Load `.agents/skills/electron-runtime/SKILL.md` for child-process env, native AB
 
 - Direct dependencies and catalog entries are exact versions; `workspace:` and `catalog:` references pass, and so does a direct dependency pinned to one GitHub commit, `github:<owner>/<repo>#<40-character sha>` (`docs/dependency-updates.md`, `check:repository-standards`, check `dependency-pins`).
 - A pin that is not npm's `latest`, or that something holds where it is, and every GitHub commit pin, has a line in `DEPENDENCIES.md` (check `dependency-pins`).
-- A release-age exception in `bunfig.toml` names one exact `name@version` with its reason, and goes once that version is seven days old (`docs/dependency-updates.md`; Pi entries: check `pi-runtime`). This holds for `@diegogbrisa/ts-match` too.
+- A release-age exception in `bunfig.toml` names one exact `name@version` with its reason, and goes once that version is seven days old (`docs/dependency-updates.md`). This holds for `@diegogbrisa/ts-match` too. Pi packages are the exception: every `@earendil-works/pi-*` package the `pi-runtime` catalog pins or `bun.lock` resolves is always exempt, by its bare name (check `pi-runtime`).
 - A root `overrides` entry is written the way npm reads it: a transitive pin is the parent's object (`{"@huggingface/transformers": {"onnxruntime-node": "1.23.2"}}`), never pnpm's `pkg>dep` key. npm 11 refuses a `pkg>dep` key with `Override without name`, and `npx`/`npm exec` and `npm install` then die before they start, which is how an `npx`-launched MCP server stops starting. Bun resolves both forms, so `bun install` never showed it (`check:repository-standards`: `scripts/standards/overrides-compatibility.ts`, memory: tooling, mcp).
 
 ## Git

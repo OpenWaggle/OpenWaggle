@@ -30,9 +30,9 @@ on:
       - src/main/services/git/process-start.ts
       - src/main/services/git/__tests__/process-start.*
       - src/main/services/git/__tests__/windows-*
-      # The agent's bash command through Git Bash, and the MCP package-runner probe through cmd.exe.
-      - src/main/adapters/pi/agent-kernel/windows-bash-command.ts
-      - src/main/adapters/pi/agent-kernel/__tests__/windows-bash-command.*
+      # The agent's bash command through Pi's Git Bash, and the MCP package-runner probe through cmd.exe.
+      - src/main/adapters/pi/agent-kernel/pi-run-session.ts
+      - src/main/adapters/pi/agent-kernel/__tests__/pi-git-bash-command-transport.*
       - src/main/adapters/mcp/runtime/mcp-package-runner-probe.ts
       - src/main/adapters/mcp/runtime/mcp-package-runner-launch.ts
       - src/main/adapters/mcp/runtime/__tests__/mcp-package-runner-probe.*
@@ -81,7 +81,6 @@ jobs:
           src/main/__tests__/windows-headless-process.unit.test.ts
           src/main/session-host/__tests__/windows-user-only-security.unit.test.ts
           src/main/services/git/__tests__/windows-process-start.unit.test.ts
-          src/main/adapters/pi/agent-kernel/__tests__/windows-bash-command.unit.test.ts
           src/main/adapters/mcp/runtime/__tests__/mcp-package-runner-probe.unit.test.ts
 
       - name: Prepare native modules for Node
@@ -104,5 +103,5 @@ jobs:
           src/main/session-host/__tests__/local-session-windows-security.integration.test.ts
           src/main/services/git/__tests__/process-start.integration.test.ts
           scripts/qa/__tests__/session-host-shutdown.integration.test.ts
-          src/main/adapters/pi/agent-kernel/__tests__/windows-bash-command.integration.test.ts
+          src/main/adapters/pi/agent-kernel/__tests__/pi-git-bash-command-transport.integration.test.ts
           src/main/adapters/mcp/runtime/__tests__/mcp-package-runner-probe.integration.test.ts

@@ -34,8 +34,12 @@ async function registeredCodemodeTool() {
   await codemode.factory(
     fromPartial<ExtensionAPI>({
       registerTool: (tool: ToolDefinition) => registered.push(tool),
+      // Since Pi 1.9.0 the extension also writes the `codemode` system prompt section.
+      on: () => undefined,
       getSettings: () => ({}),
       getAllTools: () => [],
+      // Pi 1.10.0: scripts wait for the tools of namespaces that are still connecting.
+      getPendingNamespaces: () => [],
       appendEntry: () => undefined,
     }),
   )
@@ -83,7 +87,10 @@ function contextWithStubRead(reads: string[]) {
         isError: false,
       }
     },
-    sessionManager: fromPartial({ getBranch: () => [] }),
+    sessionManager: fromPartial({
+      getBranch: () => [],
+      getSessionId: () => 'docs-example-session',
+    }),
   })
 }
 
