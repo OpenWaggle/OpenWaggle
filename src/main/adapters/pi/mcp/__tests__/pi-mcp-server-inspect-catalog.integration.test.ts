@@ -98,6 +98,9 @@ describe('Check connection and the tool catalog (review R5 P2-5)', () => {
     expect(upstreams).toHaveLength(1)
     expect(client.messages).toContainEqual({ jsonrpc: '2.0', id: 2, result: LISTED_B })
     await pool.closeAll()
+    // The pool saves the listed catalog in the background; a read of the key waits behind that
+    // save, so the teardown does not remove the folder while it is still being written.
+    await hostMcpToolCatalogStore.read(key)
   })
 
   it('forgets the catalog when the check fails, so the next Session starts the server', async () => {
