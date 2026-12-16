@@ -91,13 +91,15 @@ describe('attachments being prepared', () => {
     expect(useComposerActivityStore.getState().preparing).toEqual([])
   })
 
-  it('lists nothing for a long paste, whose own chip shows it', async () => {
+  it('holds a slot for a long paste but never shows its chip, which it has of its own', async () => {
     const work = deferred<string>()
-    const tracked = trackAttachmentPreparation(work.promise)
+    const tracked = trackAttachmentPreparation(work.promise, ['Pasted Text 1.md'], { chip: false })
     vi.advanceTimersByTime(SHOWN_AFTER_MS)
 
-    expect(useComposerActivityStore.getState().preparing).toEqual([])
+    expect(preparingIn('session:one').map(({ name }) => name)).toEqual(['Pasted Text 1.md'])
+    expect(preparingNames('session:one')).toEqual([])
     work.resolve('done')
     await tracked
+    expect(preparingIn('session:one')).toEqual([])
   })
 })

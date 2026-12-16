@@ -92,6 +92,9 @@ export function useAutoTextAttachment({
           return { attachment: null, error }
         },
       ),
+      // Listed only so a quote or file started meanwhile counts its slot; its own chip shows it.
+      [chipName],
+      { chip: false },
     )
     const autoAttachment = outcome.attachment
     if (!autoAttachment) {

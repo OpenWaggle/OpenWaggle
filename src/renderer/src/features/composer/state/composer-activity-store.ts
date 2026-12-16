@@ -23,9 +23,15 @@ export interface PreparingComposerAttachment {
   readonly startedAt: number
   /**
    * Whether its chip shows: only once it has taken `SHOW_PREPARING_AFTER_MS`, so a quick one does
-   * not flicker. It holds its attachment slot from the start either way.
+   * not flicker, and never for a long paste, which has a chip of its own. It holds its attachment
+   * slot from the start either way.
    */
   readonly shown: boolean
+}
+
+interface PreparationListing {
+  /** False for a preparation with a chip of its own: it is listed only to hold its slot. */
+  readonly chip?: boolean
 }
 
 interface ComposerActivityState {
@@ -74,6 +80,7 @@ function showPreparing(
   contextKey: string | null,
   names: readonly string[],
   work: Promise<unknown>,
+  chip: boolean,
 ) {
   if (names.length === 0) return
   const startedAt = Date.now()
@@ -87,6 +94,7 @@ function showPreparing(
   const ids = new Set<string>(entries.map(({ id }) => id))
   useComposerActivityStore.setState((state) => ({ preparing: [...state.preparing, ...entries] }))
   const timer = setTimeout(() => {
+    if (!chip) return
     useComposerActivityStore.setState((state) => ({
       preparing: state.preparing.map((entry) =>
         ids.has(entry.id) ? { ...entry, shown: true } : entry,
@@ -106,15 +114,16 @@ function showPreparing(
 
 /**
  * Counts an attachment preparation against the draft visible when it starts, and lists each of
- * `names` there as preparing until it settles, so the composer shows its progress. A long paste
- * passes none: its own chip shows it.
+ * `names` there as preparing until it settles, so the composer shows its progress and the
+ * attachment limit counts it. A long paste passes `chip: false`: its own chip shows it.
  */
 export function trackAttachmentPreparation<Result>(
   work: Promise<Result>,
-  names: readonly string[] = [],
+  names: readonly string[],
+  { chip = true }: PreparationListing = {},
 ) {
   const contextKey = useComposerStore.getState().activeDraftContextKey
-  showPreparing(contextKey, names, work)
+  showPreparing(contextKey, names, work, chip)
   return track('preparingAttachments', contextKey, work)
 }
 
