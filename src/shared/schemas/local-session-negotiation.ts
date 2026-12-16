@@ -69,6 +69,7 @@ const [
   machineWorkCapability,
   refusalMessagesCapability,
   pendingReportsCapability,
+  memoryCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
@@ -123,6 +124,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(machineWorkCapability),
   Schema.Literal(refusalMessagesCapability),
   Schema.Literal(pendingReportsCapability),
+  Schema.Literal(memoryCapability),
 ])
 
 export const localSessionNegotiationResultSchema = Schema.Union([

@@ -254,7 +254,7 @@ provider, not on reads. Logs name kinds only.
 
 ## Settings > Memory (slice 10)
 
-- Host UI channels (revision 36): `memory:list-notes` and `memory:activity-counts` (read-only,
+- Host UI channels (revision 37): `memory:list-notes` and `memory:activity-counts` (read-only,
   admitted while draining) and `memory:manage-notes` (`host-ui-memory-dispatcher.ts`);
   `memory:select-folder` is the window's own dialog (`ipc/memory-handler.ts`), not a Host channel.
 - `notes-page.ts` groups one set (`notes-page-groups.ts`: always loaded with the meter, on
@@ -273,7 +273,7 @@ provider, not on reads. Logs name kinds only.
 
 ## Deleting a Session and its notes (slice 11)
 
-- `sessions:list-saved-notes` (Host UI revision 36, read-only, admitted while draining) returns
+- `sessions:list-saved-notes` (Host UI revision 37, read-only, admitted while draining) returns
   `SessionSavedNote[]` from `listBySourceSession` across every scope; no provider or an unreadable
   store gives `[]`, so the dialog offers nothing. `sessions:delete` and
   `sessions:delete-archived-sessions` take `{deleteSavedNotes: true}`; the Host lists the notes

@@ -49,7 +49,7 @@ export const agentLoopConfirmPurposeSchema = Schema.Literals([
  * or `sessions:approve` for an authorization). `person`: only a person, from the desktop app's
  * window (later also a Paired client); the Host refuses an answer from a Session agent, the CLI,
  * an MCP client or itself, so no Authorization mode answers it either. Only note approvals ask
- * for a person today (ADR 0088, amended 2026-12-16). Revision 36.
+ * for a person today (ADR 0088, amended 2026-12-16). Revision 37.
  */
 export const agentLoopInteractionRespondentsSchema = Schema.Literal('person')
 
@@ -91,7 +91,7 @@ export const agentLoopConfirmInteractionSchema = Schema.Struct({
   purpose: agentLoopConfirmPurposeSchema,
   /** Present only for `authorization`, naming what a kept approval would cover. */
   scopeKey: Schema.optionalKey(authorizationScopeKeySchema),
-  /** Present only for a note mutation's approval, always with the `user-input` purpose. */
+  /** Present only for a note mutation's approval, with the `user-input` purpose (revision 37). */
   note: Schema.optionalKey(agentLoopNoteApprovalSchema),
 })
 
@@ -152,7 +152,8 @@ export const agentLoopInteractionErrorCodeSchema = Schema.Literals([
   'invalid-response-payload',
   'custom-renderer-unavailable',
   'interaction-timeout',
-  // An interaction only a person may answer, answered by an agent, the CLI, MCP or the Host.
+  // An interaction only a person may answer, answered by an agent, the CLI, MCP or the Host
+  // (revision 37).
   'interaction-requires-person',
 ])
 

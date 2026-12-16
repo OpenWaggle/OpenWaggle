@@ -33,10 +33,10 @@ import {
 } from '../host-ui-session-operation-dispatcher'
 
 const EXPECTED_SESSION_CHANNELS = [
-  'sessions:list-pending-reports',
   'sessions:note-change-state',
   'sessions:revert-note-change',
   'sessions:list-saved-notes',
+  'sessions:list-pending-reports',
   'sessions:create-chat',
   'sessions:chat-folder-contents',
   'sessions:chat-folder-files',
