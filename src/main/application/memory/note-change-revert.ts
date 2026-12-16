@@ -6,7 +6,10 @@
  * notes changed since in another Session or in Settings is left as it is. Never fails: a provider
  * that cannot be read gives the `unavailable` state. Settings > Memory counts an Undo as a save
  * undone in the chat, and a Restore takes that back (decision 18), for the notes each wrote. An
- * Undo that stopped partway says which notes came back, and its row offers Undo again to finish.
+ * Undo that stopped partway says which notes came back, and the Host records the ones it left
+ * (`StoppedUndosStore`), so the row offers Undo again, which writes only those, while nothing else
+ * changed them. The notes alone never mean an Undo stopped: without the record the row reads
+ * changed.
  *
  * The window sends the change, notes included, so every note is checked as a note before it is
  * written (`restoredNote`). Undo writes back notes that were there before the change, whatever the
@@ -18,10 +21,10 @@ import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import { checkAlwaysLoadedSave } from '../../domain/memory/always-loaded-limit'
 import type { Note, NoteScope } from '../../domain/memory/note'
-import { alreadyRestored } from '../../domain/memory/restored-note'
 import {
   type NoteChangeWrites,
   noteChangeState,
+  partlyUndone,
   noteChangeWrites,
   noteChangeWrittenIds,
 } from '../../domain/memory/note-change-reversal'
@@ -30,8 +33,10 @@ import { createLogger } from '../../logger'
 import type { MemoryProviderShape } from '../../ports/memory-provider'
 import type { ReplacedNotesStoreShape } from '../../ports/replaced-notes-store'
 import type { SeenNotesStoreShape } from '../../ports/seen-notes-store'
+import type { StoppedUndosStoreShape } from '../../ports/stopped-undos-store'
 import { forgetMemoryActivity, recordMemoryActivity } from './memory-activity'
 import { recordOwnNoteWrite } from './note-updates'
+import { forgetStoppedUndo, recordStoppedUndo, stoppedUndoOf } from './stopped-undos'
 
 const logger = createLogger('memory')
 
@@ -39,12 +44,17 @@ export interface NoteChangeInput {
   readonly provider: MemoryProviderShape
   readonly scope: NoteScope
   readonly change: NoteChange
+  /** The Session whose conversation holds the change's row. */
+  readonly sessionId: string
+  /** The row's `save_note` tool call, which names the change for `stoppedUndos`. */
+  readonly toolCallId: string
   /** The notes corrections replaced; without it a replaced note reads as undone. */
   readonly replacedNotes?: ReplacedNotesStoreShape
+  /** The Undos that stopped partway; without it such an Undo reads as changed. */
+  readonly stoppedUndos?: StoppedUndosStoreShape
 }
 
 export interface RevertNoteChangeOperationInput extends NoteChangeInput {
-  readonly sessionId: string
   readonly action: 'undo' | 'restore'
   /** The always-loaded limit of the scope, in tokens, which a Restore must fit. */
   readonly alwaysLoadedLimit: number
@@ -108,12 +118,21 @@ function replacedIdsOf(input: NoteChangeInput) {
   )
 }
 
+function rowOf(input: NoteChangeInput) {
+  return { sessionId: input.sessionId, toolCallId: input.toolCallId }
+}
+
 function currentState(input: NoteChangeInput) {
   return Effect.gen(function* () {
     const { notes } = yield* input.provider.list({ scope: input.scope, expiry: 'all' })
     const held = new Map(notes.map((note) => [note.id, note]))
     const replacedIds = yield* replacedIdsOf(input)
-    return { state: noteChangeState(input.change, held, replacedIds), held }
+    const stoppedUndo = yield* stoppedUndoOf(input.stoppedUndos, rowOf(input))
+    return {
+      state: noteChangeState(input.change, held, replacedIds, stoppedUndo),
+      held,
+      stoppedUndo,
+    }
   })
 }
 
@@ -139,9 +158,8 @@ interface AppliedWrites {
 
 /**
  * Saves the notes in order, the first removing what the change names, or only removes them. A note
- * the scope already holds as it is written, and a note to remove it no longer holds, are left out:
- * an Undo that stopped partway wrote them. A failure stops the writes; the result says what they
- * did before it.
+ * to remove the scope no longer holds is left out: an Undo that stopped partway removed it. A
+ * failure stops the writes; the result says what they did before it.
  */
 function applyWrites(
   input: RevertNoteChangeOperationInput,
@@ -171,8 +189,7 @@ function applyWrites(
     }
     const applied: AppliedWrites = { saved: [], removed: [], failure: null }
     let remove = writes.remove.filter((id) => held.has(id))
-    const pending = writes.save.filter((note) => !alreadyRestored(held, note))
-    if (pending.length === 0 && remove.length > 0) {
+    if (writes.save.length === 0 && remove.length > 0) {
       const outcome = yield* Effect.result(
         input.provider.delete({ scope: input.scope, ids: remove }),
       )
@@ -182,7 +199,7 @@ function applyWrites(
         yield* recordOwn(undefined, outcome.success.deleted)
       }
     }
-    for (const note of pending) {
+    for (const note of writes.save) {
       const outcome = yield* Effect.result(
         input.provider.save({
           scope: input.scope,
@@ -203,13 +220,22 @@ function applyWrites(
   })
 }
 
-/** Why the writes stopped partway: the notes that came back, and how to finish. */
-function partlyWrittenMessage(applied: AppliedWrites, action: 'undo' | 'restore') {
+/**
+ * Why the writes stopped partway: the notes that came back, and how to finish when the Host kept
+ * the record Undo again needs.
+ */
+function partlyWrittenMessage(
+  applied: AppliedWrites,
+  action: 'undo' | 'restore',
+  resumable: boolean,
+) {
   const back = applied.saved.map((note) => `“${note.text}”`).join(', ')
   const verb = action === 'undo' ? 'Undo' : 'Restore'
-  return back.length > 0
-    ? `${verb} stopped partway: ${back} came back, and the other notes could not be written. ${verb} again to finish.`
-    : `${verb} stopped partway, and the other notes could not be written. ${verb} again to finish.`
+  const stopped =
+    back.length > 0
+      ? `${verb} stopped partway: ${back} came back, and the other notes could not be written.`
+      : `${verb} stopped partway, and the other notes could not be written.`
+  return resumable ? `${stopped} ${verb} again to finish.` : stopped
 }
 
 /** The notes an Undo counts as undone in the chat: the saved one, or the removed ones. */
@@ -225,12 +251,17 @@ export function revertNoteChange(input: RevertNoteChangeOperationInput) {
   return Effect.gen(function* () {
     const expected: NoteChangeState = input.action === 'undo' ? 'applied' : 'undone'
     const target: NoteChangeState = input.action === 'undo' ? 'undone' : 'applied'
-    const { state, held } = yield* currentState(input)
+    const { state, held, stoppedUndo } = yield* currentState(input)
     // Already done, from another window or a second press: nothing to write.
-    if (state === target) return result(state)
+    if (state === target) {
+      yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), stoppedUndo)
+      return result(state)
+    }
     if (state === 'replaced') return result(state, REPLACED_MESSAGE)
     if (state !== expected) return result(state, CHANGED_MESSAGE)
-    const writes = noteChangeWrites(input.change, input.action)
+    // Undo again after one that stopped partway writes back only the notes it left.
+    const resuming = input.action === 'undo' && partlyUndone(input.change, held, stoppedUndo)
+    const writes = noteChangeWrites(input.change, input.action, resuming ? stoppedUndo : undefined)
     if (!writes) return result(state, unwritableMessage(input.change, input.action))
     const overLimit = yield* restoreOverLimit(input, writes)
     if (overLimit !== null) return result(state, overLimit)
@@ -241,13 +272,21 @@ export function revertNoteChange(input: RevertNoteChangeOperationInput) {
     yield* input.action === 'undo'
       ? recordMemoryActivity('undone', counted)
       : forgetMemoryActivity('undone', counted)
-    if (applied.failure === null) return result(target)
+    if (applied.failure === null) {
+      yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), stoppedUndo)
+      return result(target)
+    }
     if (touched.size === 0) return yield* Effect.fail(applied.failure)
     logger.warn('A note change stopped partway', {
       sessionId: input.sessionId,
       error: applied.failure.message,
     })
-    return result(yield* readNoteChangeState(input), partlyWrittenMessage(applied, input.action))
+    const savedIds = new Set(applied.saved.map((note) => note.id))
+    const left = writes.save.filter((note) => !savedIds.has(note.id)).map((note) => note.id)
+    const resumable =
+      input.action === 'undo' && (yield* recordStoppedUndo(input.stoppedUndos, rowOf(input), left))
+    const message = partlyWrittenMessage(applied, input.action, resumable)
+    return result(yield* readNoteChangeState(input), message)
   }).pipe(
     Effect.catch((error) =>
       Effect.sync(() => {

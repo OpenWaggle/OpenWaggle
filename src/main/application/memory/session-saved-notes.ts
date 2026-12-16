@@ -15,6 +15,7 @@ import type { NoteId, NoteScope } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
 import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-provider'
 import { SeenNotesStore } from '../../ports/seen-notes-store'
+import { StoppedUndosStore } from '../../ports/stopped-undos-store'
 import { recordMemoryActivity } from './memory-activity'
 
 const logger = createLogger('memory')
@@ -116,22 +117,25 @@ export function deleteSessionSavedNotes(sessionIds: readonly string[]) {
 }
 
 /**
- * Forgets what a deleted Session was shown of its notes (decision 3's record). Every deletion
- * does it, whatever happens to the notes; a record that stays is only a stray file.
+ * Forgets what a deleted Session was shown of its notes (decision 3's record), and the Undos of
+ * its note changes that stopped partway. Every deletion does it, whatever happens to the notes; a
+ * record that stays is only a stray entry.
  */
 export function forgetSeenNotes(sessionId: string) {
+  const warn = (what: string) => (error: Error) =>
+    Effect.sync(() => logger.warn(what, { sessionId, error: error.message }))
   return Effect.gen(function* () {
-    const store = yield* Effect.serviceOption(SeenNotesStore)
-    if (Option.isNone(store)) return
-    yield* store.value.remove(sessionId).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() =>
-          logger.warn('Could not forget the notes a deleted Session was shown', {
-            sessionId,
-            error: error.message,
-          }),
-        ),
-      ),
-    )
+    const seen = yield* Effect.serviceOption(SeenNotesStore)
+    if (Option.isSome(seen)) {
+      yield* seen.value
+        .remove(sessionId)
+        .pipe(Effect.catch(warn('Could not forget the notes a deleted Session was shown')))
+    }
+    const stopped = yield* Effect.serviceOption(StoppedUndosStore)
+    if (Option.isSome(stopped)) {
+      yield* stopped.value
+        .forgetSession(sessionId)
+        .pipe(Effect.catch(warn('Could not forget the stopped Undos of a deleted Session')))
+    }
   })
 }

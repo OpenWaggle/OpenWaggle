@@ -12,6 +12,7 @@ import { MemoryProvider } from '../ports/memory-provider'
 import { ReplacedNotesStore } from '../ports/replaced-notes-store'
 import { SeenNotesStore } from '../ports/seen-notes-store'
 import { SessionRepository } from '../ports/session-repository'
+import { StoppedUndosStore } from '../ports/stopped-undos-store'
 import { SettingsService } from '../services/settings-service'
 import {
   decodeSessionOperationArgument,
@@ -36,8 +37,8 @@ function changeScope(reference: NoteChangeReference) {
 }
 
 /**
- * The Host's Memory provider and the change's notes, with the notes corrections replaced, or null
- * when the provider or the notes are missing.
+ * The Host's Memory provider and the change's notes, with the notes corrections replaced and the
+ * Undos that stopped partway, or null when the provider or the notes are missing.
  */
 function changeTarget(reference: NoteChangeReference) {
   return Effect.gen(function* () {
@@ -46,10 +47,14 @@ function changeTarget(reference: NoteChangeReference) {
     const scope = yield* changeScope(reference)
     if (scope === null) return null
     const replacedNotes = yield* Effect.serviceOption(ReplacedNotesStore)
+    const stoppedUndos = yield* Effect.serviceOption(StoppedUndosStore)
     return {
       provider: provider.value,
       scope,
+      sessionId: reference.sessionId,
+      toolCallId: reference.toolCallId,
       ...(Option.isSome(replacedNotes) ? { replacedNotes: replacedNotes.value } : {}),
+      ...(Option.isSome(stoppedUndos) ? { stoppedUndos: stoppedUndos.value } : {}),
     }
   })
 }
@@ -83,7 +88,6 @@ export function revertSessionNoteChange(args: readonly unknown[]) {
     return yield* revertNoteChange({
       ...target,
       change: input.change,
-      sessionId: input.sessionId,
       action: input.action,
       alwaysLoadedLimit: settings.memoryAlwaysLoadedLimit,
       ...(Option.isSome(seenNotes) ? { seenNotes: seenNotes.value } : {}),

@@ -3,7 +3,8 @@
  * 23). The row's result holds every note the change wrote or took away, so Undo writes the old
  * notes back from it and Restore makes the change again. Neither touches notes that changed since
  * in another Session or in Settings: the state says so and the row shows it quietly. A note a later
- * correction replaced is gone for that reason, not undone, so its row offers no Restore.
+ * correction replaced is gone for that reason, not undone, so its row offers no Restore. An Undo
+ * that stopped partway is finished only from the Host's record of it, never guessed from the notes.
  */
 import type { NoteChange, NoteChangeState, NoteRecord } from '@shared/types/memory'
 import { isNoteId, type Note } from './note'
@@ -29,34 +30,39 @@ function lacks(current: CurrentNotes, note: Pick<NoteRecord, 'id'>) {
 }
 
 /**
- * An Undo that stopped partway: the notes the change wrote are gone, and some of those it took
- * away are back as they were while the others are still gone. Only that Undo brings a note back
- * with its ID, so no change elsewhere leaves the notes like this.
+ * An Undo of this change that the Host saw stop partway, with `remaining` the notes it had left to
+ * write back: the notes the change wrote are gone, those left are still gone, and every other note
+ * it took away is back as it was. The notes alone never mean this: a full Undo followed by a
+ * delete or a correction elsewhere leaves them the same way, so without the Host's record the
+ * shape reads `changed`.
  */
-function partlyUndone(
+export function partlyUndone(
+  change: NoteChange,
   current: CurrentNotes,
-  wrote: readonly Pick<NoteRecord, 'id'>[],
-  tookAway: readonly Pick<NoteRecord, 'id' | 'text'>[],
+  remaining: ReadonlySet<string>,
 ) {
+  const { wrote, tookAway } = sidesOf(change)
+  const tookAwayIds = new Set(tookAway.map((note) => note.id))
   return (
+    remaining.size > 0 &&
+    [...remaining].every((id) => tookAwayIds.has(id)) &&
     wrote.every((note) => lacks(current, note)) &&
-    tookAway.every((note) => holds(current, note) || lacks(current, note)) &&
-    tookAway.some((note) => holds(current, note)) &&
-    tookAway.some((note) => lacks(current, note))
+    tookAway.every((note) => (remaining.has(note.id) ? lacks(current, note) : holds(current, note)))
   )
 }
 
 /**
  * Where the change stands against the notes the scope holds now, by ID and text: `applied` while
- * its notes are as it left them, or while an Undo that stopped partway is left to finish;
- * `replaced` when a later correction replaced every note it wrote (`replacedIds`, the notes
- * corrections took away and nothing saved again) and none it took away is back; `undone` while
- * the notes are as they were before it; `changed` otherwise.
+ * its notes are as it left them, or while an Undo the Host saw stop partway (`stoppedUndo`, the
+ * notes it left) is left to finish; `replaced` when a later correction replaced every note it
+ * wrote (`replacedIds`, the notes corrections took away and nothing saved again) and none it took
+ * away is back; `undone` while the notes are as they were before it; `changed` otherwise.
  */
 export function noteChangeState(
   change: NoteChange,
   current: CurrentNotes,
   replacedIds: ReadonlySet<string> = new Set(),
+  stoppedUndo: ReadonlySet<string> = new Set(),
 ) {
   const { wrote, tookAway } = sidesOf(change)
   const applied =
@@ -73,7 +79,7 @@ export function noteChangeState(
       ? 'replaced'
       : undone
         ? 'undone'
-        : partlyUndone(current, wrote, tookAway)
+        : partlyUndone(change, current, stoppedUndo)
           ? 'applied'
           : 'changed'
   return state
@@ -111,11 +117,17 @@ function restoredNotes(change: NoteChange) {
 /**
  * The writes that undo or restore a change, or null when the row cannot: a save recorded before
  * results kept the whole note has nothing to restore it from, and a malformed ID, or text or
- * details `save_note` would refuse, is never written.
+ * details `save_note` would refuse, is never written. An Undo that finishes one that stopped
+ * partway (`stoppedUndo`, the notes it left) writes back only those.
  */
-export function noteChangeWrites(change: NoteChange, action: 'undo' | 'restore') {
+export function noteChangeWrites(
+  change: NoteChange,
+  action: 'undo' | 'restore',
+  stoppedUndo?: ReadonlySet<string>,
+) {
   const { wrote, tookAway } = sidesOf(change)
-  const save = action === 'undo' ? notesFromRecords(tookAway) : restoredNotes(change)
+  const toRestore = stoppedUndo ? tookAway.filter((note) => stoppedUndo.has(note.id)) : tookAway
+  const save = action === 'undo' ? notesFromRecords(toRestore) : restoredNotes(change)
   const remove = idsOf(action === 'undo' ? wrote : tookAway)
   if (save === null || remove === null) return null
   const writes: NoteChangeWrites = { save, remove }

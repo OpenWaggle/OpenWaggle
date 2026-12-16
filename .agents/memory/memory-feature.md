@@ -259,9 +259,14 @@ rewrites a hand-edited note. Logs name kinds only.
   `restoredNote` (`domain/memory/restored-note.ts`, shared with Settings' Undo of a delete) and a
   Restore's pinned note must fit the always-loaded limit; Undo is never limited. A write that
   fails partway (an Undo bringing back two or more notes) reports the notes that came back with
-  the state read again; `noteChangeState` reads that partly undone state as `applied`, and Undo
-  again skips notes already held with the same text and details (`alreadyRestored`). Activity
-  counts only the notes each call wrote.
+  the state read again, and records the notes it left in `StoppedUndosStore`
+  (`memory-stopped-undos.json` in the Host state folder, keyed by Session and the row's
+  `toolCallId`, which `NoteChangeReference` carries; forgotten with the Session). Only with that
+  record, while the left notes are still gone and the others are back as they were
+  (`partlyUndone`), does `noteChangeState` read `applied`; Undo again writes only the left notes
+  and clears the record. Never infer a partial Undo from the notes alone: a full Undo followed by
+  a delete or a correction elsewhere leaves the same shape, and must read `changed`, or Undo
+  again would bring back a deleted note. Activity counts only the notes each call wrote.
 - The first-save explanation is claimed in the `memoryFirstSaveExplanation` Setting by the first
   plain save row to render, so it stays with that row; Turn off Memory flips `memoryInChats`.
   An existing user who chose Turn on gets it too (the setup never claims it); Not now leaves

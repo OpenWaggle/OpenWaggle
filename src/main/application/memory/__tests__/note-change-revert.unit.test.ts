@@ -46,18 +46,15 @@ async function harness(options: { readonly broken?: boolean; readonly limit?: nu
   }
   const notes = async () =>
     (await Effect.runPromise(provider.list({ scope: PERSONAL_NOTES, expiry: 'all' }))).notes
+  const row = { sessionId: 'chat-1', toolCallId: 'call-1' }
+  const target = (change: NoteChange) => ({ provider, scope: PERSONAL_NOTES, change, ...row })
   const state = (change: NoteChange) =>
-    Effect.runPromise(
-      readNoteChangeState({ provider, scope: PERSONAL_NOTES, change, replacedNotes }),
-    )
+    Effect.runPromise(readNoteChangeState({ ...target(change), replacedNotes }))
   const revert = (change: NoteChange, action: 'undo' | 'restore') =>
     Effect.runPromise(
       revertNoteChange({
-        provider,
-        scope: PERSONAL_NOTES,
-        change,
+        ...target(change),
         action,
-        sessionId: 'chat-1',
         alwaysLoadedLimit: options.limit ?? 800,
         seenNotes,
         replacedNotes,

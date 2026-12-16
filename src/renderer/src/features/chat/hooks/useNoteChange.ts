@@ -20,7 +20,7 @@ function noteChangeStateOptions(
     queryFn: () =>
       sessionId === null
         ? Promise.resolve<NoteChangeState>('unavailable')
-        : api.getSessionNoteChangeState({ sessionId: String(sessionId), change }),
+        : api.getSessionNoteChangeState({ sessionId: String(sessionId), toolCallId, change }),
     enabled: sessionId !== null,
     staleTime: NOTE_CHANGE_STATE_STALE_MS,
   })
@@ -52,7 +52,7 @@ export function useNoteChange(sessionId: SessionId | null, toolCallId: string, c
   const { data: state } = useQuery(options)
   const revert = useMutation({
     mutationFn: (action: 'undo' | 'restore') =>
-      api.revertSessionNoteChange({ sessionId: String(sessionId), change, action }),
+      api.revertSessionNoteChange({ sessionId: String(sessionId), toolCallId, change, action }),
     onSuccess: (result) => {
       queryClient.setQueryData(options.queryKey, result.state)
       void queryClient.invalidateQueries({ queryKey: NOTE_CHANGE_STATE_KEY })
