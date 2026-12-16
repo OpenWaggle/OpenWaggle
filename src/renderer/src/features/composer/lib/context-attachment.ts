@@ -1,6 +1,10 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { api } from '@/shared/lib/ipc'
-import { trackAttachmentPreparation } from '../state/composer-activity-store'
+import {
+  preparingAttachmentsIn,
+  trackAttachmentPreparation,
+  useComposerActivityStore,
+} from '../state/composer-activity-store'
 import { discardPreparedAttachments } from '../state/composer-attachment-lifecycle'
 import { useComposerStore } from '../state/composer-store'
 import { captureComposerFocusReturn } from './composer-focus-return'
@@ -22,7 +26,12 @@ export interface ContextAttachment {
  */
 export async function appendContextAttachmentToComposer(attachment: ContextAttachment) {
   const composer = useComposerStore.getState()
-  if (composer.attachments.length >= ATTACHMENT.MAX_COUNT) {
+  // Files still being prepared for this draft hold their slots too.
+  const preparing = preparingAttachmentsIn(
+    useComposerActivityStore.getState().preparing,
+    composer.activeDraftContextKey,
+  )
+  if (composer.attachments.length + preparing.length >= ATTACHMENT.MAX_COUNT) {
     throw new Error(
       `Remove an attachment before adding ${attachment.subject} (maximum ${String(ATTACHMENT.MAX_COUNT)}).`,
     )

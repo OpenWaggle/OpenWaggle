@@ -19,10 +19,15 @@ function deferred<Value>() {
   return { promise, resolve, reject }
 }
 
+function preparingIn(contextKey: string | null) {
+  return preparingAttachmentsIn(useComposerActivityStore.getState().preparing, contextKey)
+}
+
+/** The names whose chips show in the draft `contextKey`. */
 function preparingNames(contextKey: string | null) {
-  return preparingAttachmentsIn(useComposerActivityStore.getState().preparing, contextKey).map(
-    ({ name }) => name,
-  )
+  return preparingIn(contextKey)
+    .filter(({ shown }) => shown)
+    .map(({ name }) => name)
 }
 
 describe('attachments being prepared', () => {
@@ -40,6 +45,8 @@ describe('attachments being prepared', () => {
     const work = deferred<string>()
 
     const tracked = trackAttachmentPreparation(work.promise, ['shot.png', 'notes.txt'])
+    // Their slots are held at once; their chips wait.
+    expect(preparingIn('session:one')).toHaveLength(2)
     expect(preparingNames('session:one')).toEqual([])
     vi.advanceTimersByTime(SHOWN_AFTER_MS)
 
@@ -52,11 +59,24 @@ describe('attachments being prepared', () => {
     expect(draftActivity('session:one').preparingAttachments).toBe(0)
   })
 
-  it('never lists a preparation that settles at once', async () => {
+  it('never shows a preparation that settles at once', async () => {
     await trackAttachmentPreparation(Promise.resolve('done'), ['notes.txt'])
     vi.advanceTimersByTime(SHOWN_AFTER_MS)
 
     expect(useComposerActivityStore.getState().preparing).toEqual([])
+  })
+
+  it('keeps a preparation in the draft that started it after a switch to another', async () => {
+    const work = deferred<string>()
+    const tracked = trackAttachmentPreparation(work.promise, ['shot.png'])
+
+    useComposerStore.setState({ activeDraftContextKey: 'session:two' })
+    vi.advanceTimersByTime(SHOWN_AFTER_MS)
+
+    expect(preparingNames('session:two')).toEqual([])
+    expect(preparingNames('session:one')).toEqual(['shot.png'])
+    work.resolve('done')
+    await tracked
   })
 
   it('stops listing a preparation that fails', async () => {

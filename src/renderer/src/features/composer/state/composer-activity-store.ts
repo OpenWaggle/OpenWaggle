@@ -21,6 +21,11 @@ export interface PreparingComposerAttachment {
   readonly name: string
   /** `Date.now()` when the preparation started, so its chip can say how long it has taken. */
   readonly startedAt: number
+  /**
+   * Whether its chip shows: only once it has taken `SHOW_PREPARING_AFTER_MS`, so a quick one does
+   * not flicker. It holds its attachment slot from the start either way.
+   */
+  readonly shown: boolean
 }
 
 interface ComposerActivityState {
@@ -58,12 +63,12 @@ function track<Result>(
   return work
 }
 
-/** A preparation that settles sooner than this is never listed, so a quick one does not flicker. */
+/** A preparation that settles sooner than this never shows a chip, so it does not flicker. */
 const SHOW_PREPARING_AFTER_MS = 150
 
 /**
- * Lists `names` as preparing in the draft `contextKey` from `SHOW_PREPARING_AFTER_MS` after the
- * start until `work` settles.
+ * Lists `names` as preparing in the draft `contextKey` until `work` settles: holding their slots
+ * at once, and shown from `SHOW_PREPARING_AFTER_MS` after the start.
  */
 function showPreparing(
   contextKey: string | null,
@@ -72,10 +77,21 @@ function showPreparing(
 ) {
   if (names.length === 0) return
   const startedAt = Date.now()
-  const entries = names.map((name) => ({ id: crypto.randomUUID(), contextKey, name, startedAt }))
+  const entries = names.map((name) => ({
+    id: crypto.randomUUID(),
+    contextKey,
+    name,
+    startedAt,
+    shown: false,
+  }))
   const ids = new Set<string>(entries.map(({ id }) => id))
+  useComposerActivityStore.setState((state) => ({ preparing: [...state.preparing, ...entries] }))
   const timer = setTimeout(() => {
-    useComposerActivityStore.setState((state) => ({ preparing: [...state.preparing, ...entries] }))
+    useComposerActivityStore.setState((state) => ({
+      preparing: state.preparing.map((entry) =>
+        ids.has(entry.id) ? { ...entry, shown: true } : entry,
+      ),
+    }))
   }, SHOW_PREPARING_AFTER_MS)
   const settle = () => {
     clearTimeout(timer)
@@ -102,7 +118,7 @@ export function trackAttachmentPreparation<Result>(
   return track('preparingAttachments', contextKey, work)
 }
 
-/** The attachments being prepared for the draft `contextKey`. */
+/** The attachments being prepared for the draft `contextKey`, shown or not. */
 export function preparingAttachmentsIn(
   preparing: readonly PreparingComposerAttachment[],
   contextKey: string | null,

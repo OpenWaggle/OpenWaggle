@@ -298,6 +298,40 @@ describe('showing progress while an attachment is prepared', () => {
     })
   })
 
+  it('holds the slots of files picked a moment ago, before their chips show', async () => {
+    const preparation = deferred<unknown>()
+    apiMock.prepareAttachments.mockReturnValueOnce(preparation.promise)
+    apiMock.prepareAttachments.mockResolvedValueOnce([])
+    await renderComposer()
+
+    pickFiles([new File(['a'], 'a.txt'), new File(['b'], 'b.txt'), new File(['c'], 'c.txt')])
+    pickFiles([new File(['d'], 'd.txt'), new File(['e'], 'e.txt'), new File(['f'], 'f.txt')])
+
+    await waitFor(() => expect(apiMock.prepareAttachments).toHaveBeenCalledTimes(2))
+    const [, secondPick] = apiMock.prepareAttachments.mock.calls[1] ?? []
+    expect(secondPick).toHaveLength(2)
+    await act(async () => {
+      preparation.resolve([])
+      await preparation.promise
+    })
+  })
+
+  it('refuses a quote while files being prepared fill the draft', async () => {
+    const preparation = deferred<unknown>()
+    apiMock.prepareAttachments.mockReturnValue(preparation.promise)
+    await renderComposer()
+    pickFiles(['a', 'b', 'c', 'd', 'e'].map((name) => new File([name], `${name}.txt`)))
+
+    await expect(
+      appendContextAttachmentToComposer({ text: 'quoted', name: 'Quote.md', subject: 'the quote' }),
+    ).rejects.toThrow('Remove an attachment before adding the quote')
+    expect(apiMock.prepareAttachmentFromText).not.toHaveBeenCalled()
+    await act(async () => {
+      preparation.resolve([])
+      await preparation.promise
+    })
+  })
+
   it('shows nothing for an attachment that is ready at once', async () => {
     apiMock.prepareAttachments.mockResolvedValue([
       { attachment: prepared('notes.txt', 'text'), fileIndex: 0 },

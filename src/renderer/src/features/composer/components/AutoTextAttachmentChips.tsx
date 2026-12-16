@@ -92,9 +92,10 @@ export function AutoTextAttachmentChips({
   onRemoveAttachment,
   onRemovePendingAttachment,
 }: AutoTextAttachmentChipsProps) {
+  const shownPreparing = preparingAttachments.filter((attachment) => attachment.shown)
   if (
     pendingTextAttachmentChips.length === 0 &&
-    preparingAttachments.length === 0 &&
+    shownPreparing.length === 0 &&
     attachments.length === 0
   ) {
     return null
@@ -159,7 +160,7 @@ export function AutoTextAttachmentChips({
           </span>
         </span>
       ))}
-      {preparingAttachments.map((attachment) => (
+      {shownPreparing.map((attachment) => (
         <PreparingAttachmentChip key={attachment.id} attachment={attachment} />
       ))}
       {visibleAttachments.map((attachment) =>

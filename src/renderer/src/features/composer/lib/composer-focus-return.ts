@@ -14,12 +14,19 @@ export function captureComposerFocusReturn() {
   // No composer is mounted, so there is no caret to return; one mounted later is another draft's.
   if (editor === null) return () => undefined
   const focusedAtStart = document.activeElement
+  const draftContextKey = useComposerStore.getState().activeDraftContextKey
+  // Also asked again when a read-only composer turns editable later: by then it may show another
+  // draft, or another editor.
+  const sameDraft = () => {
+    const composer = useComposerStore.getState()
+    return composer.lexicalEditor === editor && composer.activeDraftContextKey === draftContextKey
+  }
   return () => {
     const root = editor.getRootElement()
-    if (root === null || useComposerStore.getState().lexicalEditor !== editor) return
+    if (root === null || !sameDraft()) return
     const active = document.activeElement
     if (root.contains(active)) return
     const untouched = active === focusedAtStart || active === null || active === document.body
-    if (untouched) focusComposerInput(editor, () => true)
+    if (untouched) focusComposerInput(editor, sameDraft)
   }
 }

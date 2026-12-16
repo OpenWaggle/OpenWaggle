@@ -55,7 +55,8 @@ export function useComposerAttachments({
     ...(disabled === undefined ? {} : { disabled }),
     projectPath,
     attachments,
-    // A file still being prepared holds its slot, so a second pick cannot pass the limit.
+    // A file still being prepared holds its slot from the start, so a second pick cannot pass the
+    // limit.
     preparingPendingCount: textAttachment.preparingPendingCount + preparingAttachments.length,
     addAttachments,
     setAttachmentError,
