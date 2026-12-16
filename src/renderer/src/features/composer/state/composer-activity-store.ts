@@ -13,13 +13,27 @@ export interface ComposerDraftActivity {
   readonly pendingSubmissions: number
 }
 
+/** One attachment the composer is preparing, shown in the draft it lands in until it settles. */
+export interface PreparingComposerAttachment {
+  readonly id: string
+  /** The draft visible when the preparation started; null for a composer with no scoped draft. */
+  readonly contextKey: string | null
+  readonly name: string
+  /** `Date.now()` when the preparation started, so its chip can say how long it has taken. */
+  readonly startedAt: number
+}
+
 interface ComposerActivityState {
   readonly drafts: Readonly<Record<string, ComposerDraftActivity>>
+  readonly preparing: readonly PreparingComposerAttachment[]
 }
 
 const IDLE: ComposerDraftActivity = { preparingAttachments: 0, pendingSubmissions: 0 }
 
-export const useComposerActivityStore = create<ComposerActivityState>(() => ({ drafts: {} }))
+export const useComposerActivityStore = create<ComposerActivityState>(() => ({
+  drafts: {},
+  preparing: [],
+}))
 
 function adjust(contextKey: string, kind: keyof ComposerDraftActivity, delta: 1 | -1) {
   useComposerActivityStore.setState((state) => {
@@ -44,9 +58,56 @@ function track<Result>(
   return work
 }
 
-/** Counts an attachment preparation against the draft visible when it starts. */
-export function trackAttachmentPreparation<Result>(work: Promise<Result>) {
-  return track('preparingAttachments', useComposerStore.getState().activeDraftContextKey, work)
+/** A preparation that settles sooner than this is never listed, so a quick one does not flicker. */
+const SHOW_PREPARING_AFTER_MS = 150
+
+/**
+ * Lists `names` as preparing in the draft `contextKey` from `SHOW_PREPARING_AFTER_MS` after the
+ * start until `work` settles.
+ */
+function showPreparing(
+  contextKey: string | null,
+  names: readonly string[],
+  work: Promise<unknown>,
+) {
+  if (names.length === 0) return
+  const startedAt = Date.now()
+  const entries = names.map((name) => ({ id: crypto.randomUUID(), contextKey, name, startedAt }))
+  const ids = new Set<string>(entries.map(({ id }) => id))
+  const timer = setTimeout(() => {
+    useComposerActivityStore.setState((state) => ({ preparing: [...state.preparing, ...entries] }))
+  }, SHOW_PREPARING_AFTER_MS)
+  const settle = () => {
+    clearTimeout(timer)
+    useComposerActivityStore.setState((state) =>
+      state.preparing.some(({ id }) => ids.has(id))
+        ? { preparing: state.preparing.filter(({ id }) => !ids.has(id)) }
+        : state,
+    )
+  }
+  work.then(settle, settle)
+}
+
+/**
+ * Counts an attachment preparation against the draft visible when it starts, and lists each of
+ * `names` there as preparing until it settles, so the composer shows its progress. A long paste
+ * passes none: its own chip shows it.
+ */
+export function trackAttachmentPreparation<Result>(
+  work: Promise<Result>,
+  names: readonly string[] = [],
+) {
+  const contextKey = useComposerStore.getState().activeDraftContextKey
+  showPreparing(contextKey, names, work)
+  return track('preparingAttachments', contextKey, work)
+}
+
+/** The attachments being prepared for the draft `contextKey`. */
+export function preparingAttachmentsIn(
+  preparing: readonly PreparingComposerAttachment[],
+  contextKey: string | null,
+) {
+  return preparing.filter((attachment) => attachment.contextKey === contextKey)
 }
 
 /** Counts a queued submission against the draft that submitted it. */

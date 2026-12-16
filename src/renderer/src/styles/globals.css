@@ -1491,6 +1491,29 @@
   }
 }
 
+/* An attachment the Host is preparing: a bar with no value that sweeps until it is ready. */
+@keyframes attachment-progress-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.attachment-progress-indeterminate {
+  animation: attachment-progress-indeterminate 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attachment-progress-indeterminate {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
+
 :root[data-theme="debug"] {
   --color-bg: #2d1b4e;
   --color-bg-secondary: #43286b;
