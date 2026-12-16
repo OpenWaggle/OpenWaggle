@@ -3,18 +3,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const watching = vi.hoisted(() => ({
-  fail: false,
-  onEvent: undefined as ((name: string | null) => void) | undefined,
-}))
+const watching = vi.hoisted(() => {
+  const state: { fail: boolean; onEvent?: (name: string | null) => void } = {
+    fail: false,
+  }
+  return state
+})
 
 vi.mock(import('../../file-watching/native-file-watch'), async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
     watchPathNatively: (...args: Parameters<typeof actual.watchPathNatively>) => {
-      if (watching.fail)
+      if (watching.fail) {
         throw Object.assign(new Error('ENOSPC: System limit reached'), { code: 'ENOSPC' })
+      }
       watching.onEvent = args[2]
       return { close: () => undefined, onError: () => () => undefined }
     },
@@ -34,7 +37,7 @@ async function follow(initial: object) {
 
 afterEach(async () => {
   watching.fail = false
-  watching.onEvent = undefined
+  delete watching.onEvent
   await fs.rm(agentDir, { recursive: true, force: true })
 })
 
