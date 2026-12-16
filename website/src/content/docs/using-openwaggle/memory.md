@@ -156,6 +156,7 @@ Notes are sent to the model you use, like the rest of the conversation. The alwa
 ## Limits
 
 - The checks cover the agent's note tool, not every way to write a file. An agent that can run shell commands could write to the notes folder directly, without a save row or an approval.
+- An agent with shell access can read the app's local credential, just as it can write the notes folder. The approval guards against the agent's tools, the command line and MCP, not against arbitrary programs you run.
 - The shell rule in [When the agent asks first](#when-the-agent-asks-first) catches the common cases, not all of them. A script that downloads a page can get past it.
 - The approval covers one run. A save in a later run, based on a page read in an earlier one, goes through without a card. The save row and **Undo** are then the check left.
 - Each computer has its own notes. To use the same Personal notes on two computers, point each computer's folder at a folder you sync. OpenWaggle locks the folder while it writes, but a sync service can still make conflicting copies if both computers save at once.
