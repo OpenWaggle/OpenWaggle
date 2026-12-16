@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderBlastRadius } from '../blast-radius'
 import { runGateScripts } from '../gate'
 
 function gate(failing?: string) {
@@ -10,6 +11,21 @@ function gate(failing?: string) {
       : { logPath: `.tmp/pr/gate-${script}.log`, seconds: 1, passed: true }
   })
   return { ran, passed }
+}
+
+/** The bullets of the "### Verification" section that `pr:ready` publishes in the PR. */
+function publishedVerification(changedPath: string) {
+  const { report } = renderBlastRadius({
+    changedFiles: [{ path: changedPath, status: 'M' }],
+    headSha: 'a'.repeat(40),
+    packageJson: {},
+    range: 'a...b',
+  })
+  const section = report.split('### Verification').at(1) ?? ''
+  return section
+    .split('\n')
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2))
 }
 
 describe('the pr:ready gate', () => {
@@ -26,5 +42,15 @@ describe('the pr:ready gate', () => {
   it('stops at the first script that fails', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     expect(gate('check')).toEqual({ ran: ['check'], passed: false })
+  })
+
+  // The PR body must not claim a command the gate did not run.
+  it('publishes exactly the commands it runs', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const commands = gate().ran.map((script) => `bun run ${script}`)
+    expect(publishedVerification('README.md')).toEqual(commands)
+    expect(publishedVerification('src/renderer/src/app.tsx').slice(0, commands.length)).toEqual(
+      commands,
+    )
   })
 })
