@@ -1,0 +1,114 @@
+# CI reliability and timing
+
+Measured causes of red and slow runs, from the December 2026 audit of 2,495 runs (15 October to
+16 December 2026): macOS runner capacity, the nightly canary's failure streak, release first-try
+rate, flaky tests, per-job timings, and why merging needs an updated branch.
+Load when a nightly, release or CI run is red or slow, before changing a runner, a cache, a
+required check or the `main` ruleset. `release-and-ci.md` holds the release mechanics.
+
+## macOS arm64 runner capacity
+
+GitHub cancels a job that waited about 15 minutes for a hosted macOS arm64 runner ("The job was
+not acquired by Runner of type hosted even after multiple attempts"). The job has no steps and no
+log; the annotation is the only evidence (`gh api repos/<repo>/check-runs/<job>/annotations`).
+
+- From 1 to 15 December 2026 it hit 11 of 46 attempted macOS arm64 jobs (24%): 6 of 26 on
+  `macos-15`, 5 of 20 on `macos-latest`. From 10 to 30 November it was 6 of 49 and 2 of 51. The
+  image does not matter: `v1.0.0-beta.55`'s `Build macOS` was cancelled on `macos-15` six days
+  after the installer check moved there for this reason.
+- All 19 cancellations since 10 November started between 11:38 and 23:59 UTC. Scheduled
+  workflows land in that window because GitHub starts them hours after their cron time: of
+  Nightly's 25 scheduled runs from 20 November to 16 December (`17 4 * * *`), 22 started
+  between 12:38 and 22:42 UTC, and 2 and 15 December had no run.
+- A release acquires a macOS runner twice (`build-macos`, then the macOS leg of
+  `verify-installers`), so at 24% per job about 4 in 10 releases need a manual rerun: beta.38,
+  beta.44, beta.53 and beta.55 did (beta.55 was published 15 hours after its merge). Three of
+  their five cancelled jobs were the installer check, whose own step takes 18 seconds.
+- `rerun-unstarted-jobs.yml` reruns such a job for Nightly, after ten minutes, twice at most. It
+  matches the annotation text, so a retired image ("The configuration … is not supported") is
+  not rerun. Release is not listed; adding it is a maintainer decision.
+
+## The nightly canary's 13-night streak (December 2026)
+
+Every scheduled Nightly from 1 to 14 December failed in `Packaged canary Windows` at
+`Smoke development app startup` with `Error: Failed to get 'userData' path`. One cause: #534
+(30 November, shipped in beta.50) made `configureAppStoragePaths` call `app.getPath('userData')`
+even with `OPENWAGGLE_USER_DATA_DIR` set, and Electron throws on Windows when the home folder
+has no `AppData\Roaming`, as the smoke's scratch home does. #621 (15 December) fixed it and the
+next scheduled run passed. The canary caught it the first night; the fix took 14 days because
+the canary gates nothing and no pull request runs that path on Windows. The macOS leg failed in
+the same period for capacity (four runs) and once on the syntax budget. Electron Bench's
+`Nightly A/B win32-x64` failed ten times for the same error, and keeps failing until its base
+(`main` 24 hours earlier) contains #621 too.
+
+## Release first-try rate
+
+26 of 38 publication runs passed on the first attempt (13 of 13 before 2 November, 13 of 25
+after). The 12 others, by first cause: macOS capacity (4), the retired `macos-14` image
+(beta.33 to beta.35), a missing or expired Apple developer agreement that notarytool reports as
+HTTP 403 (beta.40 to beta.42, five attempts), stapler losing its connection (beta.36), and the
+Windows installer check's CLI timing out at 30 s (beta.31). Two more causes hit a run that had
+already failed: Electron's download answering 504 during the build (beta.35) and EBUSY in the
+Windows installer check (beta.42, fixed by #472). The tag is pushed before the builds, so
+beta.33, 34, 35, 40 and 41 are tags with no release. Nothing checks the Apple account before
+the tag.
+
+A `release.yml` run for an ordinary push takes 15.6 minutes (median of 154) because it watches
+the release PR's CI, which runs the whole app suite on a tree that differs from `main` by
+`package.json` and `CHANGELOG.md`. Six of its eight failures were that CI run not passing, four
+of them on a test listed below as flaky.
+
+## Bot pull request runs that show as failed with no jobs
+
+A push to the release PR by `github-actions[bot]` creates `pull_request` runs in
+`action_required`. `release.yml` reruns CI's; the others (and CI's for a head that a later sync
+replaced) wait for approval and turn into `failure` with zero jobs when the PR merges: 46 CI
+runs since 15 October and 95 Performance Gate runs since 15 November. Count a run as failed
+only when it has jobs.
+
+## Flaky tests seen on `main` or on unrelated branches
+
+Ordered by last sighting; each failed on a commit that passed on a rerun, on `main`, or on two
+unrelated branches.
+
+- `workspace-handoff-submodule-limit.integration.test.ts` (15 December, `main` and a README
+  PR): `applyWorkspaceHandoffSeed` resolved instead of refusing, so the `sleep 600` smudge filter
+  did not block the checkout.
+- `session-embedding-model-files.unit.test.ts`, "starts a download … no sooner than the retry
+  time" (2 and 14 December): reads `offline` after advancing the clock and sometimes gets
+  `downloading`.
+- `chat-hive.test-harness.ts`, "Scheduled tasks a Chat's agent sets up" (5, 9 and 10 December,
+  three branches): a fixed 10-second wait for the fired run's Session.
+- `profile-credential-owned-files.unit.test.ts` (16 November, 2 December on `main`,
+  9 December): the symlink and FIFO cases reach the 60-second test timeout.
+- Not seen since 17 November: `cli-shim-service.unit.test.ts` (five branches and `main`),
+  `PiSessionContinuationSetting.component.test.tsx`,
+  `ChangeRequestComposerRecovery.component.test.tsx`.
+
+## Where a CI run's time goes (run 49644572589, after #626)
+
+Wall time 13.3 minutes; the longest job decides it. Node Integration Tests 776 s (tests 667 s),
+Integration & Component Tests 696 s (integration 490 s, component 104 s), Unit Tests 405 s (Bun
+184 s, Node.js 153 s), Typecheck & Lint 205 s (`check` 126 s), Commit Policy 73 s and
+MCP Conformance 74 s (install 50 s each). Before #626 the Integration & Component job's median
+was 19.3 minutes with a 25-minute timeout, which three runs reached on 14 and 15 December.
+
+Bun's package cache made installs slower and is gone: restoring 1.1 GB took 25 to 40 s and
+`bun install` then took 15 to 20 s, the time of an install from the registry (19 to 21 s in
+`release.yml`'s Build Linux, 28 s for the whole action in `prepare-package-release`). On Windows
+the action's median was 202 to 230 s against 166 s for `release.yml`'s uncached install.
+
+## Why a clean pull request must be updated before merging
+
+The `main` ruleset sets `strict_required_status_checks_policy: true`, and
+`scripts/package-release-bootstrap-model.ts` and `-policy.ts` pin it. 17 of the 30 pull requests
+merged before 16 December carry a merge of `main` (18 in all) or a force push (6), each a full
+CI run.
+The rule also carries the app release: `verify_release_commit` in `release.yml` requires the
+merged release commit's parent to be the `main` its CHANGELOG entry was written from. Without
+the rule a stale release PR can merge, the check fails closed, and the next release PR waits
+for a `v<current>` tag that never comes. Turning the rule off therefore needs a replacement for
+release PRs first, such as a merge queue whose `merge_group` Commit Policy run verifies the
+release tree against `merge_group.base_sha`. `ci.yml` still has its `merge_group` trigger. CLA
+Assistant posts `license/cla` on pull request heads only, so a queue needs that status on merge
+group commits too.
