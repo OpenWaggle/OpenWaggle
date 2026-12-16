@@ -32,6 +32,11 @@ afterEach(async () => {
 
 function modelFiles(directory: string, gate: Promise<void> = Promise.resolve()) {
   const requested: string[] = []
+  let reached: () => void = () => undefined
+  /** Settles at the first request, which a download makes once it holds its process. */
+  const fetching = new Promise<void>((resolve) => {
+    reached = resolve
+  })
   const files = new SessionEmbeddingModelFiles({
     modelId: MODEL_ID,
     revision: REVISION,
@@ -39,6 +44,7 @@ function modelFiles(directory: string, gate: Promise<void> = Promise.resolve()) 
     downloadDirectory: () => path.join(root, directory),
     fetch: async (url) => {
       requested.push(url)
+      reached()
       await gate
       const body = SERVED[url.slice(url.indexOf(`/${REVISION}/`) + REVISION.length + 2)]
       return new Response(body === undefined ? null : new Uint8Array(body))
@@ -49,7 +55,7 @@ function modelFiles(directory: string, gate: Promise<void> = Promise.resolve()) 
       if (availability.state === 'ready') resolve()
     })
   })
-  return { files, requested, ready }
+  return { files, requested, ready, fetching }
 }
 
 describe('the Session embedding model download a readiness read starts', () => {
@@ -72,7 +78,8 @@ describe('the Session embedding model download a readiness read starts', () => {
     })
 
     expect(await model.availability()).toEqual({ state: 'missing' })
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    // The read does not wait for its download; a fixed wait for the hold fails on a slow runner.
+    await download.fetching
     expect(held).toBe(1)
     arrive()
     await download.ready
@@ -87,9 +94,14 @@ describe('the Session embedding model download a readiness read starts', () => {
     model.holdDownloadsWith(() => {
       throw new Error('The Session Host is stopping')
     })
+    const refused = new Promise<void>((resolve) => {
+      download.files.onChange((availability) => {
+        if (availability.state === 'failed') resolve()
+      })
+    })
 
     expect(await model.availability()).toEqual({ state: 'missing' })
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await refused
     expect(download.requested).toEqual([])
     expect(await model.availability()).toMatchObject({
       state: 'failed',
@@ -141,7 +153,7 @@ describe('the Session embedding model files hold', () => {
     })
 
     const both = Promise.all([download.files.ensure(), download.files.ensure()])
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await download.fetching
     expect(holds).toEqual(['taken'])
     arrive()
     await both
