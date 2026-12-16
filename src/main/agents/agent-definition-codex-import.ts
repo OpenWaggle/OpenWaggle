@@ -184,13 +184,13 @@ function modelSettings(
 }
 
 /**
- * Codex ignores the session settings in a custom agent file: the agent inherits the parent's
- * sandbox, approvals, provider and MCP servers (developers.openai.com/codex/subagents).
+ * Session settings OpenWaggle decides for itself: approvals follow OpenWaggle's approval mode, the
+ * provider comes with the model, and MCP servers are the caller's. `sandbox_mode` is translated
+ * with the tools (`agent-definition-import-capabilities.ts`), since a read-only sandbox limits them.
  */
 const IGNORED_BY_CODEX =
-  'Codex ignores this in a custom agent file, so dropping it changes nothing.'
+  'OpenWaggle decides this itself for an imported role, and never with more access than the caller has.'
 const CODEX_FIELD_DETAILS: Readonly<Partial<Record<string, string>>> = {
-  sandbox_mode: IGNORED_BY_CODEX,
   approval_policy: IGNORED_BY_CODEX,
   model_provider: IGNORED_BY_CODEX,
   mcp_servers: IGNORED_BY_CODEX,

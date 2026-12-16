@@ -249,8 +249,31 @@ describe('an import never allows more than its source', () => {
     })
     expect(mapping.document?.tools).toContain('read')
     const review = importPlanReview({ status: 'ready', fields: mapping.fields, diagnostics: [] })
-    // The shell-less list is today's tools, so it needs review; Codex itself ignores sandbox_mode.
-    expect(review.reviewReasons).toEqual([expect.stringMatching(/^\$tools: /)])
+    // The read-only sandbox and the shell-less list of today's tools both need review.
+    expect(review.reviewReasons).toEqual([
+      expect.stringMatching(/^sandbox_mode: /),
+      expect.stringMatching(/^\$tools: /),
+    ])
+  })
+
+  it('keeps a read-only Codex sandbox read-only, and leaves a writable one alone', async () => {
+    const explorer = await mapCodexAgent(
+      { sourcePath: '/home/me/.codex/agents/explorer.toml', catalog: CATALOG },
+      'name = "explorer"\ndescription = "Explores"\ndeveloper_instructions = "Explore."\nsandbox_mode = "read-only"\n',
+    )
+    expect(explorer.document?.tools).toEqual(['read', 'grep', 'find', 'ls'])
+    expect(
+      importPlanReview({ status: 'ready', fields: explorer.fields, diagnostics: [] }).needsReview,
+    ).toBe(true)
+
+    const writer = await mapCodexAgent(
+      { sourcePath: '/home/me/.codex/agents/writer.toml', catalog: CATALOG },
+      'name = "writer"\ndescription = "Writes"\ndeveloper_instructions = "Write."\nsandbox_mode = "workspace-write"\n',
+    )
+    expect(writer.document?.tools).toBeUndefined()
+    expect(writer.fields).toContainEqual(
+      expect.objectContaining({ sourceField: 'sandbox_mode', disposition: 'mapped' }),
+    )
   })
 })
 
