@@ -45,7 +45,7 @@ Each entry in `checks.failed` has the job `id`, `attempts`, `retriesLeft` and a 
 - Branch-caused: the error points at code, tests or config this PR changed. Reproduce it locally when that is cheap, fix it, rerun the same command locally.
 - Flaky or infra: runner, network, registry or timeout errors, or a test the diff does not touch that passes on `main`. Rerun with `bun run pr:watch -- <pr> --rerun-job <id>`. The watcher allows 3 attempts per job per SHA. Never edit unrelated tests, CI config or pins to get a flake through.
 - Out of reruns, or the same failure survives two fix attempts: rethink the cause from the log before touching code again. If the direction is still unclear, or the cause is outside the branch, ask the maintainer (another fix, `--rerun-job <id> --force`, someone to involve).
-- `warnings` lists optional check failures, bot reviews that did not happen, and notes that finished checks left on files (`Check note …`, also in `checks.notes`), such as `coverage-uniqueness` on a new test. They do not block convergence. Handle a check note like a bot comment under Comments: fix it, or answer it on the PR with the evidence. Report the rest.
+- `warnings` lists optional check failures, bot reviews that did not happen, and notes that finished checks left on files (`Check note …`, also in `checks.notes`), such as `coverage-uniqueness` on a new test. They do not block convergence, so `converged` can still carry check notes. Handle a check note like a bot comment under Comments: fix it, or answer it on the PR with the evidence. Report the rest.
 
 ## Comments
 

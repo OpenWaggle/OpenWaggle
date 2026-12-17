@@ -111,14 +111,27 @@ export function summarizeChecks(runs: readonly CheckRun[], contexts: readonly St
 const NO_FILE_PATH = '.github'
 
 /**
+ * Whether a check run's notes are reported: it finished and did not fail. A failed check's notes are
+ * read through its log instead, and an unfinished one may still add some.
+ */
+export function reportsNotes(run: {
+  readonly conclusion: string | undefined
+  readonly status: string
+}) {
+  const conclusion = run.conclusion?.toUpperCase()
+  return (
+    run.status.toUpperCase() === 'COMPLETED' &&
+    (conclusion === undefined || !FAILED_CONCLUSIONS.has(conclusion))
+  )
+}
+
+/**
  * Notes that finished checks which did not fail left on files: an advisory step's finding, such as
- * `coverage-uniqueness` on a new test. A failed check's notes are read through its log instead.
+ * `coverage-uniqueness` on a new test.
  */
 export function checkNotes(runs: readonly AnnotatedCheckRun[]) {
   return runs.flatMap((run) => {
-    const conclusion = run.conclusion?.toUpperCase()
-    const finished = run.status.toUpperCase() === 'COMPLETED'
-    if (!finished || (conclusion !== undefined && FAILED_CONCLUSIONS.has(conclusion))) {
+    if (!reportsNotes(run)) {
       return []
     }
     return run.annotations
