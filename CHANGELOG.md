@@ -213,12 +213,35 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ## [1.0.0-beta.56] - 2026-12-17
 
+### Features
+
+- **memory:** only a person answers note approvals ([090a84a](https://github.com/OpenWaggle/OpenWaggle/commit/090a84a844da575fe1aac5726e9df7ed1049d2a4))
+- **memory:** brain icons for Memory rows ([2fcb50f](https://github.com/OpenWaggle/OpenWaggle/commit/2fcb50f49458d73c0e12a01deb62d88ae4f8cba2))
+
 ### Fixes
 
+- **memory:** forget a stale Undo record only on Undo or Restore ([5924c9e](https://github.com/OpenWaggle/OpenWaggle/commit/5924c9e933bcb6f2daa0bb5904f1cdf9d7133bee))
+- **memory:** keep a stopped Undo when Restore arrives ([eba69bb](https://github.com/OpenWaggle/OpenWaggle/commit/eba69bb096abb249400fe11a17f91d726420206e))
+- **memory:** only resume an Undo the Host saw stop ([5cdd282](https://github.com/OpenWaggle/OpenWaggle/commit/5cdd28206a70e360aa3dc88af545bb04e8f620f9))
+- **memory:** scrub only changed note text ([f836df8](https://github.com/OpenWaggle/OpenWaggle/commit/f836df86c997894e6a5c840c4be211888b0691a1))
+- **memory:** report partial note restores ([52d6122](https://github.com/OpenWaggle/OpenWaggle/commit/52d61220921911848abcd95483c71bbe5c1a16da))
+- **memory:** recheck the notes a change acts on after approval ([8962a80](https://github.com/OpenWaggle/OpenWaggle/commit/8962a80a414a57074e1bc7755530426b52089a13))
+- **memory:** recheck the limit after approval, show details, skip custom-row parsing ([4a41928](https://github.com/OpenWaggle/OpenWaggle/commit/4a419284cada6ad80f0445319552597b2675c528))
+- **memory:** read a hand-edited note as one line ([341b81b](https://github.com/OpenWaggle/OpenWaggle/commit/341b81b1dded8b46a5679dc507c684f330f18b99))
+- **memory:** harden seen-notes reads, the opening and note reverts ([c98a253](https://github.com/OpenWaggle/OpenWaggle/commit/c98a2535c340c7f1589015ac58ba5a95f8bd1060))
+- **memory:** move Memory's Local Session surface to revision 37 ([91b173c](https://github.com/OpenWaggle/OpenWaggle/commit/91b173c20a2423d3c254a143f9be6087fcfd8bec))
+- **memory:** read a corrected note as from old to new ([08153c0](https://github.com/OpenWaggle/OpenWaggle/commit/08153c07d5467c52bf1705f3fc035815afd98723))
+- **memory:** say any outside content makes a save wait ([dd759d4](https://github.com/OpenWaggle/OpenWaggle/commit/dd759d46389f65bfe1c877f3d7423e051b8caffc))
+- **memory:** show the notes folder under ~ in Settings > Memory ([9dd913b](https://github.com/OpenWaggle/OpenWaggle/commit/9dd913bd21ec689a6a9e6fc9c993fb8ecc704fab))
+- **memory:** hide project notes controls until project notes ship ([b6b62b1](https://github.com/OpenWaggle/OpenWaggle/commit/b6b62b1325751d2f63f600b57d67f27194c623fa))
 - **session-host:** release a credential helper whose ready output already arrived ([3f3fa71](https://github.com/OpenWaggle/OpenWaggle/commit/3f3fa716792827d598d041c10c1e0343cc2e0f87))
 - **git:** signal Git before the processes it started when stopping it ([6b05509](https://github.com/OpenWaggle/OpenWaggle/commit/6b05509c507d3aed52b3417dc92c99b2810fd220))
 - **composer:** show attachment progress and return the caret to the composer ([#630](https://github.com/OpenWaggle/OpenWaggle/pull/630))
 - **deps:** move Pi to 1.10.0 and every free dependency to latest ([#617](https://github.com/OpenWaggle/OpenWaggle/pull/617))
+
+### Performance
+
+- **memory:** record Memory usage statistics once a day ([d23428b](https://github.com/OpenWaggle/OpenWaggle/commit/d23428b2f3ef87456467c9127307f0296bec4a05))
 
 ## [1.0.0-beta.55] - 2026-12-15
 
