@@ -6,10 +6,14 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import { SESSION_HOST_STATE_DIRECTORY } from '../../boot/session-host-layout'
+import { createLogger } from '../../logger'
+import { failureMessage, isNotFound as isMissingFile } from '../../platform/platform-file-errors'
 import { PROFILE_CREDENTIALS_DIRECTORY_NAME } from '../../session-host/profile-credential-storage'
 import { readVaultFile } from '../mcp/mcp-vault-file'
 import { writeFileAtomically } from '../platform-file-access'
 import { KEYCHAIN_SEALED_FILE_NAMES } from './host-sealed-files'
+
+const logger = createLogger('host-secrets/keychain-move')
 
 /** The desktop app's record of the keychain-sealed files it moved, in its user data. */
 export const KEYCHAIN_SECRET_MOVE_RECORD_NAME = 'keychain-secret-move.json'
@@ -130,16 +134,35 @@ const recordPath = (locations: KeychainSecretLocations) =>
     return path.join(locations.userData, KEYCHAIN_SECRET_MOVE_RECORD_NAME)
   })
 
-/** The record, empty when there is none or it cannot be read: moving again changes nothing. */
+/** A record that cannot be read or parsed: said in the log, then read as empty. */
+function corruptRecord(file: string, reason: string) {
+  logger.warn(
+    'The keychain move record cannot be read; every keychain-sealed file is moved again',
+    {
+      file,
+      reason,
+    },
+  )
+  return EMPTY_RECORD
+}
+
+/**
+ * The record, empty when there is none. One that cannot be read or parsed is logged and read as
+ * empty: moving again keeps every value the Host has.
+ */
 export const readKeychainSecretMoveRecord = (locations: KeychainSecretLocations) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const text = yield* fs.readFileString(yield* recordPath(locations))
-    const decoded = yield* Effect.try(() =>
-      Schema.decodeUnknownOption(recordSchema)(JSON.parse(text)),
+    const file = yield* recordPath(locations)
+    return yield* fs.readFileString(file).pipe(
+      Effect.flatMap((text) =>
+        Effect.try(() => Schema.decodeUnknownOption(recordSchema)(JSON.parse(text))),
+      ),
+      Effect.map(Option.getOrElse(() => corruptRecord(file, 'it is not a keychain move record'))),
+      Effect.catchIf(isMissingFile, () => Effect.succeed(EMPTY_RECORD)),
+      Effect.catch((error) => Effect.sync(() => corruptRecord(file, failureMessage(error)))),
     )
-    return Option.getOrElse(decoded, () => EMPTY_RECORD)
-  }).pipe(Effect.catch(() => Effect.succeed(EMPTY_RECORD)))
+  })
 
 /**
  * Records one source as moved at `fileVersion`: a temporary file synced to disk and renamed over
