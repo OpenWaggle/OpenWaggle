@@ -79,6 +79,15 @@ describe('a Status read of a folder', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
 
   it('that safe.directory refuses is no repository', async () => {
     const repository = await repositoryWithCommit('refused')
+    // Git reads safe.directory only from the system, global and command-line config, and GitHub's
+    // ubuntu runners set `safe.directory = *` in the system one, which exempts every repository:
+    // there Git reads this one as a work tree, for `isGitRepository` as for Status. Empty system
+    // and global config and no command-line entries make the refusal Git's own on every machine.
+    const noConfig = path.join(root, 'empty.gitconfig')
+    await writeFile(noConfig, '')
+    vi.stubEnv('GIT_CONFIG_SYSTEM', noConfig)
+    vi.stubEnv('GIT_CONFIG_GLOBAL', noConfig)
+    vi.stubEnv('GIT_CONFIG_COUNT', '0')
     vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1')
 
     await expectClassified(repository, 'not-git-repo')
