@@ -1,23 +1,30 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { runPlatformEffect } from '../../../platform/platform-services'
+import {
+  fileSystemFailure,
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { makeNodeHostOsShell, trashInfoDeletionDate, trashInfoPath } from '../node-host-trash'
 
 const DELETED_AT = new Date(2026, 11, 14, 9, 5, 7)
 
 async function trashFor(platform: NodeJS.Platform, root: string) {
-  return Effect.runPromise(
+  return runPlatformEffect(
     makeNodeHostOsShell({
       platform,
       homeDirectory: path.join(root, 'home'),
       stateRoot: path.join(root, 'state'),
       now: () => DELETED_AT,
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }),
   )
 }
+
+afterEach(restoreNodePlatformServices)
 
 async function item(root: string, name: string, content: string) {
   const target = path.join(root, 'work', name)
@@ -62,6 +69,21 @@ describe('the trash outside Electron (ADR 0090)', () => {
     await shell.trashItem(folder)
 
     expect(await readFile(path.join(root, ...trashPath, 'chat.2', 'a.txt'), 'utf8')).toBe('a')
+  })
+
+  it('copies an item across file systems, where a rename fails, and removes the original', async () => {
+    const root = await temporaryTestDirectory('node-trash-')
+    installFileSystemOverrides({
+      rename: (from) =>
+        Effect.fail(fileSystemFailure('Unknown', 'rename', { path: from, code: 'EXDEV' })),
+    })
+    const shell = await trashFor('darwin', root)
+    const note = await item(root, 'note.md', 'kept')
+
+    await shell.trashItem(note)
+
+    expect(await readFile(path.join(root, 'home', '.Trash', 'note.md'), 'utf8')).toBe('kept')
+    await expect(readdir(path.join(root, 'work'))).resolves.toEqual([])
   })
 
   it('leaves no index entry when the item cannot be moved', async () => {

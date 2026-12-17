@@ -4,6 +4,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 import type { HostOsShellShape } from '../../host-shell/os-shell'
+import { failureCode, isAlreadyExists } from '../../platform/platform-file-errors'
 
 const MAX_NAME_ATTEMPTS = 1_000
 const TRASH_INFO_EXTENSION = '.trashinfo'
@@ -48,12 +49,7 @@ export class HostTrashNameError extends Data.TaggedError('HostTrashNameError')<{
 
 /** A rename refused because the trash is on another file system (`EXDEV`). */
 function isCrossDevice(error: PlatformError) {
-  const { cause } = error.reason
-  return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'EXDEV'
-}
-
-function isAlreadyExists(error: PlatformError) {
-  return error.reason._tag === 'AlreadyExists'
+  return failureCode(error) === 'EXDEV'
 }
 
 /**
