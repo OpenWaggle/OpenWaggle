@@ -1,10 +1,13 @@
 import { Schema } from '@shared/schema'
 import { sessionInputIdSchema } from './session-input'
+import { filePositionSchema } from './workspace-files-requests'
 
 /**
  * What a Session Host asks the desktop app connected to it to do on the person's desktop (ADR
- * 0090): post or withdraw a notification, open a page, reveal an item in Finder or Explorer, or
- * start an external editor. The app does it with its own desktop UI, never the Host.
+ * 0090): post or withdraw a notification, open a page, reveal an item in Finder or Explorer, open
+ * a file in an external editor, or bring the app up on a Session. Each is a typed action whose
+ * command line, if any, the app builds itself; the Host never names a program to run. The app
+ * checks every field (`desktop-relay-handler.ts`) and does it with its own desktop UI.
  */
 export const desktopRelayActionSchema = Schema.Union([
   Schema.Struct({
@@ -21,20 +24,33 @@ export const desktopRelayActionSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('withdraw-notification'), id: Schema.String }),
   Schema.Struct({ kind: Schema.Literal('open-url'), url: Schema.String }),
   Schema.Struct({ kind: Schema.Literal('reveal'), path: Schema.String }),
+  /** `editor` is a `WorkspaceExternalEditorId` the app looks up; an unknown one is refused. */
   Schema.Struct({
-    kind: Schema.Literal('launch'),
-    command: Schema.String,
-    args: Schema.Array(Schema.String),
+    kind: Schema.Literal('open-in-editor'),
+    editor: Schema.String,
+    path: Schema.String,
+    line: Schema.optionalKey(filePositionSchema),
+    column: Schema.optionalKey(filePositionSchema),
+  }),
+  /** Brings the app up, on the Session `link` names when there is one (ADR 0056). */
+  Schema.Struct({
+    kind: Schema.Literal('open-desktop-app'),
+    link: Schema.optionalKey(Schema.String),
   }),
 ])
 
 export type DesktopRelayAction = typeof desktopRelayActionSchema.Type
 
-/** One request on the relay stream, naming the Host instance that sends it. */
+/**
+ * One request on the relay stream, naming the Host instance that sends it. The stream checks only
+ * that the action has a kind: the app decodes the action itself (`desktopRelayActionSchema`), so
+ * one it does not know, from a Host of another version, is refused with an answer rather than
+ * dropped unanswered.
+ */
 export const desktopRelayRequestSchema = Schema.Struct({
   requestId: sessionInputIdSchema,
   hostInstanceId: Schema.String,
-  action: desktopRelayActionSchema,
+  action: Schema.Struct({ kind: Schema.String }),
 })
 
 export type DesktopRelayRequest = typeof desktopRelayRequestSchema.Type

@@ -1,5 +1,8 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import type { DesktopRelayAttachment, DesktopRelayRequest } from '@shared/schemas/desktop-relay'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { makeDesktopRelayHub } from '../../../application/desktop-relay'
 import type {
   HostMachineConnection,
@@ -18,12 +21,23 @@ const HOST_INSTANCE = 'host-instance-1'
 const PAGE = 'https://auth.example/sign-in?state=1'
 const NOTIFICATION = { id: 'n-1', groupId: 'n-1', title: 'Done', body: 'A Run ended', silent: true }
 
+// The app reveals and opens only an item that exists.
+let workRoot = ''
+let FILE = ''
+beforeAll(async () => {
+  workRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-relay-')))
+  FILE = path.join(workRoot, 'a.txt')
+  await fs.writeFile(FILE, 'a')
+})
+afterAll(() => fs.rm(workRoot, { recursive: true, force: true }))
+
 function appUi() {
   const closeNotification = vi.fn()
   const ui = {
     openExternal: vi.fn(() => Promise.resolve()),
     showItemInFolder: vi.fn(),
-    launchExternalApplication: vi.fn(() => Promise.resolve()),
+    openInExternalEditor: vi.fn(() => Promise.resolve()),
+    openDesktopApp: vi.fn(() => Promise.resolve()),
     showNativeNotification: vi.fn<DesktopRelayAppUi['showNativeNotification']>(() => ({
       close: closeNotification,
     })),
@@ -103,15 +117,21 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
       expect(writeStandardError).not.toHaveBeenCalled()
     })
 
-    it('has the app reveal an item and start an editor', async () => {
+    it('has the app reveal an item, open an editor and come up on a Session', async () => {
       const { ui } = appUi()
       const { host } = relayed({ ui })
 
-      await host.showItemInFolder('/work/a.txt')
-      await host.launchExternalApplication('code', ['--goto', '/work/a.txt:3'])
+      await host.showItemInFolder(FILE)
+      await host.openInExternalEditor({ editor: 'vscode', filePath: FILE, line: 3 })
+      await host.openDesktopApp('openwaggle://sessions/s-1')
 
-      expect(ui.showItemInFolder).toHaveBeenCalledWith('/work/a.txt')
-      expect(ui.launchExternalApplication).toHaveBeenCalledWith('code', ['--goto', '/work/a.txt:3'])
+      expect(ui.showItemInFolder).toHaveBeenCalledWith(FILE)
+      expect(ui.openInExternalEditor).toHaveBeenCalledWith({
+        editor: 'vscode',
+        filePath: FILE,
+        line: 3,
+      })
+      expect(ui.openDesktopApp).toHaveBeenCalledWith('openwaggle://sessions/s-1')
     })
 
     it('has the app post a notification and hears its click', async () => {
@@ -181,17 +201,17 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
       expect(() => host.removeDeliveredNativeNotification(NOTIFICATION.id)).not.toThrow()
     })
 
-    it('refuses to reveal an item or start an editor, with a plain sentence', async () => {
+    it('refuses to reveal an item or open an editor, with a plain sentence', async () => {
       const { host } = relayed()
 
-      await expect(host.showItemInFolder('/work/a.txt')).rejects.toThrow(
+      await expect(host.showItemInFolder(FILE)).rejects.toThrow(
         new HostDesktopUiUnavailableError(
           'The Session Host cannot show a file in its folder without the desktop app; open OpenWaggle and try again.',
         ),
       )
-      await expect(host.launchExternalApplication('code', ['/work'])).rejects.toThrow(
+      await expect(host.openInExternalEditor({ editor: 'vscode', filePath: FILE })).rejects.toThrow(
         new HostDesktopUiUnavailableError(
-          'The Session Host cannot start code without the desktop app; open OpenWaggle and try again.',
+          'The Session Host cannot open Visual Studio Code without the desktop app; open OpenWaggle and try again.',
         ),
       )
     })
@@ -207,12 +227,12 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
       [
         'reveal an item',
         (host: ReturnType<typeof relayed>['host']) =>
-          host.showItemInFolder('/work/a.txt').catch(() => undefined),
+          host.showItemInFolder(FILE).catch(() => undefined),
       ],
       [
-        'start an editor',
+        'open an editor',
         (host: ReturnType<typeof relayed>['host']) =>
-          host.launchExternalApplication('code', ['/work']).catch(() => undefined),
+          host.openInExternalEditor({ editor: 'vscode', filePath: FILE }).catch(() => undefined),
       ],
     ])('refuses to %s and does nothing', async (_label, call) => {
       const { ui } = appUi()
@@ -222,7 +242,7 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
 
       expect(ui.openExternal).not.toHaveBeenCalled()
       expect(ui.showItemInFolder).not.toHaveBeenCalled()
-      expect(ui.launchExternalApplication).not.toHaveBeenCalled()
+      expect(ui.openInExternalEditor).not.toHaveBeenCalled()
     })
 
     it('says so to the Host, which then prints the page or refuses', async () => {
@@ -231,8 +251,8 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
 
       await expect(host.openExternal(PAGE)).rejects.toThrow(NOT_OWN_HOST_REFUSAL)
       expect(writeStandardError).toHaveBeenCalledWith(`Open this link to continue: ${PAGE}\n`)
-      await expect(host.showItemInFolder('/work/a.txt')).rejects.toThrow(NOT_OWN_HOST_REFUSAL)
-      await expect(host.launchExternalApplication('code', ['/work'])).rejects.toThrow(
+      await expect(host.showItemInFolder(FILE)).rejects.toThrow(NOT_OWN_HOST_REFUSAL)
+      await expect(host.openInExternalEditor({ editor: 'vscode', filePath: FILE })).rejects.toThrow(
         NOT_OWN_HOST_REFUSAL,
       )
     })

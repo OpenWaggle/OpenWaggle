@@ -21,7 +21,10 @@ import { osShell } from './desktop-shell/os-shell'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { systemNotifications } from './desktop-shell/system-notifications'
 import { launchDetachedProcess } from './boot/detached-process'
+import { openWorkspaceFileInExternalEditor } from './adapters/workspace-external-editor-launcher'
 import { getSafeChildEnv } from './env'
+import type { ExternalEditorOpenRequest } from './host-shell/desktop-ui'
+import { desktopAppLaunchCommand } from './session-link-forwarding'
 
 /**
  * The audited desktop UI boundary of the main process. Everything OS-visible goes through here,
@@ -78,6 +81,23 @@ export function showItemInFolder(targetPath: string) {
 export function launchExternalApplication(command: string, args: readonly string[]) {
   assertExternalApplicationLaunchAllowed()
   return launchDetachedProcess({ command, args, environment: getSafeChildEnv() })
+}
+
+/**
+ * Opens a file in the external editor `request` names, for this app or for a Host that asked over
+ * the desktop relay (ADR 0090): the app builds the editor's command line from its own definitions.
+ */
+export function openInExternalEditor(request: ExternalEditorOpenRequest) {
+  return openWorkspaceFileInExternalEditor(request, launchExternalApplication)
+}
+
+/**
+ * Starts this app's own executable, on the Session `link` names when there is one (ADR 0056), for
+ * an Electron-run Host or for a Host that asked over the desktop relay (ADR 0090).
+ */
+export function openDesktopApp(link: string | null) {
+  const { command, args } = desktopAppLaunchCommand(process.execPath, link)
+  return launchExternalApplication(command, args)
 }
 
 export function showErrorBox(title: string, content: string) {

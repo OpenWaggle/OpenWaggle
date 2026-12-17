@@ -1,7 +1,7 @@
 import { platformPath } from './platform/platform-services'
 import type { BuildChannel } from '@shared/types/build-identity'
 import { isAutomationMode } from './desktop-automation-policy'
-import { launchExternalApplication } from './host-shell/desktop-ui'
+import { openDesktopApp } from './host-shell/desktop-ui'
 import { describeError } from './error-description'
 import { createLogger } from './logger'
 import {
@@ -31,6 +31,27 @@ export function desktopAppOpenArguments(executablePath: string) {
 }
 
 /**
+ * The command line that starts the desktop app at `executablePath`, on the Session `link` names
+ * when there is one: through `open` on macOS, the executable itself elsewhere. The app opens the
+ * Session, or hands it to the running app through the single-instance lock (ADR 0056).
+ */
+export function desktopAppLaunchCommand(
+  executablePath: string,
+  link: string | null,
+  platform: NodeJS.Platform = process.platform,
+) {
+  if (platform === 'darwin') {
+    return {
+      command: 'open',
+      args: link
+        ? desktopAppLaunchArguments(executablePath, link)
+        : desktopAppOpenArguments(executablePath),
+    }
+  }
+  return { command: executablePath, args: link ? [link] : [] }
+}
+
+/**
  * In the Session Host and `openwaggle` commands, hand a Session link macOS delivered to this
  * process to the desktop app (ADR 0056). The new instance opens the Session, or forwards it to
  * the running app through the single-instance lock and quits.
@@ -44,8 +65,7 @@ export function forwardSessionLinksFromBackgroundProcess(
     host,
     automation: isAutomationMode(),
     launchDesktopApp: (link) => {
-      const args = desktopAppLaunchArguments(process.execPath, link)
-      void launchExternalApplication('open', args).catch((error: unknown) => {
+      void openDesktopApp(link).catch((error: unknown) => {
         logger.warn('Could not hand a Session link to the desktop app', describeError(error))
       })
     },

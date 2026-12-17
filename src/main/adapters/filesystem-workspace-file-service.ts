@@ -3,7 +3,7 @@ import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { showItemInFolder } from '../host-shell/desktop-ui'
+import { openInExternalEditor, showItemInFolder } from '../host-shell/desktop-ui'
 import { runPlatformEffect } from '../platform/platform-services'
 import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { applyWorkspaceDocumentEdits, writeWorkspaceFile } from './workspace-document-writer'
@@ -14,7 +14,6 @@ import {
   trashWorkspaceEntry,
 } from './workspace-entry-mutations'
 import { listAvailableWorkspaceExternalEditors } from './workspace-external-editor'
-import { openWorkspaceFileInExternalEditor } from './workspace-external-editor-launcher'
 import { hasBinaryBytes } from './workspace-file-content'
 import {
   contentSearchEpoch,
@@ -211,7 +210,7 @@ export const FilesystemWorkspaceFileLive = Layer.succeed(
       Effect.tryPromise({
         try: async () => {
           const filePath = (await resolveExistingWorkspaceFile(input)).realFilePath
-          await openWorkspaceFileInExternalEditor({
+          await openInExternalEditor({
             editor: input.editor,
             filePath,
             ...(input.line === undefined ? {} : { line: input.line }),
@@ -224,7 +223,7 @@ export const FilesystemWorkspaceFileLive = Layer.succeed(
       Effect.tryPromise({
         try: async () => {
           const filePath = await runPlatformEffect(absoluteFilePath(input.path))
-          await openWorkspaceFileInExternalEditor({
+          await openInExternalEditor({
             editor: input.editor,
             filePath,
             ...(input.line === undefined ? {} : { line: input.line }),

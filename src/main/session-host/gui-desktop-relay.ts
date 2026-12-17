@@ -43,9 +43,9 @@ async function answer(value: DesktopRelayAnswer) {
 }
 
 /**
- * Lets the attached Session Host ask this app to post notifications, open pages, reveal items and
- * start external editors (ADR 0090), attaching again after every reconnect, since the Host drops
- * a connection's streams with it.
+ * Lets the attached Session Host ask this app to post notifications, open pages, reveal items,
+ * open files in external editors and come up on a Session (ADR 0090), attaching again after every
+ * reconnect, since the Host drops a connection's streams with it.
  */
 export function startDesktopRelay() {
   if (!started) {

@@ -44,7 +44,8 @@ describe('an MCP URL elicitation', () => {
     bindHostDesktopUi({
       openExternal: () => Promise.resolve(),
       showItemInFolder: () => Promise.resolve(),
-      launchExternalApplication: () => Promise.resolve(),
+      openInExternalEditor: () => Promise.resolve(),
+      openDesktopApp: () => Promise.resolve(),
       showNativeNotification: () => null,
       removeDeliveredNativeNotification: () => undefined,
     })

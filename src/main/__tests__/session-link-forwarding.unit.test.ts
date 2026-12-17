@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  launch: vi.fn(async (_command: string, _args: readonly string[]) => undefined),
+  openDesktopApp: vi.fn(async (_link: string | null) => undefined),
 }))
 
 vi.mock('../desktop-automation-policy', () => ({ isAutomationMode: () => false }))
-vi.mock('../host-shell/desktop-ui', () => ({ launchExternalApplication: mocks.launch }))
+vi.mock('../host-shell/desktop-ui', () => ({ openDesktopApp: mocks.openDesktopApp }))
 
-const { desktopAppLaunchArguments, forwardSessionLinksFromBackgroundProcess } =
-  await import('../session-link-forwarding')
+const {
+  desktopAppLaunchArguments,
+  desktopAppLaunchCommand,
+  forwardSessionLinksFromBackgroundProcess,
+} = await import('../session-link-forwarding')
 
-beforeEach(() => mocks.launch.mockClear())
+beforeEach(() => mocks.openDesktopApp.mockClear())
 
 describe('desktopAppLaunchArguments', () => {
   it('starts a new desktop app instance with the link as a launch argument', () => {
@@ -30,8 +33,41 @@ describe('desktopAppLaunchArguments', () => {
   })
 })
 
+describe('desktopAppLaunchCommand', () => {
+  const executable = '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle'
+
+  const cases: [NodeJS.Platform, string | null, { command: string; args: string[] }][] = [
+    [
+      'darwin',
+      'openwaggle://sessions/s-1',
+      {
+        command: 'open',
+        args: [
+          '-n',
+          '-a',
+          '/Applications/OpenWaggle.app',
+          '--args',
+          '--',
+          'openwaggle://sessions/s-1',
+        ],
+      },
+    ],
+    ['darwin', null, { command: 'open', args: ['-n', '-a', '/Applications/OpenWaggle.app'] }],
+    [
+      'linux',
+      'openwaggle://sessions/s-1',
+      { command: executable, args: ['openwaggle://sessions/s-1'] },
+    ],
+    ['win32', null, { command: executable, args: [] }],
+  ]
+
+  it.each(cases)('starts the app on %s with link %s', (platform, link, expected) => {
+    expect(desktopAppLaunchCommand(executable, link, platform)).toEqual(expected)
+  })
+})
+
 describe('forwardSessionLinksFromBackgroundProcess', () => {
-  it('launches the desktop app through open for a delivered Session link only', () => {
+  it('hands only a delivered Session link to the desktop app', () => {
     let deliver: ((url: string) => void) | undefined
     forwardSessionLinksFromBackgroundProcess(
       {
@@ -47,9 +83,6 @@ describe('forwardSessionLinksFromBackgroundProcess', () => {
     deliver?.('openwaggle://sessions/s-1')
     deliver?.('openwaggle://app/index.html')
 
-    expect(mocks.launch).toHaveBeenCalledExactlyOnceWith(
-      'open',
-      desktopAppLaunchArguments(process.execPath, 'openwaggle://sessions/s-1'),
-    )
+    expect(mocks.openDesktopApp).toHaveBeenCalledExactlyOnceWith('openwaggle://sessions/s-1')
   })
 })

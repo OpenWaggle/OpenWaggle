@@ -1,5 +1,6 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { DesktopRelayAction } from '@shared/schemas/desktop-relay'
+import { workspaceExternalEditorLabel } from '@shared/types/workspace-external-editor'
 import type {
   DesktopRelayNotificationEvent,
   DesktopRelayRequestOptions,
@@ -50,7 +51,8 @@ async function relayOrRefuse(
  * app attached, or one that refuses: a page the Host's work needs, such as an MCP sign-in, is
  * printed (to the Host log and its standard error) and refused with the page in the error, so the
  * caller hands the link to the person rather than reporting it opened; a notification shows
- * nothing; revealing an item or starting an editor is refused with a sentence that says why.
+ * nothing; revealing an item, opening an editor or bringing up the app is refused with a sentence
+ * that says why.
  */
 export function makeNodeHostDesktopUi(input: {
   readonly writeStandardError: (text: string) => void
@@ -73,8 +75,24 @@ export function makeNodeHostDesktopUi(input: {
     },
     showItemInFolder: (targetPath) =>
       relayOrRefuse(relay, { kind: 'reveal', path: targetPath }, 'show a file in its folder'),
-    launchExternalApplication: (command, args) =>
-      relayOrRefuse(relay, { kind: 'launch', command, args: [...args] }, `start ${command}`),
+    openInExternalEditor: ({ editor, filePath, line, column }) =>
+      relayOrRefuse(
+        relay,
+        {
+          kind: 'open-in-editor',
+          editor,
+          path: filePath,
+          ...(line === undefined ? {} : { line }),
+          ...(column === undefined ? {} : { column }),
+        },
+        `open ${workspaceExternalEditorLabel(editor)}`,
+      ),
+    openDesktopApp: (link) =>
+      relayOrRefuse(
+        relay,
+        { kind: 'open-desktop-app', ...(link === null ? {} : { link }) },
+        'show a Session in the desktop app',
+      ),
     showNativeNotification: (notification, handlers = {}) => {
       if (!relay.isAttached()) return null
       const onNotificationEvent = (event: DesktopRelayNotificationEvent) => {

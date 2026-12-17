@@ -198,8 +198,10 @@ bindHostDesktopUi({
   openExternal: () => Promise.resolve(),
   showItemInFolder: () =>
     Promise.reject(new Error('A test that reveals a file binds its own desktop UI.')),
-  launchExternalApplication: () =>
-    Promise.reject(new Error('A test that starts an application binds its own desktop UI.')),
+  openInExternalEditor: () =>
+    Promise.reject(new Error('A test that opens an editor binds its own desktop UI.')),
+  openDesktopApp: () =>
+    Promise.reject(new Error('A test that opens the desktop app binds its own desktop UI.')),
   showNativeNotification: () => null,
   removeDeliveredNativeNotification: () => undefined,
 })

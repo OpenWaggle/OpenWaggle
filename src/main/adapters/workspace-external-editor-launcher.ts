@@ -4,7 +4,7 @@ import {
   type WorkspaceExternalEditorId,
   workspaceExternalEditorLabel,
 } from '@shared/types/workspace-external-editor'
-import { launchExternalApplication } from '../host-shell/desktop-ui'
+import type { ExternalEditorOpenRequest } from '../host-shell/desktop-ui'
 import {
   findAvailableWorkspaceExternalEditorCommand,
   findAvailableWorkspaceExternalEditorMacApplication,
@@ -54,12 +54,16 @@ export function workspaceExternalEditorMacApplicationLaunchArguments(
   ]
 }
 
-export async function openWorkspaceFileInExternalEditor(input: {
-  readonly editor: WorkspaceExternalEditorId
-  readonly filePath: string
-  readonly line?: number
-  readonly column?: number
-}) {
+/**
+ * Opens a file in an external editor on this computer: finds the editor's command or macOS
+ * application and builds its command line, which `launchExternalApplication` starts. The desktop
+ * app runs this with its own desktop UI, for itself and for a Host that asked over the desktop
+ * relay (ADR 0090).
+ */
+export async function openWorkspaceFileInExternalEditor(
+  input: ExternalEditorOpenRequest,
+  launchExternalApplication: (command: string, args: readonly string[]) => Promise<void>,
+) {
   const editor = workspaceExternalEditorDefinition(input.editor)
   if (editor === undefined) throw new Error(`Unknown external editor: ${input.editor}`)
 
