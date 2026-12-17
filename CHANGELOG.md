@@ -215,11 +215,30 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **onboarding:** choose models and bring your setup in the welcome dialog, and keep a model on after skipping it ([59420b3](https://github.com/OpenWaggle/OpenWaggle/commit/59420b363b8760b6d3e739359419b3bef9fff751))
+- **agent-definitions:** find other tools' agent definitions and translate them without widening ([618564a](https://github.com/OpenWaggle/OpenWaggle/commit/618564af3642db158f028afff14bb9a3b0cd1054))
+- **providers:** report Pi's own default model of each signed-in provider ([2645271](https://github.com/OpenWaggle/OpenWaggle/commit/26452712a17f044dd5867a6eef3ecfa2c988e78d))
+- **onboarding:** move the first-run setup into a dialog over the Welcome screen ([5ef3c2a](https://github.com/OpenWaggle/OpenWaggle/commit/5ef3c2a362f6d9e7a92003e3205296c7e75ef2e6))
+- **onboarding:** add a first-run checklist to the Welcome screen ([a20625f](https://github.com/OpenWaggle/OpenWaggle/commit/a20625f2c73439aee97d127ab0f149294ef62956))
+- **providers:** link each common provider to the page that makes its API keys ([b29e148](https://github.com/OpenWaggle/OpenWaggle/commit/b29e1486c4c4619406d75a11872a2e98ba79f676))
+- **onboarding:** detect and connect a local Ollama and prepare a sample project ([773a279](https://github.com/OpenWaggle/OpenWaggle/commit/773a27986438eded37e703d481c9032602fd8c40))
 - **memory:** only a person answers note approvals ([090a84a](https://github.com/OpenWaggle/OpenWaggle/commit/090a84a844da575fe1aac5726e9df7ed1049d2a4))
 - **memory:** brain icons for Memory rows ([2fcb50f](https://github.com/OpenWaggle/OpenWaggle/commit/2fcb50f49458d73c0e12a01deb62d88ae4f8cba2))
 
 ### Fixes
 
+- **session-host:** name the welcome dialog's requests, not Memory, when an older Host lacks them ([fcf36ec](https://github.com/OpenWaggle/OpenWaggle/commit/fcf36ec4380a43548c6e3c65b9a3097b1e28adfb))
+- **onboarding:** carry the first-run channels in Memory's revision 37, which main took first ([860e9ec](https://github.com/OpenWaggle/OpenWaggle/commit/860e9ec3111045504b12d79c560e7ec64e576731))
+- **onboarding:** report a failed first-run chunk load and test the watcher's races ([a71de32](https://github.com/OpenWaggle/OpenWaggle/commit/a71de320fc784c05240338fcf77dc0c6a08f6e2f))
+- **agents:** read an unknown Codex sandbox as read-only and drop the deny-list note for a read-only agent ([3f0a3a9](https://github.com/OpenWaggle/OpenWaggle/commit/3f0a3a9bba17dad1268b3c24d6f12f8a7b4b1ea1))
+- **onboarding:** share one enabled-models write queue, retry a failed default probe, say Recommended ([bdba060](https://github.com/OpenWaggle/OpenWaggle/commit/bdba06074443d253333f868422ba236ee73d7d68))
+- **agents:** read a Codex read-only sandbox as read-only and keep bundled web tools on import ([6c50bbd](https://github.com/OpenWaggle/OpenWaggle/commit/6c50bbdc92c02cfb471bf6da7f57e1ae598e4352))
+- **onboarding:** move the first-run dialog's Host channels to Local Session revision 37 ([a912d8a](https://github.com/OpenWaggle/OpenWaggle/commit/a912d8ab4c4b42aa8c82b9a59932c14c7e63a213))
+- **onboarding:** open the first-run dialog on its page only after the provider catalog loads ([a19e93c](https://github.com/OpenWaggle/OpenWaggle/commit/a19e93c31cfa1222a1495514348e825c13f1173b))
+- **onboarding:** reread the model list only after Ollama was added ([12b7864](https://github.com/OpenWaggle/OpenWaggle/commit/12b786409cdb49b69a0e6f53f3ad79739928f63f))
+- **onboarding:** say what to check when Pi already has an Ollama entry it cannot use ([0a0ab10](https://github.com/OpenWaggle/OpenWaggle/commit/0a0ab10cb6657ef3011a1c640cf876c852ea29bd))
+- **onboarding:** answer the first-run channels in the Session Host, where the work lives ([c220fc6](https://github.com/OpenWaggle/OpenWaggle/commit/c220fc671763fa2319e595a5b29ed8bc14db2bf5))
+- **onboarding:** keep models.json's permissions and link, and retry a failed first model write ([bdf5c87](https://github.com/OpenWaggle/OpenWaggle/commit/bdf5c87f1cfe8c92c5a05838699200ac7a8d27ee))
 - **memory:** forget a stale Undo record only on Undo or Restore ([5924c9e](https://github.com/OpenWaggle/OpenWaggle/commit/5924c9e933bcb6f2daa0bb5904f1cdf9d7133bee))
 - **memory:** keep a stopped Undo when Restore arrives ([eba69bb](https://github.com/OpenWaggle/OpenWaggle/commit/eba69bb096abb249400fe11a17f91d726420206e))
 - **memory:** only resume an Undo the Host saw stop ([5cdd282](https://github.com/OpenWaggle/OpenWaggle/commit/5cdd28206a70e360aa3dc88af545bb04e8f620f9))
@@ -241,6 +260,9 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Performance
 
+- **onboarding:** load the automatic-models rule with the dialog, behind a cheap first-load check ([dfe734a](https://github.com/OpenWaggle/OpenWaggle/commit/dfe734a5a351543d3b5d70c8b2bb9a8548962441))
+- **onboarding:** keep the welcome dialog's modules out of the first load ([2f4227d](https://github.com/OpenWaggle/OpenWaggle/commit/2f4227d0ce933de861ff46adf40b8393317a3b1c))
+- **onboarding:** load the first-run checklist only while the first run lasts ([1c6dcdd](https://github.com/OpenWaggle/OpenWaggle/commit/1c6dcdd4a1bbb1f7e7c22ea7f1d4eb763ef565ac))
 - **memory:** record Memory usage statistics once a day ([d23428b](https://github.com/OpenWaggle/OpenWaggle/commit/d23428b2f3ef87456467c9127307f0296bec4a05))
 
 ## [1.0.0-beta.55] - 2026-12-15
