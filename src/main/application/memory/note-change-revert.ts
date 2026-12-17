@@ -128,16 +128,13 @@ function currentState(input: NoteChangeInput) {
     const { notes } = yield* input.provider.list({ scope: input.scope, expiry: 'all' })
     const held = new Map(notes.map((note) => [note.id, note]))
     const replacedIds = yield* replacedIdsOf(input)
-    const recorded = yield* stoppedUndoOf(input.stoppedUndos, rowOf(input))
-    const state = noteChangeState(input.change, held, replacedIds, recorded)
-    // The notes moved on since the Undo stopped, so its record can never be resumed.
-    if (state !== 'changed' && state !== 'replaced') return { state, held, stoppedUndo: recorded }
-    yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), recorded)
-    return { state, held, stoppedUndo: new Set<string>() }
+    const stoppedUndo = yield* stoppedUndoOf(input.stoppedUndos, rowOf(input))
+    const state = noteChangeState(input.change, held, replacedIds, stoppedUndo)
+    return { state, held, stoppedUndo }
   })
 }
 
-/** Where the change stands now, for its row. */
+/** Where the change stands now, for its row. Only reads: a stale stopped Undo is kept. */
 export function readNoteChangeState(input: NoteChangeInput) {
   return currentState(input).pipe(
     Effect.map(({ state }) => state),
@@ -269,6 +266,8 @@ export function revertNoteChange(input: RevertNoteChangeOperationInput) {
     const { state, held, stoppedUndo } = yield* currentState(input)
     // Already done, from another window or a second press: nothing to write.
     if (state === target) return yield* alreadyDone(input, state, held, stoppedUndo)
+    // The notes moved on since an Undo stopped, so its record can never be resumed.
+    if (state !== expected) yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), stoppedUndo)
     if (state === 'replaced') return result(state, REPLACED_MESSAGE)
     if (state !== expected) return result(state, CHANGED_MESSAGE)
     // Undo again after one that stopped partway writes back only the notes it left.

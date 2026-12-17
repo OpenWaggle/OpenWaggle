@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
 import { createFileMemoryActivityLog } from '../../../adapters/memory/file-memory-activity-log'
+import { createFileReplacedNotesStore } from '../../../adapters/memory/file-replaced-notes-store'
 import { createFileStoppedUndosStore } from '../../../adapters/memory/file-stopped-undos-store'
 import { NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { MemoryActivityLog } from '../../../ports/memory-activity-log'
@@ -45,6 +46,7 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
   }
   const activity = createFileMemoryActivityLog(path.join(root, 'activity.json'))
   const stoppedUndos = createFileStoppedUndosStore(path.join(root, 'stopped-undos.json'))
+  const replacedNotes = createFileReplacedNotesStore(path.join(root, 'replaced-notes.json'))
   const saveNoteIn = (sessionId: string) =>
     createSaveNoteTool({
       scope: PERSONAL_NOTES,
@@ -64,6 +66,7 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
     scope: PERSONAL_NOTES,
     change,
     ...ROW,
+    replacedNotes,
     ...(options.withoutStore ? {} : { stoppedUndos }),
   })
   const revert = (action: 'undo' | 'restore') => async (change: NoteChange) => {
@@ -81,6 +84,7 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
   const deleteNote = (id: string) =>
     Effect.runPromise(comb.delete({ scope: PERSONAL_NOTES, ids: [NoteId(id)] }))
   const recorded = () => Effect.runPromise(stoppedUndos.remaining(ROW))
+  const markReplaced = (ids: readonly string[]) => Effect.runPromise(replacedNotes.add(ids))
   const counted = async () =>
     (await Effect.runPromise(activity.since(0))).map((entry) => [entry.kind, entry.noteId])
   const failSave = (nth: number) => {
@@ -95,6 +99,7 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
     texts,
     deleteNote,
     recorded,
+    markReplaced,
     counted,
     failSave,
     written: () => [...written],
@@ -199,15 +204,43 @@ describe('an Undo whose second write fails', () => {
     expect(await recorded()).toBeUndefined()
   })
 
-  it('forgets the record once the notes changed since the Undo stopped', async () => {
-    const { save, undo, state, deleteNote, recorded, failSave } = await harness()
+  it('forgets the record on Undo, not on a state read, once the notes changed since', async () => {
+    const { save, undo, state, deleteNote, recorded, failSave, written } = await harness()
     const { city, work, correction } = await correctionOfTwo(save)
     failSave(2)
     await undo(correction)
     expect(await recorded()).toEqual([work])
     await deleteNote(city)
 
+    // Reading the row's state never writes.
     expect(await state(correction)).toBe('changed')
+    expect(await recorded()).toEqual([work])
+
+    expect(await undo(correction)).toMatchObject({ state: 'changed' })
+    expect(written()).toEqual([])
+    expect(await recorded()).toBeUndefined()
+  })
+
+  it('forgets the record on Restore, writing nothing, once another change replaced the notes', async () => {
+    const { save, saveIn, undo, restore, state, texts, recorded, markReplaced, failSave, written } =
+      await harness()
+    const { city, work, correction } = await correctionOfTwo(save)
+    failSave(2)
+    await undo(correction)
+    // Another Session corrects the note that came back, and the note the change wrote is recorded
+    // as replaced: every note it wrote is gone that way, and none it took away is back.
+    await saveIn('chat-2')({ text: 'Lives in Madrid.', replaces: [city] })
+    await markReplaced([idOf(correction)])
+
+    expect(await state(correction)).toBe('replaced')
+    expect(await recorded()).toEqual([work])
+
+    expect(await restore(correction)).toEqual({
+      state: 'replaced',
+      message: expect.stringContaining('replaced this note'),
+    })
+    expect(written()).toEqual([])
+    expect(await texts()).toEqual(['Lives in Madrid.'])
     expect(await recorded()).toBeUndefined()
   })
 
