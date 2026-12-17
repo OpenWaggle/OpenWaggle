@@ -217,3 +217,4 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 - GitHub's ubuntu runners trust every repository through a system `safe.directory = *`, so a test that needs Git's ownership refusal points `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_GLOBAL` at an empty file and sets `GIT_CONFIG_COUNT=0` besides `GIT_TEST_ASSUME_DIFFERENT_OWNER` (Git 2.35.2+).
 - On macOS, Node's directory `fs.watch` starts its FSEvents stream asynchronously and never reports a write made before it runs; a real-watch test writes again at each poll until the watch reports one.
 - A script or Electron fixture that runs main code in its own process imports `src/main/install-node-platform-services` first; `scripts/__tests__/script-platform-services-install.unit.test.ts` fails one that does not.
+- `pi-main-bundle:smoke` runs a real DuckDuckGo search; after a bot check DuckDuckGo refuses for 18 minutes, so a 'rate limited' failure is an outside flake: wait and rerun it alone.
