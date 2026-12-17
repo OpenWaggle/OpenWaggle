@@ -29,6 +29,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/secrets/__tests__/keychain-secrets-unopened.unit.test.ts',
   'src/main/adapters/secrets/__tests__/owner-file-secret-store.unit.test.ts',
   'src/main/adapters/secrets/__tests__/secret-file-durability.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/secret-file-placement.unit.test.ts',
   'src/main/application/__tests__/desktop-relay.unit.test.ts',
   'src/main/host-shell/__tests__/error-reporter-sdk.unit.test.ts',
   'src/main/host-shell/__tests__/host-shell-slot.unit.test.ts',

@@ -5,8 +5,8 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
-import { failureCode } from '../../platform/platform-file-errors'
 import { osPlatform } from '../platform/platform-info'
+import { placeNewFile, syncDirectory } from './secret-file-placement'
 
 /** The folder of the Host state root that holds the secrets (ADR 0090). */
 export const SECRETS_DIRECTORY_NAME = 'secrets'
@@ -15,11 +15,6 @@ const TEMPORARY_FILE_SUFFIX = '.tmp'
 const OWNER_DIRECTORY_MODE = 0o700
 const OWNER_FILE_MODE = 0o600
 const PERMISSION_BITS = 0o777
-/**
- * What a file system without hard links answers a link with (some network, FAT and FUSE file
- * systems, or a folder that spans two devices).
- */
-const NO_HARD_LINK_CODES: ReadonlySet<string> = new Set(['EPERM', 'ENOTSUP', 'EXDEV'])
 /** A name with one of these could name a file outside the folder. */
 const PATH_SEPARATORS = /[/\\\0]/u
 
@@ -110,33 +105,6 @@ const writeSynced = (
     }),
   ).pipe(Effect.andThen(fs.chmod(filePath, OWNER_FILE_MODE)))
 
-/** Whether a link failed because the file system has no hard links, not because the name is taken. */
-const linksUnsupported = (error: PlatformError) => {
-  const code = failureCode(error)
-  return code !== undefined && NO_HARD_LINK_CODES.has(code)
-}
-
-/**
- * Creates `target` holding `value`, failing when it exists, where hard links are not supported: an
- * exclusive create of the name itself. A reader could see it before it is whole, so it is the
- * fallback only; one this call made and could not finish is removed.
- */
-const createInPlace = (fs: FileSystem.FileSystem, target: string, value: Uint8Array) =>
-  Effect.gen(function* () {
-    let created = false
-    yield* Effect.scoped(
-      Effect.gen(function* () {
-        const file = yield* fs.open(target, { flag: 'wx', mode: OWNER_FILE_MODE })
-        created = true
-        yield* file.writeAll(value)
-        yield* file.sync
-      }),
-    ).pipe(
-      Effect.andThen(fs.chmod(target, OWNER_FILE_MODE)),
-      Effect.onError(() => (created ? fs.remove(target).pipe(Effect.ignore) : Effect.void)),
-    )
-  })
-
 /**
  * Sets an existing `target` to `mode` when its permissions differ, as another process or a copy may
  * have left them; a missing one is left missing. Windows has no POSIX modes to tighten.
@@ -151,20 +119,6 @@ const tightenMode = (fs: FileSystem.FileSystem, target: string, mode: number) =>
           ),
           Effect.catchIf(isNotFound, () => Effect.void),
         ),
-  )
-
-/**
- * Syncs `directory` after a file is renamed or linked into it, so the new name survives a crash
- * too. Windows cannot open a folder to sync it, and a file system that refuses to sync one still
- * has the file synced: either way the write stands.
- */
-const syncDirectory = (fs: FileSystem.FileSystem, directory: string) =>
-  Effect.suspend(() =>
-    osPlatform() === 'win32'
-      ? Effect.void
-      : Effect.scoped(
-          fs.open(directory, { flag: 'r' }).pipe(Effect.flatMap((folder) => folder.sync)),
-        ).pipe(Effect.ignore),
   )
 
 /** The secrets in `directory` whose name starts with `prefix`, without reading their values. */
@@ -200,7 +154,8 @@ const listSecrets = (
  * The Session Host's secrets (ADR 0090): one owner-only file per secret in `<stateRoot>/secrets`,
  * the folder 0700 and each file 0600, on Effect's FileSystem, as T3 Code's `ServerSecretStore`
  * keeps its own. A write goes to a temporary file first, synced to disk, and is renamed into place
- * (`create` links it, so it fails rather than replace one another process created), then the
+ * (`create` places it with `placeNewFile`, so it fails rather than replace one another process
+ * created, also where the file system has no hard links), then the
  * folder is synced (not on Windows), so a reader never sees half a secret and a crash never leaves
  * an empty one or loses the new name. A name cannot contain a path separator, so no name leaves
  * the folder. Files are plain: the account's file permissions protect them, as
@@ -281,10 +236,8 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
           const temporary = temporaryPath(target)
           const publish = Effect.gen(function* () {
             yield* writeSynced(fs, temporary, value, 'wx')
-            // A link publishes the whole file under its name, or fails when the name is taken.
-            yield* fs
-              .link(temporary, target)
-              .pipe(Effect.catchIf(linksUnsupported, () => createInPlace(fs, target, value)))
+            // Only ever a whole file under its name, and never over one another process made.
+            yield* placeNewFile(fs, temporary, target)
             yield* syncDirectory(fs, directory)
           }).pipe(
             Effect.ensuring(fs.remove(temporary).pipe(Effect.ignore)),
