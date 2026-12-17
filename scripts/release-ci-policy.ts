@@ -179,7 +179,7 @@ function validateSecurity(
       const actionLine = `      - uses: ${action}`
       const uses = (list: readonly string[]) =>
         list.filter((step) => step.startsWith(actionLine)).length
-      // Once, but setup-node again in a job whose fail-closed steps run a tier on Node.js 26 too.
+      // Once, but setup-node again in a job whose fail-closed steps run the Host's tests on Node.js 26 too.
       const expected = Math.max(1, uses(EXPECTED_STEPS.get(job.name) ?? []))
       if (uses(steps) !== expected) {
         violations.push(

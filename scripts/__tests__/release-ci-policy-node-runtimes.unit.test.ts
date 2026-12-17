@@ -10,7 +10,6 @@ const NODE_26_SETUP = `      - uses: ${ACTION_SETUP_NODE}
 
 `
 const HOST_NODE_SMOKE = 'bun scripts/host-node-smoke.ts "$(command -v node)"'
-const NODE_26_JOBS = ['Unit Tests', 'Node Integration Tests (1/2)', 'Node Integration Tests (2/2)']
 
 const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
 
@@ -26,16 +25,22 @@ function jobBlock(jobKey: string) {
   return workflow.slice(start, end)
 }
 
-// The desktop app runs the Session Host on Electron's Node.js 24, and Node.js 26 can run it too.
+const HOST_NODE_26_TESTS_STEP =
+  "      - name: Session Host's tests on Node.js 26\n        run: bun run prepare:native:node && bun scripts/host-node-26-tests.ts\n\n"
+
+// The desktop app runs the Session Host on Electron's Node.js 24. Until it moves to Electron 46,
+// whose Node is 26, only the Host's own tests and its smoke run on Node.js 26 too (ADR 0090).
 describe('release CI policy: the Node.js runtimes of the test jobs', () => {
-  it('runs the Node tiers on Node.js 24.23.0, then 26.15.0, and smokes the Host once on each', () => {
+  it("runs the tiers on Node.js 24.23.0 and only the Host's tests and smoke on 26.15.0", () => {
     expect(validateReleaseCiPolicy(workflow)).toEqual([])
     expect(workflow).not.toContain('node-version: 24.14.0')
     expect(workflow).toContain('node-version: 24.23.0')
     expect(workflow).toContain('node-version: 22.19.0')
-    expect(workflow.split(NODE_26_SETUP)).toHaveLength(NODE_26_JOBS.length + 1)
-    for (const jobKey of ['test-unit', 'test-node-integration-1', 'test-node-integration-2']) {
-      expect(jobBlock(jobKey)).toContain(NODE_26_SETUP)
+    expect(workflow.split(NODE_26_SETUP)).toHaveLength(2)
+    expect(jobBlock('test-unit')).toContain(NODE_26_SETUP)
+    expect(jobBlock('test-unit')).toContain(HOST_NODE_26_TESTS_STEP)
+    for (const jobKey of ['test-node-integration-1', 'test-node-integration-2']) {
+      expect(jobBlock(jobKey)).not.toContain('26.15.0')
     }
     // Once per Node.js line, both in Unit Tests, which builds the entry once.
     expect(workflow.split(HOST_NODE_SMOKE)).toHaveLength(3)
@@ -45,24 +50,29 @@ describe('release CI policy: the Node.js runtimes of the test jobs', () => {
     )
   })
 
-  it.each(NODE_26_JOBS.map((job, index) => [job, index] as const))(
-    'rejects %s without its Node.js 26 setup',
-    (job, occurrence) => {
-      expect(
-        validateReleaseCiPolicy(withoutOccurrence(workflow, NODE_26_SETUP, occurrence)),
-      ).toContain(`CI job ${job} must use ${ACTION_SETUP_NODE} exactly 2 times.`)
-    },
-  )
+  it('rejects Unit Tests without its Node.js 26 setup', () => {
+    expect(validateReleaseCiPolicy(withoutOccurrence(workflow, NODE_26_SETUP, 0))).toContain(
+      `CI job Unit Tests must use ${ACTION_SETUP_NODE} exactly 2 times.`,
+    )
+  })
+
+  it('rejects a Node Integration half that runs its shard on Node.js 26 as well', () => {
+    const shard =
+      '      - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2\n'
+    expect(workflow.split(shard)).toHaveLength(2)
+
+    expect(
+      validateReleaseCiPolicy(
+        workflow.replace(
+          shard,
+          `${shard}\n${NODE_26_SETUP}      - name: Integration tests of the main process on Node.js 26\n        run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2\n`,
+        ),
+      ),
+    ).not.toEqual([])
+  })
 
   it.each([
-    [
-      '      - name: Unit tests of shipped Node.js code on Node.js 26\n        run: bun run prepare:native:node && bun run test:node-runtime:raw\n\n',
-      'Unit Tests',
-    ],
-    [
-      '      - name: Integration tests of the main process on Node.js 26\n        run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2\n\n',
-      'Node Integration Tests (1/2)',
-    ],
+    [HOST_NODE_26_TESTS_STEP, 'Unit Tests'],
     [
       `      - name: Session Host's Node entry on Node.js 26\n        run: ${HOST_NODE_SMOKE}\n\n`,
       'Unit Tests',

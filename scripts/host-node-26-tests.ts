@@ -1,0 +1,84 @@
+import { spawnSync } from 'node:child_process'
+import { nodeRuntime } from './support/node-runtime'
+
+/**
+ * The Session Host's own tests, which CI runs on Node.js 26 (`bun scripts/host-node-26-tests.ts`
+ * after `prepare:native:node`) until the desktop app moves to Electron 46, whose Node is 26 too
+ * (ADR 0090). Every other tier runs on Electron's Node.js 24 alone until then.
+ *
+ * `host-node-26-tests.unit.test.ts` fails when a test of the Host's folders, or of a Host file
+ * named in `HOST_TEST_NAME_PATTERN`, is not listed here.
+ */
+export const HOST_NODE_26_UNIT_TESTS = [
+  'src/main/__tests__/host-entry-graph.unit.test.ts',
+  'src/main/__tests__/host-process-failure-policy.unit.test.ts',
+  'src/main/__tests__/session-host-quit-signals.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-build-identity.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-child-script-runtime.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-desktop-instance-lock.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-host-desktop-ui.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-host-state-root.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-host-trash.unit.test.ts',
+  'src/main/adapters/node-host/__tests__/node-sentry-error-reporter.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/host-secret-import.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/host-secret-sealing.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/keychain-secret-move-recording.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/keychain-secret-move.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/keychain-secret-sources.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/keychain-secrets-unopened.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/owner-file-secret-store.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/secret-file-durability.unit.test.ts',
+  'src/main/application/__tests__/desktop-relay.unit.test.ts',
+  'src/main/host-shell/__tests__/error-reporter-sdk.unit.test.ts',
+  'src/main/host-shell/__tests__/host-shell-slot.unit.test.ts',
+  'src/main/session-host/__tests__/desktop-relay-handler.unit.test.ts',
+  'src/main/session-host/__tests__/session-host-launch-command.unit.test.ts',
+  'src/main/test-support/__tests__/host-shell-bindings.unit.test.ts',
+] as const
+
+export const HOST_NODE_26_INTEGRATION_TESTS = [
+  'src/main/session-host/__tests__/appimage-session-host-launch.integration.test.ts',
+  'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
+] as const
+
+/** The folders whose every test is a Host test. */
+export const HOST_TEST_FOLDERS = [
+  'src/main/adapters/node-host/__tests__',
+  'src/main/adapters/secrets/__tests__',
+  'src/main/host-shell/__tests__',
+] as const
+
+/**
+ * Test files elsewhere that test the Host's Node entry, its lifecycle, the desktop relay or the
+ * AppImage launcher, by the name of the file they test.
+ */
+export const HOST_TEST_NAME_PATTERN =
+  /^(?:host-main|host-entry-graph|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings)[.-]/u
+
+const FAILURE_EXIT_CODE = 1
+/** `bun scripts/host-node-26-tests.ts <vitest arguments>`: they follow the runtime and the script. */
+const ARGUMENT_START_INDEX = 2
+
+if (import.meta.main) {
+  const node = nodeRuntime().execPath
+  const runs = [
+    ['vitest.unit.config.ts', HOST_NODE_26_UNIT_TESTS],
+    ['vitest.integration.config.ts', HOST_NODE_26_INTEGRATION_TESTS],
+  ] as const
+  for (const [config, files] of runs) {
+    const result = spawnSync(
+      node,
+      [
+        'node_modules/vitest/vitest.mjs',
+        'run',
+        '-c',
+        config,
+        ...files,
+        ...process.argv.slice(ARGUMENT_START_INDEX),
+      ],
+      { env: { ...process.env, VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' }, stdio: 'inherit' },
+    )
+    if (result.error) console.error(result.error.message)
+    if (result.status !== 0) process.exit(result.status ?? FAILURE_EXIT_CODE)
+  }
+}

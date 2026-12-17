@@ -7,7 +7,8 @@ export const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7
 /*
  * Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's.
  * Jobs run on Node.js 24.23.0, the Node of Electron 45.6.1, which runs the desktop app and the
- * Session Host it starts. The Node tiers run again on Node.js 26, which can also run the Host.
+ * Session Host it starts. Until the app moves to Electron 46, whose Node is 26, only the Host's
+ * own tests and its smoke run on Node.js 26 as well, in Unit Tests (ADR 0090).
  */
 const nodeSetupStep = (version: string) => `      - uses: ${ACTION_SETUP_NODE}
         with:
@@ -24,9 +25,12 @@ export const NODE_26_SETUP_STEP = nodeSetupStep('26.15.0')
 const NODE_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code on Node.js
         run: bun run test:node-runtime:raw`
 
-/* Node.js 26's native module ABI differs from 24's, so its runs build the natives again. */
-const NODE_26_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code on Node.js 26
-        run: bun run prepare:native:node && bun run test:node-runtime:raw`
+/*
+ * The Session Host's own tests (scripts/host-node-26-tests.ts lists them) on Node.js 26, whose
+ * native module ABI differs from 24's, so the natives are built again first.
+ */
+const HOST_NODE_26_TESTS_STEP = `      - name: Session Host's tests on Node.js 26
+        run: bun run prepare:native:node && bun scripts/host-node-26-tests.ts`
 
 /*
  * The Session Host's Node entry (out/main/host-main.js) must start, answer its probe and stop with
@@ -46,6 +50,6 @@ export const NODE_RUNTIME_UNIT_STEPS = [
   HOST_NODE_SMOKE_STEP,
   ELECTRON_AS_NODE_HOST_SMOKE_STEP,
   NODE_26_SETUP_STEP,
-  NODE_26_RUNTIME_UNIT_STEP,
+  HOST_NODE_26_TESTS_STEP,
   NODE_26_HOST_NODE_SMOKE_STEP,
 ] as const

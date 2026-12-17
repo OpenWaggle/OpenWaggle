@@ -161,7 +161,7 @@ jobs:
     # The release-pr gate tier accepts this skip; every ordinary PR still runs it.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
@@ -205,8 +205,8 @@ jobs:
           node-version: 26.15.0
           package-manager-cache: false
 
-      - name: Unit tests of shipped Node.js code on Node.js 26
-        run: bun run prepare:native:node && bun run test:node-runtime:raw
+      - name: Session Host's tests on Node.js 26
+        run: bun run prepare:native:node && bun scripts/host-node-26-tests.ts
 
       - name: Session Host's Node entry on Node.js 26
         run: bun scripts/host-node-smoke.ts "$(command -v node)"
@@ -318,12 +318,10 @@ jobs:
   test-node-integration-1:
     name: Node Integration Tests (1/2)
     # The main process's integration tests again, on Node.js, in two halves (Vitest's --shard).
-    # Each half runs on Electron's Node.js 24 and then on Node.js 26, which can also run the Session
-    # Host; the smoke of the Host's Node entry runs once per Node.js line, in Unit Tests.
     # Skipped on the Release Please version-bump PR (see test-unit).
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
@@ -366,21 +364,13 @@ jobs:
 
       - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
-        with:
-          node-version: 26.15.0
-          package-manager-cache: false
-
-      - name: Integration tests of the main process on Node.js 26
-        run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2
-
   test-node-integration-2:
     name: Node Integration Tests (2/2)
     # The other half (see test-node-integration-1).
     # Skipped on the Release Please version-bump PR (see test-unit).
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
@@ -422,14 +412,6 @@ jobs:
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
 
       - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=2/2
-
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
-        with:
-          node-version: 26.15.0
-          package-manager-cache: false
-
-      - name: Integration tests of the main process on Node.js 26
-        run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=2/2
 
   test-mcp-conformance:
     name: MCP Conformance

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml'
 
 const EMPTY_COUNT = 0
-const CI_WORKFLOW_AST_CONTRACT = '4be1fe2a2bfdecf8d9c9f5dcf4c0221ad51f09ead23920085c9df9c3189d0cee'
+const CI_WORKFLOW_AST_CONTRACT = 'ca02e520a6a652bcd301573f8c65728b197869fe1302e6899c3766ca01036a87'
 const SESSION_PERFORMANCE_WORKFLOW_AST_CONTRACT =
   'c9309bd637262376cd1b56e6e16f484e85754874206da8498dc6c3dce84f1001'
 

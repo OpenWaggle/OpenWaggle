@@ -12,7 +12,6 @@
  */
 import {
   ACTION_SETUP_NODE,
-  NODE_26_SETUP_STEP,
   NODE_RUNTIME_UNIT_STEPS,
   NODE_SETUP_STEP,
 } from './release-ci-policy-node-runtime-steps'
@@ -191,8 +190,7 @@ const CHECK_JOB_SUMMARY_STEP = `      - name: Publish check step times
  * took 11 to 13 minutes and decided how long a CI run takes
  * (.agents/memory/ci-reliability.md). The first Bun half shares its job with the component tests,
  * under the job name the `main` ruleset already required, so no required check stopped reporting
- * when the tiers were split. Each Node half runs on Node.js 24 and then again on Node.js 26 in the
- * same job, so the required check names stay those the ruleset knows.
+ * when the tiers were split.
  */
 const INTEGRATION_SHARD_COUNT = 2
 function integrationSteps(shard: number) {
@@ -216,9 +214,6 @@ function integrationSteps(shard: number) {
       INSTALL_COMPOSITE_STEP,
       TERMINAL_SHELLS_INSTALL_STEP,
       `      - run: ${node}`,
-      NODE_26_SETUP_STEP,
-      `      - name: Integration tests of the main process on Node.js 26
-        run: ${node}`,
     ],
   }
 }

@@ -59,15 +59,14 @@ describe('release CI policy for the test jobs', () => {
     }
   })
 
-  it('gives both halves of each integration tier the same timeout', () => {
+  it('gives every integration job the same timeout', () => {
     // Before the tiers ran as halves, the slowest runner CPU took 13 minutes of Node.js tests
-    // (779 s) plus setup, and 20 minutes left too little headroom. A Node.js half runs on
-    // Node.js 24 and then on 26, which takes about as long as the whole tier on one Node.js.
+    // (779 s) plus setup, and 20 minutes left too little headroom.
     const timeoutOf = (jobKey: string) => {
       const block = compliantWorkflow.slice(compliantWorkflow.indexOf(`  ${jobKey}:\n`))
       return /^ {4}timeout-minutes: (\d+)$/mu.exec(block)?.[1]
     }
-    expect(INTEGRATION_JOBS.map(timeoutOf)).toEqual(['25', '25', '35', '35'])
+    expect(INTEGRATION_JOBS.map(timeoutOf)).toEqual(['25', '25', '25', '25'])
   })
 
   it('requires the Node.js integration tests in jobs of their own', () => {
@@ -94,27 +93,19 @@ ${compliantWorkflow.slice(nodeJobEnd)}`
   })
 
   it.each([
-    ['bun run test:integration --shard=2/2', 'Integration Tests (2/2)', 1],
+    ['bun run test:integration --shard=2/2', 'Integration Tests (2/2)'],
     [
       'bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=2/2',
       'Node Integration Tests (2/2)',
-      // On Node.js 24, then on Node.js 26.
-      2,
     ],
-  ])('rejects a second half that runs the first half again: %s', (command, job, runs) => {
+  ])('rejects a second half that runs the first half again: %s', (command, job) => {
     // Two jobs on the same half would pass while half the files never ran.
-    const pieces = compliantWorkflow.split(command)
-    expect(pieces).toHaveLength(runs + 1)
-    for (let run = 1; run <= runs; run += 1) {
-      const sameHalfTwice = [
-        pieces.slice(0, run).join(command),
-        pieces.slice(run).join(command),
-      ].join(command.replace('2/2', '1/2'))
+    expect(compliantWorkflow.split(command)).toHaveLength(2)
+    const sameHalfTwice = compliantWorkflow.replace(command, command.replace('2/2', '1/2'))
 
-      expect(validateReleaseCiPolicy(sameHalfTwice)).toContain(
-        `CI job ${job} steps must match the fail-closed required sequence.`,
-      )
-    }
+    expect(validateReleaseCiPolicy(sameHalfTwice)).toContain(
+      `CI job ${job} steps must match the fail-closed required sequence.`,
+    )
   })
 
   it('rejects an integration job that runs every file again instead of its half', () => {
