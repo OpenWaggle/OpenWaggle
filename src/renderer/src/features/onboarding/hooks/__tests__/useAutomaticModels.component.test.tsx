@@ -2,14 +2,14 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { catalogProvider, ENV_ANTHROPIC, NOT_CONNECTED } from '@/test-utils/first-run-fixtures'
 
 const { apiMock, windowRole, chunkLoads } = vi.hoisted(() => ({
   apiMock: { setEnabledModels: vi.fn() },
   windowRole: { popOut: false },
-  /** Each chunk load waits for `gate`, then fails once with `failNext`. */
-  chunkLoads: { gate: Promise.resolve(), failNext: false, count: 0 },
+  /** Each chunk load waits for `gate`, then fails once with `failNext`; `settled` counts the ends. */
+  chunkLoads: { gate: Promise.resolve(), failNext: false, count: 0, settled: 0 },
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -20,12 +20,16 @@ vi.mock('../../components/load-first-run-chunk', async (importOriginal) => {
   return {
     loadFirstRunChunk: async () => {
       chunkLoads.count += 1
-      await chunkLoads.gate
-      if (chunkLoads.failNext) {
-        chunkLoads.failNext = false
-        throw new Error('Failed to fetch dynamically imported module')
+      try {
+        await chunkLoads.gate
+        if (chunkLoads.failNext) {
+          chunkLoads.failNext = false
+          throw new Error('Failed to fetch dynamically imported module')
+        }
+        return await actual.loadFirstRunChunk()
+      } finally {
+        chunkLoads.settled += 1
       }
-      return actual.loadFirstRunChunk()
     },
   }
 })
@@ -61,10 +65,14 @@ function enabledModels() {
  * Pi's default so the composer has a model to send with.
  */
 describe('useAutomaticModels', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     windowRole.popOut = false
-    Object.assign(chunkLoads, { gate: Promise.resolve(), failNext: false, count: 0 })
+    Object.assign(chunkLoads, { gate: Promise.resolve(), failNext: false, count: 0, settled: 0 })
     apiMock.setEnabledModels.mockResolvedValue(undefined)
     useFirstRunStore.setState({ status: 'done', autoEnabledProviders: [] })
     usePreferencesStore.setState({
@@ -163,6 +171,8 @@ describe('useAutomaticModels', () => {
 
     await act(async () => openGate())
 
+    // The chunk has loaded, so only the stopped watcher keeps the write from happening.
+    await waitFor(() => expect(chunkLoads.settled).toBe(1))
     await act(() => Promise.resolve())
     expect(apiMock.setEnabledModels).not.toHaveBeenCalled()
   })
@@ -179,7 +189,6 @@ describe('useAutomaticModels', () => {
     showCatalog([ENV_ANTHROPIC])
 
     await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
-    vi.unstubAllGlobals()
   })
 })
 
