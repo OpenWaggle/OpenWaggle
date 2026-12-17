@@ -9,6 +9,7 @@ import type {
 } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
+import { type AgentLoopInteractionAnswerer, answerRefusal } from './agent-loop-interaction-answer'
 
 interface PendingInteraction {
   readonly interaction: Exclude<AgentLoopInteraction, { readonly kind: 'notify' }>
@@ -127,31 +128,6 @@ export function registerAgentLoopInteractionDeadline(input: {
   }
 }
 
-function responseMatchesKind(input: {
-  readonly kind: AgentLoopInteractionKind
-  readonly response: AgentLoopInteractionResponse
-}) {
-  return input.kind === input.response.kind
-}
-
-function selectedChoiceIsValid(input: {
-  readonly interaction: Exclude<AgentLoopInteraction, { readonly kind: 'notify' }>
-  readonly response: AgentLoopInteractionResponse
-}) {
-  if (input.interaction.kind !== 'select' || input.response.kind !== 'select') return true
-  return (
-    input.response.selected === null || input.interaction.choices.includes(input.response.selected)
-  )
-}
-
-function invalidResponse(message: string) {
-  return { ok: false, error: { code: 'invalid-response-payload', message } } as const
-}
-
-function mismatch(message: string) {
-  return { ok: false, error: { code: 'interaction-mismatch', message } } as const
-}
-
 function isPendingInteraction(
   interaction: AgentLoopInteraction,
 ): interaction is Exclude<AgentLoopInteraction, { readonly kind: 'notify' }> {
@@ -252,7 +228,7 @@ export function failAgentLoopInteraction(input: {
 
 export function submitAgentLoopInteractionResponse(
   input: AgentLoopInteractionResponseInput,
-  channel?: 'approval' | 'response',
+  answerer: AgentLoopInteractionAnswerer,
 ) {
   const key = pendingKey(input)
   const pending = pendingInteractions.get(key)
@@ -266,27 +242,8 @@ export function submitAgentLoopInteractionResponse(
     } satisfies AgentLoopInteractionSubmitResult
   }
 
-  if (pending.interaction.kind !== input.kind) {
-    return mismatch('Interaction response kind does not match the pending request.')
-  }
-
-  const isAuthorization =
-    pending.interaction.kind === 'confirm' && pending.interaction.purpose === 'authorization'
-  if ((channel === 'approval' && !isAuthorization) || (channel === 'response' && isAuthorization)) {
-    return mismatch(
-      isAuthorization
-        ? 'Authorization requests require sessions:approve authority.'
-        : 'This interaction requires sessions:respond authority.',
-    )
-  }
-
-  if (!responseMatchesKind({ kind: input.kind, response: input.response })) {
-    return invalidResponse('Interaction response payload kind does not match the request kind.')
-  }
-
-  if (!selectedChoiceIsValid({ interaction: pending.interaction, response: input.response })) {
-    return invalidResponse('Selected value is not one of the pending select choices.')
-  }
+  const refusal = answerRefusal(pending.interaction, input, answerer)
+  if (refusal) return refusal
 
   settlePending({ key, pending, response: input.response })
   return {

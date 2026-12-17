@@ -8,7 +8,7 @@ kind: "guide"
 
 Waggle mode lets two agents take turns on one task in the same conversation. One can propose a change while the other checks it, or the two can argue opposite sides of a design. Use it when a second opinion on each step is worth paying for. You choose the two agents, their models and their roles in a saved preset.
 
-The agents work one after the other, never at the same time. They share the conversation and the working directory. If you want agents to work side by side, each in its own session and optionally its own worktree, use a [Hive](/docs/using-openwaggle/hives-and-sessions) instead.
+The agents work one after the other, never at the same time. They share the conversation and the working directory. Both read your [notes](/docs/using-openwaggle/memory) as the session does, and neither saves one. If you want agents to work side by side, each in its own session and optionally its own worktree, use a [Hive](/docs/using-openwaggle/hives-and-sessions) instead.
 
 ```mermaid
 %% alt: A Waggle takes turns inside one session, while a Hive runs separate sessions side by side

@@ -9,16 +9,25 @@ import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useComposerStore } from '@/features/composer/state'
-import { chatFolderFate, keptChatFoldersNotice, movedChatFolderFate } from '@/features/sessions/lib'
+import {
+  chatFolderFate,
+  type DeletedSessionsSubject,
+  keptChatFoldersNotice,
+  movedChatFolderFate,
+  savedNotesKeptNotice,
+  searchForgetsSentence,
+} from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import {
   type ArchivedSessionsDeletion,
   useArchivedDeleteSessionsMutation,
   useSetArchivedItemsMutation,
 } from '@/queries/archived-sessions'
+import { readSessionSavedNotes } from '@/queries/session-saved-notes'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
+import { useArchivedDeleteConfirmation } from './useArchivedDeleteConfirmation'
 
 /** The reason alone: Electron prefixes a failed call with "Error invoking remote method …". */
 function describeError(error: unknown, fallback: string) {
@@ -80,9 +89,10 @@ function deleteConfirmation(
   sessionCount: number,
   skippedBranches: number,
   chats: DeletedChatFolders,
+  subject: DeletedSessionsSubject,
 ) {
   const chatFolder = sessionCount === 1 ? oneChatFolder(chats) : null
-  const subject =
+  const deleted =
     sessionCount === 1
       ? (chatFolder?.subject ?? 'this session')
       : `these ${sessionsLabel(sessionCount)}`
@@ -103,7 +113,7 @@ function deleteConfirmation(
         ? 'Delete permanently?'
         : `Delete ${sessionsLabel(sessionCount)} permanently?`,
     // Deleting a Queen deletes the archived Workers under her, selected or not (#563).
-    detail: `This permanently deletes ${subject} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}.${folders}${undone}${branches}`,
+    detail: `This permanently deletes ${deleted} and the archived Workers under ${sessionCount === 1 ? 'it' : 'them'}.${folders}${undone} ${searchForgetsSentence(subject)}${branches}`,
   }
 }
 
@@ -122,6 +132,9 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
       ? `Deleted, but could not clean up the local layout of ${sessionsLabel(result.cleanupFailed.length)}: ${firstCleanup.message}`
       : null,
     keptChatFoldersNotice(result.keptChatFolders),
+    result.savedNotes?.failure
+      ? savedNotesKeptNotice(result.savedNotes.failure, result.deleted.length)
+      : null,
   ].filter((part) => part !== null)
   return parts.length === 0 ? null : parts.join(' ')
 }
@@ -133,6 +146,7 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
  */
 export function useArchivedItemActions(onRemoved: (refs: readonly ArchivedItemRef[]) => void) {
   const navigate = useNavigate()
+  const confirmation = useArchivedDeleteConfirmation()
   const loadSessions = useSessionStore((state) => state.loadSessions)
   const setArchived = useSetArchivedItemsMutation()
   const deleteSessions = useArchivedDeleteSessionsMutation()
@@ -197,24 +211,26 @@ export function useArchivedItemActions(onRemoved: (refs: readonly ArchivedItemRe
     setActionError(null)
     // One session names its own Chat folder, several count theirs; a read that fails leaves it out.
     const single = sessionIds.length === 1
-    const [folder, ownedCount] = await Promise.all([
+    const [folder, ownedCount, notes] = await Promise.all([
       single ? api.getChatFolderContents(only).catch(() => null) : null,
       single ? 0 : api.countOwnedChatFolders(sessionIds).catch(() => 0),
+      readSessionSavedNotes(sessionIds),
     ])
-    const confirmation = deleteConfirmation(sessionIds.length, refs.length - sessionIds.length, {
-      folder,
-      isChat,
-      ownedCount,
+    let subject: DeletedSessionsSubject = 'several'
+    if (single) subject = isChat ? 'chat' : 'session'
+    const question = deleteConfirmation(
+      sessionIds.length,
+      refs.length - sessionIds.length,
+      { folder, isChat, ownedCount },
+      subject,
+    )
+    const choice = await confirmation.ask(question, notes, subject).catch((error: unknown) => {
+      setActionError(describeError(error, 'Failed to open delete confirmation.'))
+      return null
     })
-    const confirmed = await api
-      .showConfirm(confirmation.message, confirmation.detail)
-      .catch((error: unknown) => {
-        setActionError(describeError(error, 'Failed to open delete confirmation.'))
-        return false
-      })
-    if (!confirmed) return
+    if (!choice) return
     try {
-      const result = await deleteSessions.mutateAsync(sessionIds)
+      const result = await deleteSessions.mutateAsync({ sessionIds, ...choice })
       for (const sessionId of result.deleted) {
         useComposerStore.getState().clearScopedDraftsForSession(String(sessionId))
       }
@@ -245,6 +261,8 @@ export function useArchivedItemActions(onRemoved: (refs: readonly ArchivedItemRe
     remove,
     open,
     pending: setArchived.isPending || deleteSessions.isPending,
+    /** The delete dialog that lists the notes the sessions saved, while it is open. */
+    pendingDelete: confirmation.pending,
     actionError,
     dismissError: () => setActionError(null),
   }

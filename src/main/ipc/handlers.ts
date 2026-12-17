@@ -16,6 +16,7 @@ import { registerGitHandlers } from './git'
 import { registerInlineVisualizationFrameHandlers } from './inline-visualization-frame-handler'
 import { registerMcpAppFrameHandlers } from './mcp-app-frame-handler'
 import { registerMcpHandlers } from './mcp-handler'
+import { registerMemoryHandlers } from './memory-handler'
 import { registerProfileAccessHandlers } from './profile-access-handler'
 import { registerProjectActionHandlers } from './project-actions-handler'
 import { registerProjectHandlers } from './project-handler'
@@ -86,6 +87,7 @@ export function registerAllIpcHandlers() {
   registerComposerHandlers()
   registerDocsHandlers()
   registerDesktopNotificationsHandlers()
+  registerMemoryHandlers()
   registerWebSearchHandlers()
   registerWorkspaceFileHandlers()
 }

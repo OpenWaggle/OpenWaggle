@@ -14,6 +14,7 @@ import { SessionRepository } from '../ports/session-repository'
 import { TerminalService } from '../ports/terminal-service'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { withInlineVisualizationOwnerOperation } from './inline-visualization-owner-operation'
+import { forgetSeenNotes } from './memory/session-saved-notes'
 
 const logger = createLogger('session-visualization-deletion')
 
@@ -44,6 +45,8 @@ function commitVisualizationDeletion(
         ),
       ),
     ),
+    // What the Session was shown of its notes goes with it, whatever happens to the notes (#622).
+    Effect.andThen(forgetSeenNotes(String(sessionId))),
     Effect.ensuring(
       Effect.sync(() =>
         publishSessionHostEvent({ kind: 'session-list-changed', sessionId, change: 'deleted' }),

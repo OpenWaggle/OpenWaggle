@@ -27,11 +27,13 @@ function coordinatorLayer(input: {
           input.recorder === 'working'
             ? {
                 record: (observation) => record({ record: observation }),
+                recordWhenEnabled: () => Effect.void,
                 runStarted: (start) => record({ runStarted: start }),
                 runFinished: (finish) => record({ runFinished: finish }),
               }
             : {
                 record: () => Effect.die('recorder broke'),
+                recordWhenEnabled: () => Effect.die('recorder broke'),
                 runStarted: () => Effect.die('recorder broke'),
                 runFinished: () => Effect.die('recorder broke'),
               },

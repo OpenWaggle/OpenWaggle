@@ -26,6 +26,8 @@ export const confirmResponseSchema = Schema.Struct({
   kind: Schema.Literal('confirm'),
   accepted: Schema.Boolean,
   scope: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_DECISION_SCOPES)),
+  /** A note approval's text as the user edited it before saving; absent when they did not. */
+  noteText: Schema.optionalKey(sessionInputTextSchema),
 })
 
 export const selectResponseSchema = Schema.Struct({

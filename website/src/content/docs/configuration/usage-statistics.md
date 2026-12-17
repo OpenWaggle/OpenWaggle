@@ -23,12 +23,14 @@ Usage statistics hold:
 - when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
 - for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals, plus, for a run that failed, the kind of error as a fixed code such as `rate-limited`, never the error's text
 - once a day, which features the install used, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
+- once a day, whether Memory's notes are on in chats and in projects, roughly how many notes you have, how many the agent saved and how many of those saves you undid in the last 30 days, and which kind of provider keeps them
 
 Usage statistics never contain:
 
 - prompts, model output, code or diffs
 - file paths, or project, repository or branch names
 - names of custom providers, models, MCP servers, extensions or skills
+- the text, titles or search words of your notes
 - install, session, thread or turn identifiers
 - error text
 
@@ -167,4 +169,4 @@ Neither a stored entry nor a published total carries an identifier, so OpenWaggl
 
 This page and [Usage statistics fields](/docs/reference/usage-statistics-fields) describe everything the endpoint accepts. When that changes, they change with it.
 
-Last updated on 8 December 2026.
+Last updated on 15 December 2026.

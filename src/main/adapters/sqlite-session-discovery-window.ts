@@ -50,6 +50,7 @@ export function discoveryWindowIdentity(
       query: query.query.trim(),
       projectPath: query.projectPath ?? null,
       workingPath: query.workingPath ?? null,
+      chats: query.chats ?? false,
       includeArchived: query.includeArchived ?? false,
       searchScope: query.searchScope ?? 'discovery',
       mode: defaultSessionSearchMode(query),

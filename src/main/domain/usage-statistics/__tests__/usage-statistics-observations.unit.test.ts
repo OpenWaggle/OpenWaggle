@@ -124,6 +124,29 @@ describe('Usage statistics observations', () => {
     expect(day.updates).toEqual(['1.0.0-rc.2', '0.9.0'])
   })
 
+  it('keeps the latest Memory state of the day and drops one with an invalid count', () => {
+    const memory = (notes: number) =>
+      ({
+        kind: 'memory',
+        state: { notesInChats: true, personalNotesInProjects: true, provider: 'comb', notes },
+      }) as const
+
+    expect(applyAll([memory(3), memory(5), memory(-1), memory(1.5)]).memory).toEqual(
+      memory(5).state,
+    )
+    const withSaves = (saves: number, savesUndone: number) =>
+      ({ kind: 'memory', state: { ...memory(5).state, saves, savesUndone } }) as const
+    expect(applyAll([withSaves(4, 1), withSaves(-2, 0), withSaves(3, 0.5)]).memory).toEqual(
+      withSaves(4, 1).state,
+    )
+    expect(
+      mergeUsageStatisticsDays(applyAll([memory(2)]), EMPTY_USAGE_STATISTICS_DAY).memory,
+    ).toEqual(memory(2).state)
+    expect(
+      mergeUsageStatisticsDays(EMPTY_USAGE_STATISTICS_DAY, applyAll([memory(2)])).memory,
+    ).toEqual(memory(2).state)
+  })
+
   it('merges GUI and Session Host observations of the same day', () => {
     const host = applyAll([
       { kind: 'run-started', entryPoint: 'app' },

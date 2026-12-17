@@ -120,6 +120,8 @@ When a worker finishes, it submits its result to the agent that created it. That
 
 The parent does not have to stay busy while its workers run. If it has finished its turn when a result or a request for help arrives, OpenWaggle starts a new run on it, and it picks up from there. A Queen that told you it would report back when its workers are done gets that run and can report back. A run you stopped stays stopped until you send something. The [Hive reference](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent) lists the exact rules.
 
+A worker reads the [notes](/docs/using-openwaggle/memory) its parent reads but cannot save one, so it puts anything worth keeping in its result for the parent to save.
+
 A worker that ends its run with a reply but forgets to submit still has that reply kept as its result. A worker that asked for help keeps waiting for an answer, even if its last reply was text.
 
 A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report from a worker on new work never wakes the parent, so the worker sends its answer as its result, not only as a report.
@@ -197,6 +199,8 @@ If there isn't one, launch a session in ~/Projects/OpenWaggle on a new worktree 
 ```
 
 To start work in another repository, the agent passes its path and chooses a local checkout or a new worktree. An agent in a chat must always pass the path, because a chat has no project of its own. Without a choice, it uses that project's main checkout. The same capabilities and access limits apply there as in the agent's own project.
+
+An agent also searches past sessions to find what an earlier conversation said, archived ones included, as [Memory](/docs/using-openwaggle/memory#find-what-an-earlier-chat-said) explains.
 
 Workers stay inside their own Hive. A turn started by a worker's follow-up, or by a restricted CLI profile, stays in the session's own project, and a restricted profile cannot steer a turn that reaches other projects. A session started from a named CLI profile stays in its own project unless the profile covers every project. When OpenWaggle refuses a request, the tool says why, such as a missing capability.
 

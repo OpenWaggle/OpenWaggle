@@ -10,6 +10,7 @@ import { ProviderService } from '../../../ports/provider-service'
 import { SessionProjectionRepository } from '../../../ports/session-projection-repository'
 import { SettingsService } from '../../../services/settings-service'
 import { EmptyExtensionRuntimeLayer } from '../../__tests__/extension-runtime-test-layer'
+import { quietRunMemoryContext } from './preflight-test-support'
 
 const state = vi.hoisted(() => {
   const value: { session: SessionDetail | undefined } = { session: undefined }
@@ -53,6 +54,7 @@ function preflightFor(messages: SessionDetail['messages']) {
         model: REMOVED_VIRTUAL_MODEL,
         payload: { text: 'Continue', attachments: [] },
       }),
+      quietRunMemoryContext(),
     ).pipe(Effect.provide(TestLayer)),
   )
 }

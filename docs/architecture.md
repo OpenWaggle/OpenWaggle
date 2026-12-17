@@ -109,6 +109,12 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0080-clients-reach-environments-over-the-network-in-stages.md`
 - `docs/adr/0081-openwaggle-portal-is-a-closed-hosted-service-that-introduces-clients-to-environments.md`
 - `docs/adr/0082-a-session-pop-out-is-picture-in-picture-in-a-second-window.md`
+- `docs/adr/0083-openwaggle-owns-memory-and-a-memory-provider-is-only-storage.md`
+- `docs/adr/0084-memory-holds-notes-and-history-is-session-search.md`
+- `docs/adr/0085-comb-stores-notes-as-an-okf-0-3-bundle.md`
+- `docs/adr/0086-memory-read-and-write-rules-follow-the-session-kind-and-the-run.md`
+- `docs/adr/0087-note-changes-reach-an-open-session-as-a-hidden-message.md`
+- `docs/adr/0088-a-save-after-outside-content-needs-the-users-approval.md`
 
 ## Testing
 

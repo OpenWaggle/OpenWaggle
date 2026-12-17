@@ -1134,6 +1134,31 @@
     width: min(64rem, calc(100vw - 1.5rem));
   }
 
+  /*
+   * Memory's brain with a small sign in its bottom-right corner (MemoryIcon). The brain is cut
+   * round the sign rather than drawn over a disc, so the sign reads on any background: hover,
+   * selection, a warning tint, light or dark. Sizes are shares of the icon's box.
+   */
+  .memory-icon {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .memory-icon-cut {
+    width: 100%;
+    height: 100%;
+    mask-image: radial-gradient(42% 42% at 87% 87%, transparent 96%, black 100%);
+  }
+
+  .memory-icon-badge {
+    position: absolute;
+    right: -18%;
+    bottom: -18%;
+    width: 62%;
+    height: 62%;
+  }
+
   @media (min-width: 640px) {
     .inline-visualization-dialog {
       max-height: calc(100dvh - 3rem);

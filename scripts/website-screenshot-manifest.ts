@@ -77,6 +77,14 @@ export const WEBSITE_SCREENSHOTS = [
   // One more jotter session, cropped to its conversation, so the sidebar rows before it do not
   // show and it changes no earlier image.
   'prompt-rail.png',
+  // Memory (#622): real saves in new Chats, played last so their sidebar rows and notes change no
+  // earlier image. The setup dialog comes last: it reloads the window.
+  'memory-saved-row.png',
+  'memory-approval-card.png',
+  'memory-chat-markers.png',
+  'memory-settings.png',
+  'memory-delete-chat.png',
+  'memory-setup-dialog.png',
 ] as const
 
 export type WebsiteScreenshot = (typeof WEBSITE_SCREENSHOTS)[number]

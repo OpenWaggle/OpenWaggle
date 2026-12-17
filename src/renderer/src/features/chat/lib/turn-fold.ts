@@ -1,6 +1,7 @@
 import type { UIMessage } from '@shared/types/chat-ui'
 import { formatElapsed } from '@/shared/lib/format'
 import { activeTurnStartIndex } from './active-turn'
+import { isNoteChangeCall } from './note-tool-view'
 import { isShownToolCallPart } from './sessions-tool-visibility'
 import type { ChatRow, MessageChatRow, TurnFoldChatRow, WaggleTurnChatRow } from './types-chat-row'
 
@@ -138,7 +139,18 @@ function planMessageSegmentFold(
 ) {
   plan.foldRowByPlacementIndex.set(unit.foldRowPlacementIndex, foldRow)
   if (expanded) return
-  for (const hiddenIndex of unit.hiddenRowIndexes) plan.hiddenRowIndexes.add(hiddenIndex)
+  for (const hiddenIndex of unit.hiddenRowIndexes) {
+    const hiddenRow = rows[hiddenIndex]
+    // A message that changed notes keeps those rows in sight (#622).
+    if (hiddenRow?.type === 'message' && hiddenRow.message.parts.some(isNoteChangeCall)) {
+      plan.foldedTerminalByIndex.set(hiddenIndex, {
+        ...hiddenRow,
+        turnPresentation: 'notes-only',
+      })
+      continue
+    }
+    plan.hiddenRowIndexes.add(hiddenIndex)
+  }
   const terminalRow = rows[unit.terminalIndex]
   if (terminalRow?.type === 'message') {
     plan.foldedTerminalByIndex.set(unit.terminalIndex, {

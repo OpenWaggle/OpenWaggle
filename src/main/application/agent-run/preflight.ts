@@ -1,10 +1,17 @@
 import type { SessionDetail } from '@shared/types/session'
+import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import { makeErrorInfo } from '../../agent/error-classifier'
 import { agentDefinitionTogglesForProject } from '../../agents/agent-definition-toggle-settings'
+import type { AgentKernelRunMemory } from '../../ports/agent-kernel-memory'
+import type { AgentTransportEvent } from '@shared/types/stream'
 import { SettingsService } from '../../services/settings-service'
 import { invokesExtensionCommand } from '../agent-extension-commands'
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from '../extension-runtime-service'
+import { recordMemoryForUsageStatistics } from '../memory/memory-usage-statistics'
+import { createNoteMutationApproval } from '../memory/note-mutation-approval'
+import { loadRunMemory, type RunMemorySettings } from '../memory/run-memory'
+import type { RunToolRecord } from '../memory/run-tool-record'
 import { loadSessionForRun } from '../pi-session-projection-refresh'
 import { assignSessionTitleFromUserText, sessionTitleOwed } from '../run-handler-utils'
 import { sessionModelProviderRefusal } from '../project-provider-restriction'
@@ -16,6 +23,7 @@ interface AgentRunPreflightSuccess {
   readonly session: SessionDetail
   readonly compactionThresholdPercent: number
   readonly chatInstructions?: string
+  readonly memory?: AgentKernelRunMemory
   readonly assignedTitle?: string
   readonly skillToggles?: Record<string, boolean>
   readonly agentDefinitionToggles?: Record<string, boolean>
@@ -27,7 +35,15 @@ interface AgentRunPreflightFailure {
   readonly result: AgentRunResult
 }
 
-export function loadAgentRunPreflight(input: AgentRunInput) {
+/** What the Run's note tools need from the Run itself, for the approval before a save (#622). */
+export interface AgentRunMemoryContext {
+  /** What the Run has used so far. */
+  readonly toolRecord: RunToolRecord
+  /** The Run's event stream, the one its transcript records. */
+  readonly onEvent: (event: AgentTransportEvent) => void
+}
+
+export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: AgentRunMemoryContext) {
   return Effect.gen(function* () {
     const session = yield* loadSessionForRun(input.sessionId)
     if (!session) return sessionNotFound()
@@ -70,12 +86,21 @@ export function loadAgentRunPreflight(input: AgentRunInput) {
           ),
         )
       : undefined
+    const memory = yield* runMemoryOption({
+      input,
+      session,
+      settings,
+      context: memoryContext,
+    })
+    // Counting notes reads the store: it runs beside the Run and never delays it.
+    yield* Effect.forkDetach(recordMemoryForUsageStatistics(settings))
 
     return {
       ok: true,
       session,
       compactionThresholdPercent: settings.compactionThresholdPercent,
       ...chatInstructionsOption(settings.chatInstructions),
+      ...memory,
       ...(assignedTitle ? { assignedTitle } : {}),
       ...(enabledOpenWaggleExtensionPackagePaths ? { enabledOpenWaggleExtensionPackagePaths } : {}),
       ...(session.projectPath && settings.skillTogglesByProject[session.projectPath]
@@ -84,6 +109,38 @@ export function loadAgentRunPreflight(input: AgentRunInput) {
       ...(agentDefinitionToggles ? { agentDefinitionToggles } : {}),
     } satisfies AgentRunPreflightSuccess
   })
+}
+
+/**
+ * The Run's Memory (#622), from Settings > Memory, its Session and who started the Run. A Hive
+ * wake of a Chat's Queen is an ordinary Chat Run here.
+ */
+function runMemoryOption({
+  input,
+  session,
+  settings,
+  context,
+}: {
+  readonly input: AgentRunInput
+  readonly session: SessionDetail
+  readonly settings: RunMemorySettings & Pick<Settings, 'memoryAskBeforeSaving'>
+  readonly context: AgentRunMemoryContext
+}) {
+  return loadRunMemory({
+    settings,
+    session,
+    worker: input.worker === true,
+    scheduledTask: input.scheduledTask !== undefined,
+    ...(input.agentMemoryOff ? { agentMemoryOff: true } : {}),
+    approval: createNoteMutationApproval({
+      sessionId: input.sessionId,
+      runId: input.runId,
+      outsideContent: context.toolRecord.outsideContent,
+      askEverySave: settings.memoryAskBeforeSaving,
+      onEvent: context.onEvent,
+      signal: input.signal,
+    }),
+  }).pipe(Effect.map((memory) => (memory ? { memory } : {})))
 }
 
 /** Only a Chat's opening carries them (ADR 0076); the Pi adapter decides which Run is a Chat. */

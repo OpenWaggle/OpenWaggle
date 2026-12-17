@@ -1,0 +1,25 @@
+import type { IpcInvokeChannel } from './ipc'
+
+/**
+ * Memory ships with revision 37 (#622): Undo and Restore of a `save_note` change from its row in
+ * the conversation and the read of where it stands; Settings > Memory's notes page (one set of
+ * notes, the changes the page makes, and the local counts); and the notes Sessions saved, which
+ * their delete confirmation offers to delete too.
+ */
+export const HOST_UI_REVISION_37_REQUIRED_CHANNELS = [
+  'sessions:note-change-state',
+  'sessions:revert-note-change',
+  'sessions:list-saved-notes',
+  'memory:list-notes',
+  'memory:manage-notes',
+  'memory:activity-counts',
+] as const satisfies readonly IpcInvokeChannel[]
+/**
+ * Arguments existing channels gained in revision 37: `sessions:delete-archived-sessions`' second
+ * argument, whose `deleteSavedNotes` deletes the notes the Sessions saved too. `sessions:delete`
+ * already had its options argument (revision 24); its `deleteSavedNotes` is a field of it, which
+ * `requiredHostUiRevision` checks itself. Both results carry `savedNotes` from 37.
+ */
+export const HOST_UI_REVISION_37_ARGUMENT_COUNTS = {
+  'sessions:delete-archived-sessions': 2,
+} as const satisfies Partial<Record<IpcInvokeChannel, number>>

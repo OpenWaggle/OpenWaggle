@@ -15,6 +15,7 @@ import {
 import {
   createAgentSession,
   DefaultResourceLoader,
+  type ExtensionFactory,
   ModelRuntime,
   SessionManager,
   SettingsManager,
@@ -92,7 +93,7 @@ async function createSessionHarness() {
     runId: string,
     prompts: string | readonly string[],
     rowOverrides: Partial<SessionRunExecutionProfileRow> = {},
-    options: { readonly waggle?: boolean } = {},
+    options: { readonly waggle?: boolean; readonly liveSection?: string } = {},
   ) {
     const execution = resolveSessionRunExecution(workerRow(rowOverrides), runId)
     const resourceLoader = new DefaultResourceLoader({
@@ -100,6 +101,8 @@ async function createSessionHarness() {
       agentDir: directory,
       settingsManager,
       extensionFactories: [
+        // Stands in for a prompt section whose text changes between Runs.
+        ...(options.liveSection === undefined ? [] : [liveSectionExtension(options.liveSection)]),
         createAgentRunContextExtension({
           sessionIdentityContext: execution.identityContext,
           runIdentityContext: execution.runIdentityContext,
@@ -153,6 +156,18 @@ async function createSessionHarness() {
   }
 
   return { run, requests, openSession }
+}
+
+const LIVE_SECTION = 'openwaggle_test_live'
+
+function liveSectionExtension(text: string) {
+  const factory: ExtensionFactory = (pi) => {
+    pi.on('before_agent_start', (event) => {
+      event.systemPromptOptions.sections[LIVE_SECTION] = text
+      return undefined
+    })
+  }
+  return factory
 }
 
 function leadingSystemPrompt(context: Pick<TranscriptContext, 'messages'>) {
@@ -210,6 +225,32 @@ describe('Agent run context and the provider prompt cache', () => {
     expect(secondRunContext).toContain('"runId": "run-second"')
     expect(secondRunContext).toContain('"sessionTitle": "Audit runtime and projection"')
     expect(secondRunContext).toContain('"delegationState": "revision_requested"')
+  })
+
+  it('keeps the opening and a changed section as a patch when only the Run identity and that section change', async () => {
+    const harness = await createSessionHarness()
+
+    await harness.run('run-first', 'Audit the adapter', {}, { liveSection: 'notes: A' })
+    await harness.run('run-second', 'Now audit the projection', {}, { liveSection: 'notes: A, B' })
+
+    const [first, second] = harness.requests
+    if (!first || !second) throw new Error('Expected one provider request per Run')
+
+    // A model with mid-conversation system messages receives exactly this transcript: the first
+    // Run's request, opening included, is a prefix of the second, so its prompt cache holds.
+    expect(second.messages.slice(0, first.messages.length)).toEqual(first.messages)
+    expect(leadingSystemPrompt(second)).toBe(leadingSystemPrompt(first))
+    expect(leadingSystemPrompt(second)).toContain('notes: A')
+    expect(leadingSystemPrompt(second)).not.toContain('notes: A, B')
+
+    // The changed section reaches the model as the system message patch Pi writes before the
+    // second Run's prompt, and that Run's identity still follows its prompt.
+    const later = second.messages.slice(first.messages.length)
+    expect(later.map((message) => message.role)).toEqual(['assistant', 'system', 'user', 'user'])
+    expect(JSON.stringify(later[1])).toContain('notes: A, B')
+    expect(nonSystemText({ messages: later })).toMatch(
+      /Now audit the projection\n\nOpenWaggle Host-authored Run identity[^]*"runId": "run-second"/,
+    )
   })
 
   it('sends the Run identity once per Run, not on every prompt of the same Run', async () => {

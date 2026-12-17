@@ -1,4 +1,7 @@
-import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
+import type {
+  AgentLoopInteraction,
+  AgentLoopInteractionResponse,
+} from '@shared/types/agent-loop-interaction'
 import type { AgentTransportInteractionResolvedEvent } from '@shared/types/stream'
 import { notificationCreatesDurableRecord } from '@shared/utils/agent-notification-durability'
 import {
@@ -14,11 +17,14 @@ import {
 import { ExtensionAgentLoopSurface } from '@/features/extensions'
 import { cn } from '@/shared/lib/cn'
 import {
-  agentLoopInteractionMessage,
   agentLoopInteractionRequiresDesktopRenderer,
   agentLoopInteractionTitle,
   toExtensionInteractionView,
 } from '../lib/agent-loop-interaction-view'
+import {
+  noteApprovalOutcome,
+  settledInteractionMessage,
+} from '../lib/note-approval-interaction-row'
 import type { AgentInteractionTranscriptItem } from '../lib/types-chat-row'
 import { InteractionMessage } from './AgentInteractionMessage'
 import { useChatDisplayText } from './ChatDisplayPathContext'
@@ -94,9 +100,16 @@ function terminalStatus(resolution: AgentTransportInteractionResolvedEvent) {
 
 function confirmStatus(
   interaction: Extract<AgentLoopInteraction, { kind: 'confirm' }>,
-  accepted: boolean,
+  response: Extract<AgentLoopInteractionResponse, { kind: 'confirm' }>,
 ) {
-  if (!accepted) {
+  const note = noteApprovalOutcome(interaction, response)
+  if (note) {
+    const view: StatusView = note.accepted
+      ? { label: note.label, tone: 'success', icon: CheckCircle2 }
+      : { label: note.label, tone: 'muted', icon: CircleSlash }
+    return view
+  }
+  if (!response.accepted) {
     const view: StatusView = {
       label: interaction.purpose === 'authorization' ? 'Denied' : 'Cancelled',
       tone: 'muted',
@@ -142,7 +155,7 @@ function statusLabel(input: {
   if (terminal) return terminal
 
   if (interaction.kind === 'confirm' && resolution.response?.kind === 'confirm') {
-    return confirmStatus(interaction, resolution.response.accepted)
+    return confirmStatus(interaction, resolution.response)
   }
 
   if (interaction.kind === 'select' && resolution.response?.kind === 'select') {
@@ -251,7 +264,7 @@ function StandardInteractionRow({
   readonly extensions: ChatRowRenderContext['extensions']
 }) {
   const { interaction } = item.request
-  const message = agentLoopInteractionMessage(interaction)
+  const message = settledInteractionMessage(interaction, item.resolution)
   const displayTitle = useChatDisplayText(agentLoopInteractionTitle(interaction))
   const displayResolutionError = useChatDisplayText(item.resolution?.error?.message ?? '')
   const requiresDesktopRenderer = agentLoopInteractionRequiresDesktopRenderer(interaction)

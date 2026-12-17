@@ -5,6 +5,7 @@ import {
 import type {
   AgentLoopConfirmInteraction,
   AgentLoopInteraction,
+  AgentLoopNoteApproval,
 } from '@shared/types/agent-loop-interaction'
 
 export type PromptInteraction = Extract<
@@ -34,6 +35,13 @@ export function isAuthorizationRequest(
     interaction.purpose === 'authorization' &&
     interaction.scopeKey !== undefined
   )
+}
+
+/** A note mutation waiting for the user's approval (#622 decision 15): a question, not a grant. */
+export function isNoteApprovalRequest(
+  interaction: AgentLoopInteraction,
+): interaction is AgentLoopConfirmInteraction & { readonly note: AgentLoopNoteApproval } {
+  return interaction.kind === 'confirm' && interaction.note !== undefined
 }
 
 /**

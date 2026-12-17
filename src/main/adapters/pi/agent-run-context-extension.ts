@@ -4,6 +4,7 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import { OPENWAGGLE_RUN_IDENTITY_CUSTOM_TYPE } from '@shared/constants/run-identity'
 import { agentToolAllowlist } from '../../domain/agents/agent-tool-allowlist'
+import type { AgentKernelRunMemory } from '../../ports/agent-kernel-memory'
 import {
   latestRunIdentityContent,
   type RunIdentityEntryData,
@@ -33,15 +34,21 @@ export interface AgentRunContextExtensionInput {
   readonly toolAllowlist?: readonly string[]
   /** The definition's `mcpServers`, which a legacy `mcp` entry stands for. */
   readonly mcpServerAllowlist?: readonly string[]
+  /** The Run's note tools, which pass the allowlist: Memory decides them, not `tools` (#622). */
+  readonly noteToolNames?: readonly string[]
 }
 
-function allowlistOf(
-  input: Pick<AgentRunContextExtensionInput, 'toolAllowlist' | 'mcpServerAllowlist'>,
-) {
+type AllowlistInput = Pick<
+  AgentRunContextExtensionInput,
+  'toolAllowlist' | 'mcpServerAllowlist' | 'noteToolNames'
+>
+
+function allowlistOf(input: AllowlistInput) {
   return input.toolAllowlist
     ? agentToolAllowlist({
         tools: input.toolAllowlist,
         ...(input.mcpServerAllowlist ? { mcpServers: input.mcpServerAllowlist } : {}),
+        ...(input.noteToolNames ? { noteTools: input.noteToolNames } : {}),
       })
     : null
 }
@@ -55,9 +62,7 @@ function allowlistOf(
  * before this guard blocks it; it is blocked all the same. Undefined when the profile does not
  * restrict tools.
  */
-export function createAgentToolAllowlistGuard(
-  input: Pick<AgentRunContextExtensionInput, 'toolAllowlist' | 'mcpServerAllowlist'>,
-) {
+export function createAgentToolAllowlistGuard(input: AllowlistInput) {
   const allows = allowlistOf(input)
   if (!allows) return undefined
   return ((pi) => {
@@ -72,14 +77,21 @@ export function createAgentToolAllowlistGuard(
   }) satisfies SynchronousExtensionFactory | undefined
 }
 
-/** The allowlist fields of a Run's input that this extension enforces. */
+/**
+ * The allowlist fields of a Run's input that this extension enforces. The Run's note tools pass
+ * whatever an Agent definition's `tools` lists: its Memory already decided them (#622 decision 4).
+ */
 export function agentRunContextAllowlists(input: {
   readonly toolAllowlist?: readonly string[]
   readonly mcpServerAllowlist?: readonly string[]
+  readonly memory?: AgentKernelRunMemory
 }) {
   return {
     ...(input.toolAllowlist ? { toolAllowlist: input.toolAllowlist } : {}),
     ...(input.mcpServerAllowlist ? { mcpServerAllowlist: input.mcpServerAllowlist } : {}),
+    ...(input.toolAllowlist && input.memory
+      ? { noteToolNames: input.memory.tools.map((tool) => tool.name) }
+      : {}),
   }
 }
 
@@ -132,7 +144,9 @@ function setSection(
  * replacement, so the leading system prompt stays byte-stable across Runs and the provider
  * prompt cache survives. The one approved exception is a Chat's opening (ADR 0076), which
  * `chat-system-prompt.ts` writes in place of Pi's; it too stays the same from Run to Run. Run-scoped identity is stored once per Run (when it differs from the
- * latest one) as a plain session entry and sent to the model as a hidden context message.
+ * latest one) as a plain session entry and sent to the model as a hidden context message,
+ * inserted from `context_with_system` so a changed section stays a later system message patch
+ * and the opening stays a prefix of every later request.
  *
  * Tool narrowing happens in `before_agent_start`, after all first-party and discovered
  * extensions have registered their tools. Intersecting with the active set prevents an Agent
@@ -163,7 +177,11 @@ export function createAgentRunContextExtension(input: AgentRunContextExtensionIn
       )
       return undefined
     })
-    pi.on('context', (event, ctx) => {
+    // `context_with_system`, not `context`: Pi folds every system message into a fresh opening
+    // when a `context` handler changes the conversation, so a section patch would rewrite the
+    // opening on every Run. Here the system messages stay where Pi put them, and identities are
+    // only inserted after their prompts (system messages are never an identity's anchor).
+    pi.on('context_with_system', (event, ctx) => {
       if (runIdentity && !runIdentityStored) {
         // A plain entry, never a context message: `pi --resume` must not send OpenWaggle's Run
         // metadata. It names the Run's prompt as its place, and only a changed identity is kept.

@@ -104,8 +104,10 @@ describe('hive two-tier schema', () => {
 
     expect(guidelines.join('\n')).toContain('hive({ action: "help" })')
     expect(guidelines.join('\n')).toMatch(/timeoutMs ≤ 270000 per wait call/)
-    expect(guidelines.join('\n')).not.toMatch(/catalogScope|Heartbeat|snapshotManifest/)
-    expect(guidelines.length).toBeLessThanOrEqual(8)
+    expect(guidelines.join('\n')).not.toMatch(/Heartbeat|snapshotManifest/)
+    // History search must not need a help call (#622 decision 1): its options are always visible.
+    expect(guidelines.join('\n')).toMatch(/search finds past Sessions .*catalogScope all/)
+    expect(guidelines.length).toBeLessThanOrEqual(9)
   })
 
   it('returns every action with its parameters and every rule from help, without the Host', async () => {

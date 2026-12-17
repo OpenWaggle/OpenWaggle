@@ -10,7 +10,10 @@ import type { ChatRow, MessageChatRow, TurnDividerProps } from './types-chat-row
  */
 
 type ToolResultPart = Extract<UIMessage['parts'][number], { type: 'tool-result' }>
-type SummaryRow = Extract<ChatRow, { type: 'branch-summary' | 'compaction-summary' }>
+type SummaryRow = Extract<
+  ChatRow,
+  { type: 'branch-summary' | 'compaction-summary' | 'memory-marker' }
+>
 
 export function isToolResultOnlyMessage(message: UIMessage) {
   return message.parts.length > 0 && message.parts.every((part) => part.type === 'tool-result')
@@ -31,6 +34,11 @@ export function sameWaggleTurn(
 }
 
 function summaryRowFor(message: UIMessage) {
+  const memory = message.metadata?.memory
+  if (memory) {
+    const row: SummaryRow | null = { type: 'memory-marker', id: message.id, marker: memory }
+    return row
+  }
   const branchSummary = message.metadata?.branchSummary
   if (branchSummary) {
     const row: SummaryRow | null = {

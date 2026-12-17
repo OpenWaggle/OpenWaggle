@@ -35,6 +35,29 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
     ),
     sessionTitleModel: nextSetting(current.sessionTitleModel, partial.sessionTitleModel),
     chatInstructions: nextSetting(current.chatInstructions, partial.chatInstructions),
+    memoryInChats: nextSetting(current.memoryInChats, partial.memoryInChats),
+    memoryCombFolders: nextSetting(current.memoryCombFolders, partial.memoryCombFolders),
+    memoryPersonalNotesInProjects: nextSetting(
+      current.memoryPersonalNotesInProjects,
+      partial.memoryPersonalNotesInProjects,
+    ),
+    memoryAlwaysLoadedLimit: nextSetting(
+      current.memoryAlwaysLoadedLimit,
+      partial.memoryAlwaysLoadedLimit,
+    ),
+    memoryByProject: nextSetting(current.memoryByProject, partial.memoryByProject),
+    memoryAskBeforeSaving: nextSetting(
+      current.memoryAskBeforeSaving,
+      partial.memoryAskBeforeSaving,
+    ),
+    memoryFirstSaveExplanation: nextSetting(
+      current.memoryFirstSaveExplanation,
+      partial.memoryFirstSaveExplanation,
+    ),
+    memoryExistingUserSetup: nextSetting(
+      current.memoryExistingUserSetup,
+      partial.memoryExistingUserSetup,
+    ),
     recentProjects: nextSetting(current.recentProjects, partial.recentProjects),
     skillTogglesByProject: nextSetting(
       current.skillTogglesByProject,

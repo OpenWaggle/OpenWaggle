@@ -37,6 +37,7 @@ describe('isReadOnlyToolCall', () => {
     ['find', {}],
     ['ls', {}],
     ['openwaggle_docs', { action: 'read' }],
+    ['save_note', { text: 'Answers in Spanish.' }],
     ['preview_status', {}],
     ['preview_snapshot', {}],
     ['hive', { action: 'read' }],

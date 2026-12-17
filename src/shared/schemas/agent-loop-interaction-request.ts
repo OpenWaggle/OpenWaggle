@@ -43,6 +43,16 @@ export const agentLoopConfirmPurposeSchema = Schema.Literals([
   'external-navigation',
 ])
 
+/**
+ * Who may answer an interaction, set by the Host where the request is raised and never by the
+ * agent's tool input. Absent, any caller holding the capability may answer (`sessions:respond`,
+ * or `sessions:approve` for an authorization). `person`: only a person, from the desktop app's
+ * window (later also a Paired client); the Host refuses an answer from a Session agent, the CLI,
+ * an MCP client or itself, so no Authorization mode answers it either. Only note approvals ask
+ * for a person today (ADR 0088, amended 2026-12-16). Revision 37.
+ */
+export const agentLoopInteractionRespondentsSchema = Schema.Literal('person')
+
 /** The fields every interaction carries, without its `kind`. */
 export const agentLoopInteractionBaseFields = {
   interactionId: Schema.String,
@@ -51,11 +61,28 @@ export const agentLoopInteractionBaseFields = {
   source: agentLoopInteractionSourceSchema,
   createdAt: Schema.Number,
   timeoutMs: Schema.optionalKey(Schema.Number),
+  respondents: Schema.optionalKey(agentLoopInteractionRespondentsSchema),
 }
 
 export const agentLoopInteractionBaseSchema = Schema.Struct({
   ...agentLoopInteractionBaseFields,
   kind: agentLoopInteractionKindSchema,
+})
+
+/**
+ * A note mutation that waits for the user's approval (#622 decision 15, ADR 0088): the agent asked
+ * to save a Note, or to remove some, in a Run that read outside content, or the user asked to
+ * approve every save. `text` is the note to save, or the notes to remove one per line; `reason` is
+ * the line that says why it asks; `replaces`, the text of the notes a correction replaces;
+ * `details`, the agent's details a save keeps with the note, shown so the user approves what is
+ * saved. Only a save's text can be edited before it is approved.
+ */
+export const agentLoopNoteApprovalSchema = Schema.Struct({
+  change: Schema.Literals(['save', 'remove']),
+  text: Schema.String,
+  reason: Schema.String,
+  replaces: Schema.optionalKey(Schema.Array(Schema.String)),
+  details: Schema.optionalKey(Schema.String),
 })
 
 export const agentLoopConfirmInteractionSchema = Schema.Struct({
@@ -66,6 +93,8 @@ export const agentLoopConfirmInteractionSchema = Schema.Struct({
   purpose: agentLoopConfirmPurposeSchema,
   /** Present only for `authorization`, naming what a kept approval would cover. */
   scopeKey: Schema.optionalKey(authorizationScopeKeySchema),
+  /** Present only for a note mutation's approval, with the `user-input` purpose (revision 37). */
+  note: Schema.optionalKey(agentLoopNoteApprovalSchema),
 })
 
 export const agentLoopSelectInteractionSchema = Schema.Struct({
@@ -125,6 +154,9 @@ export const agentLoopInteractionErrorCodeSchema = Schema.Literals([
   'invalid-response-payload',
   'custom-renderer-unavailable',
   'interaction-timeout',
+  // An interaction only a person may answer, answered by an agent, the CLI, MCP or the Host
+  // (revision 37).
+  'interaction-requires-person',
 ])
 
 export const agentLoopInteractionSubmitResultSchema = Schema.Union([

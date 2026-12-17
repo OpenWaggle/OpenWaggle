@@ -1,7 +1,9 @@
 import type { SchemaType } from '@shared/schema'
 import type {
+  archivedSessionsDeleteRequestOptionsSchema,
   pinnedSessionMoveSchema,
   sessionDeleteOptionsSchema,
+  sessionDeleteRequestOptionsSchema,
   sessionNavigateTreeOptionsSchema,
   sessionTreeUiStatePatchSchema,
   sessionWorkspaceSelectionSchema,
@@ -38,6 +40,12 @@ export type PinnedSessionMove = SchemaType<typeof pinnedSessionMoveSchema>
 export type SessionWorkspaceSelection = SchemaType<typeof sessionWorkspaceSelectionSchema>
 /** How the desktop user deletes a Session. */
 export type SessionDeleteOptions = SchemaType<typeof sessionDeleteOptionsSchema>
+/** What the window may ask for when it deletes a Session (`sessions:delete`). */
+export type SessionDeleteRequestOptions = SchemaType<typeof sessionDeleteRequestOptionsSchema>
+/** What the window may ask for when it deletes archived Sessions. */
+export type ArchivedSessionsDeleteRequestOptions = SchemaType<
+  typeof archivedSessionsDeleteRequestOptionsSchema
+>
 
 export type SessionNavigateTreeOptions = SchemaType<typeof sessionNavigateTreeOptionsSchema>
 

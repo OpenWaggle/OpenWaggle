@@ -21,7 +21,7 @@ export function useRegisterSidebarSessionActions(
   useEffect(() => {
     registerSidebarSessionActions({
       select: (id: SessionId) => latest.current.select(id),
-      delete: (id: SessionId) => latest.current.delete(id),
+      delete: (id, options) => latest.current.delete(id, options),
       archive: (id: SessionId) => latest.current.archive(id),
       clone: (id: SessionId) => latest.current.clone(id),
       togglePin: (id: SessionId) => latest.current.togglePin(id),

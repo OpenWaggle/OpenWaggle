@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import {
+  isChatsSearchQuery,
   isFollowUpEditCommand,
   isRunStartModelCommand,
+  requiredHostUiRevision,
   requiredLocalSessionCommandRevision,
 } from '@shared/schemas/local-session-command-revision'
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
 import {
+  LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
@@ -48,7 +51,13 @@ function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
       ? 'The connected Session Host does not support sending a queued message as yourself.'
       : 'The connected Session Host does not support steering delivery receipts.'
   }
+  if (isChatsSearchQuery(payload)) {
+    return 'The connected Session Host does not support searching Chats alone.'
+  }
   if (payload.contract === 'host-ui-v1') {
+    if (requiredHostUiRevision(payload.request) === LOCAL_SESSION_MEMORY_REVISION) {
+      return 'The connected Session Host does not support Memory.'
+    }
     if (payload.request.channel.startsWith('mcp:')) {
       return 'The connected Session Host does not support managing MCP servers.'
     }

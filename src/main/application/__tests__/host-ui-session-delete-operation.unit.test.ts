@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-provider'
 import { SessionRepository } from '../../ports/session-repository'
 
 const { dispatchLocalSessionCommandMock } = vi.hoisted(() => ({
@@ -28,6 +29,11 @@ import { isPiSessionDiscoveryPaused } from '../pi-session-discovery-pauses'
 
 const SESSION_ID = SessionId('session-1')
 
+const savedNote = { scope: { kind: 'personal' }, note: { id: 'n_saved', text: 'Likes tea.' } }
+const listBySourceSession = vi.fn<MemoryProviderShape['listBySourceSession']>()
+const deleteNotes = vi.fn<MemoryProviderShape['delete']>()
+const memoryProvider = MemoryProvider.of(fromPartial({ listBySourceSession, delete: deleteNotes }))
+
 function dispatch(channel: 'sessions:delete' | 'sessions:begin-project-removal', args: unknown[]) {
   // A Session with no Workers: its deletion is the one Host command.
   const effect = dispatchHostBackedSessionGuiOperation(channel, args).pipe(
@@ -35,6 +41,7 @@ function dispatch(channel: 'sessions:delete' | 'sessions:begin-project-removal',
       SessionRepository,
       SessionRepository.of(fromPartial({ listHiveSubtree: () => Effect.succeed([]) })),
     ),
+    Effect.provideService(MemoryProvider, memoryProvider),
   )
   return Effect.runPromise(fromAny<Effect.Effect<unknown, unknown>, typeof effect>(effect))
 }
@@ -46,6 +53,10 @@ function deletedCommand() {
 
 describe('Host UI Session deletion', () => {
   beforeEach(() => {
+    listBySourceSession.mockReset().mockReturnValue(Effect.succeed(fromAny({ notes: [savedNote] })))
+    deleteNotes
+      .mockReset()
+      .mockImplementation((request) => Effect.succeed({ deleted: request.ids }))
     dispatchLocalSessionCommandMock.mockReset().mockReturnValue(
       Effect.succeed({
         contract: 'local-ui-v1',
@@ -58,6 +69,7 @@ describe('Host UI Session deletion', () => {
     ['an array', [true], 'Session delete options are invalid.'],
     ['null', null, 'Session delete options are invalid.'],
     ['a non-boolean flag', { removingProject: 'yes' }, 'must be a boolean'],
+    ['a non-boolean notes flag', { deleteSavedNotes: 1 }, 'deleteSavedNotes must be a boolean'],
   ])('refuses delete options that are %s', async (_, options, message) => {
     await expect(dispatch('sessions:delete', [SESSION_ID, options])).rejects.toThrow(message)
     expect(dispatchLocalSessionCommandMock).not.toHaveBeenCalled()
@@ -74,6 +86,34 @@ describe('Host UI Session deletion', () => {
     await dispatch('sessions:delete', args)
 
     expect(deletedCommand()).toEqual({ operation: 'delete', sessionId: SESSION_ID, ...removal })
+  })
+
+  it('keeps the notes the Session saved unless the person asked to delete them', async () => {
+    await expect(dispatch('sessions:delete', [SESSION_ID])).resolves.toEqual({
+      keptChatFolders: [],
+    })
+
+    expect(listBySourceSession).not.toHaveBeenCalled()
+    expect(deleteNotes).not.toHaveBeenCalled()
+  })
+
+  it('deletes the notes the Session saved once the Session is gone, when asked', async () => {
+    await expect(
+      dispatch('sessions:delete', [SESSION_ID, { deleteSavedNotes: true }]),
+    ).resolves.toEqual({ keptChatFolders: [], savedNotes: { deleted: 1 } })
+
+    expect(deletedCommand()).toEqual({ operation: 'delete', sessionId: SESSION_ID })
+    expect(listBySourceSession).toHaveBeenCalledWith({ sourceSessionId: SESSION_ID })
+    expect(deleteNotes).toHaveBeenCalledWith({ scope: { kind: 'personal' }, ids: ['n_saved'] })
+  })
+
+  it('keeps the notes of a Session it could not delete', async () => {
+    dispatchLocalSessionCommandMock.mockReturnValue(Effect.fail(new Error('Session is busy.')))
+
+    await expect(
+      dispatch('sessions:delete', [SESSION_ID, { deleteSavedNotes: true }]),
+    ).rejects.toThrow('Session is busy.')
+    expect(deleteNotes).not.toHaveBeenCalled()
   })
 
   it.each([
