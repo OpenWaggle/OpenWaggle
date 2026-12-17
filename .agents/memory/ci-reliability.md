@@ -168,9 +168,20 @@ A workflow command's properties are split on commas, so an `::error title=…` w
 everything after it (the runner keeps only pieces with `=`); the message after `::` may have
 them. Keep commas and colons out of titles.
 
-Not proven until it runs on `main`: that update-branch from a second workflow behaves as it does
-from `release.yml`, the conflict wording `release-pr-update.yml` matches ("merge conflict"), and
-the ten-second figure.
+First run on `main`, 17 December, after #631 merged (`e40bcae16`): `release-pr-update.yml`
+(run 49999710169) updated release PR #627 with `GITHUB_TOKEN` 8 s after the push, including
+#631's own workflow changes. `release.yml`'s prepare step (run 49999710153) began 26 s after the
+push, fetched the already updated branch, pushed its release commit on top and reported the PR
+ready after its CI watch, so the update landed first as measured and no fallback ran. Still not
+seen on GitHub: the conflict wording `release-pr-update.yml` matches ("merge conflict"), a
+`release.yml` run losing the race, and the stale-merge recovery.
+
+The ruleset change went live on 17 December. `package-release:bootstrap --execute` stops at its
+npm login preflight (`npm whoami` 401) before the GitHub step, so the payload of
+`createRulesetUpgradePayload` was applied with `gh api --method PUT .../rulesets/18939211` and
+read back as compatible by `isCompatibleRuleset`. The same day the maintainer turned on GitHub's
+"Automatically delete head branches" (`delete_branch_on_merge`), which nothing in the repository
+manages.
 
 Other decisions of the same day: no new alerting for red runs (GitHub's email stays; a Discord
 message per red run was judged noise, an automatic issue not worth it); no test skip on the
