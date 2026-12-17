@@ -49,7 +49,7 @@ export interface DesktopRelayRequestOptions {
 }
 
 /**
- * The Session Host's side of the desktop relay (ADR 0084): the desktop app attaches a stream on its
+ * The Session Host's side of the desktop relay (ADR 0090): the desktop app attaches a stream on its
  * machine connection, the Host sends it what it needs done on the person's desktop, and the app
  * answers on `desktop-relay:answer`. The most recently attached app gets each request; only the
  * connection a request went to may answer it.

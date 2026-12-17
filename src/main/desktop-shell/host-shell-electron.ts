@@ -1,7 +1,7 @@
 /**
  * Binds the Host shell (`src/main/host-shell/`) to the desktop shell's Electron adapters, so code
  * the Session Host shares with the desktop app answers in the window, the CLI and an Electron-run
- * Host as it did before the Host shell existed (ADR 0084). `index.ts` imports it first, before any
+ * Host as it did before the Host shell existed (ADR 0090). `index.ts` imports it first, before any
  * module that reads a slot; the standalone Host binds Node adapters in `host-main.ts` instead.
  */
 import * as desktopUi from '../desktop-ui'

@@ -137,7 +137,7 @@ const openSource = (source: KeychainSecretSource, keychain: SecureStorageShape) 
   })
 
 /**
- * Moves the Session Host's keychain-sealed secrets (ADR 0084): for each file not recorded as
+ * Moves the Session Host's keychain-sealed secrets (ADR 0090): for each file not recorded as
  * moved, the desktop app opens its values with the keychain, the Host seals and saves each with
  * its own key and confirms it, and only then is the file recorded. A move stopped part way (the
  * app quits, the Host restarts, the keychain does not answer) leaves the rest unrecorded and

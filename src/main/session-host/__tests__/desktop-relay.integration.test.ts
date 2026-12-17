@@ -28,7 +28,7 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const HOST_INSTANCE = 'host-current'
 const PAGE = 'https://auth.example/sign-in'
 
-describe('the desktop relay over a real machine connection (ADR 0084)', () => {
+describe('the desktop relay over a real machine connection (ADR 0090)', () => {
   let temporaryRoot = ''
   let handle: LocalSessionServerHandle | null = null
   let machine: GuiMachineConnection | null = null

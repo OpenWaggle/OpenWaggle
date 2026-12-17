@@ -13,7 +13,7 @@ const BASE = {
   mainDirectory: '/opt/OpenWaggle/resources/app.asar/out/main',
 } as const
 
-describe('the Host state root outside Electron (ADR 0084)', () => {
+describe('the Host state root outside Electron (ADR 0090)', () => {
   // The directories Electron's app.getPath gives the same build, so the app's Host and a Host
   // started outside Electron share one profile.
   it.each([

@@ -5,7 +5,7 @@ import { sessionHostLaunchCommand } from '../session-host-launch-command'
 
 /**
  * Restricted Linux environments may start the GUI with Chromium's --no-sandbox. The Host runs as
- * Node (ADR 0084), which has no Chromium sandbox and would refuse the switch as an unknown option,
+ * Node (ADR 0090), which has no Chromium sandbox and would refuse the switch as an unknown option,
  * so no Host launch carries it, an AppImage's included.
  */
 describe('Session Host inherited Linux sandbox policy', () => {

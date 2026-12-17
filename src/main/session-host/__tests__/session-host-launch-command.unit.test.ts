@@ -14,7 +14,7 @@ import {
 const RUN_AS_NODE = { ELECTRON_RUN_AS_NODE: '1' }
 
 describe('Session Host launch command', () => {
-  // The desktop app's Host runs as Node (ADR 0084): no Chromium, and so no Chromium switches.
+  // The desktop app's Host runs as Node (ADR 0090): no Chromium, and so no Chromium switches.
   it.each([
     [
       'a development checkout',

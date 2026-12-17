@@ -90,7 +90,7 @@ function relayed(app?: { readonly ui: DesktopRelayAppUi; readonly ownHost?: stri
   }
 }
 
-describe('the desktop relay of a Host outside the desktop shell (ADR 0084)', () => {
+describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () => {
   describe('with the desktop app attached', () => {
     it('has the app open a page the Host needs, and prints nothing', async () => {
       const { ui } = appUi()

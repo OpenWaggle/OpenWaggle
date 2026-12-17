@@ -3,7 +3,7 @@ import { sessionInputIdSchema } from './session-input'
 
 /**
  * What a Session Host asks the desktop app connected to it to do on the person's desktop (ADR
- * 0084): post or withdraw a notification, open a page, reveal an item in Finder or Explorer, or
+ * 0090): post or withdraw a notification, open a page, reveal an item in Finder or Explorer, or
  * start an external editor. The app does it with its own desktop UI, never the Host.
  */
 export const desktopRelayActionSchema = Schema.Union([

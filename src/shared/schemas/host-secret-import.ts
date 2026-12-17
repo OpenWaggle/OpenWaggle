@@ -2,7 +2,7 @@ import { Schema } from '../schema'
 
 /**
  * One Session Host secret an older version sealed with the system keychain, opened by the desktop
- * app and sent to the Host to seal with its own key (ADR 0084, `secrets:import-sealed`). `name` is
+ * app and sent to the Host to seal with its own key (ADR 0090, `secrets:import-sealed`). `name` is
  * the service of a web search key, the name of an MCP secret, the store of the MCP sign-ins
  * (`value` is its decoded layer, as JSON) or the file identity of a profile credential.
  */

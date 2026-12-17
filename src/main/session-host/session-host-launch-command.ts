@@ -121,7 +121,7 @@ function appImageSessionHostLaunchCommand(input: {
 }
 
 /**
- * How a Host is started (ADR 0084): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
+ * How a Host is started (ADR 0090): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
  * the Host's Node entry, with V8's gc exposed for its idle slim. Without Chromium it needs none of
  * the window's sandbox, credential store or display switches. A packaged AppImage runs from a
  * mount that ends with the app, so its Host runs the same executable and entry from a mount of

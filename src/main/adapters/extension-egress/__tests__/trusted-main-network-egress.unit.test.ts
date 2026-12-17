@@ -52,7 +52,7 @@ describe('trusted main network egress guard', () => {
     vi.resetModules()
     originalFetch = globalThis.fetch
     resetElectronNetMocks()
-    // The desktop app's binding: the guard also routes Electron's `net` (ADR 0084).
+    // The desktop app's binding: the guard also routes Electron's `net` (ADR 0090).
     const [{ bindHostNetworkFetch }, { electronNetworkFetch }] = await Promise.all([
       import('../../../host-shell/network-fetch'),
       import('../../electron/electron-network-fetch'),

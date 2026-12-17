@@ -9,7 +9,7 @@ import {
 
 /**
  * The web search keys and MCP secrets an older version sealed with the system keychain that the
- * desktop app's move could not open (ADR 0084), from its record in `userData`. Settings asks for
+ * desktop app's move could not open (ADR 0090), from its record in `userData`. Settings asks for
  * each again. Only this build's own stores count: what the store every build shared could not
  * open belongs to another build, and the move records nothing for it.
  */

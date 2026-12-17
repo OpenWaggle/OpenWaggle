@@ -31,7 +31,7 @@ vi.mock('electron', () => ({
 
 const COLD_IMPORT_TIMEOUT_MS = 60_000
 
-describe('the desktop app binds the Host shell to Electron (ADR 0084)', () => {
+describe('the desktop app binds the Host shell to Electron (ADR 0090)', () => {
   beforeAll(async () => {
     vi.resetModules()
     await import('../host-shell-electron')

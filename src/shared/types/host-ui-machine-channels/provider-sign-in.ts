@@ -57,7 +57,7 @@ export const HOST_UI_REVISION_35_PROVIDER_SIGN_IN_ARGUMENT_COUNTS = {} as const 
  * frames on one lane run in order, lanes run side by side, and a reply may open a machine stream.
  */
 export const MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS = [
-  // The desktop app's one move of the keychain-sealed Host secrets (ADR 0084).
+  // The desktop app's one move of the keychain-sealed Host secrets (ADR 0090).
   'secrets:import-sealed',
 ] as const satisfies readonly IpcInvokeChannel[]
 

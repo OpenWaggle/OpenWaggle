@@ -223,7 +223,7 @@ export function createEncryptedMcpSecretVault(
 
 let liveVault: ReturnType<typeof createEncryptedMcpSecretVault> | undefined
 
-/** This build's vault (ADR 0032), sealed with the Host's key; the desktop app moves the old ones (ADR 0084). */
+/** This build's vault (ADR 0032), sealed with the Host's key; the desktop app moves the old ones (ADR 0090). */
 function getLiveVault() {
   const path = platformPath()
   liveVault ??= createEncryptedMcpSecretVault(

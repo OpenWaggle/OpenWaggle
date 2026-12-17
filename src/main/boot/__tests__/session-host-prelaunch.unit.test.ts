@@ -166,7 +166,7 @@ describe('startSessionHostPrelaunch', () => {
     expect(spawn).toHaveBeenCalledOnce()
     const launch = spawn.mock.calls[0]?.[0]
     expect(launch?.command).toBe('/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle')
-    // Electron as Node runs the Host's Node entry from app.asar, with no Chromium switch (ADR 0084).
+    // Electron as Node runs the Host's Node entry from app.asar, with no Chromium switch (ADR 0090).
     expect(launch?.args).toEqual([
       HOST_NODE_EXPOSE_GC_OPTION,
       sessionHostNodeEntryPath('/Applications/OpenWaggle.app/Contents/Resources/app.asar'),

@@ -8,7 +8,7 @@ const trash = vi.hoisted(() => {
   return { items }
 })
 
-// The Host shell's trash the Session Host trashes through (ADR 0084), not Electron's shell.
+// The Host shell's trash the Session Host trashes through (ADR 0090), not Electron's shell.
 vi.mock('../../host-shell/os-shell', () => ({
   osShell: {
     trashItem: async (target: string) => {

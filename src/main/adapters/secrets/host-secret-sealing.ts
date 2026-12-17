@@ -8,7 +8,7 @@ import { aes256GcmOpen, aes256GcmSeal } from '../platform/cipher'
 import { randomBytes } from '../platform/random'
 import { makeOwnerFileSecretStore, type OwnerFileSecretStoreShape } from './owner-file-secret-store'
 
-/** The owner-only secret that seals every other Host secret (ADR 0084). */
+/** The owner-only secret that seals every other Host secret (ADR 0090). */
 export const HOST_SECRET_KEY_NAME = 'host-secret-key'
 const KEY_BYTES = 32
 const IV_BYTES = 12
@@ -84,7 +84,7 @@ function open(key: Uint8Array, value: Buffer) {
 
 /**
  * Seals the Session Host's secrets (web search keys, MCP secrets and sign-ins, profile
- * credentials) with a random key in the owner-only secret store of `stateRoot` (ADR 0084), instead
+ * credentials) with a random key in the owner-only secret store of `stateRoot` (ADR 0090), instead
  * of the operating system's keychain, which a Host on plain Node has none of. It keeps the
  * `SecureStorage` shape, so each store keeps its file format and only its sealing changes. The
  * key is read once per process; one that cannot be read or made yet is tried again on the next

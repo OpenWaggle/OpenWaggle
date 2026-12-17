@@ -1,5 +1,5 @@
 /**
- * The AppImage Host launcher (ADR 0084), the repository's script that the app ships as a resource,
+ * The AppImage Host launcher (ADR 0090), the repository's script that the app ships as a resource,
  * read from a fake app's resources as the app reads it, against a fake AppImage runtime: a shell script that
  * mounts by making a folder with a fake Electron in it, prints the folder and waits for HUP, as
  * the real runtime does once TERM is ignored; or, without FUSE, refuses to mount and extracts.
@@ -200,7 +200,7 @@ function hostFields(line: string) {
   return { pid: Number(pid), executable: executable ?? '' }
 }
 
-describe('a packaged AppImage starting its Session Host as Node (ADR 0084)', () => {
+describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () => {
   it(
     'runs the Host from a mount of its own that outlives the app, and unmounts it after the Host',
     async () => {

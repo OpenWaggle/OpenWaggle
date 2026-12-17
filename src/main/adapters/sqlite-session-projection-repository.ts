@@ -135,7 +135,7 @@ async function releaseUnusedHandoffSeeds(seeds: readonly UnusedHandoffSeed[]) {
   )
 }
 
-/** Moves a deleted Chat's folder to the Trash through the Host shell (ADR 0084), as a workspace entry is. */
+/** Moves a deleted Chat's folder to the Trash through the Host shell (ADR 0090), as a workspace entry is. */
 async function trashChatFolder(folderPath: string) {
   await osShell.trashItem(folderPath)
 }

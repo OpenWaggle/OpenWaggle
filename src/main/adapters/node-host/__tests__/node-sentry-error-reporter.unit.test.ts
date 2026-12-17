@@ -61,7 +61,7 @@ function errorEnvelope(event: ErrorEvent) {
   return createEnvelope({}, [[{ type: 'event' }, event]])
 }
 
-describe('the Node Host error reporter (ADR 0084)', () => {
+describe('the Node Host error reporter (ADR 0090)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })

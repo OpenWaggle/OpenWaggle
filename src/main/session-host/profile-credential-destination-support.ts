@@ -40,7 +40,7 @@ export function destinationMetadata(
   return metadata
 }
 
-/** The credential store's sealing: the Host's key of its state root (ADR 0084). */
+/** The credential store's sealing: the Host's key of its state root (ADR 0090). */
 async function availableCredentialStore(stateRoot: string) {
   const sealing = hostSecretSealing(stateRoot)
   if (!(await sealing.isAsyncEncryptionAvailable())) {

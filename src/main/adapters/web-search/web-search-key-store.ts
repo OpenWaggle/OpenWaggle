@@ -29,7 +29,7 @@ function keychainForRunStart(encryption: McpVaultEncryption) {
 
 /**
  * Settings > Web search keys (ADR 0077), by service id: OpenWaggle's encrypted secret store, the
- * one MCP secrets use (sealed with the Session Host's key, ADR 0084), in a file of its
+ * one MCP secrets use (sealed with the Session Host's key, ADR 0090), in a file of its
  * own so an MCP configuration cannot name them. A key is never read back for display; only the
  * Session Host reads keys, to hand them to the web search fork.
  */
@@ -60,7 +60,7 @@ export function createWebSearchKeyStore(
       return savedServices()
     },
     /**
-     * Saves a key the desktop app moved from the keychain-sealed store (ADR 0084), unless one was
+     * Saves a key the desktop app moved from the keychain-sealed store (ADR 0090), unless one was
      * saved for the service since: true when it saved it.
      */
     async importKey(service: string, key: string) {

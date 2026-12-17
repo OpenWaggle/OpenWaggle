@@ -1,7 +1,7 @@
 import type { IpcInvokeChannel } from '../ipc'
 
 /**
- * The desktop relay's machine channels (ADR 0084): only the desktop app sends them, never a
+ * The desktop relay's machine channels (ADR 0090): only the desktop app sends them, never a
  * window. `attach` opens the connection's relay stream, on which the Host asks the app to post a
  * notification, open a page, reveal an item or start an external editor; `answer` reports what the
  * app did with one request.

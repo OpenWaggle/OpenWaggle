@@ -13,7 +13,7 @@ const INPUT = {
   arch: 'x64',
 }
 
-describe('the error reporter SDK slot (ADR 0084)', () => {
+describe('the error reporter SDK slot (ADR 0090)', () => {
   it('starts the SDK its process bound', async () => {
     const reporter = { captureException: vi.fn(), flush: vi.fn(async () => undefined) }
     const start = vi.fn(async () => reporter)

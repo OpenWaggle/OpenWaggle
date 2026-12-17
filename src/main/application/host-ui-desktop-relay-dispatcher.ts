@@ -9,7 +9,7 @@ import { areaChannelGuard } from './host-ui-area-dispatch'
 import { oneInput, requireHostUiArgCount } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
 
-/** The desktop relay's machine channels (ADR 0084). */
+/** The desktop relay's machine channels (ADR 0090). */
 export const isDesktopRelayMachineChannel = areaChannelGuard(MACHINE_V1_DESKTOP_RELAY_CHANNELS)
 
 export function dispatchDesktopRelayMachineOperation(

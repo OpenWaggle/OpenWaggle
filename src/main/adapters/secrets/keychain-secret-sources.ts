@@ -22,7 +22,7 @@ export type KeychainSecretSourceKind =
   | 'mcp-oauth-states'
   | 'profile-credential'
 
-/** One file an older version sealed with the system keychain (ADR 0084). */
+/** One file an older version sealed with the system keychain (ADR 0090). */
 export interface KeychainSecretSource {
   readonly kind: KeychainSecretSourceKind
   readonly path: string
@@ -71,7 +71,7 @@ const existing = (filePath: string) =>
   })
 
 /**
- * This build's store, or while it has none, the shared one it read before ADR 0084: the same
+ * This build's store, or while it has none, the shared one it read before ADR 0090: the same
  * choice its keychain-sealed vault and sign-in store made.
  */
 const ownOrShared = (kind: KeychainSecretSourceKind, own: string, shared: string) =>
@@ -180,7 +180,7 @@ export const pendingKeychainSecretSources = (locations: KeychainSecretLocations)
 
 /**
  * The names a pending source holds, read without the keychain, for the log of a Host the CLI
- * started before the desktop app has moved them (ADR 0084).
+ * started before the desktop app has moved them (ADR 0090).
  */
 export const keychainSourceNames = (source: KeychainSecretSource) =>
   Effect.gen(function* () {

@@ -10,7 +10,7 @@ import { createLogger } from '../../logger'
 
 const logger = createLogger('session-host/desktop-ui')
 
-/** What a Host refuses to do itself: the desktop app reveals and opens (ADR 0084). */
+/** What a Host refuses to do itself: the desktop app reveals and opens (ADR 0090). */
 export class HostDesktopUiUnavailableError extends Error {
   override readonly name = 'HostDesktopUiUnavailableError'
 }
@@ -50,7 +50,7 @@ async function relayOrRefuse(
 }
 
 /**
- * The desktop UI of a Host outside the desktop shell (ADR 0084). It asks the desktop app attached
+ * The desktop UI of a Host outside the desktop shell (ADR 0090). It asks the desktop app attached
  * to it to act, over the desktop relay, and never runs an operating system command itself. With no
  * app attached, or one that refuses: a page the Host's work needs, such as an MCP sign-in, is
  * printed (to the Host log and its standard error) for the person to open; a notification shows

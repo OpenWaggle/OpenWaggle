@@ -35,7 +35,7 @@ export interface DesktopRelayAppUi {
 }
 
 /**
- * Handles one request of the desktop relay (ADR 0084): checks it came on the relay stream this app
+ * Handles one request of the desktop relay (ADR 0090): checks it came on the relay stream this app
  * attached, from the Host instance that answered the attach, and does it with the app's own
  * desktop UI. Every request gets one answer; a posted notification answers again when clicked or
  * refused by the system.

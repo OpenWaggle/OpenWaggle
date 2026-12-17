@@ -12,7 +12,7 @@ function identity(appRoot: string, argv: readonly string[] = []) {
   )
 }
 
-describe('the Host build identity outside Electron (ADR 0084)', () => {
+describe('the Host build identity outside Electron (ADR 0090)', () => {
   it('reads the version of the install root package.json, as app.getVersion() does', async () => {
     const directory = await temporaryTestDirectory('node-build-identity-')
     await writeFile(path.join(directory, 'package.json'), '{"version":"1.2.3-beta.4"}')

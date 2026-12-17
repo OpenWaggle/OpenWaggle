@@ -26,7 +26,7 @@ async function item(root: string, name: string, content: string) {
   return target
 }
 
-describe('the trash outside Electron (ADR 0084)', () => {
+describe('the trash outside Electron (ADR 0090)', () => {
   it('moves into the freedesktop home trash with an index entry a file manager restores from', async () => {
     const root = await temporaryTestDirectory('node-trash-')
     const shell = await trashFor('linux', root)

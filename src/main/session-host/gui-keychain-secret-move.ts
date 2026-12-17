@@ -37,7 +37,7 @@ async function moveOnce() {
 let running: Promise<void> | undefined
 
 /**
- * Moves the Session Host's keychain-sealed secrets to it once the desktop app attaches (ADR 0084),
+ * Moves the Session Host's keychain-sealed secrets to it once the desktop app attaches (ADR 0090),
  * one move at a time; a move that fails is logged and runs again on the next attach.
  */
 export function startKeychainSecretMove() {

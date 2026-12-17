@@ -3,7 +3,7 @@ import './apply-build-identity'
 import './restore-host-temporary-directory' // before any module caches a temp path
 import './install-node-platform-services' // before any module runs a platform effect
 import './apply-pi-package-directory' // before any Pi module reads its package.json
-import './desktop-shell/host-shell-electron' // before any module reads the Host shell (ADR 0084)
+import './desktop-shell/host-shell-electron' // before any module reads the Host shell (ADR 0090)
 import { MAC_DEV_DOCK_ICON_FILE } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
 import { registerAppQuitCleanup } from './app-quit-cleanup'

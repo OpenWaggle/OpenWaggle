@@ -6,7 +6,7 @@ export interface UnopenedHostSecrets {
 }
 
 /**
- * The desktop app's move of the Session Host's keychain-sealed secrets (ADR 0084). `import-sealed`
+ * The desktop app's move of the Session Host's keychain-sealed secrets (ADR 0090). `import-sealed`
  * is a machine channel only the desktop app sends, never a window's.
  */
 export interface IpcHostSecretsInvokeChannelMap {

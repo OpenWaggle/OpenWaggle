@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeNodeChildScriptRuntime } from '../node-child-script-runtime'
 
-describe('the Host child script runtime outside the desktop shell (ADR 0084)', () => {
+describe('the Host child script runtime outside the desktop shell (ADR 0090)', () => {
   it('runs an emitted entry with the Host executable as plain Node', () => {
     const runtime = makeNodeChildScriptRuntime({
       executablePath: '/usr/local/bin/node',

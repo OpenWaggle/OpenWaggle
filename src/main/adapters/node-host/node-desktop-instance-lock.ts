@@ -27,7 +27,7 @@ function isNotFound(error: PlatformError) {
 }
 
 /**
- * The lock the legacy Session writer fence takes outside Electron (ADR 0084). Electron's
+ * The lock the legacy Session writer fence takes outside Electron (ADR 0090). Electron's
  * single-instance lock is Chromium's process singleton, which a process outside Electron cannot
  * take; this adapter reads it instead, and refuses while a running desktop app holds it, since
  * only a desktop app writes the legacy store. It then holds a lock file of its own in the state

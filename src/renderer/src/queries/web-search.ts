@@ -15,7 +15,7 @@ export function webSearchKeysQueryOptions() {
 
 /**
  * The web search keys and MCP secrets an older version saved that the keychain would not open
- * when they moved to the Session Host (ADR 0084): Settings asks for each again.
+ * when they moved to the Session Host (ADR 0090): Settings asks for each again.
  */
 export function unopenedSecretsQueryOptions() {
   return queryOptions({

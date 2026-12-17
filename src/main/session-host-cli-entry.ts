@@ -13,7 +13,7 @@ import {
 export { SESSION_HOST_QUIT_HOLD_MS, SESSION_HOST_QUIT_LOG_DRAIN_MS } from './session-host-run'
 
 /**
- * The Session Host in Electron's app (ADR 0084): Electron turns SIGTERM and SIGINT into an app
+ * The Session Host in Electron's app (ADR 0090): Electron turns SIGTERM and SIGINT into an app
  * quit, which is held while the Host stops, and Sentry's Electron SDK reports its errors.
  */
 const electronSessionHostShell: SessionHostProcessShell = {

@@ -132,7 +132,7 @@ function importItem(item: HostSecretImportItem, targets: HostSecretImportTargets
 
 /**
  * Seals with the Host's key each secret the desktop app opened from an older version's keychain
- * files (ADR 0084), one after the other, and answers what it did with each. A secret the Host has
+ * files (ADR 0090), one after the other, and answers what it did with each. A secret the Host has
  * saved since keeps its own value, so sending the same items again changes nothing. The first
  * failure fails the whole request and the desktop app sends every item again on its next start.
  */

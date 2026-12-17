@@ -8,7 +8,7 @@ import { mainLazyModulesPlugin } from './main-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
 import { piInteractiveMainPlugin } from './pi-interactive-main-plugin'
 
-/** The Session Host's Node entry (ADR 0084), emitted beside the main bundle. */
+/** The Session Host's Node entry (ADR 0090), emitted beside the main bundle. */
 export const MAIN_HOST_ENTRY = path.resolve('src/main/host-main.ts')
 const MAIN_BUNDLE_FILE_NAME = 'index.js'
 
@@ -77,7 +77,7 @@ export function mainHostBuildConfig(input: MainHostBuildInput) {
 
 /**
  * Emits `out/main/host-main.js` after every main build that wrote the app's `index.js`: the Host
- * the desktop app starts with Electron as Node, and a standalone Host runs on Node (ADR 0084).
+ * the desktop app starts with Electron as Node, and a standalone Host runs on Node (ADR 0090).
  */
 export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<unknown> = build) {
   let outDir = ''

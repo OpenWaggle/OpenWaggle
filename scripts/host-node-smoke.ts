@@ -1,5 +1,5 @@
 /**
- * Starts the built Session Host Node entry (`out/main/host-main.js`, ADR 0084) on a runtime, with a
+ * Starts the built Session Host Node entry (`out/main/host-main.js`, ADR 0090) on a runtime, with a
  * profile of its own, and checks that it listens, answers a Local Session probe and stops with
  * code 0 on SIGTERM.
  *

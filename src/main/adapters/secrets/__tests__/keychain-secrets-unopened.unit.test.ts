@@ -17,7 +17,7 @@ async function profile() {
 const run = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
   Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)))
 
-describe('the keychain-sealed secrets Settings asks for again (ADR 0084)', () => {
+describe('the keychain-sealed secrets Settings asks for again (ADR 0090)', () => {
   it('names nothing before the desktop app has moved anything', async () => {
     const locations = await profile()
 

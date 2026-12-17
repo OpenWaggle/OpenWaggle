@@ -30,7 +30,7 @@ function isProcessAlive(pid: number) {
 }
 
 /**
- * Binds every Host shell slot to its Node adapter (ADR 0084), before anything reads one: the Host
+ * Binds every Host shell slot to its Node adapter (ADR 0090), before anything reads one: the Host
  * state root Electron would use, the build identity of the install root, the trash, child
  * scripts on this runtime, the extension egress guard, a desktop UI that asks the attached
  * desktop app over the desktop relay and otherwise prints links or refuses, and a lock file for the legacy writer fence. `mainDirectory` is the directory the Host bundle runs

@@ -11,7 +11,7 @@ import {
 
 const EXECUTABLE_BITS = 0o111
 
-describe("the AppImage Host launcher among the app's resources (ADR 0084)", () => {
+describe("the AppImage Host launcher among the app's resources (ADR 0090)", () => {
   it('packages the script the launcher tests run, under the name the app reads', () => {
     expect(electronBuilderConfig.extraResources).toContainEqual({
       from: APPIMAGE_SESSION_HOST_LAUNCHER_SOURCE,

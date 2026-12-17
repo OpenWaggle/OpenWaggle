@@ -21,7 +21,7 @@ async function storeIn(stateRoot: string) {
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
 
-describe('the Host secret store (ADR 0084)', () => {
+describe('the Host secret store (ADR 0090)', () => {
   it('keeps each secret in an owner-only file in an owner-only folder', async () => {
     const stateRoot = await temporaryTestDirectory('secret-store-')
     const store = await storeIn(stateRoot)

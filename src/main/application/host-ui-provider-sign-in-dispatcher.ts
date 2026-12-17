@@ -51,7 +51,7 @@ export function dispatchHostUiProviderSignInOperation(
     .exhaustive()
 }
 
-/** The desktop app's move of the keychain-sealed Host secrets (ADR 0084). */
+/** The desktop app's move of the keychain-sealed Host secrets (ADR 0090). */
 function importSealedHostSecretsOperation(input: unknown) {
   return decodeSessionOperationArgument(hostSecretImportItemsSchema, input).pipe(
     Effect.flatMap((items) =>

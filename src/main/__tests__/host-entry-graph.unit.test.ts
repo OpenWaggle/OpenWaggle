@@ -1,5 +1,5 @@
 /**
- * The Node Host's composition root (ADR 0084): what `host-main.ts` loads, at startup or on first
+ * The Node Host's composition root (ADR 0090): what `host-main.ts` loads, at startup or on first
  * use, must never reach Electron, the desktop shell's Electron bindings or the desktop UI. A Host
  * on Node has none of them, and one that reached them would fail only when that code first ran.
  */
@@ -23,7 +23,7 @@ const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: Re
   { label: 'the desktop UI', pattern: /^src\/main\/desktop-ui\.ts$/u },
 ]
 
-describe('the Node Host composition root (ADR 0084)', () => {
+describe('the Node Host composition root (ADR 0090)', () => {
   const graph = staticImportGraph(['host-main.ts'], { followDynamicImports: true })
 
   it.each(FORBIDDEN_MODULES)('never loads $label', ({ pattern }) => {

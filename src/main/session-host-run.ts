@@ -23,7 +23,7 @@ import {
 import { describeError } from './utils/describe-error'
 
 /**
- * What runs a Session Host, whichever process it is (ADR 0084): Electron's app for the Host the
+ * What runs a Session Host, whichever process it is (ADR 0090): Electron's app for the Host the
  * desktop app starts today (`session-host-cli-entry.ts`), Node for the standalone Host
  * (`host-main.ts`). Each binds the Host shell first and passes how it exits, how a quit reaches
  * it and how it reports errors.

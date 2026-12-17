@@ -133,7 +133,7 @@ export function takeShellEnvironmentRefreshedSince() {
 }
 
 /**
- * A Host Electron's binary runs as Node (ADR 0084) takes `ELECTRON_RUN_AS_NODE` out of its own
+ * A Host Electron's binary runs as Node (ADR 0090) takes `ELECTRON_RUN_AS_NODE` out of its own
  * environment once running, so the agent's tools and terminals it starts do not run an Electron
  * app as Node; its child scripts set it again (`makeNodeChildScriptRuntime`).
  */

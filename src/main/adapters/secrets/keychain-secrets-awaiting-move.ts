@@ -13,7 +13,7 @@ const logger = createLogger('host-secrets/keychain-move')
 
 /**
  * The names of the secrets an older version sealed with the keychain that the desktop app has not
- * moved to this Host yet (ADR 0084), read without the keychain. A Host the CLI started before the
+ * moved to this Host yet (ADR 0090), read without the keychain. A Host the CLI started before the
  * desktop app ran once goes without them until it does; its log says which.
  */
 export const keychainSecretsAwaitingMove = (locations: KeychainSecretLocations) =>

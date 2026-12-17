@@ -17,7 +17,7 @@ const { EncryptedMcpSecretVaultServiceLive, deferredMcpVaultSecret, mcpVaultSecr
 const { McpSecretVaultService } = await import('../../../ports/mcp-secret-vault-service')
 const { deferredMcpSecret } = await import('../config/mcp-deferred-secrets')
 
-/** The live vault is sealed with the Host's key (ADR 0084); `vault.json` is the keychain's. */
+/** The live vault is sealed with the Host's key (ADR 0090); `vault.json` is the keychain's. */
 const buildVault = () => path.join(paths.root, 'build', 'vault.host.json')
 const keychainVaults = () => [
   path.join(paths.root, 'build', 'vault.json'),

@@ -20,7 +20,7 @@ import { sessionHostNodeEntryPath } from '../session-host-launch-command'
 /*
  * QA starts the GUI with Chromium's --use-mock-keychain (and --password-store=basic on Linux) so
  * no credential prompt reaches the maintainer's screen. A Host that runs as Node has no keychain
- * (its secrets are sealed with its own key, ADR 0084), so no Host launch takes the switches.
+ * (its secrets are sealed with its own key, ADR 0090), so no Host launch takes the switches.
  */
 describe('Session Host inherited credential store switches', () => {
   it("starts the GUI's own Host as Node whatever credential switches the GUI has", async () => {

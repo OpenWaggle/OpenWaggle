@@ -190,7 +190,7 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
-        // The keychain move (ADR 0084) opens one value at a time, so the system keychain shows
+        // The keychain move (ADR 0090) opens one value at a time, so the system keychain shows
         // at most one prompt and a refusal names the value it refused; the Host then saves the
         // values in order, so the first failure leaves the rest for the next start to send.
         files: [

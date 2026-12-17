@@ -2,7 +2,7 @@ import type { ErrorReporter, ErrorReporterStartInput } from '../ports/error-repo
 import { hasFunctions, hostShellSlot } from './host-shell-slot'
 
 /**
- * The Sentry SDK a process reports errors through (ADR 0045, ADR 0084), loaded when reporting
+ * The Sentry SDK a process reports errors through (ADR 0045, ADR 0090), loaded when reporting
  * starts: the desktop app binds the Electron SDK's adapter, a Node Host the Node SDK's
  * (`adapters/node-host/node-sentry-error-reporter.ts`).
  */

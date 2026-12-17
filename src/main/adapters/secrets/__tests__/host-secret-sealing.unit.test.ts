@@ -10,7 +10,7 @@ const PERMISSION_BITS = 0o777
 const OWNER_ONLY_FILE = 0o600
 const IV_BYTES = 12
 
-describe('the Host secret sealing (ADR 0084)', () => {
+describe('the Host secret sealing (ADR 0090)', () => {
   it('seals with a key in an owner-only file, and opens what it sealed', async () => {
     const stateRoot = await temporaryTestDirectory('host-sealing-')
     const sealing = makeHostSecretSealing(stateRoot)

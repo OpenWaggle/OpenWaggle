@@ -58,7 +58,7 @@ export function validateProfileCredential(credential: string) {
 /** The folder of the Host state root that holds the stored profile credentials. */
 export const PROFILE_CREDENTIALS_DIRECTORY_NAME = 'profile-credentials'
 
-/** A stored credential's file, sealed with the Host's key of `stateRoot` (ADR 0084). */
+/** A stored credential's file, sealed with the Host's key of `stateRoot` (ADR 0090). */
 export function storedProfileCredentialPath(stateRoot: string, profileName: string) {
   const identity = sha256(profileName, 'hex')
   return platformPath().join(

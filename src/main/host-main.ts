@@ -1,5 +1,5 @@
 /**
- * The Session Host on Node (ADR 0084): the entry a standalone Host runs with Node 26, and that
+ * The Session Host on Node (ADR 0090): the entry a standalone Host runs with Node 26, and that
  * Electron's binary runs in Node mode (`ELECTRON_RUN_AS_NODE=1`, Electron 45's Node 24). It binds
  * the Host shell to the Node adapters before any Host module reads a slot, then runs the same
  * Host as the desktop app's (`session-host-run.ts`). SIGINT and SIGTERM interrupt the main fiber:

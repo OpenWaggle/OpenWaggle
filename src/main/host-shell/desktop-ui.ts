@@ -9,7 +9,7 @@ import { hasFunctions, hostShellSlot } from './host-shell-slot'
  * The few things Host code asks the person's desktop to do: open a page, reveal or open a file,
  * start an application, post a notification. The desktop app binds `desktop-ui.ts`, with its
  * automation policy; the standalone Host binds `makeNodeHostDesktopUi`, which asks the attached
- * desktop app over the desktop relay, then prints a link or refuses (ADR 0084).
+ * desktop app over the desktop relay, then prints a link or refuses (ADR 0090).
  */
 export interface HostDesktopUiShape {
   readonly openExternal: (url: string) => Promise<void>

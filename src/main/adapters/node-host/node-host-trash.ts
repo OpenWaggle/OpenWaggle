@@ -57,7 +57,7 @@ function isAlreadyExists(error: PlatformError) {
 }
 
 /**
- * Moves into the trash the way the desktop does, outside Electron (ADR 0084): the freedesktop home
+ * Moves into the trash the way the desktop does, outside Electron (ADR 0090): the freedesktop home
  * trash on Linux (`$XDG_DATA_HOME/Trash`, with its `.trashinfo`, so file managers can restore it),
  * `~/.Trash` on macOS, and the Host state root's `trash` folder on Windows, where the Recycle Bin
  * needs the shell. A move across file systems copies, then removes the original.

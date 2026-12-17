@@ -25,7 +25,7 @@ function lockFor(stateRoot: string, pid = LIVE_PID) {
   )
 }
 
-describe('the legacy writer lock outside Electron (ADR 0084)', () => {
+describe('the legacy writer lock outside Electron (ADR 0090)', () => {
   it('holds a lock file through the cutover and removes it after', async () => {
     const stateRoot = await temporaryTestDirectory('node-instance-lock-')
     const lock = await lockFor(stateRoot)

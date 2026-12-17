@@ -7,7 +7,7 @@ const IMPORT_LOCK_WAIT_MS = 2_000
 
 /**
  * Adds to the store the sign-ins and sign-outs of `imported`, an older version's keychain-sealed
- * store the desktop app opened (ADR 0084), under the store's cross-process lock. A key the store
+ * store the desktop app opened (ADR 0090), under the store's cross-process lock. A key the store
  * already has, signed in or out since, keeps its own. True when it added any.
  */
 export async function importMcpOAuthLayer(

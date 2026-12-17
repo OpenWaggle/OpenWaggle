@@ -7,7 +7,7 @@ interface Greeter {
 const isGreeter = hasFunctions<Greeter>('greet')
 const acceptsAnyObject = (_value: unknown): _value is object => true
 
-describe('a Host shell slot (ADR 0084)', () => {
+describe('a Host shell slot (ADR 0090)', () => {
   it('throws until its composition root binds it', () => {
     const slot = hostShellSlot('greeter for the unbound case', isGreeter)
 

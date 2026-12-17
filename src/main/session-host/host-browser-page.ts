@@ -10,7 +10,7 @@ import { openExternal } from '../host-shell/desktop-ui'
  * or for a page a client may not be asked to open (any page that is not https or http on
  * `127.0.0.1` or `localhost`, such as an MCP server's own plain http page), the Host's desktop UI
  * takes it: an Electron Host opens it, and a Host on Node asks the attached app over the desktop
- * relay or prints the link (ADR 0084). During non-disruptive automation the Host's own call is refused, as
+ * relay or prints the link (ADR 0090). During non-disruptive automation the Host's own call is refused, as
  * before, so a Host-owned MCP sign-in still hands its link back instead of waiting for a browser.
  */
 export async function openHostBrowserPage(url: string, purpose: ClientRequestPurpose) {

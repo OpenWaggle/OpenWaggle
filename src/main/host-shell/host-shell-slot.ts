@@ -1,5 +1,5 @@
 /**
- * The Host shell (ADR 0084): what Session Host code needs from the process it runs in, bound once
+ * The Host shell (ADR 0090): what Session Host code needs from the process it runs in, bound once
  * at a composition root. The desktop app binds its Electron adapters at the start of `index.ts`
  * (`desktop-shell/host-shell-electron.ts`), so the window, the CLI and an Electron-run Host keep
  * Electron's answers; the standalone Host binds Node adapters in `host-main.ts`, so its import graph

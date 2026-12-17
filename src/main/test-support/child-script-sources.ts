@@ -5,7 +5,7 @@ import { bindHostChildScriptRuntime } from '../host-shell/child-runtime'
  * Tests run the main process from source, so no main build has emitted the child script entries
  * beside it: a starter's `path.join(__dirname, '<name>-entry.js')` names a file that does not
  * exist, next to the entry's TypeScript source `<name>-entry.ts`. Every test therefore gets the
- * Host shell's script runtime (ADR 0084) with one change: it runs that source, which Bun and
+ * Host shell's script runtime (ADR 0090) with one change: it runs that source, which Bun and
  * Node 24 strip the types of. The entries themselves run for real, as child processes; the
  * emitted files are started by scripts/__tests__/main-worker-entries.integration.test.ts and
  * packaged-app:smoke.

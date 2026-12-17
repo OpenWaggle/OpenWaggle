@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Session Host launcher of a packaged Linux AppImage (ADR 0084), shipped as the app resource
+# The Session Host launcher of a packaged Linux AppImage (ADR 0090), shipped as the app resource
 # appimage-session-host.sh and run as: sh -c <this file> openwaggle-appimage-session-host
 #   <AppImage> <executable> <Host entry> <Node gc option>
 # with the executable and entry relative to the image root. The app reads it at launch and passes

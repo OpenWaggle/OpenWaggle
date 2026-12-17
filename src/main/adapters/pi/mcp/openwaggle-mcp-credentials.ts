@@ -32,7 +32,7 @@ function storePath() {
 /**
  * The OAuth state store every Pi MCP extension in the Host shares: OpenWaggle's encrypted store
  * first, Pi's `mcp-auth.json` read as a fallback and never written. It is sealed with the Session
- * Host's key (ADR 0084); the desktop app moves the keychain-sealed store's sign-ins into it, the
+ * Host's key (ADR 0090); the desktop app moves the keychain-sealed store's sign-ins into it, the
  * shared one's included (`keychain-secret-move.ts`), so it takes nothing over itself.
  */
 function backendOptions() {
@@ -50,7 +50,7 @@ function getBackend() {
   return backend
 }
 
-/** Adds the sign-ins the desktop app moved from the keychain-sealed store (ADR 0084). */
+/** Adds the sign-ins the desktop app moved from the keychain-sealed store (ADR 0090). */
 export function importOpenWaggleMcpOAuthLayer(layer: OwnLayer) {
   return importMcpOAuthLayer(backendOptions(), layer)
 }

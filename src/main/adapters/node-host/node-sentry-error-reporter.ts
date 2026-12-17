@@ -1,5 +1,5 @@
 /**
- * Sentry adapter for the Session Host on Node (ADR 0084), the Node SDK's counterpart of
+ * Sentry adapter for the Session Host on Node (ADR 0090), the Node SDK's counterpart of
  * `adapters/electron/error-reporting/sentry-main-error-reporter.ts` with the same rules (ADR
  * 0045). It reports errors only: default integrations are off, so breadcrumbs, sessions, tracing,
  * local variables, source lines, console, HTTP and child-process capture stay off. Every report

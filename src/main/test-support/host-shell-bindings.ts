@@ -12,7 +12,7 @@ import { bindHostNetworkFetch } from '../host-shell/network-fetch'
 import { bindHostOsShell } from '../host-shell/os-shell'
 
 /**
- * Every test file starts with the Host shell (ADR 0084) bound over the file's own temporary
+ * Every test file starts with the Host shell (ADR 0090) bound over the file's own temporary
  * profile (`isolate-user-home.ts`), with doubles for what would leave it (the trash, the
  * desktop). A test that needs another answer binds its own adapter; the child script runtime is
  * `child-script-sources.ts`.

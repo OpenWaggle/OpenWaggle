@@ -6,7 +6,7 @@ import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
 
-/** The folder of the Host state root that holds the secrets (ADR 0084). */
+/** The folder of the Host state root that holds the secrets (ADR 0090). */
 export const SECRETS_DIRECTORY_NAME = 'secrets'
 const SECRET_FILE_EXTENSION = '.bin'
 const TEMPORARY_FILE_SUFFIX = '.tmp'
@@ -82,7 +82,7 @@ function isNotFound(error: PlatformError) {
 }
 
 /**
- * The Session Host's secrets (ADR 0084): one owner-only file per secret in `<stateRoot>/secrets`,
+ * The Session Host's secrets (ADR 0090): one owner-only file per secret in `<stateRoot>/secrets`,
  * the folder 0700 and each file 0600, on Effect's FileSystem, as T3 Code's `ServerSecretStore`
  * keeps its own. A write goes to a temporary file first, synced to disk, and is renamed into place
  * (`create` links it, so it fails rather than replace one another process created), so a reader

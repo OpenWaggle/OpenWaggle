@@ -1,7 +1,7 @@
 /**
  * What every OpenWaggle Sentry adapter applies to a report before it leaves the machine (ADR
  * 0045): the Electron SDK's in the desktop app and its Electron Host, the Node SDK's in a Node
- * Host (ADR 0084). Vendor-neutral: it reads `@sentry/core`'s event types only.
+ * Host (ADR 0090). Vendor-neutral: it reads `@sentry/core`'s event types only.
  */
 import type { ErrorEvent, Event, EventHint } from '@sentry/core'
 import {

@@ -141,7 +141,7 @@ async function snapshot(userData: string) {
   return Promise.all(files.map((file) => readFile(path.join(userData, file))))
 }
 
-describe('moving the keychain-sealed Host secrets (ADR 0084)', () => {
+describe('moving the keychain-sealed Host secrets (ADR 0090)', () => {
   it('moves every secret into the Host’s own sealing and leaves the originals as they were', async () => {
     const profile = await keychainSealedProfile(await temporaryTestDirectory('keychain-move-'))
     const host = hostStores(profile)
@@ -289,7 +289,7 @@ describe('moving the keychain-sealed Host secrets (ADR 0084)', () => {
   })
 })
 
-describe('the secrets a Host waits for (ADR 0084)', () => {
+describe('the secrets a Host waits for (ADR 0090)', () => {
   it('names, without the keychain, what the desktop app has not moved yet', async () => {
     const { keychainSecretsAwaitingMove } = await import('../keychain-secrets-awaiting-move')
     const profile = await keychainSealedProfile(await temporaryTestDirectory('keychain-move-'))

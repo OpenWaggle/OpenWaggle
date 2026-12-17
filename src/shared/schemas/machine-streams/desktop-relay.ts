@@ -1,7 +1,7 @@
 import { desktopRelayRequestSchema } from '../desktop-relay'
 
 /**
- * The desktop relay's machine stream (ADR 0084): one per desktop connection that attached, carrying
+ * The desktop relay's machine stream (ADR 0090): one per desktop connection that attached, carrying
  * what the Host asks the app to do on the person's desktop. `local-session-machine.ts` folds it in.
  */
 export const DESKTOP_RELAY_MACHINE_STREAMS = {

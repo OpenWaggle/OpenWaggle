@@ -2,7 +2,7 @@ import type { ChildScriptRuntimeShape } from '../../ports/desktop-shell/child-ru
 
 /**
  * The Host's own runtime starts its child scripts: `process.execPath` with the emitted entry's
- * path. A Host the desktop app starts is Electron's binary in Node mode (ADR 0084), whose children
+ * path. A Host the desktop app starts is Electron's binary in Node mode (ADR 0090), whose children
  * need `ELECTRON_RUN_AS_NODE=1` again to run as Node; a Host on Node needs nothing.
  */
 export function makeNodeChildScriptRuntime(input: {
