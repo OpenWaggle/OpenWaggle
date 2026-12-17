@@ -169,9 +169,10 @@ everything after it (the runner keeps only pieces with `=`); the message after `
 them. Keep commas and colons out of titles.
 
 First run on `main`, 17 December, after #631 merged (`e40bcae16`): `release-pr-update.yml`
-(run 49999710169) updated release PR #627 with `GITHUB_TOKEN` 8 s after the push, including
-#631's own workflow changes. `release.yml`'s prepare step (run 49999710153) began 26 s after the
-push, fetched the already updated branch, pushed its release commit on top and reported the PR
+(run 49999710169) updated release PR #627 with `GITHUB_TOKEN`, including #631's own workflow
+changes: its merge commit landed 11 s after the merge of #631 (7 s after the run was created).
+`release.yml`'s prepare step (run 49999710153) began 30 s after the merge (26 s after its run was
+created), fetched the already updated branch, pushed its release commit on top and reported the PR
 ready after its CI watch, so the update landed first as measured and no fallback ran. Still not
 seen on GitHub: the conflict wording `release-pr-update.yml` matches ("merge conflict"), a
 `release.yml` run losing the race, and the stale-merge recovery.
