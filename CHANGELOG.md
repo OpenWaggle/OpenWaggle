@@ -228,6 +228,8 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **pr:** print the pr:watch snapshot when its check notes cannot be read ([6f23d15](https://github.com/OpenWaggle/OpenWaggle/commit/6f23d15c40b4445a0a8883bd8a04a7355bdd4932))
+- **pr:** show the notes finished checks leave on files in pr:watch ([067e579](https://github.com/OpenWaggle/OpenWaggle/commit/067e579be9b96387e47fe2bf415c221f4c617f61))
 - **session-host:** name the welcome dialog's requests, not Memory, when an older Host lacks them ([fcf36ec](https://github.com/OpenWaggle/OpenWaggle/commit/fcf36ec4380a43548c6e3c65b9a3097b1e28adfb))
 - **onboarding:** carry the first-run channels in Memory's revision 37, which main took first ([860e9ec](https://github.com/OpenWaggle/OpenWaggle/commit/860e9ec3111045504b12d79c560e7ec64e576731))
 - **onboarding:** report a failed first-run chunk load and test the watcher's races ([a71de32](https://github.com/OpenWaggle/OpenWaggle/commit/a71de320fc784c05240338fcf77dc0c6a08f6e2f))
