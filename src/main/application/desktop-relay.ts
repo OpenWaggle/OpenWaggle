@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   DesktopRelayAction,
   DesktopRelayAnswer,
@@ -62,7 +61,7 @@ export function makeDesktopRelayHub(
   } = {},
 ) {
   const answerTimeoutMs = options.answerTimeoutMs ?? DESKTOP_RELAY_ANSWER_TIMEOUT_MS
-  const requestId = options.requestId ?? randomUUID
+  const requestId = options.requestId ?? (() => globalThis.crypto.randomUUID())
   const attachments = new Map<string, Attachment>()
   const pending = new Map<string, PendingRequest>()
   const notifications = new Map<string, NotificationListener>()

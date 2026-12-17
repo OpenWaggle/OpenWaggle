@@ -3,6 +3,7 @@
  * use, must never reach Electron, the desktop shell's Electron bindings or the desktop UI. A Host
  * on Node has none of them, and one that reached them would fail only when that code first ran.
  */
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -11,6 +12,8 @@ import {
   MAIN_ROOT,
   staticImportGraph,
 } from '../test-support/main-import-graph'
+
+const IMPORT_SPECIFIER = /^import\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gmu
 
 const FORBIDDEN_MODULES: readonly { readonly label: string; readonly pattern: RegExp }[] = [
   { label: 'Electron', pattern: /^package:electron(?:\/|$)/u },
@@ -32,5 +35,13 @@ describe('the Node Host composition root (ADR 0084)', () => {
     expect(graph.has(path.join(MAIN_ROOT, 'session-host-run.ts'))).toBe(true)
     expect(graph.has(path.join(MAIN_ROOT, 'runtime.ts'))).toBe(true)
     expect(graph.has(path.join(MAIN_ROOT, 'session-host/session-host-bootstrap.ts'))).toBe(true)
+  })
+
+  it('installs the platform services before it imports anything else (ADR 0089)', () => {
+    const source = readFileSync(path.join(MAIN_ROOT, 'host-main.ts'), 'utf8')
+    const specifiers = [...source.matchAll(IMPORT_SPECIFIER)].map((found) => found[1])
+
+    expect(specifiers[0]).toBe('./install-node-platform-services')
+    expect(source).not.toMatch(/NodeServices\.layer/u)
   })
 })

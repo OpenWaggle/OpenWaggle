@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type {
   HostSecretImportItem,
   HostSecretImportResult,
@@ -6,6 +5,7 @@ import type {
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../../logger'
+import { platformPath } from '../../platform/platform-services'
 import type { SecureStorageShape } from '../../ports/desktop-shell/secure-storage'
 import { McpVaultError } from '../../ports/mcp-errors'
 import { isKeychainTimeout } from '../mcp/credentials/mcp-oauth-keychain'
@@ -106,7 +106,10 @@ async function openCredentialSource(
   keychain: SecureStorageShape,
   sealed: Uint8Array,
 ) {
-  const identity = path.basename(source.path, KEYCHAIN_SEALED_FILE_NAMES.profileCredentialExtension)
+  const identity = platformPath().basename(
+    source.path,
+    KEYCHAIN_SEALED_FILE_NAMES.profileCredentialExtension,
+  )
   const opened = await openValue(keychain, Buffer.from(sealed))
   const result: OpenedSource = opened.opened
     ? { items: [{ kind: 'profile-credential', name: identity, value: opened.value }], unopened: [] }

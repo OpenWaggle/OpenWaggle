@@ -1,10 +1,11 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { appPaths } from '../../host-shell/app-paths'
+import { runPlatformEffect } from '../../platform/platform-services'
 import type { SecureStorageShape } from '../../ports/desktop-shell/secure-storage'
+import { aes256GcmOpen, aes256GcmSeal } from '../platform/cipher'
+import { randomBytes } from '../platform/random'
 import { makeOwnerFileSecretStore, type OwnerFileSecretStoreShape } from './owner-file-secret-store'
 
 /** The owner-only secret that seals every other Host secret (ADR 0084). */
@@ -12,7 +13,8 @@ export const HOST_SECRET_KEY_NAME = 'host-secret-key'
 const KEY_BYTES = 32
 const IV_BYTES = 12
 const TAG_BYTES = 16
-const CIPHER = 'aes-256-gcm'
+/** Sealed values bind no additional data; GCM reads an empty one as none. */
+const NO_ADDITIONAL_DATA = new Uint8Array(0)
 /** Marks a value this sealing wrote; a keychain-sealed value (`v10`, `v11`) never starts with it. */
 const SEALED_PREFIX = Buffer.from('owhs1:', 'utf8')
 
@@ -29,7 +31,7 @@ export class HostSealedValueError extends Data.TaggedError('HostSealedValueError
 }
 
 function hostKey(store: OwnerFileSecretStoreShape) {
-  const fresh = Uint8Array.from(randomBytes(KEY_BYTES))
+  const fresh = randomBytes(KEY_BYTES)
   return store.get(HOST_SECRET_KEY_NAME).pipe(
     Effect.flatMap(
       Option.match({
@@ -53,9 +55,13 @@ function hostKey(store: OwnerFileSecretStoreShape) {
 
 function seal(key: Uint8Array, plainText: string) {
   const iv = randomBytes(IV_BYTES)
-  const cipher = createCipheriv(CIPHER, key, iv)
-  const sealed = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()])
-  return Buffer.concat([SEALED_PREFIX, iv, cipher.getAuthTag(), sealed])
+  const { ciphertext, tag } = aes256GcmSeal({
+    key,
+    iv,
+    plaintext: new TextEncoder().encode(plainText),
+    additionalData: NO_ADDITIONAL_DATA,
+  })
+  return Buffer.concat([SEALED_PREFIX, iv, tag, ciphertext])
 }
 
 function open(key: Uint8Array, value: Buffer) {
@@ -64,13 +70,13 @@ function open(key: Uint8Array, value: Buffer) {
   }
   const body = value.subarray(SEALED_PREFIX.byteLength)
   try {
-    const decipher = createDecipheriv(CIPHER, key, body.subarray(0, IV_BYTES))
-    decipher.setAuthTag(body.subarray(IV_BYTES, IV_BYTES + TAG_BYTES))
-    const opened = Buffer.concat([
-      decipher.update(body.subarray(IV_BYTES + TAG_BYTES)),
-      decipher.final(),
-    ])
-    return opened.toString('utf8')
+    const opened = aes256GcmOpen({
+      key,
+      iv: body.subarray(0, IV_BYTES),
+      tag: body.subarray(IV_BYTES, IV_BYTES + TAG_BYTES),
+      ciphertext: body.subarray(IV_BYTES + TAG_BYTES),
+    })
+    return new TextDecoder().decode(opened)
   } catch (cause) {
     throw new HostSealedValueError({ reason: 'does-not-open', cause })
   }
@@ -87,11 +93,8 @@ function open(key: Uint8Array, value: Buffer) {
 export function makeHostSecretSealing(stateRoot: string) {
   let key: Promise<Uint8Array> | undefined
   function readKey() {
-    key ??= Effect.runPromise(
-      makeOwnerFileSecretStore(stateRoot).pipe(
-        Effect.flatMap(hostKey),
-        Effect.provide(NodeServices.layer),
-      ),
+    key ??= runPlatformEffect(
+      makeOwnerFileSecretStore(stateRoot).pipe(Effect.flatMap(hostKey)),
     ).catch((error: unknown) => {
       key = undefined
       throw error

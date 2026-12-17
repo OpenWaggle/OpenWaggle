@@ -1,4 +1,3 @@
-import { hostname } from 'node:os'
 import { BUILD_CHANNEL, PRODUCT_NAME } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
 import { dropElectronRunAsNode, readLiveEnv } from '../../env'
@@ -11,6 +10,7 @@ import { bindHostErrorReporterSdk } from '../../host-shell/error-reporter-sdk'
 import { bindHostInstanceLock } from '../../host-shell/instance-lock'
 import { bindHostNetworkFetch } from '../../host-shell/network-fetch'
 import { bindHostOsShell } from '../../host-shell/os-shell'
+import { hostName } from '../platform/platform-info'
 import { makeNodeBuildIdentity } from './node-build-identity'
 import { makeNodeChildScriptRuntime } from './node-child-script-runtime'
 import { makeNodeDesktopInstanceLock } from './node-desktop-instance-lock'
@@ -88,7 +88,7 @@ export const bindNodeHostShell = (input: {
       yield* makeNodeDesktopInstanceLock({
         stateRoot: paths.userData(),
         platform,
-        hostname: hostname(),
+        hostname: hostName(),
         pid: process.pid,
         isProcessAlive,
       }),

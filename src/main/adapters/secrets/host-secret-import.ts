@@ -1,4 +1,3 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import { match } from '@diegogbrisa/ts-match'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { lenientStringRecordSchema } from '@shared/schemas/lenient'
@@ -21,6 +20,7 @@ import {
 import type { OwnLayer } from '../mcp/credentials/mcp-oauth-store-file'
 import { HOST_SEALED_FILE_NAMES } from './host-sealed-files'
 import { hostSecretSealing } from './host-secret-sealing'
+import { runPlatformEffect } from '../../platform/platform-services'
 
 const logger = createLogger('host-secrets/import')
 
@@ -109,10 +109,8 @@ const liveTargets: HostSecretImportTargets = {
     return importOpenWaggleMcpOAuthLayer(layer)
   },
   profileCredential: (identity, value) =>
-    Effect.runPromise(
-      importProfileCredentialFile(sessionHostStateRoot(appPaths.userData()), identity, value).pipe(
-        Effect.provide(NodeServices.layer),
-      ),
+    runPlatformEffect(
+      importProfileCredentialFile(sessionHostStateRoot(appPaths.userData()), identity, value),
     ),
 }
 

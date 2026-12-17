@@ -5,19 +5,21 @@
  * Host as the desktop app's (`session-host-run.ts`). SIGINT and SIGTERM interrupt the main fiber:
  * the Host stops, its runtime and scopes close, and the process exits with the Host's own code.
  * Nothing here, and nothing it loads, reaches Electron, the desktop shell or the desktop UI
- * (`host-entry-graph.unit.test.ts`).
+ * (`host-entry-graph.unit.test.ts`). The platform services are installed first, once for the
+ * process, as in every main entry (ADR 0089), and the Host runs on them.
  */
-import { mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
+import './install-node-platform-services'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
+import * as FileSystem from 'effect/FileSystem'
 import { bindNodeHostShell } from './adapters/node-host/node-host-shell'
+import { homeDirectory } from './adapters/platform/platform-info'
 import { createLogger } from './logger'
 import type { SessionHostProcessShell } from './session-host-run'
 import { describeError } from './utils/describe-error'
+import { PlatformServicesLive } from './platform/platform-services'
 import { configureSessionScratchNamespace } from './utils/session-scratch-directory'
 
 const logger = createLogger('session-host-node')
@@ -52,10 +54,11 @@ const runHost = Effect.gen(function* () {
   const paths = yield* bindNodeHostShell({
     mainDirectory: __dirname,
     argv: process.argv.slice(HOST_ARGUMENTS_START),
-    homeDirectory: homedir(),
+    homeDirectory: homeDirectory(),
   })
   // What `configureAppStoragePaths` does for an Electron Host, without Chromium's profile.
-  mkdirSync(paths.userData(), { recursive: true })
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory(paths.userData(), { recursive: true })
   configureSessionScratchNamespace(paths.userData())
   // Loaded once the slots are bound: Host modules read them as they load.
   const { runSessionHost } = yield* Effect.promise(() => import('./session-host-run'))
@@ -84,7 +87,7 @@ const runHost = Effect.gen(function* () {
   ).pipe(Effect.ensuring(Effect.sync(() => quitHandlers.clear())))
 })
 
-NodeRuntime.runMain(runHost.pipe(Effect.provide(NodeServices.layer)), {
+NodeRuntime.runMain(runHost.pipe(Effect.provide(PlatformServicesLive)), {
   // A signal's exit waits for the Host's own code.
   teardown: (exit, onExit) => {
     onExit(hostExitCode ?? (Exit.isSuccess(exit) ? 0 : FAILURE_EXIT_CODE))

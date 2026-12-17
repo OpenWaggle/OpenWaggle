@@ -1,4 +1,3 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Effect from 'effect/Effect'
 import { appPaths } from '../../host-shell/app-paths'
 import { createLogger } from '../../logger'
@@ -8,6 +7,7 @@ import {
   keychainSourceNames,
   pendingKeychainSecretSources,
 } from './keychain-secret-sources'
+import { runPlatformEffect } from '../../platform/platform-services'
 
 const logger = createLogger('host-secrets/keychain-move')
 
@@ -31,11 +31,11 @@ export const keychainSecretsAwaitingMove = (locations: KeychainSecretLocations) 
 /** Logs them once the Host listens; the desktop app moves them when it next attaches. */
 export async function logKeychainSecretsAwaitingMove() {
   try {
-    const names = await Effect.runPromise(
+    const names = await runPlatformEffect(
       keychainSecretsAwaitingMove({
         userData: appPaths.userData(),
         sharedMcpDirectory: sharedMcpStateDirectory(),
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }),
     )
     if (names.length === 0) return
     logger.warn(

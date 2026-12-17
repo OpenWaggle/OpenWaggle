@@ -1,12 +1,11 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { hostSecretImportResultsSchema } from '@shared/schemas/host-secret-import'
-import * as Effect from 'effect/Effect'
 import { secureStorage } from '../desktop-shell/secure-storage'
 import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import { lazyModule } from '../utils/lazy-module'
 import { requestGuiMachine } from './gui-machine-client'
+import { runPlatformEffect } from '../platform/platform-services'
 
 const logger = createLogger('host-secrets/keychain-move')
 
@@ -22,7 +21,7 @@ async function moveOnce() {
     loadMove(),
     loadMcpPaths(),
   ])
-  return Effect.runPromise(
+  return runPlatformEffect(
     moveKeychainSecrets({
       locations: { userData: appPaths.userData(), sharedMcpDirectory: sharedMcpStateDirectory() },
       keychain: secureStorage,
@@ -31,7 +30,7 @@ async function moveOnce() {
           hostSecretImportResultsSchema,
           await requestGuiMachine('secrets:import-sealed', KEYCHAIN_MOVE_LANE, [items]),
         ),
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }),
   )
 }
 
