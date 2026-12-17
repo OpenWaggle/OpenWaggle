@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PlatformServicesLive } from '../../../platform/platform-services'
 import {
+  fileSystemFailure,
   installFileSystemOverrides,
   restoreNodePlatformServices,
 } from '../../../test-support/platform-file-system'
@@ -128,5 +129,23 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID)}\n`)
     restoreNodePlatformServices()
     await first.releaseSingleInstanceLock()
+  })
+
+  it('refuses on Windows when Chromium lockfile cannot be removed for any reason', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockfile = path.join(stateRoot, 'lockfile')
+    await writeFile(lockfile, '')
+    installFileSystemOverrides((node) => ({
+      remove: (file, options) =>
+        file === lockfile
+          ? Effect.fail(
+              fileSystemFailure('PermissionDenied', 'remove', { path: file, code: 'EPERM' }),
+            )
+          : node.remove(file, options),
+    }))
+
+    expect(await (await lockFor(stateRoot, LIVE_PID, 'win32')).requestSingleInstanceLock()).toBe(
+      false,
+    )
   })
 })

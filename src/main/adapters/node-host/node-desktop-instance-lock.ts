@@ -47,10 +47,11 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
       if (input.platform === 'win32') {
         const lockfile = path.join(input.stateRoot, CHROMIUM_WINDOWS_LOCKFILE)
         if (!(yield* fs.exists(lockfile))) return false
-        // The running app keeps it open without sharing; removing it then fails as busy.
+        // The running app keeps it open without sharing, so removing it fails (busy, or
+        // permission denied): any failure but a lockfile gone meanwhile counts as held.
         return yield* fs.remove(lockfile).pipe(
           Effect.as(false),
-          Effect.catch((error) => Effect.succeed(error.reason._tag === 'Busy')),
+          Effect.catch((error) => Effect.succeed(!isNotFound(error))),
         )
       }
       const target = yield* fs
