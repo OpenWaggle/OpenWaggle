@@ -211,10 +211,12 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.56] - 2026-12-16
+## [1.0.0-beta.56] - 2026-12-17
 
 ### Fixes
 
+- **session-host:** release a credential helper whose ready output already arrived ([3f3fa71](https://github.com/OpenWaggle/OpenWaggle/commit/3f3fa716792827d598d041c10c1e0343cc2e0f87))
+- **git:** signal Git before the processes it started when stopping it ([6b05509](https://github.com/OpenWaggle/OpenWaggle/commit/6b05509c507d3aed52b3417dc92c99b2810fd220))
 - **composer:** show attachment progress and return the caret to the composer ([#630](https://github.com/OpenWaggle/OpenWaggle/pull/630))
 - **deps:** move Pi to 1.10.0 and every free dependency to latest ([#617](https://github.com/OpenWaggle/OpenWaggle/pull/617))
 
