@@ -28,6 +28,17 @@ const DOCS_CHANGE: ReleaseTrainHistoryEntry = {
   subject: 'docs: release notes',
   path: 'docs/notes.md',
 }
+// package.json as the fixture's rc.1 release commit wrote it.
+const RC_1_MANIFEST = `${JSON.stringify(
+  {
+    name: 'release-train-fixture',
+    description: 'Release workflow RC and Stable fixture',
+    private: true,
+    version: '1.0.0-rc.1',
+  },
+  null,
+  2,
+)}\n`
 // The 1.0.0 notes are written during the RC window, so they are a change since rc.1.
 const CHANGELOG_ENTRY: ReleaseTrainHistoryEntry = {
   kind: 'change',
@@ -113,6 +124,52 @@ describe.concurrent(
       )
       // A prerelease never reads the release list: the promotion guard is for Stable only.
       expect(result.events).toEqual([])
+    })
+
+    it('does not tag a release PR that was merged stale, and says so on the run page', async ({
+      expect,
+    }) => {
+      const result = await runReleaseTrain({
+        initialVersion: '1.0.0-beta.37',
+        history: [RC_1, RELEASE_BLOCKER_FIX],
+        run: { kind: 'release-merge', version: '1.0.0-rc.2', stale: true },
+      })
+
+      expect(result.succeeded).toBe(false)
+      expect(result.stdout).toContain(
+        '::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so v1.0.0-rc.2 is not published. The lines above say what differs. The usual cause is a release PR merged stale.',
+      )
+      expect(result.tags['v1.0.0-rc.2']).toBeUndefined()
+    })
+
+    // The recovery in docs/release-and-versioning.md, "A release PR merged stale".
+    it('prepares the next version by dispatch once the stale release commit is reverted', async ({
+      expect,
+    }) => {
+      const result = await runReleaseTrain({
+        initialVersion: '1.0.0-beta.37',
+        history: [
+          RC_1,
+          RELEASE_BLOCKER_FIX,
+          // The stale rc.2 release commit, which was never tagged, and its revert.
+          { kind: 'release', version: '1.0.0-rc.2', release: 'none' },
+          {
+            kind: 'change',
+            subject: 'revert: the 1.0.0-rc.2 release commit, merged stale',
+            path: 'package.json',
+            content: RC_1_MANIFEST,
+          },
+        ],
+        currentTag: 'missing',
+        run: { kind: 'dispatch', targetVersion: '1.0.0-rc.3' },
+      })
+
+      expect(result.succeeded, result.stderr).toBe(true)
+      expect(result.events).toEqual(['create', `ci ${result.releaseBranchHead}`])
+      expect(result.releaseBranchManifest).toContain('"version": "1.0.0-rc.3"')
+      expect(changelogEntry(result.releaseBranchChangelog ?? '', '1.0.0-rc.3')).toContain(
+        'release blocker',
+      )
     })
 
     it('does not tag a merged rc.2 release commit without macOS signing', async ({ expect }) => {

@@ -97,6 +97,85 @@ describe('desktop app release branch synchronization', () => {
     expect(result.manifest).toBe(result.expectedManifest)
   })
 
+  describe('with release-pr-update.yml updating the branch on every push to main', () => {
+    it('writes the release files on a branch that already holds main, without updating it', async () => {
+      const result = await runReleaseSync({ otherUpdate: 'before' })
+
+      expect(result.succeeded, result.stderr).toBe(true)
+      expect(result.events).toEqual([`ci ${result.head}`])
+      expect(result.manifest).toBe(result.expectedManifest)
+      expectCurrentEntry(result)
+    })
+
+    it('goes on with the new head when GitHub refuses its update because the other one won', async () => {
+      const result = await runReleaseSync({ otherUpdate: 'wins' })
+
+      expect(result.succeeded, result.stderr).toBe(true)
+      expect(result.events).toEqual(['other-update', `ci ${result.head}`])
+      expect(result.manifest).toBe(result.expectedManifest)
+      expectCurrentEntry(result)
+    })
+
+    it('validates the new head when Git refuses its push because the other one won', async () => {
+      const result = await runReleaseSync({ otherUpdate: 'before-push' })
+
+      expect(result.succeeded, result.stderr).toBe(true)
+      expect(result.events).toEqual(['other-update', `ci ${result.head}`])
+      expect(result.stdout).toContain('updated by another run; validating its new head')
+      expect(result.manifest).toBe(result.expectedManifest)
+      expectCurrentEntry(result)
+    })
+
+    it.each(['before-fetch', 'after-update'] as const)(
+      'validates the new head when the branch moves between its read and its fetch (%s)',
+      async (otherUpdate) => {
+        const result = await runReleaseSync({ otherUpdate })
+
+        expect(result.succeeded, result.stderr).toBe(true)
+        expect(result.events.slice(-2)).toEqual(['other-update', `ci ${result.head}`])
+        expect(result.stdout).toContain('updated by another run; validating its new head')
+        expectCurrentEntry(result)
+      },
+    )
+
+    it.each(['every-push', 'every-ci'] as const)(
+      'gives up after three heads, each replaced before it was validated (%s)',
+      async (otherUpdate) => {
+        const result = await runReleaseSync({ otherUpdate })
+
+        expect(result.succeeded).toBe(false)
+        expect(result.stdout).toContain("The release PR's head kept moving during validation")
+        expect(result.events.filter((event) => event === 'other-update')).toHaveLength(3)
+        expect(result.tags).toBe('')
+        expect(result.outputs).toBe('')
+      },
+    )
+
+    it.each(['during-ci', 'cancels-ci'] as const)(
+      'validates the new head when the branch is updated while CI runs (%s)',
+      async (otherUpdate) => {
+        const result = await runReleaseSync({ advanceDuring: 'ci', otherUpdate })
+
+        expect(result.succeeded, result.stderr).toBe(true)
+        expect(result.events).toHaveLength(4)
+        expect(result.events[0]).toBe('update')
+        expect(result.events[1]).not.toBe(`ci ${result.head}`)
+        expect(result.events.slice(2)).toEqual(['other-update', `ci ${result.head}`])
+        expect(result.manifest).toBe(result.expectedManifest)
+        expect(result.stdout).toContain('Release PR ready for maintainer review')
+      },
+    )
+  })
+
+  it('fails when CI fails for the head it wrote', async () => {
+    const result = await runReleaseSync({ ciFails: true })
+
+    expect(result.succeeded).toBe(false)
+    expect(result.events).toEqual(['update', `ci ${result.head}`])
+    expect(result.stdout).toContain('PR-associated CI did not pass')
+    expect(result.stdout).not.toContain('Release PR ready for maintainer review')
+  })
+
   it('rejects an unexpected change introduced by the branch update', async () => {
     const result = await runReleaseSync({ tamperOnUpdate: true })
 

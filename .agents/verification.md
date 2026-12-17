@@ -20,7 +20,11 @@ Run `bun run check:changed` after each edit (a few seconds), then `bun run verif
 bun run verify
 ```
 
-`bun run verify` is the fast, deterministic pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, and unit tests. The husky pre-push hook runs it for every feature-branch push. Run it before pushing rather than discovering these failures from a red CI run.
+`bun run verify` is the pre-push contract: conventional-commit policy against the `origin/main` merge base, typecheck, format, lint, repository standards, no-cheating, and the unit tests affected by the files changed since that merge base, committed or not (`scripts/check/affected-unit-tests.ts`). The husky pre-push hook runs it for every feature-branch push. Run it before pushing rather than discovering these failures from a red CI run.
+
+Vitest finds the affected tests through its module graph, as `vitest related` does, literal dynamic imports such as `import('./x')` included, and runs the whole tier itself when a `package.json`, the tier config, a file the config imports or a setup file changed. The step also runs the whole tier when there is no merge base (no `origin/main`) or `bun.lock`, `bunfig.toml` or `patches/` changed, and runs nothing, a pass, when no file changed. A change to any file that is not TypeScript under `src/` or `packages/` adds every unit test under `scripts/` (3,176 tests, about 13 s), because those tests read workflows, actions, docs and configs from disk and the module graph does not see such a read.
+
+A push can still miss a test outside `scripts/` that reads a file from disk instead of importing it (a fixture, a module's source text, a script it spawns by path), a `scripts/` test that reads TypeScript under `src/` or `packages/` as text, a module loaded through a computed import specifier (`import(variable)`, `vi.importActual(variable)`), which the module graph does not follow, and a failure that shows only next to files the run left out. CI runs every tier on the pushed commit and catches them. `bun run test:unit` is still the whole tier, and a push to `main` still runs every tier (`prepush:main`).
 
 ## Git Hooks And Agent Guardrails
 
@@ -56,10 +60,11 @@ In CI a missing `origin/main` fails the step instead of comparing with `HEAD`; t
 
 CI is not tiered behind a merge queue (ADR 0033 refines ADR 0029). Pull requests and pushes to `main` run the same gate; there is no Electron E2E and no merge queue:
 
-- **Per-PR / per-push gate:** Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Node Integration Tests, MCP Conformance, plus the always-present Package Release Gate that aggregates them. The `main` ruleset also requires `license/cla`, the CLA Assistant status check (ADR 0067). A PR that changes packages also runs the Package Consumer Rehearsal (`bun run package:smoke` with npm, pnpm, Yarn and Bun on Node 22.19.0), and one that changes the website or docs runs the Website & Docs Rehearsal; a full-tier dispatch runs both.
+- **Per-PR / per-push gate:** Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Integration Tests (2/2), Node Integration Tests (1/2), Node Integration Tests (2/2), MCP Conformance, plus the always-present Package Release Gate that aggregates them. The `main` ruleset also requires `license/cla`, the CLA Assistant status check (ADR 0067). A PR that changes packages also runs the Package Consumer Rehearsal (`bun run package:smoke` with npm, pnpm, Yarn and Bun on Node 22.19.0), and one that changes the website or docs runs the Website & Docs Rehearsal; a full-tier dispatch runs both.
 - **Performance Gate (per PR, advisory, not required):** `.github/workflows/perf-gate.yml`, below in "Performance Gate".
 - **Session Performance workflow (manual/dispatch):** `bun run benchmark:session-release` validates the pinned embedding model's warm query latency and multilingual recall on the copy `bun run prepare:semantic-model` fetches into `build/` (no package ships the model any more; the app downloads it on first use), the exact 100,000-Session vector index, and the 100,000-Session/10,000,000-message reference corpus. `bun run benchmark:session-performance` remains the faster local 1,000,000-message development check.
 - **Nightly canary (non-gating):** `.github/workflows/nightly.yml` builds and runs `packaged-app:smoke` on macOS/Linux/Windows, and runs the syntax performance benchmark on macOS. It never blocks a merge.
+- **Helper workflows (gate nothing):** `.github/workflows/rerun-unstarted-jobs.yml` reruns a Nightly or Release job that GitHub cancelled because no hosted runner picked it up, ten minutes later and twice at most. `.github/workflows/release-pr-update.yml` merges `main` into the open release PR on every push to `main`, so that it cannot be merged stale (ADR 0033). Their steps are tested against a mocked `gh` (`scripts/__tests__/rerun-unstarted-jobs-workflow.unit.test.ts`, `release-pr-update-workflow.unit.test.ts`); neither has run on GitHub before it is on `main`.
 
 Pushes to `main` run the same checks as a PR (the path-scoped `changes` job is skipped on push, which the gate tolerates).
 
@@ -72,7 +77,7 @@ Windows. If an older host selects WinPTY and loses output, preparation still fai
 
 The manual `windows-terminal-diagnostics.yml` workflow accepts an exact `head_sha`,
 `runtime` (`electron` or `node`), and `profile` (`runtime` or `all-backends`). It runs
-only native preparation/probes, caches the Windows Bun package cache, and retains diagnostic
+only native preparation/probes and retains diagnostic
 logs. `all-backends` forces system ConPTY, bundled ConPTY, and WinPTY through the same
 assertions. WinPTY currently fails the burst check because its 3,000-row console
 screen buffer loses the beginning before scraping. Do not treat a green runtime
@@ -139,7 +144,7 @@ Every Vitest config runs its tests in `Pacific/Kiritimati` (UTC+14), whatever th
 
 Component hooks keep Vitest's 10 s deadline. Import a large module graph once in a `beforeAll` with `COLD_IMPORT_TIMEOUT_MS` (`src/renderer/src/test-utils/cold-import.ts`), never in a `beforeEach`; `scripts/test-support/cold-import-hooks.ts` fails the unit tier otherwise.
 
-The unit tier runs in the pre-push hook next to about 1,500 other files, so keep it in-process. A test that spawns many real child processes belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
+The pre-push hook runs the unit tests a branch affects, often hundreds of files, on a machine other agents load too, so keep the unit tier in-process and cheap. A test that spawns many real child processes, or needs seconds of CPU (hundreds of thousands of SQLite rows, hundreds of image encodes), belongs in `*.integration.test.ts`. Examples are real `git` repositories and the profile-credential owned-file helper. Process start-up under parallel load makes such tests time out in `bun run verify` even though they pass alone.
 
 ## Renderer Work
 

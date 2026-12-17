@@ -292,7 +292,7 @@ describe('desktop app release workflow', () => {
     expect(build).toContain('--publish never 2>&1 | tee "$BUILD_LOG"; then')
     expect(build).toContain('set -uo pipefail')
     expect(build).toContain(
-      'if [ "$BUILD_ATTEMPT" -eq 3 ] || ! FAILURE_REASON="$(node scripts/macos-build-failure.ts "$BUILD_LOG")"; then',
+      'if ! FAILURE_REASON="$(node scripts/macos-build-failure.ts "$BUILD_LOG")" || [ "$BUILD_ATTEMPT" -eq 3 ]; then',
     )
     expect(build).toContain('hdiutil detach "$volume" -force')
   })

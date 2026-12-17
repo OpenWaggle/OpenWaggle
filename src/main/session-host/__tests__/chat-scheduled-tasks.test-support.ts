@@ -1,8 +1,24 @@
 import {
   SCHEDULED_TASKS_CONTRACT_VERSION,
   type ScheduledTasksCommand,
+  type TaskSchedule,
 } from '@shared/types/scheduled-task'
 import { eventually, type ScriptedAgent, type setUpChatHiveHost } from './chat-hive.test-harness'
+
+const HALF_A_DAY_MS = 12 * 60 * 60 * 1000
+/** Where `HH:MM` sits in an ISO 8601 timestamp, which is in UTC. */
+const ISO_HOURS_AND_MINUTES = [11, 16] as const
+
+/**
+ * A daily schedule, in UTC, at the time of day half a day from now. A fixed time such as 08:00
+ * fails a test that runs in the five minutes before it: the task's firings are jittered by up to
+ * ±5 minutes, so it can be due as soon as it is created, the scheduler fires it itself, and a
+ * run-now sent meanwhile is refused as already running.
+ */
+export function dailyFarFromNow() {
+  const at = new Date(Date.now() + HALF_A_DAY_MS).toISOString().slice(...ISO_HOURS_AND_MINUTES)
+  return { kind: 'daily', at } satisfies TaskSchedule
+}
 
 /** Scheduled task commands from the person, and the waits a test of their runs needs. */
 export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost>) {
@@ -58,7 +74,9 @@ export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost
   /** Fires a task now and waits until that run started its Run and the Run ended. */
   async function runNowAndSettle(taskId: string, agent: ScriptedAgent) {
     const before = (await runsOf(taskId, agent)).length
-    await schedules({ operation: 'run-now', taskId }, agent)
+    const requested = await schedules({ operation: 'run-now', taskId }, agent)
+    // Refused when the scheduler is firing the task on its own, which this wait would never see.
+    if (requested.effect !== 'run-requested') throw new Error(JSON.stringify(requested))
     // A run still being sent reads as started, with no Session yet.
     const settled = async () => {
       const runs = await runsOf(taskId, agent)
@@ -92,7 +110,7 @@ export function chatScheduledTasks(chatHive: ReturnType<typeof setUpChatHiveHost
         name,
         prompt,
         enabled: true,
-        schedule: { kind: 'daily', at: '08:00' },
+        schedule: dailyFarFromNow(),
         timeZone: 'UTC',
         target: { kind: 'launch', projectPath: null, archiveFinishedSessions },
       },

@@ -29,8 +29,9 @@ Marks a draft PR ready after an independent review of the exact HEAD.
   --review-file   Converged review summary (rounds, P0-P3, how each was handled) with a reviewed-sha line
   --dry-run       Run the checks and the gate, write .tmp/pr/ files, change nothing on GitHub
 
-Runs bun run check, test and build, publishes the blast radius (PR body section and a sticky
-comment), posts the review evidence comment, then runs gh pr ready.`)
+Runs bun run check and build (no tests: the pre-push hook runs the affected unit tests and CI
+runs every tier), publishes the blast radius (PR body section and a sticky comment), posts the
+review evidence comment, then runs gh pr ready.`)
 }
 
 function positionalSelector(args: readonly string[]) {

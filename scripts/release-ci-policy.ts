@@ -23,7 +23,9 @@ export const REQUIRED_CI_CHECKS = [
   'Typecheck & Lint',
   'Unit Tests',
   'Integration & Component Tests',
-  'Node Integration Tests',
+  'Integration Tests (2/2)',
+  'Node Integration Tests (1/2)',
+  'Node Integration Tests (2/2)',
   'MCP Conformance',
 ] as const
 const EXPECTED_CI_JOBS = [

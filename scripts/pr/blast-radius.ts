@@ -4,10 +4,10 @@ import {
   BLAST_RADIUS_SECTION_END,
   BLAST_RADIUS_SECTION_START,
 } from './managed-content'
+import { GATE_COMMANDS } from './gate'
 import { changedPackageFields, classifyPackageJsonChange } from './package-json-risk'
 
 const SHORT_SHA_LENGTH = 12
-const GATE_COMMANDS = ['bun run check', 'bun run test', 'bun run build']
 
 interface Assessment {
   readonly file: ChangedFile
