@@ -35,6 +35,26 @@ export interface KeychainSecretMoveDependencies {
 /** The keychain did not answer, or is locked: the source is tried again on the next start. */
 export class KeychainUnavailableError extends Error {}
 
+/** The Session Host did not confirm every secret it was sent: the file is moved again next start. */
+export class KeychainMoveUnconfirmedError extends Error {}
+
+const itemKey = (item: { readonly kind: string; readonly name: string }) =>
+  JSON.stringify([item.kind, item.name])
+
+/** Fails unless the Host's `results` answer for each of `items`, by kind and name. */
+function confirmEveryItem(
+  items: readonly HostSecretImportItem[],
+  results: readonly HostSecretImportResult[],
+) {
+  const answered = new Set(results.map(itemKey))
+  const unconfirmed = items.filter((item) => !answered.has(itemKey(item)))
+  if (unconfirmed.length > 0) {
+    throw new KeychainMoveUnconfirmedError(
+      `The Session Host did not confirm ${unconfirmed.map((item) => `${item.kind} ${item.name}`).join(', ')}.`,
+    )
+  }
+}
+
 /** A value the keychain refused to open, as opposed to one it could not be asked about now. */
 function refusedByKeychain(error: unknown) {
   if (isKeychainTimeout(error)) return false
@@ -139,7 +159,7 @@ const openSource = (source: KeychainSecretSource, keychain: SecureStorageShape) 
 /**
  * Moves the Session Host's keychain-sealed secrets (ADR 0090): for each file not recorded as
  * moved, the desktop app opens its values with the keychain, the Host seals and saves each with
- * its own key and confirms it, and only then is the file recorded. A move stopped part way (the
+ * its own key and confirms it, and only once every value sent is confirmed is the file recorded. A move stopped part way (the
  * app quits, the Host restarts, the keychain does not answer) leaves the rest unrecorded and
  * continues on the next start; the Host keeps what it saved since, so sending a value again
  * changes nothing. The keychain-sealed files themselves are never changed, so a rollback reads
@@ -159,8 +179,9 @@ export const moveKeychainSecrets = (dependencies: KeychainSecretMoveDependencies
       const fileVersion = yield* keychainSourceVersion(source.path)
       const opened = yield* openSource(source, dependencies.keychain)
       if (opened.items.length > 0) {
+        // Recorded only once the Host answered for every value it was sent.
         yield* Effect.tryPromise({
-          try: () => dependencies.send(opened.items),
+          try: async () => confirmEveryItem(opened.items, await dependencies.send(opened.items)),
           catch: (cause) => cause,
         })
       }
