@@ -7,6 +7,7 @@ import {
   requiredLocalSessionCommandRevision,
 } from '@shared/schemas/local-session-command-revision'
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
+import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
@@ -29,6 +30,31 @@ export {
 export { watchLocalSessionEvents } from './local-session-event-client'
 
 const LONG_RUNNING_COMMAND_GRACE_MS = 5_000
+
+type HostUiPayload = Extract<LocalSessionCommandPayload, { contract: 'host-ui-v1' }>
+
+/** The first-run dialog's requests, which revision 37 carries beside Memory's. */
+function isFirstRunRequest(channel: string) {
+  return (
+    channel === 'agent-definitions:discover-imports' ||
+    HOST_UI_REVISION_37_FIRST_RUN_CHANNELS.some((firstRun) => firstRun === channel)
+  )
+}
+
+function unsupportedHostUiMessage(request: HostUiPayload['request']) {
+  if (requiredHostUiRevision(request) === LOCAL_SESSION_MEMORY_REVISION) {
+    // Revision 37 also carries the first-run dialog's requests.
+    return isFirstRunRequest(request.channel)
+      ? "The connected Session Host does not support the welcome dialog's requests."
+      : 'The connected Session Host does not support Memory.'
+  }
+  if (request.channel.startsWith('mcp:')) {
+    return 'The connected Session Host does not support managing MCP servers.'
+  }
+  return request.channel === 'sessions:create'
+    ? 'The connected Session Host does not support creating a Session at a thinking level.'
+    : 'The connected Session Host does not support Host UI requests.'
+}
 
 function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) {
@@ -54,17 +80,7 @@ function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
   if (isChatsSearchQuery(payload)) {
     return 'The connected Session Host does not support searching Chats alone.'
   }
-  if (payload.contract === 'host-ui-v1') {
-    if (requiredHostUiRevision(payload.request) === LOCAL_SESSION_MEMORY_REVISION) {
-      return 'The connected Session Host does not support Memory.'
-    }
-    if (payload.request.channel.startsWith('mcp:')) {
-      return 'The connected Session Host does not support managing MCP servers.'
-    }
-    return payload.request.channel === 'sessions:create'
-      ? 'The connected Session Host does not support creating a Session at a thinking level.'
-      : 'The connected Session Host does not support Host UI requests.'
-  }
+  if (payload.contract === 'host-ui-v1') return unsupportedHostUiMessage(payload.request)
   return payload.contract === 'local-compaction-v1' ||
     payload.contract === 'local-compaction-cancel-v1'
     ? 'The connected Session Host does not support manual compaction.'
