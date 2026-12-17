@@ -7,6 +7,7 @@ import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
+import { PROFILE_CREDENTIALS_DIRECTORY_NAME } from '../../../session-host/profile-credential-storage'
 import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { importProfileCredentialFile } from '../host-secret-import'
@@ -78,16 +79,39 @@ describe("the Host's secret files survive a crash (ADR 0089)", () => {
     expect(placedOnlyAfterSync(operations)).toBe(true)
   })
 
-  it('syncs a moved profile credential before it links it into place', async () => {
+  it.each([false, true])(
+    'syncs a moved profile credential before it places it, and its folder after (replace %s)',
+    async (replace) => {
+      platform.name = 'linux'
+      const stateRoot = await temporaryTestDirectory('secret-durability-')
+      const folder = path.join(stateRoot, PROFILE_CREDENTIALS_DIRECTORY_NAME)
+      const { operations } = logFileOperations()
+
+      await expect(
+        runPlatformEffect(importProfileCredentialFile(stateRoot, IDENTITY, CREDENTIAL, replace)),
+      ).resolves.toBe(true)
+
+      const placed = operations.findIndex(
+        (operation) =>
+          (operation.startsWith('link ') || operation.startsWith('rename ')) &&
+          operation.includes(IDENTITY),
+      )
+      expect(placed).not.toBe(-1)
+      expect(operations[placed + 1]).toBe(`sync ${folder}`)
+      expect(placedOnlyAfterSync(operations)).toBe(true)
+    },
+  )
+
+  it('does not open the profile credentials folder to sync it on Windows', async () => {
+    platform.name = 'win32'
     const stateRoot = await temporaryTestDirectory('secret-durability-')
     const { operations } = logFileOperations()
 
-    await expect(
-      runPlatformEffect(importProfileCredentialFile(stateRoot, IDENTITY, CREDENTIAL)),
-    ).resolves.toBe(true)
+    await runPlatformEffect(importProfileCredentialFile(stateRoot, IDENTITY, CREDENTIAL))
 
-    expect(operations.some((operation) => operation.startsWith('link '))).toBe(true)
-    expect(placedOnlyAfterSync(operations)).toBe(true)
+    expect(operations).not.toContain(
+      `sync ${path.join(stateRoot, PROFILE_CREDENTIALS_DIRECTORY_NAME)}`,
+    )
   })
 
   it('syncs the keychain move record before it renames it over the old one', async () => {

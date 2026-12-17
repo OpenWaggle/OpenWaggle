@@ -21,6 +21,7 @@ import type { OwnLayer } from '../mcp/credentials/mcp-oauth-store-file'
 import { HOST_SEALED_FILE_NAMES } from './host-sealed-files'
 import { hostSecretSealing } from './host-secret-sealing'
 import { osPlatform } from '../platform/platform-info'
+import { placeNewFile, syncDirectory } from './secret-file-placement'
 import { runPlatformEffect } from '../../platform/platform-services'
 
 const logger = createLogger('host-secrets/import')
@@ -61,7 +62,9 @@ function decodeOwnLayer(value: string) {
 
 /**
  * Writes a moved profile credential sealed with the Host's key, unless the profile has a stored
- * credential already, rotated since: the file is linked into place, so it is never replaced. With
+ * credential already, rotated since: the file is placed with `placeNewFile` (linked, or where the
+ * file system has no hard links renamed under a lock), so it is never replaced, and the folder is
+ * synced after it, as the Host secret store does. With
  * `replace` (the keychain-sealed file was written again since its move), it is renamed over the
  * one there instead.
  */
@@ -101,7 +104,10 @@ export function importProfileCredentialFile(
         }),
       )
       yield* fs.chmod(temporary, OWNER_FILE_MODE)
-      yield* replace ? fs.rename(temporary, target) : fs.link(temporary, target)
+      // Placed whole, and without `replace` never over a credential there, links or not.
+      yield* replace ? fs.rename(temporary, target) : placeNewFile(fs, temporary, target)
+      // So the new name survives a crash too (not on Windows, which cannot sync a folder).
+      yield* syncDirectory(fs, directory)
       return true
     }).pipe(
       Effect.catchIf(
