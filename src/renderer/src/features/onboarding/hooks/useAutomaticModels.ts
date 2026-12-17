@@ -47,10 +47,12 @@ function watchAutomaticModels() {
         useFirstRunStore.getState().autoEnabledProviders,
       )
     ) {
-      // The import is cached after the first load.
-      void loadFirstRunChunk().then((chunk) => {
+      // The import is cached after the first load. A failed one goes to the window's error
+      // reporting (the console), not a logger, which would cost every launch about 100 bytes, and
+      // is tried again on the next change.
+      loadFirstRunChunk().then((chunk) => {
         if (!stopped) chunk.applyAutomaticModels(useFirstRunStore, attempted)
-      })
+      }, reportError)
     }
   }
   // Not the first-run store: its done providers only grow, which never gives the rule work.

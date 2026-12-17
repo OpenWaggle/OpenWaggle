@@ -34,7 +34,7 @@ export function useFirstRunModel(rule: FirstRunRule) {
     selectedModel,
     defaultModel,
     settling: providersLoading,
-    /** The first run's model rule, from the first load (FIRST_RUN_HOST). */
+    /** The first run's model rule (FIRST_RUN_HOST's `rule`). */
     rule,
   }
 }

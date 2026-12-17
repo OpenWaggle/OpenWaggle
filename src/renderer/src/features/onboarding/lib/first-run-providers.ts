@@ -1,8 +1,8 @@
 import type { ProviderInfo } from '@shared/types/llm'
 
 /**
- * What only the dialog's Connect page orders and searches by. Lazy code only: the first load reads
- * the rest of the rule (first-run-model.ts) and hands it over in FIRST_RUN_HOST.
+ * What only the dialog's Connect page orders and searches by; the rest of the rule is
+ * first-run-model.ts. Both are part of the first-run chunk.
  */
 export const FIRST_RUN_API_KEY_ORDER = ['anthropic', 'openai', 'google', 'openrouter']
 /** How many API key providers the dialog suggests before **Show all**. */
