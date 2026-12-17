@@ -19,9 +19,8 @@ export function useFirstRunVisible() {
 }
 
 function sessionsSeen(state: ReturnType<typeof useSessionStore.getState>) {
-  return state.sessionCatalogLoaded
-    ? state.sessions.length + state.archivedSessions.length > 0
-    : undefined
+  // `sessionCatalogLoaded` is never false: absent until the read, then true.
+  return state.sessionCatalogLoaded && state.sessions.length + state.archivedSessions.length > 0
 }
 
 function finishOnceSessionsExist() {

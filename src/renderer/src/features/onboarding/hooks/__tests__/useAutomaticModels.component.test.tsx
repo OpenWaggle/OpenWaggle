@@ -5,14 +5,30 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { catalogProvider, ENV_ANTHROPIC, NOT_CONNECTED } from '@/test-utils/first-run-fixtures'
 
-const { apiMock, windowRole } = vi.hoisted(() => ({
+const { apiMock, windowRole, chunkLoads } = vi.hoisted(() => ({
   apiMock: { setEnabledModels: vi.fn() },
   windowRole: { popOut: false },
+  /** Each chunk load waits for `gate`, then fails once with `failNext`. */
+  chunkLoads: { gate: Promise.resolve(), failNext: false, count: 0 },
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi(apiMock),
 }))
+vi.mock('../../components/load-first-run-chunk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../components/load-first-run-chunk')>()
+  return {
+    loadFirstRunChunk: async () => {
+      chunkLoads.count += 1
+      await chunkLoads.gate
+      if (chunkLoads.failNext) {
+        chunkLoads.failNext = false
+        throw new Error('Failed to fetch dynamically imported module')
+      }
+      return actual.loadFirstRunChunk()
+    },
+  }
+})
 vi.mock('@/shared/lib/window-role', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/window-role')>()),
   isPopOutWindow: () => windowRole.popOut,
@@ -48,6 +64,7 @@ describe('useAutomaticModels', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     windowRole.popOut = false
+    Object.assign(chunkLoads, { gate: Promise.resolve(), failNext: false, count: 0 })
     apiMock.setEnabledModels.mockResolvedValue(undefined)
     useFirstRunStore.setState({ status: 'done', autoEnabledProviders: [] })
     usePreferencesStore.setState({
@@ -120,6 +137,49 @@ describe('useAutomaticModels', () => {
     renderHook(() => useAutomaticModels())
 
     await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
+  })
+
+  it('writes once when the stores change again before the rule has loaded', async () => {
+    let openGate = () => {}
+    chunkLoads.gate = new Promise((resolve) => (openGate = resolve))
+    renderHook(() => useAutomaticModels())
+    showCatalog([ENV_ANTHROPIC])
+    showCatalog([ENV_ANTHROPIC])
+    expect(chunkLoads.count).toBe(2)
+
+    await act(async () => openGate())
+
+    await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
+    expect(apiMock.setEnabledModels).toHaveBeenCalledOnce()
+  })
+
+  it('writes nothing when the window stops watching before the rule has loaded', async () => {
+    let openGate = () => {}
+    chunkLoads.gate = new Promise((resolve) => (openGate = resolve))
+    const { unmount } = renderHook(() => useAutomaticModels())
+    showCatalog([ENV_ANTHROPIC])
+    expect(chunkLoads.count).toBe(1)
+    unmount()
+
+    await act(async () => openGate())
+
+    await act(() => Promise.resolve())
+    expect(apiMock.setEnabledModels).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed chunk load and loads it again on the next change', async () => {
+    const reported = vi.fn()
+    vi.stubGlobal('reportError', reported)
+    chunkLoads.failNext = true
+    renderHook(() => useAutomaticModels())
+    showCatalog([ENV_ANTHROPIC])
+    await waitFor(() => expect(reported).toHaveBeenCalledOnce())
+    expect(apiMock.setEnabledModels).not.toHaveBeenCalled()
+
+    showCatalog([ENV_ANTHROPIC])
+
+    await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
+    vi.unstubAllGlobals()
   })
 })
 

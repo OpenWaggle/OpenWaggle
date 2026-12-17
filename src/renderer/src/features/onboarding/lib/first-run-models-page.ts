@@ -2,8 +2,8 @@ import type { ProviderInfo } from '@shared/types/llm'
 import type { FirstRunRule } from './first-run-host'
 
 /*
- * What only the dialog's Models page asks of the model rule. Lazy code only, so the rule comes in
- * as a value from the first load (FIRST_RUN_HOST), not as an import.
+ * What only the dialog's Models page asks of the model rule, which it takes as a value
+ * (FIRST_RUN_HOST's `rule`, as `setup.rule`). Part of the first-run chunk.
  */
 
 /** The enabled models of `provider` that can run now. */

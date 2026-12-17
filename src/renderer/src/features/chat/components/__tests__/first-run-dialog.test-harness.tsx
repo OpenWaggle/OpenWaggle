@@ -61,7 +61,12 @@ export function showSessions(count: number, loaded = true) {
     fromPartial<SessionSummary>({ id: SessionId(`session-${index}`) }),
   )
   act(() => {
-    useSessionStore.setState({ sessions, archivedSessions: [], sessionCatalogLoaded: loaded })
+    useSessionStore.setState((state) => {
+      const { sessionCatalogLoaded: _read, ...rest } = state
+      return loaded
+        ? { ...rest, sessions, archivedSessions: [], sessionCatalogLoaded: true }
+        : { ...rest, sessions, archivedSessions: [] }
+    }, true)
   })
 }
 

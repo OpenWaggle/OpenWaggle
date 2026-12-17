@@ -2,7 +2,7 @@ import type { ProviderAuthSource, ProviderInfo } from '@shared/types/llm'
 
 /**
  * Which providers and models the first run prefers and enables (docs/specs/first-run-onboarding.md),
- * read by the app root's useAutomaticModels and, through FIRST_RUN_HOST, by the dialog. Every
+ * part of the first-run chunk: the rule useAutomaticModels loads, and the dialog's FIRST_RUN_HOST. Every
  * provider, model and credential comes from Pi's catalog; these lists only order what Pi reports,
  * so the providers most people already have come first, a provider Pi does not report is never
  * shown, and **Show all** lists every one Pi reports.

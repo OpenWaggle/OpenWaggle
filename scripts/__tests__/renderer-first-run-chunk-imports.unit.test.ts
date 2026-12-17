@@ -59,10 +59,10 @@ function runtimeImports(file: string) {
 }
 
 /**
- * The first-run dialog is a lazy chunk, and the app root's useAutomaticModels keeps its model rule
- * in the first load. A first-load module the dialog also imports leaves the first load's chunks
- * for one of its own: one more request at every launch (`renderer.chat-ready.requests`), as the
- * store, the model rule and the write queue did together. The perf budget catches that as a
+ * The first-run dialog and its model rule are one lazy chunk; the first load keeps the gate, the
+ * store and useAutomaticModels' cheap check. A first-load module the chunk also imports leaves the
+ * first load's chunks for one of its own: one more request at every launch
+ * (`renderer.chat-ready.requests`), as the store, the model rule and the write queue did together. The perf budget catches that as a
  * number; this names the import.
  */
 describe('the first-run dialog chunk', () => {
