@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { type BotReviews, botReviews } from './watch-bots'
 import { type CheckSummary, MAX_CHECK_ATTEMPTS, summarizeChecks } from './watch-checks'
 import { type AnsweredThread, collectComments, type OpenItem } from './watch-comments'
-import type { PullRequestState } from './watch-model'
+import type { CheckNote, PullRequestState } from './watch-model'
 
 const SIGNATURE_LENGTH = 12
 
@@ -26,6 +26,8 @@ export interface WatchSnapshot {
     readonly failed: readonly CheckSummary[]
     readonly maxAttempts: number
     readonly needsApproval: readonly string[]
+    /** Notes finished checks left on files; read only when `pr:watch` prints (`fetchCheckNotes`). */
+    readonly notes: readonly CheckNote[]
     readonly running: readonly string[]
     readonly total: number
   }
@@ -40,7 +42,7 @@ export interface WatchSnapshot {
   }
   /** Changes when the head, a check, a bot review or the open items change; pass to `--since`. */
   readonly signature: string
-  /** Not blocking: optional check failures, bot reviews that did not happen. */
+  /** Not blocking: optional check failures, notes checks left on files, bot reviews that did not happen. */
   readonly warnings: readonly string[]
 }
 
@@ -95,7 +97,11 @@ function signatureOf(parts: readonly unknown[]) {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, SIGNATURE_LENGTH)
 }
 
-export function buildSnapshot(state: PullRequestState, now: number) {
+export function buildSnapshot(
+  state: PullRequestState,
+  now: number,
+  notes: readonly CheckNote[] = [],
+) {
   const checks = summarizeChecks(state.checkRuns, state.statusContexts)
   const bots = botReviews(state, now)
   const { answeredThreads, openItems } = collectComments(state)
@@ -123,6 +129,7 @@ export function buildSnapshot(state: PullRequestState, now: number) {
       failed: checks.failed,
       maxAttempts: MAX_CHECK_ATTEMPTS,
       needsApproval: approvals,
+      notes,
       running: runningChecks,
       total: checks.total,
     },
@@ -151,6 +158,10 @@ export function buildSnapshot(state: PullRequestState, now: number) {
     warnings: [
       ...checks.optionalFailed.map(
         (check) => `Optional check failed: ${check.name} (${check.url ?? 'no link'})`,
+      ),
+      ...notes.map(
+        (note) =>
+          `Check note (${note.level}) on ${note.path}${note.line === undefined ? '' : `:${String(note.line)}`} from ${note.check}: ${note.message}`,
       ),
       ...bots.warnings,
     ],
