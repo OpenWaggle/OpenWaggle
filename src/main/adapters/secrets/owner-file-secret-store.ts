@@ -5,6 +5,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
+import { osPlatform } from '../platform/platform-info'
 
 /** The folder of the Host state root that holds the secrets (ADR 0090). */
 export const SECRETS_DIRECTORY_NAME = 'secrets'
@@ -81,14 +82,79 @@ function isNotFound(error: PlatformError) {
   return error.reason._tag === 'NotFound'
 }
 
+const temporaryPath = (target: string) =>
+  `${target}.${globalThis.crypto.randomUUID()}${TEMPORARY_FILE_SUFFIX}`
+
+/**
+ * Writes `value` to a new owner-only file and syncs it to disk before it is placed, so a crash
+ * right after leaves the old secret or the new one, never an empty file under its name.
+ */
+const writeSynced = (
+  fs: FileSystem.FileSystem,
+  filePath: string,
+  value: Uint8Array,
+  flag: 'w' | 'wx',
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const file = yield* fs.open(filePath, { flag, mode: OWNER_FILE_MODE })
+      yield* file.writeAll(value)
+      yield* file.sync
+    }),
+  ).pipe(Effect.andThen(fs.chmod(filePath, OWNER_FILE_MODE)))
+
+/**
+ * Syncs `directory` after a file is renamed or linked into it, so the new name survives a crash
+ * too. Windows cannot open a folder to sync it, and a file system that refuses to sync one still
+ * has the file synced: either way the write stands.
+ */
+const syncDirectory = (fs: FileSystem.FileSystem, directory: string) =>
+  Effect.suspend(() =>
+    osPlatform() === 'win32'
+      ? Effect.void
+      : Effect.scoped(
+          fs.open(directory, { flag: 'r' }).pipe(Effect.flatMap((folder) => folder.sync)),
+        ).pipe(Effect.ignore),
+  )
+
+/** The secrets in `directory` whose name starts with `prefix`, without reading their values. */
+const listSecrets = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  directory: string,
+  prefix: string,
+) =>
+  Effect.gen(function* () {
+    const entries = yield* fs
+      .readDirectory(directory)
+      .pipe(Effect.catchIf(isNotFound, () => Effect.succeed<readonly string[]>([])))
+    const names = entries
+      .filter((entry) => entry.endsWith(SECRET_FILE_EXTENSION) && entry.startsWith(prefix))
+      .map((entry) => entry.slice(0, -SECRET_FILE_EXTENSION.length))
+    const stored = yield* Effect.forEach(names, (name) =>
+      fs.stat(path.join(directory, `${name}${SECRET_FILE_EXTENSION}`)).pipe(
+        Effect.map((info) => [
+          {
+            name,
+            updatedAt: Option.getOrElse(info.mtime, () => new Date(0)).getTime(),
+          } satisfies StoredSecret,
+        ]),
+        // Removed between the listing and its stat: not a secret any more.
+        Effect.catchIf(isNotFound, () => Effect.succeed<StoredSecret[]>([])),
+      ),
+    )
+    return stored.flat().toSorted((left, right) => left.name.localeCompare(right.name))
+  })
+
 /**
  * The Session Host's secrets (ADR 0090): one owner-only file per secret in `<stateRoot>/secrets`,
  * the folder 0700 and each file 0600, on Effect's FileSystem, as T3 Code's `ServerSecretStore`
  * keeps its own. A write goes to a temporary file first, synced to disk, and is renamed into place
- * (`create` links it, so it fails rather than replace one another process created), so a reader
- * never sees half a secret and a crash never leaves an empty one. A name cannot contain a path separator, so no name leaves the folder. Files are plain:
- * the account's file permissions protect them, as `~/.pi/agent/auth.json` and
- * `local-user.credential` already are.
+ * (`create` links it, so it fails rather than replace one another process created), then the
+ * folder is synced (not on Windows), so a reader never sees half a secret and a crash never leaves
+ * an empty one or loses the new name. A name cannot contain a path separator, so no name leaves
+ * the folder. Files are plain: the account's file permissions protect them, as
+ * `~/.pi/agent/auth.json` and `local-user.credential` already are.
  */
 export const makeOwnerFileSecretStore = (stateRoot: string) =>
   Effect.gen(function* () {
@@ -116,22 +182,6 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
         Effect.map((valid) => path.join(directory, `${valid}${SECRET_FILE_EXTENSION}`)),
       )
 
-    const temporaryPath = (target: string) =>
-      `${target}.${globalThis.crypto.randomUUID()}${TEMPORARY_FILE_SUFFIX}`
-
-    /**
-     * Writes `value` to a new owner-only file and syncs it to disk before it is placed, so a crash
-     * right after leaves the old secret or the new one, never an empty file under its name.
-     */
-    const writeSynced = (filePath: string, value: Uint8Array, flag: 'w' | 'wx') =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const file = yield* fs.open(filePath, { flag, mode: OWNER_FILE_MODE })
-          yield* file.writeAll(value)
-          yield* file.sync
-        }),
-      ).pipe(Effect.andThen(fs.chmod(filePath, OWNER_FILE_MODE)))
-
     const get: OwnerFileSecretStoreShape['get'] = (name) =>
       secretPath(name).pipe(
         Effect.flatMap((target) =>
@@ -150,8 +200,9 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
           return secureDirectory.pipe(
             Effect.andThen(
               Effect.gen(function* () {
-                yield* writeSynced(temporary, value, 'w')
+                yield* writeSynced(fs, temporary, value, 'w')
                 yield* fs.rename(temporary, target)
+                yield* syncDirectory(fs, directory)
               }).pipe(
                 // On a failure or an interruption alike: no temporary file stays behind.
                 Effect.onError(() => fs.remove(temporary).pipe(Effect.ignore)),
@@ -167,9 +218,10 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
         Effect.flatMap((target) => {
           const temporary = temporaryPath(target)
           const publish = Effect.gen(function* () {
-            yield* writeSynced(temporary, value, 'wx')
+            yield* writeSynced(fs, temporary, value, 'wx')
             // A link publishes the whole file under its name, or fails when the name is taken.
             yield* fs.link(temporary, target)
+            yield* syncDirectory(fs, directory)
           }).pipe(
             Effect.ensuring(fs.remove(temporary).pipe(Effect.ignore)),
             Effect.mapError((cause) =>
@@ -193,27 +245,9 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
       )
 
     const list: OwnerFileSecretStoreShape['list'] = (prefix) =>
-      Effect.gen(function* () {
-        const entries = yield* fs
-          .readDirectory(directory)
-          .pipe(Effect.catchIf(isNotFound, () => Effect.succeed<readonly string[]>([])))
-        const names = entries
-          .filter((entry) => entry.endsWith(SECRET_FILE_EXTENSION) && entry.startsWith(prefix))
-          .map((entry) => entry.slice(0, -SECRET_FILE_EXTENSION.length))
-        const stored = yield* Effect.forEach(names, (name) =>
-          fs.stat(path.join(directory, `${name}${SECRET_FILE_EXTENSION}`)).pipe(
-            Effect.map((info) => [
-              {
-                name,
-                updatedAt: Option.getOrElse(info.mtime, () => new Date(0)).getTime(),
-              } satisfies StoredSecret,
-            ]),
-            // Removed between the listing and its stat: not a secret any more.
-            Effect.catchIf(isNotFound, () => Effect.succeed<StoredSecret[]>([])),
-          ),
-        )
-        return stored.flat().toSorted((left, right) => left.name.localeCompare(right.name))
-      }).pipe(Effect.mapError(failWith('list', `secrets folder ${directory}`)))
+      listSecrets(fs, path, directory, prefix).pipe(
+        Effect.mapError(failWith('list', `secrets folder ${directory}`)),
+      )
 
     const store: OwnerFileSecretStoreShape = { directory, get, set, create, remove, list }
     return store

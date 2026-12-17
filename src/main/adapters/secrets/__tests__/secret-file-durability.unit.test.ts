@@ -5,7 +5,7 @@
  */
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
@@ -14,26 +14,67 @@ import { recordKeychainSecretMoved } from '../keychain-secret-sources'
 import { makeOwnerFileSecretStore } from '../owner-file-secret-store'
 import { logFileOperations, placedOnlyAfterSync } from './file-operation-log'
 
+const platform = vi.hoisted(() => {
+  const state: { name: NodeJS.Platform } = { name: process.platform }
+  return state
+})
+
+vi.mock(import('../../platform/platform-info'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  osPlatform: () => platform.name,
+}))
+
 /** A credential `validateProfileCredential` accepts: 43 base64url characters. */
 const CREDENTIAL = 'a'.repeat(43)
 const IDENTITY = 'b'.repeat(64)
 
-afterEach(restoreNodePlatformServices)
+afterEach(() => {
+  restoreNodePlatformServices()
+  platform.name = process.platform
+})
+
+/** Writes one secret over another and creates one, logging the file operations. */
+async function writeSecrets(stateRoot: string) {
+  const { operations } = logFileOperations()
+  const directory = await runPlatformEffect(
+    Effect.gen(function* () {
+      const store = yield* makeOwnerFileSecretStore(stateRoot)
+      yield* store.set('web-search-key.brave', new TextEncoder().encode('first'))
+      yield* store.create('host-secret-key', new TextEncoder().encode('key'))
+      return store.directory
+    }),
+  )
+  return { operations, directory }
+}
 
 describe("the Host's secret files survive a crash (ADR 0089)", () => {
   it('syncs a secret before it replaces or creates one', async () => {
-    const stateRoot = await temporaryTestDirectory('secret-durability-')
-    const { operations } = logFileOperations()
-
-    await runPlatformEffect(
-      Effect.gen(function* () {
-        const store = yield* makeOwnerFileSecretStore(stateRoot)
-        yield* store.set('web-search-key.brave', new TextEncoder().encode('first'))
-        yield* store.create('host-secret-key', new TextEncoder().encode('key'))
-      }),
-    )
+    const { operations } = await writeSecrets(await temporaryTestDirectory('secret-durability-'))
 
     expect(operations.filter((operation) => !operation.startsWith('sync '))).toHaveLength(2)
+    expect(placedOnlyAfterSync(operations)).toBe(true)
+  })
+
+  it('syncs the secrets folder after each secret is renamed or linked into it', async () => {
+    platform.name = 'linux'
+    const { operations, directory } = await writeSecrets(
+      await temporaryTestDirectory('secret-durability-'),
+    )
+
+    const placed = operations.flatMap((operation, index) =>
+      operation.startsWith('rename ') || operation.startsWith('link ') ? [index] : [],
+    )
+    expect(placed).toHaveLength(2)
+    for (const index of placed) expect(operations[index + 1]).toBe(`sync ${directory}`)
+  })
+
+  it('does not open the secrets folder to sync it on Windows', async () => {
+    platform.name = 'win32'
+    const { operations, directory } = await writeSecrets(
+      await temporaryTestDirectory('secret-durability-'),
+    )
+
+    expect(operations).not.toContain(`sync ${directory}`)
     expect(placedOnlyAfterSync(operations)).toBe(true)
   })
 
