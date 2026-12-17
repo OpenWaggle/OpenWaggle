@@ -5,7 +5,7 @@ import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { writeFileAtomically, writeFileSynced } from '../platform-file-access'
-import { runPlatformEffect } from '../../platform/platform-services'
+import { type PlatformServices, runPlatformEffect } from '../../platform/platform-services'
 
 let root = ''
 
@@ -50,7 +50,7 @@ function recordingFileSystem(real: FileSystem.FileSystem, steps: string[]) {
   return recorded
 }
 
-function withRecording<A, E, R>(effect: Effect.Effect<A, E, R>, steps: string[]) {
+function withRecording<A, E>(effect: Effect.Effect<A, E, PlatformServices>, steps: string[]) {
   return runPlatformEffect(
     FileSystem.FileSystem.use((real) =>
       Effect.provideService(effect, FileSystem.FileSystem, recordingFileSystem(real, steps)),
