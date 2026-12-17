@@ -6,6 +6,7 @@ import * as Fiber from 'effect/Fiber'
 import * as Option from 'effect/Option'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  fileSystemFailure,
   installFileSystemOverrides,
   restoreNodePlatformServices,
 } from '../../../test-support/platform-file-system'
@@ -85,6 +86,45 @@ describe('the Host secret store (ADR 0090)', () => {
       Option.some('kept'),
     )
     expect(await readdir(store.directory)).toEqual(['profile-credential.abc.bin'])
+  })
+
+  it.each([
+    ['PermissionDenied', 'EPERM'],
+    ['Unknown', 'ENOTSUP'],
+    ['Unknown', 'EXDEV'],
+  ] as const)(
+    'creates a secret in place where the file system refuses hard links (%s %s)',
+    async (tag, code) => {
+      installFileSystemOverrides({
+        link: (from) => Effect.fail(fileSystemFailure(tag, 'link', { path: from, code })),
+      })
+      const store = await storeIn(await temporaryTestDirectory('secret-store-'))
+
+      await run(store.create('host-secret-key', encode('kept')))
+      const second = await run(store.create('host-secret-key', encode('other')).pipe(Effect.flip))
+
+      expect(second._tag).toBe('SecretAlreadyExistsError')
+      expect(Option.map(await run(store.get('host-secret-key')), decode)).toEqual(
+        Option.some('kept'),
+      )
+      expect(await readdir(store.directory)).toEqual(['host-secret-key.bin'])
+      expect(
+        (await stat(path.join(store.directory, 'host-secret-key.bin'))).mode & PERMISSION_BITS,
+      ).toBe(OWNER_ONLY_FILE)
+    },
+  )
+
+  it('fails a create whose link fails for another reason', async () => {
+    installFileSystemOverrides({
+      link: (from) =>
+        Effect.fail(fileSystemFailure('Unknown', 'link', { path: from, code: 'EIO' })),
+    })
+    const store = await storeIn(await temporaryTestDirectory('secret-store-'))
+
+    const failure = await run(store.create('host-secret-key', encode('key')).pipe(Effect.flip))
+
+    expect(failure._tag).toBe('SecretStoreError')
+    expect(await readdir(store.directory)).toEqual([])
   })
 
   it('lists by prefix without values and removes idempotently', async () => {

@@ -5,6 +5,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
+import { failureCode } from '../../platform/platform-file-errors'
 import { osPlatform } from '../platform/platform-info'
 
 /** The folder of the Host state root that holds the secrets (ADR 0090). */
@@ -13,6 +14,11 @@ const SECRET_FILE_EXTENSION = '.bin'
 const TEMPORARY_FILE_SUFFIX = '.tmp'
 const OWNER_DIRECTORY_MODE = 0o700
 const OWNER_FILE_MODE = 0o600
+/**
+ * What a file system without hard links answers a link with (some network, FAT and FUSE file
+ * systems, or a folder that spans two devices).
+ */
+const NO_HARD_LINK_CODES: ReadonlySet<string> = new Set(['EPERM', 'ENOTSUP', 'EXDEV'])
 /** A name with one of these could name a file outside the folder. */
 const PATH_SEPARATORS = /[/\\\0]/u
 
@@ -102,6 +108,33 @@ const writeSynced = (
       yield* file.sync
     }),
   ).pipe(Effect.andThen(fs.chmod(filePath, OWNER_FILE_MODE)))
+
+/** Whether a link failed because the file system has no hard links, not because the name is taken. */
+const linksUnsupported = (error: PlatformError) => {
+  const code = failureCode(error)
+  return code !== undefined && NO_HARD_LINK_CODES.has(code)
+}
+
+/**
+ * Creates `target` holding `value`, failing when it exists, where hard links are not supported: an
+ * exclusive create of the name itself. A reader could see it before it is whole, so it is the
+ * fallback only; one this call made and could not finish is removed.
+ */
+const createInPlace = (fs: FileSystem.FileSystem, target: string, value: Uint8Array) =>
+  Effect.gen(function* () {
+    let created = false
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const file = yield* fs.open(target, { flag: 'wx', mode: OWNER_FILE_MODE })
+        created = true
+        yield* file.writeAll(value)
+        yield* file.sync
+      }),
+    ).pipe(
+      Effect.andThen(fs.chmod(target, OWNER_FILE_MODE)),
+      Effect.onError(() => (created ? fs.remove(target).pipe(Effect.ignore) : Effect.void)),
+    )
+  })
 
 /**
  * Syncs `directory` after a file is renamed or linked into it, so the new name survives a crash
@@ -220,7 +253,9 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
           const publish = Effect.gen(function* () {
             yield* writeSynced(fs, temporary, value, 'wx')
             // A link publishes the whole file under its name, or fails when the name is taken.
-            yield* fs.link(temporary, target)
+            yield* fs
+              .link(temporary, target)
+              .pipe(Effect.catchIf(linksUnsupported, () => createInPlace(fs, target, value)))
             yield* syncDirectory(fs, directory)
           }).pipe(
             Effect.ensuring(fs.remove(temporary).pipe(Effect.ignore)),
