@@ -7,10 +7,13 @@ import { describe, expect, it } from 'vitest'
  * A script that runs in a process of its own and loads main-process code that reads the platform
  * services (ADR 0083) must install them: without a composition root, `platformPath()` and
  * `runPlatformEffect` throw, as the QA launcher's shutdown did (PR #635 QA D1). A script entry is
- * a script no other script imports; a module another script imports is checked through it.
+ * a script no other script imports; a module another script imports is checked through it. A test
+ * fixture that a test builds or starts by path (`fixtures/`) is a process of its own too: the
+ * Windows detached-process fixture ran the headless launcher without them (PR #635 CI).
  */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SCRIPTS = path.join(ROOT, 'scripts')
+const TEST_FIXTURES = path.join(ROOT, 'tests', 'fixtures')
 const PLATFORM_SERVICES = path.join(ROOT, 'src', 'main', 'platform', 'platform-services.ts')
 const INSTALL = path.join(ROOT, 'src', 'main', 'install-node-platform-services.ts')
 const SOURCE_EXTENSIONS = ['.ts', '.mts', '.tsx']
@@ -32,9 +35,10 @@ function sourceFiles(directory: string): string[] {
   })
 }
 
-/** Whether `file` is run by Vite or Vitest rather than as a script process. */
+/** Whether `file` runs as a process of its own rather than inside Vite or Vitest. */
 function isScriptProcess(file: string) {
-  const folders = path.relative(SCRIPTS, path.dirname(file)).split(path.sep)
+  const folders = path.relative(ROOT, path.dirname(file)).split(path.sep)
+  if (folders.includes('fixtures')) return true
   return (
     !folders.some((folder) => NOT_SCRIPT_PROCESSES.includes(folder)) &&
     !/\.test(?:-harness)?\.m?ts$/u.test(file)
@@ -93,6 +97,11 @@ function reaches(entry: string, target: string) {
   return false
 }
 
+/** A fixture may build the services itself and hand them to `installPlatformServices`. */
+function installsItself(file: string) {
+  return fs.readFileSync(file, 'utf8').includes('installPlatformServices(')
+}
+
 /**
  * Script entries that reach the platform services and never load the module that installs them.
  * The install may come through a script module the entry imports (the QA shutdown does it for
@@ -105,13 +114,15 @@ function scriptsMissingTheInstall(files: readonly string[]) {
     .filter(isScriptProcess)
     .filter((file) => !imported.has(file))
     .filter((file) => reaches(file, PLATFORM_SERVICES))
-    .filter((file) => !reaches(file, INSTALL))
+    .filter((file) => !reaches(file, INSTALL) && !installsItself(file))
     .map((file) => path.relative(ROOT, file))
 }
 
 describe('script processes and the platform services', () => {
   it('installs them in every script entry that loads main code reading them', () => {
-    expect(scriptsMissingTheInstall(sourceFiles(SCRIPTS))).toEqual([])
+    expect(
+      scriptsMissingTheInstall([...sourceFiles(SCRIPTS), ...sourceFiles(TEST_FIXTURES)]),
+    ).toEqual([])
   })
 
   it('finds a script run by path that reaches them without installing them', () => {
