@@ -9,7 +9,7 @@
  * Run `bunx electron-vite build` first. `--electron-as-node` runs the entry as the desktop app
  * starts its Host: Electron's binary with `ELECTRON_RUN_AS_NODE=1`.
  */
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import '../src/main/install-node-platform-services'
 import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
@@ -19,6 +19,7 @@ import { ChildProcess } from 'effect/process'
 import { probeLocalSessionHost } from '../src/main/session-host/local-session-client'
 import { resolveLocalSessionHostPaths } from '../src/main/session-host/local-session-paths'
 import { HOST_MAIN_FILE_NAME } from '../src/main/host-main-file'
+import { PlatformServicesLive } from '../src/main/platform/platform-services'
 import { runWhenInvokedDirectly } from './support/direct-invocation'
 
 const FIRST_USER_ARGUMENT_INDEX = 2
@@ -163,7 +164,7 @@ async function main() {
     throw new Error('Usage: bun scripts/host-node-smoke.ts [--electron-as-node] <runtime>')
   }
   const result = await Effect.runPromise(
-    runHostNodeSmoke(target).pipe(Effect.provide(NodeServices.layer)),
+    runHostNodeSmoke(target).pipe(Effect.provide(PlatformServicesLive)),
   )
   const mode = target.electronAsNode ? ' as Node' : ''
   console.log(
