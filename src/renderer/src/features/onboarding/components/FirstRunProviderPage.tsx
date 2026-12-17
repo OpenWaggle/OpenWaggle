@@ -23,7 +23,7 @@ const GROUP_LIST_CLASS = 'overflow-hidden rounded-md border border-border bg-bg'
 
 type FirstRunModel = ReturnType<typeof useFirstRunModel>
 
-/** A link to Settings › Connections that also ends the first run, made by the eager caller. */
+/** A link to Settings › Connections that also ends the first run, made by the dialog. */
 export type SettingsLink = (label: ReactNode) => ReactNode
 
 function subscriptionProviders({ providers, rule }: FirstRunModel) {

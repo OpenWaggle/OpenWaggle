@@ -17,6 +17,9 @@ export interface FirstRunState {
   readonly recordAutoEnabled: (provider: string) => void
 }
 
+/** The store as a value the lazy first-run chunk reads with `getState` and `subscribe`. */
+export type FirstRunStoreHandle = Pick<typeof useFirstRunStore, 'getState' | 'subscribe'>
+
 export const useFirstRunStore = create<FirstRunState>()(
   persist(
     (set) => ({

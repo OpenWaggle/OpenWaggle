@@ -2,8 +2,9 @@ import { SupportedModelId } from '@shared/types/brand'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { usePreferencesStore } from '@/features/settings'
 import { createRendererLogger } from '@/shared/lib/logger'
-import type { FirstRunHost } from '../lib/first-run-host'
+import { FIRST_RUN_HOST } from '../lib/first-run-host'
 import { modelsPageStartingModels } from '../lib/first-run-models-page'
+import type { FirstRunStoreHandle } from '../state/first-run-store'
 import type { useFirstRunModel } from './useFirstRunModel'
 
 const logger = createRendererLogger('onboarding/first-run-models')
@@ -17,9 +18,10 @@ type FirstRunModel = ReturnType<typeof useFirstRunModel>
  */
 export function useFirstRunModelChoices(
   setup: FirstRunModel,
-  host: Pick<FirstRunHost, 'store' | 'updateEnabledModels'>,
+  /** The first-run store, from the first load. */
+  store: FirstRunStoreHandle,
 ) {
-  const { store, updateEnabledModels } = host
+  const { updateEnabledModels } = FIRST_RUN_HOST
   /** Providers whose starting models were turned on before. */
   const done = useSyncExternalStore(store.subscribe, () => store.getState().autoEnabledProviders)
   const setSelectedModel = usePreferencesStore((state) => state.setSelectedModel)

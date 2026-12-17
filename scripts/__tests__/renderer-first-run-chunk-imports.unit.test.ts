@@ -6,19 +6,19 @@ const RENDERER = path.resolve(import.meta.dirname, '../../src/renderer/src')
 const ONBOARDING = path.join(RENDERER, 'features/onboarding')
 /**
  * The onboarding modules the first load holds: the gate over the Welcome screen, the app root's
- * useAutomaticModels, and what they read. Every other onboarding file is the dialog's lazy chunk.
+ * watcher, and the first-run store. Every other onboarding file is the first-run chunk
+ * (components/first-run-chunk.ts), which they import only dynamically.
  */
 const FIRST_LOAD_FILES = [
   'index.ts',
   'components/FirstRunOnboarding.tsx',
   'hooks/useAutomaticModels.ts',
+  'components/load-first-run-chunk.ts',
   'hooks/useFirstRunVisible.ts',
-  'lib/first-run-host.ts',
-  'lib/first-run-model.ts',
-  'state/enabled-models-writes.ts',
   'state/first-run-store.ts',
   'state/index.ts',
 ]
+const LAZY_ENTRY = path.join(ONBOARDING, 'components/first-run-chunk')
 const FIRST_LOAD_MODULES = new Set(
   FIRST_LOAD_FILES.map((file) => path.join(ONBOARDING, file).replace(/\.tsx?$/u, '')),
 )
@@ -71,14 +71,24 @@ describe('the first-run dialog chunk', () => {
       FIRST_LOAD_MODULES.has(resolved(file, specifier)),
     )
 
-    // Take the value from FIRST_RUN_HOST (lib/first-run-host.ts), which the gate hands the dialog.
+    // Take the value as a prop from the gate, as the dialog takes the first-run store.
     expect(firstLoad).toEqual([])
   })
 
-  it("makes the gate's Settings link without the router's Link", () => {
-    // `Link` in the first load splits the router's link module into a chunk of its own.
-    const gate = readFileSync(path.join(ONBOARDING, 'components/FirstRunOnboarding.tsx'), 'utf8')
-    expect(gate).not.toMatch(/import \{[^}]*\bLink\b[^}]*\} from '@tanstack\/react-router'/u)
+  it("links to Settings without the router's Link", () => {
+    // `Link` splits the router's link module into a chunk of its own.
+    for (const file of [...FIRST_LOAD_FILES, ...DIALOG_FILES]) {
+      const source = readFileSync(path.join(ONBOARDING, file), 'utf8')
+      expect(source).not.toMatch(/import \{[^}]*\bLink\b[^}]*\} from '@tanstack\/react-router'/u)
+    }
+  })
+
+  it('loads the first-run chunk from the first load only dynamically, at one call site', () => {
+    const importers = FIRST_LOAD_FILES.filter((file) =>
+      readFileSync(path.join(ONBOARDING, file), 'utf8').includes("import('./first-run-chunk')"),
+    )
+    // Each `import()` call site carries its own preload list in the first load.
+    expect(importers).toEqual(['components/load-first-run-chunk.ts'])
   })
 
   it('lists every onboarding module the first load reaches', () => {
@@ -90,7 +100,7 @@ describe('the first-run dialog chunk', () => {
     )
     expect(
       firstLoadOnboarding.filter(
-        (module) => !FIRST_LOAD_MODULES.has(module) && !module.endsWith('/FirstRunDialog'),
+        (module) => !FIRST_LOAD_MODULES.has(module) && module !== LAZY_ENTRY,
       ),
     ).toEqual([])
   })

@@ -10,16 +10,20 @@ import { useFirstRunStore } from '../state/first-run-store'
  */
 export function useFirstRunVisible() {
   const done = useFirstRunStore((state) => state.status === 'done')
-  const finish = useFirstRunStore((state) => state.finish)
-  const catalogLoaded = useSessionStore((state) => state.sessionCatalogLoaded)
-  const hasSessions = useSessionStore(
-    (state) => state.sessions.length > 0 || state.archivedSessions.length > 0,
-  )
+  // Undefined until the catalog has been read, then whether it holds a Session, active or archived.
+  const hasSessions = useSessionStore(sessionsSeen)
+  // The first Session ends the first run, wherever it was started. After every render: it only
+  // reads the store, and finishing twice changes nothing.
+  useEffect(finishOnceSessionsExist)
+  return !done && hasSessions === false
+}
 
-  // The first Session ends the first run, wherever it was started.
-  useEffect(() => {
-    if (catalogLoaded && hasSessions) finish()
-  }, [catalogLoaded, hasSessions, finish])
+function sessionsSeen(state: ReturnType<typeof useSessionStore.getState>) {
+  return state.sessionCatalogLoaded
+    ? state.sessions.length + state.archivedSessions.length > 0
+    : undefined
+}
 
-  return !done && catalogLoaded && !hasSessions
+function finishOnceSessionsExist() {
+  if (sessionsSeen(useSessionStore.getState())) useFirstRunStore.getState().finish()
 }
