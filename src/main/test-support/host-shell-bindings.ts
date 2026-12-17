@@ -100,12 +100,30 @@ const isText = (value: unknown) => typeof value === 'string'
 const isFlag = (value: unknown) => typeof value === 'boolean'
 
 /**
+ * Whether this test file mocks `electron` (`electron-api-presence.ts`); a mock that refuses to load
+ * counts as one, as its file keeps the defaults anyway.
+ */
+export async function electronIsMocked(
+  load: () => Promise<{ readonly electronApiPresent: () => boolean }> = () =>
+    import('../adapters/electron/electron-api-presence'),
+) {
+  try {
+    return (await load()).electronApiPresent()
+  } catch {
+    return true
+  }
+}
+
+/**
  * A test file that mocks `electron`, or a desktop shell module, reads the Host shell through the
  * desktop shell, as the desktop app binds it (`host-shell-electron.ts`): the state root and build
  * identity, unless the file binds its own, and the trash. Loaded once the file has registered its
  * mocks, so the mocked module is the one read; what it does not define keeps the default.
  */
 beforeAll(async () => {
+  // Most files mock nothing: `electron` in Node is only its path, and loading the desktop shell
+  // for each of them only costs time, which under load ran past the hook's timeout.
+  if (!(await electronIsMocked())) return
   // A file whose mock refuses Electron keeps the defaults: it proves it never loads it.
   const desktopShell = await Promise.all([
     import('../desktop-shell/app-paths'),
