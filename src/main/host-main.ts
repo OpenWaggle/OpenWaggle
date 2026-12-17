@@ -18,6 +18,7 @@ import { bindNodeHostShell } from './adapters/node-host/node-host-shell'
 import { homeDirectory } from './adapters/platform/platform-info'
 import { createLogger } from './logger'
 import type { SessionHostProcessShell } from './session-host-run'
+import { createSessionHostQuitSignals } from './session-host-quit-signals'
 import { describeError } from './utils/describe-error'
 import { PlatformServicesLive } from './platform/platform-services'
 import { configureSessionScratchNamespace } from './utils/session-scratch-directory'
@@ -63,28 +64,26 @@ const runHost = Effect.gen(function* () {
   // Loaded once the slots are bound: Host modules read them as they load.
   const { runSessionHost } = yield* Effect.promise(() => import('./session-host-run'))
   const exited = yield* Deferred.make<number>()
-  const quitHandlers = new Set<() => void>()
+  const quitSignals = createSessionHostQuitSignals()
   const shell: SessionHostProcessShell = {
     exit: (code) => {
       hostExitCode = code
       Deferred.doneUnsafe(exited, Exit.succeed(code))
     },
-    onQuitSignal: (onQuit) => {
-      quitHandlers.add(onQuit)
-      return () => quitHandlers.delete(onQuit)
-    },
+    onQuitSignal: quitSignals.onQuitSignal,
     errorReporting: nodeErrorReporting,
   }
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => void runSessionHost(shell)),
     () => Deferred.await(exited),
-    // Interrupted by a signal: the Host is asked to stop, and the process waits for its exit.
+    // Interrupted by a signal: the Host is asked to stop, now or once it registers its quit
+    // handler if it is still starting, and the process waits for its exit.
     () =>
       Effect.gen(function* () {
-        for (const onQuit of [...quitHandlers]) onQuit()
+        quitSignals.quit()
         yield* Deferred.await(exited)
       }),
-  ).pipe(Effect.ensuring(Effect.sync(() => quitHandlers.clear())))
+  ).pipe(Effect.ensuring(Effect.sync(() => quitSignals.clear())))
 })
 
 NodeRuntime.runMain(runHost.pipe(Effect.provide(PlatformServicesLive)), {
