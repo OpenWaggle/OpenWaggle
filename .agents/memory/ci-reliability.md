@@ -184,6 +184,14 @@ read back as compatible by `isCompatibleRuleset`. The same day the maintainer tu
 "Automatically delete head branches" (`delete_branch_on_merge`), which nothing in the repository
 manages.
 
+The Performance Gate had the same staleness (#638, fixed 17 December): it judged a pull request's
+merge ref, which GitHub builds on the latest main, against the budgets of the event's
+`base.sha`, main at the pull request's last push. #637 changed no budget and still showed 13
+raises, all of them #629's. Hidden while every branch had to be up to date, it showed as soon as
+that rule went. The gate now reads main's budgets from the merge ref's first parent, falling back
+to `base.sha` with a notice when the checkout is not the merge of the head
+(`perf-gate-budget-base.integration.test.ts`).
+
 Other decisions of the same day: no new alerting for red runs (GitHub's email stays; a Discord
 message per red run was judged noise, an automatic issue not worth it); no test skip on the
 release PR, whose CI run is now the only one that tests the exact release tree before it ships;
