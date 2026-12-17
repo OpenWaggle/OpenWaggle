@@ -13,7 +13,9 @@
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { parseDocument, stringify } from 'yaml'
 import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import type { NoteLoadKind } from '@shared/types/memory'
 import {
+  isNoteId,
   type Note,
   type NoteAuthor,
   type NoteId,
@@ -51,8 +53,27 @@ function bodyOf(note: Note) {
   return note.details === undefined ? '' : `${note.details}\n`
 }
 
+/**
+ * Where a file keeps a note's load kind: Comb's `x-openwaggle-load`, or the Vault provider's
+ * `openwaggle: always` (#622 decision 24), as a frontmatter entry and as the edit that sets it.
+ */
+export interface NoteLoadField {
+  readonly entry: (note: Note) => Readonly<Record<string, string>>
+  readonly edit: (note: Note) => FrontmatterEdit
+}
+
+const COMB_LOAD_FIELD: NoteLoadField = {
+  entry: (note) => ({ 'x-openwaggle-load': note.load }),
+  edit: (note) => ({ path: ['x-openwaggle-load'], value: note.load }),
+}
+
 /** The file's text for a new note, frontmatter keys in a fixed order so a rewrite diffs small. */
 export function serializeCombNote(note: Note) {
+  return serializeNoteFile(note, COMB_LOAD_FIELD)
+}
+
+/** `serializeCombNote` with the load kind kept in `loadField`. */
+export function serializeNoteFile(note: Note, loadField: NoteLoadField) {
   const frontmatter = {
     type: COMB_NOTE_TYPE,
     description: note.text,
@@ -61,7 +82,7 @@ export function serializeCombNote(note: Note) {
       ? {}
       : { verified: { by: USER_ACTOR, at: isoTime(note.confirmedByUserAt) } }),
     'x-openwaggle-id': note.id,
-    'x-openwaggle-load': note.load,
+    ...loadField.entry(note),
     ...(note.expiresAt === undefined ? {} : { 'x-openwaggle-expires': isoTime(note.expiresAt) }),
     ...(note.sourceSessionId === undefined
       ? {}
@@ -89,8 +110,13 @@ function optionalTimeEdit(key: string, time: number | undefined) {
  * becomes the note's details, and every other key and value stays as written.
  */
 export function rewriteCombNote(content: string, note: Note) {
+  return rewriteNoteFile(content, note, COMB_LOAD_FIELD)
+}
+
+/** `rewriteCombNote` with the load kind kept in `loadField`. */
+export function rewriteNoteFile(content: string, note: Note, loadField: NoteLoadField) {
   const parts = splitFrontmatter(content)
-  if (!parts) return serializeCombNote(note)
+  if (!parts) return serializeNoteFile(note, loadField)
   const edits: FrontmatterEdit[] = [
     {
       path: ['description'],
@@ -109,7 +135,7 @@ export function rewriteCombNote(content: string, note: Note) {
       same: sameInstant(note.updatedAt),
     },
     { path: ['x-openwaggle-id'], value: note.id },
-    { path: ['x-openwaggle-load'], value: note.load },
+    loadField.edit(note),
     optionalTimeEdit('x-openwaggle-expires', note.expiresAt),
     note.sourceSessionId === undefined
       ? { path: ['x-openwaggle-source-session'] }
@@ -133,18 +159,23 @@ const verifiedSchema = Schema.Struct({ by: Schema.String, at: isoTimeSchema })
 
 const verifiedFrontmatterSchema = Schema.Struct({ verified: Schema.optionalKey(verifiedSchema) })
 
-const combNoteFrontmatterSchema = Schema.Struct({
-  type: Schema.String,
+/** OKF's and OpenWaggle's fields of a note, wherever the file keeps its load kind. */
+const noteFieldsSchema = Schema.Struct({
   description: Schema.String,
   generated: Schema.Struct({ by: Schema.String, at: isoTimeSchema }),
   verified: Schema.optionalKey(verifiedSchema),
   'x-openwaggle-id': Schema.String,
-  'x-openwaggle-load': Schema.Literals(NOTE_LOAD_KINDS),
   'x-openwaggle-expires': Schema.optionalKey(Schema.NullOr(Schema.String)),
   'x-openwaggle-source-session': Schema.optionalKey(Schema.NullOr(Schema.String)),
   'x-openwaggle-environment': Schema.String,
   'x-openwaggle-created': isoTimeSchema,
   status: Schema.optionalKey(Schema.Unknown),
+})
+
+const combNoteFrontmatterSchema = Schema.Struct({
+  ...noteFieldsSchema.fields,
+  type: Schema.String,
+  'x-openwaggle-load': Schema.Literals(NOTE_LOAD_KINDS),
 })
 
 /**
@@ -242,6 +273,28 @@ export function readCombNoteFile(content: string, id: NoteId) {
       `Its x-openwaggle-id ${JSON.stringify(fields['x-openwaggle-id'])} is not ${id}`,
     )
   }
+  return noteOfFields(fields, id, parts.body, fields['x-openwaggle-load'])
+}
+
+/**
+ * A note from frontmatter `value` whose load kind the caller read, and `body` as its details: the
+ * Vault provider's agent pages keep the load kind as `openwaggle: always` (#622 decision 24).
+ * `other` when `value` carries no valid `x-openwaggle-id`.
+ */
+export function readNoteFields(value: unknown, body: string, load: NoteLoadKind) {
+  const decoded = safeDecodeUnknown(noteFieldsSchema, value)
+  if (!decoded.success) return unreadable(decoded.issues.join('; '))
+  const id = decoded.data['x-openwaggle-id']
+  if (!isNoteId(id)) return unreadable(`x-openwaggle-id ${JSON.stringify(id)} is not a note ID`)
+  return noteOfFields(decoded.data, id, body, load)
+}
+
+function noteOfFields(
+  fields: typeof noteFieldsSchema.Type,
+  id: NoteId,
+  body: string,
+  load: NoteLoadKind,
+) {
   const sourceSessionId = present(fields['x-openwaggle-source-session'])
   const expires = present(fields['x-openwaggle-expires'])
   const expiresAt = expires === undefined ? undefined : Date.parse(expires)
@@ -256,8 +309,8 @@ export function readCombNoteFile(content: string, id: NoteId) {
     // A hand-edited description may span lines (a `|` block, a quoted "\n"); the opening, updates,
     // search and token counts all take a note's text as one line. The file stays as written.
     text: noteTextAsOneLine(fields.description),
-    ...(parts.body ? { details: parts.body } : {}),
-    load: fields['x-openwaggle-load'],
+    ...(body ? { details: body } : {}),
+    load,
     ...(expiresAt === undefined ? {} : { expiresAt }),
     ...(sourceSessionId === undefined ? {} : { sourceSessionId }),
     createdAt: Date.parse(fields['x-openwaggle-created']),

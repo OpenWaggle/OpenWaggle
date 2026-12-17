@@ -12,7 +12,7 @@ import {
 } from './browser-preview-controls'
 import { DEFAULT_BROWSER_PROFILE_ID } from './browser-profile'
 import { DEFAULT_DESKTOP_NOTIFICATION_SETTINGS } from './desktop-notification'
-import { DEFAULT_MEMORY_COMB_FOLDERS } from './memory'
+import { DEFAULT_MEMORY_COMB_FOLDERS, DEFAULT_MEMORY_VAULT_SETTINGS } from './memory'
 import { DEFAULT_SHORTCUT_RULES, shortcutBindingsFromRules } from './shortcuts'
 import { DEFAULT_SYNTAX_THEME_SELECTIONS } from './syntax'
 import { DEFAULT_UPDATE_CHANNEL } from './update-channel'
@@ -129,6 +129,8 @@ export const DEFAULT_SETTINGS: Settings = {
   chatInstructions: '',
   memoryInChats: true,
   memoryCombFolders: DEFAULT_MEMORY_COMB_FOLDERS,
+  memoryProvider: 'comb',
+  memoryVault: DEFAULT_MEMORY_VAULT_SETTINGS,
   memoryPersonalNotesInProjects: true,
   memoryExistingUserSetup: 'not-needed',
   memoryAlwaysLoadedLimit: DEFAULT_ALWAYS_LOADED_LIMIT,

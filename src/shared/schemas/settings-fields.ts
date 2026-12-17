@@ -1,5 +1,9 @@
 import { PERCENT_BASE } from '@shared/constants/math'
-import { ALWAYS_LOADED_LIMITS, MEMORY_EXISTING_USER_SETUP_STATES } from '@shared/constants/memory'
+import {
+  ALWAYS_LOADED_LIMITS,
+  MEMORY_EXISTING_USER_SETUP_STATES,
+  MEMORY_PROVIDER_CHOICES,
+} from '@shared/constants/memory'
 import { PI_SESSION_CONTINUATION_CHOICES } from '@shared/pi-session-continuation'
 import { Schema, SchemaCheck } from '@shared/schema'
 import { appearancePreferencesSchema } from '@shared/schemas/appearance-preferences'
@@ -110,6 +114,18 @@ export const settingsWireFields = {
    */
   memoryCombFolders: Schema.Struct({
     personal: Schema.NullOr(Schema.String),
+    projects: stringRecordSchema,
+  }),
+  /** Memory (#622 decision 5): where notes are kept, Comb by default or the Vault provider. */
+  memoryProvider: Schema.Literals(MEMORY_PROVIDER_CHOICES),
+  /**
+   * Memory (#622 decision 24): the Vault provider's vault folder (null until chosen), the folder
+   * inside it the agent writes in, the folders left out, and each project's notes folder.
+   */
+  memoryVault: Schema.Struct({
+    folder: Schema.NullOr(Schema.String),
+    agentFolder: Schema.String,
+    excludedFolders: Schema.Array(Schema.String),
     projects: stringRecordSchema,
   }),
   /** Memory: "Use my Personal notes in projects". Set like `memoryInChats` (decision 17). */

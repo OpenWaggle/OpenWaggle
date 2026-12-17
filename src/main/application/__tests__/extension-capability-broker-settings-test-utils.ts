@@ -37,6 +37,8 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
     chatInstructions: nextSetting(current.chatInstructions, partial.chatInstructions),
     memoryInChats: nextSetting(current.memoryInChats, partial.memoryInChats),
     memoryCombFolders: nextSetting(current.memoryCombFolders, partial.memoryCombFolders),
+    memoryProvider: nextSetting(current.memoryProvider, partial.memoryProvider),
+    memoryVault: nextSetting(current.memoryVault, partial.memoryVault),
     memoryPersonalNotesInProjects: nextSetting(
       current.memoryPersonalNotesInProjects,
       partial.memoryPersonalNotesInProjects,

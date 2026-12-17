@@ -19,7 +19,8 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   `prepareWaggleRun` through `waggleRunMemory`); `save-note-tool.ts`, `save-note-approval.ts`,
   `search-notes-tool.ts`, `note-corrections.ts` and `note-updates.ts` are harness-neutral. Nothing here fails a Run: an
   unreadable store gives an `unavailable` opening, a failed tool call an `isError` result.
-- `adapters/memory/`: Comb (wrapped in `withSecretScrubbing`), the file `SeenNotesStore`, the
+- `adapters/memory/`: Comb and the Vault provider (each wrapped in `withSecretScrubbing`, chosen by
+  `memoryProvider`), the file `SeenNotesStore`, the
   activity log and replaced-notes record (small JSON files in the Session Host state folder over
   `json-state-file.ts`), and `memory-live.ts`. `MemoryServicesLive` is provided to the Run
   executor (captured as optional services in `session-control-run-continuation-services.ts`) and
@@ -132,6 +133,34 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 - `confirmedByUserAt` is OKF `verified: {by: human:user, at}`. A rewrite edits it in place, appends
   the block when missing, drops only a `human:` one from an unconfirmed note, and keeps another
   actor's.
+
+## The Vault provider (ADR 0090, slice 14)
+
+- `memoryProvider` (`comb` default, `vault`) and `memoryVault` (`folder`, `agentFolder`,
+  `excludedFolders`, `projects`) in `store/settings/memory-vault-settings.ts`; folders inside the
+  vault are relative, and a value with `..` or a full path is dropped. `memory-live.ts` provides
+  `selectedMemoryProvider` (application), which reads the setting at each operation; its `kind` is
+  a getter for the provider the latest operation used, so never spread it. No settings read while
+  the layer is built: the settings store reads through the same runtime and deadlocks.
+- `adapters/memory/vault-*.ts`: `vault-layout.ts` (pure path rules: hidden folders, `.obsidian`,
+  `.trash`, left-out folders; Personal notes = vault minus every project folder; a project = its
+  folder, default `<agent>/Projects/<basename>`), `vault-files.ts` (no symlink followed, writes
+  through real folders inside the vault), `vault-refresh.ts` (walk + size/mtime at every
+  operation, no watcher), `vault-index.ts` (better-sqlite3 file per vault under
+  `session-host/memory-vault-index/`, pages in memory, passages in FTS5), `vault-search.ts` (BM25,
+  AND then OR), `vault-meaning.ts` (e5 vectors embedded in the background after each operation,
+  RRF fusion), `vault-notes.ts` (page → Note), `vault-store.ts` (writes under a lock at the vault
+  root). An mtime/size pair that does not change is not re-read: tests that rewrite a page must
+  change its size or set its mtime.
+- A user page is a `Note` with `readOnly: true`, a `p_` page ID hashed from its path,
+  `generatedBy: 'user'`, `environmentId: ''`, the file name as text and the page as details.
+  `normalizeReplacedNoteIds` accepts page IDs (`isNoteReference`) so `findReplacedNotes` can refuse
+  them with an actionable message; the provider also fails `invalid` on any change but a pin.
+  `memoryOpeningLine` loads a read-only page whole and the limit counts it; an agent page loads
+  as one line. `NoteSearchResult.passage` and `FoundNote.passage`/`readOnly` carry the match;
+  `withSearchResultScrubbing` scrubs vault results (Comb's are not wrapped).
+- `listBySourceSession` covers Personal notes and only the project folders chosen in
+  `memoryVault.projects`; a default project folder cannot be mapped back to its project path.
 
 ## The opening notes stay as the Session began
 

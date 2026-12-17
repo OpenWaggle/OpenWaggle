@@ -137,6 +137,8 @@ export const searchedNotesToolDetailsSchema: Schema.Codec<SearchedNotesToolDetai
         text: Schema.String,
         load: Schema.Literals(NOTE_LOAD_KINDS),
         sourceSessionId: Schema.optionalKey(Schema.String),
+        readOnly: Schema.optionalKey(Schema.Literal(true)),
+        passage: Schema.optionalKey(Schema.String),
       }),
     ),
   },

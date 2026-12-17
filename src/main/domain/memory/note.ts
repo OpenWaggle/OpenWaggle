@@ -45,6 +45,12 @@ export interface Note {
    * (decision 15). OKF's `verified` field; the notes page shows it as "Confirmed by you".
    */
   readonly confirmedByUserAt?: number
+  /**
+   * A page the user wrote, such as one in their Obsidian vault (#622 decision 24): the agent reads
+   * it, in full when it is always loaded, and can neither change nor remove it. Its ID is a page
+   * ID, and `details` holds the page.
+   */
+  readonly readOnly?: true
 }
 
 /** A one-line note that fits an always-loaded list; longer facts belong in `details`. */
@@ -52,6 +58,7 @@ export const NOTE_TEXT_MAX_LENGTH = 300
 export const NOTE_DETAILS_MAX_LENGTH = 4000
 
 const NOTE_ID_PREFIX = 'n_'
+const PAGE_NOTE_ID_PREFIX = 'p_'
 /** Crockford's base32 in lower case: no i, l, o or u, so an ID reads back unambiguously. */
 const BASE32 = '0123456789abcdefghjkmnpqrstvwxyz'
 const BASE32_BITS = 5
@@ -62,6 +69,11 @@ const RANDOM_CHARACTERS = 16
 const RANDOM_BYTES = (RANDOM_CHARACTERS * BASE32_BITS) / BITS_PER_BYTE
 const NOTE_ID_PATTERN = new RegExp(
   `^${NOTE_ID_PREFIX}[${BASE32}]{${TIME_CHARACTERS + RANDOM_CHARACTERS}}$`,
+)
+const PAGE_NOTE_ID_CHARACTERS = TIME_CHARACTERS + RANDOM_CHARACTERS
+const PAGE_NOTE_ID_BYTES = Math.ceil((PAGE_NOTE_ID_CHARACTERS * BASE32_BITS) / BITS_PER_BYTE)
+const PAGE_NOTE_ID_PATTERN = new RegExp(
+  `^${PAGE_NOTE_ID_PREFIX}[${BASE32}]{${PAGE_NOTE_ID_CHARACTERS}}$`,
 )
 
 function encodeTime(timeMs: number) {
@@ -74,11 +86,11 @@ function encodeTime(timeMs: number) {
   return encoded
 }
 
-function encodeRandom(random: Uint8Array) {
+function encodeRandom(random: Uint8Array, characters = RANDOM_CHARACTERS) {
   let buffer = 0
   let bits = 0
   let encoded = ''
-  for (const byte of random.subarray(0, RANDOM_BYTES)) {
+  for (const byte of random.subarray(0, Math.ceil((characters * BASE32_BITS) / BITS_PER_BYTE))) {
     buffer = (buffer << BITS_PER_BYTE) | byte
     bits += BITS_PER_BYTE
     while (bits >= BASE32_BITS) {
@@ -87,7 +99,7 @@ function encodeRandom(random: Uint8Array) {
     }
     buffer %= 1 << bits
   }
-  return encoded.padEnd(RANDOM_CHARACTERS, '0')
+  return encoded.slice(0, characters).padEnd(characters, '0')
 }
 
 /**
@@ -102,6 +114,26 @@ export const NOTE_ID_RANDOM_BYTES = RANDOM_BYTES
 
 export function isNoteId(value: string): value is NoteId {
   return NOTE_ID_PATTERN.test(value)
+}
+
+/**
+ * The ID of a page a provider holds that OpenWaggle did not save, such as a page the user wrote in
+ * their vault (#622 decision 24): `digest`, a hash of where the page is, in base32. The same page
+ * keeps its ID while it stays where it is. `digest` needs at least 17 bytes.
+ */
+export function formatPageNoteId(digest: Uint8Array) {
+  return NoteId(`${PAGE_NOTE_ID_PREFIX}${encodeRandom(digest, PAGE_NOTE_ID_CHARACTERS)}`)
+}
+
+export const PAGE_NOTE_ID_DIGEST_BYTES = PAGE_NOTE_ID_BYTES
+
+export function isPageNoteId(value: string): value is NoteId {
+  return PAGE_NOTE_ID_PATTERN.test(value)
+}
+
+/** An ID a tool call may name: a note OpenWaggle saved, or a page a provider holds. */
+export function isNoteReference(value: string): value is NoteId {
+  return isNoteId(value) || isPageNoteId(value)
 }
 
 /** Whether the note's expiry has passed at `now`. */

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatNoteId, isNoteId, NOTE_TEXT_MAX_LENGTH, normalizeNoteText } from '../note'
+import {
+  formatNoteId,
+  formatPageNoteId,
+  isNoteId,
+  isNoteReference,
+  NOTE_TEXT_MAX_LENGTH,
+  normalizeNoteText,
+  PAGE_NOTE_ID_DIGEST_BYTES,
+} from '../note'
 
 const RANDOM = new Uint8Array(10).fill(7)
 
@@ -23,6 +31,17 @@ describe('a Note ID', () => {
       expect(isNoteId(value)).toBe(false)
     },
   )
+})
+
+describe("a page's ID", () => {
+  it('is p_ and 26 base32 characters, never a saved note ID, and a reference a tool may name', () => {
+    const id = formatPageNoteId(new Uint8Array(PAGE_NOTE_ID_DIGEST_BYTES).fill(200))
+
+    expect(id).toMatch(/^p_[0-9a-hjkmnp-tv-z]{26}$/)
+    expect(isNoteId(id)).toBe(false)
+    expect(isNoteReference(id)).toBe(true)
+    expect(formatPageNoteId(new Uint8Array(PAGE_NOTE_ID_DIGEST_BYTES).fill(201))).not.toBe(id)
+  })
 })
 
 describe('the text of a Note', () => {

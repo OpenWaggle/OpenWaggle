@@ -28,6 +28,28 @@ describe("a Session's opening Personal notes", () => {
     expect(text.indexOf('Answers in Spanish')).toBeLessThan(text.indexOf('tax spreadsheet'))
   })
 
+  it('loads a page the user wrote in full, marked read-only, and says what to do when it is wrong', () => {
+    const page: Note = {
+      ...note('p_0000000001aaaaaaaaaaaaaaaa', 'Travel'),
+      details: 'Window seat.\n\n## Hotels\nNever Ibis.',
+      generatedBy: 'user',
+      readOnly: true,
+    }
+
+    const text = memoryOpeningText([
+      note('n_0000000001aaaaaaaaaaaaaaaa', 'Answers in Spanish.'),
+      page,
+    ])
+
+    expect(text).toContain(
+      "- [p_0000000001aaaaaaaaaaaaaaaa] Travel (the user's own page, read-only):\n  Window seat.\n\n  ## Hotels\n  Never Ibis.",
+    )
+    expect(text).toMatch(/cannot change or remove.*save your own note.*tell the user/is)
+    expect(
+      memoryOpeningText([note('n_0000000001aaaaaaaaaaaaaaaa', 'Answers in Spanish.')]),
+    ).not.toMatch(/read-only/)
+  })
+
   it('is empty when there are no notes, so the opening carries nothing', () => {
     expect(memoryOpeningText([])).toBe('')
   })

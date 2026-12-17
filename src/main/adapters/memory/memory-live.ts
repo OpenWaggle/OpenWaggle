@@ -1,17 +1,22 @@
 /**
- * The Host's Memory services: Comb over the folders in OpenWaggle's user data, or the ones the
- * user chose in Settings > Memory, the Environment identity every Note records (#622 decision
- * 21), and what each Session was shown of its notes, for the updates it gets when they change
- * (decision 3).
+ * The Host's Memory services: the active Memory provider, Comb over the folders in OpenWaggle's
+ * user data (or the ones the user chose in Settings > Memory) or the Vault provider over the
+ * user's Obsidian vault (#622 decision 24), as `memoryProvider` names at each operation; the
+ * Environment identity every Note records (decision 21), and what each Session was shown of its
+ * notes, for the updates it gets when they change (decision 3).
  */
 import * as Effect from 'effect/Effect'
 import { Layer } from 'effect'
-import { withSecretScrubbing } from '../../application/memory/secret-scrubbing-memory-provider'
+import {
+  withSearchResultScrubbing,
+  withSecretScrubbing,
+} from '../../application/memory/secret-scrubbing-memory-provider'
+import { selectedMemoryProvider } from '../../application/memory/selected-memory-provider'
 import { appPaths } from '../../desktop-shell/app-paths'
 import { EnvironmentIdentity } from '../../ports/environment-identity'
 import { MemoryActivityLog } from '../../ports/memory-activity-log'
 import { MemoryProvider, MemoryProviderError } from '../../ports/memory-provider'
-import { MemoryStoreFolders } from '../../ports/memory-store-folder'
+import { type MemoryStoreFolder, MemoryStoreFolders } from '../../ports/memory-store-folder'
 import { ReplacedNotesStore } from '../../ports/replaced-notes-store'
 import { SeenNotesStore } from '../../ports/seen-notes-store'
 import { StoppedUndosStore } from '../../ports/stopped-undos-store'
@@ -22,8 +27,12 @@ import {
   createFileEnvironmentIdentity,
   ENVIRONMENT_IDENTITY_FILE,
 } from '../file-environment-identity'
+import { defaultSessionEmbeddingModel } from '../multilingual-e5-session-embedding-model'
 import { combStoreFolder } from './comb-folders'
 import { createCombMemoryProvider } from './comb-memory-provider'
+import { createVaultIndexes } from './vault-indexes'
+import { agentFolderOf, vaultLayout } from './vault-layout'
+import { createVaultMemoryProvider } from './vault-memory-provider'
 import { createFileMemoryActivityLog } from './file-memory-activity-log'
 import { createFileReplacedNotesStore } from './file-replaced-notes-store'
 import { createFileSeenNotesStore } from './file-seen-notes-store'
@@ -45,6 +54,13 @@ const REPLACED_NOTES_FILE = 'memory-replaced-notes.json'
 /** The Undos of note changes that stopped partway, so their rows offer Undo again (#622). */
 const STOPPED_UNDOS_FILE = 'memory-stopped-undos.json'
 
+/** The Vault provider's search indexes, with the Session Host's state and never in the vault. */
+const VAULT_INDEX_DIRECTORY = 'memory-vault-index'
+
+function settingsUnavailable(error: unknown) {
+  return new MemoryProviderError('unavailable', 'Settings could not be read.', { cause: error })
+}
+
 /** Comb's folders: the defaults under user data, and the ones chosen in Settings > Memory. */
 function combFolderOptions(settings: SettingsServiceShape) {
   const path = platformPath()
@@ -55,38 +71,87 @@ function combFolderOptions(settings: SettingsServiceShape) {
     chosenFolders: () =>
       settings.get().pipe(
         Effect.map((current) => current.memoryCombFolders),
-        Effect.mapError(
-          (error) =>
-            new MemoryProviderError('unavailable', 'Settings could not be read.', {
-              cause: error,
-            }),
-        ),
+        Effect.mapError(settingsUnavailable),
       ),
   }
 }
 
-/** Comb, reaching every caller through secret scrubbing (#622 decision 6). */
-const CombMemoryProviderLive = Layer.effect(
+function currentSettings(settings: SettingsServiceShape) {
+  return settings.get().pipe(Effect.mapError(settingsUnavailable))
+}
+
+/**
+ * The provider `memoryProvider` names, reaching every caller through secret scrubbing (#622
+ * decision 6); the vault's search results are scrubbed too, as its pages were never saved through
+ * OpenWaggle (decision 24).
+ */
+const MemoryProviderLive = Layer.effect(
   MemoryProvider,
   Effect.gen(function* () {
     const settings = yield* SettingsService
-    return withSecretScrubbing(createCombMemoryProvider(combFolderOptions(settings)))
+    const indexes = yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        createVaultIndexes({
+          folder: platformPath().join(
+            sessionHostStateRoot(appPaths.userData()),
+            VAULT_INDEX_DIRECTORY,
+          ),
+          model: defaultSessionEmbeddingModel,
+        }),
+      ),
+      (opened) => Effect.sync(() => opened.close()),
+    )
+    const vault = createVaultMemoryProvider({
+      settings: () => currentSettings(settings).pipe(Effect.map((current) => current.memoryVault)),
+      indexes,
+    })
+    // No settings read while the layer is built: the settings store reads through this runtime.
+    return selectedMemoryProvider({
+      active: () => currentSettings(settings).pipe(Effect.map((current) => current.memoryProvider)),
+      providers: {
+        comb: withSecretScrubbing(createCombMemoryProvider(combFolderOptions(settings))),
+        vault: withSecretScrubbing(withSearchResultScrubbing(vault)),
+      },
+    })
   }),
 ).pipe(Layer.provide(SettingsService.Live))
 
-/** Where Comb keeps each set, for Settings > Memory's folder card. */
-const CombStoreFoldersLive = Layer.effect(
+/**
+ * Where the active provider keeps each set, for Settings > Memory's folder card: Comb's folder, or
+ * the agent's folder in the vault (chosen by the user, so never created here).
+ */
+const MemoryStoreFoldersLive = Layer.effect(
   MemoryStoreFolders,
   Effect.gen(function* () {
-    const options = combFolderOptions(yield* SettingsService)
+    const settings = yield* SettingsService
+    const options = combFolderOptions(settings)
     return {
-      folderOf: (scope) => combStoreFolder(options, scope),
+      folderOf: (scope) =>
+        Effect.gen(function* () {
+          const current = yield* currentSettings(settings)
+          if (current.memoryProvider === 'comb') return yield* combStoreFolder(options, scope)
+          const { folder } = current.memoryVault
+          if (folder === null) {
+            return yield* Effect.fail(
+              new MemoryProviderError(
+                'unavailable',
+                'No vault folder is chosen in Settings > Memory.',
+              ),
+            )
+          }
+          const relative = agentFolderOf(vaultLayout(current.memoryVault), scope)
+          const store: MemoryStoreFolder = {
+            path: platformPath().join(folder, ...relative.split('/')),
+            chosen: true,
+          }
+          return store
+        }),
     } satisfies MemoryStoreFolders['Service']
   }),
 ).pipe(Layer.provide(SettingsService.Live))
 
 export const MemoryServicesLive = Layer.mergeAll(
-  CombMemoryProviderLive,
+  MemoryProviderLive,
   Layer.sync(EnvironmentIdentity, () =>
     createFileEnvironmentIdentity(
       platformPath().join(sessionHostStateRoot(appPaths.userData()), ENVIRONMENT_IDENTITY_FILE),
@@ -97,7 +162,7 @@ export const MemoryServicesLive = Layer.mergeAll(
       platformPath().join(sessionHostStateRoot(appPaths.userData()), SEEN_NOTES_DIRECTORY),
     ),
   ),
-  CombStoreFoldersLive,
+  MemoryStoreFoldersLive,
   Layer.sync(MemoryActivityLog, () =>
     createFileMemoryActivityLog(
       platformPath().join(sessionHostStateRoot(appPaths.userData()), ACTIVITY_FILE),

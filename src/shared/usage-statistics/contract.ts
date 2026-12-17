@@ -52,7 +52,7 @@ export const USAGE_STATISTICS_MEMORY_COUNT_BUCKETS = ['0', '1-5', '6-20', '21-10
 /** How many saves the person undid in the last 30 days (#622 decision 18), as a range. */
 export const USAGE_STATISTICS_MEMORY_UNDONE_BUCKETS = ['0', '1', '2-5', '>5'] as const
 /** The kind of Memory provider that stores notes: the built-in Comb, an extension or MCP. */
-export const USAGE_STATISTICS_MEMORY_PROVIDERS = ['comb', 'extension', 'mcp'] as const
+export const USAGE_STATISTICS_MEMORY_PROVIDERS = ['comb', 'vault', 'extension', 'mcp'] as const
 export const USAGE_STATISTICS_THINKING_LEVELS = [
   'off',
   'minimal',

@@ -51,7 +51,7 @@ Sent with `install.active` (#622 decision 18), as the day's last Run in the Sess
 - `memory_saves_undone`: bucket of saves undone in the last 30 days, as Settings > Memory counts them (`0`, `1`, `2-5`, `>5`); absent when that record could not be read
 
 `memory_saves` and `memory_saves_undone` come from the same record and the same 30 days, so the share of saves undone (decision 18's signal that the agent saves the wrong things) is estimated from the pair across installs. The save buckets are wider at the top because saves outnumber undos.
-- `memory_provider`: the kind of provider that keeps notes (`comb`, `extension`, `mcp`), never its name
+- `memory_provider`: the kind of provider that keeps notes (`comb`, `vault`, `extension`, `mcp`), never its name
 
 ## Onboarding flags
 
