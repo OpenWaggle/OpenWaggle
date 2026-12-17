@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
@@ -14,7 +14,7 @@ const isOpenAiModule = providerSdkModuleShape(OPENAI_SDK_IMPORTS)
  * after the load (main-lazy-module-file.ts), and returns the classes Pi imports.
  */
 export function loadOpenAiModule(
-  file: string = path.join(__dirname, OPENAI_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, OPENAI_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(file, { name: 'OpenAI SDK module', is: isOpenAiModule }, runtime)

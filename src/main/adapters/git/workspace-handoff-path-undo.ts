@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
-import { lstat, readlink } from 'node:fs/promises'
-import path from 'node:path'
+import type * as FileSystem from 'effect/FileSystem'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from './run-git'
+import { linkObject } from './workspace-handoff-disk-entries'
 import { holdsLinksAsFiles, removeWithEmptyFolders } from './workspace-handoff-symlink-files'
 import { checkOutFilesFromTree } from './workspace-handoff-lfs'
 import {
@@ -12,6 +12,7 @@ import {
   type TreeChange,
   treeChanges,
 } from './workspace-handoff-tree-files'
+import { isNotFound, failureCode, withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * Takes back a worktree apply that Git stopped halfway, one path at a time. `git apply` in
@@ -25,17 +26,8 @@ import {
 const GITLINK_MODE = '160000'
 const EXECUTABLE_MODE = '100755'
 const OWNER_EXECUTE_BIT = 0o100
-const SHA256_HEX_LENGTH = 64
 
-type Stats = Awaited<ReturnType<typeof lstat>>
-
-/** The object Git stores for `bytes`, in the repository's hash, as the id `like` is. */
-function blobId(bytes: Buffer, like: string) {
-  return createHash(like.length === SHA256_HEX_LENGTH ? 'sha256' : 'sha1')
-    .update(`blob ${String(bytes.length)}\0`)
-    .update(bytes)
-    .digest('hex')
-}
+type Stats = FileSystem.File.Info
 
 /**
  * How one changed path is compared with what the handoff wrote there: it is gone, it is hashed
@@ -54,11 +46,11 @@ function reading(
   if (stats === 'unreadable') return 'differs'
   if (change.status === 'D' || change.path.includes('\n')) return 'differs'
   if (change.newMode === SYMLINK_MODE) {
-    if (stats.isSymbolicLink()) return 'link'
-    return checkout.linksAsFiles && stats.isFile() ? 'raw' : 'differs'
+    if (stats.type === 'SymbolicLink') return 'link'
+    return checkout.linksAsFiles && stats.type === 'File' ? 'raw' : 'differs'
   }
-  if (!stats.isFile()) return 'differs'
-  const executable = (Number(stats.mode) & OWNER_EXECUTE_BIT) !== 0
+  if (stats.type !== 'File') return 'differs'
+  const executable = (stats.mode & OWNER_EXECUTE_BIT) !== 0
   const sameKind = !checkout.tracksExecutable || executable === (change.newMode === EXECUTABLE_MODE)
   return sameKind ? 'filtered' : 'differs'
 }
@@ -74,11 +66,10 @@ async function tracksExecutableBit(workingPath: string) {
  */
 async function statsOf(top: string, relativePath: string) {
   try {
-    return await lstat(path.join(top, relativePath))
+    return await withFileSystem((fs) => fs.lstat(platformPath().join(top, relativePath)))
   } catch (error) {
-    const code = error instanceof Error && 'code' in error ? error.code : undefined
-    if (code === 'ENOENT') return 'absent'
-    if (code === 'ENOTDIR') return 'blocked'
+    if (isNotFound(error)) return 'absent'
+    if (failureCode(error) === 'ENOTDIR') return 'blocked'
     return 'unreadable'
   }
 }
@@ -112,9 +103,12 @@ async function changesStillAsWritten(workingPath: string, changes: readonly Tree
     hashFiles(workingPath, pathsOf(read('filtered')), { raw: false }),
     hashFiles(workingPath, pathsOf(read('raw')), { raw: true }),
     Promise.all(
-      read('link').map(async (change) =>
-        blobId(Buffer.from(await readlink(path.join(top, change.path))), change.newObject),
-      ),
+      read('link').map(async (change) => {
+        const text = await withFileSystem((fs) =>
+          fs.readLink(platformPath().join(top, change.path)),
+        )
+        return linkObject(text, change.newObject)
+      }),
     ),
   ])
   const matching = (of: readonly TreeChange[], objects: readonly string[]) =>

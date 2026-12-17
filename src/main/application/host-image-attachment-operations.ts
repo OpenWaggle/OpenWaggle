@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import type { PreparedAttachment } from '@shared/types/agent'
@@ -30,6 +27,9 @@ import {
   imageUploadTotalBytesArgumentSchema,
 } from './host-attachment-arguments'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const DESKTOP_ATTACHMENT_OWNER = 'gui:local-user'
 
@@ -42,7 +42,9 @@ function promise<A>(run: () => Promise<A>) {
 }
 
 function removeQuietly(target: string, recursive: boolean) {
-  return Effect.promise(() => fs.rm(target, { recursive, force: true }).catch(() => undefined))
+  return Effect.promise(() =>
+    withFileSystem((fs) => fs.remove(target, { recursive, force: true })).catch(() => undefined),
+  )
 }
 
 /**
@@ -51,6 +53,7 @@ function removeQuietly(target: string, recursive: boolean) {
  * that the Host owns the copy and deletes it when the chip is let go of (#465).
  */
 function prepareImageCopy(copyPath: string) {
+  const path = platformPath()
   const copyDirectory = path.dirname(copyPath)
   // A HEIC becomes the JPEG the Host decoded into a file of its own, outside the copy directory.
   let hostOwnedPath: string | null = null
@@ -60,7 +63,7 @@ function prepareImageCopy(copyPath: string) {
       baseDirectory: copyDirectory,
       entries: [{ path: copyPath, origin: 'user-file' }],
       ownerCallerId: DESKTOP_ATTACHMENT_OWNER,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
     })
     const [preparedImage] = prepared
     if (prepared.length !== 1 || preparedImage?.kind !== 'image') {
@@ -70,7 +73,9 @@ function prepareImageCopy(copyPath: string) {
     }
     if (path.basename(path.dirname(preparedImage.path)) !== path.basename(copyDirectory)) {
       hostOwnedPath = preparedImage.path
-      yield* promise(() => fs.rm(copyDirectory, { recursive: true, force: true }))
+      yield* promise(() =>
+        withFileSystem((fs) => fs.remove(copyDirectory, { recursive: true, force: true })),
+      )
     }
     const attachment: PreparedAttachment = { ...preparedImage, origin: 'session-resource' }
     configureHostAttachmentRegistry()
@@ -124,13 +129,14 @@ function prepareCompletedUpload(
   input: { readonly fileName: string; readonly mimeType: string },
   upload: { readonly uploadId: string; readonly offset: number; readonly bytes: Uint8Array },
 ) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const completed = yield* promise(() =>
       completeImageUpload(upload.uploadId, upload.offset, upload.bytes),
     )
     const copyPath = yield* promise(async () => {
       const target = path.join(completed.directory, imageAttachmentCopyName(input))
-      await fs.rename(completed.partPath, target)
+      await withFileSystem((fs) => fs.rename(completed.partPath, target))
       return target
     }).pipe(removeUnlessSucceeded(completed.directory))
     return yield* prepareImageCopy(copyPath)
@@ -219,23 +225,26 @@ export function appendImageUploadChunkOperation(
 
 /** Deletes the copy of a pasted or Session resource image the Host wrote, once nothing holds it. */
 async function discardImageCopy(attachment: PreparedAttachment) {
+  const path = platformPath()
   configureHostAttachmentRegistry()
   const forgotten = await forgetPreparedAttachment(attachment)
   if (!forgotten) return
   // The directory removed whole is the copy's own, found from where the file really is, and only
   // one that sits directly in the temp attachments directory.
-  const realPath = await fs.realpath(attachment.path).catch(() => null)
+  // Both real paths are compared as strings, so each is spelled as the file system stores it.
+  const realPath = await runPlatformEffect(realPathAsStored(attachment.path)).catch(() => null)
   const directory = realPath === null ? null : path.dirname(realPath)
-  const tempDirectory = await fs.realpath(await ensureTempAttachmentsDirectory())
+  const attachmentsDirectory = await ensureTempAttachmentsDirectory()
+  const tempDirectory = await runPlatformEffect(realPathAsStored(attachmentsDirectory))
   if (
     directory !== null &&
     path.dirname(directory) === tempDirectory &&
     isNamedTempAttachmentDirectory(path.basename(directory))
   ) {
-    await fs.rm(directory, { recursive: true, force: true })
+    await withFileSystem((fs) => fs.remove(directory, { recursive: true, force: true }))
     return
   }
-  await fs.rm(attachment.path, { force: true })
+  await withFileSystem((fs) => fs.remove(attachment.path, { force: true }))
 }
 
 /**

@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from './platform/platform-services'
 import type {
   AgentDefinitionImportSource,
   AgentDefinitionScope,
@@ -20,7 +20,7 @@ export function required(value: string | undefined, label: string) {
 }
 
 export function agentDefinitionsProjectPath(arguments_: ParsedArguments, cwd: string) {
-  return path.resolve(option(arguments_, 'project') ?? cwd)
+  return platformPath().resolve(option(arguments_, 'project') ?? cwd)
 }
 
 export function parseAgentDefinitionScope(value: string | undefined) {

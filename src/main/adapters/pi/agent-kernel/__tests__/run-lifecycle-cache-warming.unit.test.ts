@@ -67,7 +67,7 @@ describe('a Run whose prompt cache Pi keeps warm between runs', () => {
 
     expect(lifecycleMocks.disposeOpenWagglePiSession).not.toHaveBeenCalled()
     expect(lifecycleMocks.emitOpenWagglePiSessionShutdown).toHaveBeenCalledWith(session)
-    expect(idleCacheWarming.borrow(SESSION_ID)).toBe(session)
+    expect(await idleCacheWarming.borrow(SESSION_ID)).toBe(session)
 
     await idleCacheWarming.release(SESSION_ID)
     expect(dispose).toHaveBeenCalledOnce()

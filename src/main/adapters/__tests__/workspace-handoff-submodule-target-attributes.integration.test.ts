@@ -74,8 +74,8 @@ describe('a Workspace handoff into a submodule whose own attribute file names a 
     await applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...seed })
   }
 
-  function refusal() {
-    return `Files in submodule lib of the target Workspace (${workspaceFolderName(target)}) go through the "gone" filter, which is marked required, and its program, ${PROGRAM}, is not installed or not on the PATH. Install ${PROGRAM}, then hand the Workspace off again.`
+  async function refusal() {
+    return `Files in submodule lib of the target Workspace (${await workspaceFolderName(target)}) go through the "gone" filter, which is marked required, and its program, ${PROGRAM}, is not installed or not on the PATH. Install ${PROGRAM}, then hand the Workspace off again.`
   }
 
   async function expectTheTargetUntouched() {
@@ -91,7 +91,7 @@ describe('a Workspace handoff into a submodule whose own attribute file names a 
       await putUnderTheFilter('lib.txt')
       await fs.writeFile(path.join(folder, 'lib.txt'), 'edited in the source\n')
 
-      await expect(handOff()).rejects.toThrow(refusal())
+      await expect(handOff()).rejects.toThrow(await refusal())
 
       await expectTheTargetUntouched()
     },
@@ -105,7 +105,7 @@ describe('a Workspace handoff into a submodule whose own attribute file names a 
       await fs.writeFile(path.join(folder, 'lib.txt'), 'committed in the source\n')
       await gitAsTester(folder, ['commit', '--all', '-m', 'two'])
 
-      await expect(handOff()).rejects.toThrow(refusal())
+      await expect(handOff()).rejects.toThrow(await refusal())
 
       await expectTheTargetUntouched()
     },

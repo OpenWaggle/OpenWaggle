@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { JsonObject } from '@shared/types/json'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import type {
@@ -16,6 +15,7 @@ import {
   languageConfigurationSourceSchema,
   languageDeclarationSourceSchema,
 } from './syntax-source-schemas'
+import { sha256 } from './platform/hashing'
 
 function normalizedLanguageConfiguration(value: unknown) {
   if (!isSourceObject(value)) return undefined
@@ -122,7 +122,7 @@ export function normalizedLanguage(input: {
     grammar,
     ...(isSourceObject(rawConfiguration) ? { configuration: rawConfiguration } : {}),
   })
-  const revision = createHash('sha256').update(JSON.stringify(original)).digest('hex')
+  const revision = sha256(JSON.stringify(original), 'hex')
   const resource: SyntaxLanguageResource = {
     id: `language:${syntaxResourceSlug(input.packageId)}:${syntaxResourceSlug(languageId)}`,
     packageId: input.packageId,

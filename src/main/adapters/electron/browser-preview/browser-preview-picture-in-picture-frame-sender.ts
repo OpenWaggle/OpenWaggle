@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import type { WebContents } from 'electron'
 import {
   BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME,
@@ -10,7 +10,11 @@ import {
 
 /** The viewer's preload, which the preload build emits beside the app's (`out/preload`). */
 export function browserPreviewPictureInPicturePreloadPath() {
-  return path.join(__dirname, '../preload', BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME)
+  return platformPath().join(
+    __dirname,
+    '../preload',
+    BROWSER_PREVIEW_PICTURE_IN_PICTURE_PRELOAD_FILE_NAME,
+  )
 }
 
 interface PendingFrameDelivery {

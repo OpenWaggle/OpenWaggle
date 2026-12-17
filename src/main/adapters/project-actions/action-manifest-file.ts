@@ -1,60 +1,97 @@
-import { createHash } from 'node:crypto'
-import { lstat, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { decodeUnknownExactOrThrow, parseJsonUnknown } from '@shared/schema'
 import { actionManifestSchema } from '@shared/schemas/action-definitions'
 import type { ActionManifest } from '@shared/types/action-definitions'
 import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import { EMPTY_ACTION_MANIFEST } from '../../domain/project-action-catalog'
-import { readTaskSource } from './task-source-files'
+import type { WorkspaceDirectoryIdentity } from '../../domain/workspace-generation'
+import { runPlatformEffect } from '../../platform/platform-services'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
+import { linkExactIdentity } from '../protected-files/protected-files'
+import { sha256 } from '../platform/hashing'
+import { taskSource } from './task-source-files'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 const CONFIG_DIRECTORY = '.openwaggle'
 const MANIFEST_SOURCE = '.openwaggle/actions.json'
 const JSON_INDENT = 2
 
-/** The canonical path and directory instance must both survive an interrupted publication. */
-export async function readActionWorkspaceIdentity(workspace: string) {
-  try {
-    const metadata = await lstat(workspace, { bigint: true })
-    if (!metadata.isDirectory() || (await realpath(workspace)) !== workspace) return null
-    return {
-      device: metadata.dev.toString(),
-      inode: metadata.ino.toString(),
-      birthtime: metadata.birthtimeNs.toString(),
+/** Nothing, or no folder, at the path: a missing entry, a file on the way there, a looping link. */
+function isAbsentEntry(error: unknown) {
+  return isEnoent(error) || isNodeError(error, 'ENOTDIR') || isNodeError(error, 'ELOOP')
+}
+
+/**
+ * The folder's identity, or null when nothing, a file or a link is at that canonical path. The
+ * birth time is the exact nanosecond value (`linkExactIdentity`), as rows have always stored it.
+ */
+export function actionWorkspaceIdentity(workspace: string) {
+  return Effect.gen(function* () {
+    const entry = yield* Effect.tryPromise({
+      try: () => linkExactIdentity(workspace),
+      catch: (error) => error,
+    })
+    if (entry.kind !== 'directory' || (yield* realPathAsStored(workspace)) !== workspace) {
+      return null
     }
-  } catch (error) {
-    if (isEnoent(error) || isNodeError(error, 'ENOTDIR') || isNodeError(error, 'ELOOP')) return null
-    throw error
-  }
+    const identity: WorkspaceDirectoryIdentity = {
+      device: entry.device.toString(),
+      inode: entry.inode.toString(),
+      birthtime: entry.birthtimeNs.toString(),
+    }
+    return identity
+  }).pipe(
+    Effect.catchIf(
+      (error) => isAbsentEntry(error) || isPlatformFailure(error, 'NotFound', 'BadResource'),
+      () => Effect.succeed(null),
+    ),
+  )
+}
+
+/** The canonical path and directory instance must both survive an interrupted publication. */
+export function readActionWorkspaceIdentity(workspace: string) {
+  return runPlatformEffect(actionWorkspaceIdentity(workspace))
 }
 
 export function actionContentRevision(content: string | null) {
-  return createHash('sha256')
-    .update(content === null ? 'missing' : `present:${content}`)
-    .digest('hex')
+  return sha256(content === null ? 'missing' : `present:${content}`, 'hex')
 }
 
 export function serializeActionManifest(manifest: ActionManifest) {
   return `${JSON.stringify(decodeUnknownExactOrThrow(actionManifestSchema, manifest), null, JSON_INDENT)}\n`
 }
 
+/** What `lstat` finds at `path`, or null when nothing is there. */
+function entryType(path: string) {
+  return FileSystem.FileSystem.use((fs) => fs.lstat(path)).pipe(
+    Effect.map((info) => info.type),
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.succeed(null),
+    ),
+  )
+}
+
 /** Broken links and unreadable files are errors, never empty configuration. */
-export async function readActionConfigSource(workspace: string, source: string) {
-  const directory = await lstat(join(workspace, CONFIG_DIRECTORY)).catch((error: unknown) => {
-    if (isEnoent(error)) return null
-    throw error
-  })
-  if (directory?.isSymbolicLink()) {
-    throw new Error(`${CONFIG_DIRECTORY} must be a directory, not a symbolic link.`)
-  }
-  const file = await lstat(join(workspace, source)).catch((error: unknown) => {
-    if (isEnoent(error)) return null
-    throw error
-  })
-  if (file?.isSymbolicLink()) {
-    throw new Error(`${source} must be a regular file, not a symbolic link.`)
-  }
-  return readTaskSource(workspace, source)
+export function readActionConfigSource(workspace: string, source: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      if ((yield* entryType(path.join(workspace, CONFIG_DIRECTORY))) === 'SymbolicLink') {
+        return yield* Effect.fail(
+          new Error(`${CONFIG_DIRECTORY} must be a directory, not a symbolic link.`),
+        )
+      }
+      if ((yield* entryType(path.join(workspace, source))) === 'SymbolicLink') {
+        return yield* Effect.fail(
+          new Error(`${source} must be a regular file, not a symbolic link.`),
+        )
+      }
+      return yield* taskSource(workspace, source)
+    }),
+  )
 }
 
 export async function readActionManifest(workspace: string) {

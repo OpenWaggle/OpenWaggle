@@ -1,9 +1,9 @@
-import os from 'node:os'
 import { decodeUnknownResult, Schema, safeDecodeUnknown, unknownField } from '@shared/schema'
 import { agentDefinitionImportDiscoveryRequestSchema } from '@shared/schemas/agent-definition-management'
 import { isRecord } from '@shared/utils/validation'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
+import { homeDirectory } from '../adapters/platform/platform-info'
 import { loadAgentDefinitionSemanticCatalog } from '../agent-definition-semantic-catalog-loader'
 import { resolveAgentDefinition } from '../agents/agent-definition-catalog'
 import { discoverAgentDefinitionImports } from '../agents/agent-definition-import-discovery'
@@ -88,7 +88,7 @@ export function discoverHostUiAgentDefinitionImports(
           authorizeAgentDefinitionProject({ ...known, projectPath: rawProjectPath }),
         )
       : undefined
-    const userHome = dependencies.userHome ?? os.homedir()
+    const userHome = dependencies.userHome ?? homeDirectory()
     const loadSemanticCatalog =
       dependencies.loadSemanticCatalog ?? loadAgentDefinitionSemanticCatalog
     return yield* Effect.promise(async () =>

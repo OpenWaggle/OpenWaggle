@@ -43,8 +43,8 @@ afterEach(async () => {
 function memoryStore() {
   let saved: Record<string, ResolvedPackageBin> = {}
   return {
-    load: () => ({ ...saved }),
-    save: (entries) => {
+    load: async () => ({ ...saved }),
+    save: async (entries) => {
       saved = { ...entries }
     },
   } satisfies PackageBinStore

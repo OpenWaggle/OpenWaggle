@@ -10,6 +10,7 @@ import {
   openSession,
   registerProjects,
   run,
+  runSql,
   sessionDetail,
   setUpPiDiscoveryFixture,
 } from './pi-session-discovery.test-support'
@@ -78,6 +79,20 @@ describe('Pi session projection refresh', () => {
     const { disposeAppRuntime } = await import('../../../runtime')
     await disposeAppRuntime()
     vi.resetModules()
+
+    expect(await openSession(sessionId)).toBe('fresh')
+  })
+
+  it('keeps a projection recorded with a fraction of a millisecond in the file time', async () => {
+    await registerProjects([fixture.project])
+    createPiCliSession(fixture.project, 'Recorded by an older version')
+    const sessionId = await discoverOne()
+    await openSession(sessionId)
+    // Versions that read the file with Node recorded its time with a fraction of a millisecond.
+    await runSql(
+      (sql) =>
+        sql`UPDATE pi_session_file_projections SET file_mtime_ms = file_mtime_ms + 0.5 WHERE session_id = ${sessionId}`,
+    )
 
     expect(await openSession(sessionId)).toBe('fresh')
   })

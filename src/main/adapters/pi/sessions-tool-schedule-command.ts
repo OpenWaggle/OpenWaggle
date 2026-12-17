@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeTaskSchedule } from '@shared/schemas/scheduled-task'
 import {
   type LocalScheduledTasksCommandPayload,
@@ -266,8 +265,10 @@ export function scheduledTasksPayload(command: ScheduledTasksCommand, idempotenc
     contract: 'scheduled-tasks-v1',
     request: {
       contractVersion: SCHEDULED_TASKS_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      ...(command.operation === 'create' ? { idempotencyKey: idempotencyKey ?? randomUUID() } : {}),
+      requestId: globalThis.crypto.randomUUID(),
+      ...(command.operation === 'create'
+        ? { idempotencyKey: idempotencyKey ?? globalThis.crypto.randomUUID() }
+        : {}),
       command,
     },
   }

@@ -1,6 +1,7 @@
-import { access, constants, copyFile, lstat, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { nulSeparatedEntries, streamGit } from '../../adapters/git/stream-git'
 import { createLogger } from '../../logger'
 import { runGit } from './shared'
@@ -12,6 +13,7 @@ import {
   UNTRACKED_NUMSTAT_OPTIONS,
 } from './status-constants'
 import { parseNumstat } from './status-parse'
+import { fileSizeBytes, withFileSystem } from '../../platform/platform-file-errors'
 
 /**
  * The untracked files of `projectPath`'s repository that Git does not ignore, repository-relative,
@@ -63,17 +65,20 @@ export interface UntrackedFile {
   readonly size: number
 }
 
-async function readableEntry(root: string, entry: string) {
-  const file = path.join(root, entry)
-  const details = await lstat(file).catch(() => null)
-  if (details === null) return null
-  if (details.isSymbolicLink()) return { path: entry, size: details.size }
-  if (!details.isFile()) return null
-  const mayRead = await access(file, constants.R_OK).then(
-    () => true,
-    () => false,
-  )
-  return mayRead ? { path: entry, size: details.size } : null
+function readableEntry(fs: FileSystem.FileSystem, path: Path.Path, root: string, entry: string) {
+  return Effect.gen(function* () {
+    const file = path.join(root, entry)
+    const details = yield* fs.lstat(file).pipe(Effect.orElseSucceed(() => null))
+    if (details === null) return null
+    const found: UntrackedFile = { path: entry, size: fileSizeBytes(details) }
+    if (details.type === 'SymbolicLink') return found
+    if (details.type !== 'File') return null
+    const mayRead = yield* fs.access(file, { readable: true }).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    )
+    return mayRead ? found : null
+  })
 }
 
 /**
@@ -84,20 +89,25 @@ async function readableEntry(root: string, entry: string) {
 export async function inspectUntrackedFiles(root: string, paths: readonly string[]) {
   const readable: UntrackedFile[] = []
   const unreadable: string[] = []
-  for (let start = 0; start < paths.length; start += STAT_BATCH_SIZE) {
-    const batch = paths.slice(start, start + STAT_BATCH_SIZE)
-    const found = await Promise.all(batch.map((entry) => readableEntry(root, entry)))
-    for (const [index, entry] of batch.entries()) {
-      const file = found[index]
-      if (file) readable.push(file)
-      else unreadable.push(entry)
-    }
+  const found = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      return yield* Effect.forEach(paths, (entry) => readableEntry(fs, path, root, entry), {
+        concurrency: STAT_BATCH_SIZE,
+      })
+    }),
+  )
+  for (const [index, entry] of paths.entries()) {
+    const file = found[index]
+    if (file) readable.push(file)
+    else unreadable.push(entry)
   }
   return { readable, unreadable }
 }
 
 async function indexWritten(index: string) {
-  return access(index).then(
+  return withFileSystem((fs) => fs.access(index)).then(
     () => true,
     () => false,
   )
@@ -160,17 +170,19 @@ export async function withIntentToAddIndex<T>(
 
 /** Runs `read` with the path of a scratch index in a folder of its own, removed afterwards. */
 async function withScratchIndex<T>(read: (index: string) => Promise<T | null>) {
-  const scratch = await mkdtemp(path.join(tmpdir(), 'openwaggle-diff-index-')).catch(
-    (error: unknown) => {
-      logger.warn('Could not create a scratch index folder', { error: String(error) })
-      return null
-    },
-  )
+  const scratch = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ prefix: 'openwaggle-diff-index-' }),
+  ).catch((error: unknown) => {
+    logger.warn('Could not create a scratch index folder', { error: String(error) })
+    return null
+  })
   if (scratch === null) return null
   try {
-    return await read(path.join(scratch, 'index'))
+    return await read(platformPath().join(scratch, 'index'))
   } finally {
-    await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
+    await withFileSystem((fs) => fs.remove(scratch, { recursive: true, force: true })).catch(
+      () => undefined,
+    )
   }
 }
 
@@ -201,10 +213,10 @@ async function seedScratchIndex(
   env: Readonly<Record<string, string>>,
 ) {
   const located = await runGit(root, ['rev-parse', '--git-path', 'index'])
-  const source = located.code === 0 ? path.resolve(root, located.stdout.trim()) : null
+  const source = located.code === 0 ? platformPath().resolve(root, located.stdout.trim()) : null
   if (
     source !== null &&
-    (await copyFile(source, index).then(
+    (await withFileSystem((fs) => fs.copyFile(source, index)).then(
       () => true,
       () => false,
     ))

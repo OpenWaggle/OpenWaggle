@@ -2,9 +2,44 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as PlatformError from 'effect/PlatformError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installPlatformServices } from '../../../platform/platform-services'
 import { makeTerminalHistoryFiles } from '../terminal-history-files'
 import { makeTerminalHistoryStore } from '../terminal-history-store'
+import { nodePlatformServices } from '../../../test-support/platform-file-system'
+
+/**
+ * Hands the next append to the history files (`writeFileString` with flag `a`) to `append`, which
+ * may run the real `write` and fails the append when it rejects. Node's file system does the rest.
+ */
+function interceptNextAppend(append: (write: () => Promise<void>) => Promise<void>) {
+  const services = nodePlatformServices()
+  const real = Context.get(services, FileSystem.FileSystem)
+  let armed = true
+  const fileSystem: FileSystem.FileSystem = {
+    ...real,
+    writeFileString: (file, data, options) => {
+      if (!armed || options?.flag !== 'a') return real.writeFileString(file, data, options)
+      armed = false
+      return Effect.tryPromise({
+        try: () => append(() => Effect.runPromise(real.writeFileString(file, data, options))),
+        catch: (cause) =>
+          PlatformError.systemError({
+            _tag: 'Unknown',
+            module: 'FileSystem',
+            method: 'writeFileString',
+            pathOrDescriptor: file,
+            cause,
+          }),
+      })
+    },
+  }
+  installPlatformServices(Context.add(services, FileSystem.FileSystem, fileSystem))
+}
 
 describe('terminal history cursor recovery', () => {
   let logsDir: string
@@ -16,6 +51,7 @@ describe('terminal history cursor recovery', () => {
   afterEach(async () => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    installPlatformServices(nodePlatformServices())
     await fs.rm(logsDir, { recursive: true, force: true })
   })
 
@@ -93,9 +129,8 @@ describe('terminal history cursor recovery', () => {
   it('recovers an ordinary append that landed before the write reported failure', async () => {
     const key = 'session-ordinary-append::main'
     const store = makeTerminalHistoryStore(logsDir)
-    const appendFile = fs.appendFile.bind(fs)
-    vi.spyOn(fs, 'appendFile').mockImplementationOnce(async (...args) => {
-      await appendFile(...args)
+    interceptNextAppend(async (write) => {
+      await write()
       throw new Error('Append failed after writing')
     })
     store.append(key, 'written once')
@@ -110,7 +145,7 @@ describe('terminal history cursor recovery', () => {
     const store = makeTerminalHistoryStore(logsDir)
     store.appendWithCursor(key, 'old', 3)
     await store.flush(key)
-    vi.spyOn(fs, 'appendFile').mockRejectedValueOnce(new Error('Transient append failure'))
+    interceptNextAppend(() => Promise.reject(new Error('Transient append failure')))
     store.appendWithCursor(key, 'new', 6)
     await expect(store.flush(key)).rejects.toThrow()
 
@@ -129,7 +164,7 @@ describe('terminal history cursor recovery', () => {
     const appendBlocked = new Promise<void>((resolve) => {
       releaseAppend = resolve
     })
-    vi.spyOn(fs, 'appendFile').mockImplementationOnce(async () => {
+    interceptNextAppend(async () => {
       signalAppendStarted()
       await appendBlocked
       throw new Error('Transient append failure')
@@ -163,7 +198,7 @@ describe('terminal history cursor recovery', () => {
       const appendBlocked = new Promise<void>((resolve) => {
         releaseAppend = resolve
       })
-      vi.spyOn(fs, 'appendFile').mockImplementationOnce(async () => {
+      interceptNextAppend(async () => {
         signalAppendStarted()
         await appendBlocked
         throw new Error('Transient append failure')

@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises'
 import { safeDecodeUnknown } from '@shared/schema'
 import {
   inlineVisualizationDownloadInputSchema,
@@ -19,6 +18,7 @@ import type {
   RendererSurfaceNavigationStart,
 } from '../ports/desktop-shell/renderer-surfaces'
 import { typedHandle } from './typed-ipc'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const monitoredRendererOwners = new Map<number, RendererSurface>()
 
@@ -79,7 +79,8 @@ export function registerInlineVisualizationFrameHandlers() {
           title: 'Save visualization download',
         })
         if (result.canceled || !result.filePath) return false
-        await fs.writeFile(result.filePath, download.contents)
+        const filePath = result.filePath
+        await withFileSystem((fs) => fs.writeFile(filePath, download.contents))
         return true
       },
       catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),

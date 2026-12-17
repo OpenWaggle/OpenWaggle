@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import { resolveCliProjectPath } from './cli-project-path'
@@ -18,8 +17,8 @@ import {
 function lifecycleRequest(arguments_: ParsedArguments) {
   return {
     contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-    requestId: randomUUID(),
-    idempotencyKey: option(arguments_, 'idempotency-key') ?? randomUUID(),
+    requestId: globalThis.crypto.randomUUID(),
+    idempotencyKey: option(arguments_, 'idempotency-key') ?? globalThis.crypto.randomUUID(),
   }
 }
 

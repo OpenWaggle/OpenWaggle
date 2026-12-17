@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto'
-import { basename } from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import type { ResolvedActionInvocation } from '@shared/types/action-definitions'
 import { quotePosixShellArgument, quotePowerShellArgument } from '@shared/utils/shell-argument'
+import { platformPath } from '../../platform/platform-services'
 import { resolveActionExecutablePath } from './action-process'
 import { powerShellFailureExitCode } from './powershell-failure-exit'
 import { commandOptionCases } from './preparation-command-option-cases'
@@ -37,7 +36,7 @@ const CAPTURE_SHELLS = new Set([
 ])
 
 export function supportsPreparationCaptureShell(shell: string) {
-  return CAPTURE_SHELLS.has(basename(shell).toLowerCase())
+  return CAPTURE_SHELLS.has(platformPath().basename(shell).toLowerCase())
 }
 
 function invocationCommand(invocation: ResolvedActionInvocation, quote: (value: string) => string) {
@@ -194,9 +193,9 @@ export async function preparationCaptureInvocation(
           ),
         }
       : invocation
-  const name = basename(shell).toLowerCase()
+  const name = platformPath().basename(shell).toLowerCase()
   const quotedBuiltinSyntax = await quotedBuiltinSyntaxForShell(shell)
-  const invocationId = randomUUID().replaceAll('-', '')
+  const invocationId = globalThis.crypto.randomUUID().replaceAll('-', '')
   const captureName = `__ow_capture_exec_${invocationId}`
   const commandName = `__ow_command_${invocationId}`
   const builtinName = `__ow_builtin_${invocationId}`

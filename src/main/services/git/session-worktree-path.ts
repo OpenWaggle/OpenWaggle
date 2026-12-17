@@ -1,13 +1,13 @@
-import { homedir } from 'node:os'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
+import { homeDirectory } from '../../adapters/platform/platform-info'
 
 /** The folder every OpenWaggle-managed worktree is created under. */
 export function managedWorktreeRoot() {
-  return path.join(homedir(), '.openwaggle', 'worktrees')
+  return platformPath().join(homeDirectory(), '.openwaggle', 'worktrees')
 }
 
 /** Stable managed-worktree path keyed by Workspace identity, not by one member Session. */
 export function resolveWorkspaceWorktreePath(primaryPath: string, workspaceId: string) {
-  const repoName = path.basename(primaryPath.replace(/\/+$/, '')) || 'repo'
-  return path.join(managedWorktreeRoot(), repoName, workspaceId)
+  const repoName = platformPath().basename(primaryPath.replace(/\/+$/, '')) || 'repo'
+  return platformPath().join(managedWorktreeRoot(), repoName, workspaceId)
 }

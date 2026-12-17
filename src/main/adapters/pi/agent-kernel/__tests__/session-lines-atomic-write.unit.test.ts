@@ -2,7 +2,11 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { rekeySessionLines, writeSessionLinesAtomically } from '../fork-entry-identity'
+import {
+  rekeySessionLines,
+  sessionFileState,
+  writeSessionLinesAtomically,
+} from '../fork-entry-identity'
 
 let directory = ''
 let file = ''
@@ -22,10 +26,10 @@ afterEach(async () => {
 
 describe('writeSessionLinesAtomically', () => {
   it('replaces the file and leaves no temporary file behind', async () => {
-    const before = await fs.stat(file)
+    const before = await sessionFileState(file)
 
     const written = await writeSessionLinesAtomically(file, [{ type: 'session', id: 's' }], {
-      unchangedSince: { size: before.size, mtimeMs: before.mtimeMs },
+      unchangedSince: before,
     })
 
     expect(written).toBe(true)
@@ -34,17 +38,40 @@ describe('writeSessionLinesAtomically', () => {
   })
 
   it('keeps an append that raced the rewrite instead of overwriting it', async () => {
-    const before = await fs.stat(file)
+    const before = await sessionFileState(file)
     await fs.appendFile(file, '{"type":"message","id":"b","parentId":"a"}\n')
     const appended = await fs.readFile(file, 'utf8')
 
     const written = await writeSessionLinesAtomically(file, [{ type: 'session', id: 's' }], {
-      unchangedSince: { size: before.size, mtimeMs: before.mtimeMs },
+      unchangedSince: before,
     })
 
     expect(written).toBe(false)
     expect(await fs.readFile(file, 'utf8')).toBe(appended)
     expect(await fs.readdir(directory)).toEqual(['session.jsonl'])
+  })
+
+  it('removes the temporary file when the rewrite fails', async () => {
+    // A folder where the file should be: the new content cannot be renamed over it.
+    const folder = path.join(directory, 'folder')
+    await fs.mkdir(folder)
+    await fs.writeFile(path.join(folder, 'kept'), '')
+
+    await expect(
+      writeSessionLinesAtomically(folder, [{ type: 'session', id: 's' }]),
+    ).rejects.toThrow()
+    expect((await fs.readdir(directory)).toSorted()).toEqual(['folder', 'session.jsonl'])
+  })
+})
+
+describe('sessionFileState', () => {
+  it('reads the size and the modification time in whole milliseconds', async () => {
+    const stats = await fs.stat(file)
+
+    expect(await sessionFileState(file)).toEqual({
+      size: stats.size,
+      mtimeMs: Math.floor(stats.mtimeMs),
+    })
   })
 })
 

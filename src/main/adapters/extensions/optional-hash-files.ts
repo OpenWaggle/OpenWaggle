@@ -1,5 +1,5 @@
-import type { Hash } from 'node:crypto'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import type { Sha256Hasher } from '../platform/hashing'
 import { SVG_ICON_MAX_BYTES } from '../../domain/extension-panel-icon/svg-icon-sanitizer'
 import { readBoundedFile } from './bounded-file-read'
 import { normalizeManifestRelativePath } from './content-hash-input'
@@ -62,7 +62,7 @@ async function readOptionalHashFiles(packagePath: string, relativePaths: readonl
 
 /** Hashes each optional file as its path, its state label and, when present, its bytes. */
 export async function updateHashWithOptionalFiles(
-  hash: Hash,
+  hash: Sha256Hasher,
   packagePath: string,
   relativePaths: readonly string[],
 ) {

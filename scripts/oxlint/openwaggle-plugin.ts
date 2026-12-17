@@ -3,6 +3,7 @@ import { desktopShellBoundaryRule } from './rules/desktop-shell-boundary.ts'
 import { functionNameConventionRule } from './rules/function-name-convention.ts'
 import { jsxMaxPropsRule } from './rules/jsx-max-props.ts'
 import { mainArchitectureBoundariesRule } from './rules/main-architecture-boundaries.ts'
+import { mainNodeBuiltinsRule } from './rules/main-node-builtins.ts'
 import { noApiTypeofGuardRule } from './rules/no-api-typeof-guard.ts'
 import { noBrowserClipboardRule } from './rules/no-browser-clipboard.ts'
 import { noArchitectureIgnoreCommentsRule } from './rules/no-architecture-ignore-comments.ts'
@@ -31,6 +32,7 @@ const openwagglePlugin: Plugin = {
     'function-name-convention': functionNameConventionRule,
     'jsx-max-props': jsxMaxPropsRule,
     'main-architecture-boundaries': mainArchitectureBoundariesRule,
+    'main-node-builtins': mainNodeBuiltinsRule,
     'no-api-typeof-guard': noApiTypeofGuardRule,
     'no-architecture-ignore-comments': noArchitectureIgnoreCommentsRule,
     'no-browser-clipboard': noBrowserClipboardRule,

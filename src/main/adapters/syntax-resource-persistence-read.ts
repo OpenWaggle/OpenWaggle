@@ -1,6 +1,3 @@
-import { constants as fsConstants } from 'node:fs'
-import fs, { type FileHandle } from 'node:fs/promises'
-import path from 'node:path'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { Schema } from '@shared/schema'
 import { jsonObjectSchema } from '@shared/schemas/validation'
@@ -10,7 +7,14 @@ import type {
   SyntaxLanguageResource,
   SyntaxThemeResource,
 } from '@shared/types/syntax-resources'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import { createLogger } from '../logger'
+import { runPlatformEffect } from '../platform/platform-services'
+import { osPlatform } from './platform/platform-info'
+import { isNotFound, failureCode } from '../platform/platform-file-errors'
 
 export const INSTALLED_RESOURCE_FILE_LIMIT = 20
 export const INSTALLED_RESOURCE_CATALOG_MAX_BYTES = 8 * 1024 * 1024
@@ -21,72 +25,81 @@ export interface InstalledResourceReadBudget {
   remainingBytes: number
 }
 
-function isMissingFileError(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
-}
-
-function isSymlinkOpenError(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ELOOP'
-}
-
 function invalidResourceFileError(resourcePath: string, cause?: unknown) {
   return new Error(`Installed syntax resource must be a regular file: ${resourcePath}`, { cause })
 }
 
-async function readResourceWithinBudget(
-  handle: FileHandle,
+function aggregateLimitError() {
+  return new Error('The installed syntax resource catalog exceeds its aggregate byte limit.')
+}
+
+function concatenated(chunks: readonly Uint8Array[], totalBytes: number) {
+  const bytes = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
+function readResourceWithinBudget(
+  file: FileSystem.File,
   resourcePath: string,
   budget: InstalledResourceReadBudget,
 ) {
-  const metadata = await handle.stat()
-  if (!metadata.isFile()) throw invalidResourceFileError(resourcePath)
-  if (metadata.size > budget.remainingBytes) {
-    throw new Error('The installed syntax resource catalog exceeds its aggregate byte limit.')
-  }
+  return Effect.gen(function* () {
+    const metadata = yield* file.stat
+    if (metadata.type !== 'File') return yield* Effect.fail(invalidResourceFileError(resourcePath))
+    if (Number(metadata.size) > budget.remainingBytes) {
+      return yield* Effect.fail(aggregateLimitError())
+    }
 
-  const chunks: Buffer[] = []
-  let totalBytes = 0
-  while (true) {
-    const remainingWithOverflowByte = budget.remainingBytes - totalBytes + 1
-    if (remainingWithOverflowByte <= 0) {
-      throw new Error('The installed syntax resource catalog exceeds its aggregate byte limit.')
+    const chunks: Uint8Array[] = []
+    let totalBytes = 0
+    while (true) {
+      const remainingWithOverflowByte = budget.remainingBytes - totalBytes + 1
+      if (remainingWithOverflowByte <= 0) return yield* Effect.fail(aggregateLimitError())
+      const chunk = yield* file.readAlloc(
+        Math.min(RESOURCE_READ_CHUNK_BYTES, remainingWithOverflowByte),
+      )
+      if (Option.isNone(chunk)) break
+      totalBytes += chunk.value.length
+      if (totalBytes > budget.remainingBytes) return yield* Effect.fail(aggregateLimitError())
+      chunks.push(chunk.value)
     }
-    const chunk = Buffer.allocUnsafe(Math.min(RESOURCE_READ_CHUNK_BYTES, remainingWithOverflowByte))
-    const { bytesRead } = await handle.read(chunk, 0, chunk.length, null)
-    if (bytesRead === 0) break
-    totalBytes += bytesRead
-    if (totalBytes > budget.remainingBytes) {
-      throw new Error('The installed syntax resource catalog exceeds its aggregate byte limit.')
-    }
-    chunks.push(chunk.subarray(0, bytesRead))
-  }
-  budget.remainingBytes -= totalBytes
-  return Buffer.concat(chunks, totalBytes).toString('utf8')
+    budget.remainingBytes -= totalBytes
+    return new TextDecoder().decode(concatenated(chunks, totalBytes))
+  })
 }
 
-async function readRegularResourceFile(resourcePath: string, budget: InstalledResourceReadBudget) {
-  let metadata: Awaited<ReturnType<typeof fs.lstat>>
-  try {
-    metadata = await fs.lstat(resourcePath)
-  } catch (error) {
-    if (isMissingFileError(error)) return null
-    throw error
-  }
-  if (!metadata.isFile()) throw invalidResourceFileError(resourcePath)
-
-  let handle: FileHandle
-  try {
-    handle = await fs.open(resourcePath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW)
-  } catch (error) {
-    if (isMissingFileError(error)) return null
-    if (isSymlinkOpenError(error)) throw invalidResourceFileError(resourcePath, error)
-    throw error
-  }
-  try {
-    return await readResourceWithinBudget(handle, resourcePath, budget)
-  } finally {
-    await handle.close()
-  }
+function readRegularResourceFile(resourcePath: string, budget: InstalledResourceReadBudget) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const metadata = yield* fs.lstat(resourcePath).pipe(
+      Effect.map(Option.some),
+      Effect.catch((error) =>
+        isNotFound(error) ? Effect.succeed(Option.none()) : Effect.fail(error),
+      ),
+    )
+    if (Option.isNone(metadata)) return null
+    if (metadata.value.type !== 'File') {
+      return yield* Effect.fail(invalidResourceFileError(resourcePath))
+    }
+    // Windows has no O_NOFOLLOW, and Effect refuses `noFollow` there; the lstat above stands in.
+    const file = yield* fs.open(resourcePath, { noFollow: osPlatform() !== 'win32' }).pipe(
+      Effect.map(Option.some),
+      Effect.catch((error) => {
+        if (isNotFound(error)) return Effect.succeed(Option.none<FileSystem.File>())
+        if (failureCode(error) === 'ELOOP') {
+          return Effect.fail(invalidResourceFileError(resourcePath, error))
+        }
+        return Effect.fail(error)
+      }),
+    )
+    if (Option.isNone(file)) return null
+    return yield* readResourceWithinBudget(file.value, resourcePath, budget)
+  }).pipe(Effect.scoped)
 }
 
 const syntaxResourceScopePattern = P.union('bundled', 'user', 'project')
@@ -189,45 +202,59 @@ export const isSyntaxLanguageResource = Schema.is(syntaxLanguageResourceSchema)
 
 export const isSyntaxAppearanceResource = Schema.is(syntaxAppearanceResourceSchema)
 
-export async function readPersistedResources<T>(
+export function readPersistedResources<T>(
   directory: string,
   guard: (value: unknown) => value is T,
   budget: InstalledResourceReadBudget = {
     remainingBytes: INSTALLED_RESOURCE_CATALOG_MAX_BYTES,
   },
 ) {
-  let names: string[]
-  try {
-    names = await fs.readdir(directory)
-  } catch (error) {
-    if (isMissingFileError(error)) return []
-    throw error
-  }
-  const resourceNames = names.filter((entry) => entry.endsWith('.json'))
-  if (resourceNames.length > INSTALLED_RESOURCE_FILE_LIMIT) {
-    throw new Error('The installed syntax resource library exceeds its supported limit.')
-  }
-  const resources: T[] = []
-  for (const name of resourceNames) {
-    const resourcePath = path.join(directory, name)
-    const source = await readRegularResourceFile(resourcePath, budget)
-    if (source === null) continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(source)
-    } catch (error) {
-      // One malformed user resource does not hide the rest of the library.
-      logger.warn('Ignored malformed installed syntax resource JSON', {
-        resourcePath,
-        error: error instanceof Error ? error.message : String(error),
-      })
-      continue
+  return runPlatformEffect(persistedResources(directory, guard, budget))
+}
+
+export function persistedResources<T>(
+  directory: string,
+  guard: (value: unknown) => value is T,
+  budget: InstalledResourceReadBudget,
+) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const names = yield* fs
+      .readDirectory(directory)
+      .pipe(
+        Effect.catch((error) =>
+          isNotFound(error) ? Effect.succeed<string[]>([]) : Effect.fail(error),
+        ),
+      )
+    const resourceNames = names.filter((entry) => entry.endsWith('.json'))
+    if (resourceNames.length > INSTALLED_RESOURCE_FILE_LIMIT) {
+      return yield* Effect.fail(
+        new Error('The installed syntax resource library exceeds its supported limit.'),
+      )
     }
-    if (guard(parsed)) {
-      resources.push(parsed)
-    } else {
-      logger.warn('Ignored invalid installed syntax resource', { resourcePath })
+    const resources: T[] = []
+    for (const name of resourceNames) {
+      const resourcePath = path.join(directory, name)
+      const source = yield* readRegularResourceFile(resourcePath, budget)
+      if (source === null) continue
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(source)
+      } catch (error) {
+        // One malformed user resource does not hide the rest of the library.
+        logger.warn('Ignored malformed installed syntax resource JSON', {
+          resourcePath,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        continue
+      }
+      if (guard(parsed)) {
+        resources.push(parsed)
+      } else {
+        logger.warn('Ignored invalid installed syntax resource', { resourcePath })
+      }
     }
-  }
-  return resources
+    return resources
+  })
 }

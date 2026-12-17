@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
+import { makeAsyncContext } from '../../adapters/platform/async-context'
 import { TIME_UNIT } from '@shared/constants/time'
 
 /*
@@ -65,7 +65,7 @@ interface GitMutationScope {
   stopped: GitMutationStop | null
 }
 
-const scopes = new AsyncLocalStorage<GitMutationScope>()
+const scopes = makeAsyncContext<GitMutationScope>()
 
 /** Whether the Session Host is draining or stopping; the Host's Git dispatch installs it. */
 let hostIsDraining: () => boolean = () => false
@@ -88,7 +88,7 @@ export function isGitHostDraining() {
  * mutation's limit, and the signal that stops it when the Host drains. Undefined outside one.
  */
 export function gitMutationChildBound(ownTimeoutMs: number | undefined) {
-  const scope = scopes.getStore()
+  const scope = scopes.get()
   if (!scope) return undefined
   return {
     timeoutMs:
@@ -102,7 +102,7 @@ export function noteGitMutationChildStopped(result: {
   readonly timedOut?: boolean
   readonly aborted?: boolean
 }) {
-  const scope = scopes.getStore()
+  const scope = scopes.get()
   if (!scope || scope.stopped) return
   if (scope.signal.aborted && (result.aborted || result.timedOut)) {
     scope.stopped = 'host-stopping'

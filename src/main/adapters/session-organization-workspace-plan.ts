@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { SessionHandoffWorkspaceSelection } from '@shared/types/session-organization'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
@@ -21,7 +20,7 @@ export function newWorkspacePlan(input: ResolveHandoffWorkspaceInput) {
   const prepared = deferredHandoff(input.preparedHandoff)
   return matchBy(input.workspace, 'mode')
     .with('local', () => ({
-      id: `workspace-${randomUUID()}`,
+      id: `workspace-${globalThis.crypto.randomUUID()}`,
       kind: 'local' as const,
       workingPath: input.projectPath,
       lifecycleState: 'ready' as const,
@@ -33,7 +32,7 @@ export function newWorkspacePlan(input: ResolveHandoffWorkspaceInput) {
       startFromOrigin: 0,
     }))
     .with('new-worktree', (workspace) => {
-      const id = prepared?.workspaceId ?? `workspace-${randomUUID()}`
+      const id = prepared?.workspaceId ?? `workspace-${globalThis.crypto.randomUUID()}`
       const seedRef = prepared?.snapshotRef ?? null
       const seedBaseRef = prepared?.sourceHead ?? null
       return {

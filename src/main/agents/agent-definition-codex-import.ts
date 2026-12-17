@@ -1,10 +1,10 @@
-import path from 'node:path'
 import type { AgentDefinitionImportFieldPlan } from '@shared/types/agent-definition-management'
 import { parse } from 'smol-toml'
 import { mapImportedCapabilities } from './agent-definition-import-capabilities'
 import { IMPORT_REASONING_LEVELS, mapImportedModel } from './agent-definition-import-model'
 import type { AgentDefinitionSemanticCatalog } from './agent-definition-semantic-validation'
 import { readBoundedAgentDefinitionSource } from './agent-definition-source-reader'
+import { platformPath } from '../platform/platform-services'
 
 function record(value: unknown) {
   const readonly: Readonly<Record<string, unknown>> | undefined =
@@ -41,6 +41,7 @@ interface CodexImportInput {
 }
 
 async function selectedRecord(input: CodexImportInput, content: string) {
+  const path = platformPath()
   const root = record(parse(content)) ?? {}
   const rootFields: CodexAgentFields = root
   const agents = record(rootFields.agents)
@@ -106,6 +107,7 @@ function identity(input: {
   readonly fields: AgentDefinitionImportFieldPlan[]
   readonly diagnostics: string[]
 }) {
+  const path = platformPath()
   // A standalone custom agent file names itself; Codex treats `name` as the source of truth.
   const ownName = typeof input.source.name === 'string' ? input.source.name.trim() : ''
   const name = normalizedName(

@@ -1,3 +1,4 @@
+import '../../../../src/main/install-node-platform-services'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -69,7 +70,7 @@ async function descriptorProbe() {
           {
             env: { ...getSafeChildEnv(), ELECTRON_RUN_AS_NODE: '1' },
             windowsHide: true,
-            stdio: ['ignore', 'pipe', 'ignore', source.fd],
+            stdio: ['ignore', 'pipe', 'ignore', source.descriptor],
           },
         )
         const timer = setTimeout(() => child.kill('SIGKILL'), CHILD_TIMEOUT_MS)

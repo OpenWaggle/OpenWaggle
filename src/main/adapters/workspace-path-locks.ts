@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../platform/platform-services'
 
 interface PendingPathLock {
   readonly paths: readonly string[]
@@ -9,18 +9,15 @@ const activePathLocks = new Map<symbol, readonly string[]>()
 const pendingPathLocks: PendingPathLock[] = []
 
 function normalizedLockPath(candidate: string) {
-  const resolved = path.resolve(candidate)
+  const resolved = platformPath().resolve(candidate)
   return process.platform === 'darwin' || process.platform === 'win32'
     ? resolved.toLowerCase()
     : resolved
 }
 
 function pathsOverlap(left: string, right: string) {
-  return (
-    left === right ||
-    left.startsWith(`${right}${path.sep}`) ||
-    right.startsWith(`${left}${path.sep}`)
-  )
+  const { sep } = platformPath()
+  return left === right || left.startsWith(`${right}${sep}`) || right.startsWith(`${left}${sep}`)
 }
 
 function conflictsWithActive(paths: readonly string[]) {

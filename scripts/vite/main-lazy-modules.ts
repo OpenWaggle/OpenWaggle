@@ -5,6 +5,7 @@ import {
   WEB_ACCESS_PEER_PACKAGES,
 } from '../../src/main/adapters/pi/web-access/web-access-module-file'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
+import { HTTP_SERVER_LAZY_MODULE } from './http-server-lazy-module'
 import { JITI_LAZY_MODULE } from './jiti-lazy-module'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
@@ -90,6 +91,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   HIGHLIGHT_LANGUAGES_LAZY_MODULE,
   UNDICI_LAZY_MODULE,
   ...MCP_SDK_LAZY_MODULES,
+  HTTP_SERVER_LAZY_MODULE,
   ANTHROPIC_LAZY_MODULE,
   AWS_SDK_LAZY_MODULE,
   PI_INTERACTIVE_LAZY_MODULE,

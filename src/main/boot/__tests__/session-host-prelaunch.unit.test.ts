@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
-import type { DetachedProcessLaunch } from '../../detached-process'
+import type { DetachedProcessLaunch } from '../detached-process'
 import { resolveLocalSessionHostPaths } from '../../session-host/local-session-paths'
 import type { SessionHostPrelaunch } from '../../session-host/session-host-prelaunch-handoff'
 import {

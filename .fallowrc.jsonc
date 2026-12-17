@@ -5,10 +5,10 @@
     "src/renderer/src/main.tsx",
     // Main worker and child script entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-worker-entries.ts), and the app starts it by file name.
-    "src/main/utils/ocr-tesseract-worker-entry.ts",
-    "src/main/utils/attachment-parser-worker-entry.ts",
-    "src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts",
-    "src/main/utils/heic-decode-worker-entry.ts",
+    "src/main/adapters/process-entries/ocr-tesseract-worker-entry.ts",
+    "src/main/adapters/process-entries/attachment-parser-worker-entry.ts",
+    "src/main/adapters/process-entries/sqlite-wal-checkpoint-worker-entry.ts",
+    "src/main/adapters/process-entries/heic-decode-worker-entry.ts",
     // A preload entry of its own (electron.vite.config.ts): the picture-in-picture viewer window
     // loads it by path, so nothing imports it.
     "src/main/adapters/electron/browser-preview/browser-preview-picture-in-picture-preload.ts",
@@ -16,15 +16,15 @@
     "src/main/adapters/electron/browser-preview/browser-preview-page-preload.ts",
     // The element picker the main build emits as an isolated-world script (main-worker-entries.ts).
     "src/main/adapters/electron/browser-preview/element-picker/browser-preview-element-picker-entry.ts",
-    "src/main/adapters/session-embedding-entry.ts",
-    "src/main/adapters/session-export-copy-install-entry.ts",
-    "src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts",
-    "src/main/agents/agent-definition-catalog-reader-entry.ts",
-    "src/main/agents/agent-definition-mutation-entry.ts",
-    "src/main/services/cli-shim-mutation-entry.ts",
-    "src/main/session-host/profile-credential-installer-entry.ts",
-    "src/main/session-host/profile-credential-owned-file-entry.ts",
-    "src/main/utils/pinned-directory-creator-entry.ts",
+    "src/main/adapters/process-entries/session-embedding-entry.ts",
+    "src/main/adapters/process-entries/session-export-copy-install-entry.ts",
+    "src/main/adapters/process-entries/mcp-package-runner-probe-entry.ts",
+    "src/main/adapters/process-entries/agent-definition-catalog-reader-entry.ts",
+    "src/main/adapters/process-entries/agent-definition-mutation-entry.ts",
+    "src/main/adapters/process-entries/cli-shim-mutation-entry.ts",
+    "src/main/adapters/process-entries/profile-credential-installer-entry.ts",
+    "src/main/adapters/process-entries/profile-credential-owned-file-entry.ts",
+    "src/main/adapters/process-entries/pinned-directory-creator-entry.ts",
     // The main bundle's lazy module entries: the main build emits each beside the bundle by path
     // (scripts/vite/main-lazy-modules.ts), and the main bundle requires it by file name.
     "src/main/adapters/pi/web-access/web-access-module-entry.ts",
@@ -54,11 +54,24 @@
     // The entry the build makes pi-provider-apis-module.js from
     // (scripts/vite/pi-provider-apis-lazy-module.ts).
     "src/main/adapters/pi/provider-apis/pi-provider-apis-module-entry.ts",
+    // The entry the build makes http-server-module.js from (scripts/vite/http-server-lazy-module.ts).
+    "src/main/adapters/http-server/http-server-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
     "doctor.config.ts",
     "oxlint.config.mts",
+    // The workspace files and syntax benchmark (ADR 0089), run by path with bun; it builds its
+    // entry and Electron stand-in with Vite by path.
+    "scripts/perf/workspace-files.ts",
+    "scripts/perf/workspace-files/bench-entry.ts",
+    "scripts/perf/workspace-files/electron-stub.ts",
+    // Area E's other hot-path benchmarks (ADR 0089), run by path with bun or bundled for Node by
+    // scripts/node-script-bundle.ts, so nothing imports them.
+    "scripts/perf/attachment-scratch-files.ts",
+    "scripts/perf/project-actions-and-cookies.ts",
+    "scripts/perf/worker-start.ts",
+    "scripts/perf/worker-start-entries.ts",
     // Run by path from scripts/benchmark-docker/run.sh.
     "scripts/benchmark-docker/count-request-tokens.ts",
     "scripts/benchmark-docker/openwaggle-row.ts",
@@ -70,6 +83,10 @@
     "scripts/benchmark-terminal-echo-client.ts",
     // `benchmark:syntax` runs it through `scripts/node-script-bundle.ts --run`.
     "scripts/benchmarks/syntax-highlighting.ts",
+    // `perf:local-session-transport` runs it through `scripts/node-script-bundle.ts --run`.
+    "scripts/perf/local-session-transport.ts",
+    // `perf:git-status` runs it through `scripts/node-script-bundle.ts --run`.
+    "scripts/perf/git-status.ts",
     "scripts/check-session-hive-api-compatibility.ts",
     "scripts/generate-channel-icons.ts",
     "scripts/generate-macos-icons.ts",
@@ -170,6 +187,10 @@
     // first use (resolveHeicDecoderFiles, src/main/utils/heic-decode-job.ts), so nothing imports the
     // package statically.
     "heic-decode",
+    // The browser preview reads Playwright's injected script from playwright-core/lib/coreBundle.js,
+    // resolved by name through the platform adapter (resolvePackage in
+    // browser-preview-playwright-runtime.ts), so nothing imports the package statically.
+    "playwright-core",
     // CLI binaries run by check scripts; nothing imports them.
     "oxfmt",
     "react-doctor",
@@ -338,6 +359,9 @@
       "file": "src/main/runtime.ts",
       "exports": ["startSessionHostServicesAfterListening"]
     },
+    // The HTTP server module's peer stand-ins read their package through it: the main build
+    // names it as the slot's export (`slotExport`, scripts/vite/http-server-lazy-module.ts).
+    { "file": "src/main/adapters/http-server/http-server-module-peers.ts", "exports": ["httpServerPeer"] },
     { "file": "scripts/package-release-promotion.ts", "exports": ["verifyPromotionBundle"] },
     {
       "file": "scripts/package-release-artifact-contract.ts",

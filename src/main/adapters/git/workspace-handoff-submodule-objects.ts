@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { pathListDelimiter } from '../platform/platform-info'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 
@@ -12,7 +12,8 @@ import { submoduleGit } from './workspace-handoff-submodule-state'
 /** A folder as one entry of a list of folders Git reads from its environment. */
 function listed(folder: string) {
   // Git takes an entry in double quotes whole, with `\` before a quote or a backslash in it.
-  return folder.includes(path.delimiter)
+  // Git splits the list at the system's delimiter: `;` on Windows, `:` elsewhere.
+  return folder.includes(pathListDelimiter())
     ? `"${folder.replaceAll(/["\\]/gu, String.raw`\$&`)}"`
     : folder
 }

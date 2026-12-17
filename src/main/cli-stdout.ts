@@ -1,9 +1,8 @@
-import { Writable } from 'node:stream'
-import { isatty } from 'node:tty'
-import { parseCliOutputFd, writeAllToFd, writeWritableChunk } from './cli-output-writer'
+import { isTerminalDescriptor, syncWritable } from './adapters/terminal-io/terminal-io'
+import { parseCliOutputFd, writeAllToFd, writeWritableChunk } from './boot/cli-output-writer'
 import { env } from './env'
 
-export { writeWritableChunk } from './cli-output-writer'
+export { writeWritableChunk } from './boot/cli-output-writer'
 
 function routedOutputFd() {
   return parseCliOutputFd(env.OPENWAGGLE_CLI_OUTPUT_FD)
@@ -11,7 +10,7 @@ function routedOutputFd() {
 
 /** Whether application CLI output reaches a terminal, including through the Linux shim's fd. */
 export function cliStdoutIsTerminal() {
-  return isatty(routedOutputFd() ?? process.stdout.fd)
+  return isTerminalDescriptor(routedOutputFd() ?? process.stdout.fd)
 }
 
 /** Keep application CLI bytes separate from Linux Electron startup stdout. */
@@ -26,14 +25,5 @@ export function writeCliStdout(value: string) {
 export function routedCliStdoutStream() {
   const fd = routedOutputFd()
   if (fd === null) return null
-  return new Writable({
-    write(chunk: Buffer | string, _encoding, callback) {
-      try {
-        writeAllToFd(fd, chunk)
-        callback()
-      } catch (error) {
-        callback(error instanceof Error ? error : new Error(String(error)))
-      }
-    },
-  })
+  return syncWritable((chunk) => writeAllToFd(fd, chunk))
 }

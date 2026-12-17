@@ -1,8 +1,11 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { SessionId } from '@shared/types/brand'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
+import { isPlatformFailure, withFileSystem } from '../platform/platform-file-errors'
 
 const VISUALIZATIONS_DIRECTORY = 'visualizations'
 const SESSION_DIRECTORY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
@@ -13,41 +16,67 @@ const sessionDirectoryLocks = new Map<string, Promise<void>>()
 export class InvalidVisualizationPathError extends Error {}
 
 export function sessionDirectory(userDataPath: string, sessionId: SessionId) {
+  const path = platformPath()
   if (!SESSION_DIRECTORY_PATTERN.test(String(sessionId))) {
     throw new InvalidVisualizationPathError('Invalid visualization session identifier')
   }
   return path.join(userDataPath, VISUALIZATIONS_DIRECTORY, String(sessionId))
 }
 
-async function recoverDeletionTombstone(directory: string) {
-  const visualizationsDirectory = path.dirname(directory)
-  const tombstonePrefix = `.${path.basename(directory)}${DELETION_TOMBSTONE_MARKER}`
-  const entries = await fs.readdir(visualizationsDirectory, { withFileTypes: true })
-  const tombstones: string[] = []
-  for (const entry of entries) {
-    if (entry.name.startsWith(tombstonePrefix)) {
-      tombstones.push(path.join(visualizationsDirectory, entry.name))
+/** `lstat` answers `SymbolicLink` for a link, so a link to a folder is not one. */
+function isNotRealDirectory(info: FileSystem.File.Info) {
+  return info.type !== 'Directory'
+}
+
+function recoverDeletionTombstone(directory: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const visualizationsDirectory = path.dirname(directory)
+    const tombstonePrefix = `.${path.basename(directory)}${DELETION_TOMBSTONE_MARKER}`
+    const tombstones = (yield* fs.readDirectory(visualizationsDirectory))
+      .filter((name) => name.startsWith(tombstonePrefix))
+      .map((name) => path.join(visualizationsDirectory, name))
+    if (tombstones.length === 0) return
+    if (tombstones.length > 1) {
+      return yield* Effect.fail(
+        new InvalidVisualizationPathError('Multiple visualization deletion tombstones exist'),
+      )
     }
-  }
-  if (tombstones.length === 0) return
-  if (tombstones.length > 1) {
-    throw new InvalidVisualizationPathError('Multiple visualization deletion tombstones exist')
-  }
-  try {
-    await fs.lstat(directory)
-    throw new InvalidVisualizationPathError(
-      'Visualization directory conflicts with a deletion tombstone',
+    const existing = yield* fs.lstat(directory).pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'NotFound'),
+        () => Effect.succeed(false),
+      ),
     )
-  } catch (cause) {
-    if (!(cause instanceof Error && 'code' in cause && cause.code === 'ENOENT')) throw cause
-  }
-  const tombstone = tombstones[0]
-  if (!tombstone) return
-  const tombstoneStats = await fs.lstat(tombstone)
-  if (tombstoneStats.isSymbolicLink() || !tombstoneStats.isDirectory()) {
-    throw new InvalidVisualizationPathError('Invalid visualization deletion tombstone')
-  }
-  await fs.rename(tombstone, directory)
+    if (existing) {
+      return yield* Effect.fail(
+        new InvalidVisualizationPathError(
+          'Visualization directory conflicts with a deletion tombstone',
+        ),
+      )
+    }
+    const tombstone = tombstones[0]
+    if (!tombstone) return
+    if (isNotRealDirectory(yield* fs.lstat(tombstone))) {
+      return yield* Effect.fail(
+        new InvalidVisualizationPathError('Invalid visualization deletion tombstone'),
+      )
+    }
+    yield* fs.rename(tombstone, directory)
+  })
+}
+
+/** Checks that `directory` is a real folder, not a link to one. */
+function assertManagedDirectory(directory: string, message: string) {
+  return FileSystem.FileSystem.use((fs) => fs.lstat(directory)).pipe(
+    Effect.flatMap((info) =>
+      isNotRealDirectory(info)
+        ? Effect.fail(new InvalidVisualizationPathError(message))
+        : Effect.void,
+    ),
+  )
 }
 
 async function withSessionDirectoryLock<T>(directory: string, operation: () => Promise<T>) {
@@ -72,7 +101,7 @@ export async function commitDeletionTombstone(
 ) {
   if (!staged) return
   try {
-    await fs.rm(tombstone, { recursive: true, force: true })
+    await withFileSystem((fs) => fs.remove(tombstone, { recursive: true, force: true }))
   } finally {
     activeDeletionDirectories.delete(directory)
   }
@@ -84,30 +113,32 @@ export async function rollbackDeletionTombstone(
   staged: boolean,
 ) {
   if (!staged) return
-  await fs.rename(tombstone, directory)
+  await withFileSystem((fs) => fs.rename(tombstone, directory))
   activeDeletionDirectories.delete(directory)
 }
 
 export async function prepareVisualizationSession(userDataPath: string, sessionId: SessionId) {
+  const path = platformPath()
   const directory = sessionDirectory(userDataPath, sessionId)
-  return withSessionDirectoryLock(directory, async () => {
-    const visualizationsDirectory = path.dirname(directory)
-    await fs.mkdir(visualizationsDirectory, { recursive: true })
-    const rootStats = await fs.lstat(visualizationsDirectory)
-    if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
-      throw new InvalidVisualizationPathError('Invalid visualization storage root')
-    }
-    if (activeDeletionDirectories.has(directory)) {
-      throw new InvalidVisualizationPathError('Visualization session deletion is in progress')
-    }
-    await recoverDeletionTombstone(directory)
-    await fs.mkdir(directory, { recursive: true })
-    const sessionStats = await fs.lstat(directory)
-    if (sessionStats.isSymbolicLink() || !sessionStats.isDirectory()) {
-      throw new InvalidVisualizationPathError('Invalid visualization session directory')
-    }
-    return directory
-  })
+  return withSessionDirectoryLock(directory, () =>
+    runPlatformEffect(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const visualizationsDirectory = path.dirname(directory)
+        yield* fs.makeDirectory(visualizationsDirectory, { recursive: true })
+        yield* assertManagedDirectory(visualizationsDirectory, 'Invalid visualization storage root')
+        if (activeDeletionDirectories.has(directory)) {
+          return yield* Effect.fail(
+            new InvalidVisualizationPathError('Visualization session deletion is in progress'),
+          )
+        }
+        yield* recoverDeletionTombstone(directory)
+        yield* fs.makeDirectory(directory, { recursive: true })
+        yield* assertManagedDirectory(directory, 'Invalid visualization session directory')
+        return directory
+      }),
+    ),
+  )
 }
 
 export async function recoverVisualizationSessionForSource(
@@ -115,31 +146,43 @@ export async function recoverVisualizationSessionForSource(
   sessionId: SessionId,
   sourcePath: string,
 ) {
+  const path = platformPath()
   const directory = sessionDirectory(userDataPath, sessionId)
   if (!isPathInsideDirectory(directory, path.normalize(sourcePath))) return
-  await withSessionDirectoryLock(directory, async () => {
-    if (activeDeletionDirectories.has(directory)) {
-      throw new InvalidVisualizationPathError('Visualization session deletion is in progress')
-    }
-    const visualizationsDirectory = path.dirname(directory)
-    let rootStats: Awaited<ReturnType<typeof fs.lstat>>
-    try {
-      rootStats = await fs.lstat(visualizationsDirectory)
-    } catch (cause) {
-      if (cause instanceof Error && 'code' in cause && cause.code === 'ENOENT') return
-      throw cause
-    }
-    if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
-      throw new InvalidVisualizationPathError('Invalid visualization storage root')
-    }
-    await recoverDeletionTombstone(directory)
-  })
+  await withSessionDirectoryLock(directory, () =>
+    runPlatformEffect(
+      Effect.gen(function* () {
+        if (activeDeletionDirectories.has(directory)) {
+          return yield* Effect.fail(
+            new InvalidVisualizationPathError('Visualization session deletion is in progress'),
+          )
+        }
+        const fs = yield* FileSystem.FileSystem
+        const visualizationsDirectory = path.dirname(directory)
+        const rootStats = yield* fs.lstat(visualizationsDirectory).pipe(
+          Effect.map(Option.some),
+          Effect.catchIf(
+            (error) => isPlatformFailure(error, 'NotFound'),
+            () => Effect.succeed(Option.none()),
+          ),
+        )
+        if (Option.isNone(rootStats)) return
+        if (isNotRealDirectory(rootStats.value)) {
+          return yield* Effect.fail(
+            new InvalidVisualizationPathError('Invalid visualization storage root'),
+          )
+        }
+        yield* recoverDeletionTombstone(directory)
+      }),
+    ),
+  )
 }
 
 export async function stageVisualizationSessionDeletion(
   userDataPath: string,
   sessionId: SessionId,
 ) {
+  const path = platformPath()
   const directory = sessionDirectory(userDataPath, sessionId)
   const stagedDeletion = await withSessionDirectoryLock(directory, async () => {
     if (activeDeletionDirectories.has(directory)) {
@@ -149,15 +192,15 @@ export async function stageVisualizationSessionDeletion(
     }
     const tombstone = path.join(
       path.dirname(directory),
-      `.${path.basename(directory)}${DELETION_TOMBSTONE_MARKER}${randomUUID()}`,
+      `.${path.basename(directory)}${DELETION_TOMBSTONE_MARKER}${globalThis.crypto.randomUUID()}`,
     )
     activeDeletionDirectories.add(directory)
     try {
-      await fs.rename(directory, tombstone)
+      await withFileSystem((fs) => fs.rename(directory, tombstone))
       return { staged: true, tombstone }
     } catch (cause) {
       activeDeletionDirectories.delete(directory)
-      if (!(cause instanceof Error && 'code' in cause && cause.code === 'ENOENT')) throw cause
+      if (!isPlatformFailure(cause, 'NotFound')) throw cause
       return { staged: false, tombstone }
     }
   })

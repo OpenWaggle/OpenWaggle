@@ -255,7 +255,7 @@ describe.skipIf(!recordsBirthTime)('a worktree born before the Host stopped', ()
       try {
         const { service } = restartedService(deps)
         await expect(readActionWorkspaceEnvironment(service, workspace)).rejects.toThrow(
-          `${AWAITING_BIRTH}: ${workspace.workspacePath} could not be read (EACCES`,
+          `${AWAITING_BIRTH}: ${workspace.workspacePath} could not be read (EACCES: permission denied`,
         )
         expect(storage.get(workspace.workspaceId)).toEqual(pending)
       } finally {

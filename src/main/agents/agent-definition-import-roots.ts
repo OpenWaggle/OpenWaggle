@@ -1,6 +1,6 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { AgentDefinitionImportSource } from '@shared/types/agent-definition'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
 
 /**
@@ -51,7 +51,7 @@ function rootsUnder(
     ([sourceTool, folder]) =>
       ({
         sourceTool,
-        directory: path.join(base, ...folder.split('/')),
+        directory: platformPath().join(base, ...folder.split('/')),
         extension: sourceTool === 'codex' ? '.toml' : '.md',
       }) satisfies ForeignAgentDefinitionRoot,
   )
@@ -70,7 +70,7 @@ export function foreignAgentDefinitionRoots(input: {
 
 async function canonicalDirectory(directory: string) {
   try {
-    return await fs.realpath(directory)
+    return await runPlatformEffect(realPathAsStored(directory))
   } catch {
     return undefined
   }

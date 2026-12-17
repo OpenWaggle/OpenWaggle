@@ -1,19 +1,18 @@
-import { execFile } from 'node:child_process'
-import fs from 'node:fs/promises'
-import { homedir } from 'node:os'
-import path from 'node:path'
-import { promisify } from 'node:util'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as ChildProcess from 'effect/process/ChildProcess'
 import {
   type WorkspaceExternalEditor,
   type WorkspaceExternalEditorId,
   workspaceExternalEditorLabel,
 } from '@shared/types/workspace-external-editor'
 import { getSafeChildEnv } from '../env'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { homeDirectory as userHomeDirectory } from './platform/platform-info'
 
-const execFileAsync = promisify(execFile)
 const EDITOR_DISCOVERY_CACHE_TTL_MS = 60_000
 const EDITOR_COMMAND_PROBE_TIMEOUT_MS = 1_000
-const EDITOR_COMMAND_PROBE_MAX_BUFFER_BYTES = 8 * 1024
 const MACOS_APPLICATION_ROOTS = ['/Applications'] as const
 
 type EditorLaunchStyle = 'direct-path' | 'goto' | 'line-column'
@@ -182,37 +181,46 @@ export function workspaceExternalEditorDefinition(editorId: WorkspaceExternalEdi
   return WORKSPACE_EXTERNAL_EDITOR_RUNTIME_DEFINITIONS.find((editor) => editor.id === editorId)
 }
 
-export async function workspaceExternalEditorCommandAvailable(
+export function workspaceExternalEditorCommandAvailable(
   command: string,
   platform: NodeJS.Platform = process.platform,
 ) {
   const lookupCommand = platform === 'win32' ? 'where.exe' : 'which'
-  try {
-    await execFileAsync(lookupCommand, [command], {
-      env: getSafeChildEnv(),
-      timeout: EDITOR_COMMAND_PROBE_TIMEOUT_MS,
-      maxBuffer: EDITOR_COMMAND_PROBE_MAX_BUFFER_BYTES,
-      windowsHide: true,
-    })
-    return true
-  } catch {
-    return false
-  }
+  // Only the exit code answers: the lookup's output is not read.
+  const lookup = ChildProcess.make(lookupCommand, [command], {
+    env: getSafeChildEnv(),
+    detached: false,
+    windowsHide: true,
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'ignore',
+  })
+  return runPlatformEffect(
+    Effect.scoped(Effect.flatMap(lookup, (handle) => handle.exitCode)).pipe(
+      Effect.timeoutOption(EDITOR_COMMAND_PROBE_TIMEOUT_MS),
+      Effect.map((exitCode) => Option.isSome(exitCode) && exitCode.value === 0),
+      Effect.orElseSucceed(() => false),
+    ),
+  )
 }
 
-export async function workspaceExternalEditorPathAvailable(candidatePath: string) {
-  try {
-    await fs.access(candidatePath)
-    return true
-  } catch {
-    return false
-  }
+export function workspaceExternalEditorPathAvailable(candidatePath: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.access(candidatePath).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      )
+    }),
+  )
 }
 
 function macApplicationCandidates(
   editor: WorkspaceExternalEditorRuntimeDefinition,
   homeDirectory: string,
 ) {
+  const path = platformPath()
   const roots = [...MACOS_APPLICATION_ROOTS, path.join(homeDirectory, 'Applications')]
   return roots.flatMap((root) =>
     editor.macApplicationNames.map((name) => ({
@@ -281,7 +289,7 @@ export async function discoverWorkspaceExternalEditors(
 ) {
   return discoverWorkspaceExternalEditorsUncached({
     platform: options.platform ?? process.platform,
-    homeDirectory: options.homeDirectory ?? homedir(),
+    homeDirectory: options.homeDirectory ?? userHomeDirectory(),
     ...(options.commandAvailable ? { commandAvailable: options.commandAvailable } : {}),
     ...(options.pathAvailable ? { pathAvailable: options.pathAvailable } : {}),
   })

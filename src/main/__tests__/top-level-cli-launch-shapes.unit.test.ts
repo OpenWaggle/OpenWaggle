@@ -9,6 +9,7 @@ function launch(argv: readonly string[], isPackaged: boolean) {
   return routeTopLevelCli(applicationCliArguments(argv, { isPackaged }), {
     workingDirectory: DEVELOPMENT_APP,
     homeDirectory: path.resolve('/home/ada'),
+    path,
     pathKind: (absolutePath) => (absolutePath === DEVELOPMENT_APP ? 'directory' : 'missing'),
     isPackaged,
   })

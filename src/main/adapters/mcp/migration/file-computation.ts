@@ -72,7 +72,7 @@ export class McpFileSources {
   /** A file as the old code saw it: its migration backup if one exists, else its content. */
   async legacyConfig(filePath: string) {
     const backup =
-      (await this.fs.readText(migrationBackupPath(filePath, this.homeDir))) ??
+      (await this.fs.readText(await migrationBackupPath(filePath, this.homeDir))) ??
       (await this.fs.readText(legacyMigrationBackupPath(filePath)))
     if (backup !== undefined) return parseJsonDocument(filePath, backup).value
     return this.readConfig(filePath)

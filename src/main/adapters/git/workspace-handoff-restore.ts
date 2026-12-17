@@ -65,9 +65,10 @@ async function restoreSeed(input: SeedRestore) {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed after the handoff state was applied.')
   }
+  const around = await namedWorkspace('target', input.workingPath)
   const [current, applied, target, submodules, flags, hiddenEdits, emptyFolders] =
     await Promise.all([
-      workspaceTrees(input.workingPath, { around: namedWorkspace('target', input.workingPath) }),
+      workspaceTrees(input.workingPath, { around }),
       snapshotTrees(input.projectPath, input.appliedSnapshotRef, 'applied handoff'),
       snapshotTrees(input.projectPath, input.targetSnapshotRef, 'target rollback'),
       planSubmoduleRollback(input),

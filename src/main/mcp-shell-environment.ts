@@ -6,7 +6,7 @@
  * desktop (`desktop-shell-environment-probes.ts`). It never widens the environment other child
  * processes get.
  */
-import { userInfo } from 'node:os'
+import { currentUserInfo } from './adapters/platform/platform-info'
 import {
   runBoundedShellEnvironmentCommand,
   type ShellEnvironmentCommandRunner,
@@ -64,7 +64,7 @@ function defaultShells(platform: NodeJS.Platform) {
   const fallback = platform === 'darwin' ? '/bin/zsh' : '/bin/bash'
   let userShell: string | undefined
   try {
-    userShell = userInfo().shell ?? undefined
+    userShell = currentUserInfo().shell ?? undefined
   } catch {
     userShell = undefined
   }

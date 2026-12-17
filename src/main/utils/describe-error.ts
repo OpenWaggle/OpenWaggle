@@ -1,4 +1,4 @@
-import os from 'node:os'
+import { homeDirectory } from '../adapters/platform/platform-info'
 import * as Cause from 'effect/Cause'
 import { userFacingErrorText } from '@shared/utils/user-facing-error'
 
@@ -117,5 +117,5 @@ export function errorCauseChain(error: unknown) {
  * unredacted cause stays in the Host log only.
  */
 export function userFacingErrorDetail(detail: string) {
-  return userFacingErrorText(detail, os.homedir())
+  return userFacingErrorText(detail, homeDirectory())
 }

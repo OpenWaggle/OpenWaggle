@@ -1,5 +1,7 @@
-import { readFile } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { WebContents } from 'electron'
+import { runPlatformEffect } from '../../../platform/platform-services'
 
 /** The element picker, which the main build emits beside the bundle (`main-worker-entries.ts`). */
 export const BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME = 'browser-preview-element-picker.js'
@@ -12,7 +14,12 @@ const emittedScripts = new Map<string, Promise<string>>()
 export function readEmittedBrowserPreviewScript(scriptPath: string) {
   const cached = emittedScripts.get(scriptPath)
   if (cached !== undefined) return cached
-  const read = readFile(scriptPath, 'utf8').catch((error: unknown) => {
+  const read = runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.readFileString(scriptPath, 'utf8')
+    }),
+  ).catch((error: unknown) => {
     emittedScripts.delete(scriptPath)
     throw error
   })

@@ -2,16 +2,15 @@
  * What each Session was shown of its notes (#622 decision 3), one small JSON file per Session in
  * Memory's folder under user data. Writes are atomic, and one Session's changes run in order.
  */
-import { randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
-import path from 'node:path'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
-import { isEnoent } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import { NoteId } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
 import type { SeenNotesRecord, SeenNotesStoreShape } from '../../ports/seen-notes-store'
-import { parseJsonOrUndefined } from './json-state-file'
+import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
+import { platformPath } from '../../platform/platform-services'
+import { readFileText } from '../platform-file-access'
+import { parseJsonOrUndefined, writeJsonStateFile } from './json-state-file'
 
 const logger = createLogger('memory')
 
@@ -37,15 +36,15 @@ const seenNotesFileSchema = Schema.Struct({
 /** A Session ID as a file name; one with other characters is encoded, so it cannot leave the folder. */
 function fileOf(folder: string, sessionId: string) {
   const name = SAFE_SESSION_ID.test(sessionId) ? sessionId : `~${encodeURIComponent(sessionId)}`
-  return path.join(folder, `${name}${FILE_EXTENSION}`)
+  return platformPath().join(folder, `${name}${FILE_EXTENSION}`)
 }
 
 async function readRecord(file: string) {
   let raw: string
   try {
-    raw = await readFile(file, 'utf8')
+    raw = await readFileText(file)
   } catch (error) {
-    if (isEnoent(error)) return undefined
+    if (isNotFound(error)) return undefined
     throw error
   }
   // Text that is not JSON (a write cut short, a hand edit) is unreadable like any wrong shape, so
@@ -66,22 +65,8 @@ async function readRecord(file: string) {
   return record
 }
 
-async function writeRecord(file: string, record: SeenNotesRecord) {
-  await mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    const handle = await open(temporary, 'w')
-    try {
-      await handle.writeFile(`${JSON.stringify({ version: FILE_VERSION, ...record })}\n`, 'utf8')
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    await rename(temporary, file)
-  } catch (error) {
-    await rm(temporary, { force: true })
-    throw error
-  }
+function writeRecord(file: string, record: SeenNotesRecord) {
+  return writeJsonStateFile(file, { version: FILE_VERSION, ...record })
 }
 
 function asError(error: unknown) {
@@ -126,7 +111,10 @@ export function createFileSeenNotesStore(folder: string) {
       }),
     remove: (sessionId) =>
       Effect.tryPromise({
-        try: () => enqueue(sessionId, () => rm(fileOf(folder, sessionId), { force: true })),
+        try: () =>
+          enqueue(sessionId, () =>
+            withFileSystem((fs) => fs.remove(fileOf(folder, sessionId), { force: true })),
+          ),
         catch: asError,
       }),
   }

@@ -54,14 +54,14 @@ describe('what the desktop app caches of its refresh', () => {
     // This launch keeps its terminal's entries...
     expect(env).toHaveProperty('PATH', '/opt/homebrew/bin:/proj/.venv/bin:/usr/bin:/bin')
     // ...but the next Dock launch, and every Host that reads the cache, does not get them.
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)?.environment).toHaveProperty(
+    expect((await fileShellEnvironmentCache(cacheFile).read(KEY, NOW))?.environment).toHaveProperty(
       'PATH',
       '/opt/homebrew/bin:/usr/bin:/bin',
     )
   })
 
   it('keeps a launch PATH entry in the cache when the last cached result had it', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/opt/homebrew/bin:/usr/bin:/bin' } },
       NOW - 1_000,
@@ -72,14 +72,14 @@ describe('what the desktop app caches of its refresh', () => {
     })
     await started.refreshed
 
-    expect(fileShellEnvironmentCache(cacheFile).read(KEY, NOW)?.environment).toHaveProperty(
+    expect((await fileShellEnvironmentCache(cacheFile).read(KEY, NOW))?.environment).toHaveProperty(
       'PATH',
       '/Users/test/.local/bin:/opt/homebrew/bin:/usr/bin:/bin',
     )
   })
 
   it('marks a refresh that found nothing, keeping the last good result', async () => {
-    fileShellEnvironmentCache(cacheFile).write(
+    await fileShellEnvironmentCache(cacheFile).write(
       KEY,
       { environment: { PATH: '/opt/homebrew/bin' } },
       NOW - 1_000,
@@ -88,11 +88,11 @@ describe('what the desktop app caches of its refresh', () => {
     await started.refreshed
 
     const cache = fileShellEnvironmentCache(cacheFile)
-    expect(cache.refreshFailedAt(KEY)).toBe(NOW)
-    expect(cache.read(KEY, NOW)?.environment).toHaveProperty('PATH', '/opt/homebrew/bin')
+    await expect(cache.refreshFailedAt(KEY)).resolves.toBe(NOW)
+    expect((await cache.read(KEY, NOW))?.environment).toHaveProperty('PATH', '/opt/homebrew/bin')
     // A later refresh that succeeds clears the mark.
-    cache.write(KEY, { environment: { PATH: '/usr/bin' } }, NOW)
-    expect(cache.refreshFailedAt(KEY)).toBeNull()
+    await cache.write(KEY, { environment: { PATH: '/usr/bin' } }, NOW)
+    await expect(cache.refreshFailedAt(KEY)).resolves.toBeNull()
   })
 })
 
@@ -128,7 +128,7 @@ describe('a Session Host whose app refresh found nothing', () => {
         clock += milliseconds
         // The app's own login shell times out after 5 s and finds nothing.
         if (clock - NOW === 5_000) {
-          fileShellEnvironmentCache(cacheFile).markRefreshFailed(KEY, clock)
+          await fileShellEnvironmentCache(cacheFile).markRefreshFailed(KEY, clock)
         }
       },
     })

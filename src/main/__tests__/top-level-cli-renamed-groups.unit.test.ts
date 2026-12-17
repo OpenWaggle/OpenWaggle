@@ -6,6 +6,7 @@ function route(argv: readonly string[]) {
   return routeTopLevelCli(argv, {
     workingDirectory: path.resolve('/work/project'),
     homeDirectory: path.resolve('/home/ada'),
+    path,
     pathKind: () => 'missing',
     isPackaged: false,
   })

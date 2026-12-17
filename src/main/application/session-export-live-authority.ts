@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import * as Effect from 'effect/Effect'
 import {
@@ -14,6 +13,7 @@ import {
 import type { SessionExportOperationRecord } from '../ports/session-export-operation-repository'
 import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-roots'
 import { authorizeTargetForCaller } from './local-session-derived-authority'
+import { platformPath } from '../platform/platform-services'
 
 function requiresLiveAuthority(callerId: string) {
   return (
@@ -28,6 +28,7 @@ async function validateFilesystemAuthority(input: {
   readonly target: SessionExportAuthorityTarget
   readonly exportRoots: readonly string[]
 }) {
+  const path = platformPath()
   const canonicalRoots = await assertCanonicalDirectoryRoots(
     input.exportRoots,
     'Profile export root',

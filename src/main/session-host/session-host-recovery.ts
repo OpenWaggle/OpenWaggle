@@ -1,9 +1,12 @@
-import { access, copyFile, link, mkdtemp, rename, rm, stat } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import {
   defaultSessionEmbeddingModel,
   type SessionEmbeddingModel,
 } from '../adapters/multilingual-e5-session-embedding-model'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { openHostSqliteDatabase } from './host-sqlite-database'
 import {
   legacyDatabaseFilePaths,
@@ -14,21 +17,38 @@ import type { LocalSessionHostPaths } from './local-session-paths'
 import { runSessionHostCutover, SESSION_HOST_SCHEMA_REVISION } from './session-host-cutover'
 import { acquireSessionHostOwnership } from './session-host-ownership'
 
-async function fileStatus(filePath: string) {
-  try {
-    const metadata = await stat(filePath)
-    return {
-      exists: true as const,
-      path: filePath,
-      sizeBytes: metadata.size,
-      modifiedAt: metadata.mtimeMs,
-    }
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return { exists: false as const, path: filePath }
-    }
-    throw error
-  }
+function fileStatus(filePath: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const metadata = yield* fs.stat(filePath)
+      return {
+        exists: true as const,
+        path: filePath,
+        sizeBytes: Number(metadata.size),
+        modifiedAt: Option.getOrElse(
+          Option.map(metadata.mtime, (mtime) => mtime.getTime()),
+          () => 0,
+        ),
+      }
+    }).pipe(
+      Effect.catchIf(
+        (error) => error.reason._tag === 'NotFound',
+        () => Effect.succeed({ exists: false as const, path: filePath }),
+      ),
+    ),
+  )
+}
+
+/** Runs one file system step from the Promise code below. */
+function withFiles<A>(
+  step: (fs: FileSystem.FileSystem, path: Path.Path) => Effect.Effect<A, unknown>,
+) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      return yield* step(yield* FileSystem.FileSystem, yield* Path.Path)
+    }),
+  )
 }
 
 function activeSchema(databasePath: string) {
@@ -95,11 +115,11 @@ export async function sessionHostRecoveryStatus(paths: LocalSessionHostPaths) {
 }
 
 function archivePath(paths: LocalSessionHostPaths, now: number) {
-  return path.join(paths.stateRoot, `session-host.before-restore-${String(now)}.sqlite`)
+  return platformPath().join(paths.stateRoot, `session-host.before-restore-${String(now)}.sqlite`)
 }
 
 function restoredSourceArtifactPath(paths: LocalSessionHostPaths, now: number) {
-  return path.join(paths.stateRoot, `restored-pre-cutover-source-${String(now)}.sqlite`)
+  return platformPath().join(paths.stateRoot, `restored-pre-cutover-source-${String(now)}.sqlite`)
 }
 
 function checkpoint(databasePath: string) {
@@ -116,8 +136,9 @@ export async function restorePreCutoverDatabase(
   now = Date.now(),
   model: SessionEmbeddingModel = defaultSessionEmbeddingModel,
 ) {
-  await access(paths.databasePath)
-  await access(paths.recoveryDatabasePath)
+  await withFiles((fs) =>
+    fs.access(paths.databasePath).pipe(Effect.andThen(fs.access(paths.recoveryDatabasePath))),
+  )
   const ownership = await acquireSessionHostOwnership(paths.databasePath)
   const preservedActivePath = archivePath(paths, now)
   const restoredSourceArtifact = restoredSourceArtifactPath(paths, now)
@@ -130,21 +151,24 @@ export async function restorePreCutoverDatabase(
     // A 0-byte file there holds nothing; the restore installs the recovery copy in its place.
     if (legacy === 'empty') await removeEmptyLegacyDatabase(paths.legacyDatabasePath)
     checkpoint(paths.databasePath)
-    await rename(paths.databasePath, preservedActivePath)
+    await withFiles((fs) => fs.rename(paths.databasePath, preservedActivePath))
     activePreserved = true
     let legacyInstalled = false
     try {
-      const stagingDirectory = await mkdtemp(
-        path.join(path.dirname(paths.legacyDatabasePath), '.openwaggle-restore-'),
+      await withFiles((fs, path) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const stagingDirectory = yield* fs.makeTempDirectoryScoped({
+              directory: path.dirname(paths.legacyDatabasePath),
+              prefix: '.openwaggle-restore-',
+            })
+            const stagedSourcePath = path.join(stagingDirectory, 'source.sqlite')
+            yield* fs.copyFile(paths.recoveryDatabasePath, stagedSourcePath)
+            yield* fs.link(stagedSourcePath, paths.legacyDatabasePath)
+            legacyInstalled = true
+          }),
+        ),
       )
-      try {
-        const stagedSourcePath = path.join(stagingDirectory, 'source.sqlite')
-        await copyFile(paths.recoveryDatabasePath, stagedSourcePath)
-        await link(stagedSourcePath, paths.legacyDatabasePath)
-        legacyInstalled = true
-      } finally {
-        await rm(stagingDirectory, { recursive: true, force: true })
-      }
       const result = await runSessionHostCutover(
         {
           sourceDatabasePath: paths.legacyDatabasePath,
@@ -154,17 +178,23 @@ export async function restorePreCutoverDatabase(
         now,
         model,
       )
-      await rm(restoredSourceArtifact, { force: true })
+      await withFiles((fs) => fs.remove(restoredSourceArtifact, { force: true }))
       return { status: 'restored' as const, preservedActivePath, migration: result }
     } catch (error) {
-      if (legacyInstalled) await rm(paths.legacyDatabasePath, { force: true })
-      await rm(paths.databasePath, { force: true })
-      await rename(preservedActivePath, paths.databasePath)
+      await withFiles((fs) =>
+        Effect.gen(function* () {
+          if (legacyInstalled) yield* fs.remove(paths.legacyDatabasePath, { force: true })
+          yield* fs.remove(paths.databasePath, { force: true })
+          yield* fs.rename(preservedActivePath, paths.databasePath)
+        }),
+      )
       activePreserved = false
       throw error
     }
   } finally {
-    if (!activePreserved) await rm(preservedActivePath, { force: true })
+    if (!activePreserved) {
+      await withFiles((fs) => fs.remove(preservedActivePath, { force: true }))
+    }
     await ownership.release()
   }
 }
@@ -174,7 +204,7 @@ export async function deletePreCutoverDatabase(paths: LocalSessionHostPaths) {
   try {
     const recovery = await fileStatus(paths.recoveryDatabasePath)
     if (!recovery.exists) return { status: 'not-found' as const, path: recovery.path }
-    await rm(recovery.path)
+    await withFiles((fs) => fs.remove(recovery.path))
     return { status: 'deleted' as const, path: recovery.path, sizeBytes: recovery.sizeBytes }
   } finally {
     await ownership.release()

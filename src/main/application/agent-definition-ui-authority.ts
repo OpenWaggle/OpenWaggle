@@ -1,15 +1,22 @@
-import fs from 'node:fs/promises'
-import os from 'node:os'
+import * as Effect from 'effect/Effect'
 import { decodeUnknownExactOrThrow, type SchemaType } from '@shared/schema'
 import { agentDefinitionManagementCommandSchema } from '@shared/schemas/agent-definition-management'
 import type { AgentDefinitionScope } from '@shared/types/agent-definition'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { homeDirectory } from '../adapters/platform/platform-info'
 import { isDiscoverableAgentDefinitionSource } from '../agents/agent-definition-import-roots'
+import { runPlatformEffect } from '../platform/platform-services'
 
 const selectedSourcesBySender = new Map<number, Set<string>>()
 
+/** Compared with other canonical paths, so in the letter case the file system stores. */
+function canonicalPath(candidate: string) {
+  return realPathAsStored(candidate)
+}
+
 async function canonicalExistingPath(candidate: string, label: string) {
   try {
-    return await fs.realpath(candidate)
+    return await runPlatformEffect(canonicalPath(candidate))
   } catch {
     throw new Error(`${label} is not an existing filesystem path.`)
   }
@@ -35,14 +42,12 @@ async function knownProjectsInclude(
   knownProjectPaths: readonly string[],
   canonicalProjectPath: string,
 ) {
-  const canonicalKnownProjects = await Promise.all(
-    knownProjectPaths.map(async (candidate) => {
-      try {
-        return await fs.realpath(candidate)
-      } catch {
-        return null
-      }
-    }),
+  const canonicalKnownProjects = await runPlatformEffect(
+    Effect.forEach(
+      knownProjectPaths,
+      (candidate) => canonicalPath(candidate).pipe(Effect.orElseSucceed(() => null)),
+      { concurrency: 'unbounded' },
+    ),
   )
   return canonicalKnownProjects.includes(canonicalProjectPath)
 }
@@ -102,7 +107,7 @@ async function assertImportSource(input: {
   if (input.selectedSourcePaths?.has(input.canonicalSourcePath)) return
   const discovered = await isDiscoverableAgentDefinitionSource({
     sourcePath: input.canonicalSourcePath,
-    userHome: input.ui.userHome ?? os.homedir(),
+    userHome: input.ui.userHome ?? homeDirectory(),
     ...(input.canonicalProjectPath ? { projectPath: input.canonicalProjectPath } : {}),
   })
   if (!discovered) {

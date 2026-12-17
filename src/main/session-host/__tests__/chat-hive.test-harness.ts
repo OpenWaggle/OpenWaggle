@@ -159,7 +159,7 @@ async function hiveTool(input: SessionControlRunExecutionInput) {
   const { resolveSessionWorkingPath } =
     await import('../../adapters/pi/agent-kernel/session-manager')
   const detail = await sessionDetail(input.sessionId)
-  const workingPath = resolveSessionWorkingPath(detail)
+  const workingPath = await resolveSessionWorkingPath(detail)
   let tool: PiToolDefinition | undefined
   createRunSessionsExtension(
     { runId: input.runId, session: detail },

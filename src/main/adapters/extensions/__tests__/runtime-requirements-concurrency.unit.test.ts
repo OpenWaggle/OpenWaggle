@@ -1,13 +1,14 @@
 import path from 'node:path'
 import type { OpenWaggleExtensionManifest } from '@shared/schemas/extensions'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import * as PlatformError from 'effect/PlatformError'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFileSystemOverrides } from '../../../test-support/platform-file-system'
 
-const { accessMock, getSafeChildEnvMock } = vi.hoisted(() => ({
-  accessMock: vi.fn(),
+const { getSafeChildEnvMock } = vi.hoisted(() => ({
   getSafeChildEnvMock: vi.fn(),
 }))
 
-vi.mock('node:fs/promises', () => ({ access: accessMock }))
 vi.mock('../../../env', () => ({ getSafeChildEnv: getSafeChildEnvMock }))
 
 import { diagnoseRuntimeRequirements } from '../runtime-requirements'
@@ -38,27 +39,46 @@ function pendingOperation() {
   return { pending, release: () => release?.() }
 }
 
+const accessMock = vi.fn<(filePath: string) => Promise<void>>()
+
 describe('extension runtime requirement concurrency', () => {
+  let restore = () => {}
+
   beforeEach(() => {
     accessMock.mockReset()
     getSafeChildEnvMock.mockReset()
+    // Whether a candidate may be run is read from its `stat`.
+    restore = installFileSystemOverrides({
+      stat: (filePath) =>
+        Effect.promise(() => accessMock(filePath)).pipe(
+          Effect.andThen(
+            Effect.fail(
+              PlatformError.systemError({
+                _tag: 'NotFound',
+                module: 'FileSystem',
+                method: 'stat',
+                pathOrDescriptor: filePath,
+              }),
+            ),
+          ),
+        ),
+    }).restore
   })
+
+  afterEach(() => restore())
 
   it('probes independent PATH candidates concurrently', async () => {
     const operation = pendingOperation()
     getSafeChildEnvMock.mockReturnValue({ PATH: ['/first', '/second'].join(path.delimiter) })
     accessMock.mockImplementation(async () => {
       await operation.pending
-      throw new Error('missing')
     })
 
     const diagnosis = diagnoseRuntimeRequirements({
       packagePath: '/extension',
       manifest: MANIFEST,
     })
-    await Promise.resolve()
-
-    expect(accessMock).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(accessMock).toHaveBeenCalledTimes(2))
     operation.release()
 
     await expect(diagnosis).resolves.toMatchObject([{ code: 'runtime-requirement-missing' }])

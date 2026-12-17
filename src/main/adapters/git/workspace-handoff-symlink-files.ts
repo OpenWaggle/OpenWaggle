@@ -1,5 +1,5 @@
-import { lstat, rm, rmdir } from 'node:fs/promises'
-import path from 'node:path'
+import { removeEmptyFolder } from './platform-files'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from './run-git'
 import {
   checkOutFromTree,
@@ -8,6 +8,7 @@ import {
   type TreeChange,
   treeWithout,
 } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /**
  * A checkout with `core.symlinks=false` holds each symbolic link as a plain file with the link's
@@ -29,7 +30,7 @@ function nameable(change: TreeChange) {
 }
 
 async function existsOnDisk(workingPath: string, change: TreeChange) {
-  return lstat(path.join(workingPath, change.path)).then(
+  return withFileSystem((fs) => fs.lstat(platformPath().join(workingPath, change.path))).then(
     () => true,
     () => false,
   )
@@ -80,15 +81,19 @@ async function assertLinksAtBase(input: {
 
 /** Removes a file and the folders it leaves empty, as `git apply` does. */
 export async function removeWithEmptyFolders(workingPath: string, relativePath: string) {
-  await rm(path.join(workingPath, relativePath), { force: true })
-  let folder = path.dirname(relativePath)
-  while (folder !== '.' && folder !== path.sep) {
-    const removed = await rmdir(path.join(workingPath, folder)).then(
+  await withFileSystem((fs) =>
+    fs.remove(platformPath().join(workingPath, relativePath), { force: true }),
+  )
+  let folder = platformPath().dirname(relativePath)
+  while (folder !== '.' && folder !== platformPath().sep) {
+    const removed = await withFileSystem((fs) =>
+      removeEmptyFolder(fs, platformPath().join(workingPath, folder)),
+    ).then(
       () => true,
       () => false,
     )
     if (!removed) return
-    folder = path.dirname(folder)
+    folder = platformPath().dirname(folder)
   }
 }
 

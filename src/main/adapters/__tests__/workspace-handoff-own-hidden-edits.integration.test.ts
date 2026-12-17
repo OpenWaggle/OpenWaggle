@@ -69,12 +69,12 @@ describe('a Workspace handoff into a target that hides an edit of its own', () =
     return git(checkout, ['ls-files', '-v'])
   }
 
-  function projectRefusal(file: string) {
-    return `File ${file} has changes in the target Workspace (${workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`
+  async function projectRefusal(file: string) {
+    return `File ${file} has changes in the target Workspace (${await workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`
   }
 
-  function submoduleRefusal(file: string) {
-    return `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to ${file} there first.`
+  async function submoduleRefusal(file: string) {
+    return `Submodule lib in the target Workspace (${await workspaceFolderName(target)}) has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to ${file} there first.`
   }
 
   it.each(FLAGS)(
@@ -84,7 +84,7 @@ describe('a Workspace handoff into a target that hides an edit of its own', () =
       await fs.writeFile(path.join(target, 'old.txt'), OF_THE_TARGET)
       const [written, marks] = [await filesTheHandoffWrites(), await marksOf(target)]
 
-      await expect(handOff()).rejects.toThrow(projectRefusal('old.txt'))
+      await expect(handOff()).rejects.toThrow(await projectRefusal('old.txt'))
 
       await expect(filesTheHandoffWrites()).resolves.toEqual(written)
       await expect(fs.readFile(path.join(target, 'old.txt'), 'utf8')).resolves.toBe(OF_THE_TARGET)
@@ -108,7 +108,7 @@ describe('a Workspace handoff into a target that hides an edit of its own', () =
         name: 'WorkspaceHandoffSubmoduleRefusal',
         submodule: 'lib',
         reason: 'target-has-own-hidden-edit',
-        message: submoduleRefusal('local.txt'),
+        message: await submoduleRefusal('local.txt'),
       })
       await expect(filesTheHandoffWrites()).resolves.toEqual(written)
       await expect(fs.readFile(path.join(lib, 'local.txt'), 'utf8')).resolves.toBe(OF_THE_TARGET)
@@ -127,7 +127,7 @@ describe('a Workspace handoff into a target that hides an edit of its own', () =
       await git(target, ['update-index', '--assume-unchanged', 'old.txt'])
       await fs.writeFile(path.join(target, 'old.txt'), OF_THE_TARGET)
 
-      await expect(handOff()).rejects.toThrow(projectRefusal('old.txt'))
+      await expect(handOff()).rejects.toThrow(await projectRefusal('old.txt'))
 
       await expect(fs.readFile(path.join(target, 'old.txt'), 'utf8')).resolves.toBe(OF_THE_TARGET)
     },
@@ -141,7 +141,7 @@ describe('a Workspace handoff into a target that hides an edit of its own', () =
       await git(lib, ['update-index', '--assume-unchanged', 'local.txt'])
       await fs.writeFile(path.join(lib, 'local.txt'), OF_THE_TARGET)
 
-      await expect(handOff()).rejects.toThrow(submoduleRefusal('local.txt'))
+      await expect(handOff()).rejects.toThrow(await submoduleRefusal('local.txt'))
 
       await expect(fs.readFile(path.join(lib, 'local.txt'), 'utf8')).resolves.toBe(OF_THE_TARGET)
     },

@@ -1,5 +1,4 @@
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath, platformPathFor } from '../../platform/platform-services'
 import type { GitWorktreeRemovePayload } from '@shared/types/git'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import {
@@ -20,6 +19,7 @@ import {
   readSubmoduleIndex,
   UNREADABLE_FOLDERS,
 } from './worktree-submodule-checks'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * The submodules checked out in a worktree, at every depth, and the submodule repositories that go
@@ -41,8 +41,8 @@ const MAX_SUBMODULE_DEPTH = 16
 
 /** Whether `inner` is a folder below `outer`. */
 function isBelow(inner: string, outer: string) {
-  const relative = path.relative(outer, inner)
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+  const relative = platformPath().relative(outer, inner)
+  return relative !== '' && !relative.startsWith('..') && !platformPath().isAbsolute(relative)
 }
 
 interface WalkLevel {
@@ -65,7 +65,7 @@ interface WalkLevel {
 async function readSubmodule(level: WalkLevel, submodulePath: string) {
   const folder = submoduleFolder(level.checkout, submodulePath)
   const checkout = await inspectSubmoduleCheckout(folder)
-  const name = path.posix.normalize(`${level.prefix}${submodulePath}`)
+  const name = platformPathFor('posix').normalize(`${level.prefix}${submodulePath}`)
   if (checkout === null) {
     return (await folderHoldsSomething(folder)) ? { kind: 'held' as const, name } : null
   }
@@ -124,7 +124,7 @@ async function submodulesAt(top: WalkLevel) {
  * kept inside its own folder (`A/.git`).
  */
 function modulesRoots(gitDir: string, submodules: readonly CheckedOutSubmodule[]) {
-  const modules = path.join(gitDir, 'modules')
+  const modules = platformPath().join(gitDir, 'modules')
   const roots: ModulesRoot[] = [{ gitDir, prefix: '' }]
   for (const submodule of submodules) {
     if (!submodule.ownsRepository || isBelow(submodule.checkout.gitDir, modules)) continue
@@ -178,7 +178,9 @@ async function checkedOutSubmodules(worktreePath: string) {
     const used = new Set(submodules.map((submodule) => submodule.checkout.gitDir))
     const notCheckedOut = await repositoriesNotCheckedOut(modulesRoots(gitDir, submodules), used)
     const { trackedFolders } = index
-    const modulesFolder = await lstat(path.join(gitDir, 'modules')).then(
+    const modulesFolder = await withFileSystem((fs) =>
+      fs.lstat(platformPath().join(gitDir, 'modules')),
+    ).then(
       () => true,
       () => false,
     )
@@ -255,7 +257,7 @@ export async function keptWorkRefusal(worktreePath: string) {
 function isLocked(worktreePath: string) {
   return checkoutGitDir(worktreePath).then(
     (gitDir) =>
-      lstat(path.join(gitDir, 'locked')).then(
+      withFileSystem((fs) => fs.lstat(platformPath().join(gitDir, 'locked'))).then(
         () => true,
         () => false,
       ),

@@ -2,6 +2,8 @@ import os from 'node:os'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type * as NodePtyModule from 'node-pty'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installProbeSpawner } from './terminal-probe-spawner.test-support'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 import { collectDescendants } from '../terminal-process-activity'
 import type { TerminalKernelProcessInfo } from '../terminal-process-identity'
 import {
@@ -14,10 +16,6 @@ import {
   type ProcessRow,
   readProcessTable,
 } from '../terminal-process-probes'
-
-const execFileMock = vi.hoisted(() => vi.fn())
-
-vi.mock('node:child_process', () => ({ execFile: execFileMock }))
 
 function kernelInfo(pid: number) {
   return {
@@ -41,7 +39,7 @@ function install(readMany: (pids: readonly number[]) => unknown) {
 describe('terminal process kernel API', () => {
   afterEach(() => {
     resetTerminalProcessKernelApiForTests()
-    execFileMock.mockReset()
+    restoreNodePlatformServices()
     vi.restoreAllMocks()
   })
 
@@ -101,23 +99,12 @@ describe('terminal process kernel API', () => {
     vi.spyOn(os, 'platform').mockReturnValue('darwin')
     const readMany = vi.fn((pids: readonly number[]) => pids.map(kernelInfo))
     install(readMany)
-    execFileMock.mockImplementation(
-      (
-        _command: string,
-        _args: readonly string[],
-        _options: unknown,
-        callback: (error: Error | null, stdout: string, stderr: string) => void,
-      ) => {
-        callback(
-          null,
-          [
-            '1 0 1 1 ttys001 S Fri Sep 4 22:18:37 2026 /bin/zsh',
-            '2 malformed cached process row',
-          ].join('\n'),
-          '',
-        )
-      },
-    )
+    installProbeSpawner(() => ({
+      stdout: [
+        '1 0 1 1 ttys001 S Fri Sep 4 22:18:37 2026 /bin/zsh',
+        '2 malformed cached process row',
+      ].join('\n'),
+    }))
 
     const result = await readProcessTable({
       rootPid: 1,

@@ -1,6 +1,6 @@
-import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { JsonObject, JsonValue } from '@shared/types/json'
 import { piPackageSource, piSettingsFields } from './pi-settings-fields'
+import { platformPath } from '../../platform/platform-services'
 
 const OPENWAGGLE_CONFIG_DIR = '.openwaggle'
 export const PI_CONFIG_DIR = '.pi'
@@ -74,22 +74,27 @@ function getPackageSource(value: JsonValue) {
 }
 
 function segmentsToPath(segments: readonly string[]) {
-  return join(...segments)
+  return platformPath().join(...segments)
 }
 
 export function resolveResourcePath(projectPath: string, candidate: string) {
-  return isAbsolute(candidate) ? candidate : join(projectPath, PI_CONFIG_DIR, candidate)
+  const path = platformPath()
+  return path.isAbsolute(candidate) ? candidate : path.join(projectPath, PI_CONFIG_DIR, candidate)
 }
 
 function isInsideProject(projectPath: string, packagePath: string) {
-  const relativePath = relative(resolve(projectPath), resolve(packagePath))
-  return relativePath.length === 0 || (!relativePath.startsWith('..') && !isAbsolute(relativePath))
+  const path = platformPath()
+  const relativePath = path.relative(path.resolve(projectPath), path.resolve(packagePath))
+  return (
+    relativePath.length === 0 || (!relativePath.startsWith('..') && !path.isAbsolute(relativePath))
+  )
 }
 
 function toPiExtensionPath(projectPath: string, packagePath: string) {
-  const normalizedPackagePath = resolve(packagePath)
+  const path = platformPath()
+  const normalizedPackagePath = path.resolve(packagePath)
   return isInsideProject(projectPath, normalizedPackagePath)
-    ? relative(join(projectPath, PI_CONFIG_DIR), normalizedPackagePath)
+    ? path.relative(path.join(projectPath, PI_CONFIG_DIR), normalizedPackagePath)
     : normalizedPackagePath
 }
 
@@ -103,16 +108,16 @@ function toPiExtensionResourceKindPath(
   kind: ResourceKind,
 ) {
   const rootSegments = normalizeExtensionResourceRoot(resourceRoot.resourceRoot)
-  const resourceKindPath = join(resourceRoot.packagePath, ...rootSegments, kind)
+  const resourceKindPath = platformPath().join(resourceRoot.packagePath, ...rootSegments, kind)
   return toPiExtensionPath(projectPath, resourceKindPath)
 }
 
 function resolvePackageSourcePath(projectPath: string, source: string) {
-  return isAbsolute(source) ? source : join(projectPath, PI_CONFIG_DIR, source)
+  return resolveResourcePath(projectPath, source)
 }
 
 export function packageSourceIdentity(projectPath: string, source: string) {
-  return `local:${resolve(resolvePackageSourcePath(projectPath, source))}`
+  return `local:${platformPath().resolve(resolvePackageSourcePath(projectPath, source))}`
 }
 
 export function packageEntryIdentity(projectPath: string, entry: JsonValue) {

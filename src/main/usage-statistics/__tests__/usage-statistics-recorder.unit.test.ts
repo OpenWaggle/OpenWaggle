@@ -36,6 +36,7 @@ import {
   recordUsageStatistics,
   resetUsageStatisticsRecorderForTests,
   USAGE_STATISTICS_DIRECTORY_NAME,
+  usageStatisticsGuiRecorder,
   usageStatisticsHostRecorder,
 } from '../usage-statistics-recorder'
 import {
@@ -252,6 +253,8 @@ describe('Usage statistics recorder', () => {
   it('saves GUI observations synchronously when the app quits', async () => {
     configureUsageStatisticsGuiRecorder({ userDataDirectory: userData, now: () => NOW })
     recordUsageStatistics({ kind: 'feature', flag: 'voice' })
+    // The observations file is read ahead; nothing replaces it before it was read.
+    await usageStatisticsGuiRecorder()?.file.ready
 
     flushUsageStatisticsSync()
 

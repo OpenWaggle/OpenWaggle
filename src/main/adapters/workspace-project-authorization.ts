@@ -1,7 +1,7 @@
-import path from 'node:path'
 import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import { platformPath } from '../platform/platform-services'
 import { WorkspaceProjectAuthorization } from '../ports/workspace-project-authorization'
 import {
   validateAuthorizedProjectPath,
@@ -26,6 +26,7 @@ export interface WorkspaceProjectSources {
 }
 
 function strictAncestors(directory: string) {
+  const path = platformPath()
   const chain: string[] = []
   let current = path.dirname(directory)
   while (true) {

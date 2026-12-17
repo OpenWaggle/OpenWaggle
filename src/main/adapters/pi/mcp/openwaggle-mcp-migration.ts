@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import { createLogger } from '../../../logger'
 import { McpVaultError } from '../../../ports/mcp-errors'
 import { realLocation } from '../../mcp/config/mcp-config-files'
@@ -12,7 +12,7 @@ import {
 import { gateUnmigratedMcpFiles } from '../../mcp/migration/migration-gate'
 import { migrationRecordPath } from '../../mcp/migration/migration-record'
 import { SIGN_IN_NOT_READ_YET } from '../../mcp/migration/oauth-state-migration'
-import { sameMigrationLocation } from '../../mcp/migration/project-spellings'
+import { someSameLocation } from '../../mcp/migration/project-spellings'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../../mcp/process-file-lock'
 import { getPiAgentDir } from '../pi-provider-catalog'
 import { writeOpenWaggleMcpOAuthState } from './openwaggle-mcp-credentials'
@@ -77,13 +77,14 @@ let lastLockTimeout: ProcessFileLockTimeoutError | undefined
 export const lastMcpMigrationLockTimeout = () => lastLockTimeout
 let signInsAfterHostStart: Promise<void> | undefined
 
-function migrateOnceInProcess(part: MigrationPart, requestedProjectPath: string | null) {
+async function migrateOnceInProcess(part: MigrationPart, requestedProjectPath: string | null) {
   // One canonical spelling, the one the migration records use, so `/a/` and `/a` are one project.
   const projectPath = requestedProjectPath?.trim()
     ? normalizeLegacyProjectPath(requestedProjectPath)
     : null
-  // By real folder: a symbolic link's spelling and the real one are the same project.
-  const key = `${part}:${projectPath === null ? '' : realLocation(projectPath)}`
+  // By real folder: a symbolic link's spelling and the real one are the same project. Looked up
+  // and set with no await between, so concurrent calls for one project share one attempt.
+  const key = `${part}:${projectPath === null ? '' : await realLocation(projectPath)}`
   const previous = migrations.get(key)
   const retry =
     previous?.failedAt !== undefined &&
@@ -177,7 +178,7 @@ async function runMigration(
   // Two Hosts (another channel, or one starting while an old one drains) must not migrate at
   // the same time: both would read the same record and write the same files.
   const report = await withProcessFileLock(
-    migrationRecordPath(homedir()),
+    migrationRecordPath(homeDirectory()),
     () => migrateOnce(projectPath, readOld),
     // Host start must not hang on another process that keeps the lock; it tries again later.
     { waitUntilAvailable: true, maxWaitMs: MCP_MIGRATION_LOCK_WAIT_MS },
@@ -188,14 +189,13 @@ async function runMigration(
       projectPath,
       error: describeError(error),
     })
-    await gateUnmigratedMcpFiles({ homeDir: homedir(), projectPaths: [projectPath], error })
+    await gateUnmigratedMcpFiles({ homeDir: homeDirectory(), projectPaths: [projectPath], error })
     return undefined
   })
   // What a failed start or file left unmigrated is tried again on a later call, and so is a
   // project whose folder was gone: cloned again while the Host runs, it migrates before it loads.
   const gone =
-    projectPath !== null &&
-    report?.goneProjects?.some((gonePath) => sameMigrationLocation(gonePath, projectPath))
+    projectPath !== null && (await someSameLocation(report?.goneProjects ?? [], projectPath))
   const failed =
     !report ||
     report.error ||
@@ -209,7 +209,7 @@ async function runMigration(
 
 function migrateOnce(projectPath: string | null, readOld: ReadOldSignIn | undefined) {
   return migrateOpenWaggleMcpFiles({
-    homeDir: homedir(),
+    homeDir: homeDirectory(),
     piAgentDir: getPiAgentDir(),
     projectPaths: projectPath ? [projectPath] : [],
     knownProjectPaths: knownMcpProjectPaths,
@@ -257,7 +257,7 @@ async function migrateKnownScopes(migrate: (projectPath: string | null) => Promi
     if (timeout === timeoutBefore || timeout === undefined) await migrate(projectPath)
     else {
       await gateUnmigratedMcpFiles({
-        homeDir: homedir(),
+        homeDir: homeDirectory(),
         projectPaths: [projectPath],
         error: timeout,
       })

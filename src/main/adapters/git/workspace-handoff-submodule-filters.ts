@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import {
   filterOfEach,
   type FilterSettings,
@@ -10,10 +7,7 @@ import {
 } from './workspace-handoff-required-filters'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 import { gitWithLfsFilter, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
-import {
-  namedSubmodule,
-  WorkspaceHandoffSubmoduleRefusal,
-} from './workspace-handoff-submodule-refusal'
+import { namedSubmodule, submoduleRefusal } from './workspace-handoff-submodule-refusal'
 import { withSourceObjects } from './workspace-handoff-submodule-objects'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import {
@@ -22,6 +16,7 @@ import {
   withIndexOf,
   writesRegularFile,
 } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * A required filter whose program is not installed (Git LFS without `git-lfs`) stops Git in the
@@ -146,14 +141,13 @@ async function filterRefusal(
   // What Git would run in the target, and so stop at.
   const withoutProgram = missing.find((candidate) => used.inTarget.has(candidate.filter))
   if (withoutProgram) {
-    return new Error(
-      missingFilterSentence(withoutProgram, namedSubmodule(entry.path, 'target', carry.workspace)),
-    )
+    const submodule = await namedSubmodule(entry.path, 'target', carry.workspace)
+    return new Error(missingFilterSentence(withoutProgram, submodule))
   }
   // What the source ran on the files it has, and the target would not.
   const filter = onlyInSource.find((name) => used.inSource.has(name))
   if (filter === undefined) return null
-  return new WorkspaceHandoffSubmoduleRefusal('filter-only-in-source', entry.path, {
+  return submoduleRefusal('filter-only-in-source', entry.path, {
     source: where.source,
     target: carry.workspace,
     filter,
@@ -171,13 +165,17 @@ export async function assertSubmoduleFiltersCanWrite(
 ) {
   if (carries.length === 0) return
   // An empty folder with no repository in or above it, for Git to read the settings from.
-  const scratch = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-settings-'))
+  const scratch = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ prefix: 'openwaggle-handoff-settings-' }),
+  )
   try {
     const where = { source, outsideEveryRepository: scratch }
     const refusals = await Promise.all(carries.map((carry) => filterRefusal(carry, where)))
     const refusal = refusals.find((found) => found !== null)
     if (refusal) throw refusal
   } finally {
-    await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
+    await withFileSystem((fs) => fs.remove(scratch, { recursive: true, force: true })).catch(
+      () => undefined,
+    )
   }
 }

@@ -20,7 +20,7 @@ import { desktopWindows } from './desktop-shell/desktop-windows'
 import { osShell } from './desktop-shell/os-shell'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { systemNotifications } from './desktop-shell/system-notifications'
-import { launchDetachedProcess } from './detached-process'
+import { launchDetachedProcess } from './boot/detached-process'
 import { getSafeChildEnv } from './env'
 import { launchWindowsHeadlessProcess } from './windows-headless-process'
 

@@ -1,9 +1,9 @@
-import path from 'node:path'
 import {
   type ExternalMcpImportSource,
   MCP_IMPORT_SOURCES,
   type McpImportTarget,
 } from './import-types'
+import { platformPath } from '../../../platform/platform-services'
 
 /** Assembled so repository checks for legacy agent directories do not match the file name. */
 export const CLAUDE_CODE_CONFIG_FILE = ['.', 'claude', '.json'].join('')
@@ -33,6 +33,7 @@ function importPath(
 }
 
 function globalImportPaths(homeDir: string) {
+  const path = platformPath()
   return [
     importPath('codex', path.join(homeDir, '.codex', 'config.toml'), 'global', 'toml'),
     importPath('claude-code', path.join(homeDir, CLAUDE_CODE_CONFIG_FILE), 'global'),
@@ -44,6 +45,7 @@ function globalImportPaths(homeDir: string) {
 }
 
 function platformImportPaths(options: McpImportPathOptions) {
+  const path = platformPath()
   const platform = options.platform ?? process.platform
   if (platform === 'win32') {
     const appDataDir =
@@ -92,6 +94,7 @@ function platformImportPaths(options: McpImportPathOptions) {
  * purpose: OpenWaggle reads them live (ADR 0051).
  */
 function projectImportPaths(projectPath: string) {
+  const path = platformPath()
   return [
     importPath('opencode', path.join(projectPath, 'opencode.json'), 'project'),
     importPath('opencode', path.join(projectPath, 'opencode.jsonc'), 'project'),
@@ -108,7 +111,7 @@ export function getMcpImportPaths(options: McpImportPathOptions) {
   const paths = [
     ...globalImportPaths(options.homeDir),
     ...platformImportPaths(options),
-    ...(projectPath ? projectImportPaths(path.resolve(projectPath)) : []),
+    ...(projectPath ? projectImportPaths(platformPath().resolve(projectPath)) : []),
   ]
   const unique = new Map<string, McpImportPath>()
   for (const candidate of paths) {

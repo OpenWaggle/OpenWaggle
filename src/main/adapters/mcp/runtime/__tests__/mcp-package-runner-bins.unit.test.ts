@@ -8,8 +8,8 @@ import { removeScratchDirectories, runnerCache } from './package-runner-fixtures
 afterEach(removeScratchDirectories)
 
 describe('package runner bypass keeps the runtime and flags a bin runs with (review P2-6)', () => {
-  it('leaves `bunx --bun` to the runner, which runs even a node bin under Bun', () => {
-    expect(parsePackageRunnerCommand('bunx', ['--bun', 'pkg@1.2.3'])).toBeUndefined()
+  it('leaves `bunx --bun` to the runner, which runs even a node bin under Bun', async () => {
+    expect(await parsePackageRunnerCommand('bunx', ['--bun', 'pkg@1.2.3'])).toBeUndefined()
   })
 
   /** A resolved package whose bin starts with `firstLine`. */
@@ -19,7 +19,7 @@ describe('package runner bypass keeps the runtime and flags a bin runs with (rev
     mkdirSync(path.dirname(script), { recursive: true })
     writeFileSync(script, `${firstLine}\nconsole.log(1)\n`)
     chmodSync(script, 0o755)
-    const launch = parsePackageRunnerCommand('npx', ['-y', '@scope/server@latest'])
+    const launch = await parsePackageRunnerCommand('npx', ['-y', '@scope/server@latest'])
     if (!launch) throw new Error('not a runner launch')
     const resolved = await resolveBinFromProbe(
       { path: cache.binDirectory, node: process.execPath },

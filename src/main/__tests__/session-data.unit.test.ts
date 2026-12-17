@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs'
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,6 +50,30 @@ afterEach(async () => {
 })
 
 describe('configureAppStoragePaths', () => {
+  it("fails a command's start at once with Node's error when the profile cannot be made", () => {
+    const blocker = join(createTempDirectory(), 'not-a-folder')
+    writeFileSync(blocker, '')
+    const profile = join(blocker, 'profile')
+    const { appPathManager } = createAppPathManager(profile)
+
+    expect(() => configureAppStoragePaths(undefined, appPathManager)).toThrow(
+      `ENOTDIR: not a directory, mkdir '${profile}'`,
+    )
+  })
+
+  it('lets the desktop window start and fail where the profile is first used', () => {
+    const blocker = join(createTempDirectory(), 'not-a-folder')
+    writeFileSync(blocker, '')
+    const { appPathManager, getRecordedPath } = createAppPathManager(join(blocker, 'profile'))
+
+    expect(() =>
+      configureAppStoragePaths(undefined, appPathManager, { profileFolders: 'best-effort' }),
+    ).not.toThrow()
+    expect(getRecordedPath('sessionData')).toBe(
+      join(blocker, 'profile', SESSION_DATA_DIRECTORY_NAME),
+    )
+  })
+
   it('gives the process the scratch namespace of this profile, as the Host computes it', () => {
     const userDataPath = createTempDirectory()
     const { appPathManager } = createAppPathManager(userDataPath)
@@ -67,17 +91,17 @@ describe('configureAppStoragePaths', () => {
     }
   })
 
-  it('creates userData and sessionData paths and records them on the app', () => {
-    const userDataPath = createTempDirectory()
+  // The DIPS repair is boot/__tests__/profile-directories.unit.test.ts's.
+  it('records userData and sessionData paths on the app and creates both folders', () => {
+    const userDataPath = join(createTempDirectory(), 'profile')
     const { appPathManager, getRecordedPath } = createAppPathManager(userDataPath)
 
     configureAppStoragePaths(undefined, appPathManager)
 
     const sessionDataPath = join(userDataPath, SESSION_DATA_DIRECTORY_NAME)
-    expect(existsSync(userDataPath)).toBe(true)
-    expect(existsSync(sessionDataPath)).toBe(true)
     expect(getRecordedPath('userData')).toBe(userDataPath)
     expect(getRecordedPath('sessionData')).toBe(sessionDataPath)
+    expect(statSync(sessionDataPath).isDirectory()).toBe(true)
   })
 
   // QA and test runs point OPENWAGGLE_USER_DATA_DIR at a scratch profile; Electron's logs, and the

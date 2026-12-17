@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type {
@@ -33,7 +32,7 @@ export function recordDelegationVerification(
     `
     const submission = submissions[0]
     if (!submission) return rejectedDelegationOutcome(input, 'submission_not_found')
-    const verificationId = `verification-${randomUUID()}`
+    const verificationId = `verification-${globalThis.crypto.randomUUID()}`
     yield* sql`
       INSERT INTO delegation_verifications (
         id, delegation_id, submission_revision, specification_revision,

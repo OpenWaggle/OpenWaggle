@@ -48,7 +48,7 @@ describe('a state.json that breaks after the first run', () => {
     expect(report.files.find((file) => file.path === `${LATER}/.openwaggle/mcp.json`)?.status).toBe(
       'unchanged',
     )
-    expect(pendingMcpFileMigration(HOME, LATER)).toBeUndefined()
+    expect(await pendingMcpFileMigration(HOME, LATER)).toBeUndefined()
   })
 
   it('is reported and tried again while an old MCP-off Session switch is still to carry over', async () => {

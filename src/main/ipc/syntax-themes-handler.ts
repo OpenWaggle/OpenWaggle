@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
 import { decodeUnknownOrThrow, safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { syntaxResourceCatalogSchema } from '@shared/schemas/syntax-resources'
 import type { SyntaxThemeImportPreview } from '@shared/types/syntax-resources'
@@ -16,6 +14,7 @@ import { invokeConfiguredHostUi } from '../application/gui-session-command-route
 import { appPaths } from '../desktop-shell/app-paths'
 import { browserWindowFromWebContents, showOpenDialog } from '../desktop-ui'
 import { relayingHandle, typedHandle } from './typed-ipc'
+import { platformPath } from '../platform/platform-services'
 
 const IMPORT_PREVIEW_TTL_MS = 10 * 60 * 1_000
 const IMPORT_PREVIEW_LIMIT = 2
@@ -30,6 +29,7 @@ interface PendingPreview {
 const pendingPreviews = new Map<string, PendingPreview>()
 
 function resourcesDirectory() {
+  const path = platformPath()
   return path.join(appPaths.userData(), 'syntax-resources')
 }
 
@@ -107,7 +107,7 @@ export function registerSyntaxThemeHandlers() {
           (resource) => resource.id,
         ),
       )
-      const token = randomUUID()
+      const token = globalThis.crypto.randomUUID()
       const preview: SyntaxThemeImportPreview = {
         token,
         sourcePath,

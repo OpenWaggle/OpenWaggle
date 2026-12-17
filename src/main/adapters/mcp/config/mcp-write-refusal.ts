@@ -5,10 +5,12 @@
  */
 import type { McpConfiguredServerView } from '@shared/types/mcp-configuration'
 import { McpConfigurationError } from '../../../ports/mcp-configuration-service'
+import { platformPath } from '../../../platform/platform-services'
 import {
   type McpPendingScope,
   type PendingMcpFileMigration,
-  pendingMcpFileMigration,
+  pendingMcpFileMigrationOf,
+  scopeMcpFiles,
 } from '../migration/migration-health'
 import { sameMigrationLocation } from '../migration/project-spellings'
 import { type McpConfigFileRoots, mcpConfigFileLocations, realLocation } from './mcp-config-files'
@@ -19,7 +21,7 @@ export type McpWriteScope = McpPendingScope
 export type PendingMcpMigrationLookup = (
   projectPath: string | null,
   scope: McpWriteScope,
-) => PendingMcpFileMigration | undefined
+) => Promise<PendingMcpFileMigration | undefined>
 
 /** Why a write must wait, worded by cause: one passes by itself, the other needs a fix. */
 export function mcpWriteRefusal(pending: PendingMcpFileMigration | undefined) {
@@ -91,12 +93,30 @@ export function mcpFilePendingNotice(pending: PendingMcpFileMigration) {
 }
 
 /**
+ * Each config file's id by its path and by where it really leads, read once: Pi asks for a
+ * refusal synchronously, with a path it was given from these files.
+ */
+async function fileIdsByLocation(roots: McpConfigFileRoots) {
+  const path = platformPath()
+  const files = await mcpConfigFileLocations(roots)
+  const reals = await Promise.all(files.map((file) => realLocation(file.path)))
+  const fileIds = new Map<string, string>()
+  files.forEach((file, index) => {
+    fileIds.set(path.resolve(file.path), file.fileId)
+    fileIds.set(reals[index] ?? path.resolve(file.path), file.fileId)
+  })
+  return fileIds
+}
+
+/**
  * The refusal of Pi's `/mcp` change to `filePath` in a Run of `roots.projectPath`, by the scope
  * that file is in: a global file waits for any kept project, as a global write from Settings.
- * Pi asks synchronously, so nothing is migrated first; a refused global change migrates the
- * failing kept projects again in the background (`retry`), and the next `/mcp` can go through.
+ * Pi asks synchronously, so where the files lead is read once, when the Run's extensions load,
+ * and the check runs over that against the migration failures recorded when Pi asks. Nothing is
+ * migrated first; a refused global change migrates the failing kept projects again in the
+ * background (`retry`), and the next `/mcp` can go through.
  */
-export function mcpUpdateRefusal(
+export async function mcpUpdateRefusal(
   roots: McpConfigFileRoots,
   retry?: {
     readonly migrate: (projectPath: string | null) => Promise<unknown>
@@ -112,15 +132,14 @@ export function mcpUpdateRefusal(
         retrying = undefined
       })
   }
+  const [fileIds, scopeFiles] = await Promise.all([
+    fileIdsByLocation(roots),
+    scopeMcpFiles(roots.homeDir, roots.projectPath),
+  ])
   return (filePath: string) => {
-    const target = realLocation(filePath)
-    const file = mcpConfigFileLocations(roots).find(
-      (location) => realLocation(location.path) === target,
-    )
-    const scope = file ? fileWriteScope(file.fileId) : 'all'
-    const refusal = mcpWriteRefusal(
-      pendingMcpFileMigration(roots.homeDir, roots.projectPath, scope),
-    )
+    const fileId = fileIds.get(platformPath().resolve(filePath))
+    const scope = fileId ? fileWriteScope(fileId) : 'all'
+    const refusal = mcpWriteRefusal(pendingMcpFileMigrationOf(scopeFiles, scope))
     if (refusal) migrateAgain(scope)
     return refusal
   }
@@ -149,10 +168,17 @@ export async function migratePendingKeptProjects(
 ) {
   if (scope === 'all' || !pendingProjects || viewed?.waitedForLock) return undefined
   const viewedProject = viewed?.projectPath
-  const projects = pendingProjects()
-    .map((kept) => kept.projectPath)
-    .filter((projectPath) => !viewedProject || !sameMigrationLocation(projectPath, viewedProject))
-  for (const projectPath of new Set(projects)) {
+  const pendingPaths = [...new Set(pendingProjects().map((kept) => kept.projectPath))]
+  const viewedAgain = await Promise.all(
+    pendingPaths.map(
+      async (projectPath) =>
+        viewedProject !== undefined &&
+        viewedProject !== null &&
+        sameMigrationLocation(projectPath, viewedProject),
+    ),
+  )
+  const projects = pendingPaths.filter((_projectPath, index) => !viewedAgain[index])
+  for (const projectPath of projects) {
     await migrate(projectPath).catch(() => undefined)
     const waited = pendingProjects().find(
       (kept) => kept.projectPath === projectPath && kept.pending.cause === 'wait',

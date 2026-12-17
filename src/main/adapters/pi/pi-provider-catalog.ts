@@ -10,7 +10,10 @@ import { createModelRef } from '@shared/types/llm'
 import { withNpmCompatibleProcessEnv } from '../../env'
 import { createLogger } from '../../logger'
 import { LEGACY_PI_MCP_ADAPTER_PACKAGE_SOURCES } from '../../migrations/legacy-pi-mcp-adapter'
-import { currentOpenWagglePiAppSettings } from './openwaggle-pi-app-settings'
+import {
+  currentOpenWagglePiAppSettings,
+  refreshPiUserAppSettings,
+} from './openwaggle-pi-app-settings'
 import { OPENWAGGLE_EXCLUDED_PI_NPM_PACKAGE_NAMES } from './openwaggle-pi-package-policy'
 import {
   createOpenWaggleGlobalPiSettingsManager,
@@ -179,6 +182,7 @@ export async function createPiRuntimeServices(
   // failure. Idempotent, so this is free.
   registerPiBundledBedrockProvider()
   installOpenWaggleProviderAttribution()
+  if (options.appSettings === undefined) await refreshPiUserAppSettings()
   const settingsManager = createOpenWagglePiSettingsManager(projectPath, {
     ...(options.compactionThresholdPercent !== undefined
       ? { compactionThresholdPercent: options.compactionThresholdPercent }
@@ -190,17 +194,18 @@ export async function createPiRuntimeServices(
     runtimeExcludedNpmPackageNames: OPENWAGGLE_EXCLUDED_PI_NPM_PACKAGE_NAMES,
     appSettings: options.appSettings ?? currentOpenWagglePiAppSettings(),
   })
+  const resourceLoaderOptions = await createOpenWagglePiResourceLoaderOptions(
+    projectPath,
+    options,
+    settingsManager,
+    visualizeSkillPaths,
+  )
   return await withNpmCompatibleProcessEnv(() =>
     createSettledAgentSessionServices({
       cwd: projectPath,
       agentDir,
       settingsManager,
-      resourceLoaderOptions: createOpenWagglePiResourceLoaderOptions(
-        projectPath,
-        options,
-        settingsManager,
-        visualizeSkillPaths,
-      ),
+      resourceLoaderOptions,
     }),
   )
 }

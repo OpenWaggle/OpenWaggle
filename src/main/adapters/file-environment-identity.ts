@@ -3,13 +3,12 @@
  * random and created once: the first reader writes it, and a reader that loses the race to create
  * it reads the winner's. Memory records it on every Note (#622 decision 21).
  */
-import { randomUUID } from 'node:crypto'
-import { link, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
-import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import type { EnvironmentIdentityShape } from '../ports/environment-identity'
+import { isAlreadyExists, isNotFound } from '../platform/platform-file-errors'
+import { runPlatformEffect } from '../platform/platform-services'
+import { readFileText, throughTemporaryFile } from './platform-file-access'
 
 export const ENVIRONMENT_IDENTITY_FILE = 'environment-identity.json'
 const environmentIdentityFileSchema = Schema.Struct({ environmentId: Schema.NonEmptyString })
@@ -18,30 +17,26 @@ async function readIdentity(file: string) {
   try {
     const decoded = safeDecodeUnknown(
       environmentIdentityFileSchema,
-      JSON.parse(await readFile(file, 'utf8')),
+      JSON.parse(await readFileText(file)),
     )
     if (!decoded.success) {
       throw new Error(`Invalid Environment identity file ${file}: ${decoded.issues.join('; ')}`)
     }
     return decoded.data.environmentId
   } catch (error) {
-    if (isEnoent(error)) return null
+    if (isNotFound(error)) return null
     throw error
   }
 }
 
 /** Writes a new identity beside the file and links it into place, which fails if one exists. */
 async function createIdentity(file: string) {
-  await mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${randomUUID()}.tmp`
-  await writeFile(temporary, `${JSON.stringify({ environmentId: randomUUID() })}\n`, 'utf8')
-  try {
-    await link(temporary, file)
-  } catch (error) {
-    if (!isNodeError(error, 'EEXIST')) throw error
-  } finally {
-    await rm(temporary, { force: true })
-  }
+  const text = `${JSON.stringify({ environmentId: globalThis.crypto.randomUUID() })}\n`
+  await runPlatformEffect(
+    throughTemporaryFile(file, text, { removeAfter: 'always' }, (fs, temporary) =>
+      fs.link(temporary, file),
+    ).pipe(Effect.catchIf(isAlreadyExists, () => Effect.void)),
+  )
 }
 
 async function loadOrCreateIdentity(file: string) {

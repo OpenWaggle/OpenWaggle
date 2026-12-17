@@ -15,6 +15,7 @@ import {
   sessionScratchRoot,
 } from '../session-scratch-directory'
 import { sweepSessionScratchDirectories } from '../session-scratch-sweep'
+import { holdRemovals } from './node-file-system-test-support'
 
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000
 const OWNER_ONLY = 0o700
@@ -145,12 +146,15 @@ describe('Session evidence directory', () => {
     expect(preparedSessionEvidenceDirectory(scratch)).toBeUndefined()
   })
 
-  it('stops reporting an evidence directory that was removed after it was prepared', async () => {
+  // The report answers what the last prepare checked; each Run start prepares again first.
+  it('recreates an evidence directory removed after it was prepared at the next prepare', async () => {
     const scratch = await prepareSessionScratchDirectory('session-a', root)
     const evidence = await prepareSessionEvidenceDirectory(scratch)
     await fs.rm(evidence, { recursive: true })
 
-    expect(preparedSessionEvidenceDirectory(scratch)).toBeUndefined()
+    await expect(prepareSessionEvidenceDirectory(scratch)).resolves.toBe(evidence)
+    expect((await fs.stat(evidence)).isDirectory()).toBe(true)
+    expect(preparedSessionEvidenceDirectory(scratch)).toBe(evidence)
   })
 
   posixOnly('does not report a directory whose ownership check failed', async () => {
@@ -168,12 +172,28 @@ describe('Session evidence directory', () => {
     expect(preparedSessionEvidenceDirectory(scratch)).toBeUndefined()
   })
 
-  posixOnly('stops reporting an evidence directory later replaced by a file', async () => {
+  posixOnly(
+    'stops reporting an evidence directory the next prepare finds replaced by a file',
+    async () => {
+      const scratch = await prepareSessionScratchDirectory('session-a', root)
+      const evidence = await prepareSessionEvidenceDirectory(scratch)
+      await fs.rm(evidence, { recursive: true })
+      await fs.writeFile(evidence, 'not a directory')
+
+      await expect(prepareSessionEvidenceDirectory(scratch)).rejects.toThrow('not a real directory')
+      expect(preparedSessionEvidenceDirectory(scratch)).toBeUndefined()
+    },
+  )
+
+  it('stops reporting an evidence directory the startup prune removed', async () => {
     const scratch = await prepareSessionScratchDirectory('session-a', root)
     const evidence = await prepareSessionEvidenceDirectory(scratch)
-    await fs.rm(evidence, { recursive: true })
-    await fs.writeFile(evidence, 'not a directory')
+    const old = new Date(Date.now() - EIGHT_DAYS_MS)
+    await fs.utimes(evidence, old, old)
 
+    await sweepSessionScratchDirectories(['session-a'], root, Date.now())
+
+    await expect(fs.access(evidence)).rejects.toMatchObject({ code: 'ENOENT' })
     expect(preparedSessionEvidenceDirectory(scratch)).toBeUndefined()
   })
 
@@ -194,15 +214,15 @@ describe('Session evidence directory', () => {
     const evidence = await prepareSessionEvidenceDirectory(scratch)
     const old = new Date(Date.now() - EIGHT_DAYS_MS)
     await fs.utimes(evidence, old, old)
-    const rm = fs.rm.bind(fs)
     const removalMayFinish = Promise.withResolvers<void>()
-    const spy = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
+    const removing = vi.fn<(target: string) => void>()
+    const held = holdRemovals(async (target) => {
+      removing(target)
       if (target === evidence) await removalMayFinish.promise
-      return rm(target, options)
     })
     try {
       const sweeping = sweepSessionScratchDirectories(['session-a'], root, Date.now())
-      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(evidence, expect.anything()))
+      await vi.waitFor(() => expect(removing).toHaveBeenCalledWith(evidence))
       // The Session's Run starts while the prune is still removing its week-old evidence.
       const release = retainSessionScratchDirectory('session-a', root)
       const preparing = prepareSessionEvidenceDirectory(scratch)
@@ -213,7 +233,7 @@ describe('Session evidence directory', () => {
       expect((await fs.stat(evidence)).isDirectory()).toBe(true)
       expect(preparedSessionEvidenceDirectory(scratch)).toBe(evidence)
     } finally {
-      spy.mockRestore()
+      held.restore()
     }
   })
 })

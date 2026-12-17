@@ -1,11 +1,10 @@
-import path from 'node:path'
-import { Worker } from 'node:worker_threads'
 import { PI_PROMPT_IMAGE_DEFAULTS } from '@shared/constants/prompt-image'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { TIME_UNIT } from '@shared/constants/time'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
+import { startWorkerThread } from '../adapters/process-entries/worker-thread-launcher'
 import { loadSharp } from '../adapters/sharp-module'
 import {
-  HEIC_DECODE_WORKER_FILE_NAME,
   heicDecodeReply,
   resolveHeicDecoderFiles,
   type HeicDecodeJob,
@@ -73,14 +72,12 @@ export type HeicDecodeWorkerFactory = (job: HeicDecodeJob) => HeicDecodeWorkerPo
  * malformed file's wasm failure out of the process. The pixels come back transferred, not copied.
  */
 export function heicDecodeWorkerFactory(entryPath: string) {
-  const create: HeicDecodeWorkerFactory = (job) => new Worker(entryPath, { workerData: job })
+  const create: HeicDecodeWorkerFactory = (job) => startWorkerThread(entryPath, { workerData: job })
   return create
 }
 
-/** The main bundle's chunks sit in out/main, so `__dirname` is where the worker entries are. */
-const createHeicDecodeWorker = heicDecodeWorkerFactory(
-  path.join(__dirname, HEIC_DECODE_WORKER_FILE_NAME),
-)
+/** The decode entry the main build emits beside the main bundle (process-entries/heic-decode-worker-entry.ts). */
+const createHeicDecodeWorker = heicDecodeWorkerFactory(processEntryPaths.heicDecodeWorker())
 
 /** libheif reads the format Pi's own decoder cannot (ADR 0068), with the container transform applied. */
 function decodeHeicInWorker(bytes: Uint8Array, createWorker: HeicDecodeWorkerFactory) {

@@ -1,17 +1,29 @@
+import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { overrideFileSystemInEachTest } from '../test-support/platform-file-system'
 
 const mocks = vi.hoisted(() => ({
   endpointExists: vi.fn(() => true),
+  hostLogError: vi.fn(),
 }))
 
-vi.mock('node:fs', () => ({ existsSync: mocks.endpointExists }))
+vi.mock('../logger', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../logger')>()
+  const createLogger = (name: string) =>
+    name === 'session-host-cli'
+      ? { ...original.createLogger(name), error: mocks.hostLogError }
+      : original.createLogger(name)
+  return { ...original, createLogger }
+})
 
 import {
   UNADOPTABLE_HOST_SWEEP_INTERVAL_MS,
   watchUnadoptableSessionHostEndpoint,
-} from '../session-host-cli-entry'
+} from '../session-host-endpoint-watch'
 
 describe('unadoptable Session Host endpoint watch', () => {
+  overrideFileSystemInEachTest({ exists: () => Effect.sync(() => mocks.endpointExists()) })
+
   afterEach(() => {
     vi.clearAllTimers()
     vi.useRealTimers()
@@ -37,6 +49,25 @@ describe('unadoptable Session Host endpoint watch', () => {
     } finally {
       stopWatching()
       vi.useRealTimers()
+    }
+  })
+
+  // A stop that fails is logged: nothing awaits it.
+  it('logs a stop that fails', async () => {
+    vi.useFakeTimers()
+    const stopWatching = watchUnadoptableSessionHostEndpoint({
+      endpoint: '/tmp/openwaggle-profile/session-host.sock',
+      endpointDirectory: '/tmp/openwaggle-profile',
+      stop: () => Promise.reject(new Error('MCP pool did not close')),
+    })
+    try {
+      mocks.endpointExists.mockReturnValue(false)
+      await vi.advanceTimersByTimeAsync(UNADOPTABLE_HOST_SWEEP_INTERVAL_MS)
+      expect(mocks.hostLogError).toHaveBeenCalledWith('Session Host stop failed', {
+        error: expect.stringContaining('MCP pool did not close'),
+      })
+    } finally {
+      stopWatching()
     }
   })
 

@@ -60,8 +60,9 @@ export type PiSessionProjectionRefresh =
  */
 export type PiSessionProjectionRefreshOwner = 'reader' | 'run'
 
-function sameFingerprint(left: PiSessionFileFingerprint, right: PiSessionFileFingerprint) {
-  return left.size === right.size && left.mtimeMs === right.mtimeMs
+// The file time is read in whole milliseconds; older projections recorded a fraction of one.
+function sameFingerprint(recorded: PiSessionFileFingerprint, current: PiSessionFileFingerprint) {
+  return recorded.size === current.size && Math.floor(recorded.mtimeMs) === current.mtimeMs
 }
 
 /** Titles the user did not choose, which a discovered Session's Pi `/name` replaces. */

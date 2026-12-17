@@ -1,8 +1,7 @@
 import { namedGroups } from '@shared/utils/regex-named-groups'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import { sourceControlHostKey } from '@shared/types/source-control'
+import { exitedCleanly, runChildProcess } from '../../adapters/git/child-process-run'
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { readProjectSourceControlConfig } from '../../config/project-source-control-config'
 import { getSourceControlCliEnv } from '../../env'
@@ -16,7 +15,6 @@ import type {
 
 const CREDENTIAL_HELPER_LINE = /^credential\.(?<url>.+)\.helper\s+(?<helper>.+)$/u
 
-const execFileAsync = promisify(execFile)
 const logger = createLogger('source-control-resolution')
 
 const SSH_CONFIG_TIMEOUT_MS = 3_000
@@ -34,17 +32,14 @@ export interface SourceControlPreferencesAccess {
 /** `ssh -G` prints the effective config for an alias without connecting. */
 export async function resolveSshHostName(alias: string) {
   if (!SSH_ALIAS_PATTERN.test(alias)) return alias
-  try {
-    const { stdout } = await execFileAsync('ssh', ['-G', '--', alias], {
-      env: getSourceControlCliEnv(),
-      timeout: SSH_CONFIG_TIMEOUT_MS,
-    })
-    const line = stdout.split('\n').find((candidate) => candidate.startsWith('hostname '))
-    const hostName = line?.slice('hostname '.length).trim()
-    return hostName ? hostName : alias
-  } catch {
-    return alias
-  }
+  const printed = await runChildProcess('ssh', ['-G', '--', alias], {
+    env: getSourceControlCliEnv(),
+    timeoutMs: SSH_CONFIG_TIMEOUT_MS,
+  })
+  if (!exitedCleanly(printed)) return alias
+  const line = printed.stdout.split('\n').find((candidate) => candidate.startsWith('hostname '))
+  const hostName = line?.slice('hostname '.length).trim()
+  return hostName ? hostName : alias
 }
 
 function credentialHelperProvider(helper: string) {

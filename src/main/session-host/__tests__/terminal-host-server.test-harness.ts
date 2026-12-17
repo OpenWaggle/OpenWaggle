@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises'
-import type { Socket } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { isMachineStreamEvent } from '@shared/schemas/local-session-machine'
@@ -19,6 +18,7 @@ import { TerminalService } from '../../ports/terminal-service'
 import { WorkspaceFileService } from '../../ports/workspace-file-service'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import { GuiMachineConnection } from '../gui-machine-connection'
+import type { LocalSessionClientSocket } from '../local-session-client-socket'
 import { openLocalSessionConnection } from '../local-session-client-connection'
 import type { LocalSessionHostPaths } from '../local-session-paths'
 import { listenLocalSessionServer } from '../local-session-server'
@@ -165,7 +165,7 @@ export function startTerminalApp(paths: LocalSessionHostPaths) {
   const pages = new Map<string, TestPage>()
   const streamByTerminal = new Map<string, string>()
   const reconnectListeners = new Set<() => void>()
-  let socket: Socket | null = null
+  let socket: LocalSessionClientSocket | null = null
   let connects = 0
 
   const acknowledge = (

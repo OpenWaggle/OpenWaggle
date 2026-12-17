@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-import path from 'node:path'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import type { SyntaxAppearanceResource, SyntaxResourceScope } from '@shared/types/syntax-resources'
 import { normalizedLanguage } from './syntax-language-normalization'
@@ -18,6 +16,8 @@ import {
   nativeThemeEntrySchema,
 } from './syntax-source-schemas'
 import { normalizedTheme } from './syntax-theme-normalization'
+import { platformPath } from '../platform/platform-services'
+import { sha256 } from './platform/hashing'
 
 function nativeAppearance(
   candidate: unknown,
@@ -45,7 +45,7 @@ function nativeAppearance(
   }
   const original = toJsonObject(candidate)
   const tokens = toJsonObject(rawTokens)
-  const revision = createHash('sha256').update(JSON.stringify(original)).digest('hex')
+  const revision = sha256(JSON.stringify(original), 'hex')
   const resource: SyntaxAppearanceResource = {
     id: `appearance:${syntaxResourceSlug(packageId)}:${variant}`,
     packageId,
@@ -86,7 +86,7 @@ export function nativeSyntaxResources(
     throw new Error('A native syntax package declares too many resources of one kind.')
   }
   const publisher = source.publisher ?? 'local'
-  const packageName = source.name ?? path.basename(sourcePath)
+  const packageName = source.name ?? platformPath().basename(sourcePath)
   const packageId = `${publisher}.${packageName}`
   const themes = themeCandidates.map((candidate, index) => {
     const entry = isSourceObject(candidate)

@@ -1,8 +1,7 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import type { SyntaxImportFormat, SyntaxResourceScope } from '@shared/types/syntax-resources'
 import JSZip from 'jszip'
+import { platformPath, platformPathFor } from '../platform/platform-services'
 import { normalizedLanguage } from './syntax-language-normalization'
 import {
   ARCHIVE_ENTRY_LIMIT,
@@ -31,6 +30,7 @@ import {
   languageDeclarationSourceSchema,
   themeContributionSchema,
 } from './syntax-source-schemas'
+import { syntaxSourceRealPath as realPath } from './syntax-standard-file-import'
 import { normalizedTheme } from './syntax-theme-normalization'
 
 interface ExtensionResourceReader {
@@ -137,6 +137,7 @@ async function importExtensionThemes(
   reader: ExtensionResourceReader,
   scope: SyntaxResourceScope,
 ) {
+  const path = platformPath()
   const declarations = manifest.themes.flatMap(
     (candidate) => decodeSource(themeContributionSchema, candidate) ?? [],
   )
@@ -238,9 +239,10 @@ export async function parseUnpackedSyntaxExtension(
   scope: SyntaxResourceScope,
   readBudget?: SyntaxReadBudget,
 ) {
-  const packageRoot = await fs.realpath(directory)
+  const path = platformPath()
+  const packageRoot = await realPath(directory)
   const readConfinedText = async (resourcePath: string, budget?: ThemeIncludeBudget) => {
-    const realResourcePath = await fs.realpath(resourcePath)
+    const realResourcePath = await realPath(resourcePath)
     const relative = path.relative(packageRoot, realResourcePath)
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       throw new Error('Syntax extension resource symlink leaves its package.')
@@ -274,6 +276,7 @@ export async function parseVsixSyntaxExtension(
   scope: SyntaxResourceScope,
   readBudget?: SyntaxReadBudget,
 ) {
+  const posix = platformPathFor('posix')
   const archive = await JSZip.loadAsync(await readBoundedFile(filePath, undefined, readBudget))
   const entries = Object.values(archive.files)
   if (entries.length > ARCHIVE_ENTRY_LIMIT) {
@@ -286,14 +289,14 @@ export async function parseVsixSyntaxExtension(
   const expansionBudget: ArchiveExpansionBudget = { expandedBytes: 0 }
   const manifest = extensionManifest(
     parseJsonText(await readBoundedArchiveText(packageEntry, expansionBudget, readBudget)),
-    path.basename(filePath),
+    platformPath().basename(filePath),
   )
   const reader: ExtensionResourceReader = {
     format: 'vscode-vsix',
     resolveDeclared: (declaredPath) =>
       safeArchivePath(`extension/${safeArchivePath(declaredPath)}`),
     resolveInclude: (resourcePath, includePath) =>
-      safeArchivePath(path.posix.join(path.posix.dirname(resourcePath), includePath)),
+      safeArchivePath(posix.join(posix.dirname(resourcePath), includePath)),
     readText: async (resourcePath) => {
       const safePath = safeArchivePath(resourcePath)
       if (!safePath.startsWith('extension/')) {

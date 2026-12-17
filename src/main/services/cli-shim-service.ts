@@ -1,17 +1,16 @@
-import { createHash } from 'node:crypto'
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
 import type { CliShimStatus } from '@shared/types/cli-shim'
 import { appLifecycle } from '../desktop-shell/app-lifecycle'
 import { appPaths } from '../desktop-shell/app-paths'
 import { env, getCurrentProcessPath } from '../env'
 import { runManagedShimMutation } from './cli-shim-bound-mutation'
+import { commandLinksToApp, readCommand } from './cli-shim-command-file'
 import {
   LEGACY_MANAGED_CLI_SHIM_MARKER,
   MANAGED_CLI_SHIM_MARKER,
   managedCliShimContent,
 } from './cli-shim-content'
+import { platformPath } from '../platform/platform-services'
+import { homeDirectory, pathListDelimiter } from '../adapters/platform/platform-info'
 
 export interface CliShimServiceInput {
   readonly platform: NodeJS.Platform
@@ -43,6 +42,7 @@ export function resolveCliShimExecutablePath(input: {
   readonly isPackaged: boolean
   readonly appImagePath?: string
 }) {
+  const path = platformPath()
   if (
     input.platform === 'linux' &&
     input.isPackaged &&
@@ -54,43 +54,24 @@ export function resolveCliShimExecutablePath(input: {
   return input.executablePath
 }
 
-function isMissing(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
-}
-
 function commandDirectoryIsOnPath(input: CliShimServiceInput, commandPath: string) {
+  const path = platformPath()
   const commandDirectory = path.resolve(path.dirname(commandPath))
   const environmentPath =
     typeof input.environmentPath === 'function' ? input.environmentPath() : input.environmentPath
   return (environmentPath ?? '')
-    .split(path.delimiter)
+    .split(pathListDelimiter())
     .filter(Boolean)
     .some((entry) => path.resolve(entry) === commandDirectory)
 }
 
 function commandPath(input: CliShimServiceInput) {
+  const path = platformPath()
   return path.join(input.homeDirectory, '.local', 'bin', 'openwaggle')
 }
 
 function usesLegacyLinuxRuntime(input: CliShimServiceInput, target: string) {
   return input.platform === 'linux' && input.legacyLinuxAppImagePath === target
-}
-
-async function readCommand(command: string) {
-  try {
-    const entry = await fs.lstat(command)
-    if (!entry.isFile()) return { kind: 'conflict' as const }
-    const content = await fs.readFile(command, 'utf8')
-    return {
-      kind: 'file' as const,
-      content,
-      identity: `${entry.dev}:${entry.ino}`,
-      digest: createHash('sha256').update(content).digest('hex'),
-    }
-  } catch (error) {
-    if (isMissing(error)) return { kind: 'missing' as const }
-    throw error
-  }
 }
 
 function isManagedShim(content: string) {
@@ -102,25 +83,14 @@ function isManagedShim(content: string) {
 
 async function legacyMacCliLinkStatus(input: CliShimServiceInput, target: string, onPath: boolean) {
   if (input.platform !== 'darwin') return null
-  try {
-    const link = await fs.lstat(target)
-    if (!link.isSymbolicLink()) return null
-    const destination = await fs.readlink(target)
-    if (path.resolve(path.dirname(target), destination) !== path.resolve(input.executablePath)) {
-      return null
-    }
-    if (!(await fs.stat(target)).isFile()) return null
-    return {
-      management: 'installer',
-      state: 'installed',
-      commandPath: target,
-      onPath,
-      detail: 'Existing OpenWaggle app link. Re-run the app installer if the app moves.',
-    } satisfies CliShimStatus
-  } catch (error) {
-    if (isMissing(error)) return null
-    throw error
-  }
+  if (!(await commandLinksToApp(target, input.executablePath))) return null
+  return {
+    management: 'installer',
+    state: 'installed',
+    commandPath: target,
+    onPath,
+    detail: 'Existing OpenWaggle app link. Re-run the app installer if the app moves.',
+  } satisfies CliShimStatus
 }
 
 function unsupportedStatus(input: CliShimServiceInput) {
@@ -280,8 +250,9 @@ export function createCliShimService(input: CliShimServiceInput) {
 }
 
 export function createAppCliShimService() {
-  const homeDirectory = os.homedir()
-  const command = path.join(homeDirectory, '.local', 'bin', 'openwaggle')
+  const path = platformPath()
+  const home = homeDirectory()
+  const command = path.join(home, '.local', 'bin', 'openwaggle')
   const appImagePath = resolveCliShimExecutablePath({
     platform: process.platform,
     executablePath: process.execPath,
@@ -294,7 +265,7 @@ export function createAppCliShimService() {
     path.resolve(appImagePath) === command
   return createCliShimService({
     platform: process.platform,
-    homeDirectory,
+    homeDirectory: home,
     executablePath: appImagePath,
     ...(legacyLinuxAppImage ? { legacyLinuxAppImagePath: command } : {}),
     ...(appLifecycle.isPackaged() ? {} : { appPath: appPaths.appRoot() }),

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type {
@@ -36,7 +35,7 @@ export function interruptSessionRunThrough<E, R>(
         contract: 'session-query-v2',
         request: {
           contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           query: { operation: 'status', sessionId },
         },
       },
@@ -55,8 +54,8 @@ export function interruptSessionRunThrough<E, R>(
           contract: 'session-control-v2',
           request: {
             contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-            requestId: randomUUID(),
-            idempotencyKey: randomUUID(),
+            requestId: globalThis.crypto.randomUUID(),
+            idempotencyKey: globalThis.crypto.randomUUID(),
             command: {
               operation: 'interrupt',
               sessionId,
@@ -67,7 +66,7 @@ export function interruptSessionRunThrough<E, R>(
       })
       return
     }
-    const requestId = randomUUID()
+    const requestId = globalThis.crypto.randomUUID()
     const cancellation = yield* dispatchLocalSessionCommand({
       caller: { callerId: 'gui:local-user' },
       payload: {

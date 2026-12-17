@@ -1,8 +1,8 @@
-import { homedir } from 'node:os'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { match } from '@diegogbrisa/ts-match'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import { SOURCE_CONTROL_TOKEN_VARIABLES } from '@shared/types/source-control'
+import { homeDirectory } from '../../adapters/platform/platform-info'
 import { getSourceControlCliEnv, readEnvironmentVariables } from '../../env'
 
 const CLI_CONFIG_VARIABLES = [
@@ -44,26 +44,26 @@ export function getSourceControlCliEnvForAccountToken(
 
 /** Directories the gh and glab CLIs read their host lists from, in precedence order. */
 export function getSourceControlCliConfigDirectories(platform: NodeJS.Platform = process.platform) {
-  const home = homedir()
+  const home = homeDirectory()
   const values = readEnvironmentVariables(CLI_CONFIG_VARIABLES)
   const xdg = values.XDG_CONFIG_HOME
   const appData = platform === 'win32' ? values.APPDATA : undefined
   const gh = values.GH_CONFIG_DIR
     ? [values.GH_CONFIG_DIR]
     : [
-        ...(xdg ? [path.join(xdg, 'gh')] : []),
-        ...(appData ? [path.join(appData, 'GitHub CLI')] : []),
-        path.join(home, '.config', 'gh'),
+        ...(xdg ? [platformPath().join(xdg, 'gh')] : []),
+        ...(appData ? [platformPath().join(appData, 'GitHub CLI')] : []),
+        platformPath().join(home, '.config', 'gh'),
       ]
   const glab = values.GLAB_CONFIG_DIR
     ? [values.GLAB_CONFIG_DIR]
     : [
-        ...(xdg ? [path.join(xdg, 'glab-cli')] : []),
+        ...(xdg ? [platformPath().join(xdg, 'glab-cli')] : []),
         ...(platform === 'darwin'
-          ? [path.join(home, 'Library', 'Application Support', 'glab-cli')]
+          ? [platformPath().join(home, 'Library', 'Application Support', 'glab-cli')]
           : []),
-        ...(appData ? [path.join(appData, 'glab-cli')] : []),
-        path.join(home, '.config', 'glab-cli'),
+        ...(appData ? [platformPath().join(appData, 'glab-cli')] : []),
+        platformPath().join(home, '.config', 'glab-cli'),
       ]
   return { gh, glab }
 }

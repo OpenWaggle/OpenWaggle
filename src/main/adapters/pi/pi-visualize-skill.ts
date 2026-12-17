@@ -1,13 +1,15 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import type { SkillDiscoveryItem } from '@shared/types/standards'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import lucideLicense from 'lucide/LICENSE?raw'
 // The kit bundles Floating UI (core and dom, one MIT license), so it ships with its notice.
 import floatingUiLicense from '../../../../node_modules/@floating-ui/core/LICENSE?raw'
 import baseStyles from '../../inline-visualization-assets/base.css.raw?raw'
 import { readLucideRuntime } from '../../inline-visualization-assets/lucide-runtime'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { OPENWAGGLE_BUILT_IN_SKILLS_DIRECTORY, VISUALIZE_SKILL_NAME } from './pi-built-in-skills'
 import renderScriptSource from './visualize-skill/render.py.raw?raw'
 import visualizeSkillSource from './visualize-skill/SKILL.md.raw?raw'
@@ -27,83 +29,95 @@ const licensedVisualizeKitRuntime = withLicenseNotice(floatingUiLicense, visuali
 /** Assets earlier versions wrote, which the kit replaced. */
 const RETIRED_ASSETS = ['floating-ui-core.js', 'floating-ui-dom.js']
 
-async function ensureOwnedDirectory(directory: string) {
-  try {
-    await fs.mkdir(directory)
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
-  }
-  const stats = await fs.lstat(directory)
-  if (stats.isSymbolicLink() || !stats.isDirectory()) {
-    throw new Error(`Invalid built-in skill directory: ${directory}`)
-  }
+function ensureOwnedDirectory(directory: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.makeDirectory(directory).pipe(
+      Effect.catchIf(
+        (error) => error.reason._tag === 'AlreadyExists',
+        () => Effect.void,
+      ),
+    )
+    const stats = yield* fs.lstat(directory)
+    if (stats.type !== 'Directory') {
+      return yield* Effect.fail(new Error(`Invalid built-in skill directory: ${directory}`))
+    }
+  })
 }
 
-async function writeResourceIfChanged(filePath: string, source: string) {
-  const currentStats = await fs.lstat(filePath).catch(() => null)
-  const currentSource = currentStats?.isFile()
-    ? await fs.readFile(filePath, 'utf8').catch(() => null)
-    : null
-  if (currentSource === source) {
-    await fs.chmod(filePath, PRIVATE_FILE_MODE)
-    return
-  }
-  const temporaryPath = path.join(
-    path.dirname(filePath),
-    `.${path.basename(filePath)}.${randomUUID()}`,
-  )
-  try {
-    await fs.writeFile(temporaryPath, source, {
-      encoding: 'utf8',
-      flag: 'wx',
-      mode: PRIVATE_FILE_MODE,
-    })
-    await fs.rename(temporaryPath, filePath)
-  } finally {
-    await fs.rm(temporaryPath, { force: true })
-  }
+function writeResourceIfChanged(filePath: string, source: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const currentStats = yield* Effect.option(fs.lstat(filePath))
+    const isFile = Option.isSome(currentStats) && currentStats.value.type === 'File'
+    const currentSource = isFile ? yield* Effect.option(fs.readFileString(filePath)) : Option.none()
+    if (Option.contains(currentSource, source)) {
+      yield* fs.chmod(filePath, PRIVATE_FILE_MODE)
+      return
+    }
+    const path = yield* Path.Path
+    const temporaryPath = path.join(
+      path.dirname(filePath),
+      `.${path.basename(filePath)}.${globalThis.crypto.randomUUID()}`,
+    )
+    yield* fs
+      .writeFileString(temporaryPath, source, { flag: 'wx', mode: PRIVATE_FILE_MODE })
+      .pipe(
+        Effect.andThen(fs.rename(temporaryPath, filePath)),
+        Effect.ensuring(Effect.ignore(fs.remove(temporaryPath, { force: true }))),
+      )
+  })
 }
 
-async function preparePiVisualizeSkill(agentDir: string) {
-  await fs.mkdir(agentDir, { recursive: true })
-  const agentDirectoryStats = await fs.lstat(agentDir)
-  if (agentDirectoryStats.isSymbolicLink() || !agentDirectoryStats.isDirectory()) {
-    throw new Error(`Invalid Pi agent directory: ${agentDir}`)
-  }
-  const realAgentDir = await fs.realpath(agentDir)
-  const builtInSkillsDirectory = path.join(realAgentDir, BUILT_IN_SKILLS_DIRECTORY)
-  const skillDirectory = path.join(builtInSkillsDirectory, VISUALIZE_SKILL_NAME)
-  const scriptsDirectory = path.join(skillDirectory, 'scripts')
-  const assetsDirectory = path.join(skillDirectory, 'assets')
-  await ensureOwnedDirectory(builtInSkillsDirectory)
-  await ensureOwnedDirectory(skillDirectory)
-  await ensureOwnedDirectory(scriptsDirectory)
-  await ensureOwnedDirectory(assetsDirectory)
-  const skillPath = path.join(skillDirectory, 'SKILL.md')
-  await Promise.all([
-    writeResourceIfChanged(skillPath, visualizeSkillSource),
-    writeResourceIfChanged(path.join(scriptsDirectory, 'render.py'), renderScriptSource),
-    writeResourceIfChanged(path.join(assetsDirectory, 'visualize.css'), baseStyles),
-    writeResourceIfChanged(path.join(assetsDirectory, 'visualize.html'), visualizeHtmlSource),
-    writeResourceIfChanged(
-      path.join(assetsDirectory, 'lucide.js'),
-      withLicenseNotice(lucideLicense, await readLucideRuntime()),
-    ),
-    writeResourceIfChanged(
-      path.join(assetsDirectory, 'visualize-kit.js'),
-      licensedVisualizeKitRuntime,
-    ),
-    ...RETIRED_ASSETS.map((asset) => fs.rm(path.join(assetsDirectory, asset), { force: true })),
-  ])
-
-  return skillPath
+function preparePiVisualizeSkill(agentDir: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* fs.makeDirectory(agentDir, { recursive: true })
+    const agentDirectoryStats = yield* fs.lstat(agentDir)
+    if (agentDirectoryStats.type !== 'Directory') {
+      return yield* Effect.fail(new Error(`Invalid Pi agent directory: ${agentDir}`))
+    }
+    const realAgentDir = yield* fs.realPath(agentDir)
+    const builtInSkillsDirectory = path.join(realAgentDir, BUILT_IN_SKILLS_DIRECTORY)
+    const skillDirectory = path.join(builtInSkillsDirectory, VISUALIZE_SKILL_NAME)
+    const scriptsDirectory = path.join(skillDirectory, 'scripts')
+    const assetsDirectory = path.join(skillDirectory, 'assets')
+    yield* ensureOwnedDirectory(builtInSkillsDirectory)
+    yield* ensureOwnedDirectory(skillDirectory)
+    yield* ensureOwnedDirectory(scriptsDirectory)
+    yield* ensureOwnedDirectory(assetsDirectory)
+    const skillPath = path.join(skillDirectory, 'SKILL.md')
+    const lucideRuntime = yield* Effect.promise(() => readLucideRuntime())
+    yield* Effect.all(
+      [
+        writeResourceIfChanged(skillPath, visualizeSkillSource),
+        writeResourceIfChanged(path.join(scriptsDirectory, 'render.py'), renderScriptSource),
+        writeResourceIfChanged(path.join(assetsDirectory, 'visualize.css'), baseStyles),
+        writeResourceIfChanged(path.join(assetsDirectory, 'visualize.html'), visualizeHtmlSource),
+        writeResourceIfChanged(
+          path.join(assetsDirectory, 'lucide.js'),
+          withLicenseNotice(lucideLicense, lucideRuntime),
+        ),
+        writeResourceIfChanged(
+          path.join(assetsDirectory, 'visualize-kit.js'),
+          licensedVisualizeKitRuntime,
+        ),
+        ...RETIRED_ASSETS.map((asset) =>
+          fs.remove(path.join(assetsDirectory, asset), { force: true }),
+        ),
+      ],
+      { concurrency: 'unbounded', discard: true },
+    )
+    return skillPath
+  })
 }
 
 export function ensurePiVisualizeSkill(agentDir: string) {
-  const normalizedAgentDir = path.resolve(agentDir)
+  const normalizedAgentDir = platformPath().resolve(agentDir)
   const pending = pendingSkillPreparation.get(normalizedAgentDir)
   if (pending) return pending
-  const preparation = preparePiVisualizeSkill(normalizedAgentDir).finally(() => {
+  const preparation = runPlatformEffect(preparePiVisualizeSkill(normalizedAgentDir)).finally(() => {
     if (pendingSkillPreparation.get(normalizedAgentDir) === preparation) {
       pendingSkillPreparation.delete(normalizedAgentDir)
     }
@@ -123,6 +137,7 @@ export async function getPiVisualizeSkillDiagnostic(agentDir = getAgentDir()) {
     await ensurePiVisualizeSkill(agentDir)
     return null
   } catch (error) {
+    const path = platformPath()
     const folderPath = path.join(
       path.resolve(agentDir),
       BUILT_IN_SKILLS_DIRECTORY,

@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
+import { platformPath } from './platform/platform-services'
 import { assertSessionExportBranchSelection } from '@shared/session-export-selection'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
@@ -24,8 +23,8 @@ const EXPORT_TARGET_POSITION = 1
 function controlRequest(arguments_: ParsedArguments) {
   return {
     contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-    requestId: randomUUID(),
-    idempotencyKey: option(arguments_, 'idempotency-key') ?? randomUUID(),
+    requestId: globalThis.crypto.randomUUID(),
+    idempotencyKey: option(arguments_, 'idempotency-key') ?? globalThis.crypto.randomUUID(),
   }
 }
 
@@ -65,7 +64,7 @@ function createPayload(arguments_: ParsedArguments) {
         operation: 'export-create',
         sessionId: requiredSessionId(arguments_.positionals[0]),
         format: exportFormat(option(arguments_, 'format')),
-        destinationPath: path.resolve(
+        destinationPath: platformPath().resolve(
           required(arguments_.positionals[EXPORT_TARGET_POSITION], 'Destination path'),
         ),
         branchScope: scope,
@@ -105,7 +104,7 @@ function queryPayload(command: string, arguments_: ParsedArguments) {
     contract: 'session-query-v2' as const,
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
     },
   }
   if (command === 'exports-list') {

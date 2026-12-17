@@ -56,7 +56,7 @@ afterEach(async () => {
 })
 
 describe('the Pi session of a Chat moved to a project', () => {
-  it('continues the same Pi file in the project folder, with the earlier conversation', () => {
+  it('continues the same Pi file in the project folder, with the earlier conversation', async () => {
     const chat = fromPartial<SessionDetail>({
       projectPath: null,
       chatFolderPath: chatFolder,
@@ -64,7 +64,7 @@ describe('the Pi session of a Chat moved to a project', () => {
       piSessionId: PI_SESSION_ID,
       messages: [],
     })
-    const inChat = createSessionManagerForSession(chat, resolveSessionWorkingPath(chat))
+    const inChat = await createSessionManagerForSession(chat, await resolveSessionWorkingPath(chat))
     appendUserMessage(inChat, 'Why is gosafe login slow?')
     const chatFile = inChat.getSessionFile()
     if (!chatFile) throw new Error('The Chat Run wrote no Pi file.')
@@ -77,8 +77,8 @@ describe('the Pi session of a Chat moved to a project', () => {
       ...piSessionFileField(chatFile),
       messages: [],
     })
-    const workingPath = resolveSessionWorkingPath(moved)
-    const inProject = createSessionManagerForSession(moved, workingPath)
+    const workingPath = await resolveSessionWorkingPath(moved)
+    const inProject = await createSessionManagerForSession(moved, workingPath)
     appendUserMessage(inProject, 'Fix it here.')
 
     expect(workingPath).toBe(project)

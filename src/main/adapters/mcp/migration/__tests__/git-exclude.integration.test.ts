@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { temporaryVolumeIgnoresCase } from '../../../../utils/__tests__/case-insensitive-volume-test-support'
 import { keepMcpFileOutOfGit } from '../git-exclude'
 
 let root: string
@@ -103,4 +104,17 @@ describe("keeping a file the MCP migration created out of the user's git", () =>
 
     expect(git('status', '--porcelain', '--untracked-files=all')).toBe('?? .openwaggle/mcp.json\n')
   })
+
+  // Runs where the temporary folder's volume ignores letter case (macOS by default): only there is
+  // the repository folder `repo` also `REPO`.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    'excludes a file typed in another letter case than Git prints the repository',
+    async () => {
+      await expect(
+        keepMcpFileOutOfGit(path.join(root, 'REPO', '.openwaggle', 'mcp.json')),
+      ).resolves.toBe(true)
+
+      expect(git('status', '--porcelain')).toBe('')
+    },
+  )
 })

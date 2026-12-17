@@ -1,5 +1,5 @@
-import { Buffer } from 'node:buffer'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import type {
   TerminalAttachResult,
   TerminalInputIdentity,
@@ -38,7 +38,7 @@ function queuePreOpenInput(
   // (ADR 0079); while an open replaces it, input for the old shell is from an older view.
   if (!context.inFlightOpens.has(key)) return rejectedInput('terminal-not-open', identity)
   if (identity?.incarnation !== undefined) return rejectedInput('stale-generation', identity)
-  const acceptedBytes = Buffer.byteLength(data, 'utf8')
+  const acceptedBytes = utf8ByteLength(data)
   if (acceptedBytes === 0) return rejectedInput('empty', identity)
   if (acceptedBytes > terminalInputByteLimit(intent)) {
     return rejectedInput('input-too-large', identity)

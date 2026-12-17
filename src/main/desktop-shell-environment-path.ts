@@ -1,4 +1,5 @@
 /** PATH handling for the login-shell environment (`desktop-shell-environment.ts`). */
+import { pathListDelimiter } from './adapters/platform/platform-info'
 import type { ResolvedShellEnvironment } from './desktop-shell-environment-cache'
 
 import { environmentVariables } from './env-live-schema'
@@ -10,17 +11,13 @@ export function trimNonEmpty(value: string | null | undefined) {
   return trimmed ? trimmed : undefined
 }
 
-export function pathDelimiter(platform: NodeJS.Platform) {
-  return platform === 'win32' ? ';' : ':'
-}
-
 export function readEnvPath(env: MutableEnvironment) {
   const variables = environmentVariables(env)
   return trimNonEmpty(variables.PATH ?? variables.Path ?? variables.path)
 }
 
 export function mergePaths(platform: NodeJS.Platform, values: readonly (string | undefined)[]) {
-  const delimiter = pathDelimiter(platform)
+  const delimiter = pathListDelimiter(platform)
   const entries: string[] = []
   const seen = new Set<string>()
   for (const value of values) {
@@ -63,7 +60,7 @@ export function withoutLaunchOnlyPath(
   const probedPath = trimNonEmpty(environmentVariables(resolved.environment).PATH)
   const launchPath = readEnvPath(launchEnvironment)
   if (!probedPath || !launchPath) return resolved
-  const delimiter = pathDelimiter(platform)
+  const delimiter = pathListDelimiter(platform)
   const entriesOf = (value: string | undefined) =>
     (value ?? '')
       .split(delimiter)

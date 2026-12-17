@@ -1,6 +1,6 @@
-import path from 'node:path'
 import type { LaunchScheduleTarget, ScheduledTaskTarget } from '@shared/types/scheduled-task'
 import { sessionsToolThinkingLevel } from './sessions-tool-thinking'
+import { platformPath } from '../../platform/platform-services'
 
 /** The flat fields of a Launch schedule's target, as the Hive tool and openwaggle_hive accept them. */
 export interface LaunchCommandFields {
@@ -68,7 +68,7 @@ function namesChatFolder(fields: LaunchCommandFields, defaults: LaunchCommandDef
   return (
     defaults.chatFolder !== undefined &&
     fields.projectPath !== undefined &&
-    path.resolve(fields.projectPath) === path.resolve(defaults.chatFolder)
+    platformPath().resolve(fields.projectPath) === platformPath().resolve(defaults.chatFolder)
   )
 }
 

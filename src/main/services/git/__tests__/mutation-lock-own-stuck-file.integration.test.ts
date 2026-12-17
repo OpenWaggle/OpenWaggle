@@ -2,7 +2,13 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { runWithGitMutationLock } from '../mutation-lock'
 import {
   acquireGitMutationFileLock,
@@ -18,25 +24,24 @@ const READ_ONLY = 0o555
 const WRITABLE = 0o755
 const ALWAYS = 1000
 
-type FileSystem = typeof import('node:fs/promises')
-
 /** What moving the lock file aside does next, in place of the system, and how often it was tried. */
 const system = vi.hoisted(() => {
   const state: { stuck: string[]; moves: number } = { stuck: [], moves: 0 }
   return state
 })
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
-  const rename: typeof real.rename = async (from, to) => {
-    if (!String(from).endsWith('openwaggle-mutation.lock')) return real.rename(from, to)
-    system.moves += 1
-    const code = system.stuck.shift()
-    if (code !== undefined) throw Object.assign(new Error(`${code}: as the test says`), { code })
-    return real.rename(from, to)
-  }
-  return { ...real, rename, default: { ...real.default, rename } }
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    rename: (from, to) => {
+      if (!from.endsWith('openwaggle-mutation.lock')) return real.rename(from, to)
+      system.moves += 1
+      const code = system.stuck.shift()
+      if (code === undefined) return real.rename(from, to)
+      return Effect.fail(systemFailure({ code, method: 'rename', path: from }))
+    },
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const warned = vi.hoisted(() => {
   const lines: { message: string; data: unknown }[] = []

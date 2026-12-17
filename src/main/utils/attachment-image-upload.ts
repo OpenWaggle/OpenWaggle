@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { TIME_UNIT } from '@shared/constants/time'
 import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machine-channels/attachments'
 import { createLogger } from '../logger'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { ensureTempAttachmentsDirectory } from './attachment-temp-directory'
 
 const logger = createLogger('attachments/image-upload')
@@ -31,7 +31,7 @@ interface PendingImageUpload {
 const uploads = new Map<string, PendingImageUpload>()
 
 function partPathOf(directory: string) {
-  return path.join(directory, UPLOAD_PART_FILE_NAME)
+  return platformPath().join(directory, UPLOAD_PART_FILE_NAME)
 }
 
 function dropUpload(uploadId: string, upload: PendingImageUpload) {
@@ -42,11 +42,16 @@ function dropUpload(uploadId: string, upload: PendingImageUpload) {
 
 async function removeUploadDirectory(upload: PendingImageUpload) {
   if (upload.directory === null) return
-  await fs.rm(upload.directory, { recursive: true, force: true }).catch((error: unknown) => {
-    logger.warn('Failed to remove an image upload', {
-      error: error instanceof Error ? error.message : String(error),
-    })
-  })
+  const directory = upload.directory
+  await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.remove(directory, { recursive: true, force: true })).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() =>
+          logger.warn('Failed to remove an image upload', { error: error.message }),
+        ),
+      ),
+    ),
+  )
 }
 
 /** Ends an upload and deletes what it received. */
@@ -93,8 +98,15 @@ export function beginImageUpload(uploadId: string, totalBytes: number) {
  * Host never finished is swept a day later even when the Host stopped first.
  */
 async function createUploadDirectory(upload: PendingImageUpload) {
-  const directory = path.join(await ensureTempAttachmentsDirectory(), `resource-${randomUUID()}`)
-  await fs.mkdir(directory, { mode: PRIVATE_ATTACHMENT_DIRECTORY_MODE })
+  const directory = platformPath().join(
+    await ensureTempAttachmentsDirectory(),
+    `resource-${globalThis.crypto.randomUUID()}`,
+  )
+  await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) =>
+      fs.makeDirectory(directory, { mode: PRIVATE_ATTACHMENT_DIRECTORY_MODE }),
+    ),
+  )
   upload.directory = directory
   return directory
 }
@@ -134,10 +146,14 @@ async function writePart(uploadId: string, offset: number, bytes: Uint8Array) {
   const upload = await takeUpload(uploadId, offset, bytes)
   try {
     const directory = upload.directory ?? (await createUploadDirectory(upload))
-    await fs.writeFile(partPathOf(directory), bytes, {
-      flag: offset === 0 ? 'wx' : 'a',
-      mode: PRIVATE_ATTACHMENT_FILE_MODE,
-    })
+    await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) =>
+        fs.writeFile(partPathOf(directory), bytes, {
+          flag: offset === 0 ? 'wx' : 'a',
+          mode: PRIVATE_ATTACHMENT_FILE_MODE,
+        }),
+      ),
+    )
     if (uploads.get(uploadId) !== upload) {
       throw new Error('The pasted image upload ended. Paste the image again.')
     }

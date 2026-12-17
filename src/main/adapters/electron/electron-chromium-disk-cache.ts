@@ -1,7 +1,9 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import type { Session } from 'electron'
 import { createLogger } from '../../logger'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { CHROMIUM_HTTP_CACHE_MAX_BYTES, MEBIBYTE } from './electron-chromium-cache-limit'
 
 const logger = createLogger('chromium-disk-cache')
@@ -37,23 +39,38 @@ export function oversizedChromiumCaches(sizes: ChromiumCacheSizes) {
   }
 }
 
+const NO_ENTRIES: readonly FileSystem.DirectoryEntry[] = []
+
 /** Bytes of the regular files under `directory`, without following symbolic links. */
-export async function directorySizeBytes(directory: string) {
-  let total = 0
-  const pending = [directory]
-  while (true) {
-    const current = pending.pop()
-    if (current === undefined) return total
-    const entries = await fs.readdir(current, { withFileTypes: true }).catch(() => [])
-    for (const entry of entries) {
-      const entryPath = path.join(current, entry.name)
-      if (entry.isDirectory()) {
-        pending.push(entryPath)
-        continue
+export function directorySizeBytes(directory: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      let total = 0
+      const pending = [directory]
+      while (true) {
+        const current = pending.pop()
+        if (current === undefined) return total
+        const entries = yield* fs
+          .readDirectoryEntries(current)
+          .pipe(Effect.orElseSucceed(() => NO_ENTRIES))
+        for (const entry of entries) {
+          const entryPath = path.join(current, entry.name)
+          if (entry.type === 'Directory') {
+            pending.push(entryPath)
+            continue
+          }
+          if (entry.type !== 'File') continue
+          const size = yield* fs.lstat(entryPath).pipe(
+            Effect.map((info) => Number(info.size)),
+            Effect.orElseSucceed(() => 0),
+          )
+          total += size
+        }
       }
-      if (entry.isFile()) total += (await fs.lstat(entryPath).catch(() => undefined))?.size ?? 0
-    }
-  }
+    }),
+  )
 }
 
 export type ChromiumCacheSession = Pick<
@@ -77,7 +94,9 @@ export async function trimChromiumCachesIfOversized(
   }
   const sizes = {
     httpCacheBytes: await session.getCacheSize(),
-    codeCacheBytes: await measureDirectory(path.join(storagePath, CODE_CACHE_DIRECTORY_NAME)),
+    codeCacheBytes: await measureDirectory(
+      platformPath().join(storagePath, CODE_CACHE_DIRECTORY_NAME),
+    ),
   }
   const oversized = oversizedChromiumCaches(sizes)
   if (oversized.httpCache) await session.clearCache()

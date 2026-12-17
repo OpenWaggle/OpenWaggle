@@ -19,7 +19,7 @@ const DESKTOP_UI_POLICY_OWNERS = [
  * Host through it before the main bundle (and the desktop UI policy) loads. External applications
  * still go through `launchExternalApplication`. Only the detached pattern is allowed there.
  */
-const DETACHED_PROCESS_PRIMITIVE = 'src/main/detached-process.ts'
+const DETACHED_PROCESS_PRIMITIVE = 'src/main/boot/detached-process.ts'
 const DETACHED_PROCESS_API = 'detached external application'
 const PLAYWRIGHT_ELECTRON_LAUNCH_OWNER = 'scripts/playwright-electron-launcher.ts'
 const ELECTRON_VITE_LAUNCH_OWNERS = [

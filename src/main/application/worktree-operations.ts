@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import {
   automaticWorktreeRemovalRunIdSchema,
@@ -80,8 +79,8 @@ function archiveSession(sessionId: string) {
         contract: 'session-control-v2',
         request: {
           contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-          requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
+          idempotencyKey: globalThis.crypto.randomUUID(),
           command: { operation: 'archive', sessionId },
         },
       },

@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { isObjectValue } from '@shared/utils/object-shape'
 import {
   type MainLazyModuleFileRuntime,
@@ -26,7 +26,7 @@ function isPiProviderApisModule(value: unknown): value is PiProviderApisModule {
  */
 export function loadPiProviderApi(
   api: string,
-  file: string = path.join(__dirname, PI_PROVIDER_APIS_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, PI_PROVIDER_APIS_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   peers: PiProviderApisPeers = PI_PROVIDER_APIS_PEERS,
 ) {

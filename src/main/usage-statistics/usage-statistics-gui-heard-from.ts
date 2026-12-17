@@ -19,10 +19,12 @@ import { decodeUsageStatisticsHostState } from './usage-statistics-state-schema'
  * the Session Host's file, which this process only reads; a missing or unreadable file counts as
  * an Install the Host has not settled yet.
  */
-export function guiUsageStatisticsHeardFromQuestion() {
+export async function guiUsageStatisticsHeardFromQuestion() {
   const gui = usageStatisticsGuiRecorder()
   if (!gui) return 'skip' as const
-  const hostState = readUsageStatisticsJsonFile({
+  // The window's own answer is read ahead when its file opens; asking waits until it has been.
+  await gui.heardFromFile.ready
+  const hostState = await readUsageStatisticsJsonFile({
     filePath: gui.hostStatePath,
     label: USAGE_STATISTICS_HOST_STATE_FILE_NAME,
     decode: decodeUsageStatisticsHostState,

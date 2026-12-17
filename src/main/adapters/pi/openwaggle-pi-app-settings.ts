@@ -1,7 +1,10 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { type NativeFileWatch, watchPathNatively } from '../file-watching/native-file-watch'
+import { fileStatus } from '../protected-files/protected-files'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import {
   type OpenWagglePiAppSettings,
   piUserAppSettings,
@@ -47,11 +50,119 @@ export function currentOpenWagglePiAppSettings() {
   return openWagglePiAppSettingsFrom(latest ?? DEFAULT_SETTINGS)
 }
 
-/** The user's own Pi values for OpenWaggle's settings, read from their global Pi settings file. */
+const PI_SETTINGS_FILE_NAME = 'settings.json'
+
+/** The user's own Pi values, as {@link followPiUserAppSettingsFile} last read them. */
+let piUserSettings: Partial<OpenWagglePiAppSettings> = {}
+/** Counts reads, so a slower earlier read never replaces what a later one found. */
+let reads = 0
+/** The followed file and what its stat was when it was last read; null when nothing is followed. */
+let followed: { readonly file: string; version: string } | null = null
+/** The most recent read; an earlier one's result is dropped, so this is the one to wait for. */
+let latestRead: Promise<void> = Promise.resolve()
+
+/** Starts a read of `file` that replaces whatever an earlier, slower read finds. */
+function startRead(file: string) {
+  latestRead = runPlatformEffect(readPiUserSettings(file))
+  return latestRead
+}
+
+/**
+ * Waits until the most recent read has finished. A watch event may start a read while another
+ * runs (on macOS one can report the write made just before the watch started), and the earlier
+ * read's result is then dropped: waiting for it alone would leave nothing read yet.
+ */
+async function readsSettled() {
+  let current: Promise<void>
+  do {
+    current = latestRead
+    await current
+  } while (current !== latestRead)
+}
+
+/** The user's own Pi values for OpenWaggle's settings, from their global Pi settings file. */
 export function readPiUserAppSettingsFile() {
+  return piUserSettings
+}
+
+/**
+ * What tells one version of the file from the next: its inode, size, and modification and change
+ * times with Node's fraction of a millisecond (protected-files' `fileStatus`), so a same-size
+ * rewrite within one millisecond is a new version; Effect's `File.Info` keeps whole milliseconds.
+ */
+function fileVersion(file: string) {
+  return Effect.tryPromise(() => fileStatus(file)).pipe(
+    Effect.map((status) =>
+      [status.inode, status.size, status.modifiedMs, status.changedMs].join(':'),
+    ),
+    Effect.orElseSucceed(() => 'unreadable'),
+  )
+}
+
+function readPiUserSettings(file: string) {
+  const read = (reads += 1)
+  return Effect.gen(function* () {
+    const version = yield* fileVersion(file)
+    const settings = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(file)).pipe(
+      Effect.flatMap((content) => Effect.try(() => piUserAppSettings(content))),
+      Effect.orElseSucceed(() => ({})),
+    )
+    if (read !== reads) return
+    piUserSettings = settings
+    if (followed?.file === file) followed.version = version
+  })
+}
+
+/**
+ * Called as a Pi runtime is built: reads the followed file again when it changed since it was last
+ * read. The folder watch normally has, but a watch that could not start or stopped (no inotify
+ * watches left, a folder that cannot be watched) or one that lost track of changes would otherwise
+ * leave the Host on stale values for its life.
+ */
+export async function refreshPiUserAppSettings() {
+  const current = followed
+  if (!current) return
+  const version = await runPlatformEffect(fileVersion(current.file))
+  if (version === current.version) return
+  void startRead(current.file)
+  await readsSettled()
+}
+
+/**
+ * Reads the user's global Pi settings file, then reads it again whenever its folder changes, so a
+ * change the user makes while the app runs applies to the next Run; `refreshPiUserAppSettings`
+ * covers a watch that is not running. The watch is the operating system's own
+ * (adapters/file-watching): it does not hold the process open, and an event without a file name,
+ * which says the watcher lost track of what changed, reads the file again too. Resolves once the
+ * first read is done, so no Run starts on OpenWaggle's defaults; the returned function stops
+ * following.
+ */
+export async function followPiUserAppSettingsFile(agentDir = getAgentDir()) {
+  const file = platformPath().join(agentDir, PI_SETTINGS_FILE_NAME)
+  const current = { file, version: '' }
+  followed = current
+  const reread = () => void startRead(file)
+  // Pi makes its agent folder anyway; watching it finds a settings file created later.
+  await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.makeDirectory(agentDir, { recursive: true })),
+  ).catch(() => undefined)
+  let watch: NativeFileWatch | undefined
   try {
-    return piUserAppSettings(readFileSync(path.join(getAgentDir(), 'settings.json'), 'utf8'))
+    // Started before the first read. On macOS the event stream starts asynchronously, so a change
+    // made in that moment can go unreported; the next Pi runtime's build reads it (refresh above).
+    watch = watchPathNatively(agentDir, { recursive: false }, (name) => {
+      if (name === null || platformPath().basename(name) === PI_SETTINGS_FILE_NAME) reread()
+    })
+    watch.onError(() => watch?.close())
   } catch {
-    return {}
+    // A folder that cannot be watched is read again as each Pi runtime is built.
+  }
+  void startRead(file)
+  await readsSettled()
+  return () => {
+    watch?.close()
+    if (followed === current) followed = null
+    reads += 1
+    piUserSettings = {}
   }
 }

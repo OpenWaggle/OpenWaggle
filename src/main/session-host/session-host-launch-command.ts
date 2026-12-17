@@ -4,8 +4,6 @@
  * GUI's Host from it before the main bundle loads (src/main/boot/session-host-prelaunch.ts), and
  * everything the shim imports is compiled on every launch. The launcher re-exports it.
  */
-import path from 'node:path'
-
 import { FORWARDED_DISPLAY_SWITCH, HOST_EXPOSE_GC_SWITCH } from '../application-cli-arguments'
 
 /** The internal argument that turns an OpenWaggle process into the detached Session Host. */
@@ -81,8 +79,9 @@ export function sessionHostLaunchCommand(input: {
   if (
     input.platform === 'linux' &&
     input.isPackaged &&
-    input.appImagePath &&
-    path.isAbsolute(input.appImagePath)
+    // Linux only, where an absolute path starts at `/`. The boot shim imports this module before
+    // the platform services exist, so it reads the path as text.
+    input.appImagePath?.startsWith('/')
   ) {
     return {
       command: input.appImagePath,

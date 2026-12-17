@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { SessionManager } from '@earendil-works/pi-coding-agent'
 import * as Effect from 'effect/Effect'
 import type { ForkAgentKernelSessionInput } from '../../../ports/agent-kernel-service'
@@ -45,8 +45,8 @@ function forkFileFor(sessionManager: SessionManager, sourceFile: string) {
   const header = sessionManager.getHeader()
   if (!header) throw new Error('Pi did not create the forked session.')
   return {
-    sessionFile: path.join(
-      path.dirname(sourceFile),
+    sessionFile: platformPath().join(
+      platformPath().dirname(sourceFile),
       `${header.timestamp.replace(/[:.]/g, '-')}_${header.id}.jsonl`,
     ),
     lines: [{ ...header, parentSession: sourceFile }, ...sessionManager.getEntries()],

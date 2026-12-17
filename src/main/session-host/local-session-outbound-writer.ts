@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionSocket } from './local-session-socket'
 import { createLogger } from '../logger'
 import { MAX_PREAUTH_LOCAL_SESSION_FRAME_BYTES } from './local-session-framing'
 import type { LocalSessionOutboundByteBudget } from './local-session-outbound-budget'
@@ -18,7 +18,7 @@ export class LocalSessionOutboundWriter {
   private pendingSends = 0
   private readonly maxPendingFrames: number
 
-  private readonly socket: Socket
+  private readonly socket: LocalSessionSocket
   private readonly budget: LocalSessionOutboundByteBudget
   private readonly signal: AbortSignal
   private readonly writeFrame: LocalSessionSocketFrameWriter
@@ -26,7 +26,7 @@ export class LocalSessionOutboundWriter {
   private readonly peer: (() => string | undefined) | undefined
 
   constructor(
-    socket: Socket,
+    socket: LocalSessionSocket,
     budget: LocalSessionOutboundByteBudget,
     signal: AbortSignal,
     maxPendingFrames = DEFAULT_MAX_PENDING_OUTBOUND_FRAMES_PER_CONNECTION,

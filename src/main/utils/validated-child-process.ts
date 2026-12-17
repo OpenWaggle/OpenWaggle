@@ -1,8 +1,6 @@
-import type { spawn } from 'node:child_process'
+import type { ChildScriptProcess } from '../adapters/process-entries/child-script-launcher'
 
-type SpawnedChild = ReturnType<typeof spawn>
-
-export function waitForChildExit(child: SpawnedChild) {
+export function waitForChildExit(child: ChildScriptProcess) {
   return new Promise<number | null>((resolve, reject) => {
     child.once('error', reject)
     child.once('close', resolve)
@@ -20,7 +18,7 @@ export function waitForChildExit(child: SpawnedChild) {
  * helper that already exited without `ready` is refused here, not left to a `close` already gone.
  */
 export async function releaseValidatedChild(input: {
-  readonly child: SpawnedChild
+  readonly child: ChildScriptProcess
   readonly label: string
   readonly afterValidation?: () => Promise<void>
 }) {
@@ -55,7 +53,7 @@ export async function releaseValidatedChild(input: {
 }
 
 export async function abortValidatedChild(
-  child: SpawnedChild,
+  child: ChildScriptProcess,
   exitCodePromise: Promise<number | null>,
 ) {
   child.stdin?.destroy()

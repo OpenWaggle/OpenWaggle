@@ -1,6 +1,7 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { SyntaxResourceScope } from '@shared/types/syntax-resources'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import type { SyntaxReadBudget } from './syntax-resource-import-utils'
 import {
   applySyntaxThemePreview,
@@ -21,13 +22,15 @@ export async function parseSyntaxThemeSource(
   scope: SyntaxResourceScope,
   readBudget?: SyntaxReadBudget,
 ) {
-  const stats = await fs.stat(filePath)
-  if (stats.isDirectory()) {
+  const stats = await runPlatformEffect(
+    Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.stat(filePath)),
+  )
+  if (stats.type === 'Directory') {
     return classifySyntaxSourceValidation(() =>
       parseUnpackedSyntaxExtension(filePath, scope, readBudget),
     )
   }
-  const extension = path.extname(filePath).toLowerCase()
+  const extension = platformPath().extname(filePath).toLowerCase()
   if (extension === '.vsix') {
     return classifySyntaxSourceValidation(() =>
       parseVsixSyntaxExtension(filePath, scope, readBudget),

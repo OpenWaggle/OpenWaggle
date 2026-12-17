@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import type { LoadExtensionsResult } from '@earendil-works/pi-coding-agent'
 import { Schema } from '@shared/schema'
+import { platformPath } from '../../platform/platform-services'
+import { readTextFileSync } from '../pi-sync-hooks/synchronous-files'
 
 /**
  * Packages a Pi user installs for the `pi` command whose extension OpenWaggle runs itself.
@@ -19,9 +19,12 @@ const PACKAGES_OPENWAGGLE_RUNS = new Set([
 /** A `package.json` with a `name`. */
 const namedPackageSchema = Schema.Struct({ name: Schema.String })
 
+// Pi asks for the extensions to load synchronously, inside `reload()` (ADR 0089, pi-sync-hooks).
 function packageName(directory: string) {
   try {
-    const manifest: unknown = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
+    const manifest: unknown = JSON.parse(
+      readTextFileSync(platformPath().join(directory, 'package.json')),
+    )
     return Schema.is(namedPackageSchema)(manifest) ? manifest.name : undefined
   } catch {
     return undefined
@@ -30,6 +33,7 @@ function packageName(directory: string) {
 
 /** The name of the package an extension file belongs to: the nearest named `package.json`. */
 function owningPackageName(filePath: string) {
+  const path = platformPath()
   let directory = path.dirname(filePath)
   let name = packageName(directory)
   while (name === undefined && path.dirname(directory) !== directory) {
@@ -40,7 +44,7 @@ function owningPackageName(filePath: string) {
 }
 
 function isFileExtension(extensionPath: string) {
-  return path.isAbsolute(extensionPath)
+  return platformPath().isAbsolute(extensionPath)
 }
 
 /** The loaded extensions without those of an installed package OpenWaggle runs itself. */

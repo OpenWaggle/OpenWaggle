@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { realPathOf } from '../../adapters/git/platform-files'
+import { platformPath } from '../../platform/platform-services'
 import type { SessionId } from '@shared/types/brand'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
@@ -20,6 +20,7 @@ export function sessionFolderMissingSentence(sessionId: SessionId, requestedWork
       BOUNDED_TOOL_OUTPUT,
     )
     const expected = session ? resolveSessionWorkingDir(session, session.projectPath) : null
+    const path = platformPath()
     if (!expected || path.resolve(expected) !== path.resolve(requestedWorkingPath)) return null
     return yield* Effect.promise(() => missingSessionFolderSentence(expected))
   }).pipe(Effect.catch(() => Effect.succeed(null)))
@@ -40,8 +41,9 @@ export function verifySessionWorkingPath(sessionId: SessionId, requestedWorkingP
         resolveRepositoryRoot(expectedWorkingPath).then((root) => root ?? expectedWorkingPath),
       ]),
     )
+    // In the letter case the volume stores, so one folder typed two ways is the same root.
     const [realRequestedRoot, realExpectedRoot] = yield* Effect.tryPromise(() =>
-      Promise.all([fs.realpath(requestedRoot), fs.realpath(expectedRoot)]),
+      Promise.all([realPathOf(requestedRoot), realPathOf(expectedRoot)]),
     )
     return realRequestedRoot === realExpectedRoot
   }).pipe(Effect.catch(() => Effect.succeed(false)))

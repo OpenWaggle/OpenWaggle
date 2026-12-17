@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer'
 import type {
   BrowserPreviewAutomationClickInput,
   BrowserPreviewAutomationEvaluateInput,
@@ -49,6 +48,15 @@ import {
 
 const WAIT_POLL_INTERVAL_MS = 100
 const MAX_KEY_LENGTH = 64
+/** A UTF-16 code unit takes at most three bytes in UTF-8. */
+const UTF8_MAX_BYTES_PER_UNIT = 3
+
+/** Whether `text` takes more than `limit` bytes in UTF-8, encoding it only when its length cannot tell. */
+function utf8ByteLengthOver(text: string, limit: number) {
+  if (text.length > limit) return true
+  if (text.length * UTF8_MAX_BYTES_PER_UNIT <= limit) return false
+  return new TextEncoder().encode(text).byteLength > limit
+}
 
 export function clickBrowserPreviewPage(
   controller: BrowserPreviewAutomationController,
@@ -158,7 +166,7 @@ export function evaluateBrowserPreviewPage(
       const serialized = JSON.stringify(value)
       if (
         serialized !== undefined &&
-        Buffer.byteLength(serialized) > BROWSER_PREVIEW_AUTOMATION_LIMITS.RESULT_BYTES
+        utf8ByteLengthOver(serialized, BROWSER_PREVIEW_AUTOMATION_LIMITS.RESULT_BYTES)
       ) {
         throw new Error('Browser preview evaluation result exceeded the 64 KB limit.')
       }

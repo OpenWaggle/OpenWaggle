@@ -7,12 +7,12 @@
  * moves notes between folders, and never creates a chosen folder that is missing: a missing drive
  * makes the store unavailable rather than starting an empty one in its place.
  */
-import { createHash } from 'node:crypto'
-import path from 'node:path'
 import type { MemoryCombFolders } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import type { NoteScope } from '../../domain/memory/note'
 import { MemoryProviderError } from '../../ports/memory-provider'
+import { platformPath } from '../../platform/platform-services'
+import { sha256 } from '../platform/hashing'
 
 const PROJECT_KEY_HASH_LENGTH = 16
 const PROJECT_KEY_NAME_LENGTH = 40
@@ -37,6 +37,7 @@ export interface CombFolderOptions {
  * hash of its full path so two projects with the same name never share notes.
  */
 export function projectStoreName(projectPath: string) {
+  const path = platformPath()
   const resolved = path.resolve(projectPath)
   const name = path
     .basename(resolved)
@@ -44,12 +45,12 @@ export function projectStoreName(projectPath: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, PROJECT_KEY_NAME_LENGTH)
-  const hash = createHash('sha256').update(resolved).digest('hex').slice(0, PROJECT_KEY_HASH_LENGTH)
+  const hash = sha256(resolved, 'hex').slice(0, PROJECT_KEY_HASH_LENGTH)
   return `${name || 'project'}-${hash}`
 }
 
 function chosenFolder(folder: string, scope: NoteScope) {
-  if (!path.isAbsolute(folder)) {
+  if (!platformPath().isAbsolute(folder)) {
     return Effect.fail(
       new MemoryProviderError(
         'unavailable',
@@ -81,7 +82,7 @@ export function combStoreFolder(options: CombFolderOptions, scope: NoteScope) {
     const projectFolder = chosen.projects[scope.projectPath]
     if (projectFolder) return yield* chosenFolder(projectFolder, scope)
     const store: CombStoreFolder = {
-      path: path.join(options.projectsFolder, projectStoreName(scope.projectPath)),
+      path: platformPath().join(options.projectsFolder, projectStoreName(scope.projectPath)),
       chosen: false,
     }
     return store

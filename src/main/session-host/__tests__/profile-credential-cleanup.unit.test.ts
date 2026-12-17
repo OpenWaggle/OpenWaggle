@@ -1,17 +1,32 @@
-import type * as FsPromises from 'node:fs/promises'
 import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as PlatformError from 'effect/PlatformError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { overrideFileSystemInEachTest } from '../../test-support/platform-file-system'
 
-const filesystem = vi.hoisted(() => ({
+const filesystem = {
   unlink: vi.fn<(filePath: string) => Promise<void>>(),
   readdir: vi.fn<(directory: string) => Promise<string[]>>(),
-}))
+}
 
-vi.mock('node:fs/promises', async (importOriginal) => ({
-  ...(await importOriginal<typeof FsPromises>()),
-  unlink: filesystem.unlink,
-  readdir: filesystem.readdir,
-}))
+/** What a caller reads off a rejection: Node's message and code (platform-file-errors.ts). */
+function inNodeWords(failure: Error & { readonly code: string }) {
+  return { message: failure.message, code: failure.code }
+}
+
+/** A FileSystem call that fails as Node's does: a PlatformError whose cause is Node's error. */
+function nodeCall<A>(method: string, run: () => Promise<A>) {
+  return Effect.tryPromise({
+    try: run,
+    catch: (cause) =>
+      PlatformError.systemError({ _tag: 'Unknown', module: 'FileSystem', method, cause }),
+  })
+}
+
+overrideFileSystemInEachTest({
+  remove: (filePath) => nodeCall('remove', () => filesystem.unlink(filePath)),
+  readDirectory: (directory) => nodeCall('readDirectory', () => filesystem.readdir(directory)),
+})
 vi.mock('electron', () => ({ safeStorage: {} }))
 
 import {
@@ -37,7 +52,7 @@ describe('stored profile credential cleanup', () => {
     })
     filesystem.unlink.mockRejectedValue(failure)
 
-    await expect(removeStoredProfileCredential(input)).rejects.toBe(failure)
+    await expect(removeStoredProfileCredential(input)).rejects.toMatchObject(inNodeWords(failure))
   })
 
   it('reports a failure reading the credential receipt directory', async () => {
@@ -46,7 +61,7 @@ describe('stored profile credential cleanup', () => {
     })
     filesystem.readdir.mockRejectedValue(failure)
 
-    await expect(removeStoredProfileCredential(input)).rejects.toBe(failure)
+    await expect(removeStoredProfileCredential(input)).rejects.toMatchObject(inNodeWords(failure))
   })
 
   it('reports a locked credential receipt rather than reporting successful cleanup', async () => {
@@ -56,7 +71,7 @@ describe('stored profile credential cleanup', () => {
       if (filePath === receiptPath) throw failure
     })
 
-    await expect(removeStoredProfileCredential(input)).rejects.toBe(failure)
+    await expect(removeStoredProfileCredential(input)).rejects.toMatchObject(inNodeWords(failure))
   })
 
   it('treats an absent credential and receipt directory as already cleaned up', async () => {

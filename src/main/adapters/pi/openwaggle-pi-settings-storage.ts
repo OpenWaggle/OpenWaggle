@@ -1,9 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import { getAgentDir, SettingsManager } from '@earendil-works/pi-coding-agent'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import { projectSettingsFileSchema } from '@shared/schemas/validation'
 import type { JsonObject } from '@shared/types/json'
+import { platformPath } from '../../platform/platform-services'
+// Pi reads and writes settings through its storage synchronously (ADR 0089).
+import {
+  readTextFileIfPresentSync,
+  writeFileAtomicallySync,
+} from '../pi-sync-hooks/synchronous-files'
 import {
   type OpenWagglePiAppSettings,
   withOpenWagglePiAppSettings,
@@ -45,33 +49,26 @@ interface OpenWagglePiSettingsManagerOptions extends OpenWaggleResourcePrecedenc
 }
 
 function getOpenWaggleProjectSettingsPath(projectPath: string) {
-  return join(projectPath, OPENWAGGLE_CONFIG_DIR, SETTINGS_FILE_NAME)
+  return platformPath().join(projectPath, OPENWAGGLE_CONFIG_DIR, SETTINGS_FILE_NAME)
 }
 
 function getPiProjectSettingsPath(projectPath: string) {
-  return join(projectPath, PI_CONFIG_DIR, SETTINGS_FILE_NAME)
+  return platformPath().join(projectPath, PI_CONFIG_DIR, SETTINGS_FILE_NAME)
 }
 
 function getPiGlobalSettingsPath() {
-  return join(getAgentDir(), SETTINGS_FILE_NAME)
-}
-
-function readFileIfPresent(filePath: string) {
-  return existsSync(filePath) ? readFileSync(filePath, 'utf-8') : undefined
-}
-
-function writeJsonFile(filePath: string, content: string) {
-  mkdirSync(dirname(filePath), { recursive: true })
-  writeFileSync(filePath, content, 'utf-8')
+  return platformPath().join(getAgentDir(), SETTINGS_FILE_NAME)
 }
 
 function removeExcludedPackagesFromPiSettingsFile(
   filePath: string,
   excludedSources: readonly string[] | undefined,
 ) {
-  const current = readFileIfPresent(filePath)
+  const current = readTextFileIfPresentSync(filePath)
   const next = withoutExcludedPackageEntries(current, excludedSources)
-  if (current !== undefined && next !== undefined && next !== current) writeJsonFile(filePath, next)
+  if (current !== undefined && next !== undefined && next !== current) {
+    writeFileAtomicallySync(filePath, next)
+  }
 }
 
 function parseOpenWaggleSettings(content: string | undefined) {
@@ -103,7 +100,7 @@ function removeExcludedPackagesFromOpenWaggleProjectSettings(
   excludedSources: readonly string[] | undefined,
 ) {
   const settingsPath = getOpenWaggleProjectSettingsPath(projectPath)
-  const raw = readFileIfPresent(settingsPath)
+  const raw = readTextFileIfPresentSync(settingsPath)
   if (raw === undefined) return
   const current = parseOpenWaggleSettings(raw)
   if (!isJsonObject(current.pi)) return
@@ -114,15 +111,15 @@ function removeExcludedPackagesFromOpenWaggleProjectSettings(
     ...current,
     pi: parseJsonObject(nextPi),
   })
-  writeJsonFile(settingsPath, serializeOpenWaggleSettings(next))
+  writeFileAtomicallySync(settingsPath, serializeOpenWaggleSettings(next))
 }
 
 function readProjectPiSettings(projectPath: string, options: OpenWagglePiSettingsManagerOptions) {
   const piProjectSettings = parseJsonObject(
-    readFileIfPresent(getPiProjectSettingsPath(projectPath)),
+    readTextFileIfPresentSync(getPiProjectSettingsPath(projectPath)),
   )
   const openWaggleSettings = parseOpenWaggleSettings(
-    readFileIfPresent(getOpenWaggleProjectSettingsPath(projectPath)),
+    readTextFileIfPresentSync(getOpenWaggleProjectSettingsPath(projectPath)),
   )
   const openWagglePiSettings = openWaggleSettings.pi
   return openWaggleProjectPiSettingsView(
@@ -140,17 +137,17 @@ function writeProjectPiSettings(
 ) {
   const nextPi = projectPiSettingsOverrides({
     projectPath,
-    piProjectSettingsContent: readFileIfPresent(getPiProjectSettingsPath(projectPath)),
+    piProjectSettingsContent: readTextFileIfPresentSync(getPiProjectSettingsPath(projectPath)),
     nextPiSettings: parseJsonObject(nextPiSettings),
     options,
   })
   const settingsPath = getOpenWaggleProjectSettingsPath(projectPath)
-  const currentOpenWaggleSettings = parseOpenWaggleSettings(readFileIfPresent(settingsPath))
+  const currentOpenWaggleSettings = parseOpenWaggleSettings(readTextFileIfPresentSync(settingsPath))
   const nextOpenWaggleSettings = decodeUnknownOrThrow(projectSettingsFileSchema, {
     ...currentOpenWaggleSettings,
     pi: nextPi,
   })
-  writeJsonFile(settingsPath, serializeOpenWaggleSettings(nextOpenWaggleSettings))
+  writeFileAtomicallySync(settingsPath, serializeOpenWaggleSettings(nextOpenWaggleSettings))
 }
 
 function createOpenWagglePiSettingsStorage(
@@ -204,7 +201,7 @@ function withGlobalPiSettingsLock(
   fn: (current: string | undefined) => string | undefined,
 ) {
   const globalSettingsPath = getPiGlobalSettingsPath()
-  const current = readFileIfPresent(globalSettingsPath)
+  const current = readTextFileIfPresentSync(globalSettingsPath)
   const visibleCurrent = withoutExcludedPackages(
     current,
     options.excludedGlobalPackageSources,
@@ -228,7 +225,7 @@ function withGlobalPiSettingsLock(
     options.excludedGlobalPackageSources,
   )
   if (next !== undefined) {
-    writeJsonFile(globalSettingsPath, next)
+    writeFileAtomicallySync(globalSettingsPath, next)
   }
 }
 

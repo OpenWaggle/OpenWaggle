@@ -1,5 +1,7 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { isLocalSessionProfileCredential } from '@shared/types/local-session-profile'
+import { constantTimeEqual } from '../adapters/platform/hashing'
+import { scryptKey } from '../adapters/platform/key-derivation'
+import { randomBytes, randomToken } from '../adapters/platform/random'
 
 const PROFILE_CREDENTIAL_BYTES = 32
 const PROFILE_SALT_BYTES = 16
@@ -15,28 +17,19 @@ export interface ProfileCredentialServerChallenge {
   readonly salt: string
 }
 
-function deriveCredential(credential: string, salt: Buffer) {
-  return new Promise<Buffer>((resolve, reject) => {
-    scrypt(
-      credential,
-      salt,
-      PROFILE_DERIVED_KEY_BYTES,
-      {
-        N: SCRYPT_COST,
-        r: SCRYPT_BLOCK_SIZE,
-        p: SCRYPT_PARALLELIZATION,
-        maxmem: SCRYPT_MAX_MEMORY_BYTES,
-      },
-      (error, derivedKey) => {
-        if (error) reject(error)
-        else resolve(derivedKey)
-      },
-    )
+function deriveCredential(credential: string, salt: Uint8Array) {
+  return scryptKey(credential, salt, PROFILE_DERIVED_KEY_BYTES, {
+    cost: SCRYPT_COST,
+    blockSize: SCRYPT_BLOCK_SIZE,
+    parallelization: SCRYPT_PARALLELIZATION,
+    maxMemoryBytes: SCRYPT_MAX_MEMORY_BYTES,
   })
 }
 
+const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url')
+
 export function generateProfileCredential() {
-  return randomBytes(PROFILE_CREDENTIAL_BYTES).toString('base64url')
+  return randomToken(PROFILE_CREDENTIAL_BYTES)
 }
 
 export async function createProfileCredentialVerifier(credential: string) {
@@ -50,8 +43,8 @@ export async function createProfileCredentialVerifier(credential: string) {
     SCRYPT_COST,
     SCRYPT_BLOCK_SIZE,
     SCRYPT_PARALLELIZATION,
-    salt.toString('base64url'),
-    derived.toString('base64url'),
+    base64url(salt),
+    base64url(derived),
   ].join('$')
 }
 
@@ -113,7 +106,7 @@ export async function verifyProfileCredential(credential: string, verifier: stri
   if (!parsed) return false satisfies boolean
   try {
     const received = await deriveCredential(credential, parsed.salt)
-    return timingSafeEqual(parsed.derivedKey, received)
+    return constantTimeEqual(parsed.derivedKey, received)
   } catch {
     return false satisfies boolean
   }

@@ -1,9 +1,8 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
+import { platformPath, platformPathFor } from '../../platform/platform-services'
 import { runGit } from './run-git'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 export const SYMLINK_MODE = '120000'
 export const EXECUTABLE_MODE = '100755'
@@ -26,7 +25,7 @@ export interface TreeChange {
 
 /** Whether a change is to a `.gitattributes` file, which decides how Git writes the others. */
 export function isAttributesFile(change: TreeChange) {
-  return path.posix.basename(change.path) === '.gitattributes'
+  return platformPathFor('posix').basename(change.path) === '.gitattributes'
 }
 
 type ChangeHeader = Omit<TreeChange, 'path'>
@@ -162,13 +161,17 @@ export async function withIndexOf<Result>(
   run: (env: Readonly<Record<string, string>>) => Promise<Result>,
   around: Readonly<Record<string, string>> = {},
 ) {
-  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-tree-'))
-  const env = { ...around, GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
+  const scratchRoot = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ prefix: 'openwaggle-handoff-tree-' }),
+  )
+  const env = { ...around, GIT_INDEX_FILE: platformPath().join(scratchRoot, 'index') }
   try {
     await treeGit(cwd, ['read-tree', tree], { env })
     return await run(env)
   } finally {
-    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
+    await withFileSystem((fs) => fs.remove(scratchRoot, { recursive: true, force: true })).catch(
+      () => undefined,
+    )
   }
 }
 

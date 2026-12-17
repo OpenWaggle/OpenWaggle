@@ -1,7 +1,7 @@
-import path from 'node:path'
 import type { AgentSessionServices } from '@earendil-works/pi-coding-agent'
 import { isPathInside } from '../../utils/paths'
 import type { PiExtensionLoadErrorRecord } from './pi-provider-catalog-types'
+import { platformPath } from '../../platform/platform-services'
 
 export function getPiRuntimeExtensionLoadErrors(
   services: Pick<AgentSessionServices, 'resourceLoader'>,
@@ -15,6 +15,7 @@ function loadErrorMatchesPackagePath(input: {
   readonly errorPath: string
   readonly packagePath: string
 }) {
+  const path = platformPath()
   return isPathInside(path.resolve(input.packagePath), path.resolve(input.errorPath))
 }
 

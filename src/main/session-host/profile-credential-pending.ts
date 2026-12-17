@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-import path from 'node:path'
 import { isLocalSessionProfileCredential } from '@shared/types/local-session-profile'
 import {
   type CredentialScope,
@@ -17,6 +15,8 @@ import {
 } from './profile-credential-destination-support'
 import { listOwnedFiles, readOwnedFile, writeOwnedFile } from './profile-credential-owned-files'
 import { validateProfileCredential } from './profile-credential-storage'
+import { sha256 } from '../adapters/platform/hashing'
+import { platformPath } from '../platform/platform-services'
 
 const LEGACY_PENDING_NAME_COMPONENTS = 3
 
@@ -32,15 +32,11 @@ interface CredentialStagingInput {
 }
 
 function credentialNamespace(input: CredentialScope) {
-  const profileIdentity = createHash('sha256').update(input.profileName).digest('hex')
-  const destinationIdentity = createHash('sha256')
-    .update(
-      JSON.stringify([
-        input.destination.kind,
-        destinationPath(input.destination, input.profileName),
-      ]),
-    )
-    .digest('hex')
+  const profileIdentity = sha256(input.profileName, 'hex')
+  const destinationIdentity = sha256(
+    JSON.stringify([input.destination.kind, destinationPath(input.destination, input.profileName)]),
+    'hex',
+  )
   return {
     profileIdentity,
     prefix: `${profileIdentity}.${destinationIdentity}.`,
@@ -74,7 +70,7 @@ async function legacyCandidates(input: CredentialScope, profileIdentity: string)
     if (name.split('.').length !== LEGACY_PENDING_NAME_COMPONENTS) continue
     const file = await readOwnedFile(input.stagingDirectory, name)
     if (file.content === undefined) continue
-    const location = path.join(input.stagingDirectory, name)
+    const location = platformPath().join(input.stagingDirectory, name)
     // Legacy file names do not bind the credential to its original target path.
     // Even an exact-key retry cannot prove that the caller chose the same file.
     if (input.destination.kind === 'file') {
@@ -106,7 +102,7 @@ export async function markInstalledPendingCredentials(
   if (input.destination.kind !== 'credential-store') return
   const { profileIdentity, prefix } = credentialNamespace(input)
   for (const name of await pendingCandidates(input, prefix, profileIdentity)) {
-    const sourceLocation = path.join(input.stagingDirectory, name)
+    const sourceLocation = platformPath().join(input.stagingDirectory, name)
     const pending = await readOwnedFile(input.stagingDirectory, name)
     if (!pending.content || !pending.fileIdentity) continue
     if (
@@ -128,7 +124,9 @@ async function readOwnPending(
   if (scoped.content !== undefined) return { temporaryName: scopedName, pendingFile: scoped }
   const legacy = await readOwnedFile(input.stagingDirectory, legacyName)
   if (legacy.content !== undefined && input.destination.kind === 'file') {
-    throw new ProfileCredentialPendingRecoveryError(path.join(input.stagingDirectory, legacyName))
+    throw new ProfileCredentialPendingRecoveryError(
+      platformPath().join(input.stagingDirectory, legacyName),
+    )
   }
   return legacy.content !== undefined
     ? { temporaryName: legacyName, pendingFile: legacy }
@@ -147,7 +145,7 @@ async function foreignPendingName(
   const foreignByCredential = new Map<string, { name: string; fileIdentity: string }>()
   for (const name of await pendingCandidates(input, prefix, profileIdentity)) {
     if (name === ownName) continue
-    const sourceLocation = path.join(input.stagingDirectory, name)
+    const sourceLocation = platformPath().join(input.stagingDirectory, name)
     const pending = await readOwnedFile(input.stagingDirectory, name)
     if (!pending.content || !pending.fileIdentity) continue
     const credential = await decodePendingCredential(
@@ -178,7 +176,7 @@ async function copyForeignPending(
   ownName: string,
   prefix: string,
 ) {
-  const sourceLocation = path.join(input.stagingDirectory, foreign.name)
+  const sourceLocation = platformPath().join(input.stagingDirectory, foreign.name)
   try {
     const source = await readOwnedFile(input.stagingDirectory, foreign.name)
     if (!source.content || source.fileIdentity !== foreign.fileIdentity) {
@@ -277,7 +275,7 @@ export async function preparePendingCredential(input: CredentialStagingInput) {
   const selectedCredential = await decodePendingCredential(
     input.destination,
     pendingFile.content,
-    path.join(input.stagingDirectory, temporaryName),
+    platformPath().join(input.stagingDirectory, temporaryName),
   )
   return {
     temporaryName,

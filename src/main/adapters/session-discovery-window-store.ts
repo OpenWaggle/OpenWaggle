@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   SemanticDiscoveryReadiness,
   SessionDiscoveryMode,
@@ -50,7 +49,7 @@ export class SessionDiscoveryWindowStore {
     this.#prune(input.now)
     this.#pruneCaller(input.callerKey)
     const window: SessionDiscoveryWindow = {
-      id: randomUUID(),
+      id: globalThis.crypto.randomUUID(),
       callerKey: input.callerKey,
       signature: input.signature,
       authoritySignature: input.authoritySignature,

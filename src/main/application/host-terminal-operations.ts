@@ -1,5 +1,5 @@
-import { Buffer } from 'node:buffer'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { safeDecodeUnknown } from '@shared/schema'
 import { terminalPageSurfaceSchema } from '@shared/schemas/machine-streams/terminal'
 import {
@@ -242,10 +242,7 @@ export function writeTerminalOperation(
       intent?.kind === 'project-action'
         ? TERMINAL.MAX_PROJECT_ACTION_INPUT_BYTES
         : TERMINAL.MAX_INPUT_BYTES
-    if (
-      !parsed.success ||
-      (typeof data === 'string' && Buffer.byteLength(data, 'utf8') > byteLimit)
-    ) {
+    if (!parsed.success || (typeof data === 'string' && utf8ByteLength(data) > byteLimit)) {
       return rejectedWrite(
         typeof data === 'string' && data.length === 0 ? 'empty' : 'input-too-large',
         identity,

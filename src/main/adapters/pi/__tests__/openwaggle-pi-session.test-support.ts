@@ -11,6 +11,7 @@ import { configurePiUserRuntimeSettingsReader } from '../../../store/settings/pi
 import { buildSettingsSnapshot } from '../../../store/settings/snapshot'
 import type { PiInteractionUiContextInput } from '../agent-kernel/interaction-ui-context'
 import {
+  followPiUserAppSettingsFile,
   openWagglePiAppSettingsFrom,
   readPiUserAppSettingsFile,
 } from '../openwaggle-pi-app-settings'
@@ -31,14 +32,18 @@ function temporaryDirectory(label: string) {
   return directory
 }
 
-/** Points Pi at an empty agent directory so the user's own Pi settings never leak into a test. */
-function isolatePiAgentDirectory(globalSettings: object | undefined) {
+/**
+ * Points Pi at an empty agent directory so the user's own Pi settings never leak into a test, and
+ * follows its settings file as the Host follows the user's.
+ */
+async function isolatePiAgentDirectory(globalSettings: object | undefined) {
   const agentDir = temporaryDirectory('pi-agent')
   if (globalSettings) {
     writeFileSync(path.join(agentDir, 'settings.json'), `${JSON.stringify(globalSettings)}\n`)
   }
   vi.stubEnv('PI_CODING_AGENT_DIR', agentDir)
   cleanups.push(() => vi.unstubAllEnvs())
+  cleanups.push(await followPiUserAppSettingsFile(agentDir))
   return agentDir
 }
 
@@ -110,7 +115,7 @@ function createTestProvider(options: OpenWagglePiSessionOptions) {
  * settings and resource loader, an offline faux provider, and OpenWaggle's UI context.
  */
 export async function createOpenWagglePiSession(options: OpenWagglePiSessionOptions = {}) {
-  const agentDir = isolatePiAgentDirectory(options.piGlobalSettings)
+  const agentDir = await isolatePiAgentDirectory(options.piGlobalSettings)
   const projectPath = temporaryDirectory('pi-project')
   const { faux, provider } = createTestProvider(options)
   const appSettings = options.appSettings ?? resolvedAppSettings(options.openWaggleSettings)

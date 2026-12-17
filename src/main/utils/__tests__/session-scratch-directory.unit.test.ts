@@ -15,6 +15,8 @@ import {
   sessionScratchEnvironment,
   sessionScratchRoot,
 } from '../session-scratch-directory'
+import { holdRemovals, nodeFileSystem, systemFailure } from './node-file-system-test-support'
+import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 const OWNER_ONLY = 0o700
 /** macOS limits a Unix socket path to 104 bytes; leave room for names like `tsx-501/12345.pipe`. */
@@ -141,13 +143,9 @@ describe('Session scratch directory', () => {
 
   it('recreates the directory after a removal that was still in flight', async () => {
     await prepareSessionScratchDirectory('session-a', root)
-    const rm = fs.rm.bind(fs)
     const { promise: removalMayFinish, resolve: finishRemoval } = Promise.withResolvers<void>()
     // Hold the removal open so the next prepare really starts while it is in flight.
-    const spy = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
-      await removalMayFinish
-      return rm(target, options)
-    })
+    const spy = holdRemovals(() => removalMayFinish)
     try {
       const removal = removeSessionScratchDirectory('session-a', root)
       const preparing = prepareSessionScratchDirectory('session-a', root)
@@ -160,20 +158,18 @@ describe('Session scratch directory', () => {
 
       expect((await fs.stat(directory)).isDirectory()).toBe(true)
     } finally {
-      spy.mockRestore()
+      spy.restore()
     }
   })
 
   it('waits for every chained removal, not only the first, before recreating the directory', async () => {
     await prepareSessionScratchDirectory('session-a', root)
-    const rm = fs.rm.bind(fs)
     const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
     let calls = 0
-    const spy = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
+    const spy = holdRemovals(async () => {
       const gate = gates[calls]
       calls += 1
       await gate?.promise
-      return rm(target, options)
     })
     try {
       // Archived, then archived or deleted again while the first removal still runs.
@@ -189,19 +185,17 @@ describe('Session scratch directory', () => {
 
       expect((await fs.stat(directory)).isDirectory()).toBe(true)
     } finally {
-      spy.mockRestore()
+      spy.restore()
     }
   })
 
   it('runs chained removals in order, so a slow first one cannot delete a recreated directory', async () => {
     await prepareSessionScratchDirectory('session-a', root)
-    const rm = fs.rm.bind(fs)
     const slowFirst = Promise.withResolvers<void>()
     let calls = 0
-    const spy = vi.spyOn(fs, 'rm').mockImplementation(async (target, options) => {
+    const spy = holdRemovals(async () => {
       calls += 1
       if (calls === 1) await slowFirst.promise
-      return rm(target, options)
     })
     try {
       const first = removeSessionScratchDirectory('session-a', root)
@@ -216,7 +210,7 @@ describe('Session scratch directory', () => {
 
       expect((await fs.stat(directory)).isDirectory()).toBe(true)
     } finally {
-      spy.mockRestore()
+      spy.restore()
     }
   })
 
@@ -288,18 +282,23 @@ describe('Session scratch directory', () => {
 
   it('still removes the directory after an earlier removal failed', async () => {
     const directory = await prepareSessionScratchDirectory('session-a', root)
-    const rm = vi
-      .spyOn(fs, 'rm')
-      .mockRejectedValueOnce(Object.assign(new Error('busy'), { code: 'EBUSY' }))
+    const node = nodeFileSystem()
+    let calls = 0
+    const busyOnce = installFileSystemOverrides({
+      remove: (target, options) => {
+        calls += 1
+        return calls === 1 ? systemFailure('Busy', 'remove', target) : node.remove(target, options)
+      },
+    })
     try {
       const first = removeSessionScratchDirectory('session-a', root)
       const second = removeSessionScratchDirectory('session-a', root)
 
-      await expect(first).rejects.toMatchObject({ code: 'EBUSY' })
+      await expect(first).rejects.toMatchObject({ reason: { _tag: 'Busy' } })
       await expect(second).resolves.toBeUndefined()
       await expect(fs.access(directory)).rejects.toMatchObject(missing)
     } finally {
-      rm.mockRestore()
+      busyOnce.restore()
     }
   })
 

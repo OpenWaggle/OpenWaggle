@@ -1,6 +1,3 @@
-import { createHash } from 'node:crypto'
-import { readFile, realpath } from 'node:fs/promises'
-import path from 'node:path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { ExtensionDocsTopicDeclaration } from '@shared/schemas/extensions'
 import type { DocsDiscoveryDiagnostic, ExtensionDocsTopicSummary } from '@shared/types/docs'
@@ -13,8 +10,11 @@ import type {
   ExtensionPackageScope,
 } from '../extensions/types'
 import { isPathInside } from '../utils/paths'
+import { sha256 } from '../adapters/platform/hashing'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { withFileSystem } from '../platform/platform-file-errors'
 
-const HASH_ALGORITHM = 'sha256'
 const HASH_ENCODING = 'hex'
 const EXTENSION_DOC_TOPIC_PREFIX = 'extension:'
 
@@ -100,6 +100,7 @@ async function getExtensionDocFile(input: {
   readonly packagePath: string
   readonly relativePath: string
 }) {
+  const path = platformPath()
   const resolvedPackagePath = path.resolve(input.packagePath)
   const candidatePath = path.resolve(input.packagePath, input.relativePath)
   if (!isPathInside(resolvedPackagePath, candidatePath)) {
@@ -111,10 +112,11 @@ async function getExtensionDocFile(input: {
   }
 
   try {
-    const [realPackagePath, realCandidatePath] = await Promise.all([
-      realpath(input.packagePath),
-      realpath(candidatePath),
-    ])
+    const [realPackagePath, realCandidatePath] = await runPlatformEffect(
+      Effect.all([realPathAsStored(input.packagePath), realPathAsStored(candidatePath)], {
+        concurrency: 'unbounded',
+      }),
+    )
     if (!isPathInside(realPackagePath, realCandidatePath)) {
       return invalidDocPath({
         candidatePath,
@@ -123,10 +125,10 @@ async function getExtensionDocFile(input: {
       })
     }
 
-    const content = await readFile(realCandidatePath)
+    const content = await withFileSystem((fs) => fs.readFile(realCandidatePath))
     const lookup: ExtensionDocFileLookup = {
       path: realCandidatePath,
-      contentHash: createHash(HASH_ALGORITHM).update(content).digest(HASH_ENCODING),
+      contentHash: sha256(content, HASH_ENCODING),
       diagnostics: [],
     }
     return lookup

@@ -16,6 +16,7 @@ import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/
 import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
 import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
 import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
+import { HTTP_SERVER_MODULE_FILE_NAME } from '../src/main/adapters/http-server/http-server-module-file'
 import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/anthropic-module-file'
 import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
 import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../src/main/adapters/pi/interactive/pi-interactive-module-file'
@@ -38,6 +39,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
   { fileName: UNDICI_MODULE_FILE_NAME, exportName: 'Agent' },
   { fileName: MCP_SERVER_SDK_MODULE_FILE_NAME, exportName: 'McpServer' },
   { fileName: MCP_CLIENT_SDK_MODULE_FILE_NAME, exportName: 'parseJSONRPCMessage' },
+  { fileName: HTTP_SERVER_MODULE_FILE_NAME, exportName: 'loadHttpServer' },
   { fileName: ANTHROPIC_MODULE_FILE_NAME, exportName: 'default' },
   { fileName: AWS_SDK_MODULE_FILE_NAME, exportName: 'BedrockRuntimeClient' },
   { fileName: PI_INTERACTIVE_MODULE_FILE_NAME, exportName: 'loadPiInteractive' },

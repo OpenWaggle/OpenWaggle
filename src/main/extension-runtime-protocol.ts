@@ -1,5 +1,4 @@
-import { basename, join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import * as Path from 'effect/Path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown } from '@shared/schema'
 import type { ExtensionRuntimeModuleAccessInput } from '@shared/types/extensions'
@@ -17,6 +16,7 @@ import { invokeConfiguredHostUiRaw } from './application/gui-session-command-rou
 import { appPaths } from './desktop-shell/app-paths'
 import { networkFetch } from './desktop-shell/network-fetch'
 import { trustedOrigins } from './desktop-shell/trusted-origins'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 import { isPathInside } from './utils/paths'
 
 export const EXTENSION_RUNTIME_PROTOCOL = OPENWAGGLE_EXTENSION.RUNTIME_MODULE_PROTOCOL.SCHEME
@@ -57,7 +57,7 @@ function hasProjectExtensionRootSegments(packagePath: string) {
 }
 
 function isGlobalExtensionPackagePath(packagePath: string) {
-  const globalExtensionsRoot = resolve(
+  const globalExtensionsRoot = platformPath().resolve(
     appPaths.userData(),
     OPENWAGGLE_EXTENSION.GLOBAL_EXTENSIONS_DIR,
   )
@@ -247,17 +247,18 @@ async function resolveExtensionModuleFilePath(
   }
 
   const { contentHash, packagePath, projectPaths, relativePath, sessionId } = moduleRequest
-  const resolvedPackagePath = resolve(packagePath)
+  const path = platformPath()
+  const resolvedPackagePath = path.resolve(packagePath)
   if (!isAllowedExtensionPackagePath(resolvedPackagePath)) {
     return null
   }
 
-  const manifestPath = join(resolvedPackagePath, OPENWAGGLE_EXTENSION.MANIFEST_FILE)
+  const manifestPath = path.join(resolvedPackagePath, OPENWAGGLE_EXTENSION.MANIFEST_FILE)
   const manifestResult = await loadExtensionManifest(manifestPath)
   if (
     !manifestResult.manifest ||
     !manifestResult.rawManifest ||
-    manifestResult.manifest.id !== basename(resolvedPackagePath)
+    manifestResult.manifest.id !== path.basename(resolvedPackagePath)
   ) {
     return null
   }
@@ -291,7 +292,8 @@ async function resolveExtensionModuleFilePath(
 }
 
 async function fileResponse(filePath: string) {
-  const response = await networkFetch.fetch(pathToFileURL(filePath).toString())
+  const fileUrl = await runPlatformEffect(Path.Path.use((path) => path.toFileUrl(filePath)))
+  const response = await networkFetch.fetch(fileUrl.toString())
   const headers = new Headers(response.headers)
 
   headers.set(ACCESS_CONTROL_ALLOW_ORIGIN_HEADER, CORS_ANY_ORIGIN)

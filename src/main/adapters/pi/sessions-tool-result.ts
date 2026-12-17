@@ -1,11 +1,10 @@
-import { Buffer } from 'node:buffer'
-import { randomUUID } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { Schema, type SchemaType } from '@shared/schema'
 import { lenientOptional } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
 import { Option } from 'effect'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { ensurePrivateDirectory } from '../../utils/session-scratch-directory'
 
 /**
@@ -64,10 +63,6 @@ export function compactHiveResult(result: unknown) {
   return compactNode(
     replayed === false ? kept : { ...kept, ...(replayed === undefined ? {} : { replayed }) },
   )
-}
-
-function byteLength(text: string) {
-  return Buffer.byteLength(text)
 }
 
 interface PagedOutcome {
@@ -154,7 +149,7 @@ function largestThatFits(low: number, high: number, textFor: (value: number) => 
   while (lower <= upper) {
     const value = Math.floor((lower + upper) / HALF)
     const text = textFor(value)
-    if (byteLength(text) <= HIVE_RESULT_TEXT_LIMIT_BYTES) {
+    if (utf8ByteLength(text) <= HIVE_RESULT_TEXT_LIMIT_BYTES) {
       best = text
       lower = value + 1
     } else {
@@ -219,14 +214,19 @@ async function savedFullResult(
   toolCallId: string,
 ) {
   if (!scratchDirectory) return undefined
+  const path = platformPath()
   const directory = path.join(scratchDirectory, RESULTS_DIRECTORY)
   // Some providers reuse tool-call ids (`call_0` on every turn), so a suffix keeps an earlier
   // result the transcript still points at from being overwritten.
-  const suffix = randomUUID().slice(0, RESULT_FILE_SUFFIX_LENGTH)
+  const suffix = globalThis.crypto.randomUUID().slice(0, RESULT_FILE_SUFFIX_LENGTH)
   const file = path.join(directory, `${toolCallId.replace(/[^A-Za-z0-9_-]/g, '_')}-${suffix}.json`)
   try {
     await ensurePrivateDirectory(directory)
-    await writeFile(file, text, { mode: PRIVATE_FILE_MODE })
+    await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) =>
+        fs.writeFileString(file, text, { mode: PRIVATE_FILE_MODE }),
+      ),
+    )
     return file
   } catch {
     return undefined
@@ -249,14 +249,14 @@ export interface HiveResultTextInput {
 export async function hiveResultText(input: HiveResultTextInput) {
   const projected = input.verbose ? input.result : compactHiveResult(input.result)
   const text = JSON.stringify(projected) ?? 'null'
-  if (byteLength(text) <= HIVE_RESULT_TEXT_LIMIT_BYTES) return text
+  if (utf8ByteLength(text) <= HIVE_RESULT_TEXT_LIMIT_BYTES) return text
   const fullResult = await savedFullResult(
     JSON.stringify(input.result) ?? 'null',
     input.scratchDirectory,
     input.toolCallId,
   )
   const note = {
-    bytes: byteLength(text),
+    bytes: utf8ByteLength(text),
     limitBytes: HIVE_RESULT_TEXT_LIMIT_BYTES,
     ...(fullResult ? { fullResult } : {}),
   }

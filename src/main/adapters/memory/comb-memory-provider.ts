@@ -5,10 +5,10 @@
  * the store until someone deletes them, but `list` leaves them out unless asked and `search`
  * never returns them (decision 23). A store that cannot be reached fails as `unavailable`.
  */
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { isNoteExpired, isNoteId, type Note, type NoteScope } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
+import { platformPath } from '../../platform/platform-services'
 import {
   type ListNotesRequest,
   MemoryProviderError,
@@ -45,7 +45,8 @@ function folderOptions(options: CombMemoryProviderOptions) {
   const folders: CombFolderOptions = {
     personalFolder: options.personalFolder,
     projectsFolder:
-      options.projectsFolder ?? path.join(path.dirname(options.personalFolder), PROJECTS_DIRECTORY),
+      options.projectsFolder ??
+      platformPath().join(platformPath().dirname(options.personalFolder), PROJECTS_DIRECTORY),
     ...(options.chosenFolders === undefined ? {} : { chosenFolders: options.chosenFolders }),
   }
   return folders

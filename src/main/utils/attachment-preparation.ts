@@ -1,9 +1,17 @@
-import { createHash, randomUUID } from 'node:crypto'
-import type { FileHandle } from 'node:fs/promises'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { AttachmentOrigin, PreparedAttachment } from '@shared/types/agent'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { osPlatform } from '../adapters/platform/platform-info'
+import {
+  openGuardedFile,
+  type ProtectedFileHandle,
+  type ProtectedFileStatus,
+} from '../adapters/protected-files/protected-files'
+import { sha256 } from '../adapters/platform/hashing'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { attachmentReadPlan, attachmentSizeLimitError } from './attachment-read-plan'
 import { extractAttachmentText } from './attachment-text-extraction'
 import {
@@ -44,27 +52,80 @@ export function toPublicPreparedAttachment(attachment: PreparedAttachment) {
 }
 
 const ATTACHMENT_READ_CHUNK_BYTES = 64 * BYTES_PER_KIBIBYTE
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_READ_NO_FOLLOW_NONBLOCKING =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_NOFOLLOW ?? 0) |
-  (filesystemConstants.O_NONBLOCK ?? 0)
 
-function sameFile(
-  left: { readonly dev: number | bigint; readonly ino: number | bigint },
-  right: { readonly dev: number | bigint; readonly ino: number | bigint },
+/** A folder's canonical path, and on macOS the names it stores, to spell a file in it as stored. */
+interface CanonicalFolder {
+  readonly path: string
+  readonly names: readonly string[] | null
+}
+
+/** Canonical folders of one batch by folder, so attachments from one folder resolve it once. */
+type CanonicalFolders = Map<string, Promise<CanonicalFolder>>
+
+function canonicalFolderOf(folder: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* realPathAsStored(folder)
+      // A case-insensitive volume (macOS by default) finds a name in any case; list the stored one.
+      const names =
+        osPlatform() === 'darwin'
+          ? yield* fs.readDirectory(path).pipe(Effect.orElseSucceed(() => null))
+          : null
+      const canonical: CanonicalFolder = { path, names }
+      return canonical
+    }),
+  )
+}
+
+/** `name` as its folder stores it: itself, else the one entry that differs only in letter case. */
+function storedName(names: readonly string[] | null, name: string) {
+  if (names === null || names.includes(name)) return name
+  const matches = names.filter((entry) => entry.toLowerCase() === name.toLowerCase())
+  return matches.length === 1 ? (matches[0] ?? name) : name
+}
+
+/**
+ * The canonical path of the attachment, spelled as the file system stores it, and whether the
+ * file there is the one `opened` describes: the same device and inode. Its last name is not a
+ * link (the guarded open refuses one), so it is its folder's canonical path and its stored name.
+ */
+async function canonicalFileOf(
+  filePath: string,
+  opened: ProtectedFileStatus,
+  folders: CanonicalFolders,
 ) {
-  return left.dev === right.dev && left.ino === right.ino
+  const path = platformPath()
+  const folder = path.dirname(filePath)
+  const known = folders.get(folder) ?? canonicalFolderOf(folder)
+  folders.set(folder, known)
+  const canonicalFolder = await known
+  const canonicalPath = path.join(
+    canonicalFolder.path,
+    storedName(canonicalFolder.names, path.basename(filePath)),
+  )
+  const linked = await runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.stat(canonicalPath)))
+  const sameFile =
+    Number(linked.dev) === opened.device &&
+    Option.match(linked.ino, {
+      onNone: () => false,
+      onSome: (inode) => Number(inode) === opened.inode,
+    })
+  return { canonicalPath, sameFile }
 }
 
 /** Chunked, so the memory held is the file read, not `maxBytes` per attachment (ADR 0068). */
-async function readBoundedAttachment(handle: FileHandle, filePath: string, maxBytes: number) {
+async function readBoundedAttachment(
+  handle: ProtectedFileHandle,
+  filePath: string,
+  maxBytes: number,
+) {
   const chunks: Buffer[] = []
   const chunk = Buffer.allocUnsafe(ATTACHMENT_READ_CHUNK_BYTES)
   let offset = 0
   let readBytes = 1
   while (readBytes > 0) {
-    readBytes = (await handle.read(chunk, 0, chunk.byteLength, offset)).bytesRead
+    readBytes = await handle.read(chunk, 0, chunk.byteLength, offset)
     offset += readBytes
     if (offset > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
     chunks.push(Buffer.from(chunk.subarray(0, readBytes)))
@@ -108,13 +169,14 @@ async function readAttachmentSnapshot(
   origin: AttachmentOrigin,
   allowedRoots: readonly string[] | undefined,
   options: AttachmentReadOptions,
+  canonicalFolders: CanonicalFolders,
 ) {
   if (allowedRoots && !allowedRoots.some((root) => isPathInsideDirectory(root, filePath))) {
     throw new Error('Attachment path is outside the caller-authorized workspace.')
   }
-  let handle: FileHandle
+  let handle: ProtectedFileHandle
   try {
-    handle = await fs.open(filePath, OPEN_READ_NO_FOLLOW_NONBLOCKING)
+    handle = await openGuardedFile(filePath)
   } catch (error) {
     if (allowedRoots && error instanceof Error && 'code' in error && error.code === 'ELOOP') {
       throw new Error('Attachment symbolic links are not accepted for scoped callers.', {
@@ -124,14 +186,13 @@ async function readAttachmentSnapshot(
     throw error
   }
   try {
-    const stats = await handle.stat()
-    if (!stats.isFile()) throw new Error(`Not a file: ${filePath}`)
-    const canonicalPath = await fs.realpath(filePath)
+    const stats = await handle.status()
+    if (stats.kind !== 'file') throw new Error(`Not a file: ${filePath}`)
+    const { canonicalPath, sameFile } = await canonicalFileOf(filePath, stats, canonicalFolders)
     if (allowedRoots && !allowedRoots.some((root) => isPathInsideDirectory(root, canonicalPath))) {
       throw new Error('Attachment path is outside the caller-authorized workspace.')
     }
-    const linkedStats = await fs.stat(canonicalPath)
-    if (!sameFile(stats, linkedStats)) {
+    if (!sameFile) {
       throw new Error('Attachment source changed while it was being authorized.')
     }
     const { kind, maxBytes, mimeType } = attachmentReadPlan(
@@ -142,7 +203,7 @@ async function readAttachmentSnapshot(
     if (stats.size > maxBytes) throw attachmentSizeLimitError(filePath, maxBytes)
     await options.beforeRead?.(canonicalPath)
     const buffer = await readBoundedAttachment(handle, canonicalPath, maxBytes)
-    const name = path.basename(canonicalPath)
+    const name = platformPath().basename(canonicalPath)
 
     // Nothing downstream has to know HEIC existed: Pi's decoder cannot read it (ADR 0068).
     if (isHeicImageMimeType(mimeType)) {
@@ -164,7 +225,7 @@ async function readAttachmentSnapshot(
 
 async function extractAttachmentSnapshot(snapshot: AttachmentSnapshot) {
   return {
-    id: randomUUID(),
+    id: globalThis.crypto.randomUUID(),
     kind: snapshot.kind,
     origin: snapshot.origin,
     ...(snapshot.browserPreview ? { browserPreview: snapshot.browserPreview } : {}),
@@ -172,7 +233,7 @@ async function extractAttachmentSnapshot(snapshot: AttachmentSnapshot) {
     path: snapshot.path,
     mimeType: snapshot.mimeType,
     sizeBytes: snapshot.buffer.byteLength,
-    contentSha256: createHash('sha256').update(snapshot.buffer).digest('hex'),
+    contentSha256: sha256(snapshot.buffer, 'hex'),
     immutableSourceBase64: snapshot.buffer.toString('base64'),
     extractedText:
       snapshot.browserAnnotationText ??
@@ -201,6 +262,7 @@ export async function prepareAttachmentFiles(
   if (input.entries.length > ATTACHMENT.MAX_COUNT) {
     throw new Error(`A maximum of ${String(ATTACHMENT.MAX_COUNT)} attachments is supported.`)
   }
+  const path = platformPath()
   const normalized = input.entries.map((entry) => {
     const metadata = browserAttachmentMetadataJson(entry.browserPreview)
     if (
@@ -230,9 +292,10 @@ export async function prepareAttachmentFiles(
   const roots = input.allowedRoots
     ? await assertCanonicalDirectoryRoots(input.allowedRoots, 'Profile attachment root')
     : undefined
+  const canonicalFolders: CanonicalFolders = new Map()
   const snapshots = await Promise.all(
     unique.map(async ({ path: entryPath, origin, ...browserContext }) => ({
-      ...(await readAttachmentSnapshot(entryPath, origin, roots, input)),
+      ...(await readAttachmentSnapshot(entryPath, origin, roots, input, canonicalFolders)),
       ...browserContext,
     })),
   )

@@ -112,7 +112,7 @@ describe('keeping a prompt cache warm between Runs', () => {
 
     const [refresh] = warmUsageEntries(session)
     expect(refresh).toMatchObject({ provider: 'test-provider', model: 'cached-model' })
-    expect(warming.borrow('session-a')).toBe(session)
+    expect(await warming.borrow('session-a')).toBe(session)
     await warming.releaseAll()
   })
 
@@ -126,7 +126,7 @@ describe('keeping a prompt cache warm between Runs', () => {
     await wait(REFRESH_WAIT_MS)
 
     expect(session.sessionManager.getEntries()).toHaveLength(entriesWhenReleased)
-    expect(warming.borrow('session-a')).toBeUndefined()
+    expect(await warming.borrow('session-a')).toBeUndefined()
   })
 
   it('ends the Run session at once while warming only runs during work', async () => {
@@ -137,7 +137,7 @@ describe('keeping a prompt cache warm between Runs', () => {
     await wait(REFRESH_WAIT_MS)
 
     expect(warmUsageEntries(session)).toEqual([])
-    expect(warming.borrow('session-a')).toBeUndefined()
+    expect(await warming.borrow('session-a')).toBeUndefined()
   })
 
   it('does not warm after a cancelled Run', async () => {
@@ -145,7 +145,7 @@ describe('keeping a prompt cache warm between Runs', () => {
     const warming = createIdleCacheWarming()
 
     await expect(warming.settle('session-a', session, { aborted: true })).resolves.toBe('disposed')
-    expect(warming.borrow('session-a')).toBeUndefined()
+    expect(await warming.borrow('session-a')).toBeUndefined()
   })
 
   it('ends warming once Pi stops, or when the idle limit passes', async () => {
@@ -158,11 +158,11 @@ describe('keeping a prompt cache warm between Runs', () => {
 
     stopped.session.setCacheWarmingMode('off')
     clock.advance(1_000)
-    expect(warming.borrow('stopped')).toBeUndefined()
-    expect(warming.borrow('lingering')).toBe(lingering.session)
+    expect(await warming.borrow('stopped')).toBeUndefined()
+    expect(await warming.borrow('lingering')).toBe(lingering.session)
 
     clock.advance(60_000)
-    expect(warming.borrow('lingering')).toBeUndefined()
+    expect(await warming.borrow('lingering')).toBeUndefined()
   })
 
   it('warms only the most recently settled Sessions', async () => {
@@ -172,10 +172,10 @@ describe('keeping a prompt cache warm between Runs', () => {
     await warming.settle('first', first.session, { aborted: false })
     await warming.settle('second', second.session, { aborted: false })
 
-    expect(warming.borrow('first')).toBeUndefined()
-    expect(warming.borrow('second')).toBe(second.session)
+    expect(await warming.borrow('first')).toBeUndefined()
+    expect(await warming.borrow('second')).toBe(second.session)
     await warming.releaseAll()
-    expect(warming.borrow('second')).toBeUndefined()
+    expect(await warming.borrow('second')).toBeUndefined()
   })
 
   it("reads the Session's usage, refreshes included, from its warming session", async () => {
@@ -222,7 +222,7 @@ describe('keeping a prompt cache warm between Runs', () => {
     continueInTheTerminal(sessionFile(session))
     await wait(200)
 
-    expect(warming.borrow('session-a')).toBeUndefined()
+    expect(await warming.borrow('session-a')).toBeUndefined()
     await wait(REFRESH_WAIT_MS)
     expect(lastFileEntry(sessionFile(session))).toMatchObject({ type: 'message' })
   })
@@ -237,7 +237,7 @@ describe('keeping a prompt cache warm between Runs', () => {
     await wait(REFRESH_WAIT_MS)
 
     expect(lastFileEntry(sessionFile(session))).toMatchObject({ type: 'message' })
-    expect(warming.borrow('session-a')).toBeUndefined()
+    expect(await warming.borrow('session-a')).toBeUndefined()
   })
 
   it('keeps warming across its own refreshes', async () => {
@@ -248,7 +248,7 @@ describe('keeping a prompt cache warm between Runs', () => {
     await wait(REFRESH_WAIT_MS)
 
     expect(lastFileEntry(sessionFile(session))).toMatchObject({ type: 'usage', kind: 'cache_warm' })
-    expect(warming.borrow('session-a')).toBe(session)
+    expect(await warming.borrow('session-a')).toBe(session)
     await warming.releaseAll()
   })
 
@@ -259,6 +259,6 @@ describe('keeping a prompt cache warm between Runs', () => {
 
     continueInTheTerminal(sessionFile(session))
 
-    expect(warming.borrow('session-a') === undefined).toBe(true)
+    expect((await warming.borrow('session-a')) === undefined).toBe(true)
   })
 })

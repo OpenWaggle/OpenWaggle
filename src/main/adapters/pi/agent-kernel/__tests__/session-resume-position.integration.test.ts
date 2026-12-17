@@ -124,7 +124,7 @@ describe('Pi session resume position', () => {
   it('continues the branch selected in the projection, not the branch written last', async () => {
     const { detail, mainHead } = await sessionSwitchedBackToMain()
 
-    const reopened = createSessionManagerForSession(detail, projectPath)
+    const reopened = await createSessionManagerForSession(detail, projectPath)
     const next = reopened.appendMessage({ role: 'user', content: 'next', timestamp: 30 })
 
     expect(detail.resumePosition?.nodeId).toBe(mainHead)
@@ -134,7 +134,7 @@ describe('Pi session resume position', () => {
   it('counts only Pi entries, so projected agent-loop events do not disable the resume', async () => {
     const { detail, mainHead } = await sessionSwitchedBackToMain({ withAuditNode: true })
 
-    const reopened = createSessionManagerForSession(detail, projectPath)
+    const reopened = await createSessionManagerForSession(detail, projectPath)
 
     expect(reopened.getLeafId()).toBe(mainHead)
   })
@@ -144,7 +144,7 @@ describe('Pi session resume position', () => {
     const writer = SessionManager.open(piSessionFile, undefined, projectPath)
     const unseen = writer.appendMessage({ role: 'user', content: 'unseen', timestamp: 40 })
 
-    const reopened = createSessionManagerForSession(detail, projectPath)
+    const reopened = await createSessionManagerForSession(detail, projectPath)
 
     expect(reopened.getLeafId()).toBe(unseen)
   })
@@ -187,7 +187,7 @@ describe('Pi session resume position', () => {
     if (!detail) throw new Error('Session detail is missing')
 
     const readOnly = await createReadOnlySessionManagerForSession(detail, projectPath)
-    const reopened = createSessionManagerForSession(detail, projectPath)
+    const reopened = await createSessionManagerForSession(detail, projectPath)
     const next = reopened.appendMessage({ role: 'user', content: 'next', timestamp: 30 })
 
     expect(reopened.getEntry(next)?.parentId).toBe(mainHead)
@@ -228,7 +228,7 @@ describe('Pi session resume position', () => {
     expect(detail.resumePosition?.nodeId).toBe(head)
 
     // The next Run on the same branch.
-    const reopened = createSessionManagerForSession(detail, projectPath)
+    const reopened = await createSessionManagerForSession(detail, projectPath)
     const next = reopened.appendMessage({ role: 'user', content: 'next', timestamp: 30 })
     await persistFrom(reopened)
 

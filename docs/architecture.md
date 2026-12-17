@@ -115,6 +115,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0086-memory-read-and-write-rules-follow-the-session-kind-and-the-run.md`
 - `docs/adr/0087-note-changes-reach-an-open-session-as-a-hidden-message.md`
 - `docs/adr/0088-a-save-after-outside-content-needs-the-users-approval.md`
+- `docs/adr/0089-the-main-process-runs-on-effect-platform-services-and-picks-its-runtime-at-the-composition-root.md`
 
 ## Testing
 

@@ -249,6 +249,25 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // A workspace handoff writes the target worktree in steps that depend on each other and
+        // are taken back in reverse: each submodule carry is recorded before it starts, so the
+        // undo knows exactly which ones to take back, last first, stopping at the first that is
+        // not back; a removed link goes before the empty folders above it, which the next
+        // removal may share.
+        files: [
+          'src/main/adapters/git/workspace-handoff-submodule-apply.ts',
+          'src/main/adapters/git/workspace-handoff-submodule-undo.ts',
+          'src/main/adapters/git/workspace-handoff-symlink-files.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
+        // The Run's Pi session manager may start a new Pi session file, which must not happen
+        // when the Run's runtime could not be created: the two are created in that order.
+        files: ['src/main/adapters/pi/agent-kernel/run-lifecycle.ts'],
+        rules: ['react-doctor/server-sequential-independent-await'],
+      },
+      {
         // Closing terminals removes or releases each one's history through the history
         // store's mutation queue, which runs one mutation at a time anyway, and emits each
         // record's `closed` event after its own history settles, in record order.

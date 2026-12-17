@@ -2,13 +2,22 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { SyntaxThemeResource } from '@shared/types/syntax-resources'
-import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   INSTALLED_RESOURCE_CATALOG_MAX_BYTES,
   isSyntaxThemeResource,
   readPersistedResources,
 } from '../syntax-resource-persistence-read'
+import {
+  fakeFile,
+  fileInfo,
+  fileSystemFailure,
+  installFileSystemOverrides,
+  openingFile,
+  restoreNodePlatformServices,
+} from '../../test-support/platform-file-system'
 
 const VALID_THEME_RESOURCE = {
   id: 'theme:user:test:dark',
@@ -54,6 +63,7 @@ describe('installed syntax resource reads', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks()
+    restoreNodePlatformServices()
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
@@ -64,55 +74,52 @@ describe('installed syntax resource reads', () => {
   })
 
   it('propagates resource directory read failures', async () => {
-    const permissionError = new Error('Permission denied')
-    Object.defineProperty(permissionError, 'code', { value: 'EACCES' })
-    vi.spyOn(fs, 'readdir').mockRejectedValueOnce(permissionError)
+    const permissionError = fileSystemFailure('PermissionDenied', 'readDirectory')
+    installFileSystemOverrides(() => ({ readDirectory: () => Effect.fail(permissionError) }))
 
     await expect(readPersistedResources(temporaryRoot, isResource)).rejects.toBe(permissionError)
   })
 
   it.each([
-    ['permission', 'EACCES'],
-    ['transient I/O', 'EIO'],
-  ])('propagates per-resource %s open failures', async (_description, code) => {
+    ['permission', 'PermissionDenied'],
+    ['transient I/O', 'Unknown'],
+  ] as const)('propagates per-resource %s open failures', async (_description, tag) => {
     const resourcePath = path.join(temporaryRoot, 'resource.json')
     await fs.writeFile(resourcePath, JSON.stringify({ name: 'resource' }))
-    const readError = new Error(`Resource read failed with ${code}`)
-    Object.defineProperty(readError, 'code', { value: code })
-    vi.spyOn(fs, 'open').mockRejectedValueOnce(readError)
+    const readError = fileSystemFailure(tag, 'open')
+    installFileSystemOverrides(() => ({ open: () => Effect.fail(readError) }))
 
     await expect(readPersistedResources(temporaryRoot, isNamedResource)).rejects.toBe(readError)
   })
 
   it.each([
-    ['permission', 'EACCES'],
-    ['transient I/O', 'EIO'],
-  ])('propagates per-resource %s metadata failures', async (_description, code) => {
+    ['permission', 'PermissionDenied'],
+    ['transient I/O', 'Unknown'],
+  ] as const)('propagates per-resource %s metadata failures', async (_description, tag) => {
     await fs.writeFile(
       path.join(temporaryRoot, 'resource.json'),
       JSON.stringify({ name: 'resource' }),
     )
-    const statError = new Error(`Resource stat failed with ${code}`)
-    Object.defineProperty(statError, 'code', { value: code })
-    vi.spyOn(fs, 'lstat').mockRejectedValueOnce(statError)
+    const statError = fileSystemFailure(tag, 'lstat')
+    installFileSystemOverrides(() => ({ lstat: () => Effect.fail(statError) }))
 
     await expect(readPersistedResources(temporaryRoot, isNamedResource)).rejects.toBe(statError)
   })
 
   it('ignores a resource removed before its metadata read', async () => {
     await fs.writeFile(path.join(temporaryRoot, 'missing.json'), '{}')
-    const missingError = new Error('Resource disappeared')
-    Object.defineProperty(missingError, 'code', { value: 'ENOENT' })
-    vi.spyOn(fs, 'lstat').mockRejectedValueOnce(missingError)
+    installFileSystemOverrides(() => ({
+      lstat: () => Effect.fail(fileSystemFailure('NotFound', 'lstat')),
+    }))
 
     await expect(readPersistedResources(temporaryRoot, isNamedResource)).resolves.toEqual([])
   })
 
   it('ignores a resource removed before its content read', async () => {
     await fs.writeFile(path.join(temporaryRoot, 'missing.json'), '{}')
-    const missingError = new Error('Resource disappeared')
-    Object.defineProperty(missingError, 'code', { value: 'ENOENT' })
-    vi.spyOn(fs, 'open').mockRejectedValueOnce(missingError)
+    installFileSystemOverrides(() => ({
+      open: () => Effect.fail(fileSystemFailure('NotFound', 'open')),
+    }))
 
     await expect(readPersistedResources(temporaryRoot, isNamedResource)).resolves.toEqual([])
   })
@@ -194,22 +201,12 @@ describe('installed syntax resource reads', () => {
   it('enforces the remaining budget when a file grows after metadata inspection', async () => {
     await fs.writeFile(path.join(temporaryRoot, 'resource.json'), '{}')
     const close = vi.fn()
-    const read = vi
-      .fn()
-      .mockResolvedValueOnce({ bytesRead: 2, buffer: Buffer.alloc(2) })
-      .mockResolvedValueOnce({ bytesRead: 1, buffer: Buffer.alloc(1) })
-    vi.spyOn(fs, 'open').mockResolvedValueOnce(
-      fromPartial({
-        close,
-        read,
-        stat: vi.fn().mockResolvedValue(
-          fromPartial({
-            isFile: () => true,
-            size: 0,
-          }),
-        ),
-      }),
-    )
+    const chunks = [new Uint8Array(2), new Uint8Array(1)]
+    const file = fakeFile({
+      stat: Effect.succeed(fileInfo('File', 0)),
+      readAlloc: () => Effect.sync(() => Option.fromNullishOr(chunks.shift())),
+    })
+    installFileSystemOverrides(() => ({ open: () => openingFile(file, close) }))
 
     await expect(
       readPersistedResources(temporaryRoot, isResource, { remainingBytes: 2 }),

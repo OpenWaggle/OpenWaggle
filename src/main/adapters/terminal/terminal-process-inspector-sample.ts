@@ -1,4 +1,4 @@
-import os from 'node:os'
+import { osPlatform } from '../platform/platform-info'
 import type { TerminalKey } from '@shared/types/terminal'
 import {
   collectDescendants,
@@ -41,7 +41,7 @@ export async function sampleTerminalActivity(
     return unreliableSnapshots(targets, previousSnapshots)
   }
   const verifiedRows = new Map(
-    [...hydratedRows].filter(([, row]) => os.platform() === 'win32' || row.identityVerified),
+    [...hydratedRows].filter(([, row]) => osPlatform() === 'win32' || row.identityVerified),
   )
   const ownedPids = collectOwnedTargetProcessPids(targets, previousSnapshots, verifiedRows)
   const portsByPid = scanPorts ? await readListeningPorts(ownedPids) : undefined
@@ -93,7 +93,7 @@ function collectTargetProcessCandidates(
 function targetRootIsVerified(target: InspectorTarget, rows: ReadonlyMap<number, ProcessRow>) {
   const root = rows.get(target.pid)
   if (root === undefined) return false
-  if (os.platform() === 'win32') return true
+  if (osPlatform() === 'win32') return true
   return (
     target.processIdentity !== null &&
     target.ttyIdentity !== null &&

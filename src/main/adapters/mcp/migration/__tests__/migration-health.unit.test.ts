@@ -32,11 +32,11 @@ describe('an OpenWaggle MCP file whose migration failed', () => {
     fs.failWritesTo = globalFile
 
     await migrateOpenWaggleMcpFiles({ homeDir, projectPaths: [], now: () => NOW, fs })
-    expect(mcpFileMigrationPending(globalFile)?.error).toContain('EACCES')
+    expect((await mcpFileMigrationPending(globalFile))?.error).toContain('EACCES')
 
     fs.failWritesTo = undefined
     await migrateOpenWaggleMcpFiles({ homeDir, projectPaths: [], now: () => NOW, fs })
-    expect(mcpFileMigrationPending(globalFile)?.error).toBeUndefined()
+    expect((await mcpFileMigrationPending(globalFile))?.error).toBeUndefined()
   })
 
   it('is not loaded, so its old servers do not connect, and the error says why', async () => {
@@ -70,42 +70,42 @@ describe('an OpenWaggle MCP file whose migration failed', () => {
     expect(config.merged.incomplete).toBe(true)
   })
 
-  it('is the same file whichever spelling of its folder reaches it', () => {
+  it('is the same file whichever spelling of its folder reaches it', async () => {
     const real = path.join(root, 'real')
     mkdirSync(path.join(real, '.openwaggle'), { recursive: true })
     symlinkSync(real, path.join(root, 'linked'))
     const linkedFile = path.join(root, 'linked', '.openwaggle', 'mcp.json')
 
-    recordMcpFileMigrationOutcome(linkedFile, 'EACCES')
-    expect(mcpFileMigrationPending(path.join(real, '.openwaggle', 'mcp.json'))?.error).toBe(
+    await recordMcpFileMigrationOutcome(linkedFile, 'EACCES')
+    expect((await mcpFileMigrationPending(path.join(real, '.openwaggle', 'mcp.json')))?.error).toBe(
       'EACCES',
     )
-    recordMcpFileMigrationOutcome(path.join(real, '.openwaggle', 'mcp.json'))
-    expect(mcpFileMigrationPending(linkedFile)?.error).toBeUndefined()
+    await recordMcpFileMigrationOutcome(path.join(real, '.openwaggle', 'mcp.json'))
+    expect((await mcpFileMigrationPending(linkedFile))?.error).toBeUndefined()
   })
 
-  it('stays failed once a dangling folder link resolves, until a migration succeeds', () => {
+  it('stays failed once a dangling folder link resolves, until a migration succeeds', async () => {
     const project = path.join(root, 'project')
     const dotfiles = path.join(root, 'dotfiles', 'openwaggle')
     mkdirSync(project, { recursive: true })
     // The dotfiles checkout is not mounted when the migration fails.
     symlinkSync(dotfiles, path.join(project, '.openwaggle'))
     const file = path.join(project, '.openwaggle', 'mcp.json')
-    recordMcpFileMigrationOutcome(file, 'links to a missing folder')
+    await recordMcpFileMigrationOutcome(file, 'links to a missing folder')
 
     // Mounted again: the file now leads somewhere else, still in the old format.
     mkdirSync(dotfiles, { recursive: true })
     writeFileSync(path.join(dotfiles, 'mcp.json'), '{"mcpServers":{}}')
-    expect(mcpFileMigrationPending(file)?.error).toBe('links to a missing folder')
+    expect((await mcpFileMigrationPending(file))?.error).toBe('links to a missing folder')
 
-    recordMcpFileMigrationOutcome(file)
-    expect(mcpFileMigrationPending(file)?.error).toBeUndefined()
+    await recordMcpFileMigrationOutcome(file)
+    expect((await mcpFileMigrationPending(file))?.error).toBeUndefined()
     expect(
-      mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json'))?.error,
+      (await mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json')))?.error,
     ).toBeUndefined()
   })
 
-  it('stays failed under any spelling of the project folder once its link resolves', () => {
+  it('stays failed under any spelling of the project folder once its link resolves', async () => {
     const real = path.join(root, 'real-project')
     const linkedProject = path.join(root, 'linked-project')
     const dotfiles = path.join(root, 'dotfiles', 'openwaggle')
@@ -114,55 +114,57 @@ describe('an OpenWaggle MCP file whose migration failed', () => {
     symlinkSync(dotfiles, path.join(real, '.openwaggle'))
     const tail = path.join('.openwaggle', 'mcp.json')
     // The migration ran under the project's link spelling while the dotfiles were not mounted.
-    recordMcpFileMigrationOutcome(path.join(linkedProject, tail), 'links to a missing folder')
+    await recordMcpFileMigrationOutcome(path.join(linkedProject, tail), 'links to a missing folder')
 
     mkdirSync(dotfiles, { recursive: true })
     writeFileSync(path.join(dotfiles, 'mcp.json'), '{"mcpServers":{}}')
     // Settings and Runs reach the project by its real path.
-    expect(mcpFileMigrationPending(path.join(real, tail))?.error).toBe('links to a missing folder')
+    expect((await mcpFileMigrationPending(path.join(real, tail)))?.error).toBe(
+      'links to a missing folder',
+    )
 
-    recordMcpFileMigrationOutcome(path.join(real, tail))
-    expect(mcpFileMigrationPending(path.join(linkedProject, tail))?.error).toBeUndefined()
+    await recordMcpFileMigrationOutcome(path.join(real, tail))
+    expect((await mcpFileMigrationPending(path.join(linkedProject, tail)))?.error).toBeUndefined()
   })
 
   describe('as a write that may change several files sees it', () => {
-    it("looks past a failure that keeps no old state to a kept project's", () => {
+    it("looks past a failure that keeps no old state to a kept project's", async () => {
       const viewed = path.join(root, 'viewed')
       const kept = path.join(root, 'kept')
       const viewedFile = path.join(viewed, '.openwaggle', 'mcp.json')
       const keptFile = path.join(kept, '.openwaggle', 'mcp.json')
       // Added after the first run: its migration only converts the format.
-      recordMcpFileMigrationOutcome(viewedFile, 'links to a missing folder', {
+      await recordMcpFileMigrationOutcome(viewedFile, 'links to a missing folder', {
         keepsLegacyState: false,
       })
-      recordMcpFileMigrationOutcome(keptFile, 'the lock is held', { cause: 'wait' })
+      await recordMcpFileMigrationOutcome(keptFile, 'the lock is held', { cause: 'wait' })
 
-      expect(pendingMcpFileMigration(homeDir, viewed, 'everywhere')?.path).toBe(keptFile)
-      expect(pendingMcpFileMigration(homeDir, viewed, 'global')?.path).toBe(keptFile)
+      expect((await pendingMcpFileMigration(homeDir, viewed, 'everywhere'))?.path).toBe(keptFile)
+      expect((await pendingMcpFileMigration(homeDir, viewed, 'global'))?.path).toBe(keptFile)
       // A write to the viewed project alone waits for nothing that would undo it.
-      expect(pendingMcpFileMigration(homeDir, viewed, 'all')).toMatchObject({
+      expect(await pendingMcpFileMigration(homeDir, viewed, 'all')).toMatchObject({
         path: viewedFile,
         keepsLegacyState: false,
       })
-      recordMcpFileMigrationOutcome(viewedFile)
-      recordMcpFileMigrationOutcome(keptFile)
+      await recordMcpFileMigrationOutcome(viewedFile)
+      await recordMcpFileMigrationOutcome(keptFile)
     })
 
-    it("holds global writes back for another kept project's lock wait, not for a file to fix", () => {
+    it("holds global writes back for another kept project's lock wait, not for a file to fix", async () => {
       const viewed = path.join(root, 'viewed')
       const viewedFile = path.join(viewed, '.openwaggle', 'mcp.json')
       const dotfiles = path.join(root, 'dotfiles', '.openwaggle', 'mcp.json')
       // An unmounted dotfiles checkout: the user must fix it, which may take a long time.
-      recordMcpFileMigrationOutcome(dotfiles, 'links to a missing folder')
+      await recordMcpFileMigrationOutcome(dotfiles, 'links to a missing folder')
 
-      expect(pendingMcpFileMigration(homeDir, viewed, 'global')).toBeUndefined()
-      expect(pendingMcpFileMigration(homeDir, viewed, 'everywhere')).toBeUndefined()
+      expect(await pendingMcpFileMigration(homeDir, viewed, 'global')).toBeUndefined()
+      expect(await pendingMcpFileMigration(homeDir, viewed, 'everywhere')).toBeUndefined()
       // The viewed project's own failure and the global file's still hold its writes back.
-      recordMcpFileMigrationOutcome(viewedFile, 'Unexpected token')
-      expect(pendingMcpFileMigration(homeDir, viewed, 'global')?.path).toBe(viewedFile)
+      await recordMcpFileMigrationOutcome(viewedFile, 'Unexpected token')
+      expect((await pendingMcpFileMigration(homeDir, viewed, 'global'))?.path).toBe(viewedFile)
       const globalFile = path.join(homeDir, '.openwaggle', 'mcp.json')
-      recordMcpFileMigrationOutcome(globalFile, 'Unexpected token')
-      expect(pendingMcpFileMigration(homeDir, null, 'global')?.path).toBe(globalFile)
+      await recordMcpFileMigrationOutcome(globalFile, 'Unexpected token')
+      expect((await pendingMcpFileMigration(homeDir, null, 'global'))?.path).toBe(globalFile)
     })
   })
 })

@@ -1,18 +1,13 @@
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { Schema, SchemaCheck } from '@shared/schema'
 
-export {
-  execFileAsync,
-  isGitRepository,
-  runGit,
-  stripSurroundingQuotes,
-} from '../../adapters/git/run-git'
+export { isGitRepository, runGit, stripSurroundingQuotes } from '../../adapters/git/run-git'
 
 export const projectPathSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
   Schema.check(
     Schema.makeFilter(
-      (projectPath) => path.isAbsolute(projectPath) || 'Project path must be absolute',
+      (projectPath) => platformPath().isAbsolute(projectPath) || 'Project path must be absolute',
     ),
   ),
 )

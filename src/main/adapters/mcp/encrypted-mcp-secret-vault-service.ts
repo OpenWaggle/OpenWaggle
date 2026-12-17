@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { MCP_CONFIG } from '@shared/constants/mcp'
 import { Effect, Layer } from 'effect'
 import { secureStorage } from '../../desktop-shell/secure-storage'
@@ -24,6 +23,7 @@ import {
   writeVault,
 } from './mcp-vault-file'
 import { withProcessFileLock } from './process-file-lock'
+import { platformPath } from '../../platform/platform-services'
 
 function validateSecretName(name: string) {
   const normalized = name.trim()
@@ -224,6 +224,7 @@ let liveVault: ReturnType<typeof createEncryptedMcpSecretVault> | undefined
 
 /** This build's vault (ADR 0032), which reads the shared one until its first save takes it over. */
 function getLiveVault() {
+  const path = platformPath()
   liveVault ??= createEncryptedMcpSecretVault(
     path.join(mcpBuildStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
     secureStorage,
@@ -288,7 +289,7 @@ export async function deferredMcpVaultSecret(name: string) {
 /** Whether the vault every build shared before still holds `name`, whatever key sealed it. */
 export async function sharedMcpVaultHasSecret(name: string) {
   const shared = await readVaultFile(
-    path.join(sharedMcpStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
+    platformPath().join(sharedMcpStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
   ).catch(() => undefined)
   return shared?.secrets[name] !== undefined
 }

@@ -1,21 +1,27 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 
 const listing = vi.hoisted(() => ({ reversed: false }))
 
 // A folder lists its entries in an order of its platform's: A before B on macOS, B before A on
 // the Linux CI runner. Reversed here, every listing gives the other platform's order.
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:fs/promises')>()
+beforeAll(() => {
   // The one listing the code reads: a folder's entries with their types.
-  const readdir = async (folder: string, options: { readonly withFileTypes: true }) => {
-    const entries = await original.readdir(folder, options)
-    return listing.reversed ? entries.toReversed() : entries
-  }
-  return { ...original, readdir, default: { ...original, readdir } }
+  installFileSystemOverrides((real) => ({
+    readDirectoryEntries: (folder) =>
+      Effect.map(real.readDirectoryEntries(folder), (entries) =>
+        listing.reversed ? entries.toReversed() : entries,
+      ),
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const { repositoriesNotCheckedOut } = await import('../workspace-handoff-submodule-state')
 

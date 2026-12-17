@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import {
   type AgentSessionServices,
   createAgentSessionServices,
@@ -7,6 +6,7 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import { createLogger } from '../../logger'
 import { createPiModelRuntime } from './pi-model-runtime'
+import { platformPath } from '../../platform/platform-services'
 
 const logger = createLogger('pi-session-services')
 
@@ -79,8 +79,8 @@ export async function createSettledAgentSessionServices(
   const modelRuntime =
     options.modelRuntime ??
     (await createPiModelRuntime({
-      authPath: join(options.agentDir, 'auth.json'),
-      modelsPath: join(options.agentDir, 'models.json'),
+      authPath: platformPath().join(options.agentDir, 'auth.json'),
+      modelsPath: platformPath().join(options.agentDir, 'models.json'),
     }))
   const running = runningRefreshes(modelRuntime)
   const services = await createAgentSessionServices({ ...options, modelRuntime })

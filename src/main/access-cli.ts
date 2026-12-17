@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeLocalSessionProfileManagementResponse } from '@shared/schemas/local-session-profile-management'
 import { buildCommand, destination, request, required } from './access-cli-command'
 import { commitAcceptedProfileCredential } from './access-cli-credential-settlement'
@@ -179,7 +178,7 @@ async function executeProfileOperation(input: {
       buildCommand(operation, arguments_, UNREAD_CREDENTIAL)
       if (operation === 'create' || operation === 'rotate') destination(arguments_, paths.stateRoot)
     })
-    const idempotencyKey = option(arguments_, 'idempotency-key') ?? randomUUID()
+    const idempotencyKey = option(arguments_, 'idempotency-key') ?? globalThis.crypto.randomUUID()
     staged = await prepareProfileCredential({
       operation,
       arguments_,

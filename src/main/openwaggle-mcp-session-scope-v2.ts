@@ -5,17 +5,15 @@ import { mcpLocalRefusal, mcpQueryErrorRefusal } from './openwaggle-mcp-refusal-
 import type { OpenWaggleMcpServeOptions } from './openwaggle-mcp-server-policy'
 import { assertProjectAllowed } from './openwaggle-mcp-workspace-policy'
 
-export function mcpSessionPathAllowed(
+export async function mcpSessionPathAllowed(
   roots: readonly string[],
   candidate: string | null | undefined,
 ) {
   if (!candidate) return false
-  try {
-    assertProjectAllowed({ workspaceRoots: roots, sessionIds: new Set() }, candidate)
-    return true
-  } catch {
-    return false
-  }
+  return assertProjectAllowed({ workspaceRoots: roots, sessionIds: new Set() }, candidate).then(
+    () => true,
+    () => false,
+  )
 }
 
 function controlTarget(
@@ -103,7 +101,7 @@ function replaceResultOutcome(value: unknown, outcome: object) {
     : value
 }
 
-function sessionSummaryAllowed(options: OpenWaggleMcpServeOptions, value: unknown) {
+async function sessionSummaryAllowed(options: OpenWaggleMcpServeOptions, value: unknown) {
   if (typeof value !== 'object' || value === null || !('sessionId' in value)) return false
   const sessionId = value.sessionId
   if (typeof sessionId !== 'string') return false
@@ -158,10 +156,10 @@ async function sessionScopeOf(
   })
   if (!readFoundSession(read)) return 'missing' as const
   const projectPath = projectPathFromReadResult(read)
-  return mcpSessionPathAllowed(
+  return (await mcpSessionPathAllowed(
     options.workspaceRoots,
     typeof projectPath === 'string' ? projectPath : null,
-  )
+  ))
     ? ('allowed' as const)
     : ('outside' as const)
 }
@@ -178,9 +176,13 @@ export async function filterMcpSessionQueryResult(
     'sessions' in outcome &&
     Array.isArray(outcome.sessions)
   ) {
+    const sessions: readonly unknown[] = outcome.sessions
+    const allowed = await Promise.all(
+      sessions.map((session) => sessionSummaryAllowed(options, session)),
+    )
     return replaceResultOutcome(value, {
       ...outcome,
-      sessions: outcome.sessions.filter((session) => sessionSummaryAllowed(options, session)),
+      sessions: sessions.filter((_session, index) => allowed[index]),
     })
   }
   // Delegation and conflict repository queries already apply the transient Session Host

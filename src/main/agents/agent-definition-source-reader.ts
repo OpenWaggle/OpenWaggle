@@ -1,21 +1,17 @@
-import type { Stats } from 'node:fs'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { sameFileIdentity } from '../adapters/filesystem/file-identity'
+import {
+  linkStatus,
+  openGuardedFile,
+  type ProtectedFileHandle,
+  type ProtectedFileStatus,
+} from '../adapters/protected-files/protected-files'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 
 export const MAX_AGENT_DEFINITION_SOURCE_BYTES = 1024 * 1024
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_READ_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  filesystemConstants.O_NONBLOCK |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
-
-function sameFile(
-  left: { readonly dev: number | bigint; readonly ino: number | bigint },
-  right: { readonly dev: number | bigint; readonly ino: number | bigint },
-) {
-  return left.dev === right.dev && left.ino === right.ino
-}
+/** Decodes a definition as `Buffer.toString('utf8')` did: a byte order mark is kept. */
+const SOURCE_DECODER = new TextDecoder('utf-8', { ignoreBOM: true })
 
 function isSymlinkLoop(error: unknown) {
   return error instanceof Error && 'code' in error && error.code === 'ELOOP'
@@ -25,6 +21,7 @@ function sourceCandidate(input: {
   readonly sourcePath: string
   readonly containingDirectory?: string
 }) {
+  const path = platformPath()
   if (input.containingDirectory && path.isAbsolute(input.sourcePath)) {
     throw new Error('Referenced Agent definition files must use a relative path.')
   }
@@ -35,7 +32,7 @@ function sourceCandidate(input: {
 
 async function openSource(candidate: string, containingDirectory?: string) {
   try {
-    return await fs.open(candidate, OPEN_READ_NO_FOLLOW)
+    return await openGuardedFile(candidate)
   } catch (error) {
     if (containingDirectory && isSymlinkLoop(error)) {
       throw new Error('Referenced Agent definition file escapes its selected directory.', {
@@ -47,9 +44,9 @@ async function openSource(candidate: string, containingDirectory?: string) {
 }
 
 async function canonicalSourcePath(candidate: string, containingDirectory?: string) {
-  const canonical = await fs.realpath(candidate)
+  const canonical = await runPlatformEffect(realPathAsStored(candidate))
   if (!containingDirectory) return canonical
-  const canonicalDirectory = await fs.realpath(containingDirectory)
+  const canonicalDirectory = await runPlatformEffect(realPathAsStored(containingDirectory))
   if (!isPathInsideDirectory(canonicalDirectory, canonical)) {
     throw new Error('Referenced Agent definition file escapes its selected directory.')
   }
@@ -57,35 +54,44 @@ async function canonicalSourcePath(candidate: string, containingDirectory?: stri
 }
 
 async function authorizeSource(
-  handle: Awaited<ReturnType<typeof fs.open>>,
+  handle: ProtectedFileHandle,
   candidate: string,
   containingDirectory?: string,
 ) {
-  const stats = await handle.stat()
-  if (!stats.isFile()) throw new Error('Agent definition source must be a regular file.')
+  const stats = await handle.status()
+  if (stats.kind !== 'file') throw new Error('Agent definition source must be a regular file.')
   if (stats.size > MAX_AGENT_DEFINITION_SOURCE_BYTES) {
     throw new Error('Agent definition source exceeds the 1 MiB size limit.')
   }
   const canonical = await canonicalSourcePath(candidate, containingDirectory)
-  const linkedStats = await fs.stat(canonical)
-  if (!sameFile(stats, linkedStats)) {
+  // The canonical path has no link left in it, so its own status is the file's.
+  const linkedStats = await linkStatus(canonical)
+  if (!sameFileIdentity(stats, linkedStats)) {
     throw new Error('Agent definition source changed while it was being authorized.')
   }
   return { canonical, stats }
 }
 
-async function readCappedSource(handle: Awaited<ReturnType<typeof fs.open>>) {
-  const bytes = Buffer.allocUnsafe(MAX_AGENT_DEFINITION_SOURCE_BYTES + 1)
+/**
+ * Up to one byte more than the size limit, read from the start of the open file, so a caller
+ * tells a file at the limit from a larger one.
+ */
+export async function readCappedAgentDefinitionSource(handle: ProtectedFileHandle) {
+  const bytes = new Uint8Array(MAX_AGENT_DEFINITION_SOURCE_BYTES + 1)
   let bytesRead = 0
   while (bytesRead < bytes.byteLength) {
-    const result = await handle.read(bytes, bytesRead, bytes.byteLength - bytesRead, bytesRead)
-    if (result.bytesRead === 0) break
-    bytesRead += result.bytesRead
+    const read = await handle.read(bytes, bytesRead, bytes.byteLength - bytesRead, bytesRead)
+    if (read === 0) break
+    bytesRead += read
   }
-  return { bytes, bytesRead }
+  return { bytes, bytesRead, text: () => SOURCE_DECODER.decode(bytes.subarray(0, bytesRead)) }
 }
 
-function verifySourceUnchanged(initialStats: Stats, finalStats: Stats, bytesRead: number) {
+function verifySourceUnchanged(
+  initialStats: ProtectedFileStatus,
+  finalStats: ProtectedFileStatus,
+  bytesRead: number,
+) {
   if (
     bytesRead > MAX_AGENT_DEFINITION_SOURCE_BYTES ||
     finalStats.size > MAX_AGENT_DEFINITION_SOURCE_BYTES
@@ -93,7 +99,7 @@ function verifySourceUnchanged(initialStats: Stats, finalStats: Stats, bytesRead
     throw new Error('Agent definition source exceeds the 1 MiB size limit.')
   }
   if (
-    !sameFile(initialStats, finalStats) ||
+    !sameFileIdentity(initialStats, finalStats) ||
     bytesRead !== initialStats.size ||
     finalStats.size !== initialStats.size
   ) {
@@ -112,13 +118,10 @@ export async function readBoundedAgentDefinitionSource(input: {
   try {
     const authorized = await authorizeSource(handle, candidate, input.containingDirectory)
     await input.beforeRead?.()
-    const { bytes, bytesRead } = await readCappedSource(handle)
-    const finalStats = await handle.stat()
-    verifySourceUnchanged(authorized.stats, finalStats, bytesRead)
-    return {
-      sourcePath: authorized.canonical,
-      content: bytes.subarray(0, bytesRead).toString('utf8'),
-    }
+    const read = await readCappedAgentDefinitionSource(handle)
+    const finalStats = await handle.status()
+    verifySourceUnchanged(authorized.stats, finalStats, read.bytesRead)
+    return { sourcePath: authorized.canonical, content: read.text() }
   } finally {
     await handle.close()
   }

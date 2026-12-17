@@ -1,12 +1,13 @@
-/** The feedback IPC handlers over a scripted `child_process` and real log files. */
+/** The feedback IPC handlers over scripted child processes and real log files. */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { FeedbackPayload } from '@shared/types/feedback'
 import * as Effect from 'effect/Effect'
-import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { installFakeChildProcesses } from '../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../test-support/platform-file-system'
 
-type ExecCallback = (error: Error | null, stdout: string, stderr: string) => void
 interface ProcessReply {
   readonly stdout?: string
   readonly stderr?: string
@@ -20,7 +21,11 @@ interface FeedbackHarness {
   logPath: string
   /** What each spawned command answers, keyed by `command args…`; unknown commands fail. */
   replies: Map<string, ProcessReply>
-  spawned: { command: string; args: readonly string[]; env: NodeJS.ProcessEnv | undefined }[]
+  spawned: {
+    command: string
+    args: readonly string[]
+    env: Readonly<Record<string, string | undefined>> | undefined
+  }[]
 }
 
 const hoistedHarness = vi.hoisted<FeedbackHarness>(() => ({
@@ -32,22 +37,6 @@ const hoistedHarness = vi.hoisted<FeedbackHarness>(() => ({
 }))
 export const harness: FeedbackHarness = hoistedHarness
 
-vi.mock('node:child_process', () => ({
-  execFile: (
-    command: string,
-    args: readonly string[],
-    options: { env?: NodeJS.ProcessEnv },
-    callback: ExecCallback,
-  ) => {
-    hoistedHarness.spawned.push({ command, args, env: options.env })
-    const reply = hoistedHarness.replies.get([command, ...args].join(' '))
-    if (!reply || reply.fails) {
-      callback(new Error(`${command} failed`), '', reply?.stderr ?? '')
-      return
-    }
-    callback(null, reply.stdout ?? '', reply.stderr ?? '')
-  },
-}))
 vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUi: (channel: string, args: readonly unknown[]) => {
     if (channel !== 'feedback:get-host-diagnostics') throw new Error(`Unexpected ${channel}`)
@@ -113,7 +102,17 @@ beforeEach(() => {
   hoistedHarness.replies.clear()
   hoistedHarness.spawned.length = 0
   hoistedHarness.logPath = ''
+  installFakeChildProcesses(({ command, args, env }) => {
+    hoistedHarness.spawned.push({ command, args, env })
+    const reply = hoistedHarness.replies.get([command, ...args].join(' '))
+    if (!reply || reply.fails) return { code: 1, stderr: reply?.stderr ?? '' }
+    return { stdout: reply.stdout ?? '', stderr: reply.stderr ?? '' }
+  })
   registerFeedbackHandlers()
+})
+
+afterEach(() => {
+  restoreNodePlatformServices()
 })
 
 /** Writes the GUI log under `name`, and the Session Host log beside it when `host` is given. */

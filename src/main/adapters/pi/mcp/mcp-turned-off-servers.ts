@@ -4,7 +4,7 @@
  * reopen it. After every configuration change, each warm connection is checked against its own
  * project's configuration, so a server still on in another project stays connected there.
  */
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import { createLogger } from '../../../logger'
 import { loadMcpMergedConfig } from '../../mcp/config/mcp-runtime-config'
 import type { McpConnectionPool } from '../../mcp/pool/mcp-connection-pool-api'
@@ -19,11 +19,13 @@ interface ConfiguredServer {
 }
 
 /** The project's servers, or undefined while a file cannot be read (nothing can be told then). */
-type ConfiguredServers = (projectPath: string | null) => readonly ConfiguredServer[] | undefined
+type ConfiguredServers = (
+  projectPath: string | null,
+) => Promise<readonly ConfiguredServer[] | undefined>
 
-function configuredServers(projectPath: string | null) {
-  const merged = loadMcpMergedConfig({
-    homeDir: homedir(),
+async function configuredServers(projectPath: string | null) {
+  const merged = await loadMcpMergedConfig({
+    homeDir: homeDirectory(),
     piAgentDir: getPiAgentDir(),
     projectPath,
   })
@@ -39,18 +41,21 @@ export async function closeTurnedOffMcpServers(
   pool: Pick<McpConnectionPool, 'closeServer' | 'serverConnections'>,
   servers: ConfiguredServers = configuredServers,
 ) {
-  const byProject = new Map<string | null, ReadonlyMap<string, boolean> | undefined>()
+  // Only servers a configuration file defines are judged by it.
+  const connections = [...pool.serverConnections()].filter(
+    (connection) => !connection.fromExtension,
+  )
+  // Each project's files are read once, all projects at once.
+  const projects = [...new Set(connections.map((connection) => connection.projectPath))]
+  const configured = await Promise.all(projects.map((projectPath) => servers(projectPath)))
+  const byProject = new Map(
+    projects.map((projectPath, index) => {
+      const list = configured[index]
+      return [projectPath, list && new Map(list.map((server) => [server.name, server.enabled]))]
+    }),
+  )
   const closing: Promise<void>[] = []
-  for (const connection of pool.serverConnections()) {
-    // Only servers a configuration file defines are judged by it.
-    if (connection.fromExtension) continue
-    if (!byProject.has(connection.projectPath)) {
-      const configured = servers(connection.projectPath)
-      byProject.set(
-        connection.projectPath,
-        configured && new Map(configured.map((server) => [server.name, server.enabled])),
-      )
-    }
+  for (const connection of connections) {
     const enabled = byProject.get(connection.projectPath)
     if (enabled && enabled.get(connection.name) !== true) {
       closing.push(pool.closeServer(connection.sessionId, connection.name))

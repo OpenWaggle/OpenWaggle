@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import type { RecordSessionChangeRequestInput } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
@@ -9,6 +8,7 @@ import {
   SessionOutputRetryRepository,
 } from '../ports/session-output-retry-repository'
 import type { SessionOutputOccurrenceContext } from './session-resource-recording'
+import { sha256Hasher } from '../adapters/platform/hashing'
 
 export interface PendingCommitOutput {
   readonly commitHash: string
@@ -16,7 +16,7 @@ export interface PendingCommitOutput {
 }
 
 function pendingOutputId(sessionId: SessionId, kind: PendingSessionOutput['kind'], key: string) {
-  const digest = createHash('sha256')
+  const digest = sha256Hasher()
     .update(String(sessionId))
     .update('\0')
     .update(kind)

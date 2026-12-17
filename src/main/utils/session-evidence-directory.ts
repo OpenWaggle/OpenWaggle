@@ -1,7 +1,9 @@
-import { lstatSync } from 'node:fs'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { ensurePrivateDirectory, sessionScratchRoot } from './session-scratch-directory'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { privateDirectory } from './private-directory'
+import { sessionScratchRoot } from './session-scratch-directory'
 
 /** Sits inside the profile namespace, beside the Session scratch directories. */
 export const SESSION_EVIDENCE_DIRECTORY_NAME = 'evidence'
@@ -17,11 +19,12 @@ export const SESSION_EVIDENCE_DIRECTORY_ENV = 'OPENWAGGLE_EVIDENCE_DIR'
  * profile's Host prunes it.
  */
 export function sessionEvidenceRoot(scratchRoot = sessionScratchRoot()) {
-  return path.join(scratchRoot, SESSION_EVIDENCE_DIRECTORY_NAME)
+  return platformPath().join(scratchRoot, SESSION_EVIDENCE_DIRECTORY_NAME)
 }
 
 /** A Session's evidence directory, named like its scratch directory. */
 export function sessionEvidenceDirectoryFor(scratchDirectory: string) {
+  const path = platformPath()
   return path.join(
     sessionEvidenceRoot(path.dirname(scratchDirectory)),
     path.basename(scratchDirectory),
@@ -40,7 +43,12 @@ const evidenceRemovals = new Map<string, Promise<void>>()
  */
 export function removeStaleEvidenceDirectory(directory: string, inUse: () => boolean) {
   if (inUse()) return Promise.resolve(false)
-  const removal = fs.rm(directory, { recursive: true, force: true }).finally(() => {
+  for (const [scratchDirectory, prepared] of preparedEvidenceDirectories) {
+    if (prepared === directory) preparedEvidenceDirectories.delete(scratchDirectory)
+  }
+  const removal = runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.remove(directory, { recursive: true, force: true })),
+  ).finally(() => {
     if (evidenceRemovals.get(directory) === removal) evidenceRemovals.delete(directory)
   })
   evidenceRemovals.set(directory, removal)
@@ -55,33 +63,29 @@ export async function prepareSessionEvidenceDirectory(scratchDirectory: string) 
   preparedEvidenceDirectories.delete(scratchDirectory)
   const directory = sessionEvidenceDirectoryFor(scratchDirectory)
   await evidenceRemovals.get(directory)?.catch(() => undefined)
-  const root = path.dirname(directory)
-  await ensurePrivateDirectory(path.dirname(root))
-  await ensurePrivateDirectory(root)
-  await ensurePrivateDirectory(directory)
-  const touchedAt = new Date()
-  await fs.utimes(directory, touchedAt, touchedAt)
+  await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = path.dirname(directory)
+      yield* privateDirectory(path.dirname(root))
+      yield* privateDirectory(root)
+      yield* privateDirectory(directory)
+      const touchedAt = new Date()
+      yield* fs.utimes(directory, touchedAt, touchedAt)
+    }),
+  )
   preparedEvidenceDirectories.set(scratchDirectory, directory)
   return directory
 }
 
-function isRealDirectory(directory: string) {
-  try {
-    const stats = lstatSync(directory)
-    return stats.isDirectory() && !stats.isSymbolicLink()
-  } catch {
-    return false
-  }
-}
-
 /**
- * The Session's evidence directory if a Run prepared it and it is still a real directory at every
- * level, else undefined. The tool environment and system prompt only name such a directory, so an
- * agent is never pointed at a path that failed its ownership checks.
+ * The Session's evidence directory if the last prepare of this Run start found it a real,
+ * owner-only directory at every level, else undefined. The tool environment and system prompt only
+ * name such a directory, so an agent is never pointed at a path that failed its ownership checks.
+ * It answers what that prepare read (each Run start prepares it again, right before asking), so a
+ * directory removed between the two is not noticed; the next prepare recreates it.
  */
 export function preparedSessionEvidenceDirectory(scratchDirectory: string) {
-  const directory = preparedEvidenceDirectories.get(scratchDirectory)
-  if (!directory) return undefined
-  const root = path.dirname(directory)
-  return [path.dirname(root), root, directory].every(isRealDirectory) ? directory : undefined
+  return preparedEvidenceDirectories.get(scratchDirectory)
 }

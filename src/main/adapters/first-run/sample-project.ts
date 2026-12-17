@@ -3,36 +3,34 @@
  * is never overwritten, so the agent's or the person's changes to a sample opened before survive
  * opening it again; a deleted file comes back.
  */
-import { mkdir, realpath, writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import { SAMPLE_PROJECT_FOLDER_NAME, SAMPLE_PROJECTS_DIRECTORY } from '@shared/constants/first-run'
+import * as Effect from 'effect/Effect'
+import { isAlreadyExists, withFileSystem } from '../../platform/platform-file-errors'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
 import { SAMPLE_PROJECT_FILES } from './sample-project-files'
 
 export function sampleProjectPath(userDataRoot: string) {
-  return path.join(userDataRoot, SAMPLE_PROJECTS_DIRECTORY, SAMPLE_PROJECT_FOLDER_NAME)
+  return platformPath().join(userDataRoot, SAMPLE_PROJECTS_DIRECTORY, SAMPLE_PROJECT_FOLDER_NAME)
 }
 
-function isAlreadyThere(error: unknown) {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST'
-}
-
-async function writeNewFile(file: string, content: string) {
-  await mkdir(path.dirname(file), { recursive: true })
-  try {
-    await writeFile(file, content, { encoding: 'utf8', flag: 'wx' })
-  } catch (error) {
-    if (!isAlreadyThere(error)) throw error
-  }
+function writeNewFile(file: string, content: string) {
+  return withFileSystem((fs) =>
+    fs.makeDirectory(platformPath().dirname(file), { recursive: true }).pipe(
+      Effect.andThen(fs.writeFileString(file, content, { flag: 'wx' })),
+      Effect.catchIf(isAlreadyExists, () => Effect.void),
+    ),
+  )
 }
 
 export async function prepareSampleProject(userDataRoot: string) {
   const root = sampleProjectPath(userDataRoot)
   await Promise.all(
     Object.entries(SAMPLE_PROJECT_FILES).map(([relativePath, content]) =>
-      writeNewFile(path.join(root, relativePath), content),
+      writeNewFile(platformPath().join(root, relativePath), content),
     ),
   )
   // The path the Host records for the project: a data folder reached through a symlink (macOS's
   // /var is /private/var) would otherwise list the sample twice.
-  return await realpath(root)
+  return await runPlatformEffect(realPathAsStored(root))
 }

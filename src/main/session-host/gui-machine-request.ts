@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import {
   MACHINE_CHANNEL_MAX_LENGTH,
@@ -105,7 +104,7 @@ export function encodeGuiMachineRequest(
   if (args.length > MAX_MACHINE_ARGUMENTS) {
     throw new GuiMachineRequestInvalidError(channel, 'has too many arguments')
   }
-  const requestId = randomUUID()
+  const requestId = globalThis.crypto.randomUUID()
   const json = JSON.stringify({
     kind: 'machine',
     requestId,

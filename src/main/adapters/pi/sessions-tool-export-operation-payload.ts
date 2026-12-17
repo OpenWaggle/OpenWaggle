@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
 import { assertSessionExportBranchSelection } from '@shared/session-export-selection'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
@@ -7,6 +5,7 @@ import { SESSION_EXPORT_OPERATION_QUERY_LIMIT } from '@shared/types/session-expo
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import type { SessionsToolParameters } from './sessions-tool-parameters'
 import type { SessionsToolSource } from './sessions-tool-payload'
+import { platformPath } from '../../platform/platform-services'
 
 type ExportOperationInput = Extract<
   SessionsToolParameters,
@@ -16,6 +15,7 @@ type ExportOperationInput = Extract<
 >
 
 function destinationPath(input: string, source: SessionsToolSource) {
+  const path = platformPath()
   const workspace = path.resolve(source.workingDirectory ?? process.cwd())
   const destination = path.resolve(workspace, input)
   const relative = path.relative(workspace, destination)
@@ -31,8 +31,8 @@ function exportControlPayload(
 ) {
   const base = {
     contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-    requestId: randomUUID(),
-    idempotencyKey: input.idempotencyKey ?? randomUUID(),
+    requestId: globalThis.crypto.randomUUID(),
+    idempotencyKey: input.idempotencyKey ?? globalThis.crypto.randomUUID(),
   }
   if (input.action === 'export_cancel') {
     const payload: LocalSessionCommandPayload = {
@@ -113,7 +113,11 @@ function exportQueryPayload(
           }
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
+    request: {
+      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
+      requestId: globalThis.crypto.randomUUID(),
+      query,
+    },
   }
   return payload
 }

@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { isObjectValue } from '@shared/utils/object-shape'
+import { readFileText } from '../adapters/platform-file-access'
+import { sha256 } from '../adapters/platform/hashing'
+import { loadCommonJsFile, resolvePackage } from '../adapters/platform/package-resolution'
 
 /**
  * Lucide's minified UMD build: the one Lucide file the app ships. Inline visualizations load it as
@@ -14,10 +14,6 @@ const LUCIDE_UMD = 'lucide/dist/umd/lucide.min.js'
 type LucideAttributes = Readonly<Record<string, string | number | undefined>>
 export type LucideIconNode = readonly (readonly [tag: string, attributes: LucideAttributes])[]
 export type LucideIconCatalog = Readonly<Record<string, LucideIconNode | undefined>>
-
-function lucideRequire() {
-  return createRequire(__filename)
-}
 
 /** Memoizes a load on first use. A rejected load is forgotten, so the next caller retries it. */
 export function createRetryingLoader<T>(load: () => Promise<T>) {
@@ -37,7 +33,7 @@ const ICON_ELEMENT_LENGTH = 2
 
 /** The UMD runtime's source, for the inline visualization frame and the visualize skill. */
 export const readLucideRuntime = createRetryingLoader(() =>
-  readFile(lucideRequire().resolve(LUCIDE_UMD), 'utf8'),
+  readFileText(resolvePackage(LUCIDE_UMD, __filename)),
 )
 
 /** The runtime with a digest of it, for a URL the frame may cache for good. */
@@ -45,7 +41,7 @@ export const loadLucideRuntimeAsset = createRetryingLoader(async () => {
   const source = await readLucideRuntime()
   return {
     source,
-    digest: createHash('sha256').update(source).digest('hex').slice(0, DIGEST_LENGTH),
+    digest: sha256(source, 'hex').slice(0, DIGEST_LENGTH),
   }
 })
 
@@ -86,5 +82,5 @@ export function lucideIconCatalog(module: unknown) {
 
 /** Lucide's icon catalog, keyed by PascalCase name, loaded once on first use. */
 export const loadLucideIcons = createRetryingLoader(async () =>
-  lucideIconCatalog(lucideRequire()(LUCIDE_UMD)),
+  lucideIconCatalog(loadCommonJsFile(resolvePackage(LUCIDE_UMD, __filename), __filename)),
 )

@@ -119,7 +119,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
         cause: { submodule: 'lib', reason: 'nested-submodule-changed' },
       })
       expect(String(Reflect.get(Object(refusal), 'cause'))).toContain(
-        `Submodule lib in the source Workspace (${workspaceFolderName(repository)}) has a submodule of its own, lib/deep, with changes or at another commit.`,
+        `Submodule lib in the source Workspace (${await workspaceFolderName(repository)}) has a submodule of its own, lib/deep, with changes or at another commit.`,
       )
       await expect(openWaggleRefs(folder)).resolves.toBe('')
       await expect(openWaggleRefs(repository)).resolves.toBe('')
@@ -152,7 +152,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
       await expect(refusalOfHandOff()).resolves.toEqual({
         submodule: 'lib',
         reason: 'target-has-edits',
-        sentence: `Submodule lib has uncommitted changes of its own in the target Workspace (${workspaceFolderName(target)}). Commit or discard them there first.`,
+        sentence: `Submodule lib has uncommitted changes of its own in the target Workspace (${await workspaceFolderName(target)}). Commit or discard them there first.`,
       })
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -194,7 +194,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
       expect(refusal.reason).toBe('target-at-another-commit')
       expect(refusal.sentence).toContain(
-        `Submodule lib is checked out in the target Workspace (${workspaceFolderName(target)}) at a commit that the target's HEAD does not name.`,
+        `Submodule lib is checked out in the target Workspace (${await workspaceFolderName(target)}) at a commit that the target's HEAD does not name.`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -211,7 +211,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
       expect(refusal.reason).toBe('target-repository-without-checkout')
       expect(refusal.sentence).toContain(
-        `A repository for submodule lib is kept in the target Workspace (${workspaceFolderName(target)}) without its files.`,
+        `A repository for submodule lib is kept in the target Workspace (${await workspaceFolderName(target)}) without its files.`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -227,7 +227,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
       expect(refusal.reason).toBe('removed-in-source')
       expect(refusal.sentence).toContain(
-        `Submodule lib was removed in the source Workspace (${workspaceFolderName(repository)}) and is checked out in the target Workspace (${workspaceFolderName(target)}).`,
+        `Submodule lib was removed in the source Workspace (${await workspaceFolderName(repository)}) and is checked out in the target Workspace (${await workspaceFolderName(target)}).`,
       )
     },
     REAL_GIT_TEST_TIMEOUT_MS,
@@ -253,7 +253,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
 
         expect(refusal.reason).toBe('moved-without-checkout')
         expect(refusal.sentence).toContain(
-          `Submodule lib points at another commit in the source Workspace (${workspaceFolderName(repository)}) without being checked out there, so its files cannot be brought to the target Workspace (${workspaceFolderName(target)})`,
+          `Submodule lib points at another commit in the source Workspace (${await workspaceFolderName(repository)}) without being checked out there, so its files cannot be brought to the target Workspace (${await workspaceFolderName(target)})`,
         )
       },
       REAL_GIT_TEST_TIMEOUT_MS,
@@ -305,7 +305,7 @@ describe('a Workspace handoff that cannot carry a submodule', () => {
       expect(refusal).toBeInstanceOf(WorkspaceHandoffSubmoduleRefusal)
       expect(refusal).toMatchObject({ submodule: 'lib', reason: 'source-snapshot-gone' })
       expect(String(refusal)).toContain(
-        `Submodule lib is no longer in the source Workspace (${workspaceFolderName(repository)}) as it was when the handoff was captured`,
+        `Submodule lib is no longer in the source Workspace (${await workspaceFolderName(repository)}) as it was when the handoff was captured`,
       )
       await expect(everythingIn(target)).resolves.toEqual(before)
     },

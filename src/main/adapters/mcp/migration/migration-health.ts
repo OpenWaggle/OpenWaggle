@@ -3,9 +3,9 @@
  * a file still has the old format, and none of the `enabled` overrides that keep old-off servers
  * off, so it is not loaded until a later run migrates it; the configuration reports why.
  */
-import path from 'node:path'
 import { realLocation } from '../config/mcp-config-files'
 import { globalMcpPaths, projectMcpPaths } from './migration-paths'
+import { platformPath } from '../../../platform/platform-services'
 
 /**
  * Why a migration failed. `content`: a file it reads cannot be (its JSON, a link into a missing
@@ -42,19 +42,38 @@ let failures: readonly Failure[] = []
  * failure when its link later leads elsewhere (a dotfiles checkout mounted again) until a
  * migration succeeds.
  */
-function spellingsOf(filePath: string) {
+export async function mcpFileSpellings(filePath: string) {
+  const path = platformPath()
   const resolved = path.resolve(filePath)
   // `<folder>/.openwaggle/mcp.json` by the folder's real location: any spelling of the project
   // matches, even after its `.openwaggle` link has come to lead elsewhere.
   const openWaggleFolder = path.dirname(resolved)
   const folder = path.dirname(openWaggleFolder)
   const tail = path.join(path.basename(openWaggleFolder), path.basename(resolved))
-  return new Set([resolved, realLocation(filePath), path.join(realLocation(folder), tail)])
+  const [real, realFolder] = await Promise.all([realLocation(filePath), realLocation(folder)])
+  const spellings: ReadonlySet<string> = new Set([resolved, real, path.join(realFolder, tail)])
+  return spellings
+}
+
+/** One file as a lookup sees it: its path and its spellings (`mcpFileSpellings`). */
+export interface SpelledMcpFile {
+  readonly path: string
+  readonly spellings: ReadonlySet<string>
+}
+
+export async function spelledMcpFile(filePath: string) {
+  const file: SpelledMcpFile = { path: filePath, spellings: await mcpFileSpellings(filePath) }
+  return file
 }
 
 function concerns(failure: Failure, spellings: ReadonlySet<string>) {
   return [...spellings].some((spelling) => failure.spellings.has(spelling))
 }
+
+/** Outcomes are applied in the order they were recorded, whichever spelling resolves first. */
+let recording: Promise<void> = Promise.resolve()
+/** Bumped by `forgetMcpFileMigrationOutcomes`, so an outcome recorded before is dropped. */
+let generation = 0
 
 /**
  * The outcome of one file's migration: an error while it failed, nothing once it succeeded. A
@@ -65,32 +84,45 @@ export function recordMcpFileMigrationOutcome(
   error?: string,
   details: McpMigrationFailureDetails = {},
 ) {
-  const spellings = spellingsOf(filePath)
-  const others = failures.filter((failure) => !concerns(failure, spellings))
-  if (error === undefined) {
-    failures = others
-    return
-  }
-  const failure: Failure = {
-    path: path.resolve(filePath),
-    spellings,
-    error,
-    cause: details.cause ?? 'content',
-    keepsLegacyState: details.keepsLegacyState ?? true,
-    ...(details.source ? { source: details.source } : {}),
-  }
-  failures = [...others, failure]
+  const spelled = mcpFileSpellings(filePath)
+  const recordedIn = generation
+  recording = recording.then(async () => {
+    const spellings = await spelled
+    if (recordedIn !== generation) return
+    const others = failures.filter((failure) => !concerns(failure, spellings))
+    if (error === undefined) {
+      failures = others
+      return
+    }
+    const failure: Failure = {
+      path: platformPath().resolve(filePath),
+      spellings,
+      error,
+      cause: details.cause ?? 'content',
+      keepsLegacyState: details.keepsLegacyState ?? true,
+      ...(details.source ? { source: details.source } : {}),
+    }
+    failures = [...others, failure]
+  })
+  return recording
 }
 
-function failureOf(filePath: string) {
-  const spellings = spellingsOf(filePath)
-  return failures.find((failure) => concerns(failure, spellings))
+function failureOf(file: SpelledMcpFile) {
+  return failures.find((failure) => concerns(failure, file.spellings))
 }
 
 /** The file's failing migration with its cause, or undefined. */
-export function mcpFileMigrationPending(filePath: string) {
-  const failure = failureOf(filePath)
-  return failure ? pending(failure, path.resolve(filePath)) : undefined
+export async function mcpFileMigrationPending(filePath: string) {
+  await recording
+  // Nothing failed (the usual case): no file's spellings need reading.
+  if (failures.length === 0) return undefined
+  return mcpFileMigrationPendingOf(await spelledMcpFile(filePath))
+}
+
+/** `mcpFileMigrationPending` over spellings read earlier, against the failures recorded now. */
+export function mcpFileMigrationPendingOf(file: SpelledMcpFile) {
+  const failure = failureOf(file)
+  return failure ? pending(failure, platformPath().resolve(file.path)) : undefined
 }
 
 export interface PendingMcpFileMigration {
@@ -129,18 +161,39 @@ function blocksGlobalWrites(failure: Failure) {
  * undone when the migration later succeeds and applies the old on/off state, so writes wait.
  * Beyond `all`, a failure that keeps no old state undoes nothing, so the search looks past it.
  */
-export function pendingMcpFileMigration(
+export async function pendingMcpFileMigration(
   homeDir: string,
   projectPath: string | null,
   scope: McpPendingScope = 'all',
 ) {
-  const files = [
-    globalMcpPaths(homeDir).openwaggleGlobal,
-    ...(projectPath ? [projectMcpPaths(projectPath).openwaggle] : []),
-  ]
-  for (const filePath of files) {
-    const failure = failureOf(filePath)
-    if (failure && (scope === 'all' || failure.keepsLegacyState)) return pending(failure, filePath)
+  await recording
+  if (failures.length === 0) return undefined
+  return pendingMcpFileMigrationOf(await scopeMcpFiles(homeDir, projectPath), scope)
+}
+
+/** The OpenWaggle files `pendingMcpFileMigration` looks at, spelled. */
+export function scopeMcpFiles(homeDir: string, projectPath: string | null) {
+  return Promise.all(
+    [
+      globalMcpPaths(homeDir).openwaggleGlobal,
+      ...(projectPath ? [projectMcpPaths(projectPath).openwaggle] : []),
+    ].map(spelledMcpFile),
+  )
+}
+
+/**
+ * `pendingMcpFileMigration` over the scope's files spelled earlier (`scopeMcpFiles`), against the
+ * failures recorded now: for Pi's synchronous `/mcp` hook.
+ */
+export function pendingMcpFileMigrationOf(
+  files: readonly SpelledMcpFile[],
+  scope: McpPendingScope = 'all',
+) {
+  for (const file of files) {
+    const failure = failureOf(file)
+    if (failure && (scope === 'all' || failure.keepsLegacyState)) {
+      return pending(failure, file.path)
+    }
   }
   if (scope === 'all') return undefined
   const elsewhere = failures.find(blocksGlobalWrites)
@@ -150,6 +203,8 @@ export function pendingMcpFileMigration(
 /** For tests: forgets every recorded failure, as a new Host process starts with none. */
 export function forgetMcpFileMigrationOutcomes() {
   failures = []
+  generation += 1
+  recording = Promise.resolve()
 }
 
 /**
@@ -157,11 +212,11 @@ export function forgetMcpFileMigrationOutcomes() {
  * waits for them, so it migrates them again first, as the lock may be free since.
  */
 export function pendingKeptProjects(homeDir: string) {
-  const global = path.resolve(globalMcpPaths(homeDir).openwaggleGlobal)
+  const global = platformPath().resolve(globalMcpPaths(homeDir).openwaggleGlobal)
   return failures
     .filter((failure) => blocksGlobalWrites(failure) && failure.path !== global)
     .map((failure) => ({
-      projectPath: path.dirname(path.dirname(failure.path)),
+      projectPath: platformPath().dirname(platformPath().dirname(failure.path)),
       pending: pending(failure),
     }))
 }

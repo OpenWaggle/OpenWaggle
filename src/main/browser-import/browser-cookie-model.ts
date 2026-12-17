@@ -1,7 +1,6 @@
-import { isIP } from 'node:net'
+import * as Result from 'effect/Result'
+import { ipv6FromString, scopedIpv6LiteralFromString } from 'effect/net/NetAddress'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
-
-const IP_VERSION_6 = 6
 
 export type ImportedCookieSameSite = 'unspecified' | 'no_restriction' | 'lax' | 'strict'
 
@@ -27,9 +26,21 @@ export function bareCookieHost(host: string) {
   return host.startsWith('.') ? host.slice(1) : host
 }
 
+/**
+ * An IPv6 address, with or without a zone (`fe80::1%en0`), as Node's `isIP` reads one. Only a
+ * host with a colon is parsed: a failed parse builds an error with a stack, which cost about
+ * 0.3 ms per cookie on an import of thousands of ordinary host names.
+ */
+function isIpv6(host: string) {
+  return (
+    host.includes(':') &&
+    (Result.isSuccess(ipv6FromString(host)) || Result.isSuccess(scopedIpv6LiteralFromString(host)))
+  )
+}
+
 function urlAuthority(host: string) {
   const bareHost = bareCookieHost(host)
-  return isIP(bareHost) === IP_VERSION_6 ? `[${bareHost}]` : bareHost
+  return isIpv6(bareHost) ? `[${bareHost}]` : bareHost
 }
 
 export function cookieScope(host: string, cookiePath: string, secure: boolean) {

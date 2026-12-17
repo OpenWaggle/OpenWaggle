@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
 import type { LocalSessionClientHello } from '@shared/types/local-session-protocol'
+import { sha256 } from '../adapters/platform/hashing'
 import { transientMcpCallerId } from '../domain/session-control/root-session-project-reach'
 import type { AuthenticatedLocalSessionCaller } from './local-session-server'
 import { credentialsMatch } from './local-user-credential'
@@ -30,18 +30,16 @@ function stableTransientScope(
 function transientAuthorityDigest(
   authority: NonNullable<LocalSessionClientHello['transientAuthority']>,
 ) {
-  return createHash('sha256')
-    .update(
-      JSON.stringify({
-        profileId: authority.profileId,
-        profileName: authority.profileName,
-        capabilities: canonicalSet(authority.capabilities),
-        scope: stableTransientScope(authority.scope),
-        authorizationCeiling: authority.authorizationCeiling,
-      }),
-    )
-    .digest('hex')
-    .slice(0, MACHINE_IDENTITY_CHARACTERS)
+  return sha256(
+    JSON.stringify({
+      profileId: authority.profileId,
+      profileName: authority.profileName,
+      capabilities: canonicalSet(authority.capabilities),
+      scope: stableTransientScope(authority.scope),
+      authorizationCeiling: authority.authorizationCeiling,
+    }),
+    'hex',
+  ).slice(0, MACHINE_IDENTITY_CHARACTERS)
 }
 
 export interface LocalSessionNamedProfileAuthenticator {
@@ -117,10 +115,10 @@ export function createLocalSessionAuthenticator(input: {
   readonly localUserCredential: string
   readonly namedProfiles?: LocalSessionNamedProfileAuthenticator
 }) {
-  const localMachineIdentity = createHash('sha256')
-    .update(input.localUserCredential)
-    .digest('hex')
-    .slice(0, MACHINE_IDENTITY_CHARACTERS)
+  const localMachineIdentity = sha256(input.localUserCredential, 'hex').slice(
+    0,
+    MACHINE_IDENTITY_CHARACTERS,
+  )
   return async (hello: LocalSessionClientHello) => {
     if (hello.profile && hello.transientAuthority) assertProfileNarrowing(hello)
     if (hello.profile) {

@@ -1,4 +1,4 @@
-import os from 'node:os'
+import { homeDirectory } from './adapters/platform/platform-info'
 import {
   type AgentDefinitionProjectResolver,
   resolveAgentDefinitionProject,
@@ -56,7 +56,7 @@ export async function runAgentDefinitionDiscoveryCommand(
   const { projectPath, enabledByName } = await (io.resolveProject ?? resolveAgentDefinitionProject)(
     agentDefinitionsProjectPath(arguments_, io.cwd ?? process.cwd()),
   )
-  const userHome = io.home ?? os.homedir()
+  const userHome = io.home ?? homeDirectory()
   const stdout = io.stdout ?? writeCliStdout
   const items =
     command === 'agent-definitions-search'

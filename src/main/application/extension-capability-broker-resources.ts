@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import { safeDecodeUnknown } from '@shared/schema'
 import {
@@ -232,7 +231,7 @@ function publishResource(
       if (replayResource) return yield* publishedResourceResult(input, sessionId, replayResource)
       const metadata = joinedResourceMetadata(existingResource, payload)
       const createdAt = input.timestamp
-      const resourceId = randomUUID()
+      const resourceId = globalThis.crypto.randomUUID()
       const resource = yield* repository.upsert({
         id: resourceId,
         sessionId,

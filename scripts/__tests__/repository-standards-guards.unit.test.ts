@@ -78,7 +78,7 @@ describe('non-disruptive Electron automation boundary', () => {
   })
 
   it('allows only the detached spawn in the primitive the boot shim launches the Host with', () => {
-    const primitive = 'src/main/detached-process.ts'
+    const primitive = 'src/main/boot/detached-process.ts'
     const detached = [
       "import { spawn } from 'node:child_process'",
       "spawn(command, args, { detached: true, stdio: 'ignore' })",

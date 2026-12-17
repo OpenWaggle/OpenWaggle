@@ -9,7 +9,6 @@ const {
   createClientMock,
   requestSingleInstanceLockMock,
   releaseSingleInstanceLockMock,
-  spawnMock,
   stopHostForUpdateMock,
   appOnMock,
   updater,
@@ -42,7 +41,6 @@ const {
     createClientMock: vi.fn(() => Promise.resolve({ clientKind: 'cli' })),
     requestSingleInstanceLockMock: vi.fn(() => true),
     releaseSingleInstanceLockMock: vi.fn(),
-    spawnMock: vi.fn(),
     stopHostForUpdateMock: vi.fn(),
     appOnMock: vi.fn(),
     updater,
@@ -52,7 +50,6 @@ const {
 /** The update engine's feed setter, which `configureUpdaterFeed` receives. */
 const FEED_TARGET = expect.objectContaining({ setFeedURL: expect.any(Function) })
 
-vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,

@@ -91,8 +91,8 @@ describe('a Workspace handoff of a submodule whose filter only the source has se
     await applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...seed })
   }
 
-  function refusal(target: string) {
-    return `Files of submodule lib go through the "sec" filter, which only the repository of lib in the source Workspace (the current checkout) has set up (filter.sec.* in its own configuration), and the target Workspace (${workspaceFolderName(target)}) would write those files without it. Set filter.sec.* for your user with "git config --global", then hand off again.`
+  async function refusal(target: string) {
+    return `Files of submodule lib go through the "sec" filter, which only the repository of lib in the source Workspace (the current checkout) has set up (filter.sec.* in its own configuration), and the target Workspace (${await workspaceFolderName(target)}) would write those files without it. Set filter.sec.* for your user with "git config --global", then hand off again.`
   }
 
   // A change in `lib` has the handoff check the submodule out in the new worktree, every file.
@@ -110,7 +110,7 @@ describe('a Workspace handoff of a submodule whose filter only the source has se
         name: 'WorkspaceHandoffSubmoduleRefusal',
         submodule: 'lib',
         reason: 'filter-only-in-source',
-        message: refusal(target),
+        message: await refusal(target),
       })
       await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('one\n')
       await expect(fs.readdir(path.join(target, 'lib'))).resolves.toEqual([])
@@ -126,7 +126,7 @@ describe('a Workspace handoff of a submodule whose filter only the source has se
       await fs.writeFile(path.join(folder, 'a.sec'), 'working text, edited\n')
       const target = await existingCheckout()
 
-      await expect(handOffInto(target)).rejects.toThrow(refusal(target))
+      await expect(handOffInto(target)).rejects.toThrow(await refusal(target))
 
       await expect(fs.readFile(path.join(target, 'src', 'e.txt'), 'utf8')).resolves.toBe('one\n')
       await expect(fs.readFile(path.join(target, 'lib', 'a.sec'), 'utf8')).resolves.toBe(STORED)

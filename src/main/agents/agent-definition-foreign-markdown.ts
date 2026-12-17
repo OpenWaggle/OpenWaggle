@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type {
   AgentDefinitionDocument,
   AgentDefinitionImportSource,
@@ -8,6 +7,7 @@ import { parseDocument } from 'yaml'
 import { mapImportedCapabilities } from './agent-definition-import-capabilities'
 import { IMPORT_REASONING_LEVELS, mapImportedModel } from './agent-definition-import-model'
 import { isAgentDefinitionName } from './agent-definition-name'
+import { platformPath } from '../platform/platform-services'
 import type { AgentDefinitionSemanticCatalog } from './agent-definition-semantic-validation'
 
 const FRONTMATTER_BODY_CAPTURE = 2
@@ -40,6 +40,7 @@ function split(markdown: string) {
 }
 
 function normalizedName(value: unknown, sourcePath: string) {
+  const path = platformPath()
   const filename = path
     .basename(sourcePath)
     .replace(/\.agent\.md$/i, '')

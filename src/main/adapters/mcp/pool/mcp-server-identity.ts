@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto'
 import type {
   McpServerConfig,
   McpTransportKind,
 } from '../../../domain/mcp/config/mcp-server-config'
+import { sha256 as sha256Digest } from '../../platform/hashing'
 
 const IDENTITY_HASH_LENGTH = 16
 
 function sha256(value: string) {
-  return createHash('sha256').update(value).digest('hex')
+  return sha256Digest(value, 'hex')
 }
 
 /** JSON with object keys sorted, so equal configs hash equally whatever their key order. */

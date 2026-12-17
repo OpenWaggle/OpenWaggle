@@ -1,14 +1,17 @@
-import { randomBytes } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { TIME_UNIT } from '@shared/constants/time'
 import { appPaths } from '../desktop-shell/app-paths'
+import { randomBytes } from '../adapters/platform/random'
 import { createLogger } from '../logger'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { configurePreparedAttachmentRegistry } from './attachment-registry'
 import {
   ensureTempAttachmentsDirectory,
   isNamedTempAttachmentDirectory,
 } from './attachment-temp-directory'
+import { fileModifiedMs } from '../platform/platform-file-errors'
 
 const logger = createLogger('attachments/temp-files')
 const MILLISECONDS_PER_HOUR =
@@ -53,12 +56,17 @@ function buildTempPromptFilename(timestamp: number) {
  */
 export async function createTempPromptPath(name: string | undefined, timestamp = Date.now()) {
   const tempAttachmentsDir = await ensureTempAttachmentsDirectory()
+  const path = platformPath()
   if (name === undefined) return path.join(tempAttachmentsDir, buildTempPromptFilename(timestamp))
   const directory = path.join(
     tempAttachmentsDir,
-    `${TEMP_PROMPT_FILENAME_PREFIX}${String(timestamp)}-${randomBytes(TEMP_PROMPT_DIRECTORY_SUFFIX_BYTES).toString('hex')}`,
+    `${TEMP_PROMPT_FILENAME_PREFIX}${String(timestamp)}-${Buffer.from(randomBytes(TEMP_PROMPT_DIRECTORY_SUFFIX_BYTES)).toString('hex')}`,
   )
-  await fs.mkdir(directory, { recursive: true, mode: PRIVATE_PROMPT_DIRECTORY_MODE })
+  await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) =>
+      fs.makeDirectory(directory, { recursive: true, mode: PRIVATE_PROMPT_DIRECTORY_MODE }),
+    ),
+  )
   return path.join(directory, name)
 }
 
@@ -67,8 +75,23 @@ export async function createTempPromptPath(name: string | undefined, timestamp =
  * the most a text attachment holds, takes the Host a few milliseconds, so the window shows its
  * own progress and no write progress crosses the connection.
  */
-export async function writePromptTextFile(filePath: string, text: string) {
-  await fs.writeFile(filePath, text, { encoding: 'utf8', mode: PRIVATE_PROMPT_FILE_MODE })
+export function writePromptTextFile(filePath: string, text: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) =>
+      fs.writeFileString(filePath, text, { mode: PRIVATE_PROMPT_FILE_MODE }),
+    ),
+  )
+}
+
+/** Removes a stale copy: its directory whole, or the file. A copy too young or not of its kind stays. */
+function removeStaleTempAttachment(filePath: string, isDirectory: boolean, staleBefore: number) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const stats = yield* fs.stat(filePath)
+    if (stats.type !== (isDirectory ? 'Directory' : 'File')) return
+    if (fileModifiedMs(stats) >= staleBefore) return
+    yield* fs.remove(filePath, isDirectory ? { recursive: true, force: true } : undefined)
+  })
 }
 
 /**
@@ -78,27 +101,31 @@ export async function writePromptTextFile(filePath: string, text: string) {
  */
 export async function cleanupTempAttachments() {
   const tempAttachmentsDir = await ensureTempAttachmentsDirectory()
-  const entries = await fs.readdir(tempAttachmentsDir)
-  if (entries.length === 0) return
-
-  const staleBefore = Date.now() - TEMP_ATTACHMENT_RETENTION_MS
-  for (const entry of entries) {
-    const isDirectory =
-      TEMP_PROMPT_DIRECTORY_PATTERN.test(entry) || isNamedTempAttachmentDirectory(entry)
-    if (!isDirectory && !TEMP_ATTACHMENT_FILENAME_PATTERN.test(entry)) continue
-
-    const filePath = path.join(tempAttachmentsDir, entry)
-    try {
-      const stats = await fs.stat(filePath)
-      if (isDirectory ? !stats.isDirectory() : !stats.isFile()) continue
-      if (stats.mtimeMs >= staleBefore) continue
-      if (isDirectory) await fs.rm(filePath, { recursive: true, force: true })
-      else await fs.unlink(filePath)
-    } catch (error) {
-      logger.warn(
-        `Failed to clean up stale prompt attachment: ${entry}`,
-        describeUnknownError(error),
-      )
-    }
-  }
+  await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const entries = yield* fs.readDirectory(tempAttachmentsDir)
+      const staleBefore = Date.now() - TEMP_ATTACHMENT_RETENTION_MS
+      for (const entry of entries) {
+        const isDirectory =
+          TEMP_PROMPT_DIRECTORY_PATTERN.test(entry) || isNamedTempAttachmentDirectory(entry)
+        if (!isDirectory && !TEMP_ATTACHMENT_FILENAME_PATTERN.test(entry)) continue
+        yield* removeStaleTempAttachment(
+          path.join(tempAttachmentsDir, entry),
+          isDirectory,
+          staleBefore,
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() =>
+              logger.warn(
+                `Failed to clean up stale prompt attachment: ${entry}`,
+                describeUnknownError(error),
+              ),
+            ),
+          ),
+        )
+      }
+    }),
+  )
 }

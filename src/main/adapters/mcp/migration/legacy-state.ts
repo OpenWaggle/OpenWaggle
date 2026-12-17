@@ -2,10 +2,10 @@
  * Local schemas for the pre-ADR-0051 files the migration reads. They are
  * deliberately lenient: the migration reads what it needs and ignores the rest.
  */
-import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { mcpConfigServerMaps } from '../mcp-config-server-maps'
 import * as Effect from 'effect/Effect'
+import { platformPath } from '../../../platform/platform-services'
 
 const legacyServerStateSchema = Schema.Struct({
   instanceId: Schema.String,
@@ -53,7 +53,7 @@ export function legacyStateProjects(state: LegacyStateFile) {
  * by `path.resolve(projectPath)`, so the state it left is found under that spelling.
  */
 export function normalizeLegacyProjectPath(projectPath: string) {
-  return path.resolve(projectPath.trim())
+  return platformPath().resolve(projectPath.trim())
 }
 
 /** Server entries of an old OpenWaggle MCP file: `mcpServers`, else the `servers` alias. */

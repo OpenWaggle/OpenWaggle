@@ -1,6 +1,5 @@
-import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
+import * as Option from 'effect/Option'
+import { platformPath } from '../../platform/platform-services'
 import { GIT_PATCH_PREFIX_OPTIONS } from '@shared/utils/git-patch-paths'
 import { openWaggleCommitIdentity } from './openwaggle-commit-identity'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
@@ -9,6 +8,7 @@ import {
   type UnreadableFilesNames,
   unreadableFilesRefusal,
 } from './workspace-handoff-unreadable-files'
+import { fileModifiedMs, withFileSystem } from '../../platform/platform-file-errors'
 
 export const ZERO_OBJECT_ID = '0'.repeat(40)
 /** The subjects of a snapshot's two commits: the index's, then the files' on top of it. */
@@ -80,10 +80,12 @@ async function copyIndex(workingPath: string, indexFile: string) {
     'Finding the Workspace index',
   )
   // A checkout with nothing staged yet has no index file; Git reads a missing one as empty.
-  const written = await stat(real).catch(() => null)
+  const written = await withFileSystem((fs) => fs.stat(real)).catch(() => null)
   if (!written) return
-  await copyFile(real, indexFile)
-  await utimes(indexFile, written.atime, Math.floor(written.mtimeMs / MILLISECONDS_PER_SECOND))
+  await withFileSystem((fs) => fs.copyFile(real, indexFile))
+  const modifiedSeconds = Math.floor(fileModifiedMs(written) / MILLISECONDS_PER_SECOND)
+  const accessed = Option.getOrElse(written.atime, () => new Date())
+  await withFileSystem((fs) => fs.utimes(indexFile, accessed, modifiedSeconds))
 }
 
 /** Reads every file into the index copy, as `git add -A` reads them. */
@@ -116,8 +118,10 @@ async function addFiles(
  * `names` is how a refusal names the checkout whose files could not be read.
  */
 export async function workspaceTrees(workingPath: string, names: UnreadableFilesNames = {}) {
-  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-'))
-  const env = { GIT_INDEX_FILE: path.join(scratchRoot, 'index') }
+  const scratchRoot = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ prefix: 'openwaggle-handoff-' }),
+  )
+  const env = { GIT_INDEX_FILE: platformPath().join(scratchRoot, 'index') }
   try {
     await copyIndex(workingPath, env.GIT_INDEX_FILE)
     const indexTree = await requiredGitWithEnv(
@@ -135,7 +139,9 @@ export async function workspaceTrees(workingPath: string, names: UnreadableFiles
     )
     return { indexTree, worktreeTree }
   } finally {
-    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
+    await withFileSystem((fs) => fs.remove(scratchRoot, { recursive: true, force: true })).catch(
+      () => undefined,
+    )
   }
 }
 
@@ -147,8 +153,10 @@ export async function applyTreeDelta(input: {
   readonly cached: boolean
   readonly operation: string
 }) {
-  const scratchRoot = await mkdtemp(path.join(tmpdir(), 'openwaggle-handoff-patch-'))
-  const patchPath = path.join(scratchRoot, 'state.patch')
+  const scratchRoot = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ prefix: 'openwaggle-handoff-patch-' }),
+  )
+  const patchPath = platformPath().join(scratchRoot, 'state.patch')
   try {
     await requiredGitWithEnv(
       input.projectPath,
@@ -181,7 +189,9 @@ export async function applyTreeDelta(input: {
       `Applying ${input.operation}`,
     )
   } finally {
-    await rm(scratchRoot, { recursive: true, force: true }).catch(() => undefined)
+    await withFileSystem((fs) => fs.remove(scratchRoot, { recursive: true, force: true })).catch(
+      () => undefined,
+    )
   }
 }
 
