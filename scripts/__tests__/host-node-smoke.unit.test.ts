@@ -7,11 +7,11 @@ describe('the Session Host Node smoke', () => {
     [['--electron-as-node', '/app/Electron'], { runtime: '/app/Electron', electronAsNode: true }],
     [['/app/Electron', '--electron-as-node'], { runtime: '/app/Electron', electronAsNode: true }],
     [[], null],
-    [['--electron-as-node'], null],
+    [['--electron-as-node'], { runtime: '/installed/Electron', electronAsNode: true }],
     [['/usr/bin/node', 'extra'], null],
     [['--other'], null],
   ])('reads %j', (argv, expected) => {
-    expect(parseHostNodeSmokeArguments(argv)).toEqual(expected)
+    expect(parseHostNodeSmokeArguments(argv, () => '/installed/Electron')).toEqual(expected)
   })
 
   it.each([

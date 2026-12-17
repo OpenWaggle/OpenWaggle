@@ -4,12 +4,14 @@
  * code 0 on SIGTERM.
  *
  *   bun scripts/host-node-smoke.ts <node executable>
- *   bun scripts/host-node-smoke.ts --electron-as-node <Electron executable>
+ *   bun scripts/host-node-smoke.ts --electron-as-node [<Electron executable>]
  *
  * Run `bunx electron-vite build` first. `--electron-as-node` runs the entry as the desktop app
- * starts its Host: Electron's binary with `ELECTRON_RUN_AS_NODE=1`.
+ * starts its Host: Electron's binary with `ELECTRON_RUN_AS_NODE=1`, the installed `electron`
+ * package's unless another is named.
  */
 import '../src/main/install-node-platform-services'
+import { createRequire } from 'node:module'
 import * as Data from 'effect/Data'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
@@ -39,11 +41,24 @@ export interface HostNodeSmokeTarget {
   readonly electronAsNode: boolean
 }
 
-/** Reads `[--electron-as-node] <runtime>`; null when the arguments name no runtime. */
-export function parseHostNodeSmokeArguments(argv: readonly string[]) {
+/** The Electron executable the installed `electron` package names. */
+function installedElectron() {
+  const executable: unknown = createRequire(import.meta.url)('electron')
+  if (typeof executable !== 'string') throw new Error('The electron package names no executable.')
+  return executable
+}
+
+/**
+ * Reads `<runtime>` or `--electron-as-node [<runtime>]`; null when the arguments name no runtime.
+ */
+export function parseHostNodeSmokeArguments(
+  argv: readonly string[],
+  electronExecutable: () => string = installedElectron,
+) {
   const electronAsNode = argv.includes(ELECTRON_AS_NODE_FLAG)
   const rest = argv.filter((argument) => argument !== ELECTRON_AS_NODE_FLAG)
-  const [runtime, ...extra] = rest
+  const [named, ...extra] = rest
+  const runtime = named ?? (electronAsNode ? electronExecutable() : undefined)
   if (runtime === undefined || extra.length > 0 || runtime.startsWith('-')) return null
   const target: HostNodeSmokeTarget = { runtime, electronAsNode }
   return target

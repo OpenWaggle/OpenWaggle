@@ -198,7 +198,7 @@ jobs:
         run: bunx electron-vite build --logLevel warn && bun scripts/host-node-smoke.ts "$(command -v node)"
 
       - name: Session Host's Node entry on Electron as Node.js
-        run: bun scripts/host-node-smoke.ts --electron-as-node "$(node -p "require('electron')")"
+        run: bun scripts/host-node-smoke.ts --electron-as-node
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:

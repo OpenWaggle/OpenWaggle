@@ -36,7 +36,7 @@ const HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on Node.js
         run: bunx electron-vite build --logLevel warn && bun scripts/host-node-smoke.ts "$(command -v node)"`
 /* The desktop app starts its Host as the installed Electron run as Node, so the entry runs so too. */
 const ELECTRON_AS_NODE_HOST_SMOKE_STEP = `      - name: Session Host's Node entry on Electron as Node.js
-        run: bun scripts/host-node-smoke.ts --electron-as-node "$(node -p "require('electron')")"`
+        run: bun scripts/host-node-smoke.ts --electron-as-node`
 const NODE_26_HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on Node.js 26
         run: bun scripts/host-node-smoke.ts "$(command -v node)"`
 

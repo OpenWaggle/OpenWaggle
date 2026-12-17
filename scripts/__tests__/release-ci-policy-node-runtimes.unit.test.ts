@@ -85,7 +85,7 @@ describe('release CI policy: the Node.js runtimes of the test jobs', () => {
   })
 
   it("rejects a Unit Tests job that stops smoking the Host's Node entry on Electron as Node.js", () => {
-    const step = `      - name: Session Host's Node entry on Electron as Node.js\n        run: bun scripts/host-node-smoke.ts --electron-as-node "$(node -p "require('electron')")"\n\n`
+    const step = `      - name: Session Host's Node entry on Electron as Node.js\n        run: bun scripts/host-node-smoke.ts --electron-as-node\n\n`
     expect(jobBlock('test-unit').split(step)).toHaveLength(2)
 
     expect(validateReleaseCiPolicy(workflow.replace(step, ''))).toContain(
