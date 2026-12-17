@@ -11,7 +11,8 @@ import {
   NOT_OWN_HOST_REFUSAL,
   NOTIFICATIONS_OFF_REFUSAL,
 } from '../../../session-host/desktop-relay-handler'
-import { HostDesktopUiUnavailableError, makeNodeHostDesktopUi } from '../node-host-desktop-ui'
+import { HostDesktopUiUnavailableError } from '../../../host-shell/desktop-ui'
+import { makeNodeHostDesktopUi } from '../node-host-desktop-ui'
 
 const HOST_INSTANCE = 'host-instance-1'
 const PAGE = 'https://auth.example/sign-in?state=1'
@@ -160,18 +161,21 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
       const opening = host.openExternal(PAGE)
       await vi.waitFor(() => expect(ui.openExternal).toHaveBeenCalled())
       disconnect()
-      await opening
+      await expect(opening).rejects.toThrow(HostDesktopUiUnavailableError)
 
       expect(writeStandardError).toHaveBeenCalledWith(`Open this link to continue: ${PAGE}\n`)
     })
   })
 
   describe('with no desktop app attached', () => {
-    it('prints a page it needs opened, and shows no notification', async () => {
+    // PR #640 review: the page was reported as opened when it had only been printed.
+    it('prints a page it needs opened and refuses with the page, and shows no notification', async () => {
       const { host, writeStandardError } = relayed()
 
-      await host.openExternal(PAGE)
+      const failure = await host.openExternal(PAGE).catch((error: unknown) => error)
 
+      expect(failure).toBeInstanceOf(HostDesktopUiUnavailableError)
+      expect(failure).toMatchObject({ url: PAGE })
       expect(writeStandardError).toHaveBeenCalledWith(`Open this link to continue: ${PAGE}\n`)
       expect(host.showNativeNotification(NOTIFICATION)).toBeNull()
       expect(() => host.removeDeliveredNativeNotification(NOTIFICATION.id)).not.toThrow()
@@ -195,7 +199,11 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
 
   describe('with an app whose own Host is another one', () => {
     it.each([
-      ['open a page', (host: ReturnType<typeof relayed>['host']) => host.openExternal(PAGE)],
+      [
+        'open a page',
+        (host: ReturnType<typeof relayed>['host']) =>
+          host.openExternal(PAGE).catch(() => undefined),
+      ],
       [
         'reveal an item',
         (host: ReturnType<typeof relayed>['host']) =>
@@ -221,7 +229,7 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
       const { ui } = appUi()
       const { host, writeStandardError } = relayed({ ui, ownHost: 'another-host-instance' })
 
-      await host.openExternal(PAGE)
+      await expect(host.openExternal(PAGE)).rejects.toThrow(NOT_OWN_HOST_REFUSAL)
       expect(writeStandardError).toHaveBeenCalledWith(`Open this link to continue: ${PAGE}\n`)
       await expect(host.showItemInFolder('/work/a.txt')).rejects.toThrow(NOT_OWN_HOST_REFUSAL)
       await expect(host.launchExternalApplication('code', ['/work'])).rejects.toThrow(

@@ -12,6 +12,10 @@ import { hasFunctions, hostShellSlot } from './host-shell-slot'
  * desktop app over the desktop relay, then prints a link or refuses (ADR 0090).
  */
 export interface HostDesktopUiShape {
+  /**
+   * Resolves once the page opened. A Host on Node that could not have it opened rejects with
+   * `HostDesktopUiUnavailableError` carrying the page, for the caller to hand to the person.
+   */
   readonly openExternal: (url: string) => Promise<void>
   readonly showItemInFolder: (targetPath: string) => Promise<void>
   readonly launchExternalApplication: (command: string, args: readonly string[]) => Promise<void>
@@ -21,6 +25,21 @@ export interface HostDesktopUiShape {
     handlers?: SystemNotificationHandlers,
   ) => SystemNotificationHandle | null
   readonly removeDeliveredNativeNotification: (id: string) => void
+}
+
+/**
+ * What a Host on Node could not have the desktop app do (ADR 0090): reveal an item, start an
+ * application or open a page. A page it could not open is in `url`, so the caller can hand the
+ * link to the person instead of reporting it as opened.
+ */
+export class HostDesktopUiUnavailableError extends Error {
+  override readonly name = 'HostDesktopUiUnavailableError'
+  /** The page that did not open; null for a refusal that was not about a page. */
+  readonly url: string | null
+  constructor(message: string, options: { readonly url?: string } = {}) {
+    super(message)
+    this.url = options.url ?? null
+  }
 }
 
 const slot = hostShellSlot(

@@ -5,15 +5,10 @@ import type {
   DesktopRelayRequestOptions,
   DesktopRelayResult,
 } from '../../application/desktop-relay'
-import type { HostDesktopUiShape } from '../../host-shell/desktop-ui'
+import { HostDesktopUiUnavailableError, type HostDesktopUiShape } from '../../host-shell/desktop-ui'
 import { createLogger } from '../../logger'
 
 const logger = createLogger('session-host/desktop-ui')
-
-/** What a Host refuses to do itself: the desktop app reveals and opens (ADR 0090). */
-export class HostDesktopUiUnavailableError extends Error {
-  override readonly name = 'HostDesktopUiUnavailableError'
-}
 
 /** The desktop relay as the Host's desktop UI uses it (`desktopRelayHub`). */
 export interface NodeHostDesktopRelay {
@@ -53,7 +48,8 @@ async function relayOrRefuse(
  * The desktop UI of a Host outside the desktop shell (ADR 0090). It asks the desktop app attached
  * to it to act, over the desktop relay, and never runs an operating system command itself. With no
  * app attached, or one that refuses: a page the Host's work needs, such as an MCP sign-in, is
- * printed (to the Host log and its standard error) for the person to open; a notification shows
+ * printed (to the Host log and its standard error) and refused with the page in the error, so the
+ * caller hands the link to the person rather than reporting it opened; a notification shows
  * nothing; revealing an item or starting an editor is refused with a sentence that says why.
  */
 export function makeNodeHostDesktopUi(input: {
@@ -73,6 +69,7 @@ export function makeNodeHostDesktopUi(input: {
         logger.info('The desktop app did not open a page', { reason: result.message })
       }
       printLink(url)
+      throw new HostDesktopUiUnavailableError(refusal(result, 'open a page'), { url })
     },
     showItemInFolder: (targetPath) =>
       relayOrRefuse(relay, { kind: 'reveal', path: targetPath }, 'show a file in its folder'),

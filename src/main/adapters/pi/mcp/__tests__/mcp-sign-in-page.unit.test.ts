@@ -2,7 +2,7 @@ import type { McpServerEntry } from '@earendil-works/pi-coding-agent'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  openExternal: vi.fn(async (_url: string) => undefined),
+  openExternal: vi.fn<(url: string) => Promise<void>>(async () => undefined),
   states: new Map<string, unknown>(),
   warn: vi.fn(),
 }))
@@ -18,6 +18,8 @@ vi.mock('../openwaggle-mcp-credentials', () => ({
   }),
 }))
 
+import { makeDesktopRelayHub } from '../../../../application/desktop-relay'
+import { makeNodeHostDesktopUi } from '../../../node-host/node-host-desktop-ui'
 import { createRunSignInOpener, showSignInPage } from '../mcp-sign-in-page'
 
 const DOCS: McpServerEntry = {
@@ -102,6 +104,21 @@ describe("the Host's sign-in page (Settings and the CLI)", () => {
 
     expect(outcome.kind).toBe('refused')
     expect(mocks.openExternal).not.toHaveBeenCalled()
+  })
+
+  // PR #640 review: a Host on Node only printed the page, and the sign-in said it had opened.
+  it('hands the page back when a Host on Node has no desktop app to open it', async () => {
+    pending('docs', 'state', 'https://login.example.org')
+    const nodeHost = makeNodeHostDesktopUi({
+      writeStandardError: () => undefined,
+      relay: makeDesktopRelayHub(),
+    })
+    mocks.openExternal.mockImplementation((url) => nodeHost.openExternal(url))
+
+    await expect(showSignInPage(DOCS, 'https://login.example.org/authorize')).resolves.toEqual({
+      kind: 'not-opened',
+      href: 'https://login.example.org/authorize',
+    })
   })
 
   it('hands a safe page back when the browser cannot be opened, as during automation', async () => {

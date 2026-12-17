@@ -1,5 +1,6 @@
 import { complete } from '@earendil-works/pi-ai/compat'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
+import { HostDesktopUiUnavailableError } from '../../host-shell/desktop-ui'
 import { openHostBrowserPage } from '../../session-host/host-browser-page'
 import { getOpenWaggleAuthorize } from './agent-kernel/openwaggle-authorize-channel'
 import type {
@@ -61,11 +62,23 @@ async function handleUrlElicitation(input: {
     const result: McpElicitationResult = { action: 'decline' }
     return result
   }
-  // An MCP server's page the person completes, as a sign-in page is.
-  await openHostBrowserPage(url.href, 'mcp-sign-in')
+  // An MCP server's page the person completes, as a sign-in page is. A Host on Node that could not
+  // have it opened hands the link to the person instead of saying it opened.
+  const unopened = await openHostBrowserPage(url.href, 'mcp-sign-in').then(
+    () => null,
+    (error: unknown) => {
+      if (error instanceof HostDesktopUiUnavailableError) return error.url ?? url.href
+      throw error
+    },
+  )
   const completed = await input.ctx.ui.confirm(
-    'MCP elicitation opened',
-    'Confirm only after you have completed the external flow. The server will be told that the flow may continue.',
+    unopened === null ? 'MCP elicitation opened' : 'Open the MCP elicitation page',
+    [
+      ...(unopened === null
+        ? []
+        : [`OpenWaggle could not open the page. Open this link to continue: ${unopened}`, '']),
+      'Confirm only after you have completed the external flow. The server will be told that the flow may continue.',
+    ].join('\n'),
     signal ? { signal } : {},
   )
   const result: McpElicitationResult = { action: completed ? 'accept' : 'cancel' }
