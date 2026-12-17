@@ -20,6 +20,7 @@ import {
 import type { OwnLayer } from '../mcp/credentials/mcp-oauth-store-file'
 import { HOST_SEALED_FILE_NAMES } from './host-sealed-files'
 import { hostSecretSealing } from './host-secret-sealing'
+import { osPlatform } from '../platform/platform-info'
 import { runPlatformEffect } from '../../platform/platform-services'
 
 const logger = createLogger('host-secrets/import')
@@ -73,6 +74,8 @@ export function importProfileCredentialFile(stateRoot: string, identity: string,
       hostSecretSealing(stateRoot).seal({ store: 'profile-credential', name: identity }, value),
     )
     yield* fs.makeDirectory(directory, { recursive: true, mode: OWNER_DIRECTORY_MODE })
+    // A folder made earlier, by an older version or a copy, may be open to others.
+    if (osPlatform() !== 'win32') yield* fs.chmod(directory, OWNER_DIRECTORY_MODE)
     const temporary = `${target}.${globalThis.crypto.randomUUID()}.tmp`
     return yield* Effect.gen(function* () {
       // Synced before it is linked, so a crash never leaves an empty credential under its name.
