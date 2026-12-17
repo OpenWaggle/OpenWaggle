@@ -37,7 +37,10 @@ describe('MCP servers Pi extensions register', () => {
       }),
     )
     mocks.states.set('jira', { serverUrl: 'unused', oauthState: 'state-jira' })
-    const open = createRunSignInOpener(() => extensionServers.entries())
+    const open = createRunSignInOpener(
+      () => extensionServers.entries(),
+      () => undefined,
+    )
 
     open('https://mcp.jira.example/authorize?state=state-jira')
 

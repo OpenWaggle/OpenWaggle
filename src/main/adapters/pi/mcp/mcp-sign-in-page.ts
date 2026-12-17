@@ -5,12 +5,10 @@
  * the browser sees it.
  */
 import type { McpServerEntry } from '@earendil-works/pi-coding-agent'
+import { HostDesktopUiUnavailableError } from '../../../host-shell/desktop-ui'
 import { createLogger } from '../../../logger'
 import { openHostBrowserPage } from '../../../session-host/host-browser-page'
-import {
-  checkMcpAuthorizationUrl,
-  type McpAuthorizationOrigin,
-} from '../../mcp/credentials/mcp-authorization-url'
+import { checkMcpAuthorizationUrl } from '../../mcp/credentials/mcp-authorization-url'
 import { getOpenWaggleMcpCredentials } from './openwaggle-mcp-credentials'
 import { mcpOAuthUrl } from './pi-mcp-server-oauth'
 
@@ -69,26 +67,54 @@ async function originForPage(href: string, servers: readonly McpServerEntry[]) {
 }
 
 /**
- * Checks a sign-in page and opens it in the browser, through a connected desktop app when there is
- * one; rejects without opening anything unsafe.
+ * Where a Run's sign-in page goes when it was checked but not opened: a Host on Node with no
+ * desktop app to open it, or a browser refused during automation. It gets the page to show the
+ * person, as `showSignInPage` hands its page back, and never an unsafe page.
  */
-export async function openMcpSignInPage(href: string, origin: McpAuthorizationOrigin) {
-  const page = checkMcpAuthorizationUrl(href, origin)
-  await openHostBrowserPage(page.href, 'mcp-sign-in')
-  return page
-}
+export type RunSignInPageHandBack = (href: string) => void
 
-/** Pi's `openUrl` for a Run: opens only pages a configured server's sign-in issued. */
-export function createRunSignInOpener(servers: () => readonly McpServerEntry[]) {
+/**
+ * Pi's `openUrl` for a Run: opens only pages a configured server's sign-in issued, and hands a
+ * page it could not open to `handBack` instead of only logging it (PR #640 review).
+ */
+export function createRunSignInOpener(
+  servers: () => readonly McpServerEntry[],
+  handBack: RunSignInPageHandBack,
+) {
   return (href: string) => {
     void (async () => {
       const origin = await originForPage(href, servers())
       if (!origin) throw new Error('The MCP sign-in page does not belong to a pending sign-in.')
-      await openMcpSignInPage(href, origin)
+      const page = checkMcpAuthorizationUrl(href, origin)
+      await openHostBrowserPage(page.href, 'mcp-sign-in').catch((error: unknown) => {
+        handBack(
+          error instanceof HostDesktopUiUnavailableError ? (error.url ?? page.href) : page.href,
+        )
+      })
     })().catch((error: unknown) => {
       logger.warn('Did not open the MCP sign-in page', {
         error: error instanceof Error ? error.message : String(error),
       })
+    })
+  }
+}
+
+/**
+ * Hands a Run's unopened sign-in page to the person as a Run notice. With no Run to tell (Pi ran
+ * no handler yet, or retired the context), the page's origin is logged: a Host on Node has already
+ * printed the whole link to its standard error.
+ */
+export function handBackRunSignInPage(
+  notify: (message: string, level: 'warning') => boolean,
+  href: string,
+) {
+  const told = notify(
+    `OpenWaggle could not open the MCP sign-in page. Open this link to sign in: ${href}`,
+    'warning',
+  )
+  if (!told) {
+    logger.warn('Could not hand the MCP sign-in page back to a Run', {
+      origin: URL.canParse(href) ? new URL(href).origin : 'unparsable',
     })
   }
 }

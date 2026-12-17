@@ -335,7 +335,10 @@ of the configured `oauth.authServerMetadataUrl`; pi-mcp itself only refuses `jav
 `data:`, and `vbscript:`. Pi's `openUrl` receives only the URL, so the page is matched to its
 server by the pending sign-in's `state`. During non-disruptive automation the GUI and the
 detached Session Host both install the desktop UI blockers, so nothing opens; the Host-owned
-sign-in reports the URL instead.
+sign-in reports the URL instead. A checked page that could not be opened (that refusal, or a Host
+on Node with no desktop app attached, ADR 0090) is handed back: the Host-owned sign-in returns it
+as `not-opened`, and a Run's opener tells the Run the link as a warning notice, through the
+context of the extension's latest handler (`createMcpRunNotices`), since `openUrl` gets none.
 
 Token refreshes go through the hardened fetch: OpenWaggle sends the stored token as it is, and
 an expired one gets the server's 401, after which Pi refreshes through the fetch the transport
