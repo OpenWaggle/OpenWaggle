@@ -22,6 +22,27 @@ export interface MainHostBuildInput {
 }
 
 /**
+ * Fails the Host's build when anything in it imports `electron`: the Node Host has no Electron, so
+ * a `require("electron")` in `host-main.js` would fail only when that code first runs.
+ * `host-entry-graph.unit.test.ts` walks the sources; this checks what the bundler resolved.
+ */
+function hostRefusesElectronPlugin() {
+  const plugin: Plugin = {
+    name: 'openwaggle:host-refuses-electron',
+    generateBundle(_options, bundle) {
+      for (const output of Object.values(bundle)) {
+        if (output.type === 'chunk' && output.imports.includes('electron')) {
+          this.error(
+            `The Session Host's Node entry imports electron (${output.fileName}); Host code reads Host shell slots instead (ADR 0090).`,
+          )
+        }
+      }
+    },
+  }
+  return plugin
+}
+
+/**
  * The plugins that make the Host's bundle resolve what the main bundle's does: Node's built-ins
  * under Bun, externals required where their importer first runs, `?frame-runtime` scripts, the
  * externals list Rolldown reads, the lazy module files' loaders (whose files the main build
@@ -29,6 +50,7 @@ export interface MainHostBuildInput {
  */
 export function mainHostEntryPlugins() {
   return [
+    hostRefusesElectronPlugin(),
     nodeBuiltinsPlugin(),
     lazyExternalRequiresPlugin(isLazyMainExternal),
     frameRuntimeImportPlugin(),

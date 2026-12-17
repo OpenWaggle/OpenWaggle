@@ -56,6 +56,7 @@ describe('the Session Host Node entry build', () => {
         plugin !== null && typeof plugin === 'object' && 'name' in plugin ? plugin.name : null,
       ),
     ).toEqual([
+      'openwaggle:host-refuses-electron',
       'openwaggle:node-builtins',
       'openwaggle:lazy-external-requires',
       'openwaggle:frame-runtime-import',
