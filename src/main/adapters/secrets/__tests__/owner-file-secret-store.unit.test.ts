@@ -1,6 +1,6 @@
 import { chmod, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { describe, expect, it } from 'vitest'
@@ -15,7 +15,7 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 async function storeIn(stateRoot: string) {
   return Effect.runPromise(
-    makeOwnerFileSecretStore(stateRoot).pipe(Effect.provide(NodeServices.layer)),
+    makeOwnerFileSecretStore(stateRoot).pipe(Effect.provide(PlatformServicesLive)),
   )
 }
 

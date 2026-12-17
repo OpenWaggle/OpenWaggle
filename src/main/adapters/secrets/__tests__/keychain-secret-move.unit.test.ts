@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import { PlatformServicesLive } from '../../../platform/platform-services'
 import type { HostSecretImportItem } from '@shared/schemas/host-secret-import'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
@@ -100,7 +100,7 @@ function hostStores(profile: Awaited<ReturnType<typeof keychainSealedProfile>>) 
     profileCredential: (identity: string, value: string) =>
       Effect.runPromise(
         importProfileCredentialFile(stateRoot, identity, value).pipe(
-          Effect.provide(NodeServices.layer),
+          Effect.provide(PlatformServicesLive),
         ),
       ),
   }
@@ -127,7 +127,7 @@ function move(
         await send(items)
         return []
       },
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(PlatformServicesLive)),
   )
 }
 
@@ -210,7 +210,7 @@ describe('moving the keychain-sealed Host secrets (ADR 0090)', () => {
       readKeychainSecretMoveRecord({
         userData: profile.userData,
         sharedMcpDirectory: profile.shared,
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(PlatformServicesLive)),
     )
     expect(Object.keys(record.moved)).toHaveLength(1)
 
@@ -296,7 +296,7 @@ describe('the secrets a Host waits for (ADR 0090)', () => {
     const locations = { userData: profile.userData, sharedMcpDirectory: profile.shared }
     const awaiting = () =>
       Effect.runPromise(
-        keychainSecretsAwaitingMove(locations).pipe(Effect.provide(NodeServices.layer)),
+        keychainSecretsAwaitingMove(locations).pipe(Effect.provide(PlatformServicesLive)),
       )
 
     await expect(awaiting()).resolves.toEqual([

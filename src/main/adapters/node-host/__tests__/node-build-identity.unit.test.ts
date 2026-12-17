@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
@@ -8,7 +8,7 @@ import { commandLineSwitches, makeNodeBuildIdentity } from '../node-build-identi
 
 function identity(appRoot: string, argv: readonly string[] = []) {
   return Effect.runPromise(
-    makeNodeBuildIdentity({ appRoot, argv }).pipe(Effect.provide(NodeServices.layer)),
+    makeNodeBuildIdentity({ appRoot, argv }).pipe(Effect.provide(PlatformServicesLive)),
   )
 }
 

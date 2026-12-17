@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import { type PlatformServices, PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
@@ -14,8 +14,8 @@ async function profile() {
   return { userData, sharedMcpDirectory: path.join(root, 'shared-mcp') }
 }
 
-const run = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)))
+const run = <A, E>(effect: Effect.Effect<A, E, PlatformServices>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(PlatformServicesLive)))
 
 describe('the keychain-sealed secrets Settings asks for again (ADR 0090)', () => {
   it('names nothing before the desktop app has moved anything', async () => {

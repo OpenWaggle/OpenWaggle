@@ -1,10 +1,10 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { makeHostStateRootPaths } from '../node-host-state-root'
 
 function paths(input: Parameters<typeof makeHostStateRootPaths>[0]) {
-  return Effect.runSync(makeHostStateRootPaths(input).pipe(Effect.provide(NodeServices.layer)))
+  return Effect.runSync(makeHostStateRootPaths(input).pipe(Effect.provide(PlatformServicesLive)))
 }
 
 const BASE = {

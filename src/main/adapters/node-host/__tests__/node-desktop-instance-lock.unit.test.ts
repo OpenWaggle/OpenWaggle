@@ -1,6 +1,6 @@
 import { readFile, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import * as NodeServices from '@effect/platform-node/NodeServices'
+import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { withLegacySessionWriterFence } from '../../../session-host/legacy-session-writer-fence'
@@ -21,7 +21,7 @@ function lockFor(stateRoot: string, pid = LIVE_PID) {
       hostname: 'ada-laptop',
       pid,
       isProcessAlive: (candidate) => candidate !== DEAD_PID,
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(PlatformServicesLive)),
   )
 }
 
