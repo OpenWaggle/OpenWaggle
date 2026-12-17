@@ -63,6 +63,7 @@ afterEach(() => {
  */
 function RetryProbe() {
   const { transcript } = useChatPanelSections()
+  // With no workspace set, the transcript's messages are the live list Retry reads its baseline from.
   if (transcript.messages.length === 0) return null
   return <Button onClick={() => void transcript.onRetryText('Fix the build')}>Retry</Button>
 }
