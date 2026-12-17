@@ -63,11 +63,16 @@ describe('ADR 0083', () => {
       'main.boot.bytes',
       'main.lazy-modules.bytes',
     ])
+    // The startup bytes line names its entries in parentheses: each has its own budget.
+    const entries = /\(([a-z-]+(?:, [a-z-]+)+)\)/u.exec(line ?? '')?.[1]?.split(', ') ?? []
+    expect(entries).toEqual(['gui', 'session-host', 'hive', 'run', 'mcp'])
     for (const [, metric = '', from = '', to = '', count = '', quantum = ''] of growths) {
-      expect(budget(metric.replace('<entry>', 'gui')), metric).toEqual({
-        value: number(to),
-        quantum: number(quantum),
-      })
+      const metrics = metric.includes('<entry>')
+        ? entries.map((entry) => metric.replace('<entry>', entry))
+        : [metric]
+      for (const name of metrics) {
+        expect(budget(name), name).toEqual({ value: number(to), quantum: number(quantum) })
+      }
       expect(number(from) + number(count) * number(quantum), metric).toBe(number(to))
     }
   })
