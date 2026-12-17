@@ -16,14 +16,34 @@
 #   mounter's whole group (wrappers such as AppImageLauncher run the runtime as a child).
 # - APPIMAGE tells the Host it runs from an AppImage, and Node's compile cache stays off: it is
 #   keyed by path, and the mount moves on every start.
-# - A folder left by a launcher that was killed is removed by the next launch.
+# - A launcher that was killed leaves its folder, its mounter and the mount: the next launch
+#   unmounts and stops them, and removes the folder, once that launcher's Host has exited too.
 app=$1 exe=$2 entry=$3 gc=$4
 unset APPIMAGE_EXTRACT_AND_RUN
 parent="${OPENWAGGLE_USER_DATA_DIR:-${TMPDIR:-/tmp}}/session-host-appimage"
 mkdir -p "$parent" && chmod 700 "$parent" || exit 1
+# Unmounts the image at $2 lazily and stops the mounter's group $1.
+stop_mounter() {
+  [ -z "$2" ] || fusermount3 -uz "$2" 2>/dev/null || fusermount -uz "$2" 2>/dev/null
+  kill -HUP -"$1" 2>/dev/null
+  i=0
+  while [ "$i" -lt 20 ] && kill -0 -"$1" 2>/dev/null; do
+    [ "$i" -ne 6 ] || kill -KILL -"$1" 2>/dev/null
+    sleep 0.05
+    i=$((i + 1))
+  done
+  [ -z "$2" ] || rmdir "$2" 2>/dev/null
+}
 for old in "$parent"/run.*; do
   [ -d "$old" ] || continue
-  kill -0 "${old##*/run.}" 2>/dev/null || rm -rf "$old"
+  kill -0 "${old##*/run.}" 2>/dev/null && continue
+  old_host=$(cat "$old/host" 2>/dev/null)
+  [ -n "$old_host" ] && kill -0 "$old_host" 2>/dev/null && continue
+  old_mounter=$(cat "$old/mounter" 2>/dev/null)
+  old_mount=$(head -n 1 "$old/mount" 2>/dev/null)
+  # Only a mount still there: a mounter gone with it may have left its id to another process.
+  [ -n "$old_mounter" ] && [ -d "$old_mount" ] && stop_mounter "$old_mounter" "$old_mount"
+  rm -rf "$old"
 done
 work="$parent/run.$$"
 rm -rf "$work"
@@ -31,20 +51,11 @@ mkdir -m 700 "$work" || exit 1
 trap '' TERM
 setsid "$app" --appimage-mount >"$work/mount" 2>/dev/null </dev/null &
 mounter=$!
+echo "$mounter" >"$work/mounter"
 mount=
 cleanup() {
   trap '' INT TERM HUP
-  if [ -n "$mounter" ]; then
-    [ -z "$mount" ] || fusermount3 -uz "$mount" 2>/dev/null || fusermount -uz "$mount" 2>/dev/null
-    kill -HUP -"$mounter" 2>/dev/null
-    i=0
-    while [ "$i" -lt 20 ] && kill -0 -"$mounter" 2>/dev/null; do
-      [ "$i" -ne 6 ] || kill -KILL -"$mounter" 2>/dev/null
-      sleep 0.05
-      i=$((i + 1))
-    done
-    [ -z "$mount" ] || rmdir "$mount" 2>/dev/null
-  fi
+  [ -z "$mounter" ] || stop_mounter "$mounter" "$mount"
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -71,6 +82,7 @@ trap '' INT
 APPIMAGE="$app" APPDIR="$mount" ELECTRON_RUN_AS_NODE=1 NODE_DISABLE_COMPILE_CACHE=1 \
   "$mount/$exe" "$gc" "$mount/$entry" </dev/null &
 host=$!
+echo "$host" >"$work/host"
 [ -z "$pending" ] || kill -"$pending" "$host" 2>/dev/null
 status=0
 wait "$host" || status=$?

@@ -283,4 +283,39 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () 
     },
     TEST_TIMEOUT_MS,
   )
+
+  it(
+    'stops the mounter of a killed launcher whose Host exited, and keeps one whose Host runs',
+    async () => {
+      await launchFromApp()
+      const [, mounterPid, mount] = (await waitFor(logLine('mounter '))).split(' ')
+      const mounter = Number(mounterPid)
+      const killedHost = hostFields(await waitFor(logLine('host ')))
+      const [run] = await workRuns()
+      // The launcher and its Host are killed: nothing ran their cleanup.
+      killQuietly(Number(run?.slice('run.'.length)), 'SIGKILL')
+      killQuietly(killedHost.pid, 'SIGKILL')
+      await waitFor(async () => (isAlive(killedHost.pid) ? undefined : true))
+      const hostRuns = path.join(workFolder(), 'run.999999')
+      await fs.mkdir(hostRuns, { recursive: true })
+      await fs.writeFile(path.join(hostRuns, 'host'), `${String(process.pid)}\n`)
+
+      expect(isAlive(mounter)).toBe(true)
+      await launchFromApp()
+      await waitFor(async () => (isAlive(mounter) ? undefined : true))
+      // The new launch removes the old folder before it mounts again.
+      await waitFor(async () =>
+        (await logLines()).filter((line) => line.startsWith('host ')).length > 1 ? true : undefined,
+      )
+
+      const lines = await logLines()
+      expect(lines).toContain(`fusermount3 -uz ${mount}`)
+      expect(lines).toContain('mounter stopped')
+      expect(await exists(path.join(workFolder(), run ?? ''))).toBe(false)
+      expect(await exists(hostRuns)).toBe(true)
+      const hosts = lines.filter((line) => line.startsWith('host ')).map(hostFields)
+      for (const host of hosts) killQuietly(host.pid, 'SIGTERM')
+    },
+    TEST_TIMEOUT_MS,
+  )
 })
