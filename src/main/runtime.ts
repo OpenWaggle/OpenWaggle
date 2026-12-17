@@ -8,7 +8,6 @@ import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { AgentRequestedWaggleServiceLive } from './adapters/agent-requested-waggle-adapter'
 import { LiveAgentRunInterruptionService } from './adapters/agent-run-interruption-service'
 import { FilesystemDocsBundleLive } from './adapters/filesystem-docs-bundle-service'
-import { FirstRunSetupLive } from './adapters/first-run/first-run-setup-live'
 import { FilesystemInlineVisualizationLive } from './adapters/filesystem-inline-visualization-service'
 import { FilesystemSessionExportArtifactWriterLive } from './adapters/filesystem-session-export-artifact-writer'
 import { FilesystemSessionExportResourceResolverLive } from './adapters/filesystem-session-export-resource-resolver'
@@ -221,7 +220,6 @@ const AppLayer = Layer.mergeAll(
   SettingsService.Live,
   ActiveProjectChangeWithDependenciesLive,
   FilesystemDocsBundleLive,
-  FirstRunSetupLive,
   ExtensionRuntimeSelectionLive,
   ExtensionStorageRepositoryLive,
   SessionResourceRepositoryLive,

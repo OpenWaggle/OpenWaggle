@@ -1,5 +1,6 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { Effect, Layer } from 'effect'
+import { FirstRunSetupLive } from './adapters/first-run/first-run-setup-live'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import { makeOfflineDesktopCleanupExecutor } from './adapters/offline-desktop-cleanup'
 import { RemoteBrowserPreviewAutomationServiceLive } from './adapters/remote-browser-preview-automation-service'
@@ -50,10 +51,12 @@ const HostTerminalsLive = makeHostTerminalsLive(AppDatabaseLive)
 
 /**
  * The Session Host's desktop services. It owns terminals itself; the desktop app's browser tabs
- * stay in the window and are reached through the reverse bridge.
+ * stay in the window and are reached through the reverse bridge. The first-run dialog's machine
+ * work (finding Ollama, writing the sample project) runs here too.
  */
 export const DesktopServicesLive = Layer.mergeAll(
   DesktopServiceBrokerLive,
   HostTerminalsLive,
   RemoteBrowserPreviewAutomationServiceLive.pipe(Layer.provide(DesktopServiceBrokerLive)),
+  FirstRunSetupLive,
 )
