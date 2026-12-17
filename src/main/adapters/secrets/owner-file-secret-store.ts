@@ -14,6 +14,7 @@ const SECRET_FILE_EXTENSION = '.bin'
 const TEMPORARY_FILE_SUFFIX = '.tmp'
 const OWNER_DIRECTORY_MODE = 0o700
 const OWNER_FILE_MODE = 0o600
+const PERMISSION_BITS = 0o777
 /**
  * What a file system without hard links answers a link with (some network, FAT and FUSE file
  * systems, or a folder that spans two devices).
@@ -137,6 +138,22 @@ const createInPlace = (fs: FileSystem.FileSystem, target: string, value: Uint8Ar
   })
 
 /**
+ * Sets an existing `target` to `mode` when its permissions differ, as another process or a copy may
+ * have left them; a missing one is left missing. Windows has no POSIX modes to tighten.
+ */
+const tightenMode = (fs: FileSystem.FileSystem, target: string, mode: number) =>
+  Effect.suspend(() =>
+    osPlatform() === 'win32'
+      ? Effect.void
+      : fs.stat(target).pipe(
+          Effect.flatMap((info) =>
+            (info.mode & PERMISSION_BITS) === mode ? Effect.void : fs.chmod(target, mode),
+          ),
+          Effect.catchIf(isNotFound, () => Effect.void),
+        ),
+  )
+
+/**
  * Syncs `directory` after a file is renamed or linked into it, so the new name survives a crash
  * too. Windows cannot open a folder to sync it, and a file system that refuses to sync one still
  * has the file synced: either way the write stands.
@@ -202,8 +219,19 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
     const secureDirectory = fs
       .makeDirectory(directory, { recursive: true })
       .pipe(
-        Effect.andThen(fs.chmod(directory, OWNER_DIRECTORY_MODE)),
+        Effect.andThen(tightenMode(fs, directory, OWNER_DIRECTORY_MODE)),
         Effect.mapError(failWith('secure', `secrets folder ${directory}`)),
+      )
+
+    /** Before a read: an existing folder and secret left open to others are made owner-only. */
+    const secureExisting = (target: string, name: string) =>
+      tightenMode(fs, directory, OWNER_DIRECTORY_MODE).pipe(
+        Effect.mapError(failWith('secure', `secrets folder ${directory}`)),
+        Effect.andThen(
+          tightenMode(fs, target, OWNER_FILE_MODE).pipe(
+            Effect.mapError(failWith('secure', `secret ${name}`)),
+          ),
+        ),
       )
 
     const secretPath = (name: string) =>
@@ -217,6 +245,7 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
 
     const get: OwnerFileSecretStoreShape['get'] = (name) =>
       secretPath(name).pipe(
+        Effect.tap((target) => secureExisting(target, name)),
         Effect.flatMap((target) =>
           fs.readFile(target).pipe(
             Effect.map((bytes) => Option.some(Uint8Array.from(bytes))),

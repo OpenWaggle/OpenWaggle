@@ -1,10 +1,10 @@
-import { chmod, readdir, stat } from 'node:fs/promises'
+import { chmod, mkdir, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Option from 'effect/Option'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   fileSystemFailure,
   installFileSystemOverrides,
@@ -27,7 +27,31 @@ async function storeIn(stateRoot: string) {
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
 
-afterEach(restoreNodePlatformServices)
+const platform = vi.hoisted(() => {
+  const state: { name: NodeJS.Platform } = { name: process.platform }
+  return state
+})
+
+vi.mock(import('../../platform/platform-info'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  osPlatform: () => platform.name,
+}))
+
+afterEach(() => {
+  restoreNodePlatformServices()
+  platform.name = process.platform
+})
+
+/** A secret another process or a copy left readable by others, in a folder open to them. */
+async function secretOpenToOthers(stateRoot: string) {
+  const folder = path.join(stateRoot, SECRETS_DIRECTORY_NAME)
+  await mkdir(folder, { mode: 0o755 })
+  await chmod(folder, 0o755)
+  const file = path.join(folder, 'host-secret-key.bin')
+  await writeFile(file, 'key', { mode: 0o644 })
+  await chmod(file, 0o644)
+  return { folder, file }
+}
 
 describe('the Host secret store (ADR 0090)', () => {
   it('keeps each secret in an owner-only file in an owner-only folder', async () => {
@@ -59,6 +83,34 @@ describe('the Host secret store (ADR 0090)', () => {
     expect((await stat(path.join(stateRoot, SECRETS_DIRECTORY_NAME))).mode & PERMISSION_BITS).toBe(
       OWNER_ONLY_FOLDER,
     )
+  })
+
+  it('makes an existing folder and secret left open to others owner-only before reading', async () => {
+    platform.name = 'linux'
+    const stateRoot = await temporaryTestDirectory('secret-store-')
+    const { folder, file } = await secretOpenToOthers(stateRoot)
+    const store = await storeIn(stateRoot)
+
+    expect(Option.map(await run(store.get('host-secret-key')), decode)).toEqual(Option.some('key'))
+
+    expect((await stat(folder)).mode & PERMISSION_BITS).toBe(OWNER_ONLY_FOLDER)
+    expect((await stat(file)).mode & PERMISSION_BITS).toBe(OWNER_ONLY_FILE)
+  })
+
+  it('changes no mode on Windows, which has none to tighten', async () => {
+    platform.name = 'win32'
+    const changed: string[] = []
+    installFileSystemOverrides({
+      chmod: (target) => Effect.sync(() => void changed.push(target)),
+    })
+    const stateRoot = await temporaryTestDirectory('secret-store-')
+    await secretOpenToOthers(stateRoot)
+    const store = await storeIn(stateRoot)
+
+    await run(store.get('host-secret-key'))
+    await run(store.set('web-search-key.brave', encode('value')))
+
+    expect(changed.filter((target) => !target.endsWith('.tmp'))).toEqual([])
   })
 
   it.each(['', '../escape', 'nested/name', 'back\\slash', 'nul\0name'])(
