@@ -20,6 +20,20 @@ export interface NodeHostDesktopRelay {
   ) => Promise<DesktopRelayResult>
 }
 
+/**
+ * What the persistent Host log keeps of a printed link: its origin and path and the names of its
+ * query parameters, never their values or the fragment, which carry a sign-in's state, PKCE
+ * challenge, authorization code or device and user codes.
+ */
+function loggedLink(url: string) {
+  if (!URL.canParse(url)) return { page: 'not a URL' }
+  const parsed = new URL(url)
+  return {
+    page: `${parsed.origin}${parsed.pathname}`,
+    queryNames: [...new Set(parsed.searchParams.keys())],
+  }
+}
+
 /** The sentence a refused reveal or editor start gives the person, from what the relay answered. */
 function refusal(result: Exclude<DesktopRelayResult, { readonly kind: 'done' }>, what: string) {
   return match(result)
@@ -49,18 +63,19 @@ async function relayOrRefuse(
  * The desktop UI of a Host outside the desktop shell (ADR 0090). It asks the desktop app attached
  * to it to act, over the desktop relay, and never runs an operating system command itself. With no
  * app attached, or one that refuses: a page the Host's work needs, such as an MCP sign-in, is
- * printed (to the Host log and its standard error) and refused with the page in the error, so the
- * caller hands the link to the person rather than reporting it opened; a notification shows
- * nothing; revealing an item, opening an editor or bringing up the app is refused with a sentence
- * that says why.
+ * printed (in full to the Host's standard error, without its query values to the Host log) and
+ * refused with the page in the error, so the caller hands the link to the person rather than
+ * reporting it opened; a notification shows nothing; revealing an item, opening an editor or
+ * bringing up the app is refused with a sentence that says why.
  */
 export function makeNodeHostDesktopUi(input: {
   readonly writeStandardError: (text: string) => void
   readonly relay: NodeHostDesktopRelay
 }) {
   const { relay } = input
+  // The full link goes to standard error only: the log keeps what `loggedLink` leaves of it.
   const printLink = (url: string) => {
-    logger.info('Open this link to continue', { url })
+    logger.info('Printed a link to open', loggedLink(url))
     input.writeStandardError(`Open this link to continue: ${url}\n`)
   }
   const desktopUi: HostDesktopUiShape = {

@@ -3,6 +3,19 @@ import os from 'node:os'
 import path from 'node:path'
 import type { DesktopRelayAttachment, DesktopRelayRequest } from '@shared/schemas/desktop-relay'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+const logged = vi.hoisted(() => {
+  const lines: unknown[][] = []
+  return { lines }
+})
+vi.mock('../../../logger', () => ({
+  createLogger: () => {
+    const log = (...line: unknown[]) => {
+      logged.lines.push(line)
+    }
+    return { debug: log, info: log, warn: log, error: log }
+  },
+}))
 import { makeDesktopRelayHub } from '../../../application/desktop-relay'
 import type {
   HostMachineConnection,
@@ -215,6 +228,27 @@ describe('the desktop relay of a Host outside the desktop shell (ADR 0090)', () 
         ),
       )
     })
+  })
+
+  // PR #640 review: the persistent log kept a sign-in page's state and PKCE challenge.
+  it('logs a printed link without its query values, and prints it whole', async () => {
+    const secrets = ['state-secret', 'challenge-secret', 'code-secret', 'user-code-secret']
+    const page = `https://auth.example/authorize?state=${secrets[0]}&code_challenge=${secrets[1]}&code=${secrets[2]}&user_code=${secrets[3]}#token=${secrets[2]}`
+    const { host, writeStandardError } = relayed()
+    logged.lines.length = 0
+
+    await host.openExternal(page).catch(() => undefined)
+
+    expect(writeStandardError).toHaveBeenCalledWith(`Open this link to continue: ${page}\n`)
+    expect(logged.lines).toContainEqual([
+      'Printed a link to open',
+      {
+        page: 'https://auth.example/authorize',
+        queryNames: ['state', 'code_challenge', 'code', 'user_code'],
+      },
+    ])
+    const log = JSON.stringify(logged.lines)
+    for (const secret of secrets) expect(log).not.toContain(secret)
   })
 
   describe('with an app whose own Host is another one', () => {
