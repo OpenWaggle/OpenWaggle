@@ -91,6 +91,7 @@ export const bindNodeHostShell = (input: {
         hostname: hostName(),
         pid: process.pid,
         isProcessAlive,
+        now: Date.now,
       }),
     )
     return paths

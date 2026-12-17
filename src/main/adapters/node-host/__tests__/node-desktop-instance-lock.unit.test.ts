@@ -1,11 +1,16 @@
-import { readFile, symlink, writeFile } from 'node:fs/promises'
+import { readdir, readFile, symlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { PlatformServicesLive } from '../../../platform/platform-services'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { withLegacySessionWriterFence } from '../../../session-host/legacy-session-writer-fence'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import {
+  EMPTY_LOCK_GRACE_MS,
   HOST_WRITER_LOCK_FILE_NAME,
   makeNodeDesktopInstanceLock,
 } from '../node-desktop-instance-lock'
@@ -13,17 +18,20 @@ import {
 const LIVE_PID = 4242
 const DEAD_PID = 9999
 
-function lockFor(stateRoot: string, pid = LIVE_PID) {
+function lockFor(stateRoot: string, pid = LIVE_PID, platform: NodeJS.Platform = 'darwin') {
   return Effect.runPromise(
     makeNodeDesktopInstanceLock({
       stateRoot,
-      platform: 'darwin',
+      platform,
       hostname: 'ada-laptop',
       pid,
       isProcessAlive: (candidate) => candidate !== DEAD_PID,
+      now: Date.now,
     }).pipe(Effect.provide(PlatformServicesLive)),
   )
 }
+
+afterEach(restoreNodePlatformServices)
 
 describe('the legacy writer lock outside Electron (ADR 0090)', () => {
   it('holds a lock file through the cutover and removes it after', async () => {
@@ -66,5 +74,59 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     }, first)
     expect(await second.requestSingleInstanceLock()).toBe(true)
     await second.releaseSingleInstanceLock()
+  })
+
+  it('writes the owner in full before the lock file exists, and leaves no temporary file', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lock = await lockFor(stateRoot)
+
+    expect(await lock.requestSingleInstanceLock()).toBe(true)
+
+    expect(await readdir(stateRoot)).toEqual([HOST_WRITER_LOCK_FILE_NAME])
+    expect(await readFile(path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME), 'utf8')).toBe(
+      `${String(LIVE_PID)}\n`,
+    )
+    await lock.releaseSingleInstanceLock()
+  })
+
+  it('counts an empty lock file as held while it may still be written, then as stale', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, '')
+    const lock = await lockFor(stateRoot)
+
+    expect(await lock.requestSingleInstanceLock()).toBe(false)
+
+    const old = new Date(Date.now() - EMPTY_LOCK_GRACE_MS - 1_000)
+    await utimes(lockFile, old, old)
+    expect(await lock.requestSingleInstanceLock()).toBe(true)
+    await lock.releaseSingleInstanceLock()
+  })
+
+  it('leaves the lock a Host took over in between to it, instead of removing a live lock', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(DEAD_PID)}\n`)
+    const first = await lockFor(stateRoot, LIVE_PID)
+    let firstTookOver = false
+    // The second Host reads the dead owner; the first takes the lock over before it acts.
+    installFileSystemOverrides((node) => ({
+      readFileString: (file, encoding) =>
+        Effect.tap(node.readFileString(file, encoding), () =>
+          firstTookOver
+            ? Effect.void
+            : Effect.promise(async () => {
+                firstTookOver = true
+                expect(await first.requestSingleInstanceLock()).toBe(true)
+              }),
+        ),
+    }))
+    const second = await lockFor(stateRoot, LIVE_PID + 1)
+
+    expect(await second.requestSingleInstanceLock()).toBe(false)
+
+    expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID)}\n`)
+    restoreNodePlatformServices()
+    await first.releaseSingleInstanceLock()
   })
 })
