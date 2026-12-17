@@ -10,7 +10,7 @@ import type { SecureStorageShape } from '../../ports/desktop-shell/secure-storag
 import { McpVaultError } from '../../ports/mcp-errors'
 import { isKeychainTimeout } from '../mcp/credentials/mcp-oauth-keychain'
 import { decodeOwnLayer } from '../mcp/credentials/mcp-oauth-store-file'
-import { decrypt, encryptionAvailable } from '../mcp/mcp-vault-encryption'
+import { decrypt, encrypt, encryptionAvailable } from '../mcp/mcp-vault-encryption'
 import { readVaultFile } from '../mcp/mcp-vault-file'
 import { KEYCHAIN_SEALED_FILE_NAMES } from './host-sealed-files'
 import {
@@ -61,26 +61,63 @@ function refusedByKeychain(error: unknown) {
   return !(error instanceof McpVaultError && error.reason === 'encryption-unavailable')
 }
 
+/** The name the keychain probe seals its value under; the keychain ignores it. */
+const KEYCHAIN_PROBE_NAME = 'keychain-move-probe'
+
+/** Whether the keychain seals and opens a new value right now: it answers, and lets us use it. */
+async function sealsAndOpens(keychain: SecureStorageShape) {
+  const probe = globalThis.crypto.randomUUID()
+  try {
+    const sealed = await encrypt(keychain, probe, KEYCHAIN_PROBE_NAME)
+    return (await decrypt(keychain, sealed, KEYCHAIN_PROBE_NAME)) === probe
+  } catch {
+    return false
+  }
+}
+
+/** The desktop app's keychain during one move. */
+interface MoveKeychain {
+  readonly keychain: SecureStorageShape
+  /** Whether it seals and opens a new value, asked once, when a first value does not open. */
+  readonly works: () => Promise<boolean>
+}
+
+function moveKeychain(keychain: SecureStorageShape) {
+  let works: Promise<boolean> | undefined
+  const answered: MoveKeychain = { keychain, works: () => (works ??= sealsAndOpens(keychain)) }
+  return answered
+}
+
+/**
+ * Returns when `error` is a value the keychain cannot open: it refused it while it seals and opens
+ * a new one. Otherwise the keychain did not answer, was denied or is unavailable, and the move
+ * stops, recording nothing for the file, so it is tried again on the next start.
+ */
+async function assertCannotOpen(keychain: MoveKeychain, error: unknown) {
+  if (refusedByKeychain(error) && (await keychain.works())) return
+  throw new KeychainUnavailableError('The system keychain did not answer, or was not allowed.', {
+    cause: error,
+  })
+}
+
 interface OpenedSource {
   readonly items: readonly HostSecretImportItem[]
-  /** Names the keychain would not open: Settings asks for them again. */
+  /** Names the keychain cannot open: Settings asks for them again. */
   readonly unopened: readonly string[]
 }
 
-async function openValue(keychain: SecureStorageShape, sealed: Buffer, name: string) {
+async function openValue(keychain: MoveKeychain, sealed: Buffer, name: string) {
   try {
-    return { opened: true as const, value: await decrypt(keychain, sealed, name) }
+    return { opened: true as const, value: await decrypt(keychain.keychain, sealed, name) }
   } catch (error) {
-    if (!refusedByKeychain(error)) {
-      throw new KeychainUnavailableError('The system keychain did not answer.', { cause: error })
-    }
+    await assertCannotOpen(keychain, error)
     return { opened: false as const }
   }
 }
 
 async function openVaultSource(
   source: KeychainSecretSource,
-  keychain: SecureStorageShape,
+  keychain: MoveKeychain,
   kind: 'web-search-key' | 'mcp-secret',
 ) {
   const vault = await readVaultFile(source.path)
@@ -99,13 +136,9 @@ async function openVaultSource(
   return result
 }
 
-async function openOAuthSource(
-  source: KeychainSecretSource,
-  keychain: SecureStorageShape,
-  text: string,
-) {
+async function openOAuthSource(source: KeychainSecretSource, keychain: MoveKeychain, text: string) {
   try {
-    const layer = await decodeOwnLayer(text, keychain)
+    const layer = await decodeOwnLayer(text, keychain.keychain)
     const result: OpenedSource = {
       items: [{ kind: 'mcp-oauth-layer', name: 'oauth-states', value: JSON.stringify(layer) }],
       unopened: [],
@@ -113,9 +146,7 @@ async function openOAuthSource(
     return result
   } catch (error) {
     const cause = error instanceof Error && error.cause !== undefined ? error.cause : error
-    if (isKeychainTimeout(error) || !refusedByKeychain(cause)) {
-      throw new KeychainUnavailableError('The system keychain did not answer.', { cause: error })
-    }
+    await assertCannotOpen(keychain, isKeychainTimeout(error) ? error : cause)
     const result: OpenedSource = { items: [], unopened: source.shared ? [] : ['MCP sign-ins'] }
     return result
   }
@@ -123,7 +154,7 @@ async function openOAuthSource(
 
 async function openCredentialSource(
   source: KeychainSecretSource,
-  keychain: SecureStorageShape,
+  keychain: MoveKeychain,
   sealed: Uint8Array,
 ) {
   const identity = platformPath().basename(
@@ -137,7 +168,7 @@ async function openCredentialSource(
   return result
 }
 
-const openSource = (source: KeychainSecretSource, keychain: SecureStorageShape) =>
+const openSource = (source: KeychainSecretSource, keychain: MoveKeychain) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const opening = (open: () => Promise<OpenedSource>) =>
@@ -159,9 +190,10 @@ const openSource = (source: KeychainSecretSource, keychain: SecureStorageShape) 
 /**
  * Moves the Session Host's keychain-sealed secrets (ADR 0090): for each file not recorded as
  * moved, the desktop app opens its values with the keychain, the Host seals and saves each with
- * its own key and confirms it, and only once every value sent is confirmed is the file recorded. A move stopped part way (the
- * app quits, the Host restarts, the keychain does not answer) leaves the rest unrecorded and
- * continues on the next start; the Host keeps what it saved since, so sending a value again
+ * its own key and confirms it, and only once every value sent is confirmed is the file recorded. A
+ * value is recorded as unopened only when the keychain refuses it while it seals and opens a new
+ * one. A move stopped part way (the app quits, the Host restarts, the keychain does not answer or
+ * is denied) leaves the rest unrecorded and continues on the next start; the Host keeps what it saved since, so sending a value again
  * changes nothing. The keychain-sealed files themselves are never changed, so a rollback reads
  * them still.
  */
@@ -174,10 +206,11 @@ export const moveKeychainSecrets = (dependencies: KeychainSecretMoveDependencies
     if (!available) {
       return yield* Effect.fail(new KeychainUnavailableError('The system keychain is unavailable.'))
     }
+    const keychain = moveKeychain(dependencies.keychain)
     for (const source of pending) {
       // Read first: a file written again while it is opened is moved again on the next start.
       const fileVersion = yield* keychainSourceVersion(source.path)
-      const opened = yield* openSource(source, dependencies.keychain)
+      const opened = yield* openSource(source, keychain)
       if (opened.items.length > 0) {
         // Recorded only once the Host answered for every value it was sent.
         yield* Effect.tryPromise({
