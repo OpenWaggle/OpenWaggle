@@ -20,7 +20,7 @@ export async function readDirectoryEntriesUpTo(directory: string, limit: number)
   const entries: BoundedDirectoryEntry[] = []
   let truncated = false
   for await (const entry of await opendir(directory)) {
-    if (entries.length === limit) {
+    if (entries.length >= limit) {
       truncated = true
       break
     }
