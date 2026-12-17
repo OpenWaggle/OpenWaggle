@@ -75,7 +75,14 @@ export function importProfileCredentialFile(stateRoot: string, identity: string,
     yield* fs.makeDirectory(directory, { recursive: true, mode: OWNER_DIRECTORY_MODE })
     const temporary = `${target}.${globalThis.crypto.randomUUID()}.tmp`
     return yield* Effect.gen(function* () {
-      yield* fs.writeFile(temporary, sealed, { mode: OWNER_FILE_MODE })
+      // Synced before it is linked, so a crash never leaves an empty credential under its name.
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const file = yield* fs.open(temporary, { flag: 'wx', mode: OWNER_FILE_MODE })
+          yield* file.writeAll(sealed)
+          yield* file.sync
+        }),
+      )
       yield* fs.chmod(temporary, OWNER_FILE_MODE)
       yield* fs.link(temporary, target)
       return true

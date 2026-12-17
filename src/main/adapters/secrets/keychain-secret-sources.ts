@@ -8,6 +8,7 @@ import type { PlatformError } from 'effect/PlatformError'
 import { SESSION_HOST_STATE_DIRECTORY } from '../../boot/session-host-layout'
 import { PROFILE_CREDENTIALS_DIRECTORY_NAME } from '../../session-host/profile-credential-storage'
 import { readVaultFile } from '../mcp/mcp-vault-file'
+import { writeFileAtomically } from '../platform-file-access'
 import { KEYCHAIN_SEALED_FILE_NAMES } from './host-sealed-files'
 
 /** The desktop app's record of the keychain-sealed files it moved, in its user data. */
@@ -140,31 +141,26 @@ export const readKeychainSecretMoveRecord = (locations: KeychainSecretLocations)
     return Option.getOrElse(decoded, () => EMPTY_RECORD)
   }).pipe(Effect.catch(() => Effect.succeed(EMPTY_RECORD)))
 
-/** Records one source as moved at `fileVersion`, written to a temporary file and renamed. */
+/**
+ * Records one source as moved at `fileVersion`: a temporary file synced to disk and renamed over
+ * the record, so a crash leaves the old record or the new one, never a move it forgot.
+ */
 export const recordKeychainSecretMoved = (
   locations: KeychainSecretLocations,
   source: KeychainSecretSource,
   moved: { readonly fileVersion: string; readonly unopened: readonly string[] },
 ) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
     const record = yield* readKeychainSecretMoveRecord(locations)
     const next: KeychainSecretMoveRecord = {
       version: 1,
       moved: { ...record.moved, [source.path]: moved },
     }
-    const target = yield* recordPath(locations)
-    const temporary = `${target}.${globalThis.crypto.randomUUID()}.tmp`
-    yield* fs.writeFileString(
-      temporary,
+    yield* writeFileAtomically(
+      yield* recordPath(locations),
       `${JSON.stringify(next, null, MCP_CONFIG.JSON_INDENT_SPACES)}\n`,
-      {
-        mode: RECORD_FILE_MODE,
-      },
+      { mode: RECORD_FILE_MODE, durable: true },
     )
-    yield* fs
-      .rename(temporary, target)
-      .pipe(Effect.tapError(() => fs.remove(temporary).pipe(Effect.ignore)))
   })
 
 /** The sources not moved yet, or written again since they were. */

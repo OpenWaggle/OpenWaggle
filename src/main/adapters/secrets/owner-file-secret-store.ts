@@ -84,9 +84,9 @@ function isNotFound(error: PlatformError) {
 /**
  * The Session Host's secrets (ADR 0084): one owner-only file per secret in `<stateRoot>/secrets`,
  * the folder 0700 and each file 0600, on Effect's FileSystem, as T3 Code's `ServerSecretStore`
- * keeps its own. A write goes to a temporary file first and is renamed into place (`create` links
- * it, so it fails rather than replace one another process created), so a reader never sees half a
- * secret. A name cannot contain a path separator, so no name leaves the folder. Files are plain:
+ * keeps its own. A write goes to a temporary file first, synced to disk, and is renamed into place
+ * (`create` links it, so it fails rather than replace one another process created), so a reader
+ * never sees half a secret and a crash never leaves an empty one. A name cannot contain a path separator, so no name leaves the folder. Files are plain:
  * the account's file permissions protect them, as `~/.pi/agent/auth.json` and
  * `local-user.credential` already are.
  */
@@ -119,6 +119,19 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
     const temporaryPath = (target: string) =>
       `${target}.${globalThis.crypto.randomUUID()}${TEMPORARY_FILE_SUFFIX}`
 
+    /**
+     * Writes `value` to a new owner-only file and syncs it to disk before it is placed, so a crash
+     * right after leaves the old secret or the new one, never an empty file under its name.
+     */
+    const writeSynced = (filePath: string, value: Uint8Array, flag: 'w' | 'wx') =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const file = yield* fs.open(filePath, { flag, mode: OWNER_FILE_MODE })
+          yield* file.writeAll(value)
+          yield* file.sync
+        }),
+      ).pipe(Effect.andThen(fs.chmod(filePath, OWNER_FILE_MODE)))
+
     const get: OwnerFileSecretStoreShape['get'] = (name) =>
       secretPath(name).pipe(
         Effect.flatMap((target) =>
@@ -137,8 +150,7 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
           return secureDirectory.pipe(
             Effect.andThen(
               Effect.gen(function* () {
-                yield* fs.writeFile(temporary, value, { mode: OWNER_FILE_MODE })
-                yield* fs.chmod(temporary, OWNER_FILE_MODE)
+                yield* writeSynced(temporary, value, 'w')
                 yield* fs.rename(temporary, target)
               }).pipe(
                 Effect.tapError(() => fs.remove(temporary).pipe(Effect.ignore)),
@@ -154,14 +166,7 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
         Effect.flatMap((target) => {
           const temporary = temporaryPath(target)
           const publish = Effect.gen(function* () {
-            yield* Effect.scoped(
-              Effect.gen(function* () {
-                const file = yield* fs.open(temporary, { flag: 'wx', mode: OWNER_FILE_MODE })
-                yield* file.writeAll(value)
-                yield* file.sync
-              }),
-            )
-            yield* fs.chmod(temporary, OWNER_FILE_MODE)
+            yield* writeSynced(temporary, value, 'wx')
             // A link publishes the whole file under its name, or fails when the name is taken.
             yield* fs.link(temporary, target)
           }).pipe(
