@@ -22,8 +22,6 @@ export const queryKeys = {
   /** Whether the Welcome screen asks the optional onboarding question. */
   usageStatisticsHeardFromQuestion: (usageStatisticsEnabled: boolean) =>
     ['usageStatisticsHeardFromQuestion', usageStatisticsEnabled] as const,
-  /** The first-run dialog's probe for a local Ollama server. */
-  firstRunOllama: ['firstRunOllama'] as const,
   session: (id: SessionId | null) => ['session', id] as const,
   skills: (projectPath: string | null) => ['skills', projectPath] as const,
   extensionCommands: (

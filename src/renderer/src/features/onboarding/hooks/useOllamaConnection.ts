@@ -1,7 +1,6 @@
 import type { OllamaConnectOutcome } from '@shared/types/first-run'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useProviderCatalogRetry } from '@/features/settings/hooks'
-import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
@@ -11,8 +10,11 @@ const OLLAMA_PROBE_STALE_MS = 30_000
 const ALREADY_CONFIGURED_MESSAGE =
   'Your models.json already has an Ollama entry that cannot be used yet. Check that entry, or Settings › Connections.'
 
+/** Kept out of `queryKeys`, which the first load holds: only the dialog reads it. */
+const OLLAMA_QUERY_KEY = ['firstRunOllama'] as const
+
 const ollamaDetectionQuery = queryOptions({
-  queryKey: queryKeys.firstRunOllama,
+  queryKey: OLLAMA_QUERY_KEY,
   queryFn: () => api.detectOllama(),
   staleTime: OLLAMA_PROBE_STALE_MS,
   refetchOnWindowFocus: true,
@@ -38,7 +40,7 @@ export function useOllamaConnection() {
       } satisfies OllamaConnectOutcome
     },
     // Ollama's models may have changed while it was connected; the next probe reads them again.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.firstRunOllama }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: OLLAMA_QUERY_KEY }),
   })
   const failure =
     connect.data?.outcome === 'failed'

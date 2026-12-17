@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router'
 import { match } from '@diegogbrisa/ts-match'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -202,5 +203,25 @@ export function DialogHeader({
       </p>
       <p className="text-xs text-text-tertiary">{current.description}</p>
     </header>
+  )
+}
+
+/**
+ * A link to Settings › Connections that runs `leave` first. A link-styled button with `navigate`,
+ * not the router's `Link`, whose module is not in the first load.
+ */
+export function useLeaveForSettings(leave: () => void) {
+  const navigate = useNavigate()
+  return (label: ReactNode) => (
+    <Button
+      variant="link"
+      size="none"
+      onClick={() => {
+        leave()
+        void navigate({ to: '/settings/$tab', params: { tab: 'connections' } })
+      }}
+    >
+      {label}
+    </Button>
   )
 }

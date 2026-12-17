@@ -3,7 +3,7 @@ import type { ProviderInfo } from '@shared/types/llm'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ENV_ANTHROPIC, NOT_CONNECTED } from '@/test-utils/first-run-fixtures'
+import { catalogProvider, ENV_ANTHROPIC, NOT_CONNECTED } from '@/test-utils/first-run-fixtures'
 
 const { apiMock, windowRole } = vi.hoisted(() => ({
   apiMock: { setEnabledModels: vi.fn() },
@@ -21,7 +21,8 @@ vi.mock('@/shared/lib/window-role', async (importOriginal) => ({
 import { useProviderStore } from '@/features/providers/state'
 import { usePreferencesStore } from '@/features/settings'
 import { useFirstRunStore } from '../../state/first-run-store'
-import { useAutomaticModels } from '../useAutomaticModels'
+import { automaticModels } from '../../lib/first-run-model'
+import { mayNeedAutomaticModels, useAutomaticModels } from '../useAutomaticModels'
 
 function showCatalog(providerModels: readonly ProviderInfo[], catalogHydrated = true) {
   act(() => {
@@ -119,5 +120,40 @@ describe('useAutomaticModels', () => {
     renderHook(() => useAutomaticModels())
 
     await waitFor(() => expect(enabledModels()).toEqual(['anthropic/claude-opus-5-5']))
+  })
+})
+
+describe('mayNeedAutomaticModels', () => {
+  // The first load runs only this check and loads the rule's chunk when it passes, so it must pass
+  // whenever the rule has work: a miss would leave a connected install with no model on.
+  const openai = catalogProvider({ provider: 'openai', source: 'api-key', models: ['gpt-6'] })
+  const unavailable = {
+    ...openai,
+    models: openai.models.map((model) => ({ ...model, available: false })),
+  }
+  const xai = catalogProvider({ provider: 'xai', source: 'api-key', models: ['grok-5'] })
+  const routed = { ...xai, models: xai.models.map((model) => ({ ...model, virtual: true })) }
+  const catalogs = [[], [ENV_ANTHROPIC], [ENV_ANTHROPIC, unavailable, routed], NOT_CONNECTED]
+  const enabledLists = [[], ['anthropic/claude-opus-5-5'], ['openai/gpt-6'], ['xai/grok-5']]
+  const doneLists = [[], ['anthropic'], ['anthropic', 'xai']]
+
+  it('passes whenever the rule would turn a model on', () => {
+    let ruleHadWork = 0
+    for (const providers of catalogs) {
+      for (const enabled of enabledLists) {
+        for (const done of doneLists) {
+          if (automaticModels(providers, enabled, done) === null) continue
+          ruleHadWork += 1
+          expect(mayNeedAutomaticModels(providers, enabled, done)).toBe(true)
+        }
+      }
+    }
+    expect(ruleHadWork).toBeGreaterThan(3)
+  })
+
+  it('fails once a model that can run is on, or every connected provider is done', () => {
+    expect(mayNeedAutomaticModels([ENV_ANTHROPIC], ['anthropic/claude-opus-5-5'], [])).toBe(false)
+    expect(mayNeedAutomaticModels([ENV_ANTHROPIC], [], ['anthropic'])).toBe(false)
+    expect(mayNeedAutomaticModels(NOT_CONNECTED, [], [])).toBe(false)
   })
 })

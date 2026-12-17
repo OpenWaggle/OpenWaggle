@@ -7,7 +7,8 @@ import { useFirstRunModel } from '../hooks/useFirstRunModel'
 import { useFirstRunModelChoices } from '../hooks/useFirstRunModelChoices'
 import { useFirstRunSetup } from '../hooks/useFirstRunSetup'
 import { useHeardFromQuestion } from '../hooks/useHeardFromQuestion'
-import type { FirstRunHost } from '../lib/first-run-host'
+import { FIRST_RUN_HOST } from '../lib/first-run-host'
+import type { FirstRunStoreHandle } from '../state/first-run-store'
 import { firstRunPrompts } from '../lib/first-run-prompts'
 import {
   blockedReason,
@@ -15,13 +16,14 @@ import {
   DialogHeader,
   FIRST_RUN_PAGES,
   type FirstRunPageId,
+  useLeaveForSettings,
   nextLabel,
   PromptContext,
 } from './FirstRunDialogParts'
 import { FirstRunHeardFrom } from './FirstRunHeardFrom'
 import { FirstRunModelsPage } from './FirstRunModelsPage'
 import { FirstRunProjectPage, FirstRunPromptPage } from './FirstRunPages'
-import { FirstRunProviderPage, type SettingsLink } from './FirstRunProviderPage'
+import { FirstRunProviderPage } from './FirstRunProviderPage'
 import { FirstRunSetupPage } from './FirstRunSetupPage'
 
 const logger = createRendererLogger('onboarding/first-run')
@@ -33,13 +35,8 @@ export interface FirstRunDialogProps {
   readonly onSelectProjectPath: (path: string) => Promise<void> | void
   /** Sends the chosen prompt as a new Session's first message, as a typed one would be. */
   readonly onSendPrompt: (prompt: string) => Promise<void>
-  /**
-   * Links to Settings › Connections, made by the eager caller: a router import here would split
-   * the router's link module out of the first load into a chunk of its own.
-   */
-  readonly settingsLink: (label: ReactNode, onLeave: () => void) => ReactNode
-  /** The first load's model rule, write queue and first-run store (FIRST_RUN_HOST). */
-  readonly host: FirstRunHost
+  /** The first-run store, handed over by the first load: importing it would split it out. */
+  readonly store: FirstRunStoreHandle
 }
 
 const LAST_PAGE = FIRST_RUN_PAGES.length - 1
@@ -72,13 +69,12 @@ export function FirstRunDialog({
   onOpenProject,
   onSelectProjectPath,
   onSendPrompt,
-  settingsLink,
-  host,
+  store,
 }: FirstRunDialogProps) {
   const headingId = useId()
-  const finish = () => host.store.getState().finish()
-  const setup = useFirstRunModel(host.rule)
-  const choices = useFirstRunModelChoices(setup, host)
+  const finish = () => store.getState().finish()
+  const setup = useFirstRunModel(FIRST_RUN_HOST.rule)
+  const choices = useFirstRunModelChoices(setup, store)
   const imports = useFirstRunSetup()
   const heardFrom = useHeardFromQuestion()
   const [page, setPage] = useFirstRunPage(setup)
@@ -96,8 +92,11 @@ export function FirstRunDialog({
     if (heardFrom.visible && heardFromChoice !== null) heardFrom.answer(heardFromChoice)
   }
 
-  /** A link to Settings saves the heard-from choice, as every other way out does. */
-  const leaveForSettings: SettingsLink = (label) => settingsLink(label, saveHeardFrom)
+  /** Leaving for Settings saves the heard-from choice and ends the first run, as Skip does. */
+  const leaveForSettings = useLeaveForSettings(() => {
+    saveHeardFrom()
+    finish()
+  })
 
   function close() {
     saveHeardFrom()
