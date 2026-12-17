@@ -137,6 +137,43 @@ describe('Local Session Memory revision (37)', () => {
     expect(destroy).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    ['memory:list-notes', 'The connected Session Host does not support Memory.'],
+    [
+      'first-run:detect-ollama',
+      "The connected Session Host does not support the welcome dialog's requests.",
+    ],
+    [
+      'agent-definitions:discover-imports',
+      "The connected Session Host does not support the welcome dialog's requests.",
+    ],
+  ])('names what a revision-36 Host lacks for %s', async (channel, message) => {
+    vi.mocked(openLocalSessionConnection).mockResolvedValue(
+      fromPartial({
+        socket: { destroy: vi.fn() },
+        reader: { next: vi.fn() },
+        negotiation: fromAny({
+          accepted: true,
+          protocol: 'openwaggle-local-session',
+          revision: 36,
+          hostInstanceId: 'old-host',
+          capabilities: LOCAL_SESSION_REVISION_36_CAPABILITIES,
+        }),
+      }),
+    )
+
+    await expect(
+      executeLocalSessionCommand({
+        paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
+        payload: hostUi(channel),
+        clientKind: 'cli',
+        clientVersion: 'test',
+        supportedRevisions: [36],
+      }),
+    ).rejects.toThrow(message)
+    expect(writeLocalSessionFrame).not.toHaveBeenCalled()
+  })
+
   it('decodes an interaction that names its respondents and carries a note approval', () => {
     const interaction = {
       interactionId: 'interaction-1',
