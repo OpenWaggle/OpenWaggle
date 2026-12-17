@@ -42,6 +42,15 @@ describe('hiveNextActor', () => {
     )
   })
 
+  it('names a Run the Host lost when it stopped, and its stuck form', () => {
+    const lost = { delegationState: 'needs_attention', attentionCause: 'run_lost' } as const
+    expect(hiveNextActor({ ...lost, parentWillAct: true })).toEqual({
+      nextActor: 'parent',
+      reason: 'run-lost',
+    })
+    expect(hiveNextActor(lost)).toEqual({ nextActor: 'user', reason: 'stuck' })
+  })
+
   it('names a Worker’s own request for help, and its stuck form', () => {
     const asked = { delegationState: 'needs_attention', attentionCause: 'worker_request' } as const
     expect(hiveNextActor({ ...asked, parentWillAct: true })).toEqual({

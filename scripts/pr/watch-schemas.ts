@@ -116,4 +116,33 @@ export const SnapshotSchema = Schema.Struct({
   viewer: Schema.Struct({ login: Schema.String }),
 })
 
+/**
+ * `GET /repos/{owner}/{repo}/commits/{sha}/check-runs` with `--paginate --slurp`: one entry per page.
+ * Read over REST because GraphQL charges for annotations per check run (51 points a poll, not 1).
+ */
+export const RestCheckRunPagesSchema = Schema.Array(
+  Schema.Struct({
+    check_runs: Schema.Array(
+      Schema.Struct({
+        conclusion: Nullish(Schema.String),
+        html_url: Nullish(Schema.String),
+        id: Schema.Number,
+        name: Schema.String,
+        output: Schema.Struct({ annotations_count: Schema.Number }),
+        status: Schema.String,
+      }),
+    ),
+  }),
+)
+
+/** `GET /repos/{owner}/{repo}/check-runs/{id}/annotations`. */
+export const RestAnnotationsSchema = Schema.Array(
+  Schema.Struct({
+    annotation_level: Nullish(Schema.String),
+    message: Schema.String,
+    path: Schema.String,
+    start_line: Nullish(Schema.Number),
+  }),
+)
+
 export const GraphqlResponseSchema = Schema.Struct({ data: unknownField })

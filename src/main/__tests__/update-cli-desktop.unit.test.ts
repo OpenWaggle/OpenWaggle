@@ -9,7 +9,6 @@ const {
   createClientMock,
   requestSingleInstanceLockMock,
   releaseSingleInstanceLockMock,
-  spawnMock,
   stopHostForUpdateMock,
   appOnMock,
   updater,
@@ -42,14 +41,12 @@ const {
     createClientMock: vi.fn(() => Promise.resolve({ clientKind: 'cli' })),
     requestSingleInstanceLockMock: vi.fn(() => true),
     releaseSingleInstanceLockMock: vi.fn(),
-    spawnMock: vi.fn(),
     stopHostForUpdateMock: vi.fn(),
     appOnMock: vi.fn(),
     updater,
   }
 })
 
-vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
@@ -82,11 +79,15 @@ vi.mock('../cli-stdout', () => ({ writeCliStdout: writeCliStdoutMock }))
 vi.mock('../host-cli', () => ({ stopHostForUpdate: stopHostForUpdateMock }))
 vi.mock('../host-update-stop', () => ({ formatHostUpdateStopReport: () => 'Session Host report' }))
 
+import { installFakeChildProcessSpawner } from '../test-support/fake-child-process-spawner'
 import { runUpdateCli } from '../update-cli'
 
 describe('update CLI with the desktop app', () => {
+  let spawner: ReturnType<typeof installFakeChildProcessSpawner>
+
   beforeEach(() => {
     vi.clearAllMocks()
+    spawner = installFakeChildProcessSpawner()
     updater.channel = null
     updater.allowPrerelease = false
     updater.allowDowngrade = false
@@ -111,6 +112,7 @@ describe('update CLI with the desktop app', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+    spawner.restore()
   })
 
   it('installs silently without opening the app when the desktop app is closed', async () => {
@@ -163,11 +165,6 @@ describe('update CLI with the desktop app', () => {
 
   it('installs through the bundled installer on macOS, where Squirrel always relaunches', async () => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
-    spawnMock.mockImplementation(() => ({
-      once: (event: string, listener: (code: number) => void) => {
-        if (event === 'exit') queueMicrotask(() => listener(0))
-      },
-    }))
     checkForUpdatesMock.mockResolvedValue({
       isUpdateAvailable: true,
       updateInfo: { version: '0.4.1' },
@@ -181,16 +178,21 @@ describe('update CLI with the desktop app', () => {
     expect(stopHostForUpdateMock).not.toHaveBeenCalled()
     // Ctrl-C reaches the install script, which cancels; this process waits for its status.
     expect(appOnMock).toHaveBeenCalledWith('before-quit', expect.any(Function))
-    expect(spawnMock).toHaveBeenCalledWith(
-      'bash',
-      [expect.stringMatching(/install\.sh$/u)],
-      expect.objectContaining({
-        env: expect.objectContaining({
-          OPENWAGGLE_RELEASE_TAG: 'v0.4.1',
-          OPENWAGGLE_NO_LAUNCH: '1',
+    expect(spawner.spawned).toEqual([
+      {
+        command: 'bash',
+        args: [expect.stringMatching(/install\.sh$/u)],
+        options: expect.objectContaining({
+          // In this terminal's process group, so its Ctrl-C reaches the installer.
+          detached: false,
+          stdin: 'inherit',
+          env: expect.objectContaining({
+            OPENWAGGLE_RELEASE_TAG: 'v0.4.1',
+            OPENWAGGLE_NO_LAUNCH: '1',
+          }),
         }),
-      }),
-    )
+      },
+    ])
   })
 
   it('refuses an exact-version install while the desktop app is open', async () => {
@@ -213,7 +215,7 @@ describe('update CLI with the desktop app', () => {
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining('error [conflict]: OpenWaggle is open. Quit it first'),
     )
-    expect(spawnMock).not.toHaveBeenCalled()
+    expect(spawner.spawned).toEqual([])
   })
 
   it('leaves installation to a running desktop app so it can protect active runs', async () => {

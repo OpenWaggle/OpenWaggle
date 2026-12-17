@@ -197,6 +197,8 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Opening a large session no longer closes the app's other connections to the Session Host.
 - Retrying an `openwaggle access profiles create` or `rotate` command after restarting your Mac no longer fails with "The credential destination directory changed after installation".
 - A slow or locked system keychain no longer freezes OpenWaggle while an MCP server connects, an MCP sign-in is saved, or an access profile's stored credential is read. The keychain is now read in the background.
+- A commit or checkout that OpenWaggle stopped, because you cancelled it or it passed its time limit, no longer finishes anyway. Before, Git could complete it when the hook or filter it was waiting for was stopped first, for example a pre-commit hook written as `slow-check || true`.
+- Fixed a rare hang while OpenWaggle prepared or checked an access profile's credential storage, or created the folder for an Agent definition or the `openwaggle` command. These steps go through a small helper process, and if OpenWaggle was busy as the helper started, it could miss the helper's signal that it was ready, so each waited for the other.
 
 ### Privacy
 
@@ -209,6 +211,22 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - Linux AppImages are not signed.
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
+
+## [1.0.0-beta.55] - 2026-12-15
+
+### Features
+
+- **settings:** default new installs to Ask for Approval ([#623](https://github.com/OpenWaggle/OpenWaggle/pull/623))
+- **website:** send Download to the right installer and open the README with the Hive loop ([#620](https://github.com/OpenWaggle/OpenWaggle/pull/620))
+- **chat:** show when each prompt and reply was sent ([#614](https://github.com/OpenWaggle/OpenWaggle/pull/614))
+- **pop-out:** move a Session into its own always-on-top window ([#611](https://github.com/OpenWaggle/OpenWaggle/pull/611))
+
+### Fixes
+
+- **session-host:** stop Host memory growing with every image a Session's tools read ([#625](https://github.com/OpenWaggle/OpenWaggle/pull/625))
+- **windows:** start with a scratch home, keep bash backslashes, and resolve npx MCP launches ([#621](https://github.com/OpenWaggle/OpenWaggle/pull/621))
+- **hive:** tell the parent about every Worker run outcome and unstick Workers that asked for help ([#618](https://github.com/OpenWaggle/OpenWaggle/pull/618))
+- **git:** make the Changes panel, Workspace handoff and worktree removal safe with submodules and a person's own Git ([#610](https://github.com/OpenWaggle/OpenWaggle/pull/610))
 
 ## [1.0.0-beta.54] - 2026-12-10
 

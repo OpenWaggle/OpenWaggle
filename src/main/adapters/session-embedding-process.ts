@@ -5,17 +5,12 @@
  * off the Host's main thread and exits after `SESSION_EMBEDDING_IDLE_EXIT_MS` without work, so its
  * memory is returned whole; the next embedding pays the model load again (~0.4–1.2 s).
  */
-import type { ChildProcess } from 'node:child_process'
-import { createRequire } from 'node:module'
-import path from 'node:path'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
+import { processEntryPaths } from './process-entries/process-entry-paths'
 import { getNativeRuntimeChildEnv } from '../native-runtime-child-env'
-import { spawnChildScript } from '../utils/child-script-spawn'
-import {
-  SESSION_EMBEDDING_FILE_NAME,
-  type SessionEmbeddingJob,
-  type SessionEmbeddingRequest,
-} from './session-embedding-job'
+import { resolvePackage } from './platform/package-resolution'
+import { type ChildScriptProcess, spawnChildScript } from './process-entries/child-script-launcher'
+import { type SessionEmbeddingJob, type SessionEmbeddingRequest } from './session-embedding-job'
 
 export const SESSION_EMBEDDING_IDLE_EXIT_MS = 60_000
 const STDERR_TAIL_CHARS = 2_000
@@ -38,8 +33,8 @@ export interface SessionEmbeddingProcessConfig {
   readonly allowRemoteModels?: boolean
 }
 
-/** The embedding entry the main build emits beside the main bundle (session-embedding-entry.ts). */
-const SESSION_EMBEDDING_ENTRY = path.join(__dirname, SESSION_EMBEDDING_FILE_NAME)
+/** The embedding entry the main build emits beside the main bundle (process-entries/session-embedding-entry.ts). */
+const SESSION_EMBEDDING_ENTRY = processEntryPaths.sessionEmbedding()
 
 const EmbeddingProcessMessage = Schema.Union([
   Schema.Struct({
@@ -61,7 +56,7 @@ interface PendingEmbedding {
   readonly reject: (error: Error) => void
 }
 
-export type EmbeddingChildFactory = (job: SessionEmbeddingJob) => ChildProcess
+export type EmbeddingChildFactory = (job: SessionEmbeddingJob) => ChildScriptProcess
 
 /** The environment the embedding child starts with, before spawnChildScript adds the runtime's own
  * variable: the child needs no secrets, but on Windows it needs the system and profile roots
@@ -88,7 +83,7 @@ export interface SessionEmbeddingProcessOptions {
 }
 
 export class SessionEmbeddingProcess {
-  private child: ChildProcess | undefined
+  private child: ChildScriptProcess | undefined
   private readonly pending = new Map<number, PendingEmbedding>()
   private nextId = 1
   private idleTimer: ReturnType<typeof setTimeout> | undefined
@@ -132,7 +127,7 @@ export class SessionEmbeddingProcess {
   }
 
   /** Kills a child that answers nothing for `requestTimeoutMs` while batches wait. */
-  private armAnswerDeadline(child: ChildProcess) {
+  private armAnswerDeadline(child: ChildScriptProcess) {
     const timer = setTimeout(() => {
       this.answerDeadline = undefined
       if (this.child !== child || this.pending.size === 0) return
@@ -158,8 +153,7 @@ export class SessionEmbeddingProcess {
 
   private start() {
     const transformersPath =
-      this.options.transformersPath ??
-      createRequire(__filename).resolve('@huggingface/transformers')
+      this.options.transformersPath ?? resolvePackage('@huggingface/transformers', __filename)
     const child = this.spawnChild({ ...this.config(), transformersPath })
     this.child = child
     this.stderrTail = ''
@@ -201,7 +195,7 @@ export class SessionEmbeddingProcess {
     if (this.child) this.answerDeadline = this.armAnswerDeadline(this.child)
   }
 
-  private childEnded(child: ChildProcess, reason: string) {
+  private childEnded(child: ChildScriptProcess, reason: string) {
     if (this.child !== child) return
     this.child = undefined
     this.cancelIdleExit()

@@ -3,8 +3,9 @@ name: Windows Native Helpers
 # The Session Host's Windows PowerShell helpers (user-only security and the headless launcher)
 # run only on Windows, and every per-PR job in ci.yml runs on Ubuntu (ADR 0033), so their real
 # Windows PowerShell 5.1 behaviour was covered only by the nightly packaged canary. This lane runs
-# their Windows-only tests when a pull request changes them (issue #446). It is not a required
-# check, so it never blocks a merge on its own.
+# their Windows-only tests when a pull request changes them (issue #446). It also runs the tests of
+# how OpenWaggle hands a command to Git Bash (#583) and to cmd.exe (#585), whose Windows behaviour
+# no other per-PR lane sees. It is not a required check, so it never blocks a merge on its own.
 on:
   pull_request:
     paths:
@@ -29,6 +30,13 @@ on:
       - src/main/services/git/process-start.ts
       - src/main/services/git/__tests__/process-start.*
       - src/main/services/git/__tests__/windows-*
+      # The agent's bash command through Pi's Git Bash, and the MCP package-runner probe through cmd.exe.
+      - src/main/adapters/pi/agent-kernel/pi-run-session.ts
+      - src/main/adapters/pi/agent-kernel/__tests__/pi-git-bash-command-transport.*
+      - src/main/adapters/mcp/runtime/mcp-package-runner-probe.ts
+      - src/main/adapters/mcp/runtime/mcp-package-runner-launch.ts
+      - src/main/adapters/mcp/runtime/__tests__/mcp-package-runner-probe.*
+      - tests/fixtures/package-runner/**
       - .github/workflows/windows-native-helpers.yml
   workflow_dispatch:
 
@@ -73,6 +81,7 @@ jobs:
           src/main/__tests__/windows-headless-process.unit.test.ts
           src/main/session-host/__tests__/windows-user-only-security.unit.test.ts
           src/main/services/git/__tests__/windows-process-start.unit.test.ts
+          src/main/adapters/mcp/runtime/__tests__/mcp-package-runner-probe.unit.test.ts
 
       - name: Prepare native modules for Node
         run: bun run prepare:native:node
@@ -86,7 +95,7 @@ jobs:
           Get-ExecutionPolicy -List
           if ((Get-ExecutionPolicy) -ne 'Restricted') { throw 'The effective policy is not Restricted.' }
 
-      - name: User-only security and headless launch on Windows PowerShell 5.1
+      - name: User-only security, headless launch, Git Bash and cmd.exe command lines
         env:
           VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: >-
@@ -94,3 +103,5 @@ jobs:
           src/main/session-host/__tests__/local-session-windows-security.integration.test.ts
           src/main/services/git/__tests__/process-start.integration.test.ts
           scripts/qa/__tests__/session-host-shutdown.integration.test.ts
+          src/main/adapters/pi/agent-kernel/__tests__/pi-git-bash-command-transport.integration.test.ts
+          src/main/adapters/mcp/runtime/__tests__/mcp-package-runner-probe.integration.test.ts

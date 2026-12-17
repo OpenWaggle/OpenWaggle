@@ -5,6 +5,7 @@
  * keep working and mean every MCP tool of the definition's `mcpServers`, or of every server when
  * it lists none. Naming any MCP tool also allows the Pi tools that reach MCP tools (codemode,
  * tool search, and the resource tools); a codemode child call still has to be allowed itself.
+ * The Run's note tools always pass: its Memory, not `tools`, decides them (#622 decision 4).
  */
 import {
   LEGACY_MCP_GATEWAY_TOOL_NAMES,
@@ -52,8 +53,11 @@ function mcpPatterns(reference: string, mcpServers: readonly string[] | undefine
 export function agentToolAllowlist(input: {
   readonly tools: readonly string[]
   readonly mcpServers?: readonly string[]
+  /** The note tools the Run's Memory gives it. */
+  readonly noteTools?: readonly string[]
 }) {
   const exact = new Set(input.tools.filter((tool) => !isAgentMcpToolReference(tool)))
+  for (const tool of input.noteTools ?? []) exact.add(tool)
   const mcp = input.tools.filter(isAgentMcpToolReference)
   const patterns = mcp.flatMap((reference) => mcpPatterns(reference, input.mcpServers))
   if (mcp.length > 0) for (const tool of MCP_REACH_TOOL_NAMES) exact.add(tool)

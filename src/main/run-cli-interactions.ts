@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { matchBy } from '@diegogbrisa/ts-match'
+import { interactionWaitsForPerson } from '@shared/domain/interaction-respondents'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import {
@@ -13,8 +13,8 @@ export function sessionControlPayload(command: SessionControlMutationCommand) {
     contract: 'session-control-v2',
     request: {
       contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       command,
     },
   } satisfies LocalSessionCommandPayload
@@ -40,11 +40,15 @@ function isPrintableChoice(choice: string) {
   return choice.length > 0 && !/[\t\n]/.test(choice) && sanitizeTerminalText(choice) === choice
 }
 
-/** How to answer a question from another terminal, when it has a CLI response form. */
+/**
+ * How to answer a question from another terminal, when it has a CLI response form. One only a
+ * person answers (a note approval) has none: the Session Host refuses the CLI's answer.
+ */
 export function respondCommandHint(
   interaction: AgentLoopInteraction,
   platform: NodeJS.Platform = process.platform,
 ) {
+  if (interactionWaitsForPerson(interaction)) return undefined
   const target = `${interaction.sessionId} ${interaction.runId} ${interaction.interactionId}`
   const respond = `openwaggle hive request-respond ${target}`
   return matchBy(interaction, 'kind')

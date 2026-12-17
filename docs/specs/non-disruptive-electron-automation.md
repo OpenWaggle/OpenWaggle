@@ -30,7 +30,7 @@ Visible Electron automation requires an explicitly headed command. An agent may 
 | Path | Visibility | Profile | CDP | Notes |
 |---|---|---|---|---|
 | `pnpm dev` | Visible | Normal development profile | None by default | Ordinary interactive development |
-| `pnpm dev:debug` | Hidden | Ephemeral | Reserved port 9223 | Managed agent-QA launcher |
+| `pnpm dev:debug` | Hidden | Ephemeral | First free port of 9223, 9224 and 9225 | Managed agent-QA launcher |
 | `pnpm dev:debug:headed` | Visible | Normal development profile | Port 9222 | Exact-run maintainer approval required for agents |
 | Startup measurement | Hidden | Ephemeral | Dynamically allocated by its measurement harness | Scripted automation |
 | Website screenshot capture | Hidden | Ephemeral | Playwright-managed | Hidden rendering still produces screenshots |
@@ -41,17 +41,17 @@ The hidden QA profile selects the current worktree as its project and starts wit
 
 `pnpm dev:debug` owns the complete QA lifecycle:
 
-1. Check that port 9223 is free. Fail before Electron starts if it is occupied.
+1. Take the first port of 9223, 9224 and 9225 that nothing listens on and no live launcher leases. Fail before Electron starts if all three are taken. Launchers of one checkout start one at a time, because each rebuilds the checkout's `out/` directory.
 2. Serialize lease recovery and acquisition across launcher processes.
 3. Create an ephemeral user-data directory and per-run automation identity. The app's `HOME` and `PI_CODING_AGENT_DIR` live inside that profile too, so it never migrates or reads the real `~/.openwaggle` and `~/.pi/agent` files.
-4. Start Electron with a minimal allowlisted environment, automation mode enabled, the single-instance lock disabled, and Chromium's `--use-mock-keychain` (plus `--password-store=basic` on Linux), so the GUI does not reach the real credential store; its Session Host runs as Node and seals its secrets with its own key (ADR 0084), so no Host launch gets the switches forwarded. Automation starts no server that a project MCP file defines (the repository's `.mcp.json` points `chrome-devtools-mcp` at port 9223); `OPENWAGGLE_AUTOMATION_PROJECT_MCP=1` starts them.
+4. Start Electron with a minimal allowlisted environment, automation mode enabled, the single-instance lock disabled, and Chromium's `--use-mock-keychain` (plus `--password-store=basic` on Linux), so the GUI does not reach the real credential store; its Session Host runs as Node and seals its secrets with its own key (ADR 0090), so no Host launch gets the switches forwarded. Automation starts no server that a project MCP file defines (the repository's `.mcp.json` points one `chrome-devtools-mcp` server at each QA port); `OPENWAGGLE_AUTOMATION_PROJECT_MCP=1` starts them.
 5. Wait for CDP, the preload bridge, and the matching automation identity before accepting the page.
 6. Register the current worktree as the selected project and forward Electron logs while QA runs.
-7. On child exit, `SIGINT`, or `SIGTERM`, attempt evidence capture and always continue through connection, process-tree, and Session Host cleanup.
+7. On child exit, `SIGINT`, `SIGTERM` or `SIGHUP`, on a stop request left in its lease directory (`bun run dev:debug:stop`, which never signals a PID), when its lease is gone, when the process that started the launcher is gone, or when its time limit is over (`OPENWAGGLE_QA_MAX_MINUTES`, 30 minutes by default without a terminal), attempt evidence capture and always continue through connection, process-tree, and Session Host cleanup. A detached watchdog does the same cleanup when the launcher itself is killed.
 8. Remove the ephemeral profile only after the Electron process tree and its Session Host have stopped. Windows uses `taskkill /T /F`; POSIX uses the detached process group. The Session Host is detached from both, so the launcher then stops it through the authenticated update stop, waits for its process to exit, and clears the profile while holding the Host's ownership (`scripts/qa/session-host-shutdown.ts`).
-9. On startup, quarantine and discard stale launcher metadata only when its recorded process is dead.
+9. On startup, quarantine and discard stale launcher metadata only when its recorded process is dead. `bun run dev:debug:stop` also discards a lease whose recorded process is alive but takes no stop request, since that process is not its launcher.
 
-The Electron DevTools MCP configuration connects to `127.0.0.1:9223`. Dynamic port switching is outside this design because the connector binds its browser URL when the MCP server starts. Port 9223 is exclusive, so simultaneous hidden CDP QA sessions fail fast rather than share or silently switch ports. A per-run identity in the renderer URL prevents the launcher from accepting another OpenWaggle process if a process binds the port between preflight and Electron startup.
+The Electron DevTools MCP configuration has one server per QA port: `electron-devtools` connects to `127.0.0.1:9223`, `electron-devtools-2` to 9224 and `electron-devtools-3` to 9225. The pool is fixed because the connector binds its browser URL when the MCP server starts, so a port cannot be chosen per run. Each port is exclusive, the launcher prints the port and server it took, and a fourth simultaneous hidden QA session fails fast rather than share a port. A per-run identity in the renderer URL prevents the launcher from accepting another OpenWaggle process if a process binds the port between preflight and Electron startup.
 
 ## Main-process enforcement
 
@@ -80,7 +80,8 @@ Regression coverage must prove:
 - default automated dialog and external-application requests fail without OS UI;
 - an explicit deterministic dialog response can exercise confirmation flows without native UI;
 - Playwright's headless and headed settings select the corresponding Electron mode;
-- an occupied port 9223 prevents Electron launch;
+- an occupied QA port is skipped, and three occupied ports prevent Electron launch;
+- a launcher whose starter is gone, whose time limit is over, or that was killed leaves no Electron app, Session Host, profile or lease;
 - a mismatched CDP automation identity is rejected;
 - signal and normal-exit cleanup remove the ephemeral profile and launcher metadata;
 - screenshot failure still stops the process tree and reports incomplete QA;

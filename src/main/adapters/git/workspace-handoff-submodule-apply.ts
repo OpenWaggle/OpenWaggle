@@ -1,5 +1,5 @@
-import { mkdir, readdir } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
+import { pathExists } from './platform-files'
 import { withoutPersonHooks } from './git-child-hooks'
 import { applyTreeDelta } from './workspace-handoff-git'
 import { writeLfsFilesOf } from './workspace-handoff-lfs'
@@ -15,8 +15,8 @@ import { carryHidden } from './workspace-handoff-submodule-hidden'
 import { bringLfsObjectsOf } from './workspace-handoff-submodule-lfs-objects'
 import { lfsSettingArguments, ownLfsSettings } from './workspace-handoff-submodule-lfs-settings'
 import { namedWorkspace } from './workspace-handoff-submodule-refusal'
-import { exists } from './workspace-handoff-submodule-state'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 const BRANCH_PREFIX = 'refs/heads/'
 
@@ -29,14 +29,18 @@ const BRANCH_PREFIX = 'refs/heads/'
  */
 async function createSubmoduleRepository(progress: CarryProgress) {
   const { carry } = progress
-  const inUse = (await readdir(carry.folder).catch(() => [])).length > 0
-  if (inUse || (await exists(carry.moduleDir))) {
+  const inUse =
+    (await withFileSystem((fs) => fs.readDirectory(carry.folder)).catch(() => [])).length > 0
+  if (inUse || (await pathExists(carry.moduleDir))) {
+    const target = await namedWorkspace('target', carry.workspace)
     throw new Error(
-      `Submodule ${carry.entry.path} cannot be checked out in ${namedWorkspace('target', carry.workspace)}: its folder or its repository there is already in use.`,
+      `Submodule ${carry.entry.path} cannot be checked out in ${target}: its folder or its repository there is already in use.`,
     )
   }
-  await mkdir(path.dirname(carry.moduleDir), { recursive: true })
-  await mkdir(carry.folder, { recursive: true })
+  await withFileSystem((fs) =>
+    fs.makeDirectory(platformPath().dirname(carry.moduleDir), { recursive: true }),
+  )
+  await withFileSystem((fs) => fs.makeDirectory(carry.folder, { recursive: true }))
   // From here the folder's content and the repository are this apply's, and its undo removes them.
   progress.created = true
   await carryGit(
@@ -44,7 +48,7 @@ async function createSubmoduleRepository(progress: CarryProgress) {
     ['init', '--quiet', '--template=', `--separate-git-dir=${carry.moduleDir}`],
     'Creating the repository of',
   )
-  const worktree = path.relative(carry.moduleDir, carry.folder)
+  const worktree = platformPath().relative(carry.moduleDir, carry.folder)
   await carryGit(carry, ['config', 'core.worktree', worktree], 'Configuring')
   // Git LFS as the source's repository of the submodule has it set up for itself alone. One
   // setting at a time: each write locks the config file.

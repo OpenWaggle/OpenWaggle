@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import {
   createMcpAuthProvider,
   type McpServerEntry,
@@ -48,7 +48,7 @@ const INSPECT_TIMEOUT_MS = 30_000
 const SIGN_IN_TIMEOUT_MS = 300_000
 
 function defaultMcpServerRuntimeRoots() {
-  return { homeDir: homedir(), piAgentDir: getPiAgentDir() }
+  return { homeDir: homeDirectory(), piAgentDir: getPiAgentDir() }
 }
 
 /**
@@ -85,7 +85,7 @@ async function findServer(
   const entry = config.loaded.servers.find((server) => server.name === input.name)
   const unavailable = config.unavailable.get(input.name)
   // Left out while a migration waits: say why, not that the server does not exist.
-  const leftOut = entry ? undefined : mcpLeftOutServerNotice(scopeRoots, input.name)
+  const leftOut = entry ? undefined : await mcpLeftOutServerNotice(scopeRoots, input.name)
   if (leftOut) throw new McpConfigurationError({ reason: 'validation', message: leftOut })
   if (!entry) {
     throw new McpConfigurationError({
@@ -122,10 +122,10 @@ export async function inspectMcpServer(
     return result
   }
   const { entry, transport, forgetCatalog } = found
-  const inspection = await connectAndList(entry, transport, input.projectPath ?? homedir())
+  const inspection = await connectAndList(entry, transport, input.projectPath ?? homeDirectory())
   recordMcpServerCheck(mcpServerIdentity(entry.name, entry.config), inspection)
   // Whatever the check found, the next Session starts the server and lists what it offers now.
-  if (inspection.state !== 'disabled') forgetCatalog()
+  if (inspection.state !== 'disabled') await forgetCatalog()
   return inspection
 }
 
@@ -256,7 +256,7 @@ async function signIn(pool: McpConnectionPool, input: McpServerScopeInput) {
   const identity = mcpServerIdentity(entry.name, entry.config)
   await pool.closeServerIdentity(identity)
   forgetKnownMcpServerState(identity)
-  forgetCatalog()
+  await forgetCatalog()
   return { signedIn: true } satisfies McpSignInResult
 }
 
@@ -267,7 +267,7 @@ async function signOut(pool: McpConnectionPool, input: McpServerScopeInput) {
   const identity = mcpServerIdentity(entry.name, entry.config)
   await pool.closeServerIdentity(identity)
   forgetKnownMcpServerState(identity)
-  forgetCatalog()
+  await forgetCatalog()
 }
 
 function toConfigurationError(error: unknown) {

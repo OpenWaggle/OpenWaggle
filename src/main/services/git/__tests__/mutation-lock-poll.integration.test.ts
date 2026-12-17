@@ -2,7 +2,9 @@ import { type ChildProcess, spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installWatchedPlatform } from '../../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 import { GitMutationLockBusyError, acquireGitMutationFileLock } from '../mutation-lock-file'
 import { ownProcessStart } from '../process-start'
 import { startProcessHolding } from './mutation-lock-other-process.test-support'
@@ -13,32 +15,21 @@ const TAKE_OVER_LIMIT_MS = 30_000
 /** The system is asked again a second after the first time; a look comes every 50 ms. */
 const WELL_BEFORE_THE_NEXT_ASKING_MS = 750
 
-type ChildProcesses = typeof import('node:child_process')
-type FileSystem = typeof import('node:fs/promises')
-
 /** How often the system was asked when a lock's holder started. */
-const asked = vi.hoisted(() => ({ times: 0 }))
+const asked = { times: 0 }
 
-// macOS is asked by starting `ps`.
-vi.mock('node:child_process', async (importOriginal) => {
-  const real = await importOriginal<ChildProcesses & { readonly default: ChildProcesses }>()
-  const execFile = (...call: Parameters<ChildProcesses['execFile']>) => {
-    if (call[0] === '/bin/ps') asked.times += 1
-    return real.execFile(...call)
-  }
-  return { ...real, execFile, default: { ...real.default, execFile } }
+// macOS is asked by starting `ps`, Linux by reading the process's own file.
+beforeAll(() => {
+  installWatchedPlatform({
+    spawned: (command) => {
+      if (command === '/bin/ps') asked.times += 1
+    },
+    readFile: (file) => {
+      if (/^\/proc\/\d+\/stat$/u.test(file)) asked.times += 1
+    },
+  })
 })
-
-// Linux is asked by reading the process's own file.
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
-  const readFile = (...call: Parameters<FileSystem['readFile']>) => {
-    const [file] = call
-    if (typeof file === 'string' && /^\/proc\/\d+\/stat$/u.test(file)) asked.times += 1
-    return real.readFile(...call)
-  }
-  return { ...real, readFile, default: { ...real.default, readFile } }
-})
+afterAll(restoreNodePlatformServices)
 
 /*
  * A mutation that waits for another process looks at the lock file every 50 ms. Each look also

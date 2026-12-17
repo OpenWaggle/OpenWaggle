@@ -1,4 +1,6 @@
+import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { overrideFileSystemInEachTest } from '../test-support/platform-file-system'
 
 const mocks = vi.hoisted(() => {
   const order: string[] = []
@@ -38,7 +40,8 @@ vi.mock('electron', () => ({
     off: () => undefined,
   },
 }))
-vi.mock('node:fs', () => ({ existsSync: () => true }))
+// The endpoint watch asks FileSystem whether the Host's socket still exists.
+overrideFileSystemInEachTest({ exists: () => Effect.sync(() => true) })
 vi.mock('../env', () => ({
   env: {},
   installLinuxSessionBusEnvironment: () => undefined,

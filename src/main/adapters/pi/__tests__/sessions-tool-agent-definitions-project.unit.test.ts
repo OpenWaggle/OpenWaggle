@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -284,6 +285,21 @@ describe('hive agent-definition discovery for a named project', () => {
     }
     expect(gateway).not.toHaveBeenCalled()
   })
+
+  // Runs where a case-insensitive volume holds the temporary folder (macOS by default).
+  it.runIf(existsSync(os.tmpdir().toUpperCase()))(
+    'reads its own project typed in another letter case',
+    async () => {
+      const { root, own } = await projects()
+      const typed = path.join(root, 'OWN')
+      const { call, gateway } = hiveTool({ own, known: [own], capabilities: WORKER_CAPABILITIES })
+
+      const result = await call({ action: 'agent_definitions_list', projectPath: typed })
+
+      expect(result.details).toEqual({ definitions: [expect.objectContaining({ name: 'mine' })] })
+      expect(gateway).not.toHaveBeenCalled()
+    },
+  )
 
   it('refuses a relative projectPath', async () => {
     const { own } = await projects()

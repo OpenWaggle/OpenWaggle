@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
@@ -92,7 +91,7 @@ export function wakeIdleParent<R = never>(
     if (authority.blocked !== undefined) return 'refused' as const
     const settings = yield* SettingsService
     const snapshot = yield* settings.get()
-    const key = `hive-wake:${candidate.parentSessionId}:${randomUUID()}`
+    const key = `hive-wake:${candidate.parentSessionId}:${globalThis.crypto.randomUUID()}`
     const response = yield* executeSessionControlMutation({
       callerId: candidate.callerId,
       hostRunCeiling: snapshot.sessionHostRunCeiling,

@@ -23,7 +23,7 @@ describe('a migration that cannot read its record or the old state', () => {
     })
 
     expect(report.error).toContain(`${wording} ${broken}`)
-    const pending = pendingMcpFileMigration(HOME, null)
+    const pending = await pendingMcpFileMigration(HOME, null)
     expect(pending).toMatchObject({ path: OPENWAGGLE_GLOBAL, source: broken })
     const message = mcpWriteRefusal(pending)?.message ?? ''
     expect(message).toContain(`Fix it: ${wording} ${broken}`)

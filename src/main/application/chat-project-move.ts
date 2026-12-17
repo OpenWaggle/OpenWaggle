@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type { SessionHostRefusalCode } from '@shared/domain/session-host-refusals'
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
@@ -8,6 +7,7 @@ import {
 } from '../ports/chat-project-move-repository'
 import { SettingsService } from '../services/settings-service'
 import { validateProjectPath } from '../utils/project-path-validation'
+import { platformPath } from '../platform/platform-services'
 
 /** A refused move, with the Session Host refusal code its error frame carries (ADR 0063). */
 export class ChatProjectMoveRefusedError extends Data.TaggedError('ChatProjectMoveRefusedError')<{
@@ -33,6 +33,7 @@ function refused(code: SessionHostRefusalCode, message: string) {
  * whose folder is still there. The path is kept as the person opened it, as the catalog stores it.
  */
 function knownProjectPath(projectPath: string) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const normalized = path.resolve(projectPath.trim())
     const repository = yield* ChatProjectMoveRepository

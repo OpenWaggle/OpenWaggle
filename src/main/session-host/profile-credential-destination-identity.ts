@@ -1,5 +1,9 @@
-import { createHash } from 'node:crypto'
-import { lstat, readFile } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import { isPlatformError } from 'effect/PlatformError'
+import { sha256 } from '../adapters/platform/hashing'
+import { runPlatformEffect } from '../platform/platform-services'
 
 export interface CredentialDestinationIdentity {
   readonly device: number
@@ -7,22 +11,28 @@ export interface CredentialDestinationIdentity {
   readonly contentHash: string
 }
 
-export async function credentialDestinationIdentity(targetPath: string) {
-  try {
-    const stats = await lstat(targetPath)
-    if (stats.isSymbolicLink() || !stats.isFile()) {
-      throw new Error('Credential destination is not a regular file.')
+function readIdentity(targetPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const info = yield* fs.lstat(targetPath)
+    if (info.type !== 'File') {
+      return yield* Effect.fail(new Error('Credential destination is not a regular file.'))
     }
+    // The numbers Node's own stat reports, which receipts already hold.
     const identity: CredentialDestinationIdentity | undefined = {
-      device: stats.dev,
-      inode: stats.ino,
-      contentHash: createHash('sha256')
-        .update(await readFile(targetPath))
-        .digest('base64url'),
+      device: Number(info.dev),
+      inode: Number(Option.getOrElse(info.ino, () => 0n)),
+      contentHash: sha256(yield* fs.readFile(targetPath), 'base64url'),
     }
     return identity
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
-    throw error
-  }
+  }).pipe(
+    Effect.catchIf(
+      (error) => isPlatformError(error) && error.reason._tag === 'NotFound',
+      () => Effect.succeed(undefined),
+    ),
+  )
+}
+
+export function credentialDestinationIdentity(targetPath: string) {
+  return runPlatformEffect(readIdentity(targetPath))
 }

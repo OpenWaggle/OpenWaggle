@@ -1,15 +1,15 @@
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 // Must be first: renames dev builds before any module reads app userData.
 import './apply-build-identity'
 import './restore-host-temporary-directory' // before any module caches a temp path
+import './install-node-platform-services' // before any module runs a platform effect
 import './apply-pi-package-directory' // before any Pi module reads its package.json
 import './desktop-shell/host-shell-electron' // before any module reads the Host shell (ADR 0084)
 import { MAC_DEV_DOCK_ICON_FILE } from '@shared/build-identity-runtime'
+import * as Effect from 'effect/Effect'
 import { registerAppQuitCleanup } from './app-quit-cleanup'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
 import { applicationCliArguments } from './application-cli-arguments'
+import { quitAutomationSecondInstance } from './automation-second-instance'
 import { registerApplicationProtocols } from './application-protocols'
 import { installDesktopNotificationPresenter } from './desktop-notification-presenter'
 import { shellEnvironmentCacheFile } from './desktop-shell-environment-cache'
@@ -43,6 +43,7 @@ import { createGuiStartupCoordinator, type GuiStartupCoordinator } from './gui-s
 import { openWindowThenRegisterIpc } from './gui-window-bootstrap'
 import { createLogger, initFileLogger } from './logger'
 import { createMainWindowLifecycle } from './main-window-lifecycle'
+import { platformPath } from './platform/platform-services'
 import { claimAppInstance } from './open-project-requests'
 import {
   configureInlineVisualizationProcessIsolation,
@@ -61,13 +62,8 @@ import { sessionPopOutQuitCancelled } from './session-pop-out-access'
 import { createStartupMark } from './startup-timing'
 import { startTopLevelCli, type TopLevelCliLaunch } from './top-level-cli-entry'
 
-const FAILURE_EXIT_CODE = 1
-const AUTOMATION_SECOND_INSTANCE_EXIT_GRACE_MS = 5_000
 /** At most this long the window waits for the Host process to be launched or reached. */
 const HOST_LAUNCH_HEAD_START_MAX_MS = 150
-const AUTOMATION_SINGLE_INSTANCE_LOCK_DENIED_MARKER_SWITCH =
-  'openwaggle-automation-single-instance-lock-denied-marker'
-const AUTOMATION_SINGLE_INSTANCE_LOCK_DENIED_MARKER_CONTENT = 'single-instance-lock-denied\n'
 
 const importAgentHandlerModule = () => import('./ipc/agent-handler')
 const importIpcHandlersModule = () => import('./ipc/handlers')
@@ -82,12 +78,13 @@ registerRendererScheme()
 
 configureSessionEmbeddingModel()
 
+const path = platformPath()
 const appIconPath = !appLifecycle.isPackaged()
-  ? join(__dirname, '../../build/icon-dev.png')
-  : join(process.resourcesPath, 'icon.png')
+  ? path.join(__dirname, '../../build/icon-dev.png')
+  : path.join(process.resourcesPath, 'icon.png')
 // Unpackaged builds have no bundle icon, so macOS takes their Dock icon at runtime; use the
 // generated rounded-square macOS icon rather than the free-form window icon.
-const devDockIconPath = join(__dirname, '../../build', MAC_DEV_DOCK_ICON_FILE)
+const devDockIconPath = path.join(__dirname, '../../build', MAC_DEV_DOCK_ICON_FILE)
 const logger = createLogger('main/index')
 let ipcHandlersRegistered = false
 let cleanupTerminalsOnce: IpcHandlersModule['cleanupTerminals'] | null = null
@@ -96,26 +93,6 @@ let runtimeModulePromise: Promise<RuntimeModule> | null = null
 
 const startupMark = createStartupMark('main/index')
 const mainWindowLifecycle = createMainWindowLifecycle({ appIconPath, startupMark, openLink })
-
-function quitAutomationSecondInstance() {
-  const markerPath = appLifecycle.commandLine.getSwitchValue(
-    AUTOMATION_SINGLE_INSTANCE_LOCK_DENIED_MARKER_SWITCH,
-  )
-  if (!markerPath) {
-    logger.error('Automation second-instance probe omitted its lock-denied marker path')
-    appLifecycle.exit(FAILURE_EXIT_CODE)
-    return
-  }
-  void writeFile(markerPath, AUTOMATION_SINGLE_INSTANCE_LOCK_DENIED_MARKER_CONTENT, {
-    flag: 'wx',
-  }).then(
-    () => setTimeout(() => appLifecycle.quit(), AUTOMATION_SECOND_INSTANCE_EXIT_GRACE_MS),
-    (error: unknown) => {
-      logger.error('Automation second-instance lock-denied marker failed', describeError(error))
-      appLifecycle.exit(FAILURE_EXIT_CODE)
-    },
-  )
-}
 
 function getRuntimeModule() {
   runtimeModulePromise ??= importRuntimeModule()
@@ -183,7 +160,10 @@ async function bootstrapServicesAndWindow() {
   // A Host the boot shim launched is under way already; the window need not wait for it.
   const hostHeadStart = hasSessionHostPrelaunch()
     ? Promise.resolve()
-    : Promise.race([hostUnderway.promise, delay(HOST_LAUNCH_HEAD_START_MAX_MS)])
+    : Promise.race([
+        hostUnderway.promise,
+        Effect.runPromise(Effect.sleep(HOST_LAUNCH_HEAD_START_MAX_MS)),
+      ])
   const startup = createGuiStartupCoordinator({
     start: (progress, signal) =>
       startGuiBackend({
@@ -288,7 +268,9 @@ function registerAppLifecycle() {
 }
 
 function startApp(launch: Extract<TopLevelCliLaunch, { readonly kind: 'gui' }>) {
-  configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR)
+  configureAppStoragePaths(env.OPENWAGGLE_USER_DATA_DIR, appPaths, {
+    profileFolders: 'best-effort',
+  })
   prepareDesktopUi()
 
   const singleInstance = env.OPENWAGGLE_DISABLE_SINGLE_INSTANCE !== '1'

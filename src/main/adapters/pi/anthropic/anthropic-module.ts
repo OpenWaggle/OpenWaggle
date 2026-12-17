@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
@@ -14,7 +14,7 @@ const isAnthropicModule = providerSdkModuleShape(ANTHROPIC_SDK_IMPORTS)
  * entry after the load (main-lazy-module-file.ts), and returns the class Pi imports.
  */
 export function loadAnthropicModule(
-  file: string = path.join(__dirname, ANTHROPIC_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, ANTHROPIC_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(

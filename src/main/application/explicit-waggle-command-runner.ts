@@ -37,6 +37,7 @@ export function runRegisteredExplicitWaggle(
         model: input.model,
         config: input.config,
         ...toWaggleKernelExecutionContext(input),
+        ...(input.agentMemoryOff ? { agentMemoryOff: true } : {}),
         signal: input.abortController.signal,
         onRunPrepared: (runtimeModel) => startWaggleStream(input, runtimeModel),
         onEvent: (event, meta) => {

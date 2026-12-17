@@ -1,3 +1,6 @@
+// A process of its own: it installs the main process's platform services before any main module
+// it loads reads them (ADR 0089), as the app's composition root does.
+import '../../../../src/main/install-node-platform-services'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { app } from 'electron'

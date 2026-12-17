@@ -1,29 +1,38 @@
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import { chmod, link, readFile, unlink, writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { isPlatformError, type PlatformError } from 'effect/PlatformError'
+import { constantTimeEqual } from '../adapters/platform/hashing'
+import { randomToken } from '../adapters/platform/random'
+import { runPlatformEffect } from '../platform/platform-services'
+import { isNotFound } from '../platform/platform-file-errors'
 
 const CREDENTIAL_BYTES = 32
 const BASE64URL_CREDENTIAL_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const OWNER_FILE_MODE = 0o600
 
-function hasErrorCode(error: unknown, code: string) {
-  return error instanceof Error && 'code' in error && error.code === code
+function hasReason(error: unknown, reason: PlatformError['reason']['_tag']) {
+  return isPlatformError(error) && error.reason._tag === reason
 }
 
-async function removeTemporaryCredential(temporaryPath: string, operationError: unknown) {
-  try {
-    await unlink(temporaryPath)
-  } catch (cleanupError) {
-    if (hasErrorCode(cleanupError, 'ENOENT')) return
-    if (operationError !== undefined) {
-      throw new AggregateError(
-        [operationError, cleanupError],
-        'Local Session credential installation and temporary-file cleanup both failed.',
-        { cause: cleanupError },
-      )
-    }
-    throw cleanupError
-  }
+function removeTemporaryCredential(temporaryPath: string, operationError: unknown) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.remove(temporaryPath).pipe(
+      Effect.catch((cleanupError) => {
+        if (isNotFound(cleanupError)) return Effect.void
+        const failure: AggregateError | PlatformError =
+          operationError === undefined
+            ? cleanupError
+            : new AggregateError(
+                [operationError, cleanupError],
+                'Local Session credential installation and temporary-file cleanup both failed.',
+                { cause: cleanupError },
+              )
+        return Effect.fail(failure)
+      }),
+    )
+  })
 }
 
 function decodeCredential(value: string) {
@@ -40,51 +49,67 @@ function decodeCredential(value: string) {
 
 export function credentialsMatch(expected: string, received: string) {
   try {
-    return timingSafeEqual(decodeCredential(expected), decodeCredential(received))
+    return constantTimeEqual(decodeCredential(expected), decodeCredential(received))
   } catch {
     return false
   }
 }
 
-export async function ensureLocalUserCredential(credentialPath: string) {
-  try {
-    const existing = await readFile(credentialPath, 'utf8')
-    decodeCredential(existing)
-    await chmod(credentialPath, OWNER_FILE_MODE)
-    return existing.trim()
-  } catch (error) {
-    if (!hasErrorCode(error, 'ENOENT')) throw error
-  }
+/** Reads a credential already in place, made owner-only; fails when its content is not one. */
+function readInstalledCredential(credentialPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const installed = yield* fs.readFileString(credentialPath, 'utf8')
+    yield* Effect.try({
+      try: () => decodeCredential(installed),
+      catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+    })
+    yield* fs.chmod(credentialPath, OWNER_FILE_MODE)
+    return installed.trim()
+  })
+}
 
-  const credential = randomBytes(CREDENTIAL_BYTES).toString('base64url')
-  const temporaryPath = path.join(
-    path.dirname(credentialPath),
-    `.${path.basename(credentialPath)}.${randomUUID()}.tmp`,
-  )
-  let ownsTemporaryPath = false
-  let operationError: unknown
-  try {
-    await writeFile(temporaryPath, `${credential}\n`, {
-      encoding: 'utf8',
+/**
+ * Writes a new credential to a temporary file and links it into place, so a concurrent start
+ * either installs its own or reads the one that won; the temporary link is always removed.
+ */
+function installCredential(credentialPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const credential = randomToken(CREDENTIAL_BYTES)
+    const temporaryPath = path.join(
+      path.dirname(credentialPath),
+      `.${path.basename(credentialPath)}.${globalThis.crypto.randomUUID()}.tmp`,
+    )
+    yield* fs.writeFileString(temporaryPath, `${credential}\n`, {
       mode: OWNER_FILE_MODE,
       flag: 'wx',
     })
-    ownsTemporaryPath = true
-    try {
-      await link(temporaryPath, credentialPath)
-      await chmod(credentialPath, OWNER_FILE_MODE)
-      return credential
-    } catch (error) {
-      if (!hasErrorCode(error, 'EEXIST')) throw error
-      const installed = await readFile(credentialPath, 'utf8')
-      decodeCredential(installed)
-      await chmod(credentialPath, OWNER_FILE_MODE)
-      return installed.trim()
-    }
-  } catch (error) {
-    operationError = error
-    throw error
-  } finally {
-    if (ownsTemporaryPath) await removeTemporaryCredential(temporaryPath, operationError)
-  }
+    const install = fs.link(temporaryPath, credentialPath).pipe(
+      Effect.andThen(fs.chmod(credentialPath, OWNER_FILE_MODE)),
+      Effect.as(credential),
+      Effect.catchIf(
+        (error) => hasReason(error, 'AlreadyExists'),
+        () => readInstalledCredential(credentialPath),
+      ),
+    )
+    return yield* install.pipe(
+      Effect.catch((error: unknown) =>
+        removeTemporaryCredential(temporaryPath, error).pipe(Effect.andThen(Effect.fail(error))),
+      ),
+      Effect.tap(() => removeTemporaryCredential(temporaryPath, undefined)),
+    )
+  })
+}
+
+export function ensureLocalUserCredential(credentialPath: string) {
+  return runPlatformEffect(
+    readInstalledCredential(credentialPath).pipe(
+      Effect.catchIf(
+        (error) => hasReason(error, 'NotFound'),
+        () => installCredential(credentialPath),
+      ),
+    ),
+  )
 }

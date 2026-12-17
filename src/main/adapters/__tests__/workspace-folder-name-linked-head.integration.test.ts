@@ -34,7 +34,7 @@ describe('the name a refusal gives a worktree whose HEAD is a link', () => {
       await fs.symlink('refs/heads/ow/work', head)
       await expect(git(worktree, ['symbolic-ref', 'HEAD'])).resolves.toBe('refs/heads/ow/work')
 
-      expect(workspaceFolderName(worktree)).toBe('the worktree of branch ow/work')
+      expect(await workspaceFolderName(worktree)).toBe('the worktree of branch ow/work')
     },
     REAL_GIT_TEST_TIMEOUT_MS,
   )

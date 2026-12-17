@@ -126,7 +126,7 @@ function assertParseReply(probe: ParserProbeCase, reply: AttachmentParseReply) {
 }
 
 /**
- * Starts the attachment parser worker entry (src/main/utils/attachment-parser-worker-entry.ts, as
+ * Starts the attachment parser worker entry (src/main/adapters/process-entries/attachment-parser-worker-entry.ts, as
  * the main build emits it) on each probe document, so every parser package it loads by `import()`
  * is loaded from where the entry is, as in the app.
  */

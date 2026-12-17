@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   prepareLocalSessionHostPaths,
   refreshLocalSessionHostEndpoint,
@@ -16,6 +16,20 @@ const envMocks = vi.hoisted(() => {
   const state: { hostTemporaryDirectory?: string } = {}
   return state
 })
+const platformInfo = vi.hoisted(() => ({ uidOffsetAfterFirstCall: 0, calls: 0 }))
+vi.mock('../../adapters/platform/platform-info', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../adapters/platform/platform-info')>()
+  return {
+    ...original,
+    processCredentials: () => {
+      const credentials = original.processCredentials()
+      platformInfo.calls += 1
+      if (!credentials || platformInfo.calls === 1) return credentials
+      return { ...credentials, uid: credentials.uid + platformInfo.uidOffsetAfterFirstCall }
+    },
+  }
+})
+
 vi.mock('../../env', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../env')>()
   return {
@@ -154,7 +168,7 @@ describe('Local Session Host paths', () => {
   })
 
   it('rejects an endpoint directory not owned by the current user', async () => {
-    if (process.platform === 'win32' || !process.getuid) return
+    if (process.platform === 'win32') return
     const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-session-paths-'))
     temporaryRoots.push(temporaryRoot)
     const paths = resolveLocalSessionHostPaths({
@@ -162,10 +176,12 @@ describe('Local Session Host paths', () => {
       platform: process.platform,
       temporaryRoot: path.join(temporaryRoot, 'sockets'),
     })
-    const currentUserId = process.getuid()
-    vi.spyOn(process, 'getuid')
-      .mockReturnValueOnce(currentUserId)
-      .mockReturnValue(currentUserId + 1)
+    // The state directory checks out; the endpoint directory reads as another user's.
+    platformInfo.calls = 0
+    platformInfo.uidOffsetAfterFirstCall = 1
+    onTestFinished(() => {
+      platformInfo.uidOffsetAfterFirstCall = 0
+    })
 
     await expect(prepareLocalSessionHostPaths(paths)).rejects.toThrow(
       'Local Session endpoint directory must be owned by the current user.',

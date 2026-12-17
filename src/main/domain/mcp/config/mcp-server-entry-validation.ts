@@ -7,6 +7,7 @@ import { validateMcpOAuthConfig } from './mcp-oauth-config'
 import {
   isJsonRecord,
   isMcpExposure,
+  isMcpProtocol,
   MCP_EXPOSURES,
   MCP_LOOPBACK_HOSTS,
   MCP_SERVER_NAME,
@@ -30,6 +31,7 @@ const mcpServerEntryFieldsSchema = Schema.Struct({
   exposure: Schema.optionalKey(Schema.Unknown),
   toolExposure: Schema.optionalKey(Schema.Unknown),
   enabled: Schema.optionalKey(Schema.Unknown),
+  protocol: Schema.optionalKey(Schema.Unknown),
   description: Schema.optionalKey(Schema.Unknown),
   timeout: Schema.optionalKey(Schema.Unknown),
   type: Schema.optionalKey(Schema.Unknown),
@@ -128,6 +130,9 @@ function scalarBaseError(name: string, value: McpServerEntryFields) {
   if (value.enabled !== undefined && typeof value.enabled !== 'boolean') {
     return failure(name, 'enabled must be a boolean')
   }
+  if (value.protocol !== undefined && !isMcpProtocol(value.protocol)) {
+    return failure(name, 'protocol must be "auto" or "2026-07-28"')
+  }
   if (value.description !== undefined && typeof value.description !== 'string') {
     return failure(name, 'description must be a string')
   }
@@ -152,6 +157,7 @@ function validateBase(name: string, value: McpServerEntryFields) {
       ...(exposure === undefined ? {} : { exposure }),
       ...(toolExposure.toolExposure ? { toolExposure: toolExposure.toolExposure } : {}),
       ...(typeof value.enabled === 'boolean' ? { enabled: value.enabled } : {}),
+      ...(isMcpProtocol(value.protocol) ? { protocol: value.protocol } : {}),
       ...(typeof value.description === 'string' ? { description: value.description } : {}),
       ...(typeof value.timeout === 'number' ? { timeout: value.timeout } : {}),
     },

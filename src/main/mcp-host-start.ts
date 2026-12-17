@@ -31,13 +31,11 @@ function workerDelegationState(dependencies: McpHostServiceDependencies) {
 
 function installMcpServerStatusFreshness() {
   getOpenWaggleMcpConfigurationService().onChange(() => {
-    try {
-      forgetStatesOfSwitchedMcpServers()
-    } catch (error) {
+    forgetStatesOfSwitchedMcpServers().catch((error: unknown) => {
       logger.error('Could not compare MCP servers after a change', {
         error: error instanceof Error ? error.message : String(error),
       })
-    }
+    })
   })
 }
 

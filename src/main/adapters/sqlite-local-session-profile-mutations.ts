@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { matchBy } from '@diegogbrisa/ts-match'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileManagementOutcome } from '@shared/types/local-session-profile-management'
@@ -28,7 +27,7 @@ function createProfile(
     if (!input.preparedCredential) {
       return rejectedProfileOutcome(command.operation, 'credential_required', command.name)
     }
-    const profileId = randomUUID()
+    const profileId = globalThis.crypto.randomUUID()
     yield* sql`
       INSERT INTO session_client_profiles (
         id, name, credential_verifier, capabilities_json, scope_json,

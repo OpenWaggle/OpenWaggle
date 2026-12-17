@@ -1,4 +1,5 @@
 import { HIVE_TOOL_NAME } from '@shared/constants/hive'
+import { SAVE_NOTE_TOOL_NAME, SEARCH_NOTES_TOOL_NAME } from '@shared/constants/memory'
 import type { JsonObject } from '@shared/types/json'
 import { parseMcpToolName } from '@shared/utils/mcp-tool-names'
 import { label, stringArg, type ToolLabel, type Verbs, withDetail } from './tool-label-parts'
@@ -127,6 +128,27 @@ const LABELS_BY_TOOL: ReadonlyMap<string, LabelBuilder> = new Map<string, LabelB
         stringArg(args, 'uri'),
         'MCP resource',
         ' ',
+      ),
+  ],
+  // Memory's note tools (#622); a row with the call's result shows what the save really wrote.
+  [
+    SAVE_NOTE_TOOL_NAME,
+    (args) =>
+      label(
+        stringArg(args, 'text')
+          ? { running: 'Saving note', done: 'Saved note' }
+          : { running: 'Removing notes', done: 'Removed notes' },
+        stringArg(args, 'text'),
+        'note save',
+      ),
+  ],
+  [
+    SEARCH_NOTES_TOOL_NAME,
+    (args) =>
+      label(
+        { running: 'Searching notes', done: 'Searched notes' },
+        stringArg(args, 'query'),
+        'note search',
       ),
   ],
   [

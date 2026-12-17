@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { open } from 'node:fs/promises'
-import path from 'node:path'
+import { sha256 } from '../adapters/platform/hashing'
+import { openReadDescriptor } from '../adapters/protected-files/protected-files'
+import { platformPath } from '../platform/platform-services'
 import { ensureDirectoryPathPinned } from '../utils/pinned-directory-creation'
 import {
   installCredentialInBoundDirectory,
@@ -72,11 +72,11 @@ function validateCredential(credential: string) {
  * installer in this process; the durable identity goes into the receipt that a later boot reads.
  */
 async function readDestinationDirectoryIdentity(targetPath: string) {
-  const handle = await open(path.dirname(targetPath), 'r')
+  const handle = await openReadDescriptor(platformPath().dirname(targetPath))
   try {
-    const stats = await handle.stat()
+    const stats = await handle.status()
     return {
-      directoryIdentity: `${stats.dev}:${stats.ino}`,
+      directoryIdentity: `${stats.device}:${stats.inode}`,
       durableDirectoryIdentity: await readDurableDirectoryIdentity(handle),
     }
   } finally {
@@ -92,6 +92,7 @@ async function persistCredentialReceipt(input: {
   readonly directory: ObservedReceiptDirectory
   readonly beforeReceiptMutation?: () => Promise<void>
 }) {
+  const path = platformPath()
   const receiptHandle = await openUnlinkedCredentialSource(
     JSON.stringify(
       credentialReceiptRecord({
@@ -195,6 +196,7 @@ function credentialCommitFailure(cause: unknown, temporaryPath: string) {
 }
 
 export async function stageProfileCredential(input: ProfileCredentialStagingOptions) {
+  const path = platformPath()
   validateCredential(input.credential)
   const targetPath = destinationPath(input.destination, input.profileName)
   const stateRoot = ownerStateRoot(input.destination, input.stateRoot)
@@ -204,8 +206,8 @@ export async function stageProfileCredential(input: ProfileCredentialStagingOpti
   })
   const destinationDirectory = await readDestinationDirectoryIdentity(targetPath)
   const stagingIdentity = input.stagingKey
-    ? createHash('sha256').update(input.stagingKey).digest('hex')
-    : randomUUID()
+    ? sha256(input.stagingKey, 'hex')
+    : globalThis.crypto.randomUUID()
   const installedReceiptPath = receiptPath(stateRoot, input.profileName, stagingIdentity)
   const receiptDirectory = path.dirname(installedReceiptPath)
   await ensureDirectoryPathPinned({

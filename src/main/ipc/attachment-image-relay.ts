@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES } from '@shared/types/host-ui-machine-channels/attachments'
 import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
 import { invokeConfiguredHostUiRaw } from '../application/gui-session-command-router'
@@ -37,7 +36,7 @@ export async function relayPastedImageToHost(
   if (bytes.byteLength <= ATTACHMENT_IMAGE_UPLOAD_CHUNK_BYTES) {
     return invokeHost(PREPARE_IMAGE_CHANNEL, [base64Of(bytes), fileName, mimeType])
   }
-  const uploadId = randomUUID()
+  const uploadId = globalThis.crypto.randomUUID()
   // The Host refuses an image its attachment quota cannot take before any part is sent.
   await invokeHost(BEGIN_IMAGE_UPLOAD_CHANNEL, [uploadId, bytes.byteLength])
   let offset = 0

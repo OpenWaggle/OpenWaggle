@@ -68,13 +68,16 @@ describe('agent-loop interaction broker', () => {
       onEvent: (event) => emitted.push(event),
     })
 
-    const submit = submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-1',
-      interactionId: 'confirm-1',
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: true },
-    })
+    const submit = submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-1',
+        interactionId: 'confirm-1',
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: true },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(pending).resolves.toEqual({ kind: 'confirm', accepted: true })
     expect(submit).toEqual({ ok: true, interactionId: 'confirm-1', status: 'resolved' })
@@ -96,20 +99,26 @@ describe('agent-loop interaction broker', () => {
       onEvent: (event) => emitted.push(event),
     })
 
-    const invalid = submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-1',
-      interactionId: 'select-1',
-      kind: 'select',
-      response: { kind: 'select', selected: 'unsafe' },
-    })
-    const valid = submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-1',
-      interactionId: 'select-1',
-      kind: 'select',
-      response: { kind: 'select', selected: 'safe' },
-    })
+    const invalid = submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-1',
+        interactionId: 'select-1',
+        kind: 'select',
+        response: { kind: 'select', selected: 'unsafe' },
+      },
+      { respondent: 'person' },
+    )
+    const valid = submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-1',
+        interactionId: 'select-1',
+        kind: 'select',
+        response: { kind: 'select', selected: 'safe' },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(pending).resolves.toEqual({ kind: 'select', selected: 'safe' })
     expect(invalid).toMatchObject({
@@ -138,7 +147,7 @@ describe('agent-loop interaction broker', () => {
           kind: 'confirm',
           response: { kind: 'confirm', accepted: true },
         },
-        'response',
+        { respondent: 'person', channel: 'response' },
       ),
     ).toMatchObject({ ok: false, error: { code: 'interaction-mismatch' } })
     expect(listPendingAgentLoopInteractions(sessionId)).toHaveLength(1)
@@ -152,7 +161,7 @@ describe('agent-loop interaction broker', () => {
           kind: 'confirm',
           response: { kind: 'confirm', accepted: true },
         },
-        'approval',
+        { respondent: 'person', channel: 'approval' },
       ),
     ).toMatchObject({ ok: true })
     await expect(pending).resolves.toMatchObject({ accepted: true })
@@ -178,7 +187,7 @@ describe('agent-loop interaction broker', () => {
             kind: 'notify',
             response: { kind: 'notify', acknowledged: true },
           },
-          channel,
+          { respondent: 'person', ...(channel === undefined ? {} : { channel }) },
         ),
       ).toMatchObject({ ok: false, error: { code: 'interaction-mismatch' } })
     }
@@ -301,13 +310,16 @@ describe('switching a session to full access', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(settled).toBe(false)
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-1',
-      interactionId: 'confirm-1',
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: false },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-1',
+        interactionId: 'confirm-1',
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: false },
+      },
+      { respondent: 'person' },
+    )
     await expect(pending).resolves.toEqual({ kind: 'confirm', accepted: false })
   })
 

@@ -1,13 +1,15 @@
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
+import * as Option from 'effect/Option'
+import { platformPath } from '../../platform/platform-services'
 import type { TreeChange } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /** The file a path names on the checkout's disk, or null when it names none. */
 async function fileIdentity(workingPath: string, relativePath: string) {
-  const stats = await lstat(path.join(workingPath, relativePath), { bigint: true }).catch(
-    () => null,
-  )
-  return stats ? `${stats.dev}:${stats.ino}` : null
+  const stats = await withFileSystem((fs) =>
+    fs.lstat(platformPath().join(workingPath, relativePath)),
+  ).catch(() => null)
+  if (stats === null) return null
+  return `${String(stats.dev)}:${Option.match(stats.ino, { onNone: () => '', onSome: String })}`
 }
 
 /**

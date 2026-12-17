@@ -114,15 +114,19 @@ class McpFileMigrator {
   async run(job: FileJob) {
     const report = await this.migrate(job)
     const { unreadableState } = this.input
-    recordMcpFileMigrationOutcome(job.path, report.status === 'failed' ? report.error : undefined, {
-      keepsLegacyState: job.keepsLegacyState,
-      ...(unreadableState && job.keepsLegacyState ? { source: unreadableState.filePath } : {}),
-    })
+    await recordMcpFileMigrationOutcome(
+      job.path,
+      report.status === 'failed' ? report.error : undefined,
+      {
+        keepsLegacyState: job.keepsLegacyState,
+        ...(unreadableState && job.keepsLegacyState ? { source: unreadableState.filePath } : {}),
+      },
+    )
     return report
   }
 
   private async migrate(job: FileJob) {
-    if (this.record.isFileMigrated(job.path)) {
+    if (await this.record.isFileMigrated(job.path)) {
       return { path: job.path, status: 'already-migrated', changes: [] } as const
     }
     // Its old on/off state is in the state.json that cannot be read: it waits until it can be.
@@ -137,7 +141,7 @@ class McpFileMigrator {
         await this.recordFile(job.path, 'unchanged', original)
         return { path: job.path, status: 'unchanged', changes: result.changes } as const
       }
-      const backupPath = migrationBackupPath(job.path, this.input.homeDir)
+      const backupPath = await migrationBackupPath(job.path, this.input.homeDir)
       if (original !== undefined) await this.fs.createTextExclusive(backupPath, original)
       await this.fs.writeTextAtomic(job.path, result.text)
       if (original === undefined) await this.keepCreatedOutOfGit(job.path)
@@ -239,32 +243,27 @@ export async function migrateOpenWaggleMcpFiles(input: MigrateOpenWaggleMcpFiles
   for (const projectPath of projects) {
     // A project that is the home folder, or whose .openwaggle folder links to the global one, has
     // the global file as its project file; it is migrated once, and its own choices stay out.
-    if (isGlobalOpenWaggleMcpFile(projectMcpPaths(projectPath).openwaggle, input.homeDir)) {
+    if (await isGlobalOpenWaggleMcpFile(projectMcpPaths(projectPath).openwaggle, input.homeDir)) {
       // Logged once, then recorded: the choices cannot move anywhere on a later start either.
-      if (!record.isHomeFolderNoticed(projectPath)) {
+      if (!(await record.isHomeFolderNoticed(projectPath))) {
         const reported = await reportHomeFolderProjectState({
           sources,
           state,
           projectPath,
-          preserveEnablement: keepsEnablement(kept, projectPath),
+          preserveEnablement: await keepsEnablement(kept, projectPath),
           logger,
         })
         if (reported) await record.recordHomeFolderNotice(projectPath)
       }
       continue
     }
+    const keeps = await keepsEnablement(kept, projectPath)
     files.push(
       await migrator.run({
         path: projectMcpPaths(projectPath).openwaggle,
-        keepsLegacyState: keepsEnablement(kept, projectPath),
+        keepsLegacyState: keeps,
         compute: (original) =>
-          computeProjectFile({
-            sources,
-            state,
-            projectPath,
-            original,
-            preserveEnablement: keepsEnablement(kept, projectPath),
-          }),
+          computeProjectFile({ sources, state, projectPath, original, preserveEnablement: keeps }),
       }),
     )
   }

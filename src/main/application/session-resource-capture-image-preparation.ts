@@ -1,5 +1,3 @@
-import os from 'node:os'
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { MAX_CAPTURED_IMAGE_BYTES } from '../domain/session-resource-image'
 import { SessionResourceImageValidator } from '../ports/session-resource-image-validator'
@@ -17,6 +15,8 @@ import type {
   CapturedImage,
   CapturedLocalImage,
 } from './session-resource-extraction'
+import { platformPath } from '../platform/platform-services'
+import { temporaryDirectory } from '../adapters/platform/platform-info'
 
 const AGENT_IMAGE_TEMP_DIRECTORIES = ['electron-qa-evidence', 'openwaggle-evidence'] as const
 
@@ -29,9 +29,11 @@ const AGENT_IMAGE_TEMP_DIRECTORIES = ['electron-qa-evidence', 'openwaggle-eviden
  * screenshots of a Worker that cleanup archived.
  */
 export function localImageCaptureRoots(workingPath: string | null, sessionId: string) {
-  const temporaryParents = [os.tmpdir(), process.platform === 'win32' ? null : '/tmp'].filter(
-    (root): root is string => root !== null,
-  )
+  const path = platformPath()
+  const temporaryParents = [
+    temporaryDirectory(),
+    process.platform === 'win32' ? null : '/tmp',
+  ].filter((root): root is string => root !== null)
   return [
     ...(workingPath ? [workingPath] : []),
     sessionScratchDirectoryPath(sessionId),

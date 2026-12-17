@@ -26,4 +26,24 @@ describe('website Hive screenshot fixture', () => {
     )
     expect(workers.some((worker) => worker.archived === true)).toBe(true)
   })
+
+  // The README's hero image showed an orange "Stuck — no agent will pick it up" row.
+  it('leaves nothing for the person to act on in the README variant only', () => {
+    const nextActors = (variant: 'website' | 'readme') =>
+      hiveWorkerFixtures(variant).map(
+        (worker) =>
+          hiveNextActor({
+            delegationState: worker.delegationState,
+            attentionCause: worker.attentionCause ?? null,
+            parentWillAct: false,
+          })?.nextActor,
+      )
+
+    expect(nextActors('readme')).not.toContain('user')
+    // The website's Hive images keep their Needs you row.
+    expect(nextActors('website')).toContain('user')
+    expect(hiveWorkerFixtures('readme').map(({ title }) => title)).toEqual(
+      hiveWorkerFixtures('website').map(({ title }) => title),
+    )
+  })
 })

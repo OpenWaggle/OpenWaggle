@@ -1,6 +1,5 @@
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { isRecord } from '@shared/utils/validation'
+import * as Effect from 'effect/Effect'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import {
@@ -12,6 +11,7 @@ import {
   type MarkdownImageOrigin,
   SESSION_RESOURCE_EXTRACTION_LIMITS,
 } from './session-resource-extraction-types'
+import { platformPath } from '../platform/platform-services'
 
 const HTTP_URL_PATTERN = /^https?:\/\//iu
 /** `/screenshots/x.png`, but not a protocol-relative `//host/x.png`. */
@@ -120,6 +120,7 @@ function markdownUrl(candidate: MarkdownNodeFields, knownDefinitions: ReadonlyMa
 }
 
 function imageMimeType(filePath: string) {
+  const path = platformPath()
   const extension = path.extname(filePath).toLowerCase()
   if (extension === '.png') return 'image/png'
   if (extension === '.jpg' || extension === '.jpeg') return 'image/jpeg'
@@ -138,13 +139,14 @@ function imageMimeType(filePath: string) {
  * Whatever comes out is still gated by the capture roots when the bytes are read.
  */
 function localImageFilePath(url: string) {
+  const path = platformPath()
   if (url.includes('\0')) return null
   if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/u.test(url)) {
     try {
       const parsed = new URL(url)
       if (parsed.protocol !== 'file:' || parsed.username || parsed.password) return null
-      const filePath = fileURLToPath(parsed)
-      const result: string | null = filePath.includes('\0') ? null : filePath
+      const filePath = Effect.runSync(Effect.orElseSucceed(path.fromFileUrl(parsed), () => null))
+      const result: string | null = filePath === null || filePath.includes('\0') ? null : filePath
       return result
     } catch {
       return null
@@ -164,6 +166,7 @@ function localImage(
   knownDefinitions: ReadonlyMap<string, string>,
   imageOrigin: MarkdownImageOrigin,
 ) {
+  const path = platformPath()
   if (imageOrigin.kind !== 'local-file' || !isImageNode(candidate)) return null
   const url = markdownUrl(candidate, knownDefinitions)
   if (!url || url.length > SESSION_RESOURCE_EXTRACTION_LIMITS.maxUrlCharacters) return null

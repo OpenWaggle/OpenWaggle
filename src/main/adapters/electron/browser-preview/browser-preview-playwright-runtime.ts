@@ -1,7 +1,7 @@
-import fs from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import path from 'node:path'
 import { Schema } from '@shared/schema'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 import {
@@ -16,8 +16,9 @@ import {
   withBrowserPreviewDocument,
 } from './browser-preview-page-function-call'
 import { decodeJavaScriptStringLiteral } from './javascript-string-literal'
+import { resolvePackage } from '../../platform/package-resolution'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 
-const require = createRequire(import.meta.url)
 const PLAYWRIGHT_CORE_PACKAGE = 'playwright-core/package.json'
 const PLAYWRIGHT_PACKAGE = 'playwright/package.json'
 const CORE_BUNDLE_PATH = 'lib/coreBundle.js'
@@ -48,10 +49,11 @@ let injectedSource: Promise<string> | null = null
 
 function resolvePlaywrightCorePackage() {
   try {
-    return require.resolve(PLAYWRIGHT_CORE_PACKAGE)
+    return resolvePackage(PLAYWRIGHT_CORE_PACKAGE, import.meta.url)
   } catch (directError) {
     try {
-      const playwrightPackage = require.resolve(PLAYWRIGHT_PACKAGE)
+      const playwrightPackage = resolvePackage(PLAYWRIGHT_PACKAGE, import.meta.url)
+      const path = platformPath()
       return path.join(path.dirname(path.dirname(playwrightPackage)), PLAYWRIGHT_CORE_PACKAGE)
     } catch {
       throw new Error('The packaged Playwright core runtime could not be resolved.', {
@@ -89,8 +91,17 @@ export function extractPlaywrightInjectedSource(
 
 async function readPlaywrightInjectedSource() {
   const packageJsonPath = resolvePlaywrightCorePackage()
-  const bundlePath = path.join(path.dirname(packageJsonPath), CORE_BUNDLE_PATH)
-  return extractPlaywrightInjectedSource(await fs.readFile(bundlePath, 'utf8'))
+  const coreBundle = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      return yield* fs.readFileString(
+        path.join(path.dirname(packageJsonPath), CORE_BUNDLE_PATH),
+        'utf8',
+      )
+    }),
+  )
+  return extractPlaywrightInjectedSource(coreBundle)
 }
 
 /** The installed Playwright's InjectedScript page script, read once from its package. */

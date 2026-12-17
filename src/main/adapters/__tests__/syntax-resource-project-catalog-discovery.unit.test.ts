@@ -39,7 +39,7 @@ describe('project syntax catalog root discovery', () => {
     const parseSource: SyntaxSourceParser = vi.fn(async () => EMPTY_CATALOG)
 
     await expect(readProjectSyntaxCatalog(projectPath, parseSource)).rejects.toMatchObject({
-      code: 'ENOTDIR',
+      reason: { _tag: 'BadResource', syscall: 'scandir' },
     })
     expect(parseSource).not.toHaveBeenCalled()
   })

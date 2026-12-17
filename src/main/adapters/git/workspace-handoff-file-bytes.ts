@@ -1,5 +1,4 @@
-import { lstat, readlink } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from './run-git'
 import { writeBlobs } from './workspace-handoff-byte-files'
 import { editedFlaggedFiles } from './workspace-handoff-flagged-files'
@@ -14,6 +13,7 @@ import {
   treeWith,
   writesRegularFile,
 } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * A snapshot's trees hold each file as Git stores it. A checkout of them is not always the bytes
@@ -39,11 +39,13 @@ function carriesBytes(change: TreeChange) {
  * links the text is what the file that stands for the link holds.
  */
 async function keepLinkText(workingPath: string, top: string, name: string) {
-  const file = path.join(top, name)
-  const isLink = (await lstat(file)).isSymbolicLink()
+  const file = platformPath().join(top, name)
+  const isLink = (await withFileSystem((fs) => fs.lstat(file))).type === 'SymbolicLink'
   // The file that stands for a link is kept byte for byte: Git reads its bytes as the text.
   const kept = isLink
-    ? await runGit(workingPath, ['hash-object', '-w', '--stdin'], { input: await readlink(file) })
+    ? await runGit(workingPath, ['hash-object', '-w', '--stdin'], {
+        input: await withFileSystem((fs) => fs.readLink(file)),
+      })
     : await runGit(top, ['hash-object', '-w', '--no-filters', '--', name])
   if (kept.code !== 0) throw new Error(`Keeping a link's text failed: ${kept.stderr.trim()}`)
   return kept.stdout.trim()

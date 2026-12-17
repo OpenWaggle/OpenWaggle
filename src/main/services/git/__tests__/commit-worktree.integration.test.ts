@@ -1,10 +1,12 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const { commitGit } = await import('../commit')
-const { execFileAsync } = await import('../shared')
+const execFileAsync = promisify(execFile)
 
 let repositoryPath: string | null = null
 

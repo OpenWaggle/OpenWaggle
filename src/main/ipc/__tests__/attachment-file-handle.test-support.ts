@@ -6,6 +6,16 @@ export interface AttachmentFileFixture {
   readonly mtimeMs: number
 }
 
+/** The device every fixture file is on. */
+export const FIXTURE_DEVICE = 1
+
+/** A fixture file's inode: a number its path always gives, so a path and its handle agree. */
+export function fixtureInode(filePath: string) {
+  let inode = 0
+  for (const character of filePath) inode = (inode * 31 + (character.codePointAt(0) ?? 0)) >>> 0
+  return inode
+}
+
 export function createAttachmentFileHandle(input: {
   readonly filePath: string
   readonly files: Map<string, AttachmentFileFixture>
@@ -25,6 +35,9 @@ export function createAttachmentFileHandle(input: {
         size: file.size,
         isFile: () => file.isFile,
         isDirectory: () => file.isDirectory,
+        isSymbolicLink: () => false,
+        dev: FIXTURE_DEVICE,
+        ino: fixtureInode(input.filePath),
         mtimeMs: file.mtimeMs,
       }
     },

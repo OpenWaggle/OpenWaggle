@@ -2,7 +2,12 @@ import { createLogger } from '../../../logger'
 import { hasToolsCapability, type McpConnectionCatalog } from './mcp-connection-catalog'
 import type { McpConnectionHandshake } from './mcp-connection-handshake'
 import type { McpConnectionLease } from './mcp-connection-lease'
-import { INITIALIZE, INITIALIZED, type McpPooledConnectionOptions } from './mcp-connection-support'
+import {
+  INITIALIZE,
+  INITIALIZED,
+  type McpCatalogStart,
+  type McpPooledConnectionOptions,
+} from './mcp-connection-support'
 import { isJsonRpcNotification, isJsonRpcRequest, type JsonRpcMessage } from './mcp-wire'
 import { mcpMessageFields, stringField } from './mcp-message-fields'
 
@@ -30,19 +35,37 @@ interface LazyStartHost {
 export class McpConnectionLazyStart {
   private started = false
   private waking: Promise<void> | undefined
+  /**
+   * Whether the connection starts lazily, once its stored catalog is read. When it does not
+   * (no fresh catalog, and no other Session filling one), it starts like every other connection.
+   */
+  readonly decided: Promise<boolean>
   /** Whether the catalog can be served: at once, or once another Session filled it. */
-  private readonly servable: Promise<boolean> | undefined
+  private readonly servable: Promise<boolean>
 
   private readonly host: LazyStartHost
 
-  constructor(host: LazyStartHost, fill?: Promise<void>) {
+  constructor(host: LazyStartHost, catalogStart: Promise<McpCatalogStart | undefined>) {
     this.host = host
-    this.servable = fill?.then(() => host.catalog.reload())
+    const start = catalogStart.catch(() => undefined)
+    this.decided = start.then((lazy) => {
+      // Not lazy: nothing was answered from the catalog, so nothing is replayed.
+      if (!lazy) this.started = true
+      return lazy !== undefined
+    })
+    this.servable = start.then((lazy) =>
+      lazy?.fill ? lazy.fill.then(() => host.catalog.reload()) : true,
+    )
   }
 
-  /** Still answering from the catalog: the server has not been asked to start. */
+  /** Still answering from the catalog (or reading it): the server has not been asked to start. */
   get waiting() {
     return !this.started && this.waking === undefined
+  }
+
+  /** Whether the connection's start leaves the server for a request that needs it. */
+  async defersStart() {
+    return (await this.decided) && this.waiting
   }
 
   /**
@@ -51,8 +74,9 @@ export class McpConnectionLazyStart {
    * starts it at once and shows why. A start OpenWaggle interrupted by closing the connection (an
    * idle close, an eviction, an archive) keeps it (review R5 P3-1).
    */
-  wake() {
-    if (this.started) return Promise.resolve()
+  async wake() {
+    // Not lazy after all: the connection starts its server itself.
+    if (!(await this.decided) || this.started) return
     this.waking ??= (async () => {
       try {
         await this.host.startUpstream()
@@ -70,9 +94,10 @@ export class McpConnectionLazyStart {
 
   /** Answers a client from the catalog; false when the message needs the server, now started. */
   async answer(lease: McpConnectionLease, message: JsonRpcMessage) {
+    if (!(await this.decided)) return false
     if (this.waking) await this.waking.catch(() => undefined)
     if (this.started) return false
-    if (this.servable && !(await this.servable)) {
+    if (!(await this.servable)) {
       // Still no catalog: this Session starts its server and lists for itself.
       await this.wake()
       return false
@@ -154,18 +179,17 @@ export function fillCatalogAfterHandshake(
 }
 
 /**
- * The lazy start of a connection whose server has a fresh catalog, or whose catalog another
- * Session is filling, and may start late.
+ * The lazy start of a connection whose server may have a fresh catalog, or one another Session
+ * is filling, and may start late: known once the catalog is read (`decided`).
  */
 export function lazyStartOf(
   options: Pick<
     McpPooledConnectionOptions,
-    'catalog' | 'lazyStart' | 'catalogFill' | 'observeResult' | 'adaptResult'
+    'catalog' | 'lazyStart' | 'catalogStart' | 'observeResult' | 'adaptResult'
   >,
   host: Omit<LazyStartHost, 'catalog' | 'options'>,
 ) {
-  const catalog = options.catalog
-  if (options.lazyStart !== true || !catalog) return undefined
-  if (!catalog.canServe && !options.catalogFill) return undefined
-  return new McpConnectionLazyStart({ ...host, catalog, options }, options.catalogFill)
+  const { catalog, catalogStart } = options
+  if (options.lazyStart !== true || !catalog || !catalogStart) return undefined
+  return new McpConnectionLazyStart({ ...host, catalog, options }, catalogStart)
 }

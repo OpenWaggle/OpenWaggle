@@ -1,8 +1,9 @@
-import { createWriteStream } from 'node:fs'
-import { chmod, mkdir } from 'node:fs/promises'
-import path from 'node:path'
-import { pipeline } from 'node:stream/promises'
+import * as NodeStream from '@effect/platform-node/NodeStream'
+import * as Effect from 'effect/Effect'
+import * as Stream from 'effect/Stream'
 import { type Entry, fromBufferPromise } from 'yauzl'
+import { platformPath } from '../../../platform/platform-services'
+import { withFileSystem } from '../../../platform/platform-file-errors'
 
 const MAX_ARCHIVE_ENTRIES = 10_000
 const MAX_ENTRY_BYTES = 128 * 1_024 * 1_024
@@ -29,7 +30,8 @@ function archivePath(entry: Entry) {
     fileName.length > MAX_ENTRY_NAME_LENGTH ||
     fileName.includes('\\') ||
     fileName.includes('\0') ||
-    path.posix.isAbsolute(fileName) ||
+    // A POSIX absolute path: ZIP entry names are `/`-separated.
+    fileName.startsWith('/') ||
     /^[A-Za-z]:/.test(fileName)
   ) {
     throw new Error(`MCPB archive contains an unsafe path: ${JSON.stringify(fileName)}.`)
@@ -99,18 +101,28 @@ export async function extractMcpbArchive(archive: Buffer, destination: string) {
       }
       extractedBytes = validateEntrySize(entry, extractedBytes)
       const segments = archivePath(entry)
+      const path = platformPath()
       const target = path.join(destination, ...segments)
       const kind = entryKind(entry)
       if (kind.directory) {
-        await mkdir(target, { recursive: true, mode: DIRECTORY_MODE })
+        await withFileSystem((fs) =>
+          fs.makeDirectory(target, { recursive: true, mode: DIRECTORY_MODE }),
+        )
         continue
       }
 
-      await mkdir(path.dirname(target), { recursive: true, mode: DIRECTORY_MODE })
       const stream = await zip.openReadStreamPromise(entry)
       const fileMode = kind.executable ? DIRECTORY_MODE : REGULAR_FILE_MODE
-      await pipeline(stream, createWriteStream(target, { flags: 'wx', mode: fileMode }))
-      await chmod(target, fileMode)
+      await withFileSystem((fs) =>
+        Effect.gen(function* () {
+          yield* fs.makeDirectory(path.dirname(target), { recursive: true, mode: DIRECTORY_MODE })
+          yield* NodeStream.fromReadable<Uint8Array, unknown>({
+            evaluate: () => stream,
+            onError: (error) => error,
+          }).pipe(Stream.run(fs.sink(target, { flag: 'wx', mode: fileMode })))
+          yield* fs.chmod(target, fileMode)
+        }),
+      )
     }
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('MCPB archive')) throw error

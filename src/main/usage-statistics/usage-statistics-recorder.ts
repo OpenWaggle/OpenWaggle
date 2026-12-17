@@ -14,7 +14,6 @@
  * a day is never counted twice, even if the GUI keeps an old day on disk. A process with no
  * recorder configured (CLI commands, tests) records nothing.
  */
-import path from 'node:path'
 import { usageStatisticsDay } from '@shared/usage-statistics/validation'
 import {
   INITIAL_USAGE_STATISTICS_HOST_STATE,
@@ -46,6 +45,7 @@ import {
   type UsageStatisticsGuiHeardFrom,
   type UsageStatisticsGuiSpool,
 } from './usage-statistics-state-schema'
+import { platformPath } from '../platform/platform-services'
 
 export { USAGE_STATISTICS_DIRECTORY_NAME }
 
@@ -74,6 +74,7 @@ type Recorder =
 let recorder: Recorder | null = null
 
 export function usageStatisticsGuiSpoolPath(directory: string) {
+  const path = platformPath()
   return path.join(directory, USAGE_STATISTICS_GUI_SPOOL_FILE_NAME)
 }
 
@@ -124,6 +125,7 @@ export function configureUsageStatisticsHostRecorder(input: {
   readonly appVersion: string
   readonly now?: () => number
 }) {
+  const path = platformPath()
   recorder?.unsubscribe()
   const directory = path.join(input.userDataDirectory, USAGE_STATISTICS_DIRECTORY_NAME)
   const now = input.now ?? Date.now
@@ -150,6 +152,7 @@ export function configureUsageStatisticsGuiRecorder(input: {
   readonly userDataDirectory: string
   readonly now?: () => number
 }) {
+  const path = platformPath()
   recorder?.unsubscribe()
   const directory = path.join(input.userDataDirectory, USAGE_STATISTICS_DIRECTORY_NAME)
   const file = openUsageStatisticsJsonFile({
@@ -216,6 +219,7 @@ export function recordUsageStatistics(observation: UsageStatisticsObservation) {
 
 /** The Session Host's state file, for its reporter; `null` in every other process. */
 export function usageStatisticsHostRecorder() {
+  const path = platformPath()
   return recorder?.role === 'host'
     ? {
         file: recorder.file,
@@ -229,6 +233,7 @@ export function usageStatisticsHostRecorder() {
 
 /** The GUI's observations file and where the Session Host keeps its state; `null` elsewhere. */
 export function usageStatisticsGuiRecorder() {
+  const path = platformPath()
   return recorder?.role === 'gui'
     ? {
         file: recorder.file,

@@ -55,11 +55,17 @@ describe('DiffBlock', () => {
     } as const
     const view = render(<DiffBlock {...props} theme="dark-plus" />)
 
-    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({ theme: 'dark-plus' })
+    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({
+      theme: 'dark-plus',
+      useTokenTransformer: true,
+    })
     pierreMocks.setRenderOptions.mockClear()
     view.rerender(<DiffBlock {...props} theme="github-light" />)
 
-    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({ theme: 'github-light' })
+    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({
+      theme: 'github-light',
+      useTokenTransformer: true,
+    })
   })
 
   it('hides the file header and quiets hunk separators when embedded in a card', () => {

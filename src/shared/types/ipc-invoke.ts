@@ -9,6 +9,7 @@ import type { IpcHostSecretsInvokeChannelMap } from './ipc-invoke-host-secrets'
 import type { IpcInlineVisualizationInvokeChannelMap } from './ipc-invoke-inline-visualization'
 import type { IpcIntegrationInvokeChannelMap } from './ipc-invoke-integrations'
 import type { IpcMcpInvokeChannelMap } from './ipc-invoke-mcp'
+import type { IpcMemoryInvokeChannelMap } from './ipc-invoke-memory'
 import type { IpcPinnedSessionInvokeChannelMap } from './ipc-invoke-pins'
 import type { IpcProjectActionInvokeChannelMap } from './ipc-invoke-project-actions'
 import type { IpcScheduledTasksInvokeChannelMap } from './ipc-invoke-scheduled-tasks'
@@ -21,6 +22,7 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcIntegrationInvokeChannelMap &
   IpcGitInvokeChannelMap &
   IpcMcpInvokeChannelMap &
+  IpcMemoryInvokeChannelMap &
   IpcPinnedSessionInvokeChannelMap &
   IpcProjectActionInvokeChannelMap &
   IpcAuthorizationGrantInvokeChannelMap &

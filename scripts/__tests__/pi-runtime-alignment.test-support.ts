@@ -1,6 +1,6 @@
 import type { PiRuntimeAlignmentInput } from '../check-pi-runtime-alignment'
 
-/** An input every Pi runtime alignment check accepts, at Pi 1.2.0 with release-age exclusions. */
+/** An input every Pi runtime alignment check accepts, at Pi 1.2.0 with its release-age exemptions. */
 
 export const version = '1.2.0'
 const packages = [
@@ -39,8 +39,7 @@ export function alignedInput() {
   return {
     bunfig: `[install]
 minimumReleaseAgeExcludes = [
-  # pi-runtime-release-age-exclusions-expire: 2026-10-19T23:04:00Z
-${installedPackages.map((name) => `  "${packageRef(name)}@${version}",`).join('\n')}
+${packages.map((name) => `  "${packageRef(name)}",`).join('\n')}
 ]
 `,
     catalogs: {
@@ -72,7 +71,6 @@ ${installedPackages.map((name) => `  "${packageRef(name)}@${version}",`).join('\
       '@silvia-odwyer/photon-node': '0.3.4',
       typebox: 'catalog:pi-extension-host',
     },
-    now: new Date('2026-10-14T12:00:00Z'),
     piWaggleDevDependencies: {
       [packageRef('pi-coding-agent')]: 'catalog:pi-runtime',
       [packageRef('pi-tui')]: 'catalog:pi-runtime',

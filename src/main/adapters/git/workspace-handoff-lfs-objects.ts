@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, rename, rm, rmdir, stat } from 'node:fs/promises'
-import path from 'node:path'
+import { removeEmptyFolder } from './platform-files'
+import { platformPath } from '../../platform/platform-services'
 import {
   holdsLfsObject,
   type LfsPointer,
@@ -9,6 +8,7 @@ import {
   lfsPointersAmong,
 } from './workspace-handoff-lfs'
 import { regularFilesOf } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * The worktrees of one repository share its `lfs` folder, so a project's LFS files have their
@@ -22,17 +22,25 @@ const TEMPORARY_FOLDER = 'tmp'
 /** Copies one object under a name of ours in LFS's own temporary folder, then moves it in place. */
 async function copyObject(from: string, into: string, pointer: LfsPointer) {
   const destination = lfsObjectFile(into, pointer)
-  const temporary = path.join(path.dirname(into), TEMPORARY_FOLDER, `openwaggle-${randomUUID()}`)
+  const temporary = platformPath().join(
+    platformPath().dirname(into),
+    TEMPORARY_FOLDER,
+    `openwaggle-${globalThis.crypto.randomUUID()}`,
+  )
   await Promise.all([
-    mkdir(path.dirname(destination), { recursive: true }),
-    mkdir(path.dirname(temporary), { recursive: true }),
+    withFileSystem((fs) =>
+      fs.makeDirectory(platformPath().dirname(destination), { recursive: true }),
+    ),
+    withFileSystem((fs) =>
+      fs.makeDirectory(platformPath().dirname(temporary), { recursive: true }),
+    ),
   ])
   try {
     // A copy, never a link: the target's repository must not change with the source's.
-    await copyFile(lfsObjectFile(from, pointer), temporary)
-    await rename(temporary, destination)
+    await withFileSystem((fs) => fs.copyFile(lfsObjectFile(from, pointer), temporary))
+    await withFileSystem((fs) => fs.rename(temporary, destination))
   } catch (error) {
-    await rm(temporary, { force: true })
+    await withFileSystem((fs) => fs.remove(temporary, { force: true }))
     throw error
   }
 }
@@ -56,8 +64,8 @@ export async function lfsObjectsToBring(input: LfsObjectsBetween) {
     lfsObjectsFolder(input.into),
   ])
   const none: readonly LfsPointer[] = []
-  const sameFolder = path.resolve(source) === path.resolve(target)
-  if (sameFolder || (await stat(source).catch(() => null)) === null) {
+  const sameFolder = platformPath().resolve(source) === platformPath().resolve(target)
+  if (sameFolder || (await withFileSystem((fs) => fs.stat(source)).catch(() => null)) === null) {
     return { source, target, needed: none }
   }
   const files = await Promise.all(input.trees.map((tree) => regularFilesOf(input.from, tree)))
@@ -98,7 +106,7 @@ export async function bringLfsObjects(input: LfsObjectsBetween) {
 const OBJECT_NAME = /^[0-9a-f]{64}$/u
 
 function removeIfEmpty(folder: string) {
-  return rmdir(folder).then(
+  return withFileSystem((fs) => removeEmptyFolder(fs, folder)).then(
     () => true,
     () => false,
   )
@@ -113,9 +121,11 @@ export async function removeLfsObjects(repository: string, names: readonly strin
   const files = names
     .filter((name) => OBJECT_NAME.test(name))
     .map((name) => lfsObjectFile(objects, { id: name }))
-  await Promise.all(files.map((file) => rm(file, { force: true })))
+  await Promise.all(files.map((file) => withFileSystem((fs) => fs.remove(file, { force: true }))))
   // `objects/ab/cd/<name>`: the two folders above each file, the inner one first.
-  const inner = [...new Set(files.map((file) => path.dirname(file)))]
+  const inner = [...new Set(files.map((file) => platformPath().dirname(file)))]
   await Promise.all(inner.map(removeIfEmpty))
-  await Promise.all([...new Set(inner.map((folder) => path.dirname(folder)))].map(removeIfEmpty))
+  await Promise.all(
+    [...new Set(inner.map((folder) => platformPath().dirname(folder)))].map(removeIfEmpty),
+  )
 }

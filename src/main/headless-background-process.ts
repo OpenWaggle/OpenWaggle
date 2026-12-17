@@ -1,4 +1,4 @@
-import { launchDetachedProcess } from './detached-process'
+import { launchDetachedProcess } from './boot/detached-process'
 import { launchWindowsHeadlessProcess } from './windows-headless-process'
 
 /**

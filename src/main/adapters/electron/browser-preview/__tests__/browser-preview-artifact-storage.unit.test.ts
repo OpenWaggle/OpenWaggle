@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { temporaryVolumeIgnoresCase } from '../../../../utils/__tests__/case-insensitive-volume-test-support'
 import { BrowserPreviewArtifactStorage } from '../browser-preview-artifact-storage'
 
 let root = ''
@@ -61,4 +62,20 @@ describe('BrowserPreviewArtifactStorage', () => {
       storage.resolveOwnedArtifact(path.join(directory, 'browser-screenshot-linked.png')),
     ).rejects.toThrow('regular file')
   })
+
+  // Runs where the temporary folder's volume ignores letter case (macOS by default): only there is
+  // the folder `Artifacts` also `artifacts`.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    'answers an owned artifact in the letter case the volume stores',
+    async () => {
+      const stored = path.join(await fs.realpath(root), 'Artifacts')
+      await fs.mkdir(stored, { mode: 0o700 })
+      const storage = new BrowserPreviewArtifactStorage(path.join(root, 'artifacts'))
+      const artifact = await storage.write('screenshot', 'png', new Uint8Array([1]))
+
+      await expect(storage.resolveOwnedArtifact(artifact.path)).resolves.toBe(
+        path.join(stored, path.basename(artifact.path)),
+      )
+    },
+  )
 })

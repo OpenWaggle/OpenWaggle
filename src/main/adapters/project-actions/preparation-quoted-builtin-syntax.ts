@@ -1,11 +1,23 @@
-import { realpath } from 'node:fs/promises'
-import { basename } from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import type { QuotedBuiltinSyntax } from './preparation-quoted-builtin'
 
 export async function quotedBuiltinSyntaxForShell(shell: string) {
-  const name = basename(shell).toLowerCase()
+  const path = platformPath()
+  const name = path.basename(shell).toLowerCase()
   const resolvedName =
-    name === 'sh' ? basename(await realpath(shell).catch(() => shell)).toLowerCase() : name
+    name === 'sh'
+      ? path
+          .basename(
+            await runPlatformEffect(
+              FileSystem.FileSystem.use((fs) => fs.realPath(shell)).pipe(
+                Effect.orElseSucceed(() => shell),
+              ),
+            ),
+          )
+          .toLowerCase()
+      : name
   if (resolvedName === 'dash') return { ansi: false, locale: false } satisfies QuotedBuiltinSyntax
   if (resolvedName === 'zsh') return { ansi: true, locale: false } satisfies QuotedBuiltinSyntax
   if (resolvedName === 'sh' && process.platform !== 'darwin') {

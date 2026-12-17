@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Schema } from 'effect'
 import { EXPECTED_PATCH_PATHS } from './pi-runtime-patch-paths'
-import { releaseAgeExclusionProblems } from './pi-runtime-release-age'
+import { releaseAgeExemptionProblems } from './pi-runtime-release-age'
 import {
   BUN_LOCKFILE,
   type BunLockfile,
@@ -27,13 +27,6 @@ const PI_PACKAGES = [
 /** The matched release: since Pi 1.2.0, exactly the catalog packages. */
 const PI_RELEASE_SET = PI_PACKAGES
 /**
- * Pi packages the matched release pulls in that OpenWaggle does not pin in the catalog. Since
- * 1.5.0, `pi-ai` depends on `@earendil-works/pi-schema` at an exact version that ships with the
- * release but can be published again on its own, so it stays out of the matched set and still
- * needs its own release-age entry while the release is young.
- */
-const PI_RELEASE_COMPANION_PACKAGES = ['pi-schema'] as const
-/**
  * Packages earlier Pi releases included that Pi 1.2.0 removed (`pi-client`, `pi-protocol`,
  * `pi-server`) or stopped depending on (`chord`). Nothing may pin or resolve them any more.
  */
@@ -44,13 +37,11 @@ const BEFORE_PATCH_PATH_CAPTURE = 1
 const AFTER_PATCH_PATH_CAPTURE = 2
 
 export interface PiRuntimeAlignmentInput {
-  /** `bunfig.toml`, for the temporary Pi release-age exclusions and their expiry marker. */
+  /** `bunfig.toml`, for the Pi packages' exemption from the minimum release age. */
   readonly bunfig: string
   /** The catalogs of the root `package.json`. */
   readonly catalogs: RootWorkspaceConfig['catalogs']
   readonly lockfile: BunLockfile
-  /** The current time, to retire temporary release-age exclusions. */
-  readonly now: Date
   readonly patchContents: Readonly<Record<string, string>>
   readonly patchFiles: readonly string[]
   /** The installed pi-coding-agent's runtime dependencies: what Pi supplies to extensions. */
@@ -252,17 +243,13 @@ export function collectPiRuntimeAlignmentProblems(input: PiRuntimeAlignmentInput
   problems.push(...piWasmPackageProblems(input))
   problems.push(...extensionHostPackageProblems(input))
 
-  const expectedAgeEntries = new Set([
-    ...PI_RELEASE_SET.filter(
-      (packageName) => versionsFor(input.lockfile, packageName).size > 0,
-    ).map((packageName) => `${packageRef(packageName)}@${version}`),
-    ...PI_RELEASE_COMPANION_PACKAGES.flatMap((packageName) =>
-      [...versionsFor(input.lockfile, packageName)].map(
-        (resolved) => `${packageRef(packageName)}@${resolved}`,
-      ),
-    ),
+  const exemptPiPackages = new Set([
+    ...Object.keys(input.catalogs[PI_CATALOG] ?? {}),
+    ...input.lockfile.packages
+      .map((locked) => locked.name)
+      .filter((name) => name.startsWith(packageRef('pi-'))),
   ])
-  problems.push(...releaseAgeExclusionProblems(input, version, expectedAgeEntries))
+  problems.push(...releaseAgeExemptionProblems(input.bunfig, exemptPiPackages))
 
   for (const packageName of PI_RELEASE_SET) {
     const versions = versionsFor(input.lockfile, packageName)
@@ -295,7 +282,6 @@ async function main() {
     catalogs,
     lockfile: parseBunLockfile(config.lockfileText),
     patchedDependencies,
-    now: new Date(),
     patchContents,
     patchFiles,
     piCodingAgentDependencies: manifestDependencies(piCodingAgentText, 'dependencies'),
@@ -304,7 +290,7 @@ async function main() {
   })
   if (problems.length > 0) throw new Error(problems.join('\n'))
   console.log(
-    `Pi runtime packages, direct pins, age exclusions, and patches align at ${catalogVersion({ catalogs }, 'pi-ai')}.`,
+    `Pi runtime packages, direct pins, release-age exemptions, and patches align at ${catalogVersion({ catalogs }, 'pi-ai')}.`,
   )
 }
 

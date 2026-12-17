@@ -1,5 +1,7 @@
+import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionHostLiveness } from '../application/session-host-liveness'
+import { overrideFileSystemInEachTest } from '../test-support/platform-file-system'
 
 interface TestHost {
   readonly liveness: Pick<SessionHostLiveness, 'ownerCount' | 'hasAcceptedClient'>
@@ -54,7 +56,8 @@ vi.mock('electron', () => ({
   },
 }))
 
-vi.mock('node:fs', () => ({ existsSync: mocks.endpointExists }))
+// The orphan deadline's endpoint watch asks FileSystem whether the Host's socket still exists.
+overrideFileSystemInEachTest({ exists: () => Effect.sync(() => mocks.endpointExists()) })
 
 vi.mock('../env', () => ({
   env: {},
@@ -134,8 +137,6 @@ import {
   SESSION_HOST_QUIT_LOG_DRAIN_MS,
   startSessionHostCliIfRequested,
   stopSessionHostOnQuit,
-  UNADOPTABLE_HOST_SWEEP_INTERVAL_MS,
-  watchUnadoptableSessionHostEndpoint,
 } from '../session-host-cli-entry'
 
 describe('detached Session Host quit and orphan stop', () => {
@@ -283,22 +284,6 @@ describe('a Session Host stop that fails', () => {
       expect(mocks.exit).toHaveBeenCalledWith(1)
     } finally {
       release()
-    }
-  })
-
-  it('is logged when the endpoint watch stops an unadoptable Host', async () => {
-    vi.useFakeTimers()
-    const stopWatching = watchUnadoptableSessionHostEndpoint({
-      endpoint: '/tmp/openwaggle-profile/session-host.sock',
-      endpointDirectory: '/tmp/openwaggle-profile',
-      stop: () => Promise.reject(failure),
-    })
-    try {
-      mocks.endpointExists.mockReturnValue(false)
-      await vi.advanceTimersByTimeAsync(UNADOPTABLE_HOST_SWEEP_INTERVAL_MS)
-      expectLoggedStopFailure()
-    } finally {
-      stopWatching()
     }
   })
 

@@ -1,44 +1,61 @@
-import type { ChildProcess } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { allInOrder } from '@shared/utils/all-in-order'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
 import { getSafeChildEnv } from '../env'
-import { spawnChildScript } from '../utils/child-script-spawn'
+import { spawnChildScript } from '../adapters/process-entries/child-script-launcher'
 import { ensureDirectoryPathPinned } from '../utils/pinned-directory-creation'
 import { abortValidatedChild, waitForChildExit } from '../utils/validated-child-process'
 import type { ExpectedShim, ManagedShimMutationInput } from './cli-shim-bound-mutation'
-import { CLI_SHIM_MUTATION_FILE_NAME, type CliShimMutationJob } from './cli-shim-mutation-job'
+import { type CliShimMutationJob } from './cli-shim-mutation-job'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { temporaryDirectory } from '../adapters/platform/platform-info'
+import {
+  type FileIdentity,
+  fileIdentityOf,
+  fileIdentityText,
+  sameFileIdentity,
+} from '../adapters/filesystem/file-identity'
+import {
+  openPinnedDirectory,
+  openReadDescriptor,
+  type ProtectedFileHandle,
+} from '../adapters/protected-files/protected-files'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const EXECUTABLE_MODE = 0o755
 const OWNER_DIRECTORY_MODE = 0o700
 const MAX_MUTATION_DIAGNOSTIC_BYTES = 16 * 1024
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
-/** The mutation entry the main build emits beside the main bundle (cli-shim-mutation-entry.ts). */
-const CLI_SHIM_MUTATION_ENTRY = path.join(__dirname, CLI_SHIM_MUTATION_FILE_NAME)
+/** The mutation entry the main build emits beside the main bundle (process-entries/cli-shim-mutation-entry.ts). */
+const CLI_SHIM_MUTATION_ENTRY = processEntryPaths.cliShimMutation()
 
 async function validateCommandDirectory(input: {
   readonly homeDirectory: string
   readonly directory: string
-  readonly expected: { readonly dev: number; readonly ino: number }
+  readonly expected: FileIdentity
   readonly expectedCanonicalDirectory: string
 }) {
-  const [canonicalHome, canonicalDirectory, current] = await Promise.all([
-    fs.realpath(input.homeDirectory),
-    fs.realpath(input.directory),
-    fs.stat(input.directory),
-  ])
-  const relative = path.relative(canonicalHome, canonicalDirectory)
+  const paths = platformPath()
+  const [canonicalHome, canonicalDirectory, current] = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* Effect.all(
+        [
+          realPathAsStored(input.homeDirectory),
+          realPathAsStored(input.directory),
+          fs.stat(input.directory),
+        ],
+        { concurrency: 'unbounded' },
+      )
+    }),
+  )
+  const relative = paths.relative(canonicalHome, canonicalDirectory)
   const escaped =
     relative.startsWith('..') ||
-    path.isAbsolute(relative) ||
+    paths.isAbsolute(relative) ||
     canonicalDirectory !== input.expectedCanonicalDirectory
-  const changed = current.dev !== input.expected.dev || current.ino !== input.expected.ino
+  const changed = !sameFileIdentity(fileIdentityOf(current), input.expected)
   if (escaped || changed) throw new Error('The CLI command directory changed before mutation.')
 }
 
@@ -51,7 +68,7 @@ function mutationJob(input: {
 }) {
   return {
     mode: input.mode,
-    target: path.basename(input.target),
+    target: platformPath().basename(input.target),
     pendingName: input.pendingName,
     expectedDirectory: input.directoryIdentity,
     expectedIdentity: input.expectedTarget?.identity ?? 'missing',
@@ -59,7 +76,9 @@ function mutationJob(input: {
   } satisfies CliShimMutationJob
 }
 
-function captureDiagnostic(child: ChildProcess) {
+type MutationChild = ReturnType<typeof spawnChildScript>
+
+function captureDiagnostic(child: MutationChild) {
   let diagnostic = ''
   child.stderr?.setEncoding('utf8')
   child.stderr?.on('data', (chunk: string) => {
@@ -68,7 +87,7 @@ function captureDiagnostic(child: ChildProcess) {
   return () => diagnostic.trim()
 }
 
-function waitForMutationMarker(child: ChildProcess, expected: string) {
+function waitForMutationMarker(child: MutationChild, expected: string) {
   return new Promise<void>((resolve, reject) => {
     let output = ''
     const onData = (chunk: Buffer | string) => {
@@ -97,7 +116,7 @@ function waitForMutationMarker(child: ChildProcess, expected: string) {
 }
 
 async function releaseMutationChild(input: {
-  readonly child: ChildProcess
+  readonly child: MutationChild
   readonly mode: 'create' | 'replace' | 'remove'
   readonly beforeManagedReplacement?: () => Promise<void>
   readonly beforeManagedCommit?: () => Promise<void>
@@ -121,26 +140,28 @@ async function releaseMutationChild(input: {
 }
 
 export async function runManagedShimMutationInternal(input: ManagedShimMutationInput) {
-  const directory = path.dirname(input.target)
+  const paths = platformPath()
+  const directory = paths.dirname(input.target)
   await ensureDirectoryPathPinned({ targetDirectory: directory, mode: EXECUTABLE_MODE })
-  const directoryHandle = await fs.open(directory, OPEN_DIRECTORY_NO_FOLLOW)
+  const directoryHandle = await openPinnedDirectory(directory)
   const [directoryStats, expectedCanonicalDirectory] = await allInOrder([
-    directoryHandle.stat(),
-    fs.realpath(directory),
+    directoryHandle.status(),
+    runPlatformEffect(realPathAsStored(directory)),
   ])
-  const workingRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-cli-shim-'))
-  await fs.chmod(workingRoot, OWNER_DIRECTORY_MODE)
-  const sourcePath = path.join(workingRoot, 'shim.pending')
-  const pendingName = `.openwaggle-${process.pid}-${randomUUID()}.pending`
-  let sourceHandle: Awaited<ReturnType<typeof fs.open>> | undefined
+  const workingRoot = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ directory: temporaryDirectory(), prefix: 'openwaggle-cli-shim-' }),
+  )
+  const sourcePath = paths.join(workingRoot, 'shim.pending')
+  const pendingName = `.openwaggle-${process.pid}-${globalThis.crypto.randomUUID()}.pending`
+  let sourceHandle: ProtectedFileHandle | undefined
   try {
-    if (input.expectedContent !== undefined) {
-      await fs.writeFile(sourcePath, input.expectedContent, {
-        encoding: 'utf8',
-        flag: 'wx',
-        mode: EXECUTABLE_MODE,
-      })
-      sourceHandle = await fs.open(sourcePath, filesystemConstants.O_RDONLY)
+    await withFileSystem((fs) => fs.chmod(workingRoot, OWNER_DIRECTORY_MODE))
+    const content = input.expectedContent
+    if (content !== undefined) {
+      await withFileSystem((fs) =>
+        fs.writeFileString(sourcePath, content, { flag: 'wx', mode: EXECUTABLE_MODE }),
+      )
+      sourceHandle = await openReadDescriptor(sourcePath)
     }
     await input.service.beforeManagedSpawn?.({ directory, pendingName })
     const child = spawnChildScript(
@@ -149,13 +170,13 @@ export async function runManagedShimMutationInternal(input: ManagedShimMutationI
         mode: input.mode,
         target: input.target,
         pendingName,
-        directoryIdentity: `${directoryStats.dev}:${directoryStats.ino}`,
+        directoryIdentity: fileIdentityText(directoryStats),
         ...(input.expectedTarget ? { expectedTarget: input.expectedTarget } : {}),
       }),
       {
         cwd: directory,
         env: getSafeChildEnv(),
-        stdio: ['pipe', 'pipe', 'pipe', sourceHandle?.fd ?? 'ignore'],
+        stdio: ['pipe', 'pipe', 'pipe', sourceHandle?.descriptor ?? 'ignore'],
       },
     )
     const diagnostic = captureDiagnostic(child)
@@ -197,7 +218,7 @@ export async function runManagedShimMutationInternal(input: ManagedShimMutationI
     await Promise.all([
       directoryHandle.close(),
       sourceHandle?.close(),
-      fs.rm(workingRoot, { recursive: true, force: true }),
+      withFileSystem((fs) => fs.remove(workingRoot, { recursive: true, force: true })),
     ])
   }
 }

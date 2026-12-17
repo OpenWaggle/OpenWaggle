@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   BrowserPreviewOpenRequest,
   BrowserPreviewOpenRequestAck,
@@ -142,7 +141,7 @@ export class BrowserPreviewOwnerRegistry {
 
     const request: BrowserPreviewOpenRequest = {
       ...input,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       generation: this.nextRequestGeneration(),
     }
     return new Promise<void>((resolve, reject) => {

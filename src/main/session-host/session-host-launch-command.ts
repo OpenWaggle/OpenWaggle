@@ -4,9 +4,6 @@
  * GUI's Host from it before the main bundle loads (src/main/boot/session-host-prelaunch.ts), and
  * everything the shim imports is compiled on every launch. The launcher re-exports it.
  */
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../application-cli-arguments'
 import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME, HOST_MAIN_FILE_NAME } from '../host-main-file'
 
@@ -25,11 +22,27 @@ export const SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE =
   'OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE'
 
 /**
+ * The boot shim imports this module before the platform services exist, so it builds paths as
+ * text, with the separator of the platform it launches on.
+ */
+function joinPath(platform: NodeJS.Platform, ...parts: readonly string[]) {
+  return parts.join(platform === 'win32' ? '\\' : '/')
+}
+
+/** The folder of a Linux path, which an AppImage's paths are. */
+function linuxDirectoryOf(filePath: string) {
+  return filePath.slice(0, filePath.lastIndexOf('/'))
+}
+
+/**
  * The Session Host's Node entry inside the app (`out/main/host-main.js`): in a packaged app a path
  * inside `app.asar`, which Electron as Node reads like a directory.
  */
-export function sessionHostNodeEntryPath(appPath: string) {
-  return path.join(appPath, 'out', 'main', HOST_MAIN_FILE_NAME)
+export function sessionHostNodeEntryPath(
+  appPath: string,
+  platform: NodeJS.Platform = process.platform,
+) {
+  return joinPath(platform, appPath, 'out', 'main', HOST_MAIN_FILE_NAME)
 }
 
 /**
@@ -45,69 +58,95 @@ const RUN_AS_NODE_ENVIRONMENT: Readonly<Record<string, string>> = { ELECTRON_RUN
  */
 export const APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE = 'appimage-session-host.sh'
 
+/** Where the app reads a Host launch, the parts of it that decide which launch it is. */
+interface SessionHostLaunchTarget {
+  readonly platform: NodeJS.Platform
+  readonly isPackaged: boolean
+  readonly appPath: string
+  readonly appImagePath?: string
+}
+
+/** The AppImage this packaged Linux app runs from, whose Host starts from a mount of its own. */
+function packagedAppImage(input: SessionHostLaunchTarget) {
+  // Linux only, where an absolute path starts at `/`.
+  return input.platform === 'linux' && input.isPackaged && input.appImagePath?.startsWith('/')
+    ? input.appImagePath
+    : undefined
+}
+
 /**
- * The launch of an AppImage's Host from its own mount: `sh -c` with the launcher's text, read now
- * from the app's resources, since the app's mount ends with the app. The Host's executable and
- * entry are at the same places in its mount as the app's are in the app's.
+ * The AppImage Host launcher the caller reads before it launches the Host, or undefined when the
+ * launch needs none: the resource beside `app.asar`, read while the app's mount still exists.
+ */
+export function appImageSessionHostLauncherPath(input: SessionHostLaunchTarget) {
+  return packagedAppImage(input) === undefined
+    ? undefined
+    : `${linuxDirectoryOf(input.appPath)}/${APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE}`
+}
+
+/** Thrown when an AppImage's Host launch was built without the launcher its caller reads. */
+export class AppImageSessionHostLauncherMissingError extends Error {
+  constructor() {
+    super("The AppImage's Session Host launcher was not read before the Host launch.")
+    this.name = 'AppImageSessionHostLauncherMissingError'
+  }
+}
+
+/**
+ * The launch of an AppImage's Host from its own mount: `sh -c` with the launcher's text, read by
+ * the caller from the app's resources, since the app's mount ends with the app. The Host's
+ * executable and entry are at the same places in its mount as the app's are in the app's.
  */
 function appImageSessionHostLaunchCommand(input: {
   readonly appImagePath: string
   readonly executablePath: string
   readonly appPath: string
-  readonly readLauncher: (filePath: string) => string
+  readonly launcher: string
 }) {
-  const root = path.dirname(input.executablePath)
-  const launcher = path.join(path.dirname(input.appPath), APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE)
+  const root = linuxDirectoryOf(input.executablePath)
+  const entryPath = sessionHostNodeEntryPath(input.appPath, 'linux')
   return {
     command: '/bin/sh',
     args: [
       '-c',
-      input.readLauncher(launcher),
+      input.launcher,
       APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
       input.appImagePath,
-      path.basename(input.executablePath),
-      path.relative(root, sessionHostNodeEntryPath(input.appPath)),
+      input.executablePath.slice(root.length + 1),
+      entryPath.slice(root.length + 1),
       HOST_NODE_EXPOSE_GC_OPTION,
     ],
     environment: {},
   }
 }
 
-const readLauncherFile = (filePath: string) => readFileSync(filePath, 'utf8')
-
 /**
  * How a Host is started (ADR 0084): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
  * the Host's Node entry, with V8's gc exposed for its idle slim. Without Chromium it needs none of
  * the window's sandbox, credential store or display switches. A packaged AppImage runs from a
  * mount that ends with the app, so its Host runs the same executable and entry from a mount of
- * its own (`scripts/appimage-session-host.sh`).
+ * its own (`scripts/appimage-session-host.sh`), whose text the caller reads first
+ * (`appImageSessionHostLauncherPath`).
  */
-export function sessionHostLaunchCommand(input: {
-  readonly platform: NodeJS.Platform
-  readonly isPackaged: boolean
-  readonly executablePath: string
-  readonly appPath: string
-  readonly appImagePath?: string
-  /** Reads the AppImage Host launcher; tests give a fake app's. */
-  readonly readLauncher?: (filePath: string) => string
-}) {
-  const entryPath = sessionHostNodeEntryPath(input.appPath)
-  if (
-    input.platform === 'linux' &&
-    input.isPackaged &&
-    input.appImagePath &&
-    path.isAbsolute(input.appImagePath)
-  ) {
+export function sessionHostLaunchCommand(
+  input: SessionHostLaunchTarget & {
+    readonly executablePath: string
+    readonly appImageLauncher?: string
+  },
+) {
+  const appImagePath = packagedAppImage(input)
+  if (appImagePath !== undefined) {
+    if (input.appImageLauncher === undefined) throw new AppImageSessionHostLauncherMissingError()
     return appImageSessionHostLaunchCommand({
-      appImagePath: input.appImagePath,
+      appImagePath,
       executablePath: input.executablePath,
       appPath: input.appPath,
-      readLauncher: input.readLauncher ?? readLauncherFile,
+      launcher: input.appImageLauncher,
     })
   }
   return {
     command: input.executablePath,
-    args: [HOST_NODE_EXPOSE_GC_OPTION, entryPath],
+    args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(input.appPath, input.platform)],
     environment: RUN_AS_NODE_ENVIRONMENT,
   }
 }

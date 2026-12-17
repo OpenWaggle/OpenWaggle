@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { flushCliOutput } from './cli-output-flush'
 import { shellEnvironmentCacheFile } from './desktop-shell-environment-cache'
 import { installDesktopShellEnvironment } from './desktop-shell-environment-process'
@@ -15,6 +14,7 @@ import {
   resolveLocalSessionHostPaths,
   rotateLocalSessionHostEndpoint,
 } from './session-host/local-session-paths'
+import { stopUnawaited, watchUnadoptableSessionHostEndpoint } from './session-host-endpoint-watch'
 import { createStartupMark } from './startup-timing'
 import {
   configureUsageStatisticsHostRecorder,
@@ -48,38 +48,6 @@ const ORPHAN_HOST_GRACE_MS = 10_000
 export const SESSION_HOST_QUIT_HOLD_MS = 30_000
 /** How long that exit waits for the log file to be written, so its reason is not lost. */
 export const SESSION_HOST_QUIT_LOG_DRAIN_MS = 2_000
-export const UNADOPTABLE_HOST_SWEEP_INTERVAL_MS = 60_000
-
-/**
- * Stops the Host from a timer or an event, where nothing awaits the stop: a stage that fails is
- * logged instead of becoming an unhandled rejection.
- */
-function stopUnawaited(stop: () => Promise<void> | void) {
-  void Promise.resolve()
-    .then(stop)
-    .catch((error: unknown) => {
-      logger.error('Session Host stop failed', { error: describeError(error) })
-    })
-}
-
-/**
- * QA leases and temporary userData roots delete the endpoint socket while the detached
- * Host outlives them. Such a Host can never be adopted again, so stop it instead of
- * leaking until reboot. Unix sockets only: Windows named pipes have no filesystem path.
- */
-export function watchUnadoptableSessionHostEndpoint(input: {
-  readonly endpoint: string
-  readonly endpointDirectory: string | null
-  readonly stop: () => Promise<void> | void
-  readonly intervalMs?: number
-}) {
-  if (!input.endpoint || !input.endpointDirectory) return () => undefined
-  const timer = setInterval(() => {
-    if (!existsSync(input.endpoint)) stopUnawaited(input.stop)
-  }, input.intervalMs ?? UNADOPTABLE_HOST_SWEEP_INTERVAL_MS)
-  timer.unref()
-  return () => clearInterval(timer)
-}
 
 /**
  * Clients in separate processes (the app, a CLI, an MCP session tool) can each launch a Host when

@@ -12,7 +12,7 @@ A chat is a session with no project. Use one to ask a question, work on a file, 
 
 A chat is not a sandbox. Its agent can read and change files anywhere your user account can, run commands and programs, and reach the network, exactly like a session in a project. The chat's folder is where the agent puts the files it makes. Nothing keeps it inside that folder.
 
-The access menu beside the message box shows what the agent may do without asking you, and it is where you change that. It reads **YOLO** or **Ask for approval**, and opening it switches the chat between **YOLO (Full Access)** and **Ask for Approval**. A new chat starts with the **Default access mode** from **Settings > Permissions**, which is **YOLO (Full Access)** unless you changed it. With YOLO, the agent acts without asking. **Ask for Approval** asks before protected actions, such as calling an MCP tool or opening the browser preview. It does not ask before the agent reads or edits a file, runs a shell command or searches the web. No mode makes a chat read-only. [Approvals and permissions](/docs/configuration/approvals-permissions) explains both modes.
+The access menu beside the message box shows what the agent may do without asking you, and it is where you change that. It reads **YOLO** or **Ask for approval**, and opening it switches the chat between **YOLO (Full Access)** and **Ask for Approval**. A new chat starts with the **Default access mode** from **Settings > Permissions**, which is **Ask for Approval** on a new install. With YOLO, the agent acts without asking. **Ask for Approval** asks before protected actions, such as calling an MCP tool or opening the browser preview. It does not ask before the agent reads or edits a file, runs a shell command or searches the web. No mode makes a chat read-only. [Approvals and permissions](/docs/configuration/approvals-permissions) explains both modes.
 
 OpenWaggle tells the agent in a chat to say what it changed outside the chat's folder, and to ask you before it deletes or overwrites anything there. Those are instructions to the model. Nothing enforces them, and a model can ignore them. Keep a backup of anything you cannot lose.
 
@@ -34,6 +34,8 @@ A chat uses your app-wide settings: the default model and access mode, and your 
 The agent in a chat gets OpenWaggle's own opening instructions for a general assistant, in place of Pi's instructions for a coding agent. They name the chat's folder, say that attached files are copied there, and ask for plain answers. A session in a project keeps Pi's instructions.
 
 To add your own, open **Settings > General** and write them in **Chat instructions**, under **Chats**. Put there what every chat should know, such as the language to answer in. OpenWaggle saves the text when you click away from the box or leave Settings, and each chat's agent reads it after OpenWaggle's instructions from its next message. Sessions in a project don't get it.
+
+With [Memory](/docs/using-openwaggle/memory) on, the agent in every chat also reads your Personal notes and can save new ones.
 
 If you wrote your own `SYSTEM.md` in Pi's agent folder, it replaces OpenWaggle's opening in a chat, as it replaces Pi's in a project. The agent is still told the chat's folder, and your chat instructions still follow.
 
@@ -73,6 +75,10 @@ The move is one way. A session in a project cannot become a chat.
 **Archive session** in the chat's menu archives the chat and keeps its folder.
 
 **Delete session** asks first. The dialog says that the chat's folder moves to the Trash, the Recycle Bin on Windows, and how many files are in it. A worker of a chat shares its parent's folder, so deleting the worker leaves the folder alone. Deleting a chat also deletes the workers under it. In three cases OpenWaggle still deletes the chat, leaves the folder where it is and tells you the path: the folder cannot be moved to the Trash, the folder is not inside `~/.openwaggle/chats/`, or another session still works in it.
+
+A deleted chat no longer shows up when the agent searches your past chats, and the dialog says so. If the chat saved notes, the dialog also has a checkbox, **Also delete the 2 notes this chat saved**, with the real count. It starts off, so the notes stay unless you tick it. **Show notes** lists them first. A session in a project gets the same checkbox, worded for a session.
+
+![The delete dialog of a chat that saved notes, with Also delete the 2 notes this chat saved unticked and the two notes listed](/screenshots/memory-delete-chat.png)
 
 A session you moved out of **Chats** still owns the chat's folder, so deleting it moves that folder to the Trash too. Its confirmation names the folder it started in and how many files it holds, and says that the project's files stay. The confirmation for deleting several archived sessions at once says how many chat folders move to the Trash, and it counts chats and sessions moved out of **Chats** alike. The confirmation for removing a project says how many of its sessions came from **Chats**, because their chat folders move to the Trash with them. Removing the project also deletes the workers such a session started while it was a chat, which stay in its folder, and the confirmation counts them with the project's sessions. If the Trash refuses a chat folder, the project is still removed and OpenWaggle tells you where the folder stayed.
 

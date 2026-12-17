@@ -58,6 +58,11 @@ vi.mock('@/router', () => ({
   useInitialRouteLoadSettled: () => routeLoad.settled,
 }))
 
+const useAutomaticModelsMock = vi.hoisted(() => vi.fn())
+
+// The root keeps a model on after the first-run dialog is skipped (useAutomaticModels).
+vi.mock('@/features/onboarding', () => ({ useAutomaticModels: useAutomaticModelsMock }))
+
 import { App } from '../App'
 
 describe('App', () => {
@@ -71,6 +76,12 @@ describe('App', () => {
     startup.listeners.clear()
     startup.retryStartup.mockClear()
     startup.openLogsDir.mockClear()
+  })
+
+  it('turns on a starting model from the root, wherever a provider was connected', () => {
+    render(<App />)
+
+    expect(useAutomaticModelsMock).toHaveBeenCalled()
   })
 
   it('shows the static startup skeleton, with no spinner, while the Session Host starts', () => {

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../../adapters/platform/hashing'
 import type { GitRunStackedActionOptions, GitStackedActionPlan } from '@shared/types/git'
 import type { LocalVcsStatus } from '@shared/types/vcs'
 import {
@@ -48,7 +48,7 @@ export function resolvePlannedFeatureRef(options: GitRunStackedActionOptions) {
  * Session Host (ADR 0079).
  */
 function targetIdentityDigest(parts: readonly unknown[]) {
-  return createHash('sha256').update(JSON.stringify(parts)).digest('hex')
+  return sha256(JSON.stringify(parts), 'hex')
 }
 
 type GitTargetIdentityResult =

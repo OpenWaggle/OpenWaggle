@@ -58,8 +58,8 @@ describe('OpenWaggle MCP Session Control v2 scope', () => {
     const escaped = path.join(allowedRoot, 'escaped')
     await fs.symlink(privateRoot, escaped)
 
-    expect(mcpSessionPathAllowed([allowedRoot], escaped)).toBe(false)
-    expect(mcpSessionPathAllowed([allowedRoot], allowedProject())).toBe(true)
+    await expect(mcpSessionPathAllowed([allowedRoot], escaped)).resolves.toBe(false)
+    await expect(mcpSessionPathAllowed([allowedRoot], allowedProject())).resolves.toBe(true)
   })
 
   it('builds a least-authority Host identity from canonical MCP grants', async () => {

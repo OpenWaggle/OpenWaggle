@@ -147,6 +147,10 @@ describe('ProviderServiceLive OpenWaggle extension failure isolation', () => {
       )
 
       expect(providers.length).toBeGreaterThan(0)
+      // Pi's catalog has no key page; the service adds one for the providers it knows.
+      expect(providers.find((provider) => provider.id === 'openai')?.apiKeyManagementUrl).toBe(
+        'https://platform.openai.com/api-keys',
+      )
       expect(harness.getStoredLifecycle()).toMatchObject({
         extensionId: 'broken-extension',
         enabled: false,

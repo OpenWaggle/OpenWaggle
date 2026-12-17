@@ -5,31 +5,40 @@
  * all stay as they were. In a multi-line file, an entry written on one line is spread over lines
  * when a key is added to it, in the file's indentation.
  */
-import { randomUUID } from 'node:crypto'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
-import path from 'node:path'
 import { applyEdits, type FormattingOptions, type JSONPath, modify } from 'jsonc-parser'
 import { isJsonRecord } from '../../../domain/mcp/config/mcp-server-config'
+import { platformPath } from '../../../platform/platform-services'
+import {
+  entryKindSync,
+  pathExistsSync,
+  readTextFileSync,
+  writeFileAtomicallySync,
+} from '../../pi-sync-hooks/synchronous-files'
 import { writtenMcpServers } from '../mcp-config-server-maps'
-import { danglingMcpFileLink } from './mcp-config-files'
 import { duplicateMcpConfigKeys, duplicateMcpKeyMessage } from './mcp-duplicate-servers'
-import { mcpFileWriteTarget } from './mcp-file-write-target'
 
 type JsonRecord = Record<string, unknown>
 
+/**
+ * `danglingMcpFileLinkOf` (mcp-file-links.ts) for Pi's synchronous `/mcp` edit: why a path that
+ * does not resolve is not simply missing.
+ */
+function danglingMcpFileLink(filePath: string) {
+  const path = platformPath()
+  for (let current = filePath; ; current = path.dirname(current)) {
+    const kind = entryKindSync(current)
+    if (kind !== 'none') {
+      if (kind !== 'symbolic-link' || pathExistsSync(current)) return undefined
+      return current === filePath
+        ? 'links to a missing file'
+        : `${current} links to a missing folder`
+    }
+    if (path.dirname(current) === current) return undefined
+  }
+}
+
 const DEFAULT_INDENT = '  '
 const NEW_FILE_MODE = 0o600
-/** `st_mode` modulo this is the permission bits. */
-const PERMISSION_MODULUS = 0o1000
 
 /** The file's `mcpServers`, undefined when it has none. */
 function parseFile(filePath: string, text: string | undefined) {
@@ -91,40 +100,27 @@ function editedText(text: string, before: JsonRecord | undefined, after: JsonRec
   )
 }
 
-function writeAtomically(linkOrFile: string, content: string) {
-  const filePath = mcpFileWriteTarget(linkOrFile)
-  mkdirSync(path.dirname(filePath), { recursive: true })
-  const mode = existsSync(filePath) ? statSync(filePath).mode % PERMISSION_MODULUS : NEW_FILE_MODE
-  const temporaryPath = `${filePath}.${randomUUID()}.tmp`
-  try {
-    writeFileSync(temporaryPath, content, { mode })
-    // The umask applies to `mode` above; a group-writable file must stay group-writable.
-    chmodSync(temporaryPath, mode)
-    renameSync(temporaryPath, filePath)
-  } catch (error) {
-    rmSync(temporaryPath, { force: true })
-    throw error
-  }
-}
-
 /**
  * Reads an `mcp.json` (empty when missing), lets `edit` change a copy of its `mcpServers`, and,
  * when `edit` returns true, writes back only what changed.
  */
 export function editMcpServers(filePath: string, edit: (servers: JsonRecord) => boolean) {
-  const exists = existsSync(filePath)
+  const exists = pathExistsSync(filePath)
   // A link into a dotfiles checkout that is not mounted: writing would create its folders and a
   // fresh file in place of the real one.
   const dangling = exists ? undefined : danglingMcpFileLink(filePath)
   if (dangling) {
     throw new Error(`${filePath}: ${dangling}; restore it before changing this file here`)
   }
-  const text = exists ? readFileSync(filePath, 'utf8') : undefined
+  const text = exists ? readTextFileSync(filePath) : undefined
   const [duplicate] = text ? duplicateMcpConfigKeys(text) : []
   if (duplicate !== undefined) throw new Error(duplicateMcpKeyMessage(filePath, duplicate))
   const before = parseFile(filePath, text)
   const servers: JsonRecord = before ? structuredClone(before) : {}
   if (!edit(servers)) return false
-  writeAtomically(filePath, editedText(text ?? '', before, servers))
+  // Through a link into a dotfiles checkout, the file it points to is replaced, keeping its mode.
+  writeFileAtomicallySync(filePath, editedText(text ?? '', before, servers), {
+    newFileMode: NEW_FILE_MODE,
+  })
   return true
 }

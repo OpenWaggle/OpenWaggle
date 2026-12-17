@@ -14,16 +14,18 @@ import {
   saveGuiUsageStatisticsHeardFrom,
 } from '../usage-statistics/usage-statistics-gui-heard-from'
 import { recordUsageStatistics } from '../usage-statistics/usage-statistics-recorder'
+import { recordUsageStatisticsWhenEnabled } from './usage-statistics-record-when-enabled'
 
 export const GuiUsageStatisticsRecorderLive = Layer.succeed(UsageStatisticsRecorder, {
   record: (observation) => Effect.sync(() => recordUsageStatistics(observation)),
+  recordWhenEnabled: recordUsageStatisticsWhenEnabled,
   runStarted: () => Effect.void,
   runFinished: () => Effect.void,
 })
 
 export const GuiUsageStatisticsHeardFromLive = Layer.succeed(UsageStatisticsHeardFrom, {
   question: () =>
-    Effect.sync(guiUsageStatisticsHeardFromQuestion).pipe(
+    Effect.promise(guiUsageStatisticsHeardFromQuestion).pipe(
       Effect.catchCause(() => Effect.succeed('skip' as const)),
     ),
   answer: (answer) =>

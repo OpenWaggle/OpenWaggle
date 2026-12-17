@@ -33,7 +33,7 @@ This page lists every event, field and value that OpenWaggle's anonymous usage s
 
 The three onboarding fields are `true` or `false`. The app works them out on your machine. Each says whether the install connected a provider, started a run, or opened a project during its first day.
 
-`heard_from` is your answer to the optional question "How did you hear about OpenWaggle?", which the new-chat screen asks until a new install sends `install.onboarding`. No other event carries it.
+`heard_from` is your answer to the optional question "How did you hear about OpenWaggle?", which the last page of the welcome dialog asks until a new install sends `install.onboarding`. No other event carries it.
 
 | Answer in the app | `heard_from` |
 | --- | --- |
@@ -47,7 +47,7 @@ The three onboarding fields are `true` or `false`. The app works them out on you
 | **A newsletter or blog** | `newsletter` |
 | **An AI assistant** | `ai_assistant` |
 | **Other** | `other` |
-| **Prefer not to say** or **Skip** | Not sent |
+| **Prefer not to say**, or no choice | Not sent |
 
 A downgrade, or a channel switch that installs an older build, does not send `update.installed`.
 
@@ -63,12 +63,28 @@ A downgrade, or a channel switch that installs an older build, does not send `up
 | `mcp_servers` | Catalog MCP servers whose tools the agent called that day, otherwise `custom` |
 | `skills` | Built-in skills used that day, otherwise `custom` |
 | `extensions_enabled` | Number of enabled extensions as a range: `0`, `1`, `2-5` or `>5`. Never their names |
+| Memory fields | Whether notes are on and how many exist. See [Memory fields](#memory-fields) |
 
 The app works out `first_this_week` and `first_this_month` on your machine, so the maintainer can count weekly and monthly active installs without an install ID.
 
 The endpoint stores `entry_points` as one combined value, in the order `app`, `cli`, `agent`: for example `app+cli`, `app+agent`, `cli+agent` or `app+cli+agent`. The totals never show how many installs used more than one.
 
 The app sends a feature flag, `mcp_servers` and `skills` only when they are `true` or not empty.
+
+### Memory fields
+
+These go with `install.active`. They describe Memory as the day's last run found it. They are numbers and on/off states only. Note text, titles and search words are never sent.
+
+| Field | Values |
+| --- | --- |
+| `memory_chats` | `true` when notes are on in chats |
+| `memory_projects` | `true` when **Use my Personal notes in projects** is on |
+| `memory_notes` | Number of Personal notes, expired ones included, as a range: `0`, `1-5`, `6-20`, `21-100` or `>100` |
+| `memory_saves` | Notes the agent saved in the last 30 days, as a range: `0`, `1-5`, `6-20`, `21-100` or `>100` |
+| `memory_saves_undone` | Saves you undid in the last 30 days, as a range: `0`, `1`, `2-5` or `>5` |
+| `memory_provider` | The kind of provider that keeps your notes: `comb` (built in), `extension` or `mcp`. Never its name |
+
+The two save counts are the ones **Settings > Memory** shows. The app leaves out `memory_notes` when it cannot read your notes, and `memory_saves` and `memory_saves_undone` when it cannot read its record of note changes. Versions before Memory send none of these fields.
 
 ## Run events
 
@@ -83,6 +99,7 @@ The app sends `run.finished` when a run ends.
 | `access_mode` | `ask-for-approval` or `yolo` |
 | `waggle` | `true` if the run was part of a Waggle conversation |
 | `result` | `completed`, `failed` or `interrupted` |
+| `failure_code` | Why a failed run failed, as one of the [failure codes](#failure-codes). Sent only when `result` is `failed` |
 | `duration_s` | Run length in whole seconds, from 0 to 604,800 (one week) |
 | `input_tokens` | Input token total for the run, from 0 to 1,000,000,000,000 |
 | `output_tokens` | Output token total for the run, from 0 to 1,000,000,000,000 |
@@ -90,6 +107,31 @@ The app sends `run.finished` when a run ends.
 A provider outside the catalog makes both `provider` and `model` `custom`.
 
 `access_mode` is the mode in force when the run last asked for approval. A run that never asked reports the mode it started under: its own override, its session's mode, the project default, or the global default, limited by the session's ceiling. A project config that cannot be read counts as `ask-for-approval`.
+
+### Failure codes
+
+`failure_code` is the code the app shows a failed run's error by. It is never the error's text. A failed run whose error matched no code sends `unknown`.
+
+| Code | Failure |
+| --- | --- |
+| `api-key-invalid` | The provider refused the API key |
+| `session-expired` | The provider credentials expired |
+| `insufficient-credits` | The provider account has too few credits |
+| `rate-limited` | The provider rate-limited the request |
+| `provider-down` | The provider answered with a server error or said it was overloaded |
+| `model-not-found` | The provider does not have the model |
+| `provider-unavailable` | The app could not reach the provider |
+| `connection-reset` | The provider's connection dropped or timed out during the reply |
+| `connection-corrupted` | Part of the reply failed its encryption check |
+| `session-not-found` | The session no longer exists |
+| `no-project` | Waggle started without a project |
+| `persist-failed` | The reply finished but could not be saved |
+| `context-overflow` | The conversation no longer fits the model's context window |
+| `runtime-package-manager-unavailable` | npm could not run while Pi extensions loaded |
+| `pi-session-file-deleted` | The session's Pi session file cannot be used |
+| `worktree-preparation-mismatch` | The worktree no longer matches its saved preparation |
+| `workspace-setup-blocked` | The workspace's setup had not finished |
+| `unknown` | Any other failure |
 
 The app sends `run.compacted` when it compacts a conversation's context. Its one field, `mechanism`, is `native` when the model compacts its own context, or `fallback` for the portable summary.
 
@@ -268,14 +310,14 @@ The endpoint writes one log line for each request it handles, with only these fi
 
 | Field | Values |
 | --- | --- |
-| `path` | The route, `/install` for any of the [install script](#install-script-downloads) addresses, or `(unknown)` for a path it does not serve |
+| `path` | The route, `/install` for any of the [install script](#install-script-downloads) addresses, `/download` for the [Download buttons](#app-downloads), or `(unknown)` for a path it does not serve |
 | `outcome` | `accepted`, `rejected`, `forward_failed`, `skipped` or `error` |
 | `field` | The name of a rejected field |
 | `accepted`, `rejected` | How many events it accepted and rejected |
 | `status` | The HTTP status code |
 | `latency_ms` | How long the request took |
 
-It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
+It never logs your IP address, request headers, or the values you sent. The endpoint counts requests to `/events` only inside the daily totals, as `endpoint.requests`. Requests to the other `/api/v1/` routes also send an `endpoint.request` event with the same fields to PostHog. A download of the install script sends only its `install_script.fetch` event, and a Download button's redirect sends nothing. A request to a path it does not serve is only logged. Cloudflare's stored request logs stay off for the endpoint, because they can include the client IP address. Exceptions inside the endpoint go to Sentry.
 
 ## Website statistics
 
@@ -288,7 +330,7 @@ The openwaggle.ai website reports to the same endpoint, at `/api/v1/web`, and to
 | Channel | `search`, `social`, `referral` or `direct` |
 | Campaign | UTM tags in the link you followed |
 | Country | Two-letter country code |
-| Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page` |
+| Download clicks | The kind of link, never the link itself: `github_releases`, `release_asset`, `install_script` or `installation_page`. A click on a **Download** button counts as `release_asset`, even when it ends on the installation page |
 | Install command copies | Which command a docs **Copy** button copied, never the text: `install_command` for the install script or `homebrew_command` for Homebrew. Other code blocks send nothing |
 
 To count visitors, and to connect a landing page with a download click later that day, the endpoint derives a visitor key from your IP address, your browser's User-Agent, and a random salt for the current UTC day. PostHog receives the key, never the address or User-Agent. The salt expires at the next UTC midnight, or up to a minute later when the endpoint creates it in the last minute of a day, because Cloudflare KV keeps a value for at least a minute. The endpoint never uses a salt after its day ends. App reports never use a visitor key.
@@ -296,6 +338,10 @@ To count visitors, and to connect a landing page with a download click later tha
 If Cloudflare KV is unavailable, the endpoint uses a salt kept only in the memory of that server instance for that day, and never writes it anywhere. Visitors served by different instances then get different keys, so the visitor count may run a little high.
 
 The site's Content Security Policy allows only the statistics endpoint. The endpoint drops any beacon that carries `DNT: 1` or `Sec-GPC: 1`.
+
+## App downloads
+
+The website's **Download** buttons link to `https://openwaggle.ai/download`, which redirects with a `302` to the installer for your system in the newest app release on GitHub. The page's script adds `?platform=` with `mac-arm64`, `mac-x64`, `windows` or `linux`. Without it, the endpoint picks the installer from the `User-Agent` and `Sec-CH-UA-Platform` headers, and `Sec-CH-UA-Arch` when the browser sends it. It sends a phone, a tablet, a crawler or an unknown system to [Installation](/docs/getting-started/installation). It stores and forwards neither those headers nor your IP address, and it sends no event. The click itself is the page's `release_asset` download click, with the UTM tags of the page you clicked it on, even when the redirect ends on the installation page. Where the page already knows no installer fits, the button links to the installation page and the click counts as `installation_page`.
 
 ## Install script downloads
 

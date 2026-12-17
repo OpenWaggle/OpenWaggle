@@ -9,6 +9,7 @@ import {
   SCHEDULED_TASK_GUIDELINES,
 } from './sessions-tool-schedule-guidelines'
 import { SELF_ARCHIVE_GUIDELINE } from './sessions-tool-self-archive-guideline'
+import { searchEssential, searchGuideline } from './sessions-tool-search-guidelines'
 
 type Permits = (action: string) => boolean
 
@@ -62,18 +63,13 @@ function agentDefinitionGuideline(permits: Permits) {
   return `When an Agent definition fits a role, ${either(starts)} with agent: "<name>" and give it only the task, not the role; available_agents lists the project's, and agent_definitions_list and agent_definitions_search find them${otherProject}. Never pass a name that no list shows.`
 }
 
-/** fullTranscript also needs sessions:read, so a discover-only grant is not told to use it. */
-function archivedSearchGuideline(readsTranscripts: boolean) {
-  return `search leaves archived Sessions out unless includeArchived is true; when a Session the user names is missing, search again with includeArchived${readsTranscripts ? ' and fullTranscript' : ''}, and catalogScope all if it may be in another project. A later page's cursor needs the same options.`
-}
-
 function catalogDefaultsGuideline(discovery: readonly string[], permits: Permits) {
   return [
-    `${both(discovery)} ${discovery.length === 1 ? 'looks' : 'look'} at your current project by default, every worktree of it included; catalogScope project names another project and catalogScope all every Session you can reach.`,
+    `${both(discovery)} ${discovery.length === 1 ? 'looks' : 'look'} at your current project by default, every worktree of it included, or in a Chat at its own folder${permits('search') ? ', except that search from a Chat looks at every Chat' : ''}; catalogScope project names another project and catalogScope all every Session you can reach.`,
     permits('list')
       ? 'list leaves archived Sessions out unless archived is true, which lists only archived ones.'
       : '',
-    permits('search') ? archivedSearchGuideline(permits('read')) : '',
+    permits('search') ? searchGuideline(permits('read')) : '',
     permits('delegations_list')
       ? 'delegations_list shows every state, newest first, unless states narrows it.'
       : '',
@@ -148,6 +144,8 @@ function interactionGuideline(permits: Permits) {
   if (!permits('requests_list')) return undefined
   return [
     'Use requests_list to inspect parked interactions.',
+    // ADR 0088, amended 2026-12-16: a note approval waits for the person, so stop trying.
+    'One with respondents: person (a note approval) waits for the person in the app; no agent, CLI or MCP client can answer it.',
     permits('request_respond') ? 'request_respond cannot approve Authorization;' : '',
     permits('approval_respond')
       ? 'approval_respond requires an explicit delegated approval grant.'
@@ -189,7 +187,7 @@ function nextActorGuideline(permits: Permits) {
     'user when only the person can unblock it (a parked approval or question, or stuck: it failed or asked for help and its parent has no active Run and nothing queued),',
     'parent when its parent agent acts next (review its result, see its failed Run, or answer its request for help),',
     'worker when it is working or revising, and none once its Delegation is accepted or cancelled.',
-    'A Delegation state the Host set for a failed Run clears when a new Run starts; a request for help clears when its parent delivers anything to it.',
+    'A Delegation state the Host set for a failed Run clears when a new Run starts. Answer a request for help with steer while the Worker runs, or follow_up or message when it is idle: that clears it, and so does the person messaging the Worker. A report does not answer it.',
   ].join(' ')
 }
 
@@ -322,6 +320,7 @@ export function sessionsToolEssentialGuidelines(grant: SessionsToolActionGrant) 
       ? 'Create a Scheduled task only when the user asks for recurring or scheduled work, or an instruction authorizes it.'
       : undefined,
     heartbeatOutcomeOnlyGuideline(permits),
+    searchEssential(permits),
     HELP_ESSENTIAL,
   ].filter((guideline): guideline is string => guideline !== undefined)
 }

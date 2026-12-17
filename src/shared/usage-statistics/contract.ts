@@ -44,6 +44,15 @@ export const USAGE_STATISTICS_INSTALL_AGES = [
   '>365d',
 ] as const
 export const USAGE_STATISTICS_EXTENSION_BUCKETS = ['0', '1', '2-5', '>5'] as const
+/**
+ * How many Personal notes exist, or how many notes the agent saved in the last 30 days (#622
+ * decision 18), as a range; never their text.
+ */
+export const USAGE_STATISTICS_MEMORY_COUNT_BUCKETS = ['0', '1-5', '6-20', '21-100', '>100'] as const
+/** How many saves the person undid in the last 30 days (#622 decision 18), as a range. */
+export const USAGE_STATISTICS_MEMORY_UNDONE_BUCKETS = ['0', '1', '2-5', '>5'] as const
+/** The kind of Memory provider that stores notes: the built-in Comb, an extension or MCP. */
+export const USAGE_STATISTICS_MEMORY_PROVIDERS = ['comb', 'extension', 'mcp'] as const
 export const USAGE_STATISTICS_THINKING_LEVELS = [
   'off',
   'minimal',
@@ -55,6 +64,31 @@ export const USAGE_STATISTICS_THINKING_LEVELS = [
 ] as const
 export const USAGE_STATISTICS_ACCESS_MODES = ['ask-for-approval', 'yolo'] as const
 export const USAGE_STATISTICS_RUN_RESULTS = ['completed', 'failed', 'interrupted'] as const
+/**
+ * Why a Run failed: OpenWaggle's error classification codes (`AgentErrorCode` in
+ * src/shared/types/errors.ts), never message text. A unit test keeps this list equal to the
+ * classifier's, and the app's mapping only compiles while every classifier code is listed.
+ */
+export const USAGE_STATISTICS_FAILURE_CODES = [
+  'api-key-invalid',
+  'session-expired',
+  'insufficient-credits',
+  'rate-limited',
+  'provider-down',
+  'model-not-found',
+  'provider-unavailable',
+  'connection-reset',
+  'connection-corrupted',
+  'session-not-found',
+  'no-project',
+  'persist-failed',
+  'context-overflow',
+  'runtime-package-manager-unavailable',
+  'pi-session-file-deleted',
+  'worktree-preparation-mismatch',
+  'workspace-setup-blocked',
+  'unknown',
+] as const
 export const USAGE_STATISTICS_COMPACTION_MECHANISMS = ['native', 'fallback'] as const
 /**
  * Answers to the optional onboarding question "How did you hear about OpenWaggle?". Fixed
@@ -129,9 +163,25 @@ export const USAGE_STATISTICS_CONTEXT_FIELDS = {
 } as const satisfies Record<string, UsageStatisticsFieldSpec>
 
 /**
+ * Memory's daily fields on `install.active` (#622 decision 18): whether notes are on in Chats and
+ * in projects, how many Personal notes exist, how many notes were saved and how many of those saves
+ * were undone in the last 30 days (their share is decision 18's signal), and the provider kind.
+ * Numbers and on/off states only; never note text, titles or search words.
+ */
+const MEMORY_FIELDS = {
+  memory_chats: BOOLEAN,
+  memory_projects: BOOLEAN,
+  memory_notes: enumField(USAGE_STATISTICS_MEMORY_COUNT_BUCKETS),
+  memory_saves: enumField(USAGE_STATISTICS_MEMORY_COUNT_BUCKETS),
+  memory_saves_undone: enumField(USAGE_STATISTICS_MEMORY_UNDONE_BUCKETS),
+  memory_provider: enumField(USAGE_STATISTICS_MEMORY_PROVIDERS),
+} as const satisfies Record<string, UsageStatisticsFieldSpec>
+
+/**
  * Every event name and the only properties it may carry. Every listed property is required,
  * except those in {@link USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS}: the feature fields of
- * `install.active`, sent only when true or non-empty, and the onboarding answer.
+ * `install.active`, sent only when true or non-empty, its Memory fields, the onboarding answer,
+ * and a failed Run's `failure_code`.
  */
 export const USAGE_STATISTICS_EVENT_FIELDS = {
   'install.active': {
@@ -143,6 +193,7 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
     mcp_servers: IDENTIFIER_LIST,
     skills: IDENTIFIER_LIST,
     extensions_enabled: enumField(USAGE_STATISTICS_EXTENSION_BUCKETS),
+    ...MEMORY_FIELDS,
   },
   'install.new': {},
   'install.onboarding': {
@@ -161,6 +212,7 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
     access_mode: enumField(USAGE_STATISTICS_ACCESS_MODES),
     waggle: BOOLEAN,
     result: enumField(USAGE_STATISTICS_RUN_RESULTS),
+    failure_code: enumField(USAGE_STATISTICS_FAILURE_CODES),
     duration_s: { kind: 'integer', min: 0, max: SECONDS_PER_WEEK },
     input_tokens: { kind: 'integer', min: 0, max: MAX_TOKEN_TOTAL },
     output_tokens: { kind: 'integer', min: 0, max: MAX_TOKEN_TOTAL },
@@ -171,14 +223,36 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
 export type UsageStatisticsEventName = keyof typeof USAGE_STATISTICS_EVENT_FIELDS
 
 /**
- * Fields an event may leave out: `install.active` feature flags and catalog lists, and the
- * `install.onboarding` answer, absent when the question was skipped or declined.
+ * Fields an event may leave out: `install.active` feature flags and catalog lists, its Memory
+ * fields, absent from builds before Memory, on a day no Run read the Memory settings, and (for
+ * the counts) when they could not be read, the `install.onboarding` answer, absent when the
+ * question was skipped or declined, and `run.finished` `failure_code`, absent unless the Run
+ * failed and from builds before it existed.
  */
 export const USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS: Readonly<
   Partial<Record<UsageStatisticsEventName, ReadonlySet<string>>>
 > = {
-  'install.active': new Set([...USAGE_STATISTICS_FEATURE_FLAGS, 'mcp_servers', 'skills']),
+  'install.active': new Set([
+    ...USAGE_STATISTICS_FEATURE_FLAGS,
+    'mcp_servers',
+    'skills',
+    ...Object.keys(MEMORY_FIELDS),
+  ]),
   'install.onboarding': new Set(['heard_from']),
+  'run.finished': new Set(['failure_code']),
+}
+
+/** A field allowed only when another field of the same event has one value. */
+export interface UsageStatisticsFieldCondition {
+  readonly field: string
+  readonly value: string
+}
+
+/** `failure_code` describes a failed Run only. */
+export const USAGE_STATISTICS_CONDITIONAL_EVENT_FIELDS: Readonly<
+  Partial<Record<UsageStatisticsEventName, Readonly<Record<string, UsageStatisticsFieldCondition>>>>
+> = {
+  'run.finished': { failure_code: { field: 'result', value: 'failed' } },
 }
 
 export type UsageStatisticsValue = boolean | number | string | readonly string[]

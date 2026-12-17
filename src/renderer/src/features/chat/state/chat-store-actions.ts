@@ -243,12 +243,17 @@ function upsertSession(session: SessionDetail, set: ChatSet) {
   })
 }
 
-async function deleteSession(id: SessionId, set: ChatSet, get: ChatGet) {
+async function deleteSession(
+  id: SessionId,
+  options: Parameters<ChatActions['deleteSession']>[1],
+  set: ChatSet,
+  get: ChatGet,
+) {
   const previous = get()
   removeMissingSession(id, set)
 
   try {
-    const result = await api.deleteSession(id)
+    const result = await (options ? api.deleteSession(id, options) : api.deleteSession(id))
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
@@ -299,7 +304,7 @@ export function createChatActions(set: ChatSet, get: ChatGet) {
       setSessionAuthorizationMode(id, authorizationMode, set, get),
     ...createSessionModelActions(set, get),
     upsertSession: (session) => upsertSession(withPendingSessionModel(session), set),
-    deleteSession: (id) => deleteSession(id, set, get),
+    deleteSession: (id, options) => deleteSession(id, options, set, get),
     applySessionTitle: (id, title) => applySessionTitle(id, title, set),
     updateSessionTitle: (id, title) => updateSessionTitle(id, title, set, get),
     clearError: () => set({ error: null }),

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
@@ -48,7 +47,7 @@ export async function withBrowserPreviewDocument<A>(
   send: CdpSend,
   run: (document: BrowserPreviewPageDocument) => Promise<A>,
 ) {
-  const objectGroup = `openwaggle-page-call-${randomUUID()}`
+  const objectGroup = `openwaggle-page-call-${globalThis.crypto.randomUUID()}`
   const { root } = decodeBrowserPreviewCdpResponse(
     documentResponseSchema,
     await send('DOM.getDocument', { depth: 0 }),

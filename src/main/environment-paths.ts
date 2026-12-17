@@ -1,5 +1,3 @@
-import { delimiter, join } from 'node:path'
-
 const MACOS_NPM_COMPATIBLE_PATH_DIRS = [
   '/opt/homebrew/bin',
   '/usr/local/bin',
@@ -44,6 +42,12 @@ const APPIMAGE_PATH_LIKE_ENV_KEYS = [
   'GSETTINGS_SCHEMA_DIR',
 ] as const
 
+/**
+ * The separator of PATH entries on the system this process runs on, as Node's `path.delimiter`.
+ * Written out because the boot shim loads this module before the platform services exist.
+ */
+const PATH_LIST_DELIMITER = process.platform === 'win32' ? ';' : ':'
+
 export function buildNpmCompatiblePath(
   existingPath: string | undefined,
   platform: NodeJS.Platform,
@@ -56,10 +60,10 @@ export function buildNpmCompatiblePath(
     seen.add(value)
     result.push(value)
   }
-  for (const value of (existingPath ?? '').split(delimiter)) addPath(value)
+  for (const value of (existingPath ?? '').split(PATH_LIST_DELIMITER)) addPath(value)
   for (const value of userToolPathDirs(platform, homeDir)) addPath(value)
   for (const value of npmCompatiblePathDirs(platform)) addPath(value)
-  return result.join(delimiter)
+  return result.join(PATH_LIST_DELIMITER)
 }
 
 export function shouldExcludeInteractiveTerminalEnvKey(key: string) {
@@ -131,5 +135,7 @@ function userToolPathDirs(platform: NodeJS.Platform, homeDir: string) {
     platform === 'darwin'
       ? [...MACOS_USER_TOOL_PATH_SEGMENTS, ...POSIX_USER_TOOL_PATH_SEGMENTS]
       : POSIX_USER_TOOL_PATH_SEGMENTS
-  return pathSegments.map((segments) => join(homeDir, ...segments))
+  // POSIX only (Windows has none), joined as `path.posix.join` would for a home folder.
+  const home = homeDir.replace(/\/+$/u, '')
+  return pathSegments.map((segments) => [home, ...segments].join('/'))
 }

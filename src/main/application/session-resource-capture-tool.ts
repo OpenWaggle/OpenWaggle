@@ -1,5 +1,4 @@
 import { Schema } from '@shared/schema'
-import path from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import {
   OPENWAGGLE_DOCS_TOOL_NAME,
@@ -16,6 +15,7 @@ import {
   LOCAL_FILE_MARKDOWN_IMAGES,
   type MarkdownImageOrigin,
 } from './session-resource-extraction-types'
+import { platformPath } from '../platform/platform-services'
 
 const MAX_WEB_SEARCHES_PER_TOOL = 32
 const MAX_WEB_SEARCH_QUERY_CHARACTERS = 4_096
@@ -240,6 +240,7 @@ function captureWebSearches(input: ToolMetadataCaptureInput, toolName: string) {
 }
 
 function capturedFileTitle(normalizedPath: string, workingPath: string | null) {
+  const path = platformPath()
   if (workingPath) {
     const relativePath = path.relative(path.resolve(workingPath), normalizedPath)
     const outsideWorkingPath =
@@ -252,6 +253,7 @@ function capturedFileTitle(normalizedPath: string, workingPath: string | null) {
 }
 
 function captureFileResource(input: ToolMetadataCaptureInput, toolName: string) {
+  const path = platformPath()
   const fileArgs: { readonly path?: unknown } = input.toolResult.args
   const filePath = fileArgs.path
   const activity = fileToolActivity(toolName)

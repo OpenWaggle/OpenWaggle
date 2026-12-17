@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import { Effect, Layer } from 'effect'
 import { McpConfigurationError } from '../../../ports/mcp-configuration-service'
 import {
@@ -67,5 +67,5 @@ export function createMcpRegistryService(options: McpRegistryServiceOptions) {
 }
 
 export const McpRegistryServiceLive = Layer.sync(McpRegistryService, () =>
-  McpRegistryService.of(createMcpRegistryService({ homeDir: homedir() })),
+  McpRegistryService.of(createMcpRegistryService({ homeDir: homeDirectory() })),
 )

@@ -84,4 +84,12 @@ describe('respondCommandHint', () => {
       'openwaggle hive request-respond session-1 run-1 interaction-1 --confirm',
     )
   })
+
+  it('gives no command for a note approval, which only a person answers in the app', () => {
+    const noteApproval = fromPartial<AgentLoopInteraction>({
+      ...confirmation('user-input'),
+      respondents: 'person',
+    })
+    expect(respondCommandHint(noteApproval)).toBeUndefined()
+  })
 })

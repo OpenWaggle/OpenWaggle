@@ -58,6 +58,7 @@ export function memoryFile(
   let persisted = initial
   let flushes = 0
   return {
+    ready: Promise.resolve(),
     read: () => current,
     update: (change) => {
       current = change(current)
@@ -96,8 +97,8 @@ export function harness(input: {
   const deliveries = [...(input.deliveries ?? [])]
   const dependencies: UsageStatisticsReporterDependencies = {
     file,
-    readGuiDays: () => input.guiDays ?? {},
-    readGuiHeardFrom: () => input.heardFrom,
+    readGuiDays: () => Effect.succeed(input.guiDays ?? {}),
+    readGuiHeardFrom: () => Effect.succeed(input.heardFrom),
     send: (request) =>
       Effect.sync(() => {
         requests.push(request)

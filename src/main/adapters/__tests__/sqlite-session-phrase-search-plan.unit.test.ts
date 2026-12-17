@@ -84,4 +84,45 @@ describe('SQLite phrase search evidence query plan', () => {
       result.plan.some((step) => /session_node_search .*VIRTUAL TABLE INDEX .*=[^:]*M/u.test(step)),
     ).toBe(false)
   })
+
+  // Finding the first message that holds every word re-probed FTS for each message of each
+  // matching Session: 2 to 5 seconds a search on a real Host. Search now names the best message in
+  // one pass afterwards (`withBestTranscriptEvidence`).
+  it('finds Sessions for several words without probing FTS per message', async () => {
+    const plan = await runtime.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        let queryStatement: Statement.Statement<unknown> | undefined
+        yield* Effect.provideService(
+          loadLexicalDiscoveryRows(sql, undefined, {
+            contractVersion: SESSION_QUERY_CONTRACT_VERSION,
+            requestId: 'words-query-plan',
+            query: {
+              operation: 'search',
+              query: 'neural verifier',
+              searchScope: 'full-transcript',
+              mode: 'lexical',
+              limit: 10,
+            },
+          }),
+          Statement.CurrentTransformer,
+          (statement) => {
+            queryStatement = statement
+            return Effect.succeed(statement)
+          },
+        )
+        if (!queryStatement) throw new Error('Word search did not execute a query.')
+        const [query, parameters] = queryStatement.compile()
+        const rows = yield* sql.unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${query}`,
+          parameters,
+        )
+        return rows.map((step) => step.detail)
+      }),
+    )
+
+    expect(
+      plan.some((step) => /session_node_search .*VIRTUAL TABLE INDEX .*=[^:]*M/u.test(step)),
+    ).toBe(false)
+  })
 })

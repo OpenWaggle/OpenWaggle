@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../adapters/platform/hashing'
 
 function contentDigest(content: Uint8Array) {
-  return createHash('sha256').update(content).digest('hex')
+  return sha256(content, 'hex')
 }
 
 /**

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { checkNotes } from '../watch-checks'
 import { buildSnapshot, isActionable } from '../watch-snapshot'
 import {
   bot,
@@ -261,5 +262,46 @@ describe('pr:watch review comments', () => {
     expect(
       buildSnapshot(prState({ comments: [reply], reviews: [changes] }), NOW).openItems,
     ).toEqual([])
+  })
+})
+
+describe('pr:watch notes that checks left on files', () => {
+  const NOTE = { level: 'notice', line: 1, message: 'another test covers it', path: 'a.test.ts' }
+  const run = (overrides: Partial<Parameters<typeof checkNotes>[0][number]> = {}) => ({
+    annotations: [NOTE],
+    conclusion: 'success',
+    name: 'Coverage (advisory)',
+    status: 'completed',
+    url: 'https://github.com/o/r/runs/1',
+    ...overrides,
+  })
+
+  it("keeps a passing check's notes on files and drops the ones tied to no file", () => {
+    const timing = { ...NOTE, path: '.github', message: 'builds took 74 s' }
+
+    expect(checkNotes([run({ annotations: [NOTE, timing] })])).toEqual([
+      { ...NOTE, check: 'Coverage (advisory)', url: 'https://github.com/o/r/runs/1' },
+    ])
+  })
+
+  it('leaves out a failed or unfinished check, whose log the failure handling reads', () => {
+    expect(checkNotes([run({ conclusion: 'failure' }), run({ status: 'in_progress' })])).toEqual([])
+  })
+
+  it('lists each note as a warning that does not block convergence', () => {
+    const notes = checkNotes([run()])
+    const snapshot = buildSnapshot(prState(), NOW, { notes, unread: undefined })
+
+    expect(snapshot.actions).toEqual([{ type: 'converged' }])
+    expect(snapshot.checks.notes).toEqual(notes)
+    expect(snapshot.warnings).toEqual([
+      'Check note (notice) on a.test.ts:1 from Coverage (advisory): another test covers it',
+    ])
+  })
+
+  it('warns when the notes could not be read', () => {
+    const snapshot = buildSnapshot(prState(), NOW, { notes: [], unread: 'HTTP 403' })
+
+    expect(snapshot.warnings).toEqual(['Could not read check notes: HTTP 403'])
   })
 })

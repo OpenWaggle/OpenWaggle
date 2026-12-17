@@ -3,7 +3,6 @@
  * copy of a live Pi entry (removed, leaving only an override), or does it stay
  * (converted to Pi's format)?
  */
-import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { lenientOptional, lenientRecord } from '@shared/schemas/lenient'
 import { jsonValueSchema } from '@shared/schemas/validation'
@@ -21,6 +20,7 @@ import {
   legacyNormalizeImportedServer,
 } from './legacy-pi-import'
 import { mcpConfigServerMaps } from '../mcp-config-server-maps'
+import { platformPath } from '../../../platform/platform-services'
 
 export type McpServerMigrationAction =
   | 'replaced-by-pi-entry'
@@ -120,7 +120,7 @@ function decidePiCopy(name: string, entry: JsonEntry, context: EntryMigrationCon
     }
     return decision
   }
-  const sourcePath = path.resolve(provenance.sourcePath)
+  const sourcePath = platformPath().resolve(provenance.sourcePath)
   const config = context.livePiConfigs.get(sourcePath)
   if (!config) {
     const decision: PiCopyDecision = {

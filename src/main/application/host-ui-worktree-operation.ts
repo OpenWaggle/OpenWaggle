@@ -1,5 +1,3 @@
-import { stat } from 'node:fs/promises'
-import path from 'node:path'
 import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   gitWorktreeCreatePayloadSchema,
@@ -26,13 +24,16 @@ import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { removePreparedWorktree } from './prepared-worktree-removal'
 import { refusePathWithTerminalsInDoubt } from './terminals-in-doubt'
 import { worktreeRemovalBlockers } from './worktree-usage'
+import * as FileSystem from 'effect/FileSystem'
+import { PlatformServicesLive, platformPath } from '../platform/platform-services'
+import { isPlatformFailure } from '../platform/platform-file-errors'
 
 /** The shared remove payload, with the absolute path only Node can check here. */
 const worktreeRemovePayloadSchema = gitWorktreeRemovePayloadSchema.pipe(
   Schema.check(
     Schema.makeFilter(
       (payload) =>
-        path.isAbsolute(payload.path) || {
+        platformPath().isAbsolute(payload.path) || {
           path: ['path'],
           issue: 'Worktree path must be absolute.',
         },
@@ -154,7 +155,7 @@ export function createHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
      */
     const create = Effect.gen(function* () {
       const checkoutExists = workspace
-        ? yield* Effect.promise(() => filesystemPathExists(workspace.workingPath))
+        ? yield* Effect.orDie(filesystemPathExists(workspace.workingPath))
         : true
       if (workspace && !checkoutExists) {
         const actions = yield* ActionRunService
@@ -228,16 +229,15 @@ export function removeHostUiWorktree(rawPath: unknown, rawPayload: unknown) {
   })
 }
 
-async function filesystemPathExists(candidate: string) {
-  try {
-    await stat(candidate)
-    return true
-  } catch (error) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
-      return false
-    }
-    throw error
-  }
+function filesystemPathExists(candidate: string) {
+  return FileSystem.FileSystem.use((fs) => fs.stat(candidate)).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.succeed(false),
+    ),
+    Effect.provide(PlatformServicesLive),
+  )
 }
 
 export function recoverPendingManagedWorktreeRemovals(
@@ -253,13 +253,14 @@ export function recoverPendingManagedWorktreeRemovals(
       Effect.gen(function* () {
         const removed = removal.createdReservation
           ? false
-          : !(yield* Effect.tryPromise({
-              try: () => filesystemPathExists(removal.workingPath),
-              catch: (cause) =>
-                new Error(`Failed to inspect pending worktree removal ${removal.resourceId}.`, {
-                  cause,
-                }),
-            }))
+          : !(yield* filesystemPathExists(removal.workingPath).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new Error(`Failed to inspect pending worktree removal ${removal.resourceId}.`, {
+                    cause,
+                  }),
+              ),
+            ))
         yield* workspaces.finalizeManagedWorktreeRemoval({
           resourceId: removal.resourceId,
           createdReservation: removal.createdReservation,

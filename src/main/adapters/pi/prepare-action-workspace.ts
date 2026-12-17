@@ -37,11 +37,12 @@ function runsSetupAction(preparation: WorkspacePreparation | null) {
   )
 }
 
+function asRunError(error: unknown) {
+  return error instanceof Error ? error : new Error(String(error))
+}
+
 function failRunOnThrow<A>(evaluate: () => A) {
-  return Effect.try({
-    try: evaluate,
-    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-  })
+  return Effect.try({ try: evaluate, catch: asRunError })
 }
 
 export function prepareActionWorkspace(
@@ -54,7 +55,10 @@ export function prepareActionWorkspace(
   return Effect.gen(function* () {
     // A Chat runs in its own folder (ADR 0076): no worktree to birth, no project setup to gate on.
     if (isChatSession(input.session)) {
-      const chatFolder = yield* failRunOnThrow(() => resolveSessionWorkingPath(input.session))
+      const chatFolder = yield* Effect.tryPromise({
+        try: () => resolveSessionWorkingPath(input.session),
+        catch: asRunError,
+      })
       const preparedEnvironment: PreparedEnvironment = {}
       return { projectPath: chatFolder, executionPath: chatFolder, preparedEnvironment }
     }

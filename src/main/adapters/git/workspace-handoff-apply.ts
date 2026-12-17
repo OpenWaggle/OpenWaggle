@@ -59,7 +59,7 @@ async function dirtyTargetSentence(input: SeedApply, headTree: string) {
   if (input.targetAtStart) {
     const atStart = await snapshotTrees(input.projectPath, input.targetAtStart, 'target')
     if (atStart.indexTree !== headTree || atStart.worktreeTree !== headTree) {
-      const target = namedWorkspace('target', input.workingPath)
+      const target = await namedWorkspace('target', input.workingPath)
       return `${target.charAt(0).toUpperCase()}${target.slice(1)} has changes of its own. Commit or discard them there first.`
     }
   }
@@ -79,8 +79,9 @@ async function readApply(input: SeedApply) {
   if (targetHead !== input.sourceHead) {
     throw new Error('Target Workspace history changed before the handoff state was applied.')
   }
+  const around = await namedWorkspace('target', input.workingPath)
   const [before, headTree, seed, planned, flags, hidden] = await Promise.all([
-    workspaceTrees(input.workingPath, { around: namedWorkspace('target', input.workingPath) }),
+    workspaceTrees(input.workingPath, { around }),
     requiredGit(input.workingPath, ['rev-parse', `${targetHead}^{tree}`], 'Reading target tree'),
     snapshotTrees(input.projectPath, input.snapshotRef, 'handoff'),
     planSubmoduleCarries(input),
@@ -104,7 +105,7 @@ async function readApply(input: SeedApply) {
   if (before.indexTree !== headTree || before.worktreeTree !== headTree) {
     throw new Error(await dirtyTargetSentence(input, headTree))
   }
-  assertHiddenEditsFitTarget(hidden, input.workingPath)
+  await assertHiddenEditsFitTarget(hidden, input.workingPath)
   await assertKindsFitTarget({ ...input, hidden })
   await assertNoHiddenEditOfItsOwn({
     workingPath: input.workingPath,

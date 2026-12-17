@@ -84,13 +84,13 @@ describe('project MCP servers under hidden QA automation', () => {
     expect(config.loaded.errors).not.toContain(AUTOMATION_PROJECT_MCP_NOTICE)
   })
 
-  it('says why a project server is not available', () => {
+  it('says why a project server is not available', async () => {
     const roots = { homeDir, piAgentDir, projectPath }
 
-    expect(mcpLeftOutServerNotice(roots, 'electron-devtools', false)).toBe(
+    expect(await mcpLeftOutServerNotice(roots, 'electron-devtools', false)).toBe(
       AUTOMATION_PROJECT_MCP_NOTICE,
     )
-    expect(mcpLeftOutServerNotice(roots, 'electron-devtools', true)).toBeUndefined()
-    expect(mcpLeftOutServerNotice(roots, 'fixture', false)).toBeUndefined()
+    expect(await mcpLeftOutServerNotice(roots, 'electron-devtools', true)).toBeUndefined()
+    expect(await mcpLeftOutServerNotice(roots, 'fixture', false)).toBeUndefined()
   })
 })

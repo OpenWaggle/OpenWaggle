@@ -89,7 +89,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
     extensionIsolation: input,
     options: runtimeOptions,
   })
-  const sessionManager = createSessionManagerForSession(input.session, input.projectPath)
+  const sessionManager = await createSessionManagerForSession(input.session, input.projectPath)
   const openWaggleUi = {
     sessionId: input.session.id,
     runId: input.runId,

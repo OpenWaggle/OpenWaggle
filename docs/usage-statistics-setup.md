@@ -95,7 +95,7 @@ The endpoint is the Pages Function in `functions/`, deployed with the website by
 6. Add a rate-limiting rule. Wrangler's login cannot write security rules, so this is a dashboard step:
    - Open the zone `openwaggle.ai`, go to **Security rules**, and choose **Create rule > Rate limiting rules**.
    - Rule name: `Statistics endpoint`.
-   - Match: click **Edit expression** and enter `(starts_with(http.request.uri.path, "/api/v1/") or starts_with(http.request.uri.path, "/install"))`. Free allows one rule, so it covers the endpoint and the install script paths, which are Pages Functions that share the daily Functions allowance and send one PostHog event per fetch.
+   - Match: click **Edit expression** and enter `(starts_with(http.request.uri.path, "/api/v1/") or starts_with(http.request.uri.path, "/install") or starts_with(http.request.uri.path, "/download"))`. Free allows one rule, so it covers the endpoint, the install script paths and the website's Download redirect, which are Pages Functions that share the daily Functions allowance; the install script sends one PostHog event per fetch, and `/download` may read GitHub's releases feed.
    - With the same characteristics: **IP**, the only choice on Free.
    - When rate exceeds: 20 requests per 10 seconds. Free fixes the period at 10 seconds.
    - Then take action: **Block**, duration 10 seconds, also fixed on Free.

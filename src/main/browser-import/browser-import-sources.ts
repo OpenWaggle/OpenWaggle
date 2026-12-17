@@ -1,16 +1,23 @@
 import { Schema, SchemaCheck, unknownField } from '@shared/schema'
-import { access, readdir, readFile, readlink, stat } from 'node:fs/promises'
-import { homedir, hostname } from 'node:os'
-import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import * as Effect from 'effect/Effect'
 import type {
   BrowserImportSource,
   BrowserImportSourceProfile,
   BrowserImportUnavailableReason,
 } from '@shared/types/browser-import'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
+import { homeDirectory, hostName } from '../adapters/platform/platform-info'
 import { getBrowserImportPathEnv } from '../env'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { browserImportFilePermissionReason } from './browser-import-errors'
+import {
+  accessFailure,
+  readLocalState,
+  readSingletonLock,
+  readTextOrNull,
+  scanDirectories,
+} from './browser-import-files'
 import {
   BROWSER_IMPORT_SOURCES,
   type BrowserImportPathContext,
@@ -21,6 +28,7 @@ import {
   resolveCookieDatabase,
 } from './browser-import-source-definitions'
 import { listSafariProfiles } from './safari-profile-discovery'
+import { failureCode } from '../platform/platform-file-errors'
 
 /** The profile list Chromium keeps in `Local State`: one entry per profile directory. */
 const localStateProfilesSchema = Schema.Struct({
@@ -45,11 +53,10 @@ async function listChromiumProfiles(
   const root = definition.userDataDirectory(context)
   if (root === undefined) return []
   let declared: BrowserImportSourceProfile[] = []
+  const localState = await readLocalState(root)
+  if (localState === 'too-large') return []
   try {
-    const localStatePath = path.join(root, 'Local State')
-    const localStateStat = await stat(localStatePath)
-    if (localStateStat.size > BROWSER_IMPORT_LIMITS.LOCAL_STATE_BYTES) return []
-    const state: unknown = JSON.parse(await readFile(localStatePath, 'utf8'))
+    const state: unknown = localState === null ? null : JSON.parse(localState)
     const cache = Schema.is(localStateProfilesSchema)(state) ? state.profile.info_cache : undefined
     if (isRecord(cache)) {
       declared = Object.entries(cache).flatMap(([directory, info]) => {
@@ -72,17 +79,6 @@ async function listChromiumProfiles(
   const candidates = declared.length > 0 ? declared : await scanDirectories(root)
   const profiles = await filterProfilesWithCookieDatabase(definition, context, candidates)
   return profiles
-}
-
-async function scanDirectories(root: string) {
-  try {
-    return (await readdir(root, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && isSafeBrowserProfileDirectory(entry.name))
-      .slice(0, BROWSER_IMPORT_LIMITS.SOURCE_PROFILES)
-      .map((entry) => ({ directory: entry.name, name: entry.name }))
-  } catch {
-    return []
-  }
 }
 
 async function filterProfilesWithCookieDatabase(
@@ -125,14 +121,16 @@ async function listFirefoxProfilesInRoot(
   root: string,
 ) {
   const rootedDefinition = { ...definition, userDataDirectory: () => root }
+  const profilesIni = await readTextOrNull(platformPath().join(root, 'profiles.ini'))
   let declared: BrowserImportSourceProfile[]
   try {
-    declared = parseFirefoxProfiles(await readFile(path.join(root, 'profiles.ini'), 'utf8'), root)
+    declared = profilesIni === null ? [] : parseFirefoxProfiles(profilesIni, root)
   } catch {
     declared = []
   }
   const filtered = await filterProfilesWithCookieDatabase(rootedDefinition, context, declared)
   if (filtered.length > 0) return filtered
+  const path = platformPath()
   const scanRoot = context.platform === 'linux' ? root : path.join(root, 'Profiles')
   const scanned = await scanDirectories(scanRoot)
   const candidates = scanned.map((profile) => ({
@@ -152,6 +150,7 @@ async function listFirefoxProfiles(
   if (context.platform !== 'linux') {
     return listFirefoxProfilesInRoot(definition, context, root)
   }
+  const path = platformPath()
   const snapRoot = path.join(context.home, 'snap', 'firefox', 'common', '.mozilla', 'firefox')
   const profiles = new Map<string, BrowserImportSourceProfile>()
   for (const candidateRoot of [root, snapRoot]) {
@@ -181,25 +180,16 @@ function processIsAlive(pid: number) {
 
 async function chromiumSourceIsRunning(root: string, platform: NodeJS.Platform) {
   if (platform === 'win32') return false
-  try {
-    const target = await readlink(path.join(root, 'SingletonLock'))
-    const separator = target.lastIndexOf('-')
-    if (separator <= 0) return true
-    if (target.slice(0, separator) !== hostname()) return true
-    const pidText = target.slice(separator + 1)
-    if (!/^\d+$/u.test(pidText)) return true
-    const pid = Number(pidText)
-    return Number.isSafeInteger(pid) && pid > 0 ? processIsAlive(pid) : true
-  } catch (error: unknown) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
-      return false
-    }
-    return true
-  }
-}
-
-function fileErrorCode(error: unknown) {
-  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
+  const target = await readSingletonLock(root)
+  if (target === null) return false
+  if (target === undefined) return true
+  const separator = target.lastIndexOf('-')
+  if (separator <= 0) return true
+  if (target.slice(0, separator) !== hostName()) return true
+  const pidText = target.slice(separator + 1)
+  if (!/^\d+$/u.test(pidText)) return true
+  const pid = Number(pidText)
+  return Number.isSafeInteger(pid) && pid > 0 ? processIsAlive(pid) : true
 }
 
 async function sourcePermissionDenied(
@@ -209,13 +199,15 @@ async function sourcePermissionDenied(
 ) {
   const candidates = [root, ...cookieDatabaseCandidates(definition, context, 'Default')]
   // Checked at once; the first candidate in order with a permission reason decides.
-  const checks = await Promise.allSettled(candidates.map((candidate) => access(candidate)))
-  for (const check of checks) {
-    if (check.status === 'fulfilled') continue
+  const failures = await runPlatformEffect(
+    Effect.forEach(candidates, accessFailure, { concurrency: 'unbounded' }),
+  )
+  for (const failure of failures) {
+    if (failure === undefined) continue
     const reason = browserImportFilePermissionReason(
       definition.id,
       context.platform,
-      fileErrorCode(check.reason),
+      failureCode(failure),
     )
     if (reason) return reason
   }
@@ -252,13 +244,11 @@ async function profileDatabasePermissionDenied(
   context: BrowserImportPathContext,
   profile: BrowserImportSourceProfile,
 ) {
-  try {
-    const database = await resolveCookieDatabase(definition, context, profile.directory)
-    if (database) await access(database)
-    return false
-  } catch (error: unknown) {
-    return browserImportFilePermissionReason(definition.id, context.platform, fileErrorCode(error))
-  }
+  const database = await resolveCookieDatabase(definition, context, profile.directory)
+  const failure = database ? await runPlatformEffect(accessFailure(database)) : undefined
+  return failure === undefined
+    ? false
+    : browserImportFilePermissionReason(definition.id, context.platform, failureCode(failure))
 }
 
 async function inspectBrowserImportSource(
@@ -301,5 +291,5 @@ export async function listBrowserImportSources(
 }
 
 export function defaultBrowserImportPathContext() {
-  return { home: homedir(), platform: process.platform, ...getBrowserImportPathEnv() }
+  return { home: homeDirectory(), platform: process.platform, ...getBrowserImportPathEnv() }
 }

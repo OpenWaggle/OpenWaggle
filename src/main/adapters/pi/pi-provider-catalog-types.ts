@@ -37,6 +37,8 @@ export interface ProviderCatalogSnapshot {
   readonly oauthProviders: ReadonlySet<string>
   readonly credentials: ReadonlyMap<string, CredentialInfo>
   readonly configuredAuthProviders: ReadonlySet<string>
+  /** Pi's own default model id of each signed-in provider that has one (`pi-default-models.ts`). */
+  readonly defaultModels: ReadonlyMap<string, string>
   readonly extensionLoadErrors: readonly PiExtensionLoadErrorRecord[]
 }
 

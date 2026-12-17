@@ -73,6 +73,9 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   follow_up_edit_requires_desktop_user: 'authorization',
   // Machine frames act on this computer's files, processes and credentials (ADR 0079).
   machine_work_requires_desktop_user: 'authorization',
+  // An interaction only a person may answer (a note approval), answered by an agent, the CLI,
+  // an MCP client or the Host (ADR 0088, amended 2026-12-16).
+  'interaction-requires-person': 'authorization',
   // The caller's own authority changed since it was granted, for example its parent's grant.
   authority_changed: 'authorization',
 
@@ -206,6 +209,9 @@ export const SESSION_HOST_REFUSAL_KINDS = {
   // Another OpenWaggle process is changing the repository, and the handoff did not start.
   workspace_repository_busy: 'conflict',
   pi_session_file_unusable: 'conflict',
+  // A manual compaction with nothing new to compact: expected outcomes (compaction-refusals.ts).
+  nothing_to_compact: 'conflict',
+  already_compacted: 'conflict',
   session_worktree_missing: 'conflict',
   // Terminals a stopped Host or an older desktop app left may still run there (ADR 0079).
   terminals_in_doubt: 'conflict',

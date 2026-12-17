@@ -2,15 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-
-/**
- * The first line, ending in an ellipsis when more lines follow it. Its closing `.`, `,`, `;` or
- * `:` goes, so "Fix the tests." reads "Fix the tests…" rather than four dots.
- */
-function firstLineOf(text: string) {
-  const [first = '', ...rest] = text.trim().split('\n')
-  return rest.length > 0 ? `${first.trim().replace(/[.,;:]+$/u, '')}…` : first.trim()
-}
+import { firstLineOf } from '../lib/first-line'
 
 interface QueuedMessageTextProps {
   readonly text: string

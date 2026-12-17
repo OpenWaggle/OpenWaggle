@@ -13,6 +13,7 @@ import {
 } from '../../../ports/workspace-preparation-service'
 import { ManagedWorkspacePreparation } from '../managed-workspace-preparation'
 import { memoryDeps } from './preparation-generation.test-harness'
+import { runPlatformEffect } from '../../../platform/platform-services'
 
 const warn = vi.hoisted(() => vi.fn())
 vi.mock('../../../logger', () => ({
@@ -24,7 +25,7 @@ function listWith(
   root: string,
   workspace: ActionRunWorkspace,
 ) {
-  return Effect.runPromise(
+  return runPlatformEffect(
     Effect.result(
       listRetainedPreparation(root).pipe(
         Effect.provideService(
@@ -67,14 +68,14 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
       await engine.capture(workspace)
       await fs.chmod(parent, 0o000)
       await expect(engine.inspectWorkspaceGeneration(workspace)).rejects.toThrow(
-        `This worktree cannot be checked against its saved preparation: ${workspacePath} could not be read (EACCES`,
+        `This worktree cannot be checked against its saved preparation: ${workspacePath} could not be read (EACCES: permission denied`,
       )
       expect(warn).toHaveBeenCalledWith(
         'Could not check the worktree against its saved preparation',
         {
           workspaceId: workspace.workspaceId,
           workspacePath,
-          error: expect.stringContaining('EACCES'),
+          error: expect.stringContaining('EACCES: permission denied'),
         },
       )
       // The Settings list names the worktree and the reason too, and logs it.

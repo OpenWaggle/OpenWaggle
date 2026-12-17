@@ -1,3 +1,4 @@
+import type { InteractionRespondent } from '@shared/domain/interaction-respondents'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { SessionId } from '@shared/types/brand'
 import type {
@@ -25,6 +26,8 @@ function response(
 
 export function respondToSessionInteraction(input: {
   readonly callerId: string
+  /** Whether the caller is a person surface; one only a person may answer refuses the rest. */
+  readonly respondent: InteractionRespondent
   readonly request: SessionInteractionResponseMutationRequest
 }) {
   return Effect.gen(function* () {
@@ -56,7 +59,10 @@ export function respondToSessionInteraction(input: {
         kind: command.kind,
         response: command.response,
       },
-      command.operation === 'approval-respond' ? 'approval' : 'response',
+      {
+        respondent: input.respondent,
+        channel: command.operation === 'approval-respond' ? 'approval' : 'response',
+      },
     )
     const outcome: SessionControlMutationOutcome = submission.ok
       ? {
@@ -72,6 +78,10 @@ export function respondToSessionInteraction(input: {
           effect: 'rejected',
           sessionId: command.sessionId,
           ...sessionHostRefusal(submission.error.code),
+          // The agent, script or MCP client that asked is told where the request waits.
+          ...(submission.error.code === 'interaction-requires-person'
+            ? { message: submission.error.message }
+            : {}),
         }
     yield* journal.complete({ callerId: input.callerId, request: input.request, outcome })
     return response(input.request, false, outcome)

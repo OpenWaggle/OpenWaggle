@@ -63,7 +63,15 @@ A development build is a Dev build with its own app data folder, named after you
 bun run dev:debug
 ```
 
-`bun run dev:debug` runs the app in a hidden window for automated Electron QA. The window never appears or takes focus. It uses a temporary profile with its own home folder and Pi agent folder, a mock keychain, and the Chrome DevTools Protocol on port 9223. It starts none of the MCP servers in the project's MCP files, and it stops the app's Session Host when it stops. Follow `.agents/skills/electron-qa/SKILL.md` when you use it. Agents must not run the visible debug command, `bun run dev:debug:headed`, unless the maintainer approves that exact run.
+`bun run dev:debug` runs the app in a hidden window for automated Electron QA. The window never appears or takes focus. It uses a temporary profile with its own home folder and Pi agent folder, a mock keychain, and the Chrome DevTools Protocol on the first free port of 9223, 9224 and 9225. Up to three hidden apps run at once, and each prints its port when it is ready. It starts none of the MCP servers in the project's MCP files, and it stops the app's Session Host when it stops. Follow `.agents/skills/electron-qa/SKILL.md` when you use it. Agents must not run the visible debug command, `bun run dev:debug:headed`, unless the maintainer approves that exact run.
+
+To stop a hidden app, replace `PORT` with the port it printed.
+
+```bash
+bun run dev:debug:stop PORT
+```
+
+A hidden app that was started without a terminal stops itself after 30 minutes. Set `OPENWAGGLE_QA_MAX_MINUTES` to change that limit.
 
 ## Build the app
 

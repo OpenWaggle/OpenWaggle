@@ -12,7 +12,7 @@ import { buildMainWorkerEntry, OCR_TESSERACT_WORKER_ENTRY } from '../vite/main-w
  * #497: tesseract.js 7.0.0's own Node worker loads the full cores whatever it is asked, so OCR failed
  * in every packaged app, which ships only the LSTM-only cores, while dev, which prunes nothing,
  * worked. The attachment parser now starts tesseract.js with its own worker entry
- * (src/main/utils/ocr-tesseract-worker-entry.ts). This builds that entry as the app build emits it
+ * (src/main/adapters/process-entries/ocr-tesseract-worker-entry.ts). This builds that entry as the app build emits it
  * and runs it through the real `createWorker` on Electron's V8, with every file packaging prunes
  * unloadable and unreadable, as it is in `app.asar`.
  */

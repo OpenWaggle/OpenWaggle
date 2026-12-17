@@ -23,7 +23,7 @@ vi.mock('../runtime-extension-isolation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../runtime-extension-isolation')>()),
   createIsolatedPiProjectRuntime: vi.fn(async () => {
     const { idleCacheWarming: warming } = await import('../pi-idle-cache-warming')
-    opened.warmingWhenOpened.push(warming.borrow('warming-session'))
+    opened.warmingWhenOpened.push(await warming.borrow('warming-session'))
     throw new Error(OPENED)
   }),
 }))
@@ -100,7 +100,7 @@ describe('a warming session and the next operation on its Session', () => {
       await expect(operation()).rejects.toThrow(OPENED)
 
       expect(opened.warmingWhenOpened.every((value) => value === undefined)).toBe(true)
-      expect(idleCacheWarming.borrow(SESSION_ID)).toBeUndefined()
+      expect(await idleCacheWarming.borrow(SESSION_ID)).toBeUndefined()
       expect(warming.dispose).toHaveBeenCalledOnce()
     },
   )

@@ -31,7 +31,7 @@ describe('Session Host inherited Linux sandbox policy', () => {
       executablePath: '/tmp/.mount_openwaggle/openwaggle',
       appPath: '/tmp/.mount_openwaggle/resources/app.asar',
       appImagePath: '/opt/OpenWaggle.AppImage',
-      readLauncher: () => readFileSync(appImageSessionHostLauncherSourcePath, 'utf8'),
+      appImageLauncher: readFileSync(appImageSessionHostLauncherSourcePath, 'utf8'),
     })
     const script = launch.args.join('\n')
 

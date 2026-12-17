@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { DesktopOwnerRecord } from '@shared/types/desktop-owner'
 import {
   DESKTOP_SERVICE_LIMITS,
@@ -112,7 +111,7 @@ export class DesktopServiceLeases {
         this.input.owners.activate({ guiInstanceId, hostInstanceId: this.hostInstanceId() }),
       )
       const owner = current ?? {
-        id: randomUUID(),
+        id: globalThis.crypto.randomUUID(),
         guiInstanceId,
         lastSeen: Date.now(),
         ready: false,

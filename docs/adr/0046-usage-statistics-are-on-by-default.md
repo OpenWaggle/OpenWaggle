@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Usage statistics are on by default

@@ -47,19 +47,22 @@ export function duplicateMcpKeyMessage(filePath: string, key: JsonPath) {
 }
 
 /** One error per key a file repeats, for the configuration view. */
-export function duplicateMcpServerErrors(
+export async function duplicateMcpServerErrors(
   files: readonly McpConfigFileLocation[],
   reader: McpConfigFileReader,
 ) {
-  return files.flatMap((file) => {
-    let text: string | undefined
-    try {
-      text = reader.readText(file.path)
-    } catch {
-      return []
-    }
-    return text
-      ? duplicateMcpConfigKeys(text).map((key) => duplicateMcpKeyMessage(file.path, key))
-      : []
-  })
+  const perFile = await Promise.all(
+    files.map(async (file) => {
+      let text: string | undefined
+      try {
+        text = await reader.readText(file.path)
+      } catch {
+        return []
+      }
+      return text
+        ? duplicateMcpConfigKeys(text).map((key) => duplicateMcpKeyMessage(file.path, key))
+        : []
+    }),
+  )
+  return perFile.flat()
 }

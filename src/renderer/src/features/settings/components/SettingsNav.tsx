@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import {
   Archive,
   Bell,
+  Brain,
   Cable,
   CalendarClock,
   GitBranch,
@@ -42,6 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'extensions', label: 'Extensions', icon: PackageOpen },
   { id: 'skills', label: 'Skills', icon: Sparkles },
   { id: 'agents', label: 'Agents', icon: Pickaxe },
+  { id: 'memory', label: 'Memory', icon: Brain },
   { id: 'scheduled', label: 'Scheduled tasks', icon: CalendarClock },
   { id: 'permissions', label: 'Permissions', icon: ShieldCheck },
   { id: 'mcp', label: 'MCP', icon: Network },

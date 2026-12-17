@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionClientSocket } from './local-session-client-socket'
 import { writeLocalSessionFrame } from './local-session-client-connection'
 
 /**
@@ -9,9 +9,9 @@ export class GuiMachineStreamCredit {
   private readonly through = new Map<string, number>()
   private flushScheduled = false
 
-  private readonly socket: () => Socket | null
+  private readonly socket: () => LocalSessionClientSocket | null
 
-  constructor(socket: () => Socket | null) {
+  constructor(socket: () => LocalSessionClientSocket | null) {
     this.socket = socket
   }
 

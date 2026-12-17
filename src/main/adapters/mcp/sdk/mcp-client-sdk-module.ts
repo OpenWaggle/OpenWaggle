@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type * as McpClientSdk from '@modelcontextprotocol/client'
 import { isObjectValue } from '@shared/utils/object-shape'
 import {
@@ -10,6 +9,7 @@ import {
   LEGACY_SSE_TRANSPORT_EXPORT,
   MCP_CLIENT_SDK_MODULE_FILE_NAME,
 } from './mcp-client-sdk-module-file'
+import { platformPath } from '../../../platform/platform-services'
 
 /**
  * What OpenWaggle reads of the client SDK: its message parser by name, and its legacy SSE
@@ -32,7 +32,7 @@ function isMcpClientSdkModule(value: unknown): value is McpClientSdkModule {
  * entry after the load (main-lazy-module-file.ts), and returns the SDK.
  */
 export function loadMcpClientSdkModule(
-  file: string = path.join(__dirname, MCP_CLIENT_SDK_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, MCP_CLIENT_SDK_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(

@@ -24,6 +24,9 @@ import {
   HOST_UI_REVISION_33_REQUIRED_CHANNELS,
   HOST_UI_REVISION_35_ARGUMENT_COUNTS,
   HOST_UI_REVISION_35_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_36_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_37_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_37_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
@@ -41,7 +44,9 @@ import {
   LOCAL_SESSION_MCP_AUTH_REVISION,
   LOCAL_SESSION_MCP_CONFIGURATION_REVISION,
   LOCAL_SESSION_MCP_HOST_UI_REVISION,
+  LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_NATIVE_ACTIONS_REVISION,
+  LOCAL_SESSION_PENDING_REPORTS_REVISION,
   LOCAL_SESSION_PROJECT_CATALOG_REVISION,
   LOCAL_SESSION_RESOURCE_HOST_UI_REVISION,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
@@ -88,11 +93,38 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Machine work ships with revision 35, Chats with 33, Desktop notifications with 31, Settings >
- * Worktrees across projects with 30, bounded Session reads with 29, Settings > Archived items with
- * 25, MCP configuration and more with 24.
+ * `sessions:delete` with `deleteSavedNotes` in its options (#622): the options argument is older
+ * (revision 24), so its argument count cannot tell, and a revision-36 Host decodes the options
+ * exactly and would refuse the field.
+ */
+function deletesSavedNotes(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (request.channel !== 'sessions:delete') return false
+  const options = request.args[1]
+  return (
+    options?.kind === 'value' &&
+    typeof options.value === 'object' &&
+    options.value !== null &&
+    'deleteSavedNotes' in options.value
+  )
+}
+
+/**
+ * Memory and the first-run dialog ship with revision 37, pending reports with 36, machine work with
+ * 35, Chats with 33, Desktop notifications with 31, Settings > Worktrees across projects with 30,
+ * bounded Session reads with 29, Settings > Archived items with 25, MCP configuration and more
+ * with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (
+    includesChannel(HOST_UI_REVISION_37_REQUIRED_CHANNELS, request.channel) ||
+    usesArgumentAddedIn(HOST_UI_REVISION_37_ARGUMENT_COUNTS, request) ||
+    deletesSavedNotes(request)
+  ) {
+    return LOCAL_SESSION_MEMORY_REVISION
+  }
+  if (includesChannel(HOST_UI_REVISION_36_REQUIRED_CHANNELS, request.channel)) {
+    return LOCAL_SESSION_PENDING_REPORTS_REVISION
+  }
   if (
     includesChannel(HOST_UI_REVISION_35_REQUIRED_CHANNELS, request.channel) ||
     usesArgumentAddedIn(HOST_UI_REVISION_35_ARGUMENT_COUNTS, request)
@@ -220,7 +252,17 @@ function isChatMoveCommand(payload: LocalSessionCommandPayload) {
   )
 }
 
+/** A `search` for Chats alone (`chats: true`) ships with Memory (#622 decision 1). */
+export function isChatsSearchQuery(payload: LocalSessionCommandPayload) {
+  return (
+    payload.contract === 'session-query-v2' &&
+    payload.request.query.operation === 'search' &&
+    payload.request.query.chats === true
+  )
+}
+
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  if (isChatsSearchQuery(payload)) return LOCAL_SESSION_MEMORY_REVISION
   if (isChatMoveCommand(payload)) return LOCAL_SESSION_CHATS_REVISION
   const sessionControlRevision = requiredSessionControlRevision(payload)
   if (sessionControlRevision !== undefined) return sessionControlRevision

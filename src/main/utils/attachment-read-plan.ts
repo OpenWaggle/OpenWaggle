@@ -1,7 +1,7 @@
-import path from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { PreparedAttachment } from '@shared/types/agent'
+import { platformPath } from '../platform/platform-services'
 import { DOCX_MIME_TYPE, ODT_MIME_TYPE, RTF_MIME_TYPE } from './attachment-text-extraction'
 
 function attachmentLimitBytes(kind: PreparedAttachment['kind']) {
@@ -10,7 +10,7 @@ function attachmentLimitBytes(kind: PreparedAttachment['kind']) {
 
 export function attachmentSizeLimitError(filePath: string, maxBytes: number) {
   return new Error(
-    `Attachment exceeds ${String(maxBytes / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB: ${path.basename(filePath)}`,
+    `Attachment exceeds ${String(maxBytes / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB: ${platformPath().basename(filePath)}`,
   )
 }
 
@@ -21,7 +21,7 @@ function resolveAttachmentKind(mimeType: string) {
 }
 
 function guessMimeType(filePath: string) {
-  return match(path.extname(filePath).toLowerCase())
+  return match(platformPath().extname(filePath).toLowerCase())
     .with('.pdf', () => 'application/pdf')
     .with('.png', () => 'image/png')
     .with('.jpg', '.jpeg', () => 'image/jpeg')
@@ -82,7 +82,7 @@ export function attachmentReadPlan(canonicalPath: string, requestedPath: string,
   }
   if (!mimeType) {
     throw new Error(
-      `Unsupported attachment type: ${path.basename(requestedPath)}. Supported: text files, images (PNG, JPEG, WebP, GIF, HEIC, HEIF), and PDFs.`,
+      `Unsupported attachment type: ${platformPath().basename(requestedPath)}. Supported: text files, images (PNG, JPEG, WebP, GIF, HEIC, HEIF), and PDFs.`,
     )
   }
   const kind = resolveAttachmentKind(mimeType)

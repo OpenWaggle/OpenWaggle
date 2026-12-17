@@ -21,7 +21,7 @@ const existingShellsMock = vi.hoisted(() =>
   vi.fn<
     (options: {
       readonly environment: Readonly<Record<string, string>>
-    }) => readonly TerminalShellCandidate[]
+    }) => Promise<readonly TerminalShellCandidate[]>
   >(),
 )
 const integrationCleanupMock = vi.hoisted(() => vi.fn<() => Promise<void>>())
@@ -113,7 +113,7 @@ export function resetPtyRunnerHarness() {
     TERM: 'xterm-256color',
     TERM_PROGRAM: 'OpenWaggle',
   })
-  existingShellsMock.mockReturnValue([ZSH_CANDIDATE, BASH_CANDIDATE])
+  existingShellsMock.mockResolvedValue([ZSH_CANDIDATE, BASH_CANDIDATE])
 }
 
 export function fakePty(

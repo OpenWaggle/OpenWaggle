@@ -2,19 +2,20 @@
  * What a feedback report reads from the process that writes it: its versions and the recent lines
  * of a log. The desktop window reads its own; the Session Host answers for itself (ADR 0079).
  */
-import { readFile } from 'node:fs/promises'
-import os from 'node:os'
+import * as FileSystem from 'effect/FileSystem'
 import { createErrorReportPathScrubber } from '@shared/error-reporting/error-report-rules'
 import type { DiagnosticsInfo } from '@shared/types/feedback'
+import { homeDirectory, osRelease, temporaryDirectory } from '../adapters/platform/platform-info'
 import { appLifecycle } from '../host-shell/app-lifecycle'
+import { runPlatformEffect } from '../platform/platform-services'
 import { redactSensitiveText } from '@shared/utils/redact'
 
 function humanOsName() {
   const platform = process.platform
-  if (platform === 'darwin') return `macOS ${os.release()}`
-  if (platform === 'win32') return `Windows ${os.release()}`
-  if (platform === 'linux') return `Linux ${os.release()}`
-  return `${platform} ${os.release()}`
+  if (platform === 'darwin') return `macOS ${osRelease()}`
+  if (platform === 'win32') return `Windows ${osRelease()}`
+  if (platform === 'linux') return `Linux ${osRelease()}`
+  return `${platform} ${osRelease()}`
 }
 
 /** This process's OS, app, Electron and Node versions. */
@@ -85,7 +86,9 @@ function recentDistinctLines(lines: readonly string[], lineCount: number) {
 /** The log's most recent distinct lines, or nothing when it cannot be read. */
 export async function readLogTail(filePath: string, lineCount: number) {
   try {
-    const content = await readFile(filePath, 'utf8')
+    const content = await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.readFileString(filePath, 'utf8')),
+    )
     const lines = content.split('\n').slice(-LOG_SCAN_LINE_COUNT)
     return recentDistinctLines(lines, lineCount).join('\n')
   } catch {
@@ -99,8 +102,8 @@ export async function readLogTail(filePath: string, lineCount: number) {
  */
 export function redactForReport(text: string) {
   const scrubPaths = createErrorReportPathScrubber({
-    homeDirectory: os.homedir(),
-    temporaryDirectory: os.tmpdir(),
+    homeDirectory: homeDirectory(),
+    temporaryDirectory: temporaryDirectory(),
   })
   return scrubPaths(redactSensitiveText(text))
 }

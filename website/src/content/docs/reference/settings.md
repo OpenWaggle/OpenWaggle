@@ -137,6 +137,56 @@ Both limits apply to agents' work only. Your runs in sessions you made never cou
 
 Below the limits, pick a project to read its agent definitions and turn each one on or off for new sessions. See [Agent definitions](/docs/extending/agent-definitions).
 
+## Memory
+
+A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the notes folder card and the notes list:
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Notes in Chats** | On, off | On on a new install. Off if you had sessions before Memory, until you turn it on | Chats read your Personal notes and save new ones. |
+| **Use my Personal notes in projects** | On, off | Same as **Notes in Chats** | Sessions in projects read your Personal notes. They never save to them. |
+| **Ask me before saving** | On, off | Off | Every save, correction and removal waits for your approval. One after outside content always does. |
+| **Always-loaded limit** | 400, 800, 1,600 or 3,000 tokens | 800 tokens | How much pinned notes may take at the start of a session. |
+
+A project in the picker shows one switch for that project instead:
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Use my Personal notes here** | On, off | On | Sessions in this project read your Personal notes. Dimmed and off while **Use my Personal notes in projects** is off. |
+
+Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
+
+The notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
+
+| Control | What it does |
+| --- | --- |
+| **Open folder** | Shows the folder in your file manager. |
+| **Change folder…** | Picks another folder for your Personal notes. |
+| **Use the default folder** | Goes back to the default folder. Shown only after you chose one. |
+
+The default folder is `memory/personal/` in the app data folder. See [Data and file locations](/docs/reference/data-locations#memory-notes). Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds. OpenWaggle never creates a folder you chose. If it is missing, such as on a drive that is not connected, the notes cannot be read, and runs continue without them and say so.
+
+The notes list has three groups:
+
+| Group | Notes in it |
+| --- | --- |
+| **Always loaded** | Pinned notes, with a meter of the tokens they take against the limit. |
+| **On demand** | Notes the agent finds by searching. |
+| **Expired** | Notes past their **Until** date, with **Delete expired**. Shown only when there are some. |
+
+| Note action | What it does |
+| --- | --- |
+| **Pin: always load** | Moves the note to **Always loaded**. Refused when it would pass the limit. |
+| **Unpin: load on demand** | Moves the note to **On demand**. |
+| **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. |
+| **Delete** | Deletes the note, with **Undo** on the line that follows. |
+
+A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
+
+The last line counts what happened on this computer in the last 30 days: notes saved, undone in the chat, deleted and edited. The counts never leave your computer unless usage statistics are on, which send two of them as ranges. See [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields).
+
+See [Memory](/docs/using-openwaggle/memory).
+
 ## Scheduled tasks
 
 Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks that belong to no project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
@@ -145,7 +195,7 @@ Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **YOLO (Full Access)** | The access mode of every project and session that has not chosen its own. |
+| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **Ask for Approval** (**YOLO (Full Access)** if you used OpenWaggle before Ask for Approval became the default and never chose one) | The access mode of every project and session that has not chosen its own. |
 | **Selected project** | **Use default**, **YOLO (Full Access)**, **Ask for Approval** | **Use default** | The access mode of the project chosen in the picker. Saved in the project's `.openwaggle/settings.json`. |
 | **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project. |
 

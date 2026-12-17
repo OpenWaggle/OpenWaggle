@@ -280,7 +280,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
 
     expect(
       await within(dialog).findByText(
-        'The chat is deleted. Its folder, with 3 files, moves to the Trash.',
+        "The chat is deleted. Its folder, with 3 files, moves to the Trash. The agent won't find this chat in searches anymore.",
       ),
     ).toBeInTheDocument()
     expect(ipc.getChatFolderContents).toHaveBeenCalledWith(CHAT.id)

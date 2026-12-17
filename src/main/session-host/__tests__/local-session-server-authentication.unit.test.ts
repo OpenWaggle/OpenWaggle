@@ -1,11 +1,17 @@
 import { once } from 'node:events'
 import net from 'node:net'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   authenticateLocalSessionServer,
   LocalSessionFrameReader,
   resolveLocalSessionClientAuthentication,
 } from '../local-session-client-connection'
+import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
+import {
+  connectLocalSessionSocket,
+  type LocalSessionClientSocket,
+} from '../local-session-client-socket'
 import { encodeLocalSessionFrame, LocalSessionFrameDecoder } from '../local-session-framing'
 import { resolveLocalSessionHostPaths } from '../local-session-paths'
 import {
@@ -20,10 +26,12 @@ const CREDENTIAL = 'a'.repeat(43)
 
 describe('Local Session server authentication', () => {
   const sockets: net.Socket[] = []
+  const clients: LocalSessionClientSocket[] = []
   const servers: net.Server[] = []
 
   afterEach(async () => {
     for (const socket of sockets) socket.destroy()
+    for (const client of clients.splice(0)) client.destroy()
     await Promise.all(
       servers.map(
         (server) =>
@@ -99,13 +107,11 @@ describe('Local Session server authentication', () => {
       })
     })
     servers.push(server)
-    server.listen(0, '127.0.0.1')
+    const endpoint = path.join(await temporaryTestDirectory('ow-auth-'), 'host.sock')
+    server.listen(endpoint)
     await once(server, 'listening')
-    const address = server.address()
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP address.')
-    const client = net.createConnection(address.port, '127.0.0.1')
-    sockets.push(client)
-    await once(client, 'connect')
+    const client = await connectLocalSessionSocket(endpoint, 1_000)
+    clients.push(client)
     const serverAuthentication = authentication.serverAuthentication
     if (!serverAuthentication?.profile) {
       throw new Error('Expected Windows profile server authentication.')
@@ -177,13 +183,11 @@ describe('Local Session server authentication', () => {
       })
     })
     servers.push(server)
-    server.listen(0, '127.0.0.1')
+    const endpoint = path.join(await temporaryTestDirectory('ow-auth-'), 'host.sock')
+    server.listen(endpoint)
     await once(server, 'listening')
-    const address = server.address()
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP address.')
-    const client = net.createConnection(address.port, '127.0.0.1')
-    sockets.push(client)
-    await once(client, 'connect')
+    const client = await connectLocalSessionSocket(endpoint, 1_000)
+    clients.push(client)
 
     await expect(
       authenticateLocalSessionServer({

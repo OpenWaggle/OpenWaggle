@@ -1,12 +1,14 @@
-import { constants } from 'node:fs'
-import { access, stat } from 'node:fs/promises'
-import { basename, delimiter, extname, isAbsolute, resolve } from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { ResolvedActionInvocation } from '@shared/types/action-definitions'
 import { isEnoent } from '@shared/utils/node-error'
 import { quotePowerShellArgument as quotePowerShell } from '@shared/utils/shell-argument'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import type { PreparedEnvironment } from '../../domain/prepared-environment'
 import { getInteractiveTerminalEnv } from '../../env'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { pathListDelimiter } from '../platform/platform-info'
+import { isExecutablePath } from '../platform-file-access'
 import {
   type OwnedTerminalProcessTree,
   shutdownDetachedTerminal,
@@ -14,6 +16,7 @@ import {
 import { makePtyRunner } from '../terminal/terminal-pty-runner'
 import { existingShells } from '../terminal/terminal-shell'
 import { powerShellFailureExitCode } from './powershell-failure-exit'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 const ACTION_TERMINAL_COLS = 120
 const ACTION_TERMINAL_ROWS = 30
@@ -46,6 +49,7 @@ function environmentValue(environment: Readonly<Record<string, string>>, key: st
 function unavailableExecutable(error: unknown) {
   return (
     isEnoent(error) ||
+    isPlatformFailure(error, 'NotFound', 'PermissionDenied', 'BadResource') ||
     (error instanceof Error &&
       'code' in error &&
       (error.code === 'EACCES' || error.code === 'ENOTDIR'))
@@ -53,9 +57,15 @@ function unavailableExecutable(error: unknown) {
 }
 
 function executableExtensions(command: string, environment: Readonly<Record<string, string>>) {
-  if (process.platform !== 'win32' || extname(command).length > 0) return ['']
+  if (process.platform !== 'win32' || platformPath().extname(command).length > 0) return ['']
   const pathExtensions = environmentValue(environment, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD'
   return [...pathExtensions.split(';').filter(Boolean), '']
+}
+
+function entryType(path: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(path)).pipe(Effect.map((info) => info.type)),
+  )
 }
 
 export async function resolveActionExecutablePath(
@@ -63,21 +73,24 @@ export async function resolveActionExecutablePath(
   environment: Readonly<Record<string, string>>,
   cwd: string,
 ) {
+  const path = platformPath()
   const extensions = executableExtensions(command, environment)
   const explicitPath =
-    isAbsolute(command) ||
+    path.isAbsolute(command) ||
     command.includes('/') ||
     (process.platform === 'win32' && command.includes('\\'))
   const directories = explicitPath
     ? ['']
-    : (environmentValue(environment, 'PATH')?.split(delimiter) ?? [])
+    : (environmentValue(environment, 'PATH')?.split(pathListDelimiter()) ?? [])
   for (const directory of directories) {
     for (const extension of extensions) {
       // Empty PATH entries also name cwd. Resolve before probing or handing the path to the PTY.
-      const path = resolve(cwd, directory, `${command}${extension}`)
+      const candidate = path.resolve(cwd, directory, `${command}${extension}`)
       try {
-        await access(path, process.platform === 'win32' ? constants.F_OK : constants.X_OK)
-        if ((await stat(path)).isFile()) return path
+        // access(2) with X_OK, which FileSystem cannot ask: the execute bit for this process (on
+        // Windows, anything there).
+        if (!(await runPlatformEffect(isExecutablePath(candidate)))) continue
+        if ((await entryType(candidate)) === 'File') return candidate
       } catch (error) {
         if (!unavailableExecutable(error)) throw error
       }
@@ -93,7 +106,7 @@ export async function resolveActionShell(
   cwd = '.',
   accepts: (shell: string) => boolean = () => true,
 ) {
-  for (const candidate of existingShells({ environment })) {
+  for (const candidate of await existingShells({ environment })) {
     if (!accepts(candidate.command)) continue
     try {
       return await resolveActionExecutablePath(candidate.command, environment, cwd)
@@ -149,7 +162,7 @@ export async function processCommand(
     }
   }
   const command = await resolveActionShell(environment, invocation.cwd)
-  const name = basename(command).toLowerCase()
+  const name = platformPath().basename(command).toLowerCase()
   if (name === 'cmd.exe') return { command, args: ['/d', '/s', '/c', invocation.command] }
   if (name.includes('powershell') || name === 'pwsh' || name === 'pwsh.exe') {
     return {
@@ -165,7 +178,7 @@ export function createActionProcessRunner(appVersion: string) {
   return {
     validate: async (invocation, overrides) => {
       await desktopShellEnvironmentReady()
-      if (!(await stat(invocation.cwd)).isDirectory()) {
+      if ((await entryType(invocation.cwd)) !== 'Directory') {
         throw new Error('The action working directory no longer exists.')
       }
       await processCommand(invocation, getInteractiveTerminalEnv(appVersion, overrides))

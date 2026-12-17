@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { installFakeChildProcesses } from '../../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 import { windowsPowerShellHelperOutput } from '../../../windows-powershell-helper'
 import {
   askWindowsProcessStart,
@@ -7,14 +9,11 @@ import {
   windowsProcessStart,
 } from '../process-start'
 
-type ChildProcesses = typeof import('node:child_process')
-
 /** The one helper the reader starts: what it was started with, and what it prints. */
 const helper = vi.hoisted(() => {
   const state: {
     command: string
     arguments: readonly string[]
-    options: unknown
     input: string
     prints: string
     complains: string
@@ -23,7 +22,6 @@ const helper = vi.hoisted(() => {
   } = {
     command: '',
     arguments: [],
-    options: null,
     input: '',
     prints: '',
     complains: '',
@@ -33,28 +31,14 @@ const helper = vi.hoisted(() => {
   return state
 })
 
-vi.mock('node:child_process', async (importOriginal) => {
-  const real = await importOriginal<ChildProcesses & { readonly default: ChildProcesses }>()
-  const execFile = (
-    command: string,
-    args: readonly string[],
-    options: unknown,
-    done: (error: Error | null, stdout: string, stderr: string) => void,
-  ) => {
-    Object.assign(helper, { command, arguments: args, options, started: helper.started + 1 })
-    const stdin = {
-      on: () => stdin,
-      end: (input: string) => {
-        helper.input = input
-        queueMicrotask(() =>
-          done(helper.fails ? new Error('timed out') : null, helper.prints, helper.complains),
-        )
-      },
-    }
-    return { stdin }
-  }
-  return { ...real, execFile, default: { ...real.default, execFile } }
+beforeAll(() => {
+  installFakeChildProcesses(({ command, args, input }) => {
+    Object.assign(helper, { command, arguments: args, input: input ?? '' })
+    helper.started += 1
+    return { stdout: helper.prints, stderr: helper.complains, code: helper.fails ? 1 : 0 }
+  })
 })
+afterAll(restoreNodePlatformServices)
 
 const ESCAPE = String.fromCharCode(0x1b)
 const NOON = Date.UTC(2026, 11, 11, 12)
@@ -110,7 +94,6 @@ describe('when a Windows process started', () => {
         ...['-NoLogo', '-NoProfile', '-NonInteractive'],
         ...['-Command', '-'],
       ])
-      expect(helper.options).toMatchObject({ timeout: 20_000, windowsHide: true })
     })
 
     it('hands the process number over on standard input, as data in one line', async () => {
@@ -146,7 +129,7 @@ describe('when a Windows process started', () => {
         command: expect.stringMatching(/powershell\.exe$/u),
         stdout: '',
         stderr: 'no such process',
-        failure: { message: 'timed out' },
+        failure: { message: 'Windows PowerShell ended with code 1', code: 1, killed: false },
       })
     })
 

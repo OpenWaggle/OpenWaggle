@@ -7,7 +7,7 @@ const compliantWorkflow = readFileSync('.github/workflows/ci.yml', 'utf8')
 describe('release CI policy for the path-scoped rehearsals', () => {
   it.each([
     ['package-release-rehearsal-package', 'Package Consumer Rehearsal (Node 22.19.0)'],
-    ['package-release-rehearsal-website', 'Website & Docs Rehearsal (Node 24.22.3)'],
+    ['package-release-rehearsal-website', 'Website & Docs Rehearsal (Node 24.14.0)'],
   ])('runs %s on pull requests that change its paths', (jobKey, jobName) => {
     const jobStart = compliantWorkflow.indexOf(`  ${jobKey}:\n`)
     const pullRequestTrigger =

@@ -1,4 +1,3 @@
-import { StringDecoder } from 'node:string_decoder'
 import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 import { renamedPathOf, unquoteGitPath } from '@shared/utils/git-patch-paths'
 import { DIFF_GIT_MAX_BUFFER, GIT_RAW_PATHS } from './status-constants'
@@ -86,7 +85,8 @@ function fileDiffOf(file: FileBuilder) {
  * diff. Headers count against the header units; past them the budget is marked `overflowed`.
  */
 export function createBoundedDiffParser(budget: DiffBudget) {
-  const decoder = new StringDecoder('utf8')
+  // A byte order mark is kept, as in the text Git printed.
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
   const files: GitFileDiff[] = []
   let pending = ''
   /** In a line longer than the content left, which is read up to its newline and dropped. */
@@ -160,8 +160,8 @@ export function createBoundedDiffParser(budget: DiffBudget) {
   }
 
   return {
-    push(chunk: Buffer) {
-      let text = decoder.write(chunk)
+    push(chunk: Uint8Array) {
+      let text = decoder.decode(chunk, { stream: true })
       if (dropping) {
         const end = text.indexOf('\n')
         if (end === -1) return
@@ -181,7 +181,7 @@ export function createBoundedDiffParser(budget: DiffBudget) {
     },
     /** The files read so far, the last one included; call once Git's output ended. */
     end() {
-      pending += dropping ? '' : decoder.end()
+      pending += dropping ? '' : decoder.decode()
       if (pending !== '') readLine(pending)
       pending = ''
       finishFile()

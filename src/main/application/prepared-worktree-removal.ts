@@ -1,33 +1,38 @@
-import { randomUUID } from 'node:crypto'
-import { realpath, stat } from 'node:fs/promises'
-import path from 'node:path'
 import type { GitWorktreeMutationResult, GitWorktreeRemovePayload } from '@shared/types/git'
-import { isEnoent } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import { ActionRunService } from '../ports/action-run-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import { prepareWorkspaceRemoval } from './workspace-cleanup'
+import { PlatformServicesLive, platformPath } from '../platform/platform-services'
+import { failureMessage, isPlatformFailure } from '../platform/platform-file-errors'
 
-async function checkoutMissing(directory: string) {
-  try {
-    await stat(directory)
-    return false
-  } catch (error) {
-    if (isEnoent(error)) return true
-    throw error
-  }
+function checkoutMissing(directory: string) {
+  return FileSystem.FileSystem.use((fs) => fs.stat(directory)).pipe(
+    Effect.as(false),
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.succeed(true),
+    ),
+    Effect.mapError((cause) => new Error(failureMessage(cause), { cause })),
+  )
 }
 
-async function filesystemIdentity(candidate: string) {
-  try {
-    const canonical = await realpath(path.resolve(candidate))
-    const identity = await stat(canonical)
-    return `${String(identity.dev)}:${String(identity.ino)}`
-  } catch {
-    return null
-  }
+function filesystemIdentity(candidate: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const canonical = yield* fs.realPath(path.resolve(candidate))
+    const identity = yield* fs.stat(canonical)
+    return Option.match(identity.ino, {
+      onNone: () => null,
+      onSome: (ino) => `${String(identity.dev)}:${String(ino)}`,
+    })
+  }).pipe(Effect.orElseSucceed(() => null))
 }
 
 /**
@@ -35,7 +40,7 @@ async function filesystemIdentity(candidate: string) {
  * path, which may be a subfolder or a linked worktree of the repository, while removal runs from
  * another known project of the repository, so the folder alone identifies it.
  */
-async function findRemovalCandidates(
+function findRemovalCandidates(
   workingPath: string,
   candidates: readonly {
     readonly id: string
@@ -43,19 +48,24 @@ async function findRemovalCandidates(
     readonly workingPath: string
   }[],
 ) {
-  const resolvedWorking = path.resolve(workingPath)
-  const workingIdentity = await filesystemIdentity(resolvedWorking)
-  return (
-    await Promise.all(
-      candidates.map(async (candidate) =>
-        candidate.workingPath === resolvedWorking ||
-        (workingIdentity !== null &&
-          (await filesystemIdentity(candidate.workingPath)) === workingIdentity)
-          ? candidate
-          : undefined,
-      ),
+  return Effect.gen(function* () {
+    const path = yield* Path.Path
+    const resolvedWorking = path.resolve(workingPath)
+    const workingIdentity = yield* filesystemIdentity(resolvedWorking)
+    const matches = yield* Effect.forEach(
+      candidates,
+      (candidate) =>
+        candidate.workingPath === resolvedWorking
+          ? Effect.succeed(candidate)
+          : workingIdentity === null
+            ? Effect.succeed(undefined)
+            : Effect.map(filesystemIdentity(candidate.workingPath), (identity) =>
+                identity === workingIdentity ? candidate : undefined,
+              ),
+      { concurrency: 'unbounded' },
     )
-  ).filter((candidate) => candidate !== undefined)
+    return matches.filter((candidate) => candidate !== undefined)
+  })
 }
 
 /**
@@ -91,14 +101,17 @@ export function removePreparedWorktree<E, R>(
     readonly admitArchivedBindings?: boolean
   },
 ) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const workspaces = yield* SessionWorkspaceResourceRepository
     const actions = yield* ActionRunService
     const candidates = yield* workspaces.listManagedWorktreeRemovalCandidates()
-    const matches = yield* Effect.promise(() => findRemovalCandidates(payload.path, candidates))
+    const matches = yield* findRemovalCandidates(payload.path, candidates).pipe(
+      Effect.provide(PlatformServicesLive),
+    )
     if (matches.length > 1) return SHARED_WORKTREE_REMOVAL
     const candidate = matches[0]
-    const workspaceId = candidate?.id ?? `worktree-removal:${randomUUID()}`
+    const workspaceId = candidate?.id ?? `worktree-removal:${globalThis.crypto.randomUUID()}`
     const operation = Effect.uninterruptible(
       Effect.acquireUseRelease(
         workspaces.admitManagedWorktreeRemoval({
@@ -111,10 +124,9 @@ export function removePreparedWorktree<E, R>(
         (admission) =>
           Effect.gen(function* () {
             if (admission.status === 'unavailable') return unavailableRemoval(options)
-            const missing = yield* Effect.tryPromise({
-              try: () => checkoutMissing(payload.path),
-              catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-            })
+            const missing = yield* checkoutMissing(payload.path).pipe(
+              Effect.provide(PlatformServicesLive),
+            )
             if (!missing && options.validateRemoval) {
               const validation = yield* options.validateRemoval
               if (!validation.ok) return validation

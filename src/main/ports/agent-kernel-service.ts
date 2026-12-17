@@ -15,6 +15,7 @@ import type { AgentTransportEvent } from '@shared/types/stream'
 import type { WaggleConfig, WaggleStreamMetadata, WaggleTurnEvent } from '@shared/types/waggle'
 import { Context, type Effect } from 'effect'
 import type { PreparedEnvironment } from '../domain/prepared-environment'
+import type { AgentKernelRunMemory } from './agent-kernel-memory'
 import type {
   PendingDelegationSpecificationUpdate,
   PendingSessionOrchestrationUpdate,
@@ -50,6 +51,10 @@ export interface AgentKernelRunControl {
 
 export interface AgentKernelRunInput {
   readonly preparedEnvironment?: PreparedEnvironment
+  /**
+   * Read with `BOUNDED_TOOL_OUTPUT`: a large tool result in `messages` holds a note in place of
+   * its output. The kernel takes the conversation from the Pi session file, never from here.
+   */
   readonly session: SessionDetail
   readonly runId: string
   readonly payload: HydratedAgentSendPayload
@@ -78,6 +83,8 @@ export interface AgentKernelRunInput {
   readonly compactionThresholdPercent?: number
   /** The user's Chat instructions; a Chat's agent gets them after its opening (ADR 0076). */
   readonly chatInstructions?: string
+  /** The Run's Memory (#622): its opening notes and note tools; absent when the Run gets none. */
+  readonly memory?: AgentKernelRunMemory
   readonly skillToggles?: Readonly<Record<string, boolean>>
   readonly agentDefinitionToggles?: Readonly<Record<string, boolean>>
   readonly enabledOpenWaggleExtensionPackagePaths?: readonly string[]
@@ -138,6 +145,7 @@ export interface CreateAgentKernelSessionResult {
 }
 
 export interface AgentKernelSessionInput {
+  /** May be a `BOUNDED_TOOL_OUTPUT` read, as for a Run: do not read tool output from `messages`. */
   readonly session: SessionDetail
   readonly model: SupportedModelId
   readonly compactionThresholdPercent?: number

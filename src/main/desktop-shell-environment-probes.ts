@@ -1,6 +1,10 @@
-import { type ChildProcess, spawn } from 'node:child_process'
-import { basename } from 'node:path'
+import * as Data from 'effect/Data'
+import * as Effect from 'effect/Effect'
+import * as ChildProcess from 'effect/process/ChildProcess'
+import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
+import * as Stream from 'effect/Stream'
 import { createLogger } from './logger'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 
 export type ShellEnvironmentPatch = Record<string, string>
 
@@ -52,87 +56,8 @@ const WINDOWS_PROFILE_ENV_NAMES = ['PATH', 'FNM_DIR', 'FNM_MULTISHELL_PATH'] as 
 const WINDOWS_SHELL_CANDIDATES = ['pwsh.exe', 'powershell.exe'] as const
 const LOGIN_SHELL_TIMEOUT_MS = 5_000
 const LAUNCHCTL_TIMEOUT_MS = 2_000
-const WINDOWS_TREE_KILL_TIMEOUT_MS = 1_000
 const MAX_CAPTURE_BYTES = 1024 * 1024
 const logger = createLogger('desktop-shell-environment')
-
-function errorCode(error: unknown) {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return null
-  return typeof error.code === 'string' ? error.code : null
-}
-
-function killDirectChild(child: ChildProcess) {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  try {
-    child.kill('SIGKILL')
-  } catch (error) {
-    if (errorCode(error) !== 'ESRCH') {
-      logger.warn('Desktop shell environment probe process kill failed', {
-        error: error instanceof Error ? error.message : String(error),
-      })
-    }
-  }
-}
-
-function killWindowsProcessTree(child: ChildProcess) {
-  const pid = child.pid
-  // taskkill identifies the tree through the root PID. Once that PID has exited,
-  // reusing it could target an unrelated process, so only invoke taskkill while
-  // Node still observes the original root as live.
-  if (!pid || child.exitCode !== null || child.signalCode !== null) return
-
-  try {
-    const treeKill = spawn('taskkill.exe', ['/pid', String(pid), '/t', '/f'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    })
-    const timeout = setTimeout(() => killDirectChild(treeKill), WINDOWS_TREE_KILL_TIMEOUT_MS)
-    timeout.unref?.()
-    const clearTreeKillTimeout = () => clearTimeout(timeout)
-    treeKill.once('error', (error) => {
-      clearTreeKillTimeout()
-      logger.warn('Desktop shell environment probe tree kill failed', {
-        error: error.message,
-      })
-      killDirectChild(child)
-    })
-    treeKill.once('close', (code) => {
-      clearTreeKillTimeout()
-      if (code !== 0) killDirectChild(child)
-    })
-    treeKill.unref()
-  } catch (error) {
-    logger.warn('Desktop shell environment probe tree kill failed', {
-      error: error instanceof Error ? error.message : String(error),
-    })
-    killDirectChild(child)
-  }
-}
-
-function killPosixProcessGroup(child: ChildProcess) {
-  const pid = child.pid
-  if (!pid) {
-    killDirectChild(child)
-    return
-  }
-
-  try {
-    // POSIX probes are detached process-group leaders. The group remains
-    // addressable when the shell exits but a descendant retains stdout.
-    process.kill(-pid, 'SIGKILL')
-  } catch (error) {
-    if (errorCode(error) === 'ESRCH') return
-    logger.warn('Desktop shell environment probe process-group kill failed', {
-      error: error instanceof Error ? error.message : String(error),
-    })
-    killDirectChild(child)
-  }
-}
-
-function killProbeProcessTree(child: ChildProcess) {
-  if (process.platform === 'win32') killWindowsProcessTree(child)
-  else killPosixProcessGroup(child)
-}
 
 function startMarker(name: string) {
   return `__OPENWAGGLE_ENV_${name}_START__`
@@ -145,7 +70,7 @@ function endMarker(name: string) {
 function capturePosixEnvironmentCommand(names: readonly string[], shell: string) {
   // Keep the login-shell command short. Some macOS shell launch environments
   // terminate long -c arguments before startup files or the command can run.
-  const fish = basename(shell) === 'fish'
+  const fish = platformPath().basename(shell) === 'fish'
   return [
     `for openwaggle_env_name in ${names.join(' ')}`,
     ...(fish ? [] : ['do']),
@@ -186,62 +111,87 @@ export function extractShellEnvironment(output: string, names: readonly string[]
   return environment
 }
 
-export function runBoundedShellEnvironmentCommand(input: ShellEnvironmentCommand) {
-  return new Promise<string>((resolve) => {
-    let output = ''
-    let outputBytes = 0
-    let failed = false
-    let settled = false
-    const child = spawn(input.command, [...input.args], {
-      detached: process.platform !== 'win32',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      windowsHide: true,
-      ...(input.env ? { env: { ...input.env } } : {}),
-    })
-    const finish = (value: string) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timeout)
-      resolve(value)
-    }
-    const fail = (reason: string) => {
-      if (failed) return
-      failed = true
-      logger.warn('Desktop shell environment probe failed', {
-        probe: input.probe,
-        executable: basename(input.command),
-        reason,
+/** Why a probe gave no output; logged, never shown. */
+class ProbeFailed extends Data.TaggedError('ProbeFailed')<{ readonly reason: string }> {}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** The probe's stdout, failing once it passes the capture bound. */
+function boundedOutput(stdout: Stream.Stream<Uint8Array, unknown>) {
+  const decoder = new TextDecoder()
+  return Stream.runFoldEffect(
+    stdout,
+    () => ({ text: '', bytes: 0 }),
+    (captured, chunk) => {
+      const bytes = captured.bytes + chunk.byteLength
+      if (bytes > MAX_CAPTURE_BYTES) return Effect.fail(new ProbeFailed({ reason: 'output-limit' }))
+      return Effect.succeed({
+        text: captured.text + decoder.decode(chunk, { stream: true }),
+        bytes,
       })
-    }
-    const abort = (reason: string) => {
-      fail(reason)
-      child.stdout.destroy()
-      killProbeProcessTree(child)
-      child.unref()
-      finish('')
-    }
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
-      outputBytes += Buffer.byteLength(chunk)
-      if (outputBytes > MAX_CAPTURE_BYTES) {
-        abort('output-limit')
-        return
-      }
-      output += chunk
-    })
-    child.once('error', (error) => {
-      fail(error.message)
-      finish('')
-    })
-    child.once('close', (code) => {
-      if (code !== 0) fail(`exit-${code ?? 'signal'}`)
-      finish(failed ? '' : output)
-    })
-    const timeout = setTimeout(() => {
-      abort('timeout')
-    }, input.timeoutMs)
-    timeout.unref?.()
-  })
+    },
+  ).pipe(Effect.map((captured) => captured.text + decoder.decode()))
+}
+
+function probeOutput(input: ShellEnvironmentCommand) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner
+      // On POSIX the probe leads its own process group (the spawner's default). As before ADR
+      // 0089, only a probe that misses its deadline or writes past the bound has its group (its
+      // tree on Windows, through taskkill) killed: a descendant holding stdout dies with it. A
+      // probe that exits keeps what it started, such as an agent an rc file starts in the
+      // background. The spawner kills the group of a referenced child when its scope closes, or
+      // at a non-zero exit, so the child is unreferenced and referenced again only to be killed.
+      const handle = yield* spawner.spawn(
+        ChildProcess.make(input.command, [...input.args], {
+          stdin: 'ignore',
+          stdout: 'pipe',
+          stderr: 'ignore',
+          windowsHide: true,
+          killSignal: 'SIGKILL',
+          ...(input.env ? { env: { ...input.env } } : {}),
+        }),
+      )
+      const reference = yield* handle.unref
+      let exited = false
+      yield* Effect.addFinalizer(() => (exited ? Effect.void : Effect.ignore(reference)))
+      const output = yield* boundedOutput(handle.stdout)
+      const status = yield* handle.exitStatus
+      exited = true
+      if (status._tag === 'Exited' && status.code === 0) return output
+      const reason = status._tag === 'Exited' ? `exit-${status.code}` : 'exit-signal'
+      return yield* Effect.fail(new ProbeFailed({ reason }))
+    }),
+  ).pipe(
+    Effect.timeoutOrElse({
+      duration: input.timeoutMs,
+      orElse: () => Effect.fail(new ProbeFailed({ reason: 'timeout' })),
+    }),
+  )
+}
+
+/**
+ * Runs one probe and settles with its stdout, or empty (logged) when it fails, exits non-zero,
+ * writes more than the capture bound or outlives its deadline.
+ */
+export function runBoundedShellEnvironmentCommand(input: ShellEnvironmentCommand) {
+  return runPlatformEffect(
+    probeOutput(input).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          logger.warn('Desktop shell environment probe failed', {
+            probe: input.probe,
+            executable: platformPath().basename(input.command),
+            reason: error instanceof ProbeFailed ? error.reason : errorMessage(error),
+          })
+          return ''
+        }),
+      ),
+    ),
+  )
 }
 
 async function safeRun(runner: ShellEnvironmentCommandRunner, input: ShellEnvironmentCommand) {
@@ -250,7 +200,7 @@ async function safeRun(runner: ShellEnvironmentCommandRunner, input: ShellEnviro
   } catch (error) {
     logger.warn('Desktop shell environment probe rejected', {
       probe: input.probe,
-      executable: basename(input.command),
+      executable: platformPath().basename(input.command),
       error: error instanceof Error ? error.message : String(error),
     })
     return ''

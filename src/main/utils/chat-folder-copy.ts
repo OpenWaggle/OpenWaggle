@@ -1,5 +1,8 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { isAlreadyExists } from '../platform/platform-file-errors'
 
 /** How many names a copy tries, its own and then numbered ones, before it gives up. */
 const MAX_COPY_NAME_ATTEMPTS = 1000
@@ -10,38 +13,36 @@ const PRIVATE_COPY_MODE = 0o600
 const NON_PORTABLE_NAME_CHARACTERS = /[<>:"/\\|?*\p{Cc}]/gu
 
 function copyName(name: string) {
-  const portable = path.basename(name).replaceAll(NON_PORTABLE_NAME_CHARACTERS, '_').trim()
+  const portable = platformPath()
+    .basename(name)
+    .replaceAll(NON_PORTABLE_NAME_CHARACTERS, '_')
+    .trim()
   return portable === '' || portable === '.' || portable === '..' ? UNNAMED_COPY : portable
 }
 
 /** `report.xlsx` as its `number`th copy: `report (2).xlsx`. */
 function numberedName(name: string, number: number) {
-  const extension = path.extname(name)
+  const extension = platformPath().extname(name)
   return `${name.slice(0, name.length - extension.length)} (${String(number)})${extension}`
 }
 
-function isTaken(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'EEXIST'
-}
-
 /** Creates `filePath` with `bytes`, or answers false when something is already there. */
-async function createWith(filePath: string, bytes: Uint8Array) {
-  let handle: fs.FileHandle
-  try {
-    handle = await fs.open(filePath, 'wx', PRIVATE_COPY_MODE)
-  } catch (error) {
-    if (isTaken(error)) return false
-    throw error
-  }
-  try {
-    await handle.writeFile(bytes)
-    await handle.close()
-    return true
-  } catch (error) {
-    await handle.close().catch(() => {})
-    await fs.rm(filePath, { force: true })
-    throw error
-  }
+function createWith(filePath: string, bytes: Uint8Array) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const created = yield* fs
+      .writeFile(filePath, bytes, { flag: 'wx', mode: PRIVATE_COPY_MODE })
+      .pipe(
+        Effect.as(true),
+        Effect.catch((error) =>
+          isAlreadyExists(error)
+            ? Effect.succeed(false)
+            : // A copy cut short is removed, so no partial file keeps the name.
+              fs.remove(filePath, { force: true }).pipe(Effect.andThen(Effect.fail(error))),
+        ),
+      )
+    return created
+  })
 }
 
 /**
@@ -49,22 +50,28 @@ async function createWith(filePath: string, bytes: Uint8Array) {
  * numbered one, `name (2).ext` and on, and returns the name it got. It never replaces a file that
  * is there: the file is created exclusively, so a file that appears meanwhile is kept too.
  */
-export async function writeChatFolderCopy(folderPath: string, name: string, bytes: Uint8Array) {
+export function writeChatFolderCopy(folderPath: string, name: string, bytes: Uint8Array) {
   const ownName = copyName(name)
-  for (let attempt = 1; attempt <= MAX_COPY_NAME_ATTEMPTS; attempt += 1) {
-    const candidate = attempt === 1 ? ownName : numberedName(ownName, attempt)
-    if (await createWith(path.join(folderPath, candidate), bytes)) return candidate
-  }
-  throw new Error(`The Chat folder has no free name for ${ownName}.`)
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      for (let attempt = 1; attempt <= MAX_COPY_NAME_ATTEMPTS; attempt += 1) {
+        const candidate = attempt === 1 ? ownName : numberedName(ownName, attempt)
+        if (yield* createWith(path.join(folderPath, candidate), bytes)) return candidate
+      }
+      return yield* Effect.fail(new Error(`The Chat folder has no free name for ${ownName}.`))
+    }),
+  )
 }
 
 /** Whether `filePath` is a file holding exactly `bytes`. */
-export async function fileHolds(filePath: string, bytes: Uint8Array) {
-  try {
-    const stats = await fs.lstat(filePath)
-    if (!stats.isFile() || stats.size !== bytes.byteLength) return false
-    return Buffer.from(bytes).equals(await fs.readFile(filePath))
-  } catch {
-    return false
-  }
+export function fileHolds(filePath: string, bytes: Uint8Array) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const stats = yield* fs.lstat(filePath)
+      if (stats.type !== 'File' || Number(stats.size) !== bytes.byteLength) return false
+      return Buffer.from(bytes).equals(yield* fs.readFile(filePath))
+    }).pipe(Effect.orElseSucceed(() => false)),
+  )
 }

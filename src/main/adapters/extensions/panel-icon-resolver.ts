@@ -1,4 +1,4 @@
-import { formatErrorMessage, isEnoent, isNodeError } from '@shared/utils/node-error'
+import { formatErrorMessage } from '@shared/utils/node-error'
 import { Effect, Layer } from 'effect'
 import {
   SVG_ICON_MAX_BYTES,
@@ -17,6 +17,7 @@ import {
 } from '../../inline-visualization-assets/lucide-runtime'
 import { lucideIconSvg } from './lucide-panel-icon'
 import { resolveSafePackageFilePath } from './package-files'
+import { failureCode, failureMessage, isPlatformFailure } from '../../platform/platform-file-errors'
 
 /**
  * A failed read is `retryable` when it may succeed later without the package changing (for
@@ -55,16 +56,16 @@ export async function readPackageIconFile(packagePath: string, relativePath: str
     }
     return { ok: true, source: read.content.toString('utf8') } satisfies PanelIconFileRead
   } catch (error) {
-    if (isEnoent(error)) return deterministicReadFailure('The SVG icon file does not exist.')
+    if (isPlatformFailure(error, 'NotFound')) {
+      return deterministicReadFailure('The SVG icon file does not exist.')
+    }
     // These only change when the package does, and a new package version has a new content hash.
     if (hasStableErrorCode(error)) {
-      return deterministicReadFailure(
-        `The SVG icon could not be read: ${formatErrorMessage(error)}`,
-      )
+      return deterministicReadFailure(`The SVG icon could not be read: ${failureMessage(error)}`)
     }
     return {
       ok: false,
-      message: `The SVG icon could not be read: ${formatErrorMessage(error)}`,
+      message: `The SVG icon could not be read: ${failureMessage(error)}`,
       retryable: true,
     } satisfies PanelIconFileRead
   }
@@ -74,7 +75,8 @@ export async function readPackageIconFile(packagePath: string, relativePath: str
 const STABLE_READ_ERROR_CODES = new Set(['ELOOP', 'ENOTDIR', 'EINVAL', 'EISDIR', 'ENAMETOOLONG'])
 
 function hasStableErrorCode(error: unknown) {
-  return isNodeError(error) && error.code !== undefined && STABLE_READ_ERROR_CODES.has(error.code)
+  const code = failureCode(error)
+  return typeof code === 'string' && STABLE_READ_ERROR_CODES.has(code)
 }
 
 function rememberBounded<V>(cache: Map<string, V>, key: string, value: V) {

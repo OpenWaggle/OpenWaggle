@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { ExtensionUIContext } from '@earendil-works/pi-coding-agent'
 import { OPENWAGGLE_AGENT_LOOP } from '@shared/constants/agent-loop'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
@@ -76,7 +75,7 @@ function baseInteraction(input: {
   readonly opts?: PiDialogOptions
 }) {
   return {
-    interactionId: randomUUID(),
+    interactionId: globalThis.crypto.randomUUID(),
     sessionId: input.context.sessionId,
     runId: input.context.runId,
     source: 'pi-ui',
@@ -228,7 +227,7 @@ function createAuthorizeChannel(context: PiInteractionUiContextInput) {
       onEvent: context.onEvent,
       runSignal: context.signal,
       ...(request.signal ? { interactionSignal: request.signal } : {}),
-      newInteractionId: () => randomUUID(),
+      newInteractionId: () => globalThis.crypto.randomUUID(),
     })) satisfies OpenWaggleAuthorize
 }
 

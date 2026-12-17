@@ -66,35 +66,15 @@ describe('Pi runtime alignment', () => {
       expected: 'bun.lock must resolve exactly one quickjs-wasi version',
     },
     {
-      drift: 'release-age exclusion',
+      drift: 'a catalog package missing from the release-age exemptions',
       breakInput: (input: PiRuntimeAlignmentInput) => ({
         ...input,
-        bunfig: input.bunfig.replace(`  "@earendil-works/pi-tui@${version}",\n`, ''),
+        bunfig: input.bunfig.replace('  "@earendil-works/pi-mcp",\n', ''),
       }),
-      expected:
-        'minimumReleaseAgeExcludes must be empty or contain exactly the 7 Pi release and companion packages',
+      expected: 'add "@earendil-works/pi-mcp"',
     },
     {
-      drift: 'release-age exclusion for a package the lockfile does not resolve',
-      breakInput: (input: PiRuntimeAlignmentInput) => ({
-        ...input,
-        bunfig: input.bunfig.replace(
-          `  "@earendil-works/pi-tui@${version}",\n`,
-          `  "@earendil-works/pi-tui@${version}",\n  "@earendil-works/pi-client@${version}",\n`,
-        ),
-      }),
-      expected: 'unneeded @earendil-works/pi-client@1.2.0',
-    },
-    {
-      drift: 'missing release-age exclusion',
-      breakInput: (input: PiRuntimeAlignmentInput) => ({
-        ...input,
-        bunfig: input.bunfig.replace(`  "@earendil-works/pi-mcp@${version}",\n`, ''),
-      }),
-      expected: 'missing @earendil-works/pi-mcp@1.2.0',
-    },
-    {
-      drift: 'missing release-age exclusion for a companion package',
+      drift: 'a Pi package the lockfile resolves without a release-age exemption',
       breakInput: (input: PiRuntimeAlignmentInput) => ({
         ...input,
         lockfile: {
@@ -105,18 +85,18 @@ describe('Pi runtime alignment', () => {
           ],
         },
       }),
-      expected: 'missing @earendil-works/pi-schema@1.2.0',
+      expected: 'add "@earendil-works/pi-schema"',
     },
     {
-      drift: 'release-age exclusion for a companion package the lockfile does not resolve',
+      drift: 'a release-age exemption for a Pi package nothing pins or resolves',
       breakInput: (input: PiRuntimeAlignmentInput) => ({
         ...input,
         bunfig: input.bunfig.replace(
-          `  "@earendil-works/pi-tui@${version}",\n`,
-          `  "@earendil-works/pi-tui@${version}",\n  "@earendil-works/pi-schema@${version}",\n`,
+          '  "@earendil-works/pi-tui",\n',
+          '  "@earendil-works/pi-tui",\n  "@earendil-works/pi-client",\n',
         ),
       }),
-      expected: 'unneeded @earendil-works/pi-schema@1.2.0',
+      expected: 'remove @earendil-works/pi-client',
     },
     {
       drift: 'catalog entry for a package Pi no longer releases',

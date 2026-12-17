@@ -7,6 +7,7 @@ import {
   installArtifactDescriptorInBoundDirectory,
   installArtifactInBoundDirectory,
 } from '../filesystem-session-export-bound-installer'
+import { openReadDescriptor } from '../protected-files/protected-files'
 
 describe('descriptor-bound Session export installation', () => {
   let temporaryRoot = ''
@@ -98,7 +99,7 @@ describe('descriptor-bound Session export installation', () => {
     ])
     const outsideDestination = path.join(outsideDirectory, 'session.jsonl')
     await fs.writeFile(outsideDestination, 'outside user data')
-    const sourceHandle = await fs.open(sourcePath, 'r')
+    const sourceHandle = await openReadDescriptor(sourcePath)
     try {
       await expect(
         installArtifactDescriptorInBoundDirectory({
@@ -131,7 +132,7 @@ describe('descriptor-bound Session export installation', () => {
     await fs.writeFile(sourcePath, 'authorized export')
     const destinationPath = path.join(workspace, 'session.jsonl')
     await fs.symlink(outsideDirectory, destinationPath)
-    const sourceHandle = await fs.open(sourcePath, 'r')
+    const sourceHandle = await openReadDescriptor(sourcePath)
     try {
       await installArtifactDescriptorInBoundDirectory({
         sourceHandle,
@@ -158,7 +159,7 @@ describe('descriptor-bound Session export installation', () => {
       fs.writeFile(outsidePath, 'outside user data'),
       fs.writeFile(sourcePath, 'authorized export'),
     ])
-    const sourceHandle = await fs.open(sourcePath, 'r')
+    const sourceHandle = await openReadDescriptor(sourcePath)
     try {
       await expect(
         installArtifactDescriptorInBoundDirectory({
@@ -194,7 +195,7 @@ describe('descriptor-bound Session export installation', () => {
       fs.writeFile(sourcePath, replacement),
       fs.writeFile(destinationPath, 'prior artifact'),
     ])
-    const sourceHandle = await fs.open(sourcePath, 'r')
+    const sourceHandle = await openReadDescriptor(sourcePath)
     let observing = true
     let missing = false
     const observer = (async () => {
@@ -237,7 +238,7 @@ describe('descriptor-bound Session export installation', () => {
     await fs.mkdir(destinationDirectory, { recursive: true })
     const sourcePath = path.join(temporaryRoot, 'pre-spawn-source')
     await fs.writeFile(sourcePath, 'authorized export')
-    const sourceHandle = await fs.open(sourcePath, 'r')
+    const sourceHandle = await openReadDescriptor(sourcePath)
     try {
       await expect(
         installArtifactDescriptorInBoundDirectory({

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
@@ -45,7 +44,7 @@ function replacePendingSetup(
 
 /** Start a new setup-dispatch generation, including before Git mutates the filesystem. */
 export async function resetSessionWorktreeSetup(id: SessionId, worktreePath: string) {
-  const generation = randomUUID()
+  const generation = globalThis.crypto.randomUUID()
   await runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -62,7 +61,7 @@ export async function resetSessionWorktreeSetup(id: SessionId, worktreePath: str
  * arbitrary session id from marking another path for automatic command execution.
  */
 export async function resetRecordedSessionWorktreeSetup(id: SessionId, worktreePath: string) {
-  const generation = randomUUID()
+  const generation = globalThis.crypto.randomUUID()
   return runStoreEffect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -130,7 +129,11 @@ export async function adoptSessionWorktreeForSetup(id: SessionId, worktreePath: 
           const next =
             dispatch?.worktreePath === worktreePath
               ? dispatch
-              : { worktreePath, generation: randomUUID(), state: 'pending' as const }
+              : {
+                  worktreePath,
+                  generation: globalThis.crypto.randomUUID(),
+                  state: 'pending' as const,
+                }
           if (dispatch?.worktreePath !== worktreePath) {
             yield* replacePendingSetup(sql, id, worktreePath, next.generation)
           }
@@ -179,7 +182,7 @@ export async function claimSessionWorktreeSetup(
   id: SessionId,
   pending: PendingSessionWorktreeSetup,
 ) {
-  const claimToken = randomUUID()
+  const claimToken = globalThis.crypto.randomUUID()
   const updatedAt = Date.now()
   return runStoreEffect(
     Effect.gen(function* () {

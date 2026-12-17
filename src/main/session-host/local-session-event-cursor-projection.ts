@@ -1,4 +1,3 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
 import type {
   SessionHostEventCursor,
@@ -6,9 +5,10 @@ import type {
 } from '@shared/types/session-host-event'
 import type { SessionHostEventHub } from '../application/session-host-event-hub'
 import type { SessionHostEventReplayView } from '../application/session-host-event-replay-views'
+import { aes256GcmOpen, aes256GcmSeal } from '../adapters/platform/cipher'
+import { randomBytes } from '../adapters/platform/random'
 import { createLocalSessionEventAdmissionFilter } from './local-session-event-admission'
 
-const CURSOR_CIPHER = 'aes-256-gcm'
 const CURSOR_KEY_BYTES = 32
 const CURSOR_IV_BYTES = 12
 const CURSOR_TAG_BYTES = 16
@@ -78,7 +78,7 @@ function decodeInternalCursor(plaintext: Buffer) {
  * while retaining stateless resume across connections to the same Host instance.
  */
 export class LocalSessionEventCursorProjection {
-  readonly #instanceId = randomUUID()
+  readonly #instanceId = globalThis.crypto.randomUUID()
   readonly #key = randomBytes(CURSOR_KEY_BYTES)
   readonly #maxReplayAuthorities: number
   readonly #replayEventsPerAuthority: number
@@ -116,10 +116,13 @@ export class LocalSessionEventCursorProjection {
     if (!authority) return internal
     const scoped = this.bindReplayCursor(caller, internal)
     const iv = randomBytes(CURSOR_IV_BYTES)
-    const cipher = createCipheriv(CURSOR_CIPHER, this.#key, iv)
-    cipher.setAAD(Buffer.from(authority, 'utf8'))
-    const ciphertext = Buffer.concat([cipher.update(encodeInternalCursor(scoped)), cipher.final()])
-    const token = Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString('base64url')
+    const { ciphertext, tag } = aes256GcmSeal({
+      key: this.#key,
+      iv,
+      plaintext: encodeInternalCursor(scoped),
+      additionalData: Buffer.from(authority, 'utf8'),
+    })
+    const token = Buffer.concat([iv, tag, ciphertext]).toString('base64url')
     return {
       hostInstanceId: `${this.#instanceId}.${token}`,
       sequence: CURSOR_SEQUENCE,
@@ -168,11 +171,15 @@ export class LocalSessionEventCursorProjection {
       const iv = token.subarray(0, CURSOR_IV_BYTES)
       const tag = token.subarray(CURSOR_IV_BYTES, minimumLength)
       const ciphertext = token.subarray(minimumLength)
-      const decipher = createDecipheriv(CURSOR_CIPHER, this.#key, iv)
-      decipher.setAAD(Buffer.from(authority, 'utf8'))
-      decipher.setAuthTag(tag)
+      const plaintext = aes256GcmOpen({
+        key: this.#key,
+        iv,
+        ciphertext,
+        tag,
+        additionalData: Buffer.from(authority, 'utf8'),
+      })
       const internal = decodeInternalCursor(
-        Buffer.concat([decipher.update(ciphertext), decipher.final()]),
+        Buffer.from(plaintext.buffer, plaintext.byteOffset, plaintext.byteLength),
       )
       if (!internal) {
         const resolution: LocalSessionCursorResolution = this.#resync(caller, 'cursor-expired')

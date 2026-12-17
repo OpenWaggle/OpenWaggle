@@ -1,10 +1,15 @@
 import fs from 'node:fs/promises'
 import { once } from 'node:events'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { qaSharedTemporaryDirectory } from '../electron-qa-lease'
+import {
+  isOwnedQaTemporaryPath,
+  parseQaLeaseMetadata,
+  qaSharedTemporaryDirectory,
+  recoverStaleQaLease,
+} from '../electron-qa-lease'
+import { qaReadyLines } from '../electron-qa-slot'
 import { childProcessFixture } from '../test-support/child-process-fixtures'
 import { spawn } from 'node:child_process'
 import { observeElectronQaChildExit, windowsTaskkillArguments } from '../electron-qa-process'
@@ -14,16 +19,13 @@ import {
   stopElectronQaSessionHost,
 } from '../electron-qa-shutdown'
 import {
-  assertQaPortAvailable,
   electronEnvironment,
   electronQaLaunchArguments,
-  isOwnedQaTemporaryPath,
-  parseQaLeaseMetadata,
   prepareQaHome,
-  QA_CDP_PORT,
   qaPageMatchesAutomationIdentity,
-  recoverStaleQaLease,
 } from '../start-electron-qa'
+
+const QA_CDP_PORT = 9224
 
 const lease = {
   automationIdentity: 'identity',
@@ -98,7 +100,7 @@ describe('managed Electron QA launcher', () => {
   ] satisfies [NodeJS.Platform, string[]][])(
     'starts Electron on %s with the mock credential store and the QA CDP port',
     (platform, credentialSwitches) => {
-      expect(electronQaLaunchArguments(platform)).toEqual([
+      expect(electronQaLaunchArguments(QA_CDP_PORT, platform)).toEqual([
         '--',
         ...credentialSwitches,
         `--remote-debugging-port=${QA_CDP_PORT}`,
@@ -126,6 +128,51 @@ describe('managed Electron QA launcher', () => {
     expect(isOwnedQaTemporaryPath('/project', 'openwaggle-qa-profile-')).toBe(false)
   })
 
+  it('rejects lease metadata without a usable port', () => {
+    const metadata = {
+      version: 1,
+      launcherPid: 123,
+      profilePath: '/tmp/profile',
+      artifactsPath: '/tmp/evidence',
+      projectPath: '/project',
+    }
+
+    expect(parseQaLeaseMetadata({ ...metadata, port: 9225 })).toMatchObject({ port: 9225 })
+    expect(parseQaLeaseMetadata({ ...metadata, port: 0 })).toBeNull()
+    expect(parseQaLeaseMetadata({ ...metadata, port: '9225' })).toBeNull()
+  })
+
+  it.each([
+    {
+      name: 'a pool port with a time limit',
+      port: 9224,
+      lifetimeMinutes: 30,
+      expected: [
+        'ready: http://127.0.0.1:9224',
+        'mcp server: electron-devtools-2',
+        'screenshots: /tmp/evidence',
+        'stop: bun run dev:debug:stop 9224',
+        'stops itself after 30 minutes (OPENWAGGLE_QA_MAX_MINUTES)',
+      ],
+    },
+    {
+      name: 'a port outside the pool with no limit',
+      port: 9400,
+      lifetimeMinutes: null,
+      expected: [
+        'ready: http://127.0.0.1:9400',
+        'mcp server: none for port 9400; drive it over CDP',
+        'screenshots: /tmp/evidence',
+        'stop: bun run dev:debug:stop 9400',
+        'no time limit: stop it when you are done',
+      ],
+    },
+  ])('tells the caller how to drive and stop $name', ({ port, lifetimeMinutes, expected }) => {
+    expect(qaReadyLines({ metadata: { ...lease.metadata, port } }, lifetimeMinutes)).toEqual(
+      expected,
+    )
+  })
+
   it('accepts only the renderer page carrying the current launcher identity', () => {
     expect(
       qaPageMatchesAutomationIdentity(
@@ -139,24 +186,6 @@ describe('managed Electron QA launcher', () => {
         'current',
       ),
     ).toBe(false)
-  })
-
-  it('fails when a requested QA port is already occupied', async () => {
-    const server = net.createServer()
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject)
-      server.listen({ host: '127.0.0.1', port: 0 }, resolve)
-    })
-    const address = server.address()
-    if (address === null || typeof address === 'string') {
-      server.close()
-      throw new Error('Expected a TCP address.')
-    }
-
-    await expect(assertQaPortAvailable(address.port)).rejects.toThrow('already occupied')
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()))
-    })
   })
 
   it('recovers a validated stale lease without touching its retained evidence', async () => {

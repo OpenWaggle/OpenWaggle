@@ -4,7 +4,6 @@
  * then installs or discards the credential by the outcome. The Settings card relays the command;
  * `openwaggle access profiles … --credential-store` stages its own and sends `local-access-v1`.
  */
-import { randomUUID } from 'node:crypto'
 import {
   decodeLocalSessionProfileManagementResponse,
   decodeLocalSessionProfileUiCommand,
@@ -235,7 +234,7 @@ function dispatchProfileCommand(input: {
         contract: 'local-access-v1',
         request: {
           contractVersion: LOCAL_SESSION_PROFILE_MANAGEMENT_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           idempotencyKey: input.idempotencyKey,
           command: managementCommand(input.command, input.credential),
         },
@@ -272,7 +271,7 @@ function manageAccessProfiles(rawCommand: unknown) {
       catch: () => new Error(INVALID_PROFILE_COMMAND),
     })
     const credential = generateCommandCredential(command)
-    const idempotencyKey = randomUUID()
+    const idempotencyKey = globalThis.crypto.randomUUID()
     const profileName = commandProfileName(command)
     const paths = resolveLocalSessionHostPaths({ userDataRoot: appPaths.userData() })
     const staged = yield* stageCommandCredential({

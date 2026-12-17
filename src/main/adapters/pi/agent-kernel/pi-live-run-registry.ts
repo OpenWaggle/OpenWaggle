@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../../platform/hashing'
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import type {
   AgentSteerDeliveryReceipt,
@@ -284,9 +284,7 @@ export async function steerPiLiveRun(input: PiLiveRunSteeringInput) {
         : {
             delivery: 'queued',
             minimumCreatedOrder: delivery.minimumCreatedOrder,
-            durableTextSha256: createHash('sha256')
-              .update(delivery.durableText, 'utf8')
-              .digest('hex'),
+            durableTextSha256: sha256(delivery.durableText, 'hex'),
           }
     return { result: { accepted: true, receipt } as const, delivery, tracker }
   })

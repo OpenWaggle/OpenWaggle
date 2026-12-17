@@ -74,7 +74,7 @@ describe('POST /api/v1/events', () => {
         ['run.finished', 'os', 'darwin', 2],
         ['run.finished', 'country', 'DE', 2],
         ['run.finished', 'provider', 'anthropic', 2],
-        ['run.finished', 'model', 'claude-sonnet-4-5', 2],
+        ['run.finished', 'model', 'claude-opus-4-7', 2],
         ['run.finished', 'waggle', 'false', 1],
         ['run.finished', 'waggle', 'true', 1],
       ]),
@@ -188,6 +188,28 @@ describe('POST /api/v1/events', () => {
     expect(refusedStore.writes).toEqual([])
   })
 
+  it("stores a failed Run's failure code and refuses one on a Run that did not fail", async () => {
+    const { result, store } = await send(
+      eventsBody([
+        runFinished({ result: 'failed', failure_code: 'connection-reset' }),
+        runFinished({ result: 'failed' }),
+        runFinished({ result: 'completed', failure_code: 'unknown' }),
+        runFinished({ result: 'failed', failure_code: 'terminated: read ECONNRESET' }),
+      ]),
+    )
+    const { entry } = onlyEntry(store)
+
+    expect(result).toMatchObject({ accepted: 2, rejected: 2, field: 'failure_code' })
+    expect(entry.c).toEqual(
+      expect.arrayContaining([
+        ['run.finished', 'result', 'failed', 2],
+        ['run.finished', 'failure_code', 'connection-reset', 1],
+      ]),
+    )
+    expect(entry.c).not.toContainEqual(['run.finished', 'failure_code', 'unknown', 1])
+    expect(JSON.stringify(entry)).not.toContain('ECONNRESET')
+  })
+
   it('stores nothing for a request without an accepted event', async () => {
     const store = new MemoryKeyValueStore()
     const { result, response } = await send(
@@ -220,6 +242,7 @@ describe('POST /api/v1/events', () => {
 describe('published field names', () => {
   it('passes contract field names and replaces anything else', () => {
     expect(publishedFieldName('provider')).toBe('provider')
+    expect(publishedFieldName('failure_code')).toBe('failure_code')
     expect(publishedFieldName('build_channel')).toBe('build_channel')
     expect(publishedFieldName('content_type')).toBe('content_type')
     expect(publishedFieldName('alice@example.com')).toBe(UNPUBLISHED_FIELD)

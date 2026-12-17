@@ -1,10 +1,15 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { DOUBLE_FACTOR } from '@shared/constants/math'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import type * as Path from 'effect/Path'
+import type { PlatformError } from 'effect/PlatformError'
 import type { SkillCatalogResult, SkillDiscoveryItem } from '@shared/types/standards'
-import { isEnoent } from '@shared/utils/node-error'
 import { normalizeSkillId as normalizeSkillIdValue } from '@shared/utils/skill-id'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { fileText } from '../adapters/platform-file-access'
 import { isPathInside } from '../utils/paths'
+import { parseSkillDocument } from './skill-document'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { failureMessage, isPlatformFailure } from '../platform/platform-file-errors'
 
 export type LoadedSkillDefinition = SkillDiscoveryItem
 
@@ -27,46 +32,116 @@ const SKILL_DIRS = [
 ] as const
 
 function resolveSkillRoots(projectPath: string) {
+  const path = platformPath()
   return SKILL_DIRS.map((segments) => path.join(projectPath, ...segments))
 }
 
-export async function loadSkillCatalog(
+function scanSkillCatalog(projectPath: string, toggles: Readonly<Record<string, boolean>>) {
+  return Effect.gen(function* () {
+    const seenSkillIds = new Set<string>()
+    const allSkills: LoadedSkillDefinition[] = []
+    const projectRoot = yield* projectRootOf(projectPath)
+
+    for (const skillsRoot of resolveSkillRoots(projectPath)) {
+      const folderEntries = yield* readDirectoryEntries(skillsRoot)
+      if (folderEntries === null) continue
+
+      const rootSkills = yield* Effect.forEach(
+        folderEntries.filter((entry) => entry.type === 'Directory'),
+        (entry) => loadSkillMetadata(projectRoot, skillsRoot, entry.name, toggles),
+        { concurrency: 'unbounded' },
+      )
+
+      for (const skill of rootSkills) {
+        if (!seenSkillIds.has(skill.id)) {
+          seenSkillIds.add(skill.id)
+          allSkills.push(skill)
+        }
+      }
+    }
+
+    allSkills.sort((a, b) => a.id.localeCompare(b.id))
+
+    return {
+      projectPath,
+      skills: allSkills,
+    }
+  })
+}
+
+export function loadSkillCatalog(
   projectPath: string,
   toggles: Readonly<Record<string, boolean>> = {},
 ) {
-  const seenSkillIds = new Set<string>()
-  const allSkills: LoadedSkillDefinition[] = []
-
-  for (const skillsRoot of resolveSkillRoots(projectPath)) {
-    const folderEntries = await readDirectoryEntries(skillsRoot)
-    if (folderEntries === null) continue
-
-    const rootSkills = await Promise.all(
-      folderEntries.flatMap((entry) =>
-        entry.isDirectory()
-          ? [loadSkillMetadata(projectPath, skillsRoot, entry.name, toggles)]
-          : [],
-      ),
-    )
-
-    for (const skill of rootSkills) {
-      if (!seenSkillIds.has(skill.id)) {
-        seenSkillIds.add(skill.id)
-        allSkills.push(skill)
-      }
-    }
-  }
-
-  allSkills.sort((a, b) => a.id.localeCompare(b.id))
-
-  return {
-    projectPath,
-    skills: allSkills,
-  }
+  return runPlatformEffect(scanSkillCatalog(projectPath, toggles))
 }
 
 export function toSkillCatalogResult(catalog: LoadedSkillCatalog) {
   return catalog
+}
+
+function findSkillInstructions(
+  projectPath: string,
+  canonicalSkillId: string,
+  toggles: Readonly<Record<string, boolean>>,
+) {
+  return Effect.gen(function* () {
+    const path = platformPath()
+    const projectRoot = yield* projectRootOf(projectPath)
+
+    // Search all skill roots for the requested skill
+    for (const skillsRoot of resolveSkillRoots(projectPath)) {
+      const folderEntries = yield* readDirectoryEntries(skillsRoot)
+      if (folderEntries === null) continue
+
+      const matchingFolders = folderEntries.flatMap((entry) =>
+        entry.type === 'Directory' && normalizeSkillId(entry.name) === canonicalSkillId
+          ? [entry.name]
+          : [],
+      )
+
+      if (matchingFolders.length === 0) continue
+
+      if (matchingFolders.length > 1) {
+        return yield* Effect.fail(
+          new Error(
+            `Skill "${canonicalSkillId}" is ambiguous (${matchingFolders.join(', ')}). Use a unique folder id.`,
+          ),
+        )
+      }
+
+      const folderName = matchingFolders[0]
+      if (!folderName) continue
+
+      const folderPath = path.join(skillsRoot, folderName)
+      const skillPath = path.join(folderPath, 'SKILL.md')
+      const enabled = toggles[canonicalSkillId] ?? true
+      const hasScripts = yield* hasScriptsFolder(folderPath)
+
+      return yield* readSkillFileWithinProject(projectRoot, skillPath).pipe(
+        Effect.flatMap(parsedSkillDocument),
+        Effect.map(
+          (parsed) =>
+            ({
+              id: canonicalSkillId,
+              name: parsed.name,
+              description: parsed.description,
+              folderPath,
+              skillPath,
+              hasScripts,
+              enabled,
+              loadStatus: 'ok',
+              instructions: parsed.body,
+            }) satisfies LoadedSkillInstructions,
+        ),
+        Effect.mapError(
+          (error) => new Error(formatSkillError(projectPath, folderName, error), { cause: error }),
+        ),
+      )
+    }
+
+    return yield* Effect.fail(new Error(`Skill "${canonicalSkillId}" was not found.`))
+  })
 }
 
 export async function loadSkillInstructions(
@@ -75,53 +150,7 @@ export async function loadSkillInstructions(
   toggles: Readonly<Record<string, boolean>> = {},
 ) {
   const canonicalSkillId = normalizeRequestedSkillId(skillId)
-
-  // Search all skill roots for the requested skill
-  for (const skillsRoot of resolveSkillRoots(projectPath)) {
-    const folderEntries = await readDirectoryEntries(skillsRoot)
-    if (folderEntries === null) continue
-
-    const matchingFolders = folderEntries.flatMap((entry) =>
-      entry.isDirectory() && normalizeSkillId(entry.name) === canonicalSkillId ? [entry.name] : [],
-    )
-
-    if (matchingFolders.length === 0) continue
-
-    if (matchingFolders.length > 1) {
-      throw new Error(
-        `Skill "${canonicalSkillId}" is ambiguous (${matchingFolders.join(', ')}). Use a unique folder id.`,
-      )
-    }
-
-    const folderName = matchingFolders[0]
-    if (!folderName) continue
-
-    const folderPath = path.join(skillsRoot, folderName)
-    const skillPath = path.join(folderPath, 'SKILL.md')
-    const enabled = toggles[canonicalSkillId] ?? true
-    const hasScripts = await hasScriptsFolder(folderPath)
-
-    try {
-      const raw = await readSkillFileWithinProject(projectPath, skillPath)
-      const parsed = parseSkillDocument(raw)
-
-      return {
-        id: canonicalSkillId,
-        name: parsed.name,
-        description: parsed.description,
-        folderPath,
-        skillPath,
-        hasScripts,
-        enabled,
-        loadStatus: 'ok',
-        instructions: parsed.body,
-      } satisfies LoadedSkillInstructions
-    } catch (error) {
-      throw new Error(formatSkillError(projectPath, folderName, error), { cause: error })
-    }
-  }
-
-  throw new Error(`Skill "${canonicalSkillId}" was not found.`)
+  return runPlatformEffect(findSkillInstructions(projectPath, canonicalSkillId, toggles))
 }
 
 function createDefaultSkillDefinition(
@@ -142,78 +171,101 @@ function createDefaultSkillDefinition(
   } satisfies SkillDiscoveryItem
 }
 
-async function loadSkillMetadata(
-  projectPath: string,
+function loadSkillMetadata(
+  projectRoot: ProjectRoot,
   skillsRoot: string,
   folderName: string,
   toggles: Readonly<Record<string, boolean>>,
 ) {
-  const folderPath = path.join(skillsRoot, folderName)
-  const skillPath = path.join(folderPath, 'SKILL.md')
-  const skillId = normalizeSkillId(folderName)
-  const enabled = toggles[skillId] ?? true
-  const hasScripts = await hasScriptsFolder(folderPath)
-  const base = createDefaultSkillDefinition(skillId, folderPath, skillPath, enabled)
+  return Effect.gen(function* () {
+    const path = platformPath()
+    const folderPath = path.join(skillsRoot, folderName)
+    const skillPath = path.join(folderPath, 'SKILL.md')
+    const skillId = normalizeSkillId(folderName)
+    const enabled = toggles[skillId] ?? true
+    const hasScripts = yield* hasScriptsFolder(folderPath)
+    const base = createDefaultSkillDefinition(skillId, folderPath, skillPath, enabled)
 
-  try {
-    const raw = await readSkillFileWithinProject(projectPath, skillPath)
-    const parsed = parseSkillDocument(raw)
-    const definition: LoadedSkillDefinition = {
-      ...base,
-      name: parsed.name,
-      description: parsed.description,
-      hasScripts,
-      loadStatus: 'ok',
-    }
-    return definition
-  } catch (error) {
-    const definition: LoadedSkillDefinition = {
-      ...base,
-      hasScripts,
-      loadError: formatSkillError(projectPath, folderName, error),
-    }
-    return definition
-  }
+    return yield* readSkillFileWithinProject(projectRoot, skillPath).pipe(
+      Effect.flatMap(parsedSkillDocument),
+      Effect.map((parsed) => {
+        const definition: LoadedSkillDefinition = {
+          ...base,
+          name: parsed.name,
+          description: parsed.description,
+          hasScripts,
+          loadStatus: 'ok',
+        }
+        return definition
+      }),
+      Effect.catch((error) => {
+        const definition: LoadedSkillDefinition = {
+          ...base,
+          hasScripts,
+          loadError: formatSkillError(projectRoot.path, folderName, error),
+        }
+        return Effect.succeed(definition)
+      }),
+    )
+  })
 }
 
-async function readSkillFileWithinProject(projectPath: string, skillPath: string) {
-  // Independent path resolutions — run them concurrently.
-  const [projectRootReal, skillRealPath] = await Promise.all([
-    resolveRealPath(projectPath),
-    resolveRealPath(skillPath),
-  ])
-
-  if (!isPathInside(projectRootReal, skillRealPath)) {
-    throw new Error('SKILL.md resolves outside the project directory (symlink)')
-  }
-
-  return fs.readFile(skillRealPath, 'utf8')
+/** The project folder, and its real path, resolved once per scan however many skills ask. */
+interface ProjectRoot {
+  readonly path: string
+  readonly realPath: Effect.Effect<string, PlatformError, FileSystem.FileSystem | Path.Path>
 }
 
-async function resolveRealPath(targetPath: string) {
-  try {
-    return await fs.realpath(targetPath)
-  } catch (error) {
-    if (isEnoent(error)) {
-      return path.resolve(targetPath)
+function projectRootOf(projectPath: string) {
+  return Effect.map(
+    Effect.cached(resolveRealPath(projectPath)),
+    (realPath) => ({ path: projectPath, realPath }) satisfies ProjectRoot,
+  )
+}
+
+function readSkillFileWithinProject(projectRoot: ProjectRoot, skillPath: string) {
+  return Effect.gen(function* () {
+    // Independent path resolutions — run them concurrently.
+    const [projectRootReal, skillRealPath] = yield* Effect.all(
+      [projectRoot.realPath, resolveRealPath(skillPath)],
+      { concurrency: 'unbounded' },
+    )
+
+    if (!isPathInside(projectRootReal, skillRealPath)) {
+      return yield* Effect.fail(
+        new Error('SKILL.md resolves outside the project directory (symlink)'),
+      )
     }
-    throw error
-  }
+
+    return yield* fileText(skillRealPath)
+  })
+}
+
+function resolveRealPath(targetPath: string) {
+  // Compared for containment, so in the letter case the file system stores.
+  return realPathAsStored(targetPath).pipe(
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.sync(() => platformPath().resolve(targetPath)),
+    ),
+  )
+}
+
+/** The skill document, or the error its parser threw. */
+function parsedSkillDocument(raw: string) {
+  return Effect.try({ try: () => parseSkillDocument(raw), catch: (error) => error })
 }
 
 function formatSkillError(_projectPath: string, folderName: string, error: unknown) {
-  const message = error instanceof Error ? error.message : String(error)
-  return `${folderName}/SKILL.md: ${message}`
+  return `${folderName}/SKILL.md: ${failureMessage(error)}`
 }
 
-async function hasScriptsFolder(folderPath: string) {
-  const scriptsPath = path.join(folderPath, 'scripts')
-  try {
-    const stat = await fs.stat(scriptsPath)
-    return stat.isDirectory()
-  } catch {
-    return false
-  }
+function hasScriptsFolder(folderPath: string) {
+  const scriptsPath = platformPath().join(folderPath, 'scripts')
+  return FileSystem.FileSystem.use((fs) => fs.stat(scriptsPath)).pipe(
+    Effect.map((stat) => stat.type === 'Directory'),
+    Effect.orElseSucceed(() => false),
+  )
 }
 
 export function normalizeRequestedSkillId(skillId: string) {
@@ -233,64 +285,11 @@ export function normalizeSkillId(folderName: string) {
   return normalizeSkillIdValue(folderName)
 }
 
-function parseSkillDocument(markdown: string) {
-  const trimmed = markdown.trimStart()
-  const frontmatterMatch = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(trimmed)
-  if (!frontmatterMatch) {
-    if (!trimmed.startsWith('---')) {
-      throw new Error('SKILL.md is missing YAML frontmatter')
-    }
-    throw new Error('SKILL.md frontmatter closing delimiter is missing')
-  }
-
-  const frontmatter = frontmatterMatch[1] ?? ''
-  const body = (frontmatterMatch[DOUBLE_FACTOR] ?? '').trim()
-  const fields = parseFrontmatterFields(frontmatter)
-
-  const name = fields.get('name')?.trim()
-  const description = fields.get('description')?.trim()
-  if (!name) {
-    throw new Error('SKILL.md frontmatter requires "name"')
-  }
-  if (!description) {
-    throw new Error('SKILL.md frontmatter requires "description"')
-  }
-
-  return { name, description, body }
-}
-
-function parseFrontmatterFields(frontmatter: string) {
-  const fields = new Map<string, string>()
-  const lines = frontmatter.split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-    const separator = trimmed.indexOf(':')
-    if (separator <= 0) continue
-    const key = trimmed.slice(0, separator).trim()
-    const rawValue = trimmed.slice(separator + 1).trim()
-    fields.set(key, stripQuotes(rawValue))
-  }
-  return fields
-}
-
-function stripQuotes(value: string) {
-  if (
-    (value.startsWith('"') && value.endsWith('"')) ||
-    (value.startsWith("'") && value.endsWith("'"))
-  ) {
-    return value.slice(1, -1)
-  }
-  return value
-}
-
-async function readDirectoryEntries(dirPath: string) {
-  try {
-    return await fs.readdir(dirPath, { withFileTypes: true })
-  } catch (error) {
-    if (isEnoent(error)) {
-      return null
-    }
-    throw error
-  }
+function readDirectoryEntries(dirPath: string) {
+  return FileSystem.FileSystem.use((fs) => fs.readDirectoryEntries(dirPath)).pipe(
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.succeed(null),
+    ),
+  )
 }

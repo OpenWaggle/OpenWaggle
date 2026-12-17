@@ -50,17 +50,15 @@ export function migrateBeforeImports(
           waitedForLock,
         })
       const viewed = () => migrateNoting(options.lockTimeouts, () => migrate(input.projectPath))
-      return Effect.promise(viewed).pipe(
-        Effect.flatMap((waitedForLock) => Effect.promise(() => again(waitedForLock))),
-        Effect.flatMap((waited) =>
-          Effect.suspend(() => {
-            // An import written before the migration succeeds would be undone by it.
-            const refusal =
-              mcpWriteRefusal(waited) ??
-              mcpWriteRefusal(options.pendingMigration?.(input.projectPath, scope))
-            return refusal ? Effect.fail(refusal) : service.apply(input, write)
-          }),
-        ),
+      return Effect.promise(async () => {
+        const waited = await again(await viewed())
+        // An import written before the migration succeeds would be undone by it.
+        return (
+          mcpWriteRefusal(waited) ??
+          mcpWriteRefusal(await options.pendingMigration?.(input.projectPath, scope))
+        )
+      }).pipe(
+        Effect.flatMap((refusal) => (refusal ? Effect.fail(refusal) : service.apply(input, write))),
       )
     },
   } satisfies McpImportServiceShape

@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto'
-import { lstat, readlink } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from './run-git'
 import {
   checkoutTop,
@@ -9,6 +7,7 @@ import {
   PLAIN_MODE,
   SYMLINK_MODE,
 } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * What a path of a checkout holds on disk, in the terms a tree names a file in: its mode (a plain
@@ -35,13 +34,25 @@ export interface DiskEntry {
   readonly mayStandForLink: boolean
 }
 
-/** The object a symbolic link's text is, in the hash the object `like` is in. */
-export function linkObject(text: string, like: string) {
-  const bytes = Buffer.from(text)
-  return createHash(like.length === SHA256_HEX_LENGTH ? 'sha256' : 'sha1')
-    .update(`blob ${String(bytes.length)}\0`)
-    .update(bytes)
-    .digest('hex')
+const HEX_RADIX = 16
+const HEX_DIGITS_PER_BYTE = 2
+
+/**
+ * The object a symbolic link's text is, in the hash the object `like` is in. Git names an object
+ * by the digest of its header and bytes; the runtime's Web Crypto takes SHA-1 as well as SHA-256.
+ */
+export async function linkObject(text: string, like: string) {
+  const encoder = new TextEncoder()
+  const bytes = encoder.encode(text)
+  const header = encoder.encode(`blob ${String(bytes.length)}\0`)
+  const object = new Uint8Array(header.length + bytes.length)
+  object.set(header)
+  object.set(bytes, header.length)
+  const algorithm = like.length === SHA256_HEX_LENGTH ? 'SHA-256' : 'SHA-1'
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest(algorithm, object))
+  return Array.from(digest, (byte) =>
+    byte.toString(HEX_RADIX).padStart(HEX_DIGITS_PER_BYTE, '0'),
+  ).join('')
 }
 
 /** Whether what is on disk is, as Git reads it, of the mode `wanted` that a tree names. */
@@ -106,16 +117,19 @@ export async function diskEntries(workingPath: string, paths: readonly string[],
     makesLinks(workingPath),
   ])
   const stats = await Promise.all(
-    paths.map((name) => lstat(path.join(top, name)).catch(() => null)),
+    paths.map((name) =>
+      withFileSystem((fs) => fs.lstat(platformPath().join(top, name))).catch(() => null),
+    ),
   )
-  const files = paths.filter((_name, index) => stats[index]?.isFile())
+  const files = paths.filter((_name, index) => stats[index]?.type === 'File')
   const [raw, stored] = await Promise.all([hashEach(top, files, true), hashEach(top, files, false)])
   return Promise.all(
     paths.map(async (name, index) => {
       const found = stats[index]
       if (!found) return null
-      if (found.isSymbolicLink()) {
-        const object = linkObject(await readlink(path.join(top, name)), like)
+      if (found.type === 'SymbolicLink') {
+        const text = await withFileSystem((fs) => fs.readLink(platformPath().join(top, name)))
+        const object = await linkObject(text, like)
         return {
           mode: SYMLINK_MODE,
           raw: object,
@@ -123,7 +137,7 @@ export async function diskEntries(workingPath: string, paths: readonly string[],
           mayStandForLink: false,
         } satisfies DiskEntry
       }
-      if (!found.isFile()) return 'other'
+      if (found.type !== 'File') return 'other'
       const executable = (found.mode & EXECUTABLE_BY_OWNER) !== 0
       const entry: DiskEntry = {
         mode: modes ? (executable ? EXECUTABLE_MODE : PLAIN_MODE) : null,

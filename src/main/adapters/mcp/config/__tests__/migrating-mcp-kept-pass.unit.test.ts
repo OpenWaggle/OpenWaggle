@@ -25,23 +25,23 @@ afterEach(() => {
  * Kept project OTHER waited for the lock earlier; each migration of it waits again, here for
  * good, as for 30 s. `viewed` says what the viewed scope's migration does in this call.
  */
-function setUp(
+async function setUp(
   viewed: 'migrates' | 'waits-recording-nothing' | 'waits-keeping-nothing',
   keptWaiting: readonly string[] = [OTHER],
 ) {
   for (const projectPath of keptWaiting) {
-    recordMcpFileMigrationOutcome(`${projectPath}/.openwaggle/mcp.json`, 'lock held', {
+    await recordMcpFileMigrationOutcome(`${projectPath}/.openwaggle/mcp.json`, 'lock held', {
       cause: 'wait',
     })
   }
   let lockTimeouts = 0
-  const migrate = vi.fn((projectPath: string | null) => {
+  const migrate = vi.fn(async (projectPath: string | null) => {
     if (projectPath === OTHER) return new Promise<void>(() => {})
     if (projectPath === VIEWED && viewed !== 'migrates') {
       lockTimeouts += 1
       // Added after the first run: its gate keeps no old state. With nothing to gate, none.
       if (viewed === 'waits-keeping-nothing') {
-        recordMcpFileMigrationOutcome(`${VIEWED}/.openwaggle/mcp.json`, 'lock held', {
+        await recordMcpFileMigrationOutcome(`${VIEWED}/.openwaggle/mcp.json`, 'lock held', {
           cause: 'wait',
           keepsLegacyState: false,
         })
@@ -83,7 +83,7 @@ describe('migrating kept projects again in a Settings call', () => {
   it.for(['waits-recording-nothing', 'waits-keeping-nothing'] as const)(
     'waits for the lock once when the viewed scope just waited (%s), and refuses',
     async (viewed) => {
-      const { service, imports, migrate, addServer, apply } = setUp(viewed)
+      const { service, imports, migrate, addServer, apply } = await setUp(viewed)
 
       const refusals = await Promise.all([
         Effect.runPromise(Effect.flip(service.addServer(fromPartial(addGlobal)))),
@@ -103,7 +103,7 @@ describe('migrating kept projects again in a Settings call', () => {
 
   it('does not migrate the viewed project twice in one call', async () => {
     // The viewed project is kept and waiting; its migration here leaves it so.
-    const { service, migrate } = setUp('migrates', [VIEWED])
+    const { service, migrate } = await setUp('migrates', [VIEWED])
 
     await Effect.runPromiseExit(service.addServer(fromPartial(addGlobal)))
 
@@ -111,10 +111,10 @@ describe('migrating kept projects again in a Settings call', () => {
   })
 
   it('answers a view without waiting for them', async () => {
-    const { service, migrate } = setUp('migrates')
+    const { service, migrate } = await setUp('migrates')
 
     await expect(Effect.runPromise(service.getView({ projectPath: VIEWED }))).resolves.toBeDefined()
     // Started for the next write, which then finds the project migrated or waits no more.
-    expect(migrate.mock.calls).toEqual([[VIEWED], [OTHER]])
+    await vi.waitFor(() => expect(migrate.mock.calls).toEqual([[VIEWED], [OTHER]]))
   })
 })

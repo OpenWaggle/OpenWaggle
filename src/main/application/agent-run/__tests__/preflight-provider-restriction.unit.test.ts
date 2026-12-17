@@ -13,6 +13,7 @@ import { ProviderService } from '../../../ports/provider-service'
 import { SessionProjectionRepository } from '../../../ports/session-projection-repository'
 import { SettingsService } from '../../../services/settings-service'
 import { EmptyExtensionRuntimeLayer } from '../../__tests__/extension-runtime-test-layer'
+import { quietRunMemoryContext } from './preflight-test-support'
 
 const state = vi.hoisted(() => {
   const value: { session: SessionDetail | undefined } = { session: undefined }
@@ -86,6 +87,7 @@ describe("an existing Session's Run under its project's provider restriction", (
           model,
           payload: { text: 'Continue', attachments: [] },
         }),
+        quietRunMemoryContext(),
       ).pipe(Effect.provide(testLayer())),
     )
   }

@@ -1,11 +1,13 @@
-import { pbkdf2Sync } from 'node:crypto'
-import { open } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
 import {
   type CredentialHelperResult,
   runCredentialHelper,
   windowsPowerShellExecutable,
 } from './browser-credential-helper'
+import { pbkdf2Sha1 } from '../adapters/platform/key-derivation'
+import { runPlatformEffect } from '../platform/platform-services'
 import { isCanonicalBase64 } from '../utils/canonical-base64'
 import { BrowserImportError, browserImportError } from './browser-import-errors'
 
@@ -49,7 +51,8 @@ export interface ChromiumKeyDependencies {
 }
 
 export function deriveChromiumCbcKey(passphrase: string, iterations: number) {
-  return pbkdf2Sync(passphrase, KEY_SALT, iterations, CBC_KEY_BYTES, 'sha1')
+  const key = pbkdf2Sha1(passphrase, KEY_SALT, iterations, CBC_KEY_BYTES)
+  return Buffer.from(key.buffer, key.byteOffset, key.byteLength)
 }
 
 async function defaultReadMacSecret(service: string, account: string) {
@@ -143,24 +146,31 @@ export function decodeWindowsWrappedKey(contents: string) {
   return encoded.subarray(DPAPI_PREFIX.length)
 }
 
-async function readBoundedText(filePath: string) {
-  const file = await open(filePath, 'r')
-  try {
-    const info = await file.stat()
-    if (!info.isFile() || info.size > BROWSER_IMPORT_LIMITS.LOCAL_STATE_BYTES) {
-      throw new BrowserImportError('resource-limit', 'The browser Local State file is too large.')
-    }
-    const buffer = Buffer.alloc(info.size)
-    let offset = 0
-    while (offset < buffer.length) {
-      const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset)
-      if (bytesRead === 0) break
-      offset += bytesRead
-    }
-    return buffer.subarray(0, offset).toString('utf8')
-  } finally {
-    await file.close()
-  }
+function readBoundedText(filePath: string) {
+  return runPlatformEffect(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const file = yield* fs.open(filePath, { flag: 'r' })
+        const info = yield* file.stat
+        const size = Number(info.size)
+        if (info.type !== 'File' || size > BROWSER_IMPORT_LIMITS.LOCAL_STATE_BYTES) {
+          return yield* Effect.fail(
+            new BrowserImportError('resource-limit', 'The browser Local State file is too large.'),
+          )
+        }
+        const buffer = new Uint8Array(size)
+        let offset = 0
+        while (offset < buffer.length) {
+          const bytesRead = yield* file.read(buffer.subarray(offset), { position: BigInt(offset) })
+          if (bytesRead === 0) break
+          offset += bytesRead
+        }
+        // Keeps a byte order mark as text, as Node's Buffer#toString does.
+        return new TextDecoder('utf-8', { ignoreBOM: true }).decode(buffer.subarray(0, offset))
+      }),
+    ),
+  )
 }
 
 async function readWindowsKey(

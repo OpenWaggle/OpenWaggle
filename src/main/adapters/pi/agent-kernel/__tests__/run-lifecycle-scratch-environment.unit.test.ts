@@ -43,6 +43,7 @@ vi.mock('../../pi-provider-catalog', () => ({
 
 const { createPiRunSessionRuntime } = await import('../run-lifecycle')
 const { idleCacheWarming } = await import('../pi-idle-cache-warming')
+const { followPiUserAppSettingsFile } = await import('../../openwaggle-pi-app-settings')
 const { forgetModelFallbackNotice } = await import('../interaction-ui-context')
 const { installPiRuntimeIntegration } = await import('../../../../runtime-pi-integration')
 const { runSessionRemovalHooks } = await import('../../../../application/session-removal-hooks')
@@ -147,12 +148,13 @@ describe('Pi run session scratch environment', () => {
     idleCacheWarming.applyMode('streaming')
     const agentDir = mkdtempSync(path.join(tmpdir(), 'openwaggle-pi-agent-'))
     writeFileSync(path.join(agentDir, 'settings.json'), '{"cacheWarming":"idle"}\n')
-    vi.stubEnv('PI_CODING_AGENT_DIR', agentDir)
+    // The Host follows the user's Pi settings file from its start.
+    const stopFollowing = await followPiUserAppSettingsFile(agentDir)
 
     try {
       await createPiRunSessionRuntime(runtimeInput())
     } finally {
-      vi.unstubAllEnvs()
+      stopFollowing()
       rmSync(agentDir, { recursive: true, force: true })
     }
 
@@ -235,7 +237,7 @@ describe('Pi run session scratch environment', () => {
       return onEvent.mock.calls.filter(([event]) => event?.type === 'agent_interaction_request')
         .length
     }
-    const uninstall = installPiRuntimeIntegration()
+    const uninstall = await installPiRuntimeIntegration()
     try {
       expect(await run()).toBe(1)
       expect(await run()).toBe(0)

@@ -12,7 +12,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { findPiCodingAgentPackageDirectory } from '../src/main/adapters/pi/pi-package-directory'
+import { findPiCodingAgentPackageDirectory } from '../src/main/boot/pi-package-directory'
 import { applyPiPackageDirectoryTo } from '../src/main/pi-package-directory-environment'
 import { Schema } from '../src/shared/schema'
 import { objectFields, unknownField } from './support/object-fields'

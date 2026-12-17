@@ -18,7 +18,7 @@ export async function readRunProjectionBase(
   if (!piSessionFile) return null
   try {
     const base = await readPiProjectionBase(session.id)
-    if (!base || !piSessionFileStillHasTail(piSessionFile, base.tail)) return null
+    if (!base || !(await piSessionFileStillHasTail(piSessionFile, base.tail))) return null
     return base
   } catch (error) {
     // The base only saves work: without it the snapshot projects every entry.

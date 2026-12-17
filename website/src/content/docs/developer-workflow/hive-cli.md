@@ -79,7 +79,7 @@ In these tables, `<session>` is a session ID or a session link copied from the d
 | A notice (`notify`) | `--acknowledge`, though a notice never waits for an answer, so the Session Host never has one pending |
 | An extension's own request (`custom`) | `--value-file <path>` or `--value-file -` with one JSON value, or `--dismiss` for no value |
 
-`--dismiss` on a yes-or-no request declines it, as closing the dialog does. `--value-file -` reads the JSON value from stdin. An option that does not fit the request's kind fails as a usage error (exit 2) and names the options that fit. `requests-list` shows only the requests the caller may answer. When the request is not there, the CLI asks the Session Host why, with an answer that cannot settle anything, and fails with the reason:
+`--dismiss` on a yes-or-no request declines it, as closing the dialog does. `--value-file -` reads the JSON value from stdin. An option that does not fit the request's kind fails as a usage error (exit 2) and names the options that fit. `requests-list` shows the requests the caller may answer, and also any Memory note approval to a caller that may read the session. A note approval waits for a person in the desktop app, so `request-respond` on one fails with `interaction-requires-person` (exit 4), even for a profile with `sessions:respond`. When the request is not there, the CLI asks the Session Host why, with an answer that cannot settle anything, and fails with the reason:
 
 - `capability_denied` (exit 4) when the caller lacks `sessions:respond`.
 - `interaction-mismatch` (exit 6) for a pending approval request the caller may not answer.
@@ -300,7 +300,7 @@ The meaning index is a local cache that OpenWaggle can rebuild. The transcript i
 
 A prepare, wait or search that is running holds a lease on its scope, so the cache never removes it mid-use. When a session or the current scope passes a limit, readiness becomes `partial`, with exact counts and a reason, instead of waiting forever. Semantic-only search may use what is indexed. Hybrid search reports `semantic_partial_coverage` and uses the complete word index. OpenWaggle marks the discovery window as truncated. `read --full` and full-transcript word search are always complete, because the cache does not limit them.
 
-A single-word or quoted full-transcript match names the transcript item, the run when known, and the item's position. A match for several unquoted words may combine words from several items. Then it names only the session, rather than pretending one item contains the whole query.
+A full-transcript match names one transcript item, the run when known, and the item's position, with a snippet from that item. It is the item with the most of your words, the most recent of those. For several unquoted words, the session may match with words spread over several items, so the named item can hold only some of them.
 
 Full-transcript search covers visible user and assistant text, attachment names, tool names, short success or failure outcomes, summaries, and visible OpenWaggle coordination messages. It never indexes raw item JSON, reasoning, tool arguments, textual tool results, or text extracted from attachments. It skips empty internal items.
 
@@ -491,11 +491,12 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 36, and the Session Host accepts only revision 36. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 37, and the Session Host accepts only revision 37. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
-| 36 | A sentence that says why in a rejected outcome |
+| 37 | Memory: notes, their approval, and searching chats alone. The welcome dialog's Ollama, sample project and agent definition requests |
+| 36 | A sentence that says why in a rejected outcome, and reports a session has not read yet |
 | 35 | Machine work in the Session Host |
 | 34 | Setting a session's model from `message` or `start` |
 | 33 | Chats: sessions with no project |
@@ -526,7 +527,11 @@ The current local session protocol revision is 36, and the Session Host accepts 
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
 
+Revision 37 added Memory. The desktop app reads and manages notes in **Settings > Memory**, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over. Revision 37 also added the requests the welcome dialog of a new install sends to the Session Host: they look for Ollama on your computer, connect it, and write the sample project. One more looks for the agent definitions you keep for other coding tools, such as Codex or Gemini CLI, and plans how each would be imported.
+
 Revision 36 added a sentence to a rejected outcome. When the Session Host can say why it refused, the outcome carries `message` next to `code` and `kind`. A refused workspace handoff names the submodule, or the state of the target workspace, that stopped it, and says what to do. The desktop app shows that sentence where you asked for the handoff. **Settings > Worktrees** also names work in a submodule that removing a worktree would lose. A revision 35 client reads outcomes strictly and would fail on the new field, so the Session Host refuses it when it connects.
+
+Revision 36 also added a read of the reports sent to a session that no model request has read yet, with each sender's title. The desktop app lists them above the composer until the session reads them.
 
 Revision 35 added machine work in the Session Host. The desktop app keeps one more connection open to the Session Host, for terminals and workspace files. Other work that moved into the Session Host, such as git, uses ordinary Host UI calls. Requests on it carry a `laneKey`. Requests with the same lane key run in order, and different lanes run at the same time. A connection holds at most 256 lanes, 64 waiting requests per lane, and 1,024 requests or 16 MiB of requests that are not answered yet. Past any of these, the Session Host refuses the request with `machine_lane_backpressure` and keeps the connection open. The desktop app holds its own requests inside these bounds, so it never meets that refusal. Only the desktop app may send these requests. The Session Host closes any other connection that sends one, with `machine_work_requires_desktop_user`. Terminal output and file changes reach the app as streams on that connection. Git progress, provider sign-in status and requests to open a sign-in page in your browser are sessionless events. Only the desktop app's unscoped subscription receives them, so `openwaggle hive watch` never shows a sign-in link.
 

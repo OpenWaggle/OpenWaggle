@@ -179,14 +179,14 @@ describe('recoverAgentRunFailure', () => {
       recoverAgentRunFailure({ ...context, error: new Error('terminated'), reachedAgent: true }),
     )
 
-    expect(result).toMatchObject({ outcome: 'error', code: 'provider-unavailable' })
+    expect(result).toMatchObject({ outcome: 'error', code: 'connection-reset' })
   })
 
   it.each([
     ['401 Unauthorized', 'api-key-invalid'],
     ['429 Too Many Requests', 'rate-limited'],
     ['503 Service Unavailable', 'provider-down'],
-    ['terminated', 'provider-unavailable'],
+    ['terminated', 'connection-reset'],
     ['connect ECONNREFUSED 127.0.0.1:5000', 'provider-unavailable'],
   ])('classifies a cause wrapped in a generic error (%s)', async (cause, code) => {
     const error = new Error('request failed', { cause: new Error(cause) })

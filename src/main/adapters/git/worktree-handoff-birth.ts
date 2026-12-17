@@ -1,5 +1,4 @@
-import { readdir } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from './run-git'
 import { planHiddenEdits } from './workspace-handoff-hidden-edits'
 import { applyWorkspaceHandoffSeed } from './workspace-handoff-snapshot'
@@ -8,6 +7,7 @@ import { type TreeChange, treeChanges } from './workspace-handoff-tree-files'
 import { worktreeFailure } from './worktree-failures'
 import { asWorktreeMutation } from './worktree-git'
 import { removeNewWorktree, sentence } from './worktree-lfs-bytes'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * A Session's worktree that is born with a handoff waiting for it is made first, and the handoff
@@ -80,7 +80,9 @@ async function submoduleThatHoldsFiles(worktreePath: string) {
   const folders = await indexedSubmodulePaths(worktreePath)
   const held = await Promise.all(
     folders.map(async (folder) => {
-      const entries = await readdir(path.join(worktreePath, folder)).catch(() => [])
+      const entries = await withFileSystem((fs) =>
+        fs.readDirectory(platformPath().join(worktreePath, folder)),
+      ).catch(() => [])
       return entries.length > 0
     }),
   )

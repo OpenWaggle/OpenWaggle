@@ -187,9 +187,9 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
     return Layer.succeed(
       SessionProjectionRepository,
       SessionProjectionRepository.of({
-        get: (id) =>
+        get: (id, read) =>
           Effect.tryPromise({
-            try: () => store.getSessionDetail(id),
+            try: () => store.getSessionDetail(id, read),
             catch: (cause) => new SessionProjectionRepositoryError({ operation: 'get', cause }),
           }).pipe(
             Effect.flatMap((session) =>
@@ -204,7 +204,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
             ),
           ),
 
-        getOptional: (id) => repoOp('getOptional', () => store.getSessionDetail(id)),
+        getOptional: (id, read) => repoOp('getOptional', () => store.getSessionDetail(id, read)),
 
         list: (limit) => repoOp('list', () => store.listSessionSummaries(limit)),
 

@@ -22,8 +22,7 @@ export const EXPECTED_PATCH_PATHS = {
     'dist/cache-warming.js',
     'dist/index.d.ts',
     'dist/index.js',
-    // Bedrock Claude models declare prompt cache lifetimes so their cache entries can be kept warm,
-    // and Bedrock models Pi's catalog does not list yet (Amazon Ergo) are added.
+    // Bedrock Claude models declare prompt cache lifetimes so their cache entries can be kept warm.
     'dist/providers/amazon-bedrock.models.js',
     // Pi 1.2.0 moved the compat settings types from types.d.ts to the compat schema.
     'dist/providers/compat-schema.d.ts',
@@ -65,8 +64,6 @@ export const EXPECTED_PATCH_PATHS = {
     'dist/core/settings-schema.js',
     // Shorter bash results: the head and tail of long output, the rest saved to a file.
     'dist/core/tools/bash.js',
-    // Declared tools are callable from codemode without a repeated codemode signature.
-    'dist/extensions/codemode/tool.js',
     'dist/index.d.ts',
     'dist/index.js',
   ],

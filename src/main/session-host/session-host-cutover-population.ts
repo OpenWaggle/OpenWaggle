@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import { DEFAULT_SETTINGS, DEFAULT_THINKING_LEVEL, THINKING_LEVELS } from '@shared/types/settings'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
+import { sha256 } from '../adapters/platform/hashing'
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
 import type { HostSqliteDatabase } from './host-sqlite-database'
 import {
@@ -42,10 +41,7 @@ const legacySettingRowSchema = Schema.Struct({ value_json: Schema.String })
 const tableColumnRowSchema = Schema.Struct({ name: Schema.String })
 
 function stableResourceId(kind: string, identity: string) {
-  const digest = createHash('sha256')
-    .update(`${kind}\0${identity}`)
-    .digest('hex')
-    .slice(0, RESOURCE_ID_DIGEST_CHARACTERS)
+  const digest = sha256(`${kind}\0${identity}`, 'hex').slice(0, RESOURCE_ID_DIGEST_CHARACTERS)
   return `workspace-${digest}`
 }
 
@@ -112,7 +108,7 @@ export function normalizeLegacySessionColumns(database: HostSqliteDatabase) {
   }
 }
 
-function workspaceForSession(session: LegacySessionRow) {
+function workspaceForSession(session: LegacySessionRow, pathExists: (path: string) => boolean) {
   if (session.environment_mode === 'worktree') {
     const projectPath = session.project_path ?? `unknown://project/${session.id}`
     const identity = session.worktree_path
@@ -128,7 +124,7 @@ function workspaceForSession(session: LegacySessionRow) {
         session.project_path === null
           ? 'failed'
           : session.worktree_path
-            ? existsSync(session.worktree_path)
+            ? pathExists(session.worktree_path)
               ? 'ready'
               : 'missing'
             : 'pending',
@@ -141,7 +137,7 @@ function workspaceForSession(session: LegacySessionRow) {
     projectPath: localPath,
     kind: 'local' as const,
     workingPath: localPath,
-    lifecycleState: session.project_path && existsSync(session.project_path) ? 'ready' : 'missing',
+    lifecycleState: session.project_path && pathExists(session.project_path) ? 'ready' : 'missing',
     worktreeBranch: null,
   }
 }
@@ -185,7 +181,26 @@ function readLegacyRows(database: HostSqliteDatabase) {
   }
 }
 
-export function populateSessionHostTarget(database: HostSqliteDatabase, now: number) {
+/**
+ * The folders the legacy Sessions name, after `normalizeLegacySessionColumns`. The population runs
+ * inside one synchronous transaction, so the cutover checks which of them exist before it starts
+ * and hands the answer to `populateSessionHostTarget`.
+ */
+export function legacySessionFolders(database: HostSqliteDatabase) {
+  const { sessions } = readLegacyRows(database)
+  const folders = new Set<string>()
+  for (const session of sessions) {
+    if (session.project_path !== null) folders.add(session.project_path)
+    if (session.worktree_path !== null) folders.add(session.worktree_path)
+  }
+  return [...folders]
+}
+
+export function populateSessionHostTarget(
+  database: HostSqliteDatabase,
+  now: number,
+  existingFolders: ReadonlySet<string>,
+) {
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_session_active_runs_status_session
     ON session_active_runs (status, session_id)
@@ -223,7 +238,7 @@ export function populateSessionHostTarget(database: HostSqliteDatabase, now: num
     WHERE run_id = ? AND session_id = ?
   `)
   for (const session of sessions) {
-    const workspace = workspaceForSession(session)
+    const workspace = workspaceForSession(session, (folder) => existingFolders.has(folder))
     insertWorkspace.run(
       workspace.id,
       workspace.projectPath,

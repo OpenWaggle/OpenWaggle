@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
 import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME } from '../../host-main-file'
 import {
+  AppImageSessionHostLauncherMissingError,
+  appImageSessionHostLauncherPath,
   sessionHostLaunch,
   sessionHostLaunchCommand,
   sessionHostNodeEntryPath,
@@ -47,11 +49,44 @@ describe('Session Host launch command', () => {
         }),
       ).toEqual({
         command: executablePath,
-        args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(appPath)],
+        args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(appPath, platform)],
         environment: RUN_AS_NODE,
       })
     },
   )
+
+  it('reads the AppImage launcher beside app.asar, and only for a packaged AppImage', () => {
+    const appImage = {
+      platform: 'linux' as const,
+      isPackaged: true,
+      appPath: '/tmp/.mount_openwaggle/resources/app.asar',
+      appImagePath: '/opt/OpenWaggle.AppImage',
+    }
+
+    expect(appImageSessionHostLauncherPath(appImage)).toBe(
+      '/tmp/.mount_openwaggle/resources/appimage-session-host.sh',
+    )
+    expect(appImageSessionHostLauncherPath({ ...appImage, isPackaged: false })).toBeUndefined()
+    expect(appImageSessionHostLauncherPath({ ...appImage, platform: 'darwin' })).toBeUndefined()
+  })
+
+  it('refuses an AppImage launch built without its launcher', () => {
+    expect(() =>
+      sessionHostLaunchCommand({
+        platform: 'linux',
+        isPackaged: true,
+        executablePath: '/tmp/.mount_openwaggle/openwaggle',
+        appPath: '/tmp/.mount_openwaggle/resources/app.asar',
+        appImagePath: '/opt/OpenWaggle.AppImage',
+      }),
+    ).toThrow(AppImageSessionHostLauncherMissingError)
+  })
+
+  it('joins a Windows entry with backslashes, as the boot shim builds it as text', () => {
+    expect(
+      sessionHostNodeEntryPath('C:\\Program Files\\OpenWaggle\\resources\\app.asar', 'win32'),
+    ).toBe('C:\\Program Files\\OpenWaggle\\resources\\app.asar\\out\\main\\host-main.js')
+  })
 
   it('finds the Node entry in the app path', () => {
     expect(sessionHostNodeEntryPath('/workspace/OpenWaggle')).toBe(
@@ -67,13 +102,13 @@ describe('Session Host launch command', () => {
         executablePath: '/tmp/.mount_openwaggle/openwaggle',
         appPath: '/tmp/.mount_openwaggle/resources/app.asar',
         appImagePath: '/opt/OpenWaggle.AppImage',
-        readLauncher: (filePath) => `launcher read from ${filePath}`,
+        appImageLauncher: 'the launcher text',
       }),
     ).toEqual({
       command: '/bin/sh',
       args: [
         '-c',
-        'launcher read from /tmp/.mount_openwaggle/resources/appimage-session-host.sh',
+        'the launcher text',
         APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
         '/opt/OpenWaggle.AppImage',
         'openwaggle',

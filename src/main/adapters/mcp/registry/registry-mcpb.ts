@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto'
-import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { Schema } from '@shared/schema'
 import { Option } from 'effect'
 import { extractMcpbArchive } from './registry-mcpb-archive'
@@ -9,6 +7,10 @@ import {
   fetchBoundedRegistryResource,
   type RegistryResourceFetcher,
 } from './registry-secure-download'
+import { platformPath } from '../../../platform/platform-services'
+import { readFileText } from '../../platform-file-access'
+import { sha256 } from '../../platform/hashing'
+import { withFileSystem } from '../../../platform/platform-file-errors'
 
 const MCPB_DOWNLOAD_LIMIT_BYTES = 100 * 1_024 * 1_024
 const MCPB_DOWNLOAD_TIMEOUT_MS = 60_000
@@ -64,11 +66,13 @@ async function validateCachedPackage(input: {
   readonly homeDir: string
   readonly platform: NodeJS.Platform
 }) {
-  const rootMetadata = await lstat(input.root)
-  if (!rootMetadata.isDirectory() || rootMetadata.isSymbolicLink()) {
+  const rootMetadata = await withFileSystem((fs) => fs.lstat(input.root))
+  if (rootMetadata.type !== 'Directory') {
     throw new Error('Verified MCPB cache entry is not a regular directory.')
   }
-  const marker: unknown = JSON.parse(await readFile(path.join(input.root, INTEGRITY_FILE), 'utf8'))
+  const marker: unknown = JSON.parse(
+    await readFileText(platformPath().join(input.root, INTEGRITY_FILE)),
+  )
   const integrity = Schema.decodeUnknownOption(integrityMarkerSchema)(marker)
   if (
     Option.isNone(integrity) ||
@@ -107,6 +111,7 @@ export async function installVerifiedMcpb(input: {
   readonly platform?: NodeJS.Platform
   readonly fetchResource?: RegistryResourceFetcher
 }) {
+  const path = platformPath()
   if (!SHA256_PATTERN.test(input.expectedSha256)) {
     throw new Error('MCPB registry entry requires a lowercase SHA-256 file hash.')
   }
@@ -119,7 +124,7 @@ export async function installVerifiedMcpb(input: {
     allowedDomains: ARTIFACT_REDIRECT_DOMAINS,
     ...(input.fetchResource ? { fetchResource: input.fetchResource } : {}),
   })
-  const actualSha256 = createHash('sha256').update(archive).digest('hex')
+  const actualSha256 = sha256(archive, 'hex')
   if (actualSha256 !== input.expectedSha256) {
     throw new Error(
       'MCPB artifact SHA-256 did not match the Registry metadata; nothing was installed.',
@@ -129,8 +134,12 @@ export async function installVerifiedMcpb(input: {
   const platform = input.platform ?? process.platform
   const cacheBase = path.join(input.cacheRoot, 'mcpb')
   const finalRoot = path.join(cacheBase, actualSha256)
-  await mkdir(cacheBase, { recursive: true, mode: CACHE_DIRECTORY_MODE })
-  await chmod(cacheBase, CACHE_DIRECTORY_MODE)
+  await withFileSystem((fs) =>
+    Effect.andThen(
+      fs.makeDirectory(cacheBase, { recursive: true, mode: CACHE_DIRECTORY_MODE }),
+      fs.chmod(cacheBase, CACHE_DIRECTORY_MODE),
+    ),
+  )
   try {
     return await cachedLauncher({
       root: finalRoot,
@@ -142,17 +151,21 @@ export async function installVerifiedMcpb(input: {
     if (nodeErrorCode(error) !== 'ENOENT') throw error
   }
 
-  const stagingRoot = await mkdtemp(path.join(cacheBase, `.install-${actualSha256}-`))
+  const stagingRoot = await withFileSystem((fs) =>
+    fs.makeTempDirectory({ directory: cacheBase, prefix: `.install-${actualSha256}-` }),
+  )
   try {
     await extractMcpbArchive(archive, stagingRoot)
     await loadMcpbLauncher({ root: stagingRoot, homeDir: input.homeDir, platform })
-    await writeFile(
-      path.join(stagingRoot, INTEGRITY_FILE),
-      `${JSON.stringify({ schemaVersion: 1, sha256: actualSha256 })}\n`,
-      { encoding: 'utf8', flag: 'wx', mode: CACHE_FILE_MODE },
+    await withFileSystem((fs) =>
+      fs.writeFileString(
+        path.join(stagingRoot, INTEGRITY_FILE),
+        `${JSON.stringify({ schemaVersion: 1, sha256: actualSha256 })}\n`,
+        { flag: 'wx', mode: CACHE_FILE_MODE },
+      ),
     )
     try {
-      await rename(stagingRoot, finalRoot)
+      await withFileSystem((fs) => fs.rename(stagingRoot, finalRoot))
     } catch (error) {
       if (nodeErrorCode(error) !== 'EEXIST' && nodeErrorCode(error) !== 'ENOTEMPTY') throw error
     }
@@ -163,6 +176,6 @@ export async function installVerifiedMcpb(input: {
       platform,
     })
   } finally {
-    await rm(stagingRoot, { force: true, recursive: true })
+    await withFileSystem((fs) => fs.remove(stagingRoot, { force: true, recursive: true }))
   }
 }

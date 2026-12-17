@@ -1,5 +1,3 @@
-import { mkdir, rename, rm } from 'node:fs/promises'
-import path from 'node:path'
 import {
   defaultSessionEmbeddingModel,
   type SessionEmbeddingModel,
@@ -25,6 +23,7 @@ import {
   sourceSchemaRevision,
 } from './session-host-cutover-database'
 import {
+  legacySessionFolders,
   normalizeLegacySessionColumns,
   populateSessionHostTarget,
 } from './session-host-cutover-population'
@@ -33,6 +32,12 @@ import {
   type SessionHostCutoverPaths,
   sessionHostSourceExists,
 } from './session-host-cutover-presence'
+import {
+  existingFolders,
+  makeOwnerDirectoryFor,
+  removeIfPresent,
+  rename,
+} from './session-host-cutover-files'
 import { normalizeLegacySessionTitles } from './session-host-cutover-title-normalization'
 import { validateSessionHostTarget } from './session-host-cutover-validation'
 import { acquireSessionHostOwnership } from './session-host-ownership'
@@ -46,7 +51,6 @@ export { SESSION_HOST_SCHEMA_REVISION } from './session-host-cutover-validation'
 
 export const SESSION_HOST_CUTOVER_MIGRATION_ID = SESSION_HOST_BASELINE_MIGRATION_ID
 export const SESSION_HOST_CUTOVER_MIGRATION_REVISION = SESSION_HOST_CUTOVER_REVISION
-const OWNER_DIRECTORY_MODE = 0o700
 const CUTOVER_CACHE_KIB = 131_072
 
 export type SessionHostCutoverResult =
@@ -114,7 +118,7 @@ function recordMigrationMetadata(
     )
 }
 
-function prepareStagingDatabase(stagingPath: string, now: number) {
+async function prepareStagingDatabase(stagingPath: string, now: number) {
   const database = openHostSqliteDatabase(stagingPath)
   try {
     database.exec(`
@@ -133,7 +137,9 @@ function prepareStagingDatabase(stagingPath: string, now: number) {
       normalizeLegacySessionColumns(database)
       normalizeLegacySessionTitles(database)
       applyTargetSchema(database)
-      populateSessionHostTarget(database, now)
+      // The staging copy is this cutover's own file, so its transaction may wait for the checks.
+      const folders = await existingFolders(legacySessionFolders(database))
+      populateSessionHostTarget(database, now, folders)
       applyPostPopulationSchema(database)
       database.exec('COMMIT;')
       return { revision, sourceCounts }
@@ -149,7 +155,7 @@ function prepareStagingDatabase(stagingPath: string, now: number) {
 function finalizeStagingDatabase(
   stagingPath: string,
   now: number,
-  prepared: ReturnType<typeof prepareStagingDatabase>,
+  prepared: Awaited<ReturnType<typeof prepareStagingDatabase>>,
   model: SessionEmbeddingModel,
 ) {
   const database = openHostSqliteDatabase(stagingPath)
@@ -234,10 +240,7 @@ export async function runSessionHostCutover(
   model: SessionEmbeddingModel = defaultSessionEmbeddingModel,
 ) {
   const stagingPath = `${paths.targetDatabasePath}.partial`
-  await mkdir(path.dirname(paths.targetDatabasePath), {
-    recursive: true,
-    mode: OWNER_DIRECTORY_MODE,
-  })
+  await makeOwnerDirectoryFor(paths.targetDatabasePath)
   if (await exists(paths.targetDatabasePath)) {
     validateCompletedTarget(paths.targetDatabasePath)
     return {
@@ -270,9 +273,9 @@ export async function runSessionHostCutover(
     if (!(await sessionHostSourceExists(paths))) {
       return { status: 'fresh-install' } satisfies SessionHostCutoverResult
     }
-    await rm(stagingPath, { force: true })
+    await removeIfPresent(stagingPath)
     await copySourceToStaging(paths.sourceDatabasePath, stagingPath)
-    const prepared = prepareStagingDatabase(stagingPath, now)
+    const prepared = await prepareStagingDatabase(stagingPath, now)
     const validation = finalizeStagingDatabase(stagingPath, now, prepared, model)
     await installMigratedDatabase(paths, stagingPath)
     return {
@@ -283,7 +286,7 @@ export async function runSessionHostCutover(
       nodeCount: validation.nodes,
     } satisfies SessionHostCutoverResult
   } catch (error) {
-    await rm(stagingPath, { force: true })
+    await removeIfPresent(stagingPath)
     throw error
   } finally {
     await ownership.release()

@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto'
 import { Schema } from '@shared/schema'
 import { lenientOptional } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
 import { Option } from 'effect'
 import type { ExternalMcpImportSource, PiMcpEntry } from './import-types'
+import { sha256 as sha256Digest } from '../../platform/hashing'
 
 function sha256(value: string) {
-  return createHash('sha256').update(value).digest('hex')
+  return sha256Digest(value, 'hex')
 }
 
 function canonicalize(value: unknown): unknown {

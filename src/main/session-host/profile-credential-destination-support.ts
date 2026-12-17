@@ -1,9 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { lstat, open, unlink, writeFile } from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
+import { sha256 } from '../adapters/platform/hashing'
+import { temporaryDirectory } from '../adapters/platform/platform-info'
+import { openReadDescriptor } from '../adapters/protected-files/protected-files'
 import { CliError } from '../cli-error'
 import { hostSecretSealing } from '../adapters/secrets/host-secret-sealing'
+import { platformPath } from '../platform/platform-services'
 import type {
   ProfileCredentialDestination,
   ProfileCredentialDestinationMetadata,
@@ -15,12 +15,13 @@ import {
   storedProfileCredentialPath,
   validateProfileCredential,
 } from './profile-credential-storage'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const OWNER_FILE_MODE = 0o600
 
 export function destinationPath(destination: ProfileCredentialDestination, profileName: string) {
   return destination.kind === 'file'
-    ? path.resolve(destination.path)
+    ? platformPath().resolve(destination.path)
     : storedProfileCredentialPath(destination.stateRoot, profileName)
 }
 
@@ -67,7 +68,7 @@ export async function decodeCredentialContent(
 }
 
 export function credentialFingerprint(credential: string) {
-  return createHash('sha256').update(credential).digest('base64url')
+  return sha256(credential, 'base64url')
 }
 
 export function ownerStateRoot(destination: ProfileCredentialDestination, stateRoot?: string) {
@@ -79,8 +80,8 @@ export function ownerStateRoot(destination: ProfileCredentialDestination, stateR
 }
 
 export function receiptPath(stateRoot: string, profileName: string, stagingIdentity: string) {
-  const profileIdentity = createHash('sha256').update(profileName).digest('hex')
-  return path.join(
+  const profileIdentity = sha256(profileName, 'hex')
+  return platformPath().join(
     stateRoot,
     'profile-credential-receipts',
     `${profileIdentity}.${stagingIdentity}.json`,
@@ -92,6 +93,7 @@ export async function recoverInstalledCredential(input: {
   readonly targetPath: string
   readonly receiptPath: string
 }) {
+  const path = platformPath()
   const receiptFile = await readOwnedFile(
     path.dirname(input.receiptPath),
     path.basename(input.receiptPath),
@@ -120,12 +122,22 @@ export async function recoverInstalledCredential(input: {
   return credential
 }
 
-export async function openUnlinkedCredentialSource(content: string | Buffer) {
-  const sourcePath = path.join(os.tmpdir(), `.openwaggle-credential-${randomUUID()}.source`)
-  await writeFile(sourcePath, content, { mode: OWNER_FILE_MODE, flag: 'wx' })
-  const handle = await open(sourcePath, 'r')
+/**
+ * A read descriptor on `content` whose file is already removed, for a helper process to read as
+ * its fourth stdio; close it when done.
+ */
+export async function openUnlinkedCredentialSource(content: string | Uint8Array) {
+  const sourcePath = platformPath().join(
+    temporaryDirectory(),
+    `.openwaggle-credential-${globalThis.crypto.randomUUID()}.source`,
+  )
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
+  await withFileSystem((fs) =>
+    fs.writeFile(sourcePath, bytes, { mode: OWNER_FILE_MODE, flag: 'wx' }),
+  )
+  const handle = await openReadDescriptor(sourcePath)
   try {
-    await unlink(sourcePath)
+    await withFileSystem((fs) => fs.remove(sourcePath))
     return handle
   } catch (error) {
     await handle.close()
@@ -135,11 +147,11 @@ export async function openUnlinkedCredentialSource(content: string | Buffer) {
 
 export async function assertReplaceable(targetPath: string, replace: boolean) {
   try {
-    const stats = await lstat(targetPath)
-    if (stats.isSymbolicLink()) {
+    const stats = await withFileSystem((fs) => fs.lstat(targetPath))
+    if (stats.type === 'SymbolicLink') {
       throw new Error('Credential destination cannot be a symbolic link.')
     }
-    if (!stats.isFile()) throw new Error('Credential destination is not a regular file.')
+    if (stats.type !== 'File') throw new Error('Credential destination is not a regular file.')
     if (!replace) {
       throw new CliError(
         'conflict',

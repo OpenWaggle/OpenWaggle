@@ -197,20 +197,11 @@ jobs:
           node-version: 24.14.0
           package-manager-cache: false
 
-      # This job ships nothing and signs nothing, so it may restore caches (release-and-ci.md). The
-      # keys are ci.yml's (.github/actions/bun-install), which CI saves on every push to main: a pull
+      # This job ships nothing and signs nothing, so it may restore a cache (release-and-ci.md). The
+      # key is ci.yml's (.github/actions/bun-install), which CI saves on every push to main: a pull
       # request run can only restore caches its base branch saved, and nothing on main saved the
-      # gate's own keys.
-      - name: Restore the Bun package cache
-        id: bun-cache
-        continue-on-error: true
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ~/.bun/install/cache
-          key: bun-install-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('head/bun.lock') }}
-          restore-keys: |
-            bun-install-${{ runner.os }}-${{ runner.arch }}-
-
+      # gate's own keys. Packages install from the registry, as in CI: restoring Bun's package
+      # cache took longer than the download it saved.
       - name: Restore the Electron download cache
         id: electron-cache
         continue-on-error: true
@@ -347,20 +338,34 @@ jobs:
       # request's. The pull request's files are read by absolute path from $GITHUB_WORKSPACE.
       - name: Check out main's gate
         env:
+          EVENT: ${{ github.event_name }}
           MAIN_SHA: ${{ needs.decide.outputs.main_sha }}
+          HEAD_SHA: ${{ needs.decide.outputs.head_sha }}
           FALLBACK: ${{ needs.decide.outputs.gate_fallback }}
         run: |
           set -euo pipefail
+          # A pull request's workspace is GitHub's merge ref: the head on top of main as GitHub last
+          # merged it, often newer than MAIN_SHA (the event's base.sha). Its budgets are judged against
+          # that main, the merge's first parent. Against MAIN_SHA, a budget main raised after the base
+          # read as the pull request's own raise (#638).
+          budgets_from="$MAIN_SHA"
+          if [ "$EVENT" = "pull_request" ]; then
+            if [ "$(git rev-parse --verify --quiet 'HEAD^2' || true)" = "$HEAD_SHA" ]; then
+              budgets_from=$(git rev-parse 'HEAD^1')
+            else
+              echo "::notice::The checkout is not the merge of $HEAD_SHA; budgets are judged against $MAIN_SHA."
+            fi
+          fi
           if [ "$FALLBACK" = "true" ]; then
             echo "::notice::main has no Performance Gate yet; this run uses the pull request's own."
             git worktree add --detach trusted HEAD
             # No budgets on main before the gate landed (gate.ts compares every metric as new).
-            git show "$MAIN_SHA:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json" \
+            git show "$budgets_from:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json" \
               || rm -f "$RUNNER_TEMP/main-perf-budgets.json"
           else
             git worktree add --detach trusted "$MAIN_SHA"
             # main has the gate, so it has its budgets: a failed read fails the gate.
-            git show "$MAIN_SHA:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json"
+            git show "$budgets_from:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json"
           fi
 
       # main's Bun, from main's package.json, runs main's gate.

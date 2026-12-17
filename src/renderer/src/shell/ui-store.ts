@@ -54,6 +54,7 @@ export const SETTINGS_TABS = [
   'extensions',
   'skills',
   'agents',
+  'memory',
   'scheduled',
   'permissions',
   'mcp',

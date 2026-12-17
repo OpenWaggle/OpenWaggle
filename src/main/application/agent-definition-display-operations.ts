@@ -5,7 +5,7 @@ import { agentDefinitionEnabled } from '../agents/agent-definition-discovery'
 import { agentDefinitionTogglesForProject } from '../agents/agent-definition-toggle-settings'
 import { SessionRepository } from '../ports/session-repository'
 import { SettingsService } from '../services/settings-service'
-import { authorizeAgentDefinitionUiCommand } from './agent-definition-ui-authority'
+import { authorizeAgentDefinitionProject } from './agent-definition-ui-authority'
 
 const agentNameSchema = Schema.String.pipe(Schema.check(SchemaCheck.minLength(1)))
 
@@ -13,10 +13,9 @@ function authorizedProject(rawProjectPath: string) {
   return Effect.gen(function* () {
     const settings = yield* (yield* SettingsService).get()
     const repository = yield* SessionRepository
-    const command = yield* Effect.promise(() =>
-      authorizeAgentDefinitionUiCommand({
-        senderId: 0,
-        command: { operation: 'list', projectPath: rawProjectPath },
+    return yield* Effect.promise(() =>
+      authorizeAgentDefinitionProject({
+        projectPath: rawProjectPath,
         knownProjectPaths: [
           ...(settings.projectPath ? [settings.projectPath] : []),
           ...settings.recentProjects,
@@ -25,7 +24,6 @@ function authorizedProject(rawProjectPath: string) {
           Effect.runPromise(repository.hasActiveProjectPath([requestedPath, canonicalPath])),
       }),
     )
-    return command.projectPath
   })
 }
 

@@ -18,6 +18,12 @@ import {
   listHostUiAgentExtensionCommands,
 } from './host-ui-agent-operation'
 import { discoverHostUiDocs } from './host-ui-docs-operation'
+import { dispatchHostUiMemoryOperation, isHostUiMemoryChannel } from './host-ui-memory-dispatcher'
+import {
+  dispatchHostUiFirstRunOperation,
+  type HostUiFirstRunChannel,
+  isHostUiFirstRunChannel,
+} from './host-ui-first-run-dispatcher'
 import {
   dispatchHostUiRevision35Operation,
   isHostUiRevision35Channel,
@@ -115,8 +121,30 @@ function isExtensionChannel(
   return channel.startsWith('extensions:')
 }
 
+type SettingsPageChannel = Extract<
+  HostBackedGuiChannel,
+  `worktrees:${string}` | `memory:${string}` | 'desktop-notifications:list'
+>
+
+function isSettingsPageChannel(channel: HostBackedGuiChannel): channel is SettingsPageChannel {
+  return (
+    isHostUiWorktreesChannel(channel) ||
+    isHostUiMemoryChannel(channel) ||
+    channel === 'desktop-notifications:list'
+  )
+}
+
+/** Settings pages served by the Host: Worktrees, Memory, and Notifications' outstanding list. */
+function dispatchSettingsPageOperation(channel: SettingsPageChannel, args: readonly unknown[]) {
+  if (isHostUiWorktreesChannel(channel)) return dispatchHostUiWorktreesOperation(channel, args)
+  if (isHostUiMemoryChannel(channel)) return dispatchHostUiMemoryOperation(channel, args)
+  return requireHostUiArgCount(args, 0).pipe(
+    Effect.andThen(Effect.sync(() => listOutstandingDesktopNotifications())),
+  )
+}
+
 function dispatchHostUiChannel(
-  channel: Exclude<HostBackedGuiChannel, HostUiRevision35Channel>,
+  channel: Exclude<HostBackedGuiChannel, HostUiRevision35Channel | HostUiFirstRunChannel>,
   args: readonly unknown[],
   negotiatedRevision?: number,
 ) {
@@ -149,12 +177,7 @@ function dispatchHostUiChannel(
   if (isSkillsChannel(channel)) {
     return dispatchHostUiSkillsOperation(channel, args)
   }
-  if (isHostUiWorktreesChannel(channel)) return dispatchHostUiWorktreesOperation(channel, args)
-  if (channel === 'desktop-notifications:list') {
-    return requireHostUiArgCount(args, 0).pipe(
-      Effect.andThen(Effect.sync(() => listOutstandingDesktopNotifications())),
-    )
-  }
+  if (isSettingsPageChannel(channel)) return dispatchSettingsPageOperation(channel, args)
   if (isHostUiAgentDefinitionChannel(channel)) {
     if (negotiatedRevision !== undefined && negotiatedRevision < HOST_UI_REVISION_11) {
       return invalidHostUiInput('Agent definitions require Local Session protocol revision 11.')
@@ -256,7 +279,9 @@ export function dispatchHostUiRequest(input: {
       ? dispatchHostUiRevision35Operation(channel, args, {
           negotiatedRevision: input.negotiatedRevision,
         })
-      : dispatchHostUiChannel(channel, args, input.negotiatedRevision)
+      : isHostUiFirstRunChannel(channel)
+        ? dispatchHostUiFirstRunOperation(channel, args)
+        : dispatchHostUiChannel(channel, args, input.negotiatedRevision)
     return {
       contract: 'host-ui-v1',
       response: {

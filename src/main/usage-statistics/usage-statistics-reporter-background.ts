@@ -48,25 +48,30 @@ export const runUsageStatisticsReporterBackground = Effect.gen(function* () {
   const transport = yield* UsageStatisticsTransport
   const settings = yield* SettingsService
   const sql = yield* SqlClient.SqlClient
+  // The files another process owns read as their fallback when missing or corrupt: never fails.
   const readGuiSpool = () =>
-    readUsageStatisticsJsonFile({
-      filePath: host.guiSpoolPath,
-      label: USAGE_STATISTICS_GUI_SPOOL_FILE_NAME,
-      decode: decodeUsageStatisticsGuiSpool,
-      fallback: EMPTY_USAGE_STATISTICS_GUI_SPOOL,
-    })
+    Effect.promise(() =>
+      readUsageStatisticsJsonFile({
+        filePath: host.guiSpoolPath,
+        label: USAGE_STATISTICS_GUI_SPOOL_FILE_NAME,
+        decode: decodeUsageStatisticsGuiSpool,
+        fallback: EMPTY_USAGE_STATISTICS_GUI_SPOOL,
+      }),
+    )
+  const readGuiHeardFrom = () =>
+    Effect.promise(() =>
+      readUsageStatisticsJsonFile({
+        filePath: host.guiHeardFromPath,
+        label: USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME,
+        decode: decodeUsageStatisticsGuiHeardFrom,
+        fallback: EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM,
+      }),
+    )
   const reporter = runUsageStatisticsReporter({
     file: host.file,
-    readGuiDays: () => readGuiSpool().days,
+    readGuiDays: () => Effect.map(readGuiSpool(), (spool) => spool.days),
     readGuiHeardFrom: () =>
-      usageStatisticsHeardFromToSend(
-        readUsageStatisticsJsonFile({
-          filePath: host.guiHeardFromPath,
-          label: USAGE_STATISTICS_GUI_HEARD_FROM_FILE_NAME,
-          decode: decodeUsageStatisticsGuiHeardFrom,
-          fallback: EMPTY_USAGE_STATISTICS_GUI_HEARD_FROM,
-        }).heardFrom,
-      ),
+      Effect.map(readGuiHeardFrom(), (saved) => usageStatisticsHeardFromToSend(saved.heardFrom)),
     send: transport.send,
     context: () =>
       settings.get().pipe(
@@ -83,5 +88,9 @@ export const runUsageStatisticsReporterBackground = Effect.gen(function* () {
     now: host.now,
     sleep: (milliseconds) => Effect.sleep(Duration.millis(milliseconds)),
   })
-  yield* Effect.forkScoped(Effect.sleep(STARTUP_DELAY).pipe(Effect.andThen(reporter)))
+  // The Host's state file is read ahead when the recorder opens it; the reporter starts on it.
+  const hostStateRead = Effect.promise(() => host.file.ready)
+  yield* Effect.forkScoped(
+    Effect.sleep(STARTUP_DELAY).pipe(Effect.andThen(hostStateRead), Effect.andThen(reporter)),
+  )
 })

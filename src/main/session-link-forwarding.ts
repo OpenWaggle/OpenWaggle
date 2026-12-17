@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from './platform/platform-services'
 import type { BuildChannel } from '@shared/types/build-identity'
 import { isAutomationMode } from './desktop-automation-policy'
 import { launchExternalApplication } from './host-shell/desktop-ui'
@@ -26,7 +26,7 @@ export function desktopAppLaunchArguments(executablePath: string, link: string) 
 
 /** `open` arguments that start (or, through the single-instance lock, reveal) the desktop app. */
 export function desktopAppOpenArguments(executablePath: string) {
-  const bundle = path.resolve(executablePath, ...BUNDLE_FROM_EXECUTABLE)
+  const bundle = platformPath().resolve(executablePath, ...BUNDLE_FROM_EXECUTABLE)
   return ['-n', '-a', bundle]
 }
 

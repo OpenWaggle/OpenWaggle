@@ -63,6 +63,25 @@ describe('OpenWaggle project Pi settings writes', () => {
     })
   })
 
+  it('writes a linked .openwaggle/settings.json where it points, and keeps its mode', async () => {
+    const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
+    const dotfiles = await temporaryDirectory('openwaggle-pi-project-writes-dotfiles-')
+    const linkedFile = path.join(dotfiles, 'settings.json')
+    await writeJson(linkedFile, { pi: { theme: 'dark' } })
+    await fs.chmod(linkedFile, 0o640)
+    await fs.mkdir(path.join(projectPath, '.openwaggle'))
+    await fs.symlink(linkedFile, openWaggleProjectSettingsPath(projectPath))
+
+    const settings = createOpenWagglePiSettingsManager(projectPath)
+    settings.setProjectSkillPaths(['skills/custom'])
+    await settings.flush()
+
+    expect(settings.drainErrors()).toEqual([])
+    expect((await fs.lstat(openWaggleProjectSettingsPath(projectPath))).isSymbolicLink()).toBe(true)
+    expect(await readJson(linkedFile)).toEqual({ pi: { theme: 'dark', skills: ['skills/custom'] } })
+    expect((await fs.stat(linkedFile)).mode % 0o1000).toBe(0o640)
+  })
+
   it('keeps loading packages added to .pi/settings.json after a project write', async () => {
     const projectPath = await temporaryDirectory('openwaggle-pi-project-writes-')
     await writeJson(piProjectSettingsPath(projectPath), {

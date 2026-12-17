@@ -1,5 +1,5 @@
-import { stripVTControlCharacters } from 'node:util'
 import type { AgentExtensionStatusSlot, AgentTransportEvent } from '@shared/types/stream'
+import { stripVTControlCharacters } from '@shared/utils/vt-control-characters'
 
 /**
  * Status text as one plain line. Pi TUI extensions style it with ANSI colors (`theme.fg`) and the

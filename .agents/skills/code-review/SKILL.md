@@ -45,7 +45,7 @@ python3 .agents/skills/code-review/scripts/code_quality_checker.py --base origin
 
 ## Independent Review
 
-For a review that must be independent (the `ready` skill, or any review of work you wrote), spawn a Hive Worker from the `standards-reviewer` Agent definition (`.agents/agents/standards-reviewer.md`) instead of reviewing yourself. It follows this skill with fresh context, cites what each finding breaks, and never edits.
+For a review that must be independent (the `ready` skill, or any review of work you wrote), spawn a Hive Worker from the `reviewer` Agent definition (`.agents/agents/reviewer.md`) instead of reviewing yourself. It follows this skill with fresh context, cites what each finding breaks, and never edits.
 
 ## Output Contract
 

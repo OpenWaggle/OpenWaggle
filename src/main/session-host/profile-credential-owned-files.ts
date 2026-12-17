@@ -1,9 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import type { FileHandle } from 'node:fs/promises'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
+import {
+  linkStatus,
+  openPinnedDirectory,
+  type ProtectedFileHandle,
+} from '../adapters/protected-files/protected-files'
 import { getSafeChildEnv } from '../env'
-import { spawnChildScript } from '../utils/child-script-spawn'
+import { spawnChildScript } from '../adapters/process-entries/child-script-launcher'
 import {
   abortValidatedChild,
   releaseValidatedChild,
@@ -12,16 +15,14 @@ import {
 import {
   OWNED_FILE_MISSING_EXIT_CODE,
   type OwnedFileJob,
-  PROFILE_CREDENTIAL_OWNED_FILE_NAME,
 } from './profile-credential-owned-file-job'
+import { runPlatformEffect } from '../platform/platform-services'
 
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
-/** The owned-file entry the main build emits beside the main bundle (profile-credential-owned-file-entry.ts). */
-const OWNED_FILE_ENTRY = path.join(__dirname, PROFILE_CREDENTIAL_OWNED_FILE_NAME)
+/** The owned-file entry the main build emits beside the main bundle (process-entries/profile-credential-owned-file-entry.ts). */
+const OWNED_FILE_ENTRY = processEntryPaths.profileCredentialOwnedFile()
+
+/** An open file whose descriptor a helper process reads as its fourth stdio. */
+export type CredentialSourceHandle = Pick<ProtectedFileHandle, 'descriptor'>
 
 function spawnOwnedFileHelper(
   input: {
@@ -30,7 +31,7 @@ function spawnOwnedFileHelper(
     readonly name?: string
     readonly prefix?: string
     readonly suffix?: string
-    readonly sourceHandle?: FileHandle
+    readonly sourceHandle?: CredentialSourceHandle
     readonly expectedIdentity?: string
     readonly displacedName?: string
   },
@@ -50,7 +51,7 @@ function spawnOwnedFileHelper(
     {
       cwd: input.directory,
       env: getSafeChildEnv(),
-      stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle?.fd ?? 'ignore'],
+      stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle?.descriptor ?? 'ignore'],
     },
   )
 }
@@ -60,13 +61,21 @@ function spawnOwnedFileHelper(
  * `dev:ino` string next to it pins the directory only within this process: macOS renumbers
  * volumes at mount, so `st_dev` changes across reboots.
  */
-export async function readDurableDirectoryIdentity(directoryHandle: FileHandle) {
-  const stats = await directoryHandle.stat({ bigint: true })
+export async function readDurableDirectoryIdentity(directoryHandle: ProtectedFileHandle) {
+  const identity = await directoryHandle.exactIdentity()
   return {
-    device: stats.dev.toString(),
-    inode: stats.ino.toString(),
-    birthtime: stats.birthtimeNs.toString(),
+    device: identity.device.toString(),
+    inode: identity.inode.toString(),
+    birthtime: identity.birthtimeNs.toString(),
   }
+}
+
+/**
+ * The directory's real path as `realpathSync.native` gives it, in the letter case the file system
+ * stores; Effect's `realPath` keeps the typed case on a case-insensitive volume.
+ */
+export function storedRealPath(directory: string) {
+  return runPlatformEffect(realPathAsStored(directory))
 }
 
 async function runOwnedFileOperation(input: {
@@ -75,19 +84,20 @@ async function runOwnedFileOperation(input: {
   readonly name?: string
   readonly prefix?: string
   readonly suffix?: string
-  readonly sourceHandle?: FileHandle
+  readonly sourceHandle?: CredentialSourceHandle
   readonly expectedIdentity?: string
   readonly displacedName?: string
   readonly beforeOperation?: () => Promise<void>
   readonly beforeSpawn?: () => Promise<void>
 }) {
-  const directoryHandle = await fs.open(input.directory, OPEN_DIRECTORY_NO_FOLLOW)
+  const directoryHandle = await openPinnedDirectory(input.directory)
   try {
-    const stats = await directoryHandle.stat()
+    const stats = await directoryHandle.status()
+    const directoryIdentity = `${stats.device}:${stats.inode}`
     const durableDirectoryIdentity = await readDurableDirectoryIdentity(directoryHandle)
-    const canonicalDirectory = await fs.realpath(input.directory)
+    const canonicalDirectory = await storedRealPath(input.directory)
     await input.beforeSpawn?.()
-    const child = spawnOwnedFileHelper(input, `${stats.dev}:${stats.ino}`)
+    const child = spawnOwnedFileHelper(input, directoryIdentity)
     let output = ''
     child.stdout?.setEncoding('utf8')
     child.stdout?.on('data', (chunk: string) => {
@@ -96,13 +106,13 @@ async function runOwnedFileOperation(input: {
     const exitCodePromise = waitForChildExit(child)
     try {
       const [currentPath, currentStats] = await Promise.all([
-        fs.realpath(input.directory),
-        fs.stat(input.directory),
+        storedRealPath(input.directory),
+        linkStatus(input.directory),
       ])
       if (
         currentPath !== canonicalDirectory ||
-        currentStats.dev !== stats.dev ||
-        currentStats.ino !== stats.ino
+        currentStats.device !== stats.device ||
+        currentStats.inode !== stats.inode
       ) {
         throw new Error('Protected credential storage changed during access.')
       }
@@ -117,16 +127,12 @@ async function runOwnedFileOperation(input: {
     }
     const exitCode = await exitCodePromise
     if (exitCode === OWNED_FILE_MISSING_EXIT_CODE) {
-      return {
-        result: undefined,
-        directoryIdentity: `${stats.dev}:${stats.ino}`,
-        durableDirectoryIdentity,
-      }
+      return { result: undefined, directoryIdentity, durableDirectoryIdentity }
     }
     if (exitCode !== 0) throw new Error('Protected credential storage changed during access.')
     return {
       result: output.match(/result=([^\n]*)$/)?.[1] ?? '',
-      directoryIdentity: `${stats.dev}:${stats.ino}`,
+      directoryIdentity,
       durableDirectoryIdentity,
     }
   } finally {
@@ -177,7 +183,7 @@ export async function readOwnedFile(
 export async function writeOwnedFile(input: {
   readonly directory: string
   readonly name: string
-  readonly sourceHandle: FileHandle
+  readonly sourceHandle: CredentialSourceHandle
   readonly beforeOperation?: () => Promise<void>
   readonly beforeSpawn?: () => Promise<void>
 }) {
@@ -191,7 +197,7 @@ export async function unlinkOwnedFile(
   beforeOperation?: () => Promise<void>,
   beforeSpawn?: () => Promise<void>,
 ) {
-  const displacedName = `.openwaggle-owned-${randomUUID()}.displaced`
+  const displacedName = `.openwaggle-owned-${globalThis.crypto.randomUUID()}.displaced`
   try {
     await runOwnedFileOperation({
       directory,

@@ -1,9 +1,12 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { access, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { execFileAsync } from '../shared'
 import { revertAllGitChanges, stageAllGitChanges } from '../working-tree-service'
+
+const execFileAsync = promisify(execFile)
 
 let projectPath: string | null = null
 

@@ -91,7 +91,7 @@ describe('idle compaction', () => {
 
     expect(session.precomputeIdleCompaction).toHaveBeenCalledOnce()
     expect(session.dispose).toHaveBeenCalledOnce()
-    expect(warming.borrow('session-a')).toBeUndefined()
+    expect(await warming.borrow('session-a')).toBeUndefined()
     await warming.stop()
   })
 

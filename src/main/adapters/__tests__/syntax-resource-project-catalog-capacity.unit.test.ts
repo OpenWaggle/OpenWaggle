@@ -11,6 +11,10 @@ import {
 } from '../syntax-resource-project-catalog'
 import { SyntaxSourceValidationError } from '../syntax-source-errors'
 import { parseSyntaxThemeSource } from '../syntax-theme-import'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../test-support/platform-file-system'
 
 const EMPTY_CATALOG = {
   themes: [],
@@ -49,6 +53,7 @@ describe('project syntax catalog capacity', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks()
+    restoreNodePlatformServices()
     await fs.rm(projectPath, { recursive: true, force: true })
   })
 
@@ -84,7 +89,14 @@ describe('project syntax catalog capacity', () => {
       fs.realpath(unreadPath),
     ])
     const parseSource: SyntaxSourceParser = vi.fn(async () => EMPTY_CATALOG)
-    const lstat = vi.spyOn(fs, 'lstat')
+    // The resource files the preflight charges, not the folders it checks for links.
+    const lstat = vi.fn<(path: string) => void>()
+    installFileSystemOverrides((node) => ({
+      lstat: (path) => {
+        if (path.endsWith('.json')) lstat(path)
+        return node.lstat(path)
+      },
+    }))
 
     await expect(readProjectSyntaxCatalog(projectPath, parseSource)).rejects.toThrow(
       'aggregate byte limit',
@@ -226,6 +238,40 @@ describe('project syntax catalog capacity', () => {
       'aggregate entry limit',
     )
     expect(parseSource).not.toHaveBeenCalled()
+  })
+
+  // Links are charged without being followed: 998 files, two links and their folder are 1,001.
+  it('charges symbolic links in unpacked extensions to the entry limit', async () => {
+    const extensionPath = path.join(projectPath, '.openwaggle', 'themes', 'linked-extension')
+    await fs.mkdir(extensionPath, { recursive: true })
+    await Promise.all(
+      Array.from({ length: 998 }, (_, index) =>
+        fs.writeFile(path.join(extensionPath, `empty-${String(index)}.json`), ''),
+      ),
+    )
+    await fs.symlink(projectPath, path.join(extensionPath, 'folder-link'))
+    await fs.symlink(
+      path.join(extensionPath, 'empty-0.json'),
+      path.join(extensionPath, 'file-link.json'),
+    )
+    const parseSource: SyntaxSourceParser = vi.fn(async () => EMPTY_CATALOG)
+
+    await expect(readProjectSyntaxCatalog(projectPath, parseSource)).rejects.toThrow(
+      'aggregate entry limit',
+    )
+    expect(parseSource).not.toHaveBeenCalled()
+  })
+
+  it('does not walk into a linked folder of an unpacked extension', async () => {
+    await sparseResource('outside/huge.json', PROJECT_CATALOG_MAX_BYTES + 1)
+    const extensionPath = path.join(projectPath, '.openwaggle', 'themes', 'folder-link-extension')
+    await fs.mkdir(extensionPath, { recursive: true })
+    await fs.writeFile(path.join(extensionPath, 'package.json'), '{}')
+    await fs.symlink(path.join(projectPath, 'outside'), path.join(extensionPath, 'outside'))
+    const parseSource: SyntaxSourceParser = vi.fn(async () => EMPTY_CATALOG)
+
+    await expect(readProjectSyntaxCatalog(projectPath, parseSource)).resolves.toEqual(EMPTY_CATALOG)
+    expect(parseSource).toHaveBeenCalledTimes(1)
   })
 
   it('bounds directory depth in unpacked extensions before parsing', async () => {

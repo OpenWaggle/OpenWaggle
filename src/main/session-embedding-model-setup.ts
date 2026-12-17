@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import {
   configureDefaultSessionEmbeddingModelFiles,
   SESSION_EMBEDDING_MODEL,
@@ -6,6 +5,7 @@ import {
 } from './adapters/multilingual-e5-session-embedding-model'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
+import { platformPath } from './platform/platform-services'
 
 /** Under userData: every Build channel and every update shares one download per model revision. */
 export const SESSION_EMBEDDING_MODEL_DOWNLOAD_DIRECTORY = ['models', 'session-embedding'] as const
@@ -16,12 +16,13 @@ export const SESSION_EMBEDDING_MODEL_DOWNLOAD_DIRECTORY = ['models', 'session-em
  * prepare:semantic-model` writes to `build/` for a development checkout.
  */
 export function configureSessionEmbeddingModel() {
+  const path = platformPath()
   const bundled = appLifecycle.isPackaged()
-    ? join(process.resourcesPath, SESSION_EMBEDDING_MODEL_RESOURCE_DIRECTORY)
-    : join(__dirname, '..', '..', 'build', SESSION_EMBEDDING_MODEL_RESOURCE_DIRECTORY)
+    ? path.join(process.resourcesPath, SESSION_EMBEDDING_MODEL_RESOURCE_DIRECTORY)
+    : path.join(__dirname, '..', '..', 'build', SESSION_EMBEDDING_MODEL_RESOURCE_DIRECTORY)
   configureDefaultSessionEmbeddingModelFiles({
     downloadDirectory: () =>
-      join(
+      path.join(
         appPaths.userData(),
         ...SESSION_EMBEDDING_MODEL_DOWNLOAD_DIRECTORY,
         SESSION_EMBEDDING_MODEL.revision,

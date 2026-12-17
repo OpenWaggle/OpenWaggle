@@ -3,6 +3,7 @@ import { launchHeadlessBackgroundProcess } from '../headless-background-process'
 import { appLifecycle } from '../host-shell/app-lifecycle'
 import { appPaths } from '../host-shell/app-paths'
 import { env, getSessionHostChildEnv } from '../env'
+import { withFileSystem } from '../platform/platform-file-errors'
 import { startupTimingsRequested } from '../startup-timing'
 import { awaitWithSignal } from './await-with-signal'
 import { canConnectToLocalSessionHost } from './local-session-host-connect-probe'
@@ -21,6 +22,7 @@ import {
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
   sessionHostLaunch,
+  appImageSessionHostLauncherPath,
   sessionHostLaunchCommand,
 } from './session-host-launch-command'
 import type { SessionHostOwnership } from './session-host-ownership'
@@ -28,15 +30,27 @@ import { makeSharedOperations } from './shared-operations'
 
 export const HOST_TAKEOVER_TIMEOUT_MS = 15 * 60_000
 
-/** The command that launches a Host with the switches this process was started with. */
-export function currentSessionHostLaunchCommand() {
+/**
+ * The command that launches this app's Host. An AppImage's launcher is read from the app's
+ * resources first, while the app's mount still exists.
+ */
+export async function currentSessionHostLaunchCommand() {
   const appImagePath = env.APPIMAGE
-  return sessionHostLaunchCommand({
+  const target = {
     platform: process.platform,
     isPackaged: appLifecycle.isPackaged(),
-    executablePath: process.execPath,
     appPath: appPaths.appRoot(),
     ...(appImagePath ? { appImagePath } : {}),
+  }
+  const launcherPath = appImageSessionHostLauncherPath(target)
+  const appImageLauncher =
+    launcherPath === undefined
+      ? undefined
+      : await withFileSystem((fs) => fs.readFileString(launcherPath))
+  return sessionHostLaunchCommand({
+    ...target,
+    executablePath: process.execPath,
+    ...(appImageLauncher === undefined ? {} : { appImageLauncher }),
   })
 }
 
@@ -93,10 +107,10 @@ export const defaultLocalSessionHostLauncherDependencies: LocalSessionHostLaunch
       throw error
     }
   },
-  launch: () =>
+  launch: async () =>
     launchHeadlessBackgroundProcess(
       sessionHostLaunch(
-        currentSessionHostLaunchCommand(),
+        await currentSessionHostLaunchCommand(),
         sessionHostChildEnvironment({
           userDataRoot: appPaths.userData(),
           ...(env.OPENWAGGLE_LOG_LEVEL ? { logLevel: env.OPENWAGGLE_LOG_LEVEL } : {}),

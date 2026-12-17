@@ -10,6 +10,7 @@ import {
   supportedModelIdSchema,
   toolCallIdSchema,
 } from '@shared/types/brand'
+import { memoryTranscriptMarkerSchema } from './memory'
 import { messageScheduledTaskOriginSchema } from './message-scheduled-task-origin'
 import { nestedToolCallsSchema } from './nested-tool-calls'
 import { jsonValueSchema, preparedAttachmentSchema } from './validation'
@@ -114,6 +115,11 @@ export const messageMetadataSchema = Schema.Struct({
    * parent. Its row holds the Host's notice text, never anything the user wrote.
    */
   hiveWake: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * A Memory marker standing in the transcript (#622 decision 20): the notes a Run loaded, notes
+   * changed elsewhere, or Memory unavailable. Its row is the marker's, never a reply.
+   */
+  memory: Schema.optionalKey(memoryTranscriptMarkerSchema),
 })
 
 export const messageSchema = Schema.Struct({

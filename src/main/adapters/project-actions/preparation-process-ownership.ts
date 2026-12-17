@@ -1,4 +1,4 @@
-import { setTimeout } from 'node:timers/promises'
+import * as Effect from 'effect/Effect'
 import type { ActionProcess } from './action-process'
 
 const STOP_RETRY_MS = 1_000
@@ -10,24 +10,28 @@ export function createPreparationProcessOwnership() {
   function stop(child: ActionProcess) {
     const pending = stopping.get(child)
     if (pending) return pending
-    const operation = (async () => {
-      let reported = false
-      while (active.has(child)) {
-        try {
-          await child.stop()
-          active.delete(child)
-          return
-        } catch {
+    const operation = Effect.runPromise(
+      Effect.gen(function* () {
+        let reported = false
+        while (active.has(child)) {
+          const stopped = yield* Effect.tryPromise(() => child.stop()).pipe(
+            Effect.as(true),
+            Effect.orElseSucceed(() => false),
+          )
+          if (stopped) {
+            active.delete(child)
+            return
+          }
           if (!reported) {
             active.get(child)?.(
               '\nWaiting for the preparation process tree to stop. OpenWaggle is retrying; this workspace remains reserved.\n',
             )
           }
           reported = true
-          await setTimeout(STOP_RETRY_MS)
+          yield* Effect.sleep(STOP_RETRY_MS)
         }
-      }
-    })()
+      }),
+    )
     stopping.set(child, operation)
     void operation.finally(() => stopping.delete(child)).catch(() => {})
     return operation

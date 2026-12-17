@@ -1,4 +1,3 @@
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { MAX_REMOTE_IMAGE_BYTES } from '../domain/session-resource-image'
@@ -38,8 +37,9 @@ async function readBoundedBody(response: Response) {
 }
 
 function remoteFileName(url: URL, mimeType: string) {
-  const fromPath = path.posix.basename(url.pathname)
-  if (fromPath && fromPath !== '/') return fromPath
+  // The URL path's last segment: a URL path is `/`-separated whatever the system.
+  const fromPath = url.pathname.split('/').findLast((segment) => segment.length > 0)
+  if (fromPath) return fromPath
   if (mimeType === 'image/jpeg') return 'remote-image.jpg'
   if (mimeType === 'image/webp') return 'remote-image.webp'
   if (mimeType === 'image/gif') return 'remote-image.gif'

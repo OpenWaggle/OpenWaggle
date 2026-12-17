@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type {
@@ -21,6 +20,7 @@ export {
   catalogIdentity,
   type SessionResourceCatalogIdentity,
 } from './sqlite-session-resource-route-selection'
+import { sha256Hasher } from './platform/hashing'
 
 export const SESSION_RESOURCE_OCCURRENCE_PREVIEW_LIMIT = 8
 export const SESSION_RESOURCE_PAGE_LIMIT = 100
@@ -143,7 +143,7 @@ export function decodeCatalogCursor(
 }
 
 export function nodeQuerySignature(nodeIds: readonly string[], kind: SessionResourceKind | null) {
-  const hash = createHash('sha256')
+  const hash = sha256Hasher()
   hash.update(kind ?? 'all')
   for (const nodeId of nodeIds) {
     hash.update('\0')

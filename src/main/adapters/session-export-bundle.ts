@@ -1,9 +1,4 @@
-import { createHash } from 'node:crypto'
-import type { FileHandle } from 'node:fs/promises'
-import path from 'node:path'
-import { createInterface } from 'node:readline'
-import { Readable, Writable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
+import * as NodeStream from '@effect/platform-node/NodeStream'
 import { match } from '@diegogbrisa/ts-match'
 import { canonicalJson } from '@shared/canonical-json'
 import {
@@ -13,7 +8,11 @@ import {
   type SessionExportManifest,
 } from '@shared/types/session-export'
 import { mapInOrder } from '@shared/utils/all-in-order'
+import * as Effect from 'effect/Effect'
+import * as Stream from 'effect/Stream'
 import JSZip from 'jszip'
+import { sha256Hasher } from './platform/hashing'
+import { platformPath, platformPathFor } from '../platform/platform-services'
 
 const BUNDLE_MANIFEST_PATH = 'manifest.json'
 const BUNDLE_TRANSCRIPT_PATH = 'session.jsonl'
@@ -22,16 +21,32 @@ const READ_BUFFER_BYTES = 1024 * 1024
 /** Sources measured and hashed at once; each holds a 1 MiB read buffer while it runs. */
 const HASH_CONCURRENCY = 4
 
+/**
+ * What the bundle needs of an open file: reads and writes by position that answer the bytes they
+ * moved, its size and a flush. The export's exclusive files (protected-files) are such files.
+ */
+export interface SessionExportBundleFile {
+  read(buffer: Uint8Array, offset: number, length: number, position: number): Promise<number>
+  write(buffer: Uint8Array, offset: number, length: number, position: number): Promise<number>
+  size(): Promise<number>
+  sync(): Promise<void>
+}
+
 export interface SessionExportBundleSource {
   readonly path: string
-  readonly handle: FileHandle
+  readonly handle: Pick<SessionExportBundleFile, 'read' | 'size'>
   readonly offset?: number
   readonly size?: number
 }
 
-async function sourceSize(source: SessionExportBundleSource) {
-  if (source.size !== undefined) return source.size
-  return (await source.handle.stat()).size - (source.offset ?? 0)
+/** A Promise step of the bundle as an effect that fails with what the Promise rejected with. */
+function attempt<A>(step: () => Promise<A>) {
+  return Effect.tryPromise({ try: step, catch: (cause) => cause })
+}
+
+function sourceSize(source: SessionExportBundleSource) {
+  if (source.size !== undefined) return Effect.succeed(source.size)
+  return attempt(async () => (await source.handle.size()) - (source.offset ?? 0))
 }
 
 function throwIfAborted(signal?: AbortSignal) {
@@ -39,27 +54,49 @@ function throwIfAborted(signal?: AbortSignal) {
   throw signal.reason instanceof Error ? signal.reason : new Error('Export finalization cancelled.')
 }
 
-async function* readHandle(source: SessionExportBundleSource, signal?: AbortSignal) {
-  const size = await sourceSize(source)
-  const offset = source.offset ?? 0
-  let position = 0
-  while (position < size) {
+/** Up to `length` bytes of `source` from `position` (relative to its offset), fewer at its end. */
+function readAt(
+  source: SessionExportBundleSource,
+  position: number,
+  length: number,
+  signal?: AbortSignal,
+) {
+  return attempt(async () => {
     throwIfAborted(signal)
-    const buffer = Buffer.allocUnsafe(Math.min(READ_BUFFER_BYTES, size - position))
-    const { bytesRead } = await source.handle.read(buffer, 0, buffer.length, offset + position)
-    if (bytesRead === 0) throw new Error(`Bundle entry became unreadable: ${source.path}`)
-    position += bytesRead
-    yield bytesRead === buffer.length ? buffer : buffer.subarray(0, bytesRead)
-  }
+    const buffer = Buffer.allocUnsafe(length)
+    const bytesRead = await source.handle.read(buffer, 0, length, (source.offset ?? 0) + position)
+    return bytesRead === length ? buffer : buffer.subarray(0, bytesRead)
+  })
 }
 
-async function sha256(source: SessionExportBundleSource, signal?: AbortSignal) {
-  const hash = createHash('sha256')
-  for await (const chunk of readHandle(source, signal)) hash.update(chunk)
-  return hash.digest('hex')
+/** The bytes of `source`, read with positional reads of at most 1 MiB. */
+function sourceChunks(source: SessionExportBundleSource, signal?: AbortSignal) {
+  return Stream.unwrap(
+    Effect.map(sourceSize(source), (size) =>
+      Stream.unfold(0, (position) =>
+        position >= size
+          ? Effect.undefined
+          : Effect.flatMap(
+              readAt(source, position, Math.min(READ_BUFFER_BYTES, size - position), signal),
+              (chunk) =>
+                chunk.byteLength === 0
+                  ? Effect.fail(new Error(`Bundle entry became unreadable: ${source.path}`))
+                  : Effect.succeed([chunk, position + chunk.byteLength] as const),
+            ),
+      ),
+    ),
+  )
+}
+
+function sha256(source: SessionExportBundleSource, signal?: AbortSignal) {
+  return sourceChunks(source, signal).pipe(
+    Stream.runFold(sha256Hasher, (hash, chunk) => hash.update(chunk)),
+    Effect.map((hash) => hash.digest('hex')),
+  )
 }
 
 function mediaType(filePath: string) {
+  const path = platformPath()
   if (filePath === BUNDLE_TRANSCRIPT_PATH) return 'application/x-ndjson'
   return match(path.extname(filePath).toLowerCase())
     .with('.json', () => 'application/json')
@@ -75,14 +112,14 @@ function mediaType(filePath: string) {
 function assertUniqueBundleSourcePaths(sources: readonly SessionExportBundleSource[]) {
   const seen = new Set([BUNDLE_MANIFEST_PATH])
   for (const source of sources) {
-    const normalized = path.posix.normalize(source.path.replaceAll('\\', '/'))
+    const normalized = platformPathFor('posix').normalize(source.path.replaceAll('\\', '/'))
     if (seen.has(normalized)) throw new Error(`Duplicate bundle entry path: ${normalized}`)
     if (
       normalized !== source.path ||
       normalized === '.' ||
       normalized === '..' ||
       normalized.startsWith('../') ||
-      path.posix.isAbsolute(normalized)
+      platformPathFor('posix').isAbsolute(normalized)
     ) {
       throw new Error(`Bundle entry path is not canonical: ${source.path}`)
     }
@@ -90,13 +127,13 @@ function assertUniqueBundleSourcePaths(sources: readonly SessionExportBundleSour
   }
 }
 
-async function bundleEntry(source: SessionExportBundleSource, signal?: AbortSignal) {
-  return {
-    path: source.path,
-    mediaType: mediaType(source.path),
-    size: await sourceSize(source),
-    sha256: await sha256(source, signal),
-  }
+function bundleEntry(source: SessionExportBundleSource, signal?: AbortSignal) {
+  return Effect.all({
+    path: Effect.succeed(source.path),
+    mediaType: Effect.sync(() => mediaType(source.path)),
+    size: sourceSize(source),
+    sha256: sha256(source, signal),
+  })
 }
 
 function recordKind(value: unknown) {
@@ -104,79 +141,115 @@ function recordKind(value: unknown) {
   return value.record
 }
 
-async function validateTranscript(source: SessionExportBundleSource, signal?: AbortSignal) {
-  throwIfAborted(signal)
-  const transcriptSize = await sourceSize(source)
-  if (transcriptSize === 0) throw new Error('Bundle transcript is empty.')
-  const trailing = Buffer.alloc(1)
-  await source.handle.read(
-    trailing,
-    0,
-    trailing.length,
-    (source.offset ?? 0) + transcriptSize - trailing.length,
+function transcriptLineFailure(line: string, lineNumber: number) {
+  if (!line) {
+    return Effect.fail(
+      new Error(`Bundle transcript contains an empty record at line ${lineNumber}.`),
+    )
+  }
+  return Effect.flatMap(
+    Effect.try({
+      try: () => {
+        const record: unknown = JSON.parse(line)
+        return record
+      },
+      catch: (cause) => cause,
+    }),
+    (record) => {
+      const kind = recordKind(record)
+      if (lineNumber === 1 && kind !== 'manifest') {
+        return Effect.fail(
+          new Error('Bundle transcript must start with the export manifest record.'),
+        )
+      }
+      if (lineNumber > 1 && kind !== 'node') {
+        return Effect.fail(
+          new Error(`Bundle transcript contains an invalid record at line ${lineNumber}.`),
+        )
+      }
+      return Effect.void
+    },
   )
-  if (trailing[0] !== LINE_FEED_BYTE) {
-    throw new Error('Bundle transcript must end with a newline.')
-  }
-  const lines = createInterface({
-    input: Readable.from(readHandle(source, signal)),
-    crlfDelay: Number.POSITIVE_INFINITY,
-  })
-  let lineNumber = 0
-  for await (const line of lines) {
-    throwIfAborted(signal)
-    lineNumber += 1
-    if (!line) throw new Error(`Bundle transcript contains an empty record at line ${lineNumber}.`)
-    const kind = recordKind(JSON.parse(line))
-    if (lineNumber === 1 && kind !== 'manifest') {
-      throw new Error('Bundle transcript must start with the export manifest record.')
-    }
-    if (lineNumber > 1 && kind !== 'node') {
-      throw new Error(`Bundle transcript contains an invalid record at line ${lineNumber}.`)
-    }
-  }
 }
 
-function writableHandle(handle: FileHandle, signal?: AbortSignal) {
-  let position = 0
-  return new Writable({
-    write(chunk: Buffer, _encoding, callback) {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      const writeAll = async () => {
-        let offset = 0
-        while (offset < buffer.length) {
-          throwIfAborted(signal)
-          const { bytesWritten } = await handle.write(
-            buffer,
-            offset,
-            buffer.length - offset,
-            position,
-          )
-          if (bytesWritten === 0) throw new Error('Bundle write made no progress.')
-          offset += bytesWritten
-          position += bytesWritten
-        }
-      }
-      void writeAll().then(() => callback(), callback)
-    },
+/** Checks the transcript line by line: the manifest record, then node records, each on a line. */
+function validateTranscript(source: SessionExportBundleSource, signal?: AbortSignal) {
+  return Effect.gen(function* () {
+    yield* Effect.try({ try: () => throwIfAborted(signal), catch: (cause) => cause })
+    const transcriptSize = yield* sourceSize(source)
+    if (transcriptSize === 0) return yield* Effect.fail(new Error('Bundle transcript is empty.'))
+    const trailing = yield* readAt(source, transcriptSize - 1, 1)
+    if (trailing[0] !== LINE_FEED_BYTE) {
+      return yield* Effect.fail(new Error('Bundle transcript must end with a newline.'))
+    }
+    let lineNumber = 0
+    yield* sourceChunks(source, signal).pipe(
+      Stream.decodeText(),
+      Stream.splitLines,
+      Stream.runForEach((line) => {
+        lineNumber += 1
+        return transcriptLineFailure(line, lineNumber)
+      }),
+    )
   })
+}
+
+/** Writes all of `chunk` at `position`; answers the position after it. */
+export async function writeAt(
+  file: Pick<SessionExportBundleFile, 'write'>,
+  chunk: Uint8Array,
+  position: number,
+  signal?: AbortSignal,
+) {
+  let offset = 0
+  while (offset < chunk.byteLength) {
+    throwIfAborted(signal)
+    const bytesWritten = await file.write(
+      chunk,
+      offset,
+      chunk.byteLength - offset,
+      position + offset,
+    )
+    if (bytesWritten === 0) throw new Error('Export artifact write made no progress.')
+    offset += bytesWritten
+  }
+  return position + offset
+}
+
+/** Writes the archive JSZip streams out to `destination` from its start. */
+function writeArchive(
+  archive: NodeJS.ReadableStream,
+  destination: SessionExportBundleFile,
+  signal?: AbortSignal,
+) {
+  let position = 0
+  return NodeStream.fromReadable<Uint8Array, unknown>({
+    evaluate: () => archive,
+    onError: (cause) => cause,
+  }).pipe(
+    Stream.runForEach((chunk) =>
+      attempt(async () => {
+        position = await writeAt(destination, chunk, position, signal)
+      }),
+    ),
+  )
 }
 
 export async function finalizeSessionExportBundle(input: {
   readonly sources: readonly SessionExportBundleSource[]
-  readonly destinationHandle: FileHandle
+  readonly destinationHandle: SessionExportBundleFile
   readonly exportManifest: SessionExportManifest
   readonly signal?: AbortSignal
 }) {
   assertUniqueBundleSourcePaths(input.sources)
   const transcript = input.sources.find((source) => source.path === BUNDLE_TRANSCRIPT_PATH)
   if (!transcript) throw new Error('Bundle transcript is missing.')
-  await validateTranscript(transcript, input.signal)
+  await Effect.runPromise(validateTranscript(transcript, input.signal))
   // Each source is measured and hashed with positional reads, so a few can run at once. The first
   // failure in path order is the one reported, as when they were hashed in turn.
   const sorted = [...input.sources].sort((left, right) => left.path.localeCompare(right.path))
   const entries: SessionExportBundleEntry[] = await mapInOrder(sorted, HASH_CONCURRENCY, (source) =>
-    bundleEntry(source, input.signal),
+    Effect.runPromise(bundleEntry(source, input.signal)),
   )
   const manifest = {
     schemaVersion: SESSION_EXPORT_BUNDLE_SCHEMA_VERSION,
@@ -187,7 +260,7 @@ export async function finalizeSessionExportBundle(input: {
 
   const zip = new JSZip()
   for (const source of input.sources) {
-    zip.file(source.path, Readable.from(readHandle(source, input.signal)))
+    zip.file(source.path, NodeStream.toReadableNever(sourceChunks(source, input.signal)))
   }
   zip.file(BUNDLE_MANIFEST_PATH, `${canonicalJson(manifest)}\n`)
   const archive = zip.generateNodeStream({
@@ -195,8 +268,6 @@ export async function finalizeSessionExportBundle(input: {
     streamFiles: true,
     compression: 'DEFLATE',
   })
-  const destination = writableHandle(input.destinationHandle, input.signal)
-  if (input.signal) await pipeline(archive, destination, { signal: input.signal })
-  else await pipeline(archive, destination)
+  await Effect.runPromise(writeArchive(archive, input.destinationHandle, input.signal))
   await input.destinationHandle.sync()
 }

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SqlError } from 'effect/sql/SqlError'
 import * as Effect from 'effect/Effect'
@@ -6,6 +5,7 @@ import { SESSION_TRANSCRIPT_SEMANTIC_STORAGE_POLICY as STORAGE_POLICY } from '..
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
 import { decodeFloat32Vector, SessionFlatVectorIndex } from './session-flat-vector-index'
 import * as Semaphore from 'effect/Semaphore'
+import { sha256Hasher } from './platform/hashing'
 
 const MAX_CACHED_SCOPE_COUNT = 4
 const MAX_CACHED_RECORD_COUNT = STORAGE_POLICY.totalNodeLimit
@@ -32,7 +32,7 @@ interface CachedScopeIndex {
 }
 
 function scopeCacheKey(model: SessionEmbeddingModel, sessionIds: readonly string[]) {
-  const hash = createHash('sha256')
+  const hash = sha256Hasher()
   hash.update(model.metadata.id)
   hash.update('\0')
   hash.update(model.metadata.revision)

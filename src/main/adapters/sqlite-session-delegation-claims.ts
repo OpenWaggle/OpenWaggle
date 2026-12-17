@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type {
@@ -19,6 +18,7 @@ import {
   type ExecuteDelegationInput,
   rejectedDelegationOutcome,
 } from './sqlite-session-delegation-support'
+import { platformPathFor } from '../platform/platform-services'
 
 interface DelegationWorkspaceRow {
   readonly project_path: string
@@ -36,13 +36,13 @@ function normalizeWorkspacePath(target: Extract<DelegationClaimTarget, { path: s
     value.length === 0 ||
     value.includes('\\') ||
     value.includes('\0') ||
-    path.posix.isAbsolute(value) ||
+    platformPathFor('posix').isAbsolute(value) ||
     GLOB_CHARACTERS.test(value) ||
     value.split('/').includes('..')
   ) {
     return undefined
   }
-  const normalized = path.posix.normalize(value).replace(/^\.\//u, '')
+  const normalized = platformPathFor('posix').normalize(value).replace(/^\.\//u, '')
   if (normalized === '..' || normalized.startsWith('../')) return undefined
   if (target.type === 'workspace-file' && normalized === '.') return undefined
   return normalized

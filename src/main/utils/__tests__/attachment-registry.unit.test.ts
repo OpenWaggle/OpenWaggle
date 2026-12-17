@@ -12,6 +12,7 @@ import {
   resetPreparedAttachmentRegistryForTests,
   resolvePreparedAttachmentCapability,
 } from '../attachment-registry'
+import { temporaryVolumeIgnoresCase } from './case-insensitive-volume-test-support'
 
 const temporaryDirectories: string[] = []
 
@@ -166,4 +167,25 @@ describe('prepared attachment registry', () => {
       id: attachment.id,
     })
   })
+
+  // Runs where the temporary folder's volume ignores letter case (macOS by default): only there is
+  // one folder named `Shared` and `shared`.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    'keeps a file named in another letter case by the name the volume stores',
+    async () => {
+      const { userDataPath, attachment } = await makeFixture()
+      const stored = path.join(await fs.realpath(userDataPath), 'Shared', 'notes.txt')
+      await fs.mkdir(path.dirname(stored))
+      await fs.writeFile(stored, 'Durable attachment contents')
+      configurePreparedAttachmentRegistry(userDataPath)
+      await rememberPreparedAttachment(
+        { ...attachment, path: stored },
+        path.join(userDataPath, 'shared', 'notes.txt'),
+      )
+
+      await expect(
+        resolvePreparedAttachmentCapability({ ...attachment, path: stored }),
+      ).resolves.toMatchObject({ path: stored })
+    },
+  )
 })

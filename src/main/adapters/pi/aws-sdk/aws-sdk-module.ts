@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
@@ -14,7 +14,7 @@ const isAwsSdkModule = providerSdkModuleShape(AWS_SDK_MODULE_IMPORTS)
  * after the load (main-lazy-module-file.ts), and returns what Pi imports from the AWS SDK.
  */
 export function loadAwsSdkModule(
-  file: string = path.join(__dirname, AWS_SDK_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, AWS_SDK_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(file, { name: 'AWS SDK module', is: isAwsSdkModule }, runtime)

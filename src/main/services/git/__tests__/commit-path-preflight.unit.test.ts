@@ -1,7 +1,11 @@
-import type * as NodeChildProcess from 'node:child_process'
-import type * as NodeFsPromises from 'node:fs/promises'
 import { match } from '@diegogbrisa/ts-match'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import type { PlatformError } from 'effect/PlatformError'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { answeringLikeExecFile } from '../../../adapters/git/__tests__/exec-file-script.test-support'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import { installAlteredPlatform } from '../../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 
 type GitCallback = (error: Error | null, stdout: string, stderr: string) => void
 
@@ -10,20 +14,28 @@ const mocks = vi.hoisted(() => ({
   lstat: vi.fn(),
 }))
 
-vi.mock('node:child_process', async (importOriginal) => ({
-  ...(await importOriginal<typeof NodeChildProcess>()),
-  execFile: mocks.execFile,
-}))
-vi.mock('node:fs/promises', async (importOriginal) => ({
-  ...(await importOriginal<typeof NodeFsPromises>()),
-  lstat: mocks.lstat,
-}))
+beforeAll(() => {
+  installAlteredPlatform({
+    children: answeringLikeExecFile((...call) => Reflect.apply(mocks.execFile, undefined, call)),
+    fileSystem: () => ({
+      lstat: (file) => {
+        const failure: PlatformError | undefined = mocks.lstat(file)
+        return failure === undefined
+          ? Effect.fail(systemFailure({ code: 'ENOENT', method: 'lstat', path: file }))
+          : Effect.fail(failure)
+      },
+    }),
+  })
+})
+afterAll(restoreNodePlatformServices)
+
 const { commitGit } = await import('../commit')
 
 const COMMIT_HASH = '0123456789abcdef0123456789abcdef01234567'
 
 function filesystemFailure(code: 'EACCES' | 'EIO') {
-  return Object.assign(new Error(`${code}: source path probe failed`), { code })
+  const message = `${code}: source path probe failed`
+  return systemFailure({ code, method: 'lstat', path: '/tmp/repo/old.txt', message })
 }
 
 describe('selected commit path preflight', () => {
@@ -36,7 +48,7 @@ describe('selected commit path preflight', () => {
     'does not mutate Git when rename-source occupancy fails with %s',
     async (errorCode) => {
       const mutations: string[] = []
-      mocks.lstat.mockRejectedValue(filesystemFailure(errorCode))
+      mocks.lstat.mockReturnValue(filesystemFailure(errorCode))
       mocks.execFile.mockImplementation(
         (_command: string, args: string[], _options: unknown, callback: GitCallback) => {
           const joined = args.join(' ')
@@ -82,8 +94,9 @@ describe('selected commit path preflight', () => {
     const standardInput: string[] = []
 
     mocks.execFile.mockImplementation(
-      (_command: string, args: string[], _options: unknown, callback: GitCallback) => {
+      (_command: string, args: string[], options: { input?: string }, callback: GitCallback) => {
         const joined = args.join(' ')
+        if (options.input !== undefined) standardInput.push(options.input)
         if (args.includes('update-index') || args.includes('commit')) mutationCommands.push(joined)
         match(joined)
           .with('rev-parse --show-toplevel', () => callback(null, '/tmp/repo\n', ''))
@@ -102,13 +115,6 @@ describe('selected commit path preflight', () => {
             () => callback(null, '', ''),
           )
           .otherwise(() => callback(new Error(`Unexpected Git command: ${joined}`), '', ''))
-
-        return {
-          stdin: {
-            on: vi.fn(),
-            end: (input: string) => standardInput.push(input),
-          },
-        }
       },
     )
 

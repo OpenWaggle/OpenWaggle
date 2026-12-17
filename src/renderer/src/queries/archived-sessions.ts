@@ -5,6 +5,7 @@ import type {
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
 import type { KeptChatFolder } from '@shared/types/chat-folder'
+import type { SavedNotesDeletion } from '@shared/types/memory'
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -78,6 +79,14 @@ export interface ArchivedSessionsDeletion {
   readonly cleanupFailed: readonly { readonly sessionId: SessionId; readonly message: string }[]
   /** Deleted, but the Chat folder stayed where it was instead of moving to the Trash. */
   readonly keptChatFolders: readonly KeptChatFolder[]
+  /** What happened to the notes the deleted sessions saved, when the person asked (#622). */
+  readonly savedNotes?: SavedNotesDeletion
+}
+
+/** The sessions to delete and, when the person ticked it, the notes they saved (#622). */
+export interface ArchivedSessionsDeleteRequest {
+  readonly sessionIds: readonly SessionId[]
+  readonly deleteSavedNotes?: boolean
 }
 
 /** Storage failures arrive as DOMExceptions, which are not always `instanceof Error`. */
@@ -96,8 +105,10 @@ function describe(error: unknown) {
 export function useArchivedDeleteSessionsMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (sessionIds: readonly SessionId[]) => {
-      const result = await api.deleteArchivedSessions([...sessionIds])
+    mutationFn: async ({ sessionIds, deleteSavedNotes }: ArchivedSessionsDeleteRequest) => {
+      const result = await (deleteSavedNotes
+        ? api.deleteArchivedSessions([...sessionIds], { deleteSavedNotes })
+        : api.deleteArchivedSessions([...sessionIds]))
       const cleanups = await Promise.all(
         result.deleted.map((sessionId) =>
           deleteWorkspaceOwner(String(sessionId)).then(

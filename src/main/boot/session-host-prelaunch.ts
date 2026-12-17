@@ -16,23 +16,24 @@
  * launch before the compile cache exists.
  */
 import type { ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { type DetachedProcessLaunch, spawnDetachedProcess } from '../detached-process'
+import { type DetachedProcessLaunch, spawnDetachedProcess } from './detached-process'
 import { buildNpmCompatiblePath } from '../environment-paths'
 import type { BootEnvironment } from './boot-environment'
 import { fillLinuxSessionBusAddress } from '../linux-session-bus-environment'
-import { legacyDatabaseFileStateSync } from '../session-host/legacy-database-file'
+import { legacyDatabaseFileStateSync } from './legacy-database-file-state'
 import {
   legacySessionDatabasePath,
   sessionHostDatabasePath,
   unixSessionHostEndpoint,
-} from '../session-host/local-session-host-layout'
+} from './session-host-layout'
 import {
   type SessionHostLaunchSwitches,
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
   sessionHostLaunch,
+  appImageSessionHostLauncherPath,
   sessionHostLaunchCommand,
   sessionHostSafeEnvironment,
   startupTimingsRequestedBy,
@@ -40,7 +41,7 @@ import {
 import {
   recordSessionHostPrelaunch,
   type SessionHostPrelaunch,
-} from '../session-host/session-host-prelaunch-handoff'
+} from '../session-host/session-host-prelaunch-record'
 
 export type SessionHostPrelaunchSkipReason =
   | 'not-desktop-app'
@@ -125,9 +126,13 @@ export interface SessionHostPrelaunchInput {
   readonly now?: () => number
   readonly pathExists?: (target: string) => boolean
   readonly legacyStorePresent?: (databasePath: string) => boolean
+  /** Reads an AppImage's Session Host launcher from the app's resources. */
+  readonly readLauncher?: (filePath: string) => string
   readonly spawn?: (launch: DetachedProcessLaunch) => ChildProcess
   readonly record?: (prelaunch: SessionHostPrelaunch) => void
 }
+
+const readLauncherFile = (filePath: string) => readFileSync(filePath, 'utf8')
 
 const LOG_LEVELS = new Set<string>(['debug', 'info', 'warn', 'error'])
 const TEMPORARY_DIRECTORY_VARIABLES = ['TMPDIR', 'TMP', 'TEMP'] as const
@@ -220,12 +225,19 @@ export function startSessionHostPrelaunch(input: SessionHostPrelaunchInput) {
       return result
     }
     const appImagePath = launchEnvironment(input).APPIMAGE
-    const command = sessionHostLaunchCommand({
+    const target = {
       platform: input.platform,
       isPackaged: input.app.isPackaged,
-      executablePath: input.executablePath,
       appPath: input.app.getAppPath(),
       ...(appImagePath ? { appImagePath } : {}),
+    }
+    const launcherPath = appImageSessionHostLauncherPath(target)
+    const command = sessionHostLaunchCommand({
+      ...target,
+      executablePath: input.executablePath,
+      ...(launcherPath === undefined
+        ? {}
+        : { appImageLauncher: (input.readLauncher ?? readLauncherFile)(launcherPath) }),
     })
     const child = (input.spawn ?? spawnDetachedProcess)(
       sessionHostLaunch(command, prelaunchEnvironment(input, userDataRoot)),

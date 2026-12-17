@@ -1,5 +1,7 @@
-import { readFile, stat } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
+import { runPlatformEffect } from '../platform/platform-services'
 import {
   boundedSkippedDomains,
   cookieScope,
@@ -11,6 +13,7 @@ import {
   browserImportError,
   browserImportFilePermissionReason,
 } from './browser-import-errors'
+import { failureCode } from '../platform/platform-file-errors'
 
 const FILE_HEADER_BYTES = 8
 const UINT32_BYTES = 4
@@ -170,21 +173,33 @@ export function parseSafariBinaryCookies(buffer: Buffer) {
   return { cookies, skipped, skippedDomains: boundedSkippedDomains([]) }
 }
 
-export async function readSafariCookies(databasePath: string) {
-  try {
-    const databaseStat = await stat(databasePath)
-    if (!databaseStat.isFile() || databaseStat.size > BROWSER_IMPORT_LIMITS.DATABASE_BYTES) {
-      throw new BrowserImportError(
-        'resource-limit',
-        'The Safari cookie store is too large to import.',
+/** The store's bytes, refused past the import bound. */
+function readSafariStore(databasePath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const databaseStat = yield* fs.stat(databasePath)
+    if (
+      databaseStat.type !== 'File' ||
+      Number(databaseStat.size) > BROWSER_IMPORT_LIMITS.DATABASE_BYTES
+    ) {
+      return yield* Effect.fail(
+        new BrowserImportError('resource-limit', 'The Safari cookie store is too large to import.'),
       )
     }
-    return parseSafariBinaryCookies(await readFile(databasePath))
+    const bytes = yield* fs.readFile(databasePath)
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  })
+}
+
+export async function readSafariCookies(databasePath: string) {
+  try {
+    return parseSafariBinaryCookies(await runPlatformEffect(readSafariStore(databasePath)))
   } catch (cause) {
     const permissionReason = browserImportFilePermissionReason(
       'safari',
       'darwin',
-      typeof cause === 'object' && cause !== null && 'code' in cause ? cause.code : undefined,
+      // A file failure carries the system's code (EACCES, EPERM) under it.
+      failureCode(cause),
     )
     if (permissionReason) {
       throw new BrowserImportError(

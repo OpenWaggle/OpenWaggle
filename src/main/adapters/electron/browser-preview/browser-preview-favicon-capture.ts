@@ -1,6 +1,8 @@
-import { Buffer } from 'node:buffer'
 import { HEX_RADIX } from '@shared/constants/math'
+import * as Base64 from 'effect/encoding/Base64'
+import * as Result from 'effect/Result'
 import type { WebContents } from 'electron'
+import { concatBytes } from './browser-preview-favicon-bytes'
 import { browserPreviewImageDimensions } from './browser-preview-favicon-dimensions'
 import {
   type BrowserPreviewFaviconCaptureResult,
@@ -21,6 +23,8 @@ const DATA_URL_PARAMETERS_GROUP = 2
 const DATA_URL_PAYLOAD_GROUP = 3
 const PERCENT_ESCAPE_WIDTH = 3
 const BASE64_GROUP_SIZE = 4
+/** A UTF-16 code unit takes at most three bytes in UTF-8. */
+const UTF8_MAX_BYTES_PER_UNIT = 3
 
 export function safeBrowserPreviewOrigin(url: string) {
   try {
@@ -61,13 +65,17 @@ export function selectBrowserPreviewFaviconCandidates(candidates: readonly strin
 }
 
 function decodePercentEncoded(payload: string) {
-  const output = Buffer.allocUnsafe(Buffer.byteLength(payload))
+  const encoder = new TextEncoder()
+  const output = new Uint8Array(payload.length * UTF8_MAX_BYTES_PER_UNIT)
   let inputOffset = 0
   let outputOffset = 0
   while (inputOffset < payload.length) {
     const escapeOffset = payload.indexOf('%', inputOffset)
     const literalEnd = escapeOffset < 0 ? payload.length : escapeOffset
-    outputOffset += output.write(payload.slice(inputOffset, literalEnd), outputOffset, 'utf8')
+    outputOffset += encoder.encodeInto(
+      payload.slice(inputOffset, literalEnd),
+      output.subarray(outputOffset),
+    ).written
     if (escapeOffset < 0) break
     const hex = payload.slice(escapeOffset + 1, escapeOffset + PERCENT_ESCAPE_WIDTH)
     if (!/^[0-9a-f]{2}$/iu.test(hex)) return null
@@ -82,10 +90,13 @@ function decodeBase64(payload: string) {
   if (!/^[a-z0-9+/]*={0,2}$/iu.test(payload) || payload.length % BASE64_GROUP_SIZE === 1) {
     return null
   }
-  const buffer = Buffer.from(payload, 'base64')
-  return buffer.toString('base64').replace(/=+$/u, '') === payload.replace(/=+$/u, '')
-    ? buffer
-    : null
+  const unpadded = payload.replace(/=+$/u, '')
+  const padding = '='.repeat(
+    (BASE64_GROUP_SIZE - (unpadded.length % BASE64_GROUP_SIZE)) % BASE64_GROUP_SIZE,
+  )
+  const decoded = Base64.decode(unpadded + padding)
+  if (Result.isFailure(decoded)) return null
+  return Base64.encode(decoded.success).replace(/=+$/u, '') === unpadded ? decoded.success : null
 }
 
 function inlineCandidate(candidate: string) {
@@ -119,25 +130,25 @@ async function readResponse(response: Response, signal: AbortSignal) {
     return null
   }
   if (!response.body) {
-    const buffer = Buffer.from(await response.arrayBuffer())
+    const buffer = new Uint8Array(await response.arrayBuffer())
     return buffer.byteLength <= BROWSER_PREVIEW_FAVICON_LIMITS.RESPONSE_BYTES ? buffer : null
   }
   const reader = response.body.getReader()
   const cancel = () => void reader.cancel(signal.reason).catch(() => undefined)
   signal.addEventListener('abort', cancel, { once: true })
   if (signal.aborted) cancel()
-  const chunks: Buffer[] = []
+  const chunks: Uint8Array[] = []
   let byteLength = 0
   try {
     while (true) {
       const next = await reader.read()
-      if (next.done) return Buffer.concat(chunks, byteLength)
+      if (next.done) return concatBytes(chunks, byteLength)
       byteLength += next.value.byteLength
       if (byteLength > BROWSER_PREVIEW_FAVICON_LIMITS.RESPONSE_BYTES) {
         await reader.cancel()
         return null
       }
-      chunks.push(Buffer.from(next.value))
+      chunks.push(next.value)
     }
   } finally {
     signal.removeEventListener('abort', cancel)

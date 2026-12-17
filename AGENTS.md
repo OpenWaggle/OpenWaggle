@@ -19,7 +19,8 @@ Use `bun` only: `bun install`, `bun run <script>`, `bun run --filter <package> <
 ```bash
 bun install              # Install from bun.lock (Bun version: packageManager / .bun-version)
 bun run dev              # Electron dev app
-bun run dev:debug        # Hidden Electron dev app with CDP on port 9223
+bun run dev:debug        # Hidden Electron dev app with CDP on the first free port of 9223-9225
+bun run dev:debug:stop   # Stop a hidden app: <port>, or --all for this checkout's
 bun run build            # Production build
 bun run typecheck        # One bun check -b over node, web and renderer tests
 bun run lint             # oxfmt check + type-aware `bun lint` (oxlint.config.mts) + repository standards
@@ -29,7 +30,7 @@ bun run format           # Format with oxfmt (.oxfmtrc.json)
 bun run check:changed    # Format, lint and standards on files changed vs origin/main: run after each edit
 bun run check:no-cheating # Fails a change since origin/main that checks less (suppressions, tsconfig, budgets, skipped tests)
 bun run check            # Full static verification
-bun run verify           # Pre-push verification: commit policy, typecheck, lint, unit tests
+bun run verify           # Pre-push verification: commit policy, typecheck, lint, the unit tests the branch affects
 bun run test             # Unit + integration + component tests
 bun run test:unit        # Unit tests
 bun run test:integration # Integration tests
@@ -43,7 +44,7 @@ A new OpenWaggle worktree runs `bun install --frozen-lockfile` before the agent'
 
 ## CI Gates
 
-CI runs on pull requests and, after ADR 0033, without a merge queue: once the required per-PR checks pass (Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, MCP Conformance, Package Release Gate, `license/cla`), a PR merges directly. The Performance Gate (`.github/workflows/perf-gate.yml`) also runs per PR but is advisory, not part of the merge ruleset: a red check means a budget went over main's, for the maintainer to read, and its timings are reported only. There is no Electron E2E suite — it was removed and per-PR gating relies on unit + integration + MCP conformance (mirroring `pingdotgg/t3code`); a non-gating nightly cross-OS packaged canary (`.github/workflows/nightly.yml`) builds and smokes the app on macOS/Linux/Windows. The npm-package supply-chain provenance attestation (`package-release.yml` + the fail-closed guards enforced by `bun run check`) and the human-approved app-release flow in `release.yml` are unchanged. Git hooks: `pre-commit` formats staged files with oxfmt, `commit-msg` checks the Conventional Commit subject, and `pre-push` refuses a push that drops commits from any branch outside `ow/`, then runs `bun run verify` (the full gate for `main`) — run it before pushing instead of discovering deterministic failures from a red CI run. Never skip the hooks; `.pi/extensions/git-guardrails.ts` blocks that and every force push but the `ow/*` lease push below.
+CI runs on pull requests and, after ADR 0033, without a merge queue: once the required per-PR checks pass (Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Integration Tests (2/2), Node Integration Tests (1/2), Node Integration Tests (2/2), MCP Conformance, Package Release Gate, `license/cla`), a PR merges directly, without having to hold `main`'s latest commit. `bun run package-release:bootstrap` reports a live ruleset that requires other checks or still requires up-to-date branches. The Performance Gate (`.github/workflows/perf-gate.yml`) also runs per PR but is advisory, not part of the merge ruleset: a red check means a budget went over main's, for the maintainer to read, and its timings are reported only. There is no Electron E2E suite — it was removed and per-PR gating relies on unit + integration + MCP conformance (mirroring `pingdotgg/t3code`); a non-gating nightly cross-OS packaged canary (`.github/workflows/nightly.yml`) builds and smokes the app on macOS/Linux/Windows. The npm-package supply-chain provenance attestation (`package-release.yml` + the fail-closed guards enforced by `bun run check`) and the human-approved app-release flow in `release.yml` are unchanged. Git hooks: `pre-commit` formats staged files with oxfmt, `commit-msg` checks the Conventional Commit subject, and `pre-push` refuses a push that drops commits from any branch outside `ow/`, then runs `bun run verify`: the static checks and only the unit tests that depend on files changed since the merge base with `origin/main` (`prepush:main`, every tier, for a push to `main`). CI runs every tier on the pushed commit. Run `verify` before pushing instead of discovering deterministic failures from a red CI run. Never skip the hooks; `.pi/extensions/git-guardrails.ts` blocks that and every force push but the `ow/*` lease push below.
 
 ## Repository Model
 
@@ -63,13 +64,14 @@ OpenWaggle is an Electron desktop coding-agent UI on top of Pi.
   the product path rather than an external orchestrator.
 - For Hive work, use the native `hive` tool to spawn durable Worker Sessions, then wait, read,
   and review their results. A Worker has its own transcript and may use the same checkout or a
-  separate worktree; choose the Workspace deliberately. Discover optional Agent definitions
-  instead of assuming named roles exist. Use `report` for peer context, `follow_up` for a later
+  separate worktree. Before you spawn one, load `.agents/skills/hive-orchestration/SKILL.md`: it
+  says which Agent definition fits (`explorer`, `implementer`, `reviewer`, `qa`), which Workspace
+  to choose and how the work comes back. Use `report` for peer context, `follow_up` for a later
   Run, and `steer` only for the exact active Run. See the
   [Hive guide](website/src/content/docs/using-openwaggle/hives-and-sessions.md) and
   [agent domain map](docs/agents/domain.md).
 - Whenever a product, architecture, release, or process decision is needed, run the `grill-with-docs` skill (`.agents/skills/grill-with-docs/SKILL.md`) instead of deciding unilaterally or asking an ad-hoc list of questions.
-- Do not commit, push, reset, clean, checkout, restore, or delete branches unless the maintainer explicitly approves that exact action.
+- Do not commit, push, reset, clean, checkout, restore, or delete branches unless the maintainer explicitly approves that exact action. One exception: an `implementer` Worker in its own worktree commits locally on that worktree's branch, and never pushes.
 - PR workflow: `/pr` opens a draft, `/ready` gets an independent review and marks it ready, and `/babysit` runs as soon as a PR leaves draft (`.agents/skills/{pr,ready,babysit}`). Invoking one approves the commits and pushes it makes on the current branch; never merge, and never force push, except a lease push that replays your own `ow/*` PR branch onto main (see the git-guardrails skill).
 - Do not use destructive commands to resolve local conflicts. Ask if unrelated work blocks the task.
 - Prefer additive or isolated changes when another agent is active.

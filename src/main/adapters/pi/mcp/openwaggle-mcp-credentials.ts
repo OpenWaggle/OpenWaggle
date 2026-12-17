@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { createLogger } from '../../../logger'
 import {
   mcpBuildStateDirectory,
@@ -22,11 +22,11 @@ let credentials: OpenWaggleMcpCredentialStore | undefined
 let backend: ReturnType<typeof createMcpOAuthStateBackend> | undefined
 
 function piAuthPath() {
-  return path.join(getPiAgentDir(), 'mcp-auth.json')
+  return platformPath().join(getPiAgentDir(), 'mcp-auth.json')
 }
 
 function storePath() {
-  return path.join(mcpBuildStateDirectory(), HOST_SEALED_FILE_NAMES.mcpOAuthStates)
+  return platformPath().join(mcpBuildStateDirectory(), HOST_SEALED_FILE_NAMES.mcpOAuthStates)
 }
 
 /**
@@ -57,7 +57,7 @@ export function importOpenWaggleMcpOAuthLayer(layer: OwnLayer) {
 
 export function getOpenWaggleMcpCredentials() {
   credentials ??= new OpenWaggleMcpCredentialStore(getBackend(), {
-    lockDir: path.join(mcpBuildStateDirectory(), 'locks'),
+    lockDir: platformPath().join(mcpBuildStateDirectory(), 'locks'),
     watchedFiles: [storePath(), piAuthPath()],
     onError: (message, error) => logger.warn(message, { error: String(error) }),
   })
@@ -75,5 +75,5 @@ export function writeOpenWaggleMcpOAuthState(key: string, state: unknown) {
 
 /** Where server log notifications are appended; OpenWaggle keeps its own file. */
 export function openWaggleMcpLogPath() {
-  return path.join(sharedMcpStateDirectory(), 'mcp.log')
+  return platformPath().join(sharedMcpStateDirectory(), 'mcp.log')
 }

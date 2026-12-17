@@ -1,171 +1,142 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import type * as FileSystem from 'effect/FileSystem'
+import type { PlatformError } from 'effect/PlatformError'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { vscodeLanguageAssociation } from '../workspace-language-detection'
+import {
+  fakeFile,
+  fileInfo,
+  fileSystemFailure,
+  installFileSystemOverrides,
+  openingFile,
+  restoreNodePlatformServices,
+} from '../../test-support/platform-file-system'
 
-const { closeMock, handleStatMock, lstatMock, openMock, readMock, realpathMock } = vi.hoisted(
-  () => ({
-    closeMock: vi.fn(),
-    handleStatMock: vi.fn(),
-    lstatMock: vi.fn(),
-    openMock: vi.fn(),
-    readMock: vi.fn(),
-    realpathMock: vi.fn(),
-  }),
-)
+const MAX_SETTINGS_BYTES = 1024 * 1024
 
-vi.mock('node:fs/promises', () => ({
-  default: {
-    lstat: lstatMock,
-    open: openMock,
-    realpath: realpathMock,
-  },
-}))
+interface SettingsFile {
+  lstat: () => Effect.Effect<FileSystem.File.Info, PlatformError>
+  stat: () => Effect.Effect<FileSystem.File.Info, PlatformError>
+  /** Bytes handed out per read, so a test can force short reads. */
+  chunkBytes: number
+  source: string
+  readFailure: PlatformError | null
+}
 
-function filesystemError(code: string) {
-  return Object.assign(new Error(`Filesystem failed with ${code}`), { code })
+const close = vi.fn()
+const open = vi.fn()
+const read = vi.fn()
+let settings: SettingsFile
+
+function settingsFile(source: string) {
+  const file: SettingsFile = {
+    lstat: () => Effect.succeed(fileInfo('File', source.length)),
+    stat: () => Effect.succeed(fileInfo('File', source.length)),
+    chunkBytes: Number.MAX_SAFE_INTEGER,
+    source,
+    readFailure: null,
+  }
+  return file
+}
+
+function readSettings(buffer: Uint8Array, options?: FileSystem.File.ReadOptions) {
+  read(buffer, options)
+  if (settings.readFailure) return Effect.fail(settings.readFailure)
+  const bytes = new TextEncoder().encode(settings.source)
+  const start = Number(options?.position ?? BigInt(0))
+  const chunk = bytes.subarray(start, start + Math.min(buffer.length, settings.chunkBytes))
+  buffer.set(chunk)
+  return Effect.succeed<number>(chunk.length)
 }
 
 describe('workspace language detection I/O boundaries', () => {
   beforeEach(() => {
-    closeMock.mockReset().mockResolvedValue(undefined)
-    handleStatMock.mockReset().mockResolvedValue({
-      ctimeMs: 1,
-      dev: 1,
-      ino: 1,
-      isFile: () => true,
-      mtimeMs: 1,
-      size: 2,
-    })
-    lstatMock.mockReset().mockResolvedValue({ isFile: () => true, isSymbolicLink: () => false })
-    openMock.mockReset().mockResolvedValue({
-      close: closeMock,
-      read: readMock,
-      stat: handleStatMock,
-    })
-    readMock.mockReset().mockImplementation((buffer: Buffer, offset: number) => {
-      if (offset > 0) return Promise.resolve({ bytesRead: 0 })
-      buffer.write('{}', offset)
-      return Promise.resolve({ bytesRead: 2 })
-    })
-    realpathMock.mockReset().mockImplementation((value: string) => Promise.resolve(value))
+    close.mockReset()
+    open.mockReset()
+    read.mockReset()
+    settings = settingsFile('{}')
+    installFileSystemOverrides(() => ({
+      lstat: () => settings.lstat(),
+      realPath: (path) => Effect.succeed(path),
+      open: () => {
+        open()
+        return openingFile(fakeFile({ stat: settings.stat(), read: readSettings }), close)
+      },
+    }))
+  })
+
+  afterEach(() => {
+    restoreNodePlatformServices()
   })
 
   it('treats only a missing VS Code settings file as optional', async () => {
-    lstatMock.mockRejectedValueOnce(filesystemError('ENOENT'))
+    settings.lstat = () => Effect.fail(fileSystemFailure('NotFound', 'lstat'))
 
     await expect(vscodeLanguageAssociation('/missing-project', 'page.templ')).resolves.toBeNull()
   })
 
-  it.each(['EACCES', 'EIO'])('propagates a %s settings stat failure', async (code) => {
-    const failure = filesystemError(code)
-    lstatMock.mockRejectedValueOnce(failure)
+  it.each(['PermissionDenied', 'Unknown'] as const)(
+    'propagates a %s settings stat failure',
+    async (tag) => {
+      const failure = fileSystemFailure(tag, 'lstat')
+      settings.lstat = () => Effect.fail(failure)
 
-    await expect(vscodeLanguageAssociation(`/${code}-project`, 'page.templ')).rejects.toBe(failure)
-  })
+      await expect(vscodeLanguageAssociation(`/${tag}-project`, 'page.templ')).rejects.toBe(failure)
+    },
+  )
 
   it('propagates an operational settings read failure', async () => {
-    const failure = filesystemError('EIO')
-    readMock.mockRejectedValueOnce(failure)
+    const failure = fileSystemFailure('Unknown', 'read')
+    settings.readFailure = failure
 
     await expect(vscodeLanguageAssociation('/unreadable-project', 'page.templ')).rejects.toBe(
       failure,
     )
-    expect(closeMock).toHaveBeenCalledOnce()
+    expect(close).toHaveBeenCalledOnce()
   })
 
   it('continues bounded reads after a legal short read', async () => {
-    const source = JSON.stringify({ 'files.associations': { '*.templ': 'html' } })
-    handleStatMock.mockResolvedValueOnce({
-      ctimeMs: 1,
-      dev: 1,
-      ino: 1,
-      isFile: () => true,
-      mtimeMs: 1,
-      size: source.length,
-    })
-    readMock.mockImplementation((buffer: Buffer, offset: number, length: number) => {
-      const chunk = source.slice(offset, offset + Math.min(length, 7))
-      if (!chunk) return Promise.resolve({ bytesRead: 0 })
-      buffer.write(chunk, offset)
-      return Promise.resolve({ bytesRead: Buffer.byteLength(chunk) })
-    })
+    settings = settingsFile(JSON.stringify({ 'files.associations': { '*.templ': 'html' } }))
+    settings.chunkBytes = 7
 
     await expect(vscodeLanguageAssociation('/short-read-project', 'page.templ')).resolves.toBe(
       'html',
     )
-    expect(readMock.mock.calls.length).toBeGreaterThan(1)
+    expect(read.mock.calls.length).toBeGreaterThan(1)
   })
 
-  it('reloads associations when file identity changes without an mtime change', async () => {
-    const firstSource = JSON.stringify({ 'files.associations': { '*.templ': 'html' } })
-    const secondSource = JSON.stringify({ 'files.associations': { '*.templ': 'json' } })
-    let activeSource = firstSource
-    handleStatMock
-      .mockResolvedValueOnce({
-        ctimeMs: 1,
-        dev: 1,
-        ino: 1,
-        isFile: () => true,
-        mtimeMs: 1,
-        size: firstSource.length,
-      })
-      .mockResolvedValueOnce({
-        ctimeMs: 2,
-        dev: 1,
-        ino: 1,
-        isFile: () => true,
-        mtimeMs: 1,
-        size: secondSource.length,
-      })
-    readMock.mockImplementation((buffer: Buffer, offset: number, length: number) => {
-      const chunk = activeSource.slice(offset, offset + length)
-      if (!chunk) return Promise.resolve({ bytesRead: 0 })
-      buffer.write(chunk, offset)
-      return Promise.resolve({ bytesRead: Buffer.byteLength(chunk) })
-    })
+  it('reloads associations when the settings text changes with the same metadata', async () => {
+    settings = settingsFile(JSON.stringify({ 'files.associations': { '*.templ': 'html' } }))
 
     await expect(vscodeLanguageAssociation('/identity-project', 'page.templ')).resolves.toBe('html')
-    activeSource = secondSource
+    settings.source = JSON.stringify({ 'files.associations': { '*.templ': 'json' } })
     await expect(vscodeLanguageAssociation('/identity-project', 'page.templ')).resolves.toBe('json')
   })
 
   it('rejects oversized settings before reading their contents', async () => {
-    handleStatMock.mockResolvedValueOnce({
-      ctimeMs: 1,
-      dev: 1,
-      ino: 1,
-      isFile: () => true,
-      mtimeMs: 1,
-      size: 1024 * 1024 + 1,
-    })
+    settings.stat = () => Effect.succeed(fileInfo('File', MAX_SETTINGS_BYTES + 1))
 
     await expect(vscodeLanguageAssociation('/oversized-project', 'page.templ')).rejects.toThrow(
       'VS Code workspace settings are limited to 1 MiB.',
     )
-    expect(readMock).not.toHaveBeenCalled()
+    expect(read).not.toHaveBeenCalled()
   })
 
   it('rejects settings symlinks before opening their targets', async () => {
-    lstatMock.mockResolvedValueOnce({ isFile: () => false, isSymbolicLink: () => true })
+    settings.lstat = () => Effect.succeed(fileInfo('SymbolicLink', 0))
 
     await expect(vscodeLanguageAssociation('/linked-project', 'page.templ')).rejects.toThrow(
       'regular non-symlink file',
     )
-    expect(openMock).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('rejects non-regular settings handles before reading', async () => {
-    handleStatMock.mockResolvedValueOnce({
-      ctimeMs: 1,
-      dev: 1,
-      ino: 1,
-      isFile: () => false,
-      mtimeMs: 1,
-      size: 0,
-    })
+    settings.stat = () => Effect.succeed(fileInfo('CharacterDevice', 0))
 
     await expect(vscodeLanguageAssociation('/device-project', 'page.templ')).rejects.toThrow(
       'regular non-symlink file',
     )
-    expect(readMock).not.toHaveBeenCalled()
+    expect(read).not.toHaveBeenCalled()
   })
 })

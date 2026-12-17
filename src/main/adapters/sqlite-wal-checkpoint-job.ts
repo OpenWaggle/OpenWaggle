@@ -1,9 +1,9 @@
 /**
  * The WAL checkpoint worker's contract (sqlite-wal-checkpoint-worker-entry.ts): the job the Host
  * hands it as `workerData`, the replies it posts back, and the message that stops it. It imports
- * nothing but `node:module`, so neither side bundles a schema library.
+ * nothing but the package resolver (`node:module`), so neither side bundles a schema library.
  */
-import { createRequire } from 'node:module'
+import { resolvePackage } from './platform/package-resolution'
 
 /** The file the main build emits the checkpoint worker entry to, beside the main bundle. */
 export const SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME = 'sqlite-wal-checkpoint-worker-entry.js'
@@ -23,7 +23,7 @@ export interface WalCheckpointJob {
 
 /** The better-sqlite3 module that code in `fromFile` loads, which the worker must load too. */
 export function betterSqlitePathFrom(fromFile: string) {
-  return createRequire(fromFile).resolve('better-sqlite3')
+  return resolvePackage('better-sqlite3', fromFile)
 }
 
 function isPath(value: unknown) {

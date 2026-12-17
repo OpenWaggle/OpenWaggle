@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256Hasher } from '../../adapters/platform/hashing'
 
 /**
  * The digest `session_nodes.content_hash` stores for a node's `content_json` and `metadata_json`,
@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
  * the row's current values. Null always means "compare the content itself".
  */
 export function sessionNodeContentHash(contentJson: string, metadataJson: string) {
-  return createHash('sha256')
+  return sha256Hasher()
     .update(`${String(contentJson.length)}:`)
     .update(contentJson)
     .update(metadataJson)

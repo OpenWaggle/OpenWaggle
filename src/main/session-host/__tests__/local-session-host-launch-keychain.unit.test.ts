@@ -23,11 +23,11 @@ import { sessionHostNodeEntryPath } from '../session-host-launch-command'
  * (its secrets are sealed with its own key, ADR 0084), so no Host launch takes the switches.
  */
 describe('Session Host inherited credential store switches', () => {
-  it("starts the GUI's own Host as Node whatever credential switches the GUI has", () => {
+  it("starts the GUI's own Host as Node whatever credential switches the GUI has", async () => {
     mocks.switches.set('use-mock-keychain', '')
     mocks.switches.set('password-store', 'basic')
     try {
-      expect(currentSessionHostLaunchCommand()).toEqual({
+      await expect(currentSessionHostLaunchCommand()).resolves.toEqual({
         command: process.execPath,
         args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath('/workspace/OpenWaggle')],
         environment: { ELECTRON_RUN_AS_NODE: '1' },

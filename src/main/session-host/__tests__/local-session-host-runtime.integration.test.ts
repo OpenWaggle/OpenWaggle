@@ -174,13 +174,11 @@ describe('Local Session Host runtime', () => {
       idleGracePeriodMs: 60_000,
       requestShutdown: () => undefined,
     })
-    const server = net.createServer()
     const orderedRuntime = new LocalSessionHostRuntime(
       eventHub,
       liveness,
       {
         endpoint: path.join(temporaryRoot, 'unused.sock'),
-        server,
         close: async () => {
           order.push('close')
         },
@@ -225,7 +223,6 @@ describe('Local Session Host runtime', () => {
       }),
       {
         endpoint: path.join(temporaryRoot, 'failing-stop.sock'),
-        server: net.createServer(),
         close: async () => {
           order.push('close')
         },

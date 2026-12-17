@@ -96,7 +96,7 @@ For an agent that archives its own session, see [When an agent archives its own 
 | Action | Capability | What it does |
 | --- | --- | --- |
 | `list` | `sessions:discover` | Lists sessions. |
-| `search` | `sessions:discover` | Searches sessions by title, task and other summary fields. |
+| `search` | `sessions:discover` | Searches sessions by title, task and other summary fields, and their transcripts with `sessions:read`. |
 | `read` | `sessions:read` | Reads a session's summary and state. |
 | `status` | `sessions:read` | Reads a session's current run and queue. |
 | `turns` | `sessions:read` | Pages through a session's turns. |
@@ -109,19 +109,29 @@ For an agent that archives its own session, see [When an agent archives its own 
 
 `wait` checks one condition: `idle`, `queue-empty`, `state-revision-after`, `report-delivered` or `correlated-reply`. It is a single wait, not a subscription, and it does not take up a run. Use `watch` for a stream of events.
 
-`list`, `search` and `delegations_list` look at the caller's current project by default: its main checkout and every worktree of it. These options change what they return:
+`list`, `search` and `delegations_list` look at the caller's current project by default: its main checkout and every worktree of it. In a chat, they look at the chat's own folder.
+
+An agent's `search` is how it finds what earlier sessions said, so the `hive` tool searches more by default:
+
+- From a chat it looks at every chat. From a session in a project it looks at that project. `catalogScope: "all"` looks at both.
+- It includes archived sessions.
+- With `sessions:read` it also searches transcript text.
+
+The CLI and the MCP tool keep the narrower defaults. These options change what the actions return:
 
 | Option | Effect |
 | --- | --- |
 | `catalogScope: "project"` | With `projectPath`, looks at another project. |
 | `catalogScope: "all"` | Looks at every session the caller can reach. |
 | `archived: true` | `list` returns only archived sessions. |
-| `includeArchived: true` | `search` includes archived sessions. Each result carries `archived`. |
+| `includeArchived` | `true` makes `search` include archived sessions, and `false` leaves them out. Each result carries `archived`. |
 | `parentSessionId` | `list` returns only that session's direct workers. |
-| `fullTranscript: true` | `search` also searches transcript text. Needs `sessions:read`. |
+| `fullTranscript` | `true` makes `search` also search transcript text, and `false` searches only summary fields. Needs `sessions:read`. |
 | `states` | `delegations_list` returns only delegations in these states. |
 
-Without options, `list` and `search` leave archived sessions out, and `delegations_list` returns delegations in every state, newest first. Every listed or read session reports its `depth` in its Hive, `0` for the top-level session.
+Without options, `list` leaves archived sessions out, and so does `search` from the CLI or MCP. `delegations_list` returns delegations in every state, newest first. Every listed or read session reports its `depth` in its Hive, `0` for the top-level session.
+
+`search` matches words. A session matches when it contains every word you search for, anywhere in it. A transcript match carries a `snippet` from its best matching message, the one with the most of your words, and the most recent of those. Its `transcriptMatch` names that message's `nodeId`, `runId` and `createdOrder`, so `items` with `afterCreatedOrder` can read what came after it.
 
 `agent_definitions_list` and `agent_definitions_search` read the caller's own project. With `projectPath` they read another project, which needs `sessions:create` and `sessions:discover`. A worker cannot read another project (`capability_denied`). A top-level session that cannot reach that project gets `target_scope_denied`. They refuse a folder that does not exist, or that is neither open in OpenWaggle nor has a session there.
 
@@ -172,7 +182,7 @@ stateDiagram-v2
     waiting --> working: Worker resumes
     working --> needs_attention: Worker asks for help, or its run fails
     waiting --> needs_attention: Run fails
-    needs_attention --> working: Parent answers, or a new run starts
+    needs_attention --> working: Parent or you answer, or a new run starts
     revision_requested --> needs_attention: Run fails
     needs_attention --> revision_requested: New run after a failed revision
     working --> ready_for_review: Worker submits, or its run ends with a reply
@@ -188,9 +198,13 @@ stateDiagram-v2
 
 A worker whose run ends normally with a reply, without submitting, gets that reply captured as a submission, so its result is not lost. A worker that set `needs_attention` itself keeps that state when its run ends, even if it replied. The reply explains what it needs and is not a result. Once the parent answers, OpenWaggle captures the next run that ends with a reply as usual.
 
+A request for help is answered when the parent's agent, or you, sends the worker a `message`, `start`, `follow_up`, steering, a promoted follow-up or a replacement. The delegation goes back to `working`. A `report` does not answer it, because a report never changes a delegation. When the parent reports to a worker that asked it for help, the report's result lists that worker in `openHelpRequests` and adds a `note` that says how to answer. A scheduled task that runs as you, another session and a CLI client profile do not answer it either.
+
 A run that the parent's agent starts on a worker whose delegation is `accepted` reopens it as `working`. That covers `message`, `start`, `follow_up` and `replace`, and a follow-up the parent's agent queued that you later sent as yourself. The run's end then counts like any other worker run. A reply or a `delegation_submit` gives a new `ready_for_review` result, and a failed run sets `needs_attention`. Either one is an update that wakes an idle parent. A run that you, another session, a scheduled task or a Hive wake starts leaves the delegation `accepted`, and a `cancelled` delegation stays cancelled. A `report` from such a run still reaches an idle parent, as [When a worker reports to an idle parent](#when-a-worker-reports-to-an-idle-parent) describes.
 
-A `needs_attention` that OpenWaggle set for a failed run goes back to `working` (or `revision_requested`) when a new run starts on the worker. One the worker set itself goes back to `working` when its parent's agent sends it anything. The history keeps both changes, by `session-host` and by the parent.
+A run that the parent's agent starts on a worker whose delegation is `ready_for_review` keeps that result for review. The delegation stays `ready_for_review` and the parent can still accept it. The run's reply, a new `delegation_submit`, or how the run failed reaches the parent as an update that wakes it when idle. To replace the result, the parent uses `delegation_request_revision` instead. A run that you, another session, a scheduled task or a Hive wake starts there sends no update.
+
+A `needs_attention` that OpenWaggle set for a failed run goes back to `working` (or `revision_requested`) when a new run starts on the worker. One the worker set itself goes back to `working` when its parent's agent or you send it anything other than a report. The history keeps each change and who made it: `session-host`, the parent, or you.
 
 ### When the parent asks for a revision
 
@@ -228,12 +242,28 @@ The parent hears about every result and every request for help as an update from
 
 | Update | Sent when |
 | --- | --- |
-| `ready_for_review` | The worker submits, or its run ends with a reply. That includes a run the parent sent after accepting the worker's result. |
-| `needs_attention` | The worker's run fails, is interrupted, or ends without a reply, or the worker sets `needs_attention` itself. |
+| `ready_for_review` | The worker submits, or its run ends with a reply. That includes a run the parent sent after accepting the worker's result, and new work the parent sent while the result waits for review, whether it replied, failed or was cut off. |
+| `needs_attention` | The worker's run fails, is interrupted, is cut off when OpenWaggle closes, or ends without a reply, or the worker sets `needs_attention` itself. |
+
+Every update is kept as its own entry, and the parent reads them in the order they happened. One never replaces another, so a worker that submits and then ends its run with a short reply sends both. Each update carries a `kind`:
+
+| Kind | What happened |
+| --- | --- |
+| `submission` | The worker submitted a result with `delegation_submit`. |
+| `reply` | The worker's run ended with a reply. |
+| `run_failed` | The worker's run failed. |
+| `run_interrupted` | The worker's run was stopped. |
+| `run_empty` | The worker's run ended without a reply. |
+| `run_lost` | The worker's run was cut off because OpenWaggle closed or crashed. |
+| `worker_request` | The worker asked its parent for help. |
+
+`delegations_read` lists every update of a delegation, oldest first, with its kind, the run it came from, the submission it names, and whether the parent has read it. Updates recorded before these kinds existed have no `kind`.
+
+When OpenWaggle starts after it closed or crashed during a worker's run, it marks that run as cut off and tells the parent with a `run_lost` update. The worker's run never starts again by itself. The update starts a run on an idle parent only when the worker's transcript last changed less than 2 hours before OpenWaggle started again, and only when the parent was not running itself. Otherwise the parent reads it at its next run.
 
 A `report` is not an update. A report from a worker that is still on its task never starts a run, even to its parent, so an idle parent reads it at its next run. That worker sends its answer as its result. To answer new work the parent sent after accepting a result, the worker submits or replies, as [delegation states](#delegation-states) describes.
 
-A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run on that worker ends without an update when the parent's agent did not send it, such as a Heartbeat or a message from you. A run that the parent's agent sends while the result still waits for review also ends without one, because only an `accepted` delegation reopens. So a `report` that such a run sends to the worker's parent or its Queen counts like an update once the run ends:
+A worker whose result is already in has no result left to send. Its delegation is `accepted`, or `ready_for_review` while the parent has not reviewed it yet. A run on that worker ends without an update when the parent's agent did not send it, such as a Heartbeat or a message from you. So a `report` that such a run sends to the worker's parent or its Queen counts like an update once the run ends:
 
 - It never starts a run on the parent while the worker's run goes on.
 - When the worker's run ends, an idle parent or Queen that has not read the report gets a new run, under the same rules as an update.

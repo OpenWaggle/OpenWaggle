@@ -148,7 +148,10 @@ export function useTranscriptSelectionActions(host: TranscriptSelectionHost) {
     const outcome = await quoteSelection(range, host)
     addingRef.current = false
     if (outcome.variant === 'success') {
-      document.getSelection()?.removeAllRanges()
+      // The composer took the caret, and with it the document's selection, once the quote landed:
+      // clearing it now would leave the composer focused with no caret. Only a selection still in
+      // the transcript, because focus had moved elsewhere, is cleared.
+      if (quotableSelection(host) !== null) document.getSelection()?.removeAllRanges()
       setToolbar(null)
     }
     host.showToast(outcome.message, outcome.variant)

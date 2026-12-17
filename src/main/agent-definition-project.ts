@@ -1,13 +1,14 @@
-import { realpath } from 'node:fs/promises'
-import path from 'node:path'
 import type { Settings } from '@shared/types/settings'
 import { allInOrder } from '@shared/utils/all-in-order'
 import * as Effect from 'effect/Effect'
+import * as Path from 'effect/Path'
 import {
   projectOfWorkspacePath,
   userProjectPaths,
 } from './adapters/workspace-project-authorization'
+import { realPathAsStored } from './adapters/filesystem/real-path-as-stored'
 import { agentDefinitionTogglesForProject } from './agents/agent-definition-toggle-settings'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 import { SettingsService } from './services/settings-service'
 
 /** The project whose Agent definitions and toggles a discovery command reads. */
@@ -39,7 +40,7 @@ async function defaultSources() {
     import('./runtime-pi-integration'),
     import('./runtime'),
   ])
-  installPiRuntimeIntegration()
+  await installPiRuntimeIntegration()
   const { findManagedWorktreeProjectPath } =
     await import('./store/session-details/workspace-root-authorization')
   return {
@@ -49,10 +50,16 @@ async function defaultSources() {
 }
 
 /** The directory as given, then its real path when a symlink makes them differ. */
-async function spellings(directory: string) {
-  const given = path.resolve(directory)
-  const real = await realpath(given).catch(() => given)
-  return real === given ? [given] : [given, real]
+function spellings(directory: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const given = path.resolve(directory)
+      // In the letter case the file system stores, as the folder picker stores a project.
+      const real = yield* realPathAsStored(given).pipe(Effect.orElseSucceed(() => given))
+      return real === given ? [given] : [given, real]
+    }),
+  )
 }
 
 /**
@@ -78,7 +85,7 @@ export async function resolveAgentDefinitionProject(
     },
     { insideManagedWorktrees: true },
   )
-  const projectPath = knownProject ?? candidates[0] ?? path.resolve(directory)
+  const projectPath = knownProject ?? candidates[0] ?? platformPath().resolve(directory)
   return {
     projectPath,
     known: knownProject !== null,

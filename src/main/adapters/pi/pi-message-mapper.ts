@@ -1,6 +1,5 @@
 import { Schema, type SchemaType } from '@shared/schema'
 import { anyObjectSchema } from '@shared/schemas/lenient'
-import { randomUUID } from 'node:crypto'
 import type { Message, MessagePart } from '@shared/types/agent'
 import { MessageId, SupportedModelId, ToolCallId } from '@shared/types/brand'
 import type { JsonObject, JsonValue } from '@shared/types/json'
@@ -13,7 +12,7 @@ function makeProjectedMessage(
   model?: string,
 ) {
   const message: Message = {
-    id: MessageId(randomUUID()),
+    id: MessageId(globalThis.crypto.randomUUID()),
     role,
     parts,
     ...(model ? { model: SupportedModelId(model) } : {}),
@@ -191,7 +190,7 @@ function projectToolResultPart(
   const part: MessagePart = {
     type: 'tool-result',
     toolResult: {
-      id: ToolCallId(message.toolCallId ?? randomUUID()),
+      id: ToolCallId(message.toolCallId ?? globalThis.crypto.randomUUID()),
       name: message.toolName ?? 'unknown',
       args: toToolResultArgs(message.details, fallbackArgs),
       result: Array.isArray(message.content)
@@ -240,6 +239,6 @@ export function piHistoryToProjectedMessages(messages: readonly PiProjectedHisto
 }
 
 export function createStreamingMessageId() {
-  const result: string = randomUUID()
+  const result: string = globalThis.crypto.randomUUID()
   return result
 }

@@ -1,9 +1,13 @@
-import { constants as FS_CONSTANTS } from 'node:fs'
-import { lstat, open } from 'node:fs/promises'
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
 import { isSessionInputTextWithinLimit, SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { sessionIdFromReference } from '@shared/utils/session-link'
+import {
+  linkStatus,
+  openGuardedFile,
+  type ProtectedFileHandle,
+  type ProtectedFileStatus,
+} from './adapters/protected-files/protected-files'
 import { resolveCliProjectPath } from './cli-project-path'
 import { hasFlag, option, type ParsedArguments } from './mcp-cli-arguments'
 
@@ -18,45 +22,27 @@ const MESSAGE_INPUT_COMMANDS = new Set([
   'report',
 ])
 
-interface CliInputFileStats {
-  readonly ctimeMs: number
-  readonly dev: number
-  readonly ino: number
-  readonly mtimeMs: number
-  readonly size: number
-  isFile(): boolean
+/** The input file's reads: the status of the path itself, and an open that neither follows a link nor blocks. */
+export interface CliInputFiles {
+  readonly linkStatus: (filePath: string) => Promise<ProtectedFileStatus>
+  readonly openGuardedFile: (filePath: string) => Promise<ProtectedFileHandle>
 }
 
-interface CliInputFileHandle {
-  close(): Promise<void>
-  read(
-    buffer: Buffer,
-    offset: number,
-    length: number,
-    position: number,
-  ): Promise<{ readonly bytesRead: number }>
-  stat(): Promise<CliInputFileStats>
-}
+const PROTECTED_INPUT_FILES: CliInputFiles = { linkStatus, openGuardedFile }
 
-export interface CliInputFileSystem {
-  lstat(filePath: string): Promise<CliInputFileStats>
-  open(filePath: string, flags: number): Promise<CliInputFileHandle>
-}
-
-const NODE_INPUT_FILE_SYSTEM: CliInputFileSystem = { lstat, open }
-
-function sameInputFile(left: CliInputFileStats, right: CliInputFileStats) {
-  return left.dev === right.dev && left.ino === right.ino
-}
-
-function sameInputVersion(left: CliInputFileStats, right: CliInputFileStats) {
+/** The same file, unchanged: one version of the input file. */
+function sameInputVersion(left: ProtectedFileStatus, right: ProtectedFileStatus) {
   return (
-    sameInputFile(left, right) &&
+    left.device === right.device &&
+    left.inode === right.inode &&
     left.size === right.size &&
-    left.mtimeMs === right.mtimeMs &&
-    left.ctimeMs === right.ctimeMs
+    left.modifiedMs === right.modifiedMs &&
+    left.changedMs === right.changedMs
   )
 }
+
+const INPUT_TOO_LARGE = 'CLI input exceeds 16 MiB.'
+const NOT_A_REGULAR_FILE = 'CLI input must be a regular file.'
 
 export interface ResolvedSessionsCliInput {
   readonly arguments: ParsedArguments
@@ -70,7 +56,7 @@ export function readCliStdin() {
     process.stdin.on('data', (chunk: string) => {
       text += chunk
       if (!isSessionInputTextWithinLimit(text)) {
-        reject(new Error('CLI input exceeds 16 MiB.'))
+        reject(new Error(INPUT_TOO_LARGE))
         process.stdin.destroy()
       }
     })
@@ -79,45 +65,43 @@ export function readCliStdin() {
   })
 }
 
-export async function readUtf8File(
-  filePath: string,
-  fileSystem: CliInputFileSystem = NODE_INPUT_FILE_SYSTEM,
-) {
-  const pathStats = await fileSystem.lstat(filePath)
-  if (!pathStats.isFile()) throw new Error('CLI input must be a regular file.')
+/**
+ * Reads a regular file of at most 16 MiB, refusing a path that is not one or that changes while
+ * it is opened or read. The open follows no symlink at the last component (except on Windows,
+ * where the identity check catches a swap instead) and does not block on a FIFO swapped in after
+ * the path was checked.
+ */
+export async function readUtf8File(filePath: string, files: CliInputFiles = PROTECTED_INPUT_FILES) {
+  const pathStatus = await files.linkStatus(filePath)
+  if (pathStatus.kind !== 'file') throw new Error(NOT_A_REGULAR_FILE)
   const limit = SESSION_INPUT_LIMITS.persistedTextBytes
-  if (pathStats.size > limit) throw new Error('CLI input exceeds 16 MiB.')
-  const handle = await fileSystem.open(
-    filePath,
-    FS_CONSTANTS.O_RDONLY | FS_CONSTANTS.O_NONBLOCK | (FS_CONSTANTS.O_NOFOLLOW ?? 0),
-  )
+  if (pathStatus.size > limit) throw new Error(INPUT_TOO_LARGE)
+  const handle = await files.openGuardedFile(filePath)
   try {
-    const openedStats = await handle.stat()
-    if (!openedStats.isFile()) throw new Error('CLI input must be a regular file.')
-    if (openedStats.size > limit) throw new Error('CLI input exceeds 16 MiB.')
-    if (!sameInputVersion(pathStats, openedStats)) {
+    const openedStatus = await handle.status()
+    if (openedStatus.kind !== 'file') throw new Error(NOT_A_REGULAR_FILE)
+    if (openedStatus.size > limit) throw new Error(INPUT_TOO_LARGE)
+    if (!sameInputVersion(pathStatus, openedStatus)) {
       throw new Error('CLI input changed while it was being opened.')
     }
-    const bytes = Buffer.allocUnsafe(limit + 1)
+    const bytes = new Uint8Array(limit + 1)
     let bytesRead = 0
     while (bytesRead < bytes.byteLength) {
-      const result = await handle.read(bytes, bytesRead, bytes.byteLength - bytesRead, bytesRead)
-      if (result.bytesRead === 0) break
-      bytesRead += result.bytesRead
+      const read = await handle.read(bytes, bytesRead, bytes.byteLength - bytesRead, bytesRead)
+      if (read === 0) break
+      bytesRead += read
     }
-    const finalStats = await handle.stat()
-    if (bytesRead > limit || finalStats.size > limit) {
-      throw new Error('CLI input exceeds 16 MiB.')
-    }
-    const finalPathStats = await fileSystem.lstat(filePath)
+    const finalStatus = await handle.status()
+    if (bytesRead > limit || finalStatus.size > limit) throw new Error(INPUT_TOO_LARGE)
+    const finalPathStatus = await files.linkStatus(filePath)
     if (
-      bytesRead !== openedStats.size ||
-      !sameInputVersion(openedStats, finalStats) ||
-      !sameInputVersion(openedStats, finalPathStats)
+      bytesRead !== openedStatus.size ||
+      !sameInputVersion(openedStatus, finalStatus) ||
+      !sameInputVersion(openedStatus, finalPathStatus)
     ) {
       throw new Error('CLI input changed while it was being read.')
     }
-    return bytes.subarray(0, bytesRead).toString('utf8')
+    return new TextDecoder().decode(bytes.subarray(0, bytesRead))
   } finally {
     await handle.close()
   }
@@ -125,7 +109,7 @@ export async function readUtf8File(
 
 function withResolvedText(arguments_: ParsedArguments, text: string) {
   if (text.trim().length === 0) throw new Error('Message input must not be empty.')
-  if (!isSessionInputTextWithinLimit(text)) throw new Error('CLI input exceeds 16 MiB.')
+  if (!isSessionInputTextWithinLimit(text)) throw new Error(INPUT_TOO_LARGE)
   const options = new Map(arguments_.options)
   options.set('text', [text])
   return { ...arguments_, options }

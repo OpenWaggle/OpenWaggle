@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from './platform/platform-info'
 import { match } from '@diegogbrisa/ts-match'
 import {
   type WorkspaceExternalEditorId,
@@ -88,7 +88,7 @@ export async function openWorkspaceFileInExternalEditor(input: {
   if (process.platform === 'darwin') {
     const application = await findAvailableWorkspaceExternalEditorMacApplication(
       editor,
-      homedir(),
+      homeDirectory(),
       workspaceExternalEditorPathAvailable,
     )
     if (application !== undefined) {

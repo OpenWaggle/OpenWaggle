@@ -192,7 +192,7 @@ describe('Performance Gate workflows', () => {
     expect(gate?.steps.filter((step) => step.if?.includes('always()'))).toEqual([])
   })
 
-  it('restores the caches CI saves on main, under the same keys', () => {
+  it('restores the Electron download CI saves on main, under the same key, and no package cache', () => {
     const action = fs.readFileSync(
       path.join(process.cwd(), '.github/actions/bun-install/action.yml'),
       'utf8',
@@ -202,12 +202,13 @@ describe('Performance Gate workflows', () => {
       'utf8',
     )
 
-    for (const prefix of [
-      'bun-install-${{ runner.os }}-${{ runner.arch }}-',
-      'electron-${{ runner.os }}-${{ runner.arch }}-',
-    ]) {
-      expect(action).toContain(`key: ${prefix}\${{ hashFiles('bun.lock') }}`)
-      expect(timings).toContain(`key: ${prefix}\${{ hashFiles('head/bun.lock') }}`)
+    const prefix = 'electron-${{ runner.os }}-${{ runner.arch }}-'
+    expect(action).toContain(`key: ${prefix}\${{ hashFiles('bun.lock') }}`)
+    expect(timings).toContain(`key: ${prefix}\${{ hashFiles('head/bun.lock') }}`)
+    // Restoring Bun's 1.1 GB package cache took longer than installing from the registry.
+    for (const workflow of [action, timings]) {
+      expect(workflow).not.toContain('path: ~/.bun/install/cache')
+      expect(workflow).not.toContain('key: bun-install-')
     }
     // electron/get's cache directory on each OS, which the timing job (Linux) shares.
     expect(action).toContain(
@@ -284,8 +285,11 @@ describe('Performance Gate workflows', () => {
     expect(fallback).toContain('if [ "$FALLBACK" = "true" ]; then')
     expect(fallback).toContain('|| rm -f "$RUNNER_TEMP/main-perf-budgets.json"')
     expect(trusted).toContain(
-      'git show "$MAIN_SHA:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json"',
+      'git show "$budgets_from:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json"',
     )
     expect(trusted).not.toContain('||')
+    // Which commit `budgets_from` names is run for real in perf-gate-budget-base.integration.test.ts.
+    expect(checkout.env?.get('HEAD_SHA')).toBe('${{ needs.decide.outputs.head_sha }}')
+    expect(checkout.env?.get('EVENT')).toBe('${{ github.event_name }}')
   })
 })

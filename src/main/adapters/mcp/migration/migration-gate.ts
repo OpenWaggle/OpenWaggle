@@ -24,7 +24,10 @@ function exists(fs: McpMigrationFs, filePath: string) {
 }
 
 /** Whether old on/off state waits for this file: unknown while undecided, so assumed. */
-function keepsLegacyState(record: McpMigrationRecord | undefined, projectPath: string | null) {
+async function keepsLegacyState(
+  record: McpMigrationRecord | undefined,
+  projectPath: string | null,
+) {
   const projects = record?.legacyProjects
   if (projects === undefined) return true
   if (projects === null) return false
@@ -56,24 +59,26 @@ export async function gateUnmigratedMcpFiles(input: {
       const filePath = projectPath
         ? projectMcpPaths(projectPath).openwaggle
         : globalMcpPaths(homeDir).openwaggleGlobal
-      if (record?.isFileMigrated(filePath)) return null
+      if (await record?.isFileMigrated(filePath)) return null
       // A project folder that is gone migrates once it is back; until then nothing is there to
       // load.
       if (projectPath && (await fs.projectFolderGone?.(projectPath))) return null
-      const keeps = keepsLegacyState(record, projectPath)
+      const keeps = await keepsLegacyState(record, projectPath)
       // Without old state, an absent file has nothing to convert and nothing to keep from loading.
       if (!keeps && !(await exists(fs, filePath))) return null
       return { filePath, keeps }
     }),
   )
-  for (const check of checks) {
-    const gate = settledValue(check)
-    if (gate === null) continue
-    const { filePath, keeps } = gate
-    recordMcpFileMigrationOutcome(filePath, error, {
-      cause,
-      keepsLegacyState: keeps,
-      ...(input.source ? { source: input.source } : {}),
-    })
-  }
+  // Recorded in this order: the record queues each outcome behind the one before.
+  await Promise.all(
+    checks.flatMap((check) => {
+      const gate = settledValue(check)
+      if (gate === null) return []
+      return recordMcpFileMigrationOutcome(gate.filePath, error, {
+        cause,
+        keepsLegacyState: gate.keeps,
+        ...(input.source ? { source: input.source } : {}),
+      })
+    }),
+  )
 }

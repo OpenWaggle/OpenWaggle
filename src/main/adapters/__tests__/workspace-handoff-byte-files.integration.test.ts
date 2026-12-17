@@ -1,7 +1,13 @@
 import { workspaceFolderName } from '../git/workspace-handoff-submodule-refusal'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../test-support/platform-file-system'
 import {
   createHandoffRepository,
   everythingIn,
@@ -18,16 +24,18 @@ import {
 /** Whether a move out of the Git directory's scratch folder fails as one across disks does. */
 const gitDirectory = vi.hoisted(() => ({ onAnotherDisk: false }))
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<typeof import('node:fs/promises')>()
-  const rename: typeof real.rename = async (from, to) => {
-    if (gitDirectory.onAnotherDisk && String(from).includes('openwaggle-handoff-bytes')) {
-      throw Object.assign(new Error('EXDEV: cross-device link not permitted'), { code: 'EXDEV' })
-    }
-    await real.rename(from, to)
-  }
-  return { ...real, default: { ...real, rename }, rename }
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    rename: (from, to) => {
+      if (!gitDirectory.onAnotherDisk || !from.includes('openwaggle-handoff-bytes')) {
+        return real.rename(from, to)
+      }
+      const message = 'EXDEV: cross-device link not permitted'
+      return Effect.fail(systemFailure({ code: 'EXDEV', method: 'rename', path: from, message }))
+    },
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const AS_THE_SOURCE_HELD_IT = 'two\r\nlines\r\n'
 /** A file of ours among the person's files: `git unpack-file`'s, or one beside its path. */
@@ -132,7 +140,7 @@ describe('the files a Workspace handoff writes bytes through', () => {
 
       const again = await startApp()
       await expect(again.apply(handoff)).rejects.toThrow(
-        `A handoff into ${workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: its files still differ from the ones it had. Commit or discard what the Workspace holds now, then hand off again.`,
+        `A handoff into ${await workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: its files still differ from the ones it had. Commit or discard what the Workspace holds now, then hand off again.`,
       )
 
       await expect(fs.readFile(theirs, 'utf8')).resolves.toBe('not ours\n')

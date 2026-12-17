@@ -75,8 +75,8 @@ describe('the MCP file migration when another process keeps the lock', () => {
 
     await migrateOpenWaggleMcpFilesOnce(project)
 
-    expect(mcpFileMigrationPending(globalFile)?.error).toEqual(expect.any(String))
-    expect(mcpFileMigrationPending(projectFile)?.error).toEqual(expect.any(String))
+    expect((await mcpFileMigrationPending(globalFile))?.error).toEqual(expect.any(String))
+    expect((await mcpFileMigrationPending(projectFile))?.error).toEqual(expect.any(String))
     released.resolve()
     await otherHost
   })
@@ -93,7 +93,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
       )
     }
     await migrateOpenWaggleMcpFilesOnce(null)
-    expect(mcpFileMigrationPending(globalFile)?.error).toBeUndefined()
+    expect((await mcpFileMigrationPending(globalFile))?.error).toBeUndefined()
     const recordPath = migrationRecordPath(homedir())
     const released = Promise.withResolvers<void>()
     const otherHost = withProcessFileLock(recordPath, () => released.promise)
@@ -101,8 +101,8 @@ describe('the MCP file migration when another process keeps the lock', () => {
 
     await migrateOpenWaggleMcpFilesOnce(project)
 
-    expect(mcpFileMigrationPending(globalFile)?.error).toBeUndefined()
-    expect(mcpFileMigrationPending(projectFile)?.error).toEqual(expect.any(String))
+    expect((await mcpFileMigrationPending(globalFile))?.error).toBeUndefined()
+    expect((await mcpFileMigrationPending(projectFile))?.error).toEqual(expect.any(String))
     released.resolve()
     await otherHost
   })
@@ -119,7 +119,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     await migrateOpenWaggleMcpFilesOnce(added)
 
     expect(
-      mcpFileMigrationPending(path.join(added, '.openwaggle', 'mcp.json'))?.error,
+      (await mcpFileMigrationPending(path.join(added, '.openwaggle', 'mcp.json')))?.error,
     ).toBeUndefined()
     released.resolve()
     await otherHost
@@ -135,7 +135,7 @@ describe('the MCP file migration when another process keeps the lock', () => {
     await migrateOpenWaggleMcpFilesOnce(worktree)
 
     expect(
-      mcpFileMigrationPending(path.join(worktree, '.openwaggle', 'mcp.json'))?.error,
+      (await mcpFileMigrationPending(path.join(worktree, '.openwaggle', 'mcp.json')))?.error,
     ).toBeUndefined()
     released.resolve()
     await otherHost
@@ -163,9 +163,9 @@ describe('the MCP file migration when another process keeps the lock', () => {
     // One wait for the lock, not one per scope: Host start is not held for (1 + N) waits.
     expect(lockCalls.count).toBe(1)
     for (const project of projects) {
-      expect(mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json'))?.error).toEqual(
-        expect.any(String),
-      )
+      expect(
+        (await mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json')))?.error,
+      ).toEqual(expect.any(String))
     }
     released.resolve()
     await otherHost

@@ -1,7 +1,6 @@
-import { copyFile, mkdir, mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import {
   createExtensionBrokerSdkFromInvoke,
   type ExtensionBrokerSdk,
@@ -18,11 +17,12 @@ import {
   calculateContentHash,
   resolveSafePackageFilePath,
 } from '../adapters/extensions/package-files'
-import { env } from '../env'
 import {
   createTrustedMainNetworkPolicy,
   runWithTrustedMainNetworkPolicy,
-} from './trusted-main-network-egress'
+} from '../adapters/extension-egress/trusted-main-network-egress'
+import { env } from '../env'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import type { DiscoveredExtensionPackage, ExtensionPackageScope } from './types'
 
 export const TRUSTED_MAIN_CONTRIBUTION_ID = 'openwaggle.trusted-main'
@@ -121,7 +121,8 @@ function trustedMainModuleImport(moduleUrl: string) {
 }
 
 function trustedMainModuleUrl(filePath: string, contentHash: string) {
-  const url = pathToFileURL(filePath)
+  // `toFileUrl` is synchronous under its Effect (Node's `pathToFileURL`); a failure throws, as it did.
+  const url = Effect.runSync(platformPath().toFileUrl(filePath))
   url.searchParams.set(TRUSTED_MAIN_CONTENT_HASH_QUERY, contentHash)
   return url.toString()
 }
@@ -138,8 +139,22 @@ function trustedMainEntry(extensionPackage: DiscoveredExtensionPackage) {
 }
 
 function trustedMainRuntimeCacheRoot() {
-  trustedMainRuntimeCacheRootPromise ??= mkdtemp(join(tmpdir(), 'openwaggle-trusted-main-'))
+  trustedMainRuntimeCacheRootPromise ??= runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.makeTempDirectory({ prefix: 'openwaggle-trusted-main-' })),
+  )
   return trustedMainRuntimeCacheRootPromise
+}
+
+/** Copies one hash-covered file into the staged package, creating its folder. */
+function stageTrustedMainFile(sourcePath: string, stagedPath: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.makeDirectory(path.dirname(stagedPath), { recursive: true })
+      yield* fs.copyFile(sourcePath, stagedPath)
+    }),
+  )
 }
 
 async function stageTrustedMainRuntimeFiles(input: {
@@ -152,7 +167,8 @@ async function stageTrustedMainRuntimeFiles(input: {
     return null
   }
 
-  const packageCachePath = join(
+  const path = platformPath()
+  const packageCachePath = path.join(
     await trustedMainRuntimeCacheRoot(),
     input.extensionPackage.id,
     input.contentHash,
@@ -167,12 +183,10 @@ async function stageTrustedMainRuntimeFiles(input: {
       return null
     }
 
-    const stagedPath = join(packageCachePath, normalizedRelativePath)
-    await mkdir(dirname(stagedPath), { recursive: true })
-    await copyFile(sourcePath, stagedPath)
+    await stageTrustedMainFile(sourcePath, path.join(packageCachePath, normalizedRelativePath))
   }
 
-  return join(packageCachePath, normalizeManifestRelativePath(relativeEntryPath))
+  return path.join(packageCachePath, normalizeManifestRelativePath(relativeEntryPath))
 }
 
 function assertTrustedMainEntryIsHashCovered(input: {
@@ -207,7 +221,7 @@ export async function resolveTrustedMainEntryFilePath(
     !manifestResult.manifest ||
     !manifestResult.rawManifest ||
     manifestResult.manifest.id !== extensionPackage.id ||
-    manifestResult.manifest.id !== basename(extensionPackage.packagePath)
+    manifestResult.manifest.id !== platformPath().basename(extensionPackage.packagePath)
   ) {
     return null
   }

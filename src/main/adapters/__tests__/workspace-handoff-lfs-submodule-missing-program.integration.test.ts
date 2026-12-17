@@ -25,8 +25,8 @@ import {
 
 const LONG_AGO = new Date('2020-01-01T00:00:00Z')
 const RECORD_REFS = ['for-each-ref', '--format=%(refname)', 'refs/worktree']
-const withoutGitLfs = (role: string, workspace: string) =>
-  `Files in submodule lib of the ${role} Workspace (${workspaceFolderName(workspace)}) go through the "lfs" filter, which is marked required, and its program, git-lfs, is not installed or not on the PATH. Install git-lfs, then hand the Workspace off again.`
+const withoutGitLfs = async (role: string, workspace: string) =>
+  `Files in submodule lib of the ${role} Workspace (${await workspaceFolderName(workspace)}) go through the "lfs" filter, which is marked required, and its program, git-lfs, is not installed or not on the PATH. Install git-lfs, then hand the Workspace off again.`
 
 /*
  * A submodule whose files are kept with Git LFS, on a machine whose PATH has no `git-lfs`. Git
@@ -104,7 +104,7 @@ describe('a Workspace handoff of a submodule that uses Git LFS, without git-lfs 
       await changeLfsFiles(folder)
       const findGitLfs = await loseGitLfs()
 
-      await expect(capture()).rejects.toThrow(withoutGitLfs('source', repository))
+      await expect(capture()).rejects.toThrow(await withoutGitLfs('source', repository))
 
       await findGitLfs()
       await expect(openWaggleRefs(repository)).resolves.toBe('')
@@ -131,7 +131,7 @@ describe('a Workspace handoff of a submodule that uses Git LFS, without git-lfs 
 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
-      ).rejects.toThrow(withoutGitLfs('target', target))
+      ).rejects.toThrow(await withoutGitLfs('target', target))
 
       await findGitLfs()
       await expect(statusOf(target)).resolves.toBe('')
@@ -156,7 +156,7 @@ describe('a Workspace handoff of a submodule that uses Git LFS, without git-lfs 
 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
-      ).rejects.toThrow(withoutGitLfs('target', target))
+      ).rejects.toThrow(await withoutGitLfs('target', target))
 
       await findGitLfs()
       await expect(statusOf(target)).resolves.toBe('')
@@ -180,7 +180,7 @@ describe('a Workspace handoff of a submodule that uses Git LFS, without git-lfs 
 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
-      ).rejects.toThrow(withoutGitLfs('target', target))
+      ).rejects.toThrow(await withoutGitLfs('target', target))
 
       await findGitLfs()
       await expect(statusOf(path.join(target, 'lib'))).resolves.toBe('')
@@ -205,7 +205,7 @@ describe('a Workspace handoff of a submodule that uses Git LFS, without git-lfs 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        withoutGitLfs('target', target).replace('submodule lib', 'submodule second'),
+        (await withoutGitLfs('target', target)).replace('submodule lib', 'submodule second'),
       )
 
       await findGitLfs()

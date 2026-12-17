@@ -79,7 +79,8 @@ function hasUIMetadata(metadata: MessageMetadata) {
     !metadata.visualizationSessionId &&
     !metadata.error &&
     !metadata.scheduledTask &&
-    !metadata.hiveWake
+    !metadata.hiveWake &&
+    !metadata.memory
   )
 }
 
@@ -100,6 +101,7 @@ export function messageMetadataToUI(metadata: MessageMetadata | undefined) {
     ...(metadata.error ? { error: metadata.error } : {}),
     ...(metadata.scheduledTask ? { scheduledTask: metadata.scheduledTask } : {}),
     ...(metadata.hiveWake ? { hiveWake: true as const } : {}),
+    ...(metadata.memory ? { memory: metadata.memory } : {}),
   }
   return result
 }

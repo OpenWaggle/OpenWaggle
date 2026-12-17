@@ -1,7 +1,7 @@
 import { formatErrorMessage } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
-import { SessionRepository } from '../../ports/session-repository'
+import { BOUNDED_TOOL_OUTPUT, SessionRepository } from '../../ports/session-repository'
 import { resolveActiveBranchId } from './branch'
 import type { ActiveRunIdentity, AgentRunInput } from './types'
 
@@ -10,7 +10,7 @@ const logger = createLogger('agent-run-service')
 export function recordDurableActiveRun(input: AgentRunInput) {
   return Effect.gen(function* () {
     const sessionRepo = yield* SessionRepository
-    const sessionTree = yield* sessionRepo.getTree(input.sessionId)
+    const sessionTree = yield* sessionRepo.getTree(input.sessionId, BOUNDED_TOOL_OUTPUT)
     const branchId = resolveActiveBranchId(input.sessionId, sessionTree)
     yield* sessionRepo.clearInterruptedRuns({ sessionId: input.sessionId, branchId })
     yield* sessionRepo.recordActiveRun({

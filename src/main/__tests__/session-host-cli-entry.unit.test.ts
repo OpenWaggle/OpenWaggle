@@ -1,5 +1,7 @@
+import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionHostLiveness } from '../application/session-host-liveness'
+import { overrideFileSystemInEachTest } from '../test-support/platform-file-system'
 
 interface TestHost {
   readonly liveness: Pick<SessionHostLiveness, 'ownerCount' | 'hasAcceptedClient'>
@@ -60,7 +62,8 @@ vi.mock('electron', () => ({
   },
 }))
 
-vi.mock('node:fs', () => ({ existsSync: mocks.endpointExists }))
+// The endpoint watch asks FileSystem whether the Host's socket still exists.
+overrideFileSystemInEachTest({ exists: () => Effect.sync(() => mocks.endpointExists()) })
 
 vi.mock('../env', () => ({
   env: {},

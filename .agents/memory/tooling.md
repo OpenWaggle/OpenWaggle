@@ -178,7 +178,7 @@ renderer code against those messages. `rm -rf .typecheck` also clears the stale 
 
 ## Effect 4 keeps Effect 3's observable behaviour through repo shims (November 2026)
 
-OpenWaggle runs on `effect` 4.1.5 (platform, sql and the rest merged into `effect`). Effect 4 changed behaviour the type checker does not see; these shims keep Effect 3's, and their tests say what each guards:
+OpenWaggle runs on `effect` 4.2.1 (since PR #617; platform, sql and the rest merged into `effect`). Effect 4 changed behaviour the type checker does not see; these shims keep Effect 3's, and their tests say what each guards:
 
 - Decoding: use `SchemaParse.decodeUnknown{Sync,Result,Effect}` or the `@shared/schema` helpers, never `Schema.decodeUnknown*` directly. They fail with a `ParseError` whose message is Effect 3's issue tree with the refused value (`reportInput`), and rethrow what a throwing getter threw; Effect 4's own Result decoder replaces that error. `formatIssues`/`formatIssueTree` (`packages/extension-sdk/src/internal/schema-issues.ts`) reproduce Effect 3's ArrayFormatter/TreeFormatter, including the union search tree that names `value.method: Missing`.
 - A missing required key: Effect 3 passed `undefined` to the field's schema, Effect 4 refuses it. `unknownField` and the lenient array/record schemas restore the old reading.
@@ -187,8 +187,23 @@ OpenWaggle runs on `effect` 4.1.5 (platform, sql and the rest merged into `effec
 - `Effect.runPromise` rejects with the squashed cause, not a FiberFailure: `isInterruptedRunRejection` recognises an interrupted run, and `prettyCause` keeps the one-line interrupt text in user-facing messages.
 - FiberRefs are gone and context references are inherited by forks; `makeFiberLocal` keeps the non-inherited lock grants.
 - SQLite: Effect 4's `@effect/sql-sqlite-node` runs on `node:sqlite`, a second SQLite in the Host process (#371), so `src/main/services/sqlite-client.ts` ports the Effect 3 driver onto better-sqlite3. `sqlite-client.unit.test.ts` holds the outcomes recorded from the old driver; a failed COMMIT now rolls back instead of leaving the connection inside the transaction. The SQLite error is at `sqlError.cause.cause` (Effect 4's reason sits between).
-- Unchanged, checked: no process keep-alive outside `runMain` (unused here) in 4.1.5, despite the migration guide; production code provides Contexts, never layers, to `Effect.provide`, so layer memoization changes nothing. Changed on purpose and harmless: `Effect.try`/`tryPromise` without `catch` fail with `UnknownError` ("An error occurred in …") instead of `UnknownException`.
+- Unchanged, checked: no process keep-alive outside `runMain` (unused here) in 4.1.5 and 4.2.1 (4.2.0 changed `HttpRouter` and `Layer.forkMemoMap`, not `Effect.provide`), despite the migration guide; production code provides Contexts, never layers, to `Effect.provide`, so layer memoization changes nothing. Changed on purpose and harmless: `Effect.try`/`tryPromise` without `catch` fail with `UnknownError` ("An error occurred in …") instead of `UnknownException`.
 
 ## A .d.ts beside a .ts of the same name is ignored (November 2026)
 
 TypeScript treats `x.d.ts` next to `x.ts` as that file's own declaration output and leaves it out of the program, so an ambient `declare module` in it never applies: `tests/fixtures/lazy-external-requires/fake-external.d.ts` beside `fake-external.ts` still failed with TS2307 until it was renamed `fake-external-module.d.ts`. Give a hand-written declaration file a base name no `.ts` file in its folder has.
+
+## Bun lockfile dedupe (December 2026)
+
+- Bun never raises a hoisted `bun.lock` entry for a newer dependent; it nests a second copy. Deleting a root entry by hand makes `bun install` re-resolve much of the lock. To dedupe, replace the root line with the newer Bun-resolved line copied from its nested entry, delete the nested duplicates, then run `bun install` (no changes) and `bun install --frozen-lockfile`.
+- `check:no-cheating` refuses deleting a test whose code lived in a patch (it cannot see patch code); keep a test of what OpenWaggle still does.
+
+## src/main on Effect platform services (PR 2a, ADR 0089, December 2026)
+
+- `openwaggle/main-node-builtins` refuses `node:*` in `src/main` outside the named owner folders listed in ADR 0089 (boot shim, process-entries, platform adapter, http-server, extension-egress, browser-import's sqlite, protected-files, terminal-io, pi-sync-hooks, file-watching, exit-writes); `main-node-builtin-owners.unit.test.ts` fails on an unused allowance or an owner the ADR does not name. No exception for performance: optimise on Effect instead.
+- Async durable writes in `src/main` go through `writeFileAtomically(file, text, { durable: true })` or `writeFileSynced` (open, writeAll, sync); synchronous ones go through `adapters/exit-writes/`.
+- Effect 4.2.1's `FileSystem.realPath` is Node's JavaScript realpath on POSIX: it keeps the typed letter case on case-insensitive APFS, where `fs.promises.realpath` returned the stored case. Compare, key or persist real paths through `adapters/filesystem/real-path-as-stored.ts` (`realPathOf` in Git code) or dev/ino. Bun's realpath is native, so only the Node tier (`node node_modules/vitest/vitest.mjs`) shows a case bug; PR 2a found a data-loss move check and a dozen refusals this way.
+- The installed FileSystem and spawner fail in Node's words (`platform/file-system-in-system-words.ts`): message, name and code are Node's, the reason tag stays. A PlatformError main code builds itself goes through `systemFailure`.
+- Effect has no synchronous FileSystem, no O_NONBLOCK or raw open flags, no X_OK, no streaming directory read and no `persistent: false` watch, and `File.Info` has no ctime or nanosecond birth time: those needs live in the owner folders. `NodeChildProcessSpawner` puts a POSIX child in its own group and kills the group on scope close; pass `detached: false` for Git and inherited-stdio installers.
+- `@effect/platform-node-shared` 4.2.1 hangs a NodeSocket write after the peer closed; OpenWaggle carries a bun patch (`patches/@effect__platform-node-shared@4.2.1.patch`, test `effect-node-socket-closed-write.integration.test.ts`) until upstream fixes it.
+- The main bundle is one file: a dynamic import inside it still loads at startup; only a lazy-module file moves code out, and a lazy module that uses Effect bundles its own copy. Effect's socket stack (~104 KB, ~70 modules) is the startup cost ADR 0089 accepted.

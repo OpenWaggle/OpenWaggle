@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
-import type { DetachedProcessLaunch } from '../../detached-process'
+import type { DetachedProcessLaunch } from '../detached-process'
 import { resolveLocalSessionHostPaths } from '../../session-host/local-session-paths'
 import { sessionHostNodeEntryPath } from '../../session-host/session-host-launch-command'
 import type { SessionHostPrelaunch } from '../../session-host/session-host-prelaunch-handoff'
@@ -189,6 +189,28 @@ describe('startSessionHostPrelaunch', () => {
       expect(launch?.environment).not.toHaveProperty(clientScoped)
     }
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ userDataRoot: PROFILE }))
+  })
+
+  it("starts an AppImage's Host through the launcher it reads from the app's resources", () => {
+    const readLauncher = vi.fn((_filePath: string) => 'the launcher text')
+    const { input, spawn } = prelaunchInput({
+      platform: 'linux',
+      executablePath: '/tmp/.mount_ow/openwaggle',
+      app: {
+        ...prelaunchInput().input.app,
+        getAppPath: () => '/tmp/.mount_ow/resources/app.asar',
+      },
+      environment: { ...prelaunchInput().input.environment, APPIMAGE: '/opt/OpenWaggle.AppImage' },
+      readLauncher,
+    })
+
+    expect(startSessionHostPrelaunch(input)).toEqual({ kind: 'launch' })
+
+    expect(readLauncher).toHaveBeenCalledWith('/tmp/.mount_ow/resources/appimage-session-host.sh')
+    const launch = spawn.mock.calls[0]?.[0]
+    expect(launch?.command).toBe('/bin/sh')
+    expect(launch?.args.slice(0, 2)).toEqual(['-c', 'the launcher text'])
+    expect(launch?.args).toContain('/opt/OpenWaggle.AppImage')
   })
 
   it('gives a Linux Host the session bus the GUI used to hydrate before launching it', () => {

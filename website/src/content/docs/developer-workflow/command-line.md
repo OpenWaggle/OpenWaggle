@@ -108,7 +108,7 @@ Give the prompt as words after `run` or with one of `--text`, `--stdin` or `--in
 | `--agent <name>` | Uses an [agent definition](/docs/extending/agent-definitions) |
 | `--model <provider/model>` | Model for the session |
 | `--thinking <level>` | Thinking level the new session starts with |
-| `--authorization ask-for-approval\|yolo` | Access mode for this run only. The session's saved mode does not change. `--yolo` is short for `--authorization yolo` |
+| `--authorization ask-for-approval\|yolo` | Access mode for this run only. The session's saved mode does not change. `--yolo` is short for `--authorization yolo`. For a new session, `yolo` fails with `authorization_ceiling_exceeded` unless **Default access mode** is **YOLO (Full Access)** |
 | `--interaction-timeout-ms <ms>` | Interrupts the run when a question stays unanswered for `<ms>` milliseconds. The command then exits with status 7 |
 | `--jsonl` | Prints the session's Session Host events as versioned records instead of text |
 | `--idempotency-key <key>` | Reusing a key attaches to the run that key first started, instead of starting another |
@@ -133,7 +133,7 @@ Text the agent controls, such as tool arguments and approval messages, can conta
 | Reader of stdout goes away | Interrupts the run and exits, as with `openwaggle run ... \| head -1` |
 | Run replaced or deleted | Says so and exits instead of waiting |
 
-You can answer an approval in the desktop app instead, and the terminal prompt goes away. Without a terminal, the command `run` prints is `openwaggle hive request-respond`, or `openwaggle hive approval-respond` for an approval.
+You can answer an approval in the desktop app instead, and the terminal prompt goes away. Without a terminal, the command `run` prints is `openwaggle hive request-respond`, or `openwaggle hive approval-respond` for an approval. A Memory note approval is never asked in the terminal. `run` tells you to answer it in the desktop app, the only place that can.
 
 After a Ctrl-C the session stays saved. Continue it with `openwaggle hive follow-up <session-id> --text "..."`, or open it in the app.
 

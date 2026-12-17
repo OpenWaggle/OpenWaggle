@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { USAGE_STATISTICS_MAX_EVENT_AGE_DAYS } from '../contract'
+import { ERROR_CODE_META } from '../../domain/error-code-meta'
+import { USAGE_STATISTICS_FAILURE_CODES, USAGE_STATISTICS_MAX_EVENT_AGE_DAYS } from '../contract'
 import { resolveUsageStatisticsEnablement } from '../enablement'
 import { usageStatisticsHeardFromToSend } from '../heard-from'
 import {
@@ -150,6 +151,40 @@ describe('validateUsageStatisticsEvent', () => {
     })
   })
 
+  it.each([
+    ['without Memory fields (a build before Memory)', {}, { ok: true }],
+    [
+      'with every Memory field',
+      {
+        memory_chats: true,
+        memory_projects: false,
+        memory_notes: '21-100',
+        memory_saves: '6-20',
+        memory_saves_undone: '0',
+        memory_provider: 'comb',
+      },
+      { ok: true },
+    ],
+    ['with an exact note count', { memory_notes: '37' }, { ok: false, field: 'memory_notes' }],
+    ['with an exact save count', { memory_saves: '12' }, { ok: false, field: 'memory_saves' }],
+    ['with note text', { memory_provider: 'Answers in Spanish' }, { ok: false }],
+    ['with a provider name', { memory_provider: 'my-vault' }, { ok: false }],
+  ] as const)('install.active %s', (_case, extra, expected) => {
+    const event = {
+      name: 'install.active',
+      day: TODAY,
+      properties: {
+        first_this_week: true,
+        first_this_month: false,
+        install_age: '8-30d',
+        entry_points: ['app'],
+        extensions_enabled: '0',
+        ...extra,
+      },
+    }
+    expect(validateUsageStatisticsEvent(event, TODAY_EPOCH_DAY)).toMatchObject(expected)
+  })
+
   const onboarding = {
     name: 'install.onboarding',
     day: TODAY,
@@ -168,6 +203,37 @@ describe('validateUsageStatisticsEvent', () => {
   ] as const)('install.onboarding %s', (_case, extra, expected) => {
     const event = { ...onboarding, properties: { ...onboarding.properties, ...extra } }
     expect(validateUsageStatisticsEvent(event, TODAY_EPOCH_DAY)).toMatchObject(expected)
+  })
+
+  it.each([
+    ['a failed Run without failure_code (an older build)', { result: 'failed' }, { ok: true }],
+    [
+      'a failed Run with a published failure_code',
+      { result: 'failed', failure_code: 'connection-reset' },
+      { ok: true },
+    ],
+    [
+      'failure_code as message text',
+      { result: 'failed', failure_code: 'terminated: read ECONNRESET' },
+      { ok: false, field: 'failure_code' },
+    ],
+    [
+      'failure_code on a completed Run',
+      { result: 'completed', failure_code: 'unknown' },
+      { ok: false, field: 'failure_code', reason: 'allowed only when result is failed' },
+    ],
+    [
+      'failure_code on an interrupted Run',
+      { result: 'interrupted', failure_code: 'unknown' },
+      { ok: false, field: 'failure_code' },
+    ],
+  ] as const)('run.finished: %s', (_case, extra, expected) => {
+    const event = { ...runFinished, properties: { ...runFinished.properties, ...extra } }
+    expect(validateUsageStatisticsEvent(event, TODAY_EPOCH_DAY)).toMatchObject(expected)
+  })
+
+  it('publishes exactly the classifier codes as failure codes', () => {
+    expect([...USAGE_STATISTICS_FAILURE_CODES].sort()).toEqual(Object.keys(ERROR_CODE_META).sort())
   })
 
   it('accepts heard_from on install.onboarding only', () => {

@@ -35,9 +35,9 @@ const logger = createLogger('usage-statistics')
 
 export interface UsageStatisticsReporterDependencies {
   readonly file: UsageStatisticsJsonFile<UsageStatisticsHostState>
-  readonly readGuiDays: () => Readonly<Record<string, UsageStatisticsDay>>
+  readonly readGuiDays: () => Effect.Effect<Readonly<Record<string, UsageStatisticsDay>>>
   /** The onboarding answer the GUI saved, or `undefined` when there is none to send. */
-  readonly readGuiHeardFrom: () => UsageStatisticsHeardFrom | undefined
+  readonly readGuiHeardFrom: () => Effect.Effect<UsageStatisticsHeardFrom | undefined>
   readonly send: (request: UsageStatisticsRequest) => Effect.Effect<UsageStatisticsDelivery>
   /** The request context, or `undefined` when this platform or build cannot be described. */
   readonly context: () => Effect.Effect<UsageStatisticsContext | undefined, unknown>
@@ -91,7 +91,7 @@ export function abandonInterruptedUsageStatisticsDay(
   return Effect.gen(function* () {
     if (dependencies.file.read().reporting.inFlightDay === null) return
     const today = usageStatisticsDay(dependencies.now())
-    const guiDays = pruneUsageStatisticsDays(dependencies.readGuiDays(), today)
+    const guiDays = pruneUsageStatisticsDays(yield* dependencies.readGuiDays(), today)
     dependencies.file.update((state) => abandonInFlightDay(state, guiDays, today))
     yield* Effect.tryPromise(() => dependencies.file.flush()).pipe(Effect.catch(() => Effect.void))
   })

@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from './platform/platform-services'
 import type { ScheduledTaskTarget } from '@shared/types/scheduled-task'
 import { THINKING_LEVELS } from '@shared/types/settings'
 import { CommandCliUsageError } from './command-cli-option-contract'
@@ -57,7 +57,7 @@ function launchSettings(arguments_: ParsedArguments) {
 function launchTarget(projectPath: string, arguments_: ParsedArguments) {
   return {
     kind: 'launch',
-    projectPath: path.resolve(projectPath),
+    projectPath: platformPath().resolve(projectPath),
     workspace: workspace(option(arguments_, 'workspace')),
     ...launchSettings(arguments_),
   } satisfies ScheduledTaskTarget

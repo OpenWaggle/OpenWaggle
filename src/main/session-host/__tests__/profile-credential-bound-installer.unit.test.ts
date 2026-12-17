@@ -7,7 +7,10 @@ import {
   ProfileCredentialInstallerRecoveryError,
   profileCredentialInstallerFailure,
 } from '../profile-credential-bound-installer'
-import { type CredentialInstallerFiles, installCredential } from '../profile-credential-installer'
+import {
+  type CredentialInstallerFiles,
+  installCredential,
+} from '../../adapters/process-entries/profile-credential-installer'
 
 function runFailedInstaller(
   mode: 'create' | 'replace',
@@ -82,7 +85,7 @@ describe('profile credential bound installer', () => {
           directoryIdentity: `${stats.dev}:${stats.ino}`,
           targetName: 'profile.credential',
           mode: 'create',
-          sourceHandle,
+          sourceHandle: { descriptor: sourceHandle.fd },
           beforeSpawn: async () => {
             await fs.rename(directory, moved)
             await fs.symlink(moved, directory)

@@ -1,10 +1,10 @@
-import path from 'node:path'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import { platformPath } from '../../platform/platform-services'
 
 export function getProjectExtensionRoot(projectPath: string) {
-  return path.join(projectPath, ...OPENWAGGLE_EXTENSION.PROJECT_ROOT_SEGMENTS)
+  return platformPath().join(projectPath, ...OPENWAGGLE_EXTENSION.PROJECT_ROOT_SEGMENTS)
 }
 
 export function getGlobalExtensionRoot(userDataPath: string) {
-  return path.join(userDataPath, OPENWAGGLE_EXTENSION.GLOBAL_EXTENSIONS_DIR)
+  return platformPath().join(userDataPath, OPENWAGGLE_EXTENSION.GLOBAL_EXTENSIONS_DIR)
 }

@@ -66,13 +66,16 @@ async function flush(emitted?: readonly AgentTransportEvent[]) {
 }
 
 function answer(scope?: 'session' | 'project') {
-  submitAgentLoopInteractionResponse({
-    sessionId,
-    runId,
-    interactionId: 'authorization-1',
-    kind: 'confirm',
-    response: { kind: 'confirm', accepted: true, ...(scope ? { scope } : {}) },
-  })
+  submitAgentLoopInteractionResponse(
+    {
+      sessionId,
+      runId,
+      interactionId: 'authorization-1',
+      kind: 'confirm',
+      response: { kind: 'confirm', accepted: true, ...(scope ? { scope } : {}) },
+    },
+    { respondent: 'person' },
+  )
 }
 
 describe('requestAuthorization', () => {
@@ -107,13 +110,16 @@ describe('requestAuthorization', () => {
     const { emitted, pending } = harness({ mode: 'ask-for-approval' })
     await flush(emitted)
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId,
-      interactionId: 'authorization-1',
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: false },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId,
+        interactionId: 'authorization-1',
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: false },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(pending).resolves.toBe(false)
   })
@@ -161,13 +167,16 @@ describe('requestAuthorization', () => {
     await flush(emitted)
 
     expect(emitted).toHaveLength(1)
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId,
-      interactionId: 'authorization-2',
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: false },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId,
+        interactionId: 'authorization-2',
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: false },
+      },
+      { respondent: 'person' },
+    )
     await expect(other).resolves.toBe(false)
   })
 })

@@ -1,10 +1,11 @@
-import path from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import { ATTACHMENT, BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
+import { platformPath } from '../platform/platform-services'
 
 /** The image type a file name says, for a blob the browser could not type. */
 function imageMimeTypeFromName(fileName: string) {
-  return match(path.extname(fileName).toLowerCase())
+  return match(platformPath().extname(fileName).toLowerCase())
     .with('.png', () => 'image/png')
     .with('.jpg', '.jpeg', () => 'image/jpeg')
     .with('.webp', () => 'image/webp')
@@ -41,10 +42,10 @@ const WINDOWS_RESERVED_STEM = /^(?:con|prn|aux|nul|com\d|lpt\d)$/iu
  * after, so a resource title or a pasted name must be one every platform can write.
  */
 function portableImageStem(stem: string, extension: string) {
-  const budget = MAX_IMAGE_COPY_NAME_BYTES - Buffer.byteLength(extension)
+  const budget = MAX_IMAGE_COPY_NAME_BYTES - utf8ByteLength(extension)
   let bounded = ''
   for (const character of stem.replaceAll(NON_PORTABLE_NAME_CHARACTERS, '_').trim()) {
-    if (Buffer.byteLength(bounded + character) > budget) break
+    if (utf8ByteLength(bounded + character) > budget) break
     bounded += character
   }
   // Windows drops a trailing dot or space, and a reserved stem names a device, not a file.
@@ -54,6 +55,7 @@ function portableImageStem(stem: string, extension: string) {
 }
 
 function compatibleImageAttachmentName(fileName: string, mimeType: string, extension: string) {
+  const path = platformPath()
   const candidate = path.basename(fileName)
   const candidateExtension = path.extname(candidate)
   const stem = candidate.slice(0, candidate.length - candidateExtension.length)
@@ -66,7 +68,7 @@ function compatibleImageAttachmentName(fileName: string, mimeType: string, exten
 export function assertImageAttachmentSize(byteLength: number, fileName: string) {
   if (byteLength <= ATTACHMENT.MAX_IMAGE_SIZE_BYTES) return
   throw new Error(
-    `Attachment exceeds ${String(ATTACHMENT.MAX_IMAGE_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB: ${path.basename(fileName)}`,
+    `Attachment exceeds ${String(ATTACHMENT.MAX_IMAGE_SIZE_BYTES / (BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE))} MB: ${platformPath().basename(fileName)}`,
   )
 }
 
@@ -84,7 +86,9 @@ export function imageAttachmentCopyName(input: {
     (imageMimeTypeFromName(input.fileName) ?? '')
   const extension = imageAttachmentExtension(mimeType)
   if (!extension) {
-    throw new Error(`Unsupported Session image type: ${mimeType || path.basename(input.fileName)}`)
+    throw new Error(
+      `Unsupported Session image type: ${mimeType || platformPath().basename(input.fileName)}`,
+    )
   }
   return compatibleImageAttachmentName(input.fileName, mimeType, extension)
 }

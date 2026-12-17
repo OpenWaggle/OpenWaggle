@@ -8,6 +8,7 @@ import { resolveCurrentConversationNode, runSessionCopyOnce } from '@/features/c
 import { useChatStore } from '@/features/chat/state'
 import { buildPendingSessionDraftContextKey } from '@/features/composer/lib'
 import { useComposerStore } from '@/features/composer/state'
+import { savedNotesKeptNotice } from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { refreshAfterCommittedSessionMutation } from '@/queries/committed-session-refresh'
@@ -48,7 +49,10 @@ interface SidebarSessionActionDeps {
   /** A toast that stays until dismissed, with one action. */
   readonly showPersistentToast: (data: ToastData) => void
   readonly clearTransientDraftContext: () => void
-  readonly deleteSession: (sessionId: SessionId) => Promise<SessionDeletionResult>
+  readonly deleteSession: (
+    sessionId: SessionId,
+    options?: { readonly deleteSavedNotes: boolean },
+  ) => Promise<SessionDeletionResult>
   readonly loadChatSessions: () => Promise<void>
   readonly loadSessionTrees: () => Promise<void>
   readonly refreshSessionWorkspace: (sessionId: SessionId) => Promise<void>
@@ -256,18 +260,22 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
     clone: (sessionId: SessionId) => {
       void cloneSession(deps, sessionId)
     },
-    delete: (sessionId: SessionId) => {
+    delete: (sessionId: SessionId, options?: { readonly deleteSavedNotes: boolean }) => {
       const start = startRemoval(deps.removalNavigation, sessionId)
       // The shell's panels, terminals and previews go with the Session. The chat store cannot
       // clear them itself: the shell's features already depend on the chat store.
-      void deps
-        .deleteSession(sessionId)
+      void (
+        options?.deleteSavedNotes
+          ? deps.deleteSession(sessionId, options)
+          : deps.deleteSession(sessionId)
+      )
         .catch((error: unknown) => {
           reloadAfterFailedRemoval(deps)
           throw error
         })
-        .then(async ({ keptChatFolders }) => {
+        .then(async ({ keptChatFolders, savedNotes }) => {
           announceKeptChatFolders(deps, keptChatFolders)
+          if (savedNotes?.failure) deps.showToast(savedNotesKeptNotice(savedNotes.failure))
           await deleteWorkspaceOwner(String(sessionId))
         })
         .then(() => leaveRemovedActiveSession(deps, sessionId, start))

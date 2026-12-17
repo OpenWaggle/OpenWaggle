@@ -37,8 +37,14 @@ describe('Git status pending request coalescing', () => {
         options: { readonly cwd: string },
         complete: RepositoryCheck['complete'],
       ) => {
-        if (args.join(' ') === 'rev-parse --is-inside-work-tree') {
-          checks.push({ path: options.cwd, complete })
+        if (args.includes('--is-inside-work-tree')) {
+          // Status asks it with its branch, which Git names on the line after the answer.
+          const withBranch = args.includes('--abbrev-ref')
+          checks.push({
+            path: options.cwd,
+            complete: (error, stdout, stderr) =>
+              complete(error, withBranch && stdout !== '' ? `${stdout}main\n` : stdout, stderr),
+          })
           return
         }
         if (failStatus && args.includes('status')) {

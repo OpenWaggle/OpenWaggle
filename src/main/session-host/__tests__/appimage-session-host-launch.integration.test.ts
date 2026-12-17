@@ -14,6 +14,7 @@ import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
 import { appImageSessionHostLauncherSourcePath } from '../../test-support/appimage-session-host-launcher-source'
 import {
   APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE,
+  appImageSessionHostLauncherPath,
   sessionHostLaunchCommand,
 } from '../session-host-launch-command'
 
@@ -149,14 +150,20 @@ async function workRuns() {
  * Starts the launch the way the desktop app does, detached in a session of its own, from an "app"
  * process in its own group that the test can quit.
  */
-function launchFromApp(environment: Readonly<Record<string, string>> = {}) {
+async function launchFromApp(environment: Readonly<Record<string, string>> = {}) {
   const appMount = path.join(root, 'app-mount')
-  const launch = sessionHostLaunchCommand({
-    platform: 'linux',
+  const target = {
+    platform: 'linux' as const,
     isPackaged: true,
     appImagePath: path.join(root, 'OpenWaggle.AppImage'),
-    executablePath: path.join(appMount, 'openwaggle'),
     appPath: path.join(appMount, 'resources', 'app.asar'),
+  }
+  const launcherPath = appImageSessionHostLauncherPath(target)
+  if (launcherPath === undefined) throw new Error('Expected an AppImage launch.')
+  const launch = sessionHostLaunchCommand({
+    ...target,
+    executablePath: path.join(appMount, 'openwaggle'),
+    appImageLauncher: await fs.readFile(launcherPath, 'utf8'),
   })
   const app = spawn(
     '/bin/sh',
@@ -197,7 +204,7 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0084)', () 
   it(
     'runs the Host from a mount of its own that outlives the app, and unmounts it after the Host',
     async () => {
-      const app = launchFromApp()
+      const app = await launchFromApp()
       const mounterLine = await waitFor(logLine('mounter '))
       const [, mounterPid, mount] = mounterLine.split(' ')
       const mounter = Number(mounterPid)
@@ -240,7 +247,7 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0084)', () 
   it(
     'extracts the image into the Host folder without FUSE, and removes it after the Host',
     async () => {
-      launchFromApp({ FAKE_NO_FUSE: '1' })
+      await launchFromApp({ FAKE_NO_FUSE: '1' })
       const host = hostFields(await waitFor(logLine('host ')))
       const [run] = await workRuns()
       const extraction = path.join(workFolder(), run ?? '', 'squashfs-root')
@@ -266,7 +273,7 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0084)', () 
       await fs.mkdir(left, { recursive: true })
       await fs.mkdir(running, { recursive: true })
 
-      launchFromApp()
+      await launchFromApp()
       const host = hostFields(await waitFor(logLine('host ')))
 
       expect(await exists(left)).toBe(false)

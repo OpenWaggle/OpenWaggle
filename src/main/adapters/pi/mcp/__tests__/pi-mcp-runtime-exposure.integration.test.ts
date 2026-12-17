@@ -29,7 +29,7 @@ import {
 } from '../mcp-openwaggle-exposure'
 import { forgetKnownMcpServerStates } from '../mcp-server-status-registry'
 import { openWaggleMcpConnectionHooks } from '../mcp-session-context'
-import { cachedMcpAppToolNames } from '../mcp-tool-catalogs'
+import { cachedMcpAppToolNames, readMcpToolCatalogs } from '../mcp-tool-catalogs'
 import { openPiMcpUpstream } from '../pi-mcp-upstream'
 import { mcpStdioServerArgs } from '../../../../test-support/script-fixtures'
 
@@ -222,7 +222,9 @@ describe('MCP exposure as OpenWaggle runs it', () => {
   it('declares an App tool from the cached catalog after a Host restart', async () => {
     configureDirectServer()
     const store = memoryMcpToolCatalogStore()
-    const cached: CachedMcpAppTools = (entry) => cachedMcpAppToolNames(entry.name, store)
+    // Read ahead as a Run's MCP extension reads them when it loads: nothing yet, then the catalog.
+    let catalogs = await readMcpToolCatalogs(['fixture'], store)
+    const cached: CachedMcpAppTools = (entry) => cachedMcpAppToolNames(entry.name, catalogs)
     const first = new McpSessionConnectionPool({
       hooks: openWaggleMcpConnectionHooks,
       catalogStore: store,
@@ -230,6 +232,7 @@ describe('MCP exposure as OpenWaggle runs it', () => {
     cleanups.push(() => first.closeAll())
     await runOnce(first, { coldWaitMs: 5_000, cached })
     await first.closeAll()
+    catalogs = await readMcpToolCatalogs(['fixture'], store)
     // A new Host: nothing in memory, only the catalog.
     forgetKnownMcpServerStates()
     forgetMcpAppTools(SESSION_ID)

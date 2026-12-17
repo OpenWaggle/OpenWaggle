@@ -7,14 +7,11 @@ import {
   type SessionControlTerminalRunStatus,
 } from '../ports/session-control-run-lifecycle-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
-import {
-  notifyParentOfOrchestrationUpdates,
-  requestHiveParentWake,
-  requestHiveWakesForReports,
-} from './hive-parent-wake-request'
+import { requestHiveParentWake } from './hive-parent-wake-request'
 import { requestHiveWorkerCleanup } from './hive-worker-cleanup-request'
 import { publishHostDelegationChange } from './session-control-event-projection'
 import { settleWithUndeliveredSteers } from './undelivered-steering-settlement'
+import { signalWorkerSettlement } from './worker-settlement-signals'
 
 export function prepareExternalSessionRunReplacement(input: {
   readonly sessionId: SessionId
@@ -87,17 +84,7 @@ export function settleExternalSessionRun(input: {
       runId: input.runId,
       terminalStatus: input.terminalStatus,
     })
-    if (settlement.delegationUpdate) {
-      publishSessionHostEvent({
-        kind: 'session-list-changed',
-        sessionId: settlement.delegationUpdate.parentSessionId,
-        change: 'updated',
-      })
-    }
-    if (settlement.orchestrationUpdate) {
-      yield* notifyParentOfOrchestrationUpdates(settlement.orchestrationUpdate.parentSessionId)
-    }
-    yield* requestHiveWakesForReports(settlement.reportWakeTargets)
+    yield* signalWorkerSettlement(settlement)
     if (!settlement.scheduled) {
       yield* requestHiveWorkerCleanup(input.sessionId)
       yield* requestHiveParentWake({ parentSessionId: input.sessionId })

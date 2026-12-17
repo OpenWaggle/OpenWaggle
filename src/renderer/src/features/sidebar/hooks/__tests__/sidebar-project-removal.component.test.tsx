@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   deleteSession: vi.fn(),
   beginProjectRemoval: vi.fn(),
   countOwnedChatFolders: vi.fn(),
+  listSessionSavedNotes: vi.fn(),
   showConfirm: vi.fn(),
 }))
 vi.mock('@/shared/lib/ipc', () => ({ api }))
@@ -191,6 +192,8 @@ describe('project removal preflight and failure recovery', () => {
 
 /** Sessions moved here from Chats own Chat folders outside the project (ADR 0076). */
 describe('what the removal confirmation says about Chat folders', () => {
+  // Deleting the project's sessions takes them out of the agent's searches (#622 decision 20).
+  const SEARCHES = "The agent won't find these sessions in searches anymore."
   const EVERY_REMOVAL =
     'Sessions from the pi command keep their Pi files and come back if you add the folder again. If the folder is inside another project, that project lists them instead.'
 
@@ -208,7 +211,7 @@ describe('what the removal confirmation says about Chat folders', () => {
     await vi.waitFor(() =>
       expect(api.showConfirm).toHaveBeenCalledWith(
         'Remove Project and delete its 3 sessions?',
-        `Project: Project\nSessions started in OpenWaggle are deleted permanently. The chat folders of 2 sessions moved here from Chats move to the Trash. ${EVERY_REMOVAL}`,
+        `Project: Project\nSessions started in OpenWaggle are deleted permanently. The chat folders of 2 sessions moved here from Chats move to the Trash. ${SEARCHES} ${EVERY_REMOVAL}`,
       ),
     )
     expect(api.countOwnedChatFolders).toHaveBeenCalledWith(
@@ -223,8 +226,19 @@ describe('what the removal confirmation says about Chat folders', () => {
     await vi.waitFor(() =>
       expect(api.showConfirm).toHaveBeenCalledWith(
         'Remove Project and delete its 3 sessions?',
-        `Project: Project\nSessions started in OpenWaggle are deleted permanently. ${EVERY_REMOVAL}`,
+        `Project: Project\nSessions started in OpenWaggle are deleted permanently. ${SEARCHES} ${EVERY_REMOVAL}`,
       ),
     )
+  })
+
+  it("says the agent won't find the deleted sessions in searches, with no option for their notes", async () => {
+    api.countOwnedChatFolders.mockResolvedValue(0)
+    setup().actions.remove('/project')
+
+    await vi.waitFor(() => expect(api.showConfirm).toHaveBeenCalledTimes(1))
+    const [, detail] = api.showConfirm.mock.calls[0] ?? []
+    expect(detail).toContain(`deleted permanently. ${SEARCHES} Sessions from the pi command`)
+    expect(detail).not.toContain('notes')
+    expect(api.listSessionSavedNotes).not.toHaveBeenCalled()
   })
 })

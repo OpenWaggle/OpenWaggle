@@ -296,7 +296,8 @@ describe('SQLite Session Control Worker settlement', () => {
       submissionCount: 0,
       update: {
         state: 'needs_attention',
-        summary: 'Worker Run run-next completed without a textual final response.',
+        summary:
+          'Worker Run run-next completed without a textual final response and needs attention.',
       },
     })
   })

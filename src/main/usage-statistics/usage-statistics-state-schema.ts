@@ -8,7 +8,9 @@ import {
   USAGE_STATISTICS_ACCESS_MODES,
   USAGE_STATISTICS_COMPACTION_MECHANISMS,
   USAGE_STATISTICS_ENTRY_POINTS,
+  USAGE_STATISTICS_FAILURE_CODES,
   USAGE_STATISTICS_FEATURE_FLAGS,
+  USAGE_STATISTICS_MEMORY_PROVIDERS,
   USAGE_STATISTICS_RUN_RESULTS,
   USAGE_STATISTICS_THINKING_LEVELS,
 } from '@shared/usage-statistics/contract'
@@ -36,6 +38,7 @@ const runFinishedPropertiesSchema = Schema.Struct({
   access_mode: Schema.Literals(USAGE_STATISTICS_ACCESS_MODES),
   waggle: Schema.Boolean,
   result: Schema.Literals(USAGE_STATISTICS_RUN_RESULTS),
+  failure_code: Schema.optionalKey(Schema.Literals(USAGE_STATISTICS_FAILURE_CODES)),
   duration_s: Schema.Number,
   input_tokens: Schema.Number,
   output_tokens: Schema.Number,
@@ -51,6 +54,15 @@ const queuedEventSchema = Schema.Union([
   }),
 ])
 
+const memoryStateSchema = Schema.Struct({
+  notesInChats: Schema.Boolean,
+  personalNotesInProjects: Schema.Boolean,
+  provider: Schema.Literals(USAGE_STATISTICS_MEMORY_PROVIDERS),
+  notes: Schema.optionalKey(Schema.Number),
+  saves: Schema.optionalKey(Schema.Number),
+  savesUndone: Schema.optionalKey(Schema.Number),
+})
+
 const dayObservationsSchema = Schema.Struct({
   ranRun: Schema.Boolean,
   entryPoints: Schema.Array(Schema.Literals(USAGE_STATISTICS_ENTRY_POINTS)),
@@ -63,6 +75,8 @@ const dayObservationsSchema = Schema.Struct({
   events: Schema.Array(queuedEventSchema),
   providerConnected: Schema.Boolean,
   projectOpened: Schema.Boolean,
+  /** Absent from files written before Memory (#622), and on a day no Run recorded it. */
+  memory: Schema.optionalKey(memoryStateSchema),
 })
 
 const daysSchema = Schema.Record(daySchema, dayObservationsSchema)

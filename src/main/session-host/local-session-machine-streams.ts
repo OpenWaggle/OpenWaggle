@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { MachineStreamAck, MachineStreamData } from '@shared/types/local-session-protocol'
 import type {
   HostMachineStream,
@@ -101,7 +100,7 @@ export class LocalSessionMachineStreams {
 
   open(options: HostMachineStreamOptions = {}) {
     const state: StreamState = {
-      id: randomUUID(),
+      id: globalThis.crypto.randomUUID(),
       options,
       nextSeq: 0,
       waiting: 0,

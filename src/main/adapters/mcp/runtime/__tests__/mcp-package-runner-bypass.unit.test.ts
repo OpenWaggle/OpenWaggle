@@ -14,8 +14,10 @@ import {
 afterEach(removeScratchDirectories)
 
 describe('package runner parsing (D1.2)', () => {
-  it('reads npx, npm exec, pnpm dlx and bunx launches', () => {
-    expect(parsePackageRunnerCommand('npx', ['-y', 'figma-developer-mcp', '--stdio'])).toEqual({
+  it('reads npx, npm exec, pnpm dlx and bunx launches', async () => {
+    expect(
+      await parsePackageRunnerCommand('npx', ['-y', 'figma-developer-mcp', '--stdio']),
+    ).toEqual({
       runner: 'npx',
       packageSpec: 'figma-developer-mcp',
       packageName: 'figma-developer-mcp',
@@ -24,14 +26,14 @@ describe('package runner parsing (D1.2)', () => {
       pinned: false,
     })
     expect(
-      parsePackageRunnerCommand('/usr/local/bin/npx', ['mcp-remote@0.1.37', 'https://x']),
+      await parsePackageRunnerCommand('/usr/local/bin/npx', ['mcp-remote@0.1.37', 'https://x']),
     ).toMatchObject({
       packageName: 'mcp-remote',
       pinned: true,
       serverArgs: ['https://x'],
     })
     expect(
-      parsePackageRunnerCommand('npm', [
+      await parsePackageRunnerCommand('npm', [
         'exec',
         '--yes',
         '--package=@playwright/mcp@latest',
@@ -44,41 +46,45 @@ describe('package runner parsing (D1.2)', () => {
       binName: 'mcp-server-playwright',
       serverArgs: [],
     })
-    expect(parsePackageRunnerCommand('pnpm', ['dlx', 'chrome-devtools-mcp@latest'])).toMatchObject({
+    expect(
+      await parsePackageRunnerCommand('pnpm', ['dlx', 'chrome-devtools-mcp@latest']),
+    ).toMatchObject({
       runner: 'pnpm-dlx',
       packageName: 'chrome-devtools-mcp',
     })
-    expect(parsePackageRunnerCommand('bunx', ['--silent', 'pkg@1.2.3'])).toMatchObject({
+    expect(await parsePackageRunnerCommand('bunx', ['--silent', 'pkg@1.2.3'])).toMatchObject({
       runner: 'bunx',
       pinned: true,
     })
   })
 
-  it('keeps the runner for forms a direct spawn would not reproduce', () => {
-    expect(parsePackageRunnerCommand('node', ['server.js'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['-p', 'a', '-p', 'b', 'cmd'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['-c', 'echo hi'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['github:owner/repo'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['./local-server'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['--registry', 'https://r', 'pkg'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npm', ['install', 'pkg'])).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['-y'])).toBeUndefined()
+  it('keeps the runner for forms a direct spawn would not reproduce', async () => {
+    expect(await parsePackageRunnerCommand('node', ['server.js'])).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['-p', 'a', '-p', 'b', 'cmd'])).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['-c', 'echo hi'])).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['github:owner/repo'])).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['./local-server'])).toBeUndefined()
+    expect(
+      await parsePackageRunnerCommand('npx', ['--registry', 'https://r', 'pkg']),
+    ).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npm', ['install', 'pkg'])).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['-y'])).toBeUndefined()
   })
 
-  it('reads the package name of a local `file:` folder from its package.json', () => {
+  it('reads the package name of a local `file:` folder from its package.json', async () => {
     const cache = runnerCache('local-fixture')
     const folder = path.join(path.dirname(cache.binDirectory), 'local-fixture')
     const cwd = path.dirname(folder)
     expect(
-      parsePackageRunnerCommand('npx', ['-y', 'file:./local-fixture', 'atlassian'], cwd),
+      await parsePackageRunnerCommand('npx', ['-y', 'file:./local-fixture', 'atlassian'], cwd),
     ).toMatchObject({
       packageSpec: 'file:./local-fixture',
       packageName: 'local-fixture',
       serverArgs: ['atlassian'],
       pinned: false,
     })
-    expect(parsePackageRunnerCommand('npx', ['-y', 'file:./missing'], cwd)).toBeUndefined()
-    expect(parsePackageRunnerCommand('npx', ['-y', 'file:./local-fixture'])).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['-y', 'file:./missing'], cwd)).toBeUndefined()
+    expect(await parsePackageRunnerCommand('npx', ['-y', 'file:./local-fixture'])).toBeUndefined()
   })
 
   it('picks the bin npm would run', () => {
@@ -148,6 +154,7 @@ describe('package runner bypass (D1.2)', () => {
     })
     // A new Host reads the saved resolution.
     const next = new PackageRunnerBypass({ store, now: () => now, probe: async () => '' })
+    await next.prepare(launchInput, 0)
     expect(next.launch(launchInput).command).toBe(process.execPath)
 
     now += PACKAGE_BIN_UNPINNED_TTL_MS

@@ -52,8 +52,8 @@ afterEach(async () => {
 })
 
 describe('Pi session file creation (Pi 0.99+ writes the file at the first user message)', () => {
-  it('keeps the pre-created Pi session id through setup entries and the first user message', () => {
-    const manager = createSessionManagerForSession(
+  it('keeps the pre-created Pi session id through setup entries and the first user message', async () => {
+    const manager = await createSessionManagerForSession(
       session({ piSessionId: PRE_CREATED_PI_SESSION_ID }),
       projectPath,
     )
@@ -71,8 +71,8 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
     expect(sessionFile && fileHeaderId(sessionFile)).toBe(PRE_CREATED_PI_SESSION_ID)
   })
 
-  it('reopens a Run cancelled before the first reply with its id and the user message', () => {
-    const first = createSessionManagerForSession(
+  it('reopens a Run cancelled before the first reply with its id and the user message', async () => {
+    const first = await createSessionManagerForSession(
       session({ piSessionId: PRE_CREATED_PI_SESSION_ID }),
       projectPath,
     )
@@ -80,7 +80,7 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
     appendUserMessage(first, 'Cancel me before the reply')
     const sessionFile = first.getSessionFile()
 
-    const reopened = createSessionManagerForSession(
+    const reopened = await createSessionManagerForSession(
       session({ piSessionId: PRE_CREATED_PI_SESSION_ID, ...piSessionFileField(sessionFile) }),
       projectPath,
     )
@@ -95,10 +95,10 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
     ).toEqual(['user'])
   })
 
-  it('keeps the pre-created id when a Run ended before Pi wrote the recorded file', () => {
+  it('keeps the pre-created id when a Run ended before Pi wrote the recorded file', async () => {
     const neverWritten = path.join(home, '.pi', 'agent', 'sessions', 'never-written.jsonl')
 
-    const manager = createSessionManagerForSession(
+    const manager = await createSessionManagerForSession(
       session({ piSessionId: PRE_CREATED_PI_SESSION_ID, piSessionFile: neverWritten }),
       projectPath,
     )
@@ -109,7 +109,7 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
     expect(sessionFile && fileHeaderId(sessionFile)).toBe(PRE_CREATED_PI_SESSION_ID)
   })
 
-  it('starts the file recorded when the Session was created, under its recorded name', () => {
+  it('starts the file recorded when the Session was created, under its recorded name', async () => {
     // What preparation records: the name Pi gave the file it had not written yet.
     const recorded = path.join(
       home,
@@ -119,7 +119,7 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
       `2026-10-09T10-41-32-337Z_${PRE_CREATED_PI_SESSION_ID}.jsonl`,
     )
 
-    const manager = createSessionManagerForSession(
+    const manager = await createSessionManagerForSession(
       session({ piSessionId: PRE_CREATED_PI_SESSION_ID, piSessionFile: recorded }),
       projectPath,
     )
@@ -142,7 +142,7 @@ describe('Pi session file creation (Pi 0.99+ writes the file at the first user m
       )
     }
 
-    const manager = createSessionManagerForSession(
+    const manager = await createSessionManagerForSession(
       session({ piSessionId: PRE_CREATED_PI_SESSION_ID, workspaceKind: 'worktree' }),
       worktree,
     )
@@ -171,9 +171,9 @@ describe('A recorded Pi file that is missing after it was written', () => {
   it("refuses a discovered Session's Run instead of starting its file again", async () => {
     await fs.mkdir(path.dirname(recordedFile()), { recursive: true })
 
-    expect(() => createSessionManagerForSession(deletedSession(discovered), projectPath)).toThrow(
-      /^This Session's Pi session file was deleted outside OpenWaggle/,
-    )
+    await expect(
+      createSessionManagerForSession(deletedSession(discovered), projectPath),
+    ).rejects.toThrow(/^This Session's Pi session file was deleted outside OpenWaggle/)
     const readManager = await createReadOnlySessionManagerForSession(
       deletedSession(discovered),
       projectPath,
@@ -186,7 +186,7 @@ describe('A recorded Pi file that is missing after it was written', () => {
   it('starts a new transcript for a created Session, not the recorded file again', async () => {
     await fs.mkdir(path.dirname(recordedFile()), { recursive: true })
 
-    const runManager = createSessionManagerForSession(
+    const runManager = await createSessionManagerForSession(
       deletedSession(createdWithEntries),
       projectPath,
     )
@@ -204,9 +204,9 @@ describe('A recorded Pi file that is missing after it was written', () => {
     await fs.mkdir(path.dirname(recordedFile()), { recursive: true })
     await fs.symlink(path.join(home, 'unmounted', 'file.jsonl'), recordedFile())
 
-    expect(() => createSessionManagerForSession(deletedSession(discovered), projectPath)).toThrow(
-      /^This Session's Pi session file is unavailable \(.+\): it cannot be read/,
-    )
+    await expect(
+      createSessionManagerForSession(deletedSession(discovered), projectPath),
+    ).rejects.toThrow(/^This Session's Pi session file is unavailable \(.+\): it cannot be read/)
   })
 
   it.skipIf(process.getuid?.() === 0)(
@@ -225,8 +225,8 @@ describe('A recorded Pi file that is missing after it was written', () => {
       await fs.writeFile(copy, `{"type":"session","id":"${PRE_CREATED_PI_SESSION_ID}"}\n`)
       const unreadable = deletedSession(createdWithEntries)
 
-      expect(findExistingPiSessionFile(unreadable, projectPath)).toBeUndefined()
-      expect(() => createSessionManagerForSession(unreadable, projectPath)).toThrow(
+      expect(await findExistingPiSessionFile(unreadable, projectPath)).toBeUndefined()
+      await expect(createSessionManagerForSession(unreadable, projectPath)).rejects.toThrow(
         /^This Session's Pi session file is unavailable \(.+\): it cannot be read/,
       )
       await fs.chmod(recordedFile(), 0o600)
@@ -252,9 +252,9 @@ describe('A recorded Pi file that is missing after it was written', () => {
     await writeOlderCopy()
     const away = deletedSession(fields)
 
-    expect(findExistingPiSessionFile(away, projectPath)).toBeUndefined()
+    expect(await findExistingPiSessionFile(away, projectPath)).toBeUndefined()
     for (const forRun of [true, false]) {
-      expect(() => createSessionManagerForSession(away, projectPath, { forRun })).toThrow(
+      await expect(createSessionManagerForSession(away, projectPath, { forRun })).rejects.toThrow(
         /^This Session's Pi session file is unavailable \(.+\): its folder is missing/,
       )
     }
@@ -270,9 +270,11 @@ describe('A recorded Pi file that is missing after it was written', () => {
       const locked = deletedSession(createdWithEntries)
 
       try {
-        expect(findExistingPiSessionFile(locked, projectPath)).toBeUndefined()
+        expect(await findExistingPiSessionFile(locked, projectPath)).toBeUndefined()
         for (const forRun of [true, false]) {
-          expect(() => createSessionManagerForSession(locked, projectPath, { forRun })).toThrow(
+          await expect(
+            createSessionManagerForSession(locked, projectPath, { forRun }),
+          ).rejects.toThrow(
             /^This Session's Pi session file is unavailable \(.+\): it cannot be read/,
           )
         }
@@ -289,14 +291,14 @@ describe('A recorded Pi file that is missing after it was written', () => {
       await fs.writeFile(recordedFile(), '{"type":"session"}\n')
       await fs.chmod(recordedFile(), 0o000)
 
-      expect(() =>
+      await expect(
         createSessionManagerForSession(deletedSession(createdWithEntries), projectPath),
-      ).toThrow(/^This Session's Pi session file is unavailable \(.+\): it cannot be read/)
+      ).rejects.toThrow(/^This Session's Pi session file is unavailable \(.+\): it cannot be read/)
       await fs.chmod(recordedFile(), 0o600)
     },
   )
 
-  it('refuses a created Session whose folder was in its own worktree, as any missing folder', () => {
+  it('refuses a created Session whose folder was in its own worktree, like any missing folder', async () => {
     const worktree = path.join(home, '.openwaggle', 'worktrees', 'project', 'w1')
     const inWorktree = path.join(
       worktree,
@@ -312,7 +314,7 @@ describe('A recorded Pi file that is missing after it was written', () => {
       ...createdWithEntries,
     })
 
-    expect(() => createSessionManagerForSession(removed, projectPath)).toThrow(
+    await expect(createSessionManagerForSession(removed, projectPath)).rejects.toThrow(
       /^This Session's Pi session file is unavailable .*its folder is missing/,
     )
     expect(existsSync(path.dirname(inWorktree))).toBe(false)
@@ -322,9 +324,9 @@ describe('A recorded Pi file that is missing after it was written', () => {
     ['a discovered Session', discovered],
     ['a created Session with entries', createdWithEntries],
   ])('refuses %s whose folder is missing, and creates no folder', async (_name, fields) => {
-    expect(() => createSessionManagerForSession(deletedSession(fields), projectPath)).toThrow(
-      /^This Session's Pi session file is unavailable .*its folder is missing/,
-    )
+    await expect(
+      createSessionManagerForSession(deletedSession(fields), projectPath),
+    ).rejects.toThrow(/^This Session's Pi session file is unavailable .*its folder is missing/)
     await createReadOnlySessionManagerForSession(deletedSession(fields), projectPath)
 
     expect(existsSync(path.dirname(recordedFile()))).toBe(false)

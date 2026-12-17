@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { isDeepStrictEqual } from 'node:util'
+import * as Equal from 'effect/Equal'
 import { isRecord } from '@shared/utils/validation'
 import { withProcessFileLock } from '../process-file-lock'
 import { setAsideStoreOfLostKey } from './mcp-oauth-lost-key'
 import { keychainAnswer } from './mcp-oauth-keychain'
 import { isMissing, type OwnLayer, OwnLayerFile } from './mcp-oauth-store-file'
+import { readFileText } from '../../platform-file-access'
+import { sha256 } from '../../platform/hashing'
 
 /**
  * Storage for Pi's MCP OAuth state (`McpOAuthCredentialStore`), keyed as Pi keys it
@@ -61,7 +61,7 @@ export type States = Record<string, unknown>
 const STORE_LOCK_WAIT_MS = 2_000
 
 function hashValue(value: unknown) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
+  return sha256(JSON.stringify(value), 'hex')
 }
 
 async function readPiStates(
@@ -70,7 +70,7 @@ async function readPiStates(
 ) {
   let text: string
   try {
-    text = await readFile(piAuthPath, 'utf8')
+    text = await readFileText(piAuthPath)
   } catch (error) {
     if (!isMissing(error)) warn('Could not read Pi MCP credentials', { error: String(error) })
     return {}
@@ -98,7 +98,7 @@ function applyChanges(pi: States, layer: OwnLayer, merged: States, next: string)
   const nextStates: States = isRecord(parsed) ? parsed : {}
   const visible = visiblePiStates(pi, layer)
   for (const [key, value] of Object.entries(nextStates)) {
-    if (isDeepStrictEqual(value, merged[key])) continue
+    if (Equal.equals(value, merged[key])) continue
     layer.states[key] = value
     delete layer.tombstones[key]
   }

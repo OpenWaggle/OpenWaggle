@@ -5,6 +5,7 @@ import path from 'node:path'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { prepareAttachmentFiles } from '../attachment-preparation'
+import { temporaryVolumeIgnoresCase } from './case-insensitive-volume-test-support'
 
 const mocks = vi.hoisted(() => ({
   extractAttachmentText: vi.fn(async () => ''),
@@ -190,4 +191,32 @@ describe('attachment preparation', () => {
       }),
     ).rejects.toThrow('changed after it was granted')
   })
+
+  // Only a case-insensitive volume (macOS APFS by default) holds one file under two spellings.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    'names and places an attachment as the file system spells it',
+    async () => {
+      const directory = await fs.realpath(
+        await mkdtemp(path.join(os.tmpdir(), 'openwaggle-attachment-case-')),
+      )
+      temporaryDirectories.push(directory)
+      const project = path.join(directory, 'Project')
+      await fs.mkdir(project)
+      await writeFile(path.join(project, 'Notes.md'), 'notes')
+      await writeFile(path.join(project, 'Plan.md'), 'plan')
+
+      const result = await prepareAttachmentFiles({
+        baseDirectory: directory,
+        entries: [
+          { path: path.join(directory, 'PROJECT', 'notes.md') },
+          { path: path.join(directory, 'project', 'PLAN.MD') },
+        ],
+      })
+
+      expect(result.map((attachment) => [attachment.name, attachment.path])).toEqual([
+        ['Notes.md', path.join(project, 'Notes.md')],
+        ['Plan.md', path.join(project, 'Plan.md')],
+      ])
+    },
+  )
 })

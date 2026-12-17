@@ -1,14 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../platform/platform-services'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import type { AutomaticWorktreeRemovalRun } from '@shared/types/worktree-inventory'
-import { isEnoent } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import { AutomaticWorktreeRemovalLogStore } from '../ports/automatic-worktree-removal-log'
+import { withFileSystem, isNotFound } from '../platform/platform-file-errors'
 
 const logger = createLogger('automatic-worktree-removal-log')
 
@@ -61,9 +59,9 @@ function toLog(stored: StoredLog) {
 async function readStoredLog(file: string) {
   let text: string
   try {
-    text = await readFile(file, 'utf8')
+    text = await withFileSystem((fs) => fs.readFileString(file, 'utf8'))
   } catch (error) {
-    if (isEnoent(error)) return EMPTY_LOG
+    if (isNotFound(error)) return EMPTY_LOG
     throw error
   }
   let parsed: unknown
@@ -84,13 +82,16 @@ async function readStoredLog(file: string) {
 }
 
 async function writeStoredLog(file: string, log: StoredLog) {
-  await mkdir(path.dirname(file), { recursive: true, mode: DIRECTORY_MODE })
-  const temporary = `${file}.${randomUUID()}.tmp`
+  await withFileSystem((fs) =>
+    fs.makeDirectory(platformPath().dirname(file), { recursive: true, mode: DIRECTORY_MODE }),
+  )
+  const temporary = `${file}.${globalThis.crypto.randomUUID()}.tmp`
   try {
-    await writeFile(temporary, `${JSON.stringify(log)}\n`, { mode: FILE_MODE })
-    await rename(temporary, file)
+    const content = `${JSON.stringify(log)}\n`
+    await withFileSystem((fs) => fs.writeFileString(temporary, content, { mode: FILE_MODE }))
+    await withFileSystem((fs) => fs.rename(temporary, file))
   } catch (error) {
-    await rm(temporary, { force: true })
+    await withFileSystem((fs) => fs.remove(temporary, { force: true }))
     throw error
   }
 }
@@ -165,6 +166,6 @@ export const AutomaticWorktreeRemovalLogStoreLive = Layer.sync(
   AutomaticWorktreeRemovalLogStore,
   () =>
     createAutomaticWorktreeRemovalLogStore(() =>
-      path.join(appPaths.userData(), LOG_DIRECTORY, LOG_FILE),
+      platformPath().join(appPaths.userData(), LOG_DIRECTORY, LOG_FILE),
     ),
 )

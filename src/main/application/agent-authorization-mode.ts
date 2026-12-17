@@ -5,6 +5,7 @@ import {
 import type { SessionId } from '@shared/types/brand'
 import { getProjectPreferencesStrict } from '../config/project-config'
 import { createLogger } from '../logger'
+import { BOUNDED_TOOL_OUTPUT } from '../ports/session-repository'
 
 const logger = createLogger('agent-authorization-mode')
 
@@ -48,7 +49,7 @@ async function readProjectDefault(projectPath: string | null) {
       error: cause instanceof Error ? cause.message : String(cause),
     })
     // Fail closed rather than fall through. Returning undefined here would defer to the global
-    // default, which ships as full access, so an unreadable project file would silently escalate a
+    // default, which may be full access, so an unreadable project file would silently escalate a
     // project that had chosen Ask for Approval.
     return FAIL_CLOSED_AUTHORIZATION_MODE
   }
@@ -110,7 +111,8 @@ export async function resolveEffectiveAuthorizationMode(
       getSessionDetail,
     } = await import('../store/session-details')
     const [session, boundary, callerBoundary] = await Promise.all([
-      getSessionDetail(sessionId),
+      // Read for the Session's project and override, at every request a Run raises.
+      getSessionDetail(sessionId, BOUNDED_TOOL_OUTPUT),
       getSessionAuthorizationBoundary(sessionId),
       authorityCallerId ? getSessionCallerAuthorizationBoundary(authorityCallerId) : null,
     ])

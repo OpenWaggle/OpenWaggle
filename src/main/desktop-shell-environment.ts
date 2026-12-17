@@ -18,14 +18,15 @@ import {
   type ShellEnvironmentPatch,
 } from './desktop-shell-environment-probes'
 import { environmentVariables } from './env-live-schema'
-import { fillLinuxSessionBusAddress } from './linux-session-bus-environment'
+import { fillLinuxSessionBusAddress, linuxSessionBusPaths } from './linux-session-bus-environment'
 
 export interface DesktopShellEnvironmentOptions {
   readonly env: MutableEnvironment
   readonly platform: NodeJS.Platform
   readonly userShell?: string
   readonly uid?: number
-  readonly exists?: (path: string) => boolean
+  /** Whether a path exists; read only on Linux, for the session bus socket. */
+  readonly exists?: (path: string) => boolean | Promise<boolean>
   readonly runCommand?: ShellEnvironmentCommandRunner
 }
 
@@ -122,11 +123,18 @@ function installLocaleEnvironment(
   }
 }
 
-function installLinuxDbusEnvironment(options: DesktopShellEnvironmentOptions) {
+async function installLinuxDbusEnvironment(options: DesktopShellEnvironmentOptions) {
+  if (options.platform !== 'linux' || trimNonEmpty(options.env.DBUS_SESSION_BUS_ADDRESS)) return
+  const existing = new Set<string>()
+  for (const path of linuxSessionBusPaths(options.env, options.uid)) {
+    if ((await options.exists?.(path)) !== true) continue
+    existing.add(path)
+    break
+  }
   fillLinuxSessionBusAddress(options.env, {
     platform: options.platform,
     ...(options.uid === undefined ? {} : { uid: options.uid }),
-    exists: (path) => options.exists?.(path) === true,
+    exists: (path) => existing.has(path),
   })
 }
 
@@ -183,7 +191,7 @@ function restoreBaseEnvironment(options: DesktopShellEnvironmentOptions, base: M
  * desktop-session name the launch has (`DBUS_SESSION_BUS_ADDRESS`, `XDG_SESSION_TYPE`, ...): those
  * describe this login session, and an earlier launch's value may belong to another one.
  */
-function applyPosixEnvironment(
+async function applyPosixEnvironment(
   options: DesktopShellEnvironmentOptions,
   base: MutableEnvironment,
   resolved: ResolvedShellEnvironment,
@@ -206,7 +214,7 @@ function applyPosixEnvironment(
     if (shellEnvironment[name]) options.env[name] = shellEnvironment[name]
   }
   installLocaleEnvironment(options, base, shellEnvironment)
-  installLinuxDbusEnvironment(options)
+  await installLinuxDbusEnvironment(options)
 }
 
 function snapshotBase(env: MutableEnvironment) {
@@ -221,7 +229,7 @@ export async function installDesktopShellEnvironment(options: DesktopShellEnviro
   }
   if (options.platform === 'darwin' || options.platform === 'linux') {
     const posix = preparePosixShellEnvironment(options)
-    posix.apply(await posix.probe(), 'probe')
+    await posix.apply(await posix.probe(), 'probe')
   }
 }
 
@@ -234,8 +242,14 @@ export function resolvedNothing(resolved: ResolvedShellEnvironment) {
 export interface PosixShellEnvironment {
   /** Whose login shell this is (null without a shell or HOME): a cache entry is per key. */
   readonly key: ShellEnvironmentCacheKey | null
-  /** Applies a result over the launch environment, replacing the previous result. */
-  readonly apply: (resolved: ResolvedShellEnvironment, source: ShellEnvironmentResultSource) => void
+  /**
+   * Applies a result over the launch environment, replacing the previous result; settles once
+   * the Linux session bus has been looked for.
+   */
+  readonly apply: (
+    resolved: ResolvedShellEnvironment,
+    source: ShellEnvironmentResultSource,
+  ) => Promise<void>
   /** Probes the login shell from the launch environment, whatever `apply` has done since. */
   readonly probe: () => Promise<ResolvedShellEnvironment>
   /**

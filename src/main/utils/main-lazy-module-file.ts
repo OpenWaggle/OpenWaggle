@@ -1,4 +1,4 @@
-import nodeModule, { createRequire } from 'node:module'
+import { flushCompileCache, loadCommonJsFile } from '../adapters/platform/package-resolution'
 import { createLogger } from '../logger'
 
 const logger = createLogger('main-lazy-module')
@@ -14,11 +14,10 @@ export interface MainLazyModuleFileRuntime {
 
 export const NODE_MAIN_LAZY_MODULE_FILE_RUNTIME: MainLazyModuleFileRuntime = {
   requireFile: (file) => {
-    const loaded: unknown = createRequire(__filename)(file)
-    return loaded
+    return loadCommonJsFile(file, __filename)
   },
   flushCompileCache: () => {
-    nodeModule.flushCompileCache()
+    flushCompileCache()
   },
   defer: (work) => {
     setImmediate(work)

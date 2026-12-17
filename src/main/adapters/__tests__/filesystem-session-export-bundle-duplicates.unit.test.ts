@@ -1,4 +1,3 @@
-import { constants } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,12 +8,12 @@ import { SessionExportArtifactWriter } from '../../ports/session-export-artifact
 import { FilesystemSessionExportArtifactWriterLive } from '../filesystem-session-export-artifact-writer'
 import { finalizeSessionExportBundle } from '../session-export-bundle'
 import {
+  authorizedResource,
+  exclusiveFileWith,
   exportOperation,
   exportManifest as manifest,
   exportRecords as records,
 } from './filesystem-session-export-artifact-writer.test-support'
-
-const OPEN_READ_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
 
 describe('Session export bundle duplicate paths', () => {
   let root: string
@@ -42,27 +41,15 @@ describe('Session export bundle duplicate paths', () => {
     )
     let finalized = false
     try {
-      const firstHandle = await fs.open(sourcePath, OPEN_READ_NO_FOLLOW)
-      const firstStats = await firstHandle.stat()
       await Effect.runPromise(
         sink.writeResource({
           path: './docs/resource.md',
-          sourceHandle: firstHandle,
-          expectedSize: firstStats.size,
-          expectedIdentity: { dev: firstStats.dev, ino: firstStats.ino },
+          ...(await authorizedResource(sourcePath)),
         }),
       )
-      const duplicateHandle = await fs.open(sourcePath, OPEN_READ_NO_FOLLOW)
-      const duplicateStats = await duplicateHandle.stat()
+      const duplicate = await authorizedResource(sourcePath)
       await expect(
-        Effect.runPromise(
-          sink.writeResource({
-            path: 'docs/resource.md',
-            sourceHandle: duplicateHandle,
-            expectedSize: duplicateStats.size,
-            expectedIdentity: { dev: duplicateStats.dev, ino: duplicateStats.ino },
-          }),
-        ),
+        Effect.runPromise(sink.writeResource({ path: 'docs/resource.md', ...duplicate })),
       ).rejects.toThrow('Duplicate export resource path')
 
       await Effect.runPromise(sink.finalize())
@@ -82,11 +69,9 @@ describe('Session export bundle duplicate paths', () => {
     const transcriptPath = path.join(root, 'duplicate-transcript.jsonl')
     const resourcePath = path.join(root, 'duplicate-resource.md')
     const destinationPath = path.join(root, 'duplicate-direct-bundle.zip')
-    await fs.writeFile(transcriptPath, '{"record":"manifest"}\n')
-    await fs.writeFile(resourcePath, '# Resource\n')
-    const transcriptHandle = await fs.open(transcriptPath, 'r')
-    const resourceHandle = await fs.open(resourcePath, 'r')
-    const destinationHandle = await fs.open(destinationPath, 'w+')
+    const transcriptHandle = await exclusiveFileWith(transcriptPath, '{"record":"manifest"}\n')
+    const resourceHandle = await exclusiveFileWith(resourcePath, '# Resource\n')
+    const destinationHandle = await exclusiveFileWith(destinationPath)
     try {
       await expect(
         finalizeSessionExportBundle({

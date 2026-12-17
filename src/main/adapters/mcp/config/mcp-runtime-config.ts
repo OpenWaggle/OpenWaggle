@@ -9,11 +9,7 @@ import type {
   McpServerConfig,
   McpTransportKind,
 } from '../../../domain/mcp/config/mcp-server-config'
-import {
-  mcpFileMigrationPending,
-  type PendingMcpFileMigration,
-  pendingMcpFileMigration,
-} from '../migration/migration-health'
+import { mcpFileMigrationPending, pendingMcpFileMigration } from '../migration/migration-health'
 import { sameMigrationLocation } from '../migration/project-spellings'
 import {
   connectsProjectMcpServers,
@@ -21,6 +17,7 @@ import {
   withProjectServerPolicy,
 } from './mcp-automation-policy'
 import {
+  type McpConfigFileLocation,
   type McpConfigFileReader,
   type McpConfigFileRoots,
   mcpConfigFileLocations,
@@ -117,8 +114,10 @@ function runtimeEntry(server: McpMergedServer, config: McpServerConfig) {
   }
 }
 
-export function loadMcpMergedConfig(roots: McpConfigFileRoots, reader?: McpConfigFileReader) {
-  return mergeMcpConfigLayers(readMcpConfigLayers(mcpConfigFileLocations(roots), reader))
+export async function loadMcpMergedConfig(roots: McpConfigFileRoots, reader?: McpConfigFileReader) {
+  return mergeMcpConfigLayers(
+    await readMcpConfigLayers(await mcpConfigFileLocations(roots), reader),
+  )
 }
 
 /**
@@ -128,22 +127,29 @@ export function loadMcpMergedConfig(roots: McpConfigFileRoots, reader?: McpConfi
  * waits to be applied, no server of the scope connects at all: the overrides the migration writes
  * there also keep servers of Pi's files and `.mcp.json` off.
  */
-function loadConnectableMcpConfig(roots: McpConfigFileRoots, reader?: McpConfigFileReader) {
-  const left: PendingMcpFileMigration[] = []
-  const files = mcpConfigFileLocations(roots).filter((file) => {
-    const pending = mcpFileMigrationPending(file.path)
-    if (pending) left.push(pending)
-    return pending === undefined
-  })
-  const merged = mergeMcpConfigLayers(readMcpConfigLayers(files, reader))
-  const scope = pendingMcpFileMigration(roots.homeDir, roots.projectPath)
+async function loadConnectableMcpConfig(
+  roots: McpConfigFileRoots,
+  locations: readonly McpConfigFileLocation[],
+  reader?: McpConfigFileReader,
+) {
+  const pendings = await Promise.all(locations.map((file) => mcpFileMigrationPending(file.path)))
+  const left = pendings.filter((pending) => pending !== undefined)
+  const files = locations.filter((_file, index) => pendings[index] === undefined)
+  const [layers, scope] = await Promise.all([
+    readMcpConfigLayers(files, reader),
+    pendingMcpFileMigration(roots.homeDir, roots.projectPath),
+  ])
+  const merged = mergeMcpConfigLayers(layers)
   const closed = scope?.keepsLegacyState ? scope : undefined
   // One notice per failure: the scope's names its file, so that file's own is not repeated.
+  const repeated = await Promise.all(
+    left.map(
+      async (pending) => closed !== undefined && sameMigrationLocation(pending.path, closed.path),
+    ),
+  )
   const notices = [
     ...(closed ? [mcpScopePendingNotice(closed)] : []),
-    ...left
-      .filter((pending) => !closed || !sameMigrationLocation(pending.path, closed.path))
-      .map(mcpFilePendingNotice),
+    ...left.filter((_pending, index) => !repeated[index]).map(mcpFilePendingNotice),
   ]
   if (closed) {
     // A scope whose migration is pending lists no server, so no override is orphaned either.
@@ -164,17 +170,18 @@ function loadConnectableMcpConfig(roots: McpConfigFileRoots, reader?: McpConfigF
  * is closed or the file that defines the server is left out, or the automation policy for a
  * project server. Undefined when it is not configured.
  */
-export function mcpLeftOutServerNotice(
+export async function mcpLeftOutServerNotice(
   roots: McpConfigFileRoots,
   name: string,
   connectProjectServers = connectsProjectMcpServers(),
 ) {
-  const scope = pendingMcpFileMigration(roots.homeDir, roots.projectPath)
+  const scope = await pendingMcpFileMigration(roots.homeDir, roots.projectPath)
   if (scope?.keepsLegacyState) return mcpScopePendingNotice(scope)
-  const server = loadMcpMergedConfig(roots).servers.find((candidate) => candidate.name === name)
+  const merged = await loadMcpMergedConfig(roots)
+  const server = merged.servers.find((candidate) => candidate.name === name)
   const notice = projectServerPolicyNotice(server, connectProjectServers)
   if (notice) return notice
-  const leftOut = server ? mcpFileMigrationPending(server.source.path) : undefined
+  const leftOut = server ? await mcpFileMigrationPending(server.source.path) : undefined
   return leftOut ? mcpFilePendingNotice(leftOut) : undefined
 }
 
@@ -183,15 +190,14 @@ export function mcpLeftOutServerNotice(
  * narrowed by the Session's MCP switch and an Agent definition's allowlist.
  */
 export async function loadMcpRuntimeConfig(input: LoadMcpRuntimeConfigInput) {
+  const locations = await mcpConfigFileLocations(input.roots)
   const merged = withProjectServerPolicy(
-    loadConnectableMcpConfig(input.roots, input.reader),
+    await loadConnectableMcpConfig(input.roots, locations, input.reader),
     input.connectProjectServers ?? connectsProjectMcpServers(),
   )
   // A project at the home folder has no project file of its own: its path is the global file's,
   // and Pi's /mcp "in this project" must not write that.
-  const projectConfig = mcpConfigFileLocations(input.roots).some(
-    (file) => file.fileId === 'project-openwaggle',
-  )
+  const projectConfig = locations.some((file) => file.fileId === 'project-openwaggle')
     ? openWaggleMcpConfigPath(input.roots, 'project')
     : undefined
   const allowlist = input.serverAllowlist ? new Set(input.serverAllowlist) : undefined

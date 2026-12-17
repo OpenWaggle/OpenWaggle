@@ -23,3 +23,17 @@ export const PIERRE_WORKER_POOL_OPTIONS: WorkerPoolOptions = {
   poolSize: 1,
   totalASTLRUCacheSize: PIERRE_AST_CACHE_ENTRIES,
 }
+
+/**
+ * Render options every Pierre surface gives the shared pool, with its own theme.
+ *
+ * Since @pierre/diffs 1.7 a file opened in edit mode keeps its highlighted DOM only when it was
+ * rendered with the token transformer; otherwise Pierre logs "rendered without
+ * `useTokenTransformer`" and re-highlights and re-renders the whole file. The focused editor's
+ * files are editable, and the pool is one singleton whose options decide every surface's
+ * highlights, so every surface sets the same value: a surface that pushed another would flip it
+ * and drop the other surfaces' cached highlights.
+ */
+export function pierreRenderOptions(theme: string) {
+  return { theme, useTokenTransformer: true }
+}

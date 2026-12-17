@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 
 export function buildZshStartupScripts(options: {
   readonly directory: string
@@ -47,7 +47,9 @@ export function buildBashProfileWrapper(options: {
   const markerVariable = `__openwaggle_readiness_marker_${identifier}`
   const hookFunction = `__openwaggle_prompt_readiness_${identifier}`
   const originalHome = posixShellQuote(options.originalHome)
-  const integrationHistory = posixShellQuote(join(options.integrationHome, '.bash_history'))
+  const integrationHistory = posixShellQuote(
+    platformPath().join(options.integrationHome, '.bash_history'),
+  )
   return `export HOME=${originalHome}
 if [[ "\${HISTFILE-}" == ${integrationHistory} ]]; then
   HISTFILE="$HOME/.bash_history"

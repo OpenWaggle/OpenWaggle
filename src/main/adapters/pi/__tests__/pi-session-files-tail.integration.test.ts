@@ -1,6 +1,5 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
-import type * as FsPromises from 'node:fs/promises'
-import fs, { readFile } from 'node:fs/promises'
+import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { SessionManager } from '@earendil-works/pi-coding-agent'
@@ -14,6 +13,7 @@ import { getPiSessionProjectionState } from '../../../store/session-details/pi-s
 import { projectPiSessionSnapshot } from '../agent-kernel/session-projection'
 import { createPiSessionFiles } from '../pi-session-files'
 import { piSessionFileField } from '../agent-kernel/pi-session-file-field'
+import { overrideFileSystemInEachTest } from '../../../test-support/platform-file-system'
 
 /**
  * A refresh of a Session whose Pi file changed reads only the bytes appended after the
@@ -37,20 +37,24 @@ vi.mock('electron', () => ({
   },
 }))
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof FsPromises>()
-  const readFile = vi.fn(actual.readFile)
-  return { ...actual, default: { ...actual, readFile }, readFile }
-})
-
 vi.mock('../../../store/pi-session-file-tail', async (importOriginal) => {
   const actual = await importOriginal<typeof PiSessionFileTail>()
   return { ...actual, readPiSessionFileAfterTail: vi.fn(actual.readPiSessionFileAfterTail) }
 })
 
+/** The whole files read through the platform FileSystem since the last clear. */
+const readFile = vi.fn((_file: string) => undefined)
+
 function filesRead() {
-  return vi.mocked(readFile).mock.calls.map(([file]) => file)
+  return readFile.mock.calls.map(([file]) => file)
 }
+
+overrideFileSystemInEachTest((node) => ({
+  readFile: (file) => {
+    readFile(file)
+    return node.readFile(file)
+  },
+}))
 
 const CWD = '/tmp/tail-refresh'
 const USAGE = {
@@ -125,7 +129,7 @@ describe('refreshing a Pi file that only grew', () => {
     const { manager, sessionId, file } = await projectedSession()
     manager.appendUsage('cache-warming', 'anthropic', 'claude-test', USAGE)
     manager.appendUsage('cache-warming', 'anthropic', 'claude-test', USAGE)
-    vi.mocked(readFile).mockClear()
+    readFile.mockClear()
 
     const read = await readSnapshot(sessionId, file)
     expect(read.kind).toBe('unchanged')
@@ -161,7 +165,7 @@ describe('refreshing a Pi file that only grew', () => {
     const { manager, sessionId, file } = await projectedSession()
     manager.appendUsage('cache-warming', 'anthropic', 'claude-test', USAGE)
     appendFileSync(file, '{"type":"usage"')
-    vi.mocked(readFile).mockClear()
+    readFile.mockClear()
 
     await readSnapshot(sessionId, file)
     expect(filesRead()).toContain(file)

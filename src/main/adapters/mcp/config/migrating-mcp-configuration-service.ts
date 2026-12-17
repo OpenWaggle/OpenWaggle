@@ -66,14 +66,13 @@ export function migrateBeforeEachCall(
   ) {
     return first(input, (waitedForLock) =>
       Effect.flatMap(scope, (writeScope) =>
-        Effect.promise(() => keptPass(input, writeScope, waitedForLock)).pipe(
-          Effect.flatMap((waited) => {
-            const refusal =
-              mcpWriteRefusal(waited) ??
-              mcpWriteRefusal(options.pendingMigration?.(input.projectPath, writeScope))
-            return refusal ? Effect.fail(refusal) : call()
-          }),
-        ),
+        Effect.promise(async () => {
+          const waited = await keptPass(input, writeScope, waitedForLock)
+          return (
+            mcpWriteRefusal(waited) ??
+            mcpWriteRefusal(await options.pendingMigration?.(input.projectPath, writeScope))
+          )
+        }).pipe(Effect.flatMap((refusal) => (refusal ? Effect.fail(refusal) : call()))),
       ),
     )
   }

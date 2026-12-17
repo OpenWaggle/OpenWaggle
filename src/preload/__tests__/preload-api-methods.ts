@@ -10,6 +10,7 @@ import { PRELOAD_ATTACHMENT_METHODS } from './preload-attachment-methods'
 import { PRELOAD_DESKTOP_NOTIFICATIONS_METHODS } from './preload-desktop-notifications-methods'
 import { PRELOAD_SETTINGS_METHODS } from './preload-settings-methods'
 import { PRELOAD_MCP_METHODS } from './preload-mcp-methods'
+import { PRELOAD_MEMORY_METHODS } from './preload-memory-methods'
 import { PRELOAD_SESSION_CREATION_METHODS } from './preload-session-creation-methods'
 import { PRELOAD_SESSION_DATA_METHODS } from './preload-session-data-methods'
 import { PRELOAD_SESSION_POP_OUT_METHODS } from './preload-session-pop-out-methods'
@@ -23,6 +24,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   ...PRELOAD_USAGE_COST_METHODS,
   ...PRELOAD_DESKTOP_NOTIFICATIONS_METHODS,
   ...PRELOAD_WORKTREES_METHODS,
+  ...PRELOAD_MEMORY_METHODS,
   ...PRELOAD_ARCHIVED_ITEMS_METHODS,
   // Includes the Scheduled task methods.
   ...PRELOAD_APP_LIFECYCLE_METHODS,
@@ -120,6 +122,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'listSessionProjectPage',
   'listHiveSessionCatalogPage',
   'listHiveTreeSessionCatalogPage',
+  'listSessionPendingReports',
   'getSessionDetail',
   'dismissInterruptedSessionRun',
   'listTurnCheckpoints',

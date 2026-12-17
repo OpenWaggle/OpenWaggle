@@ -30,9 +30,12 @@ export function packageBin(packageName: string, bin: string) {
   return ['node', packageBinEntry(packageName, bin)] satisfies StepCommand
 }
 
-/** The same CLI on the Bun runtime, where the Vitest tiers run (ADR 0064). */
-export function bunRuntimePackageBin(packageName: string, bin: string) {
-  return [BUN, '--bun', packageBinEntry(packageName, bin)] satisfies StepCommand
+/**
+ * A repository script on the Bun runtime with `--bun`, where the Vitest tiers run (ADR 0064), for
+ * a script that runs Vitest in its own process.
+ */
+export function bunRuntimeScript(script: string, ...args: string[]) {
+  return [BUN, '--bun', script, ...args] satisfies StepCommand
 }
 
 const TSC = packageBin('typescript', 'tsc')

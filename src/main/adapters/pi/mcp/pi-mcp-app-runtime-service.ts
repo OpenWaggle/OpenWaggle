@@ -1,8 +1,7 @@
+import { workingFolderRoots } from './mcp-working-folder-roots'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { errorCode } from '@shared/utils/node-error'
-import { homedir } from 'node:os'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { homeDirectory } from '../../platform/platform-info'
 import { createMcpAuthProvider } from '@earendil-works/pi-coding-agent'
 import { safeDecodeUnknown } from '@shared/schema'
 import { mcpConfigValueSchema } from '@shared/schemas/mcp'
@@ -82,7 +81,11 @@ async function appConnection(pool: McpConnectionPool, input: McpAppServerRequest
     migrateOpenWaggleMcpSignInsOnce(input.projectPath),
   ])
   const config = await loadMcpRuntimeConfig({
-    roots: { homeDir: homedir(), piAgentDir: getPiAgentDir(), projectPath: input.projectPath },
+    roots: {
+      homeDir: homeDirectory(),
+      piAgentDir: getPiAgentDir(),
+      projectPath: input.projectPath,
+    },
     // No keychain while loading: the App's server reads its secrets when it connects.
     resolveSecret: deferredMcpVaultSecret,
     secretStamp: mcpVaultSecretStamps(),
@@ -114,7 +117,7 @@ async function appConnection(pool: McpConnectionPool, input: McpAppServerRequest
   const warm = pool.connection(input.sessionId, input.serverName)
   if (warm) return { connection: warm, entry }
   const transport = config.transports.get(entry.name) ?? ('url' in entry.config ? 'http' : 'stdio')
-  const cwd = input.workingPath ?? input.projectPath ?? homedir()
+  const cwd = input.workingPath ?? input.projectPath ?? homeDirectory()
   const url = mcpOAuthUrl(entry)
   const authProvider = hardenedMcpAuthProvider(
     entry,
@@ -147,7 +150,7 @@ async function appConnection(pool: McpConnectionPool, input: McpAppServerRequest
         cwd,
         authProvider,
       }),
-    roots: () => [{ uri: pathToFileURL(cwd).href, name: path.basename(cwd) }],
+    roots: () => workingFolderRoots(cwd),
   })
   return { connection, entry }
 }

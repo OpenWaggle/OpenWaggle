@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { BrowserPreviewControllerState } from '@shared/types/browser-preview'
 import type {
   BrowserPreviewAutomationActionEvent,
@@ -220,7 +219,7 @@ export class BrowserPreviewAutomationController {
     deadline.throwIfAborted()
     assertBrowserPreviewContentsAvailable(session.contents)
     const action: BrowserPreviewAutomationActionEvent = {
-      id: `browser-action-${randomUUID()}`,
+      id: `browser-action-${globalThis.crypto.randomUUID()}`,
       action: actionName,
       status: 'running',
       startedAt: new Date().toISOString(),

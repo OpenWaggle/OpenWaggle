@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -8,6 +7,7 @@ import { ActionCatalogService } from '../../ports/action-catalog-service'
 import { GitWorktreeService } from '../../ports/git-worktree-service'
 import { WorkspaceExecutionAdmission } from '../../ports/workspace-execution-admission'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
+import { platformPath } from '../../platform/platform-services'
 import { getSessionHostEventRuntime } from '../../session-host/session-host-events'
 import { createActionProcessRunner } from './action-process'
 import { ManagedWorkspacePreparation } from './managed-workspace-preparation'
@@ -46,7 +46,7 @@ export const HostWorkspacePreparationServiceLive = Layer.effect(
       execute: (input) => {
         execute ??= createPreparationExecutor(
           createActionProcessRunner(appLifecycle.version()),
-          join(appPaths.userData(), 'preparation'),
+          platformPath().join(appPaths.userData(), 'preparation'),
           appLifecycle.version(),
         )
         return execute(input)

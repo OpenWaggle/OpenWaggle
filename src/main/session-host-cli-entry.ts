@@ -10,12 +10,7 @@ import {
   type SessionHostProcessShell,
 } from './session-host-run'
 
-export {
-  SESSION_HOST_QUIT_HOLD_MS,
-  SESSION_HOST_QUIT_LOG_DRAIN_MS,
-  UNADOPTABLE_HOST_SWEEP_INTERVAL_MS,
-  watchUnadoptableSessionHostEndpoint,
-} from './session-host-run'
+export { SESSION_HOST_QUIT_HOLD_MS, SESSION_HOST_QUIT_LOG_DRAIN_MS } from './session-host-run'
 
 /**
  * The Session Host in Electron's app (ADR 0084): Electron turns SIGTERM and SIGINT into an app

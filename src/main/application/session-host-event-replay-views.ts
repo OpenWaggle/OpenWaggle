@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   SessionHostEventCursor,
   SessionHostEventEnvelope,
@@ -177,6 +176,6 @@ export class SessionHostEventReplayViews {
   }
 
   #nextHostInstanceId() {
-    return `${this.#hostPrefix}${randomUUID()}`
+    return `${this.#hostPrefix}${globalThis.crypto.randomUUID()}`
   }
 }

@@ -1,4 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import type { DirectoryEntry } from 'effect/FileSystem'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 
 /** Bytes that are not UTF-8, as Linux allows in a name: `B` and 0xFF. */
 const NOT_UTF8 = Buffer.from([0x42, 0xff])
@@ -22,16 +28,21 @@ vi.mock('../stream-git', async (importOriginal) => {
   }
 })
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:fs/promises')>()
-  const folder = (name: string) => ({ name, isDirectory: () => true, isFile: () => false })
-  return {
-    ...original,
-    // The modules folder lists `listings.modules`; any folder below it is empty.
-    readdir: (target: string) =>
-      Promise.resolve(target.endsWith('/modules') ? listings.modules.map(folder) : []),
-  }
+beforeAll(() => {
+  // The modules folder lists `listings.modules`; any folder below it is empty.
+  installFileSystemOverrides(() => ({
+    readDirectoryEntries: (target) =>
+      Effect.succeed(
+        target.endsWith('/modules')
+          ? listings.modules.map((name) => {
+              const entry: DirectoryEntry = { name, type: 'Directory' }
+              return entry
+            })
+          : [],
+      ),
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const { ignoredRepository, readSubmoduleIndex, trackedRepository } =
   await import('../worktree-submodule-checks')

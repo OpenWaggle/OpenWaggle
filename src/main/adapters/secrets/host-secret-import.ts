@@ -13,7 +13,7 @@ import * as Path from 'effect/Path'
 import { appPaths } from '../../host-shell/app-paths'
 import { createLogger } from '../../logger'
 import { McpSecretVaultService } from '../../ports/mcp-secret-vault-service'
-import { sessionHostStateRoot } from '../../session-host/local-session-host-layout'
+import { sessionHostStateRoot } from '../../boot/session-host-layout'
 import {
   PROFILE_CREDENTIALS_DIRECTORY_NAME,
   validateProfileCredential,

@@ -29,7 +29,7 @@ The Session Host sends `install.active` at most once per UTC day, only on a day 
 
 | Event | Fields |
 |---|---|
-| `run.finished` | `entry_point` (`app`, `cli`, `agent`); `provider` and `model` (Pi built-in catalog IDs, otherwise `custom`); `thinking_level` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `access_mode` (`ask-for-approval`, `yolo`); `waggle` (boolean); `result` (`completed`, `failed`, `interrupted`); `duration_s`; `input_tokens`; `output_tokens` |
+| `run.finished` | `entry_point` (`app`, `cli`, `agent`); `provider` and `model` (Pi built-in catalog IDs, otherwise `custom`); `thinking_level` (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`); `access_mode` (`ask-for-approval`, `yolo`); `waggle` (boolean); `result` (`completed`, `failed`, `interrupted`); `failure_code`, only when `result` is `failed` (OpenWaggle's error classification code, one of `api-key-invalid`, `session-expired`, `insufficient-credits`, `rate-limited`, `provider-down`, `model-not-found`, `provider-unavailable`, `connection-reset`, `connection-corrupted`, `session-not-found`, `no-project`, `persist-failed`, `context-overflow`, `runtime-package-manager-unavailable`, `pi-session-file-deleted`, `worktree-preparation-mismatch`, `workspace-setup-blocked`, `unknown`; never message text); `duration_s`; `input_tokens`; `output_tokens` |
 | `run.compacted` | `mechanism` (`native`, `fallback`) |
 
 ## Daily feature flags
@@ -40,21 +40,36 @@ Booleans for the day, sent with `install.active`: `worker_session`, `waggle`, `w
 - `skills`: built-in skill names used that day, otherwise `custom`
 - `extensions_enabled`: bucket (`0`, `1`, `2-5`, `>5`), no IDs
 
+## Memory
+
+Sent with `install.active` (#622 decision 18), as the day's last Run in the Session Host found them; absent from builds before Memory. Numbers and on/off states only: never note text, titles or search words.
+
+- `memory_chats`: boolean, whether notes are on in Chats
+- `memory_projects`: boolean, whether **Use my Personal notes in projects** is on
+- `memory_notes`: bucket of how many Personal notes exist, expired ones included (`0`, `1-5`, `6-20`, `21-100`, `>100`); absent when the store could not be read
+- `memory_saves`: bucket of notes the agent saved in the last 30 days, as Settings > Memory counts them (`0`, `1-5`, `6-20`, `21-100`, `>100`); absent when the Session Host's record of note changes could not be read
+- `memory_saves_undone`: bucket of saves undone in the last 30 days, as Settings > Memory counts them (`0`, `1`, `2-5`, `>5`); absent when that record could not be read
+
+`memory_saves` and `memory_saves_undone` come from the same record and the same 30 days, so the share of saves undone (decision 18's signal that the agent saves the wrong things) is estimated from the pair across installs. The save buckets are wider at the top because saves outnumber undos.
+- `memory_provider`: the kind of provider that keeps notes (`comb`, `extension`, `mcp`), never its name
+
 ## Onboarding flags
 
 Computed on the machine and sent once, as `install.onboarding`, after the install's first day ends: `provider_within_first_day`, `run_within_first_day`, `project_within_first_day`.
 
-`install.onboarding` may also carry `heard_from`, the answer to the optional question "How did you hear about OpenWaggle?": one of `search`, `social`, `hacker_news`, `reddit`, `youtube`, `friend`, `github`, `newsletter`, `ai_assistant`, `other`. There is no free text. The new-chat screen asks it once, only while statistics are on and only for an install whose `install.onboarding` has not been sent. An install that predates statistics is never asked. "Prefer not to say" and **Skip** send no `heard_from`. The answer stays in the GUI's `gui-heard-from.json`, where the Session Host reads it while `install.onboarding` is unsent; it is never read again after that, and turning statistics off deletes it. No other event carries it.
+`install.onboarding` may also carry `heard_from`, the answer to the optional question "How did you hear about OpenWaggle?": one of `search`, `social`, `hacker_news`, `reddit`, `youtube`, `friend`, `github`, `newsletter`, `ai_assistant`, `other`. There is no free text. The [first-run dialog](first-run-onboarding.md) asks it on its last page, once, only while statistics are on and only for an install whose `install.onboarding` has not been sent; the choice is saved when the dialog closes. An install that predates statistics, or a profile that skips the dialog, is never asked. "Prefer not to say" and no choice send no `heard_from`. The answer stays in the GUI's `gui-heard-from.json`, where the Session Host reads it while `install.onboarding` is unsent; it is never read again after that, and turning statistics off deletes it. No other event carries it.
 
 ## Limits
 
 The app bounds what one install sends for one UTC day: at most 20 `app.opened`, 5 `update.installed` and 150 Run events (`run.finished` and `run.compacted` together), and up to 32 entries each in `mcp_servers` and `skills`. A day goes in one request of at most 200 events and 256 KiB; events past a limit are dropped, never sent later. A day older than 35 days is dropped unsent, and each day is sent at most once: a request whose outcome is unknown is not repeated.
 
+`failure_code` is the code the Run's terminal error classifies as, the same code the app shows the error by; `unknown` when the Run failed with no classified error. The endpoint refuses it on a Run that did not fail, and accepts a failed Run without it, as builds before the field send.
+
 `access_mode` is the mode a Run resolved when it last asked for approval. A Run that never asked reports the mode it started under, from its own override, its Session's mode, the project default (from the project config, which a classic Run loads anyway and an explicit Waggle reads once when it starts; an unreadable one counts as `ask-for-approval`) and the global default, capped by the Session's execution ceiling. Grant and profile ceilings and revocations are consulted only when the Run asks for approval.
 
 ## Website
 
-openwaggle.ai reports to the same PostHog project without cookies or local storage: page views, referring domain, channel (search, social, referral, direct), UTM tags, country, clicks on download and release links, and which install command (`install_command` or `homebrew_command`) a docs Copy button copied, never the copied text. Search terms come from Google Search Console, which reports them in aggregate. To count visitors and link a landing page to a later download click on the same day, the endpoint derives a visitor key from a random salt that rotates every UTC day, the IP address and the browser's User-Agent; it never stores the IP or the salt beyond that day, so keys cannot be linked across days or back to an address. This applies to website visits only, never to app reports. The site's Content Security Policy in `website/public/_headers` allows only the statistics endpoint.
+openwaggle.ai reports to the same PostHog project without cookies or local storage: page views, referring domain, channel (search, social, referral, direct), UTM tags, country, clicks on download and release links, and which install command (`install_command` or `homebrew_command`) a docs Copy button copied, never the copied text. A click on a Download button (a link to `/download`, which `functions/download.ts` redirects to the visitor's installer in the newest app release) counts as `release_asset`, even when the redirect ends on the installation page because no installer fits or no release was found; when the page itself pointed the button at the installation page (a phone, a tablet, a Chromebook), the click counts as `installation_page`. Search terms come from Google Search Console, which reports them in aggregate. To count visitors and link a landing page to a later download click on the same day, the endpoint derives a visitor key from a random salt that rotates every UTC day, the IP address and the browser's User-Agent; it never stores the IP or the salt beyond that day, so keys cannot be linked across days or back to an address. This applies to website visits only, never to app reports. The site's Content Security Policy in `website/public/_headers` allows only the statistics endpoint.
 
 ## Install script
 
@@ -70,9 +85,9 @@ When statistics are on, OpenWaggle labels its own OpenRouter requests `HTTP-Refe
 
 ## Endpoint events and logs
 
-- The endpoint writes one log line per request with the path (unknown paths as `(unknown)`, the three install script paths as `/install`), outcome (`accepted`, `rejected`, `forward_failed`, `skipped`, `error`), the name of a rejected field, accepted and rejected counts, status code and latency. It never logs the IP address, request headers or rejected values. Requests to `/events` are counted only in the daily buffered totals; other `/api/v1/` routes send an `endpoint.request` event with the same fields in their own single batch; the install script sends only its `install_script.fetch` event, and a skipped fetch (not a `GET`, a crawler, or PostHog not configured) or a failed one only its log line; unknown paths and methods are only logged.
+- The endpoint writes one log line per request with the path (unknown paths as `(unknown)`, the three install script paths as `/install`, the Download redirect as `/download`), outcome (`accepted`, `rejected`, `forward_failed`, `skipped`, `error`), the name of a rejected field, accepted and rejected counts, status code and latency. It never logs the IP address, request headers or rejected values. Requests to `/events` are counted only in the daily buffered totals; other `/api/v1/` routes send an `endpoint.request` event with the same fields in their own single batch; the Download redirect sends nothing; the install script sends only its `install_script.fetch` event, and a skipped fetch (not a `GET`, a crawler, or PostHog not configured) or a failed one only its log line; unknown paths and methods are only logged.
 - The endpoint accepts only requests shaped like the app's: one day per request, at most one each of `install.active`, `install.new` and `install.onboarding`, 20 `app.opened`, 5 `update.installed` and 150 `run.*` events. It requires the expected content type, rejects requests whose `Origin` is a web origin outside `/web`, and also `null` on `/events`, `/snapshot` and `/flush`, and forwards only to PostHog's and Sentry's EU hosts.
-- A Cloudflare rate-limiting rule on `/api/v1/` and `/install` processes client IP addresses for abuse protection only; the privacy notice lists it.
+- A Cloudflare rate-limiting rule on `/api/v1/`, `/install` and `/download` processes client IP addresses for abuse protection only; the privacy notice lists it.
 - Persistent request logging (Cloudflare Workers Logs or Logpush) stays off for the endpoint, because Cloudflare's automatic request metadata can include the client IP. The endpoint's own structured log lines, visible in Cloudflare's live log stream, never include it.
 - Exceptions inside the endpoint go to Sentry.
 

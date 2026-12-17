@@ -37,6 +37,8 @@ export interface PendingTextAttachmentChip {
 interface UseAutoTextAttachmentOptions {
   readonly disabled?: boolean
   attachments: PreparedAttachment[]
+  /** Attachments still being prepared for this draft, long pastes included: each holds a slot. */
+  readonly preparingCount: number
   addAttachments: (attachments: PreparedAttachment[]) => void
   removeAttachment: (attachmentId: string) => void
   setAttachmentError: (error: string | null) => void
@@ -46,6 +48,7 @@ interface UseAutoTextAttachmentOptions {
 export function useAutoTextAttachment({
   disabled = false,
   attachments,
+  preparingCount,
   addAttachments,
   removeAttachment,
   setAttachmentError,
@@ -92,6 +95,9 @@ export function useAutoTextAttachment({
           return { attachment: null, error }
         },
       ),
+      // Listed only so a quote or file started meanwhile counts its slot; its own chip shows it.
+      [chipName],
+      { chip: false },
     )
     const autoAttachment = outcome.attachment
     if (!autoAttachment) {
@@ -139,7 +145,7 @@ export function useAutoTextAttachment({
     if (disabled || !pastedText) return false
 
     const nextValue = `${currentEditorText}${pastedText}`
-    const usedAttachmentSlots = attachments.length + preparingPendingCount
+    const usedAttachmentSlots = attachments.length + preparingCount
     const shouldAutoConvert =
       nextValue.trim().length > LONG_PROMPT_THRESHOLD && usedAttachmentSlots < MAX_ATTACHMENTS
     if (!shouldAutoConvert) return false
@@ -197,7 +203,6 @@ export function useAutoTextAttachment({
   return {
     pendingTextAttachmentChips,
     hasPreparingTextAttachment,
-    preparingPendingCount,
     checkAndConvertPaste,
     removePendingTextAttachment,
   }

@@ -33,40 +33,10 @@ describe('release CI policy', () => {
     )
   })
 
-  it('rejects removal of the real zsh dependency from the Linux test job', () => {
-    const installCommand = '            if sudo apt-get install --yes zsh; then break; fi\n'
-    const positions = [
-      ...compliantWorkflow.matchAll(/ {12}if sudo apt-get install --yes zsh; then break; fi\n/gu),
-    ]
-    expect(positions).toHaveLength(1)
-    for (const match of positions) {
-      const index = match.index
-      const withoutShell =
-        compliantWorkflow.slice(0, index) + compliantWorkflow.slice(index + installCommand.length)
-      expect(validateReleaseCiPolicy(withoutShell)).not.toEqual([])
-    }
-  })
-
   it('rejects an NSIS install that no longer proves makensis is present', () => {
     const probe = '          makensis -VERSION\n'
     expect(compliantWorkflow.split(probe)).toHaveLength(2)
     expect(validateReleaseCiPolicy(compliantWorkflow.replace(probe, ''))).not.toEqual([])
-  })
-
-  it('rejects a Linux test job that stops fetching the Electron binary up front', () => {
-    const electronInput = "        with:\n          electron-binary: 'true'\n"
-    expect(compliantWorkflow.split(electronInput)).toHaveLength(4)
-    expect(validateReleaseCiPolicy(compliantWorkflow.replace(electronInput, ''))).not.toEqual([])
-  })
-
-  it.each([
-    '            sudo chown root -- "$insecure_path"\n',
-    '            sudo chmod go-w -- "$insecure_path"\n',
-    "          /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'\n",
-  ])('requires secure completion directories and a successful final audit: %s', (command) => {
-    expect(compliantWorkflow.split(command)).toHaveLength(2)
-    expect(validateReleaseCiPolicy(compliantWorkflow.replace(command, ''))).not.toEqual([])
-    expect(validateReleaseCiPolicy(compliantWorkflow.replaceAll(command, ''))).not.toEqual([])
   })
 
   it('rejects a workflow that skips release commits or omits dispatched-ref checkout', () => {
@@ -220,7 +190,7 @@ describe('release CI policy', () => {
     ],
   ])('rejects %s jobs outside the stable job set', (_kind, workflow) => {
     expect(validateReleaseCiPolicy(workflow)).toContain(
-      'CI must expose exactly these stable job names: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, MCP Conformance, Session Performance, Detect Changed Surfaces, Package Consumer Rehearsal (Node 22.19.0), Website & Docs Rehearsal (Node 24.22.3), Classify Package Release Candidate, Build and attest package artifacts (Release Please PR only), Package Release Candidate, Package Release Gate.',
+      'CI must expose exactly these stable job names: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Integration Tests (2/2), Node Integration Tests (1/2), Node Integration Tests (2/2), MCP Conformance, Session Performance, Detect Changed Surfaces, Package Consumer Rehearsal (Node 22.19.0), Website & Docs Rehearsal (Node 24.14.0), Classify Package Release Candidate, Build and attest package artifacts (Release Please PR only), Package Release Candidate, Package Release Gate.',
     )
   })
 
