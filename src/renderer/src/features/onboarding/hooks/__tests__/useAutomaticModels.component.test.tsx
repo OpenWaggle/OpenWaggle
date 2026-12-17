@@ -15,8 +15,9 @@ const { apiMock, windowRole, chunkLoads } = vi.hoisted(() => ({
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi(apiMock),
 }))
-vi.mock('../../components/load-first-run-chunk', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../components/load-first-run-chunk')>()
+// The rule alone, not the whole chunk: the dialog's imports (Settings, the diff viewer) make a cold
+// transform slower than waitFor's timeout.
+vi.mock('../../components/load-first-run-chunk', () => {
   return {
     loadFirstRunChunk: async () => {
       chunkLoads.count += 1
@@ -26,7 +27,7 @@ vi.mock('../../components/load-first-run-chunk', async (importOriginal) => {
           chunkLoads.failNext = false
           throw new Error('Failed to fetch dynamically imported module')
         }
-        return await actual.loadFirstRunChunk()
+        return await import('../../lib/automatic-models')
       } finally {
         chunkLoads.settled += 1
       }
