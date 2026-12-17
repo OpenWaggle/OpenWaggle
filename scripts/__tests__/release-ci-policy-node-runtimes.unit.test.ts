@@ -84,6 +84,15 @@ describe('release CI policy: the Node.js runtimes of the test jobs', () => {
     expect(validateReleaseCiPolicy(withoutSmoke)).not.toEqual([])
   })
 
+  it("rejects a Unit Tests job that stops smoking the Host's Node entry on Electron as Node.js", () => {
+    const step = `      - name: Session Host's Node entry on Electron as Node.js\n        run: bun scripts/host-node-smoke.ts --electron-as-node "$(node -p "require('electron')")"\n\n`
+    expect(jobBlock('test-unit').split(step)).toHaveLength(2)
+
+    expect(validateReleaseCiPolicy(workflow.replace(step, ''))).toContain(
+      'CI job Unit Tests steps must match the fail-closed required sequence.',
+    )
+  })
+
   it('rejects a second Node.js setup in a job that runs on one', () => {
     const doubled = workflow.replace(
       '      - run: bun run prepare:native:node && bun run test:mcp:conformance',
