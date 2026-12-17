@@ -34,6 +34,12 @@ function dispatch(
       }),
       Effect.provideService(UsageStatisticsRecorder, {
         record: (observation) => Effect.sync(() => recorded.push(observation)),
+        recordWhenEnabled: (observe) =>
+          observe.pipe(
+            Effect.flatMap((observation) =>
+              Effect.sync(() => observation && recorded.push(observation)),
+            ),
+          ),
         runStarted: () => Effect.void,
         runFinished: () => Effect.void,
       }),

@@ -3,6 +3,7 @@ import { requiredHostUiRevision } from '@shared/schemas/local-session-command-re
 import {
   HOST_UI_CONTRACT_VERSION,
   HOST_UI_REVISION_37_FIRST_RUN_CHANNELS,
+  HOST_UI_REVISION_37_REQUIRED_CHANNELS,
 } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_CAPABILITIES,
@@ -12,7 +13,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { isAdmittedWhileDraining } from '../local-session-drain-admission'
 
-function hostUi(channel: (typeof HOST_UI_REVISION_37_FIRST_RUN_CHANNELS)[number]) {
+function hostUi(channel: (typeof HOST_UI_REVISION_37_REQUIRED_CHANNELS)[number]) {
   const request = decodeHostUiV1Request({
     contractVersion: HOST_UI_CONTRACT_VERSION,
     requestId: 'request-1',
