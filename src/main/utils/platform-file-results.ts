@@ -1,5 +1,5 @@
 /**
- * Who owns a file the platform FileSystem read (ADR 0083); what a failure is, and a file's times
+ * Who owns a file the platform FileSystem read (ADR 0089); what a failure is, and a file's times
  * and size, are in src/main/platform/platform-file-errors.ts.
  */
 import type * as FileSystem from 'effect/FileSystem'

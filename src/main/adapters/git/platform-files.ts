@@ -1,5 +1,5 @@
 /**
- * Git's file helpers on the platform services (ADR 0083): a real path as Node's `realpath` answers
+ * Git's file helpers on the platform services (ADR 0089): a real path as Node's `realpath` answers
  * it, whether a path exists, and an empty folder's removal. Git's own `/` paths use
  * `platformPathFor('posix')`, which reads the same on every system.
  *

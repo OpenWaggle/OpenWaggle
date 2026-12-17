@@ -6,14 +6,14 @@ import { builtinModuleName, NODE_BUILTIN_OWNERS } from '../rules/main-node-built
 const ROOT = path.resolve(import.meta.dirname, '../../..')
 const ADR = path.join(
   ROOT,
-  'docs/adr/0083-the-main-process-runs-on-effect-platform-services-and-picks-its-runtime-at-the-composition-root.md',
+  'docs/adr/0089-the-main-process-runs-on-effect-platform-services-and-picks-its-runtime-at-the-composition-root.md',
 )
 const TEST_PATH = /\/__tests__\/|\/test-support\/|[.-]test-support\.tsx?$|\.test\.tsx?$/u
 const SPECIFIER = /(?:from\s+|import\(\s*|require\(\s*)'([^']+)'/gu
 /** `getBuiltinModule('fs')`, through `process.`, `process['…']` or the function taken out of it. */
 const GET_BUILTIN_MODULE =
   /getBuiltinModule'?\]?\(\s*(?:'([^']+)'|"([^"]+)"|`([^`$]+)`|([^)]*))\)/gu
-/** An allow-list entry of ADR 0083: `- **<owner folders>**: <modules>.` */
+/** An allow-list entry of ADR 0089: `- **<owner folders>**: <modules>.` */
 const ADR_ENTRY = /^ {2}- \*\*(.+?)\*\*: ((?:`[^`]+`(?:, | and )?)+)/gmu
 const BACKTICKED = /`([^`]+)`/gu
 
@@ -47,7 +47,7 @@ function importedBuiltins(owners: readonly string[]) {
   return modules
 }
 
-/** ADR 0083's allow-list: each owner folder or file with the modules its entry names. */
+/** ADR 0089's allow-list: each owner folder or file with the modules its entry names. */
 function adrAllowList() {
   const adr = readFileSync(ADR, 'utf8')
   const allowed = new Map<string, Set<string>>()
@@ -84,7 +84,7 @@ describe('the Node built-in owner table', () => {
     }
   })
 
-  it('is the allow-list ADR 0083 names, module by module for each owner', () => {
+  it('is the allow-list ADR 0089 names, module by module for each owner', () => {
     const adr = adrAllowList()
     const table = tableAllowList()
     const sorted = (map: Map<string, Set<string>>) =>

@@ -61,12 +61,12 @@
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
     "doctor.config.ts",
     "oxlint.config.mts",
-    // The workspace files and syntax benchmark (ADR 0083), run by path with bun; it builds its
+    // The workspace files and syntax benchmark (ADR 0089), run by path with bun; it builds its
     // entry and Electron stand-in with Vite by path.
     "scripts/perf/workspace-files.ts",
     "scripts/perf/workspace-files/bench-entry.ts",
     "scripts/perf/workspace-files/electron-stub.ts",
-    // Area E's other hot-path benchmarks (ADR 0083), run by path with bun or bundled for Node by
+    // Area E's other hot-path benchmarks (ADR 0089), run by path with bun or bundled for Node by
     // scripts/node-script-bundle.ts, so nothing imports them.
     "scripts/perf/attachment-scratch-files.ts",
     "scripts/perf/project-actions-and-cookies.ts",

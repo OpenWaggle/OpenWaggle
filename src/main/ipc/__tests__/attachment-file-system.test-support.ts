@@ -1,5 +1,5 @@
 /*
- * The platform FileSystem the Session Host's attachment code reads and writes through (ADR 0083),
+ * The platform FileSystem the Session Host's attachment code reads and writes through (ADR 0089),
  * answered by the attachment harness's in-memory disk: each member calls the harness's mock of
  * the `node:fs/promises` function it stands for, so a test still reads and asserts those mocks.
  */

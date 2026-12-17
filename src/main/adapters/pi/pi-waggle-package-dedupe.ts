@@ -19,7 +19,7 @@ const PACKAGES_OPENWAGGLE_RUNS = new Set([
 /** A `package.json` with a `name`. */
 const namedPackageSchema = Schema.Struct({ name: Schema.String })
 
-// Pi asks for the extensions to load synchronously, inside `reload()` (ADR 0083, pi-sync-hooks).
+// Pi asks for the extensions to load synchronously, inside `reload()` (ADR 0089, pi-sync-hooks).
 function packageName(directory: string) {
   try {
     const manifest: unknown = JSON.parse(

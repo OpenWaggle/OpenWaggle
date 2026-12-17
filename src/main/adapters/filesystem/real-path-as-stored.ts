@@ -1,6 +1,6 @@
 /**
  * A real path in the letter case the file system stores, as `realpathSync.native` gave it
- * (ADR 0083). Effect's `realPath` is Node's JavaScript realpath, which keeps the case it was given
+ * (ADR 0089). Effect's `realPath` is Node's JavaScript realpath, which keeps the case it was given
  * on a case-insensitive volume (`~/desktop` stays `~/desktop`) and reads every folder of every
  * path again, one after the other. Outside Windows, which resolves natively, the path is walked
  * here instead, as that realpath walks it (lexically resolved first, then each name looked up and

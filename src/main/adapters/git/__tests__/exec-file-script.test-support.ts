@@ -1,5 +1,5 @@
 /**
- * A child of main code answered from a script a test wrote for Node's `execFile` (ADR 0083), for
+ * A child of main code answered from a script a test wrote for Node's `execFile` (ADR 0089), for
  * `installFakeChildProcesses`.
  */
 import { type FakeChildAnswer, type FakeChildProcess } from '../../../test-support/platform-doubles'

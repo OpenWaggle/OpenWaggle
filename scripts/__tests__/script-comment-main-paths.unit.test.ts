@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 
 /**
  * A script's comment that names a main-process file sends the reader there, so the file must
- * exist: ADR 0083 moved several (the Pi package directory went to `src/main/boot/`).
+ * exist: ADR 0089 moved several (the Pi package directory went to `src/main/boot/`).
  */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SCRIPTS = path.join(ROOT, 'scripts')

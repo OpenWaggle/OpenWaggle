@@ -57,7 +57,7 @@ interface ReadLaunch {
  * `launch` answers synchronously, as the stdio transport is opened, so it reads no file: what it
  * needs from the files (whether the command is a runner launch, the folder's configuration, the
  * saved resolutions, whether a resolved bin's files are there) was read by the `prepare` before it
- * (ADR 0083). A launch nothing prepared runs as configured and reads them for the next one.
+ * (ADR 0089). A launch nothing prepared runs as configured and reads them for the next one.
  */
 export class PackageRunnerBypass {
   private entries: Record<string, ResolvedPackageBin> | undefined

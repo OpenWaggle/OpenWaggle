@@ -1,5 +1,5 @@
 /**
- * The FileSystem main code runs on fails in the system's words (ADR 0083). Effect's Node file
+ * The FileSystem main code runs on fails in the system's words (ADR 0089). Effect's Node file
  * system fails with a `PlatformError` whose own message (`NotFound: FileSystem.readFile (…)`) does
  * not say why; Node's error is still there as the reason's cause. `platform-services.ts` hands out
  * every installed FileSystem through `fileSystemInSystemWords`, so each failure it gives, from an
@@ -40,7 +40,7 @@ export function ownCode(error: unknown) {
 
 /**
  * `error`, for a platform error with the system's error under it, with that error's message, name
- * and `code` (so `String(error)` reads `Error: ENOENT: …`), as Node's file system failed before ADR 0083; the reason's tag stays for new code. Any
+ * and `code` (so `String(error)` reads `Error: ENOENT: …`), as Node's file system failed before ADR 0089; the reason's tag stays for new code. Any
  * other value is returned as it is.
  */
 export function inSystemWords<E>(error: E) {

@@ -1,5 +1,5 @@
 /**
- * Attachment, scratch folder and embedding model file hot paths of ADR 0083, timed on Node as the
+ * Attachment, scratch folder and embedding model file hot paths of ADR 0089, timed on Node as the
  * Session Host runs them: preparing and hydrating a batch of attachments, a pasted image upload and
  * a named copy, Session scratch folder creation and its sweep, and the embedding model file check.
  *

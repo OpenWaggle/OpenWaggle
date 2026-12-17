@@ -1,5 +1,5 @@
 /**
- * Random bytes and tokens for synchronous code (ADR 0083): a secret made at module load, a nonce
+ * Random bytes and tokens for synchronous code (ADR 0089): a secret made at module load, a nonce
  * a caller needs before it can return. Effect code uses `SecureRandom` from `effect/crypto`, and a
  * random id needs no module at all: `globalThis.crypto.randomUUID()`.
  */

@@ -1,6 +1,6 @@
 /*
  * The file system work of the repository's mutation lock between processes
- * (`mutation-lock-file.ts`), on the platform services (ADR 0083): reading, making and removing
+ * (`mutation-lock-file.ts`), on the platform services (ADR 0089): reading, making and removing
  * the lock file, and what the system said when it could not.
  *
  * A child script of the tests imports this file too, so its own imports name their files.

@@ -1,6 +1,6 @@
 /**
  * A child process spawner that starts nothing, for tests of code that spawns through the platform
- * services (ADR 0083). It records each command and answers the exit status the test gives, and it
+ * services (ADR 0089). It records each command and answers the exit status the test gives, and it
  * is installed beside Node's other platform services; `restore` puts Node's spawner back.
  */
 import * as Effect from 'effect/Effect'

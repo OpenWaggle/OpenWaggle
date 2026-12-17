@@ -1,5 +1,5 @@
 /**
- * A directory read entry by entry that stops at a bound (ADR 0083): `opendir` streams the entries,
+ * A directory read entry by entry that stops at a bound (ADR 0089): `opendir` streams the entries,
  * so a folder of a million names costs no more than the bound. FileSystem reads a directory whole
  * (`readDirectory`, `readDirectoryEntries`), which a walk over a folder someone else fills cannot
  * afford.

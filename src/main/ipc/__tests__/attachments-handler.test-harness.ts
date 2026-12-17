@@ -140,7 +140,7 @@ vi.mock('electron', () => ({
   },
 }))
 
-// The Host's attachment code reads and writes through the platform FileSystem as well (ADR 0083).
+// The Host's attachment code reads and writes through the platform FileSystem as well (ADR 0089).
 installMockedDiskInEachTest(mocks)
 
 type AttachmentChannel = (typeof HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS)[number]

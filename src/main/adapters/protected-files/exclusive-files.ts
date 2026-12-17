@@ -1,5 +1,5 @@
 /**
- * Files this process creates for itself and keeps open (ADR 0083): created only where nothing is
+ * Files this process creates for itself and keeps open (ADR 0089): created only where nothing is
  * yet, not even a link (`O_CREAT | O_EXCL | O_NOFOLLOW`), read and written by position, flushed,
  * and kept as a descriptor that can outlive its name or be handed to a child as one of its stdio.
  * Effect's FileSystem opens a file only for the life of a scope and never shows its descriptor.

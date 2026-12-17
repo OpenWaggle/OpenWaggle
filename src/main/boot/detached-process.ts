@@ -2,7 +2,7 @@
  * Starts an OpenWaggle-owned process that outlives this one, with no inherited descriptors. Free
  * of OpenWaggle runtime imports: the boot shim launches the GUI's Session Host through it before
  * the main bundle loads (session-host-prelaunch.ts), so it lives with the shim, which owns
- * `child_process`, `fs` and `os` (ADR 0083): it hands the child an explicit descriptor table,
+ * `child_process`, `fs` and `os` (ADR 0089): it hands the child an explicit descriptor table,
  * which the Effect spawner does not build. Callers that may create native UI go through
  * `desktop-ui.ts`, which keeps automation's fail-closed boundary.
  */

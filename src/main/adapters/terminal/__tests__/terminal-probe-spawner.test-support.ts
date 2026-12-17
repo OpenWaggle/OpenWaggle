@@ -1,6 +1,6 @@
 /**
  * A child process spawner for the terminal's process probes (`ps`, `pgrep`, `lsof`), installed
- * beside Node's other platform services (ADR 0083). Each probe gets the output the test answers,
+ * beside Node's other platform services (ADR 0089). Each probe gets the output the test answers,
  * or hangs until its run is interrupted, which the double records as a kill.
  */
 import * as Context from 'effect/Context'

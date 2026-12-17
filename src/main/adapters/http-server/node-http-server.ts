@@ -1,5 +1,5 @@
 /**
- * The Node HTTP server factory Effect's `NodeHttpServer` takes (ADR 0083): its `make` and `layer`
+ * The Node HTTP server factory Effect's `NodeHttpServer` takes (ADR 0089): its `make` and `layer`
  * accept only a `LazyArg<http.Server>`, so this folder is the one place main code imports
  * `node:http`. The MCP SDK's Node handler reads Node's request and writes Node's response;
  * Effect's `NodeHttpServerRequest` hands both over, typed for HTTP/1 or HTTP/2, and

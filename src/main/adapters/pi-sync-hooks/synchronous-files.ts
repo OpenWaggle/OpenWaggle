@@ -1,5 +1,5 @@
 /**
- * File access for Pi's synchronous hooks (ADR 0083): Pi calls a `SettingsStorage`, an
+ * File access for Pi's synchronous hooks (ADR 0089): Pi calls a `SettingsStorage`, an
  * `extensionsOverride` or `/mcp`'s config edit synchronously and uses the answer before it awaits
  * anything, and FileSystem has no synchronous operation. Only those hooks use this; everything
  * else in the code that has one goes through FileSystem. Its API names no caller.

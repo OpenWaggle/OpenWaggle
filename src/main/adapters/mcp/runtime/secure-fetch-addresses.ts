@@ -1,6 +1,6 @@
 /**
  * The addresses an MCP hostname resolves to, and the networks it may not reach: the system resolver
- * through Effect's `Dns` (ADR 0083), and the private and reserved networks the SSRF check refuses.
+ * through Effect's `Dns` (ADR 0089), and the private and reserved networks the SSRF check refuses.
  */
 import * as NodeDns from '@effect/platform-node/NodeDns'
 import * as Cause from 'effect/Cause'

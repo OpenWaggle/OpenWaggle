@@ -3,7 +3,7 @@ import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import { projectSettingsFileSchema } from '@shared/schemas/validation'
 import type { JsonObject } from '@shared/types/json'
 import { platformPath } from '../../platform/platform-services'
-// Pi reads and writes settings through its storage synchronously (ADR 0083).
+// Pi reads and writes settings through its storage synchronously (ADR 0089).
 import {
   readTextFileIfPresentSync,
   writeFileAtomicallySync,

@@ -1,5 +1,5 @@
 /**
- * Where each process entry in this folder runs from (ADR 0083). The main build emits every entry
+ * Where each process entry in this folder runs from (ADR 0089). The main build emits every entry
  * beside the main bundle (scripts/vite/main-worker-entries.ts), whose one chunk holds this module,
  * so `__dirname` is that folder. Under the test tiers `__dirname` is this source folder, where each
  * entry's TypeScript source sits under the same name (src/main/test-support/child-script-sources.ts).

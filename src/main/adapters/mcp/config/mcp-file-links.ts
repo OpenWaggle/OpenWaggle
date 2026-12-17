@@ -1,5 +1,5 @@
 /**
- * MCP files reached through symbolic links, on the platform FileSystem (ADR 0083). MCP files are
+ * MCP files reached through symbolic links, on the platform FileSystem (ADR 0089). MCP files are
  * often links into a dotfiles repository, which may not be mounted.
  */
 import * as Effect from 'effect/Effect'

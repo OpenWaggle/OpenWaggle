@@ -1,5 +1,5 @@
 /**
- * Starts a worker-thread entry of this folder by path, with its job as `workerData` (ADR 0083).
+ * Starts a worker-thread entry of this folder by path, with its job as `workerData` (ADR 0089).
  * The launchers elsewhere in the main process build the job and handle the replies; only the
  * thread itself is made here, since no Effect service starts a Node `Worker` from a file.
  */

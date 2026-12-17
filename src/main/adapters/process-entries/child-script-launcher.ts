@@ -7,7 +7,7 @@ type ChildEnvironment = Readonly<Record<string, string | undefined>>
  * Starts the child script entry the main build emitted at `entryPath` through the shell's script
  * runtime (ChildScriptRuntime), with `job` as its one JSON argument
  * (src/main/child-script-job.ts reads it). The job is data: no value is ever spliced into code.
- * It lives with the entries it starts (ADR 0083): the embedding child takes an IPC channel with
+ * It lives with the entries it starts (ADR 0089): the embedding child takes an IPC channel with
  * advanced serialization, and the bound helpers a pinned working directory and descriptors, which
  * ChildProcessSpawner does not offer together.
  */

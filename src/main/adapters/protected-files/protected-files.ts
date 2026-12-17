@@ -1,5 +1,5 @@
 /**
- * Open flags, descriptors and stat fields Effect's FileSystem does not express (ADR 0083), for
+ * Open flags, descriptors and stat fields Effect's FileSystem does not express (ADR 0089), for
  * code that must not follow a link swapped in after it checked a path: a directory pinned by
  * `O_DIRECTORY | O_NOFOLLOW`, a regular file opened `O_NOFOLLOW | O_NONBLOCK` (a FIFO cannot block
  * it), a file created only where nothing is yet (`O_CREAT | O_EXCL | O_NOFOLLOW`) whose descriptor

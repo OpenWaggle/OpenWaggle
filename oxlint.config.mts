@@ -580,7 +580,7 @@ export default defineConfig({
       },
     },
     {
-      // The main process runs on Effect platform services (ADR 0083); the rule skips tests.
+      // The main process runs on Effect platform services (ADR 0089); the rule skips tests.
       files: ['src/main/**/*.{ts,tsx}'],
       rules: {
         'openwaggle/main-node-builtins': 'error',

@@ -1,5 +1,5 @@
 /**
- * The main process's platform choice (ADR 0083): Node's implementations of the Effect platform
+ * The main process's platform choice (ADR 0089): Node's implementations of the Effect platform
  * services, which Electron's Node runs too. `index.ts` imports this module first, so the services
  * are installed before any other module of the bundle runs; a Bun Host would install
  * `@effect/platform-bun`'s layer here instead. The layer is built once for the life of the

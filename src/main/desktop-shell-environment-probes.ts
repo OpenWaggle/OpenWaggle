@@ -140,7 +140,7 @@ function probeOutput(input: ShellEnvironmentCommand) {
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner
       // On POSIX the probe leads its own process group (the spawner's default). As before ADR
-      // 0083, only a probe that misses its deadline or writes past the bound has its group (its
+      // 0089, only a probe that misses its deadline or writes past the bound has its group (its
       // tree on Windows, through taskkill) killed: a descendant holding stdout dies with it. A
       // probe that exits keeps what it started, such as an agent an rc file starts in the
       // background. The spawner kills the group of a referenced child when its scope closes, or

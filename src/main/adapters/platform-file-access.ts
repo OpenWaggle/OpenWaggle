@@ -1,5 +1,5 @@
 /**
- * Files as the MCP and extension adapters read them on the platform FileSystem (ADR 0083): text
+ * Files as the MCP and extension adapters read them on the platform FileSystem (ADR 0089): text
  * decoded as Node's `readFile(file, 'utf8')` decoded it, execute permission, the reason's tag in
  * place of Node's `code`, and the system's own words for what a person reads.
  */

@@ -1,6 +1,6 @@
 /**
  * ANSI escape codes (colours, cursor moves, OSC links) as Node's `util.stripVTControlCharacters`
- * matches them, so main code that only strips them needs no Node built-in (ADR 0083). The pattern
+ * matches them, so main code that only strips them needs no Node built-in (ADR 0089). The pattern
  * is Node's own, from chalk/ansi-regex (MIT, Sindre Sorhus).
  */
 const VT_CONTROL_SEQUENCE = new RegExp(

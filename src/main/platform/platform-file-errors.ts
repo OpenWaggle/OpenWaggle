@@ -1,5 +1,5 @@
 /**
- * What a platform file failure is and what a person reads for it (ADR 0083), in one place for all
+ * What a platform file failure is and what a person reads for it (ADR 0089), in one place for all
  * of `src/main`. Effect's Node file system fails with a `PlatformError` whose reason's tag
  * (`NotFound`, `PermissionDenied`, `BadResource`…) stands for Node's `code`, and whose own message
  * (`NotFound: FileSystem.readFile (…)`) does not say why. Node's error is still there, as the

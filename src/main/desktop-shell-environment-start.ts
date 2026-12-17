@@ -93,7 +93,7 @@ export function startDesktopShellEnvironment(options: StartDesktopShellEnvironme
   const { key } = posix
   let fromCache = false
   // Without another process's refresh to wait for, the login shell starts with the process,
-  // beside the cache read: the read is asynchronous (ADR 0083) and waits behind the startup's
+  // beside the cache read: the read is asynchronous (ADR 0089) and waits behind the startup's
   // module loading, so a probe started after it finished about 100 ms later than main's, which
   // read the cache synchronously. Its result is applied after the cached one, as before.
   const probeAtOnce = options.refreshedElsewhere === undefined ? posix.probe() : null

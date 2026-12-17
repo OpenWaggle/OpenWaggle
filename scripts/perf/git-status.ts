@@ -1,5 +1,5 @@
 /**
- * Git status hot path of ADR 0083: `git status` and `git diff --numstat` through `runGit`, and the
+ * Git status hot path of ADR 0089: `git status` and `git diff --numstat` through `runGit`, and the
  * Changes panel's whole refresh through `getGitStatus`, timed on Node as the app runs them.
  *
  *   bun run perf:git-status --repo <path> [--runs 200]

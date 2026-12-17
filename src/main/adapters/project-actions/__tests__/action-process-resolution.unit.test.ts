@@ -153,7 +153,7 @@ describe('action executable resolution', () => {
     },
   )
 
-  // access(2) with X_OK moved to the stat-based isExecutablePath (ADR 0083): a file this process
+  // access(2) with X_OK moved to the stat-based isExecutablePath (ADR 0089): a file this process
   // may not run is passed over for the next PATH entry, as access refused it before.
   it.skipIf(process.platform === 'win32')(
     'passes over a PATH entry this process may not execute',

@@ -1,6 +1,6 @@
 /**
  * Tests that watch or hold file operations: Node's platform services with some FileSystem methods
- * replaced (ADR 0083). Code under test reaches files through `runPlatformEffect`, so a test
+ * replaced (ADR 0089). Code under test reaches files through `runPlatformEffect`, so a test
  * replaces the method there, not a `node:fs` import.
  */
 import * as NodeServices from '@effect/platform-node/NodeServices'

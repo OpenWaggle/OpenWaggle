@@ -1,5 +1,5 @@
 /**
- * Workspace file and syntax resource hot paths, base against this tree (ADR 0083 area E): file
+ * Workspace file and syntax resource hot paths, base against this tree (ADR 0089 area E): file
  * index, file search, content search over every file, file and page reads, watcher start (native
  * and chokidar, whose start is its initial scan) and the delivery of 1,000 writes, syntax import
  * and catalog read. Each side is bundled from its own source tree with Vite and run under Node in
@@ -115,7 +115,7 @@ async function baseTree() {
   execFileSync('tar', ['-x', '-C', tree], { input: archive })
   await mkdir(path.dirname(path.join(tree, ENTRY)), { recursive: true })
   await copyFile(path.join(repoRoot, ENTRY), path.join(tree, ENTRY))
-  // A base from before ADR 0083 has no platform services to install: the entry's import of them
+  // A base from before ADR 0089 has no platform services to install: the entry's import of them
   // resolves to an empty module there.
   const install = path.join(tree, 'src/main/install-node-platform-services.ts')
   if (!existsSync(install)) await writeFile(install, 'export {}\n')

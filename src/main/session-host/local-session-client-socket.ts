@@ -88,7 +88,7 @@ export class LocalSessionClientSocket {
 
   /**
    * @internal The pump's end, or {@link destroy}. The first reason wins. The Node socket is
-   * destroyed at once, as the client's `socket.destroy()` was before ADR 0083; the scope's
+   * destroyed at once, as the client's `socket.destroy()` was before ADR 0089; the scope's
    * finalizers alone would end it gracefully (`end`, then `destroySoon`) a turn later.
    */
   closeWith(reason: Error) {

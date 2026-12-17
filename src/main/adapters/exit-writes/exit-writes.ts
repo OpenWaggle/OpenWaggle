@@ -1,5 +1,5 @@
 /**
- * Durable synchronous writes that must land before returning or at exit (ADR 0083). A
+ * Durable synchronous writes that must land before returning or at exit (ADR 0089). A
  * `process.on('exit')` listener, or one the app runs as it quits, cannot wait for an asynchronous
  * operation, nor can a change that must be on disk before its call returns (the Usage statistics
  * Setting, ADR 0045); Effect's FileSystem has no synchronous operation, so these write with Node's

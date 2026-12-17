@@ -1,5 +1,5 @@
 /**
- * What is at the CLI command path, read on the platform FileSystem (ADR 0083): the managed shim's
+ * What is at the CLI command path, read on the platform FileSystem (ADR 0089): the managed shim's
  * text and identity, or the app link an older macOS installer made.
  */
 import * as Effect from 'effect/Effect'

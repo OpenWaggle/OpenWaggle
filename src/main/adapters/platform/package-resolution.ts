@@ -1,5 +1,5 @@
 /**
- * Finding and loading installed packages and files the build emits (ADR 0083). No Effect service
+ * Finding and loading installed packages and files the build emits (ADR 0089). No Effect service
  * resolves a package the way Node's loader does, so this module is the one place main code reads
  * `node:module`.
  */

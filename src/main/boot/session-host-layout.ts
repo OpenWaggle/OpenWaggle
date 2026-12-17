@@ -2,7 +2,7 @@
  * Where a profile's Session Host keeps its state and Unix socket: plain path arithmetic with no
  * OpenWaggle runtime imports, so the boot shim can find out whether a Host may already be running
  * before the main bundle loads (session-host-prelaunch.ts). It lives with the shim, which owns
- * `node:path` (ADR 0083), because the platform services do not exist yet when the shim runs;
+ * `node:path` (ADR 0089), because the platform services do not exist yet when the shim runs;
  * `session-host/local-session-paths.ts` builds the full Host paths on the same layout.
  */
 import path from 'node:path'

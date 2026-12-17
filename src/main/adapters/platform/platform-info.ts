@@ -1,5 +1,5 @@
 /**
- * What the operating system says about this machine and account (ADR 0083). No Effect service
+ * What the operating system says about this machine and account (ADR 0089). No Effect service
  * covers these, so this module is the one place main code reads `node:os`. Every value is read
  * when asked, never cached at load: the Host restores its temporary folder at startup, and tests
  * move the home folder.

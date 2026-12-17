@@ -1,5 +1,5 @@
 /**
- * Synchronous digests and comparisons (ADR 0083). Effect code uses `effect/crypto` (`Digest`,
+ * Synchronous digests and comparisons (ADR 0089). Effect code uses `effect/crypto` (`Digest`,
  * `Mac`); this module is for synchronous code on hot paths, such as content hashes computed per
  * node or per file read, where an Effect per digest would only add cost.
  */

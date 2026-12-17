@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * A script that runs in a process of its own and loads main-process code that reads the platform
- * services (ADR 0083) must install them: without a composition root, `platformPath()` and
+ * services (ADR 0089) must install them: without a composition root, `platformPath()` and
  * `runPlatformEffect` throw, as the QA launcher's shutdown did (PR #635 QA D1) and the Windows
  * detached-process fixture did (PR #635 CI).
  *

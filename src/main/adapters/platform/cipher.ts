@@ -1,5 +1,5 @@
 /**
- * Synchronous ciphers (ADR 0083), for values a caller seals and opens while answering, such as the
+ * Synchronous ciphers (ADR 0089), for values a caller seals and opens while answering, such as the
  * Host's opaque event cursors, and for values decrypted one after another in a loop, such as
  * another browser's cookies during an import. Effect's `effect/crypto` has no synchronous cipher:
  * it runs on `crypto.subtle`, one thread-pool job per value, which on 5,000 cookies measured 4 to

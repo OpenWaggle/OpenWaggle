@@ -16,7 +16,7 @@ import {
 import { scriptEnv } from '../../../support/env'
 
 /**
- * Terminal I/O hot paths (PR 2a, ADR 0083): a real login shell in a real PTY behind the Host's own
+ * Terminal I/O hot paths (PR 2a, ADR 0089): a real login shell in a real PTY behind the Host's own
  * terminal runtime (shell lookup, prompt integration files, history store, output and input flow),
  * with an emit that acknowledges each output chunk one event-loop turn later, as a surface does.
  *

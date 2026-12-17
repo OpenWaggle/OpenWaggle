@@ -2,7 +2,7 @@
  * Drives a Pi or project configuration channel through `dispatchHostUiRequest` with the Host
  * services those operations reach, over real files (ADR 0079, package G). The component tier runs
  * it with no main setup file, so it installs the platform services itself, before the main
- * modules it loads (ADR 0083).
+ * modules it loads (ADR 0089).
  */
 import '../../install-node-platform-services'
 import fs from 'node:fs/promises'

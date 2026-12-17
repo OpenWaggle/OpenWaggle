@@ -1,5 +1,5 @@
 /**
- * Password-style key derivation (ADR 0083). Effect's `effect/crypto` has no scrypt, and its PBKDF2
+ * Password-style key derivation (ADR 0089). Effect's `effect/crypto` has no scrypt, and its PBKDF2
  * runs on `crypto.subtle`, one thread-pool job per key, where another browser's cookie key is
  * derived while its cookies are read, so this module is the one place main code derives a key
  * from a secret.

@@ -1,5 +1,5 @@
 /**
- * The terminal reads and writes Effect's Terminal and Stdio do not offer (ADR 0083): they know
+ * The terminal reads and writes Effect's Terminal and Stdio do not offer (ADR 0089): they know
  * only `process.stdin` and `process.stdout` and read a line in cooked mode, where Ctrl-C reaches
  * the process as SIGINT. Here a command tells whether a descriptor is a terminal, asks on the
  * controlling terminal through tty streams that close cleanly (a file read of /dev/tty keeps the

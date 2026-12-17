@@ -1,5 +1,5 @@
 /**
- * A value that follows asynchronous work, Promise code included (ADR 0083). Effect code keeps its
+ * A value that follows asynchronous work, Promise code included (ADR 0089). Effect code keeps its
  * own context; this is for state an Effect context cannot reach, such as the Git mutation scope
  * that a Promise chain started inside a mutation must still see.
  */

@@ -493,7 +493,7 @@ a lease on the pool, which can answer without a server process:
   `<userData>/mcp/tool-catalogs/`. A catalog younger than a day is served: a Session's Pi client gets
   `initialize`, `tools/list` and `ping` from it at once, so its tools are registered before the
   first model request of every Run instead of mid-Run. The store reads and writes asynchronously
-  (ADR 0083): a connection reads its catalog while it is made, and its lazy start answers nothing
+  (ADR 0089): a connection reads its catalog while it is made, and its lazy start answers nothing
   until the read decided whether the server waits. Pi's `loadConfig` is synchronous, so a Run's MCP
   extension reads its servers' catalogs once when it loads (`readMcpToolCatalogs`) for the
   cached descriptions and App tools; a server a Pi extension registered is read on its first

@@ -1,5 +1,5 @@
 /**
- * One Git child on the platform's child process spawner (ADR 0083), under the supervision of
+ * One Git child on the platform's child process spawner (ADR 0089), under the supervision of
  * `git-process-tree.ts`: started in this process's group (`child-process-run.ts` says why), its
  * standard error kept, its standard output kept or handed to a reader, and its end awaited. The
  * supervision stops it with its tree for a limit or a cancel, and releases its output a second

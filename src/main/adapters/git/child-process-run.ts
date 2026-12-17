@@ -1,5 +1,5 @@
 /**
- * Runs a program to its end on the platform's child process spawner (ADR 0083) and keeps what it
+ * Runs a program to its end on the platform's child process spawner (ADR 0089) and keeps what it
  * printed, as `execFile` did: Git, `ps`, `taskkill`, `ssh -G`, `gh` and `glab`.
  *
  * Each child is started with `detached: false`, in the process group of this process as

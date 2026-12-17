@@ -1,6 +1,6 @@
 /**
  * A file's identity, its device and inode, in the numbers `ProtectedFileStatus` and Node's number
- * stat report (ADR 0083). FileSystem reads them as bigints; code that compares a FileSystem stat
+ * stat report (ADR 0089). FileSystem reads them as bigints; code that compares a FileSystem stat
  * with a protected handle's status, or hands `device:inode` to a child that prints its own
  * `fstat`, converts them here so both sides read the same numbers.
  */

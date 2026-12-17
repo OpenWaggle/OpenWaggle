@@ -1,5 +1,5 @@
 // A process of its own: it installs the main process's platform services before any main module
-// it loads reads them (ADR 0083), as start-electron-qa.ts and the other launchers run no composition root.
+// it loads reads them (ADR 0089), as start-electron-qa.ts and the other launchers run no composition root.
 import '../src/main/install-node-platform-services'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'

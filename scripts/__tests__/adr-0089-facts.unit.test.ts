@@ -3,12 +3,12 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NODE_BUILTIN_OWNERS } from '../oxlint/rules/main-node-builtins.ts'
 
-/** Facts ADR 0083 states about the code, checked against the code so they cannot drift. */
+/** Facts ADR 0089 states about the code, checked against the code so they cannot drift. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const ADR = readFileSync(
   path.join(
     ROOT,
-    'docs/adr/0083-the-main-process-runs-on-effect-platform-services-and-picks-its-runtime-at-the-composition-root.md',
+    'docs/adr/0089-the-main-process-runs-on-effect-platform-services-and-picks-its-runtime-at-the-composition-root.md',
   ),
   'utf8',
 )
@@ -45,7 +45,7 @@ function number(text: string) {
   return Number(text.replaceAll(',', ''))
 }
 
-describe('ADR 0083', () => {
+describe('ADR 0089', () => {
   it("names every function of the Pi synchronous hooks' folder, as its rule reason does", () => {
     const reason = NODE_BUILTIN_OWNERS.find((owner) => owner.owners.includes(SYNC_HOOKS))?.reason
     for (const name of syncHookFunctions()) {

@@ -4,7 +4,7 @@ import type { ESTree, Rule } from '@oxlint/plugins'
 import { moduleSpecifierOf, normalizedFilename } from '../ast-helpers.ts'
 
 /**
- * The main process runs on Effect platform services (ADR 0083): FileSystem, Path, the child
+ * The main process runs on Effect platform services (ADR 0089): FileSystem, Path, the child
  * process spawner, sockets, HTTP and streams come from `effect` and `@effect/platform-node`, and
  * the composition root chooses the runtime through its layers. A Node or Bun built-in module is
  * refused in every production file under `src/main/`, except the modules each owner below names,
@@ -28,7 +28,7 @@ export const NODE_BUILTIN_OWNERS: readonly BuiltinOwner[] = [
       'resolving installed packages and native addons (module); AsyncLocalStorage for Promise ' +
       'code an Effect context cannot follow (async_hooks).',
   },
-  // The entries do not start Effect (ADR 0083): each module below is allowed for its own reason.
+  // The entries do not start Effect (ADR 0089): each module below is allowed for its own reason.
   {
     owners: ['src/main/adapters/process-entries/'],
     modules: ['worker_threads', 'module', 'crypto'],
@@ -218,7 +218,7 @@ function toProjectPath(filename: string) {
 
 const TEST_PATH = /\/__tests__\/|\/test-support\/|[.-]test-support\.tsx?$|\.test\.tsx?$/u
 
-/** Production code under src/main; tests build their fixtures on the real disk (ADR 0083). */
+/** Production code under src/main; tests build their fixtures on the real disk (ADR 0089). */
 export function isCoveredFile(projectPath: string) {
   return projectPath.startsWith('src/main/') && !TEST_PATH.test(projectPath)
 }
@@ -284,7 +284,7 @@ export const mainNodeBuiltinsRule: Rule = {
       builtinOutsideOwner: 'Built-in module {{moduleName}} in src/main: {{reason}}',
       builtinComputed:
         'Built-in module named at run time in src/main: getBuiltinModule takes a string ' +
-        'literal, so the owner table (ADR 0083) can tell which module it is.',
+        'literal, so the owner table (ADR 0089) can tell which module it is.',
     },
   },
   create(context) {

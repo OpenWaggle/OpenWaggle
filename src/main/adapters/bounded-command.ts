@@ -1,5 +1,5 @@
 /**
- * A command run to its end on the platform's child process spawner (ADR 0083), with what it
+ * A command run to its end on the platform's child process spawner (ADR 0089), with what it
  * printed and a bound on its time and output, as `execFile`'s `timeout` and `maxBuffer` bounded
  * it: an extension's build command, Docker for an MCP OCI image, a package runner's probe.
  *

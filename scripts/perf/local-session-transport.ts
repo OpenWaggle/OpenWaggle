@@ -1,5 +1,5 @@
 /**
- * The Local Session transport's hot paths (ADR 0083, PR 2a area A), measured in one Node process
+ * The Local Session transport's hot paths (ADR 0089, PR 2a area A), measured in one Node process
  * against the real server and client modules:
  *
  * - listen: `listenLocalSessionServer` until it accepts connections, then close (Host listen time);

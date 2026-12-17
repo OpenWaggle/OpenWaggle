@@ -1,6 +1,6 @@
 /**
  * The loopback HTTP server's place in a built app. `openwaggle mcp serve` serves its loopback HTTP
- * transport through Effect's Node HTTP server (node-http-listener.ts, ADR 0083), which brings
+ * transport through Effect's Node HTTP server (node-http-listener.ts, ADR 0089), which brings
  * Effect's whole HTTP stack (`effect/http`, its multipart parser and MIME tables, the platform's
  * Node request and WebSocket upgrade code; 80 KiB of the main bundle) that no other process needs.
  * The main build keeps it out of the main bundle, which the desktop app, the Session Host and every
