@@ -18,6 +18,7 @@ import { bindNodeHostShell } from './adapters/node-host/node-host-shell'
 import { homeDirectory } from './adapters/platform/platform-info'
 import { createLogger } from './logger'
 import type { SessionHostProcessShell } from './session-host-run'
+import { installHostProcessFailurePolicy } from './host-process-failure-policy'
 import { createSessionHostQuitSignals } from './session-host-quit-signals'
 import { describeError } from './utils/describe-error'
 import { PlatformServicesLive } from './platform/platform-services'
@@ -27,6 +28,16 @@ const logger = createLogger('session-host-node')
 const FAILURE_EXIT_CODE = 1
 /** `node host-main.js <arguments>`: the Host's own arguments follow the runtime and the script. */
 const HOST_ARGUMENTS_START = 2
+
+// Before anything can throw: the Host logs a stray failure and serves on, as it did on Electron,
+// whatever the Usage statistics setting.
+installHostProcessFailurePolicy(
+  {
+    onUncaughtException: (listener) => void process.on('uncaughtException', listener),
+    onUnhandledRejection: (listener) => void process.on('unhandledRejection', listener),
+  },
+  (message, cause) => logger.error(message, { error: describeError(cause) }),
+)
 
 /**
  * The Node Host reports through Sentry's Node SDK, bound with the Host shell

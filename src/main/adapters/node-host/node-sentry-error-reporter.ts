@@ -57,6 +57,9 @@ function gatedNodeTransport(isEnabled: () => boolean, wasScrubbed: (event: unkno
   }
 }
 
+/** Sentry's fatal handling ends the process; the Host's failure policy keeps it running. */
+function keepRunning() {}
+
 /** The complete Sentry options for a Node Host. */
 export function createNodeSentryOptions(input: ErrorReporterStartInput) {
   const gate = sentryReportGate(input)
@@ -77,8 +80,10 @@ export function createNodeSentryOptions(input: ErrorReporterStartInput) {
       eventFiltersIntegration(),
       linkedErrorsIntegration(),
       dedupeIntegration(),
-      onUncaughtExceptionIntegration(),
-      onUnhandledRejectionIntegration({ mode: 'warn' }),
+      // Sentry only captures: host-process-failure-policy.ts logs a failure and keeps the Host
+      // running, so neither handler exits or logs the failure again.
+      onUncaughtExceptionIntegration({ onFatalError: keepRunning }),
+      onUnhandledRejectionIntegration({ mode: 'none' }),
     ],
     initialScope: {
       tags: { [PROCESS_TAG]: input.process },

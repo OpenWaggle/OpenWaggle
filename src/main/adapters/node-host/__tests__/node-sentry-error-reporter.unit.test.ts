@@ -90,6 +90,29 @@ describe('the Node Host error reporter (ADR 0090)', () => {
     ])
   })
 
+  it('only captures uncaught failures, leaving the Host running to its failure policy', () => {
+    const options = createNodeSentryOptions(reporterInput(() => true))
+    const integrations = Array.isArray(options.integrations) ? options.integrations : []
+    const optionsOf = (name: string) =>
+      Reflect.get(integrations.find((item) => item.name === name) ?? {}, 'options')
+    const exit = vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit ${String(code)}`)
+    })
+
+    try {
+      expect(optionsOf('OnUnhandledRejection')).toEqual({ mode: 'none' })
+      const onFatalError: unknown = Reflect.get(
+        optionsOf('OnUncaughtException') ?? {},
+        'onFatalError',
+      )
+      expect(typeof onFatalError).toBe('function')
+      if (typeof onFatalError === 'function') onFatalError(new Error('thrown'))
+      expect(exit).not.toHaveBeenCalled()
+    } finally {
+      exit.mockRestore()
+    }
+  })
+
   it('drops every report while Usage statistics are off, and scrubs one it sends', async () => {
     let enabled = false
     const options = createNodeSentryOptions(reporterInput(() => enabled))

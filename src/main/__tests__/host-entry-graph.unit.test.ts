@@ -44,4 +44,13 @@ describe('the Node Host composition root (ADR 0090)', () => {
     expect(specifiers[0]).toBe('./install-node-platform-services')
     expect(source).not.toMatch(/NodeServices\.layer/u)
   })
+
+  it('installs its failure policy at load, before the Host or error reporting starts (ADR 0090)', () => {
+    const source = readFileSync(path.join(MAIN_ROOT, 'host-main.ts'), 'utf8')
+    const installed = source.search(/^installHostProcessFailurePolicy\(/mu)
+
+    expect(installed).toBeGreaterThan(-1)
+    expect(installed).toBeLessThan(source.indexOf('NodeRuntime.runMain('))
+    expect(installed).toBeLessThan(source.indexOf('const nodeErrorReporting'))
+  })
 })
