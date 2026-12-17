@@ -11,16 +11,15 @@ import { exitedCleanly, runChildProcess } from './child-process-run'
  * after its child can see the child die first and go on. Git writes a file unfiltered when a
  * filter that is not required dies, and a hook line `slow-check || true` passes, so a Git stopped
  * that way finished its work and exited 0 before its own signal arrived, and the stop was reported
- * as a success.
- * A process that outlives SIGTERM gets SIGKILL 2 s later, only if `ps` still lists the same process
- * (pid and start time), and Git itself only while Node has not seen it exit, so a pid the system
- * gave to another process is never signalled. Git runs in this process's group, not one of its
- * own (`child-process-run.ts` says why), so a process a hook put in the background and left,
- * which init adopted, is not in the tree: it keeps running, and the call returns without it. When
- * `ps` cannot run, or a hook
- * starts a process after the table was read, only what the table listed is signalled, Git at
- * least; Git does not pass the signal on to its hook. On Windows, `taskkill /T /F` ends the tree
- * while Git runs, and Git is killed on its own when taskkill fails or passes its timeout.
+ * as a success. A process that outlives SIGTERM gets SIGKILL 2 s later, only if `ps` still lists
+ * the same process (pid and start time), and Git itself only while Node has not seen it exit, so a
+ * pid the system gave to another process is never signalled. Git runs in this process's group, not
+ * one of its own (`child-process-run.ts` says why), so a process a hook put in the background and
+ * left, which init adopted, is not in the tree: it keeps running, and the call returns without it.
+ * When `ps` cannot run, or a hook starts a process after the table was read, only what the table
+ * listed is signalled, Git at least; Git does not pass the signal on to its hook. On Windows,
+ * `taskkill /T /F` ends the tree while Git runs, and Git is killed on its own when taskkill fails
+ * or passes its timeout.
  *
  * When Git exits, its output pipes get `GIT_OUTPUT_AFTER_EXIT_MS` to close and are then destroyed,
  * so a background process a hook left holding them cannot hold the call either. The call then
