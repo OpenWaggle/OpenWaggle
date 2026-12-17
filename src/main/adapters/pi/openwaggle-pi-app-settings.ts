@@ -148,7 +148,8 @@ export async function followPiUserAppSettingsFile(agentDir = getAgentDir()) {
   ).catch(() => undefined)
   let watch: NativeFileWatch | undefined
   try {
-    // Started before the first read, so a change made meanwhile is not missed.
+    // Started before the first read. On macOS the event stream starts asynchronously, so a change
+    // made in that moment can go unreported; the next Pi runtime's build reads it (refresh above).
     watch = watchPathNatively(agentDir, { recursive: false }, (name) => {
       if (name === null || platformPath().basename(name) === PI_SETTINGS_FILE_NAME) reread()
     })

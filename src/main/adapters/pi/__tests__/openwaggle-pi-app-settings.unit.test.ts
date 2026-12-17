@@ -48,6 +48,14 @@ describe('the OpenWaggle settings handed to Pi', () => {
   })
 })
 
+/**
+ * The operating system's watch can take seconds to report a write while the machine is busy, and
+ * on macOS it starts asynchronously: a write made before its event stream runs is never reported
+ * (a Pi runtime's build reads such a change, `refreshPiUserAppSettings`). The tests write again at
+ * each poll until the watch reports one.
+ */
+const WATCH_DELIVERY = { timeout: 10_000, interval: 200 }
+
 describe("following the user's own Pi settings file", () => {
   it('has read the file when it resolves, and reads it again when it changes', async () => {
     const agentDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pi-app-settings-'))
@@ -58,8 +66,10 @@ describe("following the user's own Pi settings file", () => {
       // Read before it resolved: a Run started now never sees OpenWaggle's defaults instead.
       expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'off' })
 
-      await fs.writeFile(file, JSON.stringify({ cacheWarming: 'idle' }))
-      await vi.waitFor(() => expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'idle' }))
+      await vi.waitFor(async () => {
+        await fs.writeFile(file, JSON.stringify({ cacheWarming: 'idle' }))
+        expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'idle' })
+      }, WATCH_DELIVERY)
     } finally {
       stop()
       await fs.rm(agentDir, { recursive: true, force: true })
@@ -75,10 +85,10 @@ describe("following the user's own Pi settings file", () => {
     const stop = await followPiUserAppSettingsFile(agentDir)
     try {
       expect(readPiUserAppSettingsFile()).toEqual({})
-      await fs.writeFile(path.join(agentDir, 'settings.json'), '{"cacheWarming":"streaming"}')
-      await vi.waitFor(() =>
-        expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'streaming' }),
-      )
+      await vi.waitFor(async () => {
+        await fs.writeFile(path.join(agentDir, 'settings.json'), '{"cacheWarming":"streaming"}')
+        expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'streaming' })
+      }, WATCH_DELIVERY)
     } finally {
       stop()
       await fs.rm(path.dirname(agentDir), { recursive: true, force: true })
