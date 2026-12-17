@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { validateReleaseCiPolicy } from '../release-ci-policy'
+
+const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6'
+const NODE_26_SETUP = `      - uses: ${ACTION_SETUP_NODE}
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+
+`
+const HOST_NODE_SMOKE = 'bun scripts/host-node-smoke.ts "$(command -v node)"'
+const NODE_26_JOBS = ['Unit Tests', 'Node Integration Tests (1/2)', 'Node Integration Tests (2/2)']
+
+const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
+
+/** `text` without the `occurrence`th (0-based) `part`. */
+function withoutOccurrence(text: string, part: string, occurrence: number) {
+  const pieces = text.split(part)
+  return pieces.slice(0, occurrence + 1).join(part) + pieces.slice(occurrence + 1).join(part)
+}
+
+function jobBlock(jobKey: string) {
+  const start = workflow.indexOf(`  ${jobKey}:\n`)
+  const end = workflow.indexOf('\n  test-', start + jobKey.length + 3)
+  return workflow.slice(start, end)
+}
+
+// The desktop app runs the Session Host on Electron's Node.js 24, and Node.js 26 can run it too.
+describe('release CI policy: the Node.js runtimes of the test jobs', () => {
+  it('runs the Node tiers on Node.js 24.23.0, then 26.15.0, and smokes the Host once on each', () => {
+    expect(validateReleaseCiPolicy(workflow)).toEqual([])
+    expect(workflow).not.toContain('node-version: 24.14.0')
+    expect(workflow).toContain('node-version: 24.23.0')
+    expect(workflow).toContain('node-version: 22.19.0')
+    expect(workflow.split(NODE_26_SETUP)).toHaveLength(NODE_26_JOBS.length + 1)
+    for (const jobKey of ['test-unit', 'test-node-integration-1', 'test-node-integration-2']) {
+      expect(jobBlock(jobKey)).toContain(NODE_26_SETUP)
+    }
+    // Once per Node.js line, both in Unit Tests, which builds the entry once.
+    expect(workflow.split(HOST_NODE_SMOKE)).toHaveLength(3)
+    expect(jobBlock('test-unit').split(HOST_NODE_SMOKE)).toHaveLength(3)
+    expect(jobBlock('test-unit')).toContain(
+      `bunx electron-vite build --logLevel warn && ${HOST_NODE_SMOKE}`,
+    )
+  })
+
+  it.each(NODE_26_JOBS.map((job, index) => [job, index] as const))(
+    'rejects %s without its Node.js 26 setup',
+    (job, occurrence) => {
+      expect(
+        validateReleaseCiPolicy(withoutOccurrence(workflow, NODE_26_SETUP, occurrence)),
+      ).toContain(`CI job ${job} must use ${ACTION_SETUP_NODE} exactly 2 times.`)
+    },
+  )
+
+  it.each([
+    [
+      '      - name: Unit tests of shipped Node.js code on Node.js 26\n        run: bun run prepare:native:node && bun run test:node-runtime:raw\n\n',
+      'Unit Tests',
+    ],
+    [
+      '      - name: Integration tests of the main process on Node.js 26\n        run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2\n\n',
+      'Node Integration Tests (1/2)',
+    ],
+    [
+      `      - name: Session Host's Node entry on Node.js 26\n        run: ${HOST_NODE_SMOKE}\n\n`,
+      'Unit Tests',
+    ],
+  ])('rejects a job that sets up Node.js 26 but drops its run: %s', (step, job) => {
+    expect(workflow.split(step)).toHaveLength(2)
+
+    expect(validateReleaseCiPolicy(workflow.replace(step, ''))).toContain(
+      `CI job ${job} steps must match the fail-closed required sequence.`,
+    )
+  })
+
+  it("rejects a Unit Tests job that stops smoking the Host's Node entry on Node.js 24", () => {
+    const withoutSmoke = workflow.replace(
+      `bunx electron-vite build --logLevel warn && ${HOST_NODE_SMOKE}`,
+      'bunx electron-vite build --logLevel warn',
+    )
+
+    expect(validateReleaseCiPolicy(withoutSmoke)).not.toEqual([])
+  })
+
+  it('rejects a second Node.js setup in a job that runs on one', () => {
+    const doubled = workflow.replace(
+      '      - run: bun run prepare:native:node && bun run test:mcp:conformance',
+      `${NODE_26_SETUP}      - run: bun run prepare:native:node && bun run test:mcp:conformance`,
+    )
+
+    expect(validateReleaseCiPolicy(doubled)).toContain(
+      `CI job MCP Conformance must use ${ACTION_SETUP_NODE} exactly once.`,
+    )
+  })
+})

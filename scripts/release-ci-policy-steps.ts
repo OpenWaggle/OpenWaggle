@@ -10,8 +10,14 @@
  * placed between two steps becomes part of the preceding step's text and will fail the
  * match. Keep rationale in this file rather than interleaved in the workflow.
  */
+import {
+  ACTION_SETUP_NODE,
+  NODE_26_SETUP_STEP,
+  NODE_RUNTIME_UNIT_STEPS,
+  NODE_SETUP_STEP,
+} from './release-ci-policy-node-runtime-steps'
+
 const ACTION_CHECKOUT = 'actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6'
-const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6'
 const ACTION_SETUP_BUN = 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2'
 export const IMMUTABLE_ACTIONS = [ACTION_CHECKOUT, ACTION_SETUP_BUN, ACTION_SETUP_NODE] as const
 export const REQUIRED_COMMANDS = new Map<string, string>([
@@ -86,11 +92,6 @@ export const COMMIT_POLICY_CHECKOUT_STEP = `      - uses: ${ACTION_CHECKOUT}
 const BUN_SETUP_STEP = `      - uses: ${ACTION_SETUP_BUN}
         with:
           bun-version-file: package.json`
-/* Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's. */
-const NODE_SETUP_STEP = `      - uses: ${ACTION_SETUP_NODE}
-        with:
-          node-version: 24.23.0
-          package-manager-cache: false`
 /*
  * Install runs through the repo-owned composite action, which installs from the registry and
  * retries transient registry/postinstall network failures (for example onnxruntime binary
@@ -179,14 +180,6 @@ const CHECK_JOB_SUMMARY_STEP = `      - name: Publish check step times
         run: bun scripts/check/job-summary.ts`
 
 /*
- * Every tier runs on Bun (ADR 0064), but the main process, shared code and packages ship on
- * Electron's Node.js, where the trusted main network guard and the fs and child_process paths
- * behave differently. This step runs their unit tests again on the job's Node.js 24.
- */
-const NODE_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code on Node.js
-        run: bun run test:node-runtime:raw`
-
-/*
  * The same for the main process's integration tests, where child_process, SQLite, node-pty,
  * worker_threads and fs do the real work. They run in jobs of their own, beside Integration &
  * Component Tests: in one job their tests took 16 to 26 minutes on a 4-vCPU runner, depending on
@@ -198,7 +191,8 @@ const NODE_RUNTIME_UNIT_STEP = `      - name: Unit tests of shipped Node.js code
  * took 11 to 13 minutes and decided how long a CI run takes
  * (.agents/memory/ci-reliability.md). The first Bun half shares its job with the component tests,
  * under the job name the `main` ruleset already required, so no required check stopped reporting
- * when the tiers were split.
+ * when the tiers were split. Each Node half runs on Node.js 24 and then again on Node.js 26 in the
+ * same job, so the required check names stay those the ruleset knows.
  */
 const INTEGRATION_SHARD_COUNT = 2
 function integrationSteps(shard: number) {
@@ -222,6 +216,9 @@ function integrationSteps(shard: number) {
       INSTALL_COMPOSITE_STEP,
       TERMINAL_SHELLS_INSTALL_STEP,
       `      - run: ${node}`,
+      NODE_26_SETUP_STEP,
+      `      - name: Integration tests of the main process on Node.js 26
+        run: ${node}`,
     ],
   }
 }
@@ -263,7 +260,7 @@ export const EXPECTED_STEPS = new Map<string, readonly string[]>([
       NODE_SETUP_STEP,
       INSTALL_COMPOSITE_WITH_ELECTRON_STEP,
       '      - run: bun run test:unit',
-      NODE_RUNTIME_UNIT_STEP,
+      ...NODE_RUNTIME_UNIT_STEPS,
     ],
   ],
   ['Integration & Component Tests', integrationSteps(1).bun],
