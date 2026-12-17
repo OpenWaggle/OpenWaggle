@@ -1,6 +1,8 @@
 // A process of its own: it installs the main process's platform services before any main module
-// it loads reads them (ADR 0089), as the app's composition root does.
+// it loads reads them (ADR 0089), and binds the Electron Host shell before any reads a slot (ADR
+// 0090), as the app's composition root does.
 import '../../../../src/main/install-node-platform-services'
+import '../../../../src/main/desktop-shell/host-shell-electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
