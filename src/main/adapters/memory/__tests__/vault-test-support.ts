@@ -14,6 +14,7 @@ import { temporaryTestDirectory } from '../../../test-support/temporary-test-dir
 import type { SessionEmbeddingModel } from '../../multilingual-e5-session-embedding-model'
 import { createVaultIndexes } from '../vault-indexes'
 import { createVaultMemoryProvider } from '../vault-memory-provider'
+import { createVaultOperations } from '../vault-operations'
 
 export const NOW = Date.UTC(2026, 11, 17, 12)
 
@@ -57,10 +58,10 @@ export async function testVault(
     folder: vault,
     ...options.settings,
   }
+  const operations = createVaultOperations({ indexes, now: () => NOW })
   const provider = createVaultMemoryProvider({
     settings: () => Effect.sync(() => settings),
-    indexes,
-    now: () => NOW,
+    operations: () => Promise.resolve(operations),
   })
   const run = Effect.runPromise
   return {

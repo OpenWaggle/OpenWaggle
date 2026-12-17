@@ -83,6 +83,14 @@ export function fileModifiedMs(info: FileSystem.File.Info) {
   return Option.match(info.mtime, { onNone: () => 0, onSome: (date) => date.getTime() })
 }
 
+/** When a file was created, in milliseconds; its modification time where the system records none. */
+export function fileCreatedMs(info: FileSystem.File.Info) {
+  return Option.match(info.birthtime, {
+    onNone: () => fileModifiedMs(info),
+    onSome: (date) => date.getTime() || fileModifiedMs(info),
+  })
+}
+
 /** A file's size in bytes, as a number. */
 export function fileSizeBytes(info: FileSystem.File.Info) {
   return Number(info.size)

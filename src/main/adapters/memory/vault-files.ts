@@ -6,10 +6,15 @@
  * vault is read. Writes and removals touch only regular files reached through real folders inside
  * the vault; a write goes to a hidden temporary file that is synced and renamed into place.
  */
-import * as Effect from 'effect/Effect'
-import * as Option from 'effect/Option'
 import { MemoryProviderError } from '../../ports/memory-provider'
-import { failureMessage, isNotFound, withFileSystem } from '../../platform/platform-file-errors'
+import {
+  failureMessage,
+  fileCreatedMs,
+  fileModifiedMs,
+  fileSizeBytes,
+  isNotFound,
+  withFileSystem,
+} from '../../platform/platform-file-errors'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { realPathAsStored } from '../filesystem/real-path-as-stored'
@@ -66,15 +71,11 @@ function joined(folder: string, name: string) {
 
 async function statPage(root: string, path: string) {
   const info = await withFileSystem((fs) => fs.stat(absolute(root, path)))
-  const modifiedAt = Option.getOrElse(info.mtime, () => new Date(0)).getTime()
   const stat: VaultFileStat = {
     path,
-    modifiedAt,
-    createdAt: Option.match(info.birthtime, {
-      onNone: () => modifiedAt,
-      onSome: (date) => date.getTime() || modifiedAt,
-    }),
-    size: Number(info.size),
+    modifiedAt: fileModifiedMs(info),
+    createdAt: fileCreatedMs(info),
+    size: fileSizeBytes(info),
   }
   return stat
 }
@@ -155,12 +156,13 @@ export async function writePageFile(root: string, path: string, content: string)
   await regularFile(root, path)
   const target = platformPath().join(folder, name)
   const temporary = platformPath().join(folder, `.${name}.${globalThis.crypto.randomUUID()}.tmp`)
-  await withFileSystem((fs) =>
-    writeFileSynced(temporary, content, {}).pipe(
-      Effect.andThen(fs.rename(temporary, target)),
-      Effect.onError(() => Effect.ignore(fs.remove(temporary, { force: true }))),
-    ),
-  )
+  try {
+    await runPlatformEffect(writeFileSynced(temporary, content, {}))
+    await withFileSystem((fs) => fs.rename(temporary, target))
+  } catch (error) {
+    await withFileSystem((fs) => fs.remove(temporary, { force: true })).catch(() => undefined)
+    throw error
+  }
 }
 
 /** Removes a page reached through real folders inside the vault; false when it was already gone. */

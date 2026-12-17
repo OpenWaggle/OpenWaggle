@@ -30,8 +30,7 @@ import {
 import { defaultSessionEmbeddingModel } from '../multilingual-e5-session-embedding-model'
 import { combStoreFolder } from './comb-folders'
 import { createCombMemoryProvider } from './comb-memory-provider'
-import { createVaultIndexes } from './vault-indexes'
-import { agentFolderOf, vaultLayout } from './vault-layout'
+import { lazyVaultOperations, loadMemoryVaultCode } from './memory-vault'
 import { createVaultMemoryProvider } from './vault-memory-provider'
 import { createFileMemoryActivityLog } from './file-memory-activity-log'
 import { createFileReplacedNotesStore } from './file-replaced-notes-store'
@@ -89,9 +88,10 @@ const MemoryProviderLive = Layer.effect(
   MemoryProvider,
   Effect.gen(function* () {
     const settings = yield* SettingsService
-    const indexes = yield* Effect.acquireRelease(
+    // The vault's code loads, and its indexes open, at the first operation that uses the vault.
+    const opened = yield* Effect.acquireRelease(
       Effect.sync(() =>
-        createVaultIndexes({
+        lazyVaultOperations({
           folder: platformPath().join(
             sessionHostStateRoot(appPaths.userData()),
             VAULT_INDEX_DIRECTORY,
@@ -99,11 +99,11 @@ const MemoryProviderLive = Layer.effect(
           model: defaultSessionEmbeddingModel,
         }),
       ),
-      (opened) => Effect.sync(() => opened.close()),
+      (vault) => Effect.promise(() => vault.close()),
     )
     const vault = createVaultMemoryProvider({
       settings: () => currentSettings(settings).pipe(Effect.map((current) => current.memoryVault)),
-      indexes,
+      operations: opened.operations,
     })
     // No settings read while the layer is built: the settings store reads through this runtime.
     return selectedMemoryProvider({
@@ -139,7 +139,12 @@ const MemoryStoreFoldersLive = Layer.effect(
               ),
             )
           }
-          const relative = agentFolderOf(vaultLayout(current.memoryVault), scope)
+          const code = yield* Effect.tryPromise({
+            try: loadMemoryVaultCode,
+            catch: (cause) =>
+              new MemoryProviderError('unavailable', 'The vault could not be read.', { cause }),
+          })
+          const relative = code.agentFolderOf(code.vaultLayout(current.memoryVault), scope)
           const store: MemoryStoreFolder = {
             path: platformPath().join(folder, ...relative.split('/')),
             chosen: true,

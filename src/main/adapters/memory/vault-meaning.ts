@@ -6,8 +6,8 @@
  * so a changed page catches up on its own. A query is embedded at search time and compared with
  * every vector of the searched folders.
  */
-import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { createLogger } from '../../logger'
+import { decodePendingRows, decodeTextRows, decodeVectorRows } from './vault-rows'
 import type { SessionEmbeddingModel } from '../multilingual-e5-session-embedding-model'
 import type { VaultIndexDatabase } from './vault-index'
 import { type PageHit, pathCondition, type VaultSearchFolders } from './vault-search'
@@ -34,18 +34,6 @@ export interface VaultMeaning {
   }) => Promise<readonly PageHit[]>
 }
 
-const pendingRowSchema = Schema.Struct({
-  id: Schema.Number,
-  title: Schema.String,
-  text: Schema.String,
-})
-const vectorRowSchema = Schema.Struct({
-  id: Schema.Number,
-  path: Schema.String,
-  vector: Schema.Uint8Array,
-})
-const textRowSchema = Schema.Struct({ text: Schema.String })
-
 function normalized(vector: Float32Array) {
   let sum = 0
   for (const value of vector) sum += value * value
@@ -68,13 +56,6 @@ function dot(left: Float32Array, right: Float32Array) {
     sum += (left[index] ?? 0) * (right[index] ?? 0)
   }
   return sum
-}
-
-function decodedRows<A>(schema: Schema.Codec<A>, rows: readonly unknown[]) {
-  return rows.flatMap((value) => {
-    const decoded = safeDecodeUnknown(schema, value)
-    return decoded.success ? [decoded.data] : []
-  })
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number) {
@@ -103,7 +84,7 @@ export function createVaultMeaning(db: VaultIndexDatabase, model: SessionEmbeddi
 
   async function embedPending() {
     while (!stopped && (await ready())) {
-      const rows = decodedRows(pendingRowSchema, pending.all(EMBED_BATCH))
+      const rows = decodePendingRows(pending.all(EMBED_BATCH))
       if (rows.length === 0) return
       const vectors = await model.embedPassages(
         rows.map((row) => `${row.title}\n${row.text}`.trim()),
@@ -151,7 +132,7 @@ export function createVaultMeaning(db: VaultIndexDatabase, model: SessionEmbeddi
            FROM passage_vectors v JOIN passages p ON p.id = v.passage_id WHERE ${condition.sql}`,
         )
         .all(...condition.parameters)
-      const scored = decodedRows(vectorRowSchema, rows)
+      const scored = decodeVectorRows(rows)
         .map((row) => ({ id: row.id, path: row.path, score: dot(unit, vectorOf(row.vector)) }))
         .sort((left, right) => right.score - left.score)
       const best = new Map<string, { readonly id: number; readonly score: number }>()
@@ -161,7 +142,7 @@ export function createVaultMeaning(db: VaultIndexDatabase, model: SessionEmbeddi
       }
       const text = db.prepare('SELECT text FROM passages WHERE id = ?')
       return [...best].map(([path, row]) => {
-        const passage = decodedRows(textRowSchema, [text.get(row.id)])[0]?.text ?? ''
+        const passage = decodeTextRows([text.get(row.id)])[0]?.text ?? ''
         const hit: PageHit = { path, passageId: row.id, passage, score: row.score }
         return hit
       })

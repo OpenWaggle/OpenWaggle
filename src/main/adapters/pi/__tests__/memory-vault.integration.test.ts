@@ -9,7 +9,7 @@ import {
   withSecretScrubbing,
 } from '../../../application/memory/secret-scrubbing-memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import { createVaultIndexes } from '../../memory/vault-indexes'
+import { lazyVaultOperations } from '../../memory/memory-vault'
 import { createVaultMemoryProvider } from '../../memory/vault-memory-provider'
 import { conversationOf, createHarness, memorySection } from './memory-extension.test-support'
 
@@ -29,13 +29,14 @@ async function vaultHarness() {
     path.join(vault, 'Areas', 'Finance.md'),
     `# Finance\n\nBank: Millennium.\n\n## Taxes\n\nThe 2026 tax spreadsheet is in Documents/Finance. Key ${API_KEY}.\n`,
   )
-  const indexes = createVaultIndexes({ folder: path.join(root, 'data') })
-  onTestFinished(() => indexes.close())
+  // The provider as the Host composes it: its code loaded, and its index opened, on first use.
+  const opened = lazyVaultOperations({ folder: path.join(root, 'data') })
+  onTestFinished(() => opened.close())
   const provider = withSecretScrubbing(
     withSearchResultScrubbing(
       createVaultMemoryProvider({
         settings: () => Effect.succeed({ ...DEFAULT_MEMORY_VAULT_SETTINGS, folder: vault }),
-        indexes,
+        operations: opened.operations,
       }),
     ),
   )

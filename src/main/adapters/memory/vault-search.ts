@@ -4,8 +4,8 @@
  * the query must match first; when that finds too few pages, pages matching some of the words
  * follow, ranked below. Words match as prefixes, so "spreadsheet" finds "spreadsheets".
  */
-import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { VAULT_FOLD_FUNCTION as FOLD_FUNCTION, type VaultIndexDatabase } from './vault-index'
+import { decodeHitRows } from './vault-rows'
 
 const TITLE_WEIGHT = 4
 const TEXT_WEIGHT = 1
@@ -27,13 +27,6 @@ export interface PageHit {
   readonly passage: string
   readonly score: number
 }
-
-const hitRowSchema = Schema.Struct({
-  id: Schema.Number,
-  path: Schema.String,
-  text: Schema.String,
-  rank: Schema.Number,
-})
 
 /** The words of a query, each a quoted FTS5 prefix term, so no operator gets through. */
 export function queryTerms(query: string) {
@@ -79,10 +72,7 @@ function matchingPassages(
        ORDER BY rank LIMIT ?`,
     )
     .all(match, ...condition.parameters, Math.max(MIN_PASSAGES, limit * PASSAGES_PER_PAGE))
-  return rows.flatMap((value) => {
-    const decoded = safeDecodeUnknown(hitRowSchema, value)
-    return decoded.success ? [decoded.data] : []
-  })
+  return decodeHitRows(rows)
 }
 
 /** Each page once, by its best passage, in rank order, among pages `accept` lets through. */

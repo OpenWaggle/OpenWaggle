@@ -158,7 +158,16 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   them with an actionable message; the provider also fails `invalid` on any change but a pin.
   `memoryOpeningLine` loads a read-only page whole and the limit counts it; an agent page loads
   as one line. `NoteSearchResult.passage` and `FoundNote.passage`/`readOnly` carry the match;
-  `withSearchResultScrubbing` scrubs vault results (Comb's are not wrapped).
+  `withSearchResultScrubbing` scrubs vault results (Comb's are not wrapped), and `run-memory.ts`
+  scrubs read-only pages at the opening (`scrubbedUserPage`, after the limit is applied to the
+  page as stored); the page on disk is untouched.
+- The vault code is a main-build lazy module (`memory-vault-module.js`): `vault-memory-provider.ts`
+  (Effect façade, main bundle) reads the settings and calls `vault-operations.ts` (Promise code, in
+  the file) through `lazyVaultOperations` in `memory-vault.ts`, which loads the code and opens the
+  indexes on the first vault operation. Nothing in the file may import Effect, yaml or Schema
+  directly: what it needs of them goes through modules the main bundle hands over
+  (`MEMORY_VAULT_PEER_FILES`, `vault-rows.ts` for the SQLite row decoders), or the build fails.
+  Handing `effect/Effect` and `effect/Option` themselves cost 31 KB of startup bytes (measured).
 - `listBySourceSession` covers Personal notes and only the project folders chosen in
   `memoryVault.projects`; a default project folder cannot be mapped back to its project path.
 

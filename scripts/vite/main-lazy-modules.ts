@@ -9,6 +9,7 @@ import { HTTP_SERVER_LAZY_MODULE } from './http-server-lazy-module'
 import { JITI_LAZY_MODULE } from './jiti-lazy-module'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
+import { MEMORY_VAULT_LAZY_MODULE } from './memory-vault-lazy-module'
 import { nodeBuiltinsPlugin } from './node-builtins'
 import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
 import { PI_PROVIDER_APIS_LAZY_MODULE } from './pi-provider-apis-lazy-module'
@@ -96,6 +97,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   AWS_SDK_LAZY_MODULE,
   PI_INTERACTIVE_LAZY_MODULE,
   PI_PROVIDER_APIS_LAZY_MODULE,
+  MEMORY_VAULT_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

@@ -19,6 +19,7 @@ import {
 } from '../../domain/memory/memory-run-access'
 import type { NoteScope } from '../../domain/memory/note'
 import type { ScopedNote } from '../../domain/memory/note-changes'
+import { scrubbedUserPage } from '../../domain/memory/note-secrets'
 import { notesInEffect } from '../../domain/memory/notes-in-effect'
 import { createLogger } from '../../logger'
 import type {
@@ -135,7 +136,7 @@ function loadSet(input: PrepareRunMemoryInput, scope: NoteScope) {
         overLimit: selection.overLimit,
       }
       return {
-        notes: selection.loaded.map((note) => ({ scope, note }) satisfies ScopedNote),
+        notes: selection.loaded.map((note) => ({ scope, note: scrubbedUserPage(note) })),
         count,
       }
     }),

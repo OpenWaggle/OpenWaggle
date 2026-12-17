@@ -6,10 +6,9 @@
  * The index is a cache of the vault: a file from another schema version is rebuilt from scratch.
  */
 import Database from 'better-sqlite3'
-import { parseJsonUnknown, safeDecodeUnknown, Schema } from '@shared/schema'
-import { noteRecordSchema } from '@shared/schemas/memory'
 import type { NoteLoadKind } from '@shared/types/memory'
 import { isNoteId, type Note } from '../../domain/memory/note'
+import { decodeAgentNote, decodePageRow, type VaultPageRow } from './vault-rows'
 
 const SCHEMA_VERSION = 1
 /** Folds a path's letter case in SQL as JavaScript does; SQLite's `lower` folds only ASCII. */
@@ -70,40 +69,16 @@ export interface PagePassages {
   readonly passages: readonly string[]
 }
 
-const pageRowSchema = Schema.Struct({
-  path: Schema.String,
-  modified_at: Schema.Number,
-  created_at: Schema.Number,
-  size: Schema.Number,
-  kind: Schema.Literals(['page', 'never', 'skipped']),
-  load: Schema.Literals(['always', 'on-demand']),
-  body: Schema.String,
-  agent_json: Schema.NullOr(Schema.String),
-  agent_retired: Schema.Number,
-})
-
-function parsedJson(text: string) {
-  try {
-    return parseJsonUnknown(text)
-  } catch {
-    return null
-  }
-}
-
-function agentOfRow(row: typeof pageRowSchema.Type) {
-  if (row.agent_json === null) return null
-  const decoded = safeDecodeUnknown(noteRecordSchema, parsedJson(row.agent_json))
-  if (!decoded.success) return null
-  const { id } = decoded.data
-  if (!isNoteId(id)) return null
-  const note: Note = { ...decoded.data, id }
+function agentOfRow(row: VaultPageRow) {
+  const record = row.agent_json === null ? null : decodeAgentNote(row.agent_json)
+  if (record === null || !isNoteId(record.id)) return null
+  const note: Note = { ...record, id: record.id }
   return { note, retired: row.agent_retired === 1 }
 }
 
 function pageOfRow(value: unknown) {
-  const decoded = safeDecodeUnknown(pageRowSchema, value)
-  if (!decoded.success) return null
-  const row = decoded.data
+  const row = decodePageRow(value)
+  if (row === null) return null
   const page: IndexedPage = {
     path: row.path,
     modifiedAt: row.modified_at,

@@ -168,6 +168,17 @@ export function scrubNoteSecrets<Content extends NoteContent>(content: Content) 
   }
 }
 
+/**
+ * A note as it reaches the model: a page the user wrote, such as one pinned in their vault, with
+ * its secrets scrubbed as a search result's are, since no save scrubbed it (#622 decision 24). The
+ * agent's own notes were scrubbed when they were saved and come back as they are.
+ */
+export function scrubbedUserPage<Content extends NoteContent & { readonly readOnly?: true }>(
+  note: Content,
+) {
+  return note.readOnly === true ? scrubNoteSecrets(note).content : note
+}
+
 const REDACTION_MARKER = /\[REDACTED(?:_[A-Z_]+)?\]/gu
 
 /** Whether scrubbed text says anything besides the markers that replaced its secrets. */
