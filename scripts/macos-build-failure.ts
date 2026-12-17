@@ -17,10 +17,16 @@
  * same log also has a transient error from the other architecture's concurrent build: each
  * failure report is judged by its own output, never by an error printed elsewhere in the log.
  *
+ * One failure that a rebuild cannot fix is named on the run page, because its cause is outside
+ * the repository and its fix is not a new version: Apple refusing to notarize while the developer
+ * account has an unsigned or expired agreement (1.0.0-beta.40 to beta.42, run 43755606439: five
+ * attempts and three versions, with the cause only on line 1,124 of the build log).
+ *
  * Dependency-free on purpose: the release job runs it with Node's built-in type stripping.
  *
  *   node scripts/macos-build-failure.ts <electron-builder log>
- *   exit 0 and print the reason: transient runner failure; exit 1: anything else
+ *   exit 0 and print the reason: transient runner failure; exit 1: anything else, with a GitHub
+ *   error annotation on stderr when the cause is a known one
  */
 import fs from 'node:fs'
 import { isInvokedDirectly } from './support/direct-invocation.ts'
@@ -33,6 +39,8 @@ const NOTARYTOOL_FAILURE = 'Failed to notarize via notarytool'
  */
 const TRANSIENT_NOTARY_ERROR =
   /HTTPError\(statusCode: (?:nil|5\d\d)\b|Error Domain=NSURLErrorDomain Code=-10\d\d\b/u
+/** notarytool's answer while the developer account has an agreement to sign (run 43755606439). */
+const APPLE_AGREEMENT_ERROR = /HTTP status code: 403\b[^\n]*\bagreement\b/u
 /** `@electron/notarize` staples after a successful notarization and reports this on failure. */
 const STAPLE_FAILURE = 'Failed to staple your application'
 /**
@@ -107,6 +115,29 @@ export function transientMacosBuildFailure(log: string) {
   return FAILED_DMGBUILD_HDIUTIL_ERROR.test(log) ? ('disk-image-device' as const) : null
 }
 
+/**
+ * A failure no rebuild fixes whose cause and fix are known, or null. Judged like the transient
+ * ones: by a failing notarization's own report, never by text elsewhere in the log.
+ */
+export function knownPermanentMacosBuildFailure(log: string) {
+  return failureReports(log, NOTARYTOOL_FAILURE).some((report) =>
+    APPLE_AGREEMENT_ERROR.test(report),
+  )
+    ? ('apple-agreement' as const)
+    : null
+}
+
+/**
+ * GitHub shows a step's `::error` lines on the run page. The fix is in the title too, because the
+ * page cuts long messages. The title has no comma or colon: the runner splits a command's
+ * properties on commas, so one would cut the title there.
+ */
+const APPLE_AGREEMENT_ANNOTATION =
+  '::error title=Apple refused to notarize. Sign the developer agreement and then re-run failed jobs::' +
+  'Apple answered 403: the developer account has an agreement that is unsigned or expired. ' +
+  'The account holder signs it at https://developer.apple.com/account (or App Store Connect, Business). ' +
+  'Then "Re-run failed jobs" on this run publishes this version. A new version is not needed.'
+
 const REASON_MESSAGES: Record<TransientMacosBuildFailure, string> = {
   'notarization-connection': 'Notarization lost its connection to Apple',
   'staple-connection': 'Stapling the notarization ticket lost its connection to Apple',
@@ -119,8 +150,12 @@ if (isInvokedDirectly(import.meta.url)) {
     process.stderr.write('Usage: node scripts/macos-build-failure.ts <electron-builder log>\n')
     process.exit(1)
   }
-  const failure = transientMacosBuildFailure(fs.readFileSync(logPath, 'utf8'))
+  const log = fs.readFileSync(logPath, 'utf8')
+  const failure = transientMacosBuildFailure(log)
   if (!failure) {
+    if (knownPermanentMacosBuildFailure(log) === 'apple-agreement') {
+      process.stderr.write(`${APPLE_AGREEMENT_ANNOTATION}\n`)
+    }
     process.exit(1)
   }
   process.stdout.write(`${REASON_MESSAGES[failure]}\n`)

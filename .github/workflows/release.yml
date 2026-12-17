@@ -262,10 +262,21 @@ jobs:
 
           # Pushes a commit the workflow built on top of the release PR's head; the push fails unless
           # it fast-forwards that head. Waits until the PR shows it, then makes it HEAD_SHA.
+          # Returns 1 when release-pr-update.yml moved the branch after this run read it, so Git
+          # refused the push: the caller validates the new head. Any other refusal ends the run.
           push_release_head() {
             local commit_sha="$1"
-            [[ "$commit_sha" =~ ^[0-9a-f]{40}$ ]]
-            git push origin "${commit_sha}:refs/heads/${RELEASE_BRANCH}"
+            [[ "$commit_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            if ! git push origin "${commit_sha}:refs/heads/${RELEASE_BRANCH}"; then
+              # The branch itself, not the pull request, which shows a new head seconds later.
+              local remote_head
+              remote_head=$(git ls-remote origin "refs/heads/${RELEASE_BRANCH}" | cut -f1) || exit 1
+              if [ -z "$remote_head" ] || [ "$remote_head" = "$HEAD_SHA" ]; then
+                echo "GitHub refused the push to the release branch." >&2
+                exit 1
+              fi
+              return 1
+            fi
             for PUSH_ATTEMPT in $(seq 1 30); do
               if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$commit_sha" ]; then
                 HEAD_SHA="$commit_sha"
@@ -275,6 +286,25 @@ jobs:
               sleep 2
             done
             echo "The release PR did not show ${commit_sha}." >&2
+            exit 1
+          }
+
+          # After release-pr-update.yml moved the branch under this run: go round again, three
+          # times at most, once the pull request shows a head other than the one just validated.
+          retry_validation_after_moved_head() {
+            if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
+              echo "The release PR's head kept moving during validation; the next push to main prepares it."
+              exit 1
+            fi
+            echo "The release branch was updated by another run; validating its new head."
+            for MOVED_ATTEMPT in $(seq 1 30); do
+              if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" != "$HEAD_SHA" ]; then
+                return 0
+              fi
+              echo "Waiting for the release PR to show its new head (${MOVED_ATTEMPT}/30)."
+              sleep 2
+            done
+            echo "The release PR did not show its new head." >&2
             exit 1
           }
 
@@ -290,7 +320,12 @@ jobs:
               --subject "$commit_subject")" = "$VERSION"
             local parent_sha
             parent_sha=$(git rev-parse "${commit_sha}^")
-            verify_release_tree "$parent_sha" "$commit_sha"
+            if ! verify_release_tree "$parent_sha" "$commit_sha"; then
+              # The ruleset does not require a branch to be up to date (ADR 0033), so this is how a
+              # release PR merged before it listed main's latest commit shows up.
+              echo "::error title=The release commit does not match main::Its release files are not the ones a release of the commit before it writes, so ${TAG} is not published. The lines above say what differs. The usual cause is a release PR merged stale. Recovery: docs/release-and-versioning.md, \"A release PR merged stale\"."
+              exit 1
+            fi
             if [[ "$VERSION" != *-* ]]; then
               verify_promotion "$commit_sha"
             fi
@@ -541,7 +576,10 @@ jobs:
               git fetch origin \
                 "+refs/heads/main:refs/remotes/origin/main" \
                 "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"
-              test "$(git rev-parse "origin/${RELEASE_BRANCH}")" = "$HEAD_SHA"
+              if [ "$(git rev-parse "origin/${RELEASE_BRANCH}")" != "$HEAD_SHA" ]; then
+                retry_validation_after_moved_head
+                continue
+              fi
               MAIN_SHA=$(git rev-parse origin/main)
               verify_release_branch_base "$MAIN_SHA" "$HEAD_SHA"
 
@@ -556,12 +594,24 @@ jobs:
                     --from "$MAIN_SHA" \
                     --onto "$HEAD_SHA" \
                     --message "chore(release): take main's release files before syncing v${VERSION}")
-                  push_release_head "$RESTORE_SHA"
+                  if ! push_release_head "$RESTORE_SHA"; then
+                    retry_validation_after_moved_head
+                    continue
+                  fi
                 fi
                 UPDATE_BASE_SHA="$HEAD_SHA"
-                gh api --method PUT \
+                # release-pr-update.yml also updates this branch on every push to main. When it
+                # wins, GitHub refuses this update because the head has already moved; the wait
+                # below then finds the new head. Any other refusal leaves the head and fails.
+                if ! gh api --method PUT \
                   "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/update-branch" \
-                  -f "expected_head_sha=${HEAD_SHA}" >/dev/null
+                  -f "expected_head_sha=${HEAD_SHA}" >/dev/null; then
+                  if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$HEAD_SHA" ]; then
+                    echo "GitHub refused to update the release branch." >&2
+                    exit 1
+                  fi
+                  echo "The release branch was updated by another run; validating its new head."
+                fi
                 for UPDATE_ATTEMPT in $(seq 1 30); do
                   UPDATED_SHA=$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')
                   if [ "$UPDATED_SHA" != "$HEAD_SHA" ]; then
@@ -577,7 +627,10 @@ jobs:
               git fetch origin \
                 "+refs/heads/main:refs/remotes/origin/main" \
                 "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"
-              test "$(git rev-parse "origin/${RELEASE_BRANCH}")" = "$HEAD_SHA"
+              if [ "$(git rev-parse "origin/${RELEASE_BRANCH}")" != "$HEAD_SHA" ]; then
+                retry_validation_after_moved_head
+                continue
+              fi
               MAIN_SHA=$(git rev-parse origin/main)
               if ! git merge-base --is-ancestor "$MAIN_SHA" "$HEAD_SHA"; then
                 if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
@@ -600,7 +653,10 @@ jobs:
                   --version "$VERSION" \
                   --parent "$HEAD_SHA" \
                   --message "chore(release): v${VERSION}")
-                push_release_head "$RELEASE_COMMIT_SHA"
+                if ! push_release_head "$RELEASE_COMMIT_SHA"; then
+                  retry_validation_after_moved_head
+                  continue
+                fi
               fi
               verify_release_tree "$MAIN_SHA" "$HEAD_SHA"
 
@@ -637,11 +693,11 @@ jobs:
                 echo "PR-associated CI is in terminal state: ${RUN_CONCLUSION}."
                 exit 1
               fi
-              gh run watch "$RUN_ID" --exit-status
+              CI_PASSED=true
+              gh run watch "$RUN_ID" --exit-status || CI_PASSED=false
 
               AFTER_VALIDATION=$(gh pr view "$PR_URL" \
                 --json headRefOid,state)
-              test "$(jq -er '.headRefOid' <<<"$AFTER_VALIDATION")" = "$HEAD_SHA"
               AFTER_VALIDATION_STATE=$(jq -er '.state' <<<"$AFTER_VALIDATION")
               if [ "$AFTER_VALIDATION_STATE" = "MERGED" ]; then
                 echo "Release PR merged after validation; its protected-merge run owns publication."
@@ -650,6 +706,20 @@ jobs:
               fi
               exit_if_release_pr_closed "$AFTER_VALIDATION_STATE"
               test "$AFTER_VALIDATION_STATE" = "OPEN"
+              # Main advanced during CI and release-pr-update.yml updated the branch: the head
+              # that CI validated is gone, whatever its result. Validate the new one from the top.
+              if [ "$(jq -er '.headRefOid' <<<"$AFTER_VALIDATION")" != "$HEAD_SHA" ]; then
+                if [ "$VALIDATION_ATTEMPT" -eq 3 ]; then
+                  echo "The release PR's head kept moving during validation; the next push to main prepares it."
+                  exit 1
+                fi
+                echo "The release PR's head moved during CI; validating the new head."
+                continue
+              fi
+              if [ "$CI_PASSED" != "true" ]; then
+                echo "PR-associated CI did not pass for ${HEAD_SHA}."
+                exit 1
+              fi
               git fetch origin "+refs/heads/main:refs/remotes/origin/main"
               MAIN_SHA=$(git rev-parse origin/main)
               if git merge-base --is-ancestor "$MAIN_SHA" "$HEAD_SHA"; then
@@ -740,7 +810,9 @@ jobs:
             if bunx electron-builder --mac --arm64 --x64 --publish never 2>&1 | tee "$BUILD_LOG"; then
               exit 0
             fi
-            if [ "$BUILD_ATTEMPT" -eq 3 ] || ! FAILURE_REASON="$(node scripts/macos-build-failure.ts "$BUILD_LOG")"; then
+            # The classifier runs after the last attempt too: for a failure it knows no rebuild
+            # fixes, it puts the cause and the fix on the run page.
+            if ! FAILURE_REASON="$(node scripts/macos-build-failure.ts "$BUILD_LOG")" || [ "$BUILD_ATTEMPT" -eq 3 ]; then
               exit 1
             fi
             echo "::warning::${FAILURE_REASON}; rebuilding macOS artifacts (attempt $((BUILD_ATTEMPT + 1)) of 3)."
@@ -799,6 +871,41 @@ jobs:
 
       - name: Smoke packaged macOS PTY runtime
         run: bun run packaged-app:smoke
+
+      # The installers are checked here, on the runner that built them, not in a second macOS job.
+      # Every macOS job is one more chance that GitHub has no arm64 runner: of the five release
+      # jobs it cancelled for that from v1.0.0-beta.38 to beta.55, three were the separate check
+      # (.agents/memory/ci-reliability.md). What this no longer covers is the copy the release
+      # job downloads: download-artifact checks its digest, and the release job compares the
+      # release's assets with it before publishing.
+      - name: Verify macOS installers
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.version.outputs.new_version }}
+        run: |
+          set -euo pipefail
+          ARM64_DMG="dist/openwaggle-${RELEASE_VERSION}-arm64.dmg"
+          test -f "$ARM64_DMG"
+          test -f "dist/openwaggle-${RELEASE_VERSION}-x64.dmg"
+          test -f "dist/openwaggle-${RELEASE_VERSION}-arm64.zip"
+          test -f "dist/openwaggle-${RELEASE_VERSION}-x64.zip"
+
+          # hdiutil fails now and then on hosted runners (see the build step). A failed attach
+          # here must not cost a rebuild and a second notarization.
+          MOUNT_POINT=""
+          for ATTACH_ATTEMPT in 1 2 3; do
+            if ATTACH_OUTPUT="$(hdiutil attach -nobrowse -readonly "$ARM64_DMG")"; then
+              MOUNT_POINT="$(awk -F'\t' '/\/Volumes\// { print $NF; exit }' <<<"$ATTACH_OUTPUT")"
+              break
+            fi
+            echo "hdiutil could not attach ${ARM64_DMG} (${ATTACH_ATTEMPT}/3)." >&2
+            sleep 10
+          done
+          test -n "$MOUNT_POINT"
+          trap 'hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true' EXIT
+          APP_PATH=$(find "$MOUNT_POINT" -maxdepth 1 -name '*.app' | head -n 1)
+          test -d "$APP_PATH"
+          test -x "$APP_PATH/Contents/MacOS/OpenWaggle"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -972,11 +1079,7 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             artifact_name: linux-artifacts
-          # Same image as build-macos. macos-latest (macos-26 arm64) once had no free runner,
-          # so GitHub cancelled this job and the release was skipped.
-          - os: macos-15
-            platform: macos
-            artifact_name: macos-artifacts
+          # No macOS entry: build-macos checks its own installers ("Verify macOS installers").
           - os: windows-latest
             platform: windows
             artifact_name: windows-artifacts
@@ -1050,29 +1153,6 @@ jobs:
 
           test -x "$HOME/.local/bin/openwaggle"
           test -f "$HOME/.local/share/applications/openwaggle.desktop"
-
-      - name: Verify macOS installers
-        if: matrix.platform == 'macos'
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION='${{ needs.version.outputs.new_version }}'
-          ARTIFACT_DIR="$RUNNER_TEMP/release/macos"
-          ARM64_DMG="openwaggle-${VERSION}-arm64.dmg"
-          X64_DMG="openwaggle-${VERSION}-x64.dmg"
-          ARM64_ZIP="openwaggle-${VERSION}-arm64.zip"
-          X64_ZIP="openwaggle-${VERSION}-x64.zip"
-          test -f "$ARTIFACT_DIR/$ARM64_DMG"
-          test -f "$ARTIFACT_DIR/$X64_DMG"
-          test -f "$ARTIFACT_DIR/$ARM64_ZIP"
-          test -f "$ARTIFACT_DIR/$X64_ZIP"
-
-          MOUNT_POINT="$(hdiutil attach -nobrowse -readonly "$ARTIFACT_DIR/$ARM64_DMG" | awk -F'\t' '/\/Volumes\// { print $NF; exit }')"
-          trap 'hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true' EXIT
-          APP_PATH=$(find "$MOUNT_POINT" -maxdepth 1 -name '*.app' | head -n 1)
-          test -d "$APP_PATH"
-          APP_BINARY="$APP_PATH/Contents/MacOS/OpenWaggle"
-          test -x "$APP_BINARY"
 
       - name: Verify Windows installer
         if: matrix.platform == 'windows'

@@ -66,3 +66,21 @@ export function gitRunner(env: NodeJS.ProcessEnv) {
 export async function readIfPresent(filePath: string) {
   return fs.readFile(filePath, 'utf8').catch(() => '')
 }
+
+/**
+ * GitHub's squash merge of a release PR that main moved past after its release files were
+ * written: main with one more commit, plus package.json and CHANGELOG.md as the PR head has them.
+ */
+export async function staleSquashMerge(
+  git: ReturnType<typeof gitRunner>,
+  author: string,
+  releaseHead: string,
+  subject: string,
+) {
+  await fs.writeFile(path.join(author, 'late.ts'), 'export const late = 1\n')
+  await git(author, 'add', '.')
+  await git(author, 'commit', '-m', 'fix: a change the entry lacks')
+  await git(author, 'checkout', releaseHead, '--', 'package.json', 'CHANGELOG.md')
+  await git(author, 'commit', '-m', subject)
+  return git(author, 'rev-parse', 'HEAD')
+}

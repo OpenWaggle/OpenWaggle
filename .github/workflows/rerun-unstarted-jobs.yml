@@ -1,0 +1,76 @@
+# Reruns a Nightly or Release job that GitHub cancelled because no hosted runner picked it up.
+#
+# GitHub cancels a job that waited about 15 minutes for a hosted runner, with the annotation "The
+# job was not acquired by Runner of type hosted even after multiple attempts". No step ran, so the
+# run is red without having tested anything. From 2026-12-01 to 2026-12-15 that was 11 of the 46
+# macOS arm64 jobs of Nightly, Release and Electron Bench, on macos-15 and macos-latest alike
+# (.agents/memory/ci-reliability.md, "macOS arm64 runner capacity").
+#
+# Only such a job is rerun, after a wait, and a run gets at most two reruns. A job that ran a step
+# failed on its own and stays failed. So does a job on a retired image ("The configuration ... is
+# not supported"), which would fail again however often it reran.
+#
+# Release is listed since 2026-12-16 (maintainer's decision): v1.0.0-beta.38, .44, .53 and .55 each
+# waited for a manual rerun, beta.55 for 15 hours. A rerun does what **Re-run failed jobs** does:
+# the same commit and workflow, and the version job's result, so the tag is not pushed again. The
+# release was approved when the maintainer merged its pull request.
+name: Rerun unstarted jobs
+
+on:
+  workflow_run:
+    workflows: ["Nightly", "Release"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: Rerun jobs no runner picked up
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Find the jobs no runner picked up
+        id: unstarted
+        run: |
+          set -euo pipefail
+          cancelled=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .id')
+          unstarted=()
+          for job in $cancelled; do
+            annotations=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message')
+            if grep -qF 'was not acquired by Runner' <<<"$annotations"; then
+              unstarted+=("$job")
+            fi
+          done
+          echo "count=${#unstarted[@]}" >> "$GITHUB_OUTPUT"
+          echo "job=${unstarted[0]:-}" >> "$GITHUB_OUTPUT"
+          echo "::notice::${#unstarted[@]} job(s) of run $RUN_ID attempt $RUN_ATTEMPT had no runner."
+
+      # A rerun started at once queues for the same runners that were missing a minute ago.
+      - name: Wait for runners
+        if: steps.unstarted.outputs.count != '0'
+        run: sleep 600
+
+      # One job reruns alone, so a job that failed on its own keeps its result. `gh run rerun`
+      # takes one job or every failed job, so several unstarted jobs rerun with the failed ones.
+      - name: Rerun
+        if: steps.unstarted.outputs.count != '0'
+        env:
+          UNSTARTED_COUNT: ${{ steps.unstarted.outputs.count }}
+          UNSTARTED_JOB: ${{ steps.unstarted.outputs.job }}
+        run: |
+          set -euo pipefail
+          if [ "$UNSTARTED_COUNT" = "1" ]; then
+            gh run rerun --repo "$GITHUB_REPOSITORY" --job "$UNSTARTED_JOB"
+          else
+            gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed
+          fi

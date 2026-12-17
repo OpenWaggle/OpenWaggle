@@ -39,12 +39,17 @@ export async function listRepositoryFiles(cwd = process.cwd()) {
 
 /**
  * Files that differ from the merge base with `base` (committed, staged, unstaged or untracked),
- * excluding deletions.
+ * excluding deletions unless `includeDeleted` is set. Throws when there is no merge base.
  */
-export async function listChangedFiles(base: string, cwd = process.cwd()) {
+export async function listChangedFiles(
+  base: string,
+  cwd = process.cwd(),
+  options: { readonly includeDeleted?: boolean } = {},
+) {
   const mergeBase = (await git(['merge-base', 'HEAD', base], cwd)).trim()
+  const filter = options.includeDeleted === true ? [] : ['--diff-filter=d']
   const [changed, untracked] = await Promise.all([
-    git(['diff', '-z', '--name-only', '--diff-filter=d', '--no-renames', mergeBase], cwd),
+    git(['diff', '-z', '--name-only', ...filter, '--no-renames', mergeBase], cwd),
     git(['ls-files', '-z', '--others', '--exclude-standard'], cwd),
   ])
   return [...new Set([...nulSeparated(changed), ...nulSeparated(untracked)])].sort()

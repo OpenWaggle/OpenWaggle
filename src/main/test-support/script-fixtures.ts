@@ -28,6 +28,8 @@ export const CHILD_SCRIPT = {
   writeFile: path.join(FIXTURES, 'child-process', 'write-file.mts'),
   /** `<folder>`: watches the folder natively, prints `watching` and returns with the watch open. */
   watchAndReturn: path.join(FIXTURES, 'child-process', 'watch-and-return.mts'),
+  /** `<text>`: writes `ready`, waits for a line on stdin, then writes the text. */
+  validatedHelper: path.join(FIXTURES, 'child-process', 'validated-helper.mts'),
 } as const
 
 /** Child processes and workers of the Session Host tests: tests/fixtures/session-host/. */

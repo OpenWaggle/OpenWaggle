@@ -5,9 +5,13 @@ import { exitedCleanly, runChildProcess } from './child-process-run'
  * Stopping a Git child for its limit, a stopping Host or a cancel (ADR 0079).
  *
  * A timeout that signals Git alone would leave a hook Git ran, and the hook's children, running.
- * Here the process tree
- * below Git is read from `ps` while Git still runs, every process in it gets SIGTERM, deepest
- * first, and the output pipes are destroyed so nothing still holding them can keep the call open.
+ * Here the process tree below Git is read from `ps` while Git still runs, Git gets SIGTERM and then
+ * every process in the tree, each before the ones it started, and the output pipes are destroyed
+ * so nothing still holding them can keep the call open. The order matters: a process signalled
+ * after its child can see the child die first and go on. Git writes a file unfiltered when a
+ * filter that is not required dies, and a hook line `slow-check || true` passes, so a Git stopped
+ * that way finished its work and exited 0 before its own signal arrived, and the stop was reported
+ * as a success.
  * A process that outlives SIGTERM gets SIGKILL 2 s later, only if `ps` still lists the same process
  * (pid and start time), and Git itself only while Node has not seen it exit, so a pid the system
  * gave to another process is never signalled. Git runs in this process's group, not one of its
@@ -155,14 +159,15 @@ export function superviseGitChild(
     if (!disposed) outputTimer = setTimeout(() => child.destroyOutput(), GIT_OUTPUT_AFTER_EXIT_MS)
   })
 
-  /** Signals what `ps` listed below Git, then Git; nothing once Git exited, Git's result stands. */
+  /** Signals Git, then what `ps` listed below it; nothing once Git exited, Git's result stands. */
   const endPosixTree = async (pid: number, reason: GitChildStop) => {
     // Git may exit while the table is read: its pid, and the ones listed below it, are not ours then.
     const tree = await descendantsOf(pid).then((listed) => (exited ? null : listed))
     if (tree === null) return
     stoppedBy = reason
-    for (const member of [...tree].reverse()) signal(member.pid, 'SIGTERM')
+    // Each process before the ones it started, so none sees a child die before its own signal.
     signal(pid, 'SIGTERM')
+    for (const member of tree) signal(member.pid, 'SIGTERM')
     child?.destroyOutput()
     await waitUntil(
       () => exited && tree.every((member) => !isAlive(member.pid)),
