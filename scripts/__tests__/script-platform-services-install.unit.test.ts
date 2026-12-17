@@ -130,8 +130,11 @@ function platformServicesScan(overrides: Readonly<Record<string, string>> = {}) 
     return false
   }
 
+  /** The file's code, its comment lines left out: a comment neither installs nor runs anything. */
+  const code = (file: string) => codeLines(read(file)).join('\n')
+
   /** A fixture may build the services itself and hand them to `installPlatformServices`. */
-  const installsItself = (file: string) => read(file).includes('installPlatformServices(')
+  const installsItself = (file: string) => code(file).includes('installPlatformServices(')
 
   /**
    * The entries among `files` (named by `started`, or checking `import.meta.main`) that reach the
@@ -140,7 +143,7 @@ function platformServicesScan(overrides: Readonly<Record<string, string>> = {}) 
    */
   return (files: readonly string[], started: ReadonlySet<string>) =>
     files
-      .filter((file) => started.has(path.basename(file)) || read(file).includes('import.meta.main'))
+      .filter((file) => started.has(path.basename(file)) || code(file).includes('import.meta.main'))
       .filter((file) => !/\.test\.m?tsx?$/u.test(file))
       .filter((file) => reaches(file, PLATFORM_SERVICES))
       .filter((file) => !reaches(file, INSTALL) && !installsItself(file))
@@ -183,6 +186,24 @@ describe('script processes and the platform services', () => {
       )
       expect(platformServicesScan()([entry], new Set(['echo-client.ts']))).toEqual([
         path.relative(ROOT, entry),
+      ])
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true })
+    }
+  })
+
+  it('counts neither an install nor an import.meta.main check that a comment names', () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-platform-services-scan-'))
+    try {
+      const services = path.relative(fixture, PLATFORM_SERVICES).replace(/\.ts$/u, '')
+      const reads = `import { platformPath } from '${services}'\nplatformPath()\n`
+      const started = path.join(fixture, 'started.ts')
+      fs.writeFileSync(started, `// installPlatformServices(layer) is left to the caller\n${reads}`)
+      const library = path.join(fixture, 'library.ts')
+      fs.writeFileSync(library, `// Not run with import.meta.main; a caller imports it.\n${reads}`)
+
+      expect(platformServicesScan()([started, library], new Set(['started.ts']))).toEqual([
+        path.relative(ROOT, started),
       ])
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true })
