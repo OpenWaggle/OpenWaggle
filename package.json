@@ -35,6 +35,7 @@
     "benchmark:session-release": "bun run benchmark:session-embedding && bun run benchmark:session-vector-index && bun run benchmark:session-database",
     "dev": "bun run docs:generate && bun run prepare:native:electron && bun scripts/run-electron-dev.ts vite",
     "dev:debug": "bun run docs:generate && bun run prepare:native:electron && bun scripts/start-electron-qa.ts",
+    "dev:debug:stop": "bun scripts/stop-electron-qa.ts",
     "dev:debug:headed": "bun run docs:generate && bun run prepare:native:electron && bun scripts/run-electron-dev.ts vite -- --remote-debugging-port=9222",
     "cli:dev": "bun scripts/run-electron-dev.ts electron",
     "build": "bun run docs:generate && bun run prepare:native:electron && electron-vite build && bun run check:syntax-bundle && bun run check:main-bundle && bun run check:preload-bundle && bun scripts/record-build-meta.ts",

@@ -42,3 +42,13 @@ CloudKit's response is inconsistent with expections: (null)
 The staple and validate action failed! Error 68.
   failedTask=build stackTrace=Error: Failed to staple your application with code: 68
 `
+
+// Captured from the 1.0.0-beta.42 release, run 43755606439: the developer account had an
+// agreement to sign, and notarytool refused every submission.
+export const APPLE_AGREEMENT_LOG = `  • signing         file=dist/mac/OpenWaggle.app platform=darwin type=distribution identityName=Developer ID Application: Diego Garcia Brisa (***) provisioningProfile=none
+  ⨯ Failed to notarize via notarytool.  Failed with unexpected result:
+
+Error: HTTP status code: 403. A required agreement is missing or has expired. This request requires an in-effect agreement that has not been signed or has expired. Ensure your team has signed the necessary legal agreements and that they are not expired.  failedTask=build stackTrace=Error: Failed to notarize via notarytool.  Failed with unexpected result:
+                                                                                                    Error: HTTP status code: 403. A required agreement is missing or has expired. This request requires an in-effect agreement that has not been signed or has expired. Ensure your team has signed the necessary legal agreements and that they are not expired.
+    at /Users/runner/work/OpenWaggle/OpenWaggle/node_modules/.bun/@electron+notarize@2.5.0+759ce506b1ed1a42/node_modules/@electron/notarize/src/notarytool.ts:115:13
+`

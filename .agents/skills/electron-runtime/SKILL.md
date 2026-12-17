@@ -39,7 +39,7 @@ bun run prepare:native:electron
 
 ## Playwright And CDP
 
-- `bun run dev:debug` starts non-disruptive Electron automation with CDP on reserved port 9223. It fails before launch if that port is occupied. Use `bun run dev:debug:headed` for visible QA on port 9222; `bun run dev` remains visible for normal development.
+- `bun run dev:debug` starts non-disruptive Electron automation with CDP on the first free port of 9223, 9224 and 9225, and prints it. It fails before launch when all three are taken. `bun run dev:debug:stop <port>` stops it. Use `bun run dev:debug:headed` for visible QA on port 9222; `bun run dev` remains visible for normal development.
 - Hidden `bun run dev:debug` uses an ephemeral user-data directory and disables the single-instance lock. It never reuses or focuses an existing OpenWaggle process and never mutates the normal development profile.
 - The hidden launcher owns its Electron child, exclusive port lease, ephemeral profile, forwarded logs, signal handling, stale-dead-process metadata recovery, and profile cleanup.
 - The managed CDP page must match the launcher's per-run identity; a free-port preflight alone does not prove ownership. Lease recovery and acquisition are process-serialized, and evidence failure must not skip process-tree cleanup.

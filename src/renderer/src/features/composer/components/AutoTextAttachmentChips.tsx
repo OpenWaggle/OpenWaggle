@@ -4,7 +4,9 @@ import { Check, FileDown, FileIcon, FileText, ImageIcon, Loader2, X } from 'luci
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { PendingTextAttachmentChip } from '../hooks/useAutoTextAttachment'
+import type { PreparingComposerAttachment } from '../state/composer-activity-store'
 import { BrowserPreviewAttachmentChip } from './BrowserPreviewAttachmentChip'
+import { PreparingAttachmentChip } from './PreparingAttachmentChip'
 
 const KIND_ICON: Record<AttachmentKind, typeof FileText> = {
   image: ImageIcon,
@@ -76,6 +78,8 @@ function AttachmentFileChip({
 
 interface AutoTextAttachmentChipsProps {
   pendingTextAttachmentChips: readonly PendingTextAttachmentChip[]
+  /** Files, images and context the Host is still preparing; long pastes have their own chips. */
+  preparingAttachments?: readonly PreparingComposerAttachment[]
   attachments: readonly PreparedAttachment[]
   onRemoveAttachment: (attachmentId: string) => void
   onRemovePendingAttachment: (operationId: string, attachmentId: string) => void
@@ -83,11 +87,19 @@ interface AutoTextAttachmentChipsProps {
 
 export function AutoTextAttachmentChips({
   pendingTextAttachmentChips,
+  preparingAttachments = [],
   attachments,
   onRemoveAttachment,
   onRemovePendingAttachment,
 }: AutoTextAttachmentChipsProps) {
-  if (pendingTextAttachmentChips.length === 0 && attachments.length === 0) return null
+  const shownPreparing = preparingAttachments.filter((attachment) => attachment.shown)
+  if (
+    pendingTextAttachmentChips.length === 0 &&
+    shownPreparing.length === 0 &&
+    attachments.length === 0
+  ) {
+    return null
+  }
 
   const attachmentIdsWithInlineProgress = new Set<string>()
   for (const chip of pendingTextAttachmentChips) {
@@ -147,6 +159,9 @@ export function AutoTextAttachmentChips({
             />
           </span>
         </span>
+      ))}
+      {shownPreparing.map((attachment) => (
+        <PreparingAttachmentChip key={attachment.id} attachment={attachment} />
       ))}
       {visibleAttachments.map((attachment) =>
         attachment.browserPreview ? (

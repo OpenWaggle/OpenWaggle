@@ -7,6 +7,22 @@
         "chrome-devtools-mcp@latest",
         "--browserUrl=http://127.0.0.1:9223"
       ]
+    },
+    "electron-devtools-2": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--browserUrl=http://127.0.0.1:9224"
+      ]
+    },
+    "electron-devtools-3": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest",
+        "--browserUrl=http://127.0.0.1:9225"
+      ]
     }
   }
 }

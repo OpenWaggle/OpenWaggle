@@ -9,8 +9,8 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 
 ## Rules
 
-- The reviewer is a fresh Hive Worker Session created from the `standards-reviewer` Agent definition (`.agents/agents/standards-reviewer.md`), with no memory of writing the code. It reviews against `.agents/standards.md`, reports only, and has no edit or write tools. Never review your own work and call it independent.
-- `bun run pr:ready` is the only way to mark ready. It refuses unless `--reviewed-sha` equals local `HEAD` and the PR head, runs `bun run check`, `test` and `build`, publishes the blast radius, posts the review evidence, then runs `gh pr ready`.
+- The reviewer is a fresh Hive Worker Session created from the `reviewer` Agent definition (`.agents/agents/reviewer.md`), with no memory of writing the code. It reviews against `.agents/standards.md`, reports only, and has no edit or write tools. Never review your own work and call it independent.
+- `bun run pr:ready` is the only way to mark ready. It refuses unless `--reviewed-sha` equals local `HEAD` and the PR head, runs `bun run check` and `build`, publishes the blast radius, posts the review evidence, then runs `gh pr ready`.
 - Any commit after a review makes it stale. Push, then review the new head. After replaying the branch onto a moved main (a lease push to the same `ow/*` branch, see the git-guardrails skill), the new round reviews only the replay's difference: `git range-diff origin/main <old-head> HEAD`.
 - Hooks always run; never skip them. When a hook or the gate fails, fix the cause. When the cause is outside the branch, stop and report it.
 - Do not merge. The maintainer merges.
@@ -56,7 +56,7 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    Ask before committing or pushing anything the maintainer has not seen.
 
-2. Run a review round. Spawn a Worker with the `hive` tool, `agent: "standards-reviewer"` and `workspace: "share-parent"` so it reads this checkout. The definition carries the role, so the objective only names the change:
+2. Run a review round. Spawn a Worker with the `hive` tool, `agent: "reviewer"` and `workspace: "share-parent"` so it reads this checkout. The definition carries the role, so the objective only names the change:
 
    > Review PR #N (`git diff origin/main...HEAD`) at HEAD `<full sha>`.
 
@@ -95,7 +95,7 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
    bun run pr:ready -- --reviewed-sha <full sha> --review-file "<absolute path>"
    ```
 
-   `--dry-run` runs every check and the gate and writes `.tmp/pr/` files without touching GitHub. Gate logs land in `.tmp/pr/gate-<script>.log`; a failure prints the end of its log. The gate runs each step of the `test` script on its own (`.tmp/pr/gate-test-<step>.log`), so every tier runs even after an earlier one fails. Test steps use at most four workers (set `VITEST_MAX_WORKERS` to change it), and each test file a Vitest tier fails gets one rerun alone (`gate-test-<step>-rerun-<n>.log`; only a step whose whole command is one Vitest run): a busy machine times out tests that pass alone. The gate reruns nothing, and fails, when a failure line names no test file or there is an unhandled error; a file that fails again, or any other failed step, also fails it. Files that passed only alone are printed as a warning: check they are flakes and not a leak between files.
+   `--dry-run` runs every check and the gate and writes `.tmp/pr/` files without touching GitHub. The gate runs `bun run check`, then `bun run build`, and stops at the first that fails. Gate logs land in `.tmp/pr/gate-<script>.log`; a failure prints the end of its log. It runs no tests: the pre-push hook ran the unit tests each push affects, and CI runs every tier on the pushed head, so read the PR's checks for test results.
 
 8. Report the PR URL, the blast-radius and review comment URLs, the rounds and short reviews, how each P2 and P3 was handled (also-fixed items included), and the gate result.
 9. Load `.agents/skills/babysit/SKILL.md` and run it on this PR in the same session, without waiting for the maintainer.

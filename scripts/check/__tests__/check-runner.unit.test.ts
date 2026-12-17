@@ -51,6 +51,19 @@ describe('the declared step graph', () => {
     ])
   })
 
+  // Which tests run depends on the merge base, which no input fingerprints.
+  it('runs the affected unit tests in verify, uncached, after the native modules', () => {
+    const verify = GATES.find((gate) => gate.id === 'verify')
+    const unit = STEPS.find((entry) => entry.id === 'test-unit-affected')
+    expect(verify?.steps).toContain('test-unit-affected')
+    expect(unit).toMatchObject({ dependsOn: ['native-node'], inputs: ['**'] })
+    expect(unit?.cache).toBeUndefined()
+    expect(unit?.commands.at(0)?.slice(1)).toEqual([
+      '--bun',
+      'scripts/check/affected-unit-tests.ts',
+    ])
+  })
+
   it('builds each package once, however many steps read it', () => {
     const check = GATES.find((gate) => gate.id === 'check')
     if (check === undefined) throw new Error('no check gate')

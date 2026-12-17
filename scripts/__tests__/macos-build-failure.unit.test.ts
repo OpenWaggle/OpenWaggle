@@ -1,9 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { TRANSIENT_HDIUTIL_ERROR, transientMacosBuildFailure } from '../macos-build-failure'
+import {
+  knownPermanentMacosBuildFailure,
+  TRANSIENT_HDIUTIL_ERROR,
+  transientMacosBuildFailure,
+} from '../macos-build-failure'
 
 import {
+  APPLE_AGREEMENT_LOG,
   dmgbuildFailureLog,
   HDIUTIL_ATTACH_LOG,
   HDIUTIL_CREATE_LOG,
@@ -124,6 +129,42 @@ describe('macOS build failure classification', () => {
       ),
     ).toBeNull()
     expect(transientMacosBuildFailure('⨯ The identity is not valid for code signing')).toBeNull()
+  })
+})
+
+describe('macOS build failures with a known cause outside the repository', () => {
+  it('names an unsigned or expired Apple agreement, which no rebuild fixes', () => {
+    expect(transientMacosBuildFailure(APPLE_AGREEMENT_LOG)).toBeNull()
+    expect(knownPermanentMacosBuildFailure(APPLE_AGREEMENT_LOG)).toBe('apple-agreement')
+  })
+
+  it('names it when the other architecture only lost its connection', () => {
+    const log = `${RUNNER_OFFLINE_LOG}  failedTask=build\n${APPLE_AGREEMENT_LOG}`
+
+    expect(transientMacosBuildFailure(log)).toBeNull()
+    expect(knownPermanentMacosBuildFailure(log)).toBe('apple-agreement')
+  })
+
+  it('names nothing for another refusal or a transient failure', () => {
+    expect(
+      knownPermanentMacosBuildFailure(
+        'Failed to notarize via notarytool\nError: HTTPError(statusCode: 401, error: Unauthorized)',
+      ),
+    ).toBeNull()
+    expect(
+      knownPermanentMacosBuildFailure(
+        'Failed to notarize via notarytool\nError: HTTP status code: 403. Forbidden.',
+      ),
+    ).toBeNull()
+    expect(knownPermanentMacosBuildFailure(RUNNER_OFFLINE_LOG)).toBeNull()
+  })
+
+  it('ignores the agreement text when notarization did not fail', () => {
+    expect(
+      knownPermanentMacosBuildFailure(
+        'HTTP status code: 403. A required agreement is missing or has expired.\n  ⨯ The identity is not valid for code signing',
+      ),
+    ).toBeNull()
   })
 })
 

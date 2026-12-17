@@ -1,4 +1,9 @@
 import type { PreparedAttachment } from '@shared/types/agent'
+import {
+  type PreparingComposerAttachment,
+  preparingAttachmentsIn,
+  useComposerActivityStore,
+} from '../state/composer-activity-store'
 import { useComposerStore } from '../state/composer-store'
 import { useAutoTextAttachment } from './useAutoTextAttachment'
 import { type UseFileAttachmentResult, useFileAttachment } from './useFileAttachment'
@@ -12,6 +17,8 @@ interface UseComposerAttachmentsInput {
 export interface ComposerAttachmentsController {
   readonly attachments: readonly PreparedAttachment[]
   readonly attachmentError: string | null
+  /** Files, images and context the Host is still preparing for the visible draft. */
+  readonly preparingAttachments: readonly PreparingComposerAttachment[]
   readonly pendingTextAttachmentChips: ReturnType<
     typeof useAutoTextAttachment
   >['pendingTextAttachmentChips']
@@ -30,12 +37,16 @@ export function useComposerAttachments({
 }: UseComposerAttachmentsInput) {
   const attachments = useComposerStore((s) => s.attachments)
   const attachmentError = useComposerStore((s) => s.attachmentError)
+  const activeDraftContextKey = useComposerStore((s) => s.activeDraftContextKey)
+  const preparing = useComposerActivityStore((s) => s.preparing)
+  const preparingAttachments = preparingAttachmentsIn(preparing, activeDraftContextKey)
   const setAttachmentError = useComposerStore((s) => s.setAttachmentError)
   const addAttachments = useComposerStore((s) => s.addAttachments)
   const removeAttachment = useComposerStore((s) => s.removeAttachment)
   const textAttachment = useAutoTextAttachment({
     ...(disabled === undefined ? {} : { disabled }),
     attachments,
+    preparingCount: preparingAttachments.length,
     addAttachments,
     removeAttachment,
     setAttachmentError,
@@ -45,7 +56,9 @@ export function useComposerAttachments({
     ...(disabled === undefined ? {} : { disabled }),
     projectPath,
     attachments,
-    preparingPendingCount: textAttachment.preparingPendingCount,
+    // Anything still being prepared, a long paste included, holds its slot from the start, so a
+    // second pick cannot pass the limit.
+    preparingPendingCount: preparingAttachments.length,
     addAttachments,
     setAttachmentError,
     ...(onToast === undefined ? {} : { onToast }),
@@ -54,6 +67,7 @@ export function useComposerAttachments({
   return {
     attachments,
     attachmentError,
+    preparingAttachments,
     pendingTextAttachmentChips: textAttachment.pendingTextAttachmentChips,
     hasPreparingTextAttachment: textAttachment.hasPreparingTextAttachment,
     checkAndConvertPaste: textAttachment.checkAndConvertPaste,

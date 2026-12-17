@@ -8,6 +8,7 @@ import {
   commandKey,
   compatibleRuleset,
   createDependencies,
+  DEPLOYED_CHECKS,
   successful,
 } from './package-release-bootstrap-test-helpers'
 
@@ -174,15 +175,7 @@ describe('package release namespace bootstrap GitHub policy', () => {
   })
 
   it('upgrades the deployed ruleset checks without weakening its review policy', async () => {
-    const legacyRuleset = compatibleRuleset([
-      { context: 'Package Release Gate' },
-      { context: 'Commit Policy' },
-      { context: 'Typecheck & Lint' },
-      { context: 'Unit Tests' },
-      { context: 'Integration & Component Tests' },
-      { context: 'MCP Conformance' },
-      { context: 'license/cla' },
-    ])
+    const legacyRuleset = compatibleRuleset(DEPLOYED_CHECKS, true)
     const detailKey = 'gh api --hostname github.com repos/OpenWaggle/OpenWaggle/rulesets/42'
     const updateKey =
       'gh api --hostname github.com --method PUT repos/OpenWaggle/OpenWaggle/rulesets/42 --input -'
@@ -209,23 +202,27 @@ describe('package release namespace bootstrap GitHub policy', () => {
     expect(mutation?.input).toContain('"context":"Package Release Gate"')
     expect(mutation?.input).toContain('"context":"Unit Tests"')
     expect(mutation?.input).toContain('"context":"Integration & Component Tests"')
-    expect(mutation?.input).toContain('"context":"Node Integration Tests"')
+    expect(mutation?.input).toContain('"context":"Integration Tests (2/2)"')
+    expect(mutation?.input).toContain('"context":"Node Integration Tests (1/2)"')
+    expect(mutation?.input).toContain('"context":"Node Integration Tests (2/2)"')
+    // The same request stops requiring pull requests to be up to date with main (ADR 0033).
+    expect(mutation?.input).toContain('"strict_required_status_checks_policy":false')
     expect(mutation?.input).toContain('"context":"MCP Conformance"')
     expect(mutation?.input).toContain('"require_extra_approval_for_unattributed_changes":true')
     expect(mutation?.input).toContain('"automatic_copilot_code_review_enabled":false')
   })
 
-  it('reports the prior managed ruleset as pending during preflight', async () => {
-    const legacyRuleset = compatibleRuleset([
-      { context: 'Package Release Gate' },
-      { context: 'Commit Policy' },
-      { context: 'Typecheck & Lint' },
-      { context: 'Unit Tests' },
-      { context: 'Integration & Component Tests' },
-      { context: 'MCP Conformance' },
-      { context: 'license/cla' },
-    ])
-    const { dependencies, requests } = createDependencies(rulesetOverrides(legacyRuleset))
+  it.each([
+    ['the deployed checks, as it is deployed', DEPLOYED_CHECKS, true],
+    ["today's checks but still requires pull requests to be up to date", undefined, true],
+    [
+      'the deployed checks and no longer requires pull requests to be up to date',
+      DEPLOYED_CHECKS,
+      false,
+    ],
+  ] as const)('reports a ruleset that has %s as pending', async (_case, checks, upToDate) => {
+    const ruleset = compatibleRuleset(checks, upToDate)
+    const { dependencies, requests } = createDependencies(rulesetOverrides(ruleset))
 
     const result = await runPackageReleaseBootstrap(
       { args: [], projectRoot: '/workspace/OpenWaggle' },
@@ -257,7 +254,9 @@ describe('package release namespace bootstrap GitHub policy', () => {
       { context: 'Typecheck & Lint' },
       { context: 'Unit Tests' },
       { context: 'Integration & Component Tests' },
-      { context: 'Node Integration Tests' },
+      { context: 'Integration Tests (2/2)' },
+      { context: 'Node Integration Tests (1/2)' },
+      { context: 'Node Integration Tests (2/2)' },
       { context: 'MCP Conformance' },
       { context: 'license/cla' },
       {},

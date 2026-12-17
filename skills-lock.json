@@ -6,6 +6,7 @@
     "electron-qa",
     "electron-runtime",
     "herdr-orchestration",
+    "hive-orchestration",
     "pi-integration",
     "pr",
     "ready",
