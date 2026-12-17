@@ -1,5 +1,6 @@
 import { BUILD_CHANNEL, PRODUCT_NAME } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
+import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
 import { dropElectronRunAsNode, readLiveEnv } from '../../env'
 import { desktopRelayHub } from '../../application/desktop-relay'
 import { bindHostAppLifecycle } from '../../host-shell/app-lifecycle'
@@ -17,6 +18,7 @@ import { makeNodeDesktopInstanceLock } from './node-desktop-instance-lock'
 import { nodeExtensionEgressGuard } from './node-extension-egress-guard'
 import { makeNodeHostDesktopUi } from './node-host-desktop-ui'
 import { makeHostStateRootPaths } from './node-host-state-root'
+import { readProcessStartTime } from './node-process-start-time'
 import { makeNodeHostOsShell } from './node-host-trash'
 
 /** `process.kill(pid, 0)` answers whether the process exists; EPERM means it does, as another user's. */
@@ -84,6 +86,7 @@ export const bindNodeHostShell = (input: {
         relay: desktopRelayHub,
       }),
     )
+    const spawner = yield* ChildProcessSpawner
     bindHostInstanceLock(
       yield* makeNodeDesktopInstanceLock({
         stateRoot: paths.userData(),
@@ -92,6 +95,10 @@ export const bindNodeHostShell = (input: {
         pid: process.pid,
         isProcessAlive,
         now: Date.now,
+        processStartedAt: (pid) =>
+          readProcessStartTime({ platform, pid, now: Date.now }).pipe(
+            Effect.provideService(ChildProcessSpawner, spawner),
+          ),
       }),
     )
     return paths

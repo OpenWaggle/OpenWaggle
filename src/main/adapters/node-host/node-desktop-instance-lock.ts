@@ -16,6 +16,14 @@ const PID_RADIX = 10
 const OWNER_FILE_MODE = 0o600
 /** How long a lock file that names no process counts as being written, before it is stale. */
 export const EMPTY_LOCK_GRACE_MS = 10_000
+/**
+ * How much later than its lock file a live owner may seem to have started and still be the
+ * writer. The owner starts before it writes the lock, but `ps` gives whole seconds and Linux
+ * derives the start from the boot clock, which a wall clock step moves: a minute keeps a running
+ * Host from reading as a reused id, and only a process id reused within a minute of a lock still
+ * blocks, until that process ends.
+ */
+export const OWNER_START_SLACK_MS = 60_000
 
 export interface DesktopInstanceLockInput {
   readonly stateRoot: string
@@ -26,7 +34,34 @@ export interface DesktopInstanceLockInput {
   readonly isProcessAlive: (pid: number) => boolean
   /** The time in epoch ms, for an empty lock file's grace. */
   readonly now: () => number
+  /** When a live process started, in epoch ms; `null` when that cannot be read. */
+  readonly processStartedAt: (pid: number) => Effect.Effect<number | null>
 }
+
+/** Whether a running desktop app holds Chromium's process singleton in the state root. */
+const desktopAppHoldsSingleton = (input: DesktopInstanceLockInput) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    if (input.platform === 'win32') {
+      const lockfile = path.join(input.stateRoot, CHROMIUM_WINDOWS_LOCKFILE)
+      if (!(yield* fs.exists(lockfile))) return false
+      // The running app keeps it open without sharing, so removing it fails (busy, or
+      // permission denied): any failure but a lockfile gone meanwhile counts as held.
+      return yield* fs.remove(lockfile).pipe(
+        Effect.as(false),
+        Effect.catch((error) => Effect.succeed(!isNotFound(error))),
+      )
+    }
+    const target = yield* fs
+      .readLink(path.join(input.stateRoot, CHROMIUM_SINGLETON_LOCK))
+      .pipe(Effect.catchIf(isNotFound, () => Effect.succeed(null)))
+    if (target === null) return false
+    const separator = target.lastIndexOf('-')
+    const owner = Number.parseInt(target.slice(separator + 1), PID_RADIX)
+    if (target.slice(0, separator) !== input.hostname || !Number.isInteger(owner)) return true
+    return input.isProcessAlive(owner)
+  })
 
 /**
  * The lock the legacy Session writer fence takes outside Electron (ADR 0090). Electron's
@@ -34,7 +69,8 @@ export interface DesktopInstanceLockInput {
  * take; this adapter reads it instead, and refuses while a running desktop app holds it, since
  * only a desktop app writes the legacy store. It then holds a lock file of its own in the state
  * root so a second Host outside Electron is refused too; a lock file whose process is gone is
- * taken over.
+ * taken over, as is one whose process id is alive but started after the lock was written: a
+ * process that reused a dead Host's id.
  */
 export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
   Effect.gen(function* () {
@@ -43,46 +79,38 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
     const lockPath = path.join(input.stateRoot, HOST_WRITER_LOCK_FILE_NAME)
     let held = false
 
-    const desktopAppHoldsSingleton = Effect.gen(function* () {
-      if (input.platform === 'win32') {
-        const lockfile = path.join(input.stateRoot, CHROMIUM_WINDOWS_LOCKFILE)
-        if (!(yield* fs.exists(lockfile))) return false
-        // The running app keeps it open without sharing, so removing it fails (busy, or
-        // permission denied): any failure but a lockfile gone meanwhile counts as held.
-        return yield* fs.remove(lockfile).pipe(
-          Effect.as(false),
-          Effect.catch((error) => Effect.succeed(!isNotFound(error))),
-        )
-      }
-      const target = yield* fs
-        .readLink(path.join(input.stateRoot, CHROMIUM_SINGLETON_LOCK))
-        .pipe(Effect.catchIf(isNotFound, () => Effect.succeed(null)))
-      if (target === null) return false
-      const separator = target.lastIndexOf('-')
-      const owner = Number.parseInt(target.slice(separator + 1), PID_RADIX)
-      if (target.slice(0, separator) !== input.hostname || !Number.isInteger(owner)) return true
-      return input.isProcessAlive(owner)
-    })
-
     /**
      * The owner a lock file names, or what keeps it: `null` when there is none, `held` when it
      * names no process yet was written within the grace (a writer of an older build, between its
-     * create and its write), `stale` when it names none and is older.
+     * create and its write), `stale` when it names none and is older. A named process comes with
+     * when the lock was written.
      */
     const ownerOf = (file: string) =>
       Effect.gen(function* () {
         const text = yield* fs.readFileString(file)
         const owner = Number.parseInt(text.trim(), PID_RADIX)
-        if (Number.isInteger(owner) && owner > 0) return { kind: 'process' as const, pid: owner }
-        const modified = Option.getOrUndefined((yield* fs.stat(file)).mtime)?.getTime() ?? 0
-        return input.now() - modified < EMPTY_LOCK_GRACE_MS
+        const written = Option.getOrUndefined((yield* fs.stat(file)).mtime)?.getTime() ?? 0
+        if (Number.isInteger(owner) && owner > 0) {
+          return { kind: 'process' as const, pid: owner, written }
+        }
+        return input.now() - written < EMPTY_LOCK_GRACE_MS
           ? { kind: 'held' as const }
           : { kind: 'stale' as const }
       }).pipe(Effect.catchIf(isNotFound, () => Effect.succeed(null)))
 
+    /**
+     * Whether a lock's owner still holds it. A live process id that started well after the lock
+     * was written is another process that reused it; one whose start cannot be read still holds
+     * it, so a failed reading never lets two Hosts write.
+     */
     const isLive = (owner: Effect.Success<ReturnType<typeof ownerOf>>) =>
-      owner !== null &&
-      (owner.kind === 'held' || (owner.kind === 'process' && input.isProcessAlive(owner.pid)))
+      Effect.gen(function* () {
+        if (owner === null || owner.kind === 'stale') return false
+        if (owner.kind === 'held') return true
+        if (!input.isProcessAlive(owner.pid)) return false
+        const started = yield* input.processStartedAt(owner.pid)
+        return started === null || started <= owner.written + OWNER_START_SLACK_MS
+      })
 
     /**
      * Creates the lock file holding this process's id, or answers false when one exists. The id
@@ -116,7 +144,7 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
         Effect.as(true),
         Effect.catchIf(isNotFound, () => Effect.succeed(false)),
       )
-      if (took && isLive(yield* ownerOf(moved))) {
+      if (took && (yield* isLive(yield* ownerOf(moved)))) {
         yield* fs.link(moved, lockPath).pipe(Effect.catchIf(isAlreadyExists, () => Effect.void))
         yield* fs.remove(moved).pipe(Effect.ignore)
         return false
@@ -127,13 +155,13 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
 
     const request = Effect.gen(function* () {
       if (held) return true
-      if (yield* desktopAppHoldsSingleton) return false
+      if (yield* desktopAppHoldsSingleton(input)) return false
       yield* fs.makeDirectory(input.stateRoot, { recursive: true })
       if (yield* createLockFile) {
         held = true
         return true
       }
-      if (isLive(yield* ownerOf(lockPath))) return false
+      if (yield* isLive(yield* ownerOf(lockPath))) return false
       held = yield* takeOverStaleLock
       return held
     })
@@ -148,7 +176,7 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
     })
 
     const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
-    const run = <A>(effect: Effect.Effect<A, PlatformError>) =>
+    const run = <A>(effect: Effect.Effect<A, PlatformError, FileSystem.FileSystem | Path.Path>) =>
       Effect.runPromise(effect.pipe(Effect.provide(services)))
     const lock: HostInstanceLockShape = {
       hasSingleInstanceLock: () => held,

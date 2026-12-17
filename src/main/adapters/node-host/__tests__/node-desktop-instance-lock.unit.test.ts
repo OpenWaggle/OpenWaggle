@@ -14,12 +14,18 @@ import {
   EMPTY_LOCK_GRACE_MS,
   HOST_WRITER_LOCK_FILE_NAME,
   makeNodeDesktopInstanceLock,
+  OWNER_START_SLACK_MS,
 } from '../node-desktop-instance-lock'
 
 const LIVE_PID = 4242
 const DEAD_PID = 9999
 
-function lockFor(stateRoot: string, pid = LIVE_PID, platform: NodeJS.Platform = 'darwin') {
+function lockFor(
+  stateRoot: string,
+  pid = LIVE_PID,
+  platform: NodeJS.Platform = 'darwin',
+  processStartedAt: (pid: number) => number | null = () => 0,
+) {
   return Effect.runPromise(
     makeNodeDesktopInstanceLock({
       stateRoot,
@@ -28,6 +34,7 @@ function lockFor(stateRoot: string, pid = LIVE_PID, platform: NodeJS.Platform = 
       pid,
       isProcessAlive: (candidate) => candidate !== DEAD_PID,
       now: Date.now,
+      processStartedAt: (candidate) => Effect.succeed(processStartedAt(candidate)),
     }).pipe(Effect.provide(PlatformServicesLive)),
   )
 }
@@ -129,6 +136,38 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID)}\n`)
     restoreNodePlatformServices()
     await first.releaseSingleInstanceLock()
+  })
+
+  // PR #640 review: a dead Host's process id reused by another process kept the lock forever.
+  it('takes over a lock whose live process id started after the lock was written', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(LIVE_PID + 1)}\n`)
+    const written = new Date(Date.now() - 3_600_000)
+    await utimes(lockFile, written, written)
+    const reused = await lockFor(stateRoot, LIVE_PID, 'darwin', () => Date.now())
+
+    expect(await reused.requestSingleInstanceLock()).toBe(true)
+
+    expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID)}\n`)
+    await reused.releaseSingleInstanceLock()
+  })
+
+  it.each([
+    ['started before the lock was written', () => Date.now() - 7_200_000],
+    ['started within the slack after it', () => Date.now() - 3_600_000 + OWNER_START_SLACK_MS / 2],
+    ['whose start cannot be read', () => null],
+  ])('keeps the lock of a live process %s', async (_case, startedAt) => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(LIVE_PID + 1)}\n`)
+    const written = new Date(Date.now() - 3_600_000)
+    await utimes(lockFile, written, written)
+
+    const second = await lockFor(stateRoot, LIVE_PID, 'darwin', startedAt)
+
+    expect(await second.requestSingleInstanceLock()).toBe(false)
+    expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID + 1)}\n`)
   })
 
   it('refuses on Windows when Chromium lockfile cannot be removed for any reason', async () => {
