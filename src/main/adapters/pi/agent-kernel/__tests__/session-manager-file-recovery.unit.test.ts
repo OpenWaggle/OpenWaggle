@@ -77,7 +77,7 @@ function earlierFirstRun(session: SessionDetail, cwd: string) {
 }
 
 describe('createSessionManagerForSession file recovery', () => {
-  it('reopens the transcript a first run wrote when the recorded file was never written', () => {
+  it('reopens the transcript a first run wrote when the recorded file was never written', async () => {
     const session = preparedSession()
     expect(session.piSessionFile && path.dirname(session.piSessionFile)).not.toBe(
       SessionManager.create(worktreePath).getSessionDir(),
@@ -89,7 +89,7 @@ describe('createSessionManagerForSession file recovery', () => {
     expect(firstRun.getSessionFile()).not.toBe(session.piSessionFile)
 
     // The Host stops before the run's snapshot records the new file; the next run reopens.
-    const resumed = createSessionManagerForSession(session, worktreePath)
+    const resumed = await createSessionManagerForSession(session, worktreePath)
 
     expect(resumed.getSessionId()).toBe(session.piSessionId)
     expect(resumed.getSessionFile()).toBe(firstRun.getSessionFile())
@@ -97,7 +97,7 @@ describe('createSessionManagerForSession file recovery', () => {
     expect(resumed.getEntries().map((entry) => entry.type)).toEqual(['message', 'message'])
   })
 
-  it('finds a transcript written next to the recorded path under another name', () => {
+  it('finds a transcript written next to the recorded path under another name', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-04T18:41:20.000Z'))
     const session = preparedSession()
@@ -109,13 +109,13 @@ describe('createSessionManagerForSession file recovery', () => {
     expect(firstRun.getSessionFile()).not.toBe(session.piSessionFile)
     vi.setSystemTime(new Date('2026-10-04T18:48:47.000Z'))
 
-    const resumed = createSessionManagerForSession(session, projectPath)
+    const resumed = await createSessionManagerForSession(session, projectPath)
 
     expect(resumed.getSessionFile()).toBe(firstRun.getSessionFile())
     expect(resumed.getLeafId()).toBe(head)
   })
 
-  it('finds the transcript after the Session moved from its worktree to the checkout', () => {
+  it('finds the transcript after the Session moved from its worktree to the checkout', async () => {
     const session = fromPartial<SessionDetail>({
       ...preparedSession(),
       projectPath,
@@ -125,7 +125,7 @@ describe('createSessionManagerForSession file recovery', () => {
     const head = appendTurn(firstRun, 'first', 1)
 
     // Switched to work locally before the first run's snapshot recorded its file.
-    const resumed = createSessionManagerForSession(session, projectPath)
+    const resumed = await createSessionManagerForSession(session, projectPath)
 
     expect(resumed.getSessionFile()).toBe(firstRun.getSessionFile())
     expect(resumed.getLeafId()).toBe(head)
@@ -145,37 +145,37 @@ describe('createSessionManagerForSession file recovery', () => {
     const abandonedFile = abandoned.getSessionFile() ?? ''
     await fs.utimes(abandonedFile, new Date(0), new Date(0))
 
-    const resumed = createSessionManagerForSession(session, worktreePath)
+    const resumed = await createSessionManagerForSession(session, worktreePath)
 
     expect(resumed.getSessionFile()).toBe(current.getSessionFile())
     expect(resumed.getLeafId()).toBe(head)
   })
 
-  it('starts the recorded file on the first run, so its name stays as recorded', () => {
+  it('starts the recorded file on the first run, so its name stays as recorded', async () => {
     const session = preparedSession()
 
-    const firstRun = createSessionManagerForSession(session, worktreePath)
+    const firstRun = await createSessionManagerForSession(session, worktreePath)
     appendTurn(firstRun, 'first', 1)
 
     expect(firstRun.getSessionFile()).toBe(session.piSessionFile)
     expect(firstRun.getSessionId()).toBe(session.piSessionId)
   })
 
-  it('starts a fresh transcript with the Session Pi id when no file exists', () => {
+  it('starts a fresh transcript with the Session Pi id when no file exists', async () => {
     const session = preparedSession()
 
-    const fresh = createSessionManagerForSession(session, worktreePath)
+    const fresh = await createSessionManagerForSession(session, worktreePath)
 
     expect(fresh.getSessionId()).toBe(session.piSessionId)
     expect(fresh.getEntries()).toEqual([])
   })
 
-  it('ignores files of other Pi sessions in the same directory', () => {
+  it('ignores files of other Pi sessions in the same directory', async () => {
     const other = SessionManager.create(worktreePath)
     appendTurn(other, 'other', 1)
     const session = preparedSession()
 
-    const fresh = createSessionManagerForSession(session, worktreePath)
+    const fresh = await createSessionManagerForSession(session, worktreePath)
 
     expect(fresh.getEntries()).toEqual([])
   })

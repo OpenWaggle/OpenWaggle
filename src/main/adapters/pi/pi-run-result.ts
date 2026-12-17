@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { Message, MessagePart } from '@shared/types/agent'
 import { MessageId } from '@shared/types/brand'
@@ -15,7 +14,7 @@ function makeMessage(
   model?: SupportedModelId,
 ) {
   return {
-    id: MessageId(randomUUID()),
+    id: MessageId(globalThis.crypto.randomUUID()),
     role,
     parts,
     ...(model ? { model } : {}),

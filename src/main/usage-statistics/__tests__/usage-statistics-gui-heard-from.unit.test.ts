@@ -75,20 +75,20 @@ describe('GUI onboarding question', () => {
     await rm(userData, { recursive: true, force: true })
   })
 
-  it('never asks in a process without the GUI recorder', () => {
-    expect(guiUsageStatisticsHeardFromQuestion()).toBe('skip')
+  it('never asks in a process without the GUI recorder', async () => {
+    expect(await guiUsageStatisticsHeardFromQuestion()).toBe('skip')
   })
 
   it('waits for the Session Host to settle the Install, then asks a new one once', async () => {
     configureUsageStatisticsGuiRecorder({ userDataDirectory: userData })
-    expect(guiUsageStatisticsHeardFromQuestion()).toBe('pending')
+    expect(await guiUsageStatisticsHeardFromQuestion()).toBe('pending')
 
     await writeHostInstall({ firstSeenDay: '2026-10-01', evidenceChecked: true })
-    expect(guiUsageStatisticsHeardFromQuestion()).toBe('ask')
+    expect(await guiUsageStatisticsHeardFromQuestion()).toBe('ask')
 
     await saveGuiUsageStatisticsHeardFrom('newsletter')
     expect(await savedAnswer()).toBe('newsletter')
-    expect(guiUsageStatisticsHeardFromQuestion()).toBe('skip')
+    expect(await guiUsageStatisticsHeardFromQuestion()).toBe('skip')
   })
 
   it('keeps the observations file readable by a build that does not know the answer', async () => {
@@ -107,7 +107,7 @@ describe('GUI onboarding question', () => {
     await writeHostInstall({ evidenceChecked: true, onboardingReported: true })
     configureUsageStatisticsGuiRecorder({ userDataDirectory: userData })
 
-    expect(guiUsageStatisticsHeardFromQuestion()).toBe('skip')
+    expect(await guiUsageStatisticsHeardFromQuestion()).toBe('skip')
   })
 
   it('saves nothing while statistics are off and deletes the answer when they turn off', async () => {
@@ -122,7 +122,7 @@ describe('GUI onboarding question', () => {
 
     configureUsageStatisticsGuiRecorder({ userDataDirectory: userData })
     await saveGuiUsageStatisticsHeardFrom('github')
-    expect(guiUsageStatisticsHeardFromQuestion()).toBe('skip')
+    expect(await guiUsageStatisticsHeardFromQuestion()).toBe('skip')
     await resetUsageStatisticsRecorderForTests()
     expect(await savedAnswer()).toBeUndefined()
   })

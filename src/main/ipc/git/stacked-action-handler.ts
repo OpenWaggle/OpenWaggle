@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { gitRunStackedActionOptionsSchema } from '@shared/schemas/git-requests'
 import { WorkingPath } from '@shared/types/brand'
@@ -140,7 +139,7 @@ function runStackedActionEffect(event: IpcInvocation, rawPath: unknown, rawOptio
     const workingPath = WorkingPath(decodeUnknownOrThrow(Schema.String, rawPath))
     const options = decodeUnknownOrThrow(gitRunStackedActionOptionsSchema, rawOptions)
     const operation: WindowGitOperation = {
-      hostOperationId: randomUUID(),
+      hostOperationId: globalThis.crypto.randomUUID(),
       cancelled: false,
       running: false,
     }

@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs'
 import { symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
@@ -15,6 +17,9 @@ import {
 } from './openwaggle-docs-tool.test-harness'
 
 registerDocsToolFixture()
+
+/** Whether the temporary folder's volume finds a name in another letter case, as macOS's does. */
+const CASE_INSENSITIVE_VOLUME = existsSync(tmpdir().toUpperCase())
 
 describe('openwaggle_docs read', () => {
   it('reads a topic by id, unprefixed id, or alias as Markdown and pages long docs', async () => {
@@ -121,6 +126,24 @@ describe('openwaggle_docs read', () => {
       text: expect.stringContaining('changed after it was discovered'),
     })
   })
+
+  // Runs where a case-insensitive volume holds the temporary folder (macOS by default).
+  it.runIf(CASE_INSENSITIVE_VOLUME)(
+    'reads a doc of a package recorded in another letter case',
+    async () => {
+      const packagePath = path.join(docsRoot(), 'ACME-DEPLOY')
+      // A link inside the package to its doc, by the folder's stored name.
+      const link = path.join(packagePath, 'linked.md')
+      await symlink(path.join(docsRoot(), 'acme-deploy', 'usage.md'), link)
+      const tool = registerTool(() =>
+        Effect.succeed(
+          discoveryView([extensionTopic({ path: link }, { packagePath, path: link })]),
+        ),
+      )
+
+      expect((await callRead(tool, { topic: 'deploy' })).body).toBe(EXTENSION_DOC)
+    },
+  )
 
   it('returns tool errors for unknown topics, bad offsets, and invalid arguments', async () => {
     const tool = registerTool()

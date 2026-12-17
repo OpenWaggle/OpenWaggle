@@ -1,17 +1,19 @@
-import { randomUUID } from 'node:crypto'
-import { link, lstat, mkdir, open, rename, unlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import type { PlatformError } from 'effect/PlatformError'
 import type { ActionManifest } from '@shared/types/action-definitions'
 import { allInOrder } from '@shared/utils/all-in-order'
-import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import type { ActionPublicationIdentity } from '../../domain/project-action-catalog'
 import { isSameDurableDirectoryIdentity } from '../../domain/workspace-generation'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import {
   actionContentRevision,
   readActionConfigSource,
   readActionWorkspaceIdentity,
   serializeActionManifest,
 } from './action-manifest-file'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 const RECOVERY_DIRECTORY = '.openwaggle/action-recovery'
 const RECOVERY_README = `# Project Actions recovery files
@@ -28,10 +30,34 @@ workspace filesystem so capture and exclusive installation cannot cross devices.
 ignores its own contents in Git; it is local recovery data, not shared configuration.
 `
 
-export const actionPublicationRelativePath = (id: string) => join(RECOVERY_DIRECTORY, id)
+export const actionPublicationRelativePath = (id: string) =>
+  platformPath().join(RECOVERY_DIRECTORY, id)
 
 export const actionPublicationPath = (workspace: string, id: string) =>
-  join(workspace, actionPublicationRelativePath(id))
+  platformPath().join(workspace, actionPublicationRelativePath(id))
+
+/** `operation` on the platform FileSystem, run from this Promise code. */
+function onFileSystem<A>(
+  operation: (fs: FileSystem.FileSystem) => Effect.Effect<A, PlatformError>,
+) {
+  return runPlatformEffect(FileSystem.FileSystem.use(operation))
+}
+
+/** `effect`, with a failure for one of `tags` read as done: the entry was already there or gone. */
+function unless<A>(
+  effect: Effect.Effect<A, PlatformError>,
+  ...tags: Parameters<typeof isPlatformFailure>[1][]
+) {
+  return effect.pipe(
+    Effect.asVoid,
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, ...tags),
+      () => Effect.void,
+    ),
+  )
+}
+
+const utf8 = new TextEncoder()
 
 export async function actionPublicationCurrent(
   workspace: string,
@@ -43,19 +69,22 @@ export async function actionPublicationCurrent(
   return isSameDurableDirectoryIdentity(current, publication)
 }
 
-async function writeExclusive(path: string, content: string) {
-  const handle = await open(path, 'wx').catch((error: unknown) => {
-    if (isNodeError(error, 'EEXIST')) return null
-    throw error
-  })
-  if (!handle) return false
-  try {
-    await handle.writeFile(content, 'utf8')
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-  return true
+function writeExclusive(path: string, content: string) {
+  return onFileSystem((fs) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* fs.open(path, { flag: 'wx' })
+        yield* handle.writeAll(utf8.encode(content))
+        yield* handle.sync
+        return true
+      }),
+    ).pipe(
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'AlreadyExists'),
+        () => Effect.succeed(false),
+      ),
+    ),
+  )
 }
 
 export async function createActionPublication(
@@ -64,16 +93,14 @@ export async function createActionPublication(
 ) {
   for (const directory of ['.openwaggle', RECOVERY_DIRECTORY]) {
     await requireWorkspace()
-    const path = join(workspace, directory)
+    const path = platformPath().join(workspace, directory)
     // Do not recreate a missing Workspace or follow a symlinked recovery directory.
-    await mkdir(path).catch((error: unknown) => {
-      if (!isNodeError(error, 'EEXIST')) throw error
-    })
+    await onFileSystem((fs) => unless(fs.makeDirectory(path), 'AlreadyExists'))
     if (!(await readActionWorkspaceIdentity(path))) {
       throw new Error('Project Actions recovery must use a regular Workspace directory.')
     }
   }
-  const recovery = join(workspace, RECOVERY_DIRECTORY)
+  const recovery = platformPath().join(workspace, RECOVERY_DIRECTORY)
   const identity = await readActionWorkspaceIdentity(recovery)
   if (!identity) throw new Error('The Project Actions recovery directory changed.')
   const requireRecovery = async () => {
@@ -84,18 +111,18 @@ export async function createActionPublication(
     }
   }
   await requireRecovery()
-  await writeExclusive(join(recovery, '.gitignore'), '*\n')
+  await writeExclusive(platformPath().join(recovery, '.gitignore'), '*\n')
   if ((await readActionConfigSource(workspace, `${RECOVERY_DIRECTORY}/.gitignore`)) !== '*\n') {
     throw new Error(
       'The Project Actions recovery .gitignore was edited. It has been left unchanged.',
     )
   }
   await requireRecovery()
-  await writeExclusive(join(recovery, 'README.md'), RECOVERY_README)
-  const id = randomUUID()
+  await writeExclusive(platformPath().join(recovery, 'README.md'), RECOVERY_README)
+  const id = globalThis.crypto.randomUUID()
   const path = actionPublicationPath(workspace, id)
   await requireRecovery()
-  await mkdir(path)
+  await onFileSystem((fs) => fs.makeDirectory(path))
   const publicationIdentity = await readActionWorkspaceIdentity(path)
   if (!publicationIdentity) throw new Error('The Project Actions recovery directory changed.')
   return { id, ...publicationIdentity }
@@ -116,9 +143,10 @@ export async function writeActionManifest(
       throw new Error('The Project Actions recovery directory changed. Your drafts have been kept.')
     }
   }
-  const target = join(workspace, '.openwaggle/actions.json')
-  const previous = join(directory, 'previous.json')
-  const next = join(directory, 'next.json')
+  const path = platformPath()
+  const target = path.join(workspace, '.openwaggle/actions.json')
+  const previous = path.join(directory, 'previous.json')
+  const next = path.join(directory, 'next.json')
   const targetSource = '.openwaggle/actions.json'
   const previousSource = `${RECOVERY_DIRECTORY}/${publication.id}/previous.json`
   const nextSource = `${RECOVERY_DIRECTORY}/${publication.id}/next.json`
@@ -126,33 +154,35 @@ export async function writeActionManifest(
   const content = serializeActionManifest(manifest)
   const installed = async () => {
     const [targetFile, prepared] = await allInOrder([
-      lstat(target).catch((error: unknown) => {
-        if (isEnoent(error)) return null
-        throw error
-      }),
-      lstat(next),
+      onFileSystem((fs) =>
+        fs.lstat(target).pipe(
+          Effect.catchIf(
+            (error) => isPlatformFailure(error, 'NotFound'),
+            () => Effect.succeed(null),
+          ),
+        ),
+      ),
+      onFileSystem((fs) => fs.lstat(next)),
     ])
     return (
-      targetFile?.isFile() &&
+      targetFile?.type === 'File' &&
       targetFile.dev === prepared.dev &&
-      targetFile.ino === prepared.ino &&
+      Option.getOrNull(targetFile.ino) === Option.getOrNull(prepared.ino) &&
       (await read(targetSource)) === content
     )
   }
   await requirePublication()
   if ((await read(nextSource)) === null) {
-    const staging = join(directory, `${randomUUID()}.staging`)
+    const staging = path.join(directory, `${globalThis.crypto.randomUUID()}.staging`)
     if (!(await writeExclusive(staging, content))) {
       throw new Error('The Project Actions publication staging file already exists.')
     }
     try {
       await requirePublication()
       // This also proves hard links work before moving the current manifest aside.
-      await link(staging, next).catch((error: unknown) => {
-        if (!isNodeError(error, 'EEXIST')) throw error
-      })
+      await onFileSystem((fs) => unless(fs.link(staging, next), 'AlreadyExists'))
     } finally {
-      await unlink(staging)
+      await onFileSystem((fs) => fs.remove(staging))
     }
   }
   if ((await read(nextSource)) !== content) return false
@@ -164,26 +194,19 @@ export async function writeActionManifest(
   if ((await read(previousSource)) === null) {
     if (actionContentRevision(await read(targetSource)) !== expectedRevision) return false
     await requirePublication()
-    await rename(target, previous).catch((error: unknown) => {
-      if (!isEnoent(error)) throw error
-    })
+    await onFileSystem((fs) => unless(fs.rename(target, previous), 'NotFound'))
   }
   if (actionContentRevision(await read(previousSource)) !== expectedRevision) {
     await requirePublication()
     // Restore a captured external edit only into an empty pathname. Keep the backup either way.
-    await link(previous, target).catch((error: unknown) => {
-      if (!isNodeError(error, 'EEXIST') && !isEnoent(error)) throw error
-    })
+    await onFileSystem((fs) => unless(fs.link(previous, target), 'AlreadyExists', 'NotFound'))
     return false
   }
   await requirePublication()
-  await link(next, target).catch((error: unknown) => {
-    if (!isNodeError(error, 'EEXIST')) throw error
-  })
+  await onFileSystem((fs) => unless(fs.link(next, target), 'AlreadyExists'))
   await requirePublication()
   // Equal bytes on another inode are an external save, never proof that our install completed.
   return (
-    (await installed()) === true &&
-    actionContentRevision(await read(previousSource)) === expectedRevision
+    (await installed()) && actionContentRevision(await read(previousSource)) === expectedRevision
   )
 }

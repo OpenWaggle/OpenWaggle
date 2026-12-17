@@ -1,8 +1,8 @@
 import { applicationCliArguments } from './application-cli-arguments'
-import { parseCliOutputFd, writeAllToFd, writeWritableChunk } from './cli-output-writer'
+import { parseCliOutputFd, writeAllToFd, writeWritableChunk } from './boot/cli-output-writer'
 import { bootShell } from './desktop-shell/boot-shell'
 import { type TopLevelCliAnswer, topLevelCliAnswer } from './top-level-cli-answer'
-import { nodeTopLevelCliEnvironment } from './top-level-cli-environment'
+import { nodeTopLevelCliEnvironment } from './boot/top-level-cli-environment'
 import {
   hideCliFromDock,
   ignoreCliOutputStreamErrors,
@@ -12,7 +12,7 @@ import { routeTopLevelCli } from './top-level-cli-route'
 
 export interface BootTopLevelCliInput {
   readonly argv: readonly string[]
-  /** `OPENWAGGLE_CLI_OUTPUT_FD`, read by the boot shim (cli-output-writer.ts). */
+  /** `OPENWAGGLE_CLI_OUTPUT_FD`, read by the boot shim (boot/cli-output-writer.ts). */
   readonly cliOutputFd: string | undefined
   readonly platform: NodeJS.Platform
 }

@@ -171,7 +171,7 @@ describe('a Workspace handoff of a submodule that alone has Git LFS set up', () 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `Files in submodule lib of the target Workspace (${workspaceFolderName(target)}) go through the "lfs" filter, which is marked required, and its program, git-lfs, is not installed or not on the PATH.`,
+        `Files in submodule lib of the target Workspace (${await workspaceFolderName(target)}) go through the "lfs" filter, which is marked required, and its program, git-lfs, is not installed or not on the PATH.`,
       )
 
       await expect(fs.readdir(path.join(target, 'lib'))).resolves.toEqual([])

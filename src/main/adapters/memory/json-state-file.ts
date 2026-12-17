@@ -4,13 +4,12 @@
  * a rename) and run one at a time, so a read-change-write never overlaps another. A file that
  * cannot be decoded reads as empty, with a warning: it only ever holds what Memory can lose.
  */
-import { randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
-import path from 'node:path'
 import { parseJsonUnknown, type Schema, safeDecodeUnknown } from '@shared/schema'
-import { isEnoent } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
+import { isNotFound } from '../../platform/platform-file-errors'
+import { runPlatformEffect } from '../../platform/platform-services'
+import { readFileText, writeFileAtomically } from '../platform-file-access'
 
 const logger = createLogger('memory')
 
@@ -29,9 +28,9 @@ function asError(error: unknown) {
 async function readValue<Value>(options: JsonStateFileOptions<Value>) {
   let raw: string
   try {
-    raw = await readFile(options.file, 'utf8')
+    raw = await readFileText(options.file)
   } catch (error) {
-    if (isEnoent(error)) return options.empty
+    if (isNotFound(error)) return options.empty
     throw error
   }
   const decoded = safeDecodeUnknown(options.schema, parseJsonOrUndefined(raw))
@@ -51,22 +50,11 @@ export function parseJsonOrUndefined(raw: string) {
   }
 }
 
-async function writeValue(file: string, value: unknown) {
-  await mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    const handle = await open(temporary, 'w')
-    try {
-      await handle.writeFile(`${JSON.stringify(value)}\n`, 'utf8')
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    await rename(temporary, file)
-  } catch (error) {
-    await rm(temporary, { force: true })
-    throw error
-  }
+/** Writes the file through a temporary one beside it, synced, then renamed into place. */
+export function writeJsonStateFile(file: string, value: unknown) {
+  return runPlatformEffect(
+    writeFileAtomically(file, `${JSON.stringify(value)}\n`, { durable: true }),
+  )
 }
 
 export function createJsonStateFile<Value>(options: JsonStateFileOptions<Value>) {
@@ -85,7 +73,7 @@ export function createJsonStateFile<Value>(options: JsonStateFileOptions<Value>)
       Effect.tryPromise({
         try: () =>
           enqueue(async () => {
-            await writeValue(options.file, update(await readValue(options)))
+            await writeJsonStateFile(options.file, update(await readValue(options)))
           }),
         catch: asError,
       }),

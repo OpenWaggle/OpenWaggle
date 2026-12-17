@@ -1,6 +1,5 @@
-import { lstat, readdir, realpath } from 'node:fs/promises'
-import path from 'node:path'
-import { errorCode, isEnoent } from '@shared/utils/node-error'
+import { platformPath, platformPathFor } from '../../platform/platform-services'
+import { realPathOf } from './platform-files'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { runGit } from './run-git'
@@ -9,6 +8,7 @@ import { isOsLitter } from './os-litter'
 import { readableName, UNREADABLE_NAME } from './unreadable-name'
 import { ownRepositoryRefusal } from './worktree-submodule-own-commits'
 import { submoduleUncommittedRefusal, worktreeFailure } from './worktree-failures'
+import { isNotFound, failureCode, withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * What keeps a worktree in one of its checked-out submodules. Removal forces Git past its refusal
@@ -42,10 +42,10 @@ const MARK_LENGTH = 'H '.length
 
 /** Adds the folders `entryPath` is in to `folders`, from the deepest up to one already there. */
 function addFoldersOf(entryPath: string, folders: Set<string>) {
-  let folder = path.posix.dirname(entryPath)
+  let folder = platformPathFor('posix').dirname(entryPath)
   while (folder !== '.' && !folders.has(folder)) {
     folders.add(folder)
-    folder = path.posix.dirname(folder)
+    folder = platformPathFor('posix').dirname(folder)
   }
 }
 
@@ -100,7 +100,7 @@ export async function ignoredRepository(folder: string) {
     folder,
     ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
     (chunk) => entries.push(chunk),
-    { env: { GIT_CEILING_DIRECTORIES: path.dirname(folder) } },
+    { env: { GIT_CEILING_DIRECTORIES: platformPath().dirname(folder) } },
   )
   entries.end()
   if (listed.code !== 0) throw new Error(`Listing the ignored folders failed: ${listed.stderr}`)
@@ -108,7 +108,9 @@ export async function ignoredRepository(folder: string) {
   for (const name of ignored) readableName(name, 'Ignored folder')
   const held = await Promise.all(
     ignored.map((name) =>
-      lstat(path.join(folder, ...name.split('/'), '.git')).then(
+      withFileSystem((fs) =>
+        fs.lstat(platformPath().join(folder, ...name.split('/'), '.git')),
+      ).then(
         () => true,
         () => false,
       ),
@@ -130,10 +132,10 @@ const TRACKED_FOLDER_LOOKS = 16
 export async function trackedRepository(folder: string, trackedFolders: readonly string[]) {
   for (const name of trackedFolders) readableName(name, 'Tracked folder')
   const held = await mapWithConcurrency(trackedFolders, TRACKED_FOLDER_LOOKS, (name) =>
-    lstat(path.join(folder, ...name.split('/'), '.git')).then(
+    withFileSystem((fs) => fs.lstat(platformPath().join(folder, ...name.split('/'), '.git'))).then(
       () => true,
       (error: unknown) => {
-        if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return false
+        if (isNotFound(error) || failureCode(error) === 'ENOTDIR') return false
         throw error
       },
     ),
@@ -162,12 +164,16 @@ export async function nestedWorktree(folder: string) {
     .split('\0')
     .flatMap((line) => (line.startsWith('worktree ') ? [line.slice('worktree '.length)] : []))
   if (paths.length === 0) return null
-  const top = await realpath(folder)
+  const top = await realPathOf(folder)
   const inside = await Promise.all(
     paths.map(async (listedPath) => {
-      const real = await realpath(listedPath).catch(() => null)
-      const relative = real === null ? '' : path.relative(top, real)
-      return relative !== '' && relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative)
+      const real = await realPathOf(listedPath).catch(() => null)
+      const relative = real === null ? '' : platformPath().relative(top, real)
+      return (
+        relative !== '' &&
+        relative.split(platformPath().sep)[0] !== '..' &&
+        !platformPath().isAbsolute(relative)
+      )
     }),
   )
   return paths.find((_path, index) => inside[index]) ?? null
@@ -218,10 +224,10 @@ export function folderRepositoryRefusal(
  */
 export async function folderHoldsSomething(folder: string) {
   try {
-    const entries = await readdir(folder, { withFileTypes: true })
+    const entries = await withFileSystem((fs) => fs.readDirectoryEntries(folder))
     return entries.some((entry) => !isOsLitter(entry))
   } catch (error) {
-    return !isEnoent(error)
+    return !isNotFound(error)
   }
 }
 
@@ -260,7 +266,7 @@ const OPERATIONS = [
 async function operationInProgress(gitDir: string) {
   const found = await Promise.all(
     OPERATIONS.map(([entry]) =>
-      lstat(path.join(gitDir, entry)).then(
+      withFileSystem((fs) => fs.lstat(platformPath().join(gitDir, entry))).then(
         () => true,
         () => false,
       ),
@@ -284,7 +290,7 @@ async function hasMarkedEdits(submodule: CheckedOutSubmodule) {
  * only it holds or worktrees of its own. Throws when something cannot be read.
  */
 export async function checkedOutSubmoduleRefusal(submodule: CheckedOutSubmodule) {
-  const name = path.posix.normalize(submodule.path)
+  const name = platformPathFor('posix').normalize(submodule.path)
   if (submodule.checkout.dirty) return submoduleUncommittedRefusal(name)
   const operation = await operationInProgress(submodule.checkout.gitDir)
   if (operation !== null) {

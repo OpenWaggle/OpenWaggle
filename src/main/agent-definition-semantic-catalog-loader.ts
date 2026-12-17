@@ -1,5 +1,5 @@
-import { homedir } from 'node:os'
-import path from 'node:path'
+import { homeDirectory } from './adapters/platform/platform-info'
+import { platformPath } from './platform/platform-services'
 import * as Effect from 'effect/Effect'
 import { listConfiguredMcpServerNames } from './adapters/mcp/config/mcp-server-names'
 import { readLegacyMcpServerNames } from './adapters/mcp/migration/legacy-server-names'
@@ -33,8 +33,9 @@ export interface LoadAgentDefinitionSemanticCatalogInput {
 
 function piAgentDirFor(input: LoadAgentDefinitionSemanticCatalogInput) {
   if (input.piAgentDir) return input.piAgentDir
-  const configured = input.userHome === homedir() ? readLiveEnv().PI_CODING_AGENT_DIR : undefined
-  return configured ?? path.join(input.userHome, '.pi', 'agent')
+  const configured =
+    input.userHome === homeDirectory() ? readLiveEnv().PI_CODING_AGENT_DIR : undefined
+  return configured ?? platformPath().join(input.userHome, '.pi', 'agent')
 }
 
 function message(error: unknown) {

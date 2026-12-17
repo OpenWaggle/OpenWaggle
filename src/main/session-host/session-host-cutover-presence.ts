@@ -2,7 +2,9 @@
  * Whether a Session Host store, or a legacy one to move, exists: plain file checks the desktop
  * window makes at every start, kept apart from the cutover, which opens SQLite (A-F5).
  */
-import { access } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { runPlatformEffect } from '../platform/platform-services'
 import { legacyDatabaseFileState } from './legacy-database-file'
 
 export interface SessionHostCutoverPaths {
@@ -11,14 +13,20 @@ export interface SessionHostCutoverPaths {
   readonly recoveryDatabasePath: string
 }
 
-export async function exists(targetPath: string) {
-  try {
-    await access(targetPath)
-    return true
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
-    throw error
-  }
+/** Whether `targetPath` exists; a failure other than a missing path fails. */
+export function exists(targetPath: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.access(targetPath).pipe(
+        Effect.as(true),
+        Effect.catchIf(
+          (error) => error.reason._tag === 'NotFound',
+          () => Effect.succeed(false),
+        ),
+      )
+    }),
+  )
 }
 
 export function sessionHostTargetExists(paths: SessionHostCutoverPaths) {

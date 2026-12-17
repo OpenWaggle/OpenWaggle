@@ -23,24 +23,24 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('MCP state that cannot be used is logged, not swallowed (review R5 P3-8)', () => {
-  it('logs a corrupt catalog, but not a missing one', () => {
+  it('logs a corrupt catalog, but not a missing one', async () => {
     const store = fileBackedMcpToolCatalogStore(() => root)
-    expect(store.read('missing')).toBeUndefined()
+    expect(await store.read('missing')).toBeUndefined()
     expect(logger.warn).not.toHaveBeenCalled()
 
     writeFileSync(path.join(root, 'corrupt.json'), '{ not json')
-    expect(store.read('corrupt')).toBeUndefined()
+    expect(await store.read('corrupt')).toBeUndefined()
     expect(logger.warn).toHaveBeenCalledWith(
       'An MCP tool catalog is not valid JSON; it is ignored',
       expect.objectContaining({ key: 'corrupt' }),
     )
   })
 
-  it('logs a catalog it cannot save', () => {
+  it('logs a catalog it cannot save', async () => {
     // The catalog directory is a file, so nothing can be written inside it.
     const blocked = path.join(root, 'tool-catalogs')
     writeFileSync(blocked, '')
-    fileBackedMcpToolCatalogStore(() => blocked).write('key', {
+    await fileBackedMcpToolCatalogStore(() => blocked).write('key', {
       initialize: {},
       toolsPages: {},
       savedAt: 1,
@@ -51,11 +51,11 @@ describe('MCP state that cannot be used is logged, not swallowed (review R5 P3-8
     )
   })
 
-  it('logs an unreadable package runner resolutions file', () => {
+  it('logs an unreadable package runner resolutions file', async () => {
     mkdirSync(path.join(root, 'mcp'))
     const file = path.join(root, 'mcp', 'package-runner-bins.json')
     writeFileSync(file, '{"version":2}')
-    expect(fileBackedPackageBinStore(() => file).load()).toEqual({})
+    expect(await fileBackedPackageBinStore(() => file).load()).toEqual({})
     expect(logger.warn).toHaveBeenCalledWith(
       'The MCP package runner resolutions file is unreadable; it is ignored',
     )
@@ -63,7 +63,7 @@ describe('MCP state that cannot be used is logged, not swallowed (review R5 P3-8
 
   it('logs a started server whose tools could not be checked against the catalog', async () => {
     const store = memoryMcpToolCatalogStore()
-    store.write('key', {
+    await store.write('key', {
       initialize: INITIALIZE_RESULT,
       toolsPages: { '': { tools: [] } },
       savedAt: Date.now(),

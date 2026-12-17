@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { jsonObjectSchema } from '@shared/schemas/validation'
 import type { JsonObject, JsonValue } from '@shared/types/json'
@@ -14,6 +13,24 @@ export function parseJsonObject(content: string | undefined) {
   }
   const parsed: unknown = JSON.parse(content)
   return decodeUnknownOrThrow(jsonObjectSchema, parsed) satisfies JsonObject
+}
+
+/** Whether two JSON values are equal: the same scalars, arrays in order, objects by key in any order. */
+function jsonValuesEqual(left: JsonValue | undefined, right: JsonValue | undefined): boolean {
+  if (left === right) return true
+  if (Array.isArray(left)) {
+    return (
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => jsonValuesEqual(value, right[index]))
+    )
+  }
+  if (!isJsonObject(left) || !isJsonObject(right)) return false
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => Object.hasOwn(right, key) && jsonValuesEqual(left[key], right[key]))
+  )
 }
 
 export function mergeJsonObjects(base: JsonObject, override: JsonObject) {
@@ -43,7 +60,7 @@ export function jsonObjectOverrides(base: JsonObject, next: JsonObject) {
   }
   for (const [key, nextValue] of Object.entries(next)) {
     const baseValue = base[key]
-    if (isDeepStrictEqual(baseValue, nextValue)) continue
+    if (jsonValuesEqual(baseValue, nextValue)) continue
     if (!isJsonObject(baseValue) || !isJsonObject(nextValue)) {
       overrides[key] = nextValue
       continue

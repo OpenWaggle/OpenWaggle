@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
 import type {
   WorkspaceDocumentApplyInput,
@@ -8,6 +6,9 @@ import type {
   WorkspaceFileWriteInput,
   WorkspaceFileWriteResult,
 } from '@shared/types/workspace-files'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { runPlatformEffect } from '../platform/platform-services'
 import {
   diskContent,
   storeWorkspaceDocumentSession,
@@ -15,7 +16,7 @@ import {
 } from './workspace-document-sessions'
 import { workspaceFileRevision } from '../utils/workspace-file-revision'
 import { encodeWorkspaceText } from './workspace-file-content'
-import { resolveExistingWorkspaceFile } from './workspace-file-paths'
+import { resolveExistingWorkspaceFile, workspaceEntryStats } from './workspace-file-paths'
 import { readWorkspaceFile } from './workspace-file-reader'
 import { rememberWorkspaceFile } from './workspace-file-search'
 import { withWorkspacePathLocks } from './workspace-path-locks'
@@ -64,21 +65,37 @@ function applyDocumentBatches(input: {
   return { status: 'applied' as const, content: nextContent, version: nextVersion }
 }
 
-async function atomicWrite(filePath: string, content: Uint8Array, mode: number) {
-  const temporaryPath = `${filePath}.openwaggle-${randomUUID()}.tmp`
-  try {
-    const handle = await fs.open(temporaryPath, 'wx', mode)
-    try {
-      await handle.writeFile(content)
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    await fs.rename(temporaryPath, filePath)
-  } catch (error) {
-    await fs.rm(temporaryPath, { force: true })
-    throw error
-  }
+function atomicWrite(filePath: string, content: Uint8Array, mode: number) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const temporaryPath = `${filePath}.openwaggle-${globalThis.crypto.randomUUID()}.tmp`
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const file = yield* fs.open(temporaryPath, { flag: 'wx', mode })
+        yield* file.writeAll(content)
+        yield* file.sync
+      }),
+    ).pipe(
+      Effect.andThen(fs.rename(temporaryPath, filePath)),
+      Effect.tapError(() => fs.remove(temporaryPath, { force: true })),
+    )
+  })
+}
+
+/** Reads a file's bytes. */
+function readFileBytes(filePath: string) {
+  return runPlatformEffect(
+    Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.readFile(filePath)),
+  )
+}
+
+/** A file's metadata as the workspace reads it. */
+function statEntry(filePath: string) {
+  return runPlatformEffect(
+    Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) =>
+      Effect.map(fs.stat(filePath), workspaceEntryStats),
+    ),
+  )
 }
 
 async function rehydrateWorkspaceDocumentSession(
@@ -129,7 +146,7 @@ async function applyWorkspaceDocumentEditsLocked(input: WorkspaceDocumentApplyIn
     }
     return result
   }
-  const diskData = await fs.readFile(resolved.realFilePath)
+  const diskData = await readFileBytes(resolved.realFilePath)
   const diskRevision = workspaceFileRevision(resolved.stats.mtimeMs, resolved.stats.size, diskData)
   if (diskRevision !== session.revision) {
     const result: WorkspaceDocumentApplyResult = {
@@ -163,8 +180,16 @@ async function applyWorkspaceDocumentEditsLocked(input: WorkspaceDocumentApplyIn
     }
     return result
   }
-  await atomicWrite(resolved.realFilePath, encoded, resolved.stats.mode)
-  const stats = await fs.stat(resolved.realFilePath)
+  const stats = await runPlatformEffect(
+    atomicWrite(resolved.realFilePath, encoded, resolved.stats.mode).pipe(
+      Effect.andThen(
+        Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) =>
+          fs.stat(resolved.realFilePath),
+        ),
+      ),
+      Effect.map(workspaceEntryStats),
+    ),
+  )
   const revision = workspaceFileRevision(stats.mtimeMs, stats.size, encoded)
   session.content = applied.content
   session.version = applied.version
@@ -194,7 +219,7 @@ async function writeWorkspaceFileLocked(input: WorkspaceFileWriteInput) {
   const resolved = await resolveExistingWorkspaceFile(input)
   const currentContent =
     resolved.stats.size <= WORKSPACE_EDITOR_PERFORMANCE.FOCUSED_EDIT_MAX_BYTES
-      ? await fs.readFile(resolved.realFilePath)
+      ? await readFileBytes(resolved.realFilePath)
       : undefined
   const currentRevision = workspaceFileRevision(
     resolved.stats.mtimeMs,
@@ -208,23 +233,26 @@ async function writeWorkspaceFileLocked(input: WorkspaceFileWriteInput) {
     }
     return result
   }
-  if (
-    Buffer.byteLength(input.content, 'utf8') > WORKSPACE_EDITOR_PERFORMANCE.FOCUSED_EDIT_MAX_BYTES
-  ) {
+  const content = new TextEncoder().encode(input.content)
+  if (content.byteLength > WORKSPACE_EDITOR_PERFORMANCE.FOCUSED_EDIT_MAX_BYTES) {
     const result: WorkspaceFileWriteResult = {
       status: 'too-large',
       message: 'Focused file editing is limited to 1 MiB.',
     }
     return result
   }
-  await fs.writeFile(resolved.realFilePath, input.content, 'utf8')
-  const stats = await fs.stat(resolved.realFilePath)
+  await runPlatformEffect(
+    Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) =>
+      fs.writeFile(resolved.realFilePath, content),
+    ),
+  )
+  const stats = await statEntry(resolved.realFilePath)
   rememberWorkspaceFile(resolved.projectRoot, resolved.relativePath)
   const result: WorkspaceFileWriteResult = {
     status: 'saved',
     size: stats.size,
     modifiedAt: stats.mtimeMs,
-    revision: workspaceFileRevision(stats.mtimeMs, stats.size, Buffer.from(input.content, 'utf8')),
+    revision: workspaceFileRevision(stats.mtimeMs, stats.size, content),
   }
   return result
 }

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { canonicalJson } from '@shared/canonical-json'
 import type {
   AgentDefinitionDocument,
@@ -24,6 +23,7 @@ import {
   agentDefinitionSemanticDigest,
 } from './agent-definition-serializer'
 import { readBoundedAgentDefinitionSource } from './agent-definition-source-reader'
+import { sha256 } from '../adapters/platform/hashing'
 
 interface ImporterInput {
   /** Leave it out for a user-scope import before a project is chosen. */
@@ -128,7 +128,7 @@ async function mappedSource(input: {
 function importSourceDigest(
   sources: readonly { readonly sourcePath: string; readonly content: string }[],
 ) {
-  return createHash('sha256').update(canonicalJson(sources)).digest('hex')
+  return sha256(canonicalJson(sources), 'hex')
 }
 
 function selectedSourceName(sourceName: string | undefined) {

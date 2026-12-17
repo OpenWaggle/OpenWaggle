@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { decodeUnknownOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import {
   mergeChangeRequestPayloadSchema,
@@ -9,7 +9,9 @@ import { SessionId } from '@shared/types/brand'
 const projectPathSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
   Schema.check(
-    Schema.makeFilter((value) => path.isAbsolute(value) || 'Working path must be absolute'),
+    Schema.makeFilter(
+      (value) => platformPath().isAbsolute(value) || 'Working path must be absolute',
+    ),
   ),
 )
 const sessionIdSchema = Schema.String.pipe(

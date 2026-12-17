@@ -18,7 +18,7 @@ describe.skipIf(process.platform === 'win32')(
   () => {
     it('hands Git output over as it arrives', async () => {
       const { repository } = await createRepositoryWithWorktree()
-      const chunks: Buffer[] = []
+      const chunks: Uint8Array[] = []
 
       const result = await streamGit(repository, ['log', '--format=%s'], (chunk) =>
         chunks.push(chunk),
@@ -31,7 +31,7 @@ describe.skipIf(process.platform === 'win32')(
     // A hook in a linked worktree gets that worktree's GIT_DIR, which won over the folder.
     it('reads the repository of its folder under a GIT_DIR inherited from a Git hook', async () => {
       const { repository, worktree } = await createRepositoryWithWorktree()
-      const chunks: Buffer[] = []
+      const chunks: Uint8Array[] = []
       vi.stubEnv('GIT_DIR', path.join(repository, '.git', 'worktrees', path.basename(worktree)))
 
       const result = await streamGit(repository, ['branch', '--show-current'], (chunk) =>

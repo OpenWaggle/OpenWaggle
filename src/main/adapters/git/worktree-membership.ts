@@ -1,16 +1,16 @@
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import { platformPath } from '../../platform/platform-services'
+import { realPathOf } from './platform-files'
 import { runGit } from './run-git'
+import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 
 const COMMON_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir']
 
 async function lockExists(gitDir: string) {
   try {
-    await lstat(join(gitDir, 'locked'))
+    await withFileSystem((fs) => fs.lstat(platformPath().join(gitDir, 'locked')))
     return true
   } catch (error) {
-    if (isEnoent(error)) return false
+    if (isNotFound(error)) return false
     throw error
   }
 }
@@ -21,10 +21,12 @@ async function lockExists(gitDir: string) {
  */
 async function registeredDotGit(gitDir: string) {
   try {
-    const recorded = (await readFile(join(gitDir, 'gitdir'), 'utf8')).trim()
-    return recorded ? await realpath(resolve(gitDir, recorded)) : null
+    const file = platformPath().join(gitDir, 'gitdir')
+    const recorded = (await withFileSystem((fs) => fs.readFileString(file, 'utf8'))).trim()
+    const target = platformPath().resolve(gitDir, recorded)
+    return recorded ? await realPathOf(target) : null
   } catch (error) {
-    if (isEnoent(error)) return null
+    if (isNotFound(error)) return null
     throw error
   }
 }
@@ -60,8 +62,9 @@ export async function inspectLinkedWorktree(projectPath: string, candidatePath: 
   ) {
     return 'not-a-worktree' as const
   }
-  const folder = await realpath(candidatePath)
-  if ((await realpath(topLevel)) !== folder) return 'not-a-worktree' as const
-  if ((await registeredDotGit(gitDir)) !== join(folder, '.git')) return 'not-a-worktree' as const
+  const [folder, top] = await Promise.all([realPathOf(candidatePath), realPathOf(topLevel)])
+  if (top !== folder) return 'not-a-worktree' as const
+  const registered = await registeredDotGit(gitDir)
+  if (registered !== platformPath().join(folder, '.git')) return 'not-a-worktree' as const
   return (await lockExists(gitDir)) ? ('locked' as const) : ('linked' as const)
 }

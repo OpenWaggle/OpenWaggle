@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { isObjectValue } from '@shared/utils/object-shape'
 import {
   type MainLazyModuleFileRuntime,
@@ -35,7 +35,7 @@ function isHighlightLanguageRegistry(value: unknown): value is HighlightLanguage
  */
 export function registerAllHighlightLanguages(
   core: unknown,
-  file: string = path.join(__dirname, HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   if (!isHighlightLanguageRegistry(core)) {

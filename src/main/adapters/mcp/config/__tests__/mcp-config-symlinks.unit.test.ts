@@ -149,27 +149,29 @@ describe.skipIf(process.platform === 'win32')('MCP files that are symbolic links
     expect(existsSync(path.join(root, 'Volumes'))).toBe(false)
   })
 
-  it('agree on where two spellings lead, below folders that do not exist yet', () => {
+  it('agree on where two spellings lead, below folders that do not exist yet', async () => {
     const real = path.join(root, 'real')
     mkdirSync(real)
     symlinkSync(real, path.join(root, 'linked'))
     const tail = path.join('.openwaggle', 'mcp.json')
 
-    expect(realLocation(path.join(root, 'linked', tail))).toBe(realLocation(path.join(real, tail)))
-    expect(realLocation(path.join(root, 'linked', tail))).toBe(
+    expect(await realLocation(path.join(root, 'linked', tail))).toBe(
+      await realLocation(path.join(real, tail)),
+    )
+    expect(await realLocation(path.join(root, 'linked', tail))).toBe(
       path.join(realpathSync.native(real), tail),
     )
   })
 
-  it('agree on where two spellings lead that differ only in case, where case does not matter', (context) => {
+  it('agree on where two spellings lead that differ only in case, where case does not matter', async (context) => {
     const real = path.join(root, 'real', 'proj')
     mkdirSync(real, { recursive: true })
     // Only on a file system that ignores case (macOS and Windows by default).
     if (!existsSync(path.join(root, 'REAL', 'PROJ'))) context.skip()
     const tail = path.join('.openwaggle', 'mcp.json')
 
-    expect(realLocation(path.join(root, 'Real', 'Proj', tail))).toBe(
-      realLocation(path.join(real, tail)),
+    expect(await realLocation(path.join(root, 'Real', 'Proj', tail))).toBe(
+      await realLocation(path.join(real, tail)),
     )
   })
 })

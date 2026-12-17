@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../platform/hashing'
 import { match } from '@diegogbrisa/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { ACTION_DEFINITION_LIMITS } from '@shared/types/action-definitions'
@@ -122,7 +122,7 @@ async function authorize(
           requesterId: 'openwaggle:project-actions',
           requester: 'Project Actions',
           capability: operation === 'stop' ? 'actions.stop' : 'actions.execute',
-          resource: createHash('sha256').update(`${workspacePath}\n${subject}`).digest('hex'),
+          resource: sha256(`${workspacePath}\n${subject}`, 'hex'),
         },
         ...(signal ? { signal } : {}),
       })
@@ -235,9 +235,7 @@ export function createProjectActionsToolExtension(input: ProjectActionToolInput)
       executionMode: 'sequential',
       async execute(toolCallId, params, signal, _onUpdate, ctx) {
         try {
-          const requestId = createHash('sha256')
-            .update(`${input.runId}:${toolCallId}`)
-            .digest('hex')
+          const requestId = sha256(`${input.runId}:${toolCallId}`, 'hex')
           const result = await execute(input, params, requestId, ctx, signal)
           return { content: [{ type: 'text', text: JSON.stringify(result) }], details: result }
         } catch (error) {

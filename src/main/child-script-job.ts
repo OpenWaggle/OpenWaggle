@@ -1,6 +1,6 @@
 /**
  * How a child script entry reads its job: one JSON argument after the entry's path, data and never
- * code (src/main/utils/child-script-spawn.ts writes it). Entries import only Node built-ins and
+ * code (src/main/adapters/process-entries/child-script-launcher.ts writes it). Entries import only Node built-ins and
  * files like this one, which import nothing else, so the main build bundles each alone and a test
  * runtime can start its TypeScript source. Plain checks rather than Effect Schema keep an entry's
  * file small and its start fast.

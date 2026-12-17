@@ -225,7 +225,7 @@ export class McpSessionConnectionPool {
   }
 
   private forgetCatalog(server: PooledServer) {
-    if (server.catalogKey !== undefined) this.options.catalogStore?.forget(server.catalogKey)
+    if (server.catalogKey !== undefined) void this.options.catalogStore?.forget(server.catalogKey)
   }
 
   /**

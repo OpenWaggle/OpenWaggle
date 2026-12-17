@@ -1,5 +1,3 @@
-import { realpath } from 'node:fs/promises'
-import path from 'node:path'
 import { isActiveActionRun } from '@shared/types/action-runs'
 import type { WorktreeRemovalBlocker, WorktreeRemovalPreview } from '@shared/types/worktree-usage'
 import * as Effect from 'effect/Effect'
@@ -13,6 +11,8 @@ import {
 import { TerminalService } from '../ports/terminal-service'
 import { SettingsService } from '../services/settings-service'
 import { sessionBlocker, workspaceBlocker } from './worktree-usage-blockers'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
 
 /** The renderer's owner key for terminals opened before a draft Session's first send. */
 const DRAFT_TERMINAL_OWNER_PREFIX = 'draft:'
@@ -36,18 +36,20 @@ export interface CanonicalOccupant extends WorkspaceOccupant {
 }
 
 export function isWithin(candidate: string, folder: string) {
+  const path = platformPath()
   const relative = path.relative(folder, candidate)
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
 }
 
 /** Canonical paths, so a symlinked spelling (macOS `/var` and `/private/var`) still matches. */
 export function createCanonicalizer() {
+  const path = platformPath()
   const cache = new Map<string, Promise<string>>()
   return (candidate: string) => {
     const resolved = path.resolve(candidate)
     let canonical = cache.get(resolved)
     if (!canonical) {
-      canonical = realpath(resolved).catch(() => resolved)
+      canonical = runPlatformEffect(realPathAsStored(resolved)).catch(() => resolved)
       cache.set(resolved, canonical)
     }
     return canonical
@@ -81,6 +83,7 @@ function terminalBlocker(
   worktreePath: string,
   sessionIds: ReadonlySet<string>,
 ) {
+  const path = platformPath()
   if (facts.terminalOwnerKeys === null) {
     return {
       kind: 'terminal',

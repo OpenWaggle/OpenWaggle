@@ -55,7 +55,7 @@ describe('listPiSessionTranscriptFiles', () => {
       '2026-10-04T18-48-47-000Z',
     )
 
-    const files = listPiSessionTranscriptFiles({
+    const files = await listPiSessionTranscriptFiles({
       transcriptFile: recorded,
       projectPath,
       worktreePath,
@@ -75,7 +75,7 @@ describe('listPiSessionTranscriptFiles', () => {
     )
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptFile: prepared.getSessionFile() ?? null,
         projectPath,
         worktreePath,
@@ -88,7 +88,7 @@ describe('listPiSessionTranscriptFiles', () => {
     await writePiFile(projectPath, 'pi-session-other', '2026-10-04T18-41-34-000Z')
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptId: 'pi-session-explicit',
         transcriptFile: null,
         projectPath,
@@ -102,7 +102,7 @@ describe('listPiSessionTranscriptFiles', () => {
     await writePiFile(projectPath, 'review_pi-session-x', '2026-10-04T18-48-47-000Z')
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptId: 'pi-session-x',
         transcriptFile: null,
         projectPath,
@@ -115,7 +115,7 @@ describe('listPiSessionTranscriptFiles', () => {
     await writePiFile(projectPath, 'pi-session', '2026-10-04T18-41-34-000Z')
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptFile: path.join(root, 'custom.jsonl'),
         projectPath,
         worktreePath: null,
@@ -143,7 +143,7 @@ describe('piSessionIdOfFile', () => {
       const unreadable = await writePiFile(projectPath, piSessionId, '2026-10-04T18-41-34-000Z')
       await fs.chmod(unreadable, 0o000)
 
-      const files = listPiSessionTranscriptFiles({
+      const files = await listPiSessionTranscriptFiles({
         transcriptId: piSessionId,
         transcriptFile: null,
         projectPath,

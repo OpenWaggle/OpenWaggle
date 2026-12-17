@@ -1,4 +1,4 @@
-import type { Buffer } from 'node:buffer'
+import * as Bytes from './browser-preview-favicon-bytes'
 import {
   DIB_FORMAT,
   GIF_FORMAT,
@@ -16,20 +16,20 @@ import {
 
 export type { BrowserPreviewImageDimensions } from './browser-preview-favicon-image'
 
-function pngDimensions(buffer: Buffer) {
+function pngDimensions(buffer: Uint8Array) {
   if (
     buffer.byteLength < PNG_FORMAT.MIN_BYTES ||
-    !buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
+    !Bytes.bytesEqual(buffer.subarray(0, PNG_SIGNATURE.length), PNG_SIGNATURE)
   ) {
     return null
   }
   return {
-    width: buffer.readUInt32BE(PNG_FORMAT.WIDTH_OFFSET),
-    height: buffer.readUInt32BE(PNG_FORMAT.HEIGHT_OFFSET),
+    width: Bytes.readUint32BE(buffer, PNG_FORMAT.WIDTH_OFFSET),
+    height: Bytes.readUint32BE(buffer, PNG_FORMAT.HEIGHT_OFFSET),
   }
 }
 
-function skipGifBlocks(buffer: Buffer, offset: number) {
+function skipGifBlocks(buffer: Uint8Array, offset: number) {
   let cursor = offset
   while (cursor < buffer.byteLength) {
     const length = buffer[cursor]
@@ -49,10 +49,10 @@ function gifColorTableBytes(packed: number) {
   )
 }
 
-function readGifFrame(buffer: Buffer, cursor: number) {
+function readGifFrame(buffer: Uint8Array, cursor: number) {
   if (cursor + GIF_FORMAT.FRAME_BYTES > buffer.byteLength) return null
-  const width = buffer.readUInt16LE(cursor + GIF_FORMAT.FRAME_WIDTH_OFFSET)
-  const height = buffer.readUInt16LE(cursor + GIF_FORMAT.FRAME_HEIGHT_OFFSET)
+  const width = Bytes.readUint16LE(buffer, cursor + GIF_FORMAT.FRAME_WIDTH_OFFSET)
+  const height = Bytes.readUint16LE(buffer, cursor + GIF_FORMAT.FRAME_HEIGHT_OFFSET)
   let dataOffset = cursor + GIF_FORMAT.FRAME_BYTES
   dataOffset += gifColorTableBytes(buffer[cursor + GIF_FORMAT.FRAME_PACKED_OFFSET] ?? 0)
   const codeSize = buffer[dataOffset]
@@ -68,24 +68,24 @@ function readGifFrame(buffer: Buffer, cursor: number) {
   const next = skipGifBlocks(buffer, dataOffset + 1)
   if (next === null) return null
   return {
-    left: buffer.readUInt16LE(cursor + GIF_FORMAT.LEFT_OFFSET),
-    top: buffer.readUInt16LE(cursor + GIF_FORMAT.TOP_OFFSET),
+    left: Bytes.readUint16LE(buffer, cursor + GIF_FORMAT.LEFT_OFFSET),
+    top: Bytes.readUint16LE(buffer, cursor + GIF_FORMAT.TOP_OFFSET),
     width,
     height,
     next,
   }
 }
 
-function gifDimensions(buffer: Buffer) {
+function gifDimensions(buffer: Uint8Array) {
   if (
     buffer.byteLength < GIF_FORMAT.HEADER_BYTES ||
-    !/^GIF8[79]a$/u.test(buffer.subarray(0, GIF_FORMAT.SIGNATURE_BYTES).toString('ascii'))
+    !/^GIF8[79]a$/u.test(Bytes.asciiText(buffer, 0, GIF_FORMAT.SIGNATURE_BYTES))
   ) {
     return null
   }
   let dimensions = {
-    width: buffer.readUInt16LE(GIF_FORMAT.WIDTH_OFFSET),
-    height: buffer.readUInt16LE(GIF_FORMAT.HEIGHT_OFFSET),
+    width: Bytes.readUint16LE(buffer, GIF_FORMAT.WIDTH_OFFSET),
+    height: Bytes.readUint16LE(buffer, GIF_FORMAT.HEIGHT_OFFSET),
   }
   if (!safeBrowserPreviewImageDimensions(dimensions)) return null
   let cursor = GIF_FORMAT.HEADER_BYTES + gifColorTableBytes(buffer[GIF_FORMAT.PACKED_OFFSET] ?? 0)
@@ -120,7 +120,7 @@ function gifDimensions(buffer: Buffer) {
   return null
 }
 
-function nextJpegMarker(buffer: Buffer, offset: number) {
+function nextJpegMarker(buffer: Uint8Array, offset: number) {
   let cursor = offset
   while (cursor < buffer.byteLength) {
     if (buffer[cursor] !== JPEG_FORMAT.START_PREFIX) {
@@ -134,7 +134,7 @@ function nextJpegMarker(buffer: Buffer, offset: number) {
   return null
 }
 
-function hasJpegHeader(buffer: Buffer) {
+function hasJpegHeader(buffer: Uint8Array) {
   return (
     buffer.byteLength >= JPEG_FORMAT.MIN_BYTES &&
     buffer[0] === JPEG_FORMAT.START_PREFIX &&
@@ -153,15 +153,15 @@ function isStandaloneJpegMarker(marker: number) {
   )
 }
 
-function jpegFrameDimensions(buffer: Buffer, cursor: number, length: number) {
+function jpegFrameDimensions(buffer: Uint8Array, cursor: number, length: number) {
   if (length < JPEG_FORMAT.FRAME_MIN_LENGTH) return null
   return {
-    width: buffer.readUInt16BE(cursor + JPEG_FORMAT.WIDTH_OFFSET),
-    height: buffer.readUInt16BE(cursor + JPEG_FORMAT.HEIGHT_OFFSET),
+    width: Bytes.readUint16BE(buffer, cursor + JPEG_FORMAT.WIDTH_OFFSET),
+    height: Bytes.readUint16BE(buffer, cursor + JPEG_FORMAT.HEIGHT_OFFSET),
   }
 }
 
-function jpegDimensions(buffer: Buffer) {
+function jpegDimensions(buffer: Uint8Array) {
   if (!hasJpegHeader(buffer)) return null
   let cursor = JPEG_FORMAT.TEMPORARY + 1
   let dimensions: BrowserPreviewImageDimensions | null = null
@@ -173,7 +173,7 @@ function jpegDimensions(buffer: Buffer) {
     if (endsJpegImage(marker)) break
     if (isStandaloneJpegMarker(marker)) continue
     if (cursor + 1 >= buffer.byteLength) return null
-    const length = buffer.readUInt16BE(cursor)
+    const length = Bytes.readUint16BE(buffer, cursor)
     if (length < JPEG_FORMAT.TEMPORARY + 1 || cursor + length > buffer.byteLength) return null
     if (JPEG_FORMAT.FRAME_MARKERS.has(marker)) {
       if (dimensions !== null) return null
@@ -185,30 +185,33 @@ function jpegDimensions(buffer: Buffer) {
   return safeBrowserPreviewImageDimensions(dimensions) ? dimensions : null
 }
 
-function webpDimensions(buffer: Buffer) {
+function webpDimensions(buffer: Uint8Array) {
   if (
     buffer.byteLength < WEBP_FORMAT.MIN_BYTES ||
-    buffer.subarray(0, WEBP_FORMAT.RIFF_END).toString('ascii') !== 'RIFF' ||
-    buffer.subarray(WEBP_FORMAT.WEBP_START, WEBP_FORMAT.WEBP_END).toString('ascii') !== 'WEBP'
+    Bytes.asciiText(buffer, 0, WEBP_FORMAT.RIFF_END) !== 'RIFF' ||
+    Bytes.asciiText(buffer, WEBP_FORMAT.WEBP_START, WEBP_FORMAT.WEBP_END) !== 'WEBP'
   ) {
     return null
   }
-  const kind = buffer.subarray(WEBP_FORMAT.KIND_START, WEBP_FORMAT.KIND_END).toString('ascii')
+  const kind = Bytes.asciiText(buffer, WEBP_FORMAT.KIND_START, WEBP_FORMAT.KIND_END)
   if (kind === 'VP8X') {
     return {
-      width: 1 + buffer.readUIntLE(WEBP_FORMAT.VP8X_WIDTH_OFFSET, WEBP_FORMAT.UINT24_BYTES),
-      height: 1 + buffer.readUIntLE(WEBP_FORMAT.VP8X_HEIGHT_OFFSET, WEBP_FORMAT.UINT24_BYTES),
+      width: 1 + Bytes.readUint24LE(buffer, WEBP_FORMAT.VP8X_WIDTH_OFFSET),
+      height: 1 + Bytes.readUint24LE(buffer, WEBP_FORMAT.VP8X_HEIGHT_OFFSET),
     }
   }
   if (
     kind === 'VP8 ' &&
-    buffer
-      .subarray(WEBP_FORMAT.VP8_SIGNATURE_START, WEBP_FORMAT.VP8_SIGNATURE_END)
-      .equals(WEBP_FORMAT.VP8_SIGNATURE)
+    Bytes.bytesEqual(
+      buffer.subarray(WEBP_FORMAT.VP8_SIGNATURE_START, WEBP_FORMAT.VP8_SIGNATURE_END),
+      WEBP_FORMAT.VP8_SIGNATURE,
+    )
   ) {
     return {
-      width: buffer.readUInt16LE(WEBP_FORMAT.VP8_WIDTH_OFFSET) & WEBP_FORMAT.VP8_DIMENSION_MASK,
-      height: buffer.readUInt16LE(WEBP_FORMAT.VP8_HEIGHT_OFFSET) & WEBP_FORMAT.VP8_DIMENSION_MASK,
+      width:
+        Bytes.readUint16LE(buffer, WEBP_FORMAT.VP8_WIDTH_OFFSET) & WEBP_FORMAT.VP8_DIMENSION_MASK,
+      height:
+        Bytes.readUint16LE(buffer, WEBP_FORMAT.VP8_HEIGHT_OFFSET) & WEBP_FORMAT.VP8_DIMENSION_MASK,
     }
   }
   if (kind === 'VP8L' && buffer[WEBP_FORMAT.VP8L_SIGNATURE_OFFSET] === WEBP_FORMAT.VP8L_SIGNATURE) {
@@ -229,19 +232,19 @@ function webpDimensions(buffer: Buffer) {
   return null
 }
 
-function dibDimensions(buffer: Buffer) {
+function dibDimensions(buffer: Uint8Array) {
   if (buffer.byteLength < DIB_FORMAT.CORE_HEADER_BYTES) return null
-  const headerSize = buffer.readUInt32LE(0)
+  const headerSize = Bytes.readUint32LE(buffer, 0)
   if (headerSize === DIB_FORMAT.CORE_HEADER_BYTES) {
     return {
-      width: buffer.readUInt16LE(DIB_FORMAT.WIDTH_OFFSET),
-      height: buffer.readUInt16LE(DIB_FORMAT.CORE_HEIGHT_OFFSET),
+      width: Bytes.readUint16LE(buffer, DIB_FORMAT.WIDTH_OFFSET),
+      height: Bytes.readUint16LE(buffer, DIB_FORMAT.CORE_HEIGHT_OFFSET),
     }
   }
   if (headerSize < DIB_FORMAT.INFO_HEADER_BYTES) return null
   return {
-    width: Math.abs(buffer.readInt32LE(DIB_FORMAT.WIDTH_OFFSET)),
-    height: Math.abs(buffer.readInt32LE(DIB_FORMAT.HEIGHT_OFFSET)),
+    width: Math.abs(Bytes.readInt32LE(buffer, DIB_FORMAT.WIDTH_OFFSET)),
+    height: Math.abs(Bytes.readInt32LE(buffer, DIB_FORMAT.HEIGHT_OFFSET)),
   }
 }
 
@@ -249,10 +252,10 @@ function icoEntryDimension(value: number | undefined) {
   return value === 0 ? ICO_FORMAT.FULL_DIMENSION : (value ?? 0)
 }
 
-function readIcoEntry(buffer: Buffer, count: number, index: number) {
+function readIcoEntry(buffer: Uint8Array, count: number, index: number) {
   const offset = ICO_FORMAT.DIRECTORY_OFFSET + index * ICO_FORMAT.ENTRY_BYTES
-  const byteLength = buffer.readUInt32LE(offset + ICO_FORMAT.BYTE_LENGTH_OFFSET)
-  const imageOffset = buffer.readUInt32LE(offset + ICO_FORMAT.IMAGE_OFFSET_OFFSET)
+  const byteLength = Bytes.readUint32LE(buffer, offset + ICO_FORMAT.BYTE_LENGTH_OFFSET)
+  const imageOffset = Bytes.readUint32LE(buffer, offset + ICO_FORMAT.IMAGE_OFFSET_OFFSET)
   const directoryEnd = ICO_FORMAT.DIRECTORY_OFFSET + count * ICO_FORMAT.ENTRY_BYTES
   if (
     byteLength === 0 ||
@@ -272,10 +275,10 @@ function readIcoEntry(buffer: Buffer, count: number, index: number) {
   }
 }
 
-function icoDimensions(buffer: Buffer) {
-  if (buffer.byteLength < ICO_FORMAT.MIN_BYTES || buffer.readUInt16LE(0) !== 0) return null
-  const kind = buffer.readUInt16LE(ICO_FORMAT.KIND_OFFSET)
-  const count = buffer.readUInt16LE(ICO_FORMAT.COUNT_OFFSET)
+function icoDimensions(buffer: Uint8Array) {
+  if (buffer.byteLength < ICO_FORMAT.MIN_BYTES || Bytes.readUint16LE(buffer, 0) !== 0) return null
+  const kind = Bytes.readUint16LE(buffer, ICO_FORMAT.KIND_OFFSET)
+  const count = Bytes.readUint16LE(buffer, ICO_FORMAT.COUNT_OFFSET)
   const directoryEnd = ICO_FORMAT.DIRECTORY_OFFSET + count * ICO_FORMAT.ENTRY_BYTES
   if (
     (kind !== ICO_FORMAT.ICON_KIND && kind !== ICO_FORMAT.CURSOR_KIND) ||
@@ -298,7 +301,7 @@ function icoDimensions(buffer: Buffer) {
   return dimensions
 }
 
-export function browserPreviewImageDimensions(buffer: Buffer) {
+export function browserPreviewImageDimensions(buffer: Uint8Array) {
   const dimensions =
     pngDimensions(buffer) ??
     gifDimensions(buffer) ??

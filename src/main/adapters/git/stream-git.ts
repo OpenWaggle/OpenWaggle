@@ -1,33 +1,33 @@
-import { type ChildProcess, spawn } from 'node:child_process'
-import type { Readable, Writable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import { StringDecoder } from 'node:string_decoder'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import type { PlatformError } from 'effect/PlatformError'
+import * as Stream from 'effect/Stream'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
+import { runPlatformEffect } from '../../platform/platform-services'
 import { noteGitMutationChildStopped } from '../../services/git/git-mutation-bounds'
 import { gitChildEnvironment } from './git-child-environment'
 import { gitChildHookOptions } from './git-child-hooks'
 import { superviseGitChild } from './git-process-tree'
-import { childLimits, type GitExecResult, type RunGitOptions, supervisedChild } from './run-git'
+import { childLimits, type GitExecResult, type RunGitOptions } from './run-git'
+import { runSupervisedGit } from './supervised-git-child'
+import { failureMessage } from '../../platform/platform-file-errors'
 
 /** Standard error kept for the answer; Git's messages are short, a runaway one is cut. */
-const MAX_STDERR_UNITS = 64 * 1024
+const MAX_STDERR_BYTES = 64 * 1024
 
-/** Keeps the start of Git's standard error, and returns what it kept. */
-function collectStderr(child: ChildProcess) {
-  const kept = { text: '' }
-  child.stderr?.setEncoding('utf8')
-  child.stderr?.on('data', (text: string) => {
-    if (kept.text.length < MAX_STDERR_UNITS) {
-      kept.text += text.slice(0, MAX_STDERR_UNITS - kept.text.length)
-    }
-  })
-  return kept
-}
+type StdoutReader = (
+  stdout: Stream.Stream<Uint8Array, PlatformError>,
+) => Effect.Effect<void, PlatformError>
 
-function writeInput(child: ChildProcess, input: string | undefined) {
-  if (input === undefined) return
-  child.stdin?.on('error', () => undefined)
-  child.stdin?.end(input)
+/** Hands each piece of `stdout` to `onStdout` as it arrives. */
+function handEach(onStdout: (chunk: Uint8Array) => void) {
+  const read: StdoutReader = (stdout) =>
+    Stream.runForEachArray(stdout, (chunks) =>
+      Effect.sync(() => {
+        for (const chunk of chunks) onStdout(chunk)
+      }),
+    )
+  return read
 }
 
 /**
@@ -38,71 +38,79 @@ function writeInput(child: ChildProcess, input: string | undefined) {
 export function streamGit(
   projectPath: string,
   args: readonly string[],
-  onStdout: (chunk: Buffer) => void,
+  onStdout: (chunk: Uint8Array) => void,
   options: RunGitOptions = {},
 ) {
-  return runStreaming(projectPath, args, (stdout) => stdout.on('data', onStdout), options)
+  return runStreaming(projectPath, args, handEach(onStdout), options)
 }
 
 /**
- * Runs Git as `streamGit` does, with its standard output going into `into`, whose backpressure
- * pauses Git while it catches up, as a file on a slower disk: a function handed every piece
- * cannot. `into` is ended when the output ends; its failure stops the output, and is the caller's
- * to read from the stream.
+ * Runs Git as `streamGit` does, with its standard output written to a new file at `file`, as it
+ * arrives: a large output is never held in memory whole. The file is made only if nothing is at
+ * that path. `writeError` says why the file could not be written (a full disk), which stops Git
+ * and is the cause of its failure; null when it was written.
  */
-export function streamGitInto(
+export async function streamGitIntoFile(
   projectPath: string,
   args: readonly string[],
-  into: Writable,
+  file: string,
   options: RunGitOptions = {},
 ) {
-  return runStreaming(
+  const written: { error: PlatformError | null } = { error: null }
+  const result = await runStreaming(
     projectPath,
     args,
-    (stdout) => void pipeline(stdout, into).catch(() => undefined),
+    (stdout) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        yield* Stream.run(stdout, fs.sink(file, { flag: 'wx' }))
+      }).pipe(
+        Effect.tapError((error) =>
+          Effect.sync(() => {
+            written.error = error
+          }),
+        ),
+      ),
     options,
   )
+  return { ...result, writeError: written.error }
 }
 
 async function runStreaming(
   projectPath: string,
   args: readonly string[],
-  attach: (stdout: Readable) => void,
+  readStdout: (
+    stdout: Stream.Stream<Uint8Array, PlatformError>,
+  ) => Effect.Effect<void, PlatformError, FileSystem.FileSystem>,
   options: RunGitOptions,
 ) {
   // Hooks, filters and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
   const limits = childLimits(options)
-  const env = gitChildEnvironment(options.env)
-  const child = spawn('git', [...gitChildHookOptions(), ...args], {
-    cwd: projectPath,
-    ...(env ? { env } : {}),
-    stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-  })
-  const supervision = superviseGitChild(supervisedChild(child), limits)
-  if (child.stdout) attach(child.stdout)
-  const stderr = collectStderr(child)
-  writeInput(child, options.input)
-  const outcome = await new Promise<{ readonly code: number | null; readonly error?: Error }>(
-    (resolve) => {
-      child.once('error', (error) => resolve({ code: null, error }))
-      child.once('close', (code) => resolve({ code }))
-    },
+  const end = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* runSupervisedGit({
+        cwd: projectPath,
+        args: [...gitChildHookOptions(), ...args],
+        env: gitChildEnvironment(options.env),
+        ...(options.input === undefined ? {} : { input: options.input }),
+        maxBuffer: MAX_STDERR_BYTES,
+        stderrPastLimit: 'drop',
+        readStdout: (stdout) =>
+          Effect.provideService(readStdout(stdout), FileSystem.FileSystem, fs),
+        supervise: (child) => superviseGitChild(child, limits),
+      })
+    }),
   )
-  try {
-    // A lock the caller holds is released only after a stopped child's processes are gone.
-    await supervision.gone()
-  } finally {
-    supervision.dispose()
-  }
-  const stop = supervision.stoppedBy()
+  const code = end.exit?._tag === 'Exited' ? end.exit.code : null
   const result: GitExecResult = {
     stdout: '',
-    stderr: outcome.error?.message ?? stderr.text,
-    code: outcome.code ?? 1,
-    ...(outcome.code === null ? { executionFailed: true } : {}),
-    ...(stop === 'timeout' ? { timedOut: true } : {}),
-    ...(stop === 'abort' ? { aborted: true } : {}),
+    stderr: end.error === null ? end.stderr : failureMessage(end.error),
+    code: code ?? 1,
+    ...(code === null ? { executionFailed: true } : {}),
+    ...(end.stoppedBy === 'timeout' ? { timedOut: true } : {}),
+    ...(end.stoppedBy === 'abort' ? { aborted: true } : {}),
   }
   noteGitMutationChildStopped(result)
   return result
@@ -112,28 +120,28 @@ async function runStreaming(
  * Runs Git and hands each piece of its standard output to `onChunk` as it arrives, with no
  * `maxBuffer`: for output that can pass any fixed buffer, such as the status of a tree with tens
  * of thousands of untracked files. Answers Git's exit code; -1 when it could not run or was
- * killed after `timeoutMs`.
+ * stopped, with what it started, after `timeoutMs`.
  */
 export async function streamGitOutput(
   cwd: string,
   args: readonly string[],
-  onChunk: (chunk: Buffer) => void,
+  onChunk: (chunk: Uint8Array) => void,
   timeoutMs: number,
 ) {
   // Hooks and credential helpers run with the user's PATH.
   await desktopShellEnvironmentReady()
-  return new Promise<number>((resolve) => {
-    const env = gitChildEnvironment()
-    const child = spawn('git', [...gitChildHookOptions(), ...args], {
+  const end = await runPlatformEffect(
+    runSupervisedGit({
       cwd,
-      ...(env ? { env } : {}),
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: timeoutMs,
-    })
-    child.stdout.on('data', onChunk)
-    child.on('error', () => resolve(-1))
-    child.on('close', (code) => resolve(code ?? -1))
-  })
+      args: [...gitChildHookOptions(), ...args],
+      env: gitChildEnvironment(),
+      maxBuffer: MAX_STDERR_BYTES,
+      stderrPastLimit: 'drop',
+      readStdout: handEach(onChunk),
+      supervise: (child) => superviseGitChild(child, { timeoutMs, signal: undefined }),
+    }),
+  )
+  return end.exit?._tag === 'Exited' && end.stoppedBy === null ? end.exit.code : -1
 }
 
 /**
@@ -145,16 +153,16 @@ export function nulSeparatedEntries(
   { keepEmptyFields = false }: { readonly keepEmptyFields?: boolean } = {},
 ) {
   // A UTF-8 character can straddle two pieces; the decoder holds its first bytes back.
-  const decoder = new StringDecoder('utf8')
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
   let pending = ''
   return {
-    push(chunk: Buffer) {
-      const parts = (pending + decoder.write(chunk)).split('\0')
+    push(chunk: Uint8Array) {
+      const parts = (pending + decoder.decode(chunk, { stream: true })).split('\0')
       pending = parts.pop() ?? ''
       for (const part of parts) if (keepEmptyFields || part !== '') onEntry(part)
     },
     end() {
-      pending += decoder.end()
+      pending += decoder.decode()
       if (pending !== '') onEntry(pending)
       pending = ''
     },

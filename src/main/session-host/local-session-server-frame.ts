@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionSocket } from './local-session-socket'
 import type { LocalSessionProfileManagementResponse } from '@shared/types/local-session-profile-management'
 import { errorCode } from '@shared/utils/node-error'
 import { createLogger } from '../logger'
@@ -97,7 +97,7 @@ const CLIENT_DISCONNECT_ERROR_CODES = new Set([
   'ERR_SOCKET_CLOSED',
 ])
 
-function isClientDisconnect(error: unknown, socket: Socket) {
+function isClientDisconnect(error: unknown, socket: LocalSessionSocket) {
   const code = errorCode(error)
   return (
     (typeof code === 'string' && CLIENT_DISCONNECT_ERROR_CODES.has(code)) ||
@@ -117,7 +117,7 @@ function describeServerError(error: unknown) {
   return describeFailure(error) ?? (error instanceof Error ? error.message : UNDESCRIBED_FAILURE)
 }
 
-function writeSocketSegment(socket: Socket, segment: Buffer) {
+function writeSocketSegment(socket: LocalSessionSocket, segment: Buffer) {
   return new Promise<void>((resolve, reject) => {
     socket.write(segment, (error) => {
       if (!error) {
@@ -146,7 +146,7 @@ function budgetUsage(budget: LocalSessionOutboundByteBudget) {
   }
 }
 
-const outboundOwners = new WeakMap<Socket, LocalSessionOutboundOwner>()
+const outboundOwners = new WeakMap<LocalSessionSocket, LocalSessionOutboundOwner>()
 
 /** One owner per socket, so the budget closes a connection once however many frames it holds. */
 function outboundOwner(input: FrameWriteInput) {
@@ -168,7 +168,7 @@ function outboundOwner(input: FrameWriteInput) {
 }
 
 interface FrameWriteInput {
-  readonly socket: Socket
+  readonly socket: LocalSessionSocket
   readonly value: unknown
   readonly budget: LocalSessionOutboundByteBudget
   readonly signal: AbortSignal

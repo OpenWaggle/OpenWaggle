@@ -10,6 +10,7 @@ import { TerminalService } from '../../ports/terminal-service'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
 import { WorkspaceProjectAuthorization } from '../../ports/workspace-project-authorization'
 import { manageProjectActions } from '../action-management'
+import { runPlatformEffect } from '../../platform/platform-services'
 
 const SENTENCE = 'This Session has no active Workspace.'
 
@@ -27,7 +28,7 @@ describe('Project Actions for a Session that has no Workspace', () => {
       readPreparation: vi.fn(() => Effect.die('No preparation is read without a Workspace.')),
     }
     const run = (operation: ActionManagementOperation) =>
-      Effect.runPromise(
+      runPlatformEffect(
         manageProjectActions({
           scope: { projectPath: '/project', sessionId: 'deleted-session' },
           operation,

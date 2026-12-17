@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { DELEGATION_STATES, type DelegationState } from '@shared/types/session-collaboration'
 import {
@@ -58,7 +57,7 @@ function listPayload(arguments_: ParsedArguments, workingDirectory: string) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'delegations-list',
         limit: option(arguments_, 'limit')
@@ -83,7 +82,7 @@ function readPayload(arguments_: ParsedArguments) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'delegations-read',
         delegationId: required(arguments_.positionals[0], 'Delegation ID'),
@@ -130,7 +129,7 @@ function conflictsPayload(arguments_: ParsedArguments, workingDirectory: string)
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'delegations-conflicts',
         limit: option(arguments_, 'limit')

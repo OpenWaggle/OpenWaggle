@@ -16,7 +16,7 @@
  * it follows the Setting the Session Host last saved, or the default on an install that never
  * stored Settings ({@link startErrorReportingWithoutSettings}, issue #446).
  */
-import { homedir, tmpdir } from 'node:os'
+import { homeDirectory, temporaryDirectory } from './adapters/platform/platform-info'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import {
   ERROR_REPORT_FLUSH_TIMEOUT_MS,
@@ -102,8 +102,8 @@ async function startSdk(
     process: processKind,
     release: errorReportingRelease(appLifecycle.version()),
     environment: BUILD_CHANNEL,
-    homeDirectory: homedir(),
-    temporaryDirectory: tmpdir(),
+    homeDirectory: homeDirectory(),
+    temporaryDirectory: temporaryDirectory(),
     isEnabled: enablement.isUsageStatisticsEnabled,
     operatingSystem: operatingSystem(),
     arch: process.arch,
@@ -201,7 +201,7 @@ async function assumeLastKnownSetting() {
     const current = enablement.currentUsageStatisticsEnablement()
     if (current.enabled || current.reason !== 'settings-unavailable') return
     enablement.assumeUsageStatisticsSettingUntilSettingsLoad(
-      lastKnown.usageStatisticsSettingWithoutSettings(appPaths.userData()),
+      await lastKnown.usageStatisticsSettingWithoutSettings(appPaths.userData()),
     )
   } catch (error) {
     logger.warn('The last known Usage statistics Setting could not be read', describeError(error))

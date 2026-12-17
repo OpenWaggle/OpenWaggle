@@ -48,7 +48,7 @@ describe('a project the old state names whose folder is gone', () => {
     expect(existsSync(project)).toBe(false)
     const file = path.join(project, '.openwaggle', 'mcp.json')
     expect(record().files[file]).toBeUndefined()
-    expect(mcpFileMigrationPending(file)).toBeUndefined()
+    expect(await mcpFileMigrationPending(file)).toBeUndefined()
     expect(report.files.map((entry) => entry.path)).not.toContain(file)
   })
 
@@ -71,7 +71,9 @@ describe('a project the old state names whose folder is gone', () => {
     await migrate()
 
     expect(existsSync(path.join(root, 'unmounted'))).toBe(false)
-    expect(mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json'))).toBeDefined()
+    expect(
+      await mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json')),
+    ).toBeDefined()
   })
 
   it('is not "gone" below a folder link to a volume that is not mounted: that still fails', async () => {
@@ -87,6 +89,8 @@ describe('a project the old state names whose folder is gone', () => {
     await migrateOpenWaggleMcpFiles({ homeDir, projectPaths: [project], now: () => NOW })
 
     expect(existsSync(path.join(root, 'unmounted'))).toBe(false)
-    expect(mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json'))).toBeDefined()
+    expect(
+      await mcpFileMigrationPending(path.join(project, '.openwaggle', 'mcp.json')),
+    ).toBeDefined()
   })
 })

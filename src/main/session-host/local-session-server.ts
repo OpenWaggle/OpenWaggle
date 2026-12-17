@@ -1,4 +1,3 @@
-import net, { type Server, type Socket } from 'node:net'
 import type { BackgroundRunSnapshot } from '@shared/types/background-run'
 import type { HostUiWireValue } from '@shared/types/host-ui-protocol'
 import type { LocalSessionCallerIdentity } from '@shared/types/local-session-profile'
@@ -39,6 +38,8 @@ import {
   LocalSessionSubscriptionBudget,
 } from './local-session-resource-policy'
 import type { LocalSessionServerAuthenticator } from './local-session-server-authentication'
+import { listenLocalSessionEndpoint, nextEventLoopTurn } from './local-session-server-listen'
+import type { LocalSessionSocket } from './local-session-socket'
 
 export type AuthenticatedLocalSessionCaller = LocalSessionCallerIdentity
 
@@ -49,7 +50,7 @@ export interface LocalSessionServerDependencies {
   readonly liveness: SessionHostLiveness
   readonly authenticate: (
     hello: LocalSessionClientHello,
-    socket: Socket,
+    socket: LocalSessionSocket,
   ) => Promise<AuthenticatedLocalSessionCaller>
   readonly dispatch: (input: {
     readonly caller: AuthenticatedLocalSessionCaller
@@ -124,7 +125,6 @@ export interface LocalSessionServerDependencies {
 
 export interface LocalSessionServerHandle {
   readonly endpoint: string
-  readonly server: Server
   readonly close: (removeEndpointAfterClose?: boolean) => Promise<void>
   readonly removeEndpoint: () => Promise<void>
   readonly outboundByteUsage: () => {
@@ -134,34 +134,23 @@ export interface LocalSessionServerHandle {
   }
 }
 
-function listen(server: Server, endpoint: string) {
-  return new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(
-      {
-        path: endpoint,
-        exclusive: true,
-        readableAll: false,
-        writableAll: false,
-      },
-      () => {
-        server.off('error', reject)
-        resolve()
-      },
-    )
-  })
-}
-
-function nextEventLoopTurn() {
-  return new Promise<void>((resolve) => setImmediate(resolve))
-}
-
-function close(server: Server) {
-  return new Promise<void>((resolve, reject) => {
-    server.close((error) => {
-      if (error) reject(error)
-      else resolve()
-    })
+function authenticationBudgetFor(dependencies: LocalSessionServerDependencies) {
+  return new LocalSessionAuthenticationBudget({
+    ...(dependencies.maxConcurrentAuthentications !== undefined
+      ? { maxConcurrent: dependencies.maxConcurrentAuthentications }
+      : {}),
+    ...(dependencies.maxFailedAuthenticationAttempts !== undefined
+      ? { maxFailedAttempts: dependencies.maxFailedAuthenticationAttempts }
+      : {}),
+    ...(dependencies.maxFailedAuthenticationAttemptsGlobal !== undefined
+      ? { maxFailedAttemptsGlobal: dependencies.maxFailedAuthenticationAttemptsGlobal }
+      : {}),
+    ...(dependencies.authenticationFailureWindowMs !== undefined
+      ? { failureWindowMs: dependencies.authenticationFailureWindowMs }
+      : {}),
+    ...(dependencies.authenticationCooldownMs !== undefined
+      ? { cooldownMs: dependencies.authenticationCooldownMs }
+      : {}),
   })
 }
 
@@ -184,23 +173,7 @@ export async function listenLocalSessionServer(
   const connections = new Set<LocalSessionConnection>()
   const inboundBudget = new LocalSessionInboundByteBudget(dependencies.maxPendingInboundBytesGlobal)
   const outboundBudget = outboundBudgetFor(dependencies)
-  const authenticationBudget = new LocalSessionAuthenticationBudget({
-    ...(dependencies.maxConcurrentAuthentications !== undefined
-      ? { maxConcurrent: dependencies.maxConcurrentAuthentications }
-      : {}),
-    ...(dependencies.maxFailedAuthenticationAttempts !== undefined
-      ? { maxFailedAttempts: dependencies.maxFailedAuthenticationAttempts }
-      : {}),
-    ...(dependencies.maxFailedAuthenticationAttemptsGlobal !== undefined
-      ? { maxFailedAttemptsGlobal: dependencies.maxFailedAuthenticationAttemptsGlobal }
-      : {}),
-    ...(dependencies.authenticationFailureWindowMs !== undefined
-      ? { failureWindowMs: dependencies.authenticationFailureWindowMs }
-      : {}),
-    ...(dependencies.authenticationCooldownMs !== undefined
-      ? { cooldownMs: dependencies.authenticationCooldownMs }
-      : {}),
-  })
+  const authenticationBudget = authenticationBudgetFor(dependencies)
   const subscriptionBudget = new LocalSessionSubscriptionBudget(dependencies.maxSubscriptionsGlobal)
   const cursorProjection = new LocalSessionEventCursorProjection(dependencies.eventHub)
   const invalidateProfile = (profileId: string) => {
@@ -230,9 +203,14 @@ export async function listenLocalSessionServer(
     disconnectProfile: invalidateProfile,
     subscriptionBudget,
   }
-  const quarantinedSockets = new Set<Socket>()
+  const quarantinedSockets = new Set<LocalSessionSocket>()
   let admissionOpen = !isWindowsPipe(endpoint)
-  const server = net.createServer((socket) => {
+  let accepting = true
+  const accept = (socket: LocalSessionSocket) => {
+    if (!accepting) {
+      socket.destroy()
+      return
+    }
     if (!admissionOpen) {
       quarantinedSockets.add(socket)
       socket.once('close', () => quarantinedSockets.delete(socket))
@@ -254,9 +232,22 @@ export async function listenLocalSessionServer(
     connections.add(connection)
     socket.once('close', () => connections.delete(connection))
     connection.start()
-  })
+    // Effect's server pauses each socket until a handler reads it; the connection reads by events.
+    socket.resume()
+  }
+  const releaseProfileHooks = () => {
+    releaseProfileInvalidator()
+    releaseProfileAdmissionRefresher()
+    releaseProfileAdmissionFencer()
+  }
+  let server: Awaited<ReturnType<typeof listenLocalSessionEndpoint>>
   try {
-    await listen(server, endpoint)
+    server = await listenLocalSessionEndpoint(endpoint, accept)
+  } catch (error) {
+    releaseProfileHooks()
+    throw error
+  }
+  try {
     await (dependencies.secureEndpoint ?? secureLocalSessionEndpoint)(endpoint)
     if (!admissionOpen) {
       for (const socket of quarantinedSockets) socket.destroy()
@@ -266,21 +257,18 @@ export async function listenLocalSessionServer(
       admissionOpen = true
     }
   } catch (error) {
-    releaseProfileInvalidator()
-    releaseProfileAdmissionRefresher()
-    releaseProfileAdmissionFencer()
+    releaseProfileHooks()
+    accepting = false
     for (const socket of quarantinedSockets) socket.destroy()
-    await close(server).catch(() => undefined)
+    await server.close().catch(() => undefined)
     throw error
   }
   return {
     endpoint,
-    server,
     close: async (removeEndpointAfterClose = true) => {
-      releaseProfileInvalidator()
-      releaseProfileAdmissionRefresher()
-      releaseProfileAdmissionFencer()
-      const closing = close(server)
+      releaseProfileHooks()
+      accepting = false
+      const closing = server.close()
       for (const connection of connections) connection.shutdown()
       await closing
       if (removeEndpointAfterClose) await removeLocalSessionEndpoint(endpoint)

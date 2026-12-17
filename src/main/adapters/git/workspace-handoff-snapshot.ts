@@ -72,7 +72,7 @@ export async function captureWorkspaceHandoffSeed(input: {
   )
   const role = input.incoming === undefined ? 'source' : 'target'
   const trees = await workspaceTrees(input.workingPath, {
-    around: namedWorkspace(role, input.workingPath),
+    around: await namedWorkspace(role, input.workingPath),
   })
   const submodules = await captureSubmoduleSeeds({
     workingPath: input.workingPath,
@@ -135,7 +135,7 @@ async function anchorSnapshot(input: {
     }),
     label: 'Workspace',
     named: {
-      workspace: namedWorkspace(
+      workspace: await namedWorkspace(
         input.incoming === undefined ? 'source' : 'target',
         input.workingPath,
       ),

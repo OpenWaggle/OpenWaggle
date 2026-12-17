@@ -1,8 +1,10 @@
 /** Where a package runner's resolved bin is, and how to spawn it as the runner would (D1.2). */
-import { accessSync, closeSync, constants, existsSync, openSync, readSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
+import { pathListDelimiter } from '../../platform/platform-info'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
+import { isExecutablePath, pathExists, readFileText } from '../../platform-file-access'
 import { type PackageRunnerLaunch, packageBinPath } from './mcp-package-runner-launch'
 
 export interface ResolvedPackageBin {
@@ -34,27 +36,21 @@ export function readJson(text: string) {
   }
 }
 
+/** The file's first line, from its first `SHEBANG_BYTES` bytes; undefined when it cannot be read. */
 function firstLineOf(file: string) {
-  let descriptor: number | undefined
-  try {
-    descriptor = openSync(file, 'r')
-    const buffer = Buffer.alloc(SHEBANG_BYTES)
-    const read = readSync(descriptor, buffer, 0, SHEBANG_BYTES, 0)
-    return buffer.subarray(0, read).toString('utf8').split('\n', 1)[0]?.replace(/\r$/u, '') ?? ''
-  } catch {
-    return undefined
-  } finally {
-    if (descriptor !== undefined) closeSync(descriptor)
-  }
-}
-
-function isExecutable(file: string) {
-  try {
-    accessSync(file, constants.X_OK)
-    return true
-  } catch {
-    return false
-  }
+  return FileSystem.FileSystem.use((fs) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* fs.open(file, { flag: 'r' })
+        const buffer = new Uint8Array(SHEBANG_BYTES)
+        const read = yield* handle.read(buffer)
+        return new TextDecoder().decode(buffer.subarray(0, read)).split('\n', 1)[0] ?? ''
+      }),
+    ),
+  ).pipe(
+    Effect.map((line) => line.replace(/\r$/u, '')),
+    Effect.orElseSucceed(() => undefined),
+  )
 }
 
 /** `#!/usr/bin/env node` or `#!/path/to/node`, and nothing after it. */
@@ -66,12 +62,14 @@ const PLAIN_NODE_SHEBANG = /^#!\s*(?:\/usr\/bin\/env\s+node|\/\S*\/node)\s*$/u
  * another runtime (`bun`) runs the file itself, as the runner's `.bin` link does, which only POSIX
  * can; on Windows such a bin keeps the runner. A bin that is not JavaScript is spawned itself.
  */
-export function binLaunchOf(file: string, platform: NodeJS.Platform = process.platform) {
-  const firstLine = firstLineOf(file)
+export async function binLaunchOf(file: string, platform: NodeJS.Platform = process.platform) {
+  const firstLine = await runPlatformEffect(firstLineOf(file))
   if (firstLine === undefined) return undefined
   if (firstLine.startsWith('#!')) {
     if (PLAIN_NODE_SHEBANG.test(firstLine)) return 'node' as const
-    return platform !== 'win32' && isExecutable(file) ? ('self' as const) : undefined
+    return platform !== 'win32' && (await runPlatformEffect(isExecutablePath(file)))
+      ? ('self' as const)
+      : undefined
   }
   return /\.[cm]?js$/u.test(file) ? ('node' as const) : ('self' as const)
 }
@@ -85,12 +83,13 @@ export async function resolveBinFromProbe(
   launch: PackageRunnerLaunch,
   now: number,
 ) {
-  for (const entry of probe.path.split(path.delimiter)) {
+  const path = platformPath()
+  for (const entry of probe.path.split(pathListDelimiter())) {
     if (!/node_modules[\\/]\.bin[\\/]?$/u.test(entry)) continue
     const packageDir = path.join(entry, '..', ...launch.packageName.split('/'))
     let text: string
     try {
-      text = await readFile(path.join(packageDir, 'package.json'), 'utf8')
+      text = await readFileText(path.join(packageDir, 'package.json'))
     } catch {
       continue
     }
@@ -99,8 +98,8 @@ export async function resolveBinFromProbe(
     const relative = packageBinPath(packageJson.data, launch.packageName, launch.binName)
     if (!relative) return undefined
     const file = path.resolve(packageDir, relative)
-    if (!existsSync(file)) return undefined
-    const how = binLaunchOf(file)
+    if (!(await runPlatformEffect(pathExists(file)))) return undefined
+    const how = await binLaunchOf(file)
     if (!how) return undefined
     const javascript = how === 'node'
     const bin: ResolvedPackageBin = {

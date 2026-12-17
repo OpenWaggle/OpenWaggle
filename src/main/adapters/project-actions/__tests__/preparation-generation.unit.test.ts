@@ -19,6 +19,7 @@ import {
 } from '../managed-workspace-preparation'
 import type { StoredWorkspacePreparation } from '../preparation-persistence'
 import { catalog, memoryDeps, restartedService } from './preparation-generation.test-harness'
+import { runPlatformEffect } from '../../../platform/platform-services'
 
 const warn = vi.hoisted(() => vi.fn())
 vi.mock('../../../logger', () => ({
@@ -195,7 +196,7 @@ it.skipIf(!recordsBirthTime)(
         run: (scope, phase) => Effect.promise(() => engine.run(scope, phase)),
       }
       const preparation = fromPartial<WorkspacePreparationServiceShape>(service)
-      const listed = await Effect.runPromise(
+      const listed = await runPlatformEffect(
         listRetainedPreparation(root).pipe(
           Effect.provideService(WorkspacePreparationService, preparation),
           Effect.provideService(

@@ -1,4 +1,4 @@
-import os from 'node:os'
+import { homeDirectory } from '../adapters/platform/platform-info'
 import type { AgentDefinitionDocument, AgentDefinitionScope } from '@shared/types/agent-definition'
 import type {
   AgentDefinitionImportPlan,
@@ -216,7 +216,7 @@ export async function executeAgentDefinitionManagement(
   context: AgentDefinitionManagementContext = {},
 ) {
   const resolved: ResolvedAgentDefinitionManagementContext = {
-    userHome: context.userHome ?? os.homedir(),
+    userHome: context.userHome ?? homeDirectory(),
     now: context.now ?? Date.now(),
     ...(context.loadSemanticCatalog ? { loadSemanticCatalog: context.loadSemanticCatalog } : {}),
   }

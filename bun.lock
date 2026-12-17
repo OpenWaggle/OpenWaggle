@@ -234,18 +234,20 @@
     "onnxruntime-node",
   ],
   "patchedDependencies": {
-    "babel-plugin-react-compiler@1.0.0": "patches/babel-plugin-react-compiler@1.0.0.patch",
-    "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
-    "@earendil-works/pi-ai@1.10.0": "patches/@earendil-works__pi-ai@1.10.0.patch",
-    "@earendil-works/pi-coding-agent@1.10.0": "patches/@earendil-works__pi-coding-agent@1.10.0.patch",
     "jsdom@31.0.1": "patches/jsdom@31.0.1.patch",
     "node-pty@1.1.0": "patches/node-pty@1.1.0.patch",
+    "babel-plugin-react-compiler@1.0.0": "patches/babel-plugin-react-compiler@1.0.0.patch",
+    "@earendil-works/pi-ai@1.10.0": "patches/@earendil-works__pi-ai@1.10.0.patch",
+    "@earendil-works/pi-coding-agent@1.10.0": "patches/@earendil-works__pi-coding-agent@1.10.0.patch",
+    "@effect/platform-node-shared@4.2.1": "patches/@effect__platform-node-shared@4.2.1.patch",
+    "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
   },
   "overrides": {
     "@aws-sdk/credential-provider-node": "3.972.101",
     "@earendil-works/pi-ai": {
       "@smithy/node-http-handler": "4.14.2",
     },
+    "@effect/platform-node-shared": "4.2.1",
     "@hono/node-server": "2.1.11",
     "@huggingface/transformers": {
       "onnxruntime-node": "1.23.2",

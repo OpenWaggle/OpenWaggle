@@ -580,6 +580,13 @@ export default defineConfig({
       },
     },
     {
+      // The main process runs on Effect platform services (ADR 0089); the rule skips tests.
+      files: ['src/main/**/*.{ts,tsx}'],
+      rules: {
+        'openwaggle/main-node-builtins': 'error',
+      },
+    },
+    {
       // Tests pass untyped fixtures and mocks on purpose, and one describe body holds a whole
       // scenario, so the unsafe-flow rules and the function length limit stay off there.
       files: TEST_FILES,
@@ -686,7 +693,7 @@ export default defineConfig({
       files: [
         'src/main/env.ts',
         'src/main/boot.ts',
-        'src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts',
+        'src/main/adapters/process-entries/mcp-package-runner-probe-entry.ts',
       ],
       rules: { 'node/no-process-env': 'off' },
     },

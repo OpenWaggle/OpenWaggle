@@ -1,11 +1,12 @@
-import { createHash } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import * as FileSystem from 'effect/FileSystem'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import { formatErrorMessage, isEnoent } from '@shared/utils/node-error'
 import type { ExtensionDiagnostic, ExtensionDiagnosticCode } from '../../extensions/types'
+import { sha256Hasher } from '../platform/hashing'
 import { normalizeManifestRelativePath } from './content-hash-input'
 import { updateHashWithOptionalFiles } from './optional-hash-files'
 import { resolvePackageRelativePath, resolveSafePackageFilePath } from './package-relative-paths'
+import { failureMessage, isPlatformFailure } from '../../platform/platform-file-errors'
+import { runPlatformEffect } from '../../platform/platform-services'
 
 export { resolveSafePackageFilePath } from './package-relative-paths'
 
@@ -35,7 +36,7 @@ interface ContentHashFileInput {
 interface HashFileReadSuccess {
   readonly ok: true
   readonly file: ContentHashFileInput
-  readonly content: Buffer
+  readonly content: Uint8Array
 }
 
 interface HashFileReadFailure {
@@ -86,10 +87,10 @@ async function validateDeclaredFile(input: ValidateDeclaredFilesInput, relativeP
   } catch (error) {
     return {
       severity: 'error',
-      code: isEnoent(error) ? input.missingCode : 'filesystem-error',
-      message: isEnoent(error)
+      code: isPlatformFailure(error, 'NotFound') ? input.missingCode : 'filesystem-error',
+      message: isPlatformFailure(error, 'NotFound')
         ? `Declared ${input.label} does not exist.`
-        : `Failed to inspect declared ${input.label}: ${formatErrorMessage(error)}`,
+        : `Failed to inspect declared ${input.label}: ${failureMessage(error)}`,
       path: candidatePath,
     } satisfies ExtensionDiagnostic
   }
@@ -97,10 +98,10 @@ async function validateDeclaredFile(input: ValidateDeclaredFilesInput, relativeP
 
 async function fileExists(filePath: string) {
   try {
-    const fileStat = await stat(filePath)
-    return fileStat.isFile()
+    const fileStat = await runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.stat(filePath)))
+    return fileStat.type === 'File'
   } catch (error) {
-    if (isEnoent(error)) {
+    if (isPlatformFailure(error, 'NotFound')) {
       return false
     }
     throw error
@@ -191,15 +192,18 @@ async function readHashFile(packagePath: string, file: ContentHashFileInput) {
       return result
     }
 
-    const result: HashFileReadResult = { ok: true, file, content: await readFile(filePath) }
+    const content = await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.readFile(filePath)),
+    )
+    const result: HashFileReadResult = { ok: true, file, content }
     return result
   } catch (error) {
     const result: HashFileReadResult = {
       ok: false,
       diagnostic: {
         severity: 'error',
-        code: isEnoent(error) ? file.missingCode : 'filesystem-error',
-        message: `Failed to hash ${file.label}: ${formatErrorMessage(error)}`,
+        code: isPlatformFailure(error, 'NotFound') ? file.missingCode : 'filesystem-error',
+        message: `Failed to hash ${file.label}: ${failureMessage(error)}`,
         path: candidatePath,
       },
     }
@@ -212,7 +216,7 @@ export async function calculateContentHash(
   rawManifest: string,
   input: ContentHashInput,
 ) {
-  const hash = createHash(OPENWAGGLE_EXTENSION.HASH.ALGORITHM)
+  const hash = sha256Hasher()
   const diagnostics: ExtensionDiagnostic[] = []
   const { FIELD_SEPARATOR } = OPENWAGGLE_EXTENSION.HASH
 
@@ -250,7 +254,7 @@ export async function calculateBuildPlanHash(
   rawManifest: string,
   input: BuildPlanHashInput,
 ) {
-  const hash = createHash(OPENWAGGLE_EXTENSION.HASH.ALGORITHM)
+  const hash = sha256Hasher()
   const diagnostics: ExtensionDiagnostic[] = []
   const { FIELD_SEPARATOR } = OPENWAGGLE_EXTENSION.HASH
 

@@ -3,7 +3,6 @@
  * and the Session-tree preferences in Pi's `settings.json`, global and per project. The desktop
  * window relays these channels; it no longer opens the files itself.
  */
-import { randomUUID } from 'node:crypto'
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { Schema } from '@shared/schema'
 import { wagglePresetDomainSchema } from '@shared/schemas/waggle'
@@ -49,7 +48,7 @@ function withNewPresetId(rawPreset: unknown) {
   if (typeof rawPreset !== 'object' || rawPreset === null) return rawPreset
   const id: unknown = Reflect.get(rawPreset, 'id')
   if (id !== undefined && id !== '') return rawPreset
-  return { ...rawPreset, id: randomUUID() }
+  return { ...rawPreset, id: globalThis.crypto.randomUUID() }
 }
 
 export function saveWagglePresetOperation(rawPreset: unknown, rawProjectPath?: unknown) {

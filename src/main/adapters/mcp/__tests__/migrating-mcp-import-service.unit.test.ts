@@ -76,7 +76,7 @@ describe('MCP imports', () => {
           }),
       },
       async () => undefined,
-      { pendingMigration: () => pending },
+      { pendingMigration: async () => pending },
     )
     const apply = service.apply(fromPartial({ projectPath: null }), () => Effect.void)
 

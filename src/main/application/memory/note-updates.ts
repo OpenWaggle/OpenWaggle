@@ -5,7 +5,6 @@
  * Run, and a delivered one is recorded once. A Session's own saves are recorded as it makes them,
  * so they never come back to it. Never fails: without the record a Run gets no update.
  */
-import { createHash } from 'node:crypto'
 import type { NoteChangeEntry, NotesChangedUpdate } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import {
@@ -20,6 +19,7 @@ import {
 } from '../../domain/memory/note-changes'
 import type { NoteScope } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
+import { sha256 } from '../../adapters/platform/hashing'
 import type { PendingMemoryUpdate } from '../../ports/agent-kernel-memory'
 import type { SeenNotesRecord, SeenNotesStoreShape } from '../../ports/seen-notes-store'
 
@@ -49,7 +49,7 @@ function updateIdOf(sessionId: string, revision: number, changes: NoteChanges) {
     changes.changed.map(({ scope, note }) => [scope, note.id, note.text]),
     changes.removed.map(({ scope, id }) => [scope, id]),
   ])
-  const hash = createHash('sha256').update(fingerprint).digest('hex')
+  const hash = sha256(fingerprint, 'hex')
   return `${UPDATE_ID_PREFIX}${hash.slice(0, UPDATE_ID_HEX_LENGTH)}`
 }
 

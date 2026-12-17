@@ -159,7 +159,7 @@ describe('a Workspace handoff of a link or a mode changed where Git is told not 
       await expect(
         applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...source }),
       ).rejects.toThrow(
-        `File current has changes in the target Workspace (${workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
+        `File current has changes in the target Workspace (${await workspaceFolderName(target)}) that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings other changes to it. Commit or discard the ones there first.`,
       )
 
       expect(await kinds(target)).toEqual(before)

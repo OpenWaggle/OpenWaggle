@@ -1,4 +1,3 @@
-import { clearInterval, setInterval } from 'node:timers'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_AUTHORITY_REVISION_TABLE } from '../services/session-authority-revision-schema'

@@ -53,7 +53,7 @@ describe('MCP connection catalogs and lazy start (D1.3)', () => {
     await connect(pool.lease('s1', spec))
 
     expect(upstreams).toHaveLength(1)
-    expect(store.read('browser-key')).toMatchObject({
+    expect(await store.read('browser-key')).toMatchObject({
       initialize: INITIALIZE_RESULT,
       toolsPages: { '': TOOLS },
     })
@@ -61,7 +61,7 @@ describe('MCP connection catalogs and lazy start (D1.3)', () => {
 
   it('answers a new Session from the catalog and starts its server on the first call', async () => {
     const { store, upstreams, pool, spec } = harness()
-    store.write('browser-key', seeded())
+    await store.write('browser-key', seeded())
     const lease = pool.lease('s2', spec)
     const client = collect(lease)
     await connect(lease)
@@ -102,7 +102,7 @@ describe('MCP connection catalogs and lazy start (D1.3)', () => {
   it('tells clients to re-list when the started server offers other tools', async () => {
     const changed = { tools: [...TOOLS.tools, { name: 'click', inputSchema: { type: 'object' } }] }
     const { store, pool, spec } = harness(() => changed)
-    store.write('browser-key', seeded())
+    await store.write('browser-key', seeded())
     const lease = pool.lease('s3', spec)
     const client = collect(lease)
     await connect(lease)
@@ -114,12 +114,12 @@ describe('MCP connection catalogs and lazy start (D1.3)', () => {
       jsonrpc: '2.0',
       method: 'notifications/tools/list_changed',
     })
-    expect(store.read('browser-key')?.toolsPages).toEqual({ '': changed })
+    expect((await store.read('browser-key'))?.toolsPages).toEqual({ '': changed })
   })
 
   it('forgets the catalog of a server that fails to start, so the next Session shows why', async () => {
     const { store, upstreams, pool, spec } = harness()
-    store.write('browser-key', seeded())
+    await store.write('browser-key', seeded())
     const failing = {
       ...spec,
       open: () => {
@@ -134,17 +134,17 @@ describe('MCP connection catalogs and lazy start (D1.3)', () => {
     await expect(
       lease.send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'x' } }),
     ).rejects.toThrow('command not found')
-    expect(store.read('browser-key')).toBeUndefined()
+    expect(await store.read('browser-key')).toBeUndefined()
   })
 
   it('starts the server at once when the catalog is a day old, or for a URL server', async () => {
     const stale = harness()
-    stale.store.write('browser-key', seeded(Date.now() - MCP_TOOL_CATALOG_MAX_AGE_MS))
+    await stale.store.write('browser-key', seeded(Date.now() - MCP_TOOL_CATALOG_MAX_AGE_MS))
     await connect(stale.pool.lease('s5', stale.spec))
     expect(stale.upstreams).toHaveLength(1)
 
     const eager = harness()
-    eager.store.write('browser-key', seeded())
+    await eager.store.write('browser-key', seeded())
     await connect(eager.pool.lease('s6', { ...eager.spec, lazyStart: false }))
     expect(eager.upstreams).toHaveLength(1)
   })
@@ -160,7 +160,7 @@ describe('cold wave: one Session fills a missing catalog (D1.3)', () => {
     await flush()
 
     expect(upstreams).toHaveLength(1)
-    expect(store.read('browser-key')?.toolsPages).toEqual({ '': TOOLS })
+    expect((await store.read('browser-key'))?.toolsPages).toEqual({ '': TOOLS })
     for (const client of clients) {
       expect(client.messages).toContainEqual({ jsonrpc: '2.0', id: 2, result: TOOLS })
     }
@@ -200,23 +200,23 @@ describe('cold wave: one Session fills a missing catalog (D1.3)', () => {
 describe('catalogs of servers whose answers changed (review R5 P2-5)', () => {
   it('are forgotten when the server is signed in or out, and when it is turned off', async () => {
     const signedIn = harness()
-    signedIn.store.write('browser-key', seeded())
+    await signedIn.store.write('browser-key', seeded())
     await connect(signedIn.pool.lease('s1', { ...signedIn.spec, identity: 'id-browser' }))
     await signedIn.pool.closeServerIdentity('id-browser')
-    expect(signedIn.store.read('browser-key')).toBeUndefined()
+    expect(await signedIn.store.read('browser-key')).toBeUndefined()
 
     const off = harness()
-    off.store.write('browser-key', seeded())
+    await off.store.write('browser-key', seeded())
     await connect(off.pool.lease('s2', off.spec))
     await off.pool.closeServer('s2', 'browser')
-    expect(off.store.read('browser-key')).toBeUndefined()
+    expect(await off.store.read('browser-key')).toBeUndefined()
   })
 })
 
 describe('a lazy start OpenWaggle interrupts (review R5 P3-1)', () => {
   it('keeps the catalog when the connection is closed on purpose while its server starts', async () => {
     const { store, pool, spec } = harness()
-    store.write('browser-key', seeded())
+    await store.write('browser-key', seeded())
     const opening = Promise.withResolvers<void>()
     const slow = {
       ...spec,
@@ -236,7 +236,7 @@ describe('a lazy start OpenWaggle interrupts (review R5 P3-1)', () => {
     await call.catch(() => undefined)
     await flush()
 
-    expect(store.read('browser-key')).toBeDefined()
+    expect(await store.read('browser-key')).toBeDefined()
   })
 })
 

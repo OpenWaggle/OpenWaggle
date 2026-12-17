@@ -1,5 +1,4 @@
-import path from 'node:path'
-import { asUsageErrorsSync, CLI_EXIT, cliExitCodeForKind } from './cli-error'
+import { asUsageErrors, asUsageErrorsSync, CLI_EXIT, cliExitCodeForKind } from './cli-error'
 import { resolveCliProjectPath } from './cli-project-path'
 import { writeCliStdout } from './cli-stdout'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
@@ -25,6 +24,7 @@ import {
   serveOpenWaggleMcpServer,
 } from './openwaggle-mcp-server'
 import { canonicalizeExistingProjectPath } from './openwaggle-mcp-workspace-policy'
+import { platformPath } from './platform/platform-services'
 import { writeSessionsCliError } from './sessions-cli-output'
 
 const EXIT = CLI_EXIT
@@ -127,7 +127,8 @@ function parseServeTransport(arguments_: ParsedArguments) {
 }
 
 /** Everything `serve` reads from its command line; what it rejects is a usage error. */
-function readServeCommand(arguments_: ParsedArguments) {
+async function readServeCommand(arguments_: ParsedArguments) {
+  const path = platformPath()
   const { stdio, http, httpPort } = parseServeTransport(arguments_)
   const { identity, originSessionId } = parseServeIdentity(arguments_, stdio)
   const scope = requireServeScope(arguments_)
@@ -137,10 +138,9 @@ function readServeCommand(arguments_: ParsedArguments) {
       `Server mode requires at least one --grant <capability>; without one every operation would be refused. Supported grants: ${OPENWAGGLE_MCP_SERVE_GRANTS.join(', ')}.`,
     )
   }
-  const roots = (name: string) =>
-    (arguments_.options.get(name) ?? []).map((entry) =>
-      canonicalizeExistingProjectPath(path.resolve(entry)),
-    )
+  const canonical = (entries: readonly string[]) =>
+    Promise.all(entries.map((entry) => canonicalizeExistingProjectPath(path.resolve(entry))))
+  const roots = (name: string) => canonical(arguments_.options.get(name) ?? [])
   return {
     stdio,
     http,
@@ -149,16 +149,14 @@ function readServeCommand(arguments_: ParsedArguments) {
     originSessionId,
     grants,
     sessions: scope.sessions,
-    workspaceRoots: scope.workspaces.map((entry) =>
-      canonicalizeExistingProjectPath(path.resolve(entry)),
-    ),
-    exportRoots: roots('export-root'),
-    attachmentRoots: roots('attachment-root'),
+    workspaceRoots: await canonical(scope.workspaces),
+    exportRoots: await roots('export-root'),
+    attachmentRoots: await roots('attachment-root'),
   }
 }
 
 async function runServeCommand(arguments_: ParsedArguments) {
-  const command = asUsageErrorsSync(() => readServeCommand(arguments_))
+  const command = await asUsageErrors(() => readServeCommand(arguments_))
   const userDataRoot = appPaths.userData()
   await serveOpenWaggleMcpServer({
     transport: command.stdio ? 'stdio' : 'streamable-http',

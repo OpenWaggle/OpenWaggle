@@ -1,42 +1,36 @@
-import type * as ChildProcessModule from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pipedChildProcess } from '../../test-support/piped-child-process'
+import { installScriptedSpawner } from '../../test-support/scripted-child-process'
 import {
   secureWindowsUserOnly,
   WindowsUserOnlySecurityTimeoutError,
   windowsUserOnlySecurityCommandForTests,
 } from '../windows-user-only-security'
 
-const mocks = vi.hoisted(() => ({ spawn: vi.fn() }))
-vi.mock('node:child_process', async (importOriginal) => ({
-  ...(await importOriginal<typeof ChildProcessModule>()),
-  spawn: mocks.spawn,
-}))
 vi.mock('../../env', () => ({ getWindowsSecurityChildEnv: () => ({ SystemRoot: 'C:\\Windows' }) }))
 
-function childProcess() {
-  const child = pipedChildProcess()
-  const kill = vi.spyOn(child, 'kill').mockReturnValue(true)
-  mocks.spawn.mockReturnValue(child)
-  return { child, kill }
-}
+let spawner: ReturnType<typeof installScriptedSpawner>
 
 describe('Windows user-only security helper', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers()
+    spawner = installScriptedSpawner()
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    spawner.restore()
+  })
 
   it('retains the exact helper stage when the existing 20-second budget expires', async () => {
-    const { child, kill } = childProcess()
+    const child = spawner.prepare()
     const result = secureWindowsUserOnly([{ kind: 'pipe', path: '\\\\.\\pipe\\owned' }])
     const outcome = result.catch((error: unknown) => error)
-    child.stderr?.emit('data', Buffer.from('OW_SECURITY_STAGE:compile\nOW_SECURITY_STA'))
-    child.stderr?.emit('data', Buffer.from('GE:pipe-readback\n'))
+    await child.spawned
+    child.stderr('OW_SECURITY_STAGE:compile\nOW_SECURITY_STA')
+    child.stderr('GE:pipe-readback\n')
 
     await vi.advanceTimersByTimeAsync(19_999)
-    expect(kill).not.toHaveBeenCalled()
+    expect(child.kill).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
 
     expect(await outcome).toMatchObject({
@@ -44,7 +38,7 @@ describe('Windows user-only security helper', () => {
       exitCode: null,
       signalCode: null,
     })
-    expect(kill).toHaveBeenCalledTimes(1)
+    expect(child.kill).toHaveBeenCalledTimes(1)
   })
 
   it('bounds timeout evidence and preserves command-resolution versus compile failures', () => {
@@ -62,64 +56,66 @@ describe('Windows user-only security helper', () => {
   })
 
   it('closes input and admits only the verified SID after a successful helper exit', async () => {
-    const { child, kill } = childProcess()
+    const child = spawner.prepare()
     const result = secureWindowsUserOnly([{ kind: 'directory', path: 'C:\\User data\\é' }])
-    expect(child.stdin?.writableEnded).toBe(true)
-    expect(mocks.spawn).toHaveBeenCalledWith(
-      'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
-      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-'],
-      {
-        env: { SystemRoot: 'C:\\Windows' },
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-      },
-    )
-    child.stdout?.emit('data', Buffer.from('\u001b[?1h\u001b[?1lS-1-5-21-1234\r\n'))
-    child.emit('close', 0)
+    const command = await child.spawned
+    expect(command.command).toBe('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+    expect(command.args).toEqual(['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-'])
+    expect(command.options).toMatchObject({
+      env: { SystemRoot: 'C:\\Windows' },
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      windowsHide: true,
+    })
+    expect(command.options.extendEnv).toBeUndefined()
+    child.stdout('\u001b[?1h\u001b[?1lS-1-5-21-1234\r\n')
+    child.exit(0)
 
     await expect(result).resolves.toEqual({ userSid: 'S-1-5-21-1234' })
-    expect(kill).not.toHaveBeenCalled()
+    expect(child.stdinEnded()).toBe(true)
+    expect(child.kill).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   })
 
   it('fails closed when helper output exceeds the existing 64-KiB bound', async () => {
-    const { child, kill } = childProcess()
+    const child = spawner.prepare()
     const result = secureWindowsUserOnly([{ kind: 'pipe', path: '\\\\.\\pipe\\owned' }])
     const rejected = expect(result).rejects.toThrow('exceeded its output limit')
-    child.stderr?.emit('data', Buffer.alloc(64 * 1024 + 1, 'x'))
-    child.stdout?.emit('data', Buffer.from('S-1-5-21-1234'))
-    child.emit('close', 0)
+    await child.spawned
+    child.stderr('x'.repeat(64 * 1024 + 1))
+    child.stdout('S-1-5-21-1234')
 
     await rejected
-    expect(kill).toHaveBeenCalledTimes(1)
+    expect(child.kill).toHaveBeenCalledTimes(1)
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('keeps its script and targets off the command line and delivers them as one stdin line', () => {
-    const input: Buffer[] = []
-    const { child } = childProcess()
-    child.stdin?.on('data', (chunk: Buffer) => input.push(chunk))
-    void secureWindowsUserOnly([{ kind: 'directory', path: 'C:\\Users\\Jürgen\\AppData' }]).catch(
-      () => undefined,
-    )
+  it('keeps its script and targets off the command line and delivers them as one stdin line', async () => {
+    const child = spawner.prepare()
+    const result = secureWindowsUserOnly([
+      { kind: 'directory', path: 'C:\\Users\\Jürgen\\AppData' },
+    ]).catch(() => undefined)
 
-    const [, argumentsList] = mocks.spawn.mock.calls[0] ?? []
+    const { args: argumentsList } = await child.spawned
     expect(argumentsList).not.toContain('-EncodedCommand')
     expect(argumentsList).not.toContain('-ExecutionPolicy')
     expect(JSON.stringify(argumentsList)).not.toContain('AppData')
-    const text = Buffer.concat(input).toString('utf8')
+    await vi.waitFor(() => expect(child.stdinEnded()).toBe(true))
+    const text = child.stdin()
     expect(text.endsWith('\n')).toBe(true)
     expect(text.trimEnd()).not.toContain('\n')
     expect(text).toContain('J\\u00fcrgen')
     expect(text).toContain("'param([string]$RequestJson)'")
-    child.emit('close', 1)
+    child.exit(1)
+    await result
   })
 
   it('names the last stage, exit code and signal when the helper is stopped', async () => {
-    const { child } = childProcess()
+    const child = spawner.prepare()
     const result = secureWindowsUserOnly([{ kind: 'pipe', path: '\\\\.\\pipe\\owned' }])
-    child.stderr?.emit('data', Buffer.from('OW_SECURITY_STAGE:compile\n'))
-    child.emit('close', null, 'SIGTERM')
+    child.stderr('OW_SECURITY_STAGE:compile\n')
+    child.exit(null, 'SIGTERM')
 
     await expect(result).rejects.toMatchObject({
       name: 'WindowsUserOnlySecurityError',
@@ -130,14 +126,14 @@ describe('Windows user-only security helper', () => {
   })
 
   it('requires a successful exit and a verified SID even after all stages are reported', async () => {
-    const { child } = childProcess()
+    const child = spawner.prepare()
     const result = secureWindowsUserOnly([{ kind: 'pipe', path: '\\\\.\\pipe\\owned' }])
     const rejected = expect(result).rejects.toThrow(
       'Windows user-only security verification failed',
     )
-    child.stderr?.emit('data', Buffer.from('OW_SECURITY_STAGE:complete\n'))
-    child.stdout?.emit('data', Buffer.from('S-1-5-21-1234'))
-    child.emit('close', 1)
+    child.stderr('OW_SECURITY_STAGE:complete\n')
+    child.stdout('S-1-5-21-1234')
+    child.exit(1)
     await rejected
   })
 

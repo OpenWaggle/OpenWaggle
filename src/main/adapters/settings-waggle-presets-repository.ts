@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   getPiWaggleProjectPresetsPath,
   getPiWaggleUserPresetsPath,
@@ -139,7 +138,9 @@ function normalizeSavedPreset(preset: WagglePreset) {
   const validatedPreset = validatePresetForSave(preset)
   return {
     ...validatedPreset,
-    id: String(validatedPreset.id).trim() ? validatedPreset.id : WagglePresetId(randomUUID()),
+    id: String(validatedPreset.id).trim()
+      ? validatedPreset.id
+      : WagglePresetId(globalThis.crypto.randomUUID()),
     isBuiltIn: false,
     createdAt: validatedPreset.createdAt > 0 ? validatedPreset.createdAt : now,
     updatedAt: now,

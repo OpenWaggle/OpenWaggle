@@ -20,9 +20,9 @@ const TOOLS = { tools: [{ name: 'take_screenshot', inputSchema: { type: 'object'
 afterEach(() => forgetKnownMcpServerStates())
 
 /** A pool whose `browser` server has a fresh catalog, so a lease is answered without starting it. */
-function lazyPool() {
+async function lazyPool() {
   const store = memoryMcpToolCatalogStore()
-  store.write('browser-key', {
+  await store.write('browser-key', {
     initialize: INITIALIZE_RESULT,
     toolsPages: { '': TOOLS },
     savedAt: Date.now(),
@@ -60,11 +60,11 @@ async function connect(lease: ReturnType<McpSessionConnectionPool['lease']>) {
 
 describe('a lazy connection served from its catalog (review R5 P2-4)', () => {
   it('is not reported as a connected server before its server starts', async () => {
-    const { pool, spec, upstreams } = lazyPool()
+    const { pool, spec, upstreams } = await lazyPool()
     await connect(pool.lease('s1', spec))
 
     expect(upstreams).toHaveLength(0)
-    expect(pool.connectionStates(IDENTITY, null)).toEqual([])
+    expect(await pool.connectionStates(IDENTITY, null)).toEqual([])
   })
 
   it('does not replace a failed check with "connected"', async () => {
@@ -74,14 +74,14 @@ describe('a lazy connection served from its catalog (review R5 P2-4)', () => {
       tools: [],
       error: 'command not found',
     })
-    const { pool, spec } = lazyPool()
+    const { pool, spec } = await lazyPool()
     await connect(pool.lease('s1', spec))
 
     expect(knownMcpServerState(IDENTITY)).toMatchObject({ state: 'failed' })
   })
 
   it('reports the server connected once a call started it', async () => {
-    const { pool, spec, upstreams } = lazyPool()
+    const { pool, spec, upstreams } = await lazyPool()
     const lease = pool.lease('s1', spec)
     await connect(lease)
     await lease.send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'x' } })
@@ -89,7 +89,7 @@ describe('a lazy connection served from its catalog (review R5 P2-4)', () => {
     await flush()
 
     expect(upstreams).toHaveLength(1)
-    expect(pool.connectionStates(IDENTITY, null)).toEqual([{ ready: true }])
+    expect(await pool.connectionStates(IDENTITY, null)).toEqual([{ ready: true }])
     expect(knownMcpServerState(IDENTITY)).toMatchObject({ state: 'connected' })
   })
 })

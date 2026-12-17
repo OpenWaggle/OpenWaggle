@@ -3,7 +3,12 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { installGitDrainProbe } from '../git-mutation-bounds'
 import {
   refusedGitMutation,
@@ -18,27 +23,24 @@ const SHORT_WAIT_MS = 400
 const LONG_WAIT_MS = 30_000
 const ALWAYS = 1000
 
-type FileSystem = typeof import('node:fs/promises')
-
 /** The file whose reading fails next, in place of the system, with these codes in turn. */
 const system = vi.hoisted(() => {
   const state: { file: string; codes: string[]; read: number } = { file: '', codes: [], read: 0 }
   return state
 })
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
-  const readFile = new Proxy(real.readFile, {
-    apply: (read, self, args: unknown[]) => {
-      if (String(args[0]) !== system.file) return Reflect.apply(read, self, args)
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    readFileString: (file, encoding) => {
+      if (file !== system.file) return real.readFileString(file, encoding)
       system.read += 1
       const code = system.codes.shift()
-      if (code === undefined) return Reflect.apply(read, self, args)
-      return Promise.reject(Object.assign(new Error(`${code}: as the test says`), { code }))
+      if (code === undefined) return real.readFileString(file, encoding)
+      return Effect.fail(systemFailure({ code, method: 'readFile', path: file }))
     },
-  })
-  return { ...real, readFile, default: { ...real.default, readFile } }
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const warned = vi.hoisted(() => {
   const lines: { message: string; data: unknown }[] = []

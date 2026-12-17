@@ -10,7 +10,7 @@ describe('the filesystem MCP import service', () => {
       homeDir: HOME,
       piAgentDir: `${HOME}/.pi/agent`,
       platform: 'linux',
-      reader: { readText: () => undefined },
+      reader: { readText: async () => undefined },
       readSourceText: async () => undefined,
     })
 

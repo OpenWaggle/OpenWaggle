@@ -1,9 +1,9 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
 import { calculateCost, type Usage as PiUsage } from '@earendil-works/pi-ai'
 import { builtinModels } from '@earendil-works/pi-ai/providers/all'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import type {
   UsageCostRecordTokens,
   UsageCostScanSession,
@@ -14,8 +14,11 @@ import {
   type ProjectLocation,
   projectLocations,
 } from '../pi-session-project-paths'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 import { makeAsyncEventLoopSlicer } from '../../../utils/event-loop-slice'
+import { temporaryDirectory } from '../../platform/platform-info'
 import { parseSessionFile } from './pi-usage-cost-parse'
+import { fileModifiedMs, fileSizeBytes } from '../../../platform/platform-file-errors'
 
 /**
  * Pi session scanner for the Usage & Cost view. Parses Pi's own session
@@ -25,6 +28,8 @@ import { parseSessionFile } from './pi-usage-cost-parse'
  */
 
 const PI_SESSION_FILE_SUFFIX = '.jsonl'
+/** A directory that cannot be listed lists nothing. */
+const NO_ENTRIES: readonly string[] = []
 
 /**
  * Parsed-session cache bound. Histories beyond this many most-recently-modified
@@ -93,9 +98,9 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
   const cache = new Map<string, SessionCacheEntry>()
   const estimateCost = options.costEstimator ?? createPiCatalogCostEstimator()
   const projectIdentityByCwd = new Map<string, string | null>()
-  const temporaryRoots = (options.temporaryRoots ?? ['/private/tmp', '/tmp', os.tmpdir()]).toSorted(
-    (a, b) => b.length - a.length,
-  )
+  const temporaryRoots = (
+    options.temporaryRoots ?? ['/private/tmp', '/tmp', temporaryDirectory()]
+  ).toSorted((a, b) => b.length - a.length)
   let knownProjectLocations: readonly ProjectLocation[] = []
   let knownProjectsSource = ''
 
@@ -117,7 +122,7 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     // The Session Host scans on the event loop every Run's stream shares, so it lets other work
     // run at least every slice, between files and between the lines of a large one.
     const pause = makeAsyncEventLoopSlicer(options.eventLoopSliceMs)
-    const sessionsRoot = options.sessionsRoot ?? path.join(getAgentDir(), 'sessions')
+    const sessionsRoot = options.sessionsRoot ?? platformPath().join(getAgentDir(), 'sessions')
     const files = await listSessionFiles(sessionsRoot)
     knownProjectLocations = await syncKnownProjectLocations(input.knownProjects)
 
@@ -126,7 +131,7 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
     for (const file of files) {
       const paused = pause()
       if (paused) await paused
-      const fileStat = await stat(file)
+      const fileStat = await fileState(file)
       // Records are written before the last file write, so a file modified
       // before the window starts cannot contain in-window records.
       if (input.rangeStartMs !== null && fileStat.mtimeMs < input.rangeStartMs) continue
@@ -171,12 +176,14 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
   }
 
   async function resolveWorktreePrimaryRepository(cwd: string) {
-    let pointer: string
-    try {
-      pointer = await readFile(path.join(cwd, '.git'), 'utf8')
-    } catch {
-      return null
-    }
+    const pointer = await runPlatformEffect(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        return yield* fs.readFileString(path.join(cwd, '.git'), 'utf8')
+      }).pipe(Effect.orElseSucceed(() => null)),
+    )
+    if (pointer === null) return null
     if (!pointer.startsWith('gitdir:')) return null
     return resolvePrimaryRepositoryFromGitDir(pointer.slice('gitdir:'.length).trim())
   }
@@ -214,24 +221,43 @@ export function createPiUsageCostScanner(options: CreatePiUsageCostScannerOption
   return { collectSessions }
 }
 
-async function listSessionFiles(sessionsRoot: string) {
-  let directoryNames: string[]
-  try {
-    directoryNames = await readdir(sessionsRoot)
-  } catch {
-    return []
-  }
-  // A directory that cannot be listed adds nothing; the others keep their order.
-  const listed = await Promise.all(
-    directoryNames.map(async (directoryName) => {
-      const directory = path.join(sessionsRoot, directoryName)
-      const entries = await readdir(directory).catch(() => [])
-      return entries
-        .filter((entry) => entry.endsWith(PI_SESSION_FILE_SUFFIX))
-        .map((entry) => path.join(directory, entry))
+function fileState(file: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const info = yield* fs.stat(file)
+      return { size: fileSizeBytes(info), mtimeMs: fileModifiedMs(info) }
     }),
   )
-  return listed.flat()
+}
+
+function listSessionFiles(sessionsRoot: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directoryNames = yield* fs
+        .readDirectory(sessionsRoot)
+        .pipe(Effect.orElseSucceed(() => NO_ENTRIES))
+      // A directory that cannot be listed adds nothing; the others keep their order.
+      const listed = yield* Effect.forEach(
+        directoryNames,
+        (directoryName) => {
+          const directory = path.join(sessionsRoot, directoryName)
+          return fs.readDirectory(directory).pipe(
+            Effect.orElseSucceed(() => NO_ENTRIES),
+            Effect.map((entries) =>
+              entries
+                .filter((entry) => entry.endsWith(PI_SESSION_FILE_SUFFIX))
+                .map((entry) => path.join(directory, entry)),
+            ),
+          )
+        },
+        { concurrency: 'unbounded' },
+      )
+      return listed.flat()
+    }),
+  )
 }
 
 /**

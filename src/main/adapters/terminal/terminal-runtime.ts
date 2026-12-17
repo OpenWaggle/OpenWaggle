@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   TerminalId,
   TerminalInputIntent,
@@ -107,7 +106,7 @@ function waitForPendingSpawns(tasks: ReadonlySet<Promise<void>>) {
 
 function makeRecord(input: TerminalOpenInput, cwd: string) {
   const record: TerminalRecord = {
-    inputIncarnation: randomUUID(),
+    inputIncarnation: globalThis.crypto.randomUUID(),
     key: terminalKeyOf(input.ownerKey, input.terminalId),
     ownerKey: input.ownerKey,
     terminalId: input.terminalId,

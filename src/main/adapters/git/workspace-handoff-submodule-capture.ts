@@ -1,6 +1,4 @@
 import { snapshotCommits } from './workspace-handoff-file-bytes'
-import { randomUUID } from 'node:crypto'
-import { access } from 'node:fs/promises'
 import { createLogger } from '../../logger'
 import { withoutPersonHooks } from './git-child-hooks'
 import { SNAPSHOT_WORKTREE_SUBJECT, workspaceTrees, ZERO_OBJECT_ID } from './workspace-handoff-git'
@@ -31,6 +29,7 @@ import {
   type SubmoduleLinks,
   submoduleMoved,
 } from './workspace-handoff-submodule-state'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 const logger = createLogger('workspace-handoff-submodules')
 
@@ -48,7 +47,11 @@ async function captureSubmoduleSeed(input: {
 }) {
   const { folder, head, workspaceId } = input
   const trees = await workspaceTrees(folder, {
-    checkout: namedSubmodule(input.submodulePath, input.workspace.role, input.workspace.folder),
+    checkout: await namedSubmodule(
+      input.submodulePath,
+      input.workspace.role,
+      input.workspace.folder,
+    ),
   })
   await refuseNestedChanges({
     folder,
@@ -63,12 +66,12 @@ async function captureSubmoduleSeed(input: {
     message: SNAPSHOT_WORKTREE_SUBJECT,
     label: 'submodule',
     named: {
-      workspace: namedWorkspace(input.workspace.role, input.workspace.folder),
+      workspace: await namedWorkspace(input.workspace.role, input.workspace.folder),
       within: `${input.submodulePath}/`,
     },
   })
   // Its own name per capture: two captures of one Workspace never share or replace a ref.
-  const ref = `refs/openwaggle/workspace-handoffs/${workspaceId}-${randomUUID()}`
+  const ref = `refs/openwaggle/workspace-handoffs/${workspaceId}-${globalThis.crypto.randomUUID()}`
   const anchored = await submoduleGit(folder, ['update-ref', ref, commit, ZERO_OBJECT_ID])
   if (anchored.code !== 0) {
     throw new Error(`Anchoring submodule handoff snapshot failed: ${anchored.stderr.trim()}`)
@@ -94,15 +97,15 @@ async function captureSubmodule(input: {
   readonly workspace: CapturedWorkspace
 }) {
   const folder = submoduleFolder(input.root, input.submodulePath)
+  const { role, folder: workspaceFolder } = input.workspace
   const checkout = await inspectSubmoduleCheckout(
     folder,
-    namedSubmodule(input.submodulePath, input.workspace.role, input.workspace.folder),
+    await namedSubmodule(input.submodulePath, role, workspaceFolder),
   )
   if (!checkout || checkout.head === null) return null
   if (checkout.head !== input.links.worktree.get(input.submodulePath)) {
-    throw new Error(
-      `Submodule ${input.submodulePath} changed while ${namedWorkspace(input.workspace.role, input.workspace.folder)} was captured.`,
-    )
+    const workspace = await namedWorkspace(role, workspaceFolder)
+    throw new Error(`Submodule ${input.submodulePath} changed while ${workspace} was captured.`)
   }
   // Whether or not the submodule itself changed: Git reads it clean with such an edit below it.
   await refuseNestedHiddenEdits({
@@ -195,7 +198,7 @@ export async function captureSubmoduleSeeds(input: {
 export async function releaseSubmoduleSeeds(entries: readonly SubmoduleEntry[]) {
   await Promise.all(
     entries.filter(isCarried).map(async (entry) => {
-      const present = await access(entry.gitDir).then(
+      const present = await withFileSystem((fs) => fs.access(entry.gitDir)).then(
         () => true,
         () => false,
       )

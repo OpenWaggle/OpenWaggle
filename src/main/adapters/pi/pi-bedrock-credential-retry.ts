@@ -1,4 +1,3 @@
-import { setTimeout as delay } from 'node:timers/promises'
 import {
   type Api,
   type AssistantMessage,
@@ -7,8 +6,10 @@ import {
   createAssistantMessageEventStream,
   type Model,
 } from '@earendil-works/pi-ai'
+import * as Effect from 'effect/Effect'
 import { isExpiredCredentialMessage } from '@shared/domain/error-classifier'
 import { createLogger } from '../../logger'
+import { runEffectWithAbortSignal } from '../../utils/run-effect-with-abort-signal'
 
 const logger = createLogger('pi-bedrock-credentials')
 
@@ -30,7 +31,7 @@ type ProviderStream<TModel, TContext, TOptions extends { readonly signal?: Abort
 type RetryWait = (milliseconds: number, signal: AbortSignal | undefined) => Promise<boolean>
 
 const waitUnlessAborted: RetryWait = (milliseconds, signal) =>
-  delay(milliseconds, undefined, signal ? { signal } : {}).then(
+  runEffectWithAbortSignal(Effect.sleep(milliseconds), signal).then(
     () => true,
     () => false,
   )

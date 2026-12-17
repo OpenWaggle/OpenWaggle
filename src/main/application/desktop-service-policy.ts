@@ -1,11 +1,12 @@
-import path from 'node:path'
 import type {
   DesktopFenceRecord,
   DesktopMutationScope,
   DesktopServiceCommand,
 } from '@shared/types/desktop-service'
+import { platformPath } from '../platform/platform-services'
 
 export function desktopPathContains(root: string, candidate: string) {
+  const path = platformPath()
   const relative = path.relative(path.resolve(root), path.resolve(candidate))
   return (
     relative === '' ||

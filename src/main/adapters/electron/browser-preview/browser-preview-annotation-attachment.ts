@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import type { BrowserPreviewAttachmentMetadata } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
 
@@ -16,9 +15,9 @@ export async function prepareBrowserPreviewAnnotationAttachment(
 ) {
   const { dispatchConfiguredGuiSessionCommand } =
     await import('../../../application/gui-session-command-router')
-  const requestId = randomUUID()
+  const requestId = globalThis.crypto.randomUUID()
   const remote = dispatchConfiguredGuiSessionCommand({
-    caller: { callerId: 'gui:local-user', workingDirectory: path.dirname(entry.path) },
+    caller: { callerId: 'gui:local-user', workingDirectory: platformPath().dirname(entry.path) },
     payload: { contract: 'local-attachments-v1', request: { requestId, entries: [entry] } },
   })
   if (!remote) throw new Error('Browser annotation preparation requires the attached Session Host.')

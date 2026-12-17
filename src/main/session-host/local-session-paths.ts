@@ -1,14 +1,19 @@
-import { randomBytes, randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import {
+  pinnedDirectoriesSupported,
+  openPinnedDirectory,
+} from '../adapters/protected-files/protected-files'
+import { osPlatform, processCredentials } from '../adapters/platform/platform-info'
+import { randomToken } from '../adapters/platform/random'
+import { platformPath } from '../platform/platform-services'
 import { hostTemporaryDirectory } from '../utils/session-scratch-directory'
 import {
   legacySessionDatabasePath,
   sessionHostDatabasePath,
   sessionHostStateRoot,
   unixSessionHostEndpoint,
-} from './local-session-host-layout'
+} from '../boot/session-host-layout'
 import { secureWindowsUserOnly, type WindowsUserOnlySecurity } from './windows-user-only-security'
+import { withFileSystem } from '../platform/platform-file-errors'
 
 const WINDOWS_ENDPOINT_CAPABILITY_BYTES = 32
 const WINDOWS_ENDPOINT_CAPABILITY_PATTERN = /^[A-Za-z0-9_-]{43}$/
@@ -23,11 +28,6 @@ const RENAME_ATTEMPTS = 8
 const RENAME_RETRY_BASE_DELAY_MS = 25
 const OWNER_DIRECTORY_MODE = 0o700
 const OWNER_FILE_MODE = 0o600
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
 
 export interface LocalSessionHostPaths {
   readonly stateRoot: string
@@ -45,7 +45,8 @@ export function resolveLocalSessionHostPaths(input: {
   readonly platform?: NodeJS.Platform
   readonly temporaryRoot?: string
 }) {
-  const platform = input.platform ?? process.platform
+  const path = platformPath()
+  const platform = input.platform ?? osPlatform()
   const stateRoot = sessionHostStateRoot(input.userDataRoot)
   const legacyDatabasePath = legacySessionDatabasePath(input.userDataRoot)
   const databasePath = sessionHostDatabasePath(input.userDataRoot)
@@ -81,6 +82,14 @@ export function resolveLocalSessionHostPaths(input: {
   } satisfies LocalSessionHostPaths
 }
 
+const makeOwnerDirectory = (directory: string) =>
+  withFileSystem((fs) =>
+    fs.makeDirectory(directory, { recursive: true, mode: OWNER_DIRECTORY_MODE }),
+  )
+const changeMode = (target: string, mode: number) => withFileSystem((fs) => fs.chmod(target, mode))
+/** Removes one file; a missing file rejects with ENOENT, as `unlink` did. */
+const removeFile = (target: string) => withFileSystem((fs) => fs.remove(target))
+
 function hasErrorCode(error: unknown, code: string) {
   return error instanceof Error && 'code' in error && error.code === code
 }
@@ -88,7 +97,8 @@ function hasErrorCode(error: unknown, code: string) {
 export async function renameThroughTransientLocks(
   from: string,
   to: string,
-  rename: (from: string, to: string) => Promise<void> = fs.rename,
+  rename: (from: string, to: string) => Promise<void> = (from, to) =>
+    withFileSystem((fs) => fs.rename(from, to)),
   sleep: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => {
       setTimeout(resolve, ms)
@@ -107,7 +117,7 @@ export async function renameThroughTransientLocks(
 }
 
 async function readWindowsEndpointCapability(capabilityPath: string) {
-  const capability = (await fs.readFile(capabilityPath, 'utf8')).trim()
+  const capability = (await withFileSystem((fs) => fs.readFileString(capabilityPath))).trim()
   if (!WINDOWS_ENDPOINT_CAPABILITY_PATTERN.test(capability)) {
     throw new Error('The Windows Local Session endpoint capability is invalid.')
   }
@@ -126,20 +136,19 @@ async function writeProtectedWindowsEndpointCapability(
   capability: string,
   secureUserOnly: WindowsUserOnlySecurity,
 ) {
+  const path = platformPath()
   const temporaryPath = path.join(
     path.dirname(capabilityPath),
-    `.${path.basename(capabilityPath)}.${randomUUID()}.tmp`,
+    `.${path.basename(capabilityPath)}.${globalThis.crypto.randomUUID()}.tmp`,
   )
   try {
-    await fs.writeFile(temporaryPath, `${capability}\n`, {
-      encoding: 'utf8',
-      mode: OWNER_FILE_MODE,
-      flag: 'wx',
-    })
+    await withFileSystem((fs) =>
+      fs.writeFileString(temporaryPath, `${capability}\n`, { mode: OWNER_FILE_MODE, flag: 'wx' }),
+    )
     await secureUserOnly([{ kind: 'file', path: temporaryPath }])
     return temporaryPath
   } catch (error) {
-    await fs.unlink(temporaryPath).catch((cleanupError: unknown) => {
+    await removeFile(temporaryPath).catch((cleanupError: unknown) => {
       if (!hasErrorCode(cleanupError, 'ENOENT')) {
         throw new AggregateError(
           [error, cleanupError],
@@ -153,7 +162,7 @@ async function writeProtectedWindowsEndpointCapability(
 
 async function windowsCapabilityFileExists(capabilityPath: string) {
   try {
-    return (await fs.lstat(capabilityPath)).isFile()
+    return (await withFileSystem((fs) => fs.lstat(capabilityPath))).type === 'File'
   } catch (error) {
     if (hasErrorCode(error, 'ENOENT')) return false
     throw error
@@ -169,7 +178,7 @@ async function ensureWindowsEndpointCapability(
   } catch (error) {
     if (!hasErrorCode(error, 'ENOENT')) throw error
   }
-  const capability = randomBytes(WINDOWS_ENDPOINT_CAPABILITY_BYTES).toString('base64url')
+  const capability = randomToken(WINDOWS_ENDPOINT_CAPABILITY_BYTES)
   let temporaryPath = ''
   try {
     temporaryPath = await writeProtectedWindowsEndpointCapability(
@@ -178,14 +187,14 @@ async function ensureWindowsEndpointCapability(
       secureUserOnly,
     )
     try {
-      await fs.link(temporaryPath, capabilityPath)
+      await withFileSystem((fs) => fs.link(temporaryPath, capabilityPath))
     } catch (error) {
       if (!hasErrorCode(error, 'EEXIST')) throw error
     }
     return await readWindowsEndpointCapability(capabilityPath)
   } finally {
     if (temporaryPath) {
-      await fs.unlink(temporaryPath).catch((error: unknown) => {
+      await removeFile(temporaryPath).catch((error: unknown) => {
         if (!hasErrorCode(error, 'ENOENT')) throw error
       })
     }
@@ -193,26 +202,23 @@ async function ensureWindowsEndpointCapability(
 }
 
 async function prepareUnixOwnerDirectory(directory: string, label: string) {
-  if (
-    filesystemConstants.O_DIRECTORY === undefined ||
-    filesystemConstants.O_NOFOLLOW === undefined ||
-    process.getuid === undefined
-  ) {
+  const credentials = processCredentials()
+  if (!pinnedDirectoriesSupported() || credentials === undefined) {
     throw new Error(`${label} cannot be prepared without Unix owner and no-follow support.`)
   }
-  await fs.mkdir(directory, { recursive: true, mode: OWNER_DIRECTORY_MODE })
-  let handle: Awaited<ReturnType<typeof fs.open>>
+  await makeOwnerDirectory(directory)
+  let handle: Awaited<ReturnType<typeof openPinnedDirectory>>
   try {
-    handle = await fs.open(directory, OPEN_DIRECTORY_NO_FOLLOW)
+    handle = await openPinnedDirectory(directory)
   } catch (cause) {
     throw new Error(`${label} must be a real directory owned by the current user.`, { cause })
   }
   try {
-    const stats = await handle.stat()
-    if (!stats.isDirectory()) {
+    const status = await handle.status()
+    if (status.kind !== 'directory') {
       throw new Error(`${label} must be a directory.`)
     }
-    if (stats.uid !== process.getuid()) {
+    if (status.uid !== credentials.uid) {
       throw new Error(`${label} must be owned by the current user.`)
     }
     await handle.chmod(OWNER_DIRECTORY_MODE)
@@ -223,7 +229,7 @@ async function prepareUnixOwnerDirectory(directory: string, label: string) {
 
 export async function prepareLocalSessionHostPaths(
   paths: LocalSessionHostPaths,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = osPlatform(),
   secureUserOnly: WindowsUserOnlySecurity = secureWindowsUserOnly,
 ) {
   if (platform === 'win32') {
@@ -231,19 +237,19 @@ export async function prepareLocalSessionHostPaths(
     if (!capabilityPath) {
       throw new Error('The Windows Local Session endpoint capability path is unavailable.')
     }
-    await fs.mkdir(paths.stateRoot, { recursive: true, mode: OWNER_DIRECTORY_MODE })
-    await fs.chmod(paths.stateRoot, OWNER_DIRECTORY_MODE)
+    await makeOwnerDirectory(paths.stateRoot)
+    await changeMode(paths.stateRoot, OWNER_DIRECTORY_MODE)
     // Each helper run is a PowerShell process, so one run secures the directory and, on every
     // launch after the first, the capability file already in it, before either is read.
     const existing = await windowsCapabilityFileExists(capabilityPath)
-    if (existing) await fs.chmod(capabilityPath, OWNER_FILE_MODE)
+    if (existing) await changeMode(capabilityPath, OWNER_FILE_MODE)
     await secureUserOnly([
       { kind: 'directory', path: paths.stateRoot },
       ...(existing ? [{ kind: 'file' as const, path: capabilityPath }] : []),
     ])
     const capability = await ensureWindowsEndpointCapability(capabilityPath, secureUserOnly)
     if (!existing) {
-      await fs.chmod(capabilityPath, OWNER_FILE_MODE)
+      await changeMode(capabilityPath, OWNER_FILE_MODE)
       await secureUserOnly([{ kind: 'file', path: capabilityPath }])
     }
     return withWindowsEndpoint(paths, capability)
@@ -257,7 +263,7 @@ export async function prepareLocalSessionHostPaths(
 
 export async function refreshLocalSessionHostEndpoint(
   paths: LocalSessionHostPaths,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = osPlatform(),
 ) {
   if (platform !== 'win32') return paths
   const capabilityPath = paths.endpointCapabilityPath
@@ -269,7 +275,7 @@ export async function refreshLocalSessionHostEndpoint(
 
 export async function rotateLocalSessionHostEndpoint(
   paths: LocalSessionHostPaths,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = osPlatform(),
   secureUserOnly: WindowsUserOnlySecurity = secureWindowsUserOnly,
 ) {
   if (platform !== 'win32') return paths
@@ -277,7 +283,7 @@ export async function rotateLocalSessionHostEndpoint(
   if (!capabilityPath) {
     throw new Error('The Windows Local Session endpoint capability path is unavailable.')
   }
-  const capability = randomBytes(WINDOWS_ENDPOINT_CAPABILITY_BYTES).toString('base64url')
+  const capability = randomToken(WINDOWS_ENDPOINT_CAPABILITY_BYTES)
   const temporaryPath = await writeProtectedWindowsEndpointCapability(
     capabilityPath,
     capability,
@@ -287,7 +293,7 @@ export async function rotateLocalSessionHostEndpoint(
     await renameThroughTransientLocks(temporaryPath, capabilityPath)
     await secureUserOnly([{ kind: 'file', path: capabilityPath }])
   } catch (error) {
-    await fs.unlink(temporaryPath).catch((cleanupError: unknown) => {
+    await removeFile(temporaryPath).catch((cleanupError: unknown) => {
       if (!hasErrorCode(cleanupError, 'ENOENT')) {
         throw new AggregateError(
           [error, cleanupError],

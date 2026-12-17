@@ -1,5 +1,9 @@
-import { open, stat } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import { runPlatformEffect } from '../../platform/platform-services'
 import type { PiSessionTitleSource } from '../../ports/pi-session-discovery'
+import { readFileBytes } from './pi-file-info'
 import {
   type PiSessionEntry,
   parsePiSessionEntryLine,
@@ -29,16 +33,24 @@ const MAX_REMEMBERED_MESSAGE_LENGTH = 1024
 
 /** The complete lines of the file's first `limit` bytes; a cut-off last line is dropped. */
 async function readLines(file: string, limit: number) {
-  const handle = await open(file, 'r')
-  try {
-    const buffer = Buffer.alloc(limit)
-    const { bytesRead } = await handle.read(buffer, 0, limit, 0)
-    const lines = buffer.subarray(0, bytesRead).toString('utf8').split('\n')
-    if (bytesRead === limit) lines.pop()
-    return { lines, complete: bytesRead < limit }
-  } finally {
-    await handle.close()
-  }
+  const bytes = await runPlatformEffect(readFileBytes(file, limit))
+  const lines = new TextDecoder().decode(bytes).split('\n')
+  if (bytes.byteLength === limit) lines.pop()
+  return { lines, complete: bytes.byteLength < limit }
+}
+
+/** When the file was created, where the system records it. */
+function fileBirthtimeMs(file: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.stat(file)).pipe(
+      Effect.map((info) =>
+        Option.match(info.birthtime, {
+          onNone: () => Number.NaN,
+          onSome: (date) => date.getTime(),
+        }),
+      ),
+    ),
+  )
 }
 
 type HeaderSearch =
@@ -174,13 +186,13 @@ export interface PiSessionFileHeader extends PiSessionPrefix {
 /** Null when the file is not a Pi session, or has no header yet (it may still be being written). */
 export async function readPiSessionFileHeader(file: string) {
   try {
-    const [parsed, stats] = await Promise.all([readPrefix(file), stat(file)])
+    const [parsed, birthtimeMs] = await Promise.all([readPrefix(file), fileBirthtimeMs(file)])
     if (!parsed) return null
     const createdAt = parsed.timestamp ? Date.parse(parsed.timestamp) : Number.NaN
     const header: PiSessionFileHeader | null = {
       ...parsed,
       firstUserMessage: parsed.firstUserMessage?.slice(0, MAX_REMEMBERED_MESSAGE_LENGTH) ?? null,
-      createdAt: Number.isFinite(createdAt) ? createdAt : stats.birthtimeMs,
+      createdAt: Number.isFinite(createdAt) ? createdAt : birthtimeMs,
     }
     return header
   } catch {

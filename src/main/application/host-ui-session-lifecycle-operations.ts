@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDeleteOptions } from '@shared/types/session'
@@ -47,7 +46,7 @@ export function mutateLocalUiSession(
       caller: { callerId: 'gui:local-user', workingDirectory: process.cwd() },
       payload: {
         contract: 'local-ui-v1',
-        request: { requestId: randomUUID(), command },
+        request: { requestId: globalThis.crypto.randomUUID(), command },
       },
     })
     if (result.contract !== 'local-ui-v1') {
@@ -78,8 +77,8 @@ export function createSession(args: readonly unknown[]) {
         contract: 'session-lifecycle-v2',
         request: {
           contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-          requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
+          idempotencyKey: globalThis.crypto.randomUUID(),
           command: {
             operation: 'create',
             projectPath: normalizedProjectPath,
@@ -130,8 +129,8 @@ export function forkSession(args: readonly unknown[], position: 'before' | 'at')
         contract: 'session-lifecycle-v2',
         request: {
           contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-          requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
+          idempotencyKey: globalThis.crypto.randomUUID(),
           command: { operation: 'fork', sourceSessionId, targetNodeId, position },
         },
       },
@@ -178,7 +177,7 @@ export function forkSession(args: readonly unknown[], position: 'before' | 'at')
 export function organizeSession(
   command: SessionOrganizationCommand,
   expectedEffect: 'session-renamed' | 'session-archived' | 'session-unarchived',
-  idempotencyKey: string = randomUUID(),
+  idempotencyKey: string = globalThis.crypto.randomUUID(),
 ) {
   return Effect.gen(function* () {
     const result = yield* dispatchNestedLocalSessionCommand({
@@ -187,7 +186,7 @@ export function organizeSession(
         contract: 'session-control-v2',
         request: {
           contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           idempotencyKey,
           command,
         },
@@ -216,8 +215,8 @@ export function setAuthorizationMode(args: readonly unknown[]) {
         contract: 'session-control-v2',
         request: {
           contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-          requestId: randomUUID(),
-          idempotencyKey: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
+          idempotencyKey: globalThis.crypto.randomUUID(),
           command: { operation: 'authorization-set', sessionId, authorizationMode: mode },
         },
       },

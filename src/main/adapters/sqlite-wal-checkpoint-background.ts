@@ -1,13 +1,12 @@
-import path from 'node:path'
-import { Worker } from 'node:worker_threads'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import { AppDatabase } from '../services/database-service'
+import { processEntryPaths } from './process-entries/process-entry-paths'
+import { startWorkerThread } from './process-entries/worker-thread-launcher'
 import {
   betterSqlitePathFrom,
-  SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME,
   WAL_CHECKPOINT_CLOSE_MESSAGE,
   walCheckpointReply,
   type WalCheckpointJob,
@@ -66,7 +65,7 @@ export type WalCheckpointWorkerFactory = (input: {
  */
 export function walCheckpointWorkerFactory(entryPath: string) {
   const create: WalCheckpointWorkerFactory = (input) =>
-    new Worker(entryPath, {
+    startWorkerThread(entryPath, {
       workerData: {
         ...input,
         betterSqlitePath: betterSqlitePathFrom(__filename),
@@ -75,9 +74,9 @@ export function walCheckpointWorkerFactory(entryPath: string) {
   return create
 }
 
-/** The main bundle's chunks sit in out/main, so `__dirname` is where the worker entries are. */
+/** The checkpoint entry the main build emits beside the main bundle (process-entries/). */
 const createCheckpointWorker = walCheckpointWorkerFactory(
-  path.join(__dirname, SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME),
+  processEntryPaths.sqliteWalCheckpointWorker(),
 )
 
 function decodeMessage(value: unknown) {

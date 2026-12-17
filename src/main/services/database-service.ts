@@ -1,9 +1,10 @@
-import { mkdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as SqliteClient from './sqlite-client'
 import { Context, Effect, Layer } from 'effect'
 import { appPaths } from '../desktop-shell/app-paths'
+import { PlatformServicesLive, platformPath } from '../platform/platform-services'
 import { DatabaseBootstrapError } from '../errors'
 import {
   type AppDatabaseAccess,
@@ -24,7 +25,7 @@ export class AppDatabase extends Context.Service<AppDatabase, AppDatabaseService
 ) {}
 
 function getDatabasePath() {
-  return join(appPaths.userData(), 'session-host', 'session-host.sqlite')
+  return platformPath().join(appPaths.userData(), 'session-host', 'session-host.sqlite')
 }
 
 export type { AppDatabaseAccess } from './database-access-mode'
@@ -60,15 +61,18 @@ const makeDatabaseLayer = Effect.gen(function* () {
   databaseLayerCreated = true
   const databasePath = isAppDatabaseClientIsolated() ? ':memory:' : getDatabasePath()
 
-  yield* Effect.tryPromise({
-    try: () => mkdir(dirname(databasePath), { recursive: true }),
-    catch: (cause) =>
-      new DatabaseBootstrapError({
-        stage: 'mkdir',
-        message: `Failed to prepare database directory for ${databasePath}`,
-        cause,
-      }),
-  })
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true }).pipe(
+    Effect.mapError(
+      (cause) =>
+        new DatabaseBootstrapError({
+          stage: 'mkdir',
+          message: `Failed to prepare database directory for ${databasePath}`,
+          cause,
+        }),
+    ),
+  )
 
   // Opening the database throws, so a failure is a defect, not a DatabaseBootstrapError.
   const sqliteLayer = SqliteClient.layer({
@@ -101,6 +105,6 @@ const makeDatabaseLayer = Effect.gen(function* () {
     Layer.succeed(AppDatabase, { path: databasePath } satisfies AppDatabaseService),
     setupLayer.pipe(Layer.provide(sqliteLayer)),
   )
-}).pipe(Layer.unwrap)
+}).pipe(Layer.unwrap, Layer.provide(PlatformServicesLive))
 
 export const AppDatabaseLive = makeDatabaseLayer

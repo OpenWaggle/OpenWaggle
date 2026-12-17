@@ -11,7 +11,7 @@ const directories: string[] = []
  * main build has emitted the probe beside the source, and the runner's Node 24 strips the types.
  */
 export const PROBE_ENTRY_SOURCE = path.resolve(
-  'src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts',
+  'src/main/adapters/process-entries/mcp-package-runner-probe-entry.ts',
 )
 
 /** Removes every folder the fixtures made; call it in `afterEach`. */
@@ -41,8 +41,8 @@ export function runnerCache(name = '@scope/server', bin: unknown = { server: 'di
 export function memoryStore() {
   let saved: Record<string, ResolvedPackageBin> = {}
   return {
-    load: () => ({ ...saved }),
-    save: (entries) => {
+    load: async () => ({ ...saved }),
+    save: async (entries) => {
       saved = { ...entries }
     },
   } satisfies PackageBinStore

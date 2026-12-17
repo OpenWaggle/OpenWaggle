@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionHostErrorKind } from '@shared/domain/session-host-refusals'
 import {
   isInteractiveMachineChannel,
@@ -110,7 +109,7 @@ export class LocalSessionConnectionMachine {
     )
     this.lanes = new LocalSessionMachineLanes<MachineFrame>({ run: (frame) => this.run(frame) })
     this.connection = {
-      connectionId: randomUUID(),
+      connectionId: globalThis.crypto.randomUUID(),
       openStream: (options) => this.streams.open(options),
       onClose: (listener) => {
         if (this.aborted.signal.aborted) {

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { isAllowedClientRequestUrl } from '@shared/schemas/session-host-machine-events'
 import type { ClientRequestPurpose } from '@shared/types/session-host-event'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
@@ -37,7 +36,7 @@ export function requestClientAction(
   publishSessionHostEvent({
     kind: 'client-request',
     request: {
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       kind: action.kind,
       url: action.url,
       purpose: action.purpose,

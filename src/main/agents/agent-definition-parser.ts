@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import type {
   AgentDefinitionDocument,
@@ -23,6 +22,7 @@ import {
   uriString,
 } from '../json-schema-primitives'
 import { isAgentDefinitionName } from './agent-definition-name'
+import { sha256 } from '../adapters/platform/hashing'
 
 const MAX_DOCUMENT_BYTES = 128 * 1024
 const MAX_INSTRUCTION_BYTES = 64 * 1024
@@ -225,7 +225,7 @@ export function resolvedAgentDefinitionSnapshot(
     ...definition,
     scope,
     sourcePath,
-    contentDigest: createHash('sha256').update(JSON.stringify(definition)).digest('hex'),
+    contentDigest: sha256(JSON.stringify(definition), 'hex'),
   }
 }
 

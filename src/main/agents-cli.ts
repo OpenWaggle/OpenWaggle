@@ -1,5 +1,5 @@
-import os from 'node:os'
-import path from 'node:path'
+import { homeDirectory } from './adapters/platform/platform-info'
+import { platformPath } from './platform/platform-services'
 import { loadAgentDefinitionSemanticCatalog } from './agent-definition-semantic-catalog-loader'
 import { resolveAgentDefinition } from './agents/agent-definition-catalog'
 import {
@@ -49,7 +49,7 @@ async function importCommand(input: {
   readonly loadSemanticCatalog: AgentDefinitionSemanticCatalogLoader
   readonly beforeImportApply?: () => Promise<void>
 }) {
-  const sourcePath = path.resolve(
+  const sourcePath = platformPath().resolve(
     input.cwd,
     required(input.arguments_.positionals[0], 'Import file'),
   )
@@ -248,7 +248,7 @@ async function executeAgentDefinitionCommand(input: {
 
 export async function runAgentsCli(args: readonly string[], io: AgentsCliIo = {}) {
   const cwd = io.cwd ?? process.cwd()
-  const home = io.home ?? os.homedir()
+  const home = io.home ?? homeDirectory()
   const stdout = io.stdout ?? writeCliStdout
   const stderr = io.stderr ?? ((value: string) => process.stderr.write(value))
   const readStdin = io.readStdin ?? readBoundedAgentsCliStdin

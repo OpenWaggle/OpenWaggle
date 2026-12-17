@@ -1,13 +1,13 @@
 import { isChatSession } from '@shared/domain/chat-session'
-import { copyFile, mkdtemp, rm, stat, utimes } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
 import { parseTurnDiffFilesFromUnifiedDiff } from '@shared/utils/turn-diff-parse'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../../../logger'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 import { recordDelegationTurnWrites } from '../../../store/delegation-write-observer'
 import {
   getLatestSnapshotRef,
@@ -16,7 +16,8 @@ import {
 } from '../../../store/turn-checkpoints'
 import { openWaggleCommitIdentity } from '../../git/openwaggle-commit-identity'
 import { DIFF_GIT_MAX_BUFFER, runGit } from '../../git/run-git'
-import { isPathInsideProject, physicalPath } from '../pi-session-project-paths'
+import { isPathInsideProject, physicalPathOf } from '../pi-session-project-paths'
+import { seedScratchIndex } from './turn-scratch-index'
 
 const logger = createLogger('turn-capture')
 const MAX_CHECKPOINTS_PER_SESSION = 100
@@ -122,7 +123,7 @@ async function snapshotTurn(
     input.projectPath,
     previousRef,
     snapshotRef,
-    ownPiSessionFolders(input.projectPath, piSessionFiles),
+    await ownPiSessionFolders(input.projectPath, piSessionFiles),
   )
   return { snapshotRef, diff }
 }
@@ -153,15 +154,21 @@ export async function deleteTurnCheckpointRefs(
  * Pi writes there on every turn, which is not the agent's work, so the turn's changes leave them out.
  */
 function ownPiSessionFolders(projectPath: string, files: readonly (string | undefined)[]) {
-  const project = physicalPath(projectPath)
-  const folders = files.flatMap((file) => {
-    if (!file?.trim()) return []
-    const folder = physicalPath(path.dirname(file))
-    if (!isPathInsideProject(folder, project) || folder === project) return []
-    // A pathspec takes `/` on every platform.
-    return [path.relative(project, folder).split(path.sep).join('/')]
-  })
-  return [...new Set(folders)]
+  const path = platformPath()
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const project = yield* physicalPathOf(projectPath)
+      const folders: string[] = []
+      for (const file of files) {
+        if (!file?.trim()) continue
+        const folder = yield* physicalPathOf(path.dirname(file))
+        if (!isPathInsideProject(folder, project) || folder === project) continue
+        // A pathspec takes `/` on every platform.
+        folders.push(path.relative(project, folder).split(path.sep).join('/'))
+      }
+      return [...new Set(folders)]
+    }),
+  )
 }
 
 /** The Pi session file a Run's session wrote, for `captureTurnCheckpoint`. */
@@ -171,7 +178,7 @@ export function piSessionFileOf(session: { readonly sessionFile: string | undefi
 }
 
 /** Test seam for a turn's diff, leaving out the folders of `piSessionFiles`. */
-export function turnDiffForTests(
+export async function turnDiffForTests(
   projectPath: string,
   previousRef: string | null,
   currentRef: string | null,
@@ -181,7 +188,7 @@ export function turnDiffForTests(
     projectPath,
     previousRef,
     currentRef,
-    ownPiSessionFolders(projectPath, piSessionFiles),
+    await ownPiSessionFolders(projectPath, piSessionFiles),
   )
 }
 
@@ -200,8 +207,10 @@ async function createWorktreeSnapshot(projectPath: string) {
   const head = await runGit(projectPath, ['rev-parse', '--verify', 'HEAD'])
   if (head.code !== 0) return null
 
-  const scratchDir = await mkdtemp(path.join(tmpdir(), 'openwaggle-turn-'))
-  const indexFile = path.join(scratchDir, 'index')
+  const scratchDir = await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.makeTempDirectory({ prefix: 'openwaggle-turn-' })),
+  )
+  const indexFile = platformPath().join(scratchDir, 'index')
   const env = { GIT_INDEX_FILE: indexFile }
   try {
     if (!(await seedScratchIndex(projectPath, indexFile))) {
@@ -237,36 +246,9 @@ async function createWorktreeSnapshot(projectPath: string) {
     }
     return commit.stdout.trim() || null
   } finally {
-    await rm(scratchDir, { recursive: true, force: true }).catch(() => {})
-  }
-}
-
-/**
- * Copy the real index into the scratch index, so `git add -A` below only re-hashes files whose
- * stat data changed. Built from `read-tree HEAD` instead, the index had no stat data and every
- * tracked file was read and hashed again: seconds per turn in a large worktree, on the path that
- * holds the Run open after the agent has finished. The staged content it carries does not matter,
- * because `add -A` replaces it with the working tree. The copy keeps the source's mtime; a newer
- * one could make racily-clean entries look clean.
- *
- * Returns false when there is no index to copy (a fresh repository), and the caller falls back.
- */
-async function seedScratchIndex(projectPath: string, indexFile: string) {
-  const located = await runGit(projectPath, [
-    'rev-parse',
-    '--path-format=absolute',
-    '--git-path',
-    'index',
-  ])
-  const source = located.code === 0 ? located.stdout.trim() : ''
-  if (!source) return false
-  try {
-    const sourceStat = await stat(source)
-    await copyFile(source, indexFile)
-    await utimes(indexFile, sourceStat.atime, sourceStat.mtime)
-    return true
-  } catch {
-    return false
+    await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.remove(scratchDir, { recursive: true, force: true })),
+    ).catch(() => {})
   }
 }
 

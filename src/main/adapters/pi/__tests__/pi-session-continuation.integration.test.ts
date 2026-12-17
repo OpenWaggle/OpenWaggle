@@ -90,7 +90,7 @@ describe('Continuing a discovered Pi session', () => {
       executionThinkingLevel: 'high',
     })
     if (!detail) throw new Error('The discovered Session is missing.')
-    expect(resolveSessionWorkingPath(detail)).toBe(cwd)
+    expect(await resolveSessionWorkingPath(detail)).toBe(cwd)
   })
 
   it('keeps the Session model when the pi session used one OpenWaggle cannot reach', async () => {

@@ -1,4 +1,3 @@
-import path from 'node:path'
 import {
   decodeUnknownExactOrThrow,
   parseJsonUnknown,
@@ -7,6 +6,7 @@ import {
 } from '@shared/schema'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import { assertCanonicalDirectoryRoots } from '../utils/canonical-directory-roots'
+import { platformPath } from '../platform/platform-services'
 
 /**
  * A persisted authority scope. It is read without the profile scope's entry bounds, so a snapshot
@@ -137,7 +137,7 @@ export async function assertSessionAuthoritySnapshotForWorkspace(
     await assertSessionAuthoritySnapshot(snapshot)
     return
   }
-  if (path.resolve(snapshot.workingPath) !== snapshot.workingPath) {
+  if (platformPath().resolve(snapshot.workingPath) !== snapshot.workingPath) {
     throw new Error(`Session authority working path is not absolute: ${snapshot.workingPath}`)
   }
   await assertSessionAuthoritySnapshot({ ...snapshot, workingPath: snapshot.projectPath })

@@ -62,8 +62,8 @@ describe('a Workspace handoff that moves a submodule in which the target hides a
     await applyWorkspaceHandoffSeed({ projectPath: repository, workingPath: target, ...seed })
   }
 
-  function refusal(file: string) {
-    return `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings another commit of lib that changes that file. Commit or discard the changes to ${file} there first.`
+  async function refusal(file: string) {
+    return `Submodule lib in the target Workspace (${await workspaceFolderName(target)}) has changes in file ${file} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff brings another commit of lib that changes that file. Commit or discard the changes to ${file} there first.`
   }
 
   async function expectTheTargetUntouched(file: string, edit = OF_THE_TARGET) {
@@ -85,7 +85,7 @@ describe('a Workspace handoff that moves a submodule in which the target hides a
         name: 'WorkspaceHandoffSubmoduleRefusal',
         submodule: 'lib',
         reason: 'target-has-hidden-edit',
-        message: refusal('config.txt'),
+        message: await refusal('config.txt'),
       })
       await expectTheTargetUntouched('config.txt')
     },
@@ -105,7 +105,7 @@ describe('a Workspace handoff that moves a submodule in which the target hides a
       await fs.writeFile(file, OF_THE_SAME_SIZE)
       await fs.utimes(file, LONG_AGO, LONG_AGO)
 
-      await expect(handOff()).rejects.toThrow(refusal('config.txt'))
+      await expect(handOff()).rejects.toThrow(await refusal('config.txt'))
 
       await expectTheTargetUntouched('config.txt', OF_THE_SAME_SIZE)
     },
@@ -125,7 +125,7 @@ describe('a Workspace handoff that moves a submodule in which the target hides a
       const marks = await git(lib, ['ls-files', '-v'])
 
       await expect(handOff()).rejects.toThrow(
-        `Submodule lib in the target Workspace (${workspaceFolderName(target)}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
+        `Submodule lib in the target Workspace (${await workspaceFolderName(target)}) has changes in file local.txt that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard the changes to local.txt there first.`,
       )
 
       await expectTheTargetUntouched('local.txt')

@@ -1,7 +1,8 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { errorCode } from '@shared/utils/node-error'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, platformPathFor, runPlatformEffect } from '../../platform/platform-services'
+import { currentUserInfo, osPlatform } from '../platform/platform-info'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 export interface TerminalShellCandidate {
   readonly command: string
@@ -25,7 +26,7 @@ export function posixShellCandidates(
   environment: Readonly<Record<string, string>>,
   options: Pick<TerminalShellResolutionOptions, 'accountShell' | 'platform'> = {},
 ) {
-  const platform = options.platform ?? os.platform()
+  const platform = options.platform ?? osPlatform()
   const accountShell =
     options.accountShell === undefined ? readAccountShell() : (options.accountShell ?? undefined)
   const defaults =
@@ -39,6 +40,7 @@ export function posixShellCandidates(
 }
 
 export function windowsShellCandidates(environment: Readonly<Record<string, string>>) {
+  const path = platformPathFor('win32')
   const programFiles = [
     readEnvironmentValue(environment, 'ProgramW6432'),
     readEnvironmentValue(environment, 'ProgramFiles'),
@@ -52,19 +54,19 @@ export function windowsShellCandidates(environment: Readonly<Record<string, stri
   const candidates = [
     'pwsh.exe',
     ...programFiles.map((root) =>
-      root === undefined ? undefined : path.win32.join(root, 'PowerShell', '7', 'pwsh.exe'),
+      root === undefined ? undefined : path.join(root, 'PowerShell', '7', 'pwsh.exe'),
     ),
     'powershell.exe',
-    path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     commandProcessor,
     'cmd.exe',
-    path.win32.join(systemRoot, 'System32', 'cmd.exe'),
+    path.join(systemRoot, 'System32', 'cmd.exe'),
   ]
   return uniqueCandidates(candidates, 'win32')
 }
 
 export function shellCandidates(options: TerminalShellResolutionOptions) {
-  const platform = options.platform ?? os.platform()
+  const platform = options.platform ?? osPlatform()
   return platform === 'win32'
     ? windowsShellCandidates(options.environment)
     : posixShellCandidates(options.environment, {
@@ -79,28 +81,44 @@ export function shellCandidates(options: TerminalShellResolutionOptions) {
  * working directory rather than PATH (the previous Windows failure mode).
  */
 export function existingShells(options: TerminalShellResolutionOptions) {
-  const platform = options.platform ?? os.platform()
-  return shellCandidates({ ...options, platform }).filter((candidate) => {
-    if (!isAbsolutePath(candidate.command, platform)) return true
-    try {
-      return fs.statSync(candidate.command).isFile()
-    } catch (error) {
-      if (isMissingPathError(error)) return false
-      throw error
-    }
-  })
+  const platform = options.platform ?? osPlatform()
+  const candidates = shellCandidates({ ...options, platform })
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const present = yield* Effect.forEach(
+        candidates,
+        (candidate) =>
+          isAbsolutePath(candidate.command, platform)
+            ? fs.stat(candidate.command).pipe(
+                Effect.map((info) => info.type === 'File'),
+                Effect.catch((error) =>
+                  isPlatformFailure(error, 'NotFound', 'BadResource')
+                    ? Effect.succeed(false)
+                    : Effect.fail(error),
+                ),
+              )
+            : Effect.succeed(true),
+        { concurrency: 'unbounded' },
+      )
+      return candidates.filter((_candidate, index) => present[index])
+    }),
+  )
 }
 
 /** Absolute, existing-directory validation for a terminal Working path. */
-export function validateTerminalCwd(cwd: string) {
+export async function validateTerminalCwd(cwd: string) {
   const candidate = cwd.trim()
-  if (candidate.length === 0 || !path.isAbsolute(candidate)) return null
-  try {
-    if (!fs.statSync(candidate).isDirectory()) return null
-  } catch {
-    return null
-  }
-  return candidate
+  if (candidate.length === 0 || !platformPath().isAbsolute(candidate)) return null
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.stat(candidate).pipe(
+        Effect.map((info) => (info.type === 'Directory' ? candidate : null)),
+        Effect.orElseSucceed(() => null),
+      )
+    }),
+  )
 }
 
 function uniqueCandidates(commands: readonly (string | undefined)[], platform: NodeJS.Platform) {
@@ -151,7 +169,7 @@ function shellExecutableName(command: string) {
 
 function readAccountShell() {
   try {
-    const shell = os.userInfo().shell?.trim()
+    const shell = currentUserInfo().shell?.trim()
     return shell && shell.length > 0 ? shell : undefined
   } catch {
     return undefined
@@ -167,11 +185,5 @@ function readEnvironmentValue(environment: Readonly<Record<string, string>>, nam
 }
 
 function isAbsolutePath(candidate: string, platform: NodeJS.Platform) {
-  return platform === 'win32' ? path.win32.isAbsolute(candidate) : path.posix.isAbsolute(candidate)
-}
-
-function isMissingPathError(error: unknown) {
-  if (error === null || typeof error !== 'object') return false
-  const code: unknown = errorCode(error)
-  return code === 'ENOENT' || code === 'ENOTDIR'
+  return platformPathFor(platform === 'win32' ? 'win32' : 'posix').isAbsolute(candidate)
 }

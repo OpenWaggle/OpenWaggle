@@ -5,12 +5,15 @@
  * existing `ollama` provider is left as it is, and a file that is not a JSON object is never
  * rewritten. The provider catalog notices the change through the file's stamp.
  */
-import { lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import { getAgentDir } from '@earendil-works/pi-coding-agent'
 import { parseJsonUnknown, Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
 import type { OllamaConnectOutcome } from '@shared/types/first-run'
+import * as Effect from 'effect/Effect'
+import { failureMessage, isNotFound, withFileSystem } from '../../platform/platform-file-errors'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
 import { OLLAMA_DEFAULT_ORIGIN } from '../first-run/ollama-detection'
+import { readFileText } from '../platform-file-access'
 
 export const OLLAMA_PROVIDER_ID = 'ollama'
 const MODELS_FILE_NAME = 'models.json'
@@ -19,10 +22,6 @@ const JSON_INDENT = 2
 /** A JSON object of Pi's: kept whole, with every key this module does not read. */
 const jsonObjectSchema = Schema.Record(Schema.String, Schema.Json)
 type JsonObject = SchemaType<typeof jsonObjectSchema>
-
-function isMissingFile(error: unknown) {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
-}
 
 function failed(message: string) {
   return { outcome: 'failed', message } satisfies OllamaConnectOutcome
@@ -37,9 +36,9 @@ function jsonObject(value: unknown) {
 async function readModelsConfig(file: string) {
   let text: string
   try {
-    text = await readFile(file, 'utf8')
+    text = await readFileText(file)
   } catch (error) {
-    if (isMissingFile(error)) return {}
+    if (isNotFound(error)) return {}
     throw error
   }
   if (text.trim() === '') return {}
@@ -53,9 +52,9 @@ const PERMISSION_BITS = 0o777
 /** The existing file's permission bits, or the owner-only mode for a new file. */
 async function fileMode(file: string) {
   try {
-    return (await stat(file)).mode & PERMISSION_BITS
+    return (await withFileSystem((fs) => fs.stat(file))).mode & PERMISSION_BITS
   } catch (error) {
-    if (isMissingFile(error)) return NEW_FILE_MODE
+    if (isNotFound(error)) return NEW_FILE_MODE
     throw error
   }
 }
@@ -66,12 +65,12 @@ async function fileMode(file: string) {
  */
 async function realFile(file: string) {
   try {
-    return await realpath(file)
+    return await runPlatformEffect(realPathAsStored(file))
   } catch (error) {
-    if (!isMissingFile(error)) throw error
+    if (!isNotFound(error)) throw error
   }
-  const link = await lstat(file).catch(() => null)
-  if (link?.isSymbolicLink()) throw new Error('it is a link to a file that does not exist')
+  const link = await withFileSystem((fs) => fs.lstat(file)).catch(() => null)
+  if (link?.type === 'SymbolicLink') throw new Error('it is a link to a file that does not exist')
   return file
 }
 
@@ -80,33 +79,33 @@ async function realFile(file: string) {
  * a file and a file holding keys never becomes readable by others.
  */
 async function writeModelsConfig(file: string, config: JsonObject) {
-  await mkdir(path.dirname(file), { recursive: true })
+  await withFileSystem((fs) => fs.makeDirectory(platformPath().dirname(file), { recursive: true }))
   const target = await realFile(file)
   const temporary = `${target}.${process.pid}.tmp`
-  try {
-    await writeFile(temporary, `${JSON.stringify(config, null, JSON_INDENT)}\n`, {
-      encoding: 'utf8',
-      // Never follows a file or link already at the temporary name.
-      flag: 'wx',
-      mode: await fileMode(target),
-    })
-    await rename(temporary, target)
-  } finally {
-    await rm(temporary, { force: true })
-  }
+  const mode = await fileMode(target)
+  await withFileSystem((fs) =>
+    fs
+      .writeFileString(temporary, `${JSON.stringify(config, null, JSON_INDENT)}\n`, {
+        // Never follows a file or link already at the temporary name.
+        flag: 'wx',
+        mode,
+      })
+      .pipe(
+        Effect.andThen(fs.rename(temporary, target)),
+        Effect.ensuring(Effect.ignore(fs.remove(temporary, { force: true }))),
+      ),
+  )
 }
 
 export async function addOllamaToPiModels(models: readonly string[], agentDir = getAgentDir()) {
   if (models.length === 0) return failed('Ollama has no models yet. Pull one with `ollama pull`.')
-  const file = path.join(agentDir, MODELS_FILE_NAME)
+  const file = platformPath().join(agentDir, MODELS_FILE_NAME)
   let config: JsonObject | null
   try {
     config = await readModelsConfig(file)
   } catch (error) {
     // Unreadable, or not JSON: never overwritten, and the person is told which file.
-    return failed(
-      `Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`,
-    )
+    return failed(`Could not read ${file}: ${failureMessage(error)}`)
   }
   if (config === null) return failed(`${file} is not a JSON object. Add Ollama to it by hand.`)
   const providers = jsonObject(config.providers === undefined ? {} : config.providers)
@@ -128,9 +127,7 @@ export async function addOllamaToPiModels(models: readonly string[], agentDir = 
       },
     })
   } catch (error) {
-    return failed(
-      `Could not write ${file}: ${error instanceof Error ? error.message : String(error)}`,
-    )
+    return failed(`Could not write ${file}: ${failureMessage(error)}`)
   }
   return { outcome: 'connected' } as const
 }

@@ -4,14 +4,14 @@
  * Only full paths count. Changing a folder does not move notes: the old folder keeps the notes
  * saved there, and the new one starts with whatever notes it already holds.
  */
-import path from 'node:path'
 import { DEFAULT_MEMORY_COMB_FOLDERS, type MemoryCombFolders } from '@shared/types/memory'
 import type { Settings } from '@shared/types/settings'
+import { platformPath } from '../../platform/platform-services'
 import { SETTINGS_KEY_MEMORY_COMB_FOLDERS } from './keys'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 
 function isFolderPath(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '' && path.isAbsolute(value)
+  return typeof value === 'string' && value.trim() !== '' && platformPath().isAbsolute(value)
 }
 
 function resolveMemoryCombFolders(raw: unknown) {

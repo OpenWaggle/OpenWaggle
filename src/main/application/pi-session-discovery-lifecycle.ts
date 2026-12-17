@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { SessionId } from '@shared/types/brand'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as Effect from 'effect/Effect'
@@ -27,7 +26,7 @@ export function createDiscoveredSessionWithLifecycle(input: DiscoveredSessionCre
         contract: 'session-lifecycle-v2',
         request: {
           contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-          requestId: randomUUID(),
+          requestId: globalThis.crypto.randomUUID(),
           idempotencyKey: input.idempotencyKey,
           command: {
             operation: 'create',

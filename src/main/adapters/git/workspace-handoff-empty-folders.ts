@@ -1,6 +1,6 @@
-import { mkdir, readdir } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath, platformPathFor } from '../../platform/platform-services'
 import { checkoutTop } from './workspace-handoff-tree-files'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * Git does not know a folder that holds nothing. A patch that writes a file into one and is then
@@ -12,9 +12,9 @@ import { checkoutTop } from './workspace-handoff-tree-files'
 /** `a/b/c.txt` gives `a/b/c.txt`, `a/b` and `a`: the path and every folder on the way to it. */
 function pathAndItsFolders(relativePath: string) {
   const names = [relativePath]
-  for (let folder = path.posix.dirname(relativePath); folder !== '.';) {
+  for (let folder = platformPathFor('posix').dirname(relativePath); folder !== '.';) {
     names.push(folder)
-    folder = path.posix.dirname(folder)
+    folder = platformPathFor('posix').dirname(folder)
   }
   return names
 }
@@ -26,7 +26,11 @@ export async function emptyFoldersOnPaths(workingPath: string, paths: readonly s
   const top = await checkoutTop(workingPath)
   const entries = await Promise.all(
     // A path that is no folder, or is not there, cannot be read as one.
-    candidates.map((candidate) => readdir(path.join(top, candidate)).catch(() => null)),
+    candidates.map((candidate) =>
+      withFileSystem((fs) => fs.readDirectory(platformPath().join(top, candidate))).catch(
+        () => null,
+      ),
+    ),
   )
   return candidates.filter((_candidate, index) => entries[index]?.length === 0)
 }
@@ -37,7 +41,9 @@ export async function recreateFolders(workingPath: string, folders: readonly str
   const top = await checkoutTop(workingPath)
   await Promise.all(
     folders.map((folder) =>
-      mkdir(path.join(top, folder), { recursive: true }).catch(() => undefined),
+      withFileSystem((fs) =>
+        fs.makeDirectory(platformPath().join(top, folder), { recursive: true }),
+      ).catch(() => undefined),
     ),
   )
 }

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   LOCAL_SESSION_PROFILE_MANAGEMENT_CONTRACT_VERSION,
   type LocalSessionProfileManagementCommand,
@@ -35,7 +34,7 @@ export function destination(
 export function request(command: LocalSessionProfileManagementCommand, idempotencyKey: string) {
   return {
     contractVersion: LOCAL_SESSION_PROFILE_MANAGEMENT_CONTRACT_VERSION,
-    requestId: randomUUID(),
+    requestId: globalThis.crypto.randomUUID(),
     idempotencyKey,
     command,
   }

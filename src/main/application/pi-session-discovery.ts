@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import { formatErrorMessage } from '@shared/utils/node-error'
 import * as Cause from 'effect/Cause'
@@ -106,7 +105,7 @@ function createSessionForFile<R>(
     if (yield* (yield* SessionProjectionRepository).getOptional(created.sessionId)) {
       return created.sessionId
     }
-    const fresh = `${key}:${randomUUID()}`
+    const fresh = `${key}:${globalThis.crypto.randomUUID()}`
     keys.push(fresh)
     const recreated = yield* create({ ...input, idempotencyKey: fresh })
     return recreated?.sessionId ?? null

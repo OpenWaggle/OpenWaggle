@@ -1,10 +1,7 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import { errorCode } from '@shared/utils/node-error'
-import { uncheckedFields } from '@shared/utils/object-shape'
 import { getSourceControlCliEnv } from '../../env'
+import { type ChildRunResult, runChildProcess } from '../git/child-process-run'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
-const execFileAsync = promisify(execFile)
 const SOURCE_CONTROL_CLI_TIMEOUT_MS = 60_000
 
 export interface CliResult {
@@ -30,39 +27,23 @@ export async function runCli(
   cwd: string,
   options: CliRunOptions = {},
 ) {
-  try {
-    const output = await execFileAsync(command, [...args], {
-      cwd,
-      env: options.env ?? getSourceControlCliEnv(),
-      timeout: SOURCE_CONTROL_CLI_TIMEOUT_MS,
-    })
-    const result: CliResult = {
-      stdout: output.stdout ?? '',
-      stderr: output.stderr ?? '',
-      code: 0,
-      missing: false,
-    }
-    return result
-  } catch (error) {
-    return normalizeCliError(error)
-  }
+  const ran = await runChildProcess(command, args, {
+    cwd,
+    env: options.env ?? getSourceControlCliEnv(),
+    timeoutMs: SOURCE_CONTROL_CLI_TIMEOUT_MS,
+  })
+  return cliResult(ran)
 }
 
-function normalizeCliError(error: unknown) {
-  const record = uncheckedFields<{ readonly stdout: string; readonly stderr: string }>(error)
-  const code = errorCode(error)
-  // ENOENT: binary not found; EACCES: found but not executable — both mean the
-  // provider CLI is unusable, so treat them the same (surface as unavailable).
-  const missing = code === 'ENOENT' || code === 'EACCES'
+function cliResult(ran: ChildRunResult) {
+  // Not found, or found but not executable: both mean the provider CLI is unusable, so they are
+  // treated the same (surfaced as unavailable).
+  const missing =
+    isPlatformFailure(ran.error, 'NotFound') || isPlatformFailure(ran.error, 'PermissionDenied')
   const result: CliResult = {
-    stdout: typeof record.stdout === 'string' ? record.stdout : '',
-    stderr:
-      typeof record.stderr === 'string'
-        ? record.stderr
-        : error instanceof Error
-          ? error.message
-          : 'CLI command failed',
-    code: typeof code === 'number' ? code : 1,
+    stdout: ran.stdout,
+    stderr: ran.stderr,
+    code: ran.exit?._tag === 'Exited' ? ran.exit.code : 1,
     missing,
   }
   return result

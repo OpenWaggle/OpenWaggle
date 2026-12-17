@@ -1,6 +1,7 @@
-import { createReadStream } from 'node:fs'
-import { StringDecoder } from 'node:string_decoder'
 import type { UsageCostSessionOrigin } from '@shared/types/usage-cost'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Stream from 'effect/Stream'
 import {
   USAGE_COST_TOOLS_MODEL_ID,
   USAGE_COST_TOOLS_MODEL_PROVIDER,
@@ -14,6 +15,7 @@ import {
   parsePiSessionObjectLine,
   piUserMessageText,
 } from '../pi-session-jsonl-entry'
+import { runPlatformEffect } from '../../../platform/platform-services'
 import type { UsageCostEstimator } from './pi-usage-cost-scanner'
 
 /**
@@ -59,15 +61,15 @@ export async function parseSessionFile(
   }
   const records: UsageCostRecord[] = []
 
-  for await (const line of completeLines(file)) {
-    const paused = pause()
-    if (paused) await paused
-    const entry = parsePiSessionObjectLine(line)
-    if (entry === null) continue
-    absorbEntry(state, entry)
-    const extracted = extractRecords(entry, state.lastModel)
-    records.push(...extracted)
-  }
+  await runPlatformEffect(
+    forEachCompleteLine(file, pause, (line) => {
+      const entry = parsePiSessionObjectLine(line)
+      if (entry === null) return
+      absorbEntry(state, entry)
+      const extracted = extractRecords(entry, state.lastModel)
+      records.push(...extracted)
+    }),
+  )
 
   const session: UsageCostScanSession = {
     file,
@@ -281,23 +283,39 @@ function parseTimestampMs(value: string | undefined) {
   return result
 }
 
-/** Complete lines of a file; a partially written last line is dropped. */
-async function* completeLines(file: string) {
-  const decoder = new StringDecoder('utf8')
-  // The start of a line that runs past the chunks read so far.
-  let pieces: string[] = []
-  for await (const chunk of createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) {
-    if (!(chunk instanceof Buffer)) continue
-    const text = decoder.write(chunk)
-    let start = 0
-    let end = text.indexOf('\n')
-    while (end !== -1) {
-      pieces.push(text.slice(start, end))
-      yield pieces.join('')
-      pieces = []
-      start = end + 1
-      end = text.indexOf('\n', start)
-    }
-    if (start < text.length) pieces.push(text.slice(start))
-  }
+/**
+ * Calls `onLine` with each complete line of a file, in one read of it; a partially written last
+ * line is dropped. `pause` is asked before each line, and only a pause it asks for leaves the
+ * synchronous loop over a chunk.
+ */
+function forEachCompleteLine(
+  file: string,
+  pause: UsageCostScanPause,
+  onLine: (line: string) => void,
+) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    // The start of a line that runs past the chunks read so far.
+    let pieces: string[] = []
+    yield* fs.stream(file, { chunkSize: READ_CHUNK_BYTES }).pipe(
+      Stream.decodeText(),
+      Stream.runForEach((text) =>
+        Effect.gen(function* () {
+          let start = 0
+          let end = text.indexOf('\n')
+          while (end !== -1) {
+            pieces.push(text.slice(start, end))
+            const line = pieces.join('')
+            pieces = []
+            const paused = pause()
+            if (paused) yield* Effect.promise(() => paused)
+            onLine(line)
+            start = end + 1
+            end = text.indexOf('\n', start)
+          }
+          if (start < text.length) pieces.push(text.slice(start))
+        }),
+      ),
+    )
+  })
 }

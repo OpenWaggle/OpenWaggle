@@ -1,8 +1,9 @@
-import path from 'node:path'
 import type { TerminalKey } from '@shared/types/terminal'
+import { platformPath } from '../../platform/platform-services'
 import type { TerminalHistoryFiles } from './terminal-history-files'
 
 function isPathWithin(candidatePath: string, directoryPath: string) {
+  const path = platformPath()
   const relative = path.relative(path.resolve(directoryPath), path.resolve(candidatePath))
   return (
     relative === '' ||

@@ -1,12 +1,12 @@
-import { homedir } from 'node:os'
-import path from 'node:path'
 import { getAgentDir, SettingsManager } from '@earendil-works/pi-coding-agent'
 import { getPiSessionDirectoryOverride } from '../../env'
+import { homeDirectory } from '../platform/platform-info'
+import { platformPath } from '../../platform/platform-services'
 
 const HOME_PREFIX = /^~(?=$|[/\\])/
 
 function expandHome(directory: string) {
-  return directory.replace(HOME_PREFIX, () => homedir())
+  return directory.replace(HOME_PREFIX, () => homeDirectory())
 }
 
 /** Pi's session directory override, read when it is needed, as Pi reads it. */
@@ -25,7 +25,7 @@ function piSessionDirectoryFromEnvironment() {
 export function resolvePiSessionDirectory(cwd: string) {
   const configured = piSessionDirectoryFromEnvironment() ?? readSessionDirSetting(cwd)
   if (!configured) return undefined
-  return path.resolve(cwd, expandHome(configured))
+  return platformPath().resolve(cwd, expandHome(configured))
 }
 
 function readSessionDirSetting(cwd: string) {

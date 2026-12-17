@@ -1,10 +1,11 @@
-import type { Dirent } from 'node:fs'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { SyntaxResourceCatalog, SyntaxResourceScope } from '@shared/types/syntax-resources'
-import { isEnoent } from '@shared/utils/node-error'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../platform/platform-services'
+import { readDirectoryEntriesUpTo } from './protected-files/bounded-directory'
 import {
-  chargeSyntaxReadBudget,
   createSyntaxReadBudget,
   emptySyntaxCatalog,
   type SyntaxReadBudget,
@@ -25,74 +26,100 @@ export type SyntaxSourceParser = (
 ) => Promise<SyntaxResourceCatalog>
 
 interface ProjectResourceInputBudget {
-  readonly readBudget: SyntaxReadBudget
+  remainingBytes: number
   remainingEntries: number
 }
 
-function exceedsConfinementRoot(candidatePath: string, confinementRoot: string) {
-  const relative = path.relative(confinementRoot, candidatePath)
-  return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+function asError(cause: unknown) {
+  return cause instanceof Error ? cause : new Error(String(cause))
 }
 
-async function chargeProjectResourceInput(
+function inputLimitExceeded(limit: 'entry' | 'depth' | 'byte') {
+  return Effect.fail(
+    new Error(`Project syntax resource inputs exceed the aggregate ${limit} limit.`),
+  )
+}
+
+/**
+ * Charges `resourcePath` and everything below it to `budget`, one entry each and the bytes of
+ * each regular file. A symbolic link is charged and never followed. `resourcePath` is resolved
+ * once; below it each folder is lstat'ed as no link and listed at its own path, which is real
+ * because its parent's is, so the walk never leaves the input's folder.
+ */
+function chargeProjectResourceInput(
   resourcePath: string,
   budget: ProjectResourceInputBudget,
-  confinementRoot?: string,
   depth = 0,
-): Promise<void> {
-  if (depth > PROJECT_CATALOG_MAX_INPUT_DEPTH) {
-    throw new Error('Project syntax resource inputs exceed the aggregate depth limit.')
-  }
-  if (budget.remainingEntries <= 0) {
-    throw new Error('Project syntax resource inputs exceed the aggregate entry limit.')
-  }
-  budget.remainingEntries -= 1
-  const stats = await fs.lstat(resourcePath)
-  if (stats.isSymbolicLink()) return
-  if (stats.isFile()) {
-    chargeSyntaxReadBudget(budget.readBudget, stats.size)
-    return
-  }
-  if (!stats.isDirectory()) return
-  const realDirectory = await fs.realpath(resourcePath)
-  const nextConfinementRoot = confinementRoot ?? realDirectory
-  if (exceedsConfinementRoot(realDirectory, nextConfinementRoot)) return
-  const directory = await fs.opendir(realDirectory)
-  for await (const entry of directory) {
-    if (entry.isSymbolicLink()) continue
-    await chargeProjectResourceInput(
-      path.join(realDirectory, entry.name),
-      budget,
-      nextConfinementRoot,
-      depth + 1,
-    )
-  }
+): Effect.Effect<void, Error, FileSystem.FileSystem | Path.Path> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    if (depth > PROJECT_CATALOG_MAX_INPUT_DEPTH) return yield* inputLimitExceeded('depth')
+    if (budget.remainingEntries <= 0) return yield* inputLimitExceeded('entry')
+    budget.remainingEntries -= 1
+    const stats = yield* fs.lstat(resourcePath)
+    if (stats.type === 'File') {
+      const size = Number(stats.size)
+      if (size > budget.remainingBytes) return yield* inputLimitExceeded('byte')
+      budget.remainingBytes -= size
+      return
+    }
+    if (stats.type !== 'Directory') return
+    const directory = depth === 0 ? yield* fs.realPath(resourcePath) : resourcePath
+    // A bounded read: a folder with more entries than the budget has left fails without being
+    // listed whole.
+    const listing = yield* Effect.tryPromise({
+      try: () => readDirectoryEntriesUpTo(directory, budget.remainingEntries),
+      catch: asError,
+    })
+    if (listing.truncated) return yield* inputLimitExceeded('entry')
+    for (const entry of listing.entries) {
+      yield* chargeProjectResourceInput(path.join(directory, entry.name), budget, depth + 1)
+    }
+  })
 }
 
-async function assertProjectResourceInputCapacity(
-  resourcePaths: readonly string[],
-  readBudget: SyntaxReadBudget,
-) {
-  const budget = {
-    readBudget,
+/**
+ * Fails when the inputs, with everything inside an unpacked extension, exceed the catalog's
+ * entries, depth or bytes, before any is parsed. Inputs are charged in order, and the first one
+ * over a limit stops the walk before the next is read.
+ */
+function assertProjectResourceInputCapacity(resourcePaths: readonly string[]) {
+  const budget: ProjectResourceInputBudget = {
+    remainingBytes: PROJECT_CATALOG_MAX_BYTES,
     remainingEntries: PROJECT_CATALOG_MAX_INPUT_ENTRIES,
   }
-  for (const resourcePath of resourcePaths) {
-    await chargeProjectResourceInput(resourcePath, budget)
-  }
+  return Effect.forEach(
+    resourcePaths,
+    (resourcePath) => chargeProjectResourceInput(resourcePath, budget),
+    { discard: true },
+  )
 }
 
-async function readProjectResourceRoot(root: string) {
-  try {
-    const realRoot = await fs.realpath(root)
-    if (realRoot !== path.resolve(root)) return [] satisfies readonly Dirent[]
-    return (await fs.readdir(realRoot, { withFileTypes: true }))
-      .filter((entry) => !entry.isSymbolicLink())
+/**
+ * The entries of `<projectRoot>/.openwaggle/<kind>`, none when it or `.openwaggle` is a symbolic
+ * link or missing. With `projectRoot` real, an lstat of those two folders answers what comparing
+ * the root's realPath with its path did, without lstat'ing every folder above the project.
+ */
+function readProjectResourceRoot(projectRoot: string, kind: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const settingsFolder = path.join(projectRoot, '.openwaggle')
+    const root = path.join(settingsFolder, kind)
+    for (const folder of [settingsFolder, root]) {
+      if ((yield* fs.lstat(folder)).type === 'SymbolicLink') return []
+    }
+    return (yield* fs.readDirectoryEntries(root))
+      .filter((entry) => entry.type !== 'SymbolicLink')
       .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
-  } catch (error) {
-    if (isEnoent(error)) return [] satisfies readonly Dirent[]
-    throw error
-  }
+  }).pipe(
+    Effect.catch((error) =>
+      error.reason._tag === 'NotFound'
+        ? Effect.succeed<readonly FileSystem.DirectoryEntry[]>([])
+        : Effect.fail(error),
+    ),
+  )
 }
 
 async function parseProjectResources(
@@ -123,7 +150,7 @@ async function parseProjectResources(
     if (stopped) return
     const nextResourceCount =
       parsed.themes.length + parsed.languages.length + parsed.appearances.length
-    const nextBytes = Buffer.byteLength(JSON.stringify(parsed), 'utf8')
+    const nextBytes = utf8ByteLength(JSON.stringify(parsed))
     if (
       resourceCount + nextResourceCount > PROJECT_CATALOG_MAX_RESOURCES ||
       catalogBytes + nextBytes > PROJECT_CATALOG_MAX_BYTES
@@ -152,24 +179,7 @@ export async function readProjectSyntaxCatalog(
   parseSource: SyntaxSourceParser,
 ) {
   const catalog = emptySyntaxCatalog()
-  const projectRoot = await fs.realpath(projectPath)
-  const roots = [
-    path.join(projectRoot, '.openwaggle', 'themes'),
-    path.join(projectRoot, '.openwaggle', 'languages'),
-    path.join(projectRoot, '.openwaggle', 'syntax'),
-  ]
-  const entriesByRoot = await Promise.all(roots.map(readProjectResourceRoot))
-  const resourcePaths = entriesByRoot.flatMap((entries, rootIndex) =>
-    entries.map((entry) => path.join(roots[rootIndex] ?? projectPath, entry.name)),
-  )
-  if (resourcePaths.length > PROJECT_RESOURCE_FILE_LIMIT) {
-    throw new Error('The project syntax resource library exceeds its supported limit.')
-  }
-  const preflightBudget = createSyntaxReadBudget(
-    PROJECT_CATALOG_MAX_BYTES,
-    'Project syntax resource inputs exceed the aggregate byte limit.',
-  )
-  await assertProjectResourceInputCapacity(resourcePaths, preflightBudget)
+  const resourcePaths = await runPlatformEffect(projectResourcePaths(projectPath))
   const readBudget = createSyntaxReadBudget(
     PROJECT_CATALOG_MAX_BYTES,
     'Project syntax resource reads exceed the aggregate byte limit.',
@@ -180,6 +190,36 @@ export async function readProjectSyntaxCatalog(
     catalog.appearances.push(...parsed.appearances)
   }
   return catalog
+}
+
+/** The project's syntax resource inputs, once their entries and bytes fit the catalog budget. */
+function projectResourcePaths(projectPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    // Only joined and lstat'ed, never compared, so its letter case does not matter. A Session folder
+    // that is gone fails with the system's error, whose code `whenFolderMissing` reads to answer
+    // no project resources.
+    const projectRoot = yield* fs.realPath(projectPath)
+    const kinds = ['themes', 'languages', 'syntax']
+    const entriesByRoot = yield* Effect.forEach(
+      kinds,
+      (kind) => readProjectResourceRoot(projectRoot, kind),
+      { concurrency: 'unbounded' },
+    )
+    const resourcePaths = entriesByRoot.flatMap((entries, rootIndex) =>
+      entries.map((entry) =>
+        path.join(projectRoot, '.openwaggle', kinds[rootIndex] ?? '', entry.name),
+      ),
+    )
+    if (resourcePaths.length > PROJECT_RESOURCE_FILE_LIMIT) {
+      return yield* Effect.fail(
+        new Error('The project syntax resource library exceeds its supported limit.'),
+      )
+    }
+    yield* assertProjectResourceInputCapacity(resourcePaths)
+    return resourcePaths
+  })
 }
 
 interface IdentifiedResource {

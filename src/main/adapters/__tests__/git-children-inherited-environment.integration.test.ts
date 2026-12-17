@@ -52,7 +52,7 @@ describe('Git children under a GIT_DIR inherited from another repository', () =>
   it(
     'streams the output of the repository the command runs in',
     async () => {
-      const pieces: Buffer[] = []
+      const pieces: Uint8Array[] = []
 
       const code = await streamGitOutput(
         repository,

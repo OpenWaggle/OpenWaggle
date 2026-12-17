@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import type { SessionCapability } from '@shared/types/session-capability'
 import {
@@ -37,6 +36,8 @@ import {
   isSessionsToolScheduleAction,
 } from './sessions-tool-schedule-payload'
 import { buildSessionsToolWaitPayload } from './sessions-tool-wait-payload'
+
+const randomUUID = () => globalThis.crypto.randomUUID()
 
 const DEFAULT_LIST_LIMIT = 50
 const DEFAULT_SEARCH_LIMIT = 20

@@ -1,10 +1,12 @@
-import fs from 'node:fs'
-import { mkdir, readdir, stat, unlink } from 'node:fs/promises'
-import path from 'node:path'
 import { TIME_UNIT, LOG_RETENTION } from '@shared/constants/time'
 import type { LogLevel } from '@shared/types/logger'
 import { loggerMethods } from '@shared/utils/logger-methods'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import { logLevel as configuredLogLevel } from './env'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 
 const ISO_TIME_START = 11
 const SLICE_ARG_2_VALUE_10 = 10
@@ -102,7 +104,11 @@ class FileWriter {
 
   async init(logsDir: string, fileStem = DEFAULT_LOG_FILE_STEM) {
     try {
-      await mkdir(logsDir, { recursive: true })
+      await runPlatformEffect(
+        Effect.flatMap(FileSystem.FileSystem, (fs) =>
+          fs.makeDirectory(logsDir, { recursive: true }),
+        ),
+      )
       this.logsDir = logsDir
       this.fileStem = fileStem
       this.currentDate = null
@@ -137,7 +143,7 @@ class FileWriter {
   }
 
   private pathForDate(dateStr: string) {
-    return path.join(this.logsDir ?? '', `${this.fileStem}-${dateStr}.log`)
+    return platformPath().join(this.logsDir ?? '', `${this.fileStem}-${dateStr}.log`)
   }
 
   /**
@@ -166,14 +172,16 @@ class FileWriter {
     this.ensureDatePath()
     for (const { target, batch } of this.batchesByDate(this.buffer.splice(0))) {
       // Chained so a drain awaits every batch written so far, in order.
-      this.pendingWrite = this.pendingWrite.then(
-        () =>
-          new Promise<void>((resolve) => {
-            fs.appendFile(target, batch, (error) => {
-              if (error) reportFileLoggerFailure('failed to append log batch', error)
-              resolve()
-            })
-          }),
+      this.pendingWrite = this.pendingWrite.then(() =>
+        runPlatformEffect(
+          Effect.flatMap(FileSystem.FileSystem, (fs) =>
+            fs.writeFileString(target, batch, { flag: 'a' }),
+          ).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => reportFileLoggerFailure('failed to append log batch', error)),
+            ),
+          ),
+        ),
       )
     }
   }
@@ -187,32 +195,44 @@ class FileWriter {
   private async pruneOldLogs() {
     if (!this.logsDir) return
     const logsDir = this.logsDir
-    try {
-      const cutoff =
-        Date.now() -
-        LOG_RETENTION.DAYS *
-          TIME_UNIT.HOURS_PER_DAY *
-          TIME_UNIT.SECONDS_PER_MINUTE *
-          TIME_UNIT.SECONDS_PER_MINUTE *
-          TIME_UNIT.MILLISECONDS_PER_SECOND
-      const entries = await readdir(logsDir)
-      const deletions = entries.flatMap((entry) =>
-        entry.startsWith(`${this.fileStem}-`) && entry.endsWith('.log')
-          ? [unlinkIfOlderThan(path.join(logsDir, entry), cutoff)]
-          : [],
-      )
-      await Promise.allSettled(deletions)
-    } catch (error) {
-      reportFileLoggerFailure('failed to prune old log files', error)
-    }
+    const fileStem = this.fileStem
+    const cutoff =
+      Date.now() -
+      LOG_RETENTION.DAYS *
+        TIME_UNIT.HOURS_PER_DAY *
+        TIME_UNIT.SECONDS_PER_MINUTE *
+        TIME_UNIT.SECONDS_PER_MINUTE *
+        TIME_UNIT.MILLISECONDS_PER_SECOND
+    await runPlatformEffect(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const entries = yield* fs.readDirectory(logsDir)
+        // Each file on its own: one that cannot be read or removed keeps the others' pruning.
+        yield* Effect.forEach(
+          entries.filter((entry) => entry.startsWith(`${fileStem}-`) && entry.endsWith('.log')),
+          (entry) => Effect.ignore(removeIfOlderThan(path.join(logsDir, entry), cutoff)),
+          { concurrency: 'unbounded', discard: true },
+        )
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => reportFileLoggerFailure('failed to prune old log files', error)),
+        ),
+      ),
+    )
   }
 }
 
-async function unlinkIfOlderThan(filePath: string, cutoff: number) {
-  const st = await stat(filePath)
-  if (st.mtimeMs < cutoff) {
-    await unlink(filePath)
-  }
+function removeIfOlderThan(filePath: string, cutoff: number) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const info = yield* fs.stat(filePath)
+    const modifiedAt = Option.getOrElse(
+      Option.map(info.mtime, (date) => date.getTime()),
+      () => 0,
+    )
+    if (modifiedAt < cutoff) yield* fs.remove(filePath)
+  })
 }
 
 const fileWriter = new FileWriter()
@@ -228,6 +248,7 @@ export function initFileLogger(logsDir: string, fileStem?: string) {
 
 /** The Session Host log written on the same day, beside a GUI log file. */
 export function sessionHostLogPathFor(guiLogPath: string) {
+  const path = platformPath()
   const name = path.basename(guiLogPath)
   return path.join(
     path.dirname(guiLogPath),

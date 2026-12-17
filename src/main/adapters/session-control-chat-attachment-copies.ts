@@ -1,8 +1,8 @@
-import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AttachmentKind } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
 import { fileHolds, writeChatFolderCopy } from '../utils/chat-folder-copy'
+import { platformPath } from '../platform/platform-services'
 
 interface ChatFolderRow {
   readonly workspace_id: string
@@ -39,6 +39,7 @@ function copyAttachment(
   folder: ChatFolderRow,
   attachment: ChatFolderAttachment,
 ) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const recorded = yield* sql<{ readonly file_name: string }>`
       SELECT file_name FROM chat_folder_attachments

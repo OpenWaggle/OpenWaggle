@@ -129,12 +129,13 @@ describe('terminals a stopped Session Host left running', () => {
             const [first] = await rootRows(sql)
             expect(await closedAt(sql)).toBeNull()
 
-            // A restart replaces the row with the new shell.
+            // A restart replaces the row with the new shell. It answers before the new shell's spawn
+            // settles, so the journal can still be empty then: wait for the new root itself.
             await Effect.runPromise(hostA.restart(input))
-            await until(
-              async () => (await rootRows(sql))[0]?.root_pid !== first?.root_pid,
-              'the restarted root',
-            )
+            await until(async () => {
+              const rows = await rootRows(sql)
+              return rows.length > 0 && rows[0]?.root_pid !== first?.root_pid
+            }, 'the restarted root')
             expect(await rootRows(sql)).toHaveLength(1)
 
             // A clean close-all closes the journal: nothing is in doubt for the next Host.

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import {
@@ -54,7 +53,7 @@ function listPayload(arguments_: ParsedArguments, workingDirectory: string) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'list',
         limit: option(arguments_, 'limit')
@@ -78,7 +77,7 @@ function searchPayload(arguments_: ParsedArguments, workingDirectory: string) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'search',
         query: required(arguments_.positionals.join(' '), 'Search query'),
@@ -148,7 +147,7 @@ function waitPayload(arguments_: ParsedArguments) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'wait',
         targets: waitTargets(arguments_),
@@ -170,7 +169,7 @@ function detailsPayload(command: string, arguments_: ParsedArguments) {
       contract: 'session-query-v2',
       request: {
         contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-        requestId: randomUUID(),
+        requestId: globalThis.crypto.randomUUID(),
         query: {
           operation: 'turns',
           sessionId,
@@ -188,7 +187,7 @@ function detailsPayload(command: string, arguments_: ParsedArguments) {
       contract: 'session-query-v2',
       request: {
         contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-        requestId: randomUUID(),
+        requestId: globalThis.crypto.randomUUID(),
         query: { operation: command, sessionId },
       },
     }
@@ -202,7 +201,7 @@ function queueListPayload(arguments_: ParsedArguments) {
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: {
         operation: 'queue-list',
         sessionId: requiredSessionId(arguments_.positionals[0]),
@@ -224,7 +223,7 @@ function requestsPayload(
       contract: 'session-query-v2',
       request: {
         contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-        requestId: randomUUID(),
+        requestId: globalThis.crypto.randomUUID(),
         query: { operation: 'requests-list', sessionId },
       },
     }
@@ -238,8 +237,8 @@ function requestsPayload(
     contract: 'session-control-v2',
     request: {
       contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: option(arguments_, 'idempotency-key') ?? randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: option(arguments_, 'idempotency-key') ?? globalThis.crypto.randomUUID(),
       command: {
         operation: command,
         sessionId,

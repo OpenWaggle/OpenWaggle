@@ -1,5 +1,3 @@
-import { type FileHandle, rm, unlink } from 'node:fs/promises'
-import path from 'node:path'
 import type { SessionExportManifest } from '@shared/types/session-export'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
@@ -10,6 +8,7 @@ import {
 import type { SessionExportOperationRecord } from '../ports/session-export-operation-repository'
 import {
   assertOperationPathScope,
+  copyAuthorizedResource,
   copyFileHandles,
   digestFileHandle,
   installExportArtifact,
@@ -23,12 +22,19 @@ import {
 import {
   discardOperationArtifacts,
   prepareExportWorkingPaths,
+  removeInOperationScope,
 } from './filesystem-session-export-working-paths'
 import { serializeExportManifest, serializeExportRecords } from './session-export-artifact-format'
+import type { ExclusiveFileHandle } from './protected-files/exclusive-files'
 import {
   finalizeSessionExportBundle,
   type SessionExportBundleSource,
+  writeAt,
 } from './session-export-bundle'
+import { platformPath } from '../platform/platform-services'
+import { withFileSystem } from '../platform/platform-file-errors'
+
+const textEncoder = new TextEncoder()
 
 class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
   private closed = false
@@ -39,18 +45,18 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
   } | null = null
 
   private readonly operation: SessionExportOperationRecord
-  private readonly transcriptHandle: FileHandle
+  private readonly transcriptHandle: ExclusiveFileHandle
   private readonly stagingPath: string | null
-  private readonly bundleHandle: FileHandle | null
-  private readonly resourceSpoolHandle: FileHandle | null
+  private readonly bundleHandle: ExclusiveFileHandle | null
+  private readonly resourceSpoolHandle: ExclusiveFileHandle | null
   private readonly bundleSources: SessionExportBundleSource[]
 
   constructor(
     operation: SessionExportOperationRecord,
-    transcriptHandle: FileHandle,
+    transcriptHandle: ExclusiveFileHandle,
     stagingPath: string | null,
-    bundleHandle: FileHandle | null,
-    resourceSpoolHandle: FileHandle | null,
+    bundleHandle: ExclusiveFileHandle | null,
+    resourceSpoolHandle: ExclusiveFileHandle | null,
     bundleSources: SessionExportBundleSource[],
   ) {
     this.operation = operation
@@ -62,25 +68,25 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
   }
 
   private resourceSpoolOffset = 0
+  private transcriptOffset = 0
   private readonly bundleResourcePaths = new Set<string>()
 
   private async closeHandles() {
-    const handles = new Set(
-      this.bundleHandle
-        ? [this.bundleHandle, this.transcriptHandle, this.resourceSpoolHandle].filter(
-            (handle): handle is FileHandle => handle !== null,
-          )
-        : [this.transcriptHandle],
+    const handles = [this.bundleHandle, this.transcriptHandle, this.resourceSpoolHandle]
+    await Promise.all(
+      handles.map(async (handle) => {
+        await handle?.close().catch(() => undefined)
+      }),
     )
-    await Promise.all([...handles].map((handle) => handle.close().catch(() => undefined)))
   }
 
   private writeText(text: string) {
     return Effect.tryPromise({
       try: async () => {
         if (this.closed) throw new Error('Export artifact is already closed.')
-        await this.transcriptHandle.write(text)
-        return Buffer.byteLength(text, 'utf8')
+        const bytes = textEncoder.encode(text)
+        this.transcriptOffset = await writeAt(this.transcriptHandle, bytes, this.transcriptOffset)
+        return bytes.byteLength
       },
       catch: (cause) => sessionExportArtifactError('write-export-artifact', cause),
     })
@@ -118,12 +124,16 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
           this.bundleResourcePaths.add(resourcePath)
           try {
             const offset = this.resourceSpoolOffset
-            const size = await copyFileHandles(input.sourceHandle, this.resourceSpoolHandle, {
-              expectedSize: input.expectedSize,
-              expectedIdentity: input.expectedIdentity,
-              destinationOffset: offset,
-              signal,
-            })
+            const size = await copyAuthorizedResource(
+              input.sourceHandle,
+              this.resourceSpoolHandle,
+              {
+                expectedSize: input.expectedSize,
+                expectedIdentity: input.expectedIdentity,
+                destinationOffset: offset,
+                signal,
+              },
+            )
             this.resourceSpoolOffset += size
             this.bundleSources.push({
               path: resourcePath,
@@ -159,13 +169,12 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
         ...(signal ? { signal } : {}),
       })
     }
-    const expectedArtifact = await (this.bundleHandle ?? this.transcriptHandle).stat({
-      bigint: true,
-    })
     const artifactHandle = this.bundleHandle ?? this.transcriptHandle
+    const identity = await artifactHandle.exactIdentity()
+    const expectedArtifact = { dev: identity.device, ino: identity.inode }
     const receipt = {
       sha256: await digestFileHandle(artifactHandle, signal),
-      sizeBytes: Number(expectedArtifact.size),
+      sizeBytes: await artifactHandle.size(),
     }
     this.prepared = { receipt, expectedArtifact }
     return receipt
@@ -189,8 +198,8 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
           try {
             await copyFileHandles(sourceHandle, installSource, { signal })
             await installSource.sync()
-            const installArtifact = await installSource.stat({ bigint: true })
-            await installExportArtifact(this.operation, installArtifact, installSource)
+            const { device, inode } = await installSource.exactIdentity()
+            await installExportArtifact(this.operation, { dev: device, ino: inode }, installSource)
             return
           } finally {
             await installSource.close().catch(() => undefined)
@@ -201,8 +210,7 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
           await installExportArtifact(this.operation, prepared.expectedArtifact)
         }
         if (this.stagingPath) {
-          await assertOperationPathScope(this.operation, this.stagingPath)
-          await rm(this.stagingPath, { recursive: true, force: true })
+          await removeInOperationScope(this.operation, this.stagingPath, { recursive: true })
         }
       },
       catch: (cause) => sessionExportArtifactError('finalize-export-artifact', cause),
@@ -214,31 +222,33 @@ class FilesystemSessionExportArtifactSink implements SessionExportArtifactSink {
         this.closed = true
         await this.closeHandles()
         if (this.operation.destinationRoot) return
-        await assertOperationPathScope(this.operation, this.operation.temporaryPath)
-        await rm(this.operation.temporaryPath, { force: true })
-        const stagingPath = this.stagingPath
-        if (stagingPath) {
-          await assertOperationPathScope(this.operation, stagingPath)
-          await rm(stagingPath, { recursive: true, force: true })
+        await removeInOperationScope(this.operation, this.operation.temporaryPath, {
+          recursive: false,
+        })
+        if (this.stagingPath) {
+          await removeInOperationScope(this.operation, this.stagingPath, { recursive: true })
         }
       },
       catch: (cause) => sessionExportArtifactError('discard-export-artifact', cause),
     })
 }
 
-function transcriptOnlySink(operation: SessionExportOperationRecord, transcriptHandle: FileHandle) {
+function transcriptOnlySink(
+  operation: SessionExportOperationRecord,
+  transcriptHandle: ExclusiveFileHandle,
+) {
   return new FilesystemSessionExportArtifactSink(operation, transcriptHandle, null, null, null, [])
 }
 
 /** A bundle sink; the handles opened so far are closed when opening the bundle fails. */
 async function bundleSink(
   operation: SessionExportOperationRecord,
-  transcriptHandle: FileHandle,
+  transcriptHandle: ExclusiveFileHandle,
   stagingPath: string,
-  openBundle: () => Promise<FileHandle>,
+  openBundle: () => Promise<ExclusiveFileHandle>,
 ) {
-  let bundleHandle: FileHandle | null = null
-  let resourceSpoolHandle: FileHandle | null = null
+  let bundleHandle: ExclusiveFileHandle | null = null
+  let resourceSpoolHandle: ExclusiveFileHandle | null = null
   try {
     bundleHandle = await openBundle()
     resourceSpoolHandle = await openUnlinkedScopedExportFile('resources')
@@ -253,7 +263,7 @@ async function bundleSink(
   } catch (error) {
     await Promise.all(
       [transcriptHandle, bundleHandle, resourceSpoolHandle]
-        .filter((handle): handle is FileHandle => handle !== null)
+        .filter((handle): handle is ExclusiveFileHandle => handle !== null)
         .map((handle) => handle.close().catch(() => undefined)),
     )
     throw error
@@ -261,6 +271,7 @@ async function bundleSink(
 }
 
 async function openSink(operation: SessionExportOperationRecord) {
+  const path = platformPath()
   if (!path.isAbsolute(operation.destinationPath)) {
     throw new Error('Export destination path must be absolute.')
   }
@@ -280,7 +291,7 @@ async function openSink(operation: SessionExportOperationRecord) {
   const transcriptHandle = await openNewExportArtifact(transcriptPath)
   if (!stagingPath) return transcriptOnlySink(operation, transcriptHandle)
   return bundleSink(operation, transcriptHandle, stagingPath, async () => {
-    await unlink(transcriptPath)
+    await withFileSystem((fs) => fs.remove(transcriptPath))
     return openNewExportArtifact(artifactPath)
   })
 }

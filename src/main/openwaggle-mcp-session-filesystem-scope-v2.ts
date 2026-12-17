@@ -38,7 +38,7 @@ export async function prepareMcpSessionFilesystemScope(
         ...payload.request,
         command: {
           ...payload.request.command,
-          projectPath: assertProjectAllowed(options, payload.request.command.projectPath),
+          projectPath: await assertProjectAllowed(options, payload.request.command.projectPath),
         },
       },
     }
@@ -58,7 +58,7 @@ export async function prepareMcpSessionFilesystemScope(
           ...payload.request,
           query: {
             ...payload.request.query,
-            projectPath: assertProjectAllowed(options, projectPath),
+            projectPath: await assertProjectAllowed(options, projectPath),
           },
         },
       }

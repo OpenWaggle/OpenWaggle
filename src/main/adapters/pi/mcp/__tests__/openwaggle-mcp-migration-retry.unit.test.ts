@@ -285,7 +285,8 @@ describe('the MCP file migration within one Host process', () => {
     keychain.state.stalled = true
     keychain.sessionProjects.push('/projects/at-stop')
     const afterStart = migrateOpenWaggleMcpSignInsAfterHostStart()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The first pass starts once the project's real location is read.
+    await vi.waitFor(() => expect(migrate).toHaveBeenCalledOnce())
 
     vi.useFakeTimers()
     const stopped = stopOpenWaggleMcpSignInMigration()

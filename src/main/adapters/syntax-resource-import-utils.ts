@@ -1,6 +1,3 @@
-import { constants as fsConstants } from 'node:fs'
-import fs, { type FileHandle } from 'node:fs/promises'
-import path from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import { decodeUnknownOrThrow, type SchemaType } from '@shared/schema'
 import type { JsonObject, JsonValue } from '@shared/types/json'
@@ -10,8 +7,16 @@ import type {
   SyntaxLanguageResource,
   SyntaxThemeResource,
 } from '@shared/types/syntax-resources'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { type ParseError, parse as parseJsonc } from 'jsonc-parser'
 import { parse as parsePlist } from 'plist'
+import { platformPath, platformPathFor, runPlatformEffect } from '../platform/platform-services'
+import {
+  linkStatus,
+  openGuardedFile,
+  type ProtectedFileHandle,
+} from './protected-files/protected-files'
 import { themeSourceSchema } from './syntax-source-schemas'
 
 type ThemeSource = SchemaType<typeof themeSourceSchema>
@@ -150,6 +155,13 @@ export function parseJsonText(source: string, budget?: ThemeIncludeBudget) {
   return parsed
 }
 
+const SYMBOLIC_LINK_SOURCE = 'Theme import source must not be a symbolic link.'
+
+/**
+ * Reads a syntax source within the import and include budgets. It is opened without following a
+ * link in its last component and without blocking on a FIFO or device; a source that is a link
+ * is opened at the path the link resolves to, when links are followed.
+ */
 export async function readBoundedFile(
   filePath: string,
   budget?: ThemeIncludeBudget,
@@ -157,21 +169,20 @@ export async function readBoundedFile(
   options: { readonly followSymbolicLink?: boolean } = {},
 ) {
   const followSymbolicLink = options.followSymbolicLink ?? true
-  if (!followSymbolicLink && (await fs.lstat(filePath)).isSymbolicLink()) {
-    throw new Error('Theme import source must not be a symbolic link.')
+  let openPath = filePath
+  if ((await linkStatus(filePath)).kind === 'symbolic-link') {
+    if (!followSymbolicLink) throw new Error(SYMBOLIC_LINK_SOURCE)
+    openPath = await runPlatformEffect(
+      Effect.flatMap(Effect.service(FileSystem.FileSystem), (fs) => fs.realPath(filePath)),
+    )
   }
 
-  let handle: FileHandle
+  let handle: ProtectedFileHandle
   try {
-    handle = await fs.open(
-      filePath,
-      fsConstants.O_RDONLY |
-        fsConstants.O_NONBLOCK |
-        (followSymbolicLink ? 0 : fsConstants.O_NOFOLLOW),
-    )
+    handle = await openGuardedFile(openPath)
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ELOOP') {
-      throw new Error('Theme import source must not be a symbolic link.', { cause: error })
+      throw new Error(SYMBOLIC_LINK_SOURCE, { cause: error })
     }
     throw error
   }
@@ -183,12 +194,12 @@ export async function readBoundedFile(
 }
 
 async function readBoundedFileHandle(
-  handle: FileHandle,
+  handle: ProtectedFileHandle,
   budget?: ThemeIncludeBudget,
   readBudget?: SyntaxReadBudget,
 ) {
-  const stats = await handle.stat()
-  if (!stats.isFile()) throw new Error('Theme import source must be a file.')
+  const stats = await handle.status()
+  if (stats.kind !== 'file') throw new Error('Theme import source must be a file.')
   if (stats.size > IMPORT_SIZE_LIMIT_BYTES) throw new Error('Theme import exceeds the size limit.')
 
   const chunks: Buffer[] = []
@@ -196,7 +207,7 @@ async function readBoundedFileHandle(
   while (true) {
     const remainingWithOverflowByte = IMPORT_SIZE_LIMIT_BYTES - totalBytes + 1
     const chunk = Buffer.allocUnsafe(Math.min(FILE_READ_CHUNK_BYTES, remainingWithOverflowByte))
-    const { bytesRead } = await handle.read(chunk, 0, chunk.length, null)
+    const bytesRead = await handle.read(chunk, 0, chunk.length, totalBytes)
     if (bytesRead === 0) break
     totalBytes += bytesRead
     if (totalBytes > IMPORT_SIZE_LIMIT_BYTES) {
@@ -224,14 +235,16 @@ export function parseTextMatePlist(source: string) {
 }
 
 export function safeArchivePath(value: string) {
-  const normalized = path.posix.normalize(value.replaceAll('\\', '/'))
-  if (normalized === '..' || normalized.startsWith('../') || path.posix.isAbsolute(normalized)) {
+  const posix = platformPathFor('posix')
+  const normalized = posix.normalize(value.replaceAll('\\', '/'))
+  if (normalized === '..' || normalized.startsWith('../') || posix.isAbsolute(normalized)) {
     throw new Error('Theme archive contains an unsafe path.')
   }
   return normalized.replace(/^\.\//, '')
 }
 
 export function confinedExtensionPath(root: string, declaredPath: string) {
+  const path = platformPath()
   const resolved = path.resolve(root, declaredPath)
   const relative = path.relative(root, resolved)
   if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {

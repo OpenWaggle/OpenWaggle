@@ -1,11 +1,17 @@
-import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import {
   type McpConfigFileId,
   type McpConfigLayer,
   type McpConfigScope,
   mcpConfigFileScope,
 } from '../../../domain/mcp/config/mcp-config-merge'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
+import { realPathAsStored } from '../../filesystem/real-path-as-stored'
+import { readFileText } from '../../platform-file-access'
+import { danglingMcpFileLinkOf } from './mcp-file-links'
+import { isMissingPath } from '../../../platform/platform-file-errors'
 
 export interface McpConfigFileLocation {
   readonly fileId: McpConfigFileId
@@ -37,11 +43,13 @@ function location(fileId: McpConfigFileId, filePath: string) {
  * is the home folder has `~/.openwaggle/mcp.json` as its project file) is read once, in its first
  * place.
  */
-export function mcpConfigFileLocations(roots: McpConfigFileRoots) {
+export async function mcpConfigFileLocations(roots: McpConfigFileRoots) {
+  const files = allLocations(roots)
+  // By real path: a project folder that links to `~/.openwaggle` reaches the global file too.
+  const keys = await Promise.all(files.map((file) => realLocation(file.path)))
   const seen = new Set<string>()
-  return allLocations(roots).filter((file) => {
-    // By real path: a project folder that links to `~/.openwaggle` reaches the global file too.
-    const key = realLocation(file.path)
+  return files.filter((_file, index) => {
+    const key = keys[index] ?? ''
     if (seen.has(key)) return false
     seen.add(key)
     return true
@@ -57,23 +65,28 @@ export const PROJECT_FILE_IS_GLOBAL =
 
 /**
  * Where a path really leads: the real path of its deepest part that exists (through links, in the
- * case the file system stores, as `realpathSync.native` gives it), with the rest of the path
- * after it. Two spellings of a folder that does not exist yet, below one that does, so agree.
+ * case the file system stores, `realPathAsStored`), with the rest of the path after it. Two
+ * spellings of a folder that does not exist yet, below one that does, so agree.
  */
-export function realLocation(filePath: string) {
+export const realLocationOf = Effect.fnUntraced(function* (filePath: string) {
+  const path = yield* Path.Path
   const resolved = path.resolve(filePath)
   const missing: string[] = []
   for (let current = resolved; ; current = path.dirname(current)) {
-    try {
-      return path.join(realpathSync.native(current), ...missing.reverse())
-    } catch {
-      if (path.dirname(current) === current) return resolved
-      missing.push(path.basename(current))
-    }
+    const real = yield* Effect.option(realPathAsStored(current))
+    if (Option.isSome(real)) return path.join(real.value, ...missing.reverse())
+    if (path.dirname(current) === current) return resolved
+    missing.push(path.basename(current))
   }
+})
+
+/** `realLocationOf` from Promise code. */
+export function realLocation(filePath: string) {
+  return runPlatformEffect(realLocationOf(filePath))
 }
 
 function allLocations(roots: McpConfigFileRoots) {
+  const path = platformPath()
   const global: McpConfigFileLocation[] = [
     location('pi-global', path.join(roots.piAgentDir, MCP_FILE_NAME)),
     location('openwaggle-global', path.join(roots.homeDir, '.openwaggle', MCP_FILE_NAME)),
@@ -89,17 +102,10 @@ function allLocations(roots: McpConfigFileRoots) {
 
 /** OpenWaggle's file for a scope: where new servers and per-project switches are written. */
 export function openWaggleMcpConfigPath(roots: McpConfigFileRoots, scope: McpConfigScope) {
+  const path = platformPath()
   if (scope === 'global') return path.join(roots.homeDir, '.openwaggle', MCP_FILE_NAME)
   if (!roots.projectPath) throw new Error('A project is required for a project MCP file.')
   return path.join(roots.projectPath, '.openwaggle', MCP_FILE_NAME)
-}
-
-function isMissingFile(error: unknown) {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-  )
 }
 
 function errorMessage(error: unknown) {
@@ -108,62 +114,27 @@ function errorMessage(error: unknown) {
 
 export interface McpConfigFileReader {
   /** Returns the file text, or undefined when it does not exist. */
-  readonly readText: (filePath: string) => string | undefined
-}
-
-function lstatIfPresent(filePath: string) {
-  try {
-    return lstatSync(filePath)
-  } catch {
-    return undefined
-  }
-}
-
-function resolves(filePath: string) {
-  try {
-    statSync(filePath)
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
- * Why a path that does not resolve is not simply missing: the file, or one of its folders, is a
- * symbolic link whose target does not exist (a dotfiles checkout not mounted). The nearest part
- * of the path that exists decides; a link there that resolves leaves the file missing below it.
- */
-export function danglingMcpFileLink(filePath: string) {
-  for (let current = filePath; ; current = path.dirname(current)) {
-    const stats = lstatIfPresent(current)
-    if (stats) {
-      if (!stats.isSymbolicLink() || resolves(current)) return undefined
-      return current === filePath
-        ? 'links to a missing file'
-        : `${current} links to a missing folder`
-    }
-    if (path.dirname(current) === current) return undefined
-  }
+  readonly readText: (filePath: string) => Promise<string | undefined>
 }
 
 export const nodeMcpConfigFileReader: McpConfigFileReader = {
-  readText(filePath) {
+  async readText(filePath) {
     try {
-      return readFileSync(filePath, 'utf8')
+      return await readFileText(filePath)
     } catch (error) {
-      if (!isMissingFile(error)) throw error
+      if (!isMissingPath(error)) throw error
       // Not missing: read as missing, its overrides elsewhere would count as removable orphans.
-      const dangling = danglingMcpFileLink(filePath)
+      const dangling = await runPlatformEffect(danglingMcpFileLinkOf(filePath))
       if (dangling) throw new Error(dangling, { cause: error })
       return undefined
     }
   },
 }
 
-function readLayer(file: McpConfigFileLocation, reader: McpConfigFileReader) {
+async function readLayer(file: McpConfigFileLocation, reader: McpConfigFileReader) {
   let text: string | undefined
   try {
-    text = reader.readText(file.path)
+    text = await reader.readText(file.path)
   } catch (error) {
     const layer: McpConfigLayer = {
       fileId: file.fileId,
@@ -207,9 +178,10 @@ function readLayer(file: McpConfigFileLocation, reader: McpConfigFileReader) {
   }
 }
 
-export function readMcpConfigLayers(
+export async function readMcpConfigLayers(
   files: readonly McpConfigFileLocation[],
   reader: McpConfigFileReader = nodeMcpConfigFileReader,
 ) {
-  return files.map((file) => readLayer(file, reader)) satisfies McpConfigLayer[]
+  const layers: McpConfigLayer[] = await Promise.all(files.map((file) => readLayer(file, reader)))
+  return layers
 }

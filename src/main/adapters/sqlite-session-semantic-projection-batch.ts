@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import type { SessionEmbeddingModel } from './multilingual-e5-session-embedding-model'
@@ -9,9 +8,10 @@ import {
   loadCurrentSemanticProjectionRows,
   type SessionSemanticProjectionRow,
 } from './sqlite-session-semantic-projection-source'
+import { sha256 } from './platform/hashing'
 
 function sourceHash(value: string) {
-  return createHash('sha256').update(value).digest('hex')
+  return sha256(value, 'hex')
 }
 
 interface PublishableProjectionRow {

@@ -1,6 +1,8 @@
-import { createHash } from 'node:crypto'
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
-import { open } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { sha256Hasher } from '../adapters/platform/hashing'
+import { runPlatformEffect } from '../platform/platform-services'
+import { fileSizeBytes } from '../platform/platform-file-errors'
 
 /**
  * Where the entries a Session's projection was read from end in its Pi file, and enough of the
@@ -30,9 +32,11 @@ const HEAD_BYTES = 64 * 1024
 const MAX_LAST_LINE_BYTES = 16 * 1024 * 1024
 const BACKWARD_READ_BYTES = 64 * 1024
 const NEWLINE = 0x0a
+/** Decodes an entry's line as `Buffer.toString('utf8')` did: a byte order mark is kept. */
+const LINE_DECODER = new TextDecoder('utf-8', { ignoreBOM: true })
 
-function digestOf(head: Buffer, lastLine: Buffer) {
-  return createHash('sha256')
+function digestOf(head: Uint8Array, lastLine: Uint8Array) {
+  return sha256Hasher()
     .update(String(head.length))
     .update(':')
     .update(head)
@@ -40,20 +44,23 @@ function digestOf(head: Buffer, lastLine: Buffer) {
     .digest('base64')
 }
 
-function readRange(descriptor: number, start: number, end: number) {
-  const buffer = Buffer.alloc(Math.max(0, end - start))
-  let read = 0
-  while (read < buffer.length) {
-    const bytes = readSync(descriptor, buffer, read, buffer.length - read, start + read)
-    if (bytes === 0) break
-    read += bytes
-  }
-  return read === buffer.length ? buffer : buffer.subarray(0, read)
+/** The bytes from `start` to `end`, fewer when the file ends sooner. */
+function readRange(file: FileSystem.File, start: number, end: number) {
+  return Effect.gen(function* () {
+    const buffer = new Uint8Array(Math.max(0, end - start))
+    let read = 0
+    while (read < buffer.length) {
+      const bytes = yield* file.read(buffer.subarray(read), { position: BigInt(start + read) })
+      if (bytes === 0) break
+      read += bytes
+    }
+    return read === buffer.length ? buffer : buffer.subarray(0, read)
+  })
 }
 
-function entryIdOfLine(line: Buffer) {
+function entryIdOfLine(line: Uint8Array) {
   try {
-    const entry: unknown = JSON.parse(line.toString('utf8'))
+    const entry: unknown = JSON.parse(LINE_DECODER.decode(line))
     if (typeof entry !== 'object' || entry === null || !('id' in entry)) return null
     if ('type' in entry && entry.type === 'session') return null
     return typeof entry.id === 'string' ? entry.id : null
@@ -63,53 +70,96 @@ function entryIdOfLine(line: Buffer) {
 }
 
 /** Where the line that ends at `offset` (a newline at `offset - 1`) starts, or null. */
-function lineStartBefore(descriptor: number, offset: number) {
-  let end = offset - 1
-  while (end > 0 && offset - end <= MAX_LAST_LINE_BYTES) {
-    const start = Math.max(0, end - BACKWARD_READ_BYTES)
-    const chunk = readRange(descriptor, start, end)
-    const newline = chunk.lastIndexOf(NEWLINE)
-    if (newline >= 0) return start + newline + 1
-    end = start
-  }
-  return end === 0 ? 0 : null
+function lineStartBefore(file: FileSystem.File, offset: number) {
+  return Effect.gen(function* () {
+    let end = offset - 1
+    while (end > 0 && offset - end <= MAX_LAST_LINE_BYTES) {
+      const start = Math.max(0, end - BACKWARD_READ_BYTES)
+      const chunk = yield* readRange(file, start, end)
+      const newline = chunk.lastIndexOf(NEWLINE)
+      if (newline >= 0) return start + newline + 1
+      end = start
+    }
+    return end === 0 ? 0 : null
+  })
 }
 
-function tailEndingAt(descriptor: number, offset: number) {
-  if (offset <= 0) return null
-  if (readRange(descriptor, offset - 1, offset)[0] !== NEWLINE) return null
-  const lineStart = lineStartBefore(descriptor, offset)
-  if (lineStart === null) return null
-  const lastLine = readRange(descriptor, lineStart, offset - 1)
-  const lastEntryId = entryIdOfLine(lastLine)
-  if (lastEntryId === null) return null
-  const head = readRange(descriptor, 0, Math.min(HEAD_BYTES, lineStart))
-  return { offset, lineStart, digest: digestOf(head, lastLine), lastEntryId }
+/** The line that ends at `offset - 1` in `chunk`, which holds the bytes from `chunkStart`. */
+function lineStartInChunk(chunk: Uint8Array, chunkStart: number) {
+  const newline = chunk.subarray(0, chunk.length - 1).lastIndexOf(NEWLINE)
+  if (newline >= 0) return chunkStart + newline + 1
+  return chunkStart === 0 ? 0 : null
 }
 
-function withFile<A>(file: string, read: (descriptor: number) => A) {
-  let descriptor: number | undefined
-  try {
-    descriptor = openSync(file, 'r')
-    return read(descriptor)
-  } catch {
+/**
+ * The tail ending at `offset`. The last `BACKWARD_READ_BYTES` are read once, which holds the
+ * last line and, in a smaller file, the head too; a longer last line is looked for backwards.
+ */
+function tailEndingAt(file: FileSystem.File, offset: number) {
+  return Effect.gen(function* () {
+    if (offset <= 0) return null
+    const chunkStart = Math.max(0, offset - BACKWARD_READ_BYTES)
+    const chunk = yield* readRange(file, chunkStart, offset)
+    if (chunk.length !== offset - chunkStart || chunk[chunk.length - 1] !== NEWLINE) return null
+    const lineStart = lineStartInChunk(chunk, chunkStart) ?? (yield* lineStartBefore(file, offset))
+    if (lineStart === null) return null
+    const lastLine =
+      lineStart >= chunkStart
+        ? chunk.subarray(lineStart - chunkStart, chunk.length - 1)
+        : yield* readRange(file, lineStart, offset - 1)
+    const lastEntryId = entryIdOfLine(lastLine)
+    if (lastEntryId === null) return null
+    const headEnd = Math.min(HEAD_BYTES, lineStart)
+    const head = chunkStart === 0 ? chunk.subarray(0, headEnd) : yield* readRange(file, 0, headEnd)
+    const tail: PiSessionFileTail = {
+      offset,
+      lineStart,
+      digest: digestOf(head, lastLine),
+      lastEntryId,
+    }
+    return tail
+  })
+}
+
+/** `read` over the open file; null when the file is missing or cannot be read. */
+function withFile<A, R>(
+  path: string,
+  read: (file: FileSystem.File) => Effect.Effect<A, unknown, R>,
+) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* read(yield* fs.open(path, { flag: 'r' }))
+    }),
+  ).pipe(
     // A missing or unreadable file has no tail; the next projection reads it whole.
-    return null
-  } finally {
-    if (descriptor !== undefined) closeSync(descriptor)
-  }
+    Effect.orElseSucceed(() => null),
+  )
+}
+
+/**
+ * The file's stat and its tail, read through one open file: the tail ends at most at the size the
+ * stat gave, so an entry appended in between is read next time. Null when it cannot be read.
+ */
+export function piSessionFileInfoAndTail(path: string) {
+  return withFile(path, (file) =>
+    Effect.gen(function* () {
+      const info = yield* file.stat
+      return { info, tail: yield* tailEndingAt(file, fileSizeBytes(info)) }
+    }),
+  )
 }
 
 /**
  * The tail of the file as it is now: its last line, when that is a complete Pi entry. Null when
  * the file ends in a partial line (a writer is still appending) or its last line is not an entry.
  */
-export function readPiSessionFileTail(file: string) {
-  return withFile(file, (descriptor) => tailEndingAt(descriptor, fstatSync(descriptor).size))
+export function readPiSessionFileTail(path: string) {
+  return runPlatformEffect(Effect.map(piSessionFileInfoAndTail(path), (read) => read?.tail ?? null))
 }
 
 /** The tail of the first `size` bytes of a file's content, as `readPiSessionFileTail` reads it. */
-export function piSessionFileTailOf(content: Buffer) {
+export function piSessionFileTailOf(content: Uint8Array) {
   const offset = content.length
   if (offset === 0 || content[offset - 1] !== NEWLINE) return null
   const lastLineEnd = offset - 1
@@ -127,54 +177,35 @@ export function piSessionFileTailOf(content: Buffer) {
  * Whether the file still holds the tail's bytes where they were: it is at least as long, and its
  * first bytes and the tail's last line are unchanged. Only then is it a file that grew since.
  */
-export function piSessionFileStillHasTail(file: string, tail: PiSessionFileTail) {
-  return (
-    withFile(file, (descriptor) => {
-      if (fstatSync(descriptor).size < tail.offset) return false
-      const lastLine = readRange(descriptor, tail.lineStart, tail.offset - 1)
-      const head = readRange(descriptor, 0, Math.min(HEAD_BYTES, tail.lineStart))
-      return (
-        readRange(descriptor, tail.offset - 1, tail.offset)[0] === NEWLINE &&
-        digestOf(head, lastLine) === tail.digest
-      )
-    }) === true
+export async function piSessionFileStillHasTail(path: string, tail: PiSessionFileTail) {
+  const holds = await runPlatformEffect(
+    withFile(path, (file) =>
+      Effect.gen(function* () {
+        if (fileSizeBytes(yield* file.stat) < tail.offset) return false
+        const headEnd = Math.min(HEAD_BYTES, tail.lineStart)
+        // A small file is read in one piece; a larger one as its head and its last line.
+        const start = tail.offset <= BACKWARD_READ_BYTES ? 0 : tail.lineStart
+        const bytes = yield* readRange(file, start, tail.offset)
+        if (bytes.length !== tail.offset - start) return false
+        const head = start === 0 ? bytes.subarray(0, headEnd) : yield* readRange(file, 0, headEnd)
+        const lastLine = bytes.subarray(tail.lineStart - start, bytes.length - 1)
+        return bytes[bytes.length - 1] === NEWLINE && digestOf(head, lastLine) === tail.digest
+      }),
+    ),
   )
+  return holds === true
 }
 
 /**
  * The bytes appended after the tail, up to `end`, read without blocking the event loop; null when
  * the file cannot be read.
  */
-export async function readPiSessionFileAfterTail(
-  file: string,
-  tail: PiSessionFileTail,
-  end: number,
-) {
-  let handle: Awaited<ReturnType<typeof open>> | undefined
-  try {
-    handle = await open(file, 'r')
-    const buffer = Buffer.alloc(Math.max(0, end - tail.offset))
-    let read = 0
-    while (read < buffer.length) {
-      const { bytesRead } = await handle.read(
-        buffer,
-        read,
-        buffer.length - read,
-        tail.offset + read,
-      )
-      if (bytesRead === 0) break
-      read += bytesRead
-    }
-    return read === buffer.length ? buffer : buffer.subarray(0, read)
-  } catch {
-    return null
-  } finally {
-    await handle?.close()
-  }
+export function readPiSessionFileAfterTail(path: string, tail: PiSessionFileTail, end: number) {
+  return runPlatformEffect(withFile(path, (file) => readRange(file, tail.offset, end)))
 }
 
 /** `piSessionFileStillHasTail` for content already read, as a refresh reads the whole file. */
-export function piSessionFileContentHasTail(content: Buffer, tail: PiSessionFileTail) {
+export function piSessionFileContentHasTail(content: Uint8Array, tail: PiSessionFileTail) {
   if (content.length < tail.offset || content[tail.offset - 1] !== NEWLINE) return false
   const lastLine = content.subarray(tail.lineStart, tail.offset - 1)
   const head = content.subarray(0, Math.min(HEAD_BYTES, tail.lineStart))

@@ -1,8 +1,9 @@
-import { readdir, realpath, stat } from 'node:fs/promises'
-import path from 'node:path'
+import { realPathOf } from './platform-files'
+import { platformPath } from '../../platform/platform-services'
 import type { GitWorktreeMutationFailure } from '@shared/types/git'
 import { runGit } from './run-git'
 import { changeOnlyInsideSubmodule, porcelainV2Entries } from './status-v2-entries'
+import { failureCode, withFileSystem } from '../../platform/platform-file-errors'
 
 export function worktreeFailure(code: GitWorktreeMutationFailure['code'], message: string) {
   const failure: GitWorktreeMutationFailure = { ok: false, code, message }
@@ -24,7 +25,7 @@ const WORKTREE_FIELD = 'worktree '
 export async function isSameFolder(left: string, right: string) {
   if (left === right) return true
   try {
-    return (await realpath(left)) === (await realpath(right))
+    return (await realPathOf(left)) === (await realPathOf(right))
   } catch {
     return false
   }
@@ -34,7 +35,7 @@ export async function isSameFolder(left: string, right: string) {
 async function isRegisteredWorktree(projectPath: string, worktreePath: string) {
   const listed = await runGit(projectPath, ['worktree', 'list', '--porcelain', '-z'])
   if (listed.code !== 0) return null
-  const absolute = path.resolve(projectPath, worktreePath)
+  const absolute = platformPath().resolve(projectPath, worktreePath)
   for (const field of listed.stdout.split('\0')) {
     if (!field.startsWith(WORKTREE_FIELD)) continue
     if (await isSameFolder(field.slice(WORKTREE_FIELD.length), absolute)) return true
@@ -48,13 +49,13 @@ async function isRegisteredWorktree(projectPath: string, worktreePath: string) {
  */
 async function fileOnTheWay(folder: string) {
   for (
-    let above = path.dirname(folder);
-    above !== path.dirname(above);
-    above = path.dirname(above)
+    let above = platformPath().dirname(folder);
+    above !== platformPath().dirname(above);
+    above = platformPath().dirname(above)
   ) {
     // Through a symbolic link, as Git makes the folders; ENOENT or ENOTDIR: look further up.
-    const found = await stat(above).catch(() => null)
-    if (found) return found.isDirectory() ? null : above
+    const found = await withFileSystem((fs) => fs.stat(above)).catch(() => null)
+    if (found) return found.type === 'Directory' ? null : above
   }
   return null
 }
@@ -62,10 +63,10 @@ async function fileOnTheWay(folder: string) {
 /** Whether something is at `folder` that a new worktree cannot take: a file, or a folder in use. */
 async function isTaken(folder: string) {
   try {
-    return (await readdir(folder)).length > 0
+    return (await withFileSystem((fs) => fs.readDirectory(folder))).length > 0
   } catch (error) {
     // Not a folder: taken when something else is there, free when nothing is.
-    return error instanceof Error && 'code' in error && error.code === 'ENOTDIR'
+    return failureCode(error) === 'ENOTDIR'
   }
 }
 
@@ -87,7 +88,7 @@ export async function createFailure(input: {
   if (!(await resolves(input.projectPath, `${input.baseRef}^{commit}`))) {
     return worktreeFailure('base-ref-not-found', said || 'Base ref not found.')
   }
-  const absolute = path.resolve(input.projectPath, input.worktreePath)
+  const absolute = platformPath().resolve(input.projectPath, input.worktreePath)
   const blocker = await fileOnTheWay(absolute)
   if (blocker !== null) {
     return worktreeFailure(

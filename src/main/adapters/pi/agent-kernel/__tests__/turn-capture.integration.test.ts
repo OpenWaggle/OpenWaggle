@@ -1,14 +1,17 @@
+import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
 import {
   parseTurnDiffFilesFromUnifiedDiff,
   splitUnifiedDiffIntoFileDiffs,
 } from '@shared/utils/turn-diff-parse'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { execFileAsync } from '../../../git/run-git'
 import { captureWorktreeSnapshotForTests, turnDiffForTests } from '../turn-capture'
+
+const execFileAsync = promisify(execFile)
 
 let projectPath: string | null = null
 

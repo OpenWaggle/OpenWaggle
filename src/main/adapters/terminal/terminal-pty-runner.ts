@@ -122,7 +122,7 @@ function makePtyModuleLoader(options: PtyRunnerOptions) {
   }
 }
 
-function executionCandidates(request: PtySpawnRequest, environment: Record<string, string>) {
+async function executionCandidates(request: PtySpawnRequest, environment: Record<string, string>) {
   return request.execution
     ? [{ ...request.execution, label: request.execution.command }]
     : existingShells({ environment })
@@ -161,7 +161,7 @@ export function makePtyRunner(options: PtyRunnerOptions) {
     const environment = getInteractiveTerminalEnv(options.appVersion, request.env)
     let candidates: readonly TerminalShellCandidate[]
     try {
-      candidates = executionCandidates(request, environment)
+      candidates = await executionCandidates(request, environment)
     } catch (error) {
       return { ok: false, error: toError(error) } satisfies PtySpawnOutcome
     }

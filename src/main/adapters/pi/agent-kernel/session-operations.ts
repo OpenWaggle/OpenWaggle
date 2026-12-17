@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AgentSession, ContextUsage, SessionManager } from '@earendil-works/pi-coding-agent'
 import { asCompactionRefusal, nothingToCompactError } from '@shared/domain/compaction-refusals'
 import type { SessionUsageSummary } from '@shared/types/context-usage'
@@ -10,6 +9,7 @@ import {
   type ForkAgentKernelSessionInput,
   type NavigateAgentKernelSessionInput,
 } from '../../../ports/agent-kernel-service'
+import { runPlatformEffect } from '../../../platform/platform-services'
 import {
   disposeOpenWagglePiSession,
   withOpenWagglePiSessionLifecycleContext,
@@ -60,7 +60,7 @@ async function readPiSession<T>(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
   read: (session: AgentSession) => T,
 ) {
-  const warming = idleCacheWarming.borrow(input.session.id)
+  const warming = await idleCacheWarming.borrow(input.session.id)
   if (warming && warming.sessionFile === input.session.piSessionFile) return read(warming)
   return withReadOnlyPiSession(input, read)
 }
@@ -70,7 +70,7 @@ export async function getPiContextUsage(
 ) {
   // Unknown, as for a model it cannot run: opening a Session whose worktree was removed outside
   // OpenWaggle refused each read, and the window logged every refusal (QA round 20).
-  if (sessionWorkingFolderMissing(input.session)) return null
+  if (await sessionWorkingFolderMissing(input.session)) return null
   return readPiSession(input, (session) =>
     toContextUsageSnapshot(session.getContextUsage(), summarizePiSessionUsage(session)),
   )
@@ -83,7 +83,7 @@ export async function getPiContextUsage(
 export async function getPiExtensionCommands(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
-  const loaded = sessionWorkingFolderMissing(input.session)
+  const loaded = (await sessionWorkingFolderMissing(input.session))
     ? []
     : await readPiSession(input, piExtensionCommands)
   return withRunExtensionCommands(input.session.id, loaded)
@@ -98,7 +98,7 @@ export async function getPiSessionSnapshot(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
   const nodeIds = piEntryNodeIds(input.session)
-  const warming = idleCacheWarming.borrow(input.session.id)
+  const warming = await idleCacheWarming.borrow(input.session.id)
   if (warming && warming.sessionFile === input.session.piSessionFile) {
     return {
       piSessionId: warming.sessionId,
@@ -108,11 +108,11 @@ export async function getPiSessionSnapshot(
   }
   const sessionManager = await createReadOnlySessionManagerForSession(
     input.session,
-    resolveSessionWorkingPath(input.session),
+    await resolveSessionWorkingPath(input.session),
   )
   // Without its file, the snapshot would be empty and replace the transcript the Session shows.
   if (!sessionManager.getSessionFile() && hasProjectedEntries(input.session)) {
-    throw piSessionFileRefusal(input.session)
+    throw await piSessionFileRefusal(input.session)
   }
   return {
     piSessionId: sessionManager.getSessionId(),
@@ -124,18 +124,19 @@ export async function getPiSessionSnapshot(
   }
 }
 /** Why the Session's Pi file, not found, cannot be used, naming a folder a copy may be in. */
-function piSessionFileRefusal(session: SessionDetail, action?: PiSessionFileAction) {
-  return missingPiSessionFileError(session, action, unsearchablePiSessionFolder(session))
+async function piSessionFileRefusal(session: SessionDetail, action?: PiSessionFileAction) {
+  const unreadableFolder = await unsearchablePiSessionFolder(session)
+  return runPlatformEffect(missingPiSessionFileError(session, action, unreadableFolder))
 }
 
 /**
  * Refuses an operation on a Session whose transcript has no Pi file to work on: without it, Pi
  * would compact an empty transcript, or find no branch to go to and cancel without a word.
  */
-function assertPiSessionFileFor(session: SessionDetail, action: PiSessionFileAction) {
+async function assertPiSessionFileFor(session: SessionDetail, action: PiSessionFileAction) {
   if (!hasProjectedEntries(session)) return
-  if (findExistingPiSessionFile(session, resolveSessionWorkingPath(session))) return
-  throw piSessionFileRefusal(session, action)
+  if (await findExistingPiSessionFile(session, await resolveSessionWorkingPath(session))) return
+  throw await piSessionFileRefusal(session, action)
 }
 
 export async function compactPiSession(
@@ -143,7 +144,7 @@ export async function compactPiSession(
 ) {
   // A Session never run holds nothing to compact, and Pi is not opened for it.
   if (!hasProjectedEntries(input.session)) throw nothingToCompactError()
-  assertPiSessionFileFor(input.session, 'compacting')
+  await assertPiSessionFileFor(input.session, 'compacting')
   return withPiSession(input, async (session) => {
     const unsubscribe = input.onEvent
       ? session.subscribe(
@@ -155,7 +156,7 @@ export async function compactPiSession(
               ...piResponseUsageInput(session),
               onEvent: input.onEvent,
             },
-            randomUUID(),
+            globalThis.crypto.randomUUID(),
           ),
         )
       : undefined
@@ -191,7 +192,7 @@ export async function navigatePiSessionTree(
   input: NavigateAgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
 ) {
   const nodeIds = piEntryNodeIds(input.session)
-  assertPiSessionFileFor(input.session, 'going to another branch in')
+  await assertPiSessionFileFor(input.session, 'going to another branch in')
   return withPiSession(input, async (session) => {
     const targetEntryId = nodeIds.toEntryId(input.targetNodeId)
     try {
@@ -228,14 +229,14 @@ export async function forkPiSession(
   await idleCacheWarming.release(input.session.id)
   const copy = await createReadOnlySessionManagerForSession(
     input.session,
-    resolveSessionWorkingPath(input.session),
+    await resolveSessionWorkingPath(input.session),
   )
   // The file the copy loaded, found by Pi session id when the recorded path is missing or stale.
   // Without one there is nothing to fork from: the file was deleted or its folder is missing.
   const sourceFile = copy.getSessionFile()
   // Named as the caller asked: a fork, or a clone.
   if (!sourceFile) {
-    throw piSessionFileRefusal(input.session, input.copy === 'clone' ? 'cloning' : 'forking')
+    throw await piSessionFileRefusal(input.session, input.copy === 'clone' ? 'cloning' : 'forking')
   }
   let written: WrittenFork | undefined
   const runtime = await createPiSessionRuntime(input, {

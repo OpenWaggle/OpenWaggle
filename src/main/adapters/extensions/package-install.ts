@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import {
   extensionIdSchema,
   extensionRelativePathSchema,
@@ -14,7 +14,6 @@ import {
   safeDecodeUnknown,
 } from '@shared/schema'
 import { openWaggleExtensionManifestSchema } from '@shared/schemas/extensions'
-import { isEnoent } from '@shared/utils/node-error'
 import type { ExtensionPackageScope } from '../../extensions/types'
 import type {
   ExtensionPackageFileWrite,
@@ -23,9 +22,11 @@ import type {
   RemoveExtensionPackageResult,
   WriteExtensionPackageInput,
 } from '../../ports/extension-package-repository'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { isPathInside } from '../../utils/paths'
 import { normalizeManifestRelativePath } from './content-hash-input'
 import { getProjectExtensionRoot } from './extension-paths'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 const EXTENSION_INSTALL_STAGING_DIR = '.openwaggle-extension-installs'
 const EXTENSION_INSTALL_BACKUP_SUFFIX = 'backup'
@@ -76,6 +77,7 @@ function extensionPackagePath(input: {
 }) {
   validateExtensionId(input.extensionId)
 
+  const path = platformPath()
   const rootPath = path.resolve(extensionRootPath(input))
   const packagePath = path.resolve(rootPath, input.extensionId)
   if (!isPathInside(rootPath, packagePath)) {
@@ -160,32 +162,33 @@ function validatePackageManifestIdentity(input: {
   }
 }
 
-async function pathExists(filePath: string) {
-  try {
-    await stat(filePath)
-    return true
-  } catch (error) {
-    if (isEnoent(error)) {
-      return false
-    }
-    throw error
-  }
+/** Whether anything is at `filePath`; a failure other than a missing path stays a failure. */
+function pathExists(filePath: string) {
+  return FileSystem.FileSystem.use((fs) => fs.stat(filePath)).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.succeed(false),
+    ),
+  )
 }
 
-function assertWriteMode(input: {
+function writeModeRefusal(input: {
   readonly mode: ExtensionPackageWriteMode
   readonly packagePath: string
   readonly exists: boolean
 }) {
   if (input.mode === 'create' && input.exists) {
-    throw new Error(`Extension package already exists: ${input.packagePath}`)
+    return new Error(`Extension package already exists: ${input.packagePath}`)
   }
   if (input.mode === 'update' && !input.exists) {
-    throw new Error(`Extension package does not exist: ${input.packagePath}`)
+    return new Error(`Extension package does not exist: ${input.packagePath}`)
   }
+  return null
 }
 
 function installStagingRoot(rootPath: string) {
+  const path = platformPath()
   return path.join(path.dirname(rootPath), EXTENSION_INSTALL_STAGING_DIR)
 }
 
@@ -194,86 +197,106 @@ function installStagingPath(input: {
   readonly extensionId: string
   readonly label: string
 }) {
-  return path.join(input.stagingRoot, `${input.extensionId}-${randomUUID()}-${input.label}`)
+  return platformPath().join(
+    input.stagingRoot,
+    `${input.extensionId}-${globalThis.crypto.randomUUID()}-${input.label}`,
+  )
 }
 
-async function writePackageFiles(
-  stagingPath: string,
-  files: readonly NormalizedPackageFileWrite[],
-) {
-  const resolvedStagingPath = path.resolve(stagingPath)
-  for (const file of files) {
-    const filePath = path.resolve(resolvedStagingPath, file.normalizedRelativePath)
-    if (!isPathInside(resolvedStagingPath, filePath)) {
-      throw new Error(`Extension package file path escapes staging root: ${file.relativePath}`)
+function writePackageFiles(stagingPath: string, files: readonly NormalizedPackageFileWrite[]) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const resolvedStagingPath = path.resolve(stagingPath)
+    for (const file of files) {
+      const filePath = path.resolve(resolvedStagingPath, file.normalizedRelativePath)
+      if (!isPathInside(resolvedStagingPath, filePath)) {
+        return yield* Effect.fail(
+          new Error(`Extension package file path escapes staging root: ${file.relativePath}`),
+        )
+      }
+      yield* fs.makeDirectory(path.dirname(filePath), { recursive: true })
+      yield* fs.writeFileString(filePath, file.content)
     }
-    await mkdir(path.dirname(filePath), { recursive: true })
-    await writeFile(filePath, file.content, 'utf-8')
-  }
+  })
 }
 
-async function restoreBackup(input: { readonly packagePath: string; readonly backupPath: string }) {
-  if (await pathExists(input.backupPath)) {
-    await rm(input.packagePath, { recursive: true, force: true })
-    await rename(input.backupPath, input.packagePath)
-  }
+function restoreBackup(input: { readonly packagePath: string; readonly backupPath: string }) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    if (yield* pathExists(input.backupPath)) {
+      yield* fs.remove(input.packagePath, { recursive: true, force: true })
+      yield* fs.rename(input.backupPath, input.packagePath)
+    }
+  })
 }
 
-async function replacePackageDirectory(input: {
+function replacePackageDirectory(input: {
   readonly mode: ExtensionPackageWriteMode
   readonly extensionId: string
   readonly rootPath: string
   readonly packagePath: string
   readonly files: readonly NormalizedPackageFileWrite[]
 }) {
-  await mkdir(input.rootPath, { recursive: true })
-  const exists = await pathExists(input.packagePath)
-  assertWriteMode({ mode: input.mode, packagePath: input.packagePath, exists })
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.makeDirectory(input.rootPath, { recursive: true })
+    const exists = yield* pathExists(input.packagePath)
+    const refusal = writeModeRefusal({ mode: input.mode, packagePath: input.packagePath, exists })
+    if (refusal) return yield* Effect.fail(refusal)
 
-  const stagingRoot = installStagingRoot(input.rootPath)
-  await mkdir(stagingRoot, { recursive: true })
-  const stagingPath = installStagingPath({
-    stagingRoot,
-    extensionId: input.extensionId,
-    label: input.mode,
+    const stagingRoot = installStagingRoot(input.rootPath)
+    yield* fs.makeDirectory(stagingRoot, { recursive: true })
+    const stagingPath = installStagingPath({
+      stagingRoot,
+      extensionId: input.extensionId,
+      label: input.mode,
+    })
+    const backupPath = installStagingPath({
+      stagingRoot,
+      extensionId: input.extensionId,
+      label: EXTENSION_INSTALL_BACKUP_SUFFIX,
+    })
+
+    const replace = Effect.gen(function* () {
+      yield* writePackageFiles(stagingPath, input.files)
+      if (input.mode === 'create') {
+        yield* fs.rename(stagingPath, input.packagePath)
+        return
+      }
+
+      yield* fs.rename(input.packagePath, backupPath)
+      yield* Effect.gen(function* () {
+        yield* fs.rename(stagingPath, input.packagePath)
+        yield* fs.remove(backupPath, { recursive: true, force: true })
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.andThen(
+            restoreBackup({ packagePath: input.packagePath, backupPath }),
+            Effect.fail(error),
+          ),
+        ),
+      )
+    })
+    yield* replace.pipe(
+      Effect.ensuring(Effect.ignore(fs.remove(stagingPath, { recursive: true, force: true }))),
+    )
   })
-  const backupPath = installStagingPath({
-    stagingRoot,
-    extensionId: input.extensionId,
-    label: EXTENSION_INSTALL_BACKUP_SUFFIX,
-  })
-
-  try {
-    await writePackageFiles(stagingPath, input.files)
-    if (input.mode === 'create') {
-      await rename(stagingPath, input.packagePath)
-      return
-    }
-
-    await rename(input.packagePath, backupPath)
-    try {
-      await rename(stagingPath, input.packagePath)
-      await rm(backupPath, { recursive: true, force: true })
-    } catch (error) {
-      await restoreBackup({ packagePath: input.packagePath, backupPath })
-      throw error
-    }
-  } finally {
-    await rm(stagingPath, { recursive: true, force: true })
-  }
 }
 
 export async function writeFilesystemExtensionPackage(input: FilesystemWriteExtensionPackageInput) {
   const paths = extensionPackagePath(input)
   const files = normalizePackageFiles(input.files)
   validatePackageManifestIdentity({ extensionId: input.extensionId, files })
-  await replacePackageDirectory({
-    mode: input.mode,
-    extensionId: input.extensionId,
-    rootPath: paths.rootPath,
-    packagePath: paths.packagePath,
-    files,
-  })
+  await runPlatformEffect(
+    replacePackageDirectory({
+      mode: input.mode,
+      extensionId: input.extensionId,
+      rootPath: paths.rootPath,
+      packagePath: paths.packagePath,
+      files,
+    }),
+  )
 
   return {
     packagePath: paths.packagePath,
@@ -287,10 +310,12 @@ export async function removeFilesystemExtensionPackage(
 ) {
   const paths = extensionPackagePath(input)
   try {
-    await rm(paths.packagePath, { recursive: true })
+    await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.remove(paths.packagePath, { recursive: true })),
+    )
     return { packagePath: paths.packagePath, removed: true } satisfies RemoveExtensionPackageResult
   } catch (error) {
-    if (isEnoent(error)) {
+    if (isPlatformFailure(error, 'NotFound')) {
       return {
         packagePath: paths.packagePath,
         removed: false,

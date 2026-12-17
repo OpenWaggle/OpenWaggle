@@ -1,7 +1,7 @@
-import { mkdir } from 'node:fs/promises'
-import path from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
+import * as Effect from 'effect/Effect'
 import lockfile from 'proper-lockfile'
+import { platformPath } from '../../platform/platform-services'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 const LOCK_STALE_MS = 120_000
 const LOCK_UPDATE_MS = 30_000
@@ -41,7 +41,9 @@ async function runWithProcessFileLock<T>(
   waitUntilAvailable: boolean,
   maxWaitMs: number | undefined,
 ) {
-  await mkdir(path.dirname(targetPath), { recursive: true })
+  await withFileSystem((fs) =>
+    fs.makeDirectory(platformPath().dirname(targetPath), { recursive: true }),
+  )
   const lockOptions = {
     realpath: false,
     stale: LOCK_STALE_MS,
@@ -59,28 +61,28 @@ async function runWithProcessFileLock<T>(
         randomize: true,
       },
     })
-  let attempt = 0
   const deadline = maxWaitMs === undefined ? undefined : Date.now() + maxWaitMs
-  const acquireUntilAvailable = async () => {
-    while (true) {
-      try {
-        return await acquireOnce()
-      } catch (error) {
-        if (!isLockContention(error)) throw error
+  const acquireFrom = (attempt: number): Effect.Effect<() => Promise<void>, unknown> =>
+    Effect.tryPromise({ try: acquireOnce, catch: (error) => error }).pipe(
+      Effect.catch((error) => {
+        if (!isLockContention(error)) return Effect.fail(error)
         // A live holder keeps its lock fresh, so contention alone would wait forever.
         if (deadline !== undefined && Date.now() >= deadline) {
-          throw new ProcessFileLockTimeoutError(targetPath, error)
+          return Effect.fail(new ProcessFileLockTimeoutError(targetPath, error))
         }
         const timeout = Math.min(
           LOCK_RETRY_MAX_TIMEOUT_MS,
           LOCK_RETRY_MIN_TIMEOUT_MS * LOCK_RETRY_FACTOR ** attempt,
         )
-        attempt += 1
-        await delay(timeout * (1 + Math.random()))
-      }
-    }
-  }
-  const release = await (waitUntilAvailable ? acquireUntilAvailable() : acquireWithRetries())
+        return Effect.andThen(
+          Effect.sleep(timeout * (1 + Math.random())),
+          Effect.suspend(() => acquireFrom(attempt + 1)),
+        )
+      }),
+    )
+  const release = await (waitUntilAvailable
+    ? Effect.runPromise(acquireFrom(0))
+    : acquireWithRetries())
   try {
     return await operation()
   } finally {

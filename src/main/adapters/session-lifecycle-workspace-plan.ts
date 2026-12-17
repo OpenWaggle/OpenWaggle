@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-definition'
 import {
@@ -11,6 +10,7 @@ import { SessionLifecyclePreparationError } from '../errors'
 import type { PrepareSessionLifecycleInput } from '../ports/session-lifecycle-preparation-service'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
+import { platformPath } from '../platform/platform-services'
 
 interface SourceRow {
   /** Null for a Chat, which belongs to no project (ADR 0076). */
@@ -120,6 +120,7 @@ interface ProjectWorkspaceRow {
 
 /** Whether `directory` is `root` or somewhere below it. */
 function isWithin(directory: string, root: string) {
+  const path = platformPath()
   const relative = path.relative(root, directory)
   const escapes = relative === '..' || relative.startsWith(`..${path.sep}`)
   return relative === '' || (!escapes && !path.isAbsolute(relative))

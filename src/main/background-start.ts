@@ -1,13 +1,15 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import path from 'node:path'
 import { APP_ID, PRODUCT_NAME } from '@shared/build-identity-runtime'
 import type { BackgroundStartStatus } from '@shared/types/ipc-invoke-scheduled-tasks'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { homeDirectory } from './adapters/platform/platform-info'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { isAutomationMode } from './desktop-ui'
 import { env } from './env'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 
 /**
  * Background start (ADR 0057): an opt-in login item that starts only the Session Host, with no
@@ -29,12 +31,17 @@ function launchExecutable() {
 }
 
 function macLaunchAgentPath() {
-  return path.join(homedir(), 'Library', 'LaunchAgents', `${APP_ID}.background-start.plist`)
+  return platformPath().join(
+    homeDirectory(),
+    'Library',
+    'LaunchAgents',
+    `${APP_ID}.background-start.plist`,
+  )
 }
 
 function linuxAutostartPath() {
   // On Linux, appData is $XDG_CONFIG_HOME or ~/.config.
-  return path.join(appPaths.appData(), 'autostart', `${APP_ID}.background-start.desktop`)
+  return platformPath().join(appPaths.appData(), 'autostart', `${APP_ID}.background-start.desktop`)
 }
 
 function xmlEscape(value: string) {
@@ -83,17 +90,25 @@ X-GNOME-Autostart-enabled=true
 `
 }
 
-async function fileHas(filePath: string, expected: string) {
-  try {
-    return (await readFile(filePath, 'utf8')) === expected
-  } catch {
-    return false
-  }
+function fileHas(filePath: string, expected: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.readFileString(filePath, 'utf8').pipe(
+        Effect.map((contents) => contents === expected),
+        Effect.orElseSucceed(() => false),
+      )
+    }),
+  )
 }
 
-async function writeOwnedFile(filePath: string, contents: string) {
-  await mkdir(path.dirname(filePath), { recursive: true })
-  await writeFile(filePath, contents, { encoding: 'utf8', mode: LOGIN_ITEM_FILE_MODE })
+function writeOwnedFile(filePath: string, contents: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* fs.makeDirectory(path.dirname(filePath), { recursive: true })
+    yield* fs.writeFileString(filePath, contents, { mode: LOGIN_ITEM_FILE_MODE })
+  })
 }
 
 function windowsLoginItem() {
@@ -131,9 +146,12 @@ export async function readBackgroundStart() {
   } satisfies BackgroundStartStatus
 }
 
-async function registerFile(filePath: string, contents: string, enabled: boolean) {
-  if (enabled) await writeOwnedFile(filePath, contents)
-  else await rm(filePath, { force: true })
+function registerFile(filePath: string, contents: string, enabled: boolean) {
+  return runPlatformEffect(
+    enabled
+      ? writeOwnedFile(filePath, contents)
+      : Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(filePath, { force: true })),
+  )
 }
 
 async function register(enabled: boolean) {

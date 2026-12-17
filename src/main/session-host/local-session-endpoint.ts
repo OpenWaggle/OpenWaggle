@@ -1,53 +1,38 @@
-import { chmod, lstat, unlink } from 'node:fs/promises'
-import net from 'node:net'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { runPlatformEffect } from '../platform/platform-services'
+import { canConnectToLocalSessionHost } from './local-session-host-connect-probe'
 import { secureWindowsUserOnly, type WindowsUserOnlySecurity } from './windows-user-only-security'
 
-const ENDPOINT_PROBE_TIMEOUT_MS = 250
 const OWNER_SOCKET_MODE = 0o600
 
 export function isWindowsPipe(endpoint: string) {
   return endpoint.startsWith('\\\\.\\pipe\\')
 }
 
-async function endpointExists(endpoint: string) {
-  try {
-    return await lstat(endpoint)
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null
-    throw error
-  }
+/** The endpoint's own entry (not a link's target), or null when nothing is there. */
+function endpointEntry(endpoint: string) {
+  return FileSystem.FileSystem.use((fs) => fs.lstat(endpoint)).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+  )
 }
 
-async function canConnect(endpoint: string) {
-  return new Promise<boolean>((resolve) => {
-    const socket = net.createConnection(endpoint)
-    const timer = setTimeout(() => {
-      socket.destroy()
-      resolve(false)
-    }, ENDPOINT_PROBE_TIMEOUT_MS)
-    socket.once('connect', () => {
-      clearTimeout(timer)
-      socket.destroy()
-      resolve(true)
-    })
-    socket.once('error', () => {
-      clearTimeout(timer)
-      resolve(false)
-    })
-  })
-}
+const removeEndpoint = (endpoint: string) => FileSystem.FileSystem.use((fs) => fs.remove(endpoint))
 
 export async function prepareLocalSessionEndpoint(endpoint: string) {
   if (isWindowsPipe(endpoint)) return
-  const entry = await endpointExists(endpoint)
+  const entry = await runPlatformEffect(endpointEntry(endpoint))
   if (!entry) return
-  if (!entry.isSocket()) {
+  if (entry.type !== 'Socket') {
     throw new Error(`Local Session endpoint is occupied by a non-socket path: ${endpoint}`)
   }
-  if (await canConnect(endpoint)) {
+  if (await canConnectToLocalSessionHost(endpoint)) {
     throw new Error(`A Local Session Host is already listening at ${endpoint}`)
   }
-  await unlink(endpoint)
+  await runPlatformEffect(removeEndpoint(endpoint))
 }
 
 export async function secureLocalSessionEndpoint(
@@ -58,9 +43,14 @@ export async function secureLocalSessionEndpoint(
     await secureUserOnly([{ kind: 'pipe', path: endpoint }])
     return
   }
-  await chmod(endpoint, OWNER_SOCKET_MODE)
+  await runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.chmod(endpoint, OWNER_SOCKET_MODE)))
 }
 
 export async function removeLocalSessionEndpoint(endpoint: string) {
-  if (!isWindowsPipe(endpoint) && (await endpointExists(endpoint))) await unlink(endpoint)
+  if (isWindowsPipe(endpoint)) return
+  await runPlatformEffect(
+    Effect.flatMap(endpointEntry(endpoint), (entry) =>
+      entry ? removeEndpoint(endpoint) : Effect.void,
+    ),
+  )
 }

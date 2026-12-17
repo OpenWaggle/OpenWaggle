@@ -1,8 +1,11 @@
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { decodeUnknownOrThrow, Schema, type SchemaType } from '@shared/schema'
 import { lenientOptional, lenientRecord, nonBlankStringSchema } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
+import { realPathAsStored } from '../../filesystem/real-path-as-stored'
+import { readFileText } from '../../platform-file-access'
+import { withFileSystem } from '../../../platform/platform-file-errors'
 
 const MCPB_MANIFEST_LIMIT_BYTES = 1_000_000
 const SUPPORTED_MANIFEST_VERSIONS = new Set(['0.3', '0.4'])
@@ -65,18 +68,15 @@ interface McpbManifest {
 }
 
 async function readManifest(root: string) {
-  const manifestPath = path.join(root, 'manifest.json')
-  const metadata = await lstat(manifestPath)
-  if (
-    !metadata.isFile() ||
-    metadata.isSymbolicLink() ||
-    metadata.size > MCPB_MANIFEST_LIMIT_BYTES
-  ) {
+  const manifestPath = platformPath().join(root, 'manifest.json')
+  const metadata = await withFileSystem((fs) => fs.lstat(manifestPath))
+  // lstat: a link is a `SymbolicLink`, never a `File`.
+  if (metadata.type !== 'File' || Number(metadata.size) > MCPB_MANIFEST_LIMIT_BYTES) {
     throw new Error('MCPB manifest.json is not a bounded regular file.')
   }
   let value: unknown
   try {
-    value = JSON.parse(await readFile(manifestPath, 'utf8'))
+    value = JSON.parse(await readFileText(manifestPath))
   } catch {
     throw new Error('MCPB manifest.json is not valid JSON.')
   }
@@ -125,6 +125,7 @@ async function resolveRuntimeCommand(input: {
   readonly entryPoint: string
   readonly configuredCommand?: string
 }) {
+  const path = platformPath()
   const defaultCommand = DEFAULT_RUNTIME_COMMANDS[input.type] ?? input.entryPoint
   const substituted = substituteManifestValue(
     input.configuredCommand ?? defaultCommand,
@@ -168,18 +169,18 @@ function assertPlatformCompatibility(manifest: McpbManifest, platform: NodeJS.Pl
 }
 
 function safeBundlePath(root: string, relativePath: string) {
-  if (path.isAbsolute(relativePath) || relativePath.includes('\0')) {
+  if (platformPath().isAbsolute(relativePath) || relativePath.includes('\0')) {
     throw new Error(
       `MCPB manifest contains an unsafe bundle path: ${JSON.stringify(relativePath)}.`,
     )
   }
-  const resolved = path.resolve(root, relativePath)
-  const relative = path.relative(root, resolved)
+  const resolved = platformPath().resolve(root, relativePath)
+  const relative = platformPath().relative(root, resolved)
   if (
     !relative ||
-    relative.startsWith(`..${path.sep}`) ||
+    relative.startsWith(`..${platformPath().sep}`) ||
     relative === '..' ||
-    path.isAbsolute(relative)
+    platformPath().isAbsolute(relative)
   ) {
     throw new Error(
       `MCPB manifest contains an unsafe bundle path: ${JSON.stringify(relativePath)}.`,
@@ -189,11 +190,15 @@ function safeBundlePath(root: string, relativePath: string) {
 }
 
 async function assertCachedRegularFile(root: string, target: string) {
-  const metadata = await lstat(target)
-  if (!metadata.isFile() || metadata.isSymbolicLink()) {
+  const path = platformPath()
+  const metadata = await withFileSystem((fs) => fs.lstat(target))
+  if (metadata.type !== 'File') {
     throw new Error(`MCPB entry point is not a regular file: ${target}.`)
   }
-  const [realRoot, realTarget] = await Promise.all([realpath(root), realpath(target)])
+  // Both in the letter case the volume stores, so a link spelled in another case stays inside.
+  const [realRoot, realTarget] = await runPlatformEffect(
+    Effect.all([realPathAsStored(root), realPathAsStored(target)], { concurrency: 'unbounded' }),
+  )
   const relative = path.relative(realRoot, realTarget)
   if (relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative)) {
     throw new Error('MCPB entry point resolves outside the verified package cache.')
@@ -224,6 +229,7 @@ function stringMap(value: unknown, field: string) {
 }
 
 function substituteManifestValue(value: string, root: string, homeDir: string) {
+  const path = platformPath()
   const replacements: Readonly<Record<string, string>> = {
     __dirname: root,
     HOME: homeDir,
@@ -268,7 +274,7 @@ export async function loadMcpbLauncher(input: {
   const entryPointPath = safeBundlePath(input.root, entryPoint)
   await assertCachedRegularFile(input.root, entryPointPath)
   if (type === 'uv') {
-    await assertCachedRegularFile(input.root, path.join(input.root, 'pyproject.toml'))
+    await assertCachedRegularFile(input.root, platformPath().join(input.root, 'pyproject.toml'))
   }
 
   const config = resolvedMcpConfig(manifest, input.platform)

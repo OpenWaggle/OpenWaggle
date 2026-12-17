@@ -2,6 +2,7 @@ import type { GitWorktreeMutationResult } from '@shared/types/git'
 import { describe, expect, it, vi } from 'vitest'
 import type { BoundWorkspaceResource } from '../../../../store/session-details'
 import { session } from './session-worktree-birth-test-helpers'
+import { answerExistsInEachTest } from '../../../../test-support/platform-file-system'
 
 const mocks = vi.hoisted(() => ({
   adoptSessionWorktreeForSetup: vi.fn(async () => null),
@@ -15,7 +16,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 // The recorded folder is still there: only the Workspace state can stop the Run.
-vi.mock('node:fs', () => ({ existsSync: () => true }))
+// Whether a folder is there, as the code asks the platform FileSystem.
+answerExistsInEachTest(() => true)
 vi.mock('../../../git/run-git', () => ({
   runGit: async () => ({ code: 0, stdout: 'main\n', stderr: '' }),
 }))

@@ -124,13 +124,13 @@ export function hiddenEditsToWrite(edits: readonly HiddenEdit[]) {
  * Refuses, before the apply writes anything, a target whose file would lose an edit of its own
  * that Git does not show, or that has no file where the handoff brings one.
  */
-export function assertHiddenEditsFitTarget(
+export async function assertHiddenEditsFitTarget(
   edits: readonly HiddenEdit[],
   workingPath: string,
   /** The submodule the files are in, as a path from the Workspace's top that ends with `/`. */
   within = '',
 ) {
-  const target = namedWorkspace('target', workingPath)
+  const target = await namedWorkspace('target', workingPath)
   const missing = edits.find((edit) => edit.holds === 'nothing')
   if (missing) {
     throw new Error(

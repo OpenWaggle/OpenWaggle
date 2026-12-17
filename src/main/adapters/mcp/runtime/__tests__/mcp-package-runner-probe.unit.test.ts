@@ -89,23 +89,23 @@ function argumentsCmdPasses(line: string) {
 describe('package runner probe on Windows (review P1-2)', () => {
   const launch = parsePackageRunnerCommand('npx', ['-y', '@scope/server@^1.2.0||>=2<3&x'])
 
-  it('builds a cmd.exe line that hands the runner its exact arguments', () => {
-    if (!launch) throw new Error('not a runner launch')
+  it('builds a cmd.exe line that hands the runner its exact arguments', async () => {
+    const parsed = await launch
+    if (!parsed) throw new Error('not a runner launch')
     const npx = 'C:\\Program Files\\nodejs\\npx.cmd'
     // The probe's path holds spaces when the app is installed under Program Files.
     const probeScript =
       'C:\\Program Files\\OpenWaggle\\resources\\app.asar.unpacked\\out\\main\\probe.cjs'
-    const probe = probeCommand(npx, launch, probeScript)
-    const spawned = probeSpawnOf(
+    const probe = probeCommand(npx, parsed, probeScript)
+    const spawned = await probeSpawnOf(
       { ...probe, cwd: 'C:\\work', env: { PATH: 'C:\\nodejs', ComSpec: 'C:\\cmd.exe' } },
       'win32',
     )
 
-    expect(spawned.file).toBe('C:\\cmd.exe')
-    expect(spawned.windowsVerbatimArguments).toBe(true)
-    expect(spawned.args.slice(0, 3)).toEqual(['/d', '/s', '/c'])
-    const line = spawned.args[3] ?? ''
-    expect(argumentsCmdPasses(line)).toEqual([npx, ...probe.args])
+    // Node runs `C:\cmd.exe /d /s /c "<command>"` for a `shell` named `cmd.exe`.
+    expect(spawned.shell).toBe('C:\\cmd.exe')
+    expect(spawned.args).toEqual([])
+    expect(argumentsCmdPasses(`"${spawned.command}"`)).toEqual([npx, ...probe.args])
     expect(probe.args.slice(-2)).toEqual(['node', probeScript])
   })
 
@@ -129,7 +129,7 @@ describe('package runner probe on Windows (review P1-2)', () => {
     },
     { name: 'a command PATH does not hold, unchanged', command: 'pnpm', runs: 'pnpm' },
     { name: 'a command with a folder, unchanged', command: 'C:\\n\\npx', runs: 'C:\\n\\npx' },
-  ])('runs $name', ({ command, runs }) => {
+  ])('runs $name', async ({ command, runs }) => {
     // Windows file names ignore case.
     const files = new Set([
       'c:\\program files\\nodejs\\npx.cmd',
@@ -137,7 +137,7 @@ describe('package runner probe on Windows (review P1-2)', () => {
       'c:\\later\\npx.exe',
       'c:\\later\\npx.v2.exe',
     ])
-    const spawned = probeSpawnOf(
+    const spawned = await probeSpawnOf(
       {
         command,
         args: ['--yes'],
@@ -150,21 +150,21 @@ describe('package runner probe on Windows (review P1-2)', () => {
       (file) => files.has(file.toLowerCase()),
     )
 
-    expect(argumentsCmdPasses(spawned.args[3] ?? '')).toEqual([runs, '--yes'])
+    expect(argumentsCmdPasses(`"${spawned.command}"`)).toEqual([runs, '--yes'])
   })
 
-  it('tries the default extensions when PATHEXT is empty', () => {
+  it('tries the default extensions when PATHEXT is empty', async () => {
     const npx = 'C:\\nodejs\\npx.CMD'
     expect(
-      windowsCommandPath('npx', { PATH: 'C:\\nodejs', PATHEXT: '' }, (file) => file === npx),
+      await windowsCommandPath('npx', { PATH: 'C:\\nodejs', PATHEXT: '' }, (file) => file === npx),
     ).toBe(npx)
   })
 
   // An npm cmd-shim re-reads its arguments through `cmd.exe`; a shim PATH leads to keeps the
   // double escape a shim named by its path gets.
-  it('escapes the arguments of a cmd-shim found on PATH twice', () => {
+  it('escapes the arguments of a cmd-shim found on PATH twice', async () => {
     const shim = 'C:\\project\\node_modules\\.bin\\server.cmd'
-    const spawned = probeSpawnOf(
+    const spawned = await probeSpawnOf(
       {
         command: 'server',
         args: ['a&b'],
@@ -175,12 +175,15 @@ describe('package runner probe on Windows (review P1-2)', () => {
       (file) => file.toLowerCase() === shim.toLowerCase(),
     )
 
-    expect(spawned.args[3]).toBe('""C:\\project\\node_modules\\.bin\\server.CMD" ^^^"a^^^&b^^^""')
+    expect(spawned.command).toBe('"C:\\project\\node_modules\\.bin\\server.CMD" ^^^"a^^^&b^^^"')
   })
 
-  it('spawns the runner itself, with no shell, elsewhere', () => {
-    const spawned = probeSpawnOf({ command: 'npx', args: ['a|b'], cwd: '/w', env: {} }, 'darwin')
-    expect(spawned).toEqual({ file: 'npx', args: ['a|b'], windowsVerbatimArguments: false })
+  it('spawns the runner itself, with no shell, elsewhere', async () => {
+    const spawned = await probeSpawnOf(
+      { command: 'npx', args: ['a|b'], cwd: '/w', env: {} },
+      'darwin',
+    )
+    expect(spawned).toEqual({ command: 'npx', args: ['a|b'] })
   })
 
   it('does not probe again, or wait, after a probe failed', async () => {

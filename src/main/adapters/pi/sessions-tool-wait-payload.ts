@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import { SESSION_QUERY_CONTRACT_VERSION } from '@shared/types/session-query'
 import type { SessionsToolParameters } from './sessions-tool-parameters'
@@ -46,7 +45,7 @@ export function buildSessionsToolWaitPayload(
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       query: { operation: 'wait', targets: waitTargets(input), timeoutMs: input.timeoutMs },
     },
   }

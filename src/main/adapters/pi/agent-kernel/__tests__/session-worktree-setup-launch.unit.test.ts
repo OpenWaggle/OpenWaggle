@@ -7,6 +7,7 @@ import type {
   PendingSessionWorktreeSetup,
 } from '../../../../store/session-details'
 import { setupSession as session } from './session-worktree-birth-test-helpers'
+import { answerExistsInEachTest } from '../../../../test-support/platform-file-system'
 
 const {
   adoptSessionWorktreeForSetupMock,
@@ -40,7 +41,8 @@ const {
   setSessionWorktreeMock: vi.fn(async () => undefined),
 }))
 
-vi.mock('node:fs', () => ({ existsSync: existsSyncMock }))
+// Whether a folder is there, as the code asks the platform FileSystem.
+answerExistsInEachTest(existsSyncMock)
 vi.mock('../../../git/run-git', () => ({ runGit: runGitMock }))
 vi.mock('../session-branch-freshness', () => ({
   resolveFreshWorktreeBaseRef: vi.fn<

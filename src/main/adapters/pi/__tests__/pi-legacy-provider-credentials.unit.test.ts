@@ -84,4 +84,22 @@ describe('legacy provider credential migration', () => {
     await expect(fs.stat(`${targetPath}.lock`)).rejects.toThrow()
     await expect(fs.stat(`${authPath}.lock`)).resolves.toBeDefined()
   })
+
+  it('takes over a lock left stale by a process that stopped holding it', async () => {
+    await fs.writeFile(
+      authPath,
+      JSON.stringify({ 'azure-openai-responses': { type: 'api_key', key: 'k' } }),
+    )
+    const lockPath = `${authPath}.lock`
+    await fs.mkdir(lockPath)
+    // Older than proper-lockfile's stale age, as a lock a crashed process left.
+    const longAgo = new Date(Date.now() - 60_000)
+    await fs.utimes(lockPath, longAgo, longAgo)
+
+    await expect(migrateLegacyProviderCredentials(authPath)).resolves.toBe(true)
+
+    expect(JSON.parse(await fs.readFile(authPath, 'utf8'))).toHaveProperty('azure')
+    // Released once the credentials were written.
+    await expect(fs.stat(lockPath)).rejects.toThrow()
+  })
 })

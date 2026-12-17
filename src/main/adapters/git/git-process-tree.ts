@@ -1,27 +1,25 @@
-import { execFile } from 'node:child_process'
 import { TIME_UNIT } from '@shared/constants/time'
+import { exitedCleanly, runChildProcess } from './child-process-run'
 
 /*
  * Stopping a Git child for its limit, a stopping Host or a cancel (ADR 0079).
  *
- * Node's own `execFile` timeout signals Git alone and destroys its output pipes, so the call
- * returns at once but a hook Git ran, and the hook's children, keep running. Here the process tree
- * below Git is read from `ps` while Git still runs, Git gets SIGTERM and then every process in the
- * tree, each before the ones it started, and the output pipes are destroyed so nothing still
- * holding them can keep the call open. The order matters: a process signalled after its child
- * can see the child die first and go on. Git writes a file unfiltered when a filter that is not
- * required dies, and a hook line `slow-check || true` passes, so a Git stopped that way finished
- * its work and exited 0 before its own signal arrived, and the stop was reported as a success.
- * A process that outlives SIGTERM gets SIGKILL 2 s later, only if `ps` still lists the same process
- * (pid and start time), and Git itself only while Node has not seen it exit, so a pid the system
- * gave to another process is never signalled. `execFile` cannot start Git in its own process
- * group (it drops `detached`), so a process a hook put in the background and left, which init
- * adopted, is not in the tree: it keeps running, and the call returns without it. Starting Git
- * with `spawn` in its own group would reach it, but would replace the output, buffer and error
- * handling of `runGit` that many tests fake through `execFile`. When `ps` cannot run, or a hook
- * starts a process after the table was read, only what the table listed is signalled, Git at
- * least; Git does not pass the signal on to its hook. On Windows, `taskkill /T /F` ends the tree
- * while Git runs, and Git is killed on its own when taskkill fails or passes its timeout.
+ * A timeout that signals Git alone would leave a hook Git ran, and the hook's children, running.
+ * Here the process tree below Git is read from `ps` while Git still runs, Git gets SIGTERM and then
+ * every process in the tree, each before the ones it started, and the output pipes are destroyed
+ * so nothing still holding them can keep the call open. The order matters: a process signalled
+ * after its child can see the child die first and go on. Git writes a file unfiltered when a
+ * filter that is not required dies, and a hook line `slow-check || true` passes, so a Git stopped
+ * that way finished its work and exited 0 before its own signal arrived, and the stop was reported
+ * as a success. A process that outlives SIGTERM gets SIGKILL 2 s later, only if `ps` still lists
+ * the same process (pid and start time), and Git itself only while Node has not seen it exit, so a
+ * pid the system gave to another process is never signalled. Git runs in this process's group, not
+ * one of its own (`child-process-run.ts` says why), so a process a hook put in the background and
+ * left, which init adopted, is not in the tree: it keeps running, and the call returns without it.
+ * When `ps` cannot run, or a hook starts a process after the table was read, only what the table
+ * listed is signalled, Git at least; Git does not pass the signal on to its hook. On Windows,
+ * `taskkill /T /F` ends the tree while Git runs, and Git is killed on its own when taskkill fails
+ * or passes its timeout.
  *
  * When Git exits, its output pipes get `GIT_OUTPUT_AFTER_EXIT_MS` to close and are then destroyed,
  * so a background process a hook left holding them cannot hold the call either. The call then
@@ -56,6 +54,9 @@ export interface SupervisedChild {
 
 export type GitChildStop = 'timeout' | 'abort'
 
+/** A supervised child's stop reason, its end and the release of its timers. */
+export type GitChildSupervision = ReturnType<typeof superviseGitChild>
+
 /** A process as `ps` listed it: its start time tells it from a later process given the same pid. */
 interface ListedProcess {
   readonly pid: number
@@ -84,28 +85,18 @@ function delay(milliseconds: number) {
 }
 
 /** Every process `ps` lists, by pid, with its parent; empty when the table cannot be read. */
-function processTable() {
-  return new Promise<ReadonlyMap<number, ListedProcess & { readonly parent: number }>>(
-    (resolve) => {
-      execFile('ps', PS_FIELDS, { timeout: PROCESS_TOOL_TIMEOUT_MS }, (error, out) => {
-        const table = new Map<number, ListedProcess & { readonly parent: number }>()
-        if (error) {
-          resolve(table)
-          return
-        }
-        for (const line of out.split('\n')) {
-          const fields = /^\s*(?<pid>\d+)\s+(?<parent>\d+)\s+(?<startedAt>.+?)\s*$/u.exec(
-            line,
-          )?.groups
-          if (!fields?.pid || !fields.parent || !fields.startedAt) continue
-          const pid = Number.parseInt(fields.pid, DECIMAL)
-          const parent = Number.parseInt(fields.parent, DECIMAL)
-          table.set(pid, { pid, parent, startedAt: fields.startedAt })
-        }
-        resolve(table)
-      })
-    },
-  )
+async function processTable() {
+  const table = new Map<number, ListedProcess & { readonly parent: number }>()
+  const listed = await runChildProcess('ps', PS_FIELDS, { timeoutMs: PROCESS_TOOL_TIMEOUT_MS })
+  if (!exitedCleanly(listed)) return table
+  for (const line of listed.stdout.split('\n')) {
+    const fields = /^\s*(?<pid>\d+)\s+(?<parent>\d+)\s+(?<startedAt>.+?)\s*$/u.exec(line)?.groups
+    if (!fields?.pid || !fields.parent || !fields.startedAt) continue
+    const pid = Number.parseInt(fields.pid, DECIMAL)
+    const parent = Number.parseInt(fields.parent, DECIMAL)
+    table.set(pid, { pid, parent, startedAt: fields.startedAt })
+  }
+  return table
 }
 
 /** The processes below `root`, parents before children; empty when `ps` failed. */
@@ -138,14 +129,9 @@ async function waitUntil(done: () => boolean, milliseconds: number) {
   while (!done() && Date.now() < deadline) await delay(EXIT_POLL_MS)
 }
 
-function endWindowsTree(pid: number) {
-  return new Promise<void>((resolve) => {
-    execFile(
-      'taskkill',
-      ['/pid', String(pid), '/T', '/F'],
-      { windowsHide: true, timeout: PROCESS_TOOL_TIMEOUT_MS },
-      () => resolve(),
-    )
+async function endWindowsTree(pid: number) {
+  await runChildProcess('taskkill', ['/pid', String(pid), '/T', '/F'], {
+    timeoutMs: PROCESS_TOOL_TIMEOUT_MS,
   })
 }
 
@@ -153,7 +139,7 @@ function endWindowsTree(pid: number) {
  * Stops `child` and every process it started when `timeoutMs` passes or `signal` aborts, and
  * ends the wait on output pipes a process outside that tree still holds. On POSIX, `gone` resolves
  * once a stopped tree has ended, at most a few seconds later. On Windows it resolves once the kill
- * is sent, and the caller waits for Git's exit through execFile, as runGit awaits the child's close
+ * is sent, and the caller waits for Git's exit, as runGit awaits the child's exit
  * before `gone`, so a caller must not release a lock on `gone` alone. Without a child (a test
  * double), it does nothing.
  */
@@ -201,8 +187,8 @@ export function superviseGitChild(
     await endWindowsTree(pid)
     // taskkill may have failed or timed out; Windows terminates on any signal.
     if (!exited) signal(pid, 'SIGKILL')
-    // No wait for Git's exit here: runGit already waits for it, since execFile answers only once
-    // the child exited and its output closed.
+    // No wait for Git's exit here: runGit already waits for it, since it answers only once the
+    // child exited and its output closed.
     child?.destroyOutput()
   }
 
@@ -222,7 +208,7 @@ export function superviseGitChild(
     stoppedBy: () => stoppedBy,
     /**
      * Resolves once a stopped tree has ended on POSIX, or once the kill is sent on Windows, where
-     * the caller waits for Git's exit through execFile; at once when nothing was stopped.
+     * the caller waits for Git's exit; at once when nothing was stopped.
      */
     async gone() {
       if (ended) await ended

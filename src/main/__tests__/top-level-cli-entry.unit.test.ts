@@ -34,6 +34,7 @@ const { startTopLevelCli } = await import('../top-level-cli-entry')
 const environment = {
   workingDirectory: path.resolve('/work'),
   homeDirectory: path.resolve('/home/ada'),
+  path,
   pathKind: (absolutePath: string) =>
     absolutePath === path.resolve('/work/app') ? ('directory' as const) : ('missing' as const),
   isPackaged: true,

@@ -1,6 +1,7 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { decodeUnknownExactOrThrow, Schema, SchemaCheck } from '@shared/schema'
 import { LOCAL_SESSION_PROFILE_NAME_MAX_LENGTH } from '@shared/types/local-session-profile'
+import { constantTimeEqual, hmacSha256 } from '../adapters/platform/hashing'
+import { randomToken } from '../adapters/platform/random'
 import {
   deriveProfileCredentialServerKey,
   type ProfileCredentialServerChallenge,
@@ -93,7 +94,7 @@ function decodeRequest(value: unknown) {
 }
 
 function proofFor(
-  key: string | Buffer,
+  key: string | Uint8Array,
   input:
     | { readonly authority: 'local-user'; readonly nonce: string }
     | {
@@ -103,16 +104,16 @@ function proofFor(
         readonly challenge: ProfileCredentialServerChallenge
       },
 ) {
-  const hmac = createHmac('sha256', key)
-    .update(SERVER_AUTHENTICATION_CONTEXT)
-    .update('\0')
-    .update(input.authority)
-    .update('\0')
+  const fields: string[] = [SERVER_AUTHENTICATION_CONTEXT, input.authority]
   if (input.authority === 'profile') {
-    hmac.update(input.profile).update('\0').update(input.challenge.kind).update('\0')
-    hmac.update(input.challenge.salt).update('\0')
+    fields.push(input.profile, input.challenge.kind, input.challenge.salt)
   }
-  return hmac.update(input.nonce).digest('base64url')
+  fields.push(input.nonce)
+  return hmacSha256(
+    typeof key === 'string' ? new TextEncoder().encode(key) : key,
+    fields.join('\0'),
+    'base64url',
+  )
 }
 
 export function createLocalSessionServerAuthenticationRequest(profile?: string) {
@@ -121,7 +122,7 @@ export function createLocalSessionServerAuthenticationRequest(profile?: string) 
   }
   const request: LocalSessionServerAuthenticationRequest = {
     kind: 'server-authentication-request',
-    nonce: randomBytes(AUTHENTICATION_NONCE_BYTES).toString('base64url'),
+    nonce: randomToken(AUTHENTICATION_NONCE_BYTES),
     ...(profile !== undefined ? { profile } : {}),
   }
   return request
@@ -180,13 +181,13 @@ function identityVerificationFailed() {
 }
 
 function verifyProof(
-  key: string | Buffer,
+  key: string | Uint8Array,
   proofInput: Parameters<typeof proofFor>[1],
   proof: string,
 ) {
   const expected = Buffer.from(proofFor(key, proofInput), 'base64url')
   const received = Buffer.from(proof, 'base64url')
-  if (expected.byteLength !== received.byteLength || !timingSafeEqual(expected, received)) {
+  if (!constantTimeEqual(expected, received)) {
     throw identityVerificationFailed()
   }
 }

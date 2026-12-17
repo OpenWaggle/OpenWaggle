@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type { SessionControlMutationOutcome } from '@shared/types/session-control'
@@ -41,7 +40,7 @@ function proposeAmendment(
     if (command.reason.trim().length === 0) {
       return rejectedDelegationOutcome(input, 'amendment_reason_required')
     }
-    const proposalId = randomUUID()
+    const proposalId = globalThis.crypto.randomUUID()
     yield* sql`
       INSERT INTO delegation_amendment_proposals (
         id, delegation_id, base_specification_revision, specification_json,

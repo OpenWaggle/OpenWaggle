@@ -1,10 +1,8 @@
 import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/types/git'
-import type { GitStatusUnavailable } from '@shared/types/git-status-read'
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
 import { resolveDefaultBranchRevision } from './default-ref'
-import { missingSessionFolderSentence } from './missing-session-folder'
 import {
   resolveRepositoryRoot,
   submoduleDiffConfig,
@@ -12,6 +10,7 @@ import {
   untrackedFilesHidden,
 } from './repository-root'
 import { isGitRepository, runGit } from './shared'
+import { NOT_A_REPOSITORY_MESSAGE, statusUnavailable, workTreeAndBranch } from './status-work-tree'
 import {
   DIFF_GIT_MAX_BUFFER,
   DIFF_TOO_LARGE_MESSAGE,
@@ -28,12 +27,11 @@ import {
 } from './status-untracked-stats'
 import { baseRevision, getWorkingTreeDiff } from './working-tree-diff'
 
-const NOT_A_REPOSITORY_MESSAGE = 'Selected folder is not a Git repository.'
 const STATUS_READ_FAILED_MESSAGE = 'Could not read the working tree.'
 
 export async function getGitStatus(projectPath: string) {
-  if (!(await isGitRepository(projectPath))) return statusUnavailable(projectPath)
   const results = await loadGitStatusCommandResults(projectPath)
+  if (results === null) return statusUnavailable(projectPath)
   /*
    * A failed read is not a clean tree.
    *
@@ -174,34 +172,26 @@ export async function getGitBranchDiff(projectPath: string, baseRef: string) {
   return value
 }
 
-async function statusUnavailable(projectPath: string) {
-  const missing = await missingSessionFolderSentence(projectPath)
-  const answer: GitStatusUnavailable =
-    missing === null
-      ? { unavailable: 'not-git-repo', message: NOT_A_REPOSITORY_MESSAGE }
-      : { unavailable: 'folder-missing', message: missing }
-  return answer
-}
-
 /** Under `status.showUntrackedFiles=no` the numstats leave out what `git status` hides. */
 async function statusSubmoduleConfig(projectPath: string) {
   if (!(await untrackedFilesHidden(projectPath))) return []
   return submoduleDiffConfig(projectPath, true)
 }
 
+/** The status reads of a work tree; null for a folder that is none, as `isGitRepository` says. */
 async function loadGitStatusCommandResults(projectPath: string) {
   // Paths from the repository root, as the Changes panel reads them, whatever `diff.relative` says.
   const submodules = await statusSubmoduleConfig(projectPath)
   const numstat = [...GIT_RAW_PATHS, ...submodules, 'diff', '--no-relative']
   const [
-    branchResult,
+    workTreeResult,
     porcelainResult,
     numstatHeadResult,
     stagedNumstatResult,
     unstagedNumstatResult,
     upstreamResult,
   ] = await Promise.all([
-    runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
+    runGit(projectPath, ['rev-parse', '--is-inside-work-tree', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [...GIT_RAW_PATHS, 'status', '--porcelain=v1', '-z']),
     // Each revision ends with `--`: a file named HEAD at the top would make the name ambiguous.
     runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS, 'HEAD', '--'], numstatRead(true)),
@@ -209,6 +199,8 @@ async function loadGitStatusCommandResults(projectPath: string) {
     runGit(projectPath, [...numstat, ...NUMSTAT_OPTIONS], numstatRead(true)),
     runGit(projectPath, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}', '--']),
   ])
+  const { insideWorkTree, branchResult } = workTreeAndBranch(workTreeResult)
+  if (!insideWorkTree) return null
   const counted = await numstatAgainstBase(projectPath, numstat, numstatHeadResult)
   return {
     branchResult,

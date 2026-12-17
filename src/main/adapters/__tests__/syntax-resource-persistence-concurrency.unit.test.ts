@@ -1,13 +1,30 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   applySyntaxThemePreview,
   listInstalledSyntaxThemes,
   parseSyntaxThemeSource,
   removeInstalledSyntaxTheme,
 } from '../syntax-theme-import'
+import {
+  fileSystemFailure,
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../test-support/platform-file-system'
+
+/** Holds an install's copy of the library until `continueApply` resolves. */
+function pauseAfterCopy(copyCompleted: PromiseWithResolvers<void>, continueApply: Promise<void>) {
+  installFileSystemOverrides((node) => ({
+    copy: (source, destination, options) =>
+      node.copy(source, destination, options).pipe(
+        Effect.tap(() => Effect.sync(() => copyCompleted.resolve())),
+        Effect.andThen(Effect.promise(() => continueApply)),
+      ),
+  }))
+}
 
 function theme(label: string, foreground: string) {
   return {
@@ -28,7 +45,7 @@ describe('syntax resource persistence concurrency', () => {
   })
 
   afterEach(async () => {
-    vi.restoreAllMocks()
+    restoreNodePlatformServices()
     await fs.rm(temporaryRoot, { recursive: true, force: true })
   })
 
@@ -51,12 +68,7 @@ describe('syntax resource persistence concurrency', () => {
 
     const copyCompleted = Promise.withResolvers<void>()
     const continueApply = Promise.withResolvers<void>()
-    const originalCopy = fs.cp.bind(fs)
-    vi.spyOn(fs, 'cp').mockImplementation(async (source, destination, options) => {
-      await originalCopy(source, destination, options)
-      copyCompleted.resolve()
-      await continueApply.promise
-    })
+    pauseAfterCopy(copyCompleted, continueApply.promise)
 
     const applyPromise = applySyntaxThemePreview(resourcesDirectory, {
       token: 'second',
@@ -92,12 +104,7 @@ describe('syntax resource persistence concurrency', () => {
 
     const copyCompleted = Promise.withResolvers<void>()
     const continueApply = Promise.withResolvers<void>()
-    const originalCopy = fs.cp.bind(fs)
-    vi.spyOn(fs, 'cp').mockImplementation(async (source, destination, options) => {
-      await originalCopy(source, destination, options)
-      copyCompleted.resolve()
-      await continueApply.promise
-    })
+    pauseAfterCopy(copyCompleted, continueApply.promise)
 
     const applyPromise = applySyntaxThemePreview(resourcesDirectory, {
       token: 'second',
@@ -135,30 +142,25 @@ describe('syntax resource persistence concurrency', () => {
       warnings: [],
     })
 
-    const originalRename = fs.rename.bind(fs)
     let backupDirectory = ''
-    vi.spyOn(fs, 'rename').mockImplementation(async (source, destination) => {
-      const sourcePath = String(source)
-      const destinationPath = String(destination)
-      if (
-        sourcePath === resourcesDirectory &&
-        destinationPath.startsWith(`${resourcesDirectory}.backup-`)
-      ) {
-        backupDirectory = destinationPath
-        await originalRename(source, destination)
-        return
-      }
-      if (
-        sourcePath.startsWith(`${resourcesDirectory}.staging-`) &&
-        destinationPath === resourcesDirectory
-      ) {
-        throw new Error('simulated installation failure')
-      }
-      if (sourcePath === backupDirectory && destinationPath === resourcesDirectory) {
-        throw new Error('simulated rollback failure')
-      }
-      await originalRename(source, destination)
-    })
+    installFileSystemOverrides((node) => ({
+      rename: (sourcePath, destinationPath) => {
+        const intoLibrary = destinationPath === resourcesDirectory
+        if (intoLibrary && sourcePath.startsWith(`${resourcesDirectory}.staging-`)) {
+          return Effect.fail(fileSystemFailure('Unknown', 'rename', { path: sourcePath }))
+        }
+        if (intoLibrary && sourcePath === backupDirectory) {
+          return Effect.fail(fileSystemFailure('Busy', 'rename', { path: sourcePath }))
+        }
+        if (
+          sourcePath === resourcesDirectory &&
+          destinationPath.startsWith(`${resourcesDirectory}.backup-`)
+        ) {
+          backupDirectory = destinationPath
+        }
+        return node.rename(sourcePath, destinationPath)
+      },
+    }))
 
     await expect(
       applySyntaxThemePreview(resourcesDirectory, {

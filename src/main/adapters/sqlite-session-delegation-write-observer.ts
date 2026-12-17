@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
+import { platformPathFor } from '../platform/platform-services'
 
 interface DelegationRow {
   readonly delegation_id: string
@@ -28,13 +27,13 @@ export interface DelegationUndeclaredWriteObservation {
 }
 
 function normalizedObservedPath(value: string) {
-  const normalized = path.posix.normalize(value.trim()).replace(/^\.\//u, '')
+  const normalized = platformPathFor('posix').normalize(value.trim()).replace(/^\.\//u, '')
   if (
     normalized.length === 0 ||
     normalized === '.' ||
     normalized === '..' ||
     normalized.startsWith('../') ||
-    path.posix.isAbsolute(normalized) ||
+    platformPathFor('posix').isAbsolute(normalized) ||
     normalized.includes('\\') ||
     normalized.includes('\0')
   ) {
@@ -102,7 +101,7 @@ export function observeDelegationTurnWrites(
     for (const observedPath of paths) {
       if (claims.some((claim) => writeClaimCoversPath(claim, observedPath))) continue
       const observation: DelegationUndeclaredWriteObservation = {
-        id: randomUUID(),
+        id: globalThis.crypto.randomUUID(),
         delegationId: delegation.delegation_id,
         workerSessionId: input.workerSessionId,
         runId: input.runId,

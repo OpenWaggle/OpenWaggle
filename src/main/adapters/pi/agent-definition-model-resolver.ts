@@ -1,6 +1,6 @@
-import { join } from 'node:path'
 import { type ModelRuntime, resolveCliModel } from '@earendil-works/pi-coding-agent'
 import type { AgentDefinitionModelResolver } from '../../agents/agent-definition-import-model'
+import { platformPath } from '../../platform/platform-services'
 import { createPiModelRuntime } from './pi-model-runtime'
 
 function modelReference(model: { readonly provider: string; readonly id: string }) {
@@ -75,8 +75,8 @@ export function createPiAgentDefinitionModelResolver(runtime: ModelRuntime) {
  */
 export async function loadPiUserAgentDefinitionModels(piAgentDir: string) {
   const runtime = await createPiModelRuntime({
-    authPath: join(piAgentDir, 'auth.json'),
-    modelsPath: join(piAgentDir, 'models.json'),
+    authPath: platformPath().join(piAgentDir, 'auth.json'),
+    modelsPath: platformPath().join(piAgentDir, 'models.json'),
   })
   return {
     models: runtime.getModels().map(modelReference),

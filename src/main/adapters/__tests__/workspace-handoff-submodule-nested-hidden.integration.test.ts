@@ -15,8 +15,8 @@ import { repositoryWithNestedSubmodules } from './workspace-handoff-submodule-ne
 const FROM_A_FOLDER = ['-c', 'protocol.file.allow=always']
 const FLAGS = ['--assume-unchanged', '--skip-worktree']
 
-function refusal(input: { role: string; workspace: string; nested: string; file: string }) {
-  return `Submodule lib in the ${input.role} Workspace (${workspaceFolderName(input.workspace)}) has a submodule of its own, ${input.nested}, where file ${input.file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${input.file} in ${input.nested} there first.`
+async function refusal(input: { role: string; workspace: string; nested: string; file: string }) {
+  return `Submodule lib in the ${input.role} Workspace (${await workspaceFolderName(input.workspace)}) has a submodule of its own, ${input.nested}, where file ${input.file} has changes that Git is told not to look at (assume-unchanged or skip-worktree). A handoff carries submodules one level deep: commit or discard the changes to ${input.file} in ${input.nested} there first.`
 }
 
 /*
@@ -72,7 +72,7 @@ describe('a Workspace handoff of a submodule whose own submodule has an edit Git
         name: 'WorkspaceHandoffSubmoduleRefusal',
         submodule: 'lib',
         reason: 'nested-submodule-hidden-edit',
-        message: refusal({
+        message: await refusal({
           role: 'source',
           workspace: repository,
           nested: 'lib/deep',
@@ -91,7 +91,12 @@ describe('a Workspace handoff of a submodule whose own submodule has an edit Git
       await editHidden(path.join(folder, 'deep'), 'deep.txt', '--assume-unchanged')
 
       await expect(capture()).rejects.toThrow(
-        refusal({ role: 'source', workspace: repository, nested: 'lib/deep', file: 'deep.txt' }),
+        await refusal({
+          role: 'source',
+          workspace: repository,
+          nested: 'lib/deep',
+          file: 'deep.txt',
+        }),
       )
       await expectNothingKept()
     },
@@ -104,7 +109,7 @@ describe('a Workspace handoff of a submodule whose own submodule has an edit Git
       await editHidden(path.join(folder, 'deep', 'deeper'), 'deeper.txt', '--skip-worktree')
 
       await expect(capture()).rejects.toThrow(
-        refusal({
+        await refusal({
           role: 'source',
           workspace: repository,
           nested: 'lib/deep/deeper',
@@ -137,7 +142,7 @@ describe('a Workspace handoff of a submodule whose own submodule has an edit Git
         code: 'workspace_submodule_refused',
         cause: {
           reason: 'nested-submodule-hidden-edit',
-          message: refusal({
+          message: await refusal({
             role: 'target',
             workspace: target,
             nested: 'lib/deep',

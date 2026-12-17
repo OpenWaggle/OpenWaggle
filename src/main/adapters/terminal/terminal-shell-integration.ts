@@ -1,6 +1,8 @@
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { homeDirectory } from '../platform/platform-info'
 import type { TerminalShellCandidate } from './terminal-shell'
 import {
   buildBashProfileWrapper,
@@ -15,6 +17,7 @@ const BEL = '\u0007'
 const READINESS_NONCE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u
 const PRIVATE_DIRECTORY_MODE = 0o700
 const PRIVATE_FILE_MODE = 0o600
+const CMD_SCRIPT_NAME = 'prompt-readiness.cmd'
 
 export interface PreparedTerminalShellLaunch {
   readonly args: readonly string[]
@@ -77,20 +80,10 @@ async function prepareZshLaunch(
   environment: Readonly<Record<string, string>>,
   readinessNonce: string,
 ) {
-  const directory = await makePrivateIntegrationDirectory('zsh')
   const { ZDOTDIR: originalZdotdir }: ShellStartupEnvironment = environment
-  const scripts = buildZshStartupScripts({ directory, originalZdotdir, readinessNonce })
-
-  try {
-    await Promise.all(
-      Object.entries(scripts).map(([fileName, contents]) =>
-        writePrivateFile(join(directory, fileName), contents),
-      ),
-    )
-  } catch (error) {
-    await removeIntegrationDirectory(directory)
-    throw error
-  }
+  const directory = await makeIntegrationDirectory('zsh', (directory) =>
+    Object.entries(buildZshStartupScripts({ directory, originalZdotdir, readinessNonce })),
+  )
 
   const launch: PreparedTerminalShellLaunch = {
     args: candidate.args,
@@ -106,23 +99,11 @@ async function prepareBashLaunch(
   environment: Readonly<Record<string, string>>,
   readinessNonce: string,
 ) {
-  const directory = await makePrivateIntegrationDirectory('bash')
   const { HOME }: ShellStartupEnvironment = environment
-  const originalHome = HOME ?? homedir()
-
-  try {
-    await writePrivateFile(
-      join(directory, '.bash_profile'),
-      buildBashProfileWrapper({
-        integrationHome: directory,
-        originalHome,
-        readinessNonce,
-      }),
-    )
-  } catch (error) {
-    await removeIntegrationDirectory(directory)
-    throw error
-  }
+  const originalHome = HOME ?? homeDirectory()
+  const directory = await makeIntegrationDirectory('bash', (integrationHome) => [
+    ['.bash_profile', buildBashProfileWrapper({ integrationHome, originalHome, readinessNonce })],
+  ])
 
   const launch: PreparedTerminalShellLaunch = {
     args: candidate.args,
@@ -169,16 +150,11 @@ async function prepareCmdLaunch(
   environment: Readonly<Record<string, string>>,
   readinessNonce: string,
 ) {
-  const directory = await makePrivateIntegrationDirectory('cmd')
-  const scriptPath = join(directory, 'prompt-readiness.cmd')
-  try {
-    await writePrivateFile(scriptPath, buildCmdPromptIntegration(readinessNonce))
-  } catch (error) {
-    await removeIntegrationDirectory(directory)
-    throw error
-  }
+  const directory = await makeIntegrationDirectory('cmd', () => [
+    [CMD_SCRIPT_NAME, buildCmdPromptIntegration(readinessNonce)],
+  ])
   const launch: PreparedTerminalShellLaunch = {
-    args: [...candidate.args, '/K', scriptPath],
+    args: [...candidate.args, '/K', platformPath().join(directory, CMD_SCRIPT_NAME)],
     environment: { ...environment },
     integrated: true,
     cleanup: cleanupDirectoryOnce(directory),
@@ -197,14 +173,33 @@ function shellExecutableName(command: string) {
   return normalized.split('/').pop() ?? command
 }
 
-async function makePrivateIntegrationDirectory(shell: string) {
-  const directory = await mkdtemp(join(tmpdir(), `OpenWaggle terminal ${shell}-`))
-  await chmod(directory, PRIVATE_DIRECTORY_MODE)
-  return directory
-}
-
-async function writePrivateFile(path: string, contents: string) {
-  await writeFile(path, contents, { encoding: 'utf8', mode: PRIVATE_FILE_MODE })
+/**
+ * A private temporary folder holding the shell's startup `files` (name and contents, built from
+ * the folder's path), made in one platform run per launch. A failed write removes the folder.
+ */
+function makeIntegrationDirectory(
+  shell: string,
+  files: (directory: string) => readonly (readonly [string, string])[],
+) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* fs.makeTempDirectory({ prefix: `OpenWaggle terminal ${shell}-` })
+      yield* fs.chmod(directory, PRIVATE_DIRECTORY_MODE).pipe(
+        Effect.andThen(
+          Effect.forEach(
+            files(directory),
+            ([name, contents]) =>
+              fs.writeFileString(path.join(directory, name), contents, { mode: PRIVATE_FILE_MODE }),
+            { concurrency: 'unbounded', discard: true },
+          ),
+        ),
+        Effect.onError(() => Effect.ignore(fs.remove(directory, { recursive: true, force: true }))),
+      )
+      return directory
+    }),
+  )
 }
 
 function cleanupDirectoryOnce(directory: string) {
@@ -215,8 +210,13 @@ function cleanupDirectoryOnce(directory: string) {
   }
 }
 
-async function removeIntegrationDirectory(directory: string) {
-  await rm(directory, { recursive: true, force: true })
+function removeIntegrationDirectory(directory: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      yield* fs.remove(directory, { recursive: true, force: true })
+    }),
+  )
 }
 
 async function noCleanup() {}

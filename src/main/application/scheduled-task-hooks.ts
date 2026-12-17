@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId } from '@shared/types/brand'
 import { machineTimeZone } from '@shared/utils/zoned-time'
@@ -50,7 +49,7 @@ export interface ScheduledTaskHooks {
 
 const DEFAULT_HOOKS: ScheduledTaskHooks = {
   now: () => Date.now(),
-  newId: () => randomUUID(),
+  newId: () => globalThis.crypto.randomUUID(),
   defaultTimeZone: machineTimeZone,
   tasksChanged: () => undefined,
   requestRunNow: () => Effect.succeed('unavailable' as const),

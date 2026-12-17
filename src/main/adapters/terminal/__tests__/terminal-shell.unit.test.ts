@@ -1,5 +1,6 @@
-import os from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type * as PlatformInfo from '../../platform/platform-info'
+import { currentUserInfo } from '../../platform/platform-info'
 import {
   existingShells,
   posixShellCandidates,
@@ -7,8 +8,13 @@ import {
   windowsShellCandidates,
 } from '../terminal-shell'
 
+vi.mock('../../platform/platform-info', async (importOriginal) => {
+  const original = await importOriginal<typeof PlatformInfo>()
+  return { ...original, currentUserInfo: vi.fn(original.currentUserInfo) }
+})
+
 afterEach(() => {
-  vi.restoreAllMocks()
+  vi.mocked(currentUserInfo).mockReset()
 })
 
 describe('terminal shell resolution', () => {
@@ -67,7 +73,7 @@ describe('terminal shell resolution', () => {
   })
 
   it('reads the OS account shell afresh for each resolution', () => {
-    vi.spyOn(os, 'userInfo')
+    vi.mocked(currentUserInfo)
       .mockReturnValueOnce(accountInfo('/opt/tools/fish'))
       .mockReturnValueOnce(accountInfo('/opt/tools/zsh'))
 
@@ -128,8 +134,8 @@ describe('terminal shell resolution', () => {
     expect(candidates.find((candidate) => candidate.command === 'cmd.exe')?.args).toEqual([])
   })
 
-  it('does not stat bare Windows PATH commands out of the candidate chain', () => {
-    const candidates = existingShells({
+  it('does not stat bare Windows PATH commands out of the candidate chain', async () => {
+    const candidates = await existingShells({
       environment: {},
       platform: 'win32',
       accountShell: null,
@@ -140,8 +146,8 @@ describe('terminal shell resolution', () => {
     )
   })
 
-  it('filters missing absolute paths while retaining available POSIX fallbacks', () => {
-    const candidates = existingShells({
+  it('filters missing absolute paths while retaining available POSIX fallbacks', async () => {
+    const candidates = await existingShells({
       environment: { SHELL: '/definitely/missing/openwaggle-shell' },
       platform: 'linux',
       accountShell: null,
@@ -172,5 +178,5 @@ function accountInfo(shell: string) {
     gid: 1000,
     shell,
     homedir: '/home/openwaggle-test',
-  } satisfies ReturnType<typeof os.userInfo>
+  } satisfies ReturnType<typeof currentUserInfo>
 }

@@ -161,8 +161,9 @@ const openOnce = (
     if (context.isClosing()) return CLOSED_SNAPSHOT
     const { runtime } = context
     const key = terminalKeyOf(input.ownerKey, input.terminalId)
+    // Checked before the record is read, so no other open changes it between the two.
+    const cwd = await validateTerminalCwd(input.cwd)
     const record = runtime.records.get(key)
-    const cwd = validateTerminalCwd(input.cwd)
     const cwdExists = cwd !== null
     const persistedForNew = record === undefined ? await runtime.history.read(key) : ''
     const decide = input.attachOnly === true ? decideTerminalAttach : decideTerminalOpen
@@ -172,7 +173,7 @@ const openOnce = (
     if (record === undefined && cwd !== null) {
       await runtime.history.registerWorkingDirectory(key, cwd)
     }
-    const snapshot = await applyOpenDecision(context, input, record, decision)
+    const snapshot = await applyOpenDecision(context, input, record, decision, cwd)
     const current = runtime.records.get(key)
     if (current !== undefined && snapshot.running) {
       runtime.reconcileOutputSnapshot(current, snapshot.outputGeneration, snapshot.outputBytes)
@@ -208,9 +209,9 @@ function createTerminalRecord(
   context: TerminalActionContext,
   input: TerminalOpenInput,
   decision: Extract<TerminalOpenDecision, { readonly kind: 'create' }>,
+  validatedCwd: string | null,
 ) {
-  const cwd = validateTerminalCwd(input.cwd) ?? input.cwd
-  const created = context.runtime.makeRecord(input, cwd)
+  const created = context.runtime.makeRecord(input, validatedCwd ?? input.cwd)
   context.runtime.records.set(created.key, created)
   const persisted = coldTerminalReplay(decision.persisted)
   created.scrollback.append(persisted)
@@ -245,6 +246,7 @@ async function applyOpenDecision(
   input: TerminalOpenInput,
   record: TerminalRecord | undefined,
   decision: TerminalOpenDecision,
+  cwd: string | null,
 ) {
   const { runtime } = context
   if (decision.kind === 'cwd-missing') {
@@ -259,10 +261,10 @@ async function applyOpenDecision(
   }
   if (decision.kind === 'reuse') return reuseLiveTerminal(record, input)
   if (decision.kind === 'reuse-spawning') return reuseSpawningTerminal(record)
-  if (decision.kind === 'create') return createTerminalRecord(context, input, decision)
+  if (decision.kind === 'create') return createTerminalRecord(context, input, decision, cwd)
   if (record === undefined) return CLOSED_SNAPSHOT
   if (decision.kind === 'context-change' || record.cwd !== input.cwd) {
-    return respawnForChangedContext(runtime, record, input)
+    return respawnForChangedContext(runtime, record, input, cwd)
   }
   return restartExistingTerminal(runtime, record, input)
 }
@@ -271,13 +273,14 @@ async function respawnForChangedContext(
   runtime: TerminalRuntime,
   record: TerminalRecord,
   input: TerminalOpenInput,
+  validatedCwd: string | null,
 ) {
   if (!(await runtime.killLive(record))) throw new Error('Terminal process could not be stopped.')
   await requireDetachedOutputDrain(runtime, [record])
   runtime.prepareProjectActionForRestart(record)
   await resetPersistedHistory(runtime, record.key)
   record.closed = false
-  record.cwd = validateTerminalCwd(input.cwd) ?? record.cwd
+  record.cwd = validatedCwd ?? record.cwd
   await runtime.history.registerWorkingDirectory(record.key, record.cwd)
   if (input.env !== undefined) record.env = normalizeTerminalEnvironment(input.env)
   record.scrollback.reset()

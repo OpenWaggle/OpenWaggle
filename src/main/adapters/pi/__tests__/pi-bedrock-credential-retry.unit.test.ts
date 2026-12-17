@@ -289,6 +289,28 @@ describe('Amazon Bedrock expired credential retry', () => {
     expect(result.stopReason).toBe('aborted')
   })
 
+  it('waits out the delay before the retry when nothing stops the Run', async () => {
+    const provider = scriptedProvider([[failed(EXPIRED)], answered('Hello')])
+    const stream = withExpiredCredentialRetry(provider, { delayMs: 5 })
+
+    const { result } = await collect(stream(MODEL, 'context', {}))
+
+    expect(provider).toHaveBeenCalledTimes(2)
+    expect(result.stopReason).toBe('stop')
+  })
+
+  it('stops waiting as soon as the Run signal aborts', async () => {
+    const provider = scriptedProvider([[failed(EXPIRED)], answered('Hello')])
+    const stream = withExpiredCredentialRetry(provider, { delayMs: 60_000 })
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(), 20)
+
+    const { result } = await collect(stream(MODEL, 'context', { signal: controller.signal }))
+
+    expect(provider).toHaveBeenCalledTimes(1)
+    expect(result.stopReason).toBe('aborted')
+  })
+
   it('ends with an error instead of hanging when the provider stream throws', async () => {
     const stream = withExpiredCredentialRetry(
       (_model: typeof MODEL, _context: string, _options?: { signal?: AbortSignal }) => {

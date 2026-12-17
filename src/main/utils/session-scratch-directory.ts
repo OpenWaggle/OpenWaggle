@@ -1,14 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { sha256 } from '../adapters/platform/hashing'
+import { temporaryDirectory as systemTemporaryDirectory } from '../adapters/platform/platform-info'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { env } from '../env'
 import { createLogger } from '../logger'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { privateDirectory } from './private-directory'
 
 const logger = createLogger('session-scratch-directory')
 
-const SCRATCH_DIRECTORY_MODE = 0o700
-const PERMISSION_BITS = 0o777
 const SCRATCH_ROOT_NAME = 'ow-scratch'
 const SCRATCH_NAME_HASH_CHARACTERS = 12
 const NAMESPACE_HASH_CHARACTERS = 8
@@ -37,7 +39,7 @@ interface ScratchDirectoryState {
 const scratchDirectoryStates = new Map<string, ScratchDirectoryState>()
 
 function shortHash(value: string, characters: number) {
-  return createHash('sha256').update(value).digest('hex').slice(0, characters)
+  return sha256(value, 'hex').slice(0, characters)
 }
 
 let scratchNamespace = shortHash(DEFAULT_NAMESPACE_SOURCE, NAMESPACE_HASH_CHARACTERS)
@@ -56,7 +58,7 @@ const OWNER_FILE_MODE = 0o600
 export function configureSessionScratchNamespace(userDataRoot: string) {
   const previous = scratchNamespace
   const previousOwner = scratchNamespaceOwner
-  scratchNamespaceOwner = path.resolve(userDataRoot)
+  scratchNamespaceOwner = platformPath().resolve(userDataRoot)
   scratchNamespace = shortHash(scratchNamespaceOwner, NAMESPACE_HASH_CHARACTERS)
   /** Restores the previous namespace; tests use it to leave module state as they found it. */
   return () => {
@@ -70,25 +72,31 @@ export function configureSessionScratchNamespace(userDataRoot: string) {
  * namespace once that directory is gone, and never while the profile still exists, however long
  * it goes unused.
  */
-export async function markSessionScratchNamespace(root = sessionScratchRoot()) {
-  const owner = scratchNamespaceOwner
-  if (!owner) return
-  await ensurePrivateDirectory(path.dirname(root))
-  await ensurePrivateDirectory(root)
-  // Read every time rather than cached: the namespace may have been removed and recreated since.
-  const marker = path.join(root, SCRATCH_NAMESPACE_OWNER_FILE)
-  const content = `${owner}${SCRATCH_NAMESPACE_OWNER_TERMINATOR}`
-  if ((await fs.readFile(marker, 'utf8').catch(() => undefined)) === content) return
-  // Written aside and renamed into place, so a failed write never leaves a partial marker.
-  // Unique per call: concurrent prepares of a fresh namespace each write their own pending file.
-  const pending = `${marker}.${process.pid}.${randomUUID()}.tmp`
-  try {
-    await fs.writeFile(pending, content, { mode: OWNER_FILE_MODE })
-    await fs.rename(pending, marker)
-  } catch (error) {
-    await fs.rm(pending, { force: true }).catch(() => undefined)
-    throw error
-  }
+export function markSessionScratchNamespace(root = sessionScratchRoot()) {
+  return runPlatformEffect(scratchNamespaceMark(root))
+}
+
+function scratchNamespaceMark(root: string) {
+  return Effect.gen(function* () {
+    const owner = scratchNamespaceOwner
+    if (!owner) return
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* privateDirectory(path.dirname(root))
+    yield* privateDirectory(root)
+    // Read every time rather than cached: the namespace may have been removed and recreated since.
+    const marker = path.join(root, SCRATCH_NAMESPACE_OWNER_FILE)
+    const content = `${owner}${SCRATCH_NAMESPACE_OWNER_TERMINATOR}`
+    const recorded = yield* fs.readFileString(marker, 'utf8').pipe(Effect.orElseSucceed(() => null))
+    if (recorded === content) return
+    // Written aside and renamed into place, so a failed write never leaves a partial marker.
+    // Unique per call: concurrent prepares of a fresh namespace each write their own pending file.
+    const pending = `${marker}.${process.pid}.${globalThis.crypto.randomUUID()}.tmp`
+    yield* fs.writeFileString(pending, content, { mode: OWNER_FILE_MODE }).pipe(
+      Effect.andThen(fs.rename(pending, marker)),
+      Effect.tapError(() => fs.remove(pending, { force: true }).pipe(Effect.ignore)),
+    )
+  })
 }
 
 function scratchDirectoryState(directory: string) {
@@ -115,7 +123,7 @@ function forgetIdleState(directory: string, state: ScratchDirectoryState) {
  * socket fallback) reads the preserved value instead.
  */
 export function hostTemporaryDirectory(preserved = env.OPENWAGGLE_HOST_TMPDIR) {
-  return preserved || os.tmpdir()
+  return preserved || systemTemporaryDirectory()
 }
 
 function scratchUserDirectoryName() {
@@ -124,7 +132,7 @@ function scratchUserDirectoryName() {
 }
 
 function rootUnder(temporaryDirectory: string) {
-  return path.join(temporaryDirectory, scratchUserDirectoryName(), scratchNamespace)
+  return platformPath().join(temporaryDirectory, scratchUserDirectoryName(), scratchNamespace)
 }
 
 /**
@@ -134,8 +142,11 @@ function rootUnder(temporaryDirectory: string) {
  */
 export function defaultScratchBase(temporaryDirectory = hostTemporaryDirectory()) {
   if (process.platform === 'win32') return temporaryDirectory
-  const sample = path.join(rootUnder(temporaryDirectory), 'x'.repeat(SCRATCH_NAME_HASH_CHARACTERS))
-  return Buffer.byteLength(sample, 'utf8') <= MAX_SCRATCH_DIRECTORY_PATH_BYTES
+  const sample = platformPath().join(
+    rootUnder(temporaryDirectory),
+    'x'.repeat(SCRATCH_NAME_HASH_CHARACTERS),
+  )
+  return utf8ByteLength(sample) <= MAX_SCRATCH_DIRECTORY_PATH_BYTES
     ? temporaryDirectory
     : POSIX_SHORT_SCRATCH_BASE
 }
@@ -151,31 +162,12 @@ export function sessionScratchRoot(temporaryDirectory = defaultScratchBase()) {
 
 export function sessionScratchDirectoryPath(sessionId: string, root = sessionScratchRoot()) {
   if (sessionId.length === 0) throw new Error('Session id is required for a scratch directory')
-  return path.join(root, shortHash(sessionId, SCRATCH_NAME_HASH_CHARACTERS))
-}
-
-function hasErrorCode(error: unknown, code: string) {
-  return error instanceof Error && 'code' in error && error.code === code
+  return platformPath().join(root, shortHash(sessionId, SCRATCH_NAME_HASH_CHARACTERS))
 }
 
 /** Create `directory` owner-only, refusing a symlink, a non-directory, or another user's directory. */
-export async function ensurePrivateDirectory(directory: string) {
-  try {
-    await fs.mkdir(directory, { mode: SCRATCH_DIRECTORY_MODE })
-  } catch (error) {
-    if (!hasErrorCode(error, 'EEXIST')) throw error
-  }
-  const stats = await fs.lstat(directory)
-  if (stats.isSymbolicLink() || !stats.isDirectory()) {
-    throw new Error(`Scratch directory is not a real directory: ${directory}`)
-  }
-  const uid = process.getuid?.()
-  if (uid !== undefined && stats.uid !== uid) {
-    throw new Error(`Scratch directory is owned by another user: ${directory}`)
-  }
-  if (process.platform !== 'win32' && (stats.mode & PERMISSION_BITS) !== SCRATCH_DIRECTORY_MODE) {
-    await fs.chmod(directory, SCRATCH_DIRECTORY_MODE)
-  }
+export function ensurePrivateDirectory(directory: string) {
+  return runPlatformEffect(privateDirectory(directory))
 }
 
 /**
@@ -191,31 +183,49 @@ export async function prepareSessionScratchDirectory(
   const state = scratchDirectoryState(directory)
   await state.removal?.catch(() => undefined)
   forgetIdleState(directory, state)
-  await ensurePrivateDirectory(path.dirname(root))
-  await ensurePrivateDirectory(root)
-  // Best effort: an unmarked namespace is only swept after a week unused, so a failed marker
-  // write must not cost the Run its scratch directory.
-  await markSessionScratchNamespace(root).catch((error: unknown) => {
-    logger.warn('Could not mark the session scratch namespace with its owner', {
-      root,
-      error: String(error),
-    })
-  })
-  await ensurePrivateDirectory(directory)
-  // Sweeps judge age by modification time, so each Run marks its directory and namespace as used.
-  const touchedAt = new Date()
-  await Promise.all([
-    fs.utimes(root, touchedAt, touchedAt),
-    fs.utimes(directory, touchedAt, touchedAt),
-  ])
-  return directory
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* privateDirectory(path.dirname(root))
+      yield* privateDirectory(root)
+      // Best effort: an unmarked namespace is only swept after a week unused, so a failed marker
+      // write must not cost the Run its scratch directory.
+      yield* scratchNamespaceMark(root).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() =>
+            logger.warn('Could not mark the session scratch namespace with its owner', {
+              root,
+              error: String(error),
+            }),
+          ),
+        ),
+      )
+      yield* privateDirectory(directory)
+      // Sweeps judge age by modification time, so each Run marks its directory and namespace as
+      // used.
+      const touchedAt = new Date()
+      yield* Effect.all(
+        [fs.utimes(root, touchedAt, touchedAt), fs.utimes(directory, touchedAt, touchedAt)],
+        {
+          concurrency: 'unbounded',
+          discard: true,
+        },
+      )
+      return directory
+    }),
+  )
 }
 
 function removeNow(directory: string, state: ScratchDirectoryState) {
   // A failed earlier removal must not cancel this one.
   const previous = state.removal?.catch(() => undefined) ?? Promise.resolve()
   const removal: Promise<void> = previous
-    .then(() => fs.rm(directory, { recursive: true, force: true }))
+    .then(() =>
+      runPlatformEffect(
+        FileSystem.FileSystem.use((fs) => fs.remove(directory, { recursive: true, force: true })),
+      ),
+    )
     .finally(() => {
       if (state.removal === removal) state.removal = undefined
       forgetIdleState(directory, state)

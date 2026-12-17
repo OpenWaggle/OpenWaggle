@@ -6,9 +6,9 @@
  * every write, so a change another tool made, or a write a synced copy lost, is listed again at
  * the next one.
  */
-import * as path from 'node:path'
 import { isNoteId, type Note, type NoteId, type NoteScope } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
+import { platformPath } from '../../platform/platform-services'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
@@ -162,7 +162,7 @@ async function changeStore<T>(
   change: () => Promise<{ readonly result: T; readonly changes: readonly CombLogChange[] }>,
 ) {
   return withProcessFileLock(
-    path.join(root, WRITE_LOCK),
+    platformPath().join(root, WRITE_LOCK),
     async () => {
       const { result, changes } = await change()
       try {

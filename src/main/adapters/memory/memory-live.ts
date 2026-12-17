@@ -4,7 +4,6 @@
  * 21), and what each Session was shown of its notes, for the updates it gets when they change
  * (decision 3).
  */
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { Layer } from 'effect'
 import { withSecretScrubbing } from '../../application/memory/secret-scrubbing-memory-provider'
@@ -16,8 +15,9 @@ import { MemoryStoreFolders } from '../../ports/memory-store-folder'
 import { ReplacedNotesStore } from '../../ports/replaced-notes-store'
 import { SeenNotesStore } from '../../ports/seen-notes-store'
 import { StoppedUndosStore } from '../../ports/stopped-undos-store'
+import { platformPath } from '../../platform/platform-services'
 import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
-import { sessionHostStateRoot } from '../../session-host/local-session-host-layout'
+import { sessionHostStateRoot } from '../../boot/session-host-layout'
 import {
   createFileEnvironmentIdentity,
   ENVIRONMENT_IDENTITY_FILE,
@@ -47,6 +47,7 @@ const STOPPED_UNDOS_FILE = 'memory-stopped-undos.json'
 
 /** Comb's folders: the defaults under user data, and the ones chosen in Settings > Memory. */
 function combFolderOptions(settings: SettingsServiceShape) {
+  const path = platformPath()
   const root = path.join(appPaths.userData(), COMB_ROOT_DIRECTORY)
   return {
     personalFolder: path.join(root, PERSONAL_NOTES_DIRECTORY),
@@ -88,28 +89,28 @@ export const MemoryServicesLive = Layer.mergeAll(
   CombMemoryProviderLive,
   Layer.sync(EnvironmentIdentity, () =>
     createFileEnvironmentIdentity(
-      path.join(sessionHostStateRoot(appPaths.userData()), ENVIRONMENT_IDENTITY_FILE),
+      platformPath().join(sessionHostStateRoot(appPaths.userData()), ENVIRONMENT_IDENTITY_FILE),
     ),
   ),
   Layer.sync(SeenNotesStore, () =>
     createFileSeenNotesStore(
-      path.join(sessionHostStateRoot(appPaths.userData()), SEEN_NOTES_DIRECTORY),
+      platformPath().join(sessionHostStateRoot(appPaths.userData()), SEEN_NOTES_DIRECTORY),
     ),
   ),
   CombStoreFoldersLive,
   Layer.sync(MemoryActivityLog, () =>
     createFileMemoryActivityLog(
-      path.join(sessionHostStateRoot(appPaths.userData()), ACTIVITY_FILE),
+      platformPath().join(sessionHostStateRoot(appPaths.userData()), ACTIVITY_FILE),
     ),
   ),
   Layer.sync(ReplacedNotesStore, () =>
     createFileReplacedNotesStore(
-      path.join(sessionHostStateRoot(appPaths.userData()), REPLACED_NOTES_FILE),
+      platformPath().join(sessionHostStateRoot(appPaths.userData()), REPLACED_NOTES_FILE),
     ),
   ),
   Layer.sync(StoppedUndosStore, () =>
     createFileStoppedUndosStore(
-      path.join(sessionHostStateRoot(appPaths.userData()), STOPPED_UNDOS_FILE),
+      platformPath().join(sessionHostStateRoot(appPaths.userData()), STOPPED_UNDOS_FILE),
     ),
   ),
 )

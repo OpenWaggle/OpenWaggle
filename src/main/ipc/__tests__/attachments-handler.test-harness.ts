@@ -13,6 +13,7 @@ import {
   type SessionControlAttachmentServiceShape,
 } from '../../ports/session-control-attachment-service'
 import { resetAttachmentExtractionMocks } from './attachment-extraction-mocks.test-support'
+import { installMockedDiskInEachTest } from './attachment-file-system.test-support'
 import {
   type AttachmentFileFixture,
   createAttachmentFileHandle,
@@ -138,6 +139,9 @@ vi.mock('electron', () => ({
     showMessageBox: mocks.showMessageBoxMock,
   },
 }))
+
+// The Host's attachment code reads and writes through the platform FileSystem as well (ADR 0089).
+installMockedDiskInEachTest(mocks)
 
 type AttachmentChannel = (typeof HOST_UI_REVISION_35_ATTACHMENTS_CHANNELS)[number]
 
@@ -294,6 +298,8 @@ export async function resetAttachmentHandlerMocks() {
     if (filePath === '/tmp/repo') return '/tmp/repo'
     const file = files.get(filePath)
     if (file) return filePath
+    // The folder of a file the disk holds is there too.
+    if ([...files.keys()].some((entry) => entry.startsWith(`${filePath}/`))) return filePath
     throw new Error(`ENOENT: ${filePath}`)
   })
   mkdirMock.mockImplementation(async (directoryPath: string) => {

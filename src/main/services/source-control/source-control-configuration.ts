@@ -1,7 +1,3 @@
-import { execFile } from 'node:child_process'
-import { realpath } from 'node:fs/promises'
-import path from 'node:path'
-import { promisify } from 'node:util'
 import { match } from '@diegogbrisa/ts-match'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import {
@@ -15,17 +11,19 @@ import {
   type SourceControlHostDeclarations,
   sourceControlHostKey,
 } from '@shared/types/source-control'
+import { exitedCleanly, runChildProcess } from '../../adapters/git/child-process-run'
+import { realPathOf } from '../../adapters/git/platform-files'
 import {
   readProjectSourceControlConfig,
   updateProjectSourceControlConfig,
 } from '../../config/project-source-control-config'
 import { getSourceControlCliEnv } from '../../env'
+import { platformPath } from '../../platform/platform-services'
 import { resolveRepositoryRoot } from '../git/repository-root'
 import { readSourceControlCliHosts, type SourceControlCliHosts } from './cli-host-config'
 import { projectSettingsKey } from './project-root'
 import type { SourceControlSettingsAccess } from './source-control-settings-access'
 
-const execFileAsync = promisify(execFile)
 const CLI_VERSION_TIMEOUT_MS = 5_000
 /** `host/owner/repository`: a host plus at least an owner and a repository segment. */
 const MIN_REPOSITORY_KEY_SEGMENTS = 3
@@ -36,24 +34,21 @@ export interface SourceControlConfigurationDeps {
 }
 
 async function isCliInstalled(cli: SourceControlCli) {
-  try {
-    await execFileAsync(cli, ['--version'], {
-      env: getSourceControlCliEnv(),
-      timeout: CLI_VERSION_TIMEOUT_MS,
-    })
-    return true
-  } catch {
-    return false
-  }
+  const version = await runChildProcess(cli, ['--version'], {
+    env: getSourceControlCliEnv(),
+    timeoutMs: CLI_VERSION_TIMEOUT_MS,
+  })
+  return exitedCleanly(version)
 }
 
 /** Whether a path is the root of a Git work tree, the only place a shared file is written. */
 async function isWorkTreeRoot(candidate: string) {
-  if (!path.isAbsolute(candidate)) return false
+  if (!platformPath().isAbsolute(candidate)) return false
   const top = await resolveRepositoryRoot(candidate)
   if (!top) return false
   try {
-    const [left, right] = await Promise.all([realpath(candidate), realpath(top)])
+    // Git prints the top in the letter case the volume stores; the candidate may be typed otherwise.
+    const [left, right] = await Promise.all([realPathOf(candidate), realPathOf(top)])
     return left === right
   } catch {
     return false

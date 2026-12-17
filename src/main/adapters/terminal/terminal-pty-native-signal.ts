@@ -1,4 +1,4 @@
-import { constants as osConstants } from 'node:os'
+import { signalNumber } from '../platform/platform-info'
 import type * as NodePtyModule from 'node-pty'
 import type { IPty } from 'node-pty'
 import {
@@ -26,7 +26,7 @@ export function createNativeTtyMemberSignal(
   const rootPid = spawned.pid
   return (force: boolean) => {
     try {
-      const signal = force ? osConstants.signals.SIGKILL : osConstants.signals.SIGHUP
+      const signal = signalNumber(force ? 'SIGKILL' : 'SIGHUP')
       const result: unknown = Reflect.apply(signalByTty, native, [
         masterFd,
         ttyIdentity,

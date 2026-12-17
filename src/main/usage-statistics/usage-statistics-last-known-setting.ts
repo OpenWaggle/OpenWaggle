@@ -10,22 +10,21 @@
  * A file that is missing, unreadable or corrupt on an install that does have a store is unknown,
  * and unknown stays off.
  */
-import { existsSync, rmSync } from 'node:fs'
-import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { removeFileSync, replaceFileSync } from '../adapters/exit-writes/exit-writes'
+import { pathExists } from '../adapters/platform-file-access'
 import { createLogger } from '../logger'
-import {
-  legacySessionDatabasePath,
-  sessionHostDatabasePath,
-} from '../session-host/local-session-host-layout'
+import { legacySessionDatabasePath, sessionHostDatabasePath } from '../boot/session-host-layout'
 import { onAuthoritativeSettingsChange } from '../store/authoritative-settings'
 import { USAGE_STATISTICS_DIRECTORY_NAME } from './usage-statistics-directory'
+import { PRIVATE_FILE_MODE } from './usage-statistics-durable-write'
 import {
   readUsageStatisticsJsonFile,
   removeStaleUsageStatisticsTemporaryFiles,
-  writeUsageStatisticsJsonFileSync,
 } from './usage-statistics-json-file'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { failureMessage } from '../platform/platform-file-errors'
 
 export const LAST_KNOWN_SETTING_FILE_NAME = 'last-known-setting.json'
 
@@ -42,6 +41,7 @@ function decodeLastKnownSetting(value: unknown) {
 }
 
 export function lastKnownSettingPath(userDataDirectory: string) {
+  const path = platformPath()
   return path.join(userDataDirectory, USAGE_STATISTICS_DIRECTORY_NAME, LAST_KNOWN_SETTING_FILE_NAME)
 }
 
@@ -55,57 +55,58 @@ function readSaved(filePath: string) {
   })
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function removeStaleOn(filePath: string) {
-  try {
-    rmSync(filePath, { force: true })
-  } catch (error) {
-    logger.warn('A stale Usage statistics Setting could not be removed', {
-      file: LAST_KNOWN_SETTING_FILE_NAME,
-      error: errorMessage(error),
-    })
-  }
+function serialized(usageStatisticsEnabled: boolean) {
+  return JSON.stringify({ usageStatisticsEnabled })
 }
 
 /**
  * Session Host only: saves the Setting each time the Host's authoritative Settings load or change,
- * before the change returns. Every write is synchronous, so no earlier write can land after a
- * later one. When a value cannot be saved, for example while antivirus holds the file, an "off"
- * still removes an earlier "on" (no file on an install with a store is unknown, which is off),
- * and the write is retried with backoff and once more when the process exits. Returns the
- * function that stops it.
+ * before the change returns (ADR 0045, issue #446): every write is synchronous, through
+ * adapters/exit-writes, so a Host that fails right after a change still has it and no earlier
+ * write can land after a later one. When a value cannot be saved, for example while antivirus
+ * holds the file, an "off" still removes an earlier "on" (no file on an install with a store is
+ * unknown, which is off), and the write is retried with backoff and once more when the process
+ * exits. Returns the function that stops it.
  */
 export function recordLastKnownUsageStatisticsSetting(userDataDirectory: string) {
   const filePath = lastKnownSettingPath(userDataDirectory)
-  removeStaleUsageStatisticsTemporaryFiles(filePath, LAST_KNOWN_SETTING_FILE_NAME)
-  let saved = readSaved(filePath)
+  const temporaryPath = `${filePath}.${process.pid}.sync.tmp`
+  let saved: boolean | null = null
+  let written = false
   let wanted: boolean | undefined
   let failures = 0
   let retry: ReturnType<typeof setTimeout> | undefined
+  // Stale temporary files of earlier processes go, and the saved value is read once. A write of
+  // this process is synchronous, so it never interleaves with them; a read that began before it
+  // is dropped instead of taken for what is on disk.
+  void removeStaleUsageStatisticsTemporaryFiles(filePath, LAST_KNOWN_SETTING_FILE_NAME)
+    .then(() => readSaved(filePath))
+    .then((value) => {
+      if (!written) saved = value
+    })
 
   const persist = () => {
     if (retry) clearTimeout(retry)
     retry = undefined
     if (wanted === undefined || saved === wanted) return
+    written = true
     try {
-      writeUsageStatisticsJsonFileSync(filePath, { usageStatisticsEnabled: wanted })
+      replaceFileSync(filePath, serialized(wanted), { temporaryPath, mode: PRIVATE_FILE_MODE })
+      saved = wanted
+      failures = 0
+      return
     } catch (error) {
       logger.warn('The Usage statistics Setting could not be saved; retrying', {
         file: LAST_KNOWN_SETTING_FILE_NAME,
-        error: errorMessage(error),
+        error: failureMessage(error),
       })
     }
-    saved = readSaved(filePath)
-    if (saved === wanted) {
-      failures = 0
-      return
-    }
-    if (!wanted && saved === true) {
-      removeStaleOn(filePath)
-      saved = readSaved(filePath)
+    // What is on disk is not known now; an "on" that may still be there must not outlive an "off".
+    saved = null
+    if (!wanted && !removeFileSync(filePath)) {
+      logger.warn('A stale Usage statistics Setting could not be removed', {
+        file: LAST_KNOWN_SETTING_FILE_NAME,
+      })
     }
     failures += 1
     const delay = RETRY_BASE_DELAY_MS * RETRY_BACKOFF_FACTOR ** failures
@@ -126,18 +127,23 @@ export function recordLastKnownUsageStatisticsSetting(userDataDirectory: string)
   }
 }
 
+function existsOnDisk(target: string) {
+  return runPlatformEffect(pathExists(target))
+}
+
 /**
  * The Setting to act on in a process that could not load Settings: the value the Session Host last
  * saved, the default on an install that never kept a Session Host store, or `undefined` (off).
  */
-export function usageStatisticsSettingWithoutSettings(
+export async function usageStatisticsSettingWithoutSettings(
   userDataDirectory: string,
-  pathExists: (target: string) => boolean = existsSync,
+  exists: (target: string) => Promise<boolean> = existsOnDisk,
 ) {
-  const saved = readSaved(lastKnownSettingPath(userDataDirectory))
+  const saved = await readSaved(lastKnownSettingPath(userDataDirectory))
   if (saved !== null) return saved
-  const neverKeptAStore =
-    !pathExists(sessionHostDatabasePath(userDataDirectory)) &&
-    !pathExists(legacySessionDatabasePath(userDataDirectory))
-  return neverKeptAStore ? DEFAULT_SETTINGS.usageStatisticsEnabled : undefined
+  const stores = await Promise.all([
+    exists(sessionHostDatabasePath(userDataDirectory)),
+    exists(legacySessionDatabasePath(userDataDirectory)),
+  ])
+  return stores.some(Boolean) ? undefined : DEFAULT_SETTINGS.usageStatisticsEnabled
 }

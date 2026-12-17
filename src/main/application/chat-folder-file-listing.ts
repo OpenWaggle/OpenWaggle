@@ -1,6 +1,11 @@
-import type { Dirent } from 'node:fs'
-import { lstat, opendir } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import {
+  type BoundedDirectoryEntry,
+  readDirectoryEntriesUpTo,
+} from '../adapters/protected-files/bounded-directory'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { isPlatformFailure } from '../platform/platform-file-errors'
 
 /** Where the header stops counting a Chat folder's files; the count then shows as "1,000+". */
 export const CHAT_FOLDER_FILES_COUNT_LIMIT = 1_000
@@ -49,26 +54,18 @@ function isHidden(name: string) {
  * read every entry.
  */
 async function entriesOf(directory: string, limit: number) {
-  const entries: Dirent[] = []
-  let read = 0
-  let truncated = false
+  let read: { readonly entries: readonly BoundedDirectoryEntry[]; readonly truncated: boolean }
   try {
-    // Leaving the loop, by `break` or by an error, closes the directory.
-    for await (const entry of await opendir(directory)) {
-      if (read === limit) {
-        truncated = true
-        break
-      }
-      read += 1
-      if (!isHidden(entry.name)) entries.push(entry)
-    }
+    read = await readDirectoryEntriesUpTo(directory, limit)
   } catch (error) {
     if (isMissing(error)) return { entries: [], truncated: false }
     throw error
   }
   return {
-    entries: entries.toSorted((left, right) => left.name.localeCompare(right.name)),
-    truncated,
+    entries: read.entries
+      .filter((entry) => !isHidden(entry.name))
+      .toSorted((left, right) => left.name.localeCompare(right.name)),
+    truncated: read.truncated,
   }
 }
 
@@ -80,6 +77,7 @@ async function entriesOf(directory: string, limit: number) {
  * Symbolic links count as files and are not followed.
  */
 async function walkChatFolder(folder: string, limits: ChatFolderListingLimits) {
+  const path = platformPath()
   const files: string[] = []
   const pending: string[] = ['']
   let foldersRead = 0
@@ -101,7 +99,7 @@ async function walkChatFolder(folder: string, limits: ChatFolderListingLimits) {
       if (listing.truncated) truncated = true
       for (const entry of listing.entries) {
         const entryPath = listing.relative === '' ? entry.name : `${listing.relative}/${entry.name}`
-        if (entry.isDirectory()) pending.push(entryPath)
+        if (entry.kind === 'directory') pending.push(entryPath)
         else files.push(entryPath)
       }
     }
@@ -110,13 +108,16 @@ async function walkChatFolder(folder: string, limits: ChatFolderListingLimits) {
   return { files: files.slice(0, limits.files), capped }
 }
 
-async function isFile(filePath: string) {
-  try {
-    return !(await lstat(filePath)).isDirectory()
-  } catch (error) {
-    if (isMissing(error)) return false
-    throw error
-  }
+function isFile(filePath: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.lstat(filePath)).pipe(
+      Effect.map((info) => info.type !== 'Directory'),
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'NotFound'),
+        () => Effect.succeed(false),
+      ),
+    ),
+  )
 }
 
 /**
@@ -130,6 +131,7 @@ export async function listChatFolderFiles(
   attachedFileNames: readonly string[],
   limits: ChatFolderListingLimits = HEADER_LIMITS,
 ) {
+  const path = platformPath()
   const attached = [...new Set(attachedFileNames)]
   const present = await Promise.all(attached.map((name) => isFile(path.join(folder, name))))
   const addedByYou = attached.filter((_name, index) => present[index])

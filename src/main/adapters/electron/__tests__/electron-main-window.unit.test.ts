@@ -6,9 +6,9 @@ const windowOptions = vi.hoisted(() => {
   return { captured, readyToShow, automation: true, revealWindow: vi.fn(), focusWindow: vi.fn() }
 })
 
-vi.mock('node:os', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:os')>()),
-  homedir: () => '/Users/fixture',
+vi.mock('../../platform/platform-info', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../platform/platform-info')>()),
+  homeDirectory: () => '/Users/fixture',
 }))
 vi.mock('electron', () => ({ app: { isPackaged: true } }))
 vi.mock('../../../desktop-automation-policy', () => ({

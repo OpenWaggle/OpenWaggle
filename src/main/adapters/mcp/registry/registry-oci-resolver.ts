@@ -1,5 +1,9 @@
-import { execFile } from 'node:child_process'
+import { match } from '@diegogbrisa/ts-match'
+import * as ChildProcess from 'effect/process/ChildProcess'
 import { getSafeChildEnv } from '../../../env'
+import { runPlatformEffect } from '../../../platform/platform-services'
+import { type BoundedCommandEnd, runBoundedCommand } from '../../bounded-command'
+import { failureMessage } from '../../../platform/platform-file-errors'
 
 const OCI_COMMAND_TIMEOUT_MS = 5 * 60_000
 const OCI_COMMAND_MAX_BUFFER_BYTES = 1_000_000
@@ -24,28 +28,38 @@ function childEnvironment() {
   return result
 }
 
-function runDocker(args: readonly string[]) {
-  return new Promise<string>((resolve, reject) => {
-    execFile(
-      'docker',
-      [...args],
-      {
-        encoding: 'utf8',
-        env: childEnvironment(),
-        maxBuffer: OCI_COMMAND_MAX_BUFFER_BYTES,
-        timeout: OCI_COMMAND_TIMEOUT_MS,
-        windowsHide: true,
-      },
-      (error, stdout, stderr) => {
-        if (!error) {
-          resolve(stdout)
-          return
-        }
-        const detail = stderr.trim() || error.message
-        reject(new Error(`Docker could not verify the MCP OCI image: ${detail}`))
-      },
+/** Why Docker did not answer, when it printed nothing to say so. */
+function endDescription(end: BoundedCommandEnd) {
+  return match(end)
+    .with({ _tag: 'Exited' }, ({ code }) => `docker exited with code ${String(code)}`)
+    .with({ _tag: 'Signaled' }, ({ signal }) => `docker was stopped by ${signal}`)
+    .with(
+      { _tag: 'TimedOut' },
+      () => `docker did not answer within ${String(OCI_COMMAND_TIMEOUT_MS)} ms`,
     )
-  })
+    .with(
+      { _tag: 'OutputExceeded' },
+      () => `docker printed more than ${String(OCI_COMMAND_MAX_BUFFER_BYTES)} bytes`,
+    )
+    .with({ _tag: 'Failed' }, ({ error }) => failureMessage(error))
+    .exhaustive()
+}
+
+async function runDocker(args: readonly string[]) {
+  const outputBound = { limit: OCI_COMMAND_MAX_BUFFER_BYTES, past: 'stop' } as const
+  const { stdout, stderr, end } = await runPlatformEffect(
+    runBoundedCommand(
+      ChildProcess.make('docker', [...args], {
+        env: childEnvironment(),
+        stdin: 'ignore',
+        windowsHide: true,
+      }),
+      { timeoutMs: OCI_COMMAND_TIMEOUT_MS, stdout: outputBound, stderr: outputBound },
+    ),
+  )
+  if (end._tag === 'Exited' && end.code === 0) return stdout
+  const detail = stderr.trim() || endDescription(end)
+  throw new Error(`Docker could not verify the MCP OCI image: ${detail}`)
 }
 
 function repositoryFromIdentifier(identifier: string) {

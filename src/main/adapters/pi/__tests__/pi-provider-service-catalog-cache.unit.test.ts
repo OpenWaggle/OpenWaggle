@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { stat, utimes, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,6 +73,23 @@ describe('provider catalog cache', () => {
       )
     },
   )
+
+  it('reads again after a same-size rewrite within the same millisecond', async () => {
+    const auth = path.join(agentDir, 'auth.json')
+    await writeFile(auth, '{"a":1}')
+    const catalogs = cache()
+    await catalogs.read('/repo', NO_EXTENSIONS, async () => 'before')
+    const before = await stat(auth)
+
+    await writeFile(auth, '{"b":2}')
+    // The same size and whole millisecond: only the fraction of the millisecond differs.
+    const wholeMs = Math.floor(before.mtimeMs)
+    const fraction = before.mtimeMs - wholeMs === 0.5 ? 0.25 : 0.5
+    await utimes(auth, before.atime, (wholeMs + fraction) / 1000)
+    expect(Math.floor((await stat(auth)).mtimeMs)).toBe(wholeMs)
+
+    await expect(catalogs.read('/repo', NO_EXTENSIONS, async () => 'after')).resolves.toBe('after')
+  })
 
   it("reads again once the project's Pi or OpenWaggle settings change", async () => {
     const project = await mkdtemp(path.join(tmpdir(), 'ow-catalog-project-'))

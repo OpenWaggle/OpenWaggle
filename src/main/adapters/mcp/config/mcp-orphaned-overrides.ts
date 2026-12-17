@@ -20,10 +20,10 @@ interface OrphanContext {
 }
 
 /** The entry for `name` in `filePath` as read, if it only sets keys an override can set. */
-function overrideOnlyEntry(context: OrphanContext, filePath: string, name: string) {
-  const layer = readMcpConfigLayers(mcpConfigFileLocations(context.roots), context.reader).find(
-    (candidate) => candidate.path === filePath,
-  )
+async function overrideOnlyEntry(context: OrphanContext, filePath: string, name: string) {
+  const files = await mcpConfigFileLocations(context.roots)
+  const layers = await readMcpConfigLayers(files, context.reader)
+  const layer = layers.find((candidate) => candidate.path === filePath)
   if (layer?.content.kind !== 'parsed') return undefined
   const servers = writtenMcpServers(layer.content.value)
   const entry = isJsonRecord(servers) ? servers[name] : undefined
@@ -38,12 +38,17 @@ function overrideOnlyEntry(context: OrphanContext, filePath: string, name: strin
  * errors. While any file still defines the server, could not be read, or defines it with an
  * error, they stay: the merge reports no orphan then.
  */
-export function removeOrphanedOverrides(context: OrphanContext, name: string) {
+export async function removeOrphanedOverrides(context: OrphanContext, name: string) {
   const removed: string[] = []
   try {
-    const orphans = loadMcpMergedConfig(context.roots, context.reader).orphanedOverrides ?? []
-    for (const orphan of orphans) {
-      if (orphan.name !== name || !overrideOnlyEntry(context, orphan.path, name)) continue
+    const orphans = (await loadMcpMergedConfig(context.roots, context.reader)).orphanedOverrides
+    const named = (orphans ?? []).filter((orphan) => orphan.name === name)
+    // Each file is read at once; the entries are then removed one file at a time, in order.
+    const overrideOnly = await Promise.all(
+      named.map((orphan) => overrideOnlyEntry(context, orphan.path, name)),
+    )
+    for (const [index, orphan] of named.entries()) {
+      if (!overrideOnly[index]) continue
       try {
         removeMcpServerEntry(orphan.path, name)
         removed.push(orphan.path)
@@ -72,14 +77,15 @@ export function removeOrphanedOverrides(context: OrphanContext, name: string) {
  * the OpenWaggle file `fileId`, while no file defines the server and every file was read. Anything
  * else is refused, so the action can never remove a server's definition, in that file or another.
  */
-export function removeOrphanedOverride(
+export async function removeOrphanedOverride(
   context: OrphanContext,
   input: { readonly name: string; readonly fileId: string },
 ) {
-  const orphan = loadMcpMergedConfig(context.roots, context.reader).orphanedOverrides?.find(
+  const merged = await loadMcpMergedConfig(context.roots, context.reader)
+  const orphan = merged.orphanedOverrides?.find(
     (candidate) => candidate.name === input.name && candidate.fileId === input.fileId,
   )
-  if (!orphan || !overrideOnlyEntry(context, orphan.path, input.name)) {
+  if (!orphan || !(await overrideOnlyEntry(context, orphan.path, input.name))) {
     throw new McpConfigurationError({
       reason: 'validation',
       message: `${input.fileId} has no orphaned override for "${input.name}" to remove: a file still defines the server, could not be read, or the entry is not an override.`,

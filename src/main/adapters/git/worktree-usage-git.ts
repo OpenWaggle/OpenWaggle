@@ -1,4 +1,4 @@
-import { realpath } from 'node:fs/promises'
+import { realPathOf } from './platform-files'
 import { runGit } from './run-git'
 import { changeOnlyInsideSubmodule, porcelainV2Entries } from './status-v2-entries'
 
@@ -50,7 +50,7 @@ export async function checkoutTopLevel(folder: string) {
   const topLevel = result.code === 0 ? result.stdout.trim() : ''
   if (!topLevel) return null
   try {
-    return await realpath(topLevel)
+    return await realPathOf(topLevel)
   } catch {
     return topLevel
   }

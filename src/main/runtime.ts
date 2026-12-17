@@ -1,4 +1,3 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Deferred from 'effect/Deferred'
 import type { Effect as EffectType } from 'effect/Effect'
 import * as Effect from 'effect/Effect'
@@ -79,6 +78,7 @@ import { AppDatabaseLive } from './services/database-service'
 import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
 import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
+import { PlatformServicesLive } from './platform/platform-services'
 import { setStoreEffectRunner } from './store/store-runtime'
 
 const SqliteSessionRepositoryLive = SqliteSessionRepositoryWithoutRepairLive.pipe(
@@ -214,7 +214,7 @@ registerPiBundledOAuthFlows()
 
 const AppLayer = Layer.mergeAll(
   ActionServicesLive,
-  NodeServices.layer,
+  PlatformServicesLive,
   AppLogger.Live,
   AppDatabaseLive,
   SettingsService.Live,
@@ -274,7 +274,7 @@ function installStoreEffectRunner() {
 
 export async function initializeAppRuntime() {
   // Settings shared with Pi, and prompt cache warming, before anything loads Settings or runs.
-  installPiRuntimeIntegration()
+  await installPiRuntimeIntegration()
   await getAppRuntime().runPromise(
     Effect.gen(function* () {
       const settings = yield* SettingsService

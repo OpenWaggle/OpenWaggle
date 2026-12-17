@@ -101,8 +101,9 @@ async function assertNothingOfItsOwn(carry: SubmoduleCarry) {
     'Reading the commits of',
   )
   if (own !== '') {
+    const target = await namedWorkspace('target', carry.workspace)
     throw new Error(
-      `Submodule ${carry.entry.path} has commits of its own in ${namedWorkspace('target', carry.workspace)}; rollback kept it.`,
+      `Submodule ${carry.entry.path} has commits of its own in ${target}; rollback kept it.`,
     )
   }
 }

@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type { DelegationClaimTarget } from '@shared/types/session-collaboration'
 import * as Effect from 'effect/Effect'
+import { sha256Hasher } from './platform/hashing'
 
 export interface StoredClaimRow {
   readonly delegation_id: string
@@ -75,7 +75,7 @@ function conflictId(input: {
   readonly currentOrdinal: number
   readonly other: StoredClaimRow
 }) {
-  return `conflict-${createHash('sha256')
+  return `conflict-${sha256Hasher()
     .update(canonicalJson(input))
     .digest('hex')
     .slice(0, CONFLICT_ID_DIGEST_LENGTH)}`

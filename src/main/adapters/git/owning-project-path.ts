@@ -1,9 +1,10 @@
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { isIP } from 'node:net'
-import { hostname, networkInterfaces } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
-import { errorCode, isEnoent } from '@shared/utils/node-error'
+import { ipFromString } from 'effect/net/NetAddress'
+import * as Result from 'effect/Result'
+import { platformPath } from '../../platform/platform-services'
+import { hostName, networkAddresses } from '../platform/platform-info'
+import { realPathOf } from './platform-files'
 import { type GitExecResult, runGit } from './run-git'
+import { isNotFound, failureCode, withFileSystem } from '../../platform/platform-file-errors'
 
 const COMMON_AND_GIT_DIR = ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir']
 
@@ -14,12 +15,12 @@ const GIT_OPTIONS = { timeoutMs: GIT_TIMEOUT_MS }
 /** Whether `folder` or a parent has a `.git` entry, which Git needs to call it a checkout. */
 async function insideGitCheckout(folder: string): Promise<boolean> {
   try {
-    await lstat(join(folder, '.git'))
+    await withFileSystem((fs) => fs.lstat(platformPath().join(folder, '.git')))
     return true
   } catch (error) {
-    if (!isEnoent(error)) throw error
+    if (!isNotFound(error)) throw error
   }
-  const parent = dirname(folder)
+  const parent = platformPath().dirname(folder)
   return parent === folder ? false : insideGitCheckout(parent)
 }
 
@@ -70,7 +71,7 @@ function parseMainWorktree(stdout: string) {
  * root, which would give a monorepo package the repository root's actions.
  */
 export async function resolveOwningProjectPath(projectPath: string) {
-  const folder = await realpath(projectPath)
+  const folder = await realPathOf(projectPath)
   const dirs = await runGit(folder, COMMON_AND_GIT_DIR, GIT_OPTIONS)
   if (!(await gitRan(dirs, folder)) || dirs.code !== 0) return folder
   const [commonDir = '', gitDir = ''] = dirs.stdout
@@ -96,12 +97,13 @@ export async function resolveOwningProjectPath(projectPath: string) {
 async function mapIntoMainCheckout(folder: string, mainPath: string, worktreeTop: string) {
   try {
     const [mainCheckout, worktreeRoot] = await Promise.all([
-      realpath(mainPath),
-      realpath(worktreeTop),
+      realPathOf(mainPath),
+      realPathOf(worktreeTop),
     ])
-    const mapped = resolve(mainCheckout, relative(worktreeRoot, folder))
+    const path = platformPath()
+    const mapped = path.resolve(mainCheckout, path.relative(worktreeRoot, folder))
     // A symlinked subfolder must key the same project as the folder opened directly.
-    return await realpath(mapped).catch(() => mapped)
+    return await realPathOf(mapped).catch(() => mapped)
   } catch {
     // A main checkout that is gone leaves nothing to map to.
     return folder
@@ -110,11 +112,14 @@ async function mapIntoMainCheckout(folder: string, mainPath: string, worktreeTop
 
 /** The folder a repository keeps its refs, logs and `shallow` file in: its own or the common one */
 export async function commonDirectory(gitDir: string) {
-  const named = await readFile(join(gitDir, 'commondir'), 'utf8').catch((error: unknown) => {
-    if (isEnoent(error) || errorCode(error) === 'ENOTDIR') return null
-    throw error
-  })
-  return named === null ? gitDir : resolve(gitDir, named.trim())
+  const file = platformPath().join(gitDir, 'commondir')
+  const named = await withFileSystem((fs) => fs.readFileString(file, 'utf8')).catch(
+    (error: unknown) => {
+      if (isNotFound(error) || failureCode(error) === 'ENOTDIR') return null
+      throw error
+    },
+  )
+  return named === null ? gitDir : platformPath().resolve(gitDir, named.trim())
 }
 
 /** The schemes of a URL Git reaches a remote over the network with. */
@@ -143,6 +148,14 @@ function networkHost(url: string) {
   return host !== null && host.length > 1 ? host : null
 }
 
+/**
+ * Whether `name` is an IPv4 or IPv6 address as written. Unlike Node's `isIP` it reads no zone
+ * (`fe80::1%en0`), which has a letter or `%` the numeric test below does not take either.
+ */
+function isIpLiteral(name: string) {
+  return Result.isSuccess(ipFromString(name))
+}
+
 /** Whether a host may be this machine: a loopback name or address, its name, or its address. */
 function mayBeThisMachine(host: string) {
   const name = host
@@ -150,14 +163,12 @@ function mayBeThisMachine(host: string) {
     .replace(/^\[|\]$/gu, '')
     .replace(/\.$/u, '')
   if (name === '' || name === 'localhost' || name.endsWith('.localhost')) return true
-  if (isIP(name) === 0 && NUMERIC_HOST.test(name)) return true
+  if (!isIpLiteral(name) && NUMERIC_HOST.test(name)) return true
   if (LOOPBACK.test(name)) return true
-  const own = hostname().toLowerCase()
+  const own = hostName().toLowerCase()
   const short = (one: string) => one.split('.')[0]
   if (name === own || short(name) === short(own)) return true
-  return Object.values(networkInterfaces()).some((addresses) =>
-    (addresses ?? []).some((address) => address.address.toLowerCase() === name),
-  )
+  return networkAddresses().some((address) => address.toLowerCase() === name)
 }
 
 /**

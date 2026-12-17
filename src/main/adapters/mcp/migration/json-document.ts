@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
 import { isRecord } from '@shared/utils/validation'
+import { sha256 } from '../../platform/hashing'
 
 const DEFAULT_INDENT = '  '
 const INDENT_PATTERN = /^([ \t]+)\S/m
@@ -21,7 +21,7 @@ export function serializeJsonDocument(document: JsonDocument) {
 }
 
 export function contentHash(text: string | undefined) {
-  return text === undefined ? null : createHash('sha256').update(text).digest('hex')
+  return text === undefined ? null : sha256(text, 'hex')
 }
 
 /** Replace one top-level key, keeping its position (or appending it). */

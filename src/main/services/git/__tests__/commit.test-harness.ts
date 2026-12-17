@@ -1,10 +1,12 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 /** Real-git fixtures for the commit tests: a repository with a linked worktree, and small git helpers. */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach } from 'vitest'
 
-const { execFileAsync } = await import('../shared')
+const execFileAsync = promisify(execFile)
 
 let repositoryPath: string | null = null
 

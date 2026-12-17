@@ -1,4 +1,3 @@
-import type { FileHandle } from 'node:fs/promises'
 import type { SessionExportManifest, SessionExportNodeRecord } from '@shared/types/session-export'
 import { Context, type Effect } from 'effect'
 import type { SessionExportArtifactError } from '../errors'
@@ -6,6 +5,7 @@ import type {
   SessionExportArtifactReceipt,
   SessionExportOperationRecord,
 } from './session-export-operation-repository'
+import type { SessionExportSourceFile } from './session-export-resource-resolver'
 
 export interface SessionExportArtifactSink {
   readonly writeManifest: (
@@ -17,7 +17,7 @@ export interface SessionExportArtifactSink {
   readonly writeResource: (input: {
     readonly path: string
     /** Ownership transfers to the sink, which closes the handle on success or failure. */
-    readonly sourceHandle: FileHandle
+    readonly sourceHandle: SessionExportSourceFile
     /** Descriptor identity and exact size authorized by the resource resolver. */
     readonly expectedSize: number
     readonly expectedIdentity: {

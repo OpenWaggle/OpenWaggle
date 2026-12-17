@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SemanticDiscoveryReadiness } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
@@ -43,7 +42,7 @@ interface SemanticStateRow {
   readonly eligible_count: number
 }
 export class SqliteSessionSemanticProjection {
-  readonly #preparationOperationId = randomUUID()
+  readonly #preparationOperationId = globalThis.crypto.randomUUID()
   #modelRevisionReconciled = false
   #storageReconciled = false
 

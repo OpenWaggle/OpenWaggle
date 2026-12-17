@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import { runGit } from '../../adapters/git/run-git'
 import { resolveRepositoryRoot } from '../git/repository-root'
 
@@ -19,6 +19,7 @@ async function readCommonDir(workingPath: string) {
  */
 export async function projectSettingsKey(projectPath: string) {
   const commonDir = await readCommonDir(projectPath)
+  const path = platformPath()
   if (!commonDir) return path.resolve(projectPath)
   if (path.basename(commonDir) === '.git') return path.resolve(path.dirname(commonDir))
   const workTree = await resolveRepositoryRoot(projectPath)

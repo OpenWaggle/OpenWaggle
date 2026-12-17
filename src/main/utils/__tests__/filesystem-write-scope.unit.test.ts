@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { assertFilesystemWriteScope } from '../filesystem-write-scope'
+import { temporaryVolumeIgnoresCase } from './case-insensitive-volume-test-support'
 
 describe('filesystem write scope', () => {
   const temporaryRoots: string[] = []
@@ -66,4 +67,26 @@ describe('filesystem write scope', () => {
       destinationPath: path.join(realCanonicalDirectory, 'session.zip'),
     })
   })
+
+  // Runs where the temporary folder's volume ignores letter case (macOS by default): only there is
+  // one folder named `Workspace` and `workspace`.
+  it.skipIf(!temporaryVolumeIgnoresCase())(
+    'answers the root and destination in the letter case the volume stores',
+    async () => {
+      const { workspace } = await fixture()
+      const stored = path.join(await fs.realpath(workspace), 'Workspace')
+      await fs.mkdir(stored)
+      const typed = path.join(workspace, 'workspace')
+
+      await expect(
+        assertFilesystemWriteScope({
+          roots: [typed],
+          destinationPath: path.join(typed, 'new', 'session.zip'),
+        }),
+      ).resolves.toEqual({
+        rootPath: stored,
+        destinationPath: path.join(stored, 'new', 'session.zip'),
+      })
+    },
+  )
 })

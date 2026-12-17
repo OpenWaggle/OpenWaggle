@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { appPaths } from '../desktop-shell/app-paths'
+import { runPlatformEffect } from '../platform/platform-services'
 
 /**
  * The directory the Session Host writes copies of attachments the app produced itself into
@@ -12,10 +13,18 @@ import { appPaths } from '../desktop-shell/app-paths'
  */
 const TEMP_ATTACHMENTS_DIRECTORY_NAME = 'temp-attachments'
 
-export async function ensureTempAttachmentsDirectory() {
-  const tempAttachmentsDir = path.join(appPaths.userData(), TEMP_ATTACHMENTS_DIRECTORY_NAME)
-  await fs.mkdir(tempAttachmentsDir, { recursive: true })
-  return tempAttachmentsDir
+function tempAttachmentsDirectory() {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const directory = path.join(appPaths.userData(), TEMP_ATTACHMENTS_DIRECTORY_NAME)
+    yield* fs.makeDirectory(directory, { recursive: true })
+    return directory
+  })
+}
+
+export function ensureTempAttachmentsDirectory() {
+  return runPlatformEffect(tempAttachmentsDirectory())
 }
 
 /** Private to the app, like every copy the Host writes here. */
@@ -26,15 +35,20 @@ const PRIVATE_ATTACHMENT_FILE_MODE = 0o600
  * hydration re-reads that path and checks it against `sizeBytes`. Its `attachment-` prefix tells
  * it apart in a support log from the `resource-<uuid>/` copies of pasted and resource images.
  */
-export async function writeTempAttachment(
-  bytes: Uint8Array,
-  extension: string,
-  prefix: 'attachment',
-) {
-  const directory = await ensureTempAttachmentsDirectory()
-  const filePath = path.join(directory, `${prefix}-${randomUUID()}${extension}`)
-  await fs.writeFile(filePath, bytes, { flag: 'wx', mode: PRIVATE_ATTACHMENT_FILE_MODE })
-  return filePath
+export function writeTempAttachment(bytes: Uint8Array, extension: string, prefix: 'attachment') {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = yield* tempAttachmentsDirectory()
+      const filePath = path.join(
+        directory,
+        `${prefix}-${globalThis.crypto.randomUUID()}${extension}`,
+      )
+      yield* fs.writeFile(filePath, bytes, { flag: 'wx', mode: PRIVATE_ATTACHMENT_FILE_MODE })
+      return filePath
+    }),
+  )
 }
 
 /** Only the app reads a directory a named copy lives in. */
@@ -52,19 +66,25 @@ export function isNamedTempAttachmentDirectory(name: string) {
  * the person sees: the Host names an attachment after its file (as `createTempPromptPath` does for
  * a named prompt). The directory is `<prefix>-<uuid>`, which the temp cleanup knows.
  */
-export async function writeNamedTempAttachment(
-  bytes: Uint8Array,
-  fileName: string,
-  prefix: 'resource',
-) {
-  const directory = path.join(await ensureTempAttachmentsDirectory(), `${prefix}-${randomUUID()}`)
-  await fs.mkdir(directory, { mode: PRIVATE_ATTACHMENT_DIRECTORY_MODE })
-  const filePath = path.join(directory, fileName)
-  try {
-    await fs.writeFile(filePath, bytes, { flag: 'wx', mode: PRIVATE_ATTACHMENT_FILE_MODE })
-  } catch (cause) {
-    await fs.rm(directory, { recursive: true, force: true }).catch(() => {})
-    throw cause
-  }
-  return filePath
+export function writeNamedTempAttachment(bytes: Uint8Array, fileName: string, prefix: 'resource') {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const directory = path.join(
+        yield* tempAttachmentsDirectory(),
+        `${prefix}-${globalThis.crypto.randomUUID()}`,
+      )
+      yield* fs.makeDirectory(directory, { mode: PRIVATE_ATTACHMENT_DIRECTORY_MODE })
+      const filePath = path.join(directory, fileName)
+      yield* fs
+        .writeFile(filePath, bytes, { flag: 'wx', mode: PRIVATE_ATTACHMENT_FILE_MODE })
+        .pipe(
+          Effect.tapError(() =>
+            fs.remove(directory, { recursive: true, force: true }).pipe(Effect.ignore),
+          ),
+        )
+      return filePath
+    }),
+  )
 }

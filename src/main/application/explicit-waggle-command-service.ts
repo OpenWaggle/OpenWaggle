@@ -1,5 +1,4 @@
 import type { WaggleSendReport } from '@shared/types/local-session-waggle'
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { agentSendPayloadSchema, toAgentSendPayload } from '@shared/schemas/validation'
 import { toWaggleConfig, waggleConfigSchema } from '@shared/schemas/waggle'
@@ -39,7 +38,7 @@ import {
 type SessionWagglePayload = Extract<LocalSessionCommandPayload, { contract: 'session-waggle-v1' }>
 
 function waggleRunId() {
-  return `waggle-${randomUUID()}`
+  return `waggle-${globalThis.crypto.randomUUID()}`
 }
 
 function explicitWaggleResponse(

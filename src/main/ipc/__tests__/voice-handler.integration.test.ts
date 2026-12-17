@@ -1,6 +1,8 @@
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as FileSystem from 'effect/FileSystem'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 interface TransformersEnvMock {
   allowLocalModels?: boolean
@@ -24,7 +26,7 @@ const { typedHandleMock, getPathMock, mkdirMock, pipelineMock, transformersEnv }
     return {
       typedHandleMock: vi.fn(),
       getPathMock: vi.fn(() => '/tmp/openwaggle-user-data'),
-      mkdirMock: vi.fn(async () => undefined),
+      mkdirMock: vi.fn<FileSystem.FileSystem['makeDirectory']>(() => Effect.void),
       pipelineMock: vi.fn(),
       transformersEnv,
     }
@@ -39,10 +41,6 @@ vi.mock('electron', () => ({
   app: {
     getPath: getPathMock,
   },
-}))
-
-vi.mock('node:fs/promises', () => ({
-  mkdir: mkdirMock,
 }))
 
 vi.mock('@huggingface/transformers', () => ({
@@ -73,10 +71,17 @@ function toPcm16(values: number[]) {
 }
 
 describe('registerVoiceHandlers', () => {
+  let restoreFileSystem = () => {}
+
+  afterEach(() => {
+    restoreFileSystem()
+  })
+
   beforeEach(() => {
     typedHandleMock.mockReset()
     getPathMock.mockClear()
     mkdirMock.mockClear()
+    restoreFileSystem = installFileSystemOverrides({ makeDirectory: mkdirMock }).restore
     pipelineMock.mockReset()
     delete transformersEnv.allowLocalModels
     delete transformersEnv.allowRemoteModels

@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { safeDecodeUnknown } from '@shared/schema'
 import { browserPreviewElementPickPayloadSchema } from '@shared/schemas/browser-preview-controls'
 import type { PreparedAttachment } from '@shared/types/agent'
@@ -50,7 +49,7 @@ export const BROWSER_PREVIEW_ELEMENT_PICKER_WORLD_ID = 1_704
 
 /** The picker script the main build emits beside the bundle (`main-worker-entries.ts`). */
 function elementPickerScriptPath() {
-  return path.join(__dirname, BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME)
+  return platformPath().join(__dirname, BROWSER_PREVIEW_ELEMENT_PICKER_SCRIPT_FILE_NAME)
 }
 
 async function executePickerControl(contents: WebContents, pageFunction: () => boolean) {
@@ -121,7 +120,7 @@ export class BrowserPreviewElementPicker {
     if (contents.isDestroyed()) throw new Error('Browser preview content is no longer available.')
     if (this.active.has(pickKey)) await this.cancel(pickKey)
     assertBrowserPreviewContentsAvailable(contents)
-    const token = randomUUID()
+    const token = globalThis.crypto.randomUUID()
     let signalCancellation: () => void = () => undefined
     const cancelled = new Promise<null>((resolve) => {
       signalCancellation = () => resolve(null)
@@ -161,7 +160,7 @@ export class BrowserPreviewElementPicker {
       const attachment = await artifacts.prepareAnnotationAttachment(payload, screenshot)
       if (this.active.get(pickKey)?.token !== token) return null
       return {
-        id: randomUUID(),
+        id: globalThis.crypto.randomUUID(),
         previewId,
         pageUrl: payload.pageUrl,
         pageTitle: payload.pageTitle,

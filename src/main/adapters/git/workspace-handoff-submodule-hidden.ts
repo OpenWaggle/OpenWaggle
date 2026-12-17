@@ -22,7 +22,7 @@ import type {
   SubmoduleCarry,
 } from './workspace-handoff-submodule-carry'
 
-import { WorkspaceHandoffSubmoduleRefusal } from './workspace-handoff-submodule-refusal'
+import { submoduleRefusal } from './workspace-handoff-submodule-refusal'
 import { withSourceObjects } from './workspace-handoff-submodule-objects'
 import { treeChanges } from './workspace-handoff-tree-files'
 
@@ -79,7 +79,7 @@ async function refuseHiddenEditTheMoveChanges(
   const moved = await pathsTheMoveChanges(carry, before)
   const inTheWay = edited.find((file) => moved === null || moved.has(file.path))
   if (inTheWay === undefined) return
-  throw new WorkspaceHandoffSubmoduleRefusal('target-has-hidden-edit', entry.path, {
+  throw await submoduleRefusal('target-has-hidden-edit', entry.path, {
     target: carry.workspace,
     file: inTheWay.path,
   })
@@ -99,7 +99,7 @@ async function readHidden(carry: SubmoduleCarry) {
     projectPath: entry.gitDir,
     ...(target.head !== null && target.head !== entry.head ? { checkedOutAt: target.head } : {}),
   })
-  assertHiddenEditsFitTarget(edits, carry.workspace, within(carry))
+  await assertHiddenEditsFitTarget(edits, carry.workspace, within(carry))
   const flags = await readIndexFlags(carry.folder)
   // The checkout is clean, so its index is at its HEAD.
   const edited =
@@ -113,7 +113,7 @@ async function readHidden(carry: SubmoduleCarry) {
     edits.map((edit) => edit.path),
   )
   if (own !== undefined) {
-    throw new WorkspaceHandoffSubmoduleRefusal('target-has-own-hidden-edit', entry.path, {
+    throw await submoduleRefusal('target-has-own-hidden-edit', entry.path, {
       target: carry.workspace,
       file: own,
     })
@@ -136,7 +136,7 @@ export async function carryHidden(progress: CarryProgress) {
   const seed = seedOf(carry)
   const [edits, flags] = await Promise.all([planHiddenEdits(seed), planIndexFlags(seed)])
   // Read again now that the checkout is at the handoff's commit: nothing has been written yet.
-  assertHiddenEditsFitTarget(edits, carry.workspace, within(carry))
+  await assertHiddenEditsFitTarget(edits, carry.workspace, within(carry))
   progress.hidden = true
   await writeHiddenEdits(carry.folder, edits)
   if (flags) await setIndexFlags(carry.folder, flags.before, flags.wanted)

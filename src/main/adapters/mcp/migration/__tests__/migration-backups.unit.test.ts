@@ -19,8 +19,8 @@ describe('migration backups', () => {
     })
 
     expect(fs.files.has(`${PROJECT_FILE}.pre-adr-0048.bak`)).toBe(false)
-    expect(fs.json(migrationBackupPath(PROJECT_FILE, HOME))).toEqual(original)
-    expect(migrationBackupPath(PROJECT_FILE, HOME)).toMatch(
+    expect(fs.json(await migrationBackupPath(PROJECT_FILE, HOME))).toEqual(original)
+    expect(await migrationBackupPath(PROJECT_FILE, HOME)).toMatch(
       /^\/home\/user\/\.openwaggle\/mcp\/backups\/app-[0-9a-f]{16}\/mcp\.json\.pre-adr-0048\.bak$/,
     )
     expect(fs.json(`${OPENWAGGLE_GLOBAL}.pre-adr-0048.bak`)).toEqual(original)

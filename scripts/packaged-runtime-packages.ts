@@ -10,7 +10,7 @@
  *
  * A package outside that closure may still be read for a few files: Pi resolves its README, docs,
  * examples, themes and HTML export templates from its package directory
- * (src/main/adapters/pi/pi-package-directory.ts). Inside the closure, some packages ship builds for
+ * (src/main/boot/pi-package-directory.ts). Inside the closure, some packages ship builds for
  * other runtimes that Node never resolves (`PACKAGE_UNLOADED_FILES`).
  */
 import fs from 'node:fs'
@@ -19,7 +19,7 @@ import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '../src/shared/sc
 
 /**
  * Packages loaded from `node_modules` on first use, so a package without them fails to parse: the
- * attachment parser worker's (src/main/utils/attachment-parser.ts), and `unpdf` for the web search
+ * attachment parser worker's (src/main/adapters/process-entries/attachment-parser.ts), and `unpdf` for the web search
  * fork's PDF reading too (WEB_ACCESS_LAZY_MODULE in scripts/vite/main-lazy-modules.ts).
  */
 export const RUNTIME_RESOLVED_PACKAGES = ['jszip', 'mammoth', 'unpdf'] as const
@@ -69,7 +69,7 @@ export const UNLOADED_PACKAGES: ReadonlySet<string> = new Set(['onnxruntime-web'
  *   builds with their WASM inlined (`*.wasm.js`) never load.
  * - playwright-core: Browser preview attaches over CDP; `lib/vite` holds the trace viewer,
  *   recorder and HTML report web apps of Playwright's own tooling.
- * - heic-decode and libheif-js: the HEIC decode worker (src/main/utils/heic-decode-worker-entry.ts)
+ * - heic-decode and libheif-js: the HEIC decode worker (src/main/adapters/process-entries/heic-decode-worker-entry.ts)
  *   requires `heic-decode/lib.js` with libheif's plain emscripten loader,
  *   `libheif-js/libheif-wasm/libheif.js`, and hands it `libheif.wasm` read as a file. Neither
  *   package's entry point loads: `heic-decode`'s `index.js` and `libheif-js`'s `wasm-bundle.js`

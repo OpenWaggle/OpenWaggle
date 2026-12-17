@@ -1,6 +1,5 @@
-import { isatty } from 'node:tty'
-import { createInterface } from 'node:readline/promises'
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
+import { isTerminalDescriptor, openLinePrompt } from './adapters/terminal-io/terminal-io'
 import { cliStdoutIsTerminal, writeCliStdout } from './cli-stdout'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { createLocalSessionCliClientInput } from './local-session-cli-client'
@@ -46,18 +45,25 @@ export interface RunCliDependencies extends RunCliSessionDependencies {
   readonly onInterrupt: (listener: () => void) => () => void
 }
 
-async function askFromTerminal(question: string, signal: AbortSignal) {
-  const terminal = createInterface({ input: process.stdin, output: process.stderr })
-  // In raw mode Ctrl-C reaches readline as a keypress instead of a process signal.
-  const interrupted = new Promise<never>((_resolve, reject) => {
-    terminal.once('SIGINT', () => reject(new PromptInterruptedError()))
+/** Rejects with the abort reason once `signal` aborts. */
+function untilAborted(signal: AbortSignal) {
+  return new Promise<never>((_resolve, reject) => {
+    if (signal.aborted) reject(signal.reason)
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
   })
-  const answer = terminal.question(question, { signal })
-  answer.catch(() => undefined)
+}
+
+async function askFromTerminal(question: string, signal: AbortSignal) {
+  const prompt = openLinePrompt({ input: process.stdin, output: process.stderr })
   try {
-    return await Promise.race([answer, interrupted])
+    const answer = await prompt.askLine(question, signal)
+    if (answer.kind === 'line') return answer.text
+    // In raw mode Ctrl-C reaches the prompt as a keypress instead of a process signal.
+    if (answer.kind === 'interrupted') throw new PromptInterruptedError()
+    // The input ended (Ctrl-D): the question stays open until it is answered elsewhere.
+    return await untilAborted(signal)
   } finally {
-    terminal.close()
+    prompt.close()
   }
 }
 
@@ -106,7 +112,7 @@ const defaultDependencies: RunCliDependencies = {
   get stdoutIsTerminal() {
     return cliStdoutIsTerminal()
   },
-  interactive: isatty(process.stdin.fd) && isatty(process.stderr.fd),
+  interactive: isTerminalDescriptor(process.stdin.fd) && isTerminalDescriptor(process.stderr.fd),
   ask: askFromTerminal,
   onInterrupt: (listener) => listenForInterrupts(listener),
 }

@@ -7,11 +7,11 @@ import {
 } from './git-mutation-bounds'
 import {
   acquireGitMutationFileLock,
-  failureOf,
   GitMutationLockBusyError,
   type GitMutationLockEvent,
   removeOwnLockFile,
 } from './mutation-lock-file'
+import { failureOf } from './mutation-lock-file-system'
 import { resolveGitMutationScope } from './mutation-lock-scope'
 
 const logger = createLogger('git-mutation-lock')

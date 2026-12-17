@@ -185,14 +185,14 @@ describe('MCP Session connection pool', () => {
     const sent = upstreams.map((upstream) => upstream.received.length)
     const recency = pool.warmSessions()
 
-    expect(pool.connectionStates('mcp-server:figma', null)).toEqual([{ ready: true }])
-    expect(pool.connectionStates('mcp-server:docs', null)).toEqual([{ ready: false }])
-    expect(pool.connectionStates('mcp-server:unknown', null)).toEqual([])
+    expect(await pool.connectionStates('mcp-server:figma', null)).toEqual([{ ready: true }])
+    expect(await pool.connectionStates('mcp-server:docs', null)).toEqual([{ ready: false }])
+    expect(await pool.connectionStates('mcp-server:unknown', null)).toEqual([])
     expect(upstreams.map((upstream) => upstream.received.length)).toEqual(sent)
     expect(pool.warmSessions()).toEqual(recency)
 
     upstreams[0]?.crash()
-    expect(pool.connectionStates('mcp-server:figma', null)).toEqual([])
+    expect(await pool.connectionStates('mcp-server:figma', null)).toEqual([])
   })
 
   it("tells a project only its own Sessions' connections, as each Session has its own", async () => {
@@ -201,11 +201,11 @@ describe('MCP Session connection pool', () => {
     const docs = { ...server('docs', upstreams), identity: 'mcp-server:docs' }
     await useServer(pool, 'in-beta', { ...docs, projectPath: '/work/beta' })
 
-    expect(pool.connectionStates('mcp-server:docs', '/work/beta')).toEqual([{ ready: true }])
-    expect(pool.connectionStates('mcp-server:docs', '/work/beta/')).toEqual([{ ready: true }])
+    expect(await pool.connectionStates('mcp-server:docs', '/work/beta')).toEqual([{ ready: true }])
+    expect(await pool.connectionStates('mcp-server:docs', '/work/beta/')).toEqual([{ ready: true }])
     // Another project's Settings would connect its own Session, so it is not connected there.
-    expect(pool.connectionStates('mcp-server:docs', '/work/alpha')).toEqual([])
-    expect(pool.connectionStates('mcp-server:docs', null)).toEqual([])
+    expect(await pool.connectionStates('mcp-server:docs', '/work/alpha')).toEqual([])
+    expect(await pool.connectionStates('mcp-server:docs', null)).toEqual([])
   })
 
   it("matches a Session's project however its folder is spelled, such as through a link", async () => {
@@ -219,7 +219,7 @@ describe('MCP Session connection pool', () => {
     // The Session's Run uses the link; Settings sends the real path.
     await useServer(pool, 'in-linked', { ...docs, projectPath: path.join(root, 'linked') })
 
-    expect(pool.connectionStates('mcp-server:docs', real)).toEqual([{ ready: true }])
+    expect(await pool.connectionStates('mcp-server:docs', real)).toEqual([{ ready: true }])
     rmSync(root, { recursive: true, force: true })
   })
 

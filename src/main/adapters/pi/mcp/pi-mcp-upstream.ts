@@ -1,5 +1,5 @@
-import { homedir } from 'node:os'
-import path from 'node:path'
+import { homeDirectory } from '../../platform/platform-info'
+import { platformPath } from '../../../platform/platform-services'
 import {
   type McpServerEntry,
   resolveConfigValueOrThrow,
@@ -34,9 +34,9 @@ const HOME_PREFIX_LENGTH = '~/'.length
 
 /** `~` and `~/…` name the home directory, as in Pi and a shell. */
 function expandHome(value: string) {
-  if (value === '~') return homedir()
+  if (value === '~') return homeDirectory()
   if (value.startsWith('~/') || (process.platform === 'win32' && value.startsWith('~\\'))) {
-    return path.join(homedir(), value.slice(HOME_PREFIX_LENGTH))
+    return platformPath().join(homeDirectory(), value.slice(HOME_PREFIX_LENGTH))
   }
   return value
 }
@@ -66,7 +66,7 @@ function stdioLaunchInput(entry: McpServerEntry, cwd: string) {
   return {
     command: expandHome(config.command),
     args: (config.args ?? []).map(expandHome),
-    cwd: path.resolve(cwd, expandHome(config.cwd ?? '.')),
+    cwd: platformPath().resolve(cwd, expandHome(config.cwd ?? '.')),
     // Pi gives servers the user's environment (the login shell's, for a Dock-launched app); the
     // packaged app's PATH also finds npx and uvx.
     env: stringEnv({ ...mcpValueEnvironment(), PATH: getNpmCompatiblePath(), ...env }),

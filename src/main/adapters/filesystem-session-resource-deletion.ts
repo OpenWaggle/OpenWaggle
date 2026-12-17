@@ -1,66 +1,86 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import * as Effect from 'effect/Effect'
+import * as Equal from 'effect/Equal'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { platformPath } from '../platform/platform-services'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
+import { isPlatformFailure } from '../platform/platform-file-errors'
 
 function isWithinRoot(root: string, candidate: string) {
+  const path = platformPath()
   const relative = path.relative(root, candidate)
   return relative.length > 0 && !relative.startsWith(`..${path.sep}`) && relative !== '..'
 }
 
-async function assertManagedParent(realRoot: string, relativePath: string) {
-  let current = realRoot
-  for (const segment of path.dirname(relativePath).split(path.sep)) {
-    if (!segment || segment === '.') continue
-    current = path.join(current, segment)
-    const stats = await fs.lstat(current)
-    if (stats.isSymbolicLink() || !stats.isDirectory()) {
-      throw new Error('Session resource cleanup parent is not a managed directory.')
+function assertManagedParent(realRoot: string, relativePath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    let current = realRoot
+    for (const segment of path.dirname(relativePath).split(path.sep)) {
+      if (!segment || segment === '.') continue
+      current = path.join(current, segment)
+      const info = yield* fs.lstat(current)
+      if (info.type !== 'Directory') {
+        return yield* Effect.fail(
+          new Error('Session resource cleanup parent is not a managed directory.'),
+        )
+      }
     }
-  }
+  })
 }
 
-function sameFile(
-  before: { readonly dev: number; readonly ino: number },
-  after: { readonly dev: number; readonly ino: number },
-) {
-  return before.dev === after.dev && before.ino === after.ino
+function sameFile(before: FileSystem.File.Info, after: FileSystem.File.Info) {
+  return before.dev === after.dev && Equal.equals(before.ino, after.ino)
 }
 
-async function removeExistingManagedFile(root: string, managedPath: string) {
-  const lexicalRoot = path.resolve(root)
-  const lexicalPath = path.resolve(managedPath)
-  const realRoot = await fs.realpath(lexicalRoot)
-  const isUnderLexicalRoot = isWithinRoot(lexicalRoot, lexicalPath)
-  const isUnderRealRoot = isWithinRoot(realRoot, lexicalPath)
-  if (!isUnderLexicalRoot && !isUnderRealRoot) {
-    throw new Error('Session resource cleanup path escapes the managed resource directory.')
-  }
-  const relativePath = path.relative(isUnderLexicalRoot ? lexicalRoot : realRoot, lexicalPath)
-  const candidate = path.join(realRoot, relativePath)
-  await assertManagedParent(realRoot, relativePath)
-  const before = await fs.lstat(candidate)
-  if (before.isSymbolicLink() || !before.isFile()) {
-    throw new Error('Session resource cleanup target is not a managed regular file.')
-  }
-  if ((await fs.realpath(candidate)) !== candidate) {
-    throw new Error('Session resource cleanup target changed during validation.')
-  }
+function removeExistingManagedFile(root: string, managedPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const lexicalRoot = path.resolve(root)
+    const lexicalPath = path.resolve(managedPath)
+    const realRoot = yield* realPathAsStored(lexicalRoot)
+    const isUnderLexicalRoot = isWithinRoot(lexicalRoot, lexicalPath)
+    const isUnderRealRoot = isWithinRoot(realRoot, lexicalPath)
+    if (!isUnderLexicalRoot && !isUnderRealRoot) {
+      return yield* Effect.fail(
+        new Error('Session resource cleanup path escapes the managed resource directory.'),
+      )
+    }
+    const relativePath = path.relative(isUnderLexicalRoot ? lexicalRoot : realRoot, lexicalPath)
+    const candidate = path.join(realRoot, relativePath)
+    yield* assertManagedParent(realRoot, relativePath)
+    const before = yield* fs.lstat(candidate)
+    if (before.type !== 'File') {
+      return yield* Effect.fail(
+        new Error('Session resource cleanup target is not a managed regular file.'),
+      )
+    }
+    if ((yield* realPathAsStored(candidate)) !== candidate) {
+      return yield* Effect.fail(
+        new Error('Session resource cleanup target changed during validation.'),
+      )
+    }
 
-  const tombstone = path.join(realRoot, `.deleting-${randomUUID()}`)
-  await fs.rename(candidate, tombstone)
-  const after = await fs.lstat(tombstone)
-  if (!after.isFile() || !sameFile(before, after)) {
-    throw new Error('Session resource cleanup target changed before deletion.')
-  }
-  await fs.unlink(tombstone)
+    const tombstone = path.join(realRoot, `.deleting-${globalThis.crypto.randomUUID()}`)
+    yield* fs.rename(candidate, tombstone)
+    const after = yield* fs.lstat(tombstone)
+    if (after.type !== 'File' || !sameFile(before, after)) {
+      return yield* Effect.fail(
+        new Error('Session resource cleanup target changed before deletion.'),
+      )
+    }
+    yield* fs.remove(tombstone)
+  })
 }
 
-export async function removeManagedSessionResource(root: string, managedPath: string) {
-  try {
-    await removeExistingManagedFile(root, managedPath)
-  } catch (cause) {
-    if (isEnoent(cause)) return
-    throw cause
-  }
+/** Removes a managed file after checking it is one; a file already gone is removed. */
+export function removeManagedSessionResource(root: string, managedPath: string) {
+  return removeExistingManagedFile(root, managedPath).pipe(
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'NotFound'),
+      () => Effect.void,
+    ),
+  )
 }
