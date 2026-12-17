@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
 import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME } from '../../host-main-file'
 import {
-  AppImageSessionHostLauncherMissingError,
   appImageSessionHostLauncherPath,
   sessionHostLaunch,
   sessionHostLaunchCommand,
@@ -79,7 +78,7 @@ describe('Session Host launch command', () => {
         appPath: '/tmp/.mount_openwaggle/resources/app.asar',
         appImagePath: '/opt/OpenWaggle.AppImage',
       }),
-    ).toThrow(AppImageSessionHostLauncherMissingError)
+    ).toThrow('AppImage Host launcher not read')
   })
 
   it('joins a Windows entry with backslashes, as the boot shim builds it as text', () => {

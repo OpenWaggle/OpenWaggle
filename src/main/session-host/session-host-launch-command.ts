@@ -84,14 +84,6 @@ export function appImageSessionHostLauncherPath(input: SessionHostLaunchTarget) 
     : `${linuxDirectoryOf(input.appPath)}/${APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE}`
 }
 
-/** Thrown when an AppImage's Host launch was built without the launcher its caller reads. */
-export class AppImageSessionHostLauncherMissingError extends Error {
-  constructor() {
-    super("The AppImage's Session Host launcher was not read before the Host launch.")
-    this.name = 'AppImageSessionHostLauncherMissingError'
-  }
-}
-
 /**
  * The launch of an AppImage's Host from its own mount: `sh -c` with the launcher's text, read by
  * the caller from the app's resources, since the app's mount ends with the app. The Host's
@@ -136,7 +128,8 @@ export function sessionHostLaunchCommand(
 ) {
   const appImagePath = packagedAppImage(input)
   if (appImagePath !== undefined) {
-    if (input.appImageLauncher === undefined) throw new AppImageSessionHostLauncherMissingError()
+    // A plain error: the boot shim carries this module, so it stays small.
+    if (input.appImageLauncher === undefined) throw new Error('AppImage Host launcher not read')
     return appImageSessionHostLaunchCommand({
       appImagePath,
       executablePath: input.executablePath,
