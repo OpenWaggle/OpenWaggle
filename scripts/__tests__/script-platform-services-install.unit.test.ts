@@ -107,7 +107,7 @@ function platformServicesScan(overrides: Readonly<Record<string, string>> = {}) 
     const known = importsByFile.get(file)
     if (known) return known
     const imports: string[] = []
-    for (const match of read(file).matchAll(IMPORT_PATTERN)) {
+    for (const match of codeLines(read(file)).join('\n').matchAll(IMPORT_PATTERN)) {
       if (/^\s*(?:import|export)\s+type\s/u.test(match[0].replace(/^[;\s]+/u, ''))) continue
       const resolved = resolveImport(file, match[1] ?? match[2] ?? '')
       if (resolved) imports.push(resolved)
@@ -171,12 +171,16 @@ describe('script processes and the platform services', () => {
     ])
   })
 
-  it('flags a file started by path', () => {
+  it('flags a file started by path, and reads no import from a comment', () => {
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-platform-services-scan-'))
     try {
       const entry = path.join(fixture, 'echo-client.ts')
       const services = path.relative(fixture, PLATFORM_SERVICES).replace(/\.ts$/u, '')
-      fs.writeFileSync(entry, `import { platformPath } from '${services}'\nplatformPath()\n`)
+      const install = path.relative(fixture, INSTALL).replace(/\.ts$/u, '')
+      fs.writeFileSync(
+        entry,
+        `// import '${install}'\nimport { platformPath } from '${services}'\nplatformPath()\n`,
+      )
       expect(platformServicesScan()([entry], new Set(['echo-client.ts']))).toEqual([
         path.relative(ROOT, entry),
       ])
