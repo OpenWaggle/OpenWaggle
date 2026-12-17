@@ -20,10 +20,10 @@ function keychainForRunStart(encryption: McpVaultEncryption) {
   return {
     isAsyncEncryptionAvailable: () =>
       keychainAnswer(encryption, (keychain) => keychain.isAsyncEncryptionAvailable()),
-    encryptStringAsync: (value) =>
-      keychainAnswer(encryption, (keychain) => keychain.encryptStringAsync(value)),
-    decryptStringAsync: (value) =>
-      keychainAnswer(encryption, (keychain) => keychain.decryptStringAsync(value)),
+    encryptStringAsync: (value, name) =>
+      keychainAnswer(encryption, (keychain) => keychain.encryptStringAsync(value, name)),
+    decryptStringAsync: (value, name) =>
+      keychainAnswer(encryption, (keychain) => keychain.decryptStringAsync(value, name)),
   } satisfies McpVaultEncryption
 }
 
@@ -35,7 +35,7 @@ function keychainForRunStart(encryption: McpVaultEncryption) {
  */
 export function createWebSearchKeyStore(
   filePath: string,
-  encryption: McpVaultEncryption = liveHostSecretSealing,
+  encryption: McpVaultEncryption = liveHostSecretSealing.webSearchKeys,
 ) {
   const vault = createEncryptedMcpSecretVault(filePath, encryption)
   /** The same file, read for a Run's start; resolving a key keeps no state. */

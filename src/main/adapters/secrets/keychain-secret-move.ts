@@ -47,9 +47,9 @@ interface OpenedSource {
   readonly unopened: readonly string[]
 }
 
-async function openValue(keychain: SecureStorageShape, sealed: Buffer) {
+async function openValue(keychain: SecureStorageShape, sealed: Buffer, name: string) {
   try {
-    return { opened: true as const, value: await decrypt(keychain, sealed) }
+    return { opened: true as const, value: await decrypt(keychain, sealed, name) }
   } catch (error) {
     if (!refusedByKeychain(error)) {
       throw new KeychainUnavailableError('The system keychain did not answer.', { cause: error })
@@ -67,7 +67,7 @@ async function openVaultSource(
   const items: HostSecretImportItem[] = []
   const unopened: string[] = []
   for (const [name, entry] of Object.entries(vault?.secrets ?? {})) {
-    const opened = await openValue(keychain, Buffer.from(entry.encryptedValue, 'base64'))
+    const opened = await openValue(keychain, Buffer.from(entry.encryptedValue, 'base64'), name)
     if (opened.opened) {
       items.push({ kind, name, value: opened.value })
       continue
@@ -110,7 +110,7 @@ async function openCredentialSource(
     source.path,
     KEYCHAIN_SEALED_FILE_NAMES.profileCredentialExtension,
   )
-  const opened = await openValue(keychain, Buffer.from(sealed))
+  const opened = await openValue(keychain, Buffer.from(sealed), identity)
   const result: OpenedSource = opened.opened
     ? { items: [{ kind: 'profile-credential', name: identity, value: opened.value }], unopened: [] }
     : { items: [], unopened: [`profile credential ${identity}`] }

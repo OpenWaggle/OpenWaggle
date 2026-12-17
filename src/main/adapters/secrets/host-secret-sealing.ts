@@ -13,10 +13,44 @@ export const HOST_SECRET_KEY_NAME = 'host-secret-key'
 const KEY_BYTES = 32
 const IV_BYTES = 12
 const TAG_BYTES = 16
-/** Sealed values bind no additional data; GCM reads an empty one as none. */
-const NO_ADDITIONAL_DATA = new Uint8Array(0)
 /** Marks a value this sealing wrote; a keychain-sealed value (`v10`, `v11`) never starts with it. */
 const SEALED_PREFIX = Buffer.from('owhs1:', 'utf8')
+
+/** The stores whose values the Host seals (ADR 0090). */
+export type HostSealedStore = 'web-search-keys' | 'mcp-vault' | 'mcp-oauth' | 'profile-credential'
+
+/**
+ * What a sealed value belongs to: its store and its name there (a web search service, an MCP
+ * secret's name, the MCP sign-in store, a profile credential's identity). Sealing binds it as
+ * GCM's additional data, so a value copied to another store or name does not open.
+ */
+export interface HostSealedItem {
+  readonly store: HostSealedStore
+  readonly name: string
+}
+
+/** The single sealed value of the MCP sign-in store, which seals all its sign-ins as one. */
+export const MCP_OAUTH_SEALED_ITEM: HostSealedItem = { store: 'mcp-oauth', name: 'oauth-states' }
+
+/** The Host's key, sealing and opening each value for the item it belongs to. */
+export interface HostSecretSealingShape {
+  readonly isAsyncEncryptionAvailable: () => Promise<boolean>
+  readonly seal: (item: HostSealedItem, plainText: string) => Promise<Buffer>
+  readonly open: (item: HostSealedItem, sealed: Buffer) => Promise<string>
+}
+
+/**
+ * A store's sealing for the stores that seal one value per name (web search keys, MCP secrets),
+ * in the shape of the keychain's calls with the name beside the value.
+ */
+export interface HostSealedStoreSealing {
+  readonly isAsyncEncryptionAvailable: () => Promise<boolean>
+  readonly encryptStringAsync: (plainText: string, name: string) => Promise<Buffer>
+  readonly decryptStringAsync: (
+    encrypted: Buffer,
+    name: string,
+  ) => Promise<{ readonly result: string }>
+}
 
 /** Bytes the Host's key did not seal, or that were changed since. */
 export class HostSealedValueError extends Data.TaggedError('HostSealedValueError')<{
@@ -53,28 +87,38 @@ function hostKey(store: OwnerFileSecretStoreShape) {
   )
 }
 
-function seal(key: Uint8Array, plainText: string) {
+/** The additional data an item binds: its store and name, in a form no two items share. */
+function additionalDataOf(item: HostSealedItem) {
+  return new TextEncoder().encode(JSON.stringify([item.store, item.name]))
+}
+
+function seal(key: Uint8Array, item: HostSealedItem, plainText: string) {
   const iv = randomBytes(IV_BYTES)
   const { ciphertext, tag } = aes256GcmSeal({
     key,
     iv,
     plaintext: new TextEncoder().encode(plainText),
-    additionalData: NO_ADDITIONAL_DATA,
+    additionalData: additionalDataOf(item),
   })
   return Buffer.concat([SEALED_PREFIX, iv, tag, ciphertext])
 }
 
-function open(key: Uint8Array, value: Buffer) {
+function open(key: Uint8Array, item: HostSealedItem, value: Buffer) {
   if (!value.subarray(0, SEALED_PREFIX.byteLength).equals(SEALED_PREFIX)) {
     throw new HostSealedValueError({ reason: 'not-host-sealed' })
   }
   const body = value.subarray(SEALED_PREFIX.byteLength)
+  // Shorter than its iv and a whole tag: a truncated value, which GCM could otherwise accept.
+  if (body.byteLength < IV_BYTES + TAG_BYTES) {
+    throw new HostSealedValueError({ reason: 'does-not-open' })
+  }
   try {
     const opened = aes256GcmOpen({
       key,
       iv: body.subarray(0, IV_BYTES),
       tag: body.subarray(IV_BYTES, IV_BYTES + TAG_BYTES),
       ciphertext: body.subarray(IV_BYTES + TAG_BYTES),
+      additionalData: additionalDataOf(item),
     })
     return new TextDecoder().decode(opened)
   } catch (cause) {
@@ -85,10 +129,10 @@ function open(key: Uint8Array, value: Buffer) {
 /**
  * Seals the Session Host's secrets (web search keys, MCP secrets and sign-ins, profile
  * credentials) with a random key in the owner-only secret store of `stateRoot` (ADR 0090), instead
- * of the operating system's keychain, which a Host on plain Node has none of. It keeps the
- * `SecureStorage` shape, so each store keeps its file format and only its sealing changes. The
- * key is read once per process; one that cannot be read or made yet is tried again on the next
- * call.
+ * of the operating system's keychain, which a Host on plain Node has none of. Each value is bound
+ * to its store and name (`HostSealedItem`), so one moved to another store or name does not open;
+ * each store keeps its file format and only its sealing changes. The key is read once per process;
+ * one that cannot be read or made yet is tried again on the next call.
  */
 export function makeHostSecretSealing(stateRoot: string) {
   let key: Promise<Uint8Array> | undefined
@@ -101,19 +145,19 @@ export function makeHostSecretSealing(stateRoot: string) {
     })
     return key
   }
-  const sealing: SecureStorageShape = {
+  const sealing: HostSecretSealingShape = {
     isAsyncEncryptionAvailable: () =>
       readKey().then(
         () => true,
         () => false,
       ),
-    encryptStringAsync: async (plainText) => seal(await readKey(), plainText),
-    decryptStringAsync: async (encrypted) => ({ result: open(await readKey(), encrypted) }),
+    seal: async (item, plainText) => seal(await readKey(), item, plainText),
+    open: async (item, sealed) => open(await readKey(), item, sealed),
   }
   return sealing
 }
 
-const sealings = new Map<string, SecureStorageShape>()
+const sealings = new Map<string, HostSecretSealingShape>()
 
 /** The sealing of `stateRoot`, by default this Host's own state root; one per state root. */
 export function hostSecretSealing(stateRoot: string = appPaths.userData()) {
@@ -125,12 +169,41 @@ export function hostSecretSealing(stateRoot: string = appPaths.userData()) {
   return sealing
 }
 
-/**
- * The sealing of this Host's own state root, found at each call: importing it reads no path, so
- * a module that holds it loads before the Host shell is bound.
- */
-export const liveHostSecretSealing: SecureStorageShape = {
+/** `store`'s sealing in the keychain's shape, each value bound to the name it is saved under. */
+export function storeSealing(sealing: HostSecretSealingShape, store: HostSealedStore) {
+  const sealed: HostSealedStoreSealing = {
+    isAsyncEncryptionAvailable: () => sealing.isAsyncEncryptionAvailable(),
+    encryptStringAsync: (plainText, name) => sealing.seal({ store, name }, plainText),
+    decryptStringAsync: async (encrypted, name) => ({
+      result: await sealing.open({ store, name }, encrypted),
+    }),
+  }
+  return sealed
+}
+
+/** The sealing of one item in the keychain's shape, for a store that seals a single value. */
+export function itemSealing(sealing: HostSecretSealingShape, item: HostSealedItem) {
+  const sealed: SecureStorageShape = {
+    isAsyncEncryptionAvailable: () => sealing.isAsyncEncryptionAvailable(),
+    encryptStringAsync: (plainText) => sealing.seal(item, plainText),
+    decryptStringAsync: async (encrypted) => ({ result: await sealing.open(item, encrypted) }),
+  }
+  return sealed
+}
+
+/** The sealing of this Host's own state root, found at each call. */
+const liveSealing: HostSecretSealingShape = {
   isAsyncEncryptionAvailable: () => hostSecretSealing().isAsyncEncryptionAvailable(),
-  encryptStringAsync: (plainText) => hostSecretSealing().encryptStringAsync(plainText),
-  decryptStringAsync: (encrypted) => hostSecretSealing().decryptStringAsync(encrypted),
+  seal: (item, plainText) => hostSecretSealing().seal(item, plainText),
+  open: (item, sealed) => hostSecretSealing().open(item, sealed),
+}
+
+/**
+ * The sealing of this Host's own state root for each store, found at each call: importing it reads
+ * no path, so a module that holds it loads before the Host shell is bound.
+ */
+export const liveHostSecretSealing = {
+  webSearchKeys: storeSealing(liveSealing, 'web-search-keys'),
+  mcpVault: storeSealing(liveSealing, 'mcp-vault'),
+  mcpOAuth: itemSealing(liveSealing, MCP_OAUTH_SEALED_ITEM),
 }

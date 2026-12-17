@@ -43,9 +43,9 @@ function rethrowUnavailableKeychain(error: unknown) {
   if (error instanceof McpVaultError && error.reason === 'encryption-unavailable') throw error
 }
 
-async function decryptsWith(encryption: McpVaultEncryption, entry: VaultEntry) {
+async function decryptsWith(encryption: McpVaultEncryption, name: string, entry: VaultEntry) {
   try {
-    await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'))
+    await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'), name)
     return true
   } catch (error) {
     // Otherwise the takeover would drop this build's own secret as another build's.
@@ -70,7 +70,9 @@ async function readLegacyVault(legacyFilePath: string | undefined) {
 async function ownLegacySecrets(legacy: VaultFile, encryption: McpVaultEncryption) {
   await assertEncryptionAvailable(encryption)
   const entries = Object.entries(legacy.secrets)
-  const opens = await Promise.all(entries.map(([, entry]) => decryptsWith(encryption, entry)))
+  const opens = await Promise.all(
+    entries.map(([name, entry]) => decryptsWith(encryption, name, entry)),
+  )
   return Object.fromEntries(entries.filter((_, index) => opens[index]))
 }
 
@@ -103,7 +105,7 @@ function secretNotFound(name: string) {
 
 export function createEncryptedMcpSecretVault(
   filePath: string,
-  encryption: McpVaultEncryption = liveHostSecretSealing,
+  encryption: McpVaultEncryption = liveHostSecretSealing.mcpVault,
   options: EncryptedMcpSecretVaultOptions = {},
 ) {
   let writeQueue: Promise<void> = Promise.resolve()
@@ -164,7 +166,7 @@ export function createEncryptedMcpSecretVault(
       if (!entry) throw secretNotFound(normalized)
       await assertEncryptionAvailable(encryption)
       try {
-        return await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'))
+        return await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'), normalized)
       } catch (error) {
         rethrowUnavailableKeychain(error)
         // A shared entry this build's key does not open is another build's secret: not found
@@ -193,7 +195,7 @@ export function createEncryptedMcpSecretVault(
         })
       }
       // Sealed before the vault's lock is taken, so a slow keychain never holds the lock.
-      const encryptedValue = (await encrypt(encryption, value)).toString('base64')
+      const encryptedValue = (await encrypt(encryption, value, normalized)).toString('base64')
       return mutate((vault) => {
         const timestamp = Date.now()
         const existing = vault.secrets[normalized]
@@ -228,7 +230,7 @@ function getLiveVault() {
   const path = platformPath()
   liveVault ??= createEncryptedMcpSecretVault(
     path.join(mcpBuildStateDirectory(), HOST_SEALED_FILE_NAMES.mcpVault),
-    liveHostSecretSealing,
+    liveHostSecretSealing.mcpVault,
   )
   return liveVault
 }

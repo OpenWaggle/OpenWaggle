@@ -21,6 +21,7 @@ import {
   readStoredProfileCredential,
   stageProfileCredential,
 } from '../profile-credential-destination'
+import { storedProfileCredentialPath } from '../profile-credential-storage'
 
 describe('profile credential destination', () => {
   let root = ''
@@ -288,5 +289,23 @@ describe('profile credential destination', () => {
     await expect(
       readStoredProfileCredential({ stateRoot: root, profileName: 'external-agent' }),
     ).resolves.toBe(credential)
+  })
+
+  it("refuses one profile's stored credential copied under another profile's name", async () => {
+    const staged = await stageProfileCredential({
+      destination: { kind: 'credential-store', stateRoot: root },
+      profileName: 'external-agent',
+      credential: generateProfileCredential(),
+      replace: false,
+    })
+    await staged.commit()
+    await fs.copyFile(
+      storedProfileCredentialPath(root, 'external-agent'),
+      storedProfileCredentialPath(root, 'other-agent'),
+    )
+
+    await expect(
+      readStoredProfileCredential({ stateRoot: root, profileName: 'other-agent' }),
+    ).rejects.toMatchObject({ reason: 'does-not-open' })
   })
 })

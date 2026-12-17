@@ -70,7 +70,7 @@ export function importProfileCredentialFile(stateRoot: string, identity: string,
     )
     if (yield* fs.exists(target)) return false
     const sealed = yield* Effect.tryPromise(() =>
-      hostSecretSealing(stateRoot).encryptStringAsync(value),
+      hostSecretSealing(stateRoot).seal({ store: 'profile-credential', name: identity }, value),
     )
     yield* fs.makeDirectory(directory, { recursive: true, mode: OWNER_DIRECTORY_MODE })
     const temporary = `${target}.${globalThis.crypto.randomUUID()}.tmp`

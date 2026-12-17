@@ -14,7 +14,12 @@ import { createMcpOAuthStateBackend } from '../../mcp/credentials/mcp-oauth-stat
 import { createEncryptedMcpSecretVault } from '../../mcp/encrypted-mcp-secret-vault-service'
 import { createWebSearchKeyStore } from '../../web-search/web-search-key-store'
 import { importHostSecrets, importProfileCredentialFile } from '../host-secret-import'
-import { makeHostSecretSealing } from '../host-secret-sealing'
+import {
+  itemSealing,
+  MCP_OAUTH_SEALED_ITEM,
+  makeHostSecretSealing,
+  storeSealing,
+} from '../host-secret-sealing'
 import { moveKeychainSecrets } from '../keychain-secret-move'
 import { readKeychainSecretMoveRecord } from '../keychain-secret-sources'
 
@@ -79,13 +84,16 @@ function hostStores(profile: Awaited<ReturnType<typeof keychainSealedProfile>>) 
   const sealing = makeHostSecretSealing(profile.userData)
   const webSearch = createWebSearchKeyStore(
     path.join(profile.userData, 'web-search-keys.host.json'),
-    sealing,
+    storeSealing(sealing, 'web-search-keys'),
   )
-  const vault = createEncryptedMcpSecretVault(path.join(profile.mcp, 'vault.host.json'), sealing)
+  const vault = createEncryptedMcpSecretVault(
+    path.join(profile.mcp, 'vault.host.json'),
+    storeSealing(sealing, 'mcp-vault'),
+  )
   const oauthOptions = {
     piAuthPath: profile.piAuth,
     storePath: path.join(profile.mcp, 'oauth-states.host.json'),
-    encryption: sealing,
+    encryption: itemSealing(sealing, MCP_OAUTH_SEALED_ITEM),
   }
   const stateRoot = path.join(profile.userData, 'session-host')
   const targets = {

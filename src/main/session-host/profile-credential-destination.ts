@@ -174,6 +174,7 @@ async function recoverCommittedCredential(input: {
   if (!input.staging.stagingKey) return
   const credential = await recoverInstalledCredential({
     destination: input.staging.destination,
+    profileName: input.staging.profileName,
     targetPath: input.targetPath,
     receiptPath: input.receiptPath,
   })
@@ -232,6 +233,8 @@ export async function stageProfileCredential(input: ProfileCredentialStagingOpti
       discard: async () => undefined,
     }
   }
+  const { destination, profileName, replace } = input
+  const preflight = { destination, profileName, targetPath, replace }
   const pending = await preparePendingCredential({
     destination: input.destination,
     profileName: input.profileName,
@@ -239,12 +242,7 @@ export async function stageProfileCredential(input: ProfileCredentialStagingOpti
     stagingIdentity,
     stagingDirectory,
     beforeCreate: async () => {
-      await validateCredentialDestination({
-        destination: input.destination,
-        targetPath,
-        selectedCredential: input.credential,
-        replace: input.replace,
-      })
+      await validateCredentialDestination({ ...preflight, selectedCredential: input.credential })
     },
     ...(input.recoverAnyPending ? { recoverAnyPending: true } : {}),
     ...(input.beforeStagingWrite ? { beforeStagingWrite: input.beforeStagingWrite } : {}),
@@ -252,10 +250,8 @@ export async function stageProfileCredential(input: ProfileCredentialStagingOpti
   const temporaryPath = path.join(stagingDirectory, pending.temporaryName)
   const { stagedDestinationIdentity, alreadyInstalled } = await validateStagedCredentialDestination(
     {
-      destination: input.destination,
-      targetPath,
+      ...preflight,
       selectedCredential: pending.selectedCredential,
-      replace: input.replace,
       stagingDirectory,
       temporaryName: pending.temporaryName,
     },

@@ -8,7 +8,7 @@ import {
 } from '../adapters/protected-files/protected-files'
 import { CliError } from '../cli-error'
 import { HOST_SEALED_FILE_NAMES } from '../adapters/secrets/host-sealed-files'
-import { hostSecretSealing } from '../adapters/secrets/host-secret-sealing'
+import { type HostSealedItem, hostSecretSealing } from '../adapters/secrets/host-secret-sealing'
 import { platformPath } from '../platform/platform-services'
 import { withFileSystem } from '../platform/platform-file-errors'
 
@@ -58,9 +58,15 @@ export function validateProfileCredential(credential: string) {
 /** The folder of the Host state root that holds the stored profile credentials. */
 export const PROFILE_CREDENTIALS_DIRECTORY_NAME = 'profile-credentials'
 
+/** What a stored credential is sealed for: its profile's identity, the SHA-256 of its name. */
+export function profileCredentialSealedItem(profileName: string) {
+  const item: HostSealedItem = { store: 'profile-credential', name: sha256(profileName, 'hex') }
+  return item
+}
+
 /** A stored credential's file, sealed with the Host's key of `stateRoot` (ADR 0090). */
 export function storedProfileCredentialPath(stateRoot: string, profileName: string) {
-  const identity = sha256(profileName, 'hex')
+  const identity = profileCredentialSealedItem(profileName).name
   return platformPath().join(
     stateRoot,
     PROFILE_CREDENTIALS_DIRECTORY_NAME,
@@ -87,9 +93,9 @@ export async function readStoredProfileCredential(input: {
   if (!(await sealing.isAsyncEncryptionAvailable())) {
     throw new Error('The platform credential store is unavailable on this machine.')
   }
-  // The SecureStorage port takes a Buffer, not a plain Uint8Array.
+  // The sealing takes a Buffer, not a plain Uint8Array.
   const sealed = Buffer.from(encrypted.buffer, encrypted.byteOffset, encrypted.byteLength)
-  const credential = (await sealing.decryptStringAsync(sealed)).result
+  const credential = await sealing.open(profileCredentialSealedItem(input.profileName), sealed)
   validateProfileCredential(credential)
   return credential
 }

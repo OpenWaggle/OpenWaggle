@@ -39,7 +39,7 @@ function backendOptions() {
   const options: McpOAuthStateBackendOptions = {
     piAuthPath: piAuthPath(),
     storePath: storePath(),
-    encryption: liveHostSecretSealing,
+    encryption: liveHostSecretSealing.mcpOAuth,
     onWarning: (message, context) => logger.warn(message, context),
   }
   return options
