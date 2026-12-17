@@ -33,7 +33,7 @@ const EXPECTED_CI_JOBS = [
   'Session Performance',
   'Detect Changed Surfaces',
   'Package Consumer Rehearsal (Node 22.19.0)',
-  'Website & Docs Rehearsal (Node 24.14.0)',
+  'Website & Docs Rehearsal (Node 24.23.0)',
   'Classify Package Release Candidate',
   'Build and attest package artifacts (Release Please PR only)',
   'Package Release Candidate',

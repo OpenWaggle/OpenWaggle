@@ -59,7 +59,7 @@ export const ALLOWED_JOB_CONDITIONS: ReadonlyMap<string, readonly string[]> = ne
     ],
   ],
   [
-    'Website & Docs Rehearsal (Node 24.14.0)',
+    'Website & Docs Rehearsal (Node 24.23.0)',
     [
       '    if: >-\n',
       "      (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.ci_tier == 'full')) &&\n",
@@ -89,7 +89,7 @@ const BUN_SETUP_STEP = `      - uses: ${ACTION_SETUP_BUN}
 /* Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's. */
 const NODE_SETUP_STEP = `      - uses: ${ACTION_SETUP_NODE}
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false`
 /*
  * Install runs through the repo-owned composite action, which installs from the registry and
