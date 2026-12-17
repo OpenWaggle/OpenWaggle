@@ -8,11 +8,14 @@ const IMPORT_LOCK_WAIT_MS = 2_000
 /**
  * Adds to the store the sign-ins and sign-outs of `imported`, an older version's keychain-sealed
  * store the desktop app opened (ADR 0090), under the store's cross-process lock. A key the store
- * already has, signed in or out since, keeps its own. True when it added any.
+ * already has, signed in or out since, keeps its own, unless `replace` is set (the keychain-sealed
+ * store was written again after its move): then each key `imported` has takes its sign-in or
+ * sign-out, and the store's other keys stay. True when it changed any.
  */
 export async function importMcpOAuthLayer(
   options: McpOAuthStateBackendOptions,
   imported: OwnLayer,
+  replace = false,
 ) {
   const warn: NonNullable<McpOAuthStateBackendOptions['onWarning']> = (message, context) =>
     options.onWarning?.(message, context)
@@ -26,16 +29,18 @@ export async function importMcpOAuthLayer(
           'OpenWaggle MCP sign-ins cannot be decrypted right now, so the moved ones were not saved.',
         )
       }
-      const known = (key: string) => key in layer.states || key in layer.tombstones
+      const kept = (key: string) => !replace && (key in layer.states || key in layer.tombstones)
       let added = false
       for (const [key, state] of Object.entries(imported.states)) {
-        if (known(key)) continue
+        if (kept(key)) continue
         layer.states[key] = state
+        delete layer.tombstones[key]
         added = true
       }
       for (const [key, hash] of Object.entries(imported.tombstones)) {
-        if (known(key)) continue
+        if (kept(key)) continue
         layer.tombstones[key] = hash
+        delete layer.states[key]
         added = true
       }
       if (added) await file.write(layer)

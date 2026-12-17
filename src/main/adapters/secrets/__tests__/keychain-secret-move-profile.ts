@@ -16,7 +16,7 @@ import { importMcpOAuthLayer } from '../../mcp/credentials/mcp-oauth-layer-impor
 import { createMcpOAuthStateBackend } from '../../mcp/credentials/mcp-oauth-state-backend'
 import { createEncryptedMcpSecretVault } from '../../mcp/encrypted-mcp-secret-vault-service'
 import { createWebSearchKeyStore } from '../../web-search/web-search-key-store'
-import { importProfileCredentialFile } from '../host-secret-import'
+import { type HostSecretImportTargets, importProfileCredentialFile } from '../host-secret-import'
 import {
   itemSealing,
   MCP_OAUTH_SEALED_ITEM,
@@ -99,18 +99,17 @@ export function hostStores(profile: KeychainSealedProfile) {
     encryption: itemSealing(sealing, MCP_OAUTH_SEALED_ITEM),
   }
   const stateRoot = path.join(profile.userData, 'session-host')
-  const targets = {
-    webSearchKey: (service: string, value: string) => webSearch.importKey(service, value),
-    mcpSecret: async (name: string, value: string) => {
-      if (await vault.has(name)) return false
+  const targets: HostSecretImportTargets = {
+    webSearchKey: (service, value, replace) => webSearch.importKey(service, value, replace),
+    mcpSecret: async (name, value, replace) => {
+      if (!replace && (await vault.has(name))) return false
       await vault.set(name, value)
       return true
     },
-    mcpOAuthLayer: (layer: Parameters<typeof importMcpOAuthLayer>[1]) =>
-      importMcpOAuthLayer(oauthOptions, layer),
-    profileCredential: (identity: string, value: string) =>
+    mcpOAuthLayer: (layer, replace) => importMcpOAuthLayer(oauthOptions, layer, replace),
+    profileCredential: (identity, value, replace) =>
       Effect.runPromise(
-        importProfileCredentialFile(stateRoot, identity, value).pipe(
+        importProfileCredentialFile(stateRoot, identity, value, replace).pipe(
           Effect.provide(PlatformServicesLive),
         ),
       ),

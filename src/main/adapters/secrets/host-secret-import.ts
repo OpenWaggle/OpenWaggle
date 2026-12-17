@@ -30,12 +30,19 @@ const OWNER_FILE_MODE = 0o600
 /** A profile credential's file is named by the SHA-256 of its profile, in hex. */
 const PROFILE_CREDENTIAL_IDENTITY = /^[0-9a-f]{64}$/u
 
-/** Where each kind of moved secret goes; true when it was saved, false when one was kept. */
+/**
+ * Where each kind of moved secret goes; true when it was saved, false when one was kept. With
+ * `replace`, the moved value replaces one the Host has (a file written again since its move).
+ */
 export interface HostSecretImportTargets {
-  readonly webSearchKey: (service: string, value: string) => Promise<boolean>
-  readonly mcpSecret: (name: string, value: string) => Promise<boolean>
-  readonly mcpOAuthLayer: (layer: OwnLayer) => Promise<boolean>
-  readonly profileCredential: (identity: string, value: string) => Promise<boolean>
+  readonly webSearchKey: (service: string, value: string, replace: boolean) => Promise<boolean>
+  readonly mcpSecret: (name: string, value: string, replace: boolean) => Promise<boolean>
+  readonly mcpOAuthLayer: (layer: OwnLayer, replace: boolean) => Promise<boolean>
+  readonly profileCredential: (
+    identity: string,
+    value: string,
+    replace: boolean,
+  ) => Promise<boolean>
 }
 
 const ownLayerSchema = Schema.Struct({
@@ -54,9 +61,16 @@ function decodeOwnLayer(value: string) {
 
 /**
  * Writes a moved profile credential sealed with the Host's key, unless the profile has a stored
- * credential already, rotated since: the file is linked into place, so it is never replaced.
+ * credential already, rotated since: the file is linked into place, so it is never replaced. With
+ * `replace` (the keychain-sealed file was written again since its move), it is renamed over the
+ * one there instead.
  */
-export function importProfileCredentialFile(stateRoot: string, identity: string, value: string) {
+export function importProfileCredentialFile(
+  stateRoot: string,
+  identity: string,
+  value: string,
+  replace = false,
+) {
   return Effect.gen(function* () {
     if (!PROFILE_CREDENTIAL_IDENTITY.test(identity)) {
       return yield* Effect.fail(new Error('A moved profile credential has an invalid name.'))
@@ -69,7 +83,7 @@ export function importProfileCredentialFile(stateRoot: string, identity: string,
       directory,
       `${identity}${HOST_SEALED_FILE_NAMES.profileCredentialExtension}`,
     )
-    if (yield* fs.exists(target)) return false
+    if (!replace && (yield* fs.exists(target))) return false
     const sealed = yield* Effect.tryPromise(() =>
       hostSecretSealing(stateRoot).seal({ store: 'profile-credential', name: identity }, value),
     )
@@ -87,7 +101,7 @@ export function importProfileCredentialFile(stateRoot: string, identity: string,
         }),
       )
       yield* fs.chmod(temporary, OWNER_FILE_MODE)
-      yield* fs.link(temporary, target)
+      yield* replace ? fs.rename(temporary, target) : fs.link(temporary, target)
       return true
     }).pipe(
       Effect.catchIf(
@@ -100,13 +114,13 @@ export function importProfileCredentialFile(stateRoot: string, identity: string,
 }
 
 const liveTargets: HostSecretImportTargets = {
-  webSearchKey: async (service, value) => {
+  webSearchKey: async (service, value, replace) => {
     const { webSearchKeyStore } = await import('../web-search/web-search-key-store')
-    return webSearchKeyStore().importKey(service, value)
+    return webSearchKeyStore().importKey(service, value, replace)
   },
-  mcpSecret: async (name, value) => {
+  mcpSecret: async (name, value, replace) => {
     const vault = await import('../mcp/encrypted-mcp-secret-vault-service')
-    if (await vault.mcpVaultHasSecret(name)) return false
+    if (!replace && (await vault.mcpVaultHasSecret(name))) return false
     await Effect.runPromise(
       Effect.flatMap(McpSecretVaultService, (service) => service.set({ name, value })).pipe(
         Effect.provide(vault.EncryptedMcpSecretVaultServiceLive),
@@ -114,29 +128,36 @@ const liveTargets: HostSecretImportTargets = {
     )
     return true
   },
-  mcpOAuthLayer: async (layer) => {
+  mcpOAuthLayer: async (layer, replace) => {
     const { importOpenWaggleMcpOAuthLayer } = await import('../pi/mcp/openwaggle-mcp-credentials')
-    return importOpenWaggleMcpOAuthLayer(layer)
+    return importOpenWaggleMcpOAuthLayer(layer, replace)
   },
-  profileCredential: (identity, value) =>
+  profileCredential: (identity, value, replace) =>
     runPlatformEffect(
-      importProfileCredentialFile(sessionHostStateRoot(appPaths.userData()), identity, value),
+      importProfileCredentialFile(
+        sessionHostStateRoot(appPaths.userData()),
+        identity,
+        value,
+        replace,
+      ),
     ),
 }
 
 function importItem(item: HostSecretImportItem, targets: HostSecretImportTargets) {
+  const replace = item.replace === true
   return match(item.kind)
-    .with('web-search-key', () => targets.webSearchKey(item.name, item.value))
-    .with('mcp-secret', () => targets.mcpSecret(item.name, item.value))
-    .with('mcp-oauth-layer', () => targets.mcpOAuthLayer(decodeOwnLayer(item.value)))
-    .with('profile-credential', () => targets.profileCredential(item.name, item.value))
+    .with('web-search-key', () => targets.webSearchKey(item.name, item.value, replace))
+    .with('mcp-secret', () => targets.mcpSecret(item.name, item.value, replace))
+    .with('mcp-oauth-layer', () => targets.mcpOAuthLayer(decodeOwnLayer(item.value), replace))
+    .with('profile-credential', () => targets.profileCredential(item.name, item.value, replace))
     .exhaustive()
 }
 
 /**
  * Seals with the Host's key each secret the desktop app opened from an older version's keychain
  * files (ADR 0090), one after the other, and answers what it did with each. A secret the Host has
- * saved since keeps its own value, so sending the same items again changes nothing. The first
+ * saved since keeps its own value, so sending the same items again changes nothing, unless an item
+ * asks to `replace` it: its file was written again after it was moved, and its newer value wins. The first
  * failure fails the whole request and the desktop app sends every item again on its next start.
  */
 export async function importHostSecrets(

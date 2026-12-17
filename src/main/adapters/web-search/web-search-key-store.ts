@@ -61,10 +61,10 @@ export function createWebSearchKeyStore(
     },
     /**
      * Saves a key the desktop app moved from the keychain-sealed store (ADR 0090), unless one was
-     * saved for the service since: true when it saved it.
+     * saved for the service since and `replace` is not set: true when it saved it.
      */
-    async importKey(service: string, key: string) {
-      if ((await savedServices()).includes(service)) return false
+    async importKey(service: string, key: string, replace = false) {
+      if (!replace && (await savedServices()).includes(service)) return false
       await vault.set(service, key)
       opened.delete(service)
       return true

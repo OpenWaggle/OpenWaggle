@@ -50,9 +50,12 @@ function getBackend() {
   return backend
 }
 
-/** Adds the sign-ins the desktop app moved from the keychain-sealed store (ADR 0090). */
-export function importOpenWaggleMcpOAuthLayer(layer: OwnLayer) {
-  return importMcpOAuthLayer(backendOptions(), layer)
+/**
+ * Adds the sign-ins the desktop app moved from the keychain-sealed store (ADR 0090); with
+ * `replace`, they replace the ones the Host has for the same keys.
+ */
+export function importOpenWaggleMcpOAuthLayer(layer: OwnLayer, replace = false) {
+  return importMcpOAuthLayer(backendOptions(), layer, replace)
 }
 
 export function getOpenWaggleMcpCredentials() {

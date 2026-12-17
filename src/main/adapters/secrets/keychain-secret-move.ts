@@ -18,6 +18,7 @@ import {
   type KeychainSecretSource,
   keychainSourceVersion,
   pendingKeychainSecretSources,
+  readKeychainSecretMoveRecord,
   recordKeychainSecretMoved,
 } from './keychain-secret-sources'
 
@@ -207,14 +208,20 @@ export const moveKeychainSecrets = (dependencies: KeychainSecretMoveDependencies
       return yield* Effect.fail(new KeychainUnavailableError('The system keychain is unavailable.'))
     }
     const keychain = moveKeychain(dependencies.keychain)
+    const record = yield* readKeychainSecretMoveRecord(dependencies.locations)
     for (const source of pending) {
       // Read first: a file written again while it is opened is moved again on the next start.
       const fileVersion = yield* keychainSourceVersion(source.path)
       const opened = yield* openSource(source, keychain)
-      if (opened.items.length > 0) {
+      // Moved before and written since, by a rolled-back version: its newer values win.
+      const items =
+        record.moved[source.path] === undefined
+          ? opened.items
+          : opened.items.map((item) => ({ ...item, replace: true }))
+      if (items.length > 0) {
         // Recorded only once the Host answered for every value it was sent.
         yield* Effect.tryPromise({
-          try: async () => confirmEveryItem(opened.items, await dependencies.send(opened.items)),
+          try: async () => confirmEveryItem(items, await dependencies.send(items)),
           catch: (cause) => cause,
         })
       }
