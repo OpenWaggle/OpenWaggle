@@ -12,6 +12,13 @@ const ADR = readFileSync(
   ),
   'utf8',
 )
+/**
+ * ADRs after 0089 that grow the same budgets, in order: a budget 0089 raised and a later ADR raised
+ * again starts that ADR's growth from 0089's value, and the last growth is the budget's value.
+ */
+const LATER_ADRS = ['docs/adr/0090-the-session-host-runs-without-electron.md'].map((file) =>
+  readFileSync(path.join(ROOT, file), 'utf8'),
+)
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -45,6 +52,39 @@ function number(text: string) {
   return Number(text.replaceAll(',', ''))
 }
 
+/** The budget growths an ADR's "The main bundle's budgets" line states, each per entry. */
+function budgetGrowths(adr: string) {
+  const line = adr.split('\n').find((text) => text.startsWith("- The main bundle's budgets"))
+  const growths = [...(line ?? '').matchAll(BUDGET_GROWTH)]
+  // The startup bytes line names its entries in parentheses: each has its own budget.
+  const entries = /\(([a-z-]+(?:, [a-z-]+)+)\)/u.exec(line ?? '')?.[1]?.split(', ') ?? []
+  return {
+    metrics: growths.map((growth) => growth[1]),
+    entries,
+    growths: growths.flatMap(([, metric = '', from = '', to = '', count = '', quantum = '']) =>
+      (metric.includes('<entry>')
+        ? entries.map((entry) => metric.replace('<entry>', entry))
+        : [metric]
+      ).map((name) => ({
+        name,
+        from: number(from),
+        to: number(to),
+        count: number(count),
+        quantum: number(quantum),
+      })),
+    ),
+  }
+}
+
+/** The value a budget has after ADR 0089: where a later ADR grows it from, else its budget now. */
+function valueAfter(name: string) {
+  const later = LATER_ADRS.flatMap((adr) => budgetGrowths(adr).growths).filter(
+    (growth) => growth.name === name,
+  )
+  const [next] = later
+  return next === undefined ? budget(name) : { value: next.from, quantum: next.quantum }
+}
+
 describe('ADR 0089', () => {
   it("names every function of the Pi synchronous hooks' folder, as its rule reason does", () => {
     const reason = NODE_BUILTIN_OWNERS.find((owner) => owner.owners.includes(SYNC_HOOKS))?.reason
@@ -55,25 +95,28 @@ describe('ADR 0089', () => {
   })
 
   it('states each budget growth in whole quanta of the budget it changed', () => {
-    const line = ADR.split('\n').find((text) => text.startsWith("- The main bundle's budgets"))
-    const growths = [...(line ?? '').matchAll(BUDGET_GROWTH)]
-    expect(growths.map((growth) => growth[1])).toEqual([
+    const { metrics, entries, growths } = budgetGrowths(ADR)
+    expect(metrics).toEqual([
       'main.startup.<entry>.bytes',
       'main.startup.modules',
       'main.boot.bytes',
       'main.lazy-modules.bytes',
     ])
-    // The startup bytes line names its entries in parentheses: each has its own budget.
-    const entries = /\(([a-z-]+(?:, [a-z-]+)+)\)/u.exec(line ?? '')?.[1]?.split(', ') ?? []
     expect(entries).toEqual(['gui', 'session-host', 'hive', 'run', 'mcp'])
-    for (const [, metric = '', from = '', to = '', count = '', quantum = ''] of growths) {
-      const metrics = metric.includes('<entry>')
-        ? entries.map((entry) => metric.replace('<entry>', entry))
-        : [metric]
-      for (const name of metrics) {
-        expect(budget(name), name).toEqual({ value: number(to), quantum: number(quantum) })
+    for (const { name, from, to, count, quantum } of growths) {
+      expect(valueAfter(name), name).toEqual({ value: to, quantum })
+      expect(from + count * quantum, name).toBe(to)
+    }
+  })
+
+  it('leads each budget a later ADR grows again to its value now', () => {
+    for (const adr of LATER_ADRS) {
+      const { growths } = budgetGrowths(adr)
+      expect(growths.length).toBeGreaterThan(0)
+      for (const { name, from, to, count, quantum } of growths) {
+        expect(budget(name), name).toEqual({ value: to, quantum })
+        expect(from + count * quantum, name).toBe(to)
       }
-      expect(number(from) + number(count) * number(quantum), metric).toBe(number(to))
     }
   })
 })
