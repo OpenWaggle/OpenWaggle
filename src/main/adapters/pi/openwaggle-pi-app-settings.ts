@@ -58,6 +58,27 @@ let piUserSettings: Partial<OpenWagglePiAppSettings> = {}
 let reads = 0
 /** The followed file and what its stat was when it was last read; null when nothing is followed. */
 let followed: { readonly file: string; version: string } | null = null
+/** The most recent read; an earlier one's result is dropped, so this is the one to wait for. */
+let latestRead: Promise<void> = Promise.resolve()
+
+/** Starts a read of `file` that replaces whatever an earlier, slower read finds. */
+function startRead(file: string) {
+  latestRead = runPlatformEffect(readPiUserSettings(file))
+  return latestRead
+}
+
+/**
+ * Waits until the most recent read has finished. A watch event may start a read while another
+ * runs (on macOS one can report the write made just before the watch started), and the earlier
+ * read's result is then dropped: waiting for it alone would leave nothing read yet.
+ */
+async function readsSettled() {
+  let current: Promise<void>
+  do {
+    current = latestRead
+    await current
+  } while (current !== latestRead)
+}
 
 /** The user's own Pi values for OpenWaggle's settings, from their global Pi settings file. */
 export function readPiUserAppSettingsFile() {
@@ -102,7 +123,9 @@ export async function refreshPiUserAppSettings() {
   const current = followed
   if (!current) return
   const version = await runPlatformEffect(fileVersion(current.file))
-  if (version !== current.version) await runPlatformEffect(readPiUserSettings(current.file))
+  if (version === current.version) return
+  void startRead(current.file)
+  await readsSettled()
 }
 
 /**
@@ -118,7 +141,7 @@ export async function followPiUserAppSettingsFile(agentDir = getAgentDir()) {
   const file = platformPath().join(agentDir, PI_SETTINGS_FILE_NAME)
   const current = { file, version: '' }
   followed = current
-  const reread = () => void runPlatformEffect(readPiUserSettings(file))
+  const reread = () => void startRead(file)
   // Pi makes its agent folder anyway; watching it finds a settings file created later.
   await runPlatformEffect(
     FileSystem.FileSystem.use((fs) => fs.makeDirectory(agentDir, { recursive: true })),
@@ -133,7 +156,8 @@ export async function followPiUserAppSettingsFile(agentDir = getAgentDir()) {
   } catch {
     // A folder that cannot be watched is read again as each Pi runtime is built.
   }
-  await runPlatformEffect(readPiUserSettings(file))
+  void startRead(file)
+  await readsSettled()
   return () => {
     watch?.close()
     if (followed === current) followed = null

@@ -4,9 +4,11 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const watching = vi.hoisted(() => {
-  const state: { fail: boolean; onEvent?: (name: string | null) => void } = {
-    fail: false,
-  }
+  const state: {
+    fail: boolean
+    eventAtStart: boolean
+    onEvent?: (name: string | null) => void
+  } = { fail: false, eventAtStart: false }
   return state
 })
 
@@ -19,6 +21,8 @@ vi.mock(import('../../file-watching/native-file-watch'), async (importOriginal) 
         throw Object.assign(new Error('ENOSPC: System limit reached'), { code: 'ENOSPC' })
       }
       watching.onEvent = args[2]
+      // As macOS may: an event for the write made just before the watch started.
+      if (watching.eventAtStart) queueMicrotask(() => args[2]('settings.json'))
       return { close: () => undefined, onError: () => () => undefined }
     },
   }
@@ -37,6 +41,7 @@ async function follow(initial: object) {
 
 afterEach(async () => {
   watching.fail = false
+  watching.eventAtStart = false
   delete watching.onEvent
   await fs.rm(agentDir, { recursive: true, force: true })
 })
@@ -103,6 +108,18 @@ describe("the user's Pi settings without a working folder watch", () => {
     try {
       await refreshPiUserAppSettings()
       expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'idle' })
+    } finally {
+      stop()
+    }
+  })
+})
+
+describe("the user's Pi settings while their folder watch reports", () => {
+  it('has read the file when it resolves, even when an event started a second read', async () => {
+    watching.eventAtStart = true
+    const stop = await follow({ cacheWarming: 'off' })
+    try {
+      expect(readPiUserAppSettingsFile()).toEqual({ cacheWarming: 'off' })
     } finally {
       stop()
     }
