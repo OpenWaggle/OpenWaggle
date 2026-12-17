@@ -77,6 +77,14 @@ only when it has jobs.
 Ordered by last sighting; each failed on a commit that passed on a rerun, on `main`, or on two
 unrelated branches.
 
+- `use-chat-panel-controller.retry.component.test.tsx` (17 December, `main` run 49999710099, #636):
+  `afterUserMessageId` was `null`, not `failed-user`. Fixed on 17 December, in the test: the
+  controller loads the Session's messages in a passive effect, so its first render has none, and
+  the test pressed Retry right after rendering. A press handled on that first render gives the
+  same `null` every time. The probe now shows Retry only once the transcript has the failed turn,
+  as the error card does. A press that can land before an effect has run is a race, whatever the
+  load.
+
 - `workspace-handoff-submodule-limit.integration.test.ts` (15 December, `main` and a README
   PR): `applyWorkspaceHandoffSeed` resolved instead of refusing. Fixed on 16 December, and it was
   a product race, not the test: a stop signalled Git's filter before Git, and Git, seeing the
