@@ -634,6 +634,14 @@ reads the keychain through `safeStorage`; the Host starts it once it serves clie
 App connections and Settings' server states (which say whether a server is signed in) wait for
 it.
 
+Since ADR 0090 the Session Host seals the vault (`mcp/vault.host.json`), the sign-in store
+(`mcp/oauth-states.host.json`) and CLI profile credentials with its own AES-256-GCM key, binding
+each value's store and name as additional data (`host-secret-sealing.ts`), and never asks the
+keychain. What this document says about `safeStorage` and the keychain holds for the
+keychain-sealed files of older versions (`vault.json`, `oauth-states.json`, `<id>.credential`),
+which only the desktop app reads, to move their values to the Host once
+(`keychain-secret-move.ts`, `secrets:import-sealed`).
+
 The vault, the old sign-ins' source, uses only `safeStorage`'s asynchronous API
 (`isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`), as do the OAuth store
 and CLI profile credentials: the `SecureStorage` port has no synchronous calls since Electron 45
