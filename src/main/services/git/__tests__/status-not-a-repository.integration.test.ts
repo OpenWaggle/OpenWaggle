@@ -83,7 +83,8 @@ describe('a Status read of a folder', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () 
     // ubuntu runners set `safe.directory = *` in the system one, which exempts every repository:
     // there Git reads this one as a work tree, for `isGitRepository` as for Status. Empty system
     // and global config and no command-line entries make the refusal Git's own on every machine.
-    // The isolation needs Git 2.32+ (GIT_CONFIG_SYSTEM, GIT_CONFIG_GLOBAL) and 2.31+ (GIT_CONFIG_COUNT).
+    // The test needs Git 2.35.2+, where GIT_TEST_ASSUME_DIFFERENT_OWNER came with safe.directory;
+    // those versions support GIT_CONFIG_SYSTEM, GIT_CONFIG_GLOBAL and GIT_CONFIG_COUNT too.
     const noConfig = path.join(root, 'empty.gitconfig')
     await writeFile(noConfig, '')
     vi.stubEnv('GIT_CONFIG_SYSTEM', noConfig)
