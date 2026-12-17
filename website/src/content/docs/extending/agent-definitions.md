@@ -182,7 +182,13 @@ To import a Codex agent into the project:
 openwaggle agents import ~/.codex/agents/reviewer.toml --from codex --scope project
 ```
 
-A dry run shows the converted definition, any problems, the source fields it could not map, and where it would write. The conversion never guesses. You resolve unclear names and capabilities yourself, and it never grants access the source did not have. Import checks the result before writing and will not replace a definition with the same name unless you pass `--replace`.
+A dry run shows the converted definition, any problems, what happened to each source field, and where it would write. Import checks the result before writing and will not replace a definition with the same name unless you pass `--replace`.
+
+Import translates model and tool names. A model name such as `sonnet` becomes the model Pi matches it to, such as `anthropic/claude-sonnet-5-5`, trying the source tool's own provider first. `inherit` leaves the model out, so the session's model is used. A model Pi cannot match is left out too. Tool names become OpenWaggle's, so Claude Code's `Read` becomes `read` and `Glob` becomes `find`.
+
+Import never gives a role more access than it had in the other tool. A tool with no OpenWaggle equivalent, or one limited to some commands such as `Bash(git status:*)`, is left out of the list rather than allowed in full. Denied tools are taken away. A read-only agent, such as a Cursor agent with `readonly` or a Codex agent with `sandbox_mode = "read-only"`, keeps only `read`, `grep`, `find` and `ls`. The source's skills, MCP servers and hooks are not copied, so the role keeps what the session that uses it has. When a field was left out or only approximated, the plan sets `needsReview` and lists the reasons in `reviewReasons`. Read them before you install the role.
+
+On a new install, the welcome dialog looks for these tools' agent definitions on your computer and offers to import them for all your projects (the `user` scope). A definition that needs review starts unchecked.
 
 Import records where the file came from and what it looked like. `openwaggle agents refresh <name>` uses that record to notice changes in the source and in your copy, so it never overwrites your local edits without telling you. When the same name exists in more than one scope, pass `--scope` to choose which one to refresh. Without it, the CLI refreshes the one that wins.
 

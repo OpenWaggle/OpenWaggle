@@ -66,6 +66,11 @@ export interface Violation {
  */
 const foreignAgentImportFiles = new Set([
   'src/main/agents/__tests__/agent-definition-management.unit.test.ts',
+  // Discovery's folder table and tool-name table, and the tests that lay out those folders.
+  'src/main/agents/__tests__/agent-definition-import-discovery.unit.test.ts',
+  'src/main/application/__tests__/host-ui-agent-definition-discovery.unit.test.ts',
+  'src/main/agents/agent-definition-import-roots.ts',
+  'src/main/agents/agent-definition-import-tool-names.ts',
   'src/main/agents/agent-definition-importer.ts',
   'src/renderer/src/features/settings/components/sections/AgentDefinitionImportDialog.tsx',
   'src/renderer/src/features/settings/components/sections/use-agent-definition-import.ts',

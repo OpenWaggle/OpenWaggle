@@ -1,5 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 37 as const
 export const LOCAL_SESSION_MEMORY_REVISION = 37 as const
+export const LOCAL_SESSION_FIRST_RUN_REVISION = 37 as const
 export const LOCAL_SESSION_REFUSAL_MESSAGES_REVISION = 36 as const
 export const LOCAL_SESSION_PENDING_REPORTS_REVISION = 36 as const
 export const LOCAL_SESSION_MACHINE_WORK_REVISION = 35 as const
@@ -158,6 +159,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * channel names exactly and would reject them, and a revision-36 client would reject the new
  * interaction fields, so the window narrows to 37: an older client is refused, and a revision-37
  * app that finds a revision-36 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 37 also carries the first-run dialog's Host UI channels (`first-run:detect-ollama`,
+ * `first-run:connect-ollama`, `first-run:prepare-sample-project`, `host-ui:first-run-v1`, #619),
+ * added before 37 shipped.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

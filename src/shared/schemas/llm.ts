@@ -55,6 +55,8 @@ export const providerInfoSchema = Schema.Struct({
   provider: Schema.String,
   displayName: Schema.String,
   apiKeyManagementUrl: Schema.optionalKey(Schema.String),
+  /** Pi's own default model id of a signed-in provider, when Pi has one. */
+  defaultModelId: Schema.optionalKey(Schema.String),
   auth: providerAuthInfoSchema,
   models: Schema.Array(modelDisplayInfoSchema),
 })

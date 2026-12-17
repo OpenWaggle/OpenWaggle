@@ -28,6 +28,8 @@ const WORKING_HOST_UI_READS: ReadonlySet<string> = new Set([
   'agent:get-context-usage',
   'agent:list-extension-commands',
   'providers:get-models',
+  // Loads Pi's model catalog (and a project's resources) to plan each file it finds.
+  'agent-definitions:discover-imports',
   'mcp:inspect-server',
   'mcp:list-app-catalog',
   // Walks a whole worktree folder, which can take minutes.

@@ -161,8 +161,7 @@ describe('commands a draining Session Host still accepts', () => {
   })
 
   it('decides explicitly for every read-only desktop channel', () => {
-    // A new read-only channel must be added here, after checking that its handler neither
-    // starts work nor loads Pi resources; otherwise it is refused while draining.
+    // Add a new read-only channel here: admitted only if it starts no work and loads no Pi.
     const admitted = new Set<HostBackedGuiChannel>([
       'agent:list-active-runs',
       'sessions:get-detail',
@@ -216,12 +215,14 @@ describe('commands a draining Session Host still accepts', () => {
       // Settings > Memory's notes page and counts read the notes folder and a small Host file.
       'memory:list-notes',
       'memory:activity-counts',
+      'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',
       // Builds a Pi session over the Session's file to read its extensions' commands.
       'agent:list-extension-commands',
       'providers:get-models',
+      'agent-definitions:discover-imports', // Plans each file it finds with Pi's model catalog.
       // Lists an App server's resources and prompts over a pooled connection, opening one.
       'mcp:list-app-catalog',
       'worktrees:measure',

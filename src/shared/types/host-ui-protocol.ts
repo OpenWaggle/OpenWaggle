@@ -11,6 +11,7 @@ export {
 } from './host-ui-machine-channels/revision-35'
 export {
   HOST_UI_REVISION_37_ARGUMENT_COUNTS,
+  HOST_UI_REVISION_37_FIRST_RUN_CHANNELS,
   HOST_UI_REVISION_37_REQUIRED_CHANNELS,
 } from './host-ui-revision-37'
 

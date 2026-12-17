@@ -45,7 +45,7 @@ One skippable question in onboarding, with fixed choices and no free text: searc
 
 It is the only install-side campaign signal that needs no identifier. It is self-reported, and under the small-cell rules it stays withheld below 5 new installs a day, so it pays off only with Proposal 1 or a larger install base. It reverses the "Deliberately not collected" entry in `usage-statistics-fields.md` and the notice's "The app asks no survey questions either", needs a contract field, onboarding UI and an app release, and the Electron QA that comes with UI.
 
-Shipped as the optional `heard_from` field of `install.onboarding`, published weekly with Proposal 1. The app has no first-run flow, so the question is a dismissible card on the Welcome screen, shown only while statistics are on and before the install's `install.onboarding` is sent. The endpoint must be deployed before an app release that sends the field, since an older endpoint rejects unknown fields.
+Shipped as the optional `heard_from` field of `install.onboarding`, published weekly with Proposal 1. The app had no first-run flow then, so the question shipped as a dismissible card on the Welcome screen. It now sits on the last page of the [first-run dialog](first-run-onboarding.md), under the same rules (statistics on, `install.onboarding` unsent), and the dialog records the onboarding steps through the same observations. A profile that skips the dialog is not asked. The endpoint must be deployed before an app release that sends the field, since an older endpoint rejects unknown fields.
 
 ## Proposal 3: count install-script fetches, by campaign
 

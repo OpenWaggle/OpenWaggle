@@ -1,18 +1,10 @@
 import path from 'node:path'
-import type { AgentDefinitionDocument } from '@shared/types/agent-definition'
 import type { AgentDefinitionImportFieldPlan } from '@shared/types/agent-definition-management'
 import { parse } from 'smol-toml'
+import { mapImportedCapabilities } from './agent-definition-import-capabilities'
+import { IMPORT_REASONING_LEVELS, mapImportedModel } from './agent-definition-import-model'
+import type { AgentDefinitionSemanticCatalog } from './agent-definition-semantic-validation'
 import { readBoundedAgentDefinitionSource } from './agent-definition-source-reader'
-
-const REASONING_LEVELS: readonly NonNullable<AgentDefinitionDocument['reasoning']>[] = [
-  'off',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-]
 
 function record(value: unknown) {
   const readonly: Readonly<Record<string, unknown>> | undefined =
@@ -31,6 +23,7 @@ interface CodexAgentFields {
   readonly instructions?: unknown
   readonly model?: unknown
   readonly model_reasoning_effort?: unknown
+  readonly name?: unknown
 }
 
 function normalizedName(value: string) {
@@ -44,6 +37,7 @@ function normalizedName(value: string) {
 interface CodexImportInput {
   readonly sourcePath: string
   readonly sourceName?: string
+  readonly catalog?: AgentDefinitionSemanticCatalog
 }
 
 async function selectedRecord(input: CodexImportInput, content: string) {
@@ -112,8 +106,11 @@ function identity(input: {
   readonly fields: AgentDefinitionImportFieldPlan[]
   readonly diagnostics: string[]
 }) {
+  // A standalone custom agent file names itself; Codex treats `name` as the source of truth.
+  const ownName = typeof input.source.name === 'string' ? input.source.name.trim() : ''
   const name = normalizedName(
-    input.selectedName ?? path.basename(input.sourcePath, path.extname(input.sourcePath)),
+    input.selectedName ??
+      (ownName || path.basename(input.sourcePath, path.extname(input.sourcePath))),
   )
   const mappedDescription = description(input.source, name)
   const mappedInstructions = instructions(input.source)
@@ -123,7 +120,7 @@ function identity(input: {
   }
   if (name) {
     input.fields.push({
-      sourceField: input.selectedName ? 'agents.<name>' : '$filename',
+      sourceField: input.selectedName ? 'agents.<name>' : ownName ? 'name' : '$filename',
       targetField: 'name',
       disposition: 'mapped',
       detail: 'Normalized to an OpenWaggle Agent name.',
@@ -155,23 +152,25 @@ function identity(input: {
   }
 }
 
-function modelSettings(source: CodexAgentFields, fields: AgentDefinitionImportFieldPlan[]) {
-  const modelValue = typeof source.model === 'string' ? source.model : undefined
-  const model = modelValue?.includes('/') ? modelValue : undefined
-  if (modelValue) {
-    fields.push({
-      sourceField: 'model',
-      ...(model ? { targetField: 'model', mappedValue: model } : {}),
-      disposition: model ? 'mapped' : 'dropped',
-      detail: model
-        ? 'Mapped directly.'
-        : 'Provider-relative model IDs are restrictively omitted; choose provider/model after import.',
-      ...(model ? { sourceValue: modelValue } : {}),
-    })
-  }
+function modelSettings(
+  input: CodexImportInput,
+  source: CodexAgentFields,
+  fields: AgentDefinitionImportFieldPlan[],
+) {
+  const modelValue = typeof source.model === 'string' ? source.model.trim() : undefined
+  const mapping = modelValue
+    ? mapImportedModel({
+        sourceTool: 'codex',
+        sourceField: 'model',
+        value: modelValue,
+        ...(input.catalog?.models ? { models: input.catalog.models } : {}),
+        ...(input.catalog?.resolveModel ? { resolveModel: input.catalog.resolveModel } : {}),
+      })
+    : undefined
+  if (mapping) fields.push(mapping.field)
   const effort =
     typeof source.model_reasoning_effort === 'string' ? source.model_reasoning_effort : undefined
-  const reasoning = REASONING_LEVELS.find((candidate) => candidate === effort)
+  const reasoning = IMPORT_REASONING_LEVELS.find((candidate) => candidate === effort)
   if (effort) {
     fields.push({
       sourceField: 'model_reasoning_effort',
@@ -181,7 +180,23 @@ function modelSettings(source: CodexAgentFields, fields: AgentDefinitionImportFi
       ...(reasoning ? { sourceValue: effort } : {}),
     })
   }
-  return { model, reasoning }
+  return { model: mapping?.model, reasoning }
+}
+
+/**
+ * Session settings OpenWaggle decides for itself: approvals follow OpenWaggle's approval mode, the
+ * provider comes with the model, and MCP servers are the caller's. `sandbox_mode` is translated
+ * with the tools (`agent-definition-import-capabilities.ts`), since a read-only sandbox limits them.
+ */
+const IGNORED_BY_CODEX =
+  'OpenWaggle decides this itself for an imported role, and never with more access than the caller has.'
+const CODEX_FIELD_DETAILS: Readonly<Partial<Record<string, string>>> = {
+  approval_policy: IGNORED_BY_CODEX,
+  model_provider: IGNORED_BY_CODEX,
+  mcp_servers: IGNORED_BY_CODEX,
+  model_reasoning_summary: 'Only how much reasoning summary Codex shows; OpenWaggle shows Pi’s.',
+  model_verbosity: 'Only how long Codex’s answers are; the instructions still apply.',
+  skills: 'OpenWaggle cannot turn off single skills; the role keeps every skill the caller has.',
 }
 
 function dropRemaining(
@@ -190,13 +205,10 @@ function dropRemaining(
 ) {
   for (const key of Object.keys(source)) {
     if (fields.some((field) => field.sourceField === key)) continue
-    const securityPolicy = key === 'sandbox_mode' || key === 'approval_policy'
     fields.push({
       sourceField: key,
       disposition: 'dropped',
-      detail: securityPolicy
-        ? 'Foreign security policy is never widened automatically; configure OpenWaggle authorization explicitly.'
-        : 'No OpenWaggle v1 mapping exists for this Codex field.',
+      detail: CODEX_FIELD_DETAILS[key] ?? 'No OpenWaggle v1 mapping exists for this Codex field.',
     })
   }
 }
@@ -216,7 +228,15 @@ export async function mapCodexAgent(input: CodexImportInput, content: string) {
     fields,
     diagnostics,
   })
-  const { model, reasoning } = modelSettings(selected.selected, fields)
+  const { model, reasoning } = modelSettings(input, selected.selected, fields)
+  const capabilities = mapImportedCapabilities({
+    context: {
+      sourceTool: 'codex',
+      ...(input.catalog?.tools ? { tools: input.catalog.tools } : {}),
+    },
+    metadata: selected.selected,
+  })
+  fields.push(...capabilities.fields)
   dropRemaining(selected.selected, fields)
   return {
     ...(mappedIdentity.name && mappedIdentity.description && mappedIdentity.instructions
@@ -227,6 +247,7 @@ export async function mapCodexAgent(input: CodexImportInput, content: string) {
             description: mappedIdentity.description,
             ...(model ? { model } : {}),
             ...(reasoning ? { reasoning } : {}),
+            ...(capabilities.tools ? { tools: capabilities.tools } : {}),
             instructions: mappedIdentity.instructions,
           },
         }

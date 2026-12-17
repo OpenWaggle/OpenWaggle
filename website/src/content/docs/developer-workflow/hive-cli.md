@@ -495,7 +495,7 @@ The current local session protocol revision is 37, and the Session Host accepts 
 
 | Revision | What it added |
 | --- | --- |
-| 37 | Memory: notes, their approval, and searching chats alone |
+| 37 | Memory: notes, their approval, and searching chats alone. The welcome dialog's Ollama, sample project and agent definition requests |
 | 36 | A sentence that says why in a rejected outcome, and reports a session has not read yet |
 | 35 | Machine work in the Session Host |
 | 34 | Setting a session's model from `message` or `start` |
@@ -527,7 +527,7 @@ The current local session protocol revision is 37, and the Session Host accepts 
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
 
-Revision 37 added Memory. The desktop app reads and manages notes in **Settings > Memory**, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over.
+Revision 37 added Memory. The desktop app reads and manages notes in **Settings > Memory**, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over. Revision 37 also added the requests the welcome dialog of a new install sends to the Session Host: they look for Ollama on your computer, connect it, and write the sample project. One more looks for the agent definitions you keep for other coding tools, such as Codex or Gemini CLI, and plans how each would be imported.
 
 Revision 36 added a sentence to a rejected outcome. When the Session Host can say why it refused, the outcome carries `message` next to `code` and `kind`. A refused workspace handoff names the submodule, or the state of the target workspace, that stopped it, and says what to do. The desktop app shows that sentence where you asked for the handoff. **Settings > Worktrees** also names work in a submodule that removing a worktree would lose. A revision 35 client reads outcomes strictly and would fail on the new field, so the Session Host refuses it when it connects.
 

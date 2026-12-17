@@ -20,6 +20,11 @@ import {
 import { discoverHostUiDocs } from './host-ui-docs-operation'
 import { dispatchHostUiMemoryOperation, isHostUiMemoryChannel } from './host-ui-memory-dispatcher'
 import {
+  dispatchHostUiFirstRunOperation,
+  type HostUiFirstRunChannel,
+  isHostUiFirstRunChannel,
+} from './host-ui-first-run-dispatcher'
+import {
   dispatchHostUiRevision35Operation,
   isHostUiRevision35Channel,
 } from './host-ui-machine-work-dispatcher'
@@ -139,7 +144,7 @@ function dispatchSettingsPageOperation(channel: SettingsPageChannel, args: reado
 }
 
 function dispatchHostUiChannel(
-  channel: Exclude<HostBackedGuiChannel, HostUiRevision35Channel>,
+  channel: Exclude<HostBackedGuiChannel, HostUiRevision35Channel | HostUiFirstRunChannel>,
   args: readonly unknown[],
   negotiatedRevision?: number,
 ) {
@@ -274,7 +279,9 @@ export function dispatchHostUiRequest(input: {
       ? dispatchHostUiRevision35Operation(channel, args, {
           negotiatedRevision: input.negotiatedRevision,
         })
-      : dispatchHostUiChannel(channel, args, input.negotiatedRevision)
+      : isHostUiFirstRunChannel(channel)
+        ? dispatchHostUiFirstRunOperation(channel, args)
+        : dispatchHostUiChannel(channel, args, input.negotiatedRevision)
     return {
       contract: 'host-ui-v1',
       response: {

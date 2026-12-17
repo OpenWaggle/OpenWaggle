@@ -15,8 +15,9 @@ import {
 } from './agent-definition-semantic-validation'
 import { agentDefinitionSemanticDigest } from './agent-definition-serializer'
 
+/** Loads a project's catalogs, or with no project the user's (models, built-in tools, MCP). */
 export type AgentDefinitionSemanticCatalogLoader = (input: {
-  readonly projectPath: string
+  readonly projectPath?: string
   readonly userHome: string
 }) => Promise<AgentDefinitionSemanticCatalog>
 
@@ -45,7 +46,7 @@ function importPlanInput(
   semanticCatalog?: AgentDefinitionSemanticCatalog,
 ) {
   return {
-    projectPath: command.projectPath,
+    ...(command.projectPath === undefined ? {} : { projectPath: command.projectPath }),
     userHome: context.userHome,
     sourcePath: command.sourcePath,
     ...(command.sourceTool ? { sourceTool: command.sourceTool } : {}),
@@ -57,10 +58,13 @@ function importPlanInput(
 }
 
 async function semanticCatalog(
-  projectPath: string,
+  projectPath: string | undefined,
   context: ResolvedAgentDefinitionManagementContext,
 ) {
-  return context.loadSemanticCatalog?.({ projectPath, userHome: context.userHome })
+  return context.loadSemanticCatalog?.({
+    ...(projectPath === undefined ? {} : { projectPath }),
+    userHome: context.userHome,
+  })
 }
 
 function assertSemanticValidity(
@@ -89,7 +93,8 @@ async function writeImport(input: {
     throw new Error(input.plan.diagnostics.join(' ') || 'Agent import plan is blocked.')
   }
   const written = await writeAgentDefinitionFile({
-    projectPath: input.command.projectPath,
+    // A user-scope import with no project writes under the user's home only.
+    projectPath: input.command.projectPath ?? input.userHome,
     userHome: input.userHome,
     scope: input.command.targetScope,
     document: input.plan.document,

@@ -14,5 +14,8 @@ export const PRELOAD_UPDATE_METHODS = [
   'getUsageStatisticsBlock',
   'getUsageStatisticsHeardFromQuestion',
   'answerUsageStatisticsHeardFrom',
+  'detectOllama',
+  'connectOllama',
+  'prepareSampleProject',
   'onUpdateStatus',
 ] as const satisfies readonly (keyof OpenWaggleApi)[]

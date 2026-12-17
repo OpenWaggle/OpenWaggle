@@ -114,12 +114,15 @@ describe('Agent definition management and imports', () => {
       status: 'ready',
       document: {
         name: 'security-reviewer',
+        tools: ['read', 'grep', 'bash'],
         import: { sourceTool: 'claude-code', importerVersion: 1 },
       },
       fields: expect.arrayContaining([
-        expect.objectContaining({ sourceField: 'tools', disposition: 'dropped' }),
+        expect.objectContaining({ sourceField: 'tools', disposition: 'mapped' }),
+        // No model catalog loaded, so `sonnet` cannot be resolved and is left out.
         expect.objectContaining({ sourceField: 'model', disposition: 'dropped' }),
       ]),
+      needsReview: true,
     })
     const applied = await executeAgentDefinitionManagement(
       {

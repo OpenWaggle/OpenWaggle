@@ -1,1 +1,2 @@
-export { HeardFromQuestion } from './components/HeardFromQuestion'
+export { FirstRunOnboarding } from './components/FirstRunOnboarding'
+export { useAutomaticModels } from './hooks/useAutomaticModels'

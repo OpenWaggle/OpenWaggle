@@ -12,6 +12,7 @@ import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-ext
 import { piProviderCredentialState } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiProviderCatalogSnapshot, getPiAgentDir } from './pi-provider-catalog'
+import { piProviderApiKeyPage } from './pi-provider-key-pages'
 
 function toDisplayName(id: string) {
   return id
@@ -67,15 +68,20 @@ function toCapabilities(provider: {
   readonly oauthProviders: ReadonlySet<string>
   readonly credentials: ReadonlyMap<string, { readonly type: string }>
   readonly configuredAuthProviders: ReadonlySet<string>
+  readonly defaultModels: ReadonlyMap<string, string>
 }) {
   const credential = provider.credentials.get(provider.provider)
   const state = piProviderCredentialState(
     credential?.type,
     provider.configuredAuthProviders.has(provider.provider),
   )
+  const apiKeyManagementUrl = piProviderApiKeyPage(provider.provider)
+  const defaultModelId = provider.defaultModels.get(provider.provider)
   return {
     id: provider.provider,
     displayName: getPiProviderDisplayName(provider.provider, provider.providerNames),
+    ...(apiKeyManagementUrl === undefined ? {} : { apiKeyManagementUrl }),
+    ...(defaultModelId === undefined ? {} : { defaultModelId }),
     auth: {
       ...state,
       supportsApiKey: supportsPiApiKeyAuthProvider(
@@ -208,16 +214,7 @@ export const ProviderServiceLive = Layer.effect(
             cache,
           )
           return snapshot.providers
-            .map((provider) =>
-              toCapabilities({
-                ...provider,
-                providerNames: snapshot.providerNames,
-                apiKeyProviders: snapshot.apiKeyProviders,
-                oauthProviders: snapshot.oauthProviders,
-                credentials: snapshot.credentials,
-                configuredAuthProviders: snapshot.configuredAuthProviders,
-              }),
-            )
+            .map((provider) => toCapabilities({ ...snapshot, ...provider }))
             .find((provider) => provider.id === providerId)
         }),
 
@@ -228,16 +225,7 @@ export const ProviderServiceLive = Layer.effect(
             extensionSelectionServices,
             cache,
           )
-          return snapshot.providers.map((provider) =>
-            toCapabilities({
-              ...provider,
-              providerNames: snapshot.providerNames,
-              apiKeyProviders: snapshot.apiKeyProviders,
-              oauthProviders: snapshot.oauthProviders,
-              credentials: snapshot.credentials,
-              configuredAuthProviders: snapshot.configuredAuthProviders,
-            }),
-          )
+          return snapshot.providers.map((provider) => toCapabilities({ ...snapshot, ...provider }))
         }),
 
       getProviderForModel: (modelId, projectPath) =>
@@ -250,16 +238,7 @@ export const ProviderServiceLive = Layer.effect(
           const provider = snapshot.providers.find((candidate) =>
             candidate.models.some((model) => model.ref === modelId),
           )
-          return provider
-            ? toCapabilities({
-                ...provider,
-                providerNames: snapshot.providerNames,
-                apiKeyProviders: snapshot.apiKeyProviders,
-                oauthProviders: snapshot.oauthProviders,
-                credentials: snapshot.credentials,
-                configuredAuthProviders: snapshot.configuredAuthProviders,
-              })
-            : undefined
+          return provider ? toCapabilities({ ...snapshot, ...provider }) : undefined
         }).pipe(
           Effect.flatMap((provider) =>
             provider ? Effect.succeed(provider) : Effect.fail(new ProviderLookupError({ modelId })),
