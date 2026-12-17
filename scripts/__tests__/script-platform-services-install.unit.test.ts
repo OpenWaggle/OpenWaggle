@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest'
  */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SCRIPTS = path.join(ROOT, 'scripts')
-const TEST_FIXTURES = path.join(ROOT, 'tests', 'fixtures')
 const PLATFORM_SERVICES = path.join(ROOT, 'src', 'main', 'platform', 'platform-services.ts')
 const INSTALL = path.join(ROOT, 'src', 'main', 'install-node-platform-services.ts')
 const SOURCE_EXTENSIONS = ['.ts', '.mts', '.tsx']
@@ -133,6 +132,15 @@ function platformServicesScan(overrides: Readonly<Record<string, string>> = {}) 
   /** The file's code, its comment lines left out: a comment neither installs nor runs anything. */
   const code = (file: string) => codeLines(read(file)).join('\n')
 
+  /**
+   * Whether a by-path start of this file's name means this file: a script, or a fixture anywhere.
+   * A main-process module that a test or a check names by file runs inside the main process,
+   * whose composition root installs the services.
+   */
+  const startable = (file: string) =>
+    file.startsWith(`${SCRIPTS}${path.sep}`) ||
+    path.relative(ROOT, file).split(path.sep).includes('fixtures')
+
   /** A fixture may build the services itself and hand them to `installPlatformServices`. */
   const installsItself = (file: string) => code(file).includes('installPlatformServices(')
 
@@ -143,20 +151,36 @@ function platformServicesScan(overrides: Readonly<Record<string, string>> = {}) 
    */
   return (files: readonly string[], started: ReadonlySet<string>) =>
     files
-      .filter((file) => started.has(path.basename(file)) || code(file).includes('import.meta.main'))
+      .filter(
+        (file) =>
+          (startable(file) && started.has(path.basename(file))) ||
+          code(file).includes('import.meta.main'),
+      )
       .filter((file) => !/\.test\.m?tsx?$/u.test(file))
       .filter((file) => reaches(file, PLATFORM_SERVICES))
       .filter((file) => !reaches(file, INSTALL) && !installsItself(file))
       .map((file) => path.relative(ROOT, file))
 }
 
-const SCANNED = [
-  ...filesUnder(SCRIPTS, SOURCE_EXTENSIONS),
-  ...filesUnder(TEST_FIXTURES, SOURCE_EXTENSIONS),
-]
+/**
+ * Every source file under the roots a by-path start is looked for in: scripts, and anywhere else a
+ * process fixture or an `import.meta.main` entry may live.
+ */
+const SCANNED = STARTER_ROOTS.flatMap((root) => filesUnder(root, SOURCE_EXTENSIONS))
 const STARTED = startedNames()
 
 describe('script processes and the platform services', () => {
+  it('scans every root a by-path start is looked for in, not scripts alone', () => {
+    const scannedRoots = STARTER_ROOTS.filter((root) =>
+      SCANNED.some((file) => file.startsWith(`${root}${path.sep}`)),
+    )
+    expect(scannedRoots.map((root) => path.relative(ROOT, root))).toEqual(
+      ['scripts', 'src', 'tests', 'packages', '.github'].filter(
+        (folder) => filesUnder(path.join(ROOT, folder), SOURCE_EXTENSIONS).length > 0,
+      ),
+    )
+  })
+
   it('installs them in every script entry that loads main code reading them', () => {
     expect(platformServicesScan()(SCANNED, STARTED)).toEqual([])
   })
@@ -175,7 +199,9 @@ describe('script processes and the platform services', () => {
   })
 
   it('flags a file started by path, and reads no import from a comment', () => {
-    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-platform-services-scan-'))
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-platform-services-scan-'))
+    const fixture = path.join(root, 'fixtures')
+    fs.mkdirSync(fixture)
     try {
       const entry = path.join(fixture, 'echo-client.ts')
       const services = path.relative(fixture, PLATFORM_SERVICES).replace(/\.ts$/u, '')
@@ -188,12 +214,14 @@ describe('script processes and the platform services', () => {
         path.relative(ROOT, entry),
       ])
     } finally {
-      fs.rmSync(fixture, { recursive: true, force: true })
+      fs.rmSync(root, { recursive: true, force: true })
     }
   })
 
   it('counts neither an install nor an import.meta.main check that a comment names', () => {
-    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-platform-services-scan-'))
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-platform-services-scan-'))
+    const fixture = path.join(root, 'fixtures')
+    fs.mkdirSync(fixture)
     try {
       const services = path.relative(fixture, PLATFORM_SERVICES).replace(/\.ts$/u, '')
       const reads = `import { platformPath } from '${services}'\nplatformPath()\n`
@@ -206,7 +234,7 @@ describe('script processes and the platform services', () => {
         path.relative(ROOT, started),
       ])
     } finally {
-      fs.rmSync(fixture, { recursive: true, force: true })
+      fs.rmSync(root, { recursive: true, force: true })
     }
   })
 })
