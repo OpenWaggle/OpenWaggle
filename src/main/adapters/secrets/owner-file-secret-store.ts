@@ -153,7 +153,8 @@ export const makeOwnerFileSecretStore = (stateRoot: string) =>
                 yield* writeSynced(temporary, value, 'w')
                 yield* fs.rename(temporary, target)
               }).pipe(
-                Effect.tapError(() => fs.remove(temporary).pipe(Effect.ignore)),
+                // On a failure or an interruption alike: no temporary file stays behind.
+                Effect.onError(() => fs.remove(temporary).pipe(Effect.ignore)),
                 Effect.mapError(failWith('write', `secret ${name}`)),
               ),
             ),

@@ -2,8 +2,13 @@ import { chmod, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { PlatformServicesLive } from '../../../platform/platform-services'
 import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
 import * as Option from 'effect/Option'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { makeOwnerFileSecretStore, SECRETS_DIRECTORY_NAME } from '../owner-file-secret-store'
 
@@ -20,6 +25,8 @@ async function storeIn(stateRoot: string) {
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect)
+
+afterEach(restoreNodePlatformServices)
 
 describe('the Host secret store (ADR 0090)', () => {
   it('keeps each secret in an owner-only file in an owner-only folder', async () => {
@@ -96,6 +103,24 @@ describe('the Host secret store (ADR 0090)', () => {
       'mcp-secret.b',
     ])
     expect(await run(store.get('mcp-secret.a'))).toEqual(Option.none())
+  })
+
+  it('removes its temporary file when a write is interrupted before it is placed', async () => {
+    const stateRoot = await temporaryTestDirectory('secret-store-')
+    let renameStarted: () => void = () => undefined
+    const renaming = new Promise<void>((resolve) => {
+      renameStarted = resolve
+    })
+    installFileSystemOverrides({
+      rename: () => Effect.sync(() => renameStarted()).pipe(Effect.andThen(Effect.never)),
+    })
+    const store = await storeIn(stateRoot)
+
+    const write = Effect.runFork(store.set('web-search-key.brave', encode('value')))
+    await renaming
+    await Effect.runPromise(Fiber.interrupt(write))
+
+    expect(await readdir(path.join(stateRoot, SECRETS_DIRECTORY_NAME))).toEqual([])
   })
 
   it('lists nothing before anything was saved', async () => {
