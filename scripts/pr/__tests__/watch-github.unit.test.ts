@@ -1,6 +1,6 @@
 import { SchemaParse } from '@shared/schema'
 import { describe, expect, it } from 'vitest'
-import { headCommitChecks } from '../watch-github'
+import { fetchCheckNotes, headCommitChecks } from '../watch-github'
 import { HeadCommitSchema } from '../watch-schemas'
 
 const RUN = {
@@ -63,5 +63,93 @@ describe("pr:watch's reading of the head commit's checks", () => {
       statusContexts: [],
       unreadCheckRuns: 0,
     })
+  })
+})
+
+describe("pr:watch's reading of the notes checks left on files", () => {
+  const COVERAGE_NOTE =
+    'coverage-uniqueness advisory: another test already covers every statement and branch arm it covers'
+  const RUNS = [
+    {
+      check_runs: [
+        {
+          conclusion: 'success',
+          html_url: 'https://github.com/o/r/runs/1',
+          id: 1,
+          name: 'New test coverage uniqueness (advisory)',
+          output: { annotations_count: 1 },
+          status: 'completed',
+        },
+        {
+          conclusion: 'success',
+          html_url: 'https://github.com/o/r/runs/2',
+          id: 2,
+          name: 'Performance timings (Linux A/B)',
+          output: { annotations_count: 1 },
+          status: 'completed',
+        },
+        {
+          conclusion: 'success',
+          html_url: 'https://github.com/o/r/runs/3',
+          id: 3,
+          name: 'Unit Tests',
+          output: { annotations_count: 0 },
+          status: 'completed',
+        },
+      ],
+    },
+  ]
+  // One page each, as `gh api --paginate --slurp` returns them.
+  const ANNOTATIONS = new Map([
+    [
+      'repos/{owner}/{repo}/check-runs/1/annotations?per_page=100',
+      [
+        [
+          {
+            annotation_level: 'notice',
+            message: COVERAGE_NOTE,
+            path: 'scripts/__tests__/new.integration.test.ts',
+            start_line: 1,
+          },
+        ],
+      ],
+    ],
+    [
+      'repos/{owner}/{repo}/check-runs/2/annotations?per_page=100',
+      [
+        [
+          {
+            annotation_level: 'notice',
+            message: 'builds took 74 s',
+            path: '.github',
+            start_line: 17,
+          },
+        ],
+      ],
+    ],
+  ])
+
+  it('reads the notes on files and asks only for the check runs that have annotations', () => {
+    const asked: string[] = []
+    const notes = fetchCheckNotes('abc', (endpoint) => {
+      asked.push(endpoint)
+      return endpoint.includes('/commits/') ? RUNS : ANNOTATIONS.get(endpoint)
+    })
+
+    expect(notes).toEqual([
+      {
+        check: 'New test coverage uniqueness (advisory)',
+        level: 'notice',
+        line: 1,
+        message: COVERAGE_NOTE,
+        path: 'scripts/__tests__/new.integration.test.ts',
+        url: 'https://github.com/o/r/runs/1',
+      },
+    ])
+    expect(asked).toEqual([
+      'repos/{owner}/{repo}/commits/abc/check-runs?per_page=100',
+      'repos/{owner}/{repo}/check-runs/1/annotations?per_page=100',
+      'repos/{owner}/{repo}/check-runs/2/annotations?per_page=100',
+    ])
   })
 })

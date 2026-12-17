@@ -1,4 +1,4 @@
-import type { CheckRun, StatusContext } from './watch-model'
+import type { AnnotatedCheckRun, CheckNote, CheckRun, StatusContext } from './watch-model'
 
 /** One run plus two reruns per job per head SHA. */
 export const MAX_CHECK_ATTEMPTS = 3
@@ -105,4 +105,24 @@ export function summarizeChecks(runs: readonly CheckRun[], contexts: readonly St
     total: checks.length,
   }
   return summary
+}
+
+/** GitHub's path for an annotation tied to no file, such as a step's timing notice. */
+const NO_FILE_PATH = '.github'
+
+/**
+ * Notes that finished checks which did not fail left on files: an advisory step's finding, such as
+ * `coverage-uniqueness` on a new test. A failed check's notes are read through its log instead.
+ */
+export function checkNotes(runs: readonly AnnotatedCheckRun[]) {
+  return runs.flatMap((run) => {
+    const conclusion = run.conclusion?.toUpperCase()
+    const finished = run.status.toUpperCase() === 'COMPLETED'
+    if (!finished || (conclusion !== undefined && FAILED_CONCLUSIONS.has(conclusion))) {
+      return []
+    }
+    return run.annotations
+      .filter((annotation) => annotation.path !== NO_FILE_PATH)
+      .map((annotation) => ({ ...annotation, check: run.name, url: run.url }) satisfies CheckNote)
+  })
 }
