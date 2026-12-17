@@ -162,6 +162,12 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 37 also carries the first-run dialog's Host UI channels (`first-run:detect-ollama`,
  * `first-run:connect-ollama`, `first-run:prepare-sample-project`, `host-ui:first-run-v1`, #619),
  * added before 37 shipped.
+ * Revision 37 also names the worktree a Session deletion kept because the Session's project
+ * folder no longer exists (#634), added before 37 shipped: a local-ui `delete` answers
+ * `keptWorktreePath`, `sessions:delete` and `sessions:delete-archived-sessions` answer
+ * `keptWorktrees`, the sessionless `session-deletion-kept-worktree` event says the Host kept one,
+ * and `sessions:claim-kept-worktree-notices` hands those startup recovery kept to the first window
+ * that asks, since recovery runs before the Host listens.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

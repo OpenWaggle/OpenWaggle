@@ -1,5 +1,5 @@
 import type { RepositoryPath } from '@shared/types/brand'
-import type { KeptChatFolder } from '@shared/types/chat-folder'
+import type { KeptChatFolder, KeptWorktree } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
@@ -10,7 +10,7 @@ import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { openProjectInDraft } from './open-project-in-draft'
 import { clearComposerDraftsForSessions, errorMessage } from './sidebar-action-utils'
-import { announceKeptChatFolders } from './sidebar-kept-chat-folders'
+import { announceKeptChatFolders, announceKeptWorktrees } from './sidebar-kept-chat-folders'
 import {
   listProjectRemovalSessions,
   listProjectSessionSummaries,
@@ -162,19 +162,22 @@ interface RemovalAftermath {
   readonly releaseDrafts: (() => void)[]
   /** Chat folders the Trash refused, which stayed where they were (ADR 0076). */
   readonly keptChatFolders: KeptChatFolder[]
+  /** Worktrees whose project folder no longer exists, which stayed where they were (#634). */
+  readonly keptWorktrees: KeptWorktree[]
 }
 
 /**
  * Once the removal is done, the drafts it would not carry are forgotten, carried or not, and the
- * Chat folders its deletions kept are named, as the row Delete names them.
+ * Chat folders and worktrees its deletions kept are named, as the row Delete names them.
  */
 async function removeProject(deps: SidebarProjectActionDeps, path: string) {
-  const aftermath: RemovalAftermath = { releaseDrafts: [], keptChatFolders: [] }
+  const aftermath: RemovalAftermath = { releaseDrafts: [], keptChatFolders: [], keptWorktrees: [] }
   try {
     await removeProjectWith(deps, path, aftermath)
   } finally {
     for (const releaseDraft of aftermath.releaseDrafts) releaseDraft()
     announceKeptChatFolders(deps, aftermath.keptChatFolders)
+    announceKeptWorktrees(deps, aftermath.keptWorktrees)
   }
 }
 
@@ -235,7 +238,8 @@ async function removeProjectWith(
       current.projectSessions,
       async (id) => {
         const kept = await deleteRemovedProjectSession(id, aftermath.releaseDrafts)
-        aftermath.keptChatFolders.push(...kept)
+        aftermath.keptChatFolders.push(...kept.keptChatFolders)
+        aftermath.keptWorktrees.push(...kept.keptWorktrees)
       },
       current.workersOutsideProject,
     )

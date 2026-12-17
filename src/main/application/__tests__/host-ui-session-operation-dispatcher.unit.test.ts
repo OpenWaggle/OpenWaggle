@@ -36,6 +36,7 @@ const EXPECTED_SESSION_CHANNELS = [
   'sessions:note-change-state',
   'sessions:revert-note-change',
   'sessions:list-saved-notes',
+  'sessions:claim-kept-worktree-notices',
   'sessions:list-pending-reports',
   'sessions:create-chat',
   'sessions:chat-folder-contents',

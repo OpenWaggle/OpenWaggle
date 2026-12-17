@@ -9,7 +9,12 @@ import type {
   ArchivedSessionsDeletionResult,
 } from './archived-items'
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
-import type { ChatFolderFiles, OwnedChatFolder, SessionDeletionResult } from './chat-folder'
+import type {
+  ChatFolderFiles,
+  KeptWorktree,
+  OwnedChatFolder,
+  SessionDeletionResult,
+} from './chat-folder'
 import type { SupportedModelId } from './llm'
 import type { SessionSavedNote } from './memory'
 import type {
@@ -177,6 +182,11 @@ export interface IpcSessionInvokeChannelMap {
     args: [sessionId: SessionId, limit: number, cursor?: string]
     return: HiveTreeSessionCatalogPage
   }
+  /**
+   * The worktrees that Session deletion recovery kept because their project folder no longer
+   * exists (#634), each answered to one window once: the window that claims them names them.
+   */
+  'sessions:claim-kept-worktree-notices': { args: []; return: KeptWorktree[] }
   /** Reports sent to the Session that no model request has read yet, oldest first. */
   'sessions:list-pending-reports': { args: [sessionId: SessionId]; return: SessionPendingReport[] }
   /** Where a `save_note` change shown in the Session's conversation stands now (#622). */

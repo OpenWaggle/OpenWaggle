@@ -17,7 +17,7 @@ import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-f
 import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner, deleteWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { clearComposerDraftForSession, errorMessage } from './sidebar-action-utils'
-import { announceKeptChatFolders } from './sidebar-kept-chat-folders'
+import { announceKeptChatFolders, announceKeptWorktrees } from './sidebar-kept-chat-folders'
 
 type Navigate = ReturnType<typeof useNavigate>
 
@@ -273,8 +273,9 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
           reloadAfterFailedRemoval(deps)
           throw error
         })
-        .then(async ({ keptChatFolders, savedNotes }) => {
+        .then(async ({ keptChatFolders, keptWorktrees, savedNotes }) => {
           announceKeptChatFolders(deps, keptChatFolders)
+          announceKeptWorktrees(deps, keptWorktrees ?? [])
           if (savedNotes?.failure) deps.showToast(savedNotesKeptNotice(savedNotes.failure))
           await deleteWorkspaceOwner(String(sessionId))
         })

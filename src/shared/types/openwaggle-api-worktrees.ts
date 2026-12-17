@@ -8,4 +8,9 @@ export interface OpenWaggleWorktreesApi {
   getAutomaticWorktreeRemovalLog: IpcInvokeMethod<'worktrees:automatic-removal-log'>
   /** True when this call announced the run; another window may have announced it first. */
   acknowledgeAutomaticWorktreeRemoval: IpcInvokeMethod<'worktrees:acknowledge-automatic-removal'>
+  /**
+   * The worktrees Session deletion recovery kept because their project folder is gone (#634);
+   * each is answered to one window once.
+   */
+  claimKeptWorktreeNotices: IpcInvokeMethod<'sessions:claim-kept-worktree-notices'>
 }

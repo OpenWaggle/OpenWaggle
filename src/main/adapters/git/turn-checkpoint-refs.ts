@@ -1,7 +1,8 @@
 import { turnCheckpointSessionNamespace } from '@shared/utils/turn-checkpoint-ref'
 import { runChildProcess } from './child-process-run'
 import { gitChildEnvironment } from './git-child-environment'
-import { runGit } from './run-git'
+import { pathNotFound } from './platform-files'
+import { gitFailureReason, runGit, type GitExecResult } from './run-git'
 
 export interface CheckpointRefSnapshot {
   readonly name: string
@@ -36,6 +37,25 @@ function parseRefSnapshots(stdout: string) {
 }
 
 /**
+ * The refs a failed listing leaves to delete: none in a folder that is not a Git repository, and
+ * none in a project folder that no longer exists, as they went with it (#634). Any other failure
+ * rejects with why Git failed: Git that could not start writes no stderr, and the bare "Could not
+ * list" left a pending deletion failing at every Host start with nothing to go on.
+ */
+async function refsAfterFailedListing(
+  projectPath: string,
+  sessionId: string,
+  listed: GitExecResult,
+) {
+  if (listed.stderr.includes('not a git repository')) return []
+  if (await pathNotFound(projectPath)) return []
+  const stderr = listed.stderr.trim()
+  throw new Error(
+    `Could not list turn checkpoint refs for Session ${sessionId}: ${gitFailureReason(listed)}${stderr ? `: ${stderr}` : '.'}`,
+  )
+}
+
+/**
  * Delete every Turn checkpoint anchor ref belonging to a session atomically.
  *
  * Snapshot commits hold a full tree of the working copy, including untracked files, and the
@@ -59,13 +79,13 @@ export async function deleteSessionTurnCheckpointRefs(
     { env: { LC_ALL: 'C' } },
   )
   if (listed.code !== 0) {
-    if (listed.stderr.includes('not a git repository')) {
-      await beforeDelete?.([])
-      return [] satisfies readonly CheckpointRefSnapshot[]
-    }
-    throw new Error(
-      listed.stderr.trim() || `Could not list turn checkpoint refs for Session ${sessionId}.`,
+    const refs: readonly CheckpointRefSnapshot[] = await refsAfterFailedListing(
+      projectPath,
+      sessionId,
+      listed,
     )
+    await beforeDelete?.(refs)
+    return refs
   }
 
   const refs = parseRefSnapshots(listed.stdout)

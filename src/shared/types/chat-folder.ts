@@ -11,6 +11,16 @@ export interface KeptChatFolder {
 }
 
 /**
+ * A deleted Session's managed worktree that stayed on disk because its project folder no longer
+ * exists (#634): Git cannot check it without its repository, so OpenWaggle forgot its Workspace
+ * and left the folder for the person to delete (ADR 0010).
+ */
+export interface KeptWorktree {
+  readonly sessionId: SessionId
+  readonly path: string
+}
+
+/**
  * The Chat folder a Session owns, which deleting it moves to the Trash (ADR 0076), whether or not
  * the Session still works in it.
  */
@@ -49,6 +59,8 @@ export interface ChatFolderFiles {
 /** What deleting a Session, with the Workers under it, left on disk. */
 export interface SessionDeletionResult {
   readonly keptChatFolders: readonly KeptChatFolder[]
+  /** Worktrees left on disk because their project folder no longer exists; absent when none. */
+  readonly keptWorktrees?: readonly KeptWorktree[]
   /** What happened to the notes the Session saved, when the person asked to delete them (#622). */
   readonly savedNotes?: SavedNotesDeletion
 }
