@@ -89,6 +89,14 @@ describe("pr:watch's reading of the notes checks left on files", () => {
           status: 'completed',
         },
         {
+          conclusion: 'failure',
+          html_url: 'https://github.com/o/r/runs/4',
+          id: 4,
+          name: 'Lint',
+          output: { annotations_count: 1 },
+          status: 'completed',
+        },
+        {
           conclusion: 'success',
           html_url: 'https://github.com/o/r/runs/3',
           id: 3,
@@ -129,14 +137,15 @@ describe("pr:watch's reading of the notes checks left on files", () => {
     ],
   ])
 
-  it('reads the notes on files and asks only for the check runs that have annotations', () => {
+  it('reads the notes on files, asking only for finished checks that passed and have annotations', () => {
     const asked: string[] = []
     const notes = fetchCheckNotes('abc', (endpoint) => {
       asked.push(endpoint)
       return endpoint.includes('/commits/') ? RUNS : ANNOTATIONS.get(endpoint)
     })
 
-    expect(notes).toEqual([
+    expect(notes.unread).toBeUndefined()
+    expect(notes.notes).toEqual([
       {
         check: 'New test coverage uniqueness (advisory)',
         level: 'notice',
@@ -151,5 +160,13 @@ describe("pr:watch's reading of the notes checks left on files", () => {
       'repos/{owner}/{repo}/check-runs/1/annotations?per_page=100',
       'repos/{owner}/{repo}/check-runs/2/annotations?per_page=100',
     ])
+  })
+
+  it('reports a failed read instead of throwing, so the snapshot still prints', () => {
+    const notes = fetchCheckNotes('abc', () => {
+      throw new Error('HTTP 403: API rate limit exceeded\nmore detail')
+    })
+
+    expect(notes).toEqual({ notes: [], unread: 'HTTP 403: API rate limit exceeded' })
   })
 })

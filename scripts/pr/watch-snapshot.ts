@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import { type BotReviews, botReviews } from './watch-bots'
 import { type CheckSummary, MAX_CHECK_ATTEMPTS, summarizeChecks } from './watch-checks'
 import { type AnsweredThread, collectComments, type OpenItem } from './watch-comments'
-import type { CheckNote, PullRequestState } from './watch-model'
+import type { CheckNote, CheckNotes, PullRequestState } from './watch-model'
 
 const SIGNATURE_LENGTH = 12
+/** The polls do not read check notes; only the printed snapshot does. */
+const NOT_READ: CheckNotes = { notes: [], unread: undefined }
 
 export type WatchAction =
   | {
@@ -100,8 +102,9 @@ function signatureOf(parts: readonly unknown[]) {
 export function buildSnapshot(
   state: PullRequestState,
   now: number,
-  notes: readonly CheckNote[] = [],
+  checkNotes: CheckNotes = NOT_READ,
 ) {
+  const { notes } = checkNotes
   const checks = summarizeChecks(state.checkRuns, state.statusContexts)
   const bots = botReviews(state, now)
   const { answeredThreads, openItems } = collectComments(state)
@@ -163,6 +166,9 @@ export function buildSnapshot(
         (note) =>
           `Check note (${note.level}) on ${note.path}${note.line === undefined ? '' : `:${String(note.line)}`} from ${note.check}: ${note.message}`,
       ),
+      ...(checkNotes.unread === undefined
+        ? []
+        : [`Could not read check notes: ${checkNotes.unread}`]),
       ...bots.warnings,
     ],
   } satisfies WatchSnapshot

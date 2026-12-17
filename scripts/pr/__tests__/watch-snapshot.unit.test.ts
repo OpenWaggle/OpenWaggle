@@ -290,12 +290,18 @@ describe('pr:watch notes that checks left on files', () => {
 
   it('lists each note as a warning that does not block convergence', () => {
     const notes = checkNotes([run()])
-    const snapshot = buildSnapshot(prState(), NOW, notes)
+    const snapshot = buildSnapshot(prState(), NOW, { notes, unread: undefined })
 
     expect(snapshot.actions).toEqual([{ type: 'converged' }])
     expect(snapshot.checks.notes).toEqual(notes)
     expect(snapshot.warnings).toEqual([
       'Check note (notice) on a.test.ts:1 from Coverage (advisory): another test covers it',
     ])
+  })
+
+  it('warns when the notes could not be read', () => {
+    const snapshot = buildSnapshot(prState(), NOW, { notes: [], unread: 'HTTP 403' })
+
+    expect(snapshot.warnings).toEqual(['Could not read check notes: HTTP 403'])
   })
 })
