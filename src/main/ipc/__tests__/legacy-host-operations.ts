@@ -17,7 +17,10 @@ import {
   setAgentDefinitionEnabledOperation,
 } from '../../application/agent-definition-display-operations'
 import { getAgentContextUsage } from '../../application/agent-session-service'
-import { manageHostUiAgentDefinitions } from '../../application/host-ui-agent-definition-operation'
+import {
+  discoverHostUiAgentDefinitionImports,
+  manageHostUiAgentDefinitions,
+} from '../../application/host-ui-agent-definition-operation'
 import {
   listHostUiActiveActivities,
   listHostUiAgentExtensionCommands,
@@ -139,6 +142,8 @@ export function legacyHostOperations(dependencies: LegacyHostOperationDependenci
       setAgentDefinitionEnabledOperation(projectPath, name, enabled),
     'agent-definitions:manage': (event, command) =>
       manageHostUiAgentDefinitions({ senderId: event.sender.id, command }),
+    'agent-definitions:discover-imports': (_event, request) =>
+      discoverHostUiAgentDefinitionImports(request),
     'agent:list-active-runs': () => listHostUiActiveActivities(),
     'agent:get-context-usage': (_event, sessionId: SessionId, model: SupportedModelId) =>
       getAgentContextUsage({ sessionId, model }),

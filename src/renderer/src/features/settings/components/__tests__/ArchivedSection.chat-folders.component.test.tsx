@@ -65,7 +65,7 @@ describe('ArchivedSection Chat folders', () => {
     await waitFor(() =>
       expect(api.showConfirm).toHaveBeenCalledWith(
         'Delete permanently?',
-        'This permanently deletes this chat and the archived Workers under it. Its folder, with 2 files, moves to the Trash.',
+        "This permanently deletes this chat and the archived Workers under it. Its folder, with 2 files, moves to the Trash. The agent won't find this chat in searches anymore.",
       ),
     )
     expect(api.getChatFolderContents).toHaveBeenCalledWith(SessionId('session-settings'))
@@ -87,7 +87,7 @@ describe('ArchivedSection Chat folders', () => {
     await waitFor(() =>
       expect(api.showConfirm).toHaveBeenCalledWith(
         'Delete permanently?',
-        "This permanently deletes this session and the archived Workers under it. The chat folder it started in, \u201csettings-chat\u201d, with 2 files, moves to the Trash. The project's files stay.",
+        "This permanently deletes this session and the archived Workers under it. The chat folder it started in, \u201csettings-chat\u201d, with 2 files, moves to the Trash. The project's files stay. The agent won't find this session in searches anymore.",
       ),
     )
   })
@@ -134,7 +134,7 @@ describe('ArchivedSection Chat folders', () => {
       await waitFor(() =>
         expect(api.showConfirm).toHaveBeenCalledWith(
           'Delete 2 sessions permanently?',
-          `This permanently deletes these 2 sessions and the archived Workers under them.${fate}`,
+          `This permanently deletes these 2 sessions and the archived Workers under them.${fate} The agent won't find these sessions in searches anymore.`,
         ),
       )
       expect(api.countOwnedChatFolders).toHaveBeenCalledWith([

@@ -61,7 +61,15 @@ type Commands<Operation extends Command['operation']> = Extract<
   { readonly operation: Operation }
 >
 
-/** The desktop user without a profile: the only caller that may edit or adopt a Follow-up. */
+/**
+ * The desktop user without a profile, the app's window: the only caller that may edit or adopt a
+ * Follow-up, and the person surface that answers an interaction only a person may answer. A
+ * Paired client joins it when pairing ships (ADR 0080).
+ *
+ * This is a caller ID, not proof a person is there: any same-user process that holds the
+ * local-user credential can connect as `gui:local-user`, an agent's shell in a full-access Session
+ * included. It keeps agent tools, the CLI and MCP out, not arbitrary programs (ADR 0088).
+ */
 function isDesktopUserCaller(input: ExecuteCommandInput) {
   return (
     input.callerId === FOLLOW_UP_EDIT_CALLER_ID &&
@@ -183,6 +191,7 @@ function executeActiveRunCommand(
     .with('request-respond', 'approval-respond', (command) =>
       respondToSessionInteraction({
         callerId,
+        respondent: isDesktopUserCaller(input) ? 'person' : 'automation',
         request: { ...request, command } satisfies SessionInteractionResponseMutationRequest,
       }),
     )

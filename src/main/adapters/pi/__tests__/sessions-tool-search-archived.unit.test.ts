@@ -5,73 +5,115 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildSessionsToolPayload, createSessionsToolExtension } from '../sessions-tool-extension'
 import { hiveHelpText } from './hive-help.test-utils'
 
-const source = { sessionId: 'session-queen', runId: 'run-current' }
+const source = { sessionId: 'session-queen', runId: 'run-current', workingDirectory: '/project' }
+const chatSource = { ...source, workingDirectory: '/chats/chat-a', chat: true }
 
 async function registeredHiveTool(sessionCapabilities?: readonly SessionCapability[]) {
   const registerTool = vi.fn()
   createSessionsToolExtension({
     ...source,
-    workingDirectory: '/project',
     ...(sessionCapabilities ? { sessionCapabilities } : {}),
   })(fromPartial<ExtensionAPI>({ registerTool }))
   return registerTool.mock.calls[0]?.[0]
 }
 
-// An agent asked to find an archived Session could only list archived ones and page through
-// titles: search had no way to reach them, although the Host and the CLI (`--include-archived`)
-// already searched archived transcripts.
-describe('Hive tool search of archived Sessions', () => {
-  it('forwards includeArchived to the Session query', () => {
+function searchQuery(payload: ReturnType<typeof buildSessionsToolPayload>) {
+  if (payload.contract !== 'session-query-v2') throw new Error('Not a Session query.')
+  return payload.request.query
+}
+
+// Stage 0 of #622 found hive search too narrow to stand in for history: a Chat searched only its
+// own folder, archived Sessions (77% of them) and transcripts were left out unless asked for, and
+// the options were only in help (decision 1, amended after stage 0).
+describe('Hive tool search works as history', () => {
+  it('searches archived Sessions and full transcripts by default', () => {
     expect(
-      buildSessionsToolPayload(
-        {
-          action: 'search',
-          query: 'earendil-works/pi/issues/11527',
-          catalogScope: 'all',
-          fullTranscript: true,
-          includeArchived: true,
-        },
-        source,
-      ),
+      searchQuery(buildSessionsToolPayload({ action: 'search', query: 'queen' }, source)),
     ).toMatchObject({
-      request: {
-        query: {
-          operation: 'search',
-          searchScope: 'full-transcript',
-          includeArchived: true,
-        },
-      },
+      operation: 'search',
+      searchScope: 'full-transcript',
+      includeArchived: true,
+      workingPath: '/project',
     })
   })
 
-  it('leaves archived Sessions out of search by default', () => {
-    const payload = buildSessionsToolPayload({ action: 'search', query: 'queen' }, source)
-    expect(payload).toMatchObject({ request: { query: { operation: 'search' } } })
-    expect(JSON.stringify(payload)).not.toContain('includeArchived')
+  it('leaves archived Sessions and transcripts out only when told to', () => {
+    const query = searchQuery(
+      buildSessionsToolPayload(
+        { action: 'search', query: 'queen', includeArchived: false, fullTranscript: false },
+        source,
+      ),
+    )
+    expect(query).not.toHaveProperty('includeArchived')
+    expect(query).not.toHaveProperty('searchScope')
   })
 
-  it('names includeArchived in the search schema and its help rules', async () => {
+  it('does not search transcripts for a Session that cannot read them', () => {
+    const query = searchQuery(
+      buildSessionsToolPayload(
+        { action: 'search', query: 'queen' },
+        { ...source, sessionCapabilities: ['sessions:discover'] },
+      ),
+    )
+    expect(query).not.toHaveProperty('searchScope')
+    expect(query).toMatchObject({ includeArchived: true })
+  })
+
+  it('searches every Chat from a Chat, its own folder with current, and everything with all', () => {
+    const chats = searchQuery(
+      buildSessionsToolPayload({ action: 'search', query: 'x' }, chatSource),
+    )
+    expect(chats).toMatchObject({ chats: true })
+    expect(chats).not.toHaveProperty('workingPath')
+    expect(
+      searchQuery(
+        buildSessionsToolPayload(
+          { action: 'search', query: 'x', catalogScope: 'current' },
+          chatSource,
+        ),
+      ),
+    ).toMatchObject({ workingPath: '/chats/chat-a' })
+    const all = searchQuery(
+      buildSessionsToolPayload({ action: 'search', query: 'x', catalogScope: 'all' }, chatSource),
+    )
+    expect(all).not.toHaveProperty('chats')
+    expect(all).not.toHaveProperty('workingPath')
+  })
+
+  it('keeps list on the current folder and without archived Sessions in a Chat', () => {
+    const payload = buildSessionsToolPayload({ action: 'list' }, chatSource)
+    expect(payload).toMatchObject({
+      request: { query: { operation: 'list', workingPath: '/chats/chat-a', archived: false } },
+    })
+  })
+
+  it('names the defaults in the search schema and its help rules', async () => {
     const help = JSON.parse(await hiveHelpText(await registeredHiveTool(), 'search'))
-    expect(Object.keys(help.parameters.properties)).toContain('includeArchived')
-    expect(help.rules.join('\n')).toMatch(
-      /search leaves archived Sessions out unless includeArchived is true/,
+    expect(Object.keys(help.parameters.properties)).toEqual(
+      expect.arrayContaining(['includeArchived', 'fullTranscript', 'catalogScope']),
     )
+    const rules = help.rules.join('\n')
+    expect(rules).toMatch(
+      /includes archived Sessions, marked archived: true, unless includeArchived is false/,
+    )
+    expect(rules).toMatch(/searches full transcripts unless fullTranscript is false/)
+    expect(rules).toMatch(/search from a Chat looks at every Chat/)
+    expect(rules).toMatch(/A later page's cursor needs the same options/)
   })
 
-  it('offers fullTranscript and a wider scope for the retry only when the grant can use them', async () => {
-    const queen = JSON.parse(await hiveHelpText(await registeredHiveTool(), 'search')).rules.join(
-      '\n',
-    )
-    expect(queen).toMatch(
-      /search again with includeArchived and fullTranscript, and catalogScope all if it may be in another project/,
-    )
-    expect(queen).toMatch(/A later page's cursor needs the same options/)
+  it('tells a discover-only grant nothing about transcripts', async () => {
+    const tool = await registeredHiveTool(['sessions:discover'])
+    const rules = JSON.parse(await hiveHelpText(tool, 'search')).rules.join('\n')
+    expect(rules).toMatch(/includes archived Sessions/)
+    expect(rules).not.toContain('fullTranscript')
+    expect(tool.promptGuidelines.join('\n')).not.toMatch(/transcript/)
+  })
 
-    // A full-transcript search also needs sessions:read, so a discover-only grant is not told to.
-    const discoverOnly = JSON.parse(
-      await hiveHelpText(await registeredHiveTool(['sessions:discover']), 'search'),
-    ).rules.join('\n')
-    expect(discoverOnly).toMatch(/search again with includeArchived, and catalogScope all/)
-    expect(discoverOnly).not.toContain('fullTranscript')
+  it('puts the search options in the rules the model always sees', async () => {
+    const guidelines: string = (await registeredHiveTool()).promptGuidelines.join('\n')
+    expect(guidelines).toMatch(
+      /search finds past Sessions by words, archived ones and full transcripts included \(every Chat from a Chat, else your project; catalogScope all for both\)/,
+    )
+    expect(guidelines).toMatch(/snippet and transcriptMatch of its best message/)
   })
 })

@@ -28,6 +28,12 @@ describe('agentLoopResponseInputSchema', () => {
     expect(decoded.response).toEqual({ accepted: true, kind: 'confirm', scope })
   })
 
+  // #622 decision 15: the user's edit of a note they approve must reach the save.
+  it('preserves the note text the user edited', () => {
+    const response = { accepted: true, kind: 'confirm', noteText: 'Lisbon booking QX7K2P' }
+    expect(decode({ ...envelope, response }).response).toEqual(response)
+  })
+
   it('omits the scope when the decision carries none', () => {
     const decoded = decode({ ...envelope, response: { accepted: true, kind: 'confirm' } })
 

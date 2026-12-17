@@ -259,12 +259,12 @@ export const sessionsToolParameters = Type.Union([
     fullTranscript: Type.Optional(
       Type.Boolean({
         description:
-          'Search allowed transcript text in addition to discovery fields. Defaults to lexical mode unless mode is explicit.',
+          'Search transcript text as well as titles, tasks and previews; each transcript match gives a snippet of the best, most recent matching message and its transcriptMatch (nodeId, runId, createdOrder). Defaults to true when you can read Sessions; false searches only titles, tasks and previews.',
       }),
     ),
     mode: Type.Optional(
       Type.Union([Type.Literal('hybrid'), Type.Literal('lexical'), Type.Literal('semantic')], {
-        description: 'Defaults to hybrid discovery or lexical full-transcript search.',
+        description: 'Defaults to lexical (word matching) with fullTranscript, hybrid without it.',
       }),
     ),
     includeArchived: sessionsToolSearchIncludeArchived,

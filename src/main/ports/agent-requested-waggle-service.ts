@@ -24,7 +24,10 @@ export type RequestedWaggleAuthority = Pick<
   | 'modelMultiAgentEnabled'
   | 'orchestrationUpdates'
   | 'onOrchestrationUpdatesDelivered'
->
+> & {
+  /** The Session's Agent definition says `memory: false`: the Waggle gets no notes (#622). */
+  readonly agentMemoryOff?: true
+}
 
 export interface AgentRequestedWaggleServiceShape {
   readonly runIfRequested: (input: {

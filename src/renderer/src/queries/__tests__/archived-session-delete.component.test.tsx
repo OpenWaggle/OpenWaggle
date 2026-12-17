@@ -47,7 +47,7 @@ it('cleans up the layout of deleted sessions only, and refreshes archived data',
 
   let outcome: Awaited<ReturnType<typeof result.current.mutateAsync>> | undefined
   await act(async () => {
-    outcome = await result.current.mutateAsync([deleted, restoredElsewhere])
+    outcome = await result.current.mutateAsync({ sessionIds: [deleted, restoredElsewhere] })
   })
 
   expect(deleteArchivedSessions).toHaveBeenCalledWith([deleted, restoredElsewhere])
@@ -79,7 +79,7 @@ it('counts a deleted session as deleted when its layout cleanup fails, and repor
 
   let outcome: Awaited<ReturnType<typeof result.current.mutateAsync>> | undefined
   await act(async () => {
-    outcome = await result.current.mutateAsync([id])
+    outcome = await result.current.mutateAsync({ sessionIds: [id] })
   })
 
   expect(outcome?.deleted).toEqual([id])

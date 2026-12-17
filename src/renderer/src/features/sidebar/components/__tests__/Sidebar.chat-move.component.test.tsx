@@ -266,7 +266,7 @@ describe('Deleting a Session moved out of Chats', () => {
     const dialog = await screen.findByRole('dialog', { name: `Delete \u201c${CHAT.title}\u201d?` })
     expect(
       await within(dialog).findByText(
-        "The session is deleted. The chat folder it started in, \u201c2026-12-04-why-gosafe-login-is-slow-chat0001\u201d, with 3 files, moves to the Trash. The project's files stay. Every Worker under it is deleted with it.",
+        "The session is deleted. The chat folder it started in, \u201c2026-12-04-why-gosafe-login-is-slow-chat0001\u201d, with 3 files, moves to the Trash. The project's files stay. Every Worker under it is deleted with it. The agent won't find this session in searches anymore.",
       ),
     ).toBeInTheDocument()
     expect(ipc.getChatFolderContents).toHaveBeenCalledWith(CHAT.id)
@@ -282,7 +282,7 @@ describe('Deleting a Session moved out of Chats', () => {
     await vi.waitFor(() =>
       expect(ipc.showConfirm).toHaveBeenCalledWith(
         'Delete this session?',
-        'This cannot be undone.',
+        "This cannot be undone. The agent won't find this session in searches anymore.",
       ),
     )
     expect(ipc.getChatFolderContents).toHaveBeenCalledWith(PROJECT_SESSION.id)

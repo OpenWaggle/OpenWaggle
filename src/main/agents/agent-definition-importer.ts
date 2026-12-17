@@ -10,6 +10,7 @@ import type {
 } from '@shared/types/agent-definition-management'
 import { mapCodexAgent } from './agent-definition-codex-import'
 import { mapForeignMarkdownAgent } from './agent-definition-foreign-markdown'
+import { importPlanReview } from './agent-definition-import-review'
 import { parseAgentDefinition } from './agent-definition-parser'
 import { agentDefinitionPath } from './agent-definition-paths'
 import {
@@ -25,7 +26,8 @@ import { readBoundedAgentDefinitionSource } from './agent-definition-source-read
 import { sha256 } from '../adapters/platform/hashing'
 
 interface ImporterInput {
-  readonly projectPath: string
+  /** Leave it out for a user-scope import before a project is chosen. */
+  readonly projectPath?: string
   readonly userHome?: string
   readonly sourcePath: string
   readonly sourceTool?: AgentDefinitionImportSource | 'auto'
@@ -51,11 +53,18 @@ export function detectAgentDefinitionImportSource(
   if (segments.includes('.gemini')) return 'gemini-cli' as const
   if (
     segments.some((segment, index) => segment === '.github' && segments[index + 1] === 'agents') ||
+    segments.includes('.copilot') ||
     normalized.endsWith('.agent.md')
   ) {
     return 'github-copilot' as const
   }
-  if (segments.includes('.opencode')) return 'opencode' as const
+  // OpenCode's user folder is ~/.config/opencode, its project folder .opencode.
+  if (
+    segments.includes('.opencode') ||
+    segments.some((segment, index) => segment === '.config' && segments[index + 1] === 'opencode')
+  ) {
+    return 'opencode' as const
+  }
   try {
     parseAgentDefinition(content)
     return 'openwaggle' as const
@@ -100,6 +109,7 @@ async function mappedSource(input: {
       {
         sourcePath: input.sourcePath,
         ...(input.importer.sourceName ? { sourceName: input.importer.sourceName } : {}),
+        ...(input.importer.semanticCatalog ? { catalog: input.importer.semanticCatalog } : {}),
       },
       input.content,
     )
@@ -109,6 +119,7 @@ async function mappedSource(input: {
       sourceTool: input.tool,
       sourcePath: input.sourcePath,
       markdown: input.content,
+      ...(input.importer.semanticCatalog ? { catalog: input.importer.semanticCatalog } : {}),
     }),
     consumedSources,
   }
@@ -149,6 +160,21 @@ async function existingDigest(destinationPath: string) {
   }
 }
 
+function planStatus(diagnostics: readonly string[], existingDigest: string | undefined) {
+  const status: AgentDefinitionImportPlan['status'] =
+    diagnostics.length > 0 ? 'blocked' : existingDigest ? 'conflict' : 'ready'
+  return status
+}
+
+function importDestination(input: ImporterInput, name: string) {
+  return agentDefinitionPath({
+    scope: input.targetScope,
+    ...(input.projectPath === undefined ? {} : { projectPath: input.projectPath }),
+    ...(input.userHome === undefined ? {} : { userHome: input.userHome }),
+    name,
+  })
+}
+
 export async function planAgentDefinitionImport(input: ImporterInput) {
   const source = await readBoundedAgentDefinitionSource({ sourcePath: input.sourcePath })
   const resolvedSourcePath = source.sourcePath
@@ -183,12 +209,10 @@ export async function planAgentDefinitionImport(input: ImporterInput) {
           },
         }
       : undefined
-  const destinationPath = agentDefinitionPath({
-    scope: input.targetScope,
-    projectPath: input.projectPath,
-    ...(input.userHome === undefined ? {} : { userHome: input.userHome }),
-    name: document?.name ?? input.sourceName ?? 'unresolved-import',
-  })
+  const destinationPath = importDestination(
+    input,
+    document?.name ?? input.sourceName ?? 'unresolved-import',
+  )
   const existing = await existingDigest(destinationPath)
   const diagnostics = [
     ...mapped.diagnostics,
@@ -199,6 +223,7 @@ export async function planAgentDefinitionImport(input: ImporterInput) {
       : []),
     ...(existing.diagnostic ? [existing.diagnostic] : []),
   ]
+  const status = planStatus(diagnostics, existing.digest)
   const plan: AgentDefinitionImportPlan = {
     schemaVersion: 1,
     sourceTool: resolvedTool,
@@ -207,9 +232,10 @@ export async function planAgentDefinitionImport(input: ImporterInput) {
     ...selectedSourceName(resolvedSourceName),
     targetScope: input.targetScope,
     destinationPath,
-    status: diagnostics.length > 0 ? 'blocked' : existing.digest ? 'conflict' : 'ready',
+    status,
     fields: mapped.fields,
     diagnostics,
+    ...importPlanReview({ status, fields: mapped.fields, diagnostics }),
     ...(document ? { document } : {}),
     ...(existing.digest ? { existingContentDigest: existing.digest } : {}),
   }

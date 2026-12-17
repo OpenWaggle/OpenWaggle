@@ -18,6 +18,7 @@ import {
   persistAppearanceTypography,
 } from './appearance-preferences-actions'
 import { createBrowserAndScalarPreferencesActions } from './browser-preferences-actions'
+import { createMemoryPreferencesActions } from './memory-preferences-actions'
 import { createPiSessionContinuationPreferencesActions } from './pi-session-continuation-preferences-actions'
 import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
 import {
@@ -208,6 +209,7 @@ export function createPreferencesActions(set: PreferencesSet, get: PreferencesGe
     ...createBrowserAndScalarPreferencesActions(set),
     ...createProjectHivePreferencesActions(set, get),
     ...createPiSessionContinuationPreferencesActions(set, get),
+    ...createMemoryPreferencesActions(set, get),
     ...createAppearancePreferencesActions(set, get),
     loadSettings: (prefetched) => loadSettings(set, get, prefetched),
     // The app-wide Default model, set only in Settings > Connections > Default model (ADR 0074).

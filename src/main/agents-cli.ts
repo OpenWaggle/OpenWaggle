@@ -218,6 +218,7 @@ async function executeAgentDefinitionCommand(input: {
         name: definition.name,
         sourcePath: source.sourcePath,
         diagnostics: validation.diagnostics,
+        ...(validation.suggestions.length > 0 ? { suggestions: validation.suggestions } : {}),
       },
       json,
       stdout,

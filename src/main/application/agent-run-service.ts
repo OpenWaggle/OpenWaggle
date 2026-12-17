@@ -21,11 +21,11 @@ import { clearDurableActiveRun, recordDurableActiveRun } from './agent-run/activ
 import {
   appendDurableAgentLoopEvents,
   type DurableAgentLoopEvent,
-  isDurableAgentLoopEvent,
 } from './agent-run/agent-loop-events'
 import { hydrateAgentRunPayload, runAgentKernel } from './agent-run/kernel'
 import { buildAgentRunOutcome, recoverAgentRunFailure } from './agent-run/outcome'
 import { loadAgentRunPreflight } from './agent-run/preflight'
+import { createAgentRunObservers } from './agent-run/run-observers'
 import type { ActiveRunIdentity, AgentRunInput } from './agent-run/types'
 import { createWorktreeLaunchEventCollector } from './agent-run/worktree-launch-event'
 import { listRuntimeEnabledOpenWaggleExtensionPackagePaths } from './extension-runtime-service'
@@ -89,9 +89,10 @@ export function executeAgentRun(input: AgentRunInput) {
   let persistedResources: PersistedRunResourceNodes | null = null
   const durableAgentLoopEvents: DurableAgentLoopEvent[] = []
   const worktreeLaunchEvents = createWorktreeLaunchEventCollector()
+  const observers = createAgentRunObservers(input, durableAgentLoopEvents)
 
   return Effect.gen(function* () {
-    const preflight = yield* loadAgentRunPreflight(input)
+    const preflight = yield* loadAgentRunPreflight(input, observers)
     if (!preflight.ok) return preflight.result
     assignedTitle = preflight.assignedTitle
 
@@ -107,12 +108,9 @@ export function executeAgentRun(input: AgentRunInput) {
           input.onWorktreeLaunch?.(progress)
           worktreeLaunchEvents.record(progress)
         },
-        onEvent: (event) => {
-          if (isDurableAgentLoopEvent(event)) {
-            durableAgentLoopEvents.push(event)
-          }
-          input.onEvent(event)
-        },
+        onEvent: observers.onEvent,
+        onOrchestrationUpdatesDelivered: observers.onOrchestrationUpdatesDelivered,
+        onPeerAgentReportsDelivered: observers.onPeerAgentReportsDelivered,
       },
       hydratedPayload,
       preflight,

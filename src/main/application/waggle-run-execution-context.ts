@@ -1,6 +1,7 @@
 import type { AgentKernelRunInput } from '../ports/agent-kernel-service'
 
-export type WaggleExecutionContext = Pick<
+/** What both a classic and a Waggle Run hand on to the agent kernel. */
+type WaggleKernelExecutionContext = Pick<
   AgentKernelRunInput,
   | 'runAuthorizationOverride'
   | 'authorityCallerId'
@@ -20,6 +21,15 @@ export type WaggleExecutionContext = Pick<
   | 'modelMultiAgentEnabled'
 >
 
+/**
+ * The common execution context of classic and Waggle dispatch: what the kernel gets, and whether
+ * the Session's Agent definition turned notes off (#622), which decides the Run's Memory before
+ * the kernel runs.
+ */
+export type WaggleExecutionContext = WaggleKernelExecutionContext & {
+  readonly agentMemoryOff?: true
+}
+
 const WAGGLE_EXECUTION_CONTEXT_KEYS = [
   'runAuthorizationOverride',
   'authorityCallerId',
@@ -37,22 +47,22 @@ const WAGGLE_EXECUTION_CONTEXT_KEYS = [
   'mcpServerAllowlist',
   'sessionCapabilities',
   'modelMultiAgentEnabled',
-] as const satisfies readonly (keyof WaggleExecutionContext)[]
+] as const satisfies readonly (keyof WaggleKernelExecutionContext)[]
 
 type WaggleExecutionContextDraft = {
-  -readonly [Key in keyof WaggleExecutionContext]?: WaggleExecutionContext[Key]
+  -readonly [Key in keyof WaggleKernelExecutionContext]?: WaggleKernelExecutionContext[Key]
 }
 
-function copyDefined<Key extends keyof WaggleExecutionContext>(
+function copyDefined<Key extends keyof WaggleKernelExecutionContext>(
   context: WaggleExecutionContextDraft,
-  input: Partial<Pick<WaggleExecutionContext, Key>>,
+  input: Partial<Pick<WaggleKernelExecutionContext, Key>>,
   key: Key,
 ) {
   const value = input[key]
   if (value !== undefined) context[key] = value
 }
 
-/** Preserve one common optional execution context across classic and Waggle dispatch. */
+/** The kernel's part of the common execution context, for classic and Waggle dispatch alike. */
 export function toWaggleKernelExecutionContext(input: Partial<WaggleExecutionContext>) {
   const context: WaggleExecutionContextDraft = {}
   for (const key of WAGGLE_EXECUTION_CONTEXT_KEYS) copyDefined(context, input, key)

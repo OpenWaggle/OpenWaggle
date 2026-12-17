@@ -1,4 +1,5 @@
 import { HIVE_TOOL_NAME } from '@shared/constants/hive'
+import { SAVE_NOTE_TOOL_NAME, SEARCH_NOTES_TOOL_NAME } from '@shared/constants/memory'
 import { isMcpServerReachToolName, parseMcpToolName } from '@shared/utils/mcp-tool-names'
 import { CODEMODE_TOOL_NAME } from './codemode-tool-view'
 
@@ -23,6 +24,7 @@ export type ToolKind =
   | 'goals'
   | 'waggle'
   | 'web'
+  | 'memory'
   | 'other'
 
 const BROWSER_PREVIEW_TOOL_PREFIX = 'preview_'
@@ -60,6 +62,9 @@ const TOOL_KINDS_BY_NAME: ReadonlyMap<string, ToolKind> = new Map<string, ToolKi
   ['fetch_content', 'web'],
   ['get_search_content', 'web'],
   ['source_check', 'web'],
+  // Memory's note tools (#622).
+  [SAVE_NOTE_TOOL_NAME, 'memory'],
+  [SEARCH_NOTES_TOOL_NAME, 'memory'],
 ])
 
 /** A script's `models.*` calls are not tools and fall to `other`. */

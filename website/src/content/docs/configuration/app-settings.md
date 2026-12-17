@@ -36,6 +36,10 @@ A project's `.openwaggle/settings.json` can set its own values for **Agent-creat
 
 Below the limits, pick a project to read its agent definitions, and turn each one on or off for new sessions. OpenWaggle has no built-in roles and no editor for them. You write the Markdown files in your project. See [Agent definitions](/docs/extending/agent-definitions).
 
+## Choose what the agent remembers
+
+**Memory** turns notes on or off in chats and in projects, lists every note the agent saved, and shows the folder they are kept in. See [Memory](/docs/using-openwaggle/memory).
+
 ## Give every chat the same instructions
 
 **General > Chats > Chat instructions** is text that the agent of every [chat](/docs/using-openwaggle/chats) reads after OpenWaggle's own instructions, such as the language to answer in. Sessions in a project don't get it. OpenWaggle saves it when you click away from the box or leave Settings.
@@ -144,7 +148,7 @@ OpenWaggle checks each removal again just before it runs, so it keeps a worktree
 - While you search, the best matches come first. Otherwise the list groups items by when you archived them: Today, Yesterday, Earlier this week and so on. **Sort** switches to newest or oldest first.
 - **Restore** puts an item back in the sidebar, and the confirmation offers **Undo**, which archives it again with its original date. You can select several items, Shift-click to select a range, or select every match, up to 1,000 in the order the list shows, and restore them together. Changing the search or a filter clears the selection.
 - **Open** shows an archived session without restoring it. It keeps its archived notice and **Restore** button, and stays out of the sidebar until you restore it. Opening a branch opens the session it belongs to.
-- **Delete** deletes archived sessions for good after you confirm, once for the whole selection. You cannot undo it. OpenWaggle keeps a selected session that someone restored somewhere else in the meantime, for example in another window. You can restore archived branches here, but not delete them.
+- **Delete** deletes archived sessions for good after you confirm, once for the whole selection. You cannot undo it. The agent no longer finds them when it searches past sessions. If the selected sessions saved notes, the confirmation has one checkbox that deletes all of their notes too. It starts off, and **Show notes** lists them. OpenWaggle keeps a selected session that someone restored somewhere else in the meantime, for example in another window. You can restore archived branches here, but not delete them.
 
 The sidebar hides archived branches, and the full Session Tree still marks them.
 

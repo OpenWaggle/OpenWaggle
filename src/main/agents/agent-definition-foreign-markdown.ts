@@ -4,20 +4,16 @@ import type {
 } from '@shared/types/agent-definition'
 import type { AgentDefinitionImportFieldPlan } from '@shared/types/agent-definition-management'
 import { parseDocument } from 'yaml'
+import { mapImportedCapabilities } from './agent-definition-import-capabilities'
+import { IMPORT_REASONING_LEVELS, mapImportedModel } from './agent-definition-import-model'
 import { isAgentDefinitionName } from './agent-definition-name'
 import { platformPath } from '../platform/platform-services'
+import type { AgentDefinitionSemanticCatalog } from './agent-definition-semantic-validation'
 
 const FRONTMATTER_BODY_CAPTURE = 2
 
-const REASONING: readonly NonNullable<AgentDefinitionDocument['reasoning']>[] = [
-  'off',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-]
+/** Foreign front matter, read by the documented keys of each tool. */
+type ForeignMetadata = Readonly<Record<string, unknown>>
 
 interface ForeignMarkdownMapping {
   readonly document?: Omit<AgentDefinitionDocument, 'import'>
@@ -57,7 +53,7 @@ function normalizedName(value: unknown, sourcePath: string) {
   return isAgentDefinitionName(normalized) ? normalized : undefined
 }
 
-function stringValue(record: Readonly<Record<string, unknown>>, keys: readonly string[]) {
+function stringValue(record: ForeignMetadata, keys: readonly string[]) {
   for (const key of keys) {
     const value = record[key]
     if (typeof value === 'string' && value.trim()) return { key, value: value.trim() }
@@ -94,10 +90,11 @@ function dropped(sourceField: string, _sourceValue: unknown, detail: string) {
 interface ForeignAgentMetadataFields {
   readonly name?: unknown
   readonly isolation?: unknown
+  readonly kind?: unknown
 }
 
 function mapIdentity(input: {
-  readonly metadata: Readonly<Record<string, unknown>>
+  readonly metadata: ForeignMetadata
   readonly sourcePath: string
   readonly sourceTool: string
   readonly fields: AgentDefinitionImportFieldPlan[]
@@ -127,7 +124,7 @@ function mapIdentity(input: {
 }
 
 function mapInstructions(input: {
-  readonly metadata: Readonly<Record<string, unknown>>
+  readonly metadata: ForeignMetadata
   readonly body: string
   readonly fields: AgentDefinitionImportFieldPlan[]
   readonly diagnostics: string[]
@@ -154,25 +151,44 @@ function mapInstructions(input: {
   return instructions
 }
 
-function mapOptionalMetadata(
-  metadata: Readonly<Record<string, unknown>>,
+type ForeignSourceTool = Exclude<AgentDefinitionImportSource, 'openwaggle' | 'codex'>
+
+function mapModel(
+  metadata: ForeignMetadata,
+  sourceTool: ForeignSourceTool,
+  catalog: AgentDefinitionSemanticCatalog | undefined,
   fields: AgentDefinitionImportFieldPlan[],
 ) {
-  const modelSource = stringValue(metadata, ['model'])
-  const model = modelSource?.value.includes('/') ? modelSource.value : undefined
-  if (modelSource) {
-    fields.push(
-      model
-        ? mapped(modelSource.key, 'model', modelSource.value, model)
-        : dropped(
-            modelSource.key,
-            modelSource.value,
-            'Provider-relative model aliases are omitted; choose an OpenWaggle provider/model ID after import.',
-          ),
-    )
-  }
-  const reasoningSource = stringValue(metadata, ['reasoning', 'reasoningEffort'])
-  const reasoning = REASONING.find((candidate) => candidate === reasoningSource?.value)
+  const source = stringValue(metadata, ['model'])
+  if (!source) return undefined
+  const mapping = mapImportedModel({
+    sourceTool,
+    sourceField: source.key,
+    value: source.value,
+    ...(catalog?.models ? { models: catalog.models } : {}),
+    ...(catalog?.resolveModel ? { resolveModel: catalog.resolveModel } : {}),
+  })
+  fields.push(mapping.field)
+  return mapping
+}
+
+function mapOptionalMetadata(
+  input: {
+    readonly metadata: ForeignMetadata
+    readonly sourceTool: ForeignSourceTool
+    readonly catalog: AgentDefinitionSemanticCatalog | undefined
+  },
+  fields: AgentDefinitionImportFieldPlan[],
+) {
+  const { metadata } = input
+  const modelMapping = mapModel(metadata, input.sourceTool, input.catalog, fields)
+  const model = modelMapping?.model
+  const variantReasoning = modelMapping?.variantReasoning
+  // `claude-code` calls it `effort`.
+  const reasoningSource = stringValue(metadata, ['reasoning', 'reasoningEffort', 'effort'])
+  const reasoning =
+    IMPORT_REASONING_LEVELS.find((candidate) => candidate === reasoningSource?.value) ??
+    (reasoningSource ? undefined : variantReasoning)
   if (reasoningSource) {
     fields.push(
       reasoning
@@ -192,18 +208,40 @@ function mapOptionalMetadata(
   return { model, reasoning, workspace }
 }
 
+/**
+ * Skills and MCP servers are left out, so the role keeps the caller's. In `claude-code`, `skills`
+ * preloads skills that stay available anyway, and every tool's `mcpServers` adds servers (often
+ * inline ones) on top of the inherited ones, while OpenWaggle's lists can only narrow; copying
+ * them would take access away instead. Both need review, since the role may expect them.
+ */
+const ADDITIVE_FIELDS: Readonly<Record<string, string>> = {
+  skills:
+    'OpenWaggle loads skills when they are needed and has no preloading; the role keeps every skill the caller has.',
+  mcpServers:
+    'The source adds these MCP servers for the Agent; OpenWaggle does not create servers on import, and the role keeps every server the caller has. Configure any missing server in OpenWaggle.',
+  'mcp-servers':
+    'The source adds these MCP servers for the Agent; OpenWaggle does not create servers on import, and the role keeps every server the caller has. Configure any missing server in OpenWaggle.',
+  hooks: 'OpenWaggle does not run another tool’s hooks.',
+}
+
 function dropForeignCapabilities(
-  metadata: Readonly<Record<string, unknown>>,
+  metadata: ForeignMetadata,
   fields: AgentDefinitionImportFieldPlan[],
 ) {
-  for (const key of ['tools', 'disallowedTools', 'skills', 'mcpServers', 'mcp-servers']) {
-    if (metadata[key] === undefined) continue
+  for (const [key, detail] of Object.entries(ADDITIVE_FIELDS)) {
+    if (metadata[key] !== undefined) fields.push(dropped(key, metadata[key], detail))
+  }
+  const { kind }: ForeignAgentMetadataFields = metadata
+  if (kind !== undefined) {
     fields.push(
-      dropped(
-        key,
-        metadata[key],
-        'Foreign capability names are restrictively omitted; review and add OpenWaggle names explicitly.',
-      ),
+      kind === 'local'
+        ? dropped('kind', kind, 'A local Agent, as every OpenWaggle role is.')
+        : {
+            sourceField: 'kind',
+            disposition: 'incompatible',
+            detail: 'A remote Agent runs elsewhere; only its instructions were imported.',
+            sourceValue: kind,
+          },
     )
   }
   for (const [key, value] of Object.entries(metadata)) {
@@ -213,16 +251,29 @@ function dropForeignCapabilities(
 }
 
 export function mapForeignMarkdownAgent(input: {
-  readonly sourceTool: Exclude<AgentDefinitionImportSource, 'openwaggle' | 'codex'>
+  readonly sourceTool: ForeignSourceTool
   readonly sourcePath: string
   readonly markdown: string
+  readonly catalog?: AgentDefinitionSemanticCatalog
 }) {
   const { metadata, body } = split(input.markdown)
   const fields: AgentDefinitionImportFieldPlan[] = []
   const diagnostics: string[] = []
   const { name, description } = mapIdentity({ ...input, metadata, fields, diagnostics })
   const instructions = mapInstructions({ metadata, body, fields, diagnostics })
-  const { model, reasoning, workspace } = mapOptionalMetadata(metadata, fields)
+  const { model, reasoning, workspace } = mapOptionalMetadata(
+    { metadata, sourceTool: input.sourceTool, catalog: input.catalog },
+    fields,
+  )
+  const capabilities = mapImportedCapabilities({
+    context: {
+      sourceTool: input.sourceTool,
+      ...(input.catalog?.tools ? { tools: input.catalog.tools } : {}),
+      ...(input.catalog?.mcpServers ? { mcpServers: input.catalog.mcpServers } : {}),
+    },
+    metadata,
+  })
+  fields.push(...capabilities.fields)
   dropForeignCapabilities(metadata, fields)
   const mapping: ForeignMarkdownMapping = {
     ...(name && description && instructions
@@ -233,6 +284,10 @@ export function mapForeignMarkdownAgent(input: {
             description,
             ...(model ? { model } : {}),
             ...(reasoning ? { reasoning } : {}),
+            ...(capabilities.tools ? { tools: capabilities.tools } : {}),
+            ...(capabilities.authorizationMode
+              ? { authorizationMode: capabilities.authorizationMode }
+              : {}),
             ...(workspace ? { workspace } : {}),
             instructions,
           },

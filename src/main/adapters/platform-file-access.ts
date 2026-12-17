@@ -47,6 +47,30 @@ export interface TemporaryFileWrite {
   readonly directoryMode?: number
   /** Removed after `place` fails (`failure`, the default), or always (`always`). */
   readonly removeAfter?: 'failure' | 'always'
+  /** Synced to disk before it is placed, so a crash right after leaves the old file or the new one. */
+  readonly durable?: boolean
+}
+
+/**
+ * Writes `text` to a new file at `filePath` (or truncates the one there) and syncs it to disk
+ * before closing it, as `open`, `writeFile`, `sync` and `close` on a Node file handle did.
+ */
+export function writeFileSynced(
+  filePath: string,
+  text: string,
+  options: { readonly mode?: number },
+) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const file = yield* fs.open(filePath, {
+        flag: 'w',
+        ...(options.mode === undefined ? {} : { mode: options.mode }),
+      })
+      yield* file.writeAll(new TextEncoder().encode(text))
+      yield* file.sync
+    }),
+  )
 }
 
 /**
@@ -69,14 +93,11 @@ export function throughTemporaryFile<A>(
     })
     const temporaryPath = `${filePath}.${globalThis.crypto.randomUUID()}.tmp`
     const remove = Effect.ignore(fs.remove(temporaryPath, { force: true }))
-    const written = Effect.andThen(
-      fs.writeFileString(
-        temporaryPath,
-        text,
-        options.mode === undefined ? {} : { mode: options.mode },
-      ),
-      place(fs, temporaryPath),
-    )
+    const mode = options.mode === undefined ? {} : { mode: options.mode }
+    const write = options.durable
+      ? writeFileSynced(temporaryPath, text, mode)
+      : fs.writeFileString(temporaryPath, text, mode)
+    const written = Effect.andThen(write, place(fs, temporaryPath))
     return yield* options.removeAfter === 'always'
       ? Effect.ensuring(written, remove)
       : Effect.onError(written, () => remove)

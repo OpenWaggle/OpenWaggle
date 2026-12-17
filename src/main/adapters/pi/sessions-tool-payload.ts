@@ -1,4 +1,5 @@
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
+import type { SessionCapability } from '@shared/types/session-capability'
 import {
   SESSION_QUERY_CONTRACT_VERSION,
   SESSION_QUERY_DISCOVERY_LIMIT,
@@ -36,6 +37,8 @@ import {
 } from './sessions-tool-schedule-payload'
 import { buildSessionsToolWaitPayload } from './sessions-tool-wait-payload'
 
+const randomUUID = () => globalThis.crypto.randomUUID()
+
 const DEFAULT_LIST_LIMIT = 50
 const DEFAULT_SEARCH_LIMIT = 20
 
@@ -48,6 +51,8 @@ export interface SessionsToolSource {
   readonly chat?: boolean
   /** The Pi tool call, which keys a retried Scheduled task create. */
   readonly toolCallId?: string
+  /** The Session's own grant; without `sessions:read` search cannot read transcripts. */
+  readonly sessionCapabilities?: readonly SessionCapability[]
 }
 
 type CatalogScopedInput = Extract<
@@ -56,10 +61,11 @@ type CatalogScopedInput = Extract<
 >
 
 /**
- * `current` (the default) is the caller's project with every worktree of it: the Host maps the
- * working directory to its project. `project` names another project explicitly, which the Host
- * authorizes as a target; the caller's own project is the same as `current`, so a Worker, whose
- * reach is its Hive, is not refused it.
+ * `current` (the default but for a Chat's search) is the caller's project with every worktree of
+ * it, or a Chat's own folder: the Host maps the working directory to its project. `project` names
+ * another project explicitly, which the Host authorizes as a target; the caller's own project is
+ * the same as `current`, so a Worker, which reaches only itself and its own Workers, is not
+ * refused it.
  */
 function catalogFilter(input: CatalogScopedInput, source: SessionsToolSource) {
   const catalogScope = input.catalogScope ?? 'current'
@@ -74,41 +80,71 @@ function catalogFilter(input: CatalogScopedInput, source: SessionsToolSource) {
   return { workingPath: source.workingDirectory ?? source.projectPath ?? process.cwd() }
 }
 
+/**
+ * Where search looks by default depends on the Session kind (#622 decision 1, amended after
+ * stage 0), so it works as history: a Chat searches every Chat, where `current` would be only its
+ * own folder, and a Session in a project searches that project. A Chat's Worker works in the
+ * Chat's folder and reaches only itself and its own Workers, so it finds what it found before.
+ * The Host still bounds every search by the caller's reach.
+ */
+function searchFilter(
+  input: Extract<SessionsToolParameters, { action: 'search' }>,
+  source: SessionsToolSource,
+) {
+  if (input.catalogScope === undefined && source.chat === true) return { chats: true as const }
+  return catalogFilter(input, source)
+}
+
+/** Full transcripts are searched by default when the Session may read them. */
+function searchesTranscripts(
+  input: Extract<SessionsToolParameters, { action: 'search' }>,
+  source: SessionsToolSource,
+) {
+  return (
+    input.fullTranscript ??
+    (source.sessionCapabilities === undefined ||
+      source.sessionCapabilities.includes('sessions:read'))
+  )
+}
+
+function searchQuery(
+  input: Extract<SessionsToolParameters, { action: 'search' }>,
+  source: SessionsToolSource,
+) {
+  return {
+    operation: 'search' as const,
+    query: input.query,
+    limit: input.limit ?? DEFAULT_SEARCH_LIMIT,
+    ...(input.cursor ? { cursor: input.cursor } : {}),
+    ...(searchesTranscripts(input, source) ? { searchScope: 'full-transcript' as const } : {}),
+    ...(input.mode ? { mode: input.mode } : {}),
+    // History is mostly archived (77% of Sessions at stage 0), so search includes it unless told.
+    ...(input.includeArchived === false ? {} : { includeArchived: true }),
+    ...(input.requireFresh ? { requireFresh: true } : {}),
+    ...(input.waitTimeoutMs === undefined ? {} : { waitTimeoutMs: input.waitTimeoutMs }),
+    ...searchFilter(input, source),
+  }
+}
+
 function catalogPayload(
   input: Extract<SessionsToolParameters, { action: 'list' | 'search' }>,
   source: SessionsToolSource,
 ) {
-  const filter = catalogFilter(input, source)
   const query =
     input.action === 'list'
       ? {
           operation: 'list' as const,
           limit: input.limit ?? DEFAULT_LIST_LIMIT,
           ...(input.cursor ? { cursor: input.cursor } : {}),
-          ...filter,
+          ...catalogFilter(input, source),
           ...(input.parentSessionId ? { parentSessionId: input.parentSessionId } : {}),
-          // Like search, list leaves archived Sessions out unless asked for only those.
+          // Unlike search, list leaves archived Sessions out unless asked for only those.
           archived: input.archived ?? false,
         }
-      : {
-          operation: 'search' as const,
-          query: input.query,
-          limit: input.limit ?? DEFAULT_SEARCH_LIMIT,
-          ...(input.cursor ? { cursor: input.cursor } : {}),
-          ...(input.fullTranscript ? { searchScope: 'full-transcript' as const } : {}),
-          ...(input.mode ? { mode: input.mode } : {}),
-          ...(input.includeArchived ? { includeArchived: true } : {}),
-          ...(input.requireFresh ? { requireFresh: true } : {}),
-          ...(input.waitTimeoutMs === undefined ? {} : { waitTimeoutMs: input.waitTimeoutMs }),
-          ...filter,
-        }
+      : searchQuery(input, source)
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: {
-      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: globalThis.crypto.randomUUID(),
-      query,
-    },
+    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
   }
   return payload
 }
@@ -138,11 +174,7 @@ function readPayload(
           : { operation: input.action, sessionId: input.sessionId }
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: {
-      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: globalThis.crypto.randomUUID(),
-      query,
-    },
+    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
   }
   return payload
 }
@@ -152,7 +184,7 @@ function itemsPayload(input: Extract<SessionsToolParameters, { action: 'items' }
     contract: 'session-query-v2',
     request: {
       contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: globalThis.crypto.randomUUID(),
+      requestId: randomUUID(),
       query: {
         operation: 'items',
         sessionId: input.sessionId,
@@ -223,11 +255,7 @@ function delegationQueryPayload(
         : delegationListQuery(input, source)
   const payload: LocalSessionCommandPayload = {
     contract: 'session-query-v2',
-    request: {
-      contractVersion: SESSION_QUERY_CONTRACT_VERSION,
-      requestId: globalThis.crypto.randomUUID(),
-      query,
-    },
+    request: { contractVersion: SESSION_QUERY_CONTRACT_VERSION, requestId: randomUUID(), query },
   }
   return payload
 }

@@ -1,4 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
+import { interactionWaitsForPerson } from '@shared/domain/interaction-respondents'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import {
@@ -39,11 +40,15 @@ function isPrintableChoice(choice: string) {
   return choice.length > 0 && !/[\t\n]/.test(choice) && sanitizeTerminalText(choice) === choice
 }
 
-/** How to answer a question from another terminal, when it has a CLI response form. */
+/**
+ * How to answer a question from another terminal, when it has a CLI response form. One only a
+ * person answers (a note approval) has none: the Session Host refuses the CLI's answer.
+ */
 export function respondCommandHint(
   interaction: AgentLoopInteraction,
   platform: NodeJS.Platform = process.platform,
 ) {
+  if (interactionWaitsForPerson(interaction)) return undefined
   const target = `${interaction.sessionId} ${interaction.runId} ${interaction.interactionId}`
   const respond = `openwaggle hive request-respond ${target}`
   return matchBy(interaction, 'kind')

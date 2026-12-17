@@ -1,31 +1,49 @@
-const SECRET_REDACTION_PATTERNS = [
+/** One kind of secret: the pattern that finds it and the text that takes its place. */
+export interface SecretRedactionRule<Kind extends string = string> {
+  /** What was found, for a message that names it without quoting it. */
+  readonly kind: Kind
+  /** Global. */
+  readonly pattern: RegExp
+  /** `String.prototype.replace` replacement text. */
+  readonly replacement: string
+}
+
+/** The secrets every redaction in OpenWaggle removes, in the order they apply. */
+export const SECRET_REDACTION_RULES = [
   {
+    kind: 'private-key',
     pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
     replacement: '[REDACTED_PRIVATE_KEY]',
   },
   {
+    kind: 'bearer-token',
     pattern: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*\b/gi,
     replacement: 'Bearer [REDACTED_TOKEN]',
   },
   {
+    kind: 'api-key',
     pattern: /\b(sk-[A-Za-z0-9_-]{16,})\b/g,
     replacement: '[REDACTED_API_KEY]',
   },
   {
+    kind: 'github-token',
     pattern: /\b(github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,})\b/g,
     replacement: '[REDACTED_GITHUB_TOKEN]',
   },
   {
+    kind: 'basic-credentials',
     pattern: /\bBasic\s+[A-Za-z0-9+/]{8,}=*/gi,
     replacement: 'Basic [REDACTED_CREDENTIALS]',
   },
   {
     // Google API keys.
+    kind: 'api-key',
     pattern: /\bAIza[0-9A-Za-z_-]{30,}\b/g,
     replacement: '[REDACTED_API_KEY]',
   },
   {
     // AWS access key ids.
+    kind: 'access-key',
     pattern: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/g,
     replacement: '[REDACTED_ACCESS_KEY]',
   },
@@ -36,16 +54,31 @@ const SECRET_REDACTION_PATTERNS = [
      * or `NPM_TOKEN=...`, and prose such as `API key: ...`. The label must end with the credential
      * word, so `token_count=483` is left alone.
      */
+    kind: 'labelled-credential',
     pattern:
       /\b([A-Za-z0-9_-]*?(?:api[_ -]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|secret|password|passwd|token))(["']?\s*[:=]\s*["']?)(?!\[REDACTED)[^\s"',;&]{6,}/gi,
     replacement: '$1$2[REDACTED]',
   },
-] as const
+] as const satisfies readonly SecretRedactionRule[]
+
+/**
+ * `value` with every match of `rules` replaced, in order, and the kinds of secret that were found,
+ * each once, in rule order. Never returns or logs what was removed.
+ */
+export function redactSecrets<Kind extends string>(
+  value: string,
+  rules: readonly SecretRedactionRule<Kind>[],
+) {
+  let text = value
+  const kinds = new Set<Kind>()
+  for (const rule of rules) {
+    const next = text.replace(rule.pattern, rule.replacement)
+    if (next !== text) kinds.add(rule.kind)
+    text = next
+  }
+  return { text, kinds: [...kinds] }
+}
 
 export function redactSensitiveText(value: string) {
-  let redacted = value
-  for (const matcher of SECRET_REDACTION_PATTERNS) {
-    redacted = redacted.replace(matcher.pattern, matcher.replacement)
-  }
-  return redacted
+  return redactSecrets(value, SECRET_REDACTION_RULES).text
 }

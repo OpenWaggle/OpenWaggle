@@ -40,11 +40,24 @@ Booleans for the day, sent with `install.active`: `worker_session`, `waggle`, `w
 - `skills`: built-in skill names used that day, otherwise `custom`
 - `extensions_enabled`: bucket (`0`, `1`, `2-5`, `>5`), no IDs
 
+## Memory
+
+Sent with `install.active` (#622 decision 18), as the day's last Run in the Session Host found them; absent from builds before Memory. Numbers and on/off states only: never note text, titles or search words.
+
+- `memory_chats`: boolean, whether notes are on in Chats
+- `memory_projects`: boolean, whether **Use my Personal notes in projects** is on
+- `memory_notes`: bucket of how many Personal notes exist, expired ones included (`0`, `1-5`, `6-20`, `21-100`, `>100`); absent when the store could not be read
+- `memory_saves`: bucket of notes the agent saved in the last 30 days, as Settings > Memory counts them (`0`, `1-5`, `6-20`, `21-100`, `>100`); absent when the Session Host's record of note changes could not be read
+- `memory_saves_undone`: bucket of saves undone in the last 30 days, as Settings > Memory counts them (`0`, `1`, `2-5`, `>5`); absent when that record could not be read
+
+`memory_saves` and `memory_saves_undone` come from the same record and the same 30 days, so the share of saves undone (decision 18's signal that the agent saves the wrong things) is estimated from the pair across installs. The save buckets are wider at the top because saves outnumber undos.
+- `memory_provider`: the kind of provider that keeps notes (`comb`, `extension`, `mcp`), never its name
+
 ## Onboarding flags
 
 Computed on the machine and sent once, as `install.onboarding`, after the install's first day ends: `provider_within_first_day`, `run_within_first_day`, `project_within_first_day`.
 
-`install.onboarding` may also carry `heard_from`, the answer to the optional question "How did you hear about OpenWaggle?": one of `search`, `social`, `hacker_news`, `reddit`, `youtube`, `friend`, `github`, `newsletter`, `ai_assistant`, `other`. There is no free text. The new-chat screen asks it once, only while statistics are on and only for an install whose `install.onboarding` has not been sent. An install that predates statistics is never asked. "Prefer not to say" and **Skip** send no `heard_from`. The answer stays in the GUI's `gui-heard-from.json`, where the Session Host reads it while `install.onboarding` is unsent; it is never read again after that, and turning statistics off deletes it. No other event carries it.
+`install.onboarding` may also carry `heard_from`, the answer to the optional question "How did you hear about OpenWaggle?": one of `search`, `social`, `hacker_news`, `reddit`, `youtube`, `friend`, `github`, `newsletter`, `ai_assistant`, `other`. There is no free text. The [first-run dialog](first-run-onboarding.md) asks it on its last page, once, only while statistics are on and only for an install whose `install.onboarding` has not been sent; the choice is saved when the dialog closes. An install that predates statistics, or a profile that skips the dialog, is never asked. "Prefer not to say" and no choice send no `heard_from`. The answer stays in the GUI's `gui-heard-from.json`, where the Session Host reads it while `install.onboarding` is unsent; it is never read again after that, and turning statistics off deletes it. No other event carries it.
 
 ## Limits
 

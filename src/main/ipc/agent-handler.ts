@@ -189,6 +189,7 @@ function registerAgentInteractionHandlers() {
         'interaction-mismatch',
         'invalid-response-payload',
         'custom-renderer-unavailable',
+        'interaction-requires-person',
       ]
       const rejectedCode = outcome?.effect === 'rejected' ? outcome.code : 'interaction-mismatch'
       const code =

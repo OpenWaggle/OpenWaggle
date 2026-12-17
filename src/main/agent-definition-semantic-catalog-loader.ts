@@ -1,11 +1,20 @@
 import { homeDirectory } from './adapters/platform/platform-info'
 import { platformPath } from './platform/platform-services'
-import { HIVE_TOOL_NAME } from '@shared/constants/hive'
 import * as Effect from 'effect/Effect'
 import { listConfiguredMcpServerNames } from './adapters/mcp/config/mcp-server-names'
 import { readLegacyMcpServerNames } from './adapters/mcp/migration/legacy-server-names'
+import {
+  createPiAgentDefinitionModelResolver,
+  loadPiUserAgentDefinitionModels,
+} from './adapters/pi/agent-definition-model-resolver'
 import { loadAgentDefinitionPiProjectServices } from './adapters/pi/agent-definition-semantic-catalog-services'
 import type { OpenWagglePiExtensionSelectionServices } from './adapters/pi/openwaggle-pi-extension-selection'
+import { webSearchRuntime } from './adapters/pi/web-access/web-search-runtime'
+import type { AgentDefinitionModelResolver } from './agents/agent-definition-import-model'
+import {
+  BUILTIN_AND_NATIVE_TOOL_NAMES,
+  WEB_ACCESS_TOOL_NAMES,
+} from './agents/agent-definition-import-tool-names'
 import { MCP_REACH_TOOL_NAMES } from './domain/agents/agent-tool-allowlist'
 import { legacyMcpServerAliases } from './domain/mcp/migration/legacy-server-references'
 import { readLiveEnv } from './env'
@@ -13,20 +22,9 @@ import { ExtensionLifecycleRepository } from './ports/extension-lifecycle-reposi
 import { ExtensionManagerService } from './ports/extension-manager-service'
 import { ExtensionProjectOverridesRepository } from './ports/extension-project-overrides-repository'
 
-const BUILTIN_AND_NATIVE_TOOL_NAMES = [
-  'read',
-  'bash',
-  'powershell',
-  'edit',
-  'write',
-  'grep',
-  'find',
-  'ls',
-  HIVE_TOOL_NAME,
-] as const
-
 export interface LoadAgentDefinitionSemanticCatalogInput {
-  readonly projectPath: string
+  /** Leave it out before a project is chosen: Pi's user models, built-in tools and user MCP. */
+  readonly projectPath?: string
   readonly userHome: string
   /** Pi's agent directory; defaults to `PI_CODING_AGENT_DIR` for the real home, else `~/.pi/agent`. */
   readonly piAgentDir?: string
@@ -57,31 +55,67 @@ async function loadDefaultExtensionSelectionServices() {
   )
 }
 
+interface PiCatalog {
+  readonly models?: readonly string[]
+  readonly tools?: readonly string[]
+  readonly skills?: readonly string[]
+  readonly resolveModel?: AgentDefinitionModelResolver
+  /** Servers Pi extensions register (`pi.registerMcpServer`), which Runs connect like configured ones. */
+  readonly extensionMcpServers: readonly string[]
+}
+
+async function loadPiProjectCatalog(
+  input: LoadAgentDefinitionSemanticCatalogInput,
+  projectPath: string,
+) {
+  const extensionSelectionServices =
+    input.extensionSelectionServices ?? (await loadDefaultExtensionSelectionServices())
+  const services = await loadAgentDefinitionPiProjectServices(
+    projectPath,
+    extensionSelectionServices,
+  )
+  const extensions = services.resourceLoader.getExtensions()
+  const extensionTools = extensions.extensions.flatMap((extension) => [...extension.tools.keys()])
+  return {
+    models: services.modelRuntime.getModels().map((model) => `${model.provider}/${model.id}`),
+    skills: services.resourceLoader.getSkills().skills.map((skill) => skill.name),
+    // Pi's codemode, tool search, and MCP resource tools load in every Session (ADR 0051).
+    tools: [...BUILTIN_AND_NATIVE_TOOL_NAMES, ...MCP_REACH_TOOL_NAMES, ...extensionTools],
+    resolveModel: createPiAgentDefinitionModelResolver(services.modelRuntime),
+    extensionMcpServers: extensions.runtime.mcpServers.list().map((server) => server.name),
+  } satisfies PiCatalog
+}
+
+/**
+ * No project yet: no project skills or extension tools, so those stay unknown (undefined). The
+ * bundled web-access tools are listed while web search is on as the last Run applied it (on by
+ * default before any Run). A stale value only lists tools a Session may not offer: never wider.
+ */
+async function loadPiUserCatalog(input: LoadAgentDefinitionSemanticCatalogInput) {
+  const { models, resolveModel } = await loadPiUserAgentDefinitionModels(piAgentDirFor(input))
+  return {
+    models,
+    tools: [
+      ...BUILTIN_AND_NATIVE_TOOL_NAMES,
+      ...MCP_REACH_TOOL_NAMES,
+      ...(webSearchRuntime().enabled ? WEB_ACCESS_TOOL_NAMES : []),
+    ],
+    resolveModel,
+    extensionMcpServers: [],
+  } satisfies PiCatalog
+}
+
 export async function loadAgentDefinitionSemanticCatalog(
   input: LoadAgentDefinitionSemanticCatalogInput,
 ) {
   const loadDiagnostics: string[] = []
-  let models: readonly string[] | undefined
-  let tools: readonly string[] | undefined
-  let skills: readonly string[] | undefined
+  let pi: PiCatalog = { extensionMcpServers: [] }
   let mcpServers: readonly string[] | undefined
-  // Servers Pi extensions register (`pi.registerMcpServer`), which Runs connect like configured ones.
-  let extensionMcpServers: readonly string[] = []
 
   try {
-    const extensionSelectionServices =
-      input.extensionSelectionServices ?? (await loadDefaultExtensionSelectionServices())
-    const services = await loadAgentDefinitionPiProjectServices(
-      input.projectPath,
-      extensionSelectionServices,
-    )
-    models = services.modelRuntime.getModels().map((model) => `${model.provider}/${model.id}`)
-    skills = services.resourceLoader.getSkills().skills.map((skill) => skill.name)
-    const extensions = services.resourceLoader.getExtensions()
-    const extensionTools = extensions.extensions.flatMap((extension) => [...extension.tools.keys()])
-    extensionMcpServers = extensions.runtime.mcpServers.list().map((server) => server.name)
-    // Pi's codemode, tool search, and MCP resource tools load in every Session (ADR 0051).
-    tools = [...BUILTIN_AND_NATIVE_TOOL_NAMES, ...MCP_REACH_TOOL_NAMES, ...extensionTools]
+    pi = input.projectPath
+      ? await loadPiProjectCatalog(input, input.projectPath)
+      : await loadPiUserCatalog(input)
   } catch (error) {
     loadDiagnostics.push(`Pi project resources failed to load: ${message(error)}`)
   }
@@ -92,7 +126,8 @@ export async function loadAgentDefinitionSemanticCatalog(
     const configured = await listConfiguredMcpServerNames({
       homeDir: input.userHome,
       piAgentDir: piAgentDirFor(input),
-      projectPath: input.projectPath,
+      // With no project, the home folder stands in: its project files are the global ones.
+      projectPath: input.projectPath ?? input.userHome,
     })
     // An unreadable file leaves the list incomplete; checking names against it would misreport.
     if (configured.errors.length === 0) {
@@ -101,7 +136,7 @@ export async function loadAgentDefinitionSemanticCatalog(
       mcpServers = [
         ...configured.names,
         ...legacyMcpServerAliases(configured.names, legacyNames),
-        ...extensionMcpServers,
+        ...pi.extensionMcpServers,
       ]
     } else loadDiagnostics.push(...configured.errors)
   } catch (error) {
@@ -109,10 +144,11 @@ export async function loadAgentDefinitionSemanticCatalog(
   }
 
   return {
-    ...(models ? { models } : {}),
-    ...(tools ? { tools } : {}),
-    ...(skills ? { skills } : {}),
+    ...(pi.models ? { models: pi.models } : {}),
+    ...(pi.tools ? { tools: pi.tools } : {}),
+    ...(pi.skills ? { skills: pi.skills } : {}),
     ...(mcpServers ? { mcpServers } : {}),
     ...(loadDiagnostics.length > 0 ? { loadDiagnostics } : {}),
+    ...(pi.resolveModel ? { resolveModel: pi.resolveModel } : {}),
   }
 }

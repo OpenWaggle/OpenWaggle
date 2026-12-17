@@ -13,6 +13,7 @@ import {
   type USAGE_STATISTICS_FAILURE_CODES,
   USAGE_STATISTICS_MAX_EVENT_AGE_DAYS,
   USAGE_STATISTICS_MAX_LIST_ITEMS,
+  type USAGE_STATISTICS_MEMORY_PROVIDERS,
   type USAGE_STATISTICS_RUN_RESULTS,
   type USAGE_STATISTICS_THINKING_LEVELS,
   type UsageStatisticsFeatureFlag,
@@ -46,6 +47,24 @@ export interface UsageStatisticsRunFinishedProperties {
   readonly output_tokens: number
 }
 
+export type UsageStatisticsMemoryProvider = (typeof USAGE_STATISTICS_MEMORY_PROVIDERS)[number]
+
+/**
+ * Memory as a Run found it (#622 decision 18): the two switches, the provider kind and counts.
+ * A count is absent when it could not be read; the report leaves its field out.
+ */
+export interface UsageStatisticsMemoryState {
+  readonly notesInChats: boolean
+  readonly personalNotesInProjects: boolean
+  readonly provider: UsageStatisticsMemoryProvider
+  /** Personal notes in the store, expired ones included. */
+  readonly notes?: number
+  /** Notes the agent saved in the last 30 days, as Settings > Memory counts them. */
+  readonly saves?: number
+  /** Saves undone in the last 30 days, as Settings > Memory counts them. */
+  readonly savesUndone?: number
+}
+
 export type UsageStatisticsQueuedEvent =
   | { readonly name: 'run.finished'; readonly properties: UsageStatisticsRunFinishedProperties }
   | {
@@ -69,6 +88,8 @@ export interface UsageStatisticsDay {
   /** Onboarding steps, only reported for the Install's first day. */
   readonly providerConnected: boolean
   readonly projectOpened: boolean
+  /** Memory as the day's latest Run that recorded it found it; absent until one did. */
+  readonly memory?: UsageStatisticsMemoryState
 }
 
 export type UsageStatisticsObservation =
@@ -83,6 +104,7 @@ export type UsageStatisticsObservation =
   | { readonly kind: 'run-compacted'; readonly mechanism: UsageStatisticsCompactionMechanism }
   | { readonly kind: 'provider-connected' }
   | { readonly kind: 'project-opened' }
+  | { readonly kind: 'memory'; readonly state: UsageStatisticsMemoryState }
 
 /**
  * Per-day bounds. One completed day is one request of at most 200 events: one each of
@@ -155,6 +177,16 @@ function withExtensionsEnabled(day: UsageStatisticsDay, count: number) {
   return { ...day, extensionsEnabled: Math.max(day.extensionsEnabled ?? 0, count) }
 }
 
+function isCount(value: number | undefined) {
+  return value === undefined || (Number.isSafeInteger(value) && value >= 0)
+}
+
+/** The latest state wins: the day reports Memory as it was last seen. Invalid counts are dropped. */
+function withMemory(day: UsageStatisticsDay, state: UsageStatisticsMemoryState) {
+  if (!isCount(state.notes) || !isCount(state.saves) || !isCount(state.savesUndone)) return day
+  return { ...day, memory: state } satisfies UsageStatisticsDay
+}
+
 function withUpdate(day: UsageStatisticsDay, previousVersion: string) {
   if (!isUsageStatisticsVersion(previousVersion)) return day
   if (day.updates.length >= USAGE_STATISTICS_DAY_LIMITS.updates) return day
@@ -192,6 +224,7 @@ export function applyUsageStatisticsObservation(
     )
     .with('provider-connected', () => ({ ...day, providerConnected: true }))
     .with('project-opened', () => ({ ...day, projectOpened: true }))
+    .with('memory', ({ state }) => withMemory(day, state))
     .exhaustive()
 }
 
@@ -206,6 +239,8 @@ export function mergeUsageStatisticsDays(left: UsageStatisticsDay, right: UsageS
     left.extensionsEnabled === null && right.extensionsEnabled === null
       ? null
       : Math.max(left.extensionsEnabled ?? 0, right.extensionsEnabled ?? 0)
+  // Only the Session Host records Memory, so one side holds it at most.
+  const memory = right.memory ?? left.memory
   return {
     ranRun: left.ranRun || right.ranRun,
     entryPoints: union(left.entryPoints, right.entryPoints, unlimited),
@@ -218,6 +253,7 @@ export function mergeUsageStatisticsDays(left: UsageStatisticsDay, right: UsageS
     events: [...left.events, ...right.events].slice(0, USAGE_STATISTICS_DAY_LIMITS.runEvents),
     providerConnected: left.providerConnected || right.providerConnected,
     projectOpened: left.projectOpened || right.projectOpened,
+    ...(memory ? { memory } : {}),
   }
 }
 

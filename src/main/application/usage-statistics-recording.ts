@@ -28,6 +28,16 @@ export function recordUsageStatisticsObservation(observation: UsageStatisticsObs
   return withRecorder((recorder) => recorder.record(observation))
 }
 
+/**
+ * Records what `observe` gives for today, running it only while statistics are on: for a value
+ * that costs a read. `observe` must not fail.
+ */
+export function recordUsageStatisticsObservationWhenEnabled(
+  observe: Effect.Effect<UsageStatisticsObservation | undefined>,
+) {
+  return withRecorder((recorder) => recorder.recordWhenEnabled(observe))
+}
+
 type RunIntent = Pick<
   SessionControlIntentSnapshot,
   'callerId' | 'authorCallerId' | 'waggle' | 'attachmentIds'

@@ -1,3 +1,4 @@
+import { NOTE_TOOL_NAMES } from '@shared/constants/memory'
 import type { AgentDefinitionDocument } from '@shared/types/agent-definition'
 import {
   agentMcpToolReferenceNamespace,
@@ -6,6 +7,7 @@ import {
   MCP_REACH_TOOL_NAMES,
 } from '../domain/agents/agent-tool-allowlist'
 import { mcpNamespace } from '../domain/mcp/config/mcp-server-config'
+import type { AgentDefinitionModelResolver } from './agent-definition-import-model'
 
 export type AgentDefinitionSemanticResource = 'model' | 'tool' | 'skill' | 'mcp-server'
 
@@ -19,6 +21,8 @@ export interface AgentDefinitionSemanticCatalog {
   /** Names and stable instance IDs are both valid MCP references. */
   readonly mcpServers?: readonly string[]
   readonly loadDiagnostics?: readonly string[]
+  /** Pi's model matching, which imports use to translate another tool's model names. */
+  readonly resolveModel?: AgentDefinitionModelResolver
 }
 
 export interface AgentDefinitionSemanticDiagnostic {
@@ -28,9 +32,18 @@ export interface AgentDefinitionSemanticDiagnostic {
   readonly message: string
 }
 
+/** Advice that leaves the definition valid. */
+export interface AgentDefinitionSemanticSuggestion {
+  readonly code: 'note-tool-in-tools'
+  readonly resource: 'tool'
+  readonly value: string
+  readonly message: string
+}
+
 export interface AgentDefinitionSemanticValidation {
   readonly valid: boolean
   readonly diagnostics: readonly AgentDefinitionSemanticDiagnostic[]
+  readonly suggestions: readonly AgentDefinitionSemanticSuggestion[]
 }
 
 const MAX_AVAILABLE_EXAMPLES = 8
@@ -113,6 +126,29 @@ function availableTools(
   return [...catalog.tools, ...MCP_REACH_TOOL_NAMES, ...LEGACY_AGENT_MCP_TOOL_NAMES, ...configured]
 }
 
+function isNoteTool(tool: string) {
+  return NOTE_TOOL_NAMES.some((name) => name === tool)
+}
+
+/**
+ * A note tool in `tools` is harmless: the Session's Memory rules and `memory`, not `tools`, decide
+ * the note tools (#622 decision 4), so the check suggests `memory` instead of refusing the name.
+ */
+function noteToolSuggestions(definition: AgentDefinitionDocument) {
+  return [...new Set((definition.tools ?? []).filter(isNoteTool))].map((tool) => {
+    const suggestion: AgentDefinitionSemanticSuggestion = {
+      code: 'note-tool-in-tools',
+      resource: 'tool',
+      value: tool,
+      message:
+        definition.memory === false
+          ? `${JSON.stringify(tool)} is a note tool, and \`memory: false\` already gives this agent none; remove it from \`tools\`.`
+          : `${JSON.stringify(tool)} is a note tool: \`memory\` decides the note tools, not \`tools\`, so this entry changes nothing. Remove it, or set \`memory: false\` to give this agent no notes.`,
+    }
+    return suggestion
+  })
+}
+
 /**
  * `mcp__…` tool names cannot be checked while the MCP configuration failed to load. They are
  * reported as that unavailable catalog, with its error, instead of as unknown tools.
@@ -135,7 +171,9 @@ export function validateAgentDefinitionSemantics(
   catalog: AgentDefinitionSemanticCatalog,
 ) {
   const catalogDiagnostics = catalog.loadDiagnostics ?? []
-  const { tools, mcpTools } = splitUncheckableMcpTools(definition, catalog)
+  const split = splitUncheckableMcpTools(definition, catalog)
+  const tools = split.tools?.filter((tool) => !isNoteTool(tool))
+  const { mcpTools } = split
   const diagnostics = [
     ...validateReferences({
       resource: 'model',
@@ -168,7 +206,11 @@ export function validateAgentDefinitionSemantics(
       catalogDiagnostics,
     }),
   ]
-  return { valid: diagnostics.length === 0, diagnostics }
+  return {
+    valid: diagnostics.length === 0,
+    diagnostics,
+    suggestions: noteToolSuggestions(definition),
+  }
 }
 
 export function formatAgentDefinitionSemanticDiagnostics(

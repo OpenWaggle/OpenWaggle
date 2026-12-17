@@ -9,7 +9,7 @@ import { ribbonTargetLine } from '../lib/agent-authorization-ribbon-model'
 import { useChatDisplayText } from './ChatDisplayPathContext'
 
 /** What the card is: the kind of request, the tool that asks, and its place among the waiting ones. */
-function RibbonKind({
+export function RibbonKind({
   requester,
   queuedCount,
   lock = false,

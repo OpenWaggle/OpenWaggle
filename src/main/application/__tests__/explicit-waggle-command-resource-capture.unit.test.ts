@@ -250,6 +250,7 @@ describe('explicit Waggle resource capture', () => {
     )
     const recorder = UsageStatisticsRecorder.of({
       record: () => Effect.void,
+      recordWhenEnabled: () => Effect.void,
       runStarted: (start) => Effect.sync(() => void events.push({ runStarted: start })),
       runFinished: (finish) => Effect.sync(() => void events.push({ runFinished: finish })),
     })

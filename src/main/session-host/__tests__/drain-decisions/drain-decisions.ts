@@ -1,3 +1,5 @@
+import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
+
 /**
  * What a draining Session Host does with each read-only and each settling Host UI channel of one
  * area of machine work (ADR 0079). A read-only channel is `admitted` when its handler neither
@@ -14,3 +16,17 @@ export type DrainDecisions<
   Record<ReadOnlyChannels[number], 'admitted' | 'refused'> &
     Record<SettlingChannels[number], 'settles'>
 >
+
+/** Adds an area's decisions to the lists the exhaustive drain admission test checks. */
+export function addAreaDecisions<
+  ReadOnly extends HostBackedGuiChannel,
+  Settling extends HostBackedGuiChannel,
+>(
+  lists: Readonly<Record<'admitted' | 'refused' | 'settles', Set<HostBackedGuiChannel>>>,
+  channels: readonly ReadOnly[],
+  decisions: Readonly<Record<ReadOnly, 'admitted' | 'refused'> & Record<Settling, 'settles'>>,
+  settling: readonly Settling[],
+) {
+  for (const channel of channels) lists[decisions[channel]].add(channel)
+  for (const channel of settling) lists[decisions[channel]].add(channel)
+}

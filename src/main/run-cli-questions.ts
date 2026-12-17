@@ -1,3 +1,4 @@
+import { interactionWaitsForPerson } from '@shared/domain/interaction-respondents'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type {
   LocalSessionCommandPayload,
@@ -73,7 +74,12 @@ export class RunCliQuestions {
       this.input.status(`${interaction.level}: ${interaction.message}`)
       return
     }
-    if (interaction.kind === 'confirm' && this.input.interactive) {
+    // The Session Host takes a note approval's answer only from the app, so the terminal never asks.
+    if (
+      interaction.kind === 'confirm' &&
+      this.input.interactive &&
+      !interactionWaitsForPerson(interaction)
+    ) {
       await this.confirm(interaction, signal)
       return
     }

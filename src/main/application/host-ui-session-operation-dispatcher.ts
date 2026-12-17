@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect'
 import type { DesktopServiceBroker } from '../ports/desktop-service-broker'
 import type { InlineVisualizationService } from '../ports/inline-visualization-service'
 import type { SessionOutputRetryRepository } from '../ports/session-output-retry-repository'
-import { SessionProjectionRepository } from '../ports/session-projection-repository'
+import type { SessionProjectionRepository } from '../ports/session-projection-repository'
 import type { SessionRepository } from '../ports/session-repository'
 import type { SessionResourceImageFetcher } from '../ports/session-resource-image-fetcher'
 import type { SessionResourceImageValidator } from '../ports/session-resource-image-validator'
@@ -36,6 +36,9 @@ import {
   getSessionDetail,
   getSessionTree,
   getSessionWorkspace,
+  getTurnDiff,
+  getTurnDiffFiles,
+  listTurnCheckpoints,
   listTurnDiffFiles,
   searchSessionTree,
 } from './host-ui-session-data-operations'
@@ -88,7 +91,9 @@ import {
   isHostUiSessionResourceChannel,
   isSessionChannelOutsideMachineAreas,
 } from './host-ui-session-resource-operation-dispatcher'
+import { readSessionNoteChangeState, revertSessionNoteChange } from './host-ui-session-note-changes'
 import { listSessionPendingReports } from './host-ui-session-pending-reports'
+import { listSavedNotesOfSessions } from './host-ui-session-saved-notes'
 import { regenerateSessionTitleOperation } from './host-ui-session-title-operation'
 
 const TWO_ARGUMENTS = 2
@@ -139,6 +144,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:chat-folder-contents', () => readChatFolderContents(args))
     .with('sessions:chat-folder-files', () => readChatFolderFiles(args))
     .with('sessions:owned-chat-folder-count', () => countOwnedChatFolders(args))
+    .with('sessions:list-saved-notes', () => listSavedNotesOfSessions(args))
     .with('sessions:delete', () => deleteSession(args))
     .with('sessions:begin-project-removal', () => beginProjectRemoval(args))
     .with('sessions:archive', () => organizeFromArgs(args, 'archive'))
@@ -156,6 +162,8 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:list-hive-page', () => listHiveSessionCatalogPage(args))
     .with('sessions:list-hive-tree-page', () => listHiveTreeSessionCatalogPage(args))
     .with('sessions:list-pending-reports', () => listSessionPendingReports(args))
+    .with('sessions:note-change-state', () => readSessionNoteChangeState(args))
+    .with('sessions:revert-note-change', () => revertSessionNoteChange(args))
     .with('sessions:list-archived-branches', () => listArchivedSessionBranchCatalogPage(args))
     .with('sessions:query-archived-items', () => queryArchivedItems(args))
     .with('sessions:list-archived-item-refs', () => listArchivedItemRefs(args))
@@ -255,35 +263,6 @@ function updateSessionTreeUiState(args: readonly unknown[]) {
     const sessionId = yield* validateSessionId(args[0])
     const patch = yield* validateTreeUiStatePatch(args[1])
     yield* mutateLocalUiSession({ operation: 'update-tree-ui-state', sessionId, patch })
-  })
-}
-
-function listTurnCheckpoints(args: readonly unknown[]) {
-  return Effect.gen(function* () {
-    yield* requireArgCount(args, 1)
-    return [
-      ...(yield* (yield* SessionProjectionRepository).listTurnCheckpoints(
-        yield* validateSessionId(args[0]),
-      )),
-    ]
-  })
-}
-
-function getTurnDiff(args: readonly unknown[]) {
-  return Effect.gen(function* () {
-    yield* requireArgCount(args, TWO_ARGUMENTS)
-    const sessionId = yield* validateSessionId(args[0])
-    const turnId = yield* requiredString(args[1], 'Turn ID')
-    return yield* (yield* SessionProjectionRepository).getTurnDiff(sessionId, turnId)
-  })
-}
-
-function getTurnDiffFiles(args: readonly unknown[]) {
-  return Effect.gen(function* () {
-    yield* requireArgCount(args, TWO_ARGUMENTS)
-    const sessionId = yield* validateSessionId(args[0])
-    const turnId = yield* requiredString(args[1], 'Turn ID')
-    return [...(yield* (yield* SessionProjectionRepository).getTurnDiffFiles(sessionId, turnId))]
   })
 }
 

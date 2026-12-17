@@ -179,12 +179,17 @@ describe('SessionListItem', () => {
 
   // A Queen's deletion takes her whole Hive along, so its confirmation says so.
   it.each([
-    ['an ordinary session', {}, 'Delete this session?', 'This cannot be undone.'],
+    [
+      'an ordinary session',
+      {},
+      'Delete this session?',
+      "This cannot be undone. The agent won't find this session in searches anymore.",
+    ],
     [
       'a Queen',
       { lineage: { role: 'queen', directWorkerCount: 2, activeDirectWorkerCount: 0 } },
       'Delete this session and its Workers?',
-      'Every Worker under this session is deleted with it. This cannot be undone.',
+      "Every Worker under this session is deleted with it. This cannot be undone. The agent won't find this session in searches anymore.",
     ],
   ] satisfies [string, Partial<SessionSummary>, string, string][])(
     'shows every session action from the context menu of %s, and confirms Delete',

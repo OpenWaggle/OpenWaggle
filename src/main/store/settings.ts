@@ -6,10 +6,11 @@ import * as Effect from 'effect/Effect'
 import { SettingsStoreReadError } from '../errors'
 import { createLogger } from '../logger'
 import { publishSettingsStoreState, resetHostSnapshotForTests } from './authoritative-settings'
+import { collectInitialDefaultWrites } from './settings/initial-default-writes'
 import {
-  collectInitialDefaultWrites,
-  withInitialAuthorizationMode,
-} from './settings/initial-default-writes'
+  forgetMemorySetupProfileForTests,
+  withInitialDefaults,
+} from './settings/initial-defaults-read'
 import { CURRENT_SETTINGS_KEYS } from './settings/keys'
 import { validatePersistedSettings } from './settings/persisted-validation'
 import { collectSettingsPatchWrites } from './settings/persistence-plan'
@@ -107,7 +108,7 @@ export async function initializeSettingsStore() {
     try {
       const storedSettings = await listStoredSettings()
       validatePersistedSettings(storedSettings)
-      const built = buildSettingsSnapshot(withInitialAuthorizationMode(storedSettings))
+      const built = buildSettingsSnapshot(await withInitialDefaults(storedSettings))
       settingsCache = built.settings
       settingsReadError = null
       publishSettingsState({ ready: true })
@@ -145,7 +146,7 @@ export function refreshSettingsStore() {
     try {
       const storedSettings = await listStoredSettings()
       validatePersistedSettings(storedSettings)
-      settingsCache = buildSettingsSnapshot(withInitialAuthorizationMode(storedSettings)).settings
+      settingsCache = buildSettingsSnapshot(await withInitialDefaults(storedSettings)).settings
       settingsReadError = null
       publishSettingsState({ ready: true })
     } catch (error) {
@@ -194,6 +195,7 @@ export async function resetSettingsStoreForTests() {
   clearUncommittedInitialWrites()
   initializationPromise = null
   settingsReadError = null
+  forgetMemorySetupProfileForTests()
   settingsCache = createDefaultSettingsSnapshot()
   resetHostSnapshotForTests()
   publishSettingsState({ ready: false })

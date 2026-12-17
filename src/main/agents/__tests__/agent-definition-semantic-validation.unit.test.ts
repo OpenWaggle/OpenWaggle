@@ -22,7 +22,7 @@ describe('Agent definition semantic validation', () => {
           mcpServers: ['github', 'mcp:github:1'],
         },
       ),
-    ).toEqual({ valid: true, diagnostics: [] })
+    ).toEqual({ valid: true, diagnostics: [], suggestions: [] })
   })
 
   it('accepts MCP tools by Pi name or pattern for configured servers, and legacy mcp entries', () => {
@@ -40,7 +40,7 @@ describe('Agent definition semantic validation', () => {
         definition(['read', 'mcp__dev_radius__*', 'mcp__github__get_issue', 'codemode']),
         catalog,
       ),
-    ).toEqual({ valid: true, diagnostics: [] })
+    ).toEqual({ valid: true, diagnostics: [], suggestions: [] })
     expect(validateAgentDefinitionSemantics(definition(['mcp', 'mcp_run']), catalog).valid).toBe(
       true,
     )
@@ -128,5 +128,30 @@ describe('Agent definition semantic validation', () => {
         message: expect.stringContaining(mcpError),
       },
     ])
+  })
+
+  // #622 decision 4: `memory`, not `tools`, decides the note tools.
+  it('accepts a note tool in tools and suggests memory instead', () => {
+    const definition = (memory?: boolean) => ({
+      schemaVersion: 1 as const,
+      name: 'reviewer',
+      description: 'Reviews changes.',
+      tools: ['read', 'search_notes', 'save_note'],
+      ...(memory === undefined ? {} : { memory }),
+      instructions: 'Review changes.',
+    })
+
+    const validation = validateAgentDefinitionSemantics(definition(), { tools: ['read'] })
+
+    expect(validation).toMatchObject({ valid: true, diagnostics: [] })
+    expect(validation.suggestions).toMatchObject([
+      { code: 'note-tool-in-tools', value: 'search_notes' },
+      { code: 'note-tool-in-tools', value: 'save_note' },
+    ])
+    expect(validation.suggestions[0]?.message).toMatch(/set `memory: false`/)
+    expect(
+      validateAgentDefinitionSemantics(definition(false), { tools: ['read'] }).suggestions[0]
+        ?.message,
+    ).toMatch(/`memory: false` already gives this agent none/)
   })
 })

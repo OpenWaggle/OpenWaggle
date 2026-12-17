@@ -9,6 +9,7 @@ import {
   decorateLexicalDiscoveryRows,
   type LexicalDiscoverySearchRow,
 } from './sqlite-session-lexical-evidence'
+import { chatSessionsFilter, narrowsSessionCatalog } from './sqlite-session-chat-filter'
 import { authorizedSessionScope } from './sqlite-session-query-support'
 import {
   loadSeedTranscriptTerm,
@@ -174,6 +175,7 @@ export function loadLexicalDiscoveryRows(
   const { includeArchived } = parameters
   const candidates = lexicalCandidateRows(sql, parameters)
   const authoritySql = lexicalAuthoritySql(sql, allowed)
+  const chatsOnly = chatSessionsFilter(sql, request.query.chats)
   return Effect.gen(function* () {
     const seedTranscriptTerm = yield* loadSeedTranscriptTerm(sql, parameters)
     const transcriptCtes = transcriptSessionCtes(
@@ -186,7 +188,7 @@ export function loadLexicalDiscoveryRows(
     const discoveryRankingCte = lexicalDiscoveryRankingCte(
       sql,
       parameters,
-      allowed.all !== 1 || Boolean(request.query.projectPath || request.query.workingPath),
+      allowed.all !== 1 || narrowsSessionCatalog(request.query),
     )
     const rows = yield* sql<LexicalDiscoverySearchRow>`
       WITH authorized_sessions AS (
@@ -212,6 +214,7 @@ export function loadLexicalDiscoveryRows(
           WHERE catalog_binding.session_id = sessions.id
             AND catalog_workspace.working_path = ${request.query.workingPath ?? null}
         ))
+        AND ${chatsOnly}
     ), ${discoveryRankingCte}, ${transcriptCtes}, candidates AS (
       ${candidates}
       UNION ALL
@@ -270,6 +273,7 @@ export function loadLexicalDiscoveryRows(
         WHERE catalog_binding.session_id = sessions.id
           AND catalog_workspace.working_path = ${request.query.workingPath ?? null}
       ))
+      AND ${chatsOnly}
       AND (${allowed.all} = 1 OR sessions.project_path IN ${sql.in(allowed.projectPaths)}
         OR sessions.id IN ${sql.in(allowed.sessionIds)}
         OR COALESCE(session_spawn_lineage.hive_root_session_id, sessions.id) IN ${sql.in(allowed.hiveRootSessionIds)})

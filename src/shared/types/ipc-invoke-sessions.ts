@@ -11,10 +11,18 @@ import type {
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
 import type { ChatFolderFiles, OwnedChatFolder, SessionDeletionResult } from './chat-folder'
 import type { SupportedModelId } from './llm'
+import type { SessionSavedNote } from './memory'
+import type {
+  NoteChangeReference,
+  NoteChangeState,
+  RevertNoteChangeInput,
+  RevertNoteChangeResult,
+} from './memory'
 import type {
   SessionCatalogPage,
+  ArchivedSessionsDeleteRequestOptions,
   SessionCopyToNewResult,
-  SessionDeleteOptions,
+  SessionDeleteRequestOptions,
   SessionDetail,
   SessionNavigateTreeOptions,
   SessionProjectPage,
@@ -89,6 +97,14 @@ export interface IpcSessionInvokeChannelMap {
     return: OwnedChatFolder | null
   }
   /**
+   * The notes these Sessions saved, which their delete confirmation offers to delete too (#622).
+   * Empty when Memory has no notes store or it cannot be read.
+   */
+  'sessions:list-saved-notes': {
+    args: [sessionIds: SessionId[]]
+    return: SessionSavedNote[]
+  }
+  /**
    * How many of the Sessions own a Chat folder, which deleting them moves to the Trash, for the
    * confirmation of a delete of several Sessions or of a project's (ADR 0076).
    */
@@ -109,7 +125,7 @@ export interface IpcSessionInvokeChannelMap {
    * from the `pi` CLI keeps its file and is listed again if the folder is added back (ADR 0051).
    */
   'sessions:delete': {
-    args: [id: SessionId, options?: SessionDeleteOptions]
+    args: [id: SessionId, options?: SessionDeleteRequestOptions]
     return: SessionDeletionResult
   }
   /**
@@ -163,6 +179,13 @@ export interface IpcSessionInvokeChannelMap {
   }
   /** Reports sent to the Session that no model request has read yet, oldest first. */
   'sessions:list-pending-reports': { args: [sessionId: SessionId]; return: SessionPendingReport[] }
+  /** Where a `save_note` change shown in the Session's conversation stands now (#622). */
+  'sessions:note-change-state': { args: [reference: NoteChangeReference]; return: NoteChangeState }
+  /** Undo or Restore of a `save_note` change from its row in the Session's conversation (#622). */
+  'sessions:revert-note-change': {
+    args: [input: RevertNoteChangeInput]
+    return: RevertNoteChangeResult
+  }
   'sessions:list-archived-branches': {
     args: [limit: number, cursor?: string]
     return: SessionCatalogPage
@@ -181,7 +204,7 @@ export interface IpcSessionInvokeChannelMap {
   }
   /** Permanently deletes the given sessions that are still archived. */
   'sessions:delete-archived-sessions': {
-    args: [sessionIds: SessionId[]]
+    args: [sessionIds: SessionId[], options?: ArchivedSessionsDeleteRequestOptions]
     return: ArchivedSessionsDeletionResult
   }
   'sessions:get-tree': { args: [sessionId: SessionId]; return: SessionTree | null }

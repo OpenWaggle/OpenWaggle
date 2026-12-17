@@ -126,4 +126,26 @@ describe('sessionToUIMessages', () => {
 
     expect(sessionToUIMessages(session)[0]?.metadata).toEqual({ hiveWake: true })
   })
+
+  it('keeps a Memory marker, so the row shows as Memory’s line (Memory)', () => {
+    const memory = {
+      kind: 'unavailable',
+      reason: 'The notes folder can’t be read.',
+      openingKept: false,
+    } as const
+    const session = fromPartial<SessionDetail>({
+      id: SessionId('session-1'),
+      messages: [
+        {
+          id: MessageId('memory-1'),
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Memory unavailable' }],
+          metadata: { memory },
+          createdAt: 1,
+        },
+      ],
+    })
+
+    expect(sessionToUIMessages(session)[0]?.metadata).toEqual({ memory })
+  })
 })

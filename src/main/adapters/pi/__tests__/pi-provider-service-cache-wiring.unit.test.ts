@@ -25,6 +25,7 @@ const snapshot: ProviderCatalogSnapshot = {
   oauthProviders: new Set(),
   credentials: new Map(),
   configuredAuthProviders: new Set(),
+  defaultModels: new Map(),
   extensionLoadErrors: [],
 }
 

@@ -12,14 +12,14 @@ describe('Local Session protocol negotiation', () => {
   it('selects the highest mutually supported revision and its exact capabilities', () => {
     const hello = decodeLocalSessionClientHello({
       protocol: 'openwaggle-local-session',
-      supportedRevisions: [36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21],
+      supportedRevisions: [37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22],
       clientKind: 'cli',
       clientVersion: '0.4.0-alpha.1',
     })
 
     expect(negotiateLocalSessionProtocol(hello, 'host-current')).toMatchObject({
       accepted: true,
-      revision: 36,
+      revision: 37,
       hostInstanceId: 'host-current',
       capabilities: expect.arrayContaining([
         'waggle:run-v1',
@@ -50,6 +50,7 @@ describe('Local Session protocol negotiation', () => {
         'host:machine-work-v1',
         'sessions:refusal-messages-v1',
         'host-ui:pending-reports-v1',
+        'sessions:memory-v1',
       ]),
     })
   })
@@ -71,7 +72,7 @@ describe('Local Session protocol negotiation', () => {
         accepted: false,
         protocol: 'openwaggle-local-session',
         code: 'incompatible_protocol',
-        supportedRevisions: [36],
+        supportedRevisions: [37],
       })
     },
   )
@@ -81,7 +82,7 @@ describe('Local Session protocol negotiation', () => {
       negotiateLocalSessionProtocol(
         {
           protocol: 'openwaggle-local-session',
-          supportedRevisions: [38, 37],
+          supportedRevisions: [39, 38],
           clientKind: 'gui',
           clientVersion: 'future',
         },
@@ -140,7 +141,7 @@ describe('Local Session protocol negotiation', () => {
       accepted: false,
       protocol: 'openwaggle-local-session',
       code: 'incompatible_protocol',
-      supportedRevisions: [36],
+      supportedRevisions: [37],
     })
     expect(() =>
       decodeLocalSessionNegotiationResult({

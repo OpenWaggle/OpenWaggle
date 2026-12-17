@@ -133,6 +133,8 @@ If a Heartbeat stops because its session can do more than the task's limits allo
 
 A run uses the agent access setting of its target: the session's for a Heartbeat, the project's for a Launch schedule. With **YOLO (Full Access)** it works in its workspace without asking. With **Ask for Approval**, a request waits for you like any other, and the session shows that it needs your attention. There is no unattended mode that skips approvals.
 
+A run a task started reads your [notes](/docs/using-openwaggle/memory) as its session does but cannot save one, so it names anything worth keeping in its reply.
+
 The agent sees which task started its run, when it fired, and when the task last ran. The conversation never shows the prompt as something you typed.
 
 ## Run a Launch schedule

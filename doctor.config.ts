@@ -52,6 +52,12 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // A correction writes the new note before it removes the notes it replaces, so a crash
+        // between the two leaves both and never neither. comb-stores.unit.test covers the save.
+        files: ['src/main/adapters/memory/comb-store.ts'],
+        rules: ['react-doctor/server-sequential-independent-await'],
+      },
+      {
         // The workspace environment is read only after the action's invocation resolved:
         // reading it can finish a pending worktree's setup, which a launch that fails on its
         // invocation must not do. action-launch-preflight.unit.test checks the order.

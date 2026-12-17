@@ -6,6 +6,8 @@ export interface OpenWaggleSessionControlApi {
   removeCliShim: IpcInvokeMethod<'cli-shim:remove'>
   selectAgentDefinitionSource: IpcInvokeMethod<'agent-definitions:select-source'>
   manageAgentDefinitions: IpcInvokeMethod<'agent-definitions:manage'>
+  /** Other tools' Agent definitions on this computer, planned for import (the first-run dialog). */
+  discoverAgentDefinitionImports: IpcInvokeMethod<'agent-definitions:discover-imports'>
   listAgentDefinitionDisplay: IpcInvokeMethod<'agent-definitions:list-display'>
   getAgentDefinitionPreview: IpcInvokeMethod<'agent-definitions:get-preview'>
   setAgentDefinitionEnabled: IpcInvokeMethod<'agent-definitions:set-enabled'>
