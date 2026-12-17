@@ -77,6 +77,14 @@ only when it has jobs.
 Ordered by last sighting; each failed on a commit that passed on a rerun, on `main`, or on two
 unrelated branches.
 
+- `use-chat-panel-controller.retry.component.test.tsx` (17 December, `main` run 49999710099, #636):
+  `afterUserMessageId` was `null`, not `failed-user`. Fixed on 17 December, in the test: the
+  controller loads the Session's messages in a passive effect, so its first render has none, and
+  the test pressed Retry right after rendering. A press handled on that first render gives the
+  same `null` every time. The probe now shows Retry only once the transcript has the failed turn,
+  as the error card does. A press that can land before an effect has run is a race, whatever the
+  load.
+
 - `workspace-handoff-submodule-limit.integration.test.ts` (15 December, `main` and a README
   PR): `applyWorkspaceHandoffSeed` resolved instead of refusing. Fixed on 16 December, and it was
   a product race, not the test: a stop signalled Git's filter before Git, and Git, seeing the
@@ -160,9 +168,29 @@ A workflow command's properties are split on commas, so an `::error title=…` w
 everything after it (the runner keeps only pieces with `=`); the message after `::` may have
 them. Keep commas and colons out of titles.
 
-Not proven until it runs on `main`: that update-branch from a second workflow behaves as it does
-from `release.yml`, the conflict wording `release-pr-update.yml` matches ("merge conflict"), and
-the ten-second figure.
+First run on `main`, 17 December, after #631 merged (`e40bcae16`): `release-pr-update.yml`
+(run 49999710169) updated release PR #627 with `GITHUB_TOKEN`, including #631's own workflow
+changes: its merge commit landed 11 s after the merge of #631 (7 s after the run was created).
+`release.yml`'s prepare step (run 49999710153) began 30 s after the merge (26 s after its run was
+created), fetched the already updated branch, pushed its release commit on top and reported the PR
+ready after its CI watch, so the update landed first as measured and no fallback ran. Still not
+seen on GitHub: the conflict wording `release-pr-update.yml` matches ("merge conflict"), a
+`release.yml` run losing the race, and the stale-merge recovery.
+
+The ruleset change went live on 17 December. `package-release:bootstrap --execute` stops at its
+npm login preflight (`npm whoami` 401) before the GitHub step, so the payload of
+`createRulesetUpgradePayload` was applied with `gh api --method PUT .../rulesets/18939211` and
+read back as compatible by `isCompatibleRuleset`. The same day the maintainer turned on GitHub's
+"Automatically delete head branches" (`delete_branch_on_merge`), which nothing in the repository
+manages.
+
+The Performance Gate had the same staleness (#638, fixed 17 December): it judged a pull request's
+merge ref, which GitHub builds on the latest main, against the budgets of the event's
+`base.sha`, main at the pull request's last push. #637 changed no budget and still showed 13
+raises, all of them #629's. Hidden while every branch had to be up to date, it showed as soon as
+that rule went. The gate now reads main's budgets from the merge ref's first parent, falling back
+to `base.sha` with a notice when the checkout is not the merge of the head
+(`perf-gate-budget-base.integration.test.ts`).
 
 Other decisions of the same day: no new alerting for red runs (GitHub's email stays; a Discord
 message per red run was judged noise, an automatic issue not worth it); no test skip on the

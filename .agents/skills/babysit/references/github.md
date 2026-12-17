@@ -5,7 +5,7 @@
 `bun run pr:watch -- <pr>` prints one JSON object:
 
 - `pr`: number, URL, state, `isDraft`, `headSha`, `reviewDecision`.
-- `checks`: `failed` (required failures, or every failure when no check is required), `running`, `needsApproval`, `total`, `maxAttempts`. Check runs and commit statuses on the head commit are both counted.
+- `checks`: `failed` (required failures, or every failure when no check is required), `running`, `needsApproval`, `notes`, `total`, `maxAttempts`. Check runs and commit statuses on the head commit are both counted. `notes` holds the annotations finished checks that did not fail left on a file. Annotations tied to no file, such as timing notices, are left out. The watcher reads notes over REST only when it prints, because asking GraphQL for annotations on every poll cost 51 rate-limit points instead of 1.
 - `bots`: Codex and Copilot review state, and `inProgress`, the bot reviews holding pushes back.
 - `openItems`, `answeredThreads`, `warnings`, `canPush`, `signature`, `actions`.
 

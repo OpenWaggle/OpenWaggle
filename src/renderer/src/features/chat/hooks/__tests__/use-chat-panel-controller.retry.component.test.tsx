@@ -56,9 +56,15 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-/** Stands in for the error card's Retry, which hands the transcript section the failed text. */
+/**
+ * Stands in for the error card's Retry, which hands the transcript section the failed text. Like
+ * that card, it shows only once the failed turn is in the transcript: the controller loads the
+ * Session's messages in an effect, and a press before then has no user message to hold after.
+ */
 function RetryProbe() {
   const { transcript } = useChatPanelSections()
+  // With no workspace set, the transcript's messages are the live list Retry reads its baseline from.
+  if (transcript.messages.length === 0) return null
   return <Button onClick={() => void transcript.onRetryText('Fix the build')}>Retry</Button>
 }
 
@@ -86,7 +92,7 @@ describe('Retry on a failed turn in the chat panel', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
 
     await waitFor(() => expect(ipc.sendMessage).toHaveBeenCalled())
     expect(usePendingSendStore.getState().bySession.get(String(SESSION.id))).toEqual({

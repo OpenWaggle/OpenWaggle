@@ -198,6 +198,7 @@ From 1.0 the `--json` and `--jsonl` output of the `hive`, `access`, `schedules`,
 - Retrying an `openwaggle access profiles create` or `rotate` command after restarting your Mac no longer fails with "The credential destination directory changed after installation".
 - A slow or locked system keychain no longer freezes OpenWaggle while an MCP server connects, an MCP sign-in is saved, or an access profile's stored credential is read. The keychain is now read in the background.
 - A commit or checkout that OpenWaggle stopped, because you cancelled it or it passed its time limit, no longer finishes anyway. Before, Git could complete it when the hook or filter it was waiting for was stopped first, for example a pre-commit hook written as `slow-check || true`.
+- Fixed a rare hang while OpenWaggle prepared or checked an access profile's credential storage, or created the folder for an Agent definition or the `openwaggle` command. These steps go through a small helper process, and if OpenWaggle was busy as the helper started, it could miss the helper's signal that it was ready, so each waited for the other.
 
 ### Privacy
 

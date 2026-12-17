@@ -285,8 +285,11 @@ describe('Performance Gate workflows', () => {
     expect(fallback).toContain('if [ "$FALLBACK" = "true" ]; then')
     expect(fallback).toContain('|| rm -f "$RUNNER_TEMP/main-perf-budgets.json"')
     expect(trusted).toContain(
-      'git show "$MAIN_SHA:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json"',
+      'git show "$budgets_from:performance/perf-budgets.json" > "$RUNNER_TEMP/main-perf-budgets.json"',
     )
     expect(trusted).not.toContain('||')
+    // Which commit `budgets_from` names is run for real in perf-gate-budget-base.integration.test.ts.
+    expect(checkout.env?.get('HEAD_SHA')).toBe('${{ needs.decide.outputs.head_sha }}')
+    expect(checkout.env?.get('EVENT')).toBe('${{ github.event_name }}')
   })
 })
