@@ -126,7 +126,7 @@ export function SidebarSearchResultRow({
           <span
             data-qa="sidebar-search-result-title"
             className={cn(
-              'min-w-0 flex-auto truncate font-medium text-sm leading-normal',
+              'min-w-0 flex-1 truncate font-medium text-sm leading-normal',
               current ? 'text-text-primary' : 'text-text-secondary',
             )}
           >
@@ -134,7 +134,9 @@ export function SidebarSearchResultRow({
           </span>
           <span
             data-qa="sidebar-search-result-place"
-            className="min-w-0 max-w-1/2 shrink truncate text-xs text-text-tertiary"
+            // The title gives way first: a row that cannot name its project says nothing the
+            // list needs, so the place keeps its width up to two fifths of the row.
+            className="max-w-2/5 flex-none truncate text-xs text-text-tertiary"
           >
             {place}
           </span>
