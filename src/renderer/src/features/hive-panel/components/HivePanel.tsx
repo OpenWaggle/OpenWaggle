@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Bot, ChessQueen, X } from 'lucide-react'
+import { ChessQueen, X } from 'lucide-react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import {
   type HiveTreePage,
@@ -9,14 +9,17 @@ import {
   hiveTreeRoot,
   useSessionHiveTreeQuery,
 } from '@/queries/session-hive-tree'
-import { cn } from '@/shared/lib/cn'
+import type { HiveSession } from '@/queries/session-hive-contract'
 import { RIGHT_PANEL_NEEDS_A_HIVE } from '@/shared/lib/right-panel-catalog'
 import { navigateKeepingRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { Button } from '@/shared/ui/Button'
-import { type HiveAgentCount, hiveAgentCounts } from '../lib/hive-agent-presentation'
+import { hiveAgentCounts } from '../lib/hive-agent-presentation'
+import { selectHiveRunningWorkers } from '../lib/hive-running-filter'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
 import { buildHiveTreeItems, type HiveTreeItem } from '../lib/hive-tree-structure'
-import { useHivePanelViewStore } from '../state/hive-panel-view-store'
+import { useHiveRunningOnlyFor, useHivePanelViewStore } from '../state/hive-panel-view-store'
+import { HivePanelToolbar } from './HivePanelToolbar'
+import { HiveRunningRows } from './HiveRunningOnly'
 import { HiveColumnHeader, HiveStateView, loadedCount } from './HiveStateView'
 import { HiveTreeView } from './HiveTreeView'
 
@@ -51,6 +54,7 @@ export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps)
   const statusOf = (id: string) => statuses.get(SessionId(id))
   const model = buildHiveTreeModel({ root, members, currentSessionId: sessionId, statusOf })
   const view = useHivePanelViewStore((state) => state.view)
+  const running = useHiveRunningSelection(root, members, statusOf)
   const navigate = useNavigate()
   const partial = query.hasNextPage
 
@@ -68,34 +72,22 @@ export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps)
   // A Session switch opens a remembered Hive panel at once (#547); where it cannot apply, it says so.
   const outsideHive = sessionId === null || sessionInHive === false
   if (outsideHive || query.isPending) {
-    return (
-      <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
-        <HivePanelHeader memberCount={0} partial={false} onClose={onClose} />
-        {outsideHive ? (
-          <p className="px-4 py-6 text-center text-xs text-text-tertiary">
-            {RIGHT_PANEL_NEEDS_A_HIVE}
-          </p>
-        ) : (
-          <output
-            aria-label="Loading Hive"
-            className="px-4 py-6 text-center text-xs text-text-tertiary"
-          >
-            Loading Hive…
-          </output>
-        )}
-      </section>
-    )
+    return <HivePanelPlaceholder outsideHive={outsideHive} onClose={onClose} />
   }
 
-  return (
-    <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
-      <HivePanelHeader memberCount={model.memberCount} partial={partial} onClose={onClose} />
-      {root !== null ? (
-        <HivePanelToolbar agents={hiveAgentCounts(root, members)} partial={partial} />
-      ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+  const rows =
+    running !== null && root !== null ? (
+      <HiveRunningRows
+        root={root}
+        selection={running}
+        partial={partial}
+        currentSessionId={sessionId}
+        onOpen={openSession}
+        statusOf={statusOf}
+      />
+    ) : (
+      <>
         {root !== null ? <HiveColumnHeader /> : null}
-        <HiveTreeLoadState query={query} />
         {view === 'tree' ? (
           <HiveTreeBody
             root={root}
@@ -115,10 +107,69 @@ export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps)
         {root !== null && model.memberCount === 0 && !query.isFetching ? (
           <p className="px-2 py-1.5 text-xs text-text-tertiary">No Workers yet.</p>
         ) : null}
+      </>
+    )
+
+  return (
+    <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
+      <HivePanelHeader memberCount={model.memberCount} partial={partial} onClose={onClose} />
+      {root !== null ? (
+        <HivePanelToolbar
+          agents={hiveAgentCounts(root, members)}
+          partial={partial}
+          runningCount={running === null ? null : running.runningIds.size}
+        />
+      ) : null}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        <HiveTreeLoadState query={query} />
+        {rows}
         <HiveLoadMore query={query} />
       </div>
     </section>
   )
+}
+
+/** The panel before it has rows: outside a Hive it says so, else the Hive is loading. */
+function HivePanelPlaceholder({
+  outsideHive,
+  onClose,
+}: {
+  readonly outsideHive: boolean
+  readonly onClose: () => void
+}) {
+  return (
+    <section className="flex h-full min-w-0 flex-col bg-diff-bg" aria-label="Hive">
+      <HivePanelHeader memberCount={0} partial={false} onClose={onClose} />
+      {outsideHive ? (
+        <p className="px-4 py-6 text-center text-xs text-text-tertiary">
+          {RIGHT_PANEL_NEEDS_A_HIVE}
+        </p>
+      ) : (
+        <output
+          aria-label="Loading Hive"
+          className="px-4 py-6 text-center text-xs text-text-tertiary"
+        >
+          Loading Hive…
+        </output>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The Running only filter's rows (#639), or null while it is off. A filter set for a Session
+ * outside this Hive, as after moving to another Hive with the panel open, leaves the whole Hive.
+ */
+function useHiveRunningSelection(
+  root: HiveSession | null,
+  members: readonly HiveSession[],
+  statusOf: HiveStatusOf,
+) {
+  const scopeId = useHiveRunningOnlyFor()
+  if (scopeId === null || root === null) return null
+  const inHive =
+    String(root.id) === scopeId || members.some((member) => String(member.id) === scopeId)
+  return inHive ? selectHiveRunningWorkers({ root, members, scopeId, statusOf }) : null
 }
 
 /** The tree view with the panel's remembered collapsed rows and archived toggle. */
@@ -154,79 +205,6 @@ function HiveTreeBody({
         setCollapsed(String(item.session.id), item.expanded === true)
       }
     />
-  )
-}
-
-// shrink-0 and whitespace-nowrap: only the agent summary beside them gives up width, by truncating.
-const TOGGLE_CLASS =
-  'shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs transition-colors hover:bg-bg-hover hover:text-text-primary'
-
-function toggleClass(pressed: boolean) {
-  return cn(
-    TOGGLE_CLASS,
-    pressed ? 'border-accent/60 text-text-primary' : 'border-border text-text-secondary',
-  )
-}
-
-/** "reviewer ×6 · planner ×2": which Agent definitions this Hive's Sessions run. */
-function HiveAgentSummary({
-  agents,
-  partial,
-}: {
-  readonly agents: readonly HiveAgentCount[]
-  readonly partial: boolean
-}) {
-  if (agents.length === 0) return null
-  const parts = agents.map((agent) => `${agent.name} ×${loadedCount(agent.count, partial)}`)
-  return (
-    <span
-      data-hive-agent-summary=""
-      className="mr-auto flex min-w-0 items-center gap-1.5 text-xs text-info-text"
-    >
-      <Bot aria-hidden="true" className="size-3.5 shrink-0" />
-      <span aria-hidden="true" className="truncate" title={parts.join(' · ')}>
-        {parts.join(' · ')}
-      </span>
-      <span className="sr-only">Agent definitions in this Hive: {parts.join(', ')}</span>
-    </span>
-  )
-}
-
-/** The view toggles: "By next actor" for the groups (issue 380), "Show archived" for the tree (#377). */
-function HivePanelToolbar({
-  agents,
-  partial,
-}: {
-  readonly agents: readonly HiveAgentCount[]
-  readonly partial: boolean
-}) {
-  const view = useHivePanelViewStore((state) => state.view)
-  const showArchived = useHivePanelViewStore((state) => state.showArchived)
-  const setView = useHivePanelViewStore((state) => state.setView)
-  const setShowArchived = useHivePanelViewStore((state) => state.setShowArchived)
-  const grouped = view === 'by-next-actor'
-  return (
-    <div className="flex shrink-0 items-center justify-end gap-1.5 border-b border-border px-3 py-1.5">
-      <HiveAgentSummary agents={agents} partial={partial} />
-      {grouped ? null : (
-        <Button
-          variant="unstyled"
-          aria-pressed={showArchived}
-          className={toggleClass(showArchived)}
-          onClick={() => setShowArchived(!showArchived)}
-        >
-          Show archived
-        </Button>
-      )}
-      <Button
-        variant="unstyled"
-        aria-pressed={grouped}
-        className={toggleClass(grouped)}
-        onClick={() => setView(grouped ? 'tree' : 'by-next-actor')}
-      >
-        By next actor
-      </Button>
-    </div>
   )
 }
 

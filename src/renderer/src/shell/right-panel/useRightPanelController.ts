@@ -1,10 +1,10 @@
 import { match } from '@diegogbrisa/ts-match'
 import { useRouterState } from '@tanstack/react-router'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { terminalSidePanelLayoutKey, useTerminalStore } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
+import { showHiveRunningOnly, showWholeHive } from '@/features/hive-panel'
 import {
-  isExtensionRightPanelSurfaceId,
   parseExtensionRightPanelSurfaceId,
   type RightPanelSurfaceId,
   registerRightPanelController,
@@ -22,11 +22,10 @@ import { showWorkspaceBrowser } from '../workspace-panel-actions'
 import { useWorkspacePanelStore } from '../workspace-panel-store'
 import { sessionRightPanelMemory, useRightPanelRailStore } from './right-panel-rail-store'
 import type { RightPanelModel } from './useRightPanelModel'
+import { useSessionPanelMemory } from './useSessionPanelMemory'
 import { useRightPanelRouteNavigation } from './useRightPanelRouteNavigation'
 
 const FILE_LOOKUP_LIMIT = 50
-/** How long a Session waits for a remembered surface that is still loading before giving up. */
-const RESTORE_WAIT_MS = 3000
 
 async function existingWorkspaceFile(workingPath: string | null, path: string | null) {
   if (workingPath === null || path === null) return null
@@ -100,6 +99,21 @@ function openExtensionSurface(input: {
 }
 
 /**
+ * What the Right panel toggle opens for a closed panel: the Session's hidden side Terminal while
+ * it still has tabs, else its remembered surface, else All panels.
+ */
+function rememberedPanelTarget(model: RightPanelModel) {
+  const memory = sessionRightPanelMemory(model.sessionKey)
+  // A side Terminal has no rail icon; bring it back when it still has tabs to show.
+  if (memory.terminal && hiddenSideTerminal(model.ownerKey)) return 'side-terminal' as const
+  const remembered = memory.surface ?? useRightPanelRailStore.getState().lastSurface
+  const target = model.surfaces.find(
+    (surface) => surface.id === remembered && surface.disabledReason === null,
+  )
+  return target?.id ?? 'all-panels'
+}
+
+/**
  * Implements Right panel surface commands for the mounted chat context and keeps each
  * Session's panel memory (ADR 0043). Mounted once, beside the Panel rail.
  */
@@ -170,6 +184,8 @@ export function useRightPanelController(model: RightPanelModel, workingPath: str
         route.open({ panel: 'session-tree' }, SESSION_TREE_RIGHT_SIDEBAR_REQUEST)
       })
       .with('hive', () => {
+        // Every way to the Hive panel shows the whole Hive; only `showRunningWorkers` filters it.
+        showWholeHive()
         hideWorkspacePanel()
         route.open({ panel: 'hive' }, HIVE_RIGHT_SIDEBAR_REQUEST)
       })
@@ -210,102 +226,19 @@ export function useRightPanelController(model: RightPanelModel, workingPath: str
       closePanel()
       return
     }
-    const memory = sessionRightPanelMemory(sessionKey)
-    // A side Terminal has no rail icon; bring it back when it still has tabs to show.
-    if (memory.terminal && hiddenSideTerminal(ownerKey)) {
-      useWorkspacePanelStore.getState().showTerminal(ownerKey)
-      return
-    }
-    const rail = useRightPanelRailStore.getState()
-    const remembered = memory.surface ?? rail.lastSurface
-    const target = model.surfaces.find(
-      (surface) => surface.id === remembered && surface.disabledReason === null,
-    )
-    showSurface(target?.id ?? 'all-panels')
+    const target = rememberedPanelTarget(model)
+    if (target === 'side-terminal') useWorkspacePanelStore.getState().showTerminal(ownerKey)
+    else showSurface(target)
   }
 
-  useEffect(() =>
-    registerRightPanelController({ toggleSurface, showSurface, togglePanel, closePanel }),
-  )
+  /** The Hive panel with only the open Session's Running Workers: its header's link (#639). */
+  function showRunningWorkers() {
+    showSurface('hive')
+    if (sessionKey !== null) showHiveRunningOnly(sessionKey)
+  }
 
+  const controller = { toggleSurface, showSurface, showRunningWorkers, togglePanel, closePanel }
+  useEffect(() => registerRightPanelController(controller))
   useSessionPanelMemory({ model, routeFilePath, showSurface })
-  return { toggleSurface, showSurface, togglePanel, closePanel }
-}
-
-/**
- * Records what each Session's panel shows and restores a route-backed surface when the Session
- * is reopened. Workspace surfaces already restore themselves per owner.
- */
-function useSessionPanelMemory(input: {
-  readonly model: RightPanelModel
-  readonly routeFilePath: string | null
-  readonly showSurface: (id: RightPanelSurfaceId) => void
-}) {
-  const { model, routeFilePath, showSurface } = input
-  const routeSessionKey = useRouterState({
-    select: (state) => {
-      const [, segment, sessionId] = state.location.pathname.split('/')
-      return segment === 'sessions' && sessionId ? sessionId : null
-    },
-  })
-  // While navigation and the active Session disagree, claims belong to neither Session.
-  const sessionKey =
-    routeSessionKey === null || routeSessionKey === model.sessionKey ? model.sessionKey : null
-  const { shown } = model
-  const [restoredKey, setRestoredKey] = useState<string | null>(null)
-  const memory = useRightPanelRailStore((state) =>
-    sessionKey === null ? undefined : state.sessions[sessionKey],
-  )
-  const remembered =
-    memory?.open === true && memory.surface !== undefined && memory.surface !== null
-      ? model.surfaces.find((surface) => surface.id === memory.surface)
-      : undefined
-  // A remembered extension panel or Session Tree can need a moment to become available.
-  const rememberedReady = remembered?.disabledReason === null
-  // Extension panels are unknown until the registry answers; that wait has no time limit.
-  const waitingForRegistry =
-    memory?.surface !== undefined &&
-    memory.surface !== null &&
-    isExtensionRightPanelSurfaceId(memory.surface) &&
-    !model.extensionRegistrySettled
-  /** A Session whose open panel could not be restored keeps that memory until it shows one. */
-  const keptMemory = useRef<string | null>(null)
-  const restoreSession = useEffectEvent((key: string, show: boolean) => {
-    if (restoredKey === key) return
-    const nothingShown = useRightSidebarCoordinator.getState().activeClaim === null
-    const remembered = sessionRightPanelMemory(key)
-    if (show && nothingShown && remembered.surface !== null) showSurface(remembered.surface)
-    keptMemory.current = !show && remembered.open ? key : null
-    setRestoredKey(key)
-  })
-
-  useEffect(() => {
-    if (sessionKey === null || waitingForRegistry) return
-    const nothingToRestore = memory?.open !== true || memory.surface === null
-    // Let the route and workspace claims of the newly selected Session settle first, and give a
-    // remembered surface that is still loading a bounded wait before the Session's memory moves on.
-    const ready = rememberedReady || nothingToRestore
-    const timer = setTimeout(
-      () => restoreSession(sessionKey, rememberedReady),
-      ready ? 0 : RESTORE_WAIT_MS,
-    )
-    return () => clearTimeout(timer)
-  }, [memory?.open, memory?.surface, rememberedReady, sessionKey, waitingForRegistry])
-
-  useEffect(() => {
-    if (sessionKey === null || restoredKey !== sessionKey) return
-    // The guided action panel is not this Session's choice; it must not overwrite its memory.
-    if (shown.kind === 'action-panel') return
-    if (keptMemory.current === sessionKey) {
-      if (!shown.open) return
-      keptMemory.current = null
-    }
-    useRightPanelRailStore.getState().rememberSession(sessionKey, {
-      open: shown.open,
-      ...(shown.highlight !== null ? { surface: shown.highlight } : {}),
-      ...(routeFilePath !== null ? { lastFilePath: routeFilePath } : {}),
-      // Only a workspace side Terminal is shown without a rail icon to highlight.
-      ...(shown.open ? { terminal: shown.kind === 'workspace' && shown.highlight === null } : {}),
-    })
-  }, [restoredKey, routeFilePath, sessionKey, shown.highlight, shown.kind, shown.open])
+  return controller
 }

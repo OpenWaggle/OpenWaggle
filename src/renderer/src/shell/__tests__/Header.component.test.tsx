@@ -10,6 +10,7 @@ import { useSessionStore } from '@/features/sessions/state'
 import { useTerminalStore } from '@/features/terminal'
 import { registerRightPanelController } from '@/shared/lib/right-panel-surfaces'
 import { electronInvokeError, HOST_STOPPING_SENTENCE } from '@/test-utils/electron-invoke-error'
+import { rightPanelControllerStub } from '@/test-utils/right-panel-controller-stub'
 import { Header } from '../Header'
 import { useUIStore } from '../ui-store'
 import { resetWorkspaceShellStores } from './workspace-shell.test-harness'
@@ -173,12 +174,7 @@ describe('Header', () => {
 
   it('renders session/project context and wires app-level controls', async () => {
     showSession(QUEEN, { catalog: 'live', tree: 'current' })
-    const controller = {
-      toggleSurface: vi.fn(),
-      showSurface: vi.fn(),
-      togglePanel: vi.fn(),
-      closePanel: vi.fn(),
-    }
+    const controller = rightPanelControllerStub()
     const unregister = registerRightPanelController(controller)
     await renderHeader()
 

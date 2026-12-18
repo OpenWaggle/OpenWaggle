@@ -20,7 +20,7 @@ flowchart TD
   W3 -.->|sends its result| W2
 ```
 
-The session's header shows **Queen** or **Worker** under its title, followed by the agent definition's name when it has one. While workers below the session are running, the line adds how many, such as **3 Workers running**. Click it to open the Hive panel.
+The session's header shows **Queen** or **Worker** under its title, followed by the agent definition's name when it has one. While workers below the session are running, the line adds how many, such as **3 Workers running**. Click it to open the Hive panel with only those workers listed. See [Show only running workers](#show-only-running-workers).
 
 A worker is a full session. It has its own transcript, model and queue of messages, and it is saved like any other session. It keeps running when you switch to another session, and it can keep going after the Queen's own turn ends. Being the Queen gives a session no extra permissions over other sessions.
 
@@ -57,9 +57,17 @@ The panel is a table with three columns. **Session** is the title, **Workspace**
 - Archived workers are hidden and counted on their parent. Turn on **Show archived** to see them.
 - With the keyboard, the arrow keys move through the tree and open or close a parent, and Enter opens a session.
 
-A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
+A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open on her running workers. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
 The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. A pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. The sidebar's status filters and search still find workers, listed flat with their parent named.
+
+### Show only running workers
+
+Click the running workers in a session's header, such as **2 Workers running**, to see what is running right now. The Hive panel opens with the Queen on top and only the workers below that session that have a run going, each under its parent. A parent that is not running itself stays in the tree, greyed, so you can see where each worker sits.
+
+The filter shows as a chip, such as **Running only · 2**, with the same count as the header. The list keeps up as runs start and end. A worker whose run ends leaves the list, and a worker that starts a run appears. When nothing is running any more, the panel says so and offers **Show all** instead of an empty list.
+
+Click **Show all**, or the **×** on the chip, to go back to the whole Hive. Opening the panel from the panel rail, the Session Summary or the command palette always shows the whole Hive.
 
 ### Who acts next
 

@@ -12,9 +12,15 @@ interface HivePanelViewState {
   readonly showArchived: boolean
   /** Collapsed tree rows, by Session id; every row starts expanded. */
   readonly collapsed: Readonly<Record<string, true>>
+  /**
+   * The Session whose Running Workers the panel lists (#639), set by its header's
+   * `n Workers running`; null shows the whole Hive. Not remembered between launches.
+   */
+  readonly runningOnlyFor: string | null
   readonly setView: (view: HivePanelView) => void
   readonly setShowArchived: (showArchived: boolean) => void
   readonly setCollapsed: (sessionId: string, collapsed: boolean) => void
+  readonly setRunningOnlyFor: (sessionId: string | null) => void
 }
 
 /** Collapsed rows remembered; the oldest choice is forgotten first, so the store stays small. */
@@ -77,8 +83,10 @@ export const useHivePanelViewStore = create<HivePanelViewState>()(
   persist(
     (set) => ({
       ...DEFAULT_VIEW,
+      runningOnlyFor: null,
       setView: (view) => set({ view }),
       setShowArchived: (showArchived) => set({ showArchived }),
+      setRunningOnlyFor: (runningOnlyFor) => set({ runningOnlyFor }),
       setCollapsed: (sessionId, collapsed) =>
         set((state) => {
           const { [sessionId]: _removed, ...rest } = state.collapsed
@@ -106,3 +114,18 @@ export const useHivePanelViewStore = create<HivePanelViewState>()(
     },
   ),
 )
+
+/** The Session whose Running Workers the Hive panel lists, or null for the whole Hive (#639). */
+export function useHiveRunningOnlyFor() {
+  return useHivePanelViewStore((state) => state.runningOnlyFor)
+}
+
+/** The Hive panel lists only `sessionId`'s Running Workers, for its header's link (#639). */
+export function showHiveRunningOnly(sessionId: string) {
+  useHivePanelViewStore.getState().setRunningOnlyFor(sessionId)
+}
+
+/** The Hive panel lists the whole Hive: how every way to it but the header's link opens it. */
+export function showWholeHive() {
+  useHivePanelViewStore.getState().setRunningOnlyFor(null)
+}
