@@ -260,16 +260,16 @@ describe('hive per-action accepted values in the flat schema', () => {
   }
 
   /**
-   * The note as action -> sorted values: "s|t for all; plus a, b: x|y; c: z." (unlisted actions
-   * take the shared values only).
+   * The note as action -> sorted values: "Besides s|t: a/b x|y, c z." (unlisted actions take the
+   * shared values only).
    */
   function parsePerActionNote(description: string, actions: readonly string[]) {
-    const note = /(?:^| )(\S+) for all; plus (.+?)\.(?: |$)/.exec(description) ?? []
+    const note = /(?:^| )Besides (\S+): (.+?)\.(?: |$)/.exec(description) ?? []
     const shared = note[1]?.split('|') ?? []
     const parsed = new Map(actions.map((action) => [action, [...shared]]))
-    for (const group of (note[2] ?? '').split('; ')) {
-      const [names = '', values = ''] = group.split(': ')
-      for (const action of names.split(', ')) {
+    for (const group of (note[2] ?? '').split(', ')) {
+      const [names = '', values = ''] = group.split(' ')
+      for (const action of names.split('/')) {
         parsed.set(action, [...(parsed.get(action) ?? []), ...values.split('|')])
       }
     }
@@ -281,7 +281,7 @@ describe('hive per-action accepted values in the flat schema', () => {
       flattenSessionsToolParameters(sessionsToolParameterVariants),
     )
     const accepted = acceptedWorkspaceValues(sessionsToolParameterVariants)
-    expect(description).toMatch(/^local\|new-worktree for all; plus .*spawn: share-parent[;.]/)
+    expect(description).toMatch(/^Besides local\|new-worktree: .*spawn share-parent[,.]/)
     expect(parsePerActionNote(description ?? '', [...accepted.keys()])).toEqual(accepted)
   })
 
@@ -326,6 +326,6 @@ describe('hive per-action accepted values in the flat schema', () => {
         modelMultiAgentEnabled: true,
       }),
     )
-    expect(description ?? '').not.toMatch(/for all/)
+    expect(description ?? '').not.toMatch(/Besides/)
   })
 })

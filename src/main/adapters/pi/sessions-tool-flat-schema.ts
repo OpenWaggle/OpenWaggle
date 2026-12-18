@@ -81,15 +81,15 @@ function groupedActions(valuesByAction: ReadonlyMap<string, readonly string[]>) 
     const key = values.join('|')
     actionsByValues.set(key, [...(actionsByValues.get(key) ?? []), action])
   }
-  return [...actionsByValues].map(([values, actions]) => `${actions.join(', ')}: ${values}`)
+  return [...actionsByValues].map(([values, actions]) => `${actions.join('/')} ${values}`)
 }
 
 /**
  * For a property whose accepted strings differ per action, such as `workspace`, the values each
  * action takes: the flat schema offers their union, and a given action refuses the others (#582).
  * Read from the variants. To stay short in every request, the values all actions share come
- * first and each action then lists only its own (`local|new-worktree for all; plus spawn:
- * share-parent; …`). Undefined when the actions agree, share no value or one takes more than
+ * first and each action then lists only its own (`Besides local|new-worktree: create/launch
+ * current|existing, spawn share-parent, …`). Undefined when the actions agree, share no value or one takes more than
  * fixed strings. With no value shared, such as `outcome`, the values rarely get crossed between
  * actions and the argument error names each action's own, so a note would mostly add prompt
  * tokens to every request.
@@ -116,7 +116,7 @@ function perActionChoicesNote(variants: readonly SessionsToolRuntimeVariant[], k
       values.filter((value) => !sharedValues.has(value)),
     ]),
   )
-  return `${shared.join('|')} for all; plus ${groupedActions(own).join('; ')}.`
+  return `Besides ${shared.join('|')}: ${groupedActions(own).join(', ')}.`
 }
 
 /** The per-action values, then the actions that require the property. */
