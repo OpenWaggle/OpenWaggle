@@ -8,9 +8,14 @@
  * property is dropped from `required`; no default is inserted, the server applies its own.
  *
  * Only a default written on the property's own schema counts: one that lives behind a `$ref` is
- * not resolved, so that property stays required. `if`, `not`, `oneOf` and `contains` are not
- * walked: a looser schema there can refuse a call the listed schema accepts (it changes which branch
- * applies, what is excluded, makes a second `oneOf` branch match, or passes `maxContains`).
+ * not resolved, so that property stays required.
+ *
+ * The repair must never refuse a call the listed schema accepts, so it only loosens subschemas whose
+ * looser match can only accept more. Under `if`, `not`, `oneOf` and `contains` it can refuse more:
+ * the other branch applies, the excluded shape grows, a second `oneOf` branch matches, or
+ * `maxContains` is passed. Those keywords are not walked, and a schema with a reference (`$ref`,
+ * `$dynamicRef`, `$recursiveRef`) anywhere under one of them is left as listed, because the
+ * reference may reach a definition or property the walk would loosen.
  */
 import {
   isJsonSchemaObject,
@@ -41,8 +46,28 @@ const SUBSCHEMA_KEYWORDS = [
   'then',
   'else',
 ] as const
+/** Keywords where a looser subschema can refuse a call; never walked. */
+const UNSAFE_KEYWORDS = new Set(['if', 'not', 'oneOf', 'contains'])
+const REFERENCE_KEYWORDS = ['$ref', '$dynamicRef', '$recursiveRef'] as const
 /** Server schemas are parsed JSON, so they are trees; this only bounds a pathological depth. */
 const MAX_DEPTH = 64
+
+/**
+ * Whether a reference sits anywhere under an unsafe keyword. Every key counts as a keyword, so a
+ * property named `not` also counts: a false positive only leaves the schema as listed. Past
+ * `MAX_DEPTH` the answer is yes, for the same reason.
+ */
+function hasReferenceUnderUnsafeKeyword(value: unknown, unsafe: boolean, depth: number): boolean {
+  if (depth > MAX_DEPTH) return true
+  if (Array.isArray(value)) {
+    return value.some((member) => hasReferenceUnderUnsafeKeyword(member, unsafe, depth + 1))
+  }
+  if (!isJsonSchemaObject(value)) return false
+  if (unsafe && REFERENCE_KEYWORDS.some((keyword) => Object.hasOwn(value, keyword))) return true
+  return Object.entries(value).some(([keyword, member]) =>
+    hasReferenceUnderUnsafeKeyword(member, unsafe || UNSAFE_KEYWORDS.has(keyword), depth + 1),
+  )
+}
 
 function hasOwnDefault(property: unknown) {
   return isJsonSchemaObject(property) && Object.hasOwn(property, 'default')
@@ -119,12 +144,14 @@ function walkSchema(schema: unknown, pointer: string, walk: Walk): unknown {
 
 /**
  * `schema` with each property that has a default left out of its object's `required`, at the root
- * and in every nested object schema (`properties`, `items`, `anyOf`/`oneOf`/`allOf`, `then`/`else`,
- * `$defs`, ...; every subschema keyword but `if`, `not`, `oneOf` and `contains`).
+ * and in every nested object schema (`properties`, `items`, `anyOf`/`allOf`, `then`/`else`,
+ * `$defs`, ...; every subschema keyword but `if`, `not`, `oneOf` and `contains`). A schema with a
+ * reference under one of those four is returned as listed.
  * Pure: a changed level is copied, and `schema` itself is returned when nothing changed.
  */
 export function withDefaultedPropertiesOptional(schema: unknown) {
   const repairs: string[] = []
+  if (hasReferenceUnderUnsafeKeyword(schema, false, 0)) return { schema, repairs }
   const repaired = walkSchema(schema, '#', { repairs, depth: 0 })
   return { schema: repaired, repairs }
 }

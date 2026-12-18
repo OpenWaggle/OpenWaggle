@@ -146,6 +146,60 @@ describe('withDefaultedPropertiesOptional', () => {
     expect(validate(repaired, { y: 'v' })()).toEqual({ y: 'v' })
   })
 
+  it('keeps a call that passes maxContains valid', () => {
+    const input = {
+      type: 'array',
+      contains: { properties: { a: { default: 1 } }, required: ['a'] },
+      maxContains: 1,
+    }
+    const args = { list: [{ a: 1 }, {}] }
+
+    const repaired = withDefaultedPropertiesOptional(input).schema
+
+    expect(repaired).toBe(input)
+    const wrapped = { type: 'object', properties: { list: repaired } }
+    expect(validate(wrapped, args)()).toEqual(args)
+  })
+
+  it.each([
+    ['not', { not: { $ref: '#/$defs/X' } }],
+    ['oneOf', { oneOf: [{ $ref: '#/$defs/X' }, { required: ['b'] }] }],
+    ['if', { if: { $ref: '#/$defs/X' }, then: { required: ['b'] } }],
+    ['a nested not', { properties: { c: { not: { $ref: '#/properties/d' } } } }],
+  ])('leaves a schema with a reference under %s as listed', (_name, keyword) => {
+    const input = {
+      type: 'object',
+      ...keyword,
+      properties: {
+        ...('properties' in keyword ? keyword.properties : {}),
+        d: { properties: { a: { default: 'x' } }, required: ['a'] },
+      },
+      $defs: { X: { properties: { a: { default: 'x' } }, required: ['a'] } },
+    }
+
+    const result = withDefaultedPropertiesOptional(input)
+
+    expect(result).toEqual({ schema: input, repairs: [] })
+    expect(result.schema).toBe(input)
+  })
+
+  it('repairs a definition referenced only from a position that accepts more', () => {
+    const input = {
+      type: 'object',
+      properties: { target: { $ref: '#/$defs/Target' } },
+      required: ['target'],
+      $defs: { Target: { properties: { frame: { default: 'main' } }, required: ['frame'] } },
+    }
+
+    const { schema } = withDefaultedPropertiesOptional(input)
+
+    expect(schema).toEqual({
+      ...input,
+      $defs: { Target: { properties: { frame: { default: 'main' } } } },
+    })
+    expect(validate(schema, { target: {} })()).toEqual({ target: {} })
+  })
+
   it('counts a null default and keeps a key named __proto__ as an own property', () => {
     const input: unknown = JSON.parse(
       '{"type":"object","properties":{"__proto__":{"type":"object","properties":{"x":{"default":null}},"required":["x"]}}}',

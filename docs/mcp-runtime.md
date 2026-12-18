@@ -417,9 +417,10 @@ repaired schema; the server still validates the arguments it receives.
 
 Before that repair, a property whose own schema has a `default` is dropped from `required`, for
 every server and in every nested subschema (`properties`, `items`, `anyOf`/`allOf`, `then`/`else`,
-`$defs`, ...; `mcp-tool-schema-defaults.ts`) except under `if`, `not`, `oneOf` and `contains`,
-where a looser schema could refuse a call the listed schema accepts (a second `oneOf` branch
-matching, for one). Pi validates a call against the listed schema and never fills in
+`$defs`, ...; `mcp-tool-schema-defaults.ts`). The repair must never refuse a call the listed schema
+accepts, so it skips `if`, `not`, `oneOf` and `contains`, where a looser subschema can refuse more
+(a second `oneOf` branch matching, for one), and leaves the whole schema as listed when a `$ref`
+sits under one of them, since it may reach a definition the walk would loosen. Pi validates a call against the listed schema and never fills in
 defaults, so a server that both requires and defaults a property (Playwright MCP's
 `browser_take_screenshot` `scale`) had every call that left it out refused (#586). No default is
 inserted; the server applies its own. A default reachable only through a `$ref` is not resolved, so
