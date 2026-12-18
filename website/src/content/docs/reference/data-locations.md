@@ -29,11 +29,10 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `session-host/pre-cutover-openwaggle.sqlite` | The recovery copy kept when an upgrade migrated an older `openwaggle.db`. See [Recover an older session database](/docs/configuration/session-recovery#recover-an-older-session-database) |
 | `session-host/` | Also the Session Host's ownership files and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
 | `session-host/profile-credentials/` | Access profile credentials, one `<ID>.host-credential` file each, encrypted with the key in `session-host/secrets/` |
-| `session-host/secrets/host-secret-key.bin` | The key that encrypts the access profile credentials |
-| `secrets/host-secret-key.bin` | The key the Session Host encrypts MCP secrets, MCP sign-ins and web search keys with. The Session Host makes it on first use. Without it those files cannot be read, so back it up with them |
+| `session-host/secrets/host-secret-key.bin` | The key the Session Host encrypts MCP secrets, MCP sign-ins, web search keys and access profile credentials with. The Session Host makes it on first use. Without it those files cannot be read, so back it up with them |
 | `logs/` | Log files on Windows and Linux, and on macOS when `OPENWAGGLE_USER_DATA_DIR` is set. See [Logs](#logs) |
-| `mcp/` | MCP secrets in `vault.host.json` and MCP sign-ins in `oauth-states.host.json`, encrypted with the key in `secrets/`, and the tool catalogs of your MCP servers |
-| `web-search-keys.host.json` | The keys you added in **Settings > Web search**, encrypted with the key in `secrets/` |
+| `mcp/` | MCP secrets in `vault.host.json` and MCP sign-ins in `oauth-states.host.json`, encrypted with the key in `session-host/secrets/`, and the tool catalogs of your MCP servers |
+| `web-search-keys.host.json` | The keys you added in **Settings > Web search**, encrypted with the key in `session-host/secrets/` |
 | `keychain-secret-move.json` | Which files an older version encrypted with the system keychain the desktop app has moved to the Session Host's key. See [Secrets from older versions](#secrets-from-older-versions) |
 | `legacy-session-writer.lock` | Only while a Session Host started without the desktop app moves an older session database into place: the process ID of that Session Host |
 | `trash\` | Windows only. Files and chats that a Session Host started without the desktop app deleted, since it cannot reach the Recycle Bin |
@@ -59,7 +58,7 @@ The sidebar's sort order, which projects are collapsed, and the **Pinned** secti
 
 Older versions kept `openwaggle.db` and `session-host.sqlite` at the top of the folder. Current versions write neither.
 
-On macOS and Linux only your user account can read the `secrets/` folders: the folder's mode is `0700` and each file's `0600`. On Windows they keep the permissions of the app data folder in `%APPDATA%`, which give access to your account, administrators and the system account.
+On macOS and Linux only your user account can read the `session-host/secrets/` folder: the folder's mode is `0700` and each file's `0600`. On Windows they keep the permissions of the app data folder in `%APPDATA%`, which give access to your account, administrators and the system account.
 
 ### Secrets from older versions
 

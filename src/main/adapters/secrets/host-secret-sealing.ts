@@ -1,6 +1,7 @@
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
+import { sessionHostStateRoot } from '../../boot/session-host-layout'
 import { appPaths } from '../../host-shell/app-paths'
 import { runPlatformEffect } from '../../platform/platform-services'
 import type { SecureStorageShape } from '../../ports/desktop-shell/secure-storage'
@@ -128,7 +129,8 @@ function open(key: Uint8Array, item: HostSealedItem, value: Buffer) {
 
 /**
  * Seals the Session Host's secrets (web search keys, MCP secrets and sign-ins, profile
- * credentials) with a random key in the owner-only secret store of `stateRoot` (ADR 0090), instead
+ * credentials) with a random key in the owner-only secret store of the Host's state root
+ * `stateRoot` (`<userData>/session-host`, ADR 0090), instead
  * of the operating system's keychain, which a Host on plain Node has none of. Each value is bound
  * to its store and name (`HostSealedItem`), so one moved to another store or name does not open;
  * each store keeps its file format and only its sealing changes. The key is read once per process;
@@ -159,8 +161,12 @@ export function makeHostSecretSealing(stateRoot: string) {
 
 const sealings = new Map<string, HostSecretSealingShape>()
 
-/** The sealing of `stateRoot`, by default this Host's own state root; one per state root. */
-export function hostSecretSealing(stateRoot: string = appPaths.userData()) {
+/**
+ * The sealing of the Host state root `stateRoot`, by default this Host's own
+ * (`sessionHostStateRoot`); one per state root. Every sealed store of a profile goes through it, so
+ * they share one key, `<userData>/session-host/secrets/host-secret-key.bin`.
+ */
+export function hostSecretSealing(stateRoot: string = sessionHostStateRoot(appPaths.userData())) {
   let sealing = sealings.get(stateRoot)
   if (!sealing) {
     sealing = makeHostSecretSealing(stateRoot)

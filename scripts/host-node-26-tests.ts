@@ -23,6 +23,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/node-host/__tests__/node-process-start-time.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-sentry-error-reporter.unit.test.ts',
   'src/main/adapters/secrets/__tests__/host-secret-import.unit.test.ts',
+  'src/main/adapters/secrets/__tests__/host-secret-key-location.unit.test.ts',
   'src/main/adapters/secrets/__tests__/host-secret-sealing.unit.test.ts',
   'src/main/adapters/secrets/__tests__/keychain-secret-move-recording.unit.test.ts',
   'src/main/adapters/secrets/__tests__/keychain-secret-move-rollback.unit.test.ts',

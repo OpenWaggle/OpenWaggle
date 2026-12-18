@@ -1,6 +1,6 @@
 /**
  * Placing a new secret file under its final name without ever replacing one there, and without
- * the final name ever holding part of a file (ADR 0090). The Host key, `secrets/host-secret-key.bin`,
+ * the final name ever holding part of a file (ADR 0090). The Host key, `session-host/secrets/host-secret-key.bin`,
  * is made this way: a key under its name that is short or torn would lose every secret it sealed.
  */
 import * as Effect from 'effect/Effect'
