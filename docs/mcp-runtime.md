@@ -416,9 +416,10 @@ OpenWaggle's own tools before Pi's client reads it. Codemode, deferred, and dire
 repaired schema; the server still validates the arguments it receives.
 
 Before that repair, a property whose own schema has a `default` is dropped from `required`, for
-every server and in every nested subschema (`properties`, `items`, `anyOf`/`oneOf`/`allOf`,
-`then`/`else`, `$defs`, ...; `mcp-tool-schema-defaults.ts`) except under `if` and `not`, where a
-looser schema would change which branch applies or what is excluded. Pi validates a call against the listed schema and never fills in
+every server and in every nested subschema (`properties`, `items`, `anyOf`/`allOf`, `then`/`else`,
+`$defs`, ...; `mcp-tool-schema-defaults.ts`) except under `if`, `not`, `oneOf` and `contains`,
+where a looser schema could refuse a call the listed schema accepts (a second `oneOf` branch
+matching, for one). Pi validates a call against the listed schema and never fills in
 defaults, so a server that both requires and defaults a property (Playwright MCP's
 `browser_take_screenshot` `scale`) had every call that left it out refused (#586). No default is
 inserted; the server applies its own. A default reachable only through a `$ref` is not resolved, so

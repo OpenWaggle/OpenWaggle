@@ -107,7 +107,7 @@ describe('withDefaultedPropertiesOptional', () => {
     })
   })
 
-  it('repairs then, else and dependentSchemas but leaves if and not alone', () => {
+  it('repairs then, else and dependentSchemas but leaves if, not, oneOf and contains alone', () => {
     const defaulted = { properties: { level: { default: 'info' } }, required: ['level'] }
     const input = {
       type: 'object',
@@ -115,6 +115,8 @@ describe('withDefaultedPropertiesOptional', () => {
       then: defaulted,
       else: defaulted,
       not: defaulted,
+      oneOf: [defaulted],
+      contains: defaulted,
       dependentSchemas: { url: defaulted },
     }
 
@@ -127,6 +129,21 @@ describe('withDefaultedPropertiesOptional', () => {
       else: optional,
       dependentSchemas: { url: optional },
     })
+  })
+
+  it('keeps a call that matches one oneOf branch valid', () => {
+    const input = {
+      type: 'object',
+      oneOf: [
+        { properties: { a: { type: 'integer', default: 1 } }, required: ['a'] },
+        { properties: { y: { type: 'string' } }, required: ['y'] },
+      ],
+    }
+
+    const repaired = withDefaultedPropertiesOptional(input).schema
+
+    expect(repaired).toBe(input)
+    expect(validate(repaired, { y: 'v' })()).toEqual({ y: 'v' })
   })
 
   it('counts a null default and keeps a key named __proto__ as an own property', () => {
