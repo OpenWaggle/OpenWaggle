@@ -173,7 +173,6 @@ function createConfiguredWaggleExtension(input: {
 
 export async function runPiWaggle(input: PiWaggleKernelRunInput) {
   const startedAt = Date.now()
-  const projectPath = input.workingPath
   const waggleSessionId = globalThis.crypto.randomUUID()
   const runtimeConfig = resolveWaggleRuntimeConfig({
     config: input.waggle.config,
@@ -196,10 +195,10 @@ export async function runPiWaggle(input: PiWaggleKernelRunInput) {
   })
   const extensions = createWaggleRunExtensions(input, waggleExtension.factory)
 
-  const { model, session } = await createPiRunSessionRuntime({
+  const { model, session, retryRateLimitedBy } = await createPiRunSessionRuntime({
     ...(input.preparedEnvironment ? { preparedEnvironment: input.preparedEnvironment } : {}),
     session: input.session,
-    projectPath,
+    projectPath: input.workingPath,
     runId: input.runId,
     modelReference: initialRuntimeModel,
     ...(input.runAuthorizationOverride
@@ -254,6 +253,7 @@ export async function runPiWaggle(input: PiWaggleKernelRunInput) {
         nodeIds: piEntryNodeIds(input.session),
         model: initialRuntimeModel,
         ...piResponseUsageInput(session),
+        retryRateLimitedBy,
         onEvent: (event) =>
           input.waggle.onWaggleEvent(withTransportEventModel(event, currentMeta), currentMeta),
       },
@@ -286,7 +286,7 @@ export async function runPiWaggle(input: PiWaggleKernelRunInput) {
   })
   await captureTurnCheckpoint({
     session: input.session,
-    projectPath,
+    projectPath: input.workingPath,
     runId: input.runId,
     startedAt,
     ...piSessionFileOf(session),

@@ -158,7 +158,7 @@ export async function runPiSession(
   const projectPath = input.workingPath
   const inline = classicRunInlineExtensions(input)
   const { extensionFactories } = inline
-  const { model, session } = await createPiRunSessionRuntime({
+  const { model, session, retryRateLimitedBy } = await createPiRunSessionRuntime({
     // The Session's own selection may continue on its last answering model (as Pi resumes).
     modelFallback: 'last-answering-model',
     session: input.session,
@@ -204,6 +204,7 @@ export async function runPiSession(
         sessionEntries: session.sessionManager,
         nodeIds: piEntryNodeIds(input.session),
         ...piResponseUsageInput(session),
+        retryRateLimitedBy,
       },
       input.runId,
     ),
