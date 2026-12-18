@@ -2,7 +2,8 @@
  * Starts the built Session Host Node entry (ADR 0090) on a runtime as every Host launch does,
  * through its boot entry (`out/main/host-boot.js`), with a profile and a compile cache of its own,
  * and checks that it listens, answers a Local Session probe, stops with code 0 on SIGTERM and
- * wrote V8's compile cache, which the boot entry turns on.
+ * wrote V8's compile cache, which the boot entry turns on. A second Host gets SIGTERM while it
+ * starts, as soon as its boot entry turned the cache on, and must stop with code 0 too.
  *
  *   bun scripts/host-node-smoke.ts <node executable>
  *   bun scripts/host-node-smoke.ts --electron-as-node [<Electron executable>]
@@ -194,6 +195,60 @@ export const runHostNodeSmoke = (target: HostNodeSmokeTarget, outDirectory = 'ou
     }),
   )
 
+/**
+ * Starts the Host with an empty compile cache and sends SIGTERM as soon as the boot entry turned
+ * the cache on, long before the Host bundle is loaded (ADR 0090): it must stop with code 0, not
+ * Node's default action for the signal. Answers how long after the start the signal went.
+ */
+export const runHostNodeEarlyStop = (target: HostNodeSmokeTarget, outDirectory = 'out/main') =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const compileCacheRoot = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: 'ow-host-cache-',
+      })
+      const launch = hostNodeSmokeCommand({
+        target,
+        script: path.resolve(outDirectory, HOST_BOOT_FILE_NAME),
+        userDataRoot: yield* fileSystem.makeTempDirectoryScoped({ prefix: 'ow-host-smoke-' }),
+        temporaryRoot: yield* fileSystem.makeTempDirectoryScoped({ prefix: 'ow-host-tmp-' }),
+        compileCacheRoot,
+      })
+      const startedAt = Date.now()
+      const host = yield* ChildProcess.make(launch.command, launch.args, {
+        env: launch.env,
+        extendEnv: true,
+        stdout: 'ignore',
+        stderr: 'inherit',
+        killSignal: 'SIGTERM',
+      })
+      // The boot entry listens for quit signals before it turns the cache on, which makes its folder.
+      while ((yield* fileSystem.readDirectory(compileCacheRoot)).length === 0) {
+        if (!(yield* host.isRunning)) {
+          return yield* new HostNodeSmokeError({ message: 'The Host exited before it started.' })
+        }
+        yield* Effect.sleep(Duration.millis(1))
+      }
+      const signalledAfterMs = Date.now() - startedAt
+      yield* host.kill({ killSignal: 'SIGTERM' })
+      const exit = yield* host.exitCode.pipe(
+        Effect.map((code) => `code ${String(code)}`),
+        Effect.catch((error) => Effect.succeed(String(error))),
+        Effect.timeoutOrElse({
+          duration: Duration.millis(STOP_DEADLINE_MS),
+          orElse: () => Effect.succeed(`no exit within ${STOP_DEADLINE_MS} ms`),
+        }),
+      )
+      if (exit !== 'code 0') {
+        return yield* new HostNodeSmokeError({
+          message: `A Host sent SIGTERM ${signalledAfterMs} ms after its start ended with ${exit}; expected code 0.`,
+        })
+      }
+      return { signalledAfterMs }
+    }),
+  )
+
 async function main() {
   const target = parseHostNodeSmokeArguments(process.argv.slice(FIRST_USER_ARGUMENT_INDEX))
   if (target === null) {
@@ -202,9 +257,12 @@ async function main() {
   const result = await Effect.runPromise(
     runHostNodeSmoke(target).pipe(Effect.provide(PlatformServicesLive)),
   )
+  const earlyStop = await Effect.runPromise(
+    runHostNodeEarlyStop(target).pipe(Effect.provide(PlatformServicesLive)),
+  )
   const mode = target.electronAsNode ? ' as Node' : ''
   console.log(
-    `Host on ${target.runtime}${mode}: answered a revision ${result.revision} probe, stopped with code ${result.exitCode} and left ${result.compileCacheFiles} compile cache entries.`,
+    `Host on ${target.runtime}${mode}: answered a revision ${result.revision} probe, stopped with code ${result.exitCode} and left ${result.compileCacheFiles} compile cache entries; one sent SIGTERM ${earlyStop.signalledAfterMs} ms after its start stopped with code 0.`,
   )
 }
 

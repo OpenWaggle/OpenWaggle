@@ -11,6 +11,7 @@
  * an AppImage skips it, since its mount moves on every start. Node keys the folder inside it by
  * version and V8 flags, so the Host's `--expose-gc` keeps a folder of its own. Keep it free of
  * OpenWaggle runtime imports: everything it imports is compiled on every start, before the cache.
+ * It listens for quit signals before anything else (`host-early-quit-signals.ts`).
  */
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
@@ -22,6 +23,10 @@ import {
 } from './main-compile-cache'
 import { mainCompileCacheLocation } from './main-compile-cache-location'
 import { HOST_MAIN_FILE_NAME } from '../host-main-file'
+import { recordEarlyQuitSignals } from './host-early-quit-signals'
+
+// First: a quit signal from here on stops the Host with its own code, not Node's default action.
+recordEarlyQuitSignals(process)
 
 function startCompileCache() {
   try {

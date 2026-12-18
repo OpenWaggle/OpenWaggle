@@ -14,6 +14,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
   'src/main/adapters/__tests__/stale-lock-takeover.unit.test.ts',
+  'src/main/boot/__tests__/host-early-quit-signals.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-build-identity.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-child-script-runtime.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-desktop-instance-lock.unit.test.ts',
@@ -58,7 +59,7 @@ export const HOST_TEST_FOLDERS = [
  * AppImage launcher, by the name of the file they test.
  */
 export const HOST_TEST_NAME_PATTERN =
-  /^(?:host-main|host-entry-graph|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings)[.-]/u
+  /^(?:host-main|host-early-quit-signals|host-entry-graph|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings)[.-]/u
 
 const FAILURE_EXIT_CODE = 1
 /** `bun scripts/host-node-26-tests.ts <vitest arguments>`: they follow the runtime and the script. */

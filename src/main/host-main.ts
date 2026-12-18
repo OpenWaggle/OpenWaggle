@@ -19,6 +19,7 @@ import { homeDirectory } from './adapters/platform/platform-info'
 import { createLogger } from './logger'
 import type { SessionHostProcessShell } from './session-host-run'
 import { installHostProcessFailurePolicy } from './host-process-failure-policy'
+import { takeOverEarlyQuitSignals } from './boot/host-early-quit-signals'
 import { createSessionHostQuitSignals } from './session-host-quit-signals'
 import { describeError } from './utils/describe-error'
 import { PlatformServicesLive } from './platform/platform-services'
@@ -62,40 +63,52 @@ const nodeErrorReporting: SessionHostProcessShell['errorReporting'] = {
 /** The code the Host exited with; a failure before it ran exits with 1. */
 let hostExitCode: number | undefined
 
-const runHost = Effect.gen(function* () {
-  const paths = yield* bindNodeHostShell({
-    mainDirectory: __dirname,
-    argv: process.argv.slice(HOST_ARGUMENTS_START),
-    homeDirectory: homeDirectory(),
-  })
-  // What `configureAppStoragePaths` does for an Electron Host, without Chromium's profile.
-  const fs = yield* FileSystem.FileSystem
-  yield* fs.makeDirectory(paths.userData(), { recursive: true })
-  configureSessionScratchNamespace(paths.userData())
-  // Loaded once the slots are bound: Host modules read them as they load.
-  const { runSessionHost } = yield* Effect.promise(() => import('./session-host-run'))
-  const exited = yield* Deferred.make<number>()
-  const quitSignals = createSessionHostQuitSignals()
-  const shell: SessionHostProcessShell = {
-    exit: (code) => {
-      hostExitCode = code
-      Deferred.doneUnsafe(exited, Exit.succeed(code))
-    },
-    onQuitSignal: quitSignals.onQuitSignal,
-    errorReporting: nodeErrorReporting,
-  }
-  return yield* Effect.acquireUseRelease(
-    Effect.sync(() => void runSessionHost(shell)),
-    () => Deferred.await(exited),
-    // Interrupted by a signal: the Host is asked to stop, now or once it registers its quit
-    // handler if it is still starting, and the process waits for its exit.
-    () =>
-      Effect.gen(function* () {
-        quitSignals.quit()
-        yield* Deferred.await(exited)
-      }),
-  ).pipe(Effect.ensuring(Effect.sync(() => quitSignals.clear())))
-})
+/**
+ * Runs the Host until it exits. Only its wait for that exit can be interrupted: a quit signal
+ * (runMain interrupts the fiber on SIGINT and SIGTERM) while the Host shell is bound or the Host
+ * starts waits for the start, then asks the Host to stop, so it exits with its own code however
+ * early the signal came.
+ */
+const runHost = Effect.uninterruptibleMask((restore) =>
+  Effect.gen(function* () {
+    // runMain's signal handlers listen by now: a signal the boot entry heard before stops the Host
+    // once it can, as one that comes while it starts does.
+    const quitSignals = createSessionHostQuitSignals()
+    if (takeOverEarlyQuitSignals(process)) quitSignals.quit()
+    const paths = yield* bindNodeHostShell({
+      mainDirectory: __dirname,
+      argv: process.argv.slice(HOST_ARGUMENTS_START),
+      homeDirectory: homeDirectory(),
+    })
+    // What `configureAppStoragePaths` does for an Electron Host, without Chromium's profile.
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.makeDirectory(paths.userData(), { recursive: true })
+    configureSessionScratchNamespace(paths.userData())
+    // Loaded once the slots are bound: Host modules read them as they load.
+    const { runSessionHost } = yield* Effect.promise(() => import('./session-host-run'))
+    const exited = yield* Deferred.make<number>()
+    const shell: SessionHostProcessShell = {
+      exit: (code) => {
+        hostExitCode = code
+        Deferred.doneUnsafe(exited, Exit.succeed(code))
+      },
+      onQuitSignal: quitSignals.onQuitSignal,
+      errorReporting: nodeErrorReporting,
+    }
+    void runSessionHost(shell)
+    return yield* restore(Deferred.await(exited)).pipe(
+      // Interrupted by a signal: the Host is asked to stop, now or once it registers its quit
+      // handler if it is still starting, and the process waits for its exit.
+      Effect.onInterrupt(() =>
+        Effect.gen(function* () {
+          quitSignals.quit()
+          yield* Deferred.await(exited)
+        }),
+      ),
+      Effect.ensuring(Effect.sync(() => quitSignals.clear())),
+    )
+  }),
+)
 
 NodeRuntime.runMain(runHost.pipe(Effect.provide(PlatformServicesLive)), {
   // A signal's exit waits for the Host's own code.
