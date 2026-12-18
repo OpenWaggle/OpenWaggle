@@ -180,7 +180,7 @@ describe("Pi's MCP extension in OpenWaggle", () => {
     expect(notices).toEqual([
       [
         expect.stringMatching(
-          /^MCP servers need attention:\n {2}broken: [\s\S]*\nOpen MCP in the sidebar to fix this\.$/,
+          /^MCP servers need attention:\n {2}broken: [\s\S]*\nOpen the MCP page to fix this\.$/,
         ),
         'warning',
       ],

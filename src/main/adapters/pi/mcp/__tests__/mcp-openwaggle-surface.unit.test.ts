@@ -71,7 +71,7 @@ describe('forOpenWaggleMcpSurface', () => {
 
     expect(notify.mock.calls).toEqual([
       [
-        'MCP servers need attention:\n  figma: needs sign-in\nOpen MCP in the sidebar to fix this.',
+        'MCP servers need attention:\n  figma: needs sign-in\nOpen the MCP page to fix this.',
         'warning',
       ],
       ['Signed in to MCP server "figma".', 'info'],
@@ -117,7 +117,7 @@ describe('forOpenWaggleMcpSurface', () => {
     })
 
     expect(rewritten).toEqual({
-      content: [{ type: 'text', text: 'Open MCP in the sidebar to fix this.' }],
+      content: [{ type: 'text', text: 'Open the MCP page to fix this.' }],
       structuredContent,
     })
   })
@@ -166,9 +166,7 @@ describe('createMcpRunNotices', () => {
 
 describe('withOpenWaggleMcpGuidance', () => {
   it("replaces Pi's terminal commands with the Settings sections that do the same", () => {
-    expect(withOpenWaggleMcpGuidance('Run /mcp to fix.')).toBe(
-      'Open MCP in the sidebar to fix this.',
-    )
+    expect(withOpenWaggleMcpGuidance('Run /mcp to fix.')).toBe('Open the MCP page to fix this.')
     expect(withOpenWaggleMcpGuidance('Run /mcp to sign in.')).toBe('Sign in from the MCP page.')
     expect(
       withOpenWaggleMcpGuidance(

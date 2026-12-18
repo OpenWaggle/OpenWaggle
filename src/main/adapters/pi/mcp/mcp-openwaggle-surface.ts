@@ -63,7 +63,7 @@ const PI_MCP_COMMAND = 'mcp'
  */
 export function withOpenWaggleMcpGuidance(text: string) {
   return text
-    .replaceAll('Run /mcp to fix.', 'Open MCP in the sidebar to fix this.')
+    .replaceAll('Run /mcp to fix.', 'Open the MCP page to fix this.')
     .replaceAll('Run /mcp to sign in.', 'Sign in from the MCP page.')
     .replace(
       /Run \/login (\S+) to sign in\./g,
