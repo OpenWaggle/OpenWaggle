@@ -69,9 +69,9 @@ function chip() {
   return screen.getByText(/^Running only · /u)
 }
 
-async function renderHive(members: readonly SessionSummary[] = hive) {
+async function renderHive(members: readonly SessionSummary[] = hive, sessionId = 'queen') {
   listHiveTreeSessionCatalogPage.mockResolvedValue(hivePage(members))
-  renderWithQueryClient(<HivePanel sessionId="queen" sessionInHive onClose={vi.fn()} />)
+  renderWithQueryClient(<HivePanel sessionId={sessionId} sessionInHive onClose={vi.fn()} />)
   await screen.findByRole('treeitem', { name: /Session: queen\b/u })
 }
 
@@ -150,6 +150,13 @@ describe('HivePanel Running only filter', () => {
     // The full tree keeps its remembered collapsed parent.
     expect(rowNames()).toEqual(['queen', 'a', 'b', 'b1'])
     expect(item('a')).not.toHaveAttribute('data-path-context')
+  })
+
+  it('keeps listing the clicked Session’s running Workers after a row opens another one', async () => {
+    await renderHive(hive, 'a1')
+
+    expect(rowNames()).toEqual(['queen', 'a', 'a1', 'b'])
+    expect(chip()).toHaveTextContent('Running only · 2')
   })
 
   it('shows the whole Hive when the filter was set for a Session outside it', async () => {

@@ -65,7 +65,7 @@ The sidebar lists only top-level sessions, not workers. To keep a worker there, 
 
 Click the running workers in a session's header, such as **2 Workers running**, to see what is running right now. The Hive panel opens with the Queen on top and only the workers below that session that have a run going, each under its parent. A parent that is not running itself stays in the tree, greyed, so you can see where each worker sits.
 
-The filter shows as a chip, such as **Running only · 2**, with the same count as the header. The list keeps up as runs start and end. A worker whose run ends leaves the list, and a worker that starts a run appears. When nothing is running any more, the panel says so and offers **Show all** instead of an empty list.
+The filter shows as a chip, such as **Running only · 2**. Once the panel has loaded the whole Hive, the chip's count matches the header; until then it counts the loaded workers and ends with **+**. Opening a session from the filtered list keeps the filter on the session whose header you clicked, so you can move between its running workers. The list keeps up as runs start and end. A worker whose run ends leaves the list, and a worker that starts a run appears. When nothing is running any more, the panel says so and offers **Show all** instead of an empty list.
 
 Click **Show all**, or the **×** on the chip, to go back to the whole Hive. Opening the panel from the panel rail, the Session Summary or the command palette always shows the whole Hive.
 
