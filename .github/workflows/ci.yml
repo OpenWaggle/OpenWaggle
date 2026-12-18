@@ -161,7 +161,10 @@ jobs:
     # The release-pr gate tier accepts this skip; every ordinary PR still runs it.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Main's Unit Tests took 4.7 to 8 minutes over its last eight runs; the Session Host's
+    # smokes and its Node.js 26 tests add about a minute (6m41s on #640 up to its Node 26
+    # tests). Twice the slowest of those, rounded up.
+    timeout-minutes: 20
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
