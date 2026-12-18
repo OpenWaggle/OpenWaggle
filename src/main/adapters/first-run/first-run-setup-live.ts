@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 import { FirstRunSetup } from '../../ports/first-run-setup'
 import { addOllamaToPiModels } from '../pi/pi-models-config-ollama'
 import { detectOllama } from './ollama-detection'

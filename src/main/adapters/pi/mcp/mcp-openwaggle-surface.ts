@@ -20,12 +20,38 @@ import type {
  *   step and in Settings > MCP. Only `info` notices from `before_agent_start` are dropped: warnings
  *   and errors (servers that need attention, failed loads) and every other event's notices show.
  */
-export function forOpenWaggleMcpSurface(factory: ExtensionFactory) {
+export function forOpenWaggleMcpSurface(factory: ExtensionFactory, notices?: McpRunNotices) {
   return ((pi) => {
     pi.on('tool_result', withOpenWaggleMcpGuidanceInResult)
-    return factory(openWaggleMcpApi(pi))
+    return factory(openWaggleMcpApi(pi, notices))
   }) satisfies ExtensionFactory
 }
+
+/**
+ * The context of the extension's latest handler, so a callback Pi gives no context (its
+ * `openUrl`, which receives only the URL) can still tell the Run something. The context reads its
+ * UI when `notify` runs, so the notice goes to the Run current then. Without a context yet, or
+ * one Pi has retired, `notify` says it reached nobody.
+ */
+export function createMcpRunNotices() {
+  let latest: ExtensionContext | undefined
+  return {
+    remember: (ctx: ExtensionContext) => {
+      latest = ctx
+    },
+    notify: (message: string, level: Parameters<ExtensionUIContext['notify']>[1]) => {
+      if (!latest) return false
+      try {
+        latest.ui.notify(message, level)
+        return true
+      } catch {
+        return false
+      }
+    },
+  }
+}
+
+type McpRunNotices = ReturnType<typeof createMcpRunNotices>
 
 /** Pi's MCP command, which Settings > MCP replaces in OpenWaggle. */
 const PI_MCP_COMMAND = 'mcp'
@@ -72,12 +98,15 @@ function withOpenWaggleMcpGuidanceInResult(event: ToolResultEvent) {
  * the Proxy trap returns `any`, so the type system does not check these replacements:
  * `mcp-openwaggle-surface.integration.test.ts` does, against Pi's real MCP extension.
  */
-function openWaggleMcpApi(pi: ExtensionAPI) {
+function openWaggleMcpApi(pi: ExtensionAPI, notices: McpRunNotices | undefined) {
   const on = (event: string, handler: (event: unknown, ctx: ExtensionContext) => unknown) => {
     const quiet = event === 'before_agent_start'
     const unsubscribe: unknown = Reflect.apply(pi.on.bind(pi), undefined, [
       event,
-      (payload: unknown, ctx: ExtensionContext) => handler(payload, openWaggleContext(ctx, quiet)),
+      (payload: unknown, ctx: ExtensionContext) => {
+        notices?.remember(ctx)
+        return handler(payload, openWaggleContext(ctx, quiet))
+      },
     ])
     return unsubscribe
   }

@@ -13,4 +13,5 @@ export const PRELOAD_SETTINGS_METHODS = [
   'listWebSearchKeys',
   'saveWebSearchKey',
   'removeWebSearchKey',
+  'listUnopenedSecrets',
 ] as const satisfies readonly (keyof OpenWaggleApi)[]

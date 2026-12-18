@@ -12,8 +12,9 @@ let reportedMissingGc = false
 
 /**
  * A full V8 collection, so the heap the Host no longer uses is returned. The Host launch command
- * passes `--js-flags=--expose-gc` (HOST_EXPOSE_GC_SWITCH); a Host started without it, such as one
- * an older version launched, has no `gc`, and V8 trims on its own schedule. That Host logs it
+ * passes `--expose-gc` to Node (HOST_NODE_EXPOSE_GC_OPTION), and an older version passed
+ * `--js-flags=--expose-gc` to its Electron Host (HOST_EXPOSE_GC_SWITCH); a Host started without
+ * it has no `gc`, and V8 trims on its own schedule. That Host logs it
  * once, so a slim that returns less memory than expected has its reason in the log.
  */
 function collectHostGarbage() {

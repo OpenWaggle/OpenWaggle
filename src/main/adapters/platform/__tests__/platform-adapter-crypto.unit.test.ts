@@ -84,4 +84,13 @@ describe('platform adapter: AES-256-GCM', () => {
       aes256GcmOpen({ key, iv, ...sealed, additionalData: new TextEncoder().encode('other') }),
     ).toThrow()
   })
+
+  it('refuses a tag cut short, which GCM would otherwise verify', () => {
+    const sealed = aes256GcmSeal({ key, iv, plaintext, additionalData })
+    for (const length of [4, 8, 12, 14]) {
+      expect(() =>
+        aes256GcmOpen({ key, iv, ...sealed, tag: sealed.tag.subarray(0, length), additionalData }),
+      ).toThrow()
+    }
+  })
 })

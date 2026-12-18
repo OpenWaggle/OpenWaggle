@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { runPlatformEffect } from '../platform/platform-services'
 
 /**

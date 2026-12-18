@@ -73,7 +73,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -132,7 +132,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -161,7 +161,10 @@ jobs:
     # The release-pr gate tier accepts this skip; every ordinary PR still runs it.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Main's Unit Tests took 4.7 to 8 minutes over its last eight runs; the Session Host's
+    # smokes and its Node.js 26 tests add about a minute (6m41s on #640 up to its Node 26
+    # tests). Twice the slowest of those, rounded up.
+    timeout-minutes: 20
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
@@ -182,7 +185,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -193,6 +196,23 @@ jobs:
 
       - name: Unit tests of shipped Node.js code on Node.js
         run: bun run test:node-runtime:raw
+
+      - name: Session Host's Node entry on Node.js
+        run: bunx electron-vite build --logLevel warn && bun scripts/host-node-smoke.ts "$(command -v node)"
+
+      - name: Session Host's Node entry on Electron as Node.js
+        run: bun scripts/host-node-smoke.ts --electron-as-node
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+
+      - name: Session Host's tests on Node.js 26
+        run: bun run prepare:native:node && bun scripts/host-node-26-tests.ts
+
+      - name: Session Host's Node entry on Node.js 26
+        run: bun scripts/host-node-smoke.ts "$(command -v node)"
 
   test-integration-component:
     name: Integration & Component Tests
@@ -223,7 +243,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -274,7 +294,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -325,7 +345,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -374,7 +394,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -422,7 +442,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -538,7 +558,7 @@ jobs:
         run: bun run package:smoke
 
   package-release-rehearsal-website:
-    name: Website & Docs Rehearsal (Node 24.14.0)
+    name: Website & Docs Rehearsal (Node 24.23.0)
     timeout-minutes: 25
     needs: changes
     if: >-
@@ -558,7 +578,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -634,7 +654,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -712,7 +732,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - name: Enforce package release candidate readiness
@@ -752,7 +772,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - name: Enforce package release readiness

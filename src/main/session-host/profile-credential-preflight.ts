@@ -10,6 +10,7 @@ import { platformPath } from '../platform/platform-services'
 
 interface CredentialPreflightInput {
   readonly destination: ProfileCredentialDestination
+  readonly profileName: string
   readonly targetPath: string
   readonly selectedCredential: string
   readonly replace: boolean
@@ -41,7 +42,11 @@ async function matchesInstalledCredential(
   if (!target.content) {
     throw new CliError('conflict', 'Credential destination changed during preparation.')
   }
-  const targetCredential = await decodeCredentialContent(input.destination, target.content)
+  const targetCredential = await decodeCredentialContent(
+    input.destination,
+    input.profileName,
+    target.content,
+  )
   if (credentialFingerprint(targetCredential) === credentialFingerprint(input.selectedCredential)) {
     return true
   }

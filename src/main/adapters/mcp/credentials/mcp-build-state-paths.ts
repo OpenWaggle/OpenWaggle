@@ -1,5 +1,5 @@
 import { MCP_CONFIG } from '@shared/constants/mcp'
-import { appPaths } from '../../../desktop-shell/app-paths'
+import { appPaths } from '../../../host-shell/app-paths'
 import { platformPath } from '../../../platform/platform-services'
 import { homeDirectory } from '../../platform/platform-info'
 

@@ -6,7 +6,7 @@ import * as FileSystem from 'effect/FileSystem'
 import { createErrorReportPathScrubber } from '@shared/error-reporting/error-report-rules'
 import type { DiagnosticsInfo } from '@shared/types/feedback'
 import { homeDirectory, osRelease, temporaryDirectory } from '../adapters/platform/platform-info'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../host-shell/app-lifecycle'
 import { runPlatformEffect } from '../platform/platform-services'
 import { redactSensitiveText } from '@shared/utils/redact'
 

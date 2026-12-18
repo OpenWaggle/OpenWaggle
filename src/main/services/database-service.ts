@@ -3,7 +3,7 @@ import * as Path from 'effect/Path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as SqliteClient from './sqlite-client'
 import { Context, Effect, Layer } from 'effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { PlatformServicesLive, platformPath } from '../platform/platform-services'
 import { DatabaseBootstrapError } from '../errors'
 import {

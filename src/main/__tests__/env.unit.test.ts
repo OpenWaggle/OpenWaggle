@@ -12,6 +12,8 @@ import {
   getSafeChildEnv,
   getSessionHostChildEnv,
   getWindowsSecurityChildEnv,
+  liveProcessEnvironment,
+  dropElectronRunAsNode,
   restoreHostTemporaryDirectory,
   takeShellEnvironmentRefreshedSince,
 } from '../env'
@@ -141,6 +143,14 @@ describe('main process environment helpers', () => {
     expect(takeShellEnvironmentRefreshedSince()).toBeUndefined()
     vi.stubEnv('OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE', 'soon')
     expect(takeShellEnvironmentRefreshedSince()).toBeUndefined()
+  })
+
+  it('takes Electron as Node out of a Host it started as Node, for the processes it starts', () => {
+    vi.stubEnv('ELECTRON_RUN_AS_NODE', '1')
+
+    dropElectronRunAsNode()
+
+    expect(liveProcessEnvironment()).not.toHaveProperty('ELECTRON_RUN_AS_NODE')
   })
 
   it('passes only required desktop-session variables to browser credential helpers', () => {

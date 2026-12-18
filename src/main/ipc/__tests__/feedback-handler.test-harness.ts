@@ -7,6 +7,7 @@ import * as Effect from 'effect/Effect'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { installFakeChildProcesses } from '../../test-support/platform-doubles'
 import { restoreNodePlatformServices } from '../../test-support/platform-file-system'
+import { bindHostShellIdentityForTest } from '../../test-support/host-shell-bindings'
 
 interface ProcessReply {
   readonly stdout?: string
@@ -50,7 +51,6 @@ vi.mock('../../gui-runtime', () => ({
   runGuiEffectExit: (effect: Effect.Effect<unknown, unknown>) => Effect.runPromiseExit(effect),
 }))
 vi.mock('electron', () => ({
-  app: { getVersion: () => '0.1.0-test' },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
       hoistedHarness.handlers.set(channel, handler)
@@ -97,6 +97,7 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
+  bindHostShellIdentityForTest({ version: '0.1.0-test' })
   hoistedHarness.handlers.clear()
   hoistedHarness.hostDiagnostics = () => Promise.resolve({ handled: false })
   hoistedHarness.replies.clear()

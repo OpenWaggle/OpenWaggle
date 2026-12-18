@@ -24,9 +24,9 @@ import {
   withKnownMcpAppToolsOf,
   withOpenWaggleMcpExposure,
 } from './mcp-openwaggle-exposure'
-import { forOpenWaggleMcpSurface } from './mcp-openwaggle-surface'
+import { createMcpRunNotices, forOpenWaggleMcpSurface } from './mcp-openwaggle-surface'
 import { attachSessionMcpContext } from './mcp-session-context'
-import { createRunSignInOpener } from './mcp-sign-in-page'
+import { createRunSignInOpener, handBackRunSignInPage } from './mcp-sign-in-page'
 import { registerMcpToolApproval } from './mcp-tool-approval-hook'
 import {
   cachedMcpAppToolNames,
@@ -203,6 +203,7 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
   const codemode = mcpCodemodeReach(config.loaded.autoEnableCodemode ?? true)
   const fileConfigOf = (name: string) =>
     config.merged.servers.find((server) => server.name === name)?.config
+  const runNotices = createMcpRunNotices()
   const mcp = forOpenWaggleMcpSurface(
     withOpenWaggleMcpExposure(
       input.sessionId,
@@ -224,10 +225,10 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
         credentials: getOpenWaggleMcpCredentials(),
         logPath: openWaggleMcpLogPath(),
         // Servers Pi extensions registered sign in too; the companion reads them at session start.
-        openUrl: createRunSignInOpener(() => [
-          ...config.loaded.servers,
-          ...extensionServers.entries(),
-        ]),
+        openUrl: createRunSignInOpener(
+          () => [...config.loaded.servers, ...extensionServers.entries()],
+          (href) => handBackRunSignInPage(runNotices.notify, href),
+        ),
         updateConfig: createMcpUpdateConfig(
           (filePath) => input.onConfigChanged?.(filePath),
           (name) => config.merged.servers.find((server) => server.name === name)?.override?.path,
@@ -245,6 +246,7 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
       },
       codemode,
     ),
+    runNotices,
   )
   return [
     { name: 'mcp', factory: mcp, replaceable: true, builtin: true },

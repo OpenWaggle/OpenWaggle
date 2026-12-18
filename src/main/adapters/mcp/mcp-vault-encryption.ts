@@ -30,21 +30,27 @@ async function answered<T>(operation: Promise<T>) {
   }
 }
 
-/** Electron's asynchronous `safeStorage` calls (the `SecureStorage` port, ADR 0064). */
+/**
+ * Electron's asynchronous `safeStorage` calls (the `SecureStorage` port, ADR 0064), or the Session
+ * Host's sealing (ADR 0090), which binds each value to `name`, the entry it is saved under; the
+ * keychain ignores the name.
+ */
 export interface McpVaultEncryption {
   readonly isAsyncEncryptionAvailable: () => Promise<boolean>
-  readonly encryptStringAsync: (value: string) => Promise<Buffer>
-  readonly decryptStringAsync: (value: Buffer) => Promise<{ readonly result: string }>
+  readonly encryptStringAsync: (value: string, name: string) => Promise<Buffer>
+  readonly decryptStringAsync: (value: Buffer, name: string) => Promise<{ readonly result: string }>
 }
 
 export async function encryptionAvailable(encryption: McpVaultEncryption) {
   return answered(encryption.isAsyncEncryptionAvailable())
 }
 
-export async function encrypt(encryption: McpVaultEncryption, value: string) {
-  return answered(encryption.encryptStringAsync(value))
+/** Seals `value`, the entry `name`'s. */
+export async function encrypt(encryption: McpVaultEncryption, value: string, name: string) {
+  return answered(encryption.encryptStringAsync(value, name))
 }
 
-export async function decrypt(encryption: McpVaultEncryption, value: Buffer) {
-  return (await answered(encryption.decryptStringAsync(value))).result
+/** Opens `value`, the entry `name`'s. */
+export async function decrypt(encryption: McpVaultEncryption, value: Buffer, name: string) {
+  return (await answered(encryption.decryptStringAsync(value, name))).result
 }

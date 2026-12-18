@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "main": "./out/main/boot.js",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24.23.0 <25 || >=26.15.0 <27"
   },
   "scripts": {
     "prepare:native:node": "bun scripts/rebuild-native-deps.ts node",
@@ -198,6 +198,7 @@
     "@rolldown/plugin-babel": "0.3.2",
     "@sentry/core": "11.16.0",
     "@sentry/electron": "8.5.0",
+    "@sentry/node": "11.16.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/eslint-plugin-query": "5.108.6",
     "@tanstack/eslint-plugin-router": "1.163.0",

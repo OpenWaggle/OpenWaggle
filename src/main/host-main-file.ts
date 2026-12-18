@@ -1,0 +1,21 @@
+/**
+ * The file the main build emits from `src/main/host-main.ts` beside the main bundle: the Session
+ * Host's Node entry, which the desktop app starts with Electron as Node and a standalone Host runs
+ * on Node (ADR 0090, scripts/vite/main-host-entry.ts). Kept free of runtime imports: the boot shim
+ * reads it.
+ */
+export const HOST_MAIN_FILE_NAME = 'host-main.js'
+
+/**
+ * The Session Host's boot entry beside it (`src/main/boot/host-boot.ts`): every Host launch runs it. It
+ * turns on V8's compile cache, then loads `host-main.js`.
+ */
+export const HOST_BOOT_FILE_NAME = 'host-boot.js'
+
+/**
+ * The `$0` of an AppImage's Host launcher shell (`scripts/appimage-session-host.sh`): names it in a
+ * process list, apart from the Host it runs. `scripts/bench/session-host-command-line.ts` spells it
+ * out (main's copy measures pull requests); `session-host-command-line-launch.unit.test.ts`
+ * holds it to the launches made here.
+ */
+export const APPIMAGE_SESSION_HOST_LAUNCHER_NAME = 'openwaggle-appimage-session-host'

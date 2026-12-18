@@ -2,6 +2,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+  codeLines,
+  filesUnder,
+  importGraph,
+  REPOSITORY_ROOT as ROOT,
+  SOURCE_EXTENSIONS,
+} from './source-import-graph'
 
 /**
  * A script that runs in a process of its own and loads main-process code that reads the platform
@@ -14,11 +21,9 @@ import { describe, expect, it } from 'vitest'
  * a fixture), or it checks `import.meta.main`. Whether another file imports it does not matter: a
  * test that imports a script to check a helper does not make it a library.
  */
-const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SCRIPTS = path.join(ROOT, 'scripts')
 const PLATFORM_SERVICES = path.join(ROOT, 'src', 'main', 'platform', 'platform-services.ts')
 const INSTALL = path.join(ROOT, 'src', 'main', 'install-node-platform-services.ts')
-const SOURCE_EXTENSIONS = ['.ts', '.mts', '.tsx']
 /** Where a file that starts another by path may live. */
 const STARTER_ROOTS = ['scripts', 'src', 'tests', 'packages', '.github'].map((folder) =>
   path.join(ROOT, folder),
@@ -29,47 +34,10 @@ const TEXT_EXTENSIONS = [...SOURCE_EXTENSIONS, '.yml', '.yaml', '.json', '.sh', 
  * runs no main code through it, so the walk does not follow them.
  */
 const VITE_PLUGINS = path.join(SCRIPTS, 'vite')
-const IMPORT_PATTERN =
-  /(?:^|[;\s])(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/gu
 /** A quoted string that ends in a source file name: a path something may start. */
 const QUOTED_SOURCE_NAME = /['"`]([^'"`\s]*?[\w.-]+\.m?ts)['"`]/gu
 const SOURCE_NAME_TOKEN = /[\w./-]+\.m?ts\b/gu
 const IMPORT_LINE = /^\s*(?:import|export)\s|\bimport\(\s*['"]/u
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u
-
-function filesUnder(directory: string, extensions: readonly string[]): string[] {
-  if (!fs.existsSync(directory)) return []
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name)
-    if (entry.isDirectory()) {
-      return entry.name === 'node_modules' || entry.name === 'dist'
-        ? []
-        : filesUnder(file, extensions)
-    }
-    return extensions.includes(path.extname(entry.name)) ? [file] : []
-  })
-}
-
-/** The source without its comment lines, so an import named in a comment loads nothing. */
-function codeLines(text: string) {
-  return text.split('\n').filter((line) => !COMMENT_LINE.test(line))
-}
-
-function resolveImport(from: string, specifier: string) {
-  const base = specifier.startsWith('@shared/')
-    ? path.join(ROOT, 'src', 'shared', specifier.slice('@shared/'.length))
-    : specifier.startsWith('.')
-      ? path.resolve(path.dirname(from), specifier)
-      : null
-  if (base === null) return null
-  const withoutJs = base.replace(/\.m?js$/u, '')
-  const candidates = [
-    base,
-    ...SOURCE_EXTENSIONS.map((extension) => `${withoutJs}${extension}`),
-    path.join(base, 'index.ts'),
-  ]
-  return candidates.find((candidate) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile())
-}
 
 /** The file names package.json scripts, workflows and by-path starts run. */
 function startedNames() {
@@ -99,35 +67,7 @@ function startedNames() {
 /** A scan of script entries, reading `overrides[file]` instead of the file where one is given. */
 function platformServicesScan(overrides: Readonly<Record<string, string>> = {}) {
   const read = (file: string) => overrides[file] ?? fs.readFileSync(file, 'utf8')
-  const importsByFile = new Map<string, readonly string[]>()
-
-  /** The type-only imports are left out: they load nothing at run time. */
-  function importsOf(file: string) {
-    const known = importsByFile.get(file)
-    if (known) return known
-    const imports: string[] = []
-    for (const match of codeLines(read(file)).join('\n').matchAll(IMPORT_PATTERN)) {
-      if (/^\s*(?:import|export)\s+type\s/u.test(match[0].replace(/^[;\s]+/u, ''))) continue
-      const resolved = resolveImport(file, match[1] ?? match[2] ?? '')
-      if (resolved) imports.push(resolved)
-    }
-    importsByFile.set(file, imports)
-    return imports
-  }
-
-  function reaches(entry: string, target: string) {
-    const seen = new Set<string>()
-    const pending = [entry]
-    while (pending.length > 0) {
-      const file = pending.pop()
-      if (file === undefined || seen.has(file)) continue
-      if (file === target) return true
-      seen.add(file)
-      if (file.startsWith(`${VITE_PLUGINS}${path.sep}`)) continue
-      pending.push(...importsOf(file))
-    }
-    return false
-  }
+  const reaches = importGraph(read, (file) => file.startsWith(`${VITE_PLUGINS}${path.sep}`))
 
   /** The file's code, its comment lines left out: a comment neither installs nor runs anything. */
   const code = (file: string) => codeLines(read(file)).join('\n')

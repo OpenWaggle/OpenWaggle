@@ -13,6 +13,8 @@ export interface SessionHostPrelaunch {
   /** Settles once the launched process has exited, or could not be started. */
   readonly ended: Promise<void>
   readonly hasEnded: () => boolean
+  /** The token of the launch claim the shim wrote (`host-launch-claim.ts`); null if it wrote none. */
+  readonly launchClaim: string | null
 }
 
 export type PrelaunchScope = object
@@ -26,7 +28,9 @@ export function isSessionHostPrelaunch(value: unknown): value is SessionHostPrel
     'ended' in value &&
     value.ended instanceof Promise &&
     'hasEnded' in value &&
-    typeof value.hasEnded === 'function'
+    typeof value.hasEnded === 'function' &&
+    'launchClaim' in value &&
+    (typeof value.launchClaim === 'string' || value.launchClaim === null)
   )
 }
 

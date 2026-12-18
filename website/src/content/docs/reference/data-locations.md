@@ -27,10 +27,16 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | --- | --- |
 | `session-host/session-host.sqlite` | The session database: sessions, transcripts, the session tree, app settings, pinned sessions and their order, Hives, delegations, scheduled tasks, and each project's private project actions and overrides |
 | `session-host/pre-cutover-openwaggle.sqlite` | The recovery copy kept when an upgrade migrated an older `openwaggle.db`. See [Recover an older session database](/docs/configuration/session-recovery#recover-an-older-session-database) |
-| `session-host/` | Also the Session Host's ownership files and access profile credentials, and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
+| `session-host/` | Also the Session Host's ownership files and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
+| `session-host/host-launch.pid` | While OpenWaggle starts the Session Host, the ID of the process starting it, so a command started at the same time waits for that Session Host instead of starting another. OpenWaggle removes it once the Session Host answers |
+| `session-host/profile-credentials/` | Access profile credentials, one `<ID>.host-credential` file each, encrypted with the key in `session-host/secrets/` |
+| `session-host/secrets/host-secret-key.bin` | The key the Session Host encrypts MCP secrets, MCP sign-ins, web search keys and access profile credentials with. The Session Host makes it on first use. Without it those files cannot be read, so back it up with them |
 | `logs/` | Log files on Windows and Linux, and on macOS when `OPENWAGGLE_USER_DATA_DIR` is set. See [Logs](#logs) |
-| `mcp/` | MCP secrets and sign-ins, encrypted, and the tool catalogs of your MCP servers. Each build keeps its own, because builds encrypt with different keys |
-| `web-search-keys.json` | The keys you added in **Settings > Web search**, encrypted like MCP secrets. Each build keeps its own |
+| `mcp/` | MCP secrets in `vault.host.json` and MCP sign-ins in `oauth-states.host.json`, encrypted with the key in `session-host/secrets/`, and the tool catalogs of your MCP servers |
+| `web-search-keys.host.json` | The keys you added in **Settings > Web search**, encrypted with the key in `session-host/secrets/` |
+| `keychain-secret-move.json` | Which files an older version encrypted with the system keychain the desktop app has moved to the Session Host's key. See [Secrets from older versions](#secrets-from-older-versions) |
+| `legacy-session-writer.lock` | Only while a Session Host started without the desktop app moves an older session database into place: the process ID of that Session Host |
+| `trash\` | Windows only. Files and chats that a Session Host started without the desktop app deleted, since it cannot reach the Recycle Bin |
 | `extensions/<extension ID>/` | Global extension packages. See [Build an extension](/docs/extending/openwaggle-extensions) |
 | `visualizations/<session ID>/` | The HTML of each session's inline visualizations |
 | `session-resources/` | Copies of files and images listed in a session's **Sources & outputs** |
@@ -46,11 +52,20 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `memory/` | Your notes, unless you chose another folder in **Settings > Memory**. See [Memory notes](#memory-notes) |
 | `usage-statistics/` | Usage statistics recorded today and not yet sent. See [When statistics are sent](/docs/configuration/usage-statistics#when-statistics-are-sent). Also `last-known-setting.json`, the **Share anonymous usage statistics and error reports** value the Session Host last loaded. See [Error reports](/docs/configuration/usage-statistics#error-reports) |
 | `session-data/` | The window's browser profile: local storage, cookies and cache |
+| `session-host-appimage/` | Linux AppImage only. The Session Host's record of its own mount of the AppImage. Without FUSE it holds an unpacked copy of the app instead. OpenWaggle removes it when the Session Host stops |
 | `shell-environment.json` | The environment read from your login shell at the last launch, so the next launch starts faster |
 
 The sidebar's sort order, which projects are collapsed, and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember text filters and state chips, so an old filter never keeps sessions hidden.
 
 Older versions kept `openwaggle.db` and `session-host.sqlite` at the top of the folder. Current versions write neither.
+
+On macOS and Linux only your user account can read the `session-host/secrets/` folder: the folder's mode is `0700` and each file's `0600`. On Windows they keep the permissions of the app data folder in `%APPDATA%`, which give access to your account, administrators and the system account.
+
+### Secrets from older versions
+
+Older versions encrypted MCP secrets, MCP sign-ins, web search keys and access profile credentials with the system keychain, in `mcp/vault.json`, `mcp/oauth-states.json`, `web-search-keys.json` and `session-host/profile-credentials/<ID>.credential`. When the desktop app first connects to its Session Host, it reads those files with the keychain and hands the values to the Session Host, which saves them under the new names above. `keychain-secret-move.json` records each file it moved, so a move cut short continues at the next launch.
+
+The old files stay as they are for one release, so an older version you go back to still reads them. A value you change in that older version moves again when you return, unless you changed the same value in the current version since. The release after that deletes them. A value the keychain cannot open shows **Saved by an older version of OpenWaggle; enter it again.** in Settings.
 
 The session database is not a full backup. Provider credentials live in Pi's `auth.json`, in environment variables or in custom provider configuration, and your project files live in your project and its worktrees.
 

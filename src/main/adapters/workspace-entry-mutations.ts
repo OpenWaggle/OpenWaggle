@@ -9,7 +9,7 @@ import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import type { PlatformError } from 'effect/PlatformError'
-import { osShell } from '../desktop-shell/os-shell'
+import { osShell } from '../host-shell/os-shell'
 import { runPlatformEffect } from '../platform/platform-services'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
 import {

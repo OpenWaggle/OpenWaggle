@@ -82,7 +82,11 @@ export async function installedStoreCredential(input: CredentialScope) {
   const path = platformPath()
   const installed = await readOwnedFile(path.dirname(targetPath), path.basename(targetPath))
   if (!installed.content) return undefined
-  const credential = await decodeCredentialContent(input.destination, installed.content)
+  const credential = await decodeCredentialContent(
+    input.destination,
+    input.profileName,
+    installed.content,
+  )
   validateProfileCredential(credential)
   return credential
 }
