@@ -62,6 +62,10 @@
     "src/main/adapters/pi/provider-apis/pi-provider-apis-module-entry.ts",
     // The entry the build makes http-server-module.js from (scripts/vite/http-server-lazy-module.ts).
     "src/main/adapters/http-server/http-server-module-entry.ts",
+    // The entries the build makes plist-module.js and jszip-module.js from
+    // (scripts/vite/file-format-lazy-modules.ts).
+    "src/main/adapters/plist/plist-module-entry.ts",
+    "src/main/adapters/jszip/jszip-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).

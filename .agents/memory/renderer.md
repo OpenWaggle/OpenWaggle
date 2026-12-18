@@ -174,3 +174,7 @@ Responsive sidebar layout must retain the main subtree across docked/sheet break
 Closed responsive sidebars keep their content mounted for transitions and state retention. Pair `inert` with `aria-hidden` on the closed container so accessible-role queries and assistive navigation cannot expose offscreen controls. Exercise both docked and sheet breakpoints explicitly instead of relying on the runner's native viewport.
 
 Composer draft hydration must finish before editing or sending becomes available. The selected Session can render before its workspace arrives; restoring a blank scoped draft later erases newly typed slash commands. Existing Session draft keys must use that workspace's project path, not separately hydrated global project settings, or a second context switch can erase input after the first restore. New-session drafts still use the selected project.
+
+## The inlined mark (December 2026)
+
+`openwaggle-mark.png?inline` (base64 in the first load, on purpose: `performance.md`, startup frame) was re-encoded at zlib 9 with its `gAMA`/`cHRM` chunks kept and metadata dropped: identical decoded pixels, -4,248 B `renderer.initial.bytes`. sharp's `effort`/`quality`/`colours` turn on lossy palette quantization.
