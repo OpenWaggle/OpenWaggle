@@ -2,9 +2,10 @@
 
 ## Status
 
-Decided with the maintainer on 2026-12-18 and recorded in ADR 0090. The terms are in `CONTEXT.md`
-under "Sidebar quick access". The order of Projects and Chats is also the 2026-12-18 amendment to
-ADR 0076.
+Decided with the maintainer on 2026-12-18, recorded in ADR 0090 and built. The terms are in
+`CONTEXT.md` under "Sidebar quick access". The order of Projects and Chats is also the 2026-12-18
+amendment to ADR 0076. "As built" below says where the code is and what it does beyond the
+decisions.
 
 ## What was asked
 
@@ -122,41 +123,48 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     too, as it does today (`sidebar-project-groups.ts` sorts `chats` by the same `sortMode`).
 23. **Heading controls are always visible.** Today they appear on hover or focus.
 
-## To change when this is built
+## As built
 
-- `CONTEXT.md` describes several of these places as part of Settings: **Archived items** ("stays in
-  Settings", and "archive page" under Avoid), the Agent definitions page ("the unified Settings page"), the Scheduled tasks tab
-  ("the Settings tab") and the "Settings > Worktrees" relationships. Rewrite each one that becomes
-  a page in the change that moves it.
-- `activeViewFromPathname` treats `/settings`, `/agents`, `/skills` and `/usage` as views that hide
-  the sidebar. A page's route must not.
-- The Usage & Cost button leaves the sidebar footer.
-- The field is a **Sidebar filter** today: it narrows the tree, handles only Escape, and is
-  labelled "Filter projects and sessions". Sessions that are not loaded come from the host in
-  pages (`useRemoteSidebarSessions`: three characters minimum, 150ms debounce), so the ranked list
-  needs a rule for a page that arrives after the first rows are on screen.
-- With the text filter gone and the chips opening the search list, nothing in the sidebar narrows
-  in place, so `sidebar-filter-store.ts` (`activeState`, `query`) describes the search instead.
-- The title bar strip is 32px (`SIDEBAR_LAYOUT.DRAG_REGION_HEIGHT`) and collapses to 0 in
-  fullscreen (`SidebarBrandArea`). A 28px lockup needs it taller and kept in fullscreen. The
-  prototype drew it at 44px, which leaves 46px above New session against 80px today. The window
-  buttons sit at `trafficLightPosition` y 16 (`electron-main-window.ts`) and need to line up with
-  the lockup's middle. Not measured in the app. Not checked: Windows and
-  Linux, where the window buttons are not on the left.
-- Hide sidebar is at the far end of the strip and Show sidebar is in the header, so the two are
-  apart (208px in the prototype, which assumed Show sidebar follows the window buttons). Not
-  confirmed: where `Header.tsx` draws Show sidebar against the window buttons today.
-- "Detailed rows" is three view preferences, one per section, kept with the sort and the collapsed
-  projects (**Sidebar view preference**). Built: rows are one line until a section's switch is
-  on, and the layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
+- **Where it lives.** `src/renderer/src/features/sidebar/`. `components/Sidebar.tsx` stacks the
+  title bar strip, the action rows, the sections or the search list, the State strip and the
+  footer. `components/SidebarSections.tsx` lays out Pages, Pinned, Projects and Chats;
+  `lib/sidebar-section-layout.ts` is the short-window rule as a pure function, fed by a
+  `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
+- **Pages.** `/pages/<id>` (`routes/pages.$page.tsx`) shows a page in `SidebarPageFrame`, and
+  `/settings/<moved tab>`, `/usage`, `/skills` and `/agents` redirect to it. Only `/settings` hides
+  the sidebar (`activeViewFromPathname`). The ids, labels and the count shown are in
+  `shared/lib/sidebar-pages.ts`.
+- **Decision 4 as built.** A shown row drags among the shown rows, or onto the More row to go
+  behind More first; a page drags out of the More menu onto a shown row, which pushes the last
+  shown row into More. From the keyboard, Alt+ArrowUp and Alt+ArrowDown move a shown row and
+  Alt+ArrowDown on the last one moves it behind More; a page leaves More from "Arrange pages…".
+- **Figures.** The Usage & Cost row reads today's spend from `useTodaySpend` and the Scheduled
+  tasks row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Both
+  show in the More menu, and the More row carries the dot while Scheduled tasks is behind it.
+- **Search.** `sidebar-filter-store.ts` keeps its file name and holds the search (`query`,
+  `activeState`, `searchOpen`); nothing narrows in place. Ranking is
+  `lib/sidebar-search-ranking.ts`. Sessions that are not loaded still come from the Host in pages
+  (`useRemoteSidebarSessions`: three characters, 150ms). A page that lands after rows are on
+  screen is ranked among itself and added after them, so nothing moves under the highlight.
+  Not in the decisions and chosen while building: no row is highlighted until an arrow is pressed,
+  Enter with none opens the best match, the arrows stop at the ends, opening a row leaves the
+  search open, and pressing the active chip also clears the text.
+- **Rows.** A row is one line until its section's "Detailed rows" is on (three view preferences,
+  kept with the sort and the collapsed projects). One line shows the state icon, the title, a
+  Queen's Worker count (the count that need the person, in the attention colour, while some do), a
+  mark while the Session is popped out, and the time; the rest is in the row's accessible
+  description. The layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
   Pinned is sized in rows and Chats by a dragged height, so a section that turns two-line shows
-  fewer Sessions at the same size.
-- Built: the Usage & Cost row reads today's spend from `useTodaySpend` and the Scheduled tasks
-  row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Decision 4
-  as built: a shown row drags among the shown rows, or onto the More row to go behind More first;
-  a page drags out of the More menu onto a shown row, which pushes the last shown row into More.
-  From the keyboard, Alt+ArrowUp and Alt+ArrowDown move a shown row and Alt+ArrowDown on the last
-  one moves it behind More; a page leaves More from "Arrange pages…".
+  fewer Sessions at the same size. The default Chats height is five one-line rows.
+- **Title bar strip.** 44px, kept in fullscreen and on Windows and Linux. The 80px left inset is
+  macOS outside fullscreen only (`windowButtonsInset`). The chat header's Show sidebar had no
+  inset before and sat under the window buttons with the sidebar hidden; it has the same inset
+  now. Hide sidebar and Show sidebar hand focus to each other.
+- **Empty sections.** An empty Chats or Projects shows only its heading, so "No chats yet", "No
+  projects yet" and "N chats pinned above" are gone.
+- **Not built.** In a window too short for even the squeezed sections (under about 374px for
+  them), Projects gets less than its minimum. When Pages is folded only for lack of room, its
+  heading still toggles the person's own fold, with nothing to see until the window grows.
 
 ## Open
 
