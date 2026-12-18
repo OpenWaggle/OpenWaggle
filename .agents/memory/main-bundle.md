@@ -29,6 +29,7 @@ The web search fork is loaded with `import()` when a Session loads its extension
 - `main.lazy-modules.bytes` budgets the files; `main.workers.bytes` leaves them out.
 - Still in the bundle, measured December 2026 after the second follow-up (10.2 MB): OpenWaggle's own source 4.0 MiB; 1.9 MB the source map does not map, pi-ai's built-in model catalogs about 1.05 MB of it; pi-coding-agent 1,106 KiB, of which Pi's interactive mode is 367 KiB that OpenWaggle never runs (pi-coding-agent declares no `sideEffects`, so its index keeps it; an extension can import its components, so a stub is a product decision); pi-ai 408 KiB; pi-tui 262 KiB; TypeBox 229 KiB; yaml 226 KiB; effect 219 KiB.
 - A default import of a Node builtin (`import path from 'node:path'`) pulls rolldown's `__toESM` helper (about 550 bytes) into `boot.js` or `host-boot.js`; the boot entries use named imports (`posix`/`win32` where both are needed).
+- A lazy module's peers list goes stale silently when a merge moves main code onto platform services: the main build then fails with "<module>.js bundles effect/dist/...". Rebuild (`bunx electron-vite build`) after such a merge and list the newly reached main-bundle sources (`platform-services.ts` and others) and the Effect members as peers.
 
 ## V8 keeps the main bundle's source: write it in ASCII (December 2026)
 

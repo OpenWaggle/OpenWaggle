@@ -237,3 +237,7 @@ window broadcasts `git:working-tree-changed` after a relayed mutation.
 - A Run's MCP sign-in (Pi's `openUrl`) that cannot open hands the link back as a warning notice in the Run, through the context of the extension's latest handler (`createMcpRunNotices`).
 - The Host build (`scripts/vite/main-host-entry.ts`) fails on a static or dynamic import of electron.
 - Every Session Host launch starts `out/main/host-boot.js` (budget `main.host-boot.bytes`), which turns on the compile cache with the boot shim's rules and loads `host-main.js`; without it the Host compiled 10 MB on every start, +160-210 ms warm.
+
+## The Host browser on Node (PR 2c, ADR 0091)
+
+- The Host browser module (`host-browser-module.js`) and the Workspace handoff module are lazy modules the Host on Node loads too; `host-entry-graph.unit.test.ts` follows their dynamic imports into source, so code they share with the desktop browser preview lives in `src/main/adapters/browser-preview/`, not `adapters/electron/`. Every CLI command, `openwaggle browser` included, still starts after Electron's `whenReady` until a Node CLI entry exists (PR 3).
