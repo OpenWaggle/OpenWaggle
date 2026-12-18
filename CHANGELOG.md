@@ -218,6 +218,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 - **hive-panel:** list only running Workers from the header's running count ([#653](https://github.com/OpenWaggle/OpenWaggle/pull/653))
 
+### Fixes
+
+- generate Session titles with Sign in with ChatGPT ([#654](https://github.com/OpenWaggle/OpenWaggle/pull/654))
+
 ## [1.0.0-beta.56] - 2026-12-18
 
 ### Features
