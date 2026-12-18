@@ -1,6 +1,7 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import type { TSchema } from 'typebox'
 import { Check, Errors } from 'typebox/value'
+import { SESSION_TITLE_NON_BLANK_PATTERN } from '@shared/session-title'
 import {
   isJsonSchemaObject,
   type JsonSchemaObject,
@@ -41,6 +42,51 @@ function describeNumber(type: string, schema: object) {
   return type
 }
 
+function describeString(schema: object) {
+  const pattern: unknown = Reflect.get(schema, 'pattern')
+  const maxLength = numericKeyword(schema, 'maxLength')
+  const base =
+    pattern === SESSION_TITLE_NON_BLANK_PATTERN
+      ? 'non-blank string'
+      : (numericKeyword(schema, 'minLength') ?? 0) > 0
+        ? 'non-empty string'
+        : 'string'
+  const limits = [
+    ...(maxLength === undefined ? [] : [`of at most ${maxLength} characters`]),
+    ...(typeof pattern === 'string' && pattern !== SESSION_TITLE_NON_BLANK_PATTERN
+      ? [`matching /${pattern}/`]
+      : []),
+  ]
+  return [base, ...limits].join(' ')
+}
+
+function describeItemCount(schema: object) {
+  const minItems = numericKeyword(schema, 'minItems')
+  const maxItems = numericKeyword(schema, 'maxItems')
+  if (minItems !== undefined && maxItems !== undefined) return `${minItems}..${maxItems} items`
+  if (minItems !== undefined) return `at least ${minItems} items`
+  if (maxItems !== undefined) return `at most ${maxItems} items`
+  return undefined
+}
+
+function describeArray(schema: object, items: unknown, expandObjects: boolean) {
+  const count = describeItemCount(schema)
+  const limits = [
+    ...(count === undefined ? [] : [count]),
+    ...(Reflect.get(schema, 'uniqueItems') === true ? ['unique'] : []),
+  ]
+  const of = `array of ${describeExpected(items, expandObjects)}`
+  return limits.length === 0 ? of : `${of} (${limits.join(', ')})`
+}
+
+/** The numbers of a union of number `const`s, such as weekdays; empty for any other schema. */
+function numberChoices(anyOf: readonly unknown[]) {
+  const numbers = anyOf.flatMap((member) =>
+    isMatching({ const: P.number }, member) ? [member.const] : [],
+  )
+  return numbers.length === anyOf.length ? numbers : []
+}
+
 function describeObject(schema: JsonSchemaObject, expand: boolean) {
   const properties = Object.entries(propertiesOf(schema))
   if (!expand || properties.length === 0) return 'object'
@@ -53,8 +99,8 @@ function describeObject(schema: JsonSchemaObject, expand: boolean) {
 }
 
 /**
- * A short reading of what a schema accepts, such as `non-empty string`, `a|b|c` or
- * `array of { kind: a|b, summary: string }`. Only the outermost object is spelled out, so a deep
+ * A short reading of what a schema accepts, such as `non-blank string of at most 120 characters`,
+ * `a|b|c`, `array of string (1..8 items)` or `array of { kind: a|b, summary: string }`. Only the outermost object is spelled out, so a deep
  * shape stays one line; `help` has the full schema.
  */
 export function describeExpected(schema: unknown, expandObjects = true): string {
@@ -64,14 +110,14 @@ export function describeExpected(schema: unknown, expandObjects = true): string 
   const { type, anyOf, items, const: constant } = keywordsOf(schema)
   if (constant !== undefined) return JSON.stringify(constant)
   if (Array.isArray(anyOf)) {
+    const numbers = numberChoices(anyOf)
+    if (numbers.length > 0) return numbers.join('|')
     const members = new Set(anyOf.map((member) => describeExpected(member, expandObjects)))
     return [...members].join(' or ')
   }
-  if (type === 'string') {
-    return (numericKeyword(schema, 'minLength') ?? 0) > 0 ? 'non-empty string' : 'string'
-  }
+  if (type === 'string') return describeString(schema)
   if (type === 'integer' || type === 'number') return describeNumber(type, schema)
-  if (type === 'array') return `array of ${describeExpected(items, expandObjects)}`
+  if (type === 'array') return describeArray(schema, items, expandObjects)
   if (type === 'object') return describeObject(schema, expandObjects)
   if (typeof type === 'string') return type
   return 'any value'

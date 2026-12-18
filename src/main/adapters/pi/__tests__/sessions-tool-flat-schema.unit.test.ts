@@ -163,6 +163,39 @@ describe('hive per-action argument errors', () => {
     )
   })
 
+  it.each([
+    [[], 'array of string (1..8 items)'],
+    [['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], 'array of string (1..8 items)'],
+  ])('names the item count a list must have: %j', (sessionIds, expected) => {
+    expect(() =>
+      parseSessionsToolActionArguments({ action: 'wait', sessionIds, timeoutMs: 1000 }),
+    ).toThrow(`is not accepted by wait. Expected: ${expected}.`)
+  })
+
+  it('says a title must not be blank, and how long it may be', () => {
+    expect(() =>
+      parseSessionsToolActionArguments({ action: 'spawn', objective: 'Do it', title: '   ' }),
+    ).toThrow(
+      /^title: " {3}" is not accepted by spawn\. Expected: non-blank string of at most \d+ characters\./,
+    )
+  })
+
+  it('names the pattern a string must match and the numbers a list takes', () => {
+    let message = ''
+    try {
+      parseSessionsToolActionArguments({
+        action: 'schedule_create',
+        name: 'Daily',
+        prompt: 'Check',
+        schedule: { kind: 'daily', at: '25:00' },
+      })
+    } catch (error) {
+      message = error instanceof Error ? error.message : ''
+    }
+    expect(message).toContain('at: string matching /^([01]\\d|2[0-3]):[0-5]\\d$/')
+    expect(message).toContain('weekdays?: array of 1|2|3|4|5|6|7')
+  })
+
   it('writes one line per bad field and never the raw validator output', () => {
     let message = ''
     try {
@@ -228,11 +261,10 @@ describe('hive per-action accepted values in the flat schema', () => {
 
   /**
    * The note as action -> sorted values: "s|t for all; plus a, b: x|y; c: z." (unlisted actions
-   * take the shared values only) or "Per action: a, b: x|y; c: z.".
+   * take the shared values only).
    */
   function parsePerActionNote(description: string, actions: readonly string[]) {
-    const note =
-      /(?:^| )(?:Per action: |(\S+) for all; plus )(.+?)\.(?: |$)/.exec(description) ?? []
+    const note = /(?:^| )(\S+) for all; plus (.+?)\.(?: |$)/.exec(description) ?? []
     const shared = note[1]?.split('|') ?? []
     const parsed = new Map(actions.map((action) => [action, [...shared]]))
     for (const group of (note[2] ?? '').split('; ')) {
@@ -269,7 +301,7 @@ describe('hive per-action accepted values in the flat schema', () => {
     )
   })
 
-  it('lists every action’s values in full when they share none', () => {
+  it('adds no note when the actions share no value, since the error names each one’s', () => {
     const variant = (action: string, values: readonly string[]) =>
       Type.Object({
         action: Type.Literal(action),
@@ -284,7 +316,7 @@ describe('hive per-action accepted values in the flat schema', () => {
         ]),
       ),
     )
-    expect(shape.properties.mode?.description).toBe('Per action: first, third: a|b; second: c.')
+    expect(shape.properties.mode?.description).toBeUndefined()
   })
 
   it('adds no note when every permitted action accepts the same values', () => {
@@ -294,6 +326,6 @@ describe('hive per-action accepted values in the flat schema', () => {
         modelMultiAgentEnabled: true,
       }),
     )
-    expect(description ?? '').not.toMatch(/Per action|for all/)
+    expect(description ?? '').not.toMatch(/for all/)
   })
 })
