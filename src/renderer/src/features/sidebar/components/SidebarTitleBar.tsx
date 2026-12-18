@@ -1,6 +1,7 @@
 import { PanelLeft } from 'lucide-react'
 import openwaggleLockup from '@/assets/openwaggle-lockup.png'
 import { cn } from '@/shared/lib/cn'
+import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 
@@ -9,8 +10,9 @@ import { useUIStore } from '@/shell/ui-store'
  * its 28px height, and Hide sidebar at the far end.
  *
  * 44px tall, so the lockup's middle is at y 22, where the 12px window buttons centre with
- * `trafficLightPosition` y 16. The strip stays in fullscreen to hold the lockup and only loses the
- * inset the window buttons need. It is a window drag region; the lockup and the button are not.
+ * `trafficLightPosition` y 16. The strip stays in fullscreen, and on Windows and Linux, to hold
+ * the lockup, and only loses the inset the macOS window buttons need (`windowButtonsInset`). It is
+ * a window drag region; the lockup and the button are not.
  * Hide sidebar sits at the far end so the lockup stays beside the window buttons, apart from the
  * header's Show sidebar.
  */
@@ -21,7 +23,7 @@ export function SidebarTitleBar({ isFullscreen }: { readonly isFullscreen: boole
       data-qa="sidebar-titlebar"
       className={cn(
         'drag-region flex h-11 shrink-0 items-center gap-2 pr-2 transition-[padding] duration-200 ease-out',
-        isFullscreen ? 'pl-3.5' : 'pl-20',
+        windowButtonsInset(isFullscreen) ? 'pl-20' : 'pl-3.5',
       )}
     >
       <img

@@ -15,6 +15,7 @@ import {
   formatShortcutBinding,
   usesAppleShortcuts,
 } from '@/shared/lib/shortcut-display'
+import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { Button } from '@/shared/ui/Button'
 import {
   HeaderSessionIdentity,
@@ -23,6 +24,7 @@ import {
 } from './HeaderSessionIdentity'
 import { HeaderSessionTitle } from './HeaderSessionTitle'
 import { ShowSidebarButton } from './ShowSidebarButton'
+import { useFullscreen } from './useFullscreen'
 
 export { DiffToggleButton } from './HeaderDiffToggleButton'
 
@@ -72,7 +74,7 @@ export function HeaderLeft({
       data-qa="header-identity"
       className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap"
     >
-      {!sidebarOpen && <ShowSidebarButton onToggleSidebar={onToggleSidebar} />}
+      {!sidebarOpen && <HeaderShowSidebar onToggleSidebar={onToggleSidebar} />}
 
       <div className="min-w-0 flex-1 overflow-hidden">
         <div className="flex min-w-0 items-center gap-2" data-qa="header-session-main">
@@ -83,6 +85,20 @@ export function HeaderLeft({
         {sessionIdentity ? <HeaderSessionIdentity sessionIdentity={sessionIdentity} /> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * Show sidebar in the chat header. With the sidebar hidden the header reaches the window's top
+ * left, where macOS draws the window buttons, so the button starts clear of them: this margin and
+ * the header's own 20px make the 80px the other bars keep (`windowButtonsInset`).
+ */
+function HeaderShowSidebar({ onToggleSidebar }: { readonly onToggleSidebar: () => void }) {
+  const inset = windowButtonsInset(useFullscreen())
+  return (
+    <span data-qa="header-show-sidebar" className={cn('flex shrink-0', inset && 'ml-15')}>
+      <ShowSidebarButton onToggleSidebar={onToggleSidebar} />
+    </span>
   )
 }
 

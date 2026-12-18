@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { ShowSidebarButton } from './ShowSidebarButton'
 import { useUIStore } from './ui-store'
@@ -31,7 +32,7 @@ export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
       <header
         className={cn(
           'drag-region flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-bg px-5',
-          !sidebarOpen && !isFullscreen && 'pl-20',
+          !sidebarOpen && windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
         {sidebarOpen ? null : <ShowSidebarButton onToggleSidebar={toggleSidebar} />}

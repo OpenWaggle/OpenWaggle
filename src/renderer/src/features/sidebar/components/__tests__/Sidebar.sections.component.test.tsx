@@ -134,12 +134,19 @@ describe('Sidebar sections (ADR 0090)', () => {
     expect(within(strip ?? document.body).getByAltText('OpenWaggle')).toBeInTheDocument()
     expect(hide).toHaveAttribute('aria-expanded', 'true')
     expect(hide).toHaveAttribute('data-qa', 'sidebar-hide')
-    // Not fullscreen: the strip leaves the window buttons their space.
-    expect(strip).toHaveClass('drag-region', 'pl-20')
+    // Windows and Linux draw their own title bar, so the lockup starts at the edge.
+    expect(strip).toHaveClass('drag-region', 'pl-3.5')
 
     fireEvent.click(hide)
 
     expect(useUIStore.getState().sidebarOpen).toBe(false)
+  })
+
+  it('leaves the macOS window buttons their space in the strip', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Macintosh; Intel Mac OS X')
+    render(<Sidebar />)
+    expect(qa('sidebar-titlebar')[0]).toHaveClass('pl-20')
+    vi.restoreAllMocks()
   })
 
   it('lists the first five pages in order and keeps the rest behind More', () => {
