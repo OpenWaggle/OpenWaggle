@@ -21,9 +21,12 @@
 # and runs CI again. release.yml brings that PR up to date itself too, but its prepare run holds
 # one concurrency group while it watches CI, so a push inside that watch waited 2 to 19 minutes in
 # December 2026 (.agents/memory/ci-reliability.md); this workflow has no such wait. For the package
-# release PR nothing else runs on a push that changes no package, so this workflow dispatches CI,
-# the way package-release.yml does after Release Please rebuilds the branch. It does both only
-# while no package-release.yml run is unfinished, so the two never work on the branch at once.
+# release PR nothing else does, so this workflow starts the waiting run of the new head itself,
+# the way release.yml does. package-release.yml dispatches a CI run of its own after Release Please
+# rebuilds the branch, but GitHub counts a dispatched run's checks for the commit, not for the pull
+# request: #646 stayed blocked with that run green, until its waiting run was started (18 December
+# 2026). This workflow touches the package release PR only while no package-release.yml run is
+# unfinished, so the two never work on the branch at once.
 #
 # A release PR that conflicts with main is left alone: GitHub does not merge a conflicting pull
 # request.
@@ -47,7 +50,7 @@ jobs:
     # cancels this run and starts over.
     timeout-minutes: 60
     permissions:
-      # Dispatches CI on the package release PR's new head.
+      # Starts the waiting CI run of the package release PR's new head.
       actions: write
       contents: write
       pull-requests: write
@@ -103,7 +106,7 @@ jobs:
           }
 
           # Prints how many package-release.yml runs for a push have not finished. Such a run may
-          # be about to rebuild the package release branch, push to it or dispatch CI on its head.
+          # be about to rebuild the package release branch or push to it.
           unfinished_package_release_runs() {
             local count
             count=$(gh api "$api/actions/workflows/package-release.yml/runs?event=push&per_page=100" \
@@ -111,25 +114,25 @@ jobs:
               [[ "$count" =~ ^[0-9]+$ ]] && echo "$count"
           }
 
-          # Brings the package release PR up to date and makes sure CI runs on its head, while
-          # package-release.yml is not at work on the same branch.
+          # Brings the package release PR up to date and makes sure its CI run goes on the new head,
+          # while package-release.yml is not at work on the same branch.
           #
           # package-release.yml starts on a push that changes a package. Release Please then may
-          # rebuild the branch, the run pushes the package docs on top, dispatches CI on that head
-          # and watches the run. An update of the branch in the middle of that makes its push or its
-          # wait for the head fail, and CI's concurrency group for a dispatch is the head SHA, so a
-          # second dispatch for one head cancels the run it watches. So this function waits until no
-          # such run is unfinished, and looks again right before it dispatches: GitHub may list a
-          # run a few seconds after the push that started it. When Release Please changes nothing,
-          # package-release.yml starts no CI, and this function does once that run has finished.
+          # rebuild the branch, and the run pushes the package docs on top and waits for that head.
+          # An update of the branch in the middle of that makes its push or its wait fail. So this
+          # function waits until no such run is unfinished, and looks again right before it starts
+          # CI: GitHub may list a run a few seconds after the push that started it, and CI on a head
+          # that run is about to replace is wasted.
           #
-          # A pull request run counts as CI only once it is in progress: the one GitHub creates for
-          # a head its own token pushed waits for approval and never starts. A run that failed does
-          # not count, so CI runs again on that head.
+          # The run it starts is the pull request's own. GitHub creates one for every head, and the
+          # one for a head its own token pushed waits for approval (`action_required`) until someone
+          # re-runs it. Its checks are the ones the ruleset requires, and its package artifact is
+          # the one publication looks for. A run that is going or has passed is left alone, and one
+          # that failed is reported, not started again.
           #
           # During the wait the pull request keeps its old head, with the checks that head has.
           keep_package_release_pr_current() {
-            local pr=$1 round polls=0 unfinished open head poll missing runs
+            local pr=$1 round polls=0 unfinished open head poll missing run seen run_id status conclusion
             for round in 1 2 3; do
               unfinished=unknown
               while [ "$polls" -lt 120 ]; do
@@ -183,22 +186,40 @@ jobs:
                 echo "package-release.yml started in the meantime and may move the branch of package release PR #$pr; starting over ($round/3)."
                 continue
               fi
-              if ! runs=$(gh api "$api/actions/workflows/ci.yml/runs?head_sha=$head&per_page=100" \
-                --jq '[.workflow_runs[] | select(.conclusion == "success" or (.event == "workflow_dispatch" and .status != "completed") or (.event == "pull_request" and .status == "in_progress"))] | length') ||
-                ! [[ "$runs" =~ ^[0-9]+$ ]]; then
-                echo "::error title=CI was not started for package release PR #$pr::GitHub did not list the CI runs of $head. Its checks may not have run. Do not merge it until they have."
+              run=""
+              seen=""
+              for poll in $(seq 1 12); do
+                if seen=$(gh api "$api/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$head&per_page=20" \
+                  --jq '[.workflow_runs[] | select(.event == "pull_request")] | first | if . == null then "" else "\(.id) \(.status) \(.conclusion // "none")" end') &&
+                  [[ "$seen" =~ ^[0-9]+\ (completed|in_progress)\ [a-z_]+$ ]]; then
+                  run=$seen
+                  break
+                fi
+                echo "Waiting for the CI run of package release PR #$pr on $head to settle ($poll/12)."
+                sleep 5
+              done
+              if [ -z "$run" ]; then
+                if [[ "$seen" =~ ^[0-9]+\ [a-z_]+\ [a-z_]+$ ]]; then
+                  echo "::notice::The CI run of package release PR #$pr on $head waits for a runner: ${seen#* }."
+                  return 0
+                fi
+                echo "::error title=CI was not started for package release PR #$pr::GitHub listed no pull request CI run for $head within a minute. Its checks have not run on that head. Do not merge it until they have; re-run this job."
                 return 1
               fi
-              if [ "$runs" != "0" ]; then
+              read -r run_id status conclusion <<<"$run"
+              if [ "$status" = "in_progress" ] || [ "$conclusion" = "success" ]; then
                 echo "::notice::CI already runs or has passed on $head, the head of package release PR #$pr."
                 return 0
               fi
-              if ! jq -n --arg ref "$package_branch" --arg sha "$head" '{ref: $ref, inputs: {head_sha: $sha}}' |
-                gh api --method POST "$api/actions/workflows/ci.yml/dispatches" --input -; then
-                echo "::error title=CI was not started for package release PR #$pr::GitHub refused the dispatch for $head. Its checks have not run on that head. Do not merge it until they have."
+              if [ "$conclusion" != "action_required" ]; then
+                echo "::warning title=CI did not pass on package release PR #$pr::Its run $run_id on $head ended as $conclusion. Re-run it from the pull request."
+                return 0
+              fi
+              if ! gh api --method POST "$api/actions/runs/$run_id/rerun" >/dev/null; then
+                echo "::error title=CI was not started for package release PR #$pr::GitHub refused to start run $run_id for $head. Its checks have not run on that head. Do not merge it until they have."
                 return 1
               fi
-              echo "::notice::CI dispatched on $head, the head of package release PR #$pr."
+              echo "::notice::CI started on $head, the head of package release PR #$pr (run $run_id)."
               return 0
             done
             echo "::error title=CI was not started for package release PR #$pr::package-release.yml started three times while this job worked. The checks of the pull request's head may not have run. Do not merge it until they have; re-run this job."

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  ciRuns,
+  APPROVAL_WAITING_RUN,
   createFixtures,
   CURRENT_HEAD,
   listed,
@@ -18,9 +18,9 @@ import {
 
 /*
  * package-release.yml works on the same branch: Release Please may rebuild it, the run pushes the
- * package docs on top, dispatches CI on that head and watches the run. An update of the branch in
- * the middle of that fails its push or its wait for the head, and a second CI dispatch for one head
- * cancels the run it watches. When Release Please changes nothing it starts no CI at all.
+ * package docs on top and waits for that head. An update of the branch in the middle of that fails
+ * its push or its wait. The CI run it dispatches reports on the commit, not on the pull request, so
+ * the pull request's own run still has to be started once it has finished.
  */
 describe('the package release PR update while package-release.yml runs', () => {
   let directory = ''
@@ -38,7 +38,7 @@ describe('the package release PR update while package-release.yml runs', () => {
   })
 
   const UPDATE_OF_STALE_PACKAGE_HEAD = `repos/${REPOSITORY}/pulls/${String(PACKAGE_PR)}/update-branch expected_head_sha=${STALE_HEAD}`
-  const CI_ON_NEW_HEAD = { ref: PACKAGE_BRANCH, inputs: { head_sha: CURRENT_HEAD } }
+  const WAITING_RUN = String(APPROVAL_WAITING_RUN.id)
   const NOT_UPDATED = `::error title=Package release PR #${String(PACKAGE_PR)} was not updated::`
   const CI_NOT_STARTED = `::error title=CI was not started for package release PR #${String(PACKAGE_PR)}::`
 
@@ -55,12 +55,11 @@ describe('the package release PR update while package-release.yml runs', () => {
 
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.reruns).toEqual([WAITING_RUN])
     expect(result.stdout).toContain('waiting for it to finish (2/120)')
   })
 
-  // Release Please left the pull request as it was, so package-release.yml started no CI.
-  it('runs CI once package-release.yml has finished without starting any', async () => {
+  it('runs CI once package-release.yml has finished', async () => {
     await Promise.all([
       packageReleaseRuns('1', '0'),
       fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
@@ -69,23 +68,7 @@ describe('the package release PR update while package-release.yml runs', () => {
     const result = await runUpdate(directory)
 
     expect(result.updates).toEqual([])
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
-  })
-
-  it('starts no second CI run once package-release.yml has finished with one that passed', async () => {
-    await Promise.all([
-      packageReleaseRuns('1', '0'),
-      fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
-      fs.writeFile(
-        path.join(directory, 'ci-runs.json'),
-        ciRuns({ event: 'workflow_dispatch', status: 'completed', conclusion: 'success' }),
-      ),
-    ])
-
-    const result = await runUpdate(directory)
-
-    expect(result.passed).toBe(true)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([WAITING_RUN])
   })
 
   it('leaves the branch alone and fails when package-release.yml does not finish', async () => {
@@ -95,7 +78,7 @@ describe('the package release PR update while package-release.yml runs', () => {
 
     expect(result.passed).toBe(false)
     expect(result.updates).toEqual([])
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.packageReleaseReads).toHaveLength(WAIT_POLLS)
     expect(result.stdout).toContain(NOT_UPDATED)
   })
@@ -109,13 +92,13 @@ describe('the package release PR update while package-release.yml runs', () => {
   })
 
   it('counts the polls of every round against one wait', async () => {
-    // Two polls, a run that starts before the dispatch, then one that never finishes.
+    // Two polls, a run that starts before CI does, then one that never finishes.
     await packageReleaseRuns('1', '0', '1')
 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.packageReleaseReads).toHaveLength(WAIT_POLLS + 1)
     expect(result.stdout).toContain(NOT_UPDATED)
   })
@@ -149,7 +132,7 @@ describe('the package release PR update while package-release.yml runs', () => {
 
     expect(result.passed).toBe(true)
     expect(result.packageReleaseReads.slice(0, 3)).toEqual(['fail', 'blank', '0'])
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.reruns).toEqual([WAITING_RUN])
   })
 
   it.each(['fail', 'blank'])(
@@ -166,16 +149,16 @@ describe('the package release PR update while package-release.yml runs', () => {
   )
 
   // GitHub can list a run a few seconds after the push that started it.
-  it('starts over when package-release.yml starts between the update and the dispatch', async () => {
+  it('starts over when package-release.yml starts between the update and the start of CI', async () => {
     await packageReleaseRuns('0', '1', '1', '0')
 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.reruns).toEqual([WAITING_RUN])
     expect(result.stdout).toContain('starting over (1/3)')
-    // The dispatch came only after a read that showed no unfinished run.
+    // CI started only after a read that showed no unfinished run.
     expect(result.packageReleaseReads).toEqual(['0', '1', '1', '0', '0'])
   })
 
@@ -185,19 +168,19 @@ describe('the package release PR update while package-release.yml runs', () => {
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(CI_NOT_STARTED)
   })
 
   it.each(['fail', 'blank'])(
-    'starts no CI and fails when the look before the dispatch gets no list (%s)',
+    'starts no CI and fails when the look before the start of CI gets no list (%s)',
     async (answer) => {
       await packageReleaseRuns('0', answer)
 
       const result = await runUpdate(directory)
 
       expect(result.passed).toBe(false)
-      expect(result.dispatches).toEqual([])
+      expect(result.reruns).toEqual([])
       expect(result.stdout).toContain(CI_NOT_STARTED)
     },
   )
@@ -212,7 +195,7 @@ describe('the package release PR update while package-release.yml runs', () => {
 
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([])
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(`Package release PR #${String(PACKAGE_PR)} is closed now`)
   })
 })

@@ -33,7 +33,8 @@ describe('the workflow that updates the package release PR when main moves', () 
   })
 
   const UPDATE_OF_STALE_PACKAGE_HEAD = `repos/${REPOSITORY}/pulls/${String(PACKAGE_PR)}/update-branch expected_head_sha=${STALE_HEAD}`
-  const CI_ON_NEW_HEAD = { ref: PACKAGE_BRANCH, inputs: { head_sha: CURRENT_HEAD } }
+  const WAITING_RUN = String(APPROVAL_WAITING_RUN.id)
+  const SETTLE_POLLS = 12
 
   beforeEach(async () => {
     await fs.writeFile(
@@ -47,9 +48,9 @@ describe('the workflow that updates the package release PR when main moves', () 
 
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.reruns).toEqual([WAITING_RUN])
     expect(result.ciReads).toEqual([
-      `repos/${REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${CURRENT_HEAD}&per_page=100`,
+      `repos/${REPOSITORY}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${CURRENT_HEAD}&per_page=20`,
     ])
   })
 
@@ -62,11 +63,11 @@ describe('the workflow that updates the package release PR when main moves', () 
     const result = await runUpdate(directory)
 
     expect(result.updates).toEqual([])
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain('No release PR is open.')
   })
 
-  // An earlier run of this workflow can be cancelled between its update and its dispatch.
+  // An earlier run of this workflow can be cancelled between its update and the start of CI.
   it('runs CI on a head that holds the pushed commit but has only a run waiting for approval', async () => {
     await fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD))
 
@@ -74,83 +75,131 @@ describe('the workflow that updates the package release PR when main moves', () 
 
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([])
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.reruns).toEqual([WAITING_RUN])
+    expect(result.stdout).toContain(`CI started on ${CURRENT_HEAD}`)
   })
 
-  // A second dispatch for one head cancels the first, which package-release.yml may be watching.
+  /*
+   * #646 on 18 December 2026: package-release.yml's dispatched CI run passed, check by check, on
+   * the head, and the pull request stayed blocked with two checks listed. GitHub counts a
+   * dispatched run for the commit only. The pull request's own run had to be started.
+   */
   it.each([
-    [
-      'a dispatched run is going',
-      { event: 'workflow_dispatch', status: 'in_progress', conclusion: null },
-    ],
-    [
-      'a dispatched run is queued',
-      { event: 'workflow_dispatch', status: 'queued', conclusion: null },
-    ],
-    [
-      "a person's push is being checked",
-      { event: 'pull_request', status: 'in_progress', conclusion: null },
-    ],
-    [
-      'a run has passed',
-      { event: 'workflow_dispatch', status: 'completed', conclusion: 'success' },
-    ],
-  ] as const)('starts no second CI run on a head where %s', async (_state, run) => {
-    await Promise.all([
-      fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
-      fs.writeFile(path.join(directory, 'ci-runs.json'), ciRuns(APPROVAL_WAITING_RUN, run)),
-    ])
+    ['passed', { event: 'workflow_dispatch', status: 'completed', conclusion: 'success' }],
+    ['is going', { event: 'workflow_dispatch', status: 'in_progress', conclusion: null }],
+  ] as const)(
+    "starts the pull request's run on a head where a dispatched run %s",
+    async (_state, run) => {
+      await Promise.all([
+        fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
+        fs.writeFile(path.join(directory, 'ci-runs.json'), ciRuns(run, APPROVAL_WAITING_RUN)),
+      ])
 
-    const result = await runUpdate(directory)
+      const result = await runUpdate(directory)
 
-    expect(result.passed).toBe(true)
-    expect(result.dispatches).toEqual([])
-    expect(result.stdout).toContain(`CI already runs or has passed on ${CURRENT_HEAD}`)
-  })
+      expect(result.passed).toBe(true)
+      expect(result.reruns).toEqual([WAITING_RUN])
+    },
+  )
 
   it.each([
-    // The approval-gated run can show as queued for a moment before GitHub settles it.
-    [
-      'is queued and will wait for approval',
-      { event: 'pull_request', status: 'queued', conclusion: null },
-    ],
-    ['failed', { event: 'workflow_dispatch', status: 'completed', conclusion: 'failure' }],
-    ['was cancelled', { event: 'workflow_dispatch', status: 'completed', conclusion: 'cancelled' }],
-  ] as const)('runs CI on a head whose only run %s', async (_state, run) => {
+    ['is going', { event: 'pull_request', status: 'in_progress', conclusion: null }],
+    ['has passed', { event: 'pull_request', status: 'completed', conclusion: 'success' }],
+  ] as const)('starts nothing on a head whose pull request run %s', async (_state, run) => {
     await Promise.all([
       fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
       fs.writeFile(path.join(directory, 'ci-runs.json'), ciRuns(run)),
     ])
 
-    expect((await runUpdate(directory)).dispatches).toEqual([CI_ON_NEW_HEAD])
+    const result = await runUpdate(directory)
+
+    expect(result.passed).toBe(true)
+    expect(result.reruns).toEqual([])
+    expect(result.stdout).toContain(`CI already runs or has passed on ${CURRENT_HEAD}`)
+  })
+
+  it.each(['failure', 'cancelled'] as const)(
+    'reports a pull request run that ended as %s and does not start it again',
+    async (conclusion) => {
+      await Promise.all([
+        fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
+        fs.writeFile(
+          path.join(directory, 'ci-runs.json'),
+          ciRuns({ event: 'pull_request', status: 'completed', conclusion }),
+        ),
+      ])
+
+      const result = await runUpdate(directory)
+
+      expect(result.passed).toBe(true)
+      expect(result.reruns).toEqual([])
+      expect(result.stdout).toContain(
+        `::warning title=CI did not pass on package release PR #${String(PACKAGE_PR)}::`,
+      )
+      expect(result.stdout).toContain(`ended as ${conclusion}`)
+    },
+  )
+
+  it('waits for a run that GitHub has listed but not yet held for approval', async () => {
+    await Promise.all([
+      fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
+      fs.writeFile(
+        path.join(directory, 'ci-runs.json'),
+        ciRuns({ ...APPROVAL_WAITING_RUN, status: 'queued', conclusion: null }),
+      ),
+      fs.writeFile(path.join(directory, 'ci-runs-next.json'), ciRuns(APPROVAL_WAITING_RUN)),
+    ])
+
+    const result = await runUpdate(directory)
+
+    expect(result.reruns).toEqual([WAITING_RUN])
+    expect(result.ciReads).toHaveLength(2)
+  })
+
+  it('starts nothing for a run that stays queued, which a person or release.yml started', async () => {
+    await Promise.all([
+      fs.writeFile(path.join(directory, 'pull.json'), pullRequest(CURRENT_HEAD)),
+      fs.writeFile(
+        path.join(directory, 'ci-runs.json'),
+        ciRuns({ event: 'pull_request', status: 'queued', conclusion: null }),
+      ),
+    ])
+
+    const result = await runUpdate(directory)
+
+    expect(result.passed).toBe(true)
+    expect(result.reruns).toEqual([])
+    expect(result.ciReads).toHaveLength(SETTLE_POLLS)
+    expect(result.stdout).toContain('waits for a runner: queued none')
   })
 
   /*
-   * The function that starts CI is called as `... || failed=1`, where Bash ignores `set -e`. A
-   * failed read left an empty count, the step read that as "CI already runs", and the job passed
-   * with no run on the new head.
+   * The function that starts CI is called as `... || failed=1`, where Bash ignores `set -e`. In
+   * the first version a failed read left an empty count, the step read that as "CI already runs",
+   * and the job passed with no run on the new head.
    */
-  it('fails when GitHub does not list the CI runs of the head', async () => {
-    await fs.rm(path.join(directory, 'ci-runs.json'))
+  it.each([
+    ['does not answer', undefined],
+    ['answers with nothing', ''],
+    ['lists no run', ciRuns()],
+    [
+      'lists only a dispatched run',
+      ciRuns({ event: 'workflow_dispatch', status: 'completed', conclusion: 'success' }),
+    ],
+  ] as const)('fails when GitHub %s for the CI runs of the head', async (_what, answer) => {
+    await (answer === undefined
+      ? fs.rm(path.join(directory, 'ci-runs.json'))
+      : fs.writeFile(path.join(directory, 'ci-runs.json'), answer))
 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
+    expect(result.ciReads).toHaveLength(SETTLE_POLLS)
     expect(result.stdout).toContain(
       `::error title=CI was not started for package release PR #${String(PACKAGE_PR)}::`,
     )
-    expect(result.stdout).toContain('GitHub did not list the CI runs of')
-  })
-
-  it('fails when GitHub answers the CI run count with nothing', async () => {
-    await fs.writeFile(path.join(directory, 'ci-runs.json'), '')
-
-    const result = await runUpdate(directory)
-
-    expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
-    expect(result.stdout).toContain('GitHub did not list the CI runs of')
+    expect(result.stdout).toContain('GitHub listed no pull request CI run for')
   })
 
   it('fails when the pull request cannot be read', async () => {
@@ -159,7 +208,7 @@ describe('the workflow that updates the package release PR when main moves', () 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
   })
 
   it('waits for the pull request to show its new head before it starts CI', async () => {
@@ -168,7 +217,7 @@ describe('the workflow that updates the package release PR when main moves', () 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(true)
-    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.reruns).toEqual([WAITING_RUN])
     expect(result.stdout).toContain(
       `Waiting for package release PR #${String(PACKAGE_PR)} to show a head that holds`,
     )
@@ -181,7 +230,7 @@ describe('the workflow that updates the package release PR when main moves', () 
 
     expect(result.passed).toBe(false)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(
       `::error title=Package release PR #${String(PACKAGE_PR)} has no CI run on its new head::`,
     )
@@ -194,7 +243,7 @@ describe('the workflow that updates the package release PR when main moves', () 
 
     expect(result.passed).toBe(false)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(
       `::error title=Package release PR #${String(PACKAGE_PR)} has no CI run on its new head::`,
     )
@@ -207,7 +256,7 @@ describe('the workflow that updates the package release PR when main moves', () 
 
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(
       `Package release PR #${String(PACKAGE_PR)} conflicts with main, so GitHub does not merge it.`,
     )
@@ -219,14 +268,14 @@ describe('the workflow that updates the package release PR when main moves', () 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(
       `::error title=Release PR #${String(PACKAGE_PR)} was not updated::`,
     )
   })
 
-  it('fails and says not to merge when GitHub refuses the CI dispatch', async () => {
-    await fs.writeFile(path.join(directory, 'dispatch'), 'refused')
+  it('fails and says not to merge when GitHub refuses to start the CI run', async () => {
+    await fs.writeFile(path.join(directory, 'rerun'), 'refused')
 
     const result = await runUpdate(directory)
 
@@ -244,7 +293,7 @@ describe('the workflow that updates the package release PR when main moves', () 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(
       `::error title=Package release PR #${String(PACKAGE_PR)} has no CI run on its new head::`,
     )
