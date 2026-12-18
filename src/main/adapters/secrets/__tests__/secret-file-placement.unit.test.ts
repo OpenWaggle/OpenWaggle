@@ -182,13 +182,14 @@ describe('creating a secret without hard links (ADR 0090)', () => {
               }),
         ),
       rename: (from, to) =>
-        Effect.tap(node.rename(from, to), () =>
-          from !== lock || thirdPlaced !== undefined
+        Effect.andThen(
+          (from !== lock && to !== lock) || thirdPlaced !== undefined
             ? Effect.void
             : Effect.promise(async () => {
                 thirdPlaced = await place(withoutLinks({}), 'third')
                 openGate()
               }),
+          node.rename(from, to),
         ),
     })
 
@@ -198,5 +199,39 @@ describe('creating a secret without hard links (ADR 0090)', () => {
     expect(outcomes).toEqual(['placed', 'exists', 'exists'])
     expect(await readFile(target, 'utf8')).toBe('first')
     expect(await readdir(folder)).toEqual([KEY_FILE])
+  })
+
+  // PR #640 review 2: the takeover must replace the stale lock in one step; removing it first
+  // left its name free, and a third writer took the lock before the rename put this one's over it.
+  it("never frees the lock's name while it replaces a stale lock", async () => {
+    let lock = ''
+    const thirdTookLock: boolean[] = []
+    // Just before each rename of the lock's name, a third writer makes its first move.
+    installFileSystemOverrides((node) => ({
+      ...refuseLinks,
+      rename: (from, to) =>
+        Effect.andThen(
+          from !== lock && to !== lock
+            ? Effect.void
+            : Effect.promise(async () => {
+                thirdTookLock.push(
+                  await writeFile(lock, '7777:third', { flag: 'wx' }).then(
+                    () => true,
+                    () => false,
+                  ),
+                )
+              }),
+          node.rename(from, to),
+        ),
+    }))
+    const left = await storeWithLock('4242:left-by-a-crash')
+    lock = left.lock
+    const staleAt = new Date(Date.now() - PLACEMENT_LOCK_STALE_MS - 1_000)
+    await utimes(lock, staleAt, staleAt)
+
+    await run(left.store.create('host-secret-key', encode('key')))
+
+    expect(thirdTookLock).toEqual([false])
+    expect(await readdir(left.store.directory)).toEqual([KEY_FILE])
   })
 })

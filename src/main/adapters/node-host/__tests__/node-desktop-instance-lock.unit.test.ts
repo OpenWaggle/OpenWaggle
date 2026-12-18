@@ -1,4 +1,4 @@
-import { readdir, readFile, symlink, utimes, writeFile } from 'node:fs/promises'
+import { link, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -37,6 +37,20 @@ function lockFor(
       processStartedAt: (candidate) => Effect.succeed(processStartedAt(candidate)),
     }).pipe(Effect.provide(PlatformServicesLive)),
   )
+}
+
+/** A third Host's first move, now: an exclusive create of the lock's name, as `link` makes it. */
+async function thirdCreatesLock(lockFile: string) {
+  const own = `${lockFile}.third`
+  await writeFile(own, '7777\n')
+  try {
+    await link(own, lockFile)
+    return true
+  } catch {
+    return false
+  } finally {
+    await rm(own, { force: true })
+  }
 }
 
 afterEach(restoreNodePlatformServices)
@@ -205,12 +219,13 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
               }),
         ),
       rename: (from, to) =>
-        Effect.tap(node.rename(from, to), () =>
-          from !== lockFile || thirdGot !== undefined
+        Effect.andThen(
+          (from !== lockFile && to !== lockFile) || thirdGot !== undefined
             ? Effect.void
             : Effect.promise(async () => {
                 thirdGot = await third.requestSingleInstanceLock()
               }),
+          node.rename(from, to),
         ),
     }))
     const second = await lockFor(stateRoot, LIVE_PID + 1)
@@ -222,6 +237,36 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID)}\n`)
     expect((await readdir(stateRoot)).sort()).toEqual([HOST_WRITER_LOCK_FILE_NAME])
     await first.releaseSingleInstanceLock()
+  })
+
+  // PR #640 review 2: the takeover must replace the stale lock in one step; removing it first
+  // left its name free, and a third Host created it before the rename put the second's over it.
+  it("never frees the lock's name while it replaces a stale lock", async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(DEAD_PID)}\n`)
+    const thirdCreated: boolean[] = []
+    // Just before each rename of the lock's name, a third Host makes its first move.
+    installFileSystemOverrides((node) => ({
+      rename: (from, to) =>
+        Effect.andThen(
+          from !== lockFile && to !== lockFile
+            ? Effect.void
+            : Effect.promise(async () => {
+                thirdCreated.push(await thirdCreatesLock(lockFile))
+              }),
+          node.rename(from, to),
+        ),
+    }))
+    const second = await lockFor(stateRoot, LIVE_PID + 1)
+
+    expect(await second.requestSingleInstanceLock()).toBe(true)
+
+    expect(thirdCreated).toEqual([false])
+    expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID + 1)}\n`)
+    expect(await readdir(stateRoot)).toEqual([HOST_WRITER_LOCK_FILE_NAME])
+    restoreNodePlatformServices()
+    await second.releaseSingleInstanceLock()
   })
 
   it('refuses on Windows when Chromium lockfile cannot be removed for any reason', async () => {
