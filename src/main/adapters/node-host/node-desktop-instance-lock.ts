@@ -143,8 +143,9 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
     /**
      * Takes over a lock file whose owner is gone, under the takeover lock beside it
      * (`stale-lock-takeover.ts`): judged again there, then replaced in one step, so its name never
-     * goes missing and no other Host creates it meanwhile. A lock gone meanwhile is created as any
-     * Host creates it. Another takeover in progress is waited for, a few times, then judged again.
+     * goes missing and no other Host creates it meanwhile. A lock gone meanwhile is created the way
+     * every Host creates it. Another takeover in progress is waited for, a few times, then judged
+     * again.
      */
     const takeOverStaleLock = Effect.gen(function* () {
       for (let attempt = 0; attempt < TAKEOVER_ATTEMPTS; attempt += 1) {
