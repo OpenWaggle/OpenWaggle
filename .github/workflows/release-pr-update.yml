@@ -43,7 +43,7 @@ jobs:
   update:
     name: Update the release PR branch
     runs-on: ubuntu-latest
-    # The package release PR may wait up to 50 minutes for package-release.yml. A newer push
+    # The package release PR may wait up to 40 minutes for package-release.yml. A newer push
     # cancels this run and starts over.
     timeout-minutes: 60
     permissions:
@@ -124,22 +124,25 @@ jobs:
           # package-release.yml starts no CI, and this function does once that run has finished.
           #
           # A pull request run counts as CI only once it is in progress: the one GitHub creates for
-          # a head its own token pushed waits for approval and never starts.
+          # a head its own token pushed waits for approval and never starts. A run that failed does
+          # not count, so CI runs again on that head.
+          #
+          # During the wait the pull request keeps its old head, with the checks that head has.
           keep_package_release_pr_current() {
             local pr=$1 round polls=0 unfinished open head poll missing runs
             for round in 1 2 3; do
               unfinished=unknown
-              while [ "$polls" -lt 150 ]; do
+              while [ "$polls" -lt 120 ]; do
                 polls=$((polls + 1))
                 unfinished=$(unfinished_package_release_runs) || unfinished=unknown
                 if [ "$unfinished" = "0" ]; then
                   break
                 fi
-                echo "package-release.yml may be at work on the branch of package release PR #$pr; waiting for it to finish ($polls/150)."
+                echo "package-release.yml may be at work on the branch of package release PR #$pr; waiting for it to finish ($polls/120)."
                 sleep 20
               done
               if [ "$unfinished" != "0" ]; then
-                echo "::error title=Package release PR #$pr was not updated::package-release.yml did not finish within 50 minutes, or GitHub did not list its runs. The pull request may lack $GITHUB_SHA or have no CI run on its head. Do not merge it; re-run this job once package-release.yml has finished."
+                echo "::error title=Package release PR #$pr was not updated::package-release.yml did not finish within 40 minutes, or GitHub did not list its runs. The pull request may lack $GITHUB_SHA or have no CI run on its head. Do not merge it; re-run this job once package-release.yml has finished."
                 return 1
               fi
               if ! open=$(gh api "$api/pulls/$pr" --jq '.state'); then

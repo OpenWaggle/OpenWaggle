@@ -29,6 +29,7 @@ const workflowSchema = Schema.Struct({
   concurrency: unknownField,
   jobs: Schema.Struct({
     update: Schema.Struct({
+      'timeout-minutes': Schema.Number,
       permissions: unknownField,
       steps: Schema.Array(
         Schema.Struct({ uses: Schema.optional(Schema.String), run: Schema.String }),
@@ -88,20 +89,20 @@ gh() {
       if [ ! -s "$TEST_FIXTURES/ci-runs.json" ]; then return 0; fi
       jq -r "$filter" "$TEST_FIXTURES/ci-runs.json" ;;
     "GET repos/$GITHUB_REPOSITORY/actions/workflows/package-release.yml/runs?event=push&per_page=100")
-      local answer
-      answer=$(head -n 1 "$TEST_FIXTURES/package-release-runs")
+      # Shell builtins where they do: a test of the full wait reads this 120 times.
+      local answer rest unfinished="" listed=0
+      { read -r answer; rest=$(cat); } < "$TEST_FIXTURES/package-release-runs"
       echo "$answer" >> "$TEST_FIXTURES/package-release-reads"
-      if [ "$(wc -l < "$TEST_FIXTURES/package-release-runs")" -gt 1 ]; then
-        tail -n +2 "$TEST_FIXTURES/package-release-runs" > "$TEST_FIXTURES/package-release-runs.rest"
-        mv "$TEST_FIXTURES/package-release-runs.rest" "$TEST_FIXTURES/package-release-runs"
-      fi
+      if [ -n "$rest" ]; then printf '%s\n' "$rest" > "$TEST_FIXTURES/package-release-runs"; fi
       case "$answer" in
         fail) echo 'gh: Server Error (HTTP 502)' >&2; return 1 ;;
         blank) ;;
         *)
-          jq -n --argjson unfinished "$answer" \
-            '{workflow_runs: ([range($unfinished) | {status: "in_progress"}] + [{status: "completed"}])}' |
-            jq -r "$filter" ;;
+          while [ "$listed" -lt "$answer" ]; do
+            unfinished="$unfinished{\"status\":\"in_progress\"},"
+            listed=$((listed + 1))
+          done
+          jq -r "$filter" <<<"{\"workflow_runs\":[$unfinished{\"status\":\"completed\"}]}" ;;
       esac ;;
     "POST repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches")
       if [ "$(cat "$TEST_FIXTURES/dispatch")" != accepted ]; then

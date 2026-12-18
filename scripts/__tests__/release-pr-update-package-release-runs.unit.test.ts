@@ -9,6 +9,8 @@ import {
   PACKAGE_BRANCH,
   PACKAGE_PR,
   pullRequest,
+  readWorkflow,
+  RELEASE_PR,
   REPOSITORY,
   runUpdate,
   STALE_HEAD,
@@ -40,6 +42,8 @@ describe('the package release PR update while package-release.yml runs', () => {
   const NOT_UPDATED = `::error title=Package release PR #${String(PACKAGE_PR)} was not updated::`
   const CI_NOT_STARTED = `::error title=CI was not started for package release PR #${String(PACKAGE_PR)}::`
 
+  const WAIT_POLLS = 120
+
   function packageReleaseRuns(...answers: readonly string[]) {
     return fs.writeFile(path.join(directory, 'package-release-runs'), `${answers.join('\n')}\n`)
   }
@@ -52,7 +56,7 @@ describe('the package release PR update while package-release.yml runs', () => {
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
     expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
-    expect(result.stdout).toContain('waiting for it to finish (2/150)')
+    expect(result.stdout).toContain('waiting for it to finish (2/120)')
   })
 
   // Release Please left the pull request as it was, so package-release.yml started no CI.
@@ -92,8 +96,48 @@ describe('the package release PR update while package-release.yml runs', () => {
     expect(result.passed).toBe(false)
     expect(result.updates).toEqual([])
     expect(result.dispatches).toEqual([])
-    expect(result.packageReleaseReads).toHaveLength(150)
+    expect(result.packageReleaseReads).toHaveLength(WAIT_POLLS)
     expect(result.stdout).toContain(NOT_UPDATED)
+  })
+
+  // Each poll sleeps 20 seconds and asks GitHub once; the job must outlast them to report itself.
+  it('gives the job more time than its longest wait', async () => {
+    const SECONDS_PER_POLL = 25
+    const job = (await readWorkflow()).jobs.update
+
+    expect(job['timeout-minutes'] * 60).toBeGreaterThan(WAIT_POLLS * SECONDS_PER_POLL + 300)
+  })
+
+  it('counts the polls of every round against one wait', async () => {
+    // Two polls, a run that starts before the dispatch, then one that never finishes.
+    await packageReleaseRuns('1', '0', '1')
+
+    const result = await runUpdate(directory)
+
+    expect(result.passed).toBe(false)
+    expect(result.dispatches).toEqual([])
+    expect(result.packageReleaseReads).toHaveLength(WAIT_POLLS + 1)
+    expect(result.stdout).toContain(NOT_UPDATED)
+  })
+
+  it('updates the app release PR before it waits for package-release.yml', async () => {
+    await Promise.all([
+      packageReleaseRuns('1'),
+      fs.writeFile(
+        path.join(directory, 'pulls.json'),
+        JSON.stringify([
+          listed(PACKAGE_PR, PACKAGE_BRANCH),
+          listed(RELEASE_PR, 'app-release-v1.0.0-beta.56'),
+        ]),
+      ),
+    ])
+
+    const result = await runUpdate(directory)
+
+    expect(result.passed).toBe(false)
+    expect(result.updates).toEqual([
+      `repos/${REPOSITORY}/pulls/${String(RELEASE_PR)}/update-branch expected_head_sha=${STALE_HEAD}`,
+    ])
   })
 
   it('keeps waiting when GitHub does not list the runs, and goes on once it does', async () => {
