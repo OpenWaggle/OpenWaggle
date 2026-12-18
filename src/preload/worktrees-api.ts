@@ -12,4 +12,5 @@ export const worktreesApi = {
   getAutomaticWorktreeRemovalLog: invoke('worktrees:automatic-removal-log'),
   acknowledgeAutomaticWorktreeRemoval: invoke('worktrees:acknowledge-automatic-removal'),
   claimKeptWorktreeNotices: invoke('sessions:claim-kept-worktree-notices'),
+  acknowledgeKeptWorktreeNotices: invoke('sessions:acknowledge-kept-worktree-notices'),
 }

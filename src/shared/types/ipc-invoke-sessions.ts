@@ -11,7 +11,7 @@ import type {
 import type { SessionBranchId, SessionId, SessionNodeId } from './brand'
 import type {
   ChatFolderFiles,
-  KeptWorktree,
+  KeptWorktreeClaim,
   OwnedChatFolder,
   SessionDeletionResult,
 } from './chat-folder'
@@ -184,9 +184,14 @@ export interface IpcSessionInvokeChannelMap {
   }
   /**
    * The worktrees that Session deletion recovery kept because their project folder no longer
-   * exists (#634), each answered to one window once: the window that claims them names them.
+   * exists (#634), claimed by one window at a time: the window that claims them names them.
    */
-  'sessions:claim-kept-worktree-notices': { args: []; return: KeptWorktree[] }
+  'sessions:claim-kept-worktree-notices': { args: []; return: KeptWorktreeClaim }
+  /**
+   * The window named the worktrees of a claim, so they are no longer held. False when the claim
+   * ran out first and they went back to the windows.
+   */
+  'sessions:acknowledge-kept-worktree-notices': { args: [claimId: string]; return: boolean }
   /** Reports sent to the Session that no model request has read yet, oldest first. */
   'sessions:list-pending-reports': { args: [sessionId: SessionId]; return: SessionPendingReport[] }
   /** Where a `save_note` change shown in the Session's conversation stands now (#622). */

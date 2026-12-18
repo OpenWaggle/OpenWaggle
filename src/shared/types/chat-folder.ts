@@ -21,6 +21,16 @@ export interface KeptWorktree {
 }
 
 /**
+ * The worktrees startup recovery kept that one window claimed to name (#634). They stay held
+ * until the window acknowledges `claimId`, or go back to the other windows when it does not in
+ * time. `claimId` is null when there was nothing to claim.
+ */
+export interface KeptWorktreeClaim {
+  readonly claimId: string | null
+  readonly kept: readonly KeptWorktree[]
+}
+
+/**
  * The Chat folder a Session owns, which deleting it moves to the Trash (ADR 0076), whether or not
  * the Session still works in it.
  */

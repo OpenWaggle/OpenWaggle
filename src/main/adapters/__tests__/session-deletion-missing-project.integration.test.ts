@@ -5,7 +5,10 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { turnCheckpointRef } from '@shared/utils/turn-checkpoint-ref'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claimKeptWorktreeNotices } from '../../session-host/kept-worktree-notices'
+import {
+  acknowledgeKeptWorktreeNotices,
+  claimKeptWorktreeNotices,
+} from '../../session-host/kept-worktree-notices'
 import { createSession } from '../../store/session-details'
 import {
   ALL_GONE,
@@ -77,7 +80,7 @@ describe('deleting a Session whose project folder no longer exists', () => {
     state.userDataDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-gone-')))
     project = path.join(state.userDataDir, 'project')
     logged.lines.length = 0
-    claimKeptWorktreeNotices()
+    acknowledgeKeptWorktreeNotices(claimKeptWorktreeNotices().claimId ?? '')
     const { resetAppRuntimeForTests } = await import('../../runtime')
     await resetAppRuntimeForTests()
     await execFileAsync('git', ['init', '--quiet', '-b', 'main', project])
@@ -89,7 +92,7 @@ describe('deleting a Session whose project folder no longer exists', () => {
   })
 
   afterEach(async () => {
-    claimKeptWorktreeNotices()
+    acknowledgeKeptWorktreeNotices(claimKeptWorktreeNotices().claimId ?? '')
     const { resetAppRuntimeForTests } = await import('../../runtime')
     await resetAppRuntimeForTests()
     await fs.chmod(project, 0o700).catch(() => undefined)
@@ -171,7 +174,7 @@ describe('deleting a Session whose project folder no longer exists', () => {
       await expect(folderContents(bound.workingPath)).resolves.toEqual(before)
       expect(errors()).toEqual([])
       // A window that asked for the deletion names the folder itself; nothing is held for later.
-      expect(claimKeptWorktreeNotices()).toEqual([])
+      expect(claimKeptWorktreeNotices().kept).toEqual([])
     },
     TEST_TIMEOUT_MS,
   )
@@ -194,11 +197,11 @@ describe('deleting a Session whose project folder no longer exists', () => {
       await expect(deletionRows(bound.sessionId, bound.workspaceId)).resolves.toEqual(ALL_GONE)
       await expect(folderContents(bound.workingPath)).resolves.toEqual(before)
       expect(errors()).toEqual([])
-      expect(claimKeptWorktreeNotices()).toEqual([
+      expect(claimKeptWorktreeNotices().kept).toEqual([
         { sessionId: bound.sessionId, path: bound.workingPath },
       ])
       // Claimed once: another window does not announce it again.
-      expect(claimKeptWorktreeNotices()).toEqual([])
+      expect(claimKeptWorktreeNotices().kept).toEqual([])
     },
     TEST_TIMEOUT_MS,
   )

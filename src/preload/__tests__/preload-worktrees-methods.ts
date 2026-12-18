@@ -11,4 +11,5 @@ export const PRELOAD_WORKTREES_METHODS = [
   'getAutomaticWorktreeRemovalLog',
   'acknowledgeAutomaticWorktreeRemoval',
   'claimKeptWorktreeNotices',
+  'acknowledgeKeptWorktreeNotices',
 ] as const satisfies readonly (keyof OpenWaggleApi)[]

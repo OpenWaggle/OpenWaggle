@@ -8,7 +8,10 @@ import {
   sessionInWorktree,
 } from '../../adapters/__tests__/session-deletion-worktree.test-support'
 import { getSessionHostEventRuntime } from '../../session-host/session-host-events'
-import { claimKeptWorktreeNotices } from '../../session-host/kept-worktree-notices'
+import {
+  acknowledgeKeptWorktreeNotices,
+  claimKeptWorktreeNotices,
+} from '../../session-host/kept-worktree-notices'
 import {
   deleteThroughHost,
   installChatFolderHost,
@@ -55,7 +58,7 @@ describe('a worktree Session whose project folder no longer exists', () => {
   let project = ''
 
   beforeEach(async () => {
-    claimKeptWorktreeNotices()
+    acknowledgeKeptWorktreeNotices(claimKeptWorktreeNotices().claimId ?? '')
     project = path.join(host.root, 'project')
     await execFileAsync('git', ['init', '--quiet', '-b', 'main', project])
     await git(project, ['config', 'user.name', 'Tester'])
@@ -115,10 +118,11 @@ describe('a worktree Session whose project folder no longer exists', () => {
         },
       ])
       // The window that connects later claims it, once.
-      await expect(claimThroughHost()).resolves.toEqual([
-        { sessionId: bound.sessionId, path: bound.workingPath },
-      ])
-      await expect(claimThroughHost()).resolves.toEqual([])
+      await expect(claimThroughHost()).resolves.toEqual({
+        claimId: expect.any(String),
+        kept: [{ sessionId: bound.sessionId, path: bound.workingPath }],
+      })
+      await expect(claimThroughHost()).resolves.toEqual({ claimId: null, kept: [] })
     },
     TEST_TIMEOUT_MS,
   )

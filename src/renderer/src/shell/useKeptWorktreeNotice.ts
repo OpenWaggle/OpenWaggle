@@ -7,11 +7,17 @@ import { useUIStore } from '@/shell/ui-store'
 
 const logger = createRendererLogger('kept-worktrees')
 
-/** Claims the worktrees the Host kept and names them; another window that claimed them first wins. */
+/**
+ * Claims the worktrees the Host kept, names them, then says so: until then the Host keeps them,
+ * so a reload between the claim and the toast hands them to the next claim (#634). Another
+ * window that claimed them first wins.
+ */
 async function claimAndAnnounce() {
   try {
-    const kept = await api.claimKeptWorktreeNotices()
+    const { claimId, kept } = await api.claimKeptWorktreeNotices()
+    if (claimId === null) return
     announceKeptFolder(useUIStore.getState(), keptWorktreesNotice(kept), kept[0]?.path)
+    await api.acknowledgeKeptWorktreeNotices(claimId)
   } catch (error) {
     logger.warn('Could not read the worktrees a Session deletion kept', {
       error: error instanceof Error ? error.message : String(error),

@@ -4,7 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claimKeptWorktreeNotices } from '../../session-host/kept-worktree-notices'
+import {
+  acknowledgeKeptWorktreeNotices,
+  claimKeptWorktreeNotices,
+} from '../../session-host/kept-worktree-notices'
 import {
   ALL_GONE,
   deleteSession,
@@ -83,13 +86,13 @@ const notes = (worktree: string) => fs.readFile(path.join(worktree, 'notes.txt')
 async function startHost(prefix: string) {
   state.userDataDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)))
   failing.steps.clear()
-  claimKeptWorktreeNotices()
+  acknowledgeKeptWorktreeNotices(claimKeptWorktreeNotices().claimId ?? '')
   const { resetAppRuntimeForTests } = await import('../../runtime')
   await resetAppRuntimeForTests()
 }
 
 async function stopHost(locked?: string) {
-  claimKeptWorktreeNotices()
+  acknowledgeKeptWorktreeNotices(claimKeptWorktreeNotices().claimId ?? '')
   const { resetAppRuntimeForTests } = await import('../../runtime')
   await resetAppRuntimeForTests()
   if (locked) await fs.chmod(locked, 0o700).catch(() => undefined)
@@ -130,13 +133,13 @@ describe('a kept worktree a deletion stopped after forgetting', () => {
         ...ALL_GONE,
         journal: 1,
       })
-      expect(claimKeptWorktreeNotices()).toEqual([])
+      expect(claimKeptWorktreeNotices().kept).toEqual([])
 
       await recoverPendingDeletions()
 
       await expect(deletionRows(bound.sessionId, bound.workspaceId)).resolves.toEqual(ALL_GONE)
       await expect(notes(bound.workingPath)).resolves.toBe('not committed\n')
-      expect(claimKeptWorktreeNotices()).toEqual([
+      expect(claimKeptWorktreeNotices().kept).toEqual([
         { sessionId: bound.sessionId, path: bound.workingPath },
       ])
     },
@@ -173,7 +176,7 @@ describe.skipIf(UNREADABLE)('a worktree Session whose project folder cannot be l
         workspace: 1,
       })
       await expect(notes(bound.workingPath)).resolves.toBe('not committed\n')
-      expect(claimKeptWorktreeNotices()).toEqual([])
+      expect(claimKeptWorktreeNotices().kept).toEqual([])
     },
     TEST_TIMEOUT_MS,
   )

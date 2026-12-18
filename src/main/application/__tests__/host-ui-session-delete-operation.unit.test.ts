@@ -39,7 +39,8 @@ function dispatch(
   channel:
     | 'sessions:delete'
     | 'sessions:begin-project-removal'
-    | 'sessions:claim-kept-worktree-notices',
+    | 'sessions:claim-kept-worktree-notices'
+    | 'sessions:acknowledge-kept-worktree-notices',
   args: unknown[],
 ) {
   // A Session with no Workers: its deletion is the one Host command.
@@ -134,13 +135,27 @@ describe('Host UI Session deletion', () => {
     })
   })
 
-  it('hands each worktree startup recovery kept to the first window that claims it', async () => {
+  it('hands each worktree startup recovery kept to one window, until it says it named them', async () => {
     holdKeptWorktreeNotice({ sessionId: SESSION_ID, path: '/worktrees/recovered' })
 
-    await expect(dispatch('sessions:claim-kept-worktree-notices', [])).resolves.toEqual([
-      { sessionId: SESSION_ID, path: '/worktrees/recovered' },
-    ])
-    await expect(dispatch('sessions:claim-kept-worktree-notices', [])).resolves.toEqual([])
+    const claim = await dispatch('sessions:claim-kept-worktree-notices', [])
+    expect(claim).toEqual({
+      claimId: expect.any(String),
+      kept: [{ sessionId: SESSION_ID, path: '/worktrees/recovered' }],
+    })
+    await expect(dispatch('sessions:claim-kept-worktree-notices', [])).resolves.toEqual({
+      claimId: null,
+      kept: [],
+    })
+    const claimId =
+      claim !== null && typeof claim === 'object' ? Reflect.get(claim, 'claimId') : null
+    await expect(dispatch('sessions:acknowledge-kept-worktree-notices', [claimId])).resolves.toBe(
+      true,
+    )
+    await expect(dispatch('sessions:acknowledge-kept-worktree-notices', [claimId])).resolves.toBe(
+      false,
+    )
+    await expect(dispatch('sessions:acknowledge-kept-worktree-notices', [42])).rejects.toThrow()
   })
 
   it('keeps the notes of a Session it could not delete', async () => {
