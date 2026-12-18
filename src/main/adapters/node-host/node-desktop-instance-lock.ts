@@ -101,12 +101,15 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
     /**
      * Whether a lock's owner still holds it. A live process id that started well after the lock
      * was written is another process that reused it; one whose start cannot be read still holds
-     * it, so a failed reading never lets two Hosts write.
+     * it, so a failed reading never lets two Hosts write. A lock naming this process, which does
+     * not hold it, was left by an earlier process with the same id: a container's Host restarted
+     * as pid 1 finds its own.
      */
     const isLive = (owner: Effect.Success<ReturnType<typeof ownerOf>>) =>
       Effect.gen(function* () {
         if (owner === null || owner.kind === 'stale') return false
         if (owner.kind === 'held') return true
+        if (owner.pid === input.pid) return false
         if (!input.isProcessAlive(owner.pid)) return false
         const started = yield* input.processStartedAt(owner.pid)
         return started === null || started <= owner.written + OWNER_START_SLACK_MS

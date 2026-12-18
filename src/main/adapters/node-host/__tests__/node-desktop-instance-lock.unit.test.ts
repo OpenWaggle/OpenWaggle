@@ -153,6 +153,18 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     await reused.releaseSingleInstanceLock()
   })
 
+  // PR #640 review: a container's Host restarted as pid 1 found a lock naming pid 1, alive.
+  it('takes over a lock naming its own process id, which an earlier process left', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(LIVE_PID)}\n`)
+    const restarted = await lockFor(stateRoot, LIVE_PID, 'darwin', () => null)
+
+    expect(await restarted.requestSingleInstanceLock()).toBe(true)
+    await restarted.releaseSingleInstanceLock()
+    await expect(readFile(lockFile)).rejects.toThrow(/ENOENT/u)
+  })
+
   it.each([
     ['started before the lock was written', () => Date.now() - 7_200_000],
     ['started within the slack after it', () => Date.now() - 3_600_000 + OWNER_START_SLACK_MS / 2],
