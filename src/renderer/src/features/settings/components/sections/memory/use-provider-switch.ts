@@ -32,14 +32,23 @@ export type ProviderSwitch =
       readonly to: MemoryProviderChoice
       readonly notes: number
     }
-  /** The copy's report; `switched` is false when nothing could be copied, so the old one stays. */
+  /** The copy's report, and whether the switch was saved after it. */
   | {
       readonly step: 'copied'
       readonly from: MemoryProviderChoice
       readonly to: MemoryProviderChoice
       readonly report: MemoryNotesCopyReport
-      readonly switched: boolean
+      readonly outcome: CopyOutcome
     }
+
+/**
+ * After a copy: `switched`; `nothing-copied`, so the old provider stays; or `not-saved`, when the
+ * notes were copied but saving the switch failed, with why.
+ */
+export type CopyOutcome =
+  | { readonly kind: 'switched' }
+  | { readonly kind: 'nothing-copied' }
+  | { readonly kind: 'not-saved'; readonly reason: string }
 
 const IDLE: ProviderSwitch = { step: 'idle' }
 
@@ -92,17 +101,17 @@ export function useProviderSwitch() {
       report.copied === 0 &&
       report.skipped === 0 &&
       (report.failed.length > 0 || report.unread.length > 0)
-    const switched =
-      !nothingCopied &&
-      (await switchTo(to).then(
-        () => true,
-        (cause: unknown) => {
-          logger.warn('The provider could not be switched after a copy', { error: String(cause) })
-          setError('Your notes were copied, but the switch could not be saved. Choose it again.')
-          return false
-        },
-      ))
-    setState({ step: 'copied', from, to, report, switched })
+    const outcome: CopyOutcome = nothingCopied
+      ? { kind: 'nothing-copied' }
+      : await switchTo(to).then(
+          () => ({ kind: 'switched' }) as const,
+          (cause: unknown) => {
+            logger.warn('The provider could not be switched after a copy', { error: String(cause) })
+            const reason = ipcFailureMessage(cause, 'The settings could not be saved.')
+            return { kind: 'not-saved', reason } as const
+          },
+        )
+    setState({ step: 'copied', from, to, report, outcome })
   }
 
   return {

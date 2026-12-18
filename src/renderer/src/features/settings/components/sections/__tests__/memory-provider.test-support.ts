@@ -7,12 +7,15 @@ import type {
   MemoryNoteView,
   MemoryProviderNotesCount,
 } from '@shared/types/memory-notes-page'
+import type { IpcCoreInvokeChannelMap } from '@shared/types/ipc-invoke-core'
 import type { MemoryProviderChoice } from '@shared/types/memory'
 import { DEFAULT_MEMORY_VAULT_SETTINGS } from '@shared/types/memory'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { screen, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
+
+type SettingsUpdateResult = IpcCoreInvokeChannelMap['settings:update']['return']
 
 export const VAULT = '/Users/me/Notes'
 const NOW = Date.now()
@@ -89,7 +92,7 @@ export function createApi() {
     selectMemoryFolder: vi.fn<(purpose?: MemoryFolderPurpose) => Promise<string | null>>(() =>
       Promise.resolve(VAULT),
     ),
-    updateSettings: vi.fn(() => Promise.resolve({ ok: true } as const)),
+    updateSettings: vi.fn<() => Promise<SettingsUpdateResult>>(() => Promise.resolve({ ok: true })),
     openPath: vi.fn(() => Promise.resolve(undefined)),
     getHomeDirectory: vi.fn(() => '/Users/me'),
   }

@@ -4,16 +4,31 @@ import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { Spinner } from '@/shared/ui/Spinner'
 import { memoryProviderOption } from './memory-provider-options'
-import type { ProviderSwitch } from './use-provider-switch'
+import type { CopyOutcome, ProviderSwitch } from './use-provider-switch'
 
 function notesCount(count: number) {
   return `${String(count)} ${count === 1 ? 'note' : 'notes'}`
 }
 
+/** Where notes are kept after the copy, and why when the switch did not happen. */
+function outcomeSentence(outcome: CopyOutcome, from: string, to: string) {
+  if (outcome.kind === 'switched') return `Notes are now kept in ${to}.`
+  if (outcome.kind === 'nothing-copied') {
+    return `Nothing could be copied, so notes are still kept in ${from}.`
+  }
+  return `The switch to ${to} could not be saved: ${outcome.reason} Notes are still kept in ${from}; choose ${to} again.`
+}
+
+function reportTitle(outcome: CopyOutcome, to: string) {
+  if (outcome.kind === 'switched') return `Notes copied into ${to}`
+  if (outcome.kind === 'nothing-copied') return 'Notes not copied'
+  return 'Notes copied, but the switch was not saved'
+}
+
 /** The copy's counts, then each note that failed and each pinned note that now loads on demand. */
 function CopyReport(props: {
   readonly report: MemoryNotesCopyReport
-  readonly switched: boolean
+  readonly outcome: CopyOutcome
   readonly from: string
   readonly to: string
 }) {
@@ -24,10 +39,7 @@ function CopyReport(props: {
         Copied {notesCount(report.copied)}
         {report.skipped > 0 ? `, skipped ${String(report.skipped)} already there` : ''}
         {report.failed.length > 0 ? `, ${String(report.failed.length)} failed` : ''}.{' '}
-        {props.switched
-          ? `Notes are now kept in ${props.to}.`
-          : `Nothing could be copied, so notes are still kept in ${props.from}.`}{' '}
-        The originals are left as they were.
+        {outcomeSentence(props.outcome, props.from, props.to)} The originals are left as they were.
       </p>
       {report.unpinned.length > 0 ? (
         <div>
@@ -89,9 +101,9 @@ export function ProviderSwitchDialog(props: {
       <ModalDialog labelledBy={titleId} onClose={props.onClose}>
         <div className="p-5">
           <h2 id={titleId} className="text-sm font-semibold text-text-primary">
-            {state.switched ? `Notes copied into ${to}` : 'Notes not copied'}
+            {reportTitle(state.outcome, to)}
           </h2>
-          <CopyReport report={state.report} switched={state.switched} from={from} to={to} />
+          <CopyReport report={state.report} outcome={state.outcome} from={from} to={to} />
           <div className="mt-5 flex justify-end">
             <Button variant="primary" size="sm" onClick={props.onClose}>
               Done

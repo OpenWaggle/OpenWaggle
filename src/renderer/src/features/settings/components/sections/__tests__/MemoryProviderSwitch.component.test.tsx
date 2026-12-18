@@ -179,3 +179,24 @@ it('switches at once when there is nothing to copy, and keeps the provider when 
   expect(within(report).getByRole('status')).toHaveTextContent('notes are still kept in OpenWaggle')
   expect(api.updateSettings).not.toHaveBeenCalledWith({ memoryProvider: 'vault' })
 })
+
+// PR #650 review: a copy that worked followed by a switch that failed read "Nothing could be copied".
+it('says the notes were copied and the switch was not saved, with why, when saving the switch fails', async () => {
+  useVault(VAULT)
+  api.updateSettings.mockResolvedValue({ ok: false, error: 'The settings file is read-only.' })
+  renderWithQueryClient(<MemorySection />)
+  await screen.findByRole('region', { name: 'Always loaded' })
+
+  fireEvent.click(option('OpenWaggle'))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Copy' }))
+
+  const report = await screen.findByRole('dialog', {
+    name: 'Notes copied, but the switch was not saved',
+  })
+  expect(within(report).getByRole('status')).toHaveTextContent(
+    'Copied 2 notes, skipped 1 already there, 1 failed. The switch to OpenWaggle could not be saved: The settings file is read-only. Notes are still kept in your Obsidian vault; choose OpenWaggle again.',
+  )
+  expect(within(report).queryByText(/Nothing could be copied/)).toBeNull()
+  fireEvent.click(within(report).getByRole('button', { name: 'Done' }))
+  expect(option('Obsidian vault')).toHaveTextContent('In use')
+})

@@ -214,7 +214,8 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   providers can join), `VaultSetup` (vault folder, agent folder text field, left-out list with
   `.obsidian/` and `.trash/` fixed), `ProviderSwitchDialog` + `use-provider-switch.ts`. Choosing
   the vault only shows its setup; **Keep notes in this vault** asks. No notes to copy switches at
-  once; a copy that saved and skipped nothing keeps the old provider. Comb's folder card is hidden
+  once; a copy that saved and skipped nothing keeps the old provider, and one whose switch then failed
+  to save reports `CopyOutcome` `not-saved` with the reason (not "Nothing could be copied"). Comb's folder card is hidden
   while the vault is in use. Read-only rows (`MemoryNoteView.readOnly`) have no Edit/Delete and
   name their folder from `Note.pageFolder` (set by `vault-notes.ts` for a user page below the
   vault's top). The picker is a roving-tabindex radio group (`radioTargetIndex` from
