@@ -106,10 +106,11 @@ function perActionChoicesNote(variants: readonly SessionsToolRuntimeVariant[], k
   const shared = first.filter((value) => sets.every((values) => values.includes(value)))
   if (sets.every((values) => values.length === shared.length)) return undefined
   if (shared.length === 0) return `Per action: ${groupedActions(valuesByAction).join('; ')}.`
+  const sharedValues = new Set(shared)
   const own = new Map(
     [...valuesByAction].map(([action, values]) => [
       action,
-      values.filter((value) => !shared.includes(value)),
+      values.filter((value) => !sharedValues.has(value)),
     ]),
   )
   return `${shared.join('|')} for all; plus ${groupedActions(own).join('; ')}.`
