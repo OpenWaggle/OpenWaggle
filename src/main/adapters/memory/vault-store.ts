@@ -6,7 +6,8 @@
  * correction writes its new page and removes the old one, so none of the old text stays; an edit
  * that changes a page's text renames it when it still has the name OpenWaggle gave it. The user's
  * pages are read-only: the one change made to one is its `openwaggle` property, when the user pins
- * or unpins it in Settings, and any other change fails before anything is written.
+ * or unpins it in Settings, and a save that changes any other field fails before anything is
+ * written.
  */
 import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
 import { MemoryProviderError } from '../../ports/memory-provider'
@@ -151,8 +152,18 @@ async function pinUserPage(context: VaultStoreContext, page: VaultNote, note: No
   }
 }
 
-function onlyLoadDiffers(stored: Note, note: Note) {
-  return stored.text === note.text && (stored.details ?? '') === (note.details ?? '')
+/** Whether `note` is the stored note with at most its pin changed: every other field the same. */
+function onlyPinDiffers(stored: Note, note: Note) {
+  const fields = new Set([...Object.keys(stored), ...Object.keys(note)])
+  fields.delete('load')
+  return [...fields].every((field) => Reflect.get(stored, field) === Reflect.get(note, field))
+}
+
+function notOnlyPinError(note: Note) {
+  return new MemoryProviderError(
+    'invalid',
+    `${note.id} (${JSON.stringify(note.text)}) is a page the user wrote in their vault; OpenWaggle changes only whether it is pinned, never its text, details or other fields.`,
+  )
 }
 
 /** Saves `note` and removes the agent pages it replaces; returns the IDs removed. */
@@ -161,16 +172,15 @@ export function saveVaultNote(context: VaultStoreContext, note: Note, replaces: 
   const existing = byId.get(note.id)
   const replaced = replaces.flatMap((id) => (id === note.id ? [] : (byId.get(id) ?? [])))
   const readOnly = replaced.filter((held) => held.note.readOnly === true).map((held) => held.note)
-  if (
-    existing?.note.readOnly === true &&
-    (!onlyLoadDiffers(noteWithPage(existing, context.bodyOf), note) || replaced.length > 0)
-  ) {
-    readOnly.unshift(existing.note)
-  }
+  const userPage = existing?.note.readOnly === true ? existing : undefined
+  if (userPage && replaced.length > 0) readOnly.unshift(userPage.note)
   if (readOnly.length > 0) return Promise.reject(readOnlyError(readOnly))
+  if (userPage && !onlyPinDiffers(noteWithPage(userPage, context.bodyOf), note)) {
+    return Promise.reject(notOnlyPinError(userPage.note))
+  }
   return locked(context, async () => {
-    if (existing?.note.readOnly === true) {
-      await pinUserPage(context, existing, note)
+    if (userPage) {
+      await pinUserPage(context, userPage, note)
       return []
     }
     const written = (await writeAgentPage(context, note, existing, replaced)).toLowerCase()
