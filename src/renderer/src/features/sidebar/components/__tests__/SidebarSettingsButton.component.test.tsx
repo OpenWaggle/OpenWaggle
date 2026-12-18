@@ -3,26 +3,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { SidebarSettingsButton } from '../SidebarNavigation'
 
 describe('SidebarSettingsButton', () => {
-  it('keeps the Settings label beside a compact Usage & Cost icon button', () => {
+  it('opens Settings from the full-width row', () => {
     const onOpenSettings = vi.fn()
-    const onOpenUsageCost = vi.fn()
-    render(
-      <SidebarSettingsButton onOpenSettings={onOpenSettings} onOpenUsageCost={onOpenUsageCost} />,
-    )
+    render(<SidebarSettingsButton onOpenSettings={onOpenSettings} />)
 
     const settings = screen.getByRole('button', { name: 'Settings' })
-    const usage = screen.getByRole('button', { name: 'Usage & Cost' })
     expect(settings).toHaveTextContent('Settings')
     expect(settings).toHaveClass('flex-1')
-    // A full-width Usage button squeezed the Settings label out of the footer.
-    expect(usage).not.toHaveClass('w-full')
-    expect(usage).toHaveClass('size-7.5')
-
-    fireEvent.click(usage)
-    expect(onOpenUsageCost).toHaveBeenCalledOnce()
-    expect(onOpenSettings).not.toHaveBeenCalled()
 
     fireEvent.click(settings)
     expect(onOpenSettings).toHaveBeenCalledOnce()
+  })
+
+  // Usage & Cost is a row in Pages now (ADR 0090).
+  it('has no Usage & Cost button', () => {
+    render(<SidebarSettingsButton onOpenSettings={vi.fn()} />)
+
+    expect(screen.queryByRole('button', { name: 'Usage & Cost' })).toBeNull()
   })
 })

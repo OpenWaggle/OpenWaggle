@@ -24,11 +24,13 @@ function StateIcon({
 }
 
 /**
- * Filter chips across the whole tree.
+ * Filter chips across the whole tree, in the State strip above Settings (ADR 0090).
  *
  * They exist so a state can be reached without hunting through projects: one click isolates
  * every failing session wherever it lives. A chip only appears when something is in that
  * state, so the row is a summary of what is actually happening rather than a fixed toolbar.
+ * The strip sits under the sections, so when it appears the lists above give up its height
+ * rather than every row moving down.
  */
 export function SidebarStatusChips({
   counts,
@@ -56,48 +58,50 @@ export function SidebarStatusChips({
   if (shown.length === 0) return null
 
   return (
-    <fieldset
-      aria-label="Filter sessions by state"
-      data-qa="sidebar-chips"
-      className="flex flex-none flex-wrap gap-1 px-2.5 pt-0.5 pb-2"
-    >
-      {shown.map(({ state, count }) => {
-        const meta = sidebarRowStateMeta(state)
-        const isActive = activeState === state
-        /*
-         * Two variables, not one. The tint and the border come from the role; the text comes from
-         * the label role, because a chip tints its own background from the same hue and painting
-         * text with the icon colour measured 3.76:1 on the active chip.
-         */
-        const chipStyle: React.CSSProperties & {
-          '--chip': string
-          '--chip-text': string
-        } = { '--chip': meta.colorVar, '--chip-text': meta.labelColorVar }
+    <div data-qa="sidebar-state-strip" className="shrink-0 border-t border-border pt-2">
+      <fieldset
+        aria-label="Filter sessions by state"
+        data-qa="sidebar-chips"
+        className="flex flex-none flex-wrap gap-1 px-2.5 pb-2"
+      >
+        {shown.map(({ state, count }) => {
+          const meta = sidebarRowStateMeta(state)
+          const isActive = activeState === state
+          /*
+           * Two variables, not one. The tint and the border come from the role; the text comes from
+           * the label role, because a chip tints its own background from the same hue and painting
+           * text with the icon colour measured 3.76:1 on the active chip.
+           */
+          const chipStyle: React.CSSProperties & {
+            '--chip': string
+            '--chip-text': string
+          } = { '--chip': meta.colorVar, '--chip-text': meta.labelColorVar }
 
-        return (
-          <Button
-            key={state}
-            variant="unstyled"
-            type="button"
-            aria-pressed={isActive}
-            aria-label={`${isActive ? 'Clear filter' : 'Show only'}: ${meta.label}, ${String(count)}`}
-            onClick={() => onToggle(state)}
-            data-qa="sidebar-chip"
-            style={chipStyle}
-            className={cn(
-              'flex h-6 items-center gap-1.5 rounded-full border px-2.5 font-semibold text-xs transition-colors',
-              isActive
-                ? 'border-[color-mix(in_srgb,var(--chip)_60%,transparent)] bg-[color-mix(in_srgb,var(--chip)_16%,transparent)] text-(--chip-text)'
-                : 'border-border-light bg-bg text-text-tertiary hover:border-text-muted hover:text-text-primary',
-            )}
-          >
-            <StateIcon state={state} className="size-2.5" />
-            {meta.shortLabel}
-            <span className="tabular-nums opacity-80">{count}</span>
-          </Button>
-        )
-      })}
-    </fieldset>
+          return (
+            <Button
+              key={state}
+              variant="unstyled"
+              type="button"
+              aria-pressed={isActive}
+              aria-label={`${isActive ? 'Clear filter' : 'Show only'}: ${meta.label}, ${String(count)}`}
+              onClick={() => onToggle(state)}
+              data-qa="sidebar-chip"
+              style={chipStyle}
+              className={cn(
+                'flex h-6 items-center gap-1.5 rounded-full border px-2.5 font-semibold text-xs transition-colors',
+                isActive
+                  ? 'border-[color-mix(in_srgb,var(--chip)_60%,transparent)] bg-[color-mix(in_srgb,var(--chip)_16%,transparent)] text-(--chip-text)'
+                  : 'border-border-light bg-bg text-text-tertiary hover:border-text-muted hover:text-text-primary',
+              )}
+            >
+              <StateIcon state={state} className="size-2.5" />
+              {meta.shortLabel}
+              <span className="tabular-nums opacity-80">{count}</span>
+            </Button>
+          )
+        })}
+      </fieldset>
+    </div>
   )
 }
 

@@ -20,9 +20,17 @@ interface SidebarFilterState {
    * registers, and so the field never has to reset a flag it did not set.
    */
   readonly focusRequest: number
+  /**
+   * The Search row has become the field (ADR 0090). Also not persisted. The field stays while it
+   * holds a query, whatever this says, so a query is never applied with nowhere to see it.
+   */
+  readonly searchOpen: boolean
   readonly toggleState: (state: SidebarRowState) => void
   readonly setQuery: (query: string) => void
+  /** Open the field in place of the Search row and focus it. */
   readonly requestFocus: () => void
+  /** Put the Search row back. */
+  readonly closeSearch: () => void
   readonly clear: () => void
 }
 
@@ -30,6 +38,7 @@ export const useSidebarFilterStore = create<SidebarFilterState>()((set) => ({
   activeState: null,
   query: '',
   focusRequest: 0,
+  searchOpen: false,
 
   // Clicking the active chip clears it, so the same control both applies and removes.
   toggleState: (state) =>
@@ -37,7 +46,10 @@ export const useSidebarFilterStore = create<SidebarFilterState>()((set) => ({
 
   setQuery: (query) => set((current) => (current.query === query ? current : { query })),
 
-  requestFocus: () => set((current) => ({ focusRequest: current.focusRequest + 1 })),
+  requestFocus: () =>
+    set((current) => ({ focusRequest: current.focusRequest + 1, searchOpen: true })),
+
+  closeSearch: () => set((current) => (current.searchOpen ? { searchOpen: false } : current)),
 
   clear: () =>
     set((current) =>

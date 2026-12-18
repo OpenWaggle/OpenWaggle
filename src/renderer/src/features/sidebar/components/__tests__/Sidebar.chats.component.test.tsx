@@ -151,11 +151,16 @@ describe('Sidebar Chats (ADR 0076)', () => {
     ipc.listPinnedSessions.mockResolvedValue([])
   })
 
-  it('lists Chats under Chats, above Projects', async () => {
+  // Projects comes first by default (ADR 0090, amending ADR 0076).
+  it('lists Chats under Chats, below Projects', async () => {
     await renderSidebar()
 
     const heads = [...document.querySelectorAll('[data-qa="sidebar-section-head"]')]
-    expect(heads.map((head) => head.firstElementChild?.textContent)).toEqual(['Chats', 'Projects'])
+    expect(heads.map((head) => head.firstElementChild?.textContent)).toEqual([
+      'Pages',
+      'Projects',
+      'Chats',
+    ])
     expect(within(chatsSection()).getByText('Gift ideas for dad')).toBeInTheDocument()
     expect(within(chatsSection()).queryByText('Fix provider scoping')).toBeNull()
   })
@@ -207,16 +212,18 @@ describe('Sidebar Chats (ADR 0076)', () => {
     },
   )
 
-  it('says when there are no Chats', async () => {
+  // A section with nothing to list shows only its heading (ADR 0090).
+  it('shows only its heading when there are no Chats', async () => {
     resetStores([PROJECT_SESSION])
     await renderSidebar()
-    expect(within(chatsSection()).getByText('No chats yet')).toBeInTheDocument()
+    expect(within(chatsSection()).queryByRole('list')).toBeNull()
+    expect(within(chatsSection()).getByText('Chats')).toBeInTheDocument()
   })
 
-  it('says when no Chat matches the search', async () => {
+  it('shows only its heading when no Chat matches the search', async () => {
     useSidebarFilterStore.setState({ query: 'provider' })
     await renderSidebar()
-    expect(within(chatsSection()).getByText('No chats match')).toBeInTheDocument()
+    expect(within(chatsSection()).queryByRole('list')).toBeNull()
   })
 
   it("shows a Chat's Workers with their Chat, as a project shows a Queen's", async () => {
@@ -263,14 +270,15 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(screen.queryByText('Clone to new session')).toBeNull()
   })
 
-  it('says the Chats are pinned above when every Chat is pinned', async () => {
+  it('lists a pinned Chat under Pinned only, leaving Chats its heading', async () => {
     const pin = { sessionId: CHAT.id, pinnedAt: 1, sortKey: 'a' }
     ipc.listPinnedSessions.mockResolvedValue([pin])
     usePinnedSessionsStore.setState({ pins: [pin], sortMode: 'manual' })
     await renderSidebar()
 
-    expect(await within(chatsSection()).findByText('1 chat pinned above')).toBeInTheDocument()
-    expect(within(chatsSection()).queryByText('No chats yet')).toBeNull()
+    const pinned = await screen.findByRole('region', { name: 'Pinned sessions' })
+    expect(within(pinned).getByText('Gift ideas for dad')).toBeInTheDocument()
+    expect(within(chatsSection()).queryByText('Gift ideas for dad')).toBeNull()
   })
 
   it('asks before deleting a Chat, saying its folder and its files move to the Trash', async () => {

@@ -210,6 +210,14 @@ describe('sidebar view store', () => {
     useSidebarViewStore.getState().setSessionSortMode('name')
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
 
-    expect(persistedStateKeys()).toEqual(['projectExpandedByPath', 'sessionSortMode'])
+    expect(persistedStateKeys()).toEqual([
+      'chatsHeightPx',
+      'detailedRows',
+      'pageOrder',
+      'pagesFolded',
+      'projectExpandedByPath',
+      'sectionOrder',
+      'sessionSortMode',
+    ])
   })
 })

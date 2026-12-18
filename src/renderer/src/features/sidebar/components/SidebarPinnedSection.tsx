@@ -11,6 +11,7 @@ import {
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { SessionListItem, type SessionRowHighlight } from './SessionListItem'
+import { SidebarScroller } from './SidebarScroller'
 import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
 
 const PINNED_SESSION_DRAG_TYPE = 'application/x-openwaggle-pinned-session'
@@ -50,9 +51,13 @@ export interface PinnedSortControlState {
 
 interface SidebarPinnedSectionProps {
   readonly rows: readonly PinnedSessionRow[]
-  readonly activeSessionId: string | null
-  /** The Queen of the Hive the open Worker belongs to, for her secondary row highlight. */
-  readonly activeHiveRootId: string | null
+  /**
+   * The open Session, and the Queen of the Hive the open Worker belongs to, for her secondary row
+   * highlight.
+   */
+  readonly active: { readonly sessionId: string | null; readonly hiveRootId: string | null }
+  /** The height the section shows before it scrolls, in rows and the px of one row. */
+  readonly visible: { readonly rows: number; readonly rowPx: number }
   readonly sort: PinnedSortControlState
   readonly displayProjectName: (path: string) => string
   readonly sessionActions: SidebarSessionActions
@@ -104,16 +109,17 @@ function PinnedSortMenu({ sort }: { readonly sort: PinnedSortControlState }) {
 }
 
 /**
- * The Pinned section: every Pinned session, in the active Pinned sort, above the project
- * list. Rendered only when something is pinned, so an unused feature costs no space.
+ * The Pinned section: every Pinned session, in the active Pinned sort, between Pages and the
+ * two lists. Rendered only when something is pinned, so an unused feature costs no space. It shows
+ * up to five rows and scrolls inside itself (ADR 0090), fewer in a short window.
  *
  * Reordering is drag-and-drop and only offered in Manual order — the derived sorts are
  * computed from session data, so dragging within them would have nothing to write.
  */
 export function SidebarPinnedSection({
   rows,
-  activeSessionId,
-  activeHiveRootId,
+  active,
+  visible,
   sort,
   displayProjectName,
   sessionActions,
@@ -132,32 +138,34 @@ export function SidebarPinnedSection({
   const showProjectLabel = projectPaths.size > 1
 
   return (
-    <section aria-label="Pinned sessions" className="shrink-0">
+    <section aria-label="Pinned sessions" data-qa="sidebar-section-pinned" className="shrink-0">
       <SidebarSectionHead label="Pinned" count={rows.length}>
         <PinnedSortMenu sort={sort} />
       </SidebarSectionHead>
-      <ul>
-        {rows.map((row, renderIndex) => (
-          <PinnedSessionListItem
-            key={String(row.session.id)}
-            row={row}
-            place={{ index: renderIndex, count: rows.length, draggable }}
-            highlight={pinnedRowHighlight({
-              activeSessionId,
-              activeHiveRootId,
-              sessionId: String(row.session.id),
-            })}
-            projectLabel={
-              showProjectLabel && row.session.projectPath
-                ? displayProjectName(row.session.projectPath)
-                : ''
-            }
-            sessionActions={sessionActions}
-            workerAttention={workerAttentionOf(String(row.session.id))}
-            onReorder={onReorder}
-          />
-        ))}
-      </ul>
+      <SidebarScroller maxHeightPx={visible.rows * visible.rowPx}>
+        <ul>
+          {rows.map((row, renderIndex) => (
+            <PinnedSessionListItem
+              key={String(row.session.id)}
+              row={row}
+              place={{ index: renderIndex, count: rows.length, draggable }}
+              highlight={pinnedRowHighlight({
+                activeSessionId: active.sessionId,
+                activeHiveRootId: active.hiveRootId,
+                sessionId: String(row.session.id),
+              })}
+              projectLabel={
+                showProjectLabel && row.session.projectPath
+                  ? displayProjectName(row.session.projectPath)
+                  : ''
+              }
+              sessionActions={sessionActions}
+              workerAttention={workerAttentionOf(String(row.session.id))}
+              onReorder={onReorder}
+            />
+          ))}
+        </ul>
+      </SidebarScroller>
     </section>
   )
 }
