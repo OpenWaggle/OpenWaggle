@@ -217,9 +217,14 @@ Recovery of #628, 18 December: the `autorelease: pending` label came off, #644 r
 release commit, Package Release run 50265322273 failed at "version must increase" as planned,
 and two minutes after the merge Release Please had opened #646 with the same three versions. A
 `BEGIN_COMMIT_OVERRIDE` block with a `chore:` line in #644's body kept the revert out of the
-package changelogs (release-please 17.6.1 reads the merged PR's body when it runs). Not seen on
-GitHub yet: update-branch on the Release Please branch with `GITHUB_TOKEN`, and the updater's
-re-run of the held run there.
+package changelogs (release-please 17.6.1 reads the merged PR's body when it runs). #647 then
+landed on `main`: updater run 50275647880 merged `main` into #646 with `GITHUB_TOKEN` (so
+update-branch works on the Release Please branch), the held `pull_request` run 50275703974 was
+listed 21 seconds after that updater run started, and the dispatched run passed without
+unblocking the PR a second time. The maintainer started the held run by hand, #646 merged as
+`7dcf3f06c` with its head's tree, and Package Release run 50280994040 published extension-sdk
+0.3.3, extension-react 0.2.4 and pi-waggle 0.2.4. Not seen on GitHub yet: the updater's own
+re-run of a held run (#648 merged a minute after #646, with no package release PR open).
 
 A workflow command's properties are split on commas, so an `::error title=…` with a comma loses
 everything after it (the runner keeps only pieces with `=`); the message after `::` may have
