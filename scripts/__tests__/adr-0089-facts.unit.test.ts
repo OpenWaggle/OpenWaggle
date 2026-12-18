@@ -16,9 +16,10 @@ const ADR = readFileSync(
  * ADRs after 0089 that grow the same budgets, in order: a budget 0089 raised and a later ADR raised
  * again starts that ADR's growth from 0089's value, and the last growth is the budget's value.
  */
-const LATER_ADRS = ['docs/adr/0090-the-session-host-runs-without-electron.md'].map((file) =>
-  readFileSync(path.join(ROOT, file), 'utf8'),
-)
+const LATER_ADRS = [
+  'docs/adr/0090-the-session-host-runs-without-electron.md',
+  'docs/adr/0091-the-session-host-runs-a-headless-browser-it-downloads-once.md',
+].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
 function syncHookFunctions() {
@@ -46,7 +47,9 @@ function budget(metric: string) {
   if (typeof entry !== 'object' || entry === null) return null
   return { value: Reflect.get(entry, 'value'), quantum: Reflect.get(entry, 'quantum') }
 }
-const BUDGET_GROWTH = /`(main\.[\w.<>-]+)`[^`]*? from ([\d,]+) to ([\d,]+) \(\+(\d+) × ([\d,]+)\)/gu
+/** A budget change: `from … to … (+n × quantum)`, or `(−n × quantum)` for one that shrank. */
+const BUDGET_GROWTH =
+  /`(main\.[\w.<>-]+)`[^`]*? from ([\d,]+) to ([\d,]+) \(([+−])(\d+) × ([\d,]+)\)/gu
 
 function number(text: string) {
   return Number(text.replaceAll(',', ''))
@@ -61,26 +64,30 @@ function budgetGrowths(adr: string) {
   return {
     metrics: growths.map((growth) => growth[1]),
     entries,
-    growths: growths.flatMap(([, metric = '', from = '', to = '', count = '', quantum = '']) =>
-      (metric.includes('<entry>')
-        ? entries.map((entry) => metric.replace('<entry>', entry))
-        : [metric]
-      ).map((name) => ({
-        name,
-        from: number(from),
-        to: number(to),
-        count: number(count),
-        quantum: number(quantum),
-      })),
+    growths: growths.flatMap(
+      ([, metric = '', from = '', to = '', sign = '', count = '', quantum = '']) =>
+        (metric.includes('<entry>')
+          ? entries.map((entry) => metric.replace('<entry>', entry))
+          : [metric]
+        ).map((name) => ({
+          name,
+          from: number(from),
+          to: number(to),
+          count: sign === '−' ? -number(count) : number(count),
+          quantum: number(quantum),
+        })),
     ),
   }
 }
 
-/** The value a budget has after ADR 0089: where a later ADR grows it from, else its budget now. */
-function valueAfter(name: string) {
-  const later = LATER_ADRS.flatMap((adr) => budgetGrowths(adr).growths).filter(
-    (growth) => growth.name === name,
-  )
+/**
+ * The value a budget has after ADR 0089, or after the later ADR at `index`: where a still later ADR
+ * changes it from, else its budget now.
+ */
+function valueAfter(name: string, index = -1) {
+  const later = LATER_ADRS.slice(index + 1)
+    .flatMap((adr) => budgetGrowths(adr).growths)
+    .filter((growth) => growth.name === name)
   const [next] = later
   return next === undefined ? budget(name) : { value: next.from, quantum: next.quantum }
 }
@@ -109,12 +116,12 @@ describe('ADR 0089', () => {
     }
   })
 
-  it('leads each budget a later ADR grows again to its value now', () => {
-    for (const adr of LATER_ADRS) {
+  it('leads each budget a later ADR changes again to the next change, or to its value now', () => {
+    for (const [index, adr] of LATER_ADRS.entries()) {
       const { growths } = budgetGrowths(adr)
       expect(growths.length).toBeGreaterThan(0)
       for (const { name, from, to, count, quantum } of growths) {
-        expect(budget(name), name).toEqual({ value: to, quantum })
+        expect(valueAfter(name, index), name).toEqual({ value: to, quantum })
         expect(from + count * quantum, name).toBe(to)
       }
     }
