@@ -11,8 +11,8 @@
  * key, comment, the fences, the line endings (a CRLF page stays CRLF) and the page's text stay byte
  * for byte. Unpinning a page OpenWaggle pinned gives back the bytes it had when the page had no
  * header or a header with other properties; a header left with nothing but the pin goes, so a page
- * whose header was empty or blank (`---` then `---`, with nothing but spaces or blank lines
- * between) loses it.
+ * whose header was empty or blank (`---` then `---`, only whitespace between) loses it on pin then
+ * unpin. Unpinning a page that holds no pin leaves it as it is.
  */
 import type { NoteLoadKind } from '@shared/types/memory'
 import type { Note } from '../../domain/memory/note'
@@ -164,7 +164,8 @@ export function withPagePin(content: string, pinned: boolean) {
   const newline = lineBreakOf(header.open)
   const pinLine = `${LOAD_PROPERTY}: ${ALWAYS}${newline}`
   if (header.yaml.trim() === '') {
-    return pinned ? `${header.open}${pinLine}${header.close}${header.rest}` : header.rest
+    // An empty header holds no pin to remove, so a page OpenWaggle never pinned keeps it.
+    return pinned ? `${header.open}${pinLine}${header.close}${header.rest}` : content
   }
   const keys = Object.keys(headerProperties(header.yaml))
   if (!pinned && keys.length === 1 && keys[0] === LOAD_PROPERTY) return header.rest

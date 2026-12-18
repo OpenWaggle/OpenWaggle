@@ -127,6 +127,34 @@ describe("pin and unpin keep the user's page byte for byte (PR #650 review)", ()
   })
 
   it.each([
+    ['empty', '---\n---\nWindow seat.\n'],
+    ['blank', '---\n \t\n---\nWindow seat.\n'],
+  ])(
+    'pins a page whose header is %s inside it, and unpinning removes the header',
+    async (_case, original) => {
+      const { pinned, unpinned } = await pinThenUnpin(original)
+
+      expect(pinned).toBe('---\nopenwaggle: always\n---\nWindow seat.\n')
+      expect(unpinned).toBe('Window seat.\n')
+    },
+  )
+
+  // Unpinning a page that was never pinned dropped its empty header (short review 3).
+  it.each([
+    ['empty', '---\n---\nWindow seat.\n'],
+    ['blank', '---\n \t\n---\nWindow seat.\n'],
+  ])('leaves an unpinned page whose header is %s as it was', async (_case, original) => {
+    const vault = await testVault()
+    await vault.write('Travel.md', original)
+    const [page] = await vault.list()
+    if (!page) throw new Error('Expected the page')
+
+    await vault.save({ ...page, load: 'on-demand' })
+
+    expect(await vault.read('Travel.md')).toBe(original)
+  })
+
+  it.each([
     ['only a comment', '# Written by hand\n', 'holds no properties'],
     ['a list', '- one\n- two\n', 'is a list, not properties'],
   ])('refuses to pin a page whose header is %s, saying why', async (_case, yaml, reason) => {

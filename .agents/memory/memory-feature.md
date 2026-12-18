@@ -160,7 +160,7 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   change its size or set its mtime. `readPageFile` drops a leading BOM (so a header is found);
   `rewritePageFile` puts it back. A pin splices with the page's own fences and line break
   (`editFrontmatter` inserts lines ended as the YAML's first line), so pin then unpin gives back
-  the bytes, except that an empty or blank header (`---` then `---`, only whitespace between) is removed with the pin; a header that is not a mapping fails `invalid` naming why, never quoting it. A pin of a user page is rewritten in place
+  the bytes, except that an empty or blank header (`---` then `---`, only whitespace between) is removed on unpin (a page never pinned keeps it); a header that is not a mapping fails `invalid` naming why, never quoting it. A pin of a user page is rewritten in place
   (`rewritePageFile`), never temp + rename: its birthtime orders pinned pages. In place truncates
   first, so its path and bytes go to a `<hash>.page-backup` beside the index (never the vault;
   `vault-page-backup.ts`), written to `.tmp`, synced and renamed into place, never over one
