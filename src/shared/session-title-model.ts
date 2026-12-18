@@ -1,7 +1,10 @@
 import { SupportedModelId } from './types/brand'
 import { parseModelRef } from './types/llm'
 
-/** Generate titles with the cheapest available model from the Session's own provider. */
+/**
+ * Generate titles with the cheapest available model from the Session's own provider, or with the
+ * Session's own model on a subscription (OAuth) sign-in (ADR 0043 amendment, #584).
+ */
 export const SESSION_TITLE_MODEL_AUTOMATIC = 'automatic'
 /** Never generate titles; Sessions keep their Provisional title until a person renames them. */
 export const SESSION_TITLE_MODEL_OFF = 'off'

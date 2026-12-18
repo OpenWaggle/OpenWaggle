@@ -56,6 +56,7 @@ describe('Session Summary in a window with no Terminal', () => {
     const unregister = registerRightPanelController({
       toggleSurface: vi.fn(),
       showSurface: vi.fn(),
+      showRunningWorkers: vi.fn(),
       togglePanel: vi.fn(),
       closePanel: vi.fn(),
       toggleTerminal,

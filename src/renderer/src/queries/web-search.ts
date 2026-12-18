@@ -12,3 +12,17 @@ export function webSearchKeysQueryOptions() {
     queryFn: () => api.listWebSearchKeys(),
   })
 }
+
+/**
+ * The web search keys and MCP secrets an older version saved that the keychain would not open
+ * when they moved to the Session Host (ADR 0090): Settings asks for each again.
+ */
+export function unopenedSecretsQueryOptions() {
+  return queryOptions({
+    queryKey: ['unopenedSecrets'] as const,
+    queryFn: () => api.listUnopenedSecrets(),
+  })
+}
+
+/** What Settings shows beside a key or secret the move could not open. */
+export const UNOPENED_SECRET_SENTENCE = 'Saved by an older version of OpenWaggle; enter it again.'

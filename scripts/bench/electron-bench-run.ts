@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Browser, Page } from '@playwright/test'
 import { configureFakeProvider, FAKE_MODEL_REFERENCE } from '../perf/lib/fake-openai-provider'
-import { listProcesses, sampleAppMemory } from './app-processes'
+import { listProcesses, type ProcessRow, sampleAppMemory } from './app-processes'
 import {
   connectRenderer,
   proveBrowserPreview,
@@ -30,6 +30,7 @@ import {
   stopElectronApp,
   stopProcessesUnder,
 } from './electron-installed-app'
+import { isSessionHostCommandLine } from './session-host-command-line'
 
 const IDLE_MS = 10_000
 const LAUNCH_TIMEOUT_MS = 120_000
@@ -52,9 +53,9 @@ interface Connected {
 }
 
 /** Where the app's processes run from: the install, plus an AppImage's mount directory. */
-function installPaths(app: InstalledElectronApp) {
+function installPaths(app: InstalledElectronApp, rows?: readonly ProcessRow[]) {
   if (!app.installRoot.endsWith('.AppImage')) return [app.installRoot]
-  const mounts = listProcesses().flatMap((row) => {
+  const mounts = (rows ?? listProcesses()).flatMap((row) => {
     const mount = APPIMAGE_MOUNT.exec(row.command)?.[1]
     return mount === undefined ? [] : [mount]
   })
@@ -105,11 +106,15 @@ function memory(app: InstalledElectronApp, connected: Connected) {
   })
 }
 
-function hostRunning(app: InstalledElectronApp) {
-  const paths = installPaths(app).map((entry) => entry.toLowerCase())
-  return listProcesses().some(
+/** Whether a Session Host run from the install is among the processes, the running ones by default. */
+export function hostRunning(
+  app: InstalledElectronApp,
+  rows: readonly ProcessRow[] = listProcesses(),
+) {
+  const paths = installPaths(app, rows).map((entry) => entry.toLowerCase())
+  return rows.some(
     (row) =>
-      row.command.includes('session-host-internal') &&
+      isSessionHostCommandLine(row.command) &&
       paths.some((entry) => row.command.toLowerCase().includes(entry)),
   )
 }

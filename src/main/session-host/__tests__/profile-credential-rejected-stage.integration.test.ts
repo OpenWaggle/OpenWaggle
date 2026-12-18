@@ -120,6 +120,7 @@ describe('profile credential rejected preparation', () => {
 
     const preparation = validateStagedCredentialDestination({
       destination,
+      profileName: 'worker',
       targetPath: destination.path,
       selectedCredential: staged.credential,
       replace: false,

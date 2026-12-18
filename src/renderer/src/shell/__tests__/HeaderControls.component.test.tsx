@@ -69,11 +69,13 @@ describe('HeaderControls', () => {
     expect(identity).not.toHaveClass('border')
   })
 
-  it('says how many Workers below still run and opens the Hive panel from it (ADR 0065)', () => {
+  it('says how many Workers below still run and lists only them in the Hive panel (ADR 0065, issue 639)', () => {
     const showSurface = vi.fn()
+    const showRunningWorkers = vi.fn()
     const release = registerRightPanelController({
       toggleSurface: vi.fn(),
       showSurface,
+      showRunningWorkers,
       togglePanel: vi.fn(),
       closePanel: vi.fn(),
     })
@@ -93,8 +95,11 @@ describe('HeaderControls', () => {
     expect(identity).toHaveTextContent('Queen')
     expect(identity).toHaveTextContent('3 Workers running')
     expect(identity).not.toHaveTextContent('working')
-    fireEvent.click(screen.getByRole('button', { name: '3 Workers running, open Hive panel' }))
-    expect(showSurface).toHaveBeenCalledWith('hive')
+    fireEvent.click(
+      screen.getByRole('button', { name: '3 Workers running, show them in the Hive panel' }),
+    )
+    expect(showRunningWorkers).toHaveBeenCalledOnce()
+    expect(showSurface).not.toHaveBeenCalled()
     release()
 
     rerender(

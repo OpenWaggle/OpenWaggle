@@ -65,6 +65,7 @@ describe('useWorkspaceLifecycle Right panel shortcuts', () => {
   const controller = {
     toggleSurface: vi.fn(),
     showSurface: vi.fn(),
+    showRunningWorkers: vi.fn(),
     togglePanel: vi.fn(),
     closePanel: vi.fn(),
   }

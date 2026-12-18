@@ -6,7 +6,11 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { forOpenWaggleMcpSurface, withOpenWaggleMcpGuidance } from '../mcp-openwaggle-surface'
+import {
+  createMcpRunNotices,
+  forOpenWaggleMcpSurface,
+  withOpenWaggleMcpGuidance,
+} from '../mcp-openwaggle-surface'
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown
 
@@ -126,6 +130,37 @@ describe('forOpenWaggleMcpSurface', () => {
     })(pi)
 
     expect(tools).toEqual([])
+  })
+})
+
+describe('createMcpRunNotices', () => {
+  it("tells the Run of the extension's latest handler, for a callback Pi gives no context", async () => {
+    const { pi, notify, emit } = recordingPi()
+    const notices = createMcpRunNotices()
+    await forOpenWaggleMcpSurface((api) => {
+      api.on('session_start', () => undefined)
+    }, notices)(pi)
+
+    expect(notices.notify('Open this link to sign in.', 'warning')).toBe(false)
+    await emit('session_start')
+
+    expect(notices.notify('Open this link to sign in.', 'warning')).toBe(true)
+    expect(notify).toHaveBeenCalledWith('Open this link to sign in.', 'warning')
+  })
+
+  it('says it told nobody when Pi retired the context', () => {
+    const notices = createMcpRunNotices()
+    notices.remember(
+      fromPartial<ExtensionContext>({
+        ui: fromPartial<ExtensionUIContext>({
+          notify: () => {
+            throw new Error('This extension context is stale.')
+          },
+        }),
+      }),
+    )
+
+    expect(notices.notify('Open this link to sign in.', 'warning')).toBe(false)
   })
 })
 

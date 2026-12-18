@@ -4,6 +4,7 @@ import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { bindHostShellIdentityForTest } from '../../test-support/host-shell-bindings'
 import {
   REMOVED_PERSISTENCE_MIGRATION_IDS,
   REMOVED_PERSISTENCE_TABLES,
@@ -50,6 +51,7 @@ export function installSettingsStoreTestLifecycle() {
 
   beforeEach(async () => {
     state.userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-settings-test-'))
+    bindHostShellIdentityForTest({ userData: () => state.userDataDir })
     // Deliberately NOT vi.resetModules(). Resetting the registry gave every test its
     // own copy of the runtime module, so each test left a live better-sqlite3
     // Database orphaned in a worker that vitest reuses across files; the accumulated

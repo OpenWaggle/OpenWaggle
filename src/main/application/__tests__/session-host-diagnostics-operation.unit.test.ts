@@ -9,11 +9,13 @@ import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
+import { bindHostShellIdentityForTest } from '../../test-support/host-shell-bindings'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
+
+bindHostShellIdentityForTest({ version: '9.9.9-host' })
 
 const { state } = vi.hoisted(() => ({ state: { logPath: '' } }))
 
-vi.mock('electron', () => ({ app: { getVersion: () => '9.9.9-host' } }))
 vi.mock('../../logger', async (importActual) => ({
   ...(await importActual<typeof import('../../logger')>()),
   getLogFilePath: () => state.logPath,

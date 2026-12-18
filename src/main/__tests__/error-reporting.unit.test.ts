@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindHostShellIdentityForTest } from '../test-support/host-shell-bindings'
 
 type Enablement = { enabled: true } | { enabled: false; reason: string }
 
@@ -53,9 +54,6 @@ vi.mock('../env', () => ({
     return state.env
   },
 }))
-vi.mock('electron', () => ({
-  app: { getVersion: () => '1.0.0-beta.4', getPath: () => 'C:\\Users\\me\\AppData\\OpenWaggle' },
-}))
 vi.mock('../usage-statistics/usage-statistics-last-known-setting', () => ({
   usageStatisticsSettingWithoutSettings: () => state.lastKnownSetting,
   recordLastKnownUsageStatisticsSetting: lastKnown.record,
@@ -90,6 +88,10 @@ function turnUsageStatistics(enabled: boolean) {
 describe('main-process error reporting', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    bindHostShellIdentityForTest({
+      version: '1.0.0-beta.4',
+      userData: () => 'C:\\Users\\me\\AppData\\OpenWaggle',
+    })
     state.enablement = { enabled: true }
     state.lastKnownSetting = undefined
     state.listeners.clear()

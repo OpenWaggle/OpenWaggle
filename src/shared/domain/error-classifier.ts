@@ -136,8 +136,22 @@ function isContextOverflowError(lower: string) {
   )
 }
 
+/** OpenAI's codes for a model the account cannot use, such as Sign in with ChatGPT (#584). */
+const MODEL_NOT_FOUND_CODES = ['model_not_found', 'model_not_in_accessible_catalog'] as const
+/**
+ * The model itself is refused: "The 'gpt-4o-mini' model is not supported when using Codex with a
+ * ChatGPT account." or "The model gpt-5.1 is not supported". At most a model id stands between
+ * "model" and "is not supported", so a refused parameter ("the model's temperature is not
+ * supported") stays unknown.
+ */
+const MODEL_NOT_SUPPORTED = /\bmodel(?:\s+['"`]?[\w./:@-]+['"`]?)?\s+is not supported\b/
+
 function isModelNotFoundError(lower: string) {
-  return lower.includes('model') && (lower.includes('not found') || lower.includes('not exist'))
+  return (
+    containsAny(lower, MODEL_NOT_FOUND_CODES) ||
+    MODEL_NOT_SUPPORTED.test(lower) ||
+    (lower.includes('model') && (lower.includes('not found') || lower.includes('not exist')))
+  )
 }
 
 /**

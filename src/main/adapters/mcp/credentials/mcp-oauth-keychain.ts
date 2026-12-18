@@ -6,8 +6,6 @@
  * Once one has failed that way, later calls fail at once until it answers: Pi reads a sign-in on
  * every MCP request, and each would otherwise wait the full time again in the queue.
  */
-import type { McpOAuthEncryption } from './mcp-oauth-state-backend'
-
 /** How long a keychain call may take before it fails. */
 export const MCP_OAUTH_KEYCHAIN_TIMEOUT_MS = 20_000
 
@@ -22,16 +20,16 @@ export function isKeychainTimeout(error: unknown): error is Error {
 }
 
 /** Per keychain, the call that did not answer in time and has not answered since. */
-const unanswered = new WeakMap<McpOAuthEncryption, Promise<unknown>>()
+const unanswered = new WeakMap<object, Promise<unknown>>()
 
 /**
  * The keychain's answer to `call`, or a `KeychainTimeoutError` once `MCP_OAUTH_KEYCHAIN_TIMEOUT_MS`
  * has passed. While an earlier call to the same keychain has not answered, `call` is not made and
  * this fails at once; the first call made after that one answers reaches the keychain again.
  */
-export async function keychainAnswer<T>(
-  encryption: McpOAuthEncryption,
-  call: (encryption: McpOAuthEncryption) => Promise<T>,
+export async function keychainAnswer<Keychain extends object, T>(
+  encryption: Keychain,
+  call: (encryption: Keychain) => Promise<T>,
 ) {
   if (unanswered.has(encryption)) {
     throw new KeychainTimeoutError('The system keychain has not answered an earlier request yet.')

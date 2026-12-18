@@ -4,7 +4,7 @@ import type { SessionSummary } from '@shared/types/session'
 import { ChessQueen, GitCompareArrows, Pickaxe } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { projectName } from '@/shared/lib/format'
-import { showRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
+import { showRunningWorkers } from '@/shared/lib/right-panel-surfaces'
 import { Button } from '@/shared/ui/Button'
 
 /** What the header's second line names; absent for an independent Session. */
@@ -93,8 +93,8 @@ export function HeaderSessionIdentity({
 
 /**
  * Why a parent looks idle while its sidebar row reads Working (ADR 0065): its Workers still run.
- * It opens the Hive panel, where they are listed, and offers no stop control: interrupting
- * descendants is a deliberate act, not a status line's.
+ * It opens the Hive panel listing only them, under the Running only filter (#639), and offers no
+ * stop control: interrupting descendants is a deliberate act, not a status line's.
  */
 function HeaderRunningWorkers({ count }: { readonly count: number }) {
   if (count === 0) return null
@@ -106,9 +106,9 @@ function HeaderRunningWorkers({ count }: { readonly count: number }) {
         variant="unstyled"
         type="button"
         data-qa="header-running-workers"
-        aria-label={`${label}, open Hive panel`}
-        title="Open Hive panel"
-        onClick={() => showRightPanelSurface('hive')}
+        aria-label={`${label}, show them in the Hive panel`}
+        title="Show running Workers in the Hive panel"
+        onClick={showRunningWorkers}
         className="no-drag inline-flex shrink-0 items-center gap-1 rounded px-0.5 text-progress hover:bg-bg-hover"
       >
         {/* The pulse runs on an HTML box, not the SVG, so it stays on the compositor. */}

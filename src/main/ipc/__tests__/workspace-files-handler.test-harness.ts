@@ -4,6 +4,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { beforeAll, beforeEach, vi } from 'vitest'
+import { WorkspaceFileDesktopActions } from '../../ports/workspace-file-desktop-actions'
 import {
   WorkspaceFileService,
   type WorkspaceFileServiceShape,
@@ -106,20 +107,28 @@ const { registerWorkspaceFileHandlers } = await import('../workspace-files-handl
 export const PROJECT_PATH = process.cwd()
 export const canonicalProject = realpathSync(PROJECT_PATH)
 
+/** Records one call of the window's own handlers: the method and its input. */
+const record =
+  (method: string, result: () => unknown = () => undefined) =>
+  (input?: unknown) =>
+    Effect.sync(() => {
+      hoistedHarness.calls.push([method, input])
+      return result()
+    })
+
 /** A workspace service that records each call of the window's own handlers. */
 function recordingService() {
-  const record =
-    (method: string, result: () => unknown = () => undefined) =>
-    (input?: unknown) =>
-      Effect.sync(() => {
-        hoistedHarness.calls.push([method, input])
-        return result()
-      })
   return fromPartial<WorkspaceFileServiceShape>({
     listExternalEditors: record('listExternalEditors', () => [
       { id: 'vscode', label: 'Visual Studio Code' },
       { id: 'zed', label: 'Zed' },
     ]),
+  })
+}
+
+/** The window's desktop actions, recording each call. */
+function recordingDesktopActions() {
+  return WorkspaceFileDesktopActions.of({
     openFile: record('openFile'),
     openAbsoluteFile: record('openAbsoluteFile'),
     revealEntry: record('revealEntry'),
@@ -128,6 +137,7 @@ function recordingService() {
 
 const layer = Layer.mergeAll(
   Layer.succeed(WorkspaceFileService, recordingService()),
+  Layer.succeed(WorkspaceFileDesktopActions, recordingDesktopActions()),
   Layer.succeed(
     WorkspaceProjectAuthorization,
     WorkspaceProjectAuthorization.of({
@@ -143,7 +153,11 @@ export function invoke(channel: string, ...args: unknown[]) {
   const handler = hoistedHarness.handlers.get(channel)
   if (!handler) throw new Error(`${channel} is not answered by the window`)
   const effect = fromAny<
-    Effect.Effect<unknown, unknown, WorkspaceFileService | WorkspaceProjectAuthorization>,
+    Effect.Effect<
+      unknown,
+      unknown,
+      WorkspaceFileService | WorkspaceFileDesktopActions | WorkspaceProjectAuthorization
+    >,
     unknown
   >(handler({ sender: SENDER }, ...args))
   return Effect.runPromise(Effect.provide(effect, layer))

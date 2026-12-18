@@ -92,20 +92,29 @@ function visiblePiStates(pi: States, layer: OwnLayer) {
   )
 }
 
-/** Applies what changed between `merged` (what the caller read) and `next` to `layer`. */
+/**
+ * Applies what changed between `merged` (what the caller read) and `next` to `layer`, recording
+ * when each key it signs in or out was written (`OwnLayer.writtenAt`).
+ */
 function applyChanges(pi: States, layer: OwnLayer, merged: States, next: string) {
   const parsed: unknown = JSON.parse(next)
   const nextStates: States = isRecord(parsed) ? parsed : {}
   const visible = visiblePiStates(pi, layer)
+  const writtenAt = Date.now()
+  const written = (key: string) => {
+    layer.writtenAt = { ...layer.writtenAt, [key]: writtenAt }
+  }
   for (const [key, value] of Object.entries(nextStates)) {
     if (Equal.equals(value, merged[key])) continue
     layer.states[key] = value
     delete layer.tombstones[key]
+    written(key)
   }
   for (const key of Object.keys(merged)) {
     if (key in nextStates) continue
     delete layer.states[key]
     if (key in visible) layer.tombstones[key] = hashValue(visible[key])
+    written(key)
   }
   // A tombstone whose Pi value changed or disappeared no longer hides anything.
   for (const [key, hash] of Object.entries(layer.tombstones)) {

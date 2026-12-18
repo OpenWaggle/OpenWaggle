@@ -14,3 +14,16 @@ export interface ErrorReporter {
   /** Waits up to `timeoutMs` for pending reports, before the process exits. */
   readonly flush: (timeoutMs: number) => Promise<void>
 }
+
+/** What a process's error reporter starts with (`host-shell/error-reporter-sdk.ts`). */
+export interface ErrorReporterStartInput {
+  readonly process: 'gui' | 'session-host'
+  readonly release: string
+  readonly environment: string
+  readonly homeDirectory: string
+  readonly temporaryDirectory: string
+  /** Whether a report may leave the machine right now. */
+  readonly isEnabled: () => boolean
+  readonly operatingSystem: { readonly name: string; readonly version: string }
+  readonly arch: string
+}

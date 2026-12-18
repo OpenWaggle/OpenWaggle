@@ -1,8 +1,9 @@
 import { MCP_CONFIG } from '@shared/constants/mcp'
 import { Effect, Layer } from 'effect'
-import { secureStorage } from '../../desktop-shell/secure-storage'
 import { McpVaultError, toMcpVaultError } from '../../ports/mcp-errors'
 import { McpSecretVaultService } from '../../ports/mcp-secret-vault-service'
+import { HOST_SEALED_FILE_NAMES } from '../secrets/host-sealed-files'
+import { liveHostSecretSealing } from '../secrets/host-secret-sealing'
 import { deferredMcpSecret } from './config/mcp-deferred-secrets'
 import {
   mcpBuildStateDirectory,
@@ -17,9 +18,12 @@ import {
 import {
   EMPTY_VAULT,
   readVaultFile,
+  secretNotFound,
   summaries,
   type VaultEntry,
   type VaultFile,
+  withImportedSecret,
+  withSecret,
   writeVault,
 } from './mcp-vault-file'
 import { withProcessFileLock } from './process-file-lock'
@@ -42,9 +46,9 @@ function rethrowUnavailableKeychain(error: unknown) {
   if (error instanceof McpVaultError && error.reason === 'encryption-unavailable') throw error
 }
 
-async function decryptsWith(encryption: McpVaultEncryption, entry: VaultEntry) {
+async function decryptsWith(encryption: McpVaultEncryption, name: string, entry: VaultEntry) {
   try {
-    await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'))
+    await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'), name)
     return true
   } catch (error) {
     // Otherwise the takeover would drop this build's own secret as another build's.
@@ -69,7 +73,9 @@ async function readLegacyVault(legacyFilePath: string | undefined) {
 async function ownLegacySecrets(legacy: VaultFile, encryption: McpVaultEncryption) {
   await assertEncryptionAvailable(encryption)
   const entries = Object.entries(legacy.secrets)
-  const opens = await Promise.all(entries.map(([, entry]) => decryptsWith(encryption, entry)))
+  const opens = await Promise.all(
+    entries.map(([name, entry]) => decryptsWith(encryption, name, entry)),
+  )
   return Object.fromEntries(entries.filter((_, index) => opens[index]))
 }
 
@@ -92,17 +98,20 @@ export interface EncryptedMcpSecretVaultOptions {
   readonly legacyFilePath?: string
 }
 
-function secretNotFound(name: string) {
-  return new McpVaultError({
-    reason: 'secret-not-found',
-    secretName: name,
-    message: `MCP secret ${JSON.stringify(name)} was not found.`,
-  })
+/** A value to save, sealed before the vault's lock is taken, so a slow keychain never holds it. */
+async function sealSecret(encryption: McpVaultEncryption, name: string, value: string) {
+  await assertEncryptionAvailable(encryption)
+  const normalized = validateSecretName(name)
+  if (value.length === 0) {
+    throw new McpVaultError({ reason: 'validation', message: 'MCP secret values cannot be empty.' })
+  }
+  const encryptedValue = (await encrypt(encryption, value, normalized)).toString('base64')
+  return { normalized, encryptedValue }
 }
 
 export function createEncryptedMcpSecretVault(
   filePath: string,
-  encryption: McpVaultEncryption = secureStorage,
+  encryption: McpVaultEncryption = liveHostSecretSealing.mcpVault,
   options: EncryptedMcpSecretVaultOptions = {},
 ) {
   let writeQueue: Promise<void> = Promise.resolve()
@@ -131,11 +140,13 @@ export function createEncryptedMcpSecretVault(
     return { version: 1 as const, secrets: await ownLegacySecrets(legacy, encryption) }
   }
 
+  /** Saves what `update` returns; when it returns the vault it was given, nothing is written. */
   async function mutate(update: (vault: VaultFile) => VaultFile | Promise<VaultFile>) {
     const mutation = writeQueue.then(() =>
       withProcessFileLock(filePath, async () => {
-        const next = await update(await vaultToChange())
-        await writeVault(filePath, next)
+        const current = await vaultToChange()
+        const next = await update(current)
+        if (next !== current) await writeVault(filePath, next)
         return summaries(next)
       }),
     )
@@ -163,7 +174,7 @@ export function createEncryptedMcpSecretVault(
       if (!entry) throw secretNotFound(normalized)
       await assertEncryptionAvailable(encryption)
       try {
-        return await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'))
+        return await decrypt(encryption, Buffer.from(entry.encryptedValue, 'base64'), normalized)
       } catch (error) {
         rethrowUnavailableKeychain(error)
         // A shared entry this build's key does not open is another build's secret: not found
@@ -183,31 +194,22 @@ export function createEncryptedMcpSecretVault(
       }
     },
     async set(name: string, value: string) {
-      await assertEncryptionAvailable(encryption)
-      const normalized = validateSecretName(name)
-      if (value.length === 0) {
-        throw new McpVaultError({
-          reason: 'validation',
-          message: 'MCP secret values cannot be empty.',
-        })
-      }
-      // Sealed before the vault's lock is taken, so a slow keychain never holds the lock.
-      const encryptedValue = (await encrypt(encryption, value)).toString('base64')
-      return mutate((vault) => {
-        const timestamp = Date.now()
-        const existing = vault.secrets[normalized]
-        return {
-          version: 1,
-          secrets: {
-            ...vault.secrets,
-            [normalized]: {
-              encryptedValue,
-              createdAt: existing?.createdAt ?? timestamp,
-              updatedAt: timestamp,
-            },
-          },
-        }
+      const { normalized, encryptedValue } = await sealSecret(encryption, name, value)
+      return mutate((vault) => withSecret(vault, normalized, encryptedValue))
+    },
+    /**
+     * Saves a secret the desktop app moved from an older version's keychain-sealed vault (ADR
+     * 0090): see `withImportedSecret`. True when it saved it.
+     */
+    async importSecret(name: string, value: string, replaceUnchangedSince?: number) {
+      const { normalized, encryptedValue } = await sealSecret(encryption, name, value)
+      let imported = false
+      await mutate((vault) => {
+        const next = withImportedSecret(vault, normalized, encryptedValue, replaceUnchangedSince)
+        imported = next !== vault
+        return next
       })
+      return imported
     },
     async remove(name: string) {
       const normalized = validateSecretName(name)
@@ -222,20 +224,17 @@ export function createEncryptedMcpSecretVault(
 
 let liveVault: ReturnType<typeof createEncryptedMcpSecretVault> | undefined
 
-/** This build's vault (ADR 0032), which reads the shared one until its first save takes it over. */
+/** This build's vault (ADR 0032), sealed with the Host's key; the desktop app moves the old ones (ADR 0090). */
 function getLiveVault() {
   const path = platformPath()
   liveVault ??= createEncryptedMcpSecretVault(
-    path.join(mcpBuildStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
-    secureStorage,
-    {
-      legacyFilePath: path.join(sharedMcpStateDirectory(), MCP_CONFIG.GLOBAL_VAULT_FILE_NAME),
-    },
+    path.join(mcpBuildStateDirectory(), HOST_SEALED_FILE_NAMES.mcpVault),
+    liveHostSecretSealing.mcpVault,
   )
   return liveVault
 }
 
-/** The names in this build's vault (the shared one's until it has its own), read without decrypting. */
+/** The names in this build's vault, read without decrypting. */
 export async function listMcpVaultSecretNames() {
   return (await getLiveVault().list()).map((secret) => secret.name)
 }
@@ -255,6 +254,11 @@ export function mcpVaultSecretStamps() {
       .catch(() => new Map())
     return `${name}@${String((await saved).get(name) ?? '')}`
   }
+}
+
+/** Saves a secret the desktop app moved into this build's vault (ADR 0090): see `importSecret`. */
+export function importMcpVaultSecret(name: string, value: string, replaceUnchangedSince?: number) {
+  return getLiveVault().importSecret(name, value, replaceUnchangedSince)
 }
 
 /** Whether this build's vault holds `name`, without reading the keychain. */

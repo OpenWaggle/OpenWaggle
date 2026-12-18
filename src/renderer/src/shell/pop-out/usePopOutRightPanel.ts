@@ -23,6 +23,8 @@ export function usePopOutRightPanel(sessionId: SessionId) {
     return registerRightPanelController({
       toggleSurface: (surface) => giveBack({ kind: 'surface', surface }),
       showSurface: (surface) => giveBack({ kind: 'surface', surface }),
+      // The main window opens the Hive panel on the Session's Running Workers, as its header does.
+      showRunningWorkers: () => giveBack({ kind: 'running-workers' }),
       togglePanel: () => giveBack({ kind: 'panel' }),
       // Nothing is open here to close.
       closePanel: () => {},

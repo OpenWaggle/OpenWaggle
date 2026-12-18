@@ -212,6 +212,63 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.56] - 2026-12-18
+
+### Features
+
+- **onboarding:** choose models and bring your setup in the welcome dialog, and keep a model on after skipping it ([59420b3](https://github.com/OpenWaggle/OpenWaggle/commit/59420b363b8760b6d3e739359419b3bef9fff751))
+- **agent-definitions:** find other tools' agent definitions and translate them without widening ([618564a](https://github.com/OpenWaggle/OpenWaggle/commit/618564af3642db158f028afff14bb9a3b0cd1054))
+- **providers:** report Pi's own default model of each signed-in provider ([2645271](https://github.com/OpenWaggle/OpenWaggle/commit/26452712a17f044dd5867a6eef3ecfa2c988e78d))
+- **onboarding:** move the first-run setup into a dialog over the Welcome screen ([5ef3c2a](https://github.com/OpenWaggle/OpenWaggle/commit/5ef3c2a362f6d9e7a92003e3205296c7e75ef2e6))
+- **onboarding:** add a first-run checklist to the Welcome screen ([a20625f](https://github.com/OpenWaggle/OpenWaggle/commit/a20625f2c73439aee97d127ab0f149294ef62956))
+- **providers:** link each common provider to the page that makes its API keys ([b29e148](https://github.com/OpenWaggle/OpenWaggle/commit/b29e1486c4c4619406d75a11872a2e98ba79f676))
+- **onboarding:** detect and connect a local Ollama and prepare a sample project ([773a279](https://github.com/OpenWaggle/OpenWaggle/commit/773a27986438eded37e703d481c9032602fd8c40))
+- **memory:** only a person answers note approvals ([090a84a](https://github.com/OpenWaggle/OpenWaggle/commit/090a84a844da575fe1aac5726e9df7ed1049d2a4))
+- **memory:** brain icons for Memory rows ([2fcb50f](https://github.com/OpenWaggle/OpenWaggle/commit/2fcb50f49458d73c0e12a01deb62d88ae4f8cba2))
+
+### Fixes
+
+- **perf:** classify a Session Host started as Node ([#647](https://github.com/OpenWaggle/OpenWaggle/pull/647))
+- **pr:** print the pr:watch snapshot when its check notes cannot be read ([6f23d15](https://github.com/OpenWaggle/OpenWaggle/commit/6f23d15c40b4445a0a8883bd8a04a7355bdd4932))
+- **pr:** show the notes finished checks leave on files in pr:watch ([067e579](https://github.com/OpenWaggle/OpenWaggle/commit/067e579be9b96387e47fe2bf415c221f4c617f61))
+- **session-host:** name the welcome dialog's requests, not Memory, when an older Host lacks them ([fcf36ec](https://github.com/OpenWaggle/OpenWaggle/commit/fcf36ec4380a43548c6e3c65b9a3097b1e28adfb))
+- **onboarding:** carry the first-run channels in Memory's revision 37, which main took first ([860e9ec](https://github.com/OpenWaggle/OpenWaggle/commit/860e9ec3111045504b12d79c560e7ec64e576731))
+- **onboarding:** report a failed first-run chunk load and test the watcher's races ([a71de32](https://github.com/OpenWaggle/OpenWaggle/commit/a71de320fc784c05240338fcf77dc0c6a08f6e2f))
+- **agents:** read an unknown Codex sandbox as read-only and drop the deny-list note for a read-only agent ([3f0a3a9](https://github.com/OpenWaggle/OpenWaggle/commit/3f0a3a9bba17dad1268b3c24d6f12f8a7b4b1ea1))
+- **onboarding:** share one enabled-models write queue, retry a failed default probe, say Recommended ([bdba060](https://github.com/OpenWaggle/OpenWaggle/commit/bdba06074443d253333f868422ba236ee73d7d68))
+- **agents:** read a Codex read-only sandbox as read-only and keep bundled web tools on import ([6c50bbd](https://github.com/OpenWaggle/OpenWaggle/commit/6c50bbdc92c02cfb471bf6da7f57e1ae598e4352))
+- **onboarding:** move the first-run dialog's Host channels to Local Session revision 37 ([a912d8a](https://github.com/OpenWaggle/OpenWaggle/commit/a912d8ab4c4b42aa8c82b9a59932c14c7e63a213))
+- **onboarding:** open the first-run dialog on its page only after the provider catalog loads ([a19e93c](https://github.com/OpenWaggle/OpenWaggle/commit/a19e93c31cfa1222a1495514348e825c13f1173b))
+- **onboarding:** reread the model list only after Ollama was added ([12b7864](https://github.com/OpenWaggle/OpenWaggle/commit/12b786409cdb49b69a0e6f53f3ad79739928f63f))
+- **onboarding:** say what to check when Pi already has an Ollama entry it cannot use ([0a0ab10](https://github.com/OpenWaggle/OpenWaggle/commit/0a0ab10cb6657ef3011a1c640cf876c852ea29bd))
+- **onboarding:** answer the first-run channels in the Session Host, where the work lives ([c220fc6](https://github.com/OpenWaggle/OpenWaggle/commit/c220fc671763fa2319e595a5b29ed8bc14db2bf5))
+- **onboarding:** keep models.json's permissions and link, and retry a failed first model write ([bdf5c87](https://github.com/OpenWaggle/OpenWaggle/commit/bdf5c87f1cfe8c92c5a05838699200ac7a8d27ee))
+- **memory:** forget a stale Undo record only on Undo or Restore ([5924c9e](https://github.com/OpenWaggle/OpenWaggle/commit/5924c9e933bcb6f2daa0bb5904f1cdf9d7133bee))
+- **memory:** keep a stopped Undo when Restore arrives ([eba69bb](https://github.com/OpenWaggle/OpenWaggle/commit/eba69bb096abb249400fe11a17f91d726420206e))
+- **memory:** only resume an Undo the Host saw stop ([5cdd282](https://github.com/OpenWaggle/OpenWaggle/commit/5cdd28206a70e360aa3dc88af545bb04e8f620f9))
+- **memory:** scrub only changed note text ([f836df8](https://github.com/OpenWaggle/OpenWaggle/commit/f836df86c997894e6a5c840c4be211888b0691a1))
+- **memory:** report partial note restores ([52d6122](https://github.com/OpenWaggle/OpenWaggle/commit/52d61220921911848abcd95483c71bbe5c1a16da))
+- **memory:** recheck the notes a change acts on after approval ([8962a80](https://github.com/OpenWaggle/OpenWaggle/commit/8962a80a414a57074e1bc7755530426b52089a13))
+- **memory:** recheck the limit after approval, show details, skip custom-row parsing ([4a41928](https://github.com/OpenWaggle/OpenWaggle/commit/4a419284cada6ad80f0445319552597b2675c528))
+- **memory:** read a hand-edited note as one line ([341b81b](https://github.com/OpenWaggle/OpenWaggle/commit/341b81b1dded8b46a5679dc507c684f330f18b99))
+- **memory:** harden seen-notes reads, the opening and note reverts ([c98a253](https://github.com/OpenWaggle/OpenWaggle/commit/c98a2535c340c7f1589015ac58ba5a95f8bd1060))
+- **memory:** move Memory's Local Session surface to revision 37 ([91b173c](https://github.com/OpenWaggle/OpenWaggle/commit/91b173c20a2423d3c254a143f9be6087fcfd8bec))
+- **memory:** read a corrected note as from old to new ([08153c0](https://github.com/OpenWaggle/OpenWaggle/commit/08153c07d5467c52bf1705f3fc035815afd98723))
+- **memory:** say any outside content makes a save wait ([dd759d4](https://github.com/OpenWaggle/OpenWaggle/commit/dd759d46389f65bfe1c877f3d7423e051b8caffc))
+- **memory:** show the notes folder under ~ in Settings > Memory ([9dd913b](https://github.com/OpenWaggle/OpenWaggle/commit/9dd913bd21ec689a6a9e6fc9c993fb8ecc704fab))
+- **memory:** hide project notes controls until project notes ship ([b6b62b1](https://github.com/OpenWaggle/OpenWaggle/commit/b6b62b1325751d2f63f600b57d67f27194c623fa))
+- **session-host:** release a credential helper whose ready output already arrived ([3f3fa71](https://github.com/OpenWaggle/OpenWaggle/commit/3f3fa716792827d598d041c10c1e0343cc2e0f87))
+- **git:** signal Git before the processes it started when stopping it ([6b05509](https://github.com/OpenWaggle/OpenWaggle/commit/6b05509c507d3aed52b3417dc92c99b2810fd220))
+- **composer:** show attachment progress and return the caret to the composer ([#630](https://github.com/OpenWaggle/OpenWaggle/pull/630))
+- **deps:** move Pi to 1.10.0 and every free dependency to latest ([#617](https://github.com/OpenWaggle/OpenWaggle/pull/617))
+
+### Performance
+
+- **onboarding:** load the automatic-models rule with the dialog, behind a cheap first-load check ([dfe734a](https://github.com/OpenWaggle/OpenWaggle/commit/dfe734a5a351543d3b5d70c8b2bb9a8548962441))
+- **onboarding:** keep the welcome dialog's modules out of the first load ([2f4227d](https://github.com/OpenWaggle/OpenWaggle/commit/2f4227d0ce933de861ff46adf40b8393317a3b1c))
+- **onboarding:** load the first-run checklist only while the first run lasts ([1c6dcdd](https://github.com/OpenWaggle/OpenWaggle/commit/1c6dcdd4a1bbb1f7e7c22ea7f1d4eb763ef565ac))
+- **memory:** record Memory usage statistics once a day ([d23428b](https://github.com/OpenWaggle/OpenWaggle/commit/d23428b2f3ef87456467c9127307f0296bec4a05))
+
 ## [1.0.0-beta.55] - 2026-12-15
 
 ### Features

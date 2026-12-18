@@ -4,7 +4,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
-import { lenientStringRecordSchema } from '@shared/schemas/lenient'
+import { lenientRecord, lenientStringRecordSchema } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
 import { isKeychainTimeout, KeychainTimeoutError, keychainAnswer } from './mcp-oauth-keychain'
 import type { McpOAuthEncryption, McpOAuthStateBackendOptions } from './mcp-oauth-state-backend'
@@ -27,6 +27,13 @@ export interface OwnLayer {
   states: States
   /** Keys removed in OpenWaggle while Pi's file still has them, with the hash of Pi's value. */
   tombstones: Record<string, string>
+  /**
+   * When this store last signed each key in or out itself, in epoch ms, kept after a sign-out
+   * too. A sign-in has no time of its own, so this is how a later move of an older version's
+   * sign-ins (ADR 0090) tells one the Host changed since that move from one it did not; a key a
+   * move brought in has none.
+   */
+  writtenAt?: Record<string, number>
 }
 
 const STORE_VERSION = 1
@@ -64,6 +71,7 @@ const storeFileSchema = Schema.Struct({
 const ownLayerSchema = Schema.Struct({
   states: Schema.optionalKey(Schema.Unknown),
   tombstones: lenientStringRecordSchema,
+  writtenAt: lenientRecord(Schema.Number),
 })
 
 export async function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
@@ -77,6 +85,7 @@ export async function decodeOwnLayer(text: string, encryption: McpOAuthEncryptio
   const result: OwnLayer = {
     states: isRecord(layer.states) ? { ...layer.states } : {},
     tombstones: { ...layer.tombstones },
+    ...(Object.keys(layer.writtenAt).length === 0 ? {} : { writtenAt: { ...layer.writtenAt } }),
   }
   return result
 }

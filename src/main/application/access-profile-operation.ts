@@ -14,7 +14,7 @@ import {
   type LocalSessionProfileUiCommand,
 } from '@shared/types/local-session-profile-management'
 import * as Effect from 'effect/Effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { resolveLocalSessionHostPaths } from '../session-host/local-session-paths'
 import {
   disconnectLocalSessionProfile,

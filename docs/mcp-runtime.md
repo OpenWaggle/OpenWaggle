@@ -310,7 +310,9 @@ save that fails leaves `tokens()` answering with what the store held before it.
 - **Writes** go to the encrypted layer only. Removing a key that exists only in Pi's file writes
   a tombstone holding the hash of Pi's value; the tombstone hides that value until Pi's file
   changes it (a sign-in in the `pi` CLI), so signing out in OpenWaggle never edits Pi's file and
-  a later Pi sign-in still shows through.
+  a later Pi sign-in still shows through. Each key a write signs in, refreshes or signs out gets
+  the time it was written (`writtenAt`), so a sign-in store an older version wrote again after
+  its keychain move replaces only the keys the Host has not written since (ADR 0090).
 - The refresh lock directory is `<userData>/mcp/locks`. A token from Pi's file that
   OpenWaggle refreshes is stored in OpenWaggle's layer only, so a server that rotates refresh
   tokens invalidates the copy the `pi` CLI still holds; that CLI then signs in again.
@@ -335,7 +337,10 @@ of the configured `oauth.authServerMetadataUrl`; pi-mcp itself only refuses `jav
 `data:`, and `vbscript:`. Pi's `openUrl` receives only the URL, so the page is matched to its
 server by the pending sign-in's `state`. During non-disruptive automation the GUI and the
 detached Session Host both install the desktop UI blockers, so nothing opens; the Host-owned
-sign-in reports the URL instead.
+sign-in reports the URL instead. A checked page that could not be opened (that refusal, or a Host
+on Node with no desktop app attached, ADR 0090) is handed back: the Host-owned sign-in returns it
+as `not-opened`, and a Run's opener tells the Run the link as a warning notice, through the
+context of the extension's latest handler (`createMcpRunNotices`), since `openUrl` gets none.
 
 Token refreshes go through the hardened fetch: OpenWaggle sends the stored token as it is, and
 an expired one gets the server's 401, after which Pi refreshes through the fetch the transport
@@ -633,6 +638,14 @@ reads the keychain through `safeStorage`; the Host starts it once it serves clie
 (`startServicesAfterListening`), and a Run's MCP extensions, inspect, sign-in, sign-out, MCP
 App connections and Settings' server states (which say whether a server is signed in) wait for
 it.
+
+Since ADR 0090 the Session Host seals the vault (`mcp/vault.host.json`), the sign-in store
+(`mcp/oauth-states.host.json`) and CLI profile credentials with its own AES-256-GCM key, binding
+each value's store and name as additional data (`host-secret-sealing.ts`), and never asks the
+keychain. What this document says about `safeStorage` and the keychain holds for the
+keychain-sealed files of older versions (`vault.json`, `oauth-states.json`, `<id>.credential`),
+which only the desktop app reads, to move their values to the Host once
+(`keychain-secret-move.ts`, `secrets:import-sealed`).
 
 The vault, the old sign-ins' source, uses only `safeStorage`'s asynchronous API
 (`isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`), as do the OAuth store

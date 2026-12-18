@@ -5,7 +5,7 @@ const { openExternal } = vi.hoisted(() => ({
   openExternal: vi.fn(async (_url: string) => undefined),
 }))
 
-vi.mock('../../desktop-ui', () => ({ openExternal }))
+vi.mock('../../host-shell/desktop-ui', () => ({ openExternal }))
 
 import { acquireDesktopAppPresence } from '../../application/desktop-notifications/desktop-app-presence'
 import { openHostBrowserPage } from '../host-browser-page'
