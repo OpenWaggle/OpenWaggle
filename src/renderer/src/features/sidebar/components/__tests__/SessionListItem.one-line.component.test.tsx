@@ -116,8 +116,10 @@ describe('one-line session row (ADR 0090, decision 13)', () => {
     const sessionActions = actions()
     renderRow(session(), { ...ONE_LINE, actions: sessionActions })
 
-    expect(screen.getByRole('button', { name: /Pin session/ })).toBeInTheDocument()
+    const pin = screen.getByRole('button', { name: /Pin session/ })
     expect(screen.getByRole('button', { name: /Open session actions/ })).toBeInTheDocument()
+    // Only the buttons take the pointer, so a press on the overlay's lead-in opens the Session.
+    expect(pin.parentElement).toHaveClass('pointer-events-none', '*:pointer-events-auto')
     fireEvent.click(titleButton())
     expect(sessionActions.select).toHaveBeenCalledWith(SESSION_ID)
   })

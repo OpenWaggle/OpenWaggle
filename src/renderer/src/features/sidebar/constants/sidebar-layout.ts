@@ -21,7 +21,11 @@ export const SIDEBAR_ROW_PX = {
   heading: 26,
   /** A Pages row, `h-7`. */
   page: 28,
-  /** A one-line Session row: `py-1.5` (6px + 6px) around its 18px title line (`h-4.5`). */
+  /**
+   * A one-line Session row: `py-1.5` (6px + 6px) around its 18px title line (`h-4.5`). Pinned
+   * stacks its rows with no gap, so five are 150px. Projects puts
+   * 2px between rows and has project headings among them, so its minimum is "about five rows".
+   */
   sessionOneLine: 30,
   /** A one-line Chat row and the `space-y-0.5` (2px) under it. */
   chatOneLine: 32,

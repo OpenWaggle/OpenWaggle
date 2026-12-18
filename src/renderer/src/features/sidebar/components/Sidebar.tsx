@@ -24,10 +24,12 @@ export function Sidebar() {
   ])
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
+  // A Sidebar page fills the main area, so its row is the current one and no Session row is.
+  const onPage = controller.activeView === 'page'
   const renderState = {
     activeBranchId: controller.activeBranchId,
-    activeSessionId: controller.activeSessionId,
-    activeHiveRootId: controller.activeHiveRootId,
+    activeSessionId: onPage ? null : controller.activeSessionId,
+    activeHiveRootId: onPage ? null : controller.activeHiveRootId,
     activeSessionTree: controller.matchingActiveSessionTree,
     isProjectCollapsed: controller.isProjectCollapsed,
     draftBranch: controller.draftBranch,

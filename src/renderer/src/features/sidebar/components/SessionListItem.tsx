@@ -253,7 +253,9 @@ export function SessionListItem({
       onBlur={prefetch.onBlur}
     >
       <SessionBranchDisclosureButton disclosure={branchDisclosure} />
-      {pinned.isPinnedRow ? <SessionDragGripSlot draggable={pinned.draggable} /> : null}
+      {pinned.isPinnedRow ? (
+        <SessionDragGripSlot draggable={pinned.draggable} detailed={detailed} />
+      ) : null}
       <SessionRowGlyph
         StatusIcon={status.StatusIcon}
         animateClass={status.animateClass}

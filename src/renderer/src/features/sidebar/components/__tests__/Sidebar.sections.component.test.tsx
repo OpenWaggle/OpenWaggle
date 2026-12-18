@@ -187,13 +187,16 @@ describe('Sidebar sections (ADR 0090)', () => {
     expect(screen.queryByRole('menu', { name: 'More pages' })).toBeNull()
   })
 
-  it('opens a page from its row and marks the open page’s row as current', () => {
+  it('opens a page from its row and marks the open page’s row, and no Session’s, as current', () => {
     routerState.pathname = '/pages/memory'
+    useChatStore.setState({ activeSessionId: SessionId('s-1') })
     render(<Sidebar />)
 
     const memory = screen.getByRole('button', { name: 'Memory' })
     expect(memory).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: 'Skills' })).not.toHaveAttribute('aria-current')
+    // The page fills the main area: the Session opened before it is not the current place.
+    expect(document.querySelector('[data-qa="sidebar-session-row"][aria-current]')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Usage & Cost' }))
     expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'usage' } })

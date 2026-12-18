@@ -277,7 +277,8 @@ function Separator() {
  *
  * Purely additive by design: in flow they displaced the timestamp and shifted the row's
  * content sideways as the pointer arrived. The gradient keeps the title readable where it
- * passes underneath.
+ * passes underneath. Only the buttons take the pointer: the gradient's lead-in lies over the row,
+ * and a press on it must still open the Session.
  */
 export function SessionRowHoverActions({
   onActiveBackground,
@@ -292,7 +293,7 @@ export function SessionRowHoverActions({
   return (
     <span
       className={cn(
-        'absolute top-1.5 right-2 z-10 flex gap-px pl-3.5 transition-opacity',
+        'pointer-events-none absolute top-1.5 right-2 z-10 flex gap-px pl-3.5 transition-opacity *:pointer-events-auto',
         'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
         menuOpen ? 'opacity-100' : null,
         onActiveBackground

@@ -62,8 +62,8 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
     rowPx,
   )
   const active = {
-    sessionId: controller.activeSessionId ? String(controller.activeSessionId) : null,
-    hiveRootId: controller.activeHiveRootId,
+    sessionId: renderState.activeSessionId ? String(renderState.activeSessionId) : null,
+    hiveRootId: renderState.activeHiveRootId,
   }
   const minChatsPx = SIDEBAR_SQUEEZED_MIN_ROWS * rowPx.chats
 
