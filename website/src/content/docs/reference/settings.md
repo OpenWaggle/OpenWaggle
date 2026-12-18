@@ -170,7 +170,7 @@ The Obsidian vault setup:
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
 | **Vault** | A folder | None | Your vault's folder, picked with **Choose vault…**. Never created. **Open folder** shows it. |
-| **The agent's folder** | A folder inside the vault | `OpenWaggle` | Where the agent writes its own pages. Changing it moves no page. |
+| **The agent's folder** | A folder inside the vault, not a hidden one such as `.obsidian` | `OpenWaggle` | Where the agent writes its own pages. Changing it moves no page. |
 | **Left out** | Folders inside the vault | None | Folders the agent never reads. `.obsidian/` and `.trash/` are always left out. |
 | **Keep notes in this vault** | Button | | Switches to the vault. Shown until the vault is in use, and needs a vault. |
 

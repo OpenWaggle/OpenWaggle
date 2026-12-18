@@ -117,7 +117,7 @@ function AgentFolderRow(props: {
     if (draft === null) return
     const next = vaultFolderInput(draft)
     if (next === null) {
-      write.setError('Name a folder inside the vault, such as OpenWaggle.')
+      write.setError('Name a folder inside the vault that is not hidden, such as OpenWaggle.')
       return
     }
     setDraft(null)

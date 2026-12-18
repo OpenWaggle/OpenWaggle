@@ -36,7 +36,8 @@ export function memoryProviderOption(choice: MemoryProviderChoice) {
 
 /**
  * A folder inside the vault as the user typed it, written as the vault settings keep it
- * (`OpenWaggle/Agent`), or null when it is empty, a full path, or leaves the vault (`..`).
+ * (`OpenWaggle/Agent`), or null when it is empty, a full path, leaves the vault (`..`) or is
+ * hidden (a segment starting with `.`, such as `.obsidian`), which the vault walk never reads.
  */
 export function vaultFolderInput(raw: string) {
   const text = raw.trim().replaceAll('\\', '/')
@@ -45,6 +46,6 @@ export function vaultFolderInput(raw: string) {
     .split('/')
     .map((segment) => segment.trim())
     .filter((segment) => segment !== '' && segment !== '.')
-  if (segments.length === 0 || segments.includes('..')) return null
+  if (segments.length === 0 || segments.some((segment) => segment.startsWith('.'))) return null
   return segments.join('/')
 }

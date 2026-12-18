@@ -57,6 +57,25 @@ describe('memoryProvider and memoryVault settings', () => {
     },
   )
 
+  it.each([['.obsidian'], ['.trash/OpenWaggle'], ['Notes/.hidden'], [' .private ']])(
+    'refuses the hidden folder %j, which the vault walk never reads, as the agent or a project folder',
+    async (hidden) => {
+      const settings = await loadSettingsModule()
+
+      await settings.updateSettingsDurably({
+        memoryVault: {
+          folder: null,
+          agentFolder: hidden,
+          excludedFolders: [],
+          projects: { '/work/a': hidden, '/work/b': 'Work/B' },
+        },
+      })
+
+      expect(settings.getSettings().memoryVault.agentFolder).toBe('OpenWaggle')
+      expect(settings.getSettings().memoryVault.projects).toEqual({ '/work/b': 'Work/B' })
+    },
+  )
+
   it('fails closed on a saved provider it does not know', async () => {
     await writeRawSetting('memoryProvider', 'notion')
     const { getSettings } = await loadSettingsModule()

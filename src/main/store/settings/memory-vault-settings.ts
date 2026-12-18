@@ -3,7 +3,9 @@
  * keeps notes, Comb unless the user picks the vault, and the Vault provider's folders. The vault
  * folder is a full path or null; every other folder is relative to the vault's root, written with
  * `/`, and never leaves it, so a value that would (`..`, a full path) is dropped, and the agent
- * folder falls back to `OpenWaggle`. Changing a folder moves no page.
+ * folder falls back to `OpenWaggle`. A hidden folder (a segment starting with `.`, `.obsidian` and
+ * `.trash` among them) is dropped too: the vault walk never reads one, so the agent would write
+ * pages it cannot read back. Changing a folder moves no page.
  */
 import {
   DEFAULT_MEMORY_VAULT_AGENT_FOLDER,
@@ -21,14 +23,20 @@ function isRecord(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** `raw` as a folder inside the vault (`Journal/2026`), or null when it is not one. */
+/**
+ * `raw` as a folder inside the vault (`Journal/2026`), or null when it is not one: a full path, a
+ * `..`, or a hidden segment (`.obsidian`), which the vault walk never reads.
+ */
 export function vaultRelativeFolder(raw: unknown) {
   if (typeof raw !== 'string') return null
   const text = raw.trim().replaceAll('\\', '/')
   if (text.startsWith('/') || WINDOWS_DRIVE_PATTERN.test(text)) return null
-  const segments = text.split('/').filter((segment) => segment !== '' && segment !== '.')
-  if (segments.length === 0 || segments.some((segment) => segment.trim() === '..')) return null
-  return segments.map((segment) => segment.trim()).join('/')
+  const segments = text
+    .split('/')
+    .map((segment) => segment.trim())
+    .filter((segment) => segment !== '' && segment !== '.')
+  if (segments.length === 0 || segments.some((segment) => segment.startsWith('.'))) return null
+  return segments.join('/')
 }
 
 function vaultFolder(raw: unknown) {

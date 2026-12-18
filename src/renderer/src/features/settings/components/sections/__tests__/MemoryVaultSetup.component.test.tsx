@@ -67,6 +67,26 @@ it('changes the agent folder, refusing one outside the vault, and adds and remov
   )
 })
 
+it.each([['.obsidian'], ['Notes/.hidden']])(
+  'refuses the hidden agent folder %j, which the agent could never read back',
+  async (hidden) => {
+    useVault(VAULT, [])
+    renderWithQueryClient(<MemorySection />)
+    const setup = await screen.findByRole('region', { name: 'Obsidian vault setup' })
+    const agentFolder = within(setup).getByRole('textbox', { name: "The agent's folder" })
+
+    fireEvent.change(agentFolder, { target: { value: hidden } })
+    fireEvent.keyDown(agentFolder, { key: 'Enter' })
+
+    expect(within(setup).getByRole('alert')).toHaveTextContent(
+      'Name a folder inside the vault that is not hidden',
+    )
+    expect(api.updateSettings).not.toHaveBeenCalledWith({
+      memoryVault: expect.objectContaining({ agentFolder: hidden }),
+    })
+  },
+)
+
 it("shows the user's vault pages read-only, with Pin and Unpin, and the agent's pages as notes", async () => {
   useVault(VAULT)
   api.listMemoryNotes.mockResolvedValue(
