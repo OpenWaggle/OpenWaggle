@@ -154,7 +154,7 @@ A project in the picker shows one switch for that project instead:
 | --- | --- | --- | --- |
 | **Use my Personal notes here** | On, off | On | Sessions in this project read your Personal notes. Dimmed and off while **Use my Personal notes in projects** is off. |
 
-Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
+Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. A pinned page you wrote in your Obsidian vault loads whole, so its whole text counts. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
 
 **Where notes are kept** chooses one place, marked **In use**:
 
@@ -206,6 +206,8 @@ The notes list has three groups:
 | **Always loaded** | Pinned notes, with a meter of the tokens they take against the limit. |
 | **On demand** | Notes the agent finds by searching. |
 | **Expired** | Notes past their **Until** date, with **Delete expired**. Shown only when there are some. |
+
+Each group shows its first 200 notes. **Show N more** below them shows up to 200 more. A page you wrote in your vault shows the start of its text, about 300 characters.
 
 | Note action | What it does |
 | --- | --- |

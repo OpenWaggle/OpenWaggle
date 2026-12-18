@@ -192,7 +192,7 @@ When you choose another place under **Where notes are kept** and you have notes,
 - **Start empty** switches without copying.
 - **Cancel** keeps the place you use now.
 
-Either way, your notes stay where they were, so you can switch back. A note the new place already holds is skipped, so switching back and forth never copies a note twice. From a vault, only the agent's pages are copied, never yours. If a pinned note would take the new place past the **Always-loaded limit**, it is copied as on demand. When the copy ends, OpenWaggle shows how many notes it copied, skipped and could not copy, with the reason for each one that failed and the name of each one copied as on demand. If no note could be copied, it keeps the place you use now.
+Either way, your notes stay where they were, so you can switch back. A note the new place already holds is skipped, so switching back and forth never copies a note twice. From a vault, only the agent's pages are copied, never yours. If a pinned note would take the new place past the **Always-loaded limit**, it is copied as on demand. When the copy ends, OpenWaggle shows how many notes it copied, skipped and could not copy, with the reason for each one that failed and the name of each one copied as on demand. If no note could be copied, it keeps the place you use now. If the notes were copied but the change of place could not be saved, it says so and why, and your notes stay where they were. Choose the new place again.
 
 With no notes to copy, OpenWaggle switches without asking.
 

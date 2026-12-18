@@ -43,5 +43,6 @@ This ADR records decision 24 of issue #622, settled on 2026-12-17 while planning
 - The meaning-search index can share background indexing with the code index of #32.
 - `MemoryProviderKind` gains `vault` next to `comb`, and so does the usage statistics field `memory_provider`.
 - Private pages are searchable by default, so the setup step must say so.
+- Times on the agent's pages are local minutes with no time zone, the only form Obsidian shows as a date and time. That is a deliberate trade-off: a vault synced between computers in different time zones reads every time, `memory-expires` included, shifted by the difference between them, and since a time is kept to the minute, a Note can expire up to 59 seconds before the instant it was given.
 - What reaches the model from the user's pages is scrubbed, whether search found it or the user pinned it: a token pasted into a pinned page loads as `[REDACTED_API_KEY]`, and the file on disk keeps it.
 - The Vault provider's code is a lazy module of the main build (`memory-vault-module.js`, 27 KB), loaded at the first operation that finds the vault chosen, so no process that never uses a vault reads it. What every process still reads at startup is the provider choice, the vault settings and the read-only page rules, 12 KB.

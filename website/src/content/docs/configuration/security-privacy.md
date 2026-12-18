@@ -101,6 +101,10 @@ A [chat](/docs/using-openwaggle/chats) has no project, but it is not a sandbox. 
 
 Notes go to the model's provider like the rest of the conversation. The always-loaded notes are part of the start of the conversation, so they go with every request, and a search of your notes adds the notes it finds. OpenWaggle removes text that looks like a secret before it saves a note, but it cannot recognize every secret. The usage statistics count notes and saves, never their text. See [Memory fields](/docs/reference/usage-statistics-fields#memory-fields).
 
+Memory can also use your [Obsidian vault](/docs/using-openwaggle/memory#keep-notes-in-your-obsidian-vault). Then your own pages go to the model's provider too. A page you pin goes whole with every request, and a search sends the title and matching passage of each page it finds. OpenWaggle removes text that looks like a secret from what it sends, and leaves the pages as they are. Every page outside a left-out folder can be found, private ones included, until you leave its folder out or mark it `openwaggle: never`.
+
+To search the vault, OpenWaggle keeps an index in the app data folder, never in the vault. The index holds a copy of each page's text as you wrote it, secrets included. See [Data and file locations](/docs/reference/data-locations#memory-notes).
+
 A save after the agent read outside content, such as a web page, waits for your approval, and only a person can give it. These checks cover the agent's note tool. An agent that can run shell commands can still write to the notes folder directly. See [Limits](/docs/using-openwaggle/memory#limits).
 
 ## Browser previews
