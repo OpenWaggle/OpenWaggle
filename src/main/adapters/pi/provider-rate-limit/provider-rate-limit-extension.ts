@@ -41,14 +41,20 @@ function defaultResetTime(at: number) {
   return new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-/** What a Run that ends on a wait over the cap adds to its error, so the person knows when. */
+/**
+ * What a Run that ends on a wait over the cap adds to its error, so the person knows when. With
+ * Pi's retry turned off, nothing would have retried a shorter wait either, so the cap goes unsaid.
+ */
 export function rateLimitResetSentence(input: {
   readonly providerName: string
   readonly waitMs: number
   readonly resetTime: string
+  readonly retryEnabled: boolean
 }) {
+  const tryAgain = `Rate limited by ${input.providerName}: try again in ${waitText(input.waitMs)} (at ${input.resetTime}).`
+  if (!input.retryEnabled) return tryAgain
   const cap = waitText(PROVIDER_RATE_LIMIT_WAIT_CAP_MS)
-  return `Rate limited by ${input.providerName}: try again in ${waitText(input.waitMs)} (at ${input.resetTime}). OpenWaggle retries a rate limit only when the provider's wait is ${cap} or less.`
+  return `${tryAgain} OpenWaggle retries a rate limit only when the provider's wait is ${cap} or less.`
 }
 
 export interface RunProviderRateLimitsInput {
@@ -170,9 +176,13 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
     if (response.waitMs === undefined) return undefined
     const waitMs = Math.max(0, response.waitMs - (now() - response.receivedAt))
     if (waitMs > PROVIDER_RATE_LIMIT_WAIT_CAP_MS) {
+      const retryEnabled = retrySettings.defaults()?.enabled ?? true
       retrySettings.override({ maxRetries: 0 })
       const resetTime = formatResetTime(now() + waitMs)
-      return withResetSentence(message, rateLimitResetSentence({ providerName, waitMs, resetTime }))
+      return withResetSentence(
+        message,
+        rateLimitResetSentence({ providerName, waitMs, resetTime, retryEnabled }),
+      )
     }
     if (model) backoffs.note(providerConnectionKey(model), waitMs, providerName)
     // Pi's first retry already waits `baseDelayMs`, and later ones longer.

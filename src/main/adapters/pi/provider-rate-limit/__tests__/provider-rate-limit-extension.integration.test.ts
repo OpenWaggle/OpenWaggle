@@ -84,6 +84,7 @@ async function piRun(input: {
   readonly providerId: string
   readonly baseUrl: string
   readonly backoffs: ProviderBackoffs
+  readonly retryEnabled?: boolean
 }) {
   const directory = await temporaryTestDirectory('ow-rate-limit-')
   const modelRuntime = await ModelRuntime.create({
@@ -116,7 +117,7 @@ async function piRun(input: {
     formatResetTime: () => '14:32',
   })
   const settingsManager = SettingsManager.inMemory({
-    retry: { enabled: true, maxRetries: 2, baseDelayMs: 1 },
+    retry: { enabled: input.retryEnabled ?? true, maxRetries: 2, baseDelayMs: 1 },
   })
   const resourceLoader = new DefaultResourceLoader({
     cwd: directory,
@@ -196,6 +197,22 @@ describe('a provider rate limit in a Run (#511)', () => {
     )
     // Other Runs are not held for an hour: they get the provider's own answer.
     expect(backoffs.remaining(providerConnectionKey(run.model))).toBeUndefined()
+  })
+
+  it('with Pi retry turned off, says when to try again without naming the cap', async () => {
+    const backend = await provider([tooManyRequests({ 'retry-after': '3600' })])
+    const run = await piRun({
+      providerId: 'limited',
+      baseUrl: backend.baseUrl,
+      backoffs: createProviderBackoffs(),
+      retryEnabled: false,
+    })
+
+    await run.session.prompt('hello')
+
+    const error = run.lastReply()?.errorMessage
+    expect(error).toContain('Rate limited by limited AI: try again in ~60 min (at 14:32).')
+    expect(error).not.toContain('OpenWaggle retries a rate limit')
   })
 
   it('never retries a usage limit or credits, whatever wait the provider names', async () => {
