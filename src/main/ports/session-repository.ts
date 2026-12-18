@@ -153,7 +153,7 @@ export interface SessionRepositoryShape {
   readonly listArchivedBranches: (
     limit?: number,
   ) => Effect.Effect<readonly SessionSummary[], SessionProjectionRepositoryError>
-  /** One page of Settings > Archived items, with its Archive facet counts. */
+  /** One page of the Archived items page, with its Archive facet counts. */
   readonly queryArchivedItems: (
     query: ArchivedItemsQuery,
   ) => Effect.Effect<ArchivedItemsPage, SessionProjectionRepositoryError>

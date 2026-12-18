@@ -10,7 +10,7 @@ import type { McpServerExposure } from '@shared/types/mcp-configuration'
 /** An exposure as OpenWaggle runs it. */
 export type McpRuntimeExposure = Exclude<McpServerExposure, 'direct'>
 
-/** The exposures Settings > MCP offers. A file's `direct` shows as `codemode`. */
+/** The exposures the MCP page offers. A file's `direct` shows as `codemode`. */
 export const MCP_SETTINGS_EXPOSURE_CHOICES = [
   'codemode',
   'hidden',

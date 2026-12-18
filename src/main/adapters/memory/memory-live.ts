@@ -1,6 +1,6 @@
 /**
  * The Host's Memory services: Comb over the folders in OpenWaggle's user data, or the ones the
- * user chose in Settings > Memory, the Environment identity every Note records (#622 decision
+ * user chose on the Memory page, the Environment identity every Note records (#622 decision
  * 21), and what each Session was shown of its notes, for the updates it gets when they change
  * (decision 3).
  */
@@ -38,14 +38,14 @@ const PROJECT_NOTES_DIRECTORY = 'projects'
  * never in a notes folder, which the person may choose and share.
  */
 const SEEN_NOTES_DIRECTORY = 'memory-seen-notes'
-/** Settings > Memory's local counts (#622 decision 18), with the Session Host's state. */
+/** The Memory page's local counts (#622 decision 18), with the Session Host's state. */
 const ACTIVITY_FILE = 'memory-activity.json'
 /** The notes corrections replaced, by ID, so their save rows read "Replaced" (#622). */
 const REPLACED_NOTES_FILE = 'memory-replaced-notes.json'
 /** The Undos of note changes that stopped partway, so their rows offer Undo again (#622). */
 const STOPPED_UNDOS_FILE = 'memory-stopped-undos.json'
 
-/** Comb's folders: the defaults under user data, and the ones chosen in Settings > Memory. */
+/** Comb's folders: the defaults under user data, and the ones chosen on the Memory page. */
 function combFolderOptions(settings: SettingsServiceShape) {
   const path = platformPath()
   const root = path.join(appPaths.userData(), COMB_ROOT_DIRECTORY)
@@ -74,7 +74,7 @@ const CombMemoryProviderLive = Layer.effect(
   }),
 ).pipe(Layer.provide(SettingsService.Live))
 
-/** Where Comb keeps each set, for Settings > Memory's folder card. */
+/** Where Comb keeps each set, for the Memory page's folder card. */
 const CombStoreFoldersLive = Layer.effect(
   MemoryStoreFolders,
   Effect.gen(function* () {

@@ -111,7 +111,7 @@ function sightings(config: Awaited<ReturnType<typeof loadMcpRuntimeConfig>>) {
 }
 
 /**
- * Every configured server's state for Settings > MCP, read without connecting: a warm connection
+ * Every configured server's state for the MCP page, read without connecting: a warm connection
  * of one of the project's Sessions, otherwise the last check, otherwise not checked. It reads the
  * files and the sign-in store only (`mcpSignedIn`, decrypted again only after a change); vault
  * secrets are checked to exist, not decrypted. A server whose secret is missing needs that secret

@@ -1,5 +1,5 @@
 /**
- * Requests and results of the MCP Registry operations of Settings > MCP and
+ * Requests and results of the MCP Registry operations of the MCP page and
  * `openwaggle mcp registry`. Installing writes an ordinary Pi entry to OpenWaggle's MCP file for
  * the chosen scope; nothing else is recorded about where it came from.
  */

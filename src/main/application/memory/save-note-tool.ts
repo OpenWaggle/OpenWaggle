@@ -105,7 +105,7 @@ export interface SaveNoteToolInput {
   readonly sourceSessionId: string
   readonly provider: MemoryProviderShape
   readonly environment: EnvironmentIdentityShape
-  /** Settings > Memory's always-loaded limit, in tokens. */
+  /** The Memory page's always-loaded limit, in tokens. */
   readonly alwaysLoadedLimit: number
   /** Whether a change to the notes waits for the user, and their answer. */
   readonly approval: NoteMutationApproval

@@ -1,5 +1,5 @@
 /**
- * Settings > Memory's list of one set of notes (#622 decision 20): grouped into always loaded,
+ * The Memory page's list of one set of notes (#622 decision 20): grouped into always loaded,
  * on demand and expired, each note with its estimated tokens and the Session it came from, and
  * Comb's folder for the set. A store that cannot be read is a page that says so, never a failure.
  */

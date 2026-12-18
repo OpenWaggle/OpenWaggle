@@ -43,7 +43,7 @@ import { createSearchNotesTool } from './search-notes-tool'
 
 const logger = createLogger('memory')
 
-/** The settings Settings > Memory keeps for these rules. */
+/** The settings the Memory page keeps for these rules. */
 export type RunMemorySettings = Pick<
   Settings,
   'memoryInChats' | 'memoryPersonalNotesInProjects' | 'memoryAlwaysLoadedLimit' | 'memoryByProject'
@@ -66,7 +66,7 @@ export interface PrepareRunMemoryInput {
   readonly seenNotes?: SeenNotesStoreShape
   /** Whether a note mutation waits for the user's approval in this Run (decision 15). */
   readonly approval: NoteMutationApproval
-  /** Settings > Memory's local counts; without it the Run's saves are not counted. */
+  /** The Memory page's local counts; without it the Run's saves are not counted. */
   readonly activity?: MemoryActivityLogShape
   /** The notes corrections replaced; without it their save rows read as undone. */
   readonly replacedNotes?: ReplacedNotesStoreShape
@@ -218,7 +218,7 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
     Effect.all(
       [
         seenNotes ? recordOwnNoteWrite(seenNotes, input.session.id, savesTo, write) : Effect.void,
-        // Settings > Memory counts the agent's saves, corrections included (decision 18).
+        // The Memory page counts the agent's saves, corrections included (decision 18).
         activity && write.saved
           ? recordMemoryActivityIn(activity, 'saved', [write.saved.id], write.saved.updatedAt)
           : Effect.void,

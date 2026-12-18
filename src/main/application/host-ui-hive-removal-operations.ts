@@ -209,8 +209,8 @@ function alreadyDeleted(error: unknown) {
 
 /**
  * Deletes a Session and every Worker under it, deepest first, since the Host refuses to delete a
- * Session a Worker depends on. Unless the deletion requires archived Sessions (Settings > Archived
- * items), the Hive is archived first, which stops every Run in it, so no Run can wake a parent or
+ * Session a Worker depends on. Unless the deletion requires archived Sessions (the Archived items
+ * page), the Hive is archived first, which stops every Run in it, so no Run can wake a parent or
  * spawn another Worker while the deletion runs. With `requireArchived`, nothing is deleted unless
  * the Session and every Worker under it are still archived, so restoring the Session or one of its
  * Workers elsewhere keeps the Hive; the Host checks each deletion again. When a Worker cannot be

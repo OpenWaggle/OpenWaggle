@@ -10,7 +10,7 @@ import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 /**
- * MCP Registry search and install for Settings > MCP. An install saves an ordinary entry to
+ * MCP Registry search and install for the MCP page. An install saves an ordinary entry to
  * OpenWaggle's MCP file, so the server list shows it like any other server.
  */
 export function useMcpRegistry(projectPath: string | null) {

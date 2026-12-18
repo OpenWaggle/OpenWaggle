@@ -26,7 +26,7 @@ export const SEARCH_NOTES_TOOL_NAME = 'search_notes'
 /** The note tools; the Run's Memory, not an Agent definition's `tools`, decides which it gets. */
 export const NOTE_TOOL_NAMES = [SAVE_NOTE_TOOL_NAME, SEARCH_NOTES_TOOL_NAME] as const
 
-/** The values Settings > Memory offers for the always-loaded limit, in tokens (#622 decision 16). */
+/** The values the Memory page offers for the always-loaded limit, in tokens (#622 decision 16). */
 export const ALWAYS_LOADED_LIMITS = [
   400, 800, 1600, 3000,
 ] as const satisfies readonly AlwaysLoadedLimit[]

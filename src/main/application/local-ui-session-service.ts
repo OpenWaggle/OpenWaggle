@@ -63,7 +63,7 @@ function updateTreeUiState(
 }
 
 /**
- * Fails unless the session is archived. Settings > Archived items deletes only what is still in
+ * Fails unless the session is archived. The Archived items page deletes only what is still in
  * the archive: checked first, before any run is stopped, and again inside the removal fence.
  */
 function requireStillArchived(sessionId: SessionId) {

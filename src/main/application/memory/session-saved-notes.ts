@@ -4,7 +4,7 @@
  * Chat saved". Deleting them goes through the Memory provider and is no Session's own write, so
  * every open Session that read them gets an update at its next message (decision 3). What a
  * Session was shown of its notes goes with the Session, always. Nothing here fails a deletion: a
- * store that cannot be reached keeps its notes and says why. Settings > Memory counts the notes
+ * store that cannot be reached keeps its notes and says why. The Memory page counts the notes
  * deleted this way with the ones deleted there (decision 18).
  */
 import type { SavedNotesDeletion, SessionSavedNote } from '@shared/types/memory'

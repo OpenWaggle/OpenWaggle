@@ -69,7 +69,7 @@ export const HOST_UI_REVISION_29_ARGUMENT_COUNTS = {
   'sessions:get-workspace': 3,
 } as const satisfies Partial<Record<IpcInvokeChannel, number>>
 /**
- * Settings > Archived items ships with revision 25: one searchable, faceted list of archived
+ * The Archived items page ships with revision 25: one searchable, faceted list of archived
  * sessions and branches, its Select all, and restoring many items (or undoing that) in one call.
  */
 export const HOST_UI_REVISION_25_REQUIRED_CHANNELS = [
@@ -79,7 +79,7 @@ export const HOST_UI_REVISION_25_REQUIRED_CHANNELS = [
   'sessions:delete-archived-sessions',
 ] as const satisfies readonly IpcInvokeChannel[]
 /**
- * Settings > MCP and the `openwaggle mcp` management commands over Pi's MCP files (ADR 0051),
+ * The MCP page and the `openwaggle mcp` management commands over Pi's MCP files (ADR 0051),
  * including MCP Registry search and install, MCP App resource and prompt listing, and the
  * per-Session MCP switch, ship with revision 24.
  */

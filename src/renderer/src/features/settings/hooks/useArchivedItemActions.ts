@@ -140,7 +140,7 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
 }
 
 /**
- * Restore, Undo, delete, and open for Settings > Archived items. Restore offers Undo, which
+ * Restore, Undo, delete, and open for the Archived items page. Restore offers Undo, which
  * archives the same items again; delete is permanent, so it is confirmed first, once per action
  * (CONTEXT.md). `onRemoved` hears which items left the archive.
  */

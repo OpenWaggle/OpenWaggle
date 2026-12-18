@@ -27,7 +27,7 @@ import { resolveNextMemorySettings, resolveStoredMemorySettings } from './memory
 import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 
 /**
- * The Chat instructions (ADR 0076), Settings > Memory (#622) and Settings > Web search (ADR 0077),
+ * The Chat instructions (ADR 0076), the Memory page (#622) and Settings > Web search (ADR 0077),
  * resolved together to keep the settings snapshot within its line budget.
  */
 export function resolveStoredSettings(storedSettings: {

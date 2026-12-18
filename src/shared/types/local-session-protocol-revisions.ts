@@ -55,7 +55,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 23 moves Session-coupled source-control work to the Host (ADR 0048): the Change request
  * inspector, merge validation and the confirmed merge, Session working-path checks, and Git Output
  * recording, because the desktop window's database is isolated and cannot see Sessions.
- * Revision 24 adds the MCP Host UI channels behind Settings > MCP, the composer and the
+ * Revision 24 adds the MCP Host UI channels behind the MCP page, the composer and the
  * `openwaggle mcp` management commands (ADR 0051): reading the merged configuration, enabling
  * and exposure changes, adding, removing, and installing servers (Registry search and install
  * included), inspecting a server, signing in and out, importing from other tools, the MCP App
@@ -63,7 +63,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `mcp:set-session-enabled`), the slash menu's Pi extension commands
  * (`agent:list-extension-commands`), `sessions:begin-project-removal`, and the options argument of
  * `sessions:delete`.
- * Revision 25 adds Settings > Archived items: one searchable list of archived sessions and branches
+ * Revision 25 adds the Archived items page: one searchable list of archived sessions and branches
  * with Archive facet counts (`sessions:query-archived-items`), its Select all
  * (`sessions:list-archived-item-refs`), and restoring many items, or archiving them again to undo
  * that, in one call (`sessions:set-archived-items`), and permanently deleting only the selected
@@ -151,7 +151,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `working` (ADR 0030, amended 2026-12-14).
  * Revision 37 adds Memory (#622, ADR 0088); revision 36 shipped in beta.55. Its Host UI channels
  * (`HOST_UI_REVISION_37_REQUIRED_CHANNELS`) read and revert a `save_note` change from the
- * conversation, list the notes Sessions saved, and serve Settings > Memory; `sessions:delete` and
+ * conversation, list the notes Sessions saved, and serve the Memory page; `sessions:delete` and
  * `sessions:delete-archived-sessions` take `deleteSavedNotes` and answer with `savedNotes`. A query
  * `search` may set `chats: true`. An interaction may name its `respondents` and carry a `note`
  * approval, and the answer an automated caller gives one only a person answers is refused with

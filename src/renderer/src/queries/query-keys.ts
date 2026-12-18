@@ -9,7 +9,7 @@ export const queryKeys = {
   projectActions: ['native-actions'] as const,
   wagglePresets: (projectPath: string | null) => ['wagglePresets', projectPath] as const,
   archivedSessions: ['archivedSessions'] as const,
-  /** Settings > Archived items; each query appends its filter and sort. */
+  /** The Archived items page; each query appends its filter and sort. */
   archivedItems: ['archivedItems'] as const,
   sessionHives: ['sessionHives'] as const,
   sessionHive: (id: SessionId) => ['sessionHives', id] as const,

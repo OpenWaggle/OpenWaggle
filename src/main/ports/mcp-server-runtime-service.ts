@@ -17,7 +17,7 @@ export interface McpSignInResult {
 }
 
 /**
- * The live side of Settings > MCP and the MCP CLI: a server's state without connecting,
+ * The live side of the MCP page and the MCP CLI: a server's state without connecting,
  * connecting to it on request to show its state and tools, the Host-owned OAuth sign-in shared by GUI and CLI, and a Session's MCP switch.
  */
 export interface McpServerRuntimeServiceShape {

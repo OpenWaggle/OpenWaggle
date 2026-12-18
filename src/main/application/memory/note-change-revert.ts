@@ -4,7 +4,7 @@
  * recorded as the Session's own, so it never comes back to it as an update, while every other open
  * Session finds it in its next update as for any change elsewhere (decision 3). A change whose
  * notes changed since in another Session or in Settings is left as it is. Never fails: a provider
- * that cannot be read gives the `unavailable` state. Settings > Memory counts an Undo as a save
+ * that cannot be read gives the `unavailable` state. The Memory page counts an Undo as a save
  * undone in the chat, and a Restore takes that back (decision 18), for the notes each wrote. An
  * Undo that stopped partway says which notes came back, and the Host records the ones it left
  * (`StoppedUndosStore`), so the row offers Undo again, which writes only those, while nothing else

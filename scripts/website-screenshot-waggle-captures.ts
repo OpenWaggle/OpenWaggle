@@ -23,7 +23,7 @@ import {
 } from './website-screenshot-ui'
 
 const RUN_TIMEOUT_MS = 60_000
-/** Settings > Waggle Mode is taller than the window; a taller window shows the whole editor. */
+/** The Waggle Mode page is taller than the window; a taller window shows the whole editor. */
 const WAGGLE_PAGE_WINDOW = { width: 1380, height: 1560 } as const
 /** Each turn reports a little more context than the one before, as a real conversation does. */
 const WAGGLE_TOKENS_PER_TURN = 2_600
