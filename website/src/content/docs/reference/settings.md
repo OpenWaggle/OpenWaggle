@@ -240,7 +240,7 @@ A key test sends one short prompt and gives up after 15 seconds. See [API keys](
 
 | **Title model** choice | What happens |
 | --- | --- |
-| **Automatic** | The cheapest available model from each session's own provider and model family writes its title, with the same sign-in and region. |
+| **Automatic** | The cheapest available model from each session's own provider and model family writes its title, with the same sign-in and region. When you signed in to that provider with a subscription (browser sign-in), the session's own model writes it. |
 | A model | That model writes every title. |
 | **Off** | OpenWaggle generates no titles. Sessions keep their opening message as the title, and **Regenerate title** is hidden. |
 

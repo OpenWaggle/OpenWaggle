@@ -1,4 +1,4 @@
-import type { Api, AssistantMessage, Model } from '@earendil-works/pi-ai'
+import type { Api, AssistantMessage, CredentialInfo, Model } from '@earendil-works/pi-ai'
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import { SESSION_TITLE_MODEL_AUTOMATIC } from '@shared/session-title-model'
 import { SupportedModelId } from '@shared/types/brand'
@@ -128,6 +128,7 @@ describe('the Title model of a Session on an extension model', () => {
       getModel: (provider: string, id: string) =>
         provider === ROUTER.provider && id === ROUTER.id ? ROUTER : undefined,
       getAvailable: async () => [ROUTER],
+      listCredentials: async () => [],
       completeSimple: vi.fn(async () =>
         fromPartial<AssistantMessage>({
           stopReason: 'stop',
@@ -172,6 +173,7 @@ describe('the Title model of a Session whose model is gone', () => {
       getModel: (provider: string, id: string) =>
         provider === ANSWERED_BY.provider && id === ANSWERED_BY.id ? ANSWERED_BY : undefined,
       getAvailable: async () => [ANSWERED_BY],
+      listCredentials: async () => [],
       completeSimple: vi.fn(async () =>
         fromPartial<AssistantMessage>({
           stopReason: 'stop',
@@ -205,6 +207,7 @@ describe('the Title model registry of a request', () => {
     const runtime = fromPartial<ModelRuntime>({
       getModel: () => MODEL,
       getAvailable: async () => [MODEL],
+      listCredentials: async () => [],
       completeSimple: vi.fn(reply),
     })
     const outcome = await Effect.runPromise(
@@ -239,5 +242,72 @@ describe('the Title model registry of a request', () => {
 
     expect(outcome._tag).toBe('Failure')
     expect(release).toHaveBeenCalledOnce()
+  })
+})
+
+/*
+ * #584: Pi lists the whole OpenAI API catalog for a Sign in with ChatGPT credential, though the
+ * account reaches only the Codex models, so Automatic sent every title to gpt-4o-mini and was
+ * refused. A subscription sign-in keeps the Session's own model; an API key still picks the
+ * cheapest one.
+ */
+describe('the Automatic Title model of a subscription sign-in', () => {
+  const SOL = model('gpt-6.1-sol', 5, 20, { provider: 'openai', reasoning: true })
+  const MINI = model('gpt-4o-mini', 0.15, 0.6, { provider: 'openai' })
+
+  async function requestedModel(options: {
+    readonly credentials: readonly CredentialInfo[]
+    readonly titleModel?: SupportedModelId
+  }) {
+    const runtime = fromPartial<ModelRuntime>({
+      getModel: (provider: string, id: string) =>
+        [SOL, MINI].find((candidate) => candidate.provider === provider && candidate.id === id),
+      getAvailable: async () => [SOL, MINI],
+      listCredentials: async () => options.credentials,
+      completeSimple: vi.fn(async () =>
+        fromPartial<AssistantMessage>({
+          stopReason: 'stop',
+          content: [{ type: 'text', text: '{"title":"A title"}' }],
+        }),
+      ),
+    })
+    const response = await Effect.runPromise(
+      createPiSessionTitleGenerator({
+        modelRuntime: async () => ({ modelRuntime: runtime, release: () => undefined }),
+      }).generate({
+        projectPath: '/repo',
+        sessionModel: SupportedModelId('openai/gpt-6.1-sol'),
+        titleModel: options.titleModel ?? SESSION_TITLE_MODEL_AUTOMATIC,
+        systemPrompt: 'Title it.',
+        prompt: 'Hello',
+      }),
+    )
+    return response.modelRef
+  }
+
+  it('is the Session model', async () => {
+    expect(await requestedModel({ credentials: [{ providerId: 'openai', type: 'oauth' }] })).toBe(
+      'openai/gpt-6.1-sol',
+    )
+  })
+
+  it('stays the cheapest model for an API key', async () => {
+    expect(
+      await requestedModel({
+        credentials: [
+          { providerId: 'openai', type: 'api_key' },
+          { providerId: 'anthropic', type: 'oauth' },
+        ],
+      }),
+    ).toBe('openai/gpt-4o-mini')
+  })
+
+  it('leaves a chosen Title model alone', async () => {
+    expect(
+      await requestedModel({
+        credentials: [{ providerId: 'openai', type: 'oauth' }],
+        titleModel: SupportedModelId('openai/gpt-4o-mini'),
+      }),
+    ).toBe('openai/gpt-4o-mini')
   })
 })

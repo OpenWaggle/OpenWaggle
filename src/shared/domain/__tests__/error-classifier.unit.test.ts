@@ -136,4 +136,47 @@ describe('classifyErrorMessage', () => {
       expect(info.retryable).toBe(false)
     })
   })
+
+  /*
+   * #584: Sign in with ChatGPT refuses a model outside its Codex catalog with a 400 whose JSON
+   * carries the reason as codes. Classified unknown, it never paused the refused Title model.
+   */
+  describe('model-not-found', () => {
+    const CODEX_REFUSAL =
+      'OpenAI API error (400): {"type":"invalid_request_error","code":"model_not_found","message":"The \'gpt-4o-mini\' model is not supported when using Codex with a ChatGPT account.","subreason":"model_not_in_accessible_catalog"}'
+
+    it('classifies a model outside the account catalog, keeping the provider message', () => {
+      const result = classifyErrorMessage(CODEX_REFUSAL)
+      expect(result.code).toBe('model-not-found')
+      expect(result.message).toBe(
+        "The 'gpt-4o-mini' model is not supported when using Codex with a ChatGPT account.",
+      )
+    })
+
+    it.each([
+      ['{"error":{"code":"model_not_found","message":"Unavailable."}}', 'error code'],
+      ['{"message":"Unavailable.","subreason":"model_not_in_accessible_catalog"}', 'subreason'],
+      ['400 {"error":{"code":400,"message":"model_not_found"}}', 'numeric code'],
+      ["The 'gpt-x' model is not supported for this account.", 'wording'],
+      ['The model gpt-5.1 is not supported with this sign-in.', 'wording with a dotted id'],
+      ['Model not found: eu.anthropic.claude-haiku', 'existing wording'],
+    ])('classifies "%s" (%s)', (message) => {
+      expect(classifyErrorMessage(message).code).toBe('model-not-found')
+    })
+
+    it.each([
+      ['Pick a model. Streaming is not supported here.', 'a later sentence'],
+      ["The model's temperature is not supported.", 'a parameter of the model'],
+      ["model gpt-5: 'reasoning_effort xhigh' is not supported", 'a parameter after the id'],
+    ])('does not read "%s" (%s) as a refused model', (message) => {
+      expect(classifyErrorMessage(message).code).toBe('unknown')
+    })
+
+    it('keeps a numeric error code from hiding the provider message', () => {
+      const result = classifyErrorMessage(
+        '{"error":{"code":429,"message":"Too many requests","status":"RESOURCE_EXHAUSTED"}}',
+      )
+      expect(result.message).toBe('Too many requests')
+    })
+  })
 })
