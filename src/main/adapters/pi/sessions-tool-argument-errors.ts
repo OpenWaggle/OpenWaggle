@@ -100,8 +100,8 @@ function describeObject(schema: JsonSchemaObject, expand: boolean) {
 
 /**
  * A short reading of what a schema accepts, such as `non-blank string of at most 120 characters`,
- * `a|b|c`, `array of string (1..8 items)` or `array of { kind: a|b, summary: string }`. Only the outermost object is spelled out, so a deep
- * shape stays one line; `help` has the full schema.
+ * `a|b|c`, `array of string (1..8 items)` or `array of { kind: a|b, summary: string }`. Only
+ * the outermost object is spelled out, so a deep shape stays one line; `help` has the full schema.
  */
 export function describeExpected(schema: unknown, expandObjects = true): string {
   if (!isJsonSchemaObject(schema)) return 'any value'
