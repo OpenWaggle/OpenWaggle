@@ -27,6 +27,7 @@ vi.mock('../local-session-paths', () => ({
   prepareLocalSessionHostPaths: mocks.preparePaths,
   refreshLocalSessionHostEndpoint: vi.fn(async (paths: object) => paths),
   resolveLocalSessionHostPaths: () => ({
+    stateRoot: '/tmp/session-host',
     endpoint: '/tmp/openwaggle.sock',
     legacyDatabasePath: '/tmp/legacy.db',
     databasePath: '/tmp/session-host.db',
@@ -70,11 +71,15 @@ function prelaunchedLifecycle(input: {
   const launched = prelaunch()
   const takePrelaunchedHost = vi.fn<() => SessionHostPrelaunch | null>(() => launched)
   const waitForPrelaunchedHost = vi.fn(async () => input.answered)
+  const releaseLaunchClaim = vi.fn(async (_stateRoot: string, _token: string) => undefined)
   return {
     launched,
     takePrelaunchedHost,
     waitForPrelaunchedHost,
+    releaseLaunchClaim,
     lifecycle: prepareGuiSessionHostLifecycle({
+      prelaunchedHostClaim: () => launched.launchClaim,
+      releaseLaunchClaim,
       userDataRoot: PROFILE,
       clientVersion: 'test',
       startupMark: input.startupMark ?? vi.fn(),
@@ -122,6 +127,22 @@ describe('GUI Session Host lifecycle with a Host launched by the boot shim', () 
     expect(startupMark).toHaveBeenCalledWith('session-host-prelaunch-adopted')
     expect(startupMark).toHaveBeenLastCalledWith('session-host-listening')
     expect(onHostUnderway).toHaveBeenCalled()
+    await lifecycle.stop()
+  })
+
+  // Review 5 of PR #640: the boot shim's claim lingered for its 30 s when a Host already listened.
+  it("releases the boot shim's launch claim when it attaches to a Host already listening", async () => {
+    mocks.probe.mockReset().mockResolvedValue(undefined)
+    const prepared = prelaunchedLifecycle({ answered: true })
+    const lifecycle = await prepared.lifecycle
+
+    await lifecycle.start()
+
+    expect(prepared.takePrelaunchedHost).not.toHaveBeenCalled()
+    expect(prepared.releaseLaunchClaim).toHaveBeenCalledWith(
+      '/tmp/session-host',
+      prepared.launched.launchClaim,
+    )
     await lifecycle.stop()
   })
 
