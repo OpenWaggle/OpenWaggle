@@ -65,6 +65,9 @@ function fakeInstaller(options: FakeInstallerOptions) {
   return { installer, downloads: () => downloads }
 }
 
+/** How many 20 ms waits a call may make for a released download to finish. */
+const FINISH_ATTEMPTS = 250
+
 async function folders() {
   const root = await temporaryTestDirectory('host-browser-install-')
   return {
@@ -200,7 +203,17 @@ describe('the Host browser download', () => {
         })
         const waitingError = yield* Effect.flip(install.executable(() => undefined))
         yield* Deferred.succeed(holdUntil, undefined)
-        return { waiting: waitingError, finished: yield* install.executable(() => undefined) }
+        // The released download still writes the browser and settles; each call waits 20 ms for
+        // it, which a loaded machine can outlast, so the call is asked again until it finishes.
+        const finished = yield* install
+          .executable(() => undefined)
+          .pipe(
+            Effect.retry({
+              while: (error) => error instanceof HostBrowserDownloadingError,
+              times: FINISH_ATTEMPTS,
+            }),
+          )
+        return { waiting: waitingError, finished }
       }),
     )
 
