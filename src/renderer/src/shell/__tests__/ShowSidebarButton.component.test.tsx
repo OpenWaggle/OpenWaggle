@@ -31,7 +31,7 @@ describe('ShowSidebarButton', () => {
     render(
       <>
         <ShowSidebarButton onToggleSidebar={vi.fn()} />
-        <Button data-qa="sidebar-hide">Hide sidebar</Button>
+        <Button data-hide-sidebar="">Hide sidebar</Button>
       </>,
     )
 

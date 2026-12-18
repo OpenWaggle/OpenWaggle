@@ -133,6 +133,12 @@ describe('sidebarSectionLayout', () => {
     expect(layout).toMatchObject({ pinnedRows: 0, chatsBodyPx: 150, pagesShown: 5 })
   })
 
+  it('draws two rows of Chats when the stored height is less', () => {
+    const chats = { count: 6, heightPx: 40, rowPx: 50, handlePx: 6 }
+    expect(at(FULL_PX, { chats }).chatsBodyPx).toBe(100)
+    expect(at(FULL_PX, { chats: { ...chats, count: 1 } }).chatsBodyPx).toBe(50)
+  })
+
   it('never squeezes Chats or Pinned below what they hold', () => {
     const layout = at(300, {
       pinned: { count: 1, maxRows: 5, rowPx: 48 },

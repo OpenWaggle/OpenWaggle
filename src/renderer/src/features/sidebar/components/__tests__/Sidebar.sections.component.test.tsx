@@ -135,6 +135,8 @@ describe('Sidebar sections (ADR 0091)', () => {
     expect(within(strip ?? document.body).getByAltText('OpenWaggle')).toBeInTheDocument()
     expect(hide).toHaveAttribute('aria-expanded', 'true')
     expect(hide).toHaveAttribute('data-qa', 'sidebar-hide')
+    // How the header's Show sidebar finds it, to hand focus back.
+    expect(hide).toHaveAttribute('data-hide-sidebar')
     // Windows and Linux draw their own title bar, so the lockup starts at the edge.
     expect(strip).toHaveClass('drag-region', 'pl-3.5')
 

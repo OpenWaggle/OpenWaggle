@@ -9,7 +9,9 @@ import { Button } from '@/shared/ui/Button'
  * ready, waiting or failed. A dot here says the sidebar has one; the name says which.
  *
  * Showing the sidebar removes this button, so focus goes to the sidebar's Hide sidebar, the button
- * that undoes the press; `data-show-sidebar` is how Hide sidebar finds this one for the same reason.
+ * that undoes the press; `data-show-sidebar` is how Hide sidebar finds this one for the same reason,
+ * and `data-hide-sidebar` how this one finds it. The sidebar is still opening from no width when
+ * focus arrives, so the focus must not scroll its clipping wrapper.
  */
 export function ShowSidebarButton({ onToggleSidebar }: { readonly onToggleSidebar: () => void }) {
   const update = useUpdateIndicator()
@@ -18,7 +20,7 @@ export function ShowSidebarButton({ onToggleSidebar }: { readonly onToggleSideba
   function showSidebar() {
     onToggleSidebar()
     requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-qa="sidebar-hide"]')?.focus()
+      document.querySelector<HTMLElement>('[data-hide-sidebar]')?.focus({ preventScroll: true })
     })
   }
 

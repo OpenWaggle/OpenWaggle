@@ -49,6 +49,7 @@ export function SidebarTitleBar({ isFullscreen }: { readonly isFullscreen: boole
         aria-expanded={true}
         title="Hide sidebar"
         data-qa="sidebar-hide"
+        data-hide-sidebar=""
         onClick={hideSidebar}
         className="no-drag ml-auto"
       >

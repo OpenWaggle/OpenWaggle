@@ -78,7 +78,12 @@ function fixedHeight(input: SidebarSectionLayoutInput) {
 export function sidebarSectionLayout(input: SidebarSectionLayoutInput) {
   const { pages, pinned, chats, squeezedMinRows } = input
   const fullPinnedRows = Math.min(pinned.count, pinned.maxRows)
-  const fullChatsBodyPx = Math.max(0, Math.min(chats.count * chats.rowPx, chats.heightPx))
+  // The handle never reports less than the squeezed minimum, so a stored height below it (kept
+  // from when the rows were shorter) draws that minimum too.
+  const fullChatsBodyPx = Math.min(
+    chats.count * chats.rowPx,
+    Math.max(chats.heightPx, squeezedMinRows * chats.rowPx),
+  )
   const minChatsBodyPx = Math.min(
     fullChatsBodyPx,
     Math.min(chats.count, squeezedMinRows) * chats.rowPx,
