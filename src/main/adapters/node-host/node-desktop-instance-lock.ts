@@ -5,7 +5,7 @@ import * as Option from 'effect/Option'
 import type { PlatformError } from 'effect/PlatformError'
 import type { HostInstanceLockShape } from '../../host-shell/instance-lock'
 import { isAlreadyExists, isNotFound } from '../../platform/platform-file-errors'
-import { replaceLockFile, withTakeoverLock } from '../stale-lock-takeover'
+import { replaceLockFile, TAKEOVER_LOCK_STALE_MS, withTakeoverLock } from '../stale-lock-takeover'
 
 /** OpenWaggle's own lock file in the Host state root, holding the owner's process id. */
 export const HOST_WRITER_LOCK_FILE_NAME = 'legacy-session-writer.lock'
@@ -25,8 +25,11 @@ export const EMPTY_LOCK_GRACE_MS = 10_000
  * blocks, until that process ends.
  */
 export const OWNER_START_SLACK_MS = 60_000
-/** How often, and how long apart, a Host tries to take over a stale lock another is taking over. */
-const TAKEOVER_ATTEMPTS = 50
+/**
+ * How long a Host waits while another takes the stale lock over: past the age at which a takeover
+ * lock a crash left is removed, so such a lock delays a start instead of refusing it.
+ */
+const TAKEOVER_WAIT_MS = TAKEOVER_LOCK_STALE_MS + 2_000
 const TAKEOVER_RETRY_MS = 20
 
 export interface DesktopInstanceLockInput {
@@ -144,11 +147,12 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
      * Takes over a lock file whose owner is gone, under the takeover lock beside it
      * (`stale-lock-takeover.ts`): judged again there, then replaced in one step, so its name never
      * goes missing and no other Host creates it meanwhile. A lock gone meanwhile is created the way
-     * every Host creates it. Another takeover in progress is waited for, a few times, then judged
-     * again.
+     * every Host creates it. Another takeover in progress is waited for, then the lock is judged
+     * again; a takeover lock a crash left is waited out until it is stale and removed.
      */
     const takeOverStaleLock = Effect.gen(function* () {
-      for (let attempt = 0; attempt < TAKEOVER_ATTEMPTS; attempt += 1) {
+      const deadline = input.now() + TAKEOVER_WAIT_MS
+      while (true) {
         const outcome = yield* withTakeoverLock(
           fs,
           lockPath,
@@ -162,9 +166,9 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
           }),
         )
         if (Option.isSome(outcome)) return outcome.value
+        if (input.now() >= deadline) return false
         yield* Effect.sleep(TAKEOVER_RETRY_MS)
       }
-      return false
     })
 
     const request = Effect.gen(function* () {

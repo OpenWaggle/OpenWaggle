@@ -269,6 +269,33 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     await second.releaseSingleInstanceLock()
   })
 
+  // PR #640 review 2: a takeover lock a crash left refused every Host start for its 10 s, since a
+  // Host gave up after about a second; it now waits until that lock is stale and removed.
+  it('waits out a takeover lock a crashed Host left, then takes the stale lock over', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(DEAD_PID)}\n`)
+    await writeFile(`${lockFile}.takeover`, '9999:crashed')
+    // A clock that runs 50 ms ahead at each read, so the 10 s pass in a few hundred reads.
+    let clock = Date.now()
+    const lock = await Effect.runPromise(
+      makeNodeDesktopInstanceLock({
+        stateRoot,
+        platform: 'darwin',
+        hostname: 'ada-laptop',
+        pid: LIVE_PID,
+        isProcessAlive: (candidate) => candidate !== DEAD_PID,
+        now: () => (clock += 50),
+        processStartedAt: () => Effect.succeed(0),
+      }).pipe(Effect.provide(PlatformServicesLive)),
+    )
+
+    expect(await lock.requestSingleInstanceLock()).toBe(true)
+
+    expect(await readdir(stateRoot)).toEqual([HOST_WRITER_LOCK_FILE_NAME])
+    await lock.releaseSingleInstanceLock()
+  })
+
   it('refuses on Windows when Chromium lockfile cannot be removed for any reason', async () => {
     const stateRoot = await temporaryTestDirectory('node-instance-lock-')
     const lockfile = path.join(stateRoot, 'lockfile')
