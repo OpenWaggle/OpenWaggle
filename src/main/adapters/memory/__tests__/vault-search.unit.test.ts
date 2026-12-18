@@ -1,6 +1,9 @@
 import { readdir, rm, utimes } from 'node:fs/promises'
 import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
+import { PERSONAL_NOTES } from '../../../domain/memory/note'
+import { withSearchResultScrubbing } from '../../../application/memory/secret-scrubbing-memory-provider'
 import type { SessionEmbeddingModel } from '../../multilingual-e5-session-embedding-model'
 import { agentNote, testVault } from './vault-test-support'
 
@@ -110,6 +113,45 @@ function thesaurusModel(state: { ready: boolean }) {
   }
   return model
 }
+
+/** Lines of a private key; a `/` every 16 characters keeps each run short of a random token. */
+const KEY_LINES = Array.from({ length: 26 }, (_, line) =>
+  Array.from({ length: 4 }, (_, part) =>
+    `K${String(line)}e${String(part)}yMaTeRiAl9x`.slice(0, 15),
+  ).join('/'),
+)
+const KEY_LINE_TAIL = KEY_LINES.at(-1) ?? ''
+/* Joined at run time so secret scanners never see a whole one in the source. */
+const TOKEN = ['sk-', 'Ab3dE6gH9jK2mN5pQ8sT1v', 'W4yZ7bC0eF3hJ6kL9n'].join('')
+/** Characters with no space before the token, so the passage is cut inside it. */
+const BLOB_BEFORE_TOKEN = 1187
+
+describe('secrets in passages', () => {
+  // PR #650 review: passages were cut before scrubbing, so a key's second half reached the agent.
+  it.each([
+    [
+      'a private key split across passages',
+      `Server access\n-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\n-----END PRIVATE KEY-----\nbicycle`,
+      KEY_LINE_TAIL,
+    ],
+    [
+      'a long token cut in two',
+      `${'ab,'.repeat(BLOB_BEFORE_TOKEN / 3).slice(0, BLOB_BEFORE_TOKEN - 1)},${TOKEN} bicycle`,
+      TOKEN.slice(-20),
+    ],
+  ])('finds none of %s', async (_case, page, secretPart) => {
+    const vault = await testVault()
+    await vault.write('Server.md', page)
+    const provider = withSearchResultScrubbing(vault.provider)
+
+    const { results } = await Effect.runPromise(
+      provider.search({ scope: PERSONAL_NOTES, query: 'bicycle' }),
+    )
+
+    expect(results.map((result) => result.passage)).toEqual([expect.stringContaining('bicycle')])
+    expect(results[0]?.passage).not.toContain(secretPart)
+  })
+})
 
 describe('vault meaning search', () => {
   it('gives word results at once, and joins meaning results once the model is there and the vault indexed', async () => {

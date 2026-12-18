@@ -162,7 +162,9 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   them with an actionable message; the provider also fails `invalid` on any change but a pin.
   `memoryOpeningLine` loads a read-only page whole and the limit counts it; an agent page loads
   as one line. `NoteSearchResult.passage` and `FoundNote.passage`/`readOnly` carry the match;
-  `withSearchResultScrubbing` scrubs vault results (Comb's are not wrapped), and `run-memory.ts`
+  `withSearchResultScrubbing` scrubs vault results (Comb's are not wrapped), and
+  `vault-refresh.ts` cuts passages from the scrubbed page, since a rule cannot see a key split
+  across two passages, and `run-memory.ts`
   scrubs read-only pages at the opening (`scrubbedUserPage`, after the limit is applied to the
   page as stored); the page on disk is untouched.
 - Agent pages (`vault-agent-page.ts`, maintainer decision 2026-12-18, ADR 0090 amendment): text

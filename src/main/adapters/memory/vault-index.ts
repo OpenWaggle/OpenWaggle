@@ -12,7 +12,8 @@ import type { NoteLoadKind } from '@shared/types/memory'
 import { isNoteId, type Note } from '../../domain/memory/note'
 import { decodeAgentNote, decodePageRow, decodeTextRows, type VaultPageRow } from './vault-rows'
 
-const SCHEMA_VERSION = 1
+/** 2: passages are cut from the scrubbed text (PR #650 review), so an index of 1 is cut again. */
+const SCHEMA_VERSION = 2
 /** Folds a path's letter case in SQL as JavaScript does; SQLite's `lower` folds only ASCII. */
 export const VAULT_FOLD_FUNCTION = 'vault_fold'
 /** Another statement on the same file (a second Host process) waits this long for its turn. */

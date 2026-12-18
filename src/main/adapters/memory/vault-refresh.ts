@@ -5,7 +5,11 @@
  * in a left-out folder, leaves the index. No watcher runs between operations, so the index holds
  * no file handle on the vault and works the same on a synced or network folder, where change
  * events are missed; on a vault of 5,000 pages the walk costs tens of milliseconds.
+ *
+ * Passages are cut from the page's text with its secrets already scrubbed, so a key or token the
+ * cut would split never reaches search, or the meaning model, as a half no rule recognises.
  */
+import { scrubSecrets } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { readPageFile, type VaultFileStat, walkVault } from './vault-files'
@@ -62,7 +66,7 @@ export function indexedPageOf(stat: VaultFileStat, content: string | null) {
   }
   const passages: PagePassages = {
     title: reading.agent?.note.text ?? pageTitle(fileName(stat.path)),
-    passages: pagePassages(reading.body),
+    passages: pagePassages(scrubSecrets(reading.body).text),
   }
   const read: ReadPage = { page, body: reading.body, passages }
   return read
