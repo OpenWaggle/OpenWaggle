@@ -24,12 +24,17 @@ function model(id: string, input: number, output: number) {
   }) satisfies Model<Api>
 }
 
+const CODEX_REFUSAL =
+  'OpenAI API error (400): {"type":"invalid_request_error","code":"model_not_found","message":"The \'gpt-4o-mini\' model is not supported when using Codex with a ChatGPT account.","subreason":"model_not_in_accessible_catalog"}'
+
 describe('isTitleModelRefusal', () => {
   it.each([
     'AccessDeniedException: Model access is denied due to IAM user or service role is not authorized',
     '401 Unauthorized',
     "Token is expired. To refresh this SSO session run 'aws sso login' with the corresponding profile.",
     'Model not found: eu.anthropic.claude-haiku',
+    // #584: Sign in with ChatGPT refusing a model outside its Codex catalog.
+    CODEX_REFUSAL,
   ])('pauses the model for "%s"', (message) => {
     expect(isTitleModelRefusal(message)).toBe(true)
   })
@@ -53,6 +58,7 @@ describe('a Title model the provider refuses', () => {
       getModel: (_provider: string, id: string) =>
         [HAIKU, OPUS].find((candidate) => candidate.id === id),
       getAvailable: async () => [HAIKU, OPUS],
+      listCredentials: async () => [],
       completeSimple: vi.fn(reply),
     })
   }
@@ -152,6 +158,23 @@ describe('a Title model the provider refuses', () => {
     await titles.generate({ retryRefusedModels: true })
 
     expect(titles.requestedModels()).toEqual([HAIKU.id, OPUS.id, HAIKU.id, OPUS.id])
+  })
+
+  it('pauses a model outside a sign-in catalog (#584)', async () => {
+    const titles = setUp(async (target) =>
+      target.id === HAIKU.id
+        ? fromPartial<AssistantMessage>({ stopReason: 'error', errorMessage: CODEX_REFUSAL })
+        : fromPartial<AssistantMessage>({
+            stopReason: 'stop',
+            content: [{ type: 'text', text: '{"title":"Opus title"}' }],
+          }),
+    )
+
+    await titles.generate()
+    await titles.generate()
+
+    expect(titles.requestedModels()).toEqual([HAIKU.id, OPUS.id, OPUS.id])
+    expect(titles.notices).toHaveLength(1)
   })
 
   it('does not pause a model for a passing failure', async () => {

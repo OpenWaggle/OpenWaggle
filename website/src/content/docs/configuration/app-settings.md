@@ -20,7 +20,7 @@ Turning a model on only adds it to the selector. A session that already uses ano
 
 **Default model** chooses the model new sessions start on, for all projects or for one project, and shows which one each project uses. See [Choose the model new sessions start on](/docs/providers/overview#choose-the-model-new-sessions-start-on).
 
-**Title model** chooses which model writes [session titles](/docs/using-openwaggle/chat-and-tools#session-titles). **Automatic** uses the cheapest model from each session's own provider. Choosing a specific model sends each session's opening message to that model's provider. The [Settings reference](/docs/reference/settings#connections) lists exactly what each choice sends.
+**Title model** chooses which model writes [session titles](/docs/using-openwaggle/chat-and-tools#session-titles). **Automatic** uses the cheapest model from each session's own provider, or the session's own model when you signed in to that provider with a subscription. Choosing a specific model sends each session's opening message to that model's provider. The [Settings reference](/docs/reference/settings#connections) lists exactly what each choice sends.
 
 ## Choose how much the agent can do alone
 
