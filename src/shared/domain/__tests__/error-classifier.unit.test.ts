@@ -151,6 +151,26 @@ describe('classifyErrorMessage', () => {
         'rate-limited',
         'a rate limit that names an API key',
       ],
+      [
+        'Monthly usage limit reached. Enable available balance usage in your OpenCode Go settings to continue.',
+        'usage-limit-reached',
+        'a used-up plan that names a balance only as the way out',
+      ],
+      [
+        'Thinking budget exceeds the maximum token limit for this model',
+        'context-overflow',
+        'a thinking budget, which is no money',
+      ],
+      [
+        '401 Unauthorized (request id req_01Xk429aBc)',
+        'api-key-invalid',
+        'a 429 inside a request id, which is no status',
+      ],
+      [
+        '403 Forbidden: invalid credentials, trace 7f429e1',
+        'api-key-invalid',
+        'a 429 inside a trace id, which is no status',
+      ],
     ])('classifies %s as %s (%s)', (message, code) => {
       expect(classifyErrorMessage(message).code).toBe(code)
     })

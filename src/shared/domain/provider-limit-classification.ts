@@ -27,6 +27,12 @@ const USAGE_LIMIT_CODES = [
 /** Z.ai's plan limit: `"code":"1308"` in a raw body, or `[1308]` once extracted beside the text. */
 const ZAI_PLAN_LIMIT_CODE = /"code"\s*:\s*"?1308(?!\d)|\[1308\]/
 
+/**
+ * Prose that only a used-up plan sends, read with the codes: OpenCode Go's bare "Monthly usage
+ * limit reached. Enable available balance usage…" names a balance only as the way out.
+ */
+const USAGE_LIMIT_REACHED_PROSE = ['usage limit reached'] as const
+
 const CREDIT_CODES = ['insufficient_quota', 'billing_error'] as const
 
 // ─── Prose, the fallback ───
@@ -44,8 +50,11 @@ const MONEY_PHRASES = [
   'out of budget',
 ] as const
 
-/** Whole words: `load balancer` is no balance. */
-const MONEY_WORD = /\b(?:credits?|balance|budget)\b/
+/**
+ * Whole words: `load balancer` is no balance. A bare "budget" is left out: a thinking budget
+ * over the token limit is no money; a gateway's "out of budget" is in MONEY_PHRASES.
+ */
+const MONEY_WORD = /\b(?:credits?|balance)\b/
 const LIMIT_WORDS = ['quota', 'limit', 'exceeded', 'insufficient', 'exhausted', 'used up'] as const
 
 /** A provider limit counts as money only when it says so. */
@@ -106,7 +115,11 @@ function isRateLimited(lower: string) {
  * often suggest "use an API key instead" (#633).
  */
 export function providerLimitCode(lower: string) {
-  if (containsAny(lower, USAGE_LIMIT_CODES) || ZAI_PLAN_LIMIT_CODE.test(lower)) {
+  if (
+    containsAny(lower, USAGE_LIMIT_CODES) ||
+    ZAI_PLAN_LIMIT_CODE.test(lower) ||
+    containsAny(lower, USAGE_LIMIT_REACHED_PROSE)
+  ) {
     return 'usage-limit-reached' satisfies ProviderLimitCode
   }
   if (containsAny(lower, CREDIT_CODES) || namesMoney(lower)) {
