@@ -7,7 +7,7 @@ import {
   LOCAL_SESSION_CURRENT_REVISION,
   LOCAL_SESSION_PROTOCOL_NAME,
 } from '@shared/types/local-session-protocol'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionHostLaunchClaimPath } from '../../boot/session-host-layout'
 import { HOST_LAUNCH_CLAIM_MS, makeHostLaunchClaims } from '../host-launch-claim'
 import {
@@ -54,12 +54,23 @@ describe("a client that starts while another process's Host launch is under way"
     }
   }
 
-  /** One profile's Hosts, as two client processes (the app and a CLI) see and launch them. */
-  function simulatedProfile(databasePath: string, livePids: ReadonlySet<number>) {
+  /**
+   * One profile's Hosts, as two client processes (the app and a CLI) see and launch them. A
+   * launched Host loads until `hostLoaded` settles, then takes the profile or exits finding it
+   * owned.
+   */
+  function simulatedProfile(
+    databasePath: string,
+    livePids: ReadonlySet<number>,
+    hostLoaded: () => Promise<unknown> = () => delay(HOST_BOOT_MS),
+  ) {
     const launches: number[] = []
     const outcomes: string[] = []
     let listening = false
-    const client = (pid: number) => {
+    const client = (
+      pid: number,
+      events: { readonly onLaunch?: () => void; readonly onWait?: () => void } = {},
+    ) => {
       const dependencies: LocalSessionHostLauncherDependencies = {
         canConnect: async () => listening,
         probe: async () => ({
@@ -76,8 +87,9 @@ describe("a client that starts while another process's Host launch is under way"
           }),
         launch: () => {
           launches.push(pid)
+          events.onLaunch?.()
           // A detached Host: it loads, then takes the profile or exits finding it owned.
-          void delay(HOST_BOOT_MS)
+          void hostLoaded()
             .then(() => acquireSessionHostOwnership(databasePath, { timeoutMs: 0 }))
             .then(async (ownership) => {
               owners.push(ownership)
@@ -88,7 +100,10 @@ describe("a client that starts while another process's Host launch is under way"
             .catch(() => outcomes.push('found the profile owned and exited'))
         },
         now: () => performance.now(),
-        wait: (milliseconds) => delay(milliseconds),
+        wait: (milliseconds) => {
+          events.onWait?.()
+          return delay(milliseconds)
+        },
         refreshPaths: async (candidate) => candidate,
         launchClaims: makeHostLaunchClaims({ pid, isProcessAlive: (id) => livePids.has(id) }),
       }
@@ -103,12 +118,26 @@ describe("a client that starts while another process's Host launch is under way"
   }
 
   it('waits for that Host and connects once it listens, launching none', async () => {
-    const hosts = simulatedProfile(profile().databasePath, new Set([APP_PID, CLI_PID]))
+    // The app's Host loads until the CLI has judged the profile: it waits (for the app's claim)
+    // or it launches a Host of its own. No clock orders the two clients.
+    const cliJudged = Promise.withResolvers<void>()
+    const hosts = simulatedProfile(
+      profile().databasePath,
+      new Set([APP_PID, CLI_PID]),
+      () => cliJudged.promise,
+    )
     const app = hosts.client(APP_PID)
-    const cli = hosts.client(CLI_PID)
+    const cli = hosts.client(CLI_PID, {
+      onWait: () => cliJudged.resolve(),
+      onLaunch: () => cliJudged.resolve(),
+    })
 
     const appStarted = ensureLocalSessionHost(app, app.dependencies)
-    await delay(50)
+    // The CLI starts once the app has claimed the launch, while its Host still loads.
+    await vi.waitFor(() => fs.access(sessionHostLaunchClaimPath(root)), {
+      interval: 5,
+      timeout: 10_000,
+    })
     await Promise.all([appStarted, ensureLocalSessionHost(cli, cli.dependencies)])
 
     expect(hosts.launches).toEqual([APP_PID])
