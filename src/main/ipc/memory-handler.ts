@@ -54,12 +54,14 @@ function folderDialog(purpose: MemoryFolderPurpose) {
 
 /**
  * A folder inside the vault, relative to it with `/` between names, as the vault settings keep it.
- * The vault itself, or a folder outside it, is refused with a reason Settings shows.
+ * The vault itself, or a folder outside it, is refused with a reason Settings shows. Leaving is
+ * read by path segment, so a folder named `..notes` is inside.
  */
 function folderInVault(vault: string, chosen: string) {
   const path = platformPath()
   const relative = path.relative(path.resolve(vault), path.resolve(chosen))
-  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+  const leaves = relative === '..' || relative.startsWith(`..${path.sep}`)
+  if (relative === '' || leaves || path.isAbsolute(relative)) {
     return Effect.fail(new Error('Choose a folder inside your vault.'))
   }
   return Effect.succeed(relative.split(path.sep).join('/'))
