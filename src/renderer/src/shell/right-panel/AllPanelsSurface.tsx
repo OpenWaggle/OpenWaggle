@@ -16,7 +16,7 @@ import { useRightPanelRailStore } from './right-panel-rail-store'
 import { OPEN_A_SESSION_FIRST } from './right-panel-shortcut-handlers'
 import { type RightPanelSurfaceEntry, useRightPanelModel } from './useRightPanelModel'
 
-/** The Extensions page, a Sidebar page (ADR 0090). */
+/** The Extensions page, a Sidebar page (ADR 0091). */
 const EXTENSIONS_PAGE = { to: '/pages/$page', params: { page: 'extensions' } } as const
 
 function SurfaceRow(props: {

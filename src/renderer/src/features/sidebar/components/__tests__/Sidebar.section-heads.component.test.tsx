@@ -129,7 +129,7 @@ const menuItems = (menu: HTMLElement) =>
     item.textContent,
   ])
 
-describe('Sidebar section headings (ADR 0090, decisions 14 to 23)', () => {
+describe('Sidebar section headings (ADR 0091, decisions 14 to 23)', () => {
   beforeEach(resetStores)
 
   it('shows every heading control at rest, with no hover or focus', () => {

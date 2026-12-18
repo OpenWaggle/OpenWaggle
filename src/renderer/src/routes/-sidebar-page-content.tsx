@@ -13,7 +13,7 @@ import { UsageCostPageView } from '@/features/usage-cost/components'
 import type { SidebarPageId } from '@/shared/lib/sidebar-pages'
 
 /**
- * The body of each Sidebar page (ADR 0090). The page route loads this module with `lazy()`, so no
+ * The body of each Sidebar page (ADR 0091). The page route loads this module with `lazy()`, so no
  * page reaches the startup graph. Six were Settings tabs and keep their sections in the Settings
  * feature.
  */

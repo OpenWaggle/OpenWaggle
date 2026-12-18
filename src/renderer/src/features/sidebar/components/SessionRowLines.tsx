@@ -11,7 +11,7 @@ import { SessionRowSecondLine } from './SessionRowSecondLine'
 
 /**
  * A row's text: the title line, then either the second line ("Detailed rows" on) or, on one line,
- * the description its title control points at (ADR 0090, decisions 13 and 19).
+ * the description its title control points at (ADR 0091, decisions 13 and 19).
  */
 export function SessionRowLines({
   detailed,
@@ -80,7 +80,7 @@ export function SessionRowLines({
 }
 
 /**
- * What a one-line Session row shows after its title (ADR 0090, decision 13): a Queen's Worker
+ * What a one-line Session row shows after its title (ADR 0091, decision 13): a Queen's Worker
  * count, a mark while the Session is popped out, then the compact time. Everything else the second
  * line carries (state, phase, branch, Git, provenance, the Pinned shortcut) is in the row's
  * accessible description instead (`useSessionRowDescription`).

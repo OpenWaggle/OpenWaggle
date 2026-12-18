@@ -147,7 +147,7 @@ describe('settings route guard', () => {
     expect(isSettingsTab('worktrees')).toBe(true)
   })
 
-  // Extensions, Skills and Agents are Sidebar pages now (ADR 0090); their route redirects.
+  // Extensions, Skills and Agents are Sidebar pages now (ADR 0091); their route redirects.
   it('rejects a tab that became a Sidebar page, and an unknown one', () => {
     expect(isSettingsTab('extensions')).toBe(false)
     expect(isSettingsTab('skills')).toBe(false)

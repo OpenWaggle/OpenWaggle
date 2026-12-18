@@ -13,7 +13,7 @@ import {
 } from './website-screenshot-ui'
 
 /**
- * The sidebar's own images (ADR 0090): the whole column, the search list and the Pages More
+ * The sidebar's own images (ADR 0091): the whole column, the search list and the Pages More
  * menu. They run after the Memory Chats are made, so Chats has rows, and before the Memory setup
  * dialog, which reloads the window.
  */

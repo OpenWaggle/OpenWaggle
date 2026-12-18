@@ -124,7 +124,7 @@ const sectionHeads = () =>
   qa('sidebar-section-head').map((head) => head.firstElementChild?.textContent)
 const resizeHandle = () => screen.getByRole('separator', { name: 'Resize Chats' })
 
-describe('Sidebar sections (ADR 0090)', () => {
+describe('Sidebar sections (ADR 0091)', () => {
   beforeEach(resetStores)
 
   it('puts the lockup and Hide sidebar in the title bar strip, and Hide sidebar hides it', () => {

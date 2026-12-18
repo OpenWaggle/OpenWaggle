@@ -5,7 +5,7 @@ import type { QueenWorkerAttention } from '../lib/worker-attention'
 
 export type SidebarView = 'chat' | 'page' | 'settings'
 
-/** The keys the Search field hands to the search list; focus stays in the field (ADR 0090). */
+/** The keys the Search field hands to the search list; focus stays in the field (ADR 0091). */
 export type SidebarSearchKey = 'ArrowDown' | 'ArrowUp' | 'Enter'
 
 export interface SidebarDraftBranch {

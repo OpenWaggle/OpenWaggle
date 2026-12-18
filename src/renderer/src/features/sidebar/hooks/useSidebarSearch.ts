@@ -30,7 +30,7 @@ function sameIds(left: readonly string[], right: readonly string[]) {
 }
 
 /**
- * Sidebar search (ADR 0090, decisions 11 and 12): the text and the chip from the search store, and
+ * Sidebar search (ADR 0091, decisions 11 and 12): the text and the chip from the search store, and
  * the one ranked list that takes the place of the sections while either is set.
  *
  * Matches come from the loaded catalog and from Host pages (`useRemoteSidebarSessions`), which

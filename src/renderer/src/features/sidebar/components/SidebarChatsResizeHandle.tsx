@@ -6,7 +6,7 @@ const KEYBOARD_STEP_ROWS = 1
 
 /**
  * The edge between Chats and its neighbour, which sets how tall Chats grows before it scrolls
- * (ADR 0090, decision 2). Drag it, or focus it and press ArrowUp or ArrowDown. The edge moves the
+ * (ADR 0091, decision 2). Drag it, or focus it and press ArrowUp or ArrowDown. The edge moves the
  * way the pointer or arrow does: above Chats, up makes Chats taller; below it, down does.
  *
  * The height is the person's, so it is kept between `minPx` (the rows a short window leaves

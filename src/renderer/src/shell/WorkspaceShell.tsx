@@ -92,7 +92,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   )
   const commandSurface = useUIStore((s) => s.commandSurface)
   // Settings and the Sidebar pages fill the main area: no chat header, which names a Session, and
-  // no right panel (ADR 0090).
+  // no right panel (ADR 0091).
   const fullPageOpen = useRouterState({
     select: (state) => FULL_PAGE_PATH.test(state.location.pathname),
   })

@@ -1,5 +1,5 @@
 /**
- * The Sidebar pages (ADR 0090): places the person returns to, each with a row in the sidebar's
+ * The Sidebar pages (ADR 0091): places the person returns to, each with a row in the sidebar's
  * Pages section and a route that opens in the main area beside the sidebar.
  *
  * The order here is the default order of the rows. The person's own order is a sidebar view

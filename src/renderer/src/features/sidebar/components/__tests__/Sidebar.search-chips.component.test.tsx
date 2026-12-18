@@ -38,7 +38,7 @@ beforeEach(() => {
   resetSearchStores()
 })
 
-describe('the sections are never narrowed (ADR 0090)', () => {
+describe('the sections are never narrowed (ADR 0091)', () => {
   it('lists every Session in the sections while a query is set', () => {
     useSidebarFilterStore.setState({ query: 'audit', activeState: 'error' })
     const { result } = renderHookWithQueryClient(() => useSidebarState())
@@ -52,7 +52,7 @@ describe('the sections are never narrowed (ADR 0090)', () => {
   })
 })
 
-describe('a State chip opens the search list (ADR 0090, decision 12)', () => {
+describe('a State chip opens the search list (ADR 0091, decision 12)', () => {
   function seedStatuses() {
     useSessionStatusStore.setState({
       statuses: new Map([

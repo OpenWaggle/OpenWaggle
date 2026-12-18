@@ -279,7 +279,7 @@ describe('Pinned section', () => {
   })
 
   /*
-   * Sidebar search lists its matches in its own list and never narrows Pinned (ADR 0090), so the
+   * Sidebar search lists its matches in its own list and never narrows Pinned (ADR 0091), so the
    * section is always the whole list and can always be reordered.
    */
   it('is not drawn while a search is set, and comes back whole and reorderable', () => {

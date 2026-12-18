@@ -29,7 +29,7 @@ export function SidebarProjectList({
   sessionActions,
   branchActions,
 }: SidebarProjectListProps) {
-  // With no project the section shows only its heading (ADR 0090).
+  // With no project the section shows only its heading (ADR 0091).
   return sessionGroups.projects.map((group) => (
     <SidebarProjectGroupSection
       key={group.projectPath}

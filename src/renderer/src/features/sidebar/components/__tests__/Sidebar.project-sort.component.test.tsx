@@ -119,7 +119,7 @@ async function renderSidebar() {
   )
 }
 
-// The sort lives in the Projects heading's menu (ADR 0090, decision 16).
+// The sort lives in the Projects heading's menu (ADR 0091, decision 16).
 const sortTrigger = () => screen.getByRole('button', { name: 'Projects options' })
 const sortMenu = () => screen.queryByRole('menu', { name: 'Projects options' })
 const option = (name: string) => screen.getByRole('menuitemradio', { name })

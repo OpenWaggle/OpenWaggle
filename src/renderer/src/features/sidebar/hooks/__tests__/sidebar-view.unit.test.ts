@@ -7,7 +7,7 @@ const CASES: readonly (readonly [string, 'chat' | 'page' | 'settings'])[] = [
   ['/settings/worktrees', 'settings'],
   ['/', 'chat'],
   ['/sessions/abc', 'chat'],
-  // ADR 0090: these only redirect to their pages now. A page keeps the sidebar.
+  // ADR 0091: these only redirect to their pages now. A page keeps the sidebar.
   ['/usage', 'chat'],
   ['/skills', 'chat'],
   ['/agents', 'chat'],

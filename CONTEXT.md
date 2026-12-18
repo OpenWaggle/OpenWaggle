@@ -318,7 +318,7 @@ _Avoid_: automatic prompt injection, eager definition loading, foreign-agent dis
 
 **Agents page**:
 The **Sidebar page** for listing, validating, creating, editing, duplicating, importing, and deleting project- and user-scoped Agent definition documents while leaving their Markdown files canonical.
-_Avoid_: Agent definitions settings surface (it left Settings in ADR 0090), session sidebar section, Agent role picker, proprietary definition database
+_Avoid_: Agent definitions settings surface (it left Settings in ADR 0091), session sidebar section, Agent role picker, proprietary definition database
 
 **Parent concurrency limit**:
 The user-configurable maximum number of child sessions that one parent session may have running concurrently.
@@ -1529,7 +1529,7 @@ _Avoid_: pinned pages (a Pinned session is something else), favourites, quick li
 
 **Archived items**:
 The **Sidebar page** that lists every archived session and archived branch in one searchable list, so a session archived by mistake is found again by what the user remembers about it: words from its title or transcript, its project, or roughly when it was archived. The sidebar's own lists never show archived sessions.
-_Avoid_: trash, recycle bin, archive library, Settings > Archived items (it left Settings in ADR 0090)
+_Avoid_: trash, recycle bin, archive library, Settings > Archived items (it left Settings in ADR 0091)
 
 **Archive time**:
 When a session or branch was archived; archiving an already archived item keeps it. It is its own fact, separate from the session's `updated_at`, and it drives the Today / Yesterday / This week grouping and the Archived date filter in **Archived items**.
@@ -1630,7 +1630,7 @@ Sidebar state the user authored and expects to survive a relaunch: the session s
 _Avoid_: sidebar settings (it is not in Settings), layout state (window geometry is a different thing)
 
 **Sidebar filter**:
-A narrowing of the sidebar that hides sessions in place. The sidebar has none since ADR 0090: the text field became **Sidebar search** and a **State chip** opens that search. Kept as the name of what search is not. A filter is never persisted, because one that subtracts sessions should not outlive the intent behind it.
+A narrowing of the sidebar that hides sessions in place. The sidebar has none since ADR 0091: the text field became **Sidebar search** and a **State chip** opens that search. Kept as the name of what search is not. A filter is never persisted, because one that subtracts sessions should not outlive the intent behind it.
 _Avoid_: search (that is **Sidebar search**, which lists results instead of narrowing in place), sidebar view preference (that persists; this does not)
 
 **Sidebar search**:
@@ -2998,7 +2998,7 @@ _Avoid_: automations panel, scheduler sidebar
 
 **Scheduled tasks page**:
 The **Sidebar page** that lists every **Scheduled task** in every project beside one task's detail, with the same detail, actions and editor as the **Scheduled panel**, and holds **Background start**.
-_Avoid_: Scheduled tasks settings (it left Settings in ADR 0090), automations page, inbox, scheduler dashboard
+_Avoid_: Scheduled tasks settings (it left Settings in ADR 0091), automations page, inbox, scheduler dashboard
 
 **Scheduled summary section**:
 The Session Summary section that lists the **Heartbeats** that run in the open Session, or the **Launch schedule** that started it, each opening its task and offering Run now, Pause, Edit and Delete from its menu, as Codex's thread summary does.

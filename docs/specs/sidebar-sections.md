@@ -2,7 +2,7 @@
 
 ## Status
 
-Decided with the maintainer on 2026-12-18, recorded in ADR 0090 and built. The terms are in
+Decided with the maintainer on 2026-12-18, recorded in ADR 0091 and built. The terms are in
 `CONTEXT.md` under "Sidebar quick access". The order of Projects and Chats is also the 2026-12-18
 amendment to ADR 0076. "As built" below says where the code is and what it does beyond the
 decisions.

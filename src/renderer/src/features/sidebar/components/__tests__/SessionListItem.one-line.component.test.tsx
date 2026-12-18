@@ -43,7 +43,7 @@ function setWorkingAndRefactoring() {
 
 const titleButton = () => screen.getByRole('button', { name: TITLE })
 
-describe('one-line session row (ADR 0090, decision 13)', () => {
+describe('one-line session row (ADR 0091, decision 13)', () => {
   beforeEach(() => {
     useGitStore.setState({ statusByWorkingPath: {} })
     useSessionStatusStore.setState({

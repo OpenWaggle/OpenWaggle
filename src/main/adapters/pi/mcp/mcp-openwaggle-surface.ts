@@ -7,7 +7,7 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 
 /**
- * Pi's MCP extension as OpenWaggle shows it. The MCP page, a Sidebar page (ADR 0090), is where
+ * Pi's MCP extension as OpenWaggle shows it. The MCP page, a Sidebar page (ADR 0091), is where
  * servers are managed in OpenWaggle, so:
  *
  * - Pi's `/mcp` command is not registered. It is a terminal menu; in OpenWaggle it only printed a

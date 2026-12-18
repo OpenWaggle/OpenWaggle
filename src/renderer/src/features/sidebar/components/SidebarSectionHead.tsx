@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/Button'
  * two implementations drifted immediately: the app's Projects heading was 30px at 12px medium
  * with no count, against the prototype's 26px at 11px semibold uppercase with one.
  *
- * The controls are always visible (ADR 0090, decision 23). They used to appear only on hover or
+ * The controls are always visible (ADR 0091, decision 23). They used to appear only on hover or
  * focus, which hid "Detailed rows" and the section order until the pointer happened to pass over
  * the heading.
  *

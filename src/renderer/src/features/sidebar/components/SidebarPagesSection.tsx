@@ -34,7 +34,7 @@ function sidebarPageFromPathname(pathname: string) {
 }
 
 /**
- * The Pages section (ADR 0090, decisions 3, 4, 7 and 9): a row per Sidebar page in the person's
+ * The Pages section (ADR 0091, decisions 3, 4, 7 and 9): a row per Sidebar page in the person's
  * order, the first ones shown and the rest behind More. How many show is the section layout's
  * call, so a short window moves rows into More without touching the order. A page opens in the
  * main area beside the sidebar, and its row is marked as the current page.

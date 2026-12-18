@@ -13,7 +13,7 @@ interface SidebarPageFrameProps {
 }
 
 /**
- * The frame a Sidebar page opens in, beside the sidebar (ADR 0090). Its bar is as tall as the chat
+ * The frame a Sidebar page opens in, beside the sidebar (ADR 0091). Its bar is as tall as the chat
  * header and drags the window, and it names the page instead of a Session. The sidebar is the way
  * out, so there is no Back to app; while the sidebar is hidden the bar shows Show sidebar, clear of
  * the window buttons. The body is the `settings` container the moved Settings sections size

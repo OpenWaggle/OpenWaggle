@@ -43,7 +43,7 @@ export interface ToastData {
 }
 
 /**
- * The Settings tabs: preferences set once (ADR 0090). Places the person returns to are Sidebar
+ * The Settings tabs: preferences set once (ADR 0091). Places the person returns to are Sidebar
  * pages (`shared/lib/sidebar-pages.ts`); `/settings/<page>` redirects to `/pages/<page>`.
  */
 export const SETTINGS_TABS = [

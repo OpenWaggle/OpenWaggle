@@ -234,7 +234,7 @@ function createViewAndOpenItems(settings: Settings, actions: CoreCommandActions)
       section: 'Open',
       action: () => actions.finish(() => actions.navigateTo('settings')),
     },
-    // Every Sidebar page (ADR 0090), so a page behind More is one search away.
+    // Every Sidebar page (ADR 0091), so a page behind More is one search away.
     ...SIDEBAR_PAGE_IDS.map((page) => {
       const Icon = SIDEBAR_PAGE_ICONS[page]
       return {

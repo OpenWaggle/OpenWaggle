@@ -19,7 +19,7 @@ export function SidebarShortcutBadge({ shortcut }: { readonly shortcut: Shortcut
 
 /**
  * One of the sidebar's action rows (New session, New chat, Search): a labelled row with its
- * shortcut, because an icon alone says nothing until it is hovered (ADR 0090).
+ * shortcut, because an icon alone says nothing until it is hovered (ADR 0091).
  */
 export function SidebarActionRow({
   label,

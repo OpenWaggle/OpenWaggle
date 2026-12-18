@@ -49,7 +49,7 @@ function workerParentTitle(session: SessionSummary) {
 }
 
 /**
- * One row of the search list (ADR 0090, decision 11), one line: the state icon, the title, the
+ * One row of the search list (ADR 0091, decision 11), one line: the state icon, the title, the
  * project or "Chat", and the time.
  *
  * It is an `option` of the list, not a focus stop. A press keeps focus in the Search field, so the

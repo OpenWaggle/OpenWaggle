@@ -11,7 +11,7 @@ import { SidebarDetailedRowsButton } from './SidebarSectionOptions'
 import { SidebarUpdateButton } from './SidebarUpdateButton'
 
 /**
- * The three action rows (ADR 0090, decision 10): New session, New chat and Search, each with its
+ * The three action rows (ADR 0091, decision 10): New session, New chat and Search, each with its
  * keys. A new Chat belongs to no project (ADR 0076). New chat names the keys its command is bound
  * to now, as the command palette does, so a rebinding and Windows or Linux show the right ones.
  * Search becomes its field in place (`SidebarSearchRow`).
@@ -47,7 +47,7 @@ export function SidebarPrimaryActions({
 }
 
 /**
- * The Projects heading, on the shared section-head primitive (ADR 0090, decision 16): "Detailed
+ * The Projects heading, on the shared section-head primitive (ADR 0091, decision 16): "Detailed
  * rows", "Open project folder" and the Projects options menu, which holds the sort and the
  * Section order item. Always visible (decision 23).
  */
@@ -88,7 +88,7 @@ export function SidebarProjectsHeader({
  * The gear icon is deliberately the app's existing one. The prototype swapped in a different
  * glyph and the maintainer asked to keep this.
  *
- * Usage & Cost left the footer for a row in Pages (ADR 0090). The update button follows the
+ * Usage & Cost left the footer for a row in Pages (ADR 0091). The update button follows the
  * full-width Settings row whenever there is an update to show (downloading, ready, waiting,
  * failed or installing), at a fixed size so it never pushes the Settings label.
  */

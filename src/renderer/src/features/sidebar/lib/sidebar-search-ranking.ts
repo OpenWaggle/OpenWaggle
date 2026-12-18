@@ -1,7 +1,7 @@
 import type { SessionSummary } from '@shared/types/session'
 
 /*
- * How well a Session's title matches a Sidebar search query (ADR 0090, decision 11), best first:
+ * How well a Session's title matches a Sidebar search query (ADR 0091, decision 11), best first:
  * the title starts with the query, a word in the title starts with it, the title contains it, or
  * the title does not hold it at all, because only the project's name matched.
  */

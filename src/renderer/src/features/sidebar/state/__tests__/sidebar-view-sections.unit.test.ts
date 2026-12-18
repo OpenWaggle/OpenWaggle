@@ -1,5 +1,5 @@
 /**
- * The section preferences of ADR 0090, read back through the same storage a relaunch reads.
+ * The section preferences of ADR 0091, read back through the same storage a relaunch reads.
  *
  * @vitest-environment jsdom
  */

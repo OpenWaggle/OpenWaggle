@@ -51,7 +51,7 @@ interface BuildSidebarProjectGroupsInput {
   readonly pinnedSessionIds?: readonly string[]
   /**
    * The whole session list, used only to populate `allSessions`. Defaults to `sessions`, which is
-   * what the sidebar passes now that no search narrows the sections (ADR 0090).
+   * what the sidebar passes now that no search narrows the sections (ADR 0091).
    */
   readonly allSessions?: readonly SessionSummary[]
   /**

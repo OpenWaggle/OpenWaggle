@@ -16,7 +16,7 @@ vi.mock('@/features/settings/components', () => ({
   ),
 }))
 
-/** ADR 0090: eight tabs left Settings to become Sidebar pages. */
+/** ADR 0091: eight tabs left Settings to become Sidebar pages. */
 const MOVED_TABS = [
   'waggle',
   'extensions',

@@ -3,7 +3,7 @@ import type { SidebarView } from '../model/sidebar-types'
 /**
  * Settings is the one view that hides the sidebar. A Sidebar page (`/pages/<id>`) opens beside it
  * and fills the main area, so while one shows no Session is the open one; `/usage`, `/skills` and
- * `/agents` only redirect to their pages (ADR 0090).
+ * `/agents` only redirect to their pages (ADR 0091).
  */
 export function activeViewFromPathname(pathname: string) {
   if (pathname === '/settings' || pathname.startsWith('/settings/')) {

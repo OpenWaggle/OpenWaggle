@@ -93,7 +93,7 @@ describe('settings shell components', () => {
     expect(navButton(/Shortcuts/)).toHaveClass('w-full', 'justify-start')
   })
 
-  it('lists none of the tabs that became Sidebar pages (ADR 0090)', () => {
+  it('lists none of the tabs that became Sidebar pages (ADR 0091)', () => {
     renderWithQueryClient(<SettingsNav activeTab="general" />)
 
     const nav = within(screen.getByRole('navigation'))

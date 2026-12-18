@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 
 /**
- * The title bar strip (ADR 0090, decisions 17 and 18): the window buttons' space, the lockup at
+ * The title bar strip (ADR 0091, decisions 17 and 18): the window buttons' space, the lockup at
  * its 28px height, and Hide sidebar at the far end.
  *
  * 44px tall, so the lockup's middle is at y 22, where the 12px window buttons centre with

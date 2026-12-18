@@ -47,7 +47,7 @@ The opening names the Chat folder, says attached files are copied there, and tel
 
 ## Amendment (2026-12-18): Projects come before Chats, and the person chooses the order
 
-Built with ADR 0090, which records the rest of the sidebar's sections.
+Built with ADR 0091, which records the rest of the sidebar's sections.
 
 - Projects come before Chats by default. Chats above Projects put the section that grows fastest first: eight Chats took 417px and the Projects heading started about 640px down, below the fold of a 720px window.
 - Which of the two comes first is the person's choice (**Section order** in `CONTEXT.md`), and the default is only where it starts. Only Projects and Chats swap. Every other Sidebar section keeps its place: a free order for all of them was considered and dropped, because each section would then need a rule for its height in every position.

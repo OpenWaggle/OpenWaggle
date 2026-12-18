@@ -1,5 +1,5 @@
 export { AppSettingsView } from './AppSettingsView'
-// The Sidebar pages that were Settings tabs (ADR 0090). The page route loads them with `lazy()`.
+// The Sidebar pages that were Settings tabs (ADR 0091). The page route loads them with `lazy()`.
 export { AgentsSettingsSection } from './sections/AgentsSettingsSection'
 export { ArchivedSection } from './sections/ArchivedSection'
 export { ExtensionsSection } from './sections/ExtensionsSection'

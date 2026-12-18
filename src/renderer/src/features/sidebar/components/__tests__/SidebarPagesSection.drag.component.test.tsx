@@ -44,7 +44,7 @@ const menuItem = (menu: HTMLElement, page: SidebarPageId) => {
 /** A pointer click: `detail` 1, as Chromium sends it. A key's click has 0. */
 const pointerClick = { detail: 1 }
 
-describe('dragging among the shown rows (ADR 0090, decision 4)', () => {
+describe('dragging among the shown rows (ADR 0091, decision 4)', () => {
   it('moves a dragged row to the row it is dropped on, and the drag does not open the page', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
     const dataTransfer = makeDataTransfer()
@@ -110,7 +110,7 @@ describe('dragging among the shown rows (ADR 0090, decision 4)', () => {
   })
 })
 
-describe('dragging into and out of More (ADR 0090, decision 4)', () => {
+describe('dragging into and out of More (ADR 0091, decision 4)', () => {
   it('puts a shown row dropped on More behind it, first, and brings the first one up', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
     const dataTransfer = makeDataTransfer()

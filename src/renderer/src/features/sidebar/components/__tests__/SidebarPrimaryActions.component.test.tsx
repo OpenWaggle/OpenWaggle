@@ -110,7 +110,7 @@ describe('SidebarPrimaryActions', () => {
 
 const searchField = () => screen.queryByRole('combobox', { name: 'Search sessions' })
 
-/** Search is a row until it is pressed, then the field in its place (ADR 0090, decision 10). */
+/** Search is a row until it is pressed, then the field in its place (ADR 0091, decision 10). */
 describe('the Search row', () => {
   beforeEach(() => {
     usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS } })

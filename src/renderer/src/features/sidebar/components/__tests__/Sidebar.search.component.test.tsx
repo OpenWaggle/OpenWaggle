@@ -42,7 +42,7 @@ beforeEach(() => {
   navigateMock.mockReset()
 })
 
-describe('Sidebar search lists, it does not narrow (ADR 0090, decision 11)', () => {
+describe('Sidebar search lists, it does not narrow (ADR 0091, decision 11)', () => {
   it('takes the place of the sections while a query is set, and Escape brings them back', () => {
     render(<Sidebar />)
     openSearch()
