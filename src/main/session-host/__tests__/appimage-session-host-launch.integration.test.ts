@@ -88,15 +88,10 @@ beforeEach(async () => {
   )
 })
 
-/** Every launcher, Host and mounter a test started: each leads its own group or is in one. */
 const STARTED_KINDS: ReadonlySet<string> = new Set(['launcher', 'host', 'mounter'])
 
-/**
- * Stops every process a test started, with the groups they lead (a launcher's `fusermount3` and
- * the mounter's `sleep`), and waits until each is gone before the folder is removed: a launcher
- * still cleaning up writes to the log, and a log written after the removal left the folder
- * behind (CI on Linux).
- */
+// Every process a test started, with the groups they lead, is gone before the folder is removed:
+// a launcher still unmounting wrote to the log during the removal (ENOTEMPTY on Linux CI).
 afterEach(async () => {
   const started = new Set<number>()
   for (const line of await logLines()) {
