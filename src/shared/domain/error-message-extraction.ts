@@ -5,7 +5,10 @@ export interface ExtractedError {
   readonly classifyTarget: string
 }
 
-/** A machine-readable reason; Google sends a numeric `code`, which only a string may name. */
+/**
+ * A provider's machine code: OpenAI's `insufficient_quota`, Z.ai's `"1308"`, Gemini's `429`. Any
+ * shape decodes, so an unexpected one never drops the message; `codeText` keeps strings and numbers.
+ */
 const errorCode = Schema.optionalKey(Schema.Unknown)
 
 const innerErrorSchema = Schema.Struct({
@@ -18,23 +21,43 @@ const innerErrorSchema = Schema.Struct({
     }),
   ),
   message: Schema.optionalKey(Schema.String),
+  type: Schema.optionalKey(Schema.String),
   code: errorCode,
   subreason: errorCode,
 })
 
 type InnerErrorData = typeof innerErrorSchema.Type
 
-function parseInnerErrorData(raw: string) {
-  const jsonStart = raw.indexOf('{')
-  if (jsonStart < 0) return null
+interface ParsedInnerError {
+  readonly data: InnerErrorData
+  /** Text after the JSON, such as the usage link Pi adds after a ChatGPT limit's body. */
+  readonly trailing: string
+}
 
+function decodeInnerErrorJson(json: string) {
   try {
-    const parsed: unknown = JSON.parse(raw.slice(jsonStart))
+    const parsed: unknown = JSON.parse(json)
     const result = safeDecodeUnknown(innerErrorSchema, parsed)
     return result.success ? result.data : null
   } catch {
     return null
   }
+}
+
+function parseInnerErrorData(raw: string) {
+  const jsonStart = raw.indexOf('{')
+  if (jsonStart < 0) return null
+  const whole = decodeInnerErrorJson(raw.slice(jsonStart))
+  if (whole) return { data: whole, trailing: '' } satisfies ParsedInnerError
+  // Pi appends a hint line after some provider bodies, which no JSON parser reads past.
+  const jsonEnd = raw.lastIndexOf('}') + 1
+  if (jsonEnd <= jsonStart) return null
+  const data = decodeInnerErrorJson(raw.slice(jsonStart, jsonEnd))
+  return data ? ({ data, trailing: raw.slice(jsonEnd).trim() } satisfies ParsedInnerError) : null
+}
+
+function codeText(code: unknown) {
+  return typeof code === 'string' || typeof code === 'number' ? String(code) : undefined
 }
 
 /**
@@ -56,21 +79,26 @@ function extractedFromErrorMessage(message: string, context: readonly unknown[])
   return error
 }
 
-function extractedFromInnerErrorData(data: InnerErrorData, httpStatus: string | undefined) {
+function extractedFromInnerErrorData(
+  { data, trailing }: ParsedInnerError,
+  httpStatus: string | undefined,
+) {
+  const shown = (message: string) => (trailing ? `${message}\n${trailing}` : message)
   if (data.error?.message) {
-    const result: ExtractedError | null = extractedFromErrorMessage(data.error.message, [
+    const result: ExtractedError | null = extractedFromErrorMessage(shown(data.error.message), [
       data.error.status,
       data.error.type,
-      data.error.code,
+      codeText(data.error.code),
       httpStatus,
     ])
     return result
   }
 
   if (data.message) {
-    const result: ExtractedError | null = extractedFromErrorMessage(data.message, [
-      data.code,
-      data.subreason,
+    const result: ExtractedError | null = extractedFromErrorMessage(shown(data.message), [
+      data.type,
+      codeText(data.code),
+      codeText(data.subreason),
       httpStatus,
     ])
     return result
@@ -79,16 +107,23 @@ function extractedFromInnerErrorData(data: InnerErrorData, httpStatus: string | 
   return null
 }
 
-const LEADING_HTTP_STATUS = /^\s*(\d{3})\b/
+/** `429 {...}` from an SDK, or `OpenAI API error (429): {...}` from Pi's provider error format. */
+const HTTP_STATUS_BEFORE_BODY =
+  /^\s*(?<sdkStatus>\d{3})\b|^[^{]*?\bAPI error \((?<piStatus>\d{3})\)/
+
+function httpStatusBeforeBody(raw: string) {
+  const groups = HTTP_STATUS_BEFORE_BODY.exec(raw)?.groups
+  return groups?.sdkStatus ?? groups?.piStatus
+}
 
 /**
  * Extract provider SDK inner error messages while keeping provider status
  * context available for classification.
  */
 export function extractInnerErrorMessage(raw: string) {
-  const data = parseInnerErrorData(raw)
-  const error: ExtractedError | null = data
-    ? extractedFromInnerErrorData(data, LEADING_HTTP_STATUS.exec(raw)?.[1])
+  const parsed = parseInnerErrorData(raw)
+  const error: ExtractedError | null = parsed
+    ? extractedFromInnerErrorData(parsed, httpStatusBeforeBody(raw))
     : null
   return error
 }

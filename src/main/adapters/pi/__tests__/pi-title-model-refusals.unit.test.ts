@@ -35,6 +35,8 @@ describe('isTitleModelRefusal', () => {
     'Model not found: eu.anthropic.claude-haiku',
     // #584: Sign in with ChatGPT refusing a model outside its Codex catalog.
     CODEX_REFUSAL,
+    // A usage limit lasts hours: the Title model sits out its cooldown (#633).
+    'You have hit your ChatGPT usage limit (plus plan). Try again in ~33 min.',
   ])('pauses the model for "%s"', (message) => {
     expect(isTitleModelRefusal(message)).toBe(true)
   })
