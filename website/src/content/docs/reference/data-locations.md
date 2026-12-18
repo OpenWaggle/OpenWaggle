@@ -43,12 +43,12 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `models/transformers/` | The speech model for voice input, downloaded on first use |
 | `models/session-embedding/<revision>/` | The session search model, about 135 MB, downloaded on first use. Each file is checked against its pinned SHA-256 hash when it is downloaded. Each model revision has its own folder |
 | `syntax-resources/` | Syntax themes and grammars you imported in **Settings > Appearance** |
-| `memory/` | Your notes, unless you chose another folder in **Settings > Memory**. See [Memory notes](#memory-notes) |
+| `memory/` | Your notes, unless you chose another folder on the **Memory** page. See [Memory notes](#memory-notes) |
 | `usage-statistics/` | Usage statistics recorded today and not yet sent. See [When statistics are sent](/docs/configuration/usage-statistics#when-statistics-are-sent). Also `last-known-setting.json`, the **Share anonymous usage statistics and error reports** value the Session Host last loaded. See [Error reports](/docs/configuration/usage-statistics#error-reports) |
 | `session-data/` | The window's browser profile: local storage, cookies and cache |
 | `shell-environment.json` | The environment read from your login shell at the last launch, so the next launch starts faster |
 
-The sidebar's sort order, which projects are collapsed, and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember text filters and state chips, so an old filter never keeps sessions hidden.
+The sidebar's sort order, which projects are collapsed, the order of **Projects** and **Chats**, the height of **Chats**, the order of the pages, whether **Pages** is folded, each section's **Detailed rows** and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember a search or a state chip, so the app never opens on an old search.
 
 Older versions kept `openwaggle.db` and `session-host.sqlite` at the top of the folder. Current versions write neither.
 
@@ -120,11 +120,11 @@ Archiving a chat keeps its folder. Deleting the chat moves the folder to the Tra
 
 Notes about a project, which come in a later version, go in `memory/projects/<project>-<hash>/` beside it. `<project>` is the project folder's name in lowercase, with every run of other characters than a to z and digits turned into `-`, up to 40 characters. `<hash>` is the first 16 hexadecimal digits of the SHA-256 of the project's full path, so two projects with the same name never share notes.
 
-OpenWaggle creates a default folder the first time it saves a note there. **Change folder…** in **Settings > Memory** points your Personal notes at another folder, which must already exist. OpenWaggle never moves notes between folders.
+OpenWaggle creates a default folder the first time it saves a note there. **Change folder…** on the [**Memory** page](/docs/using-openwaggle/sidebar#open-a-page) points your Personal notes at another folder, which must already exist. OpenWaggle never moves notes between folders.
 
 Each folder holds one Markdown file per note, named by the note's ID, which starts with `n_`. The note's fields are in the file's YAML frontmatter. `index.md` lists the notes, and `log.md` names each change by note ID only, so a corrected or removed note leaves none of its text behind. Comb, the built-in notes store, writes `index.md` and `log.md` only in a folder it made or one that had neither file, so a notes vault's own files stay as they were.
 
-The Session Host keeps a few Memory records of its own in `session-host/`, never in a notes folder: `memory-seen-notes/`, the notes each session was shown, `memory-activity.json`, the counts of the last 30 days in **Settings > Memory**, by note ID, `memory-replaced-notes.json`, the IDs of notes a correction replaced, and `environment-identity.json`, a random ID each note records as the computer that saved it.
+The Session Host keeps a few Memory records of its own in `session-host/`, never in a notes folder: `memory-seen-notes/`, the notes each session was shown, `memory-activity.json`, the counts of the last 30 days on the **Memory** page, by note ID, `memory-replaced-notes.json`, the IDs of notes a correction replaced, and `environment-identity.json`, a random ID each note records as the computer that saved it.
 
 ## Temporary files
 

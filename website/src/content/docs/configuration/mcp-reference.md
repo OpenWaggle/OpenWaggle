@@ -22,7 +22,7 @@ Each key under `mcpServers` in an MCP file is a server name: letters, digits, `-
 | `headers` | object | None | HTTP headers for a remote server. |
 | `oauth` | object | None | OAuth sign-in options: `clientId`, `clientSecret`, `callbackPort`, `callbackUrl`, `scope`, `clientName`, `clientRegistration`, `authServerMetadataUrl`. See Pi's MCP documentation. |
 | `auth` | `{ "provider": "<id>" }` | None | Sign in through a model provider. Works only in a global file. |
-| `description` | string | None | What the server offers, shown in Settings and to the agent. |
+| `description` | string | None | What the server offers, shown on the **MCP** page and to the agent. |
 | `enabled` | boolean | `true` | `false` keeps the server without connecting to it. |
 | `protocol` | `"auto"`, `"2026-07-28"` | `"auto"` | The MCP protocol revision. `"auto"` starts with `initialize` and uses the stateless `2026-07-28` revision when the server rejects it. `"2026-07-28"` always uses it. |
 | `exposure` | string | `"codemode"` | How the server's tools reach the agent. See [Exposure values](#exposure-values). |
@@ -65,7 +65,7 @@ A value that cannot be filled in, for example a missing variable or secret, fail
 
 Tool names look like `mcp__<server>__<tool>`, with `-` in the server name replaced by `_`.
 
-| Value | Shown in Settings | What the agent gets |
+| Value | Shown on the MCP page | What the agent gets |
 | --- | --- | --- |
 | `codemode` | **Codemode** | The default. The agent finds the tools and calls them from codemode scripts. Tools that open an MCP App go to the agent directly. |
 | `hidden` | **Hidden** | The agent cannot use the tools. |
@@ -77,7 +77,7 @@ Tool names look like `mcp__<server>__<tool>`, with `-` in the server name replac
 
 ## Server states
 
-These are the states **Settings > MCP** shows on a server. Opening Settings connects to nothing, so a state comes from a session connected to the server, or else from the last **Check connection**.
+These are the states the [**MCP** page](/docs/using-openwaggle/sidebar#open-a-page) shows on a server. Opening the page connects to nothing, so a state comes from a session connected to the server, or else from the last **Check connection**.
 
 | State | Meaning |
 | --- | --- |
@@ -108,7 +108,7 @@ A server that another file changes also says where, such as **Overridden in** `~
 
 ## Registry installs
 
-What **Install** in **Settings > MCP** and `openwaggle mcp registry add` do with each kind of server:
+What **Install** on the **MCP** page and `openwaggle mcp registry add` do with each kind of server:
 
 - OpenWaggle saves a hosted server with its URL. The command line uses the URL when there is one. `--package` picks a package instead.
 - OpenWaggle pins packages to the exact version the Registry lists, and Docker images to the image Docker downloaded.
@@ -119,7 +119,7 @@ What **Install** in **Settings > MCP** and `openwaggle mcp registry add` do with
 
 ## Imports
 
-**Import** in Settings and `openwaggle mcp import` read these apps. The `--from` name is in the second column.
+**Import** on the **MCP** page and `openwaggle mcp import` read these apps. The `--from` name is in the second column.
 
 | App | `--from` |
 | --- | --- |
@@ -172,7 +172,7 @@ While a file's conversion is unfinished, MCP stays off for that project, or for 
 
 ## Command line
 
-`openwaggle mcp` mirrors `pi mcp`, and changes the same files as **Settings > MCP**. Without `-l`, commands read the two global files. With `-l` (`--local`) or `--project <path>`, they also read the project's three files.
+`openwaggle mcp` mirrors `pi mcp`, and changes the same files as the **MCP** page. Without `-l`, commands read the two global files. With `-l` (`--local`) or `--project <path>`, they also read the project's three files.
 
 | Command | Syntax | What it does |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 ---
 title: "Install extensions"
-description: "Install a local extension, review its permissions, and enable or remove it in Settings."
+description: "Install a local extension, review its permissions, and enable or remove it on the Extensions page."
 order: 6
 section: "Customize"
 kind: "guide"
@@ -8,7 +8,7 @@ kind: "guide"
 
 An extension adds features to OpenWaggle, such as a settings page, a side panel, commands, or tools for the agent. Unlike a [skill](/docs/extending/skills-system), which is only instructions, an extension runs code on your computer. Install extensions only from a source you trust.
 
-You install and manage extensions in **Settings > Extensions**. OpenWaggle installs local packages only. There is no public marketplace and no way to search for extensions online.
+You install and manage extensions on the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page). OpenWaggle installs local packages only. There is no public marketplace and no way to search for extensions online.
 
 ## Install a package in one project
 
@@ -26,7 +26,7 @@ A project package affects only that project. Global packages live in the `extens
 
 OpenWaggle finds the package, but does not run any of its code until you trust and enable it.
 
-1. Open **Settings > Extensions** and click **Refresh**.
+1. Open the **Extensions** page and click **Refresh**.
 2. Find the package. Check its path and scope, and read any diagnostics.
 3. Review what it asks for: capabilities, network origins, runtime requirements, and any trusted local code it runs in the main process. Check that its SDK range includes your version of OpenWaggle.
 4. If it needs a local build, read the build command first. A build runs code on your computer. Choose **Approve and build** to run it. Approving the build does not trust the package.
@@ -35,13 +35,13 @@ OpenWaggle finds the package, but does not run any of its code until you trust a
 
 **Enable** stays unavailable until you trust the package, and **Reload** appears once it is enabled. This is a package just found in a project, before review:
 
-![The GitHub Issues Overview package in Settings > Extensions, Untrusted and Disabled, with three requirements marked Needs consent and a Trust button](/screenshots/extensions-review.png)
+![The GitHub Issues Overview package on the Extensions page, Untrusted and Disabled, with three requirements marked Needs consent and a Trust button](/screenshots/extensions-review.png)
 
 If **Enable** stays unavailable after you trust the package, point at it to see why. The reasons are missing or invalid files, an SDK range that does not include your version, a build that is not approved or that failed, error diagnostics, the extension being turned off for this project, or an update that waits for **Approve update**. Fix the problem it names. Reloading again does not help.
 
-An enabled package's settings sections appear at the top of **Settings > Extensions**, under **Extension settings**. Each one runs in its own frame.
+An enabled package's settings sections appear at the top of the **Extensions** page, under **Extension settings**. Each one runs in its own frame.
 
-![Extension settings in Settings > Extensions, showing the GitHub Issues Settings form with repository owner, repository name, and tracked labels](/screenshots/extensions-settings-section.png)
+![Extension settings on the Extensions page, showing the GitHub Issues Settings form with repository owner, repository name, and tracked labels](/screenshots/extensions-settings-section.png)
 
 To see where an extension's side panels, transcript cards, and status widgets appear, see [Build an extension](/docs/extending/openwaggle-extensions#choose-where-your-extension-appears).
 

@@ -91,16 +91,20 @@ These keys cannot be changed. If you give another command `Cmd/Ctrl+F` or `Cmd/C
 | `ArrowUp` | `ArrowUp` | Recalls your previous message | Message box, cursor at the start, or at the end of a recalled message you have not edited |
 | `ArrowDown` | `ArrowDown` | Recalls your next message, back to your draft | Message box, cursor at the end |
 | `Escape` | `Escape` | Stops editing a queued message | Message box, while editing a queued message |
-| `Cmd+F` | `Ctrl+F` | Filters projects and sessions | Outside Settings |
-| `Escape` | `Escape` | Clears the filter | Sidebar filter field |
+| `Cmd+F` | `Ctrl+F` | Searches sessions | Outside Settings |
+| `ArrowUp`, `ArrowDown` | `ArrowUp`, `ArrowDown` | Moves through the search list | Sidebar search field |
+| `Enter` | `Enter` | Opens the highlighted session, or the first one | Sidebar search field |
+| `Escape` | `Escape` | Clears the search and brings the sidebar's sections back | Sidebar search field |
 | `Cmd+1` to `Cmd+9` | `Ctrl+1` to `Ctrl+9` | Opens pinned session 1 to 9 | Main window |
 | `Option+ArrowUp`, `Option+ArrowDown` | `Alt+ArrowUp`, `Alt+ArrowDown` | Moves a panel up or down the rail | Panel rail icon |
+| `Option+ArrowUp`, `Option+ArrowDown` | `Alt+ArrowUp`, `Alt+ArrowDown` | Moves a page up or down the sidebar, and from the last row into **More** | A row under **Pages** |
+| `ArrowUp`, `ArrowDown` | `ArrowUp`, `ArrowDown` | Makes **Chats** a row taller or shorter | The edge between **Chats** and **Projects** |
 | `Cmd+Enter` | `Ctrl+Enter` | Submits a diff comment or review | Diff comment field |
 | `Escape` | `Escape` | Cancels a diff comment or review | Diff comment field |
 
-`Cmd/Ctrl+F` focuses the filter field at the top of the sidebar, and opens the sidebar first if it is collapsed. `Escape` in that field clears both the text and any state chip.
+`Cmd/Ctrl+F` opens the sidebar's search field in place of the **Search** row, and opens the sidebar first if it is hidden. `Escape` in that field clears both the text and any state chip. See [Search](/docs/using-openwaggle/sidebar#search).
 
-`Cmd/Ctrl+1` to `Cmd/Ctrl+9` open the first nine rows of the **Pinned** section, in the order the section shows now, so they follow a reorder or a sort change. Positions count the whole section before any filter, so a pin's badge and its shortcut always mean the same session, even while a filter hides rows. You can pin a tenth session, but it gets no shortcut.
+`Cmd/Ctrl+1` to `Cmd/Ctrl+9` open the first nine rows of the **Pinned** section, in the order the section shows now, so they follow a reorder or a sort change. They work while the search list is open too. You can pin a tenth session, but it gets no shortcut.
 
 ## Session Tree keys
 

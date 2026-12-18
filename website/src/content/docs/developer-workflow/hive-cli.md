@@ -507,7 +507,7 @@ The current local session protocol revision is 37, and the Session Host accepts 
 | 28 | Cheap heartbeats that finish |
 | 27 | The Hive defaults |
 | 26 | Scheduled tasks. |
-| 25 | **Settings > Archived items** |
+| 25 | The **Archived items** page |
 | 24 | MCP management |
 | 23 | Session source control in the Session Host |
 | 22 | Changed the active run snapshots the Session Host sends. |
@@ -527,7 +527,7 @@ The current local session protocol revision is 37, and the Session Host accepts 
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
 
-Revision 37 added Memory. The desktop app reads and manages notes in **Settings > Memory**, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over. Revision 37 also added the requests the welcome dialog of a new install sends to the Session Host: they look for Ollama on your computer, connect it, and write the sample project. One more looks for the agent definitions you keep for other coding tools, such as Codex or Gemini CLI, and plans how each would be imported.
+Revision 37 added Memory. The desktop app reads and manages notes on the **Memory** page, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over. Revision 37 also added the requests the welcome dialog of a new install sends to the Session Host: they look for Ollama on your computer, connect it, and write the sample project. One more looks for the agent definitions you keep for other coding tools, such as Codex or Gemini CLI, and plans how each would be imported.
 
 Revision 36 added a sentence to a rejected outcome. When the Session Host can say why it refused, the outcome carries `message` next to `code` and `kind`. A refused workspace handoff names the submodule, or the state of the target workspace, that stopped it, and says what to do. The desktop app shows that sentence where you asked for the handoff. **Settings > Worktrees** also names work in a submodule that removing a worktree would lose. A revision 35 client reads outcomes strictly and would fail on the new field, so the Session Host refuses it when it connects.
 
@@ -551,9 +551,9 @@ In revision 28, a scheduled task carries its `heartbeat` settings (stop conditio
 
 In revision 27, a queue change reports `remainingFollowUpIds` (formerly `followUpIds`), a withdraw also reports `withdrawnFollowUpIds`, and a queued follow-up reports its queue state. The catalog's default scope became the whole current project, `list` takes `parentSessionId`, `spawn` takes a title, and session summaries carry `depth`.
 
-Revision 25 added one searchable, filtered list of archived sessions and branches in **Settings > Archived items**, selecting every match, and restoring many items (or undoing that) at once.
+Revision 25 added one searchable, filtered list of archived sessions and branches on the [**Archived items** page](/docs/using-openwaggle/sidebar#open-a-page), selecting every match, and restoring many items (or undoing that) at once.
 
-Revision 24 added the **Settings > MCP** and `openwaggle mcp` channels: configuration, enabling and exposure, adding, removing and installing servers, MCP Registry search and install, inspecting a server, signing in and out, and importing from other tools. It also added the MCP App catalog, a session's MCP switch, the slash menu's Pi extension commands (`agent:list-extension-commands`), and pausing Pi session discovery while a project is removed.
+Revision 24 added the **MCP** page and `openwaggle mcp` channels: configuration, enabling and exposure, adding, removing and installing servers, MCP Registry search and install, inspecting a server, signing in and out, and importing from other tools. It also added the MCP App catalog, a session's MCP switch, the slash menu's Pi extension commands (`agent:list-extension-commands`), and pausing Pi session discovery while a project is removed.
 
 Revision 23 moved the change request inspector, merge checks and confirmed merges, session working-path checks, and recording Git output into the Session Host.
 

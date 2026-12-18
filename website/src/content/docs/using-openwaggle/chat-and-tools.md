@@ -10,7 +10,7 @@ A session is a conversation about work in a project, or in a [chat](/docs/using-
 
 ## Start a session
 
-1. Select your project in the sidebar and choose **New session**, or open a session you already have. To talk without a project, choose **New chat** instead. See [Chats](/docs/using-openwaggle/chats).
+1. Select your project in the [sidebar](/docs/using-openwaggle/sidebar) and choose **New session**, or open a session you already have. To talk without a project, choose **New chat** instead. See [Chats](/docs/using-openwaggle/chats).
 2. For a new session, choose **Current checkout** or **New worktree** above the message box. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees) if you're not sure which you want.
 3. Pick a model beside the message box. If a model is listed under several providers, pick the provider you connected.
 4. Describe the result you want, the files or behavior involved, and anything the agent must leave alone.
@@ -80,51 +80,9 @@ Clicking a session link in a conversation opens that session. With an installed 
 
 Development builds keep their own sessions, so they never answer links opened outside the app. Links clicked inside a development build still open its own sessions.
 
-## Read the sidebar
+## Find your sessions again
 
-The sidebar lists your **Pinned** sessions first, when you have any, then **Chats**, then **Projects**, which groups the other sessions by project. Each row shows a title, the session's state and a timestamp. Hover over a row to see its actions. The timestamp stays visible.
-
-![The sidebar with state chips above the jotter project, and jotter sessions that are in error, working, waiting for input, done and interrupted](/screenshots/sidebar-states.png)
-
-### What a row's state means
-
-| State | Meaning |
-|-------|---------|
-| Input | The agent needs an answer from you. |
-| Working or Connecting | Work is in progress. The row may also name the activity, such as Testing. |
-| Interrupted | Work stopped before it finished. Open the session to decide how to continue. |
-| Error | A request or action failed. Open the session for details. |
-| Waggle | A Waggle review with two agents is running. |
-| Done | Work finished while you were away. |
-
-An idle session has no state label. Sessions that need you also have a colored marker on their edge, but the label alone tells you the state.
-
-A session with [workers](/docs/using-openwaggle/hives-and-sessions) also shows **Working** while any worker below it is running, and **Done** when the last of them finishes while you are away.
-
-### What the icons mean
-
-Hover an icon for details about where the session works:
-
-| Icon | Meaning |
-|------|---------|
-| Chess queen | The session is a Hive's Queen. The count beside it is its direct workers. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions). |
-| Pickaxe | The session is a Hive worker. A count beside it is the workers it started itself. |
-| Branch | The tooltip names the Git branch. |
-| Split | The session works in its own worktree, not in the folder you opened. |
-| List tree | The conversation has more than one branch. The count is beside it. |
-| `↑n` `↓n` | Commits ahead of and behind the branch's upstream. |
-
-Conversation branches are other paths through the conversation, not Git branches. The [Session Tree](/docs/using-openwaggle/session-tree) shows them.
-
-### Filter the list
-
-Type in the sidebar filter to match session titles and project names. `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux moves to the filter, and `Escape` clears it while it has focus.
-
-The state chips below the filter show how many sessions are in each state. Select one to find those sessions in every project, including collapsed ones. A collapsed project's heading also shows how many of its sessions are working or need you.
-
-The sort button in the **Projects** heading orders both the projects and the sessions inside them. Under **Sort by**, pick **Date** or **Name**. Under **Order**, pick **Newest first** or **Oldest first** for **Date**, and **A to Z** or **Z to A** for **Name**. **Date** orders sessions by their last activity and projects by when their first session started, so a project stays in place while you work in it. Projects without sessions come last under **Date**. The menu works from the keyboard: the arrow keys, **Home** and **End** move between options, **Enter** picks one, and **Escape** or **Tab** closes it.
-
-Filters reset when you quit. OpenWaggle remembers the sort order and which projects you collapsed.
+The sidebar lists your sessions, grouped by project, with your chats under **Chats** and the sessions you pinned under **Pinned**. Each row shows the session's state and when it was last active, and **Search** finds a session by its title or its project's name. [The sidebar](/docs/using-openwaggle/sidebar) explains the rows, the state chips and search, and how to arrange the sections.
 
 ## Follow the agent's work
 

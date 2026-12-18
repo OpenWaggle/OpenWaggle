@@ -31,6 +31,7 @@ import {
   openSession,
   UI_TIMEOUT_MS,
   waitForUi,
+  withWindowSize,
 } from './website-screenshot-ui'
 
 function editorBox(page: Page) {
@@ -65,7 +66,7 @@ export async function captureCommandPalette(context: CaptureContext) {
   await openDraft(page)
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K')
   const palette = page.getByRole('dialog', { name: 'Command palette' })
-  await palette.getByRole('menuitem', { name: /^Go to file/ }).waitFor({ timeout: UI_TIMEOUT_MS })
+  await palette.getByRole('option', { name: /^Go to file/ }).waitFor({ timeout: UI_TIMEOUT_MS })
   await waitForUi(page)
   // The dialog role covers the whole window; the panel is its innermost box with the title and
   // the search field.
@@ -111,50 +112,78 @@ export async function captureQueuedFollowUps(context: CaptureContext) {
   await openSession(page, WORKING_TITLE)
   const last = WORKING_FOLLOW_UPS[WORKING_FOLLOW_UPS.length - 1] ?? ''
   await page.getByText(last, { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS })
-  // The queue's header and list sit above the composer, outside its drop zone.
-  const queue = page.getByRole('list', { name: 'Queued messages' }).locator('xpath=..')
+  // The queue's header (its Pause button) and list sit above the composer, outside its drop zone.
+  const list = page.getByRole('list', { name: 'Queued messages' })
+  const pause = page.getByRole('button', { name: 'Pause', exact: true })
   await shootRegion(
     context,
     'queued-follow-ups.png',
-    unionRegion([await regionOf(queue), await composerDockRegion(page)], CROP_MARGIN_PX),
+    unionRegion(
+      [await regionOf(pause), await regionOf(list), await composerDockRegion(page)],
+      CROP_MARGIN_PX,
+    ),
   )
 }
 
+/** Tall enough that Projects shows every essentials row with two lines without scrolling. */
+const SIDEBAR_STATES_WINDOW = { width: 1600, height: 1300 } as const
+
+/** Turns a section's Detailed rows on or off, from whatever it was. */
+async function setDetailedRows(page: Page, section: 'projects', on: boolean) {
+  const button = sidebar(page).locator(`[data-qa="sidebar-detailed-rows-${section}"]`)
+  if ((await button.getAttribute('aria-pressed')) !== String(on)) await button.click()
+  await waitForUi(page)
+}
+
 /**
- * The essentials project in the sidebar: Working, Input, Error, Done and Interrupted rows, the
- * state chips above them, and the provenance icons (branch, worktree, conversation branches,
- * commits ahead and behind).
+ * Projects with Detailed rows on, its button outlined: the essentials project's Working, Input,
+ * Error, Done and Interrupted rows with their second lines and provenance icons (branch, worktree,
+ * conversation branches, commits ahead and behind). Rows go back to one line after, as every
+ * other image shows them.
  */
 export async function captureSidebarStates(context: CaptureContext) {
   const { page } = context
   await ensureLiveSessions(context)
   await openSession(page, WORKING_TITLE)
   const nav = sidebar(page)
-  const chips = nav.getByRole('group', { name: 'Show sessions by state' })
-  const interrupted = nav.getByRole('listitem').filter({ hasText: INTERRUPTED_SESSION_TITLE })
-  await interrupted.getByText('↑2 ↓1').waitFor({ timeout: UI_TIMEOUT_MS })
-  // The seeded Hive finished while nobody had it open, so it reads Done.
-  await nav
-    .getByRole('listitem')
-    .filter({ hasText: TOOL_ROWS_SESSION_TITLE })
-    .getByText('Done', { exact: true })
-    .first()
-    .waitFor({ timeout: UI_TIMEOUT_MS })
-  const navBox = await regionOf(nav)
-  const span = spanRegion({
-    top: await regionOf(chips),
-    bottom: await regionOf(interrupted),
-    across: navBox,
-    pad: SIDEBAR_PAD_PX,
-  })
-  // The sidebar's own edges frame the crop; only the top and bottom are padded. Its overlay
-  // scrollbar shows for a moment after the list scrolls, so it is hidden.
-  await shootRegion(
-    context,
-    'sidebar-states.png',
-    { ...span, x: navBox.x, width: navBox.width },
-    { hideScrollbars: true },
-  )
+  const projects = nav.locator('[data-qa="sidebar-section-projects"]')
+  await setDetailedRows(page, 'projects', true)
+  try {
+    await withWindowSize(context, SIDEBAR_STATES_WINDOW, async () => {
+      const interrupted = projects
+        .getByRole('listitem')
+        .filter({ hasText: INTERRUPTED_SESSION_TITLE })
+      await interrupted.getByText('↑2 ↓1').waitFor({ timeout: UI_TIMEOUT_MS })
+      // The seeded Hive finished while nobody had it open, so it reads Done.
+      await projects
+        .getByRole('listitem')
+        .filter({ hasText: TOOL_ROWS_SESSION_TITLE })
+        .getByText('Done', { exact: true })
+        .first()
+        .waitFor({ timeout: UI_TIMEOUT_MS })
+      const heading = projects.locator('[data-qa="sidebar-section-head"]').first()
+      const button = nav.locator('[data-qa="sidebar-detailed-rows-projects"]')
+      // The sidebar's own edges frame the crop; only the top and bottom are padded. Its overlay
+      // scrollbar shows for a moment after the list scrolls, so it is hidden.
+      await shootRegion(
+        context,
+        'sidebar-states.png',
+        async () => {
+          const navBox = await regionOf(nav)
+          const span = spanRegion({
+            top: await regionOf(heading),
+            bottom: await regionOf(interrupted),
+            across: navBox,
+            pad: SIDEBAR_PAD_PX,
+          })
+          return { ...span, x: navBox.x, width: navBox.width }
+        },
+        { hideScrollbars: true, outline: await regionOf(button) },
+      )
+    })
+  } finally {
+    await setDetailedRows(page, 'projects', false)
+  }
 }
 
 /**

@@ -1,13 +1,13 @@
 ---
 title: "Settings reference"
-description: "Every setting in the Settings window, with its values and default."
+description: "Every setting in Settings and on the sidebar pages, with its values and default."
 section: "Reference"
 kind: "reference"
 ---
 
-This page lists every setting in the Settings window, section by section, in the order the sidebar lists them. To open Settings, click the gear icon in the sidebar. For what each section is for and the changes people make most, see [Settings](/docs/configuration/app-settings).
+This page lists every setting in Settings, section by section, in the order Settings lists them, then the settings on the [sidebar pages](#sidebar-pages). To open Settings, click **Settings** at the bottom of the sidebar. For what each section is for and the changes people make most, see [Settings](/docs/configuration/app-settings).
 
-Settings apply to the whole app unless the table says otherwise. A section with a project picker shows one project at a time. Picking a project there does not switch your conversation to it.
+Settings apply to the whole app unless the table says otherwise. A section or page with a project picker shows one project at a time. Picking a project there does not switch your conversation to it.
 
 ## General
 
@@ -104,40 +104,64 @@ Lists every keyboard command and project action shortcut, with search, **Add bin
 
 **Import** in **Color and syntax** adds VS Code JSON or JSONC themes, TextMate themes and grammars, VS Code extensions, and OpenWaggle theme packages. **Reset** in **Typography** puts every font and size back to its default. A custom font stack can be up to 240 characters. **Diff layout** and **Wrap long lines** also change from the diff panel's own controls. Appearance choices apply in every project. OpenWaggle does not read them from project files.
 
-## Waggle Mode
+## Permissions
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| Preset | A built-in or saved preset | None loaded | Loads two agents and their settings. **Save Changes** and **New Custom Preset** save to a presets file. |
-| Agent A, Agent B | A name, a model and a role description each | Named Agent A and Agent B, using the session's model | The two agents that take turns. |
-| **Stop when** | **Consensus**, **Manual** | **Consensus** | Whether the agents stop once they agree, or only when you stop them. |
-| **Max turns** | 4 to 20 | 8 | The most turns before Waggle stops. |
+| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **Ask for Approval** (**YOLO (Full Access)** if you used OpenWaggle before Ask for Approval became the default and never chose one) | The access mode of every project and session that has not chosen its own. |
+| **Selected project** | **Use default**, **YOLO (Full Access)**, **Ask for Approval** | **Use default** | The access mode of the project chosen in the picker. Saved in the project's `.openwaggle/settings.json`. |
+| **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project. |
 
-See [Waggle](/docs/using-openwaggle/waggle-mode).
+In `.openwaggle/settings.json`, the modes are `yolo` and `ask-for-approval`. See [Approvals and permissions](/docs/configuration/approvals-permissions).
 
-## Extensions
-
-Lists your OpenWaggle and Pi extension packages, with controls to review, enable, update, disable and remove them. See [Extensions](/docs/extending/plugins).
-
-## Skills
-
-Has a project picker. Lists the skills found in the project's `.openwaggle/skills` and `.agents/skills` folders, with a switch to turn each one off for that project. See [Skills](/docs/extending/skills-system).
-
-## Agents
+## Worktrees
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| **Agent-created Workers** | On, off | On | Lets agents start worker sessions to share a task. |
-| **Workers per parent** | 1 or more | 4 | The most runs active at once by one parent session's direct workers. |
-| **Active Workers** | 1 or more | 16 | The most worker runs active at once across the app, in every Hive, counting sessions agents launch, create or fork and runs agents start in your sessions. |
+| **New Sessions run in** | **Current checkout**, **A new worktree** | **Current checkout** | Where a new session works. You can change it before the session's first message. |
+| **Remove worktrees of archived Sessions automatically** | On, off | Off | Removes a worktree once every session in it has been archived long enough. |
+| **After archiving for** | 7, 14, 30, 60 or 90 days | 30 days | How long every session in a worktree must stay archived before OpenWaggle removes it. |
 
-Both limits apply to agents' work only. Your runs in sessions you made never count toward them, and a message you send, a new session and a reply to a Queen are never refused because of them. OpenWaggle refuses a new worker run that would pass either limit, with an error the agent can retry. It does not queue the run. A run OpenWaggle starts for a parent whose workers reported is the exception and is retried when another run ends, as the [Hive reference](/docs/reference/hive#run-limits) describes. Saved sessions, queued follow-ups, searches, waits and exports do not count toward the limits. A project's `.openwaggle/settings.json` can set its own **Agent-created Workers** and **Workers per parent**, and the file wins.
+The rest of the section lists the worktrees of every project in three groups, **Safe to remove**, **Needs a decision** and **In use**, with the space each would free. See [App settings](/docs/configuration/app-settings#clean-up-worktrees).
 
-**Saved project overrides** appears only when an older version saved per-project values. **Clear saved value** removes one. It does not change a project file.
+## Connections
 
-Below the limits, pick a project to read its agent definitions and turn each one on or off for new sessions. See [Agent definitions](/docs/extending/agent-definitions).
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **API Key Providers** | A key per provider, with **Test**, **Save** and **Clear** | None | Saves a provider's API key through Pi. |
+| **OAuth Providers** | A switch per provider | Off | Signs in to a provider in your browser. |
+| **Source control** | Hosts, each with a provider and accounts | None | Which hosts use GitHub or GitLab, through the `gh` and `glab` CLIs. **Add host…** adds one. |
+| **Open pull and merge requests in** | **OpenWaggle**, **Provider website** | **OpenWaggle** | Where a click on a pull or merge request opens. Cmd or Ctrl-click opens the other one. |
+| **Available Models** | A checkbox per model | None | Which models appear in the model selector. |
+| **Default model** > **All projects** | Any enabled model | The model you picked before this setting existed, or **No default set** | The model a new session starts on when nothing else names one. |
+| **Default model** > **Only me** | Any enabled model, or **None** | **None** | A project's default for you only. Outranks **Shared**. |
+| **Default model** > **Shared** | Any enabled model, or **None** | **None** | A project's default for everyone, saved as `defaultModel` in its `.openwaggle/settings.json`. Outranks **All projects**. |
+| **Provider Restrictions** | Per provider: **Inherited**, **Allowed**, **Blocked**; an **Only allowed providers** switch per scope | All providers allowed | Which providers each project's sessions may use. The app-wide scope covers every project; a folder scope covers every project inside it. Turning the switch on keeps every provider the scope allows at that moment, and you block the rest one by one. Each scope collapses to a one-line summary. See [Per-project configuration](/docs/configuration/per-project-config#providers). |
+| **Title model** | **Automatic**, **Off**, or any enabled model | **Automatic** | Which model writes session titles. |
 
-## Memory
+**In use** shows the model a new session in that project starts on and which default chose it. A default is skipped with the reason **not available to you** when Pi does not list it for you in that project, or **refused by this project's providers** when the project's provider restrictions block it. When no default can run, the first enabled model of an allowed provider is used. When no enabled model belongs to an allowed provider, a new session keeps the **All projects** model. When that model is missing too, or the project's provider restrictions block it, **In use** reads **No model available · No enabled model from an allowed provider**, and a new session there cannot start until you enable a model from an allowed provider. **Remove** clears a project's **Only me** and **Shared** defaults, and asks first when it would clear a **Shared** one.
+
+A key test sends one short prompt and gives up after 15 seconds. See [API keys](/docs/providers/api-key-auth) and [Browser sign-in](/docs/providers/oauth-auth). For source control hosts and accounts, see [Pull and merge requests](/docs/developer-workflow/pull-requests#how-openwaggle-recognizes-a-host).
+
+| **Title model** choice | What happens |
+| --- | --- |
+| **Automatic** | The cheapest available model from each session's own provider and model family writes its title, with the same sign-in and region. |
+| A model | That model writes every title. |
+| **Off** | OpenWaggle generates no titles. Sessions keep their opening message as the title, and **Regenerate title** is hidden. |
+
+When you pick a model, each session's opening message and each worker's task go to that model's provider, and so does up to about 8,000 characters of the conversation when a title is refined or regenerated. If the model fails, OpenWaggle tries the session's own model.
+
+Titles use the models of each session's project, so a provider or virtual model that a project's Pi extension adds can write titles for that project's sessions.
+
+## Sidebar pages
+
+These pages have rows in the sidebar's **Pages** section and open beside it. See [Open a page](/docs/using-openwaggle/sidebar#open-a-page). They are listed in their default order. **Usage & Cost** has no settings, so it is not listed here.
+
+### Scheduled tasks
+
+Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks that belong to no project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
+
+### Memory
 
 A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the notes folder card and the notes list:
 
@@ -187,63 +211,43 @@ The last line counts what happened on this computer in the last 30 days: notes s
 
 See [Memory](/docs/using-openwaggle/memory).
 
-## Scheduled tasks
+### Archived items
 
-Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks that belong to no project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
+Lists archived sessions and branches, with **Search**, filters for **Project**, **Archived date** and **Type**, and **Sort**. You can restore or open each item, and delete archived sessions for good. You can select up to 1,000 matches at once. See [Find and restore archived sessions](/docs/using-openwaggle/sidebar#find-and-restore-archived-sessions).
 
-## Permissions
+### Skills
+
+Has a project picker. Lists the skills found in the project's `.openwaggle/skills` and `.agents/skills` folders, with a switch to turn each one off for that project. See [Skills](/docs/extending/skills-system).
+
+### Agents
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **Ask for Approval** (**YOLO (Full Access)** if you used OpenWaggle before Ask for Approval became the default and never chose one) | The access mode of every project and session that has not chosen its own. |
-| **Selected project** | **Use default**, **YOLO (Full Access)**, **Ask for Approval** | **Use default** | The access mode of the project chosen in the picker. Saved in the project's `.openwaggle/settings.json`. |
-| **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project. |
+| **Agent-created Workers** | On, off | On | Lets agents start worker sessions to share a task. |
+| **Workers per parent** | 1 or more | 4 | The most runs active at once by one parent session's direct workers. |
+| **Active Workers** | 1 or more | 16 | The most worker runs active at once across the app, in every Hive, counting sessions agents launch, create or fork and runs agents start in your sessions. |
 
-In `.openwaggle/settings.json`, the modes are `yolo` and `ask-for-approval`. See [Approvals and permissions](/docs/configuration/approvals-permissions).
+Both limits apply to agents' work only. Your runs in sessions you made never count toward them, and a message you send, a new session and a reply to a Queen are never refused because of them. OpenWaggle refuses a new worker run that would pass either limit, with an error the agent can retry. It does not queue the run. A run OpenWaggle starts for a parent whose workers reported is the exception and is retried when another run ends, as the [Hive reference](/docs/reference/hive#run-limits) describes. Saved sessions, queued follow-ups, searches, waits and exports do not count toward the limits. A project's `.openwaggle/settings.json` can set its own **Agent-created Workers** and **Workers per parent**, and the file wins.
 
-## MCP
+**Saved project overrides** appears only when an older version saved per-project values. **Clear saved value** removes one. It does not change a project file.
+
+Below the limits, pick a project to read its agent definitions and turn each one on or off for new sessions. See [Agent definitions](/docs/extending/agent-definitions).
+
+### Extensions
+
+Lists your OpenWaggle and Pi extension packages, with controls to review, enable, update, disable and remove them. See [Extensions](/docs/extending/plugins).
+
+### MCP
 
 Lists your MCP servers with controls to add, turn off, sign in to and inspect them, and to choose how the agent reaches their tools. See [MCP connections](/docs/configuration/mcp).
 
-## Worktrees
+### Waggle Mode
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| **New Sessions run in** | **Current checkout**, **A new worktree** | **Current checkout** | Where a new session works. You can change it before the session's first message. |
-| **Remove worktrees of archived Sessions automatically** | On, off | Off | Removes a worktree once every session in it has been archived long enough. |
-| **After archiving for** | 7, 14, 30, 60 or 90 days | 30 days | How long every session in a worktree must stay archived before OpenWaggle removes it. |
+| Preset | A built-in or saved preset | None loaded | Loads two agents and their settings. **Save Changes** and **New Custom Preset** save to a presets file. |
+| Agent A, Agent B | A name, a model and a role description each | Named Agent A and Agent B, using the session's model | The two agents that take turns. |
+| **Stop when** | **Consensus**, **Manual** | **Consensus** | Whether the agents stop once they agree, or only when you stop them. |
+| **Max turns** | 4 to 20 | 8 | The most turns before Waggle stops. |
 
-The rest of the section lists the worktrees of every project in three groups, **Safe to remove**, **Needs a decision** and **In use**, with the space each would free. See [App settings](/docs/configuration/app-settings#clean-up-worktrees).
-
-## Archived items
-
-Lists archived sessions and branches, with **Search**, filters for **Project**, **Archived date** and **Type**, and **Sort**. You can restore or open each item, and delete archived sessions for good. You can select up to 1,000 matches at once. See [App settings](/docs/configuration/app-settings#find-and-restore-archived-sessions).
-
-## Connections
-
-| Setting | Values | Default | What it does |
-| --- | --- | --- | --- |
-| **API Key Providers** | A key per provider, with **Test**, **Save** and **Clear** | None | Saves a provider's API key through Pi. |
-| **OAuth Providers** | A switch per provider | Off | Signs in to a provider in your browser. |
-| **Source control** | Hosts, each with a provider and accounts | None | Which hosts use GitHub or GitLab, through the `gh` and `glab` CLIs. **Add host…** adds one. |
-| **Open pull and merge requests in** | **OpenWaggle**, **Provider website** | **OpenWaggle** | Where a click on a pull or merge request opens. Cmd or Ctrl-click opens the other one. |
-| **Available Models** | A checkbox per model | None | Which models appear in the model selector. |
-| **Default model** > **All projects** | Any enabled model | The model you picked before this setting existed, or **No default set** | The model a new session starts on when nothing else names one. |
-| **Default model** > **Only me** | Any enabled model, or **None** | **None** | A project's default for you only. Outranks **Shared**. |
-| **Default model** > **Shared** | Any enabled model, or **None** | **None** | A project's default for everyone, saved as `defaultModel` in its `.openwaggle/settings.json`. Outranks **All projects**. |
-| **Provider Restrictions** | Per provider: **Inherited**, **Allowed**, **Blocked**; an **Only allowed providers** switch per scope | All providers allowed | Which providers each project's sessions may use. The app-wide scope covers every project; a folder scope covers every project inside it. Turning the switch on keeps every provider the scope allows at that moment, and you block the rest one by one. Each scope collapses to a one-line summary. See [Per-project configuration](/docs/configuration/per-project-config#providers). |
-| **Title model** | **Automatic**, **Off**, or any enabled model | **Automatic** | Which model writes session titles. |
-
-**In use** shows the model a new session in that project starts on and which default chose it. A default is skipped with the reason **not available to you** when Pi does not list it for you in that project, or **refused by this project's providers** when the project's provider restrictions block it. When no default can run, the first enabled model of an allowed provider is used. When no enabled model belongs to an allowed provider, a new session keeps the **All projects** model. When that model is missing too, or the project's provider restrictions block it, **In use** reads **No model available · No enabled model from an allowed provider**, and a new session there cannot start until you enable a model from an allowed provider. **Remove** clears a project's **Only me** and **Shared** defaults, and asks first when it would clear a **Shared** one.
-
-A key test sends one short prompt and gives up after 15 seconds. See [API keys](/docs/providers/api-key-auth) and [Browser sign-in](/docs/providers/oauth-auth). For source control hosts and accounts, see [Pull and merge requests](/docs/developer-workflow/pull-requests#how-openwaggle-recognizes-a-host).
-
-| **Title model** choice | What happens |
-| --- | --- |
-| **Automatic** | The cheapest available model from each session's own provider and model family writes its title, with the same sign-in and region. |
-| A model | That model writes every title. |
-| **Off** | OpenWaggle generates no titles. Sessions keep their opening message as the title, and **Regenerate title** is hidden. |
-
-When you pick a model, each session's opening message and each worker's task go to that model's provider, and so does up to about 8,000 characters of the conversation when a title is refined or regenerated. If the model fails, OpenWaggle tries the session's own model.
-
-Titles use the models of each session's project, so a provider or virtual model that a project's Pi extension adds can write titles for that project's sessions.
+See [Waggle](/docs/using-openwaggle/waggle-mode).

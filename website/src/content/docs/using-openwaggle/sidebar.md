@@ -1,0 +1,176 @@
+---
+title: "The sidebar"
+description: "Find sessions and chats, search them, open pages such as Usage & Cost, and arrange the sidebar to suit how you work."
+order: 1
+section: "Using OpenWaggle"
+kind: "guide"
+---
+
+The sidebar on the left of the main window lists your sessions and chats, and holds the pages you come back to, such as **Scheduled tasks** and **Usage & Cost**. This page goes through it from top to bottom: how to find a session, what its row tells you, and how to arrange the sidebar the way you work.
+
+## What the sidebar holds
+
+From top to bottom:
+
+- The title bar, with the OpenWaggle name and **Hide sidebar** at its right end.
+- **New session**, **New chat** and **Search**, each with its keys.
+- **Pages**, the places you come back to.
+- **Pinned**, the sessions you pinned. It appears once you pin one.
+- **Projects**, which groups sessions by project, and **Chats**, the sessions that belong to no project. **Projects** comes first unless you swap them.
+- The state chips, which count your sessions by state, such as **Working** or **Error**.
+- **Settings**, with the update button beside it while an update is on its way. See [Update OpenWaggle](/docs/configuration/app-settings#update-openwaggle).
+
+![The whole sidebar, with the action rows, Pages and More, two pinned sessions, the projects, Chats, the state chips and Settings](/screenshots/sidebar.png)
+
+**Pinned**, **Projects** and **Chats** each scroll on their own, so a long list in one never pushes another out of sight. **Projects** takes the height that is left over. **Pinned** shows up to five rows before it scrolls. A section with nothing to list shrinks to its heading.
+
+To set how tall **Chats** grows before it scrolls, drag the edge between **Chats** and **Projects**. You can also press `Tab` until the edge has focus and use the up and down arrow keys, which move it one row at a time. **Chats** keeps at least two rows.
+
+To hide the sidebar, click **Hide sidebar** or press `Cmd+B` on macOS or `Ctrl+B` on Windows and Linux. **Show sidebar** at the top left of the window brings it back.
+
+### When the window is short
+
+The sidebar itself never scrolls. When the window is too short for everything, **Projects** keeps room for five rows and the other sections give up space in this order:
+
+1. **Pages** moves its rows into **More**, one at a time, until only **More** is left.
+2. **Chats** gives up rows, down to two.
+3. **Pinned** gives up rows, down to two.
+4. **Pages** folds to its heading.
+
+As the window grows, the rows come back in the reverse order. Your page order stays as you set it.
+
+## Open a page
+
+A page is a place you come back to, as opposed to a preference you set once in [Settings](/docs/configuration/app-settings). Each page has a row under **Pages**, and opens in the main area beside the sidebar, which stays where it is. The row of the open page is highlighted. Opening a session leaves the page.
+
+There are nine pages. These five show as rows at first:
+
+- **Scheduled tasks**, every task in every project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
+- **Memory**, the notes the agent keeps about you. See [Memory](/docs/using-openwaggle/memory).
+- **Usage & Cost**, what your sessions spent. See [Usage and cost](/docs/using-openwaggle/usage-and-cost).
+- **Archived items**, to find and restore archived sessions. See [Find and restore archived sessions](#find-and-restore-archived-sessions) below.
+- **Skills**, the project's skills. See [Skills](/docs/extending/skills-system).
+
+The other four are behind **More**:
+
+- **Agents**, the worker limits and the project's agent definitions. See [Agent definitions](/docs/extending/agent-definitions).
+- **Extensions**, your OpenWaggle and Pi extension packages. See [Extensions](/docs/extending/plugins).
+- **MCP**, your MCP servers. See [MCP connections](/docs/configuration/mcp).
+- **Waggle Mode**, the Waggle presets. See [Waggle](/docs/using-openwaggle/waggle-mode).
+
+**More** shows how many pages it holds. Click it to open one of them. The settings each page holds are listed in the [Settings reference](/docs/reference/settings#sidebar-pages).
+
+![The Pages section with its More menu open, listing Agents, Extensions, MCP and Waggle Mode, then Arrange pages…](/screenshots/sidebar-pages-more.png)
+
+A page's row shows only its name, with two exceptions. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**.
+
+Click **Pages** to fold the section to its heading, and click it again to unfold it. OpenWaggle remembers the fold.
+
+### Arrange the pages
+
+You choose the order of the pages, and with it which ones show as rows. No page can be hidden. There are three ways to move a page:
+
+- Drag it. Drag a row up or down among the rows that show, or onto **More** to put it behind **More**. To bring a page out, open **More** and drag the page from the menu onto a row. It takes that row's place, and the last row moves into **More**.
+- Focus a row and press `Option+ArrowUp` or `Option+ArrowDown` on macOS, or `Alt+ArrowUp` or `Alt+ArrowDown` on Windows and Linux. On the last row, the down arrow moves the page into **More**.
+- Choose **More**, then **Arrange pages…**. It lists every page in your order, with a move up and a move down button on each, and a line after the fifth page. Pages above the line show as rows, and pages below it are in **More**. Each move applies at once. **Reset order** puts back the default order, and **Done** closes the list.
+
+From the keyboard, **Arrange pages…** is the way to bring a page out of **More**.
+
+## Find a session
+
+### Search
+
+Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. The **Search** row turns into the search field. While it holds text, one list of matching sessions takes the place of **Pages**, **Pinned**, **Projects** and **Chats**. Search matches a session's title and its project's name. The best matches come first: a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name matched. Within each of those, the most recent session comes first.
+
+Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. When nothing matches, the list says **No sessions match**.
+
+![Search with the typed, listing chats first, then sessions in jotter and OpenWaggle, then workers named by the session that spawned them](/screenshots/sidebar-search.png)
+
+While you type in the field:
+
+- The up and down arrow keys move through the list.
+- `Enter` opens the highlighted session, or the first one when none is highlighted.
+- `Escape` clears the search and brings the sections back.
+
+With fewer than three characters, search looks only at the sessions the sidebar has already loaded. From three characters it also searches the sessions the sidebar has not loaded yet, and adds them at the end of the list as they arrive. Archived sessions are never in the list. Find them on the **Archived items** page.
+
+Search never hides rows inside **Projects** or **Chats**. Those lists always show every session. OpenWaggle forgets the search when you quit.
+
+### Show sessions in one state
+
+The state chips sit above **Settings**. Each one names a state and shows how many sessions are in it, such as **Error 1** or **Working 2**. Idle sessions have no chip. A chip appears only while a session is in its state, and the row of chips is gone while every session is idle.
+
+Click a chip to open the search list limited to that state, across every project, including collapsed ones. The most recent session comes first. Type to narrow it further. Click the chip again, or press `Escape`, to bring the sections back.
+
+A collapsed project's heading also shows how many of its sessions are working or need you.
+
+## Read a session's row
+
+A row is one line: an icon for the session's state, its title and the time of its last activity. A Queen's row also shows how many workers it has, and a popped-out session shows the pop-out icon. Point at a row to see its actions, and a tooltip with its state, what the agent is doing and its branch.
+
+Rows that need you, in the **Input**, **Interrupted** or **Error** state, also have a bar on their left edge.
+
+### Turn on detailed rows
+
+Each of **Pinned**, **Projects** and **Chats** has a **Detailed rows** button on its heading. Turn it on to give that section's rows a second line with the state, what the agent is doing, the branch and the icons below. Each section remembers its own choice, and all three start off.
+
+![The jotter project with Detailed rows on and outlined, its sessions showing Error, Working, Input, Done and Interrupted with their branches](/screenshots/sidebar-states.png)
+
+| State | Meaning |
+|-------|---------|
+| Input | The agent needs an answer from you. |
+| Working or Connecting | Work is in progress. The row may also name the activity, such as Testing. |
+| Interrupted | Work stopped before it finished. Open the session to decide how to continue. |
+| Error | A request or action failed. Open the session for details. |
+| Waggle | A Waggle review with two agents is running. |
+| Done | Work finished while you were away. |
+
+An idle session has no state label.
+
+A session with [workers](/docs/using-openwaggle/hives-and-sessions) also shows **Working** while any worker below it is running, and **Done** when the last of them finishes while you are away.
+
+Hover an icon for details about where the session works:
+
+| Icon | Meaning |
+|------|---------|
+| Chess queen | The session is a Hive's Queen. The count beside it is its direct workers. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions). |
+| Pickaxe | The session is a Hive worker. A count beside it is the workers it started itself. |
+| Branch | The tooltip names the Git branch. |
+| Split | The session works in its own worktree, not in the folder you opened. |
+| List tree | The conversation has more than one branch. The count is beside it. |
+| `↑n` `↓n` | Commits ahead of and behind the branch's upstream. |
+
+Conversation branches are other paths through the conversation, not Git branches. The [Session Tree](/docs/using-openwaggle/session-tree) shows them.
+
+## Arrange the sections
+
+The controls on each section's heading are always visible.
+
+- **Projects** has **Detailed rows**, **Open project folder** and **Projects options**.
+- **Chats** has **Detailed rows**, **New chat** and **Chats options**.
+- **Pinned** has **Detailed rows** and **Pinned options**.
+
+### Swap Projects and Chats
+
+**Projects** comes before **Chats** at first. To swap them, open **Projects options** and choose **Move below Chats**, or open **Chats options** and choose **Move above Projects**. The item always says where the section goes, so after a swap it reads **Move above Chats** or **Move below Projects**. No other section moves.
+
+### Sort projects and sessions
+
+**Projects options** orders both the projects and the sessions inside them. It orders **Chats** too, which has no sort of its own. Under **Sort by**, pick **Date** or **Name**. Under **Order**, pick **Newest first** or **Oldest first** for **Date**, and **A to Z** or **Z to A** for **Name**. **Date** orders sessions by their last activity and projects by when their first session started, so a project stays in place while you work in it. Projects without sessions come last under **Date**. The menu works from the keyboard: the arrow keys, **Home** and **End** move between options, **Enter** picks one, and **Escape** or **Tab** closes it.
+
+**Pinned options** has its own sort: **Manual**, **Recent**, **Oldest** or **Name (A->Z)**. With **Manual**, drag the pinned rows into the order you want. `Cmd+1` to `Cmd+9` on macOS, or `Ctrl+1` to `Ctrl+9` on Windows and Linux, open the first nine pinned sessions in the order **Pinned** shows them.
+
+OpenWaggle remembers the sorts, which projects you collapsed, the order of **Projects** and **Chats**, the height of **Chats**, your page order, whether **Pages** is folded and each section's **Detailed rows** between launches. [Data and file locations](/docs/reference/data-locations) says where.
+
+## Find and restore archived sessions
+
+The **Archived items** page lists every archived session, and every archived branch of a session you still use, newest first. Use it to bring back a session you archived by mistake.
+
+- **Search** looks in a session's title, its project, the session a branch belongs to, and the conversation itself. Every word you type has to appear somewhere, and you can leave off the end of a word, so `refac` finds "refactor". A match inside the conversation shows the passage it came from.
+- **Project**, **Archived date** (last 24 hours, 7 days, 30 days, or older) and **Type** (sessions or branches) narrow the list. Each option shows how many items you would see if you chose it.
+- While you search, the best matches come first. Otherwise the list groups items by when you archived them: Today, Yesterday, Earlier this week and so on. **Sort** switches to newest or oldest first.
+- **Restore** puts an item back in the sidebar, and the confirmation offers **Undo**, which archives it again with its original date. You can select several items, Shift-click to select a range, or select every match, up to 1,000 in the order the list shows, and restore them together. Changing the search or a filter clears the selection.
+- **Open** shows an archived session without restoring it. It keeps its archived notice and **Restore** button, and stays out of the sidebar until you restore it. Opening a branch opens the session it belongs to.
+- **Delete** deletes archived sessions for good after you confirm, once for the whole selection. You cannot undo it. The agent no longer finds them when it searches past sessions. If the selected sessions saved notes, the confirmation has one checkbox that deletes all of their notes too. It starts off, and **Show notes** lists them. OpenWaggle keeps a selected session that someone restored somewhere else in the meantime, for example in another window. You can restore archived branches here, but not delete them.
+
+The sidebar hides archived branches, and the full Session Tree still marks them.
