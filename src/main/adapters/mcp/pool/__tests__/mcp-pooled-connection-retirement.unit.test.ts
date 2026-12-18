@@ -133,4 +133,31 @@ describe('a pooled connection that has to go away', () => {
       expect(upstream.closed).toBe(true)
     },
   )
+
+  // Review 5 of PR #640: only a needed sign-in is told by its type; any other failure keeps the
+  // error answer that carries its message (and a stdio server's stderr) to the client.
+  it.each(['McpSessionExpiredError', 'McpConnectionClosedError'])(
+    "answers a client's initialize that hit the upstream's %s with an error, then closes",
+    async (name) => {
+      const upstream = new FakeUpstream()
+      const pooled = connection(upstream)
+      const lease = pooled.attach()
+      const client = collect(lease)
+      await lease.start()
+      const discarding = new Error('the upstream went away')
+      discarding.name = name
+      upstream.failSend = discarding
+
+      await expect(lease.send(initializeRequest(1))).resolves.toBeUndefined()
+      await flush()
+
+      expect(client.messages).toContainEqual(
+        expect.objectContaining({
+          id: 1,
+          error: expect.objectContaining({ message: 'the upstream went away' }),
+        }),
+      )
+      expect(upstream.closed).toBe(true)
+    },
+  )
 })

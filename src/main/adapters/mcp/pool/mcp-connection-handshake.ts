@@ -1,6 +1,6 @@
 import type { McpConnectionLease } from './mcp-connection-lease'
 import {
-  DISCARDING_ERRORS,
+  AUTH_REQUIRED_ERRORS,
   errorResponse,
   INITIALIZE,
   INITIALIZED,
@@ -128,10 +128,11 @@ export class McpConnectionHandshake {
   }
 
   /**
-   * Answers a client's `initialize` from the handshake. An upstream failure that discards the
-   * connection, such as a needed sign-in, fails the client's send with that error itself, as the
-   * client's own transport would: Pi tells a server that needs a sign-in by the error's type. The
-   * retiring connection closes a turn later (`retire`), or the client would hear the close first.
+   * Answers a client's `initialize` from the handshake. A needed sign-in fails the client's send
+   * with the upstream's error itself, as the client's own transport would: Pi tells a server that
+   * needs a sign-in by the error's type. The retiring connection closes a turn later (`retire`), or
+   * the client would hear the close first. Any other failure, an expired session or a closed
+   * connection among them, is an error answer with its message, as before.
    */
   async answer(lease: McpConnectionLease, message: JsonRpcRequest) {
     this.waiters.set(lease, message.id)
@@ -139,7 +140,7 @@ export class McpConnectionHandshake {
       const result = await this.ensure(message.params)
       lease.deliver({ jsonrpc: '2.0', id: message.id, result })
     } catch (error) {
-      if (error instanceof Error && DISCARDING_ERRORS.has(error.name)) throw error
+      if (error instanceof Error && AUTH_REQUIRED_ERRORS.has(error.name)) throw error
       lease.deliver(
         errorResponse(message.id, JSON_RPC_ERROR_CODES.internalError, toError(error).message),
       )
