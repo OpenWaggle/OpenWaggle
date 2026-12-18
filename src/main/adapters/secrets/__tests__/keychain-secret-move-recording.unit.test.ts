@@ -82,7 +82,7 @@ describe('recording the keychain move (ADR 0090)', () => {
       return importHostSecrets(items, host.targets)
     })
 
-    expect(sent.some((item) => item.replace === true)).toBe(false)
+    expect(sent.some((item) => item.replaceUnchangedSince !== undefined)).toBe(false)
     await expect(host.webSearch.keys()).resolves.toEqual({ brave: 'brave-host', exa: 'exa-1' })
   })
 
@@ -92,7 +92,7 @@ describe('recording the keychain move (ADR 0090)', () => {
     const send = (items: readonly HostSecretImportItem[]) => importHostSecrets(items, host.targets)
     await move(profile, send)
     const serverB = { tokens: { access_token: 'b' } }
-    await host.targets.mcpOAuthLayer({ states: { 'server-b': serverB }, tombstones: {} }, false)
+    await host.targets.mcpOAuthLayer({ states: { 'server-b': serverB }, tombstones: {} })
 
     // The older version, run again, rotates a web search key, an MCP secret, a sign-in and the
     // credential.

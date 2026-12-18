@@ -1,3 +1,4 @@
+import * as Equal from 'effect/Equal'
 import { withProcessFileLock } from '../process-file-lock'
 import type { McpOAuthStateBackendOptions } from './mcp-oauth-state-backend'
 import { type OwnLayer, OwnLayerFile } from './mcp-oauth-store-file'
@@ -8,14 +9,16 @@ const IMPORT_LOCK_WAIT_MS = 2_000
 /**
  * Adds to the store the sign-ins and sign-outs of `imported`, an older version's keychain-sealed
  * store the desktop app opened (ADR 0090), under the store's cross-process lock. A key the store
- * already has, signed in or out since, keeps its own, unless `replace` is set (the keychain-sealed
- * store was written again after its move): then each key `imported` has takes its sign-in or
- * sign-out, and the store's other keys stay. True when it changed any.
+ * already has, signed in or out since, keeps its own. With `replaceUnchangedSince` (the
+ * keychain-sealed store was written again after its move, recorded at that time), a key `imported`
+ * has takes its sign-in or sign-out unless this store signed it in or out after that time
+ * (`OwnLayer.writtenAt`): a sign-in the Host made or refreshed since the move stays, and an older
+ * one never comes back over it. The store's other keys stay. True when it changed any.
  */
 export async function importMcpOAuthLayer(
   options: McpOAuthStateBackendOptions,
   imported: OwnLayer,
-  replace = false,
+  replaceUnchangedSince?: number,
 ) {
   const warn: NonNullable<McpOAuthStateBackendOptions['onWarning']> = (message, context) =>
     options.onWarning?.(message, context)
@@ -29,22 +32,36 @@ export async function importMcpOAuthLayer(
           'OpenWaggle MCP sign-ins cannot be decrypted right now, so the moved ones were not saved.',
         )
       }
-      const kept = (key: string) => !replace && (key in layer.states || key in layer.tombstones)
-      let added = false
-      for (const [key, state] of Object.entries(imported.states)) {
-        if (kept(key)) continue
-        layer.states[key] = state
-        delete layer.tombstones[key]
-        added = true
+      const kept = (key: string) =>
+        replaceUnchangedSince === undefined
+          ? key in layer.states || key in layer.tombstones
+          : (layer.writtenAt?.[key] ?? 0) > replaceUnchangedSince
+      let changed = false
+      const take = (
+        key: string,
+        state: { readonly state: unknown } | { readonly hash: string },
+      ) => {
+        if (kept(key)) return
+        const same =
+          'state' in state
+            ? !(key in layer.tombstones) && Equal.equals(layer.states[key], state.state)
+            : !(key in layer.states) && layer.tombstones[key] === state.hash
+        if (same) return
+        // The key now holds the moved value, which the store did not write itself.
+        if (layer.writtenAt) delete layer.writtenAt[key]
+        if ('state' in state) {
+          layer.states[key] = state.state
+          delete layer.tombstones[key]
+        } else {
+          layer.tombstones[key] = state.hash
+          delete layer.states[key]
+        }
+        changed = true
       }
-      for (const [key, hash] of Object.entries(imported.tombstones)) {
-        if (kept(key)) continue
-        layer.tombstones[key] = hash
-        delete layer.states[key]
-        added = true
-      }
-      if (added) await file.write(layer)
-      return added
+      for (const [key, state] of Object.entries(imported.states)) take(key, { state })
+      for (const [key, hash] of Object.entries(imported.tombstones)) take(key, { hash })
+      if (changed) await file.write(layer)
+      return changed
     },
     { waitUntilAvailable: true, maxWaitMs: options.lockWaitMs ?? IMPORT_LOCK_WAIT_MS },
   )

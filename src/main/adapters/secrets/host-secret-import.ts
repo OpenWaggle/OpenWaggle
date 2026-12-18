@@ -8,10 +8,10 @@ import type {
 import { isRecord } from '@shared/utils/validation'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
 import { appPaths } from '../../host-shell/app-paths'
 import { createLogger } from '../../logger'
-import { McpSecretVaultService } from '../../ports/mcp-secret-vault-service'
 import { sessionHostStateRoot } from '../../boot/session-host-layout'
 import {
   PROFILE_CREDENTIALS_DIRECTORY_NAME,
@@ -22,6 +22,7 @@ import { HOST_SEALED_FILE_NAMES } from './host-sealed-files'
 import { hostSecretSealing } from './host-secret-sealing'
 import { osPlatform } from '../platform/platform-info'
 import { placeNewFile, syncDirectory } from './secret-file-placement'
+import { fileModifiedMs, isNotFound } from '../../platform/platform-file-errors'
 import { runPlatformEffect } from '../../platform/platform-services'
 
 const logger = createLogger('host-secrets/import')
@@ -33,16 +34,26 @@ const PROFILE_CREDENTIAL_IDENTITY = /^[0-9a-f]{64}$/u
 
 /**
  * Where each kind of moved secret goes; true when it was saved, false when one was kept. With
- * `replace`, the moved value replaces one the Host has (a file written again since its move).
+ * `replaceUnchangedSince` (a file written again since its move, recorded at that time), the moved
+ * value replaces one the Host has not written since then, by the entry's own time: a vault entry's
+ * `updatedAt`, a sign-in's `writtenAt`, a credential file's modification time.
  */
 export interface HostSecretImportTargets {
-  readonly webSearchKey: (service: string, value: string, replace: boolean) => Promise<boolean>
-  readonly mcpSecret: (name: string, value: string, replace: boolean) => Promise<boolean>
-  readonly mcpOAuthLayer: (layer: OwnLayer, replace: boolean) => Promise<boolean>
+  readonly webSearchKey: (
+    service: string,
+    value: string,
+    replaceUnchangedSince?: number,
+  ) => Promise<boolean>
+  readonly mcpSecret: (
+    name: string,
+    value: string,
+    replaceUnchangedSince?: number,
+  ) => Promise<boolean>
+  readonly mcpOAuthLayer: (layer: OwnLayer, replaceUnchangedSince?: number) => Promise<boolean>
   readonly profileCredential: (
     identity: string,
     value: string,
-    replace: boolean,
+    replaceUnchangedSince?: number,
   ) => Promise<boolean>
 }
 
@@ -64,15 +75,16 @@ function decodeOwnLayer(value: string) {
  * Writes a moved profile credential sealed with the Host's key, unless the profile has a stored
  * credential already, rotated since: the file is placed with `placeNewFile` (linked, or where the
  * file system has no hard links renamed under a lock), so it is never replaced, and the folder is
- * synced after it, as the Host secret store does. With
- * `replace` (the keychain-sealed file was written again since its move), it is renamed over the
- * one there instead.
+ * synced after it, as the Host secret store does. With `replaceUnchangedSince` (the
+ * keychain-sealed file was written again since its move, recorded at that time), a stored
+ * credential last modified no later than that is renamed over instead; one the Host rotated
+ * after the move is kept.
  */
 export function importProfileCredentialFile(
   stateRoot: string,
   identity: string,
   value: string,
-  replace = false,
+  replaceUnchangedSince?: number,
 ) {
   return Effect.gen(function* () {
     if (!PROFILE_CREDENTIAL_IDENTITY.test(identity)) {
@@ -86,7 +98,16 @@ export function importProfileCredentialFile(
       directory,
       `${identity}${HOST_SEALED_FILE_NAMES.profileCredentialExtension}`,
     )
-    if (!replace && (yield* fs.exists(target))) return false
+    const stored = yield* fs.stat(target).pipe(
+      Effect.map(Option.some),
+      Effect.catchIf(isNotFound, () => Effect.succeed(Option.none<FileSystem.File.Info>())),
+    )
+    const replace = Option.exists(
+      stored,
+      (info) =>
+        replaceUnchangedSince !== undefined && fileModifiedMs(info) <= replaceUnchangedSince,
+    )
+    if (Option.isSome(stored) && !replace) return false
     const sealed = yield* Effect.tryPromise(() =>
       hostSecretSealing(stateRoot).seal({ store: 'profile-credential', name: identity }, value),
     )
@@ -120,42 +141,36 @@ export function importProfileCredentialFile(
 }
 
 const liveTargets: HostSecretImportTargets = {
-  webSearchKey: async (service, value, replace) => {
+  webSearchKey: async (service, value, replaceUnchangedSince) => {
     const { webSearchKeyStore } = await import('../web-search/web-search-key-store')
-    return webSearchKeyStore().importKey(service, value, replace)
+    return webSearchKeyStore().importKey(service, value, replaceUnchangedSince)
   },
-  mcpSecret: async (name, value, replace) => {
-    const vault = await import('../mcp/encrypted-mcp-secret-vault-service')
-    if (!replace && (await vault.mcpVaultHasSecret(name))) return false
-    await Effect.runPromise(
-      Effect.flatMap(McpSecretVaultService, (service) => service.set({ name, value })).pipe(
-        Effect.provide(vault.EncryptedMcpSecretVaultServiceLive),
-      ),
-    )
-    return true
+  mcpSecret: async (name, value, replaceUnchangedSince) => {
+    const { importMcpVaultSecret } = await import('../mcp/encrypted-mcp-secret-vault-service')
+    return importMcpVaultSecret(name, value, replaceUnchangedSince)
   },
-  mcpOAuthLayer: async (layer, replace) => {
+  mcpOAuthLayer: async (layer, replaceUnchangedSince) => {
     const { importOpenWaggleMcpOAuthLayer } = await import('../pi/mcp/openwaggle-mcp-credentials')
-    return importOpenWaggleMcpOAuthLayer(layer, replace)
+    return importOpenWaggleMcpOAuthLayer(layer, replaceUnchangedSince)
   },
-  profileCredential: (identity, value, replace) =>
+  profileCredential: (identity, value, replaceUnchangedSince) =>
     runPlatformEffect(
       importProfileCredentialFile(
         sessionHostStateRoot(appPaths.userData()),
         identity,
         value,
-        replace,
+        replaceUnchangedSince,
       ),
     ),
 }
 
 function importItem(item: HostSecretImportItem, targets: HostSecretImportTargets) {
-  const replace = item.replace === true
+  const since = item.replaceUnchangedSince
   return match(item.kind)
-    .with('web-search-key', () => targets.webSearchKey(item.name, item.value, replace))
-    .with('mcp-secret', () => targets.mcpSecret(item.name, item.value, replace))
-    .with('mcp-oauth-layer', () => targets.mcpOAuthLayer(decodeOwnLayer(item.value), replace))
-    .with('profile-credential', () => targets.profileCredential(item.name, item.value, replace))
+    .with('web-search-key', () => targets.webSearchKey(item.name, item.value, since))
+    .with('mcp-secret', () => targets.mcpSecret(item.name, item.value, since))
+    .with('mcp-oauth-layer', () => targets.mcpOAuthLayer(decodeOwnLayer(item.value), since))
+    .with('profile-credential', () => targets.profileCredential(item.name, item.value, since))
     .exhaustive()
 }
 
@@ -163,8 +178,9 @@ function importItem(item: HostSecretImportItem, targets: HostSecretImportTargets
  * Seals with the Host's key each secret the desktop app opened from an older version's keychain
  * files (ADR 0090), one after the other, and answers what it did with each. A secret the Host has
  * saved since keeps its own value, so sending the same items again changes nothing, unless an item
- * asks to `replace` it: its file was written again after it was moved, and its newer value wins. The first
- * failure fails the whole request and the desktop app sends every item again on its next start.
+ * carries `replaceUnchangedSince`: its file was written again after it was moved, and its newer
+ * value replaces what the Host has not written since that move. The first failure fails the whole
+ * request and the desktop app sends every item again on its next start.
  */
 export async function importHostSecrets(
   items: readonly HostSecretImportItem[],

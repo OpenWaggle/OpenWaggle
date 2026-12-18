@@ -79,22 +79,29 @@ describe("the Host's secret files survive a crash (ADR 0089)", () => {
     expect(placedOnlyAfterSync(operations)).toBe(true)
   })
 
-  it.each([false, true])(
-    'syncs a moved profile credential before it places it, and its folder after (replace %s)',
-    async (replace) => {
+  it.each([
+    ['links a new one into place', false],
+    ['renames one over the one there', true],
+  ])(
+    'syncs a moved profile credential before it %s, and its folder after',
+    async (_placing, replacing) => {
       platform.name = 'linux'
       const stateRoot = await temporaryTestDirectory('secret-durability-')
       const folder = path.join(stateRoot, PROFILE_CREDENTIALS_DIRECTORY_NAME)
+      if (replacing) {
+        await runPlatformEffect(importProfileCredentialFile(stateRoot, IDENTITY, 'd'.repeat(43)))
+      }
       const { operations } = logFileOperations()
 
+      // A move time after the stored credential was written, so it is replaced.
+      const since = replacing ? Date.now() + 60_000 : undefined
       await expect(
-        runPlatformEffect(importProfileCredentialFile(stateRoot, IDENTITY, CREDENTIAL, replace)),
+        runPlatformEffect(importProfileCredentialFile(stateRoot, IDENTITY, CREDENTIAL, since)),
       ).resolves.toBe(true)
 
+      const placing = replacing ? 'rename ' : 'link '
       const placed = operations.findIndex(
-        (operation) =>
-          (operation.startsWith('link ') || operation.startsWith('rename ')) &&
-          operation.includes(IDENTITY),
+        (operation) => operation.startsWith(placing) && operation.includes(IDENTITY),
       )
       expect(placed).not.toBe(-1)
       expect(operations[placed + 1]).toBe(`sync ${folder}`)

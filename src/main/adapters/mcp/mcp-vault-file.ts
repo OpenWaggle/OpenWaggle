@@ -105,3 +105,44 @@ export function summaries(vault: VaultFile) {
     .sort((left, right) => left.name.localeCompare(right.name))
   return summary
 }
+
+/** `vault` with `name` set to `encryptedValue`, saved now. */
+export function withSecret(vault: VaultFile, name: string, encryptedValue: string) {
+  const timestamp = Date.now()
+  const existing = vault.secrets[name]
+  const next: VaultFile = {
+    version: 1,
+    secrets: {
+      ...vault.secrets,
+      [name]: { encryptedValue, createdAt: existing?.createdAt ?? timestamp, updatedAt: timestamp },
+    },
+  }
+  return next
+}
+
+/**
+ * `vault` with a secret the desktop app moved from an older version's keychain-sealed vault (ADR
+ * 0090), or `vault` itself when it keeps the one it has. Without `replaceUnchangedSince` (a first
+ * move) it keeps any; with it (the older vault was written again after its move, recorded at that
+ * time) it keeps only one saved after that time, by its `updatedAt`.
+ */
+export function withImportedSecret(
+  vault: VaultFile,
+  name: string,
+  encryptedValue: string,
+  replaceUnchangedSince?: number,
+) {
+  const existing = vault.secrets[name]
+  const kept =
+    existing !== undefined &&
+    (replaceUnchangedSince === undefined || existing.updatedAt > replaceUnchangedSince)
+  return kept ? vault : withSecret(vault, name, encryptedValue)
+}
+
+export function secretNotFound(name: string) {
+  return new McpVaultError({
+    reason: 'secret-not-found',
+    secretName: name,
+    message: `MCP secret ${JSON.stringify(name)} was not found.`,
+  })
+}

@@ -43,15 +43,26 @@ export interface KeychainSecretLocations {
   readonly sharedMcpDirectory: string
 }
 
+const movedSourceSchema = Schema.Struct({
+  fileVersion: Schema.String,
+  /**
+   * When the Host confirmed the file's values, in epoch ms: what the Host has written since is its
+   * own, and a later move of the file does not replace it. A record made before it was kept has
+   * none, and that file's next move keeps every value the Host has.
+   */
+  movedAt: Schema.optionalKey(Schema.Number),
+  unopened: Schema.Array(Schema.String),
+})
+
 const recordSchema = Schema.Struct({
   version: Schema.Literal(1),
-  moved: Schema.Record(
-    Schema.String,
-    Schema.Struct({ fileVersion: Schema.String, unopened: Schema.Array(Schema.String) }),
-  ),
+  moved: Schema.Record(Schema.String, movedSourceSchema),
 })
 
 export type KeychainSecretMoveRecord = typeof recordSchema.Type
+
+/** What the record keeps for one moved file. */
+export type MovedKeychainSecretSource = typeof movedSourceSchema.Type
 
 const EMPTY_RECORD: KeychainSecretMoveRecord = { version: 1, moved: {} }
 
@@ -171,7 +182,7 @@ export const readKeychainSecretMoveRecord = (locations: KeychainSecretLocations)
 export const recordKeychainSecretMoved = (
   locations: KeychainSecretLocations,
   source: KeychainSecretSource,
-  moved: { readonly fileVersion: string; readonly unopened: readonly string[] },
+  moved: MovedKeychainSecretSource,
 ) =>
   Effect.gen(function* () {
     const record = yield* readKeychainSecretMoveRecord(locations)

@@ -10,6 +10,7 @@ import type {
   HostSecretImportItem,
   HostSecretImportResult,
 } from '@shared/schemas/host-secret-import'
+import { isRecord } from '@shared/utils/validation'
 import * as Effect from 'effect/Effect'
 import type { SecureStorageShape } from '../../../ports/desktop-shell/secure-storage'
 import { importMcpOAuthLayer } from '../../mcp/credentials/mcp-oauth-layer-import'
@@ -100,16 +101,12 @@ export function hostStores(profile: KeychainSealedProfile) {
   }
   const stateRoot = path.join(profile.userData, 'session-host')
   const targets: HostSecretImportTargets = {
-    webSearchKey: (service, value, replace) => webSearch.importKey(service, value, replace),
-    mcpSecret: async (name, value, replace) => {
-      if (!replace && (await vault.has(name))) return false
-      await vault.set(name, value)
-      return true
-    },
-    mcpOAuthLayer: (layer, replace) => importMcpOAuthLayer(oauthOptions, layer, replace),
-    profileCredential: (identity, value, replace) =>
+    webSearchKey: (service, value, since) => webSearch.importKey(service, value, since),
+    mcpSecret: (name, value, since) => vault.importSecret(name, value, since),
+    mcpOAuthLayer: (layer, since) => importMcpOAuthLayer(oauthOptions, layer, since),
+    profileCredential: (identity, value, since) =>
       Effect.runPromise(
-        importProfileCredentialFile(stateRoot, identity, value, replace).pipe(
+        importProfileCredentialFile(stateRoot, identity, value, since).pipe(
           Effect.provide(PlatformServicesLive),
         ),
       ),
@@ -121,6 +118,15 @@ export function hostStores(profile: KeychainSealedProfile) {
     targets,
     stateRoot,
     signIns: () => oauth.withLockAsync(async (current) => ({ result: current })),
+    /** A sign-in Pi saves through the Host, as a new sign-in or a token refresh does. */
+    signIn: (key: string, state: unknown) =>
+      oauth.withLockAsync(async (current) => {
+        const states: unknown = JSON.parse(current ?? '{}')
+        return {
+          result: undefined,
+          next: JSON.stringify({ ...(isRecord(states) ? states : {}), [key]: state }),
+        }
+      }),
   }
 }
 

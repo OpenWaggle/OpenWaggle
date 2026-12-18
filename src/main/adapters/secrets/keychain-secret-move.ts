@@ -17,6 +17,7 @@ import {
   type KeychainSecretLocations,
   type KeychainSecretSource,
   keychainSourceVersion,
+  type MovedKeychainSecretSource,
   pendingKeychainSecretSources,
   readKeychainSecretMoveRecord,
   recordKeychainSecretMoved,
@@ -120,11 +121,19 @@ async function openVaultSource(
   source: KeychainSecretSource,
   keychain: MoveKeychain,
   kind: 'web-search-key' | 'mcp-secret',
+  previous: MovedKeychainSecretSource | undefined,
 ) {
   const vault = await readVaultFile(source.path)
   const items: HostSecretImportItem[] = []
   const unopened: string[] = []
+  const since = previous?.movedAt
   for (const [name, entry] of Object.entries(vault?.secrets ?? {})) {
+    // Moved already and not saved again since: the Host keeps what it has, a value it removed
+    // stays removed, and a name the keychain could not open stays unopened.
+    if (since !== undefined && entry.updatedAt <= since) {
+      if (previous?.unopened.includes(name)) unopened.push(name)
+      continue
+    }
     const opened = await openValue(keychain, Buffer.from(entry.encryptedValue, 'base64'), name)
     if (opened.opened) {
       items.push({ kind, name, value: opened.value })
@@ -169,16 +178,20 @@ async function openCredentialSource(
   return result
 }
 
-const openSource = (source: KeychainSecretSource, keychain: MoveKeychain) =>
+const openSource = (
+  source: KeychainSecretSource,
+  keychain: MoveKeychain,
+  previous: MovedKeychainSecretSource | undefined,
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const opening = (open: () => Promise<OpenedSource>) =>
       Effect.tryPromise({ try: open, catch: (cause) => cause })
     if (source.kind === 'web-search-keys') {
-      return yield* opening(() => openVaultSource(source, keychain, 'web-search-key'))
+      return yield* opening(() => openVaultSource(source, keychain, 'web-search-key', previous))
     }
     if (source.kind === 'mcp-vault') {
-      return yield* opening(() => openVaultSource(source, keychain, 'mcp-secret'))
+      return yield* opening(() => openVaultSource(source, keychain, 'mcp-secret', previous))
     }
     if (source.kind === 'mcp-oauth-states') {
       const text = yield* fs.readFileString(source.path)
@@ -194,9 +207,11 @@ const openSource = (source: KeychainSecretSource, keychain: MoveKeychain) =>
  * its own key and confirms it, and only once every value sent is confirmed is the file recorded. A
  * value is recorded as unopened only when the keychain refuses it while it seals and opens a new
  * one. A move stopped part way (the app quits, the Host restarts, the keychain does not answer or
- * is denied) leaves the rest unrecorded and continues on the next start; the Host keeps what it saved since, so sending a value again
- * changes nothing. The keychain-sealed files themselves are never changed, so a rollback reads
- * them still.
+ * is denied) leaves the rest unrecorded and continues on the next start; the Host keeps what it
+ * saved since, so sending a value again changes nothing. The keychain-sealed files themselves are
+ * never changed, so a rollback reads them still. A file a rolled-back version wrote to after its
+ * recorded move is moved again: from a vault only the entries saved after that move, and each
+ * value replaces the Host's only where the Host has not written it since the move.
  */
 export const moveKeychainSecrets = (dependencies: KeychainSecretMoveDependencies) =>
   Effect.gen(function* () {
@@ -212,12 +227,15 @@ export const moveKeychainSecrets = (dependencies: KeychainSecretMoveDependencies
     for (const source of pending) {
       // Read first: a file written again while it is opened is moved again on the next start.
       const fileVersion = yield* keychainSourceVersion(source.path)
-      const opened = yield* openSource(source, keychain)
-      // Moved before and written since, by a rolled-back version: its newer values win.
+      const previous = record.moved[source.path]
+      const opened = yield* openSource(source, keychain, previous)
+      // Moved before and written since, by a rolled-back version: its newer values replace the
+      // Host's, but only those the Host has not written since that move.
+      const since = previous?.movedAt
       const items =
-        record.moved[source.path] === undefined
+        since === undefined
           ? opened.items
-          : opened.items.map((item) => ({ ...item, replace: true }))
+          : opened.items.map((item) => ({ ...item, replaceUnchangedSince: since }))
       if (items.length > 0) {
         // Recorded only once the Host answered for every value it was sent.
         yield* Effect.tryPromise({
@@ -225,8 +243,11 @@ export const moveKeychainSecrets = (dependencies: KeychainSecretMoveDependencies
           catch: (cause) => cause,
         })
       }
+      // Taken after the Host saved them, so its own saves of this move are no later; a Host write
+      // in the moment between counts as the move's.
       yield* recordKeychainSecretMoved(dependencies.locations, source, {
         fileVersion,
+        movedAt: Date.now(),
         unopened: opened.unopened,
       })
       outcome.moved.push(source.path)

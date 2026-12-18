@@ -182,9 +182,16 @@ describe('MCP OAuth state backend', () => {
 })
 
 describe('the encrypted store cache', () => {
-  /** The store as this build writes it, holding one token whose text keeps the file's size. */
+  /**
+   * The store as this build writes it, holding one token whose text keeps the file's size, and
+   * the 13-digit time its sign-in was written.
+   */
   function storeText(token: string) {
-    const layer = JSON.stringify({ states: { srv: { token } }, tombstones: {} })
+    const layer = JSON.stringify({
+      states: { srv: { token } },
+      tombstones: {},
+      writtenAt: { srv: 1_700_000_000_000 },
+    })
     const encrypted = Buffer.from(`sealed:${layer}`).toString('base64')
     return `${JSON.stringify({ version: 1, encrypted }, null, 2)}\n`
   }
