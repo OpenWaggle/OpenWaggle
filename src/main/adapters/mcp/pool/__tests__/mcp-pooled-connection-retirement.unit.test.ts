@@ -109,4 +109,28 @@ describe('a pooled connection that has to go away', () => {
 
     expect(upstream.closed).toBe(true)
   })
+
+  // QA of PR #640: a Run's client got "connection closed" for a server that answered 401, so Pi
+  // never marked it as needing a sign-in.
+  it.each(['McpOAuthAuthorizationRequiredError', 'McpAuthRequiredError'])(
+    "fails a client's initialize with the upstream's %s, then closes",
+    async (name) => {
+      const upstream = new FakeUpstream()
+      const pooled = connection(upstream)
+      const lease = pooled.attach()
+      const client = collect(lease)
+      await lease.start()
+      const signInRequired = new Error('sign in')
+      signInRequired.name = name
+      upstream.failSend = signInRequired
+
+      await expect(lease.send(initializeRequest(1))).rejects.toBe(signInRequired)
+      await flush()
+
+      // The client hears the failure itself, not an error answer for the close.
+      expect(client.messages).toEqual([])
+      expect(pooled.isClosed).toBe(true)
+      expect(upstream.closed).toBe(true)
+    },
+  )
 })

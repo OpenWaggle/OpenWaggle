@@ -184,13 +184,13 @@ export class McpPooledConnection {
 
   /**
    * After an error that makes the upstream unusable (an expired HTTP session, a needed sign-in),
-   * the connection takes no new clients, lets the requests already sent settle, then closes.
+   * it takes no new clients and closes once sent requests settle, a turn later at the soonest.
    */
   private retire() {
     if (this.retiring || this.closed) return
     this.retiring = true
     if (!this.ledger.hasPending) {
-      void this.close()
+      setImmediate(() => void this.close())
       return
     }
     setTimeout(() => void this.close(), RETIRE_GRACE_MS).unref()
