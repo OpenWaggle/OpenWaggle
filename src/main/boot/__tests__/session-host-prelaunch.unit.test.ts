@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -93,6 +93,7 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
   const child = new FakeChild()
   const spawn = vi.fn((_launch: DetachedProcessLaunch) => fromAny<ChildProcess, FakeChild>(child))
   const record = vi.fn<(prelaunch: SessionHostPrelaunch) => void>()
+  const claimLaunch = vi.fn<(stateRoot: string) => void>()
   const switches = new Set<string>(['use-mock-keychain'])
   const input: SessionHostPrelaunchInput = {
     app: {
@@ -127,9 +128,10 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
     legacyStorePresent: () => false,
     spawn,
     record,
+    claimLaunch,
     ...overrides,
   }
-  return { input, child, spawn, record, switches }
+  return { input, child, spawn, record, claimLaunch, switches }
 }
 
 describe('startSessionHostPrelaunch', () => {
@@ -142,7 +144,12 @@ describe('startSessionHostPrelaunch', () => {
         app: { ...prelaunchInput().input.app, getPath: () => profile },
         temporaryDirectory: () => profile,
       })
-      const { pathExists: _pathExists, legacyStorePresent: _legacyStorePresent, ...real } = input
+      const {
+        pathExists: _pathExists,
+        legacyStorePresent: _legacyStorePresent,
+        claimLaunch: _claimLaunch,
+        ...real
+      } = input
 
       expect(startSessionHostPrelaunch(real)).toEqual({
         kind: 'skip',
@@ -153,9 +160,25 @@ describe('startSessionHostPrelaunch', () => {
       // With no WAL frames it holds nothing, and the Host is launched.
       await writeFile(path.join(profile, 'openwaggle.db-wal'), '')
       expect(startSessionHostPrelaunch(real)).toEqual({ kind: 'launch' })
+      // Claimed for this process in the Host state root, made for it on a new profile.
+      await expect(
+        readFile(path.join(profile, 'session-host', 'host-launch.pid'), 'utf8'),
+      ).resolves.toBe(`${String(process.pid)}\n`)
     } finally {
       await rm(profile, { recursive: true, force: true })
     }
+  })
+
+  // PR #640 CI QA: a CLI started while this Host loaded launched a second Host.
+  it('claims the launch in the Host state root before it starts the Host', () => {
+    const { input, spawn, claimLaunch } = prelaunchInput()
+
+    startSessionHostPrelaunch(input)
+
+    expect(claimLaunch).toHaveBeenCalledWith(path.join(PROFILE, 'session-host'))
+    expect(claimLaunch.mock.invocationCallOrder[0]).toBeLessThan(
+      spawn.mock.invocationCallOrder[0] ?? 0,
+    )
   })
 
   it("launches the Host as the GUI would, with the Host's environment, and records it", () => {

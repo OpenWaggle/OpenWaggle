@@ -76,6 +76,24 @@ describe('waitForPrelaunchedLocalSessionHost', () => {
     ).toBe(true)
   })
 
+  it.each([
+    ['answered', () => true],
+    ['ended without answering', () => false],
+  ])("releases the boot shim's launch claim once its Host %s", async (_case, answers) => {
+    const release = vi.fn(async (_stateRoot: string) => undefined)
+    const launcher = {
+      ...dependencies({ canConnect: vi.fn(async () => answers()) }),
+      launchClaims: { launchingElsewhere: vi.fn(async () => false), claim: vi.fn(), release },
+    }
+
+    await waitForPrelaunchedLocalSessionHost(
+      { ...client, prelaunch: { hasEnded: () => !answers() } },
+      launcher,
+    )
+
+    expect(release).toHaveBeenCalledWith('/state')
+  })
+
   it('keeps waiting while a listening Host does not accept the client yet', async () => {
     const probe = vi
       .fn<LocalSessionHostLauncherDependencies['probe']>()

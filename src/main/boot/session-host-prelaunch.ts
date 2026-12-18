@@ -16,8 +16,8 @@
  * launch before the compile cache exists.
  */
 import type { ChildProcess } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import path from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { type DetachedProcessLaunch, spawnDetachedProcess } from './detached-process'
 import { buildNpmCompatiblePath } from '../environment-paths'
 import type { BootEnvironment } from './boot-environment'
@@ -26,6 +26,8 @@ import { legacyDatabaseFileStateSync } from './legacy-database-file-state'
 import {
   legacySessionDatabasePath,
   sessionHostDatabasePath,
+  sessionHostLaunchClaimPath,
+  sessionHostStateRoot,
   unixSessionHostEndpoint,
 } from './session-host-layout'
 import {
@@ -83,7 +85,7 @@ export function sessionHostPrelaunchDecision(input: SessionHostPrelaunchDecision
     const decision: SessionHostPrelaunchDecision = skip('windows-named-pipe')
     return decision
   }
-  if (!path.isAbsolute(input.userDataRoot)) {
+  if (!isAbsolute(input.userDataRoot)) {
     const decision: SessionHostPrelaunchDecision = skip('relative-profile')
     return decision
   }
@@ -130,9 +132,23 @@ export interface SessionHostPrelaunchInput {
   readonly readLauncher?: (filePath: string) => string
   readonly spawn?: (launch: DetachedProcessLaunch) => ChildProcess
   readonly record?: (prelaunch: SessionHostPrelaunch) => void
+  /** Claims the launch for this process in the Host state root (`host-launch-claim.ts`). */
+  readonly claimLaunch?: (stateRoot: string) => void
 }
 
 const readLauncherFile = (filePath: string) => readFileSync(filePath, 'utf8')
+const CLAIM_FILE_MODE = 0o600
+
+/**
+ * Writes this process's id as the profile's launch claim, so a client that starts while the Host
+ * loads waits for it (`session-host/host-launch-claim.ts`, which also releases it).
+ */
+function claimLaunch(stateRoot: string) {
+  mkdirSync(stateRoot, { recursive: true })
+  writeFileSync(sessionHostLaunchClaimPath(stateRoot), `${process.pid}\n`, {
+    mode: CLAIM_FILE_MODE,
+  })
+}
 
 const LOG_LEVELS = new Set<string>(['debug', 'info', 'warn', 'error'])
 const TEMPORARY_DIRECTORY_VARIABLES = ['TMPDIR', 'TMP', 'TEMP'] as const
@@ -239,6 +255,8 @@ export function startSessionHostPrelaunch(input: SessionHostPrelaunchInput) {
         ? {}
         : { appImageLauncher: (input.readLauncher ?? readLauncherFile)(launcherPath) }),
     })
+    // Before the spawn: a client that starts while this Host loads must find the launch claimed.
+    ;(input.claimLaunch ?? claimLaunch)(sessionHostStateRoot(userDataRoot))
     const child = (input.spawn ?? spawnDetachedProcess)(
       sessionHostLaunch(command, prelaunchEnvironment(input, userDataRoot)),
     )
