@@ -12,7 +12,8 @@
  * for byte. Unpinning a page OpenWaggle pinned gives back the bytes it had when the page had no
  * header or a header with other properties; a header left with nothing but the pin goes, so a page
  * whose header was empty or blank (`---` then `---`, only whitespace between) loses it on pin then
- * unpin. Unpinning a page that holds no pin leaves it as it is.
+ * unpin. Unpinning a page that is not pinned (its `openwaggle` is not `always`) leaves it as it is,
+ * whatever its header holds.
  */
 import type { NoteLoadKind } from '@shared/types/memory'
 import type { Note } from '../../domain/memory/note'
@@ -126,6 +127,12 @@ export function readVaultPage(content: string) {
   return reading
 }
 
+/** Whether the page's `openwaggle` is `always`; a header that does not parse holds no pin. */
+function pagePinnedNow(content: string) {
+  const reading = readVaultPage(content)
+  return reading.kind === 'page' && reading.load === 'always'
+}
+
 function unpinnable(reason: string) {
   return new MemoryProviderError('invalid', reason)
 }
@@ -154,6 +161,7 @@ function headerProperties(yaml: string) {
  * goes. A header that is not properties fails `invalid` with the reason.
  */
 export function withPagePin(content: string, pinned: boolean) {
+  if (!pinned && !pagePinnedNow(content)) return content
   const header = splitHeader(content)
   if (header === null) {
     const newline = lineBreakOf(content)
@@ -164,8 +172,7 @@ export function withPagePin(content: string, pinned: boolean) {
   const newline = lineBreakOf(header.open)
   const pinLine = `${LOAD_PROPERTY}: ${ALWAYS}${newline}`
   if (header.yaml.trim() === '') {
-    // An empty header holds no pin to remove, so a page OpenWaggle never pinned keeps it.
-    return pinned ? `${header.open}${pinLine}${header.close}${header.rest}` : content
+    return `${header.open}${pinLine}${header.close}${header.rest}`
   }
   const keys = Object.keys(headerProperties(header.yaml))
   if (!pinned && keys.length === 1 && keys[0] === LOAD_PROPERTY) return header.rest

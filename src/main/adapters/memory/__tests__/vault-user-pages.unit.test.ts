@@ -143,6 +143,13 @@ describe("pin and unpin keep the user's page byte for byte (PR #650 review)", ()
   it.each([
     ['empty', '---\n---\nWindow seat.\n'],
     ['blank', '---\n \t\n---\nWindow seat.\n'],
+    ['another openwaggle value', '---\nopenwaggle: search\n---\nWindow seat.\n'],
+    [
+      'another openwaggle value beside a title',
+      '---\ntitle: Trips\nopenwaggle: search\n---\nWindow seat.\n',
+    ],
+    ['only a comment', '---\n# Written by hand\n---\nWindow seat.\n'],
+    ['a list', '---\n- one\n- two\n---\nWindow seat.\n'],
   ])('leaves an unpinned page whose header is %s as it was', async (_case, original) => {
     const vault = await testVault()
     await vault.write('Travel.md', original)
