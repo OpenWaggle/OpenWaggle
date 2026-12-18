@@ -54,13 +54,8 @@ function memory(app: InstalledElectronApp, processes: AppProcessTracker) {
   return { rssBytes: sampled.rssBytes, processCount: sampled.processCount, byRole }
 }
 
-/**
- * Whether the Host still runs, in either launch shape (`session-host-command-line.ts`). One this
- * misses is killed before it exits: it leaves its socket, the warm launch then skips the Host
- * prelaunch (`host-socket-present`), and warm backend-ready reads about 70 to 100 ms slower
- * (PR #640, measured with main's harness on a Host started as Node).
- */
-function hostRunning(processes: AppProcessTracker) {
+/** Whether a Session Host is among the processes the launch started. */
+export function hostRunning(processes: AppProcessTracker) {
   return processes.observe().some((row) => isSessionHostCommandLine(row.command))
 }
 
