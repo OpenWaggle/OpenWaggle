@@ -1,29 +1,4 @@
-import {
-  Archive,
-  Brain,
-  CalendarClock,
-  ChartColumn,
-  type LucideIcon,
-  Network,
-  PackageOpen,
-  Pickaxe,
-  Sparkles,
-  Waypoints,
-} from 'lucide-react'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
-
-/** The icons Settings used for the same tabs; Usage & Cost keeps the footer button's. */
-export const PAGE_ICONS: Readonly<Record<SidebarPageId, LucideIcon>> = {
-  scheduled: CalendarClock,
-  memory: Brain,
-  usage: ChartColumn,
-  archived: Archive,
-  skills: Sparkles,
-  agents: Pickaxe,
-  extensions: PackageOpen,
-  mcp: Network,
-  waggle: Waypoints,
-}
 
 /** A dragged page dims where it started. */
 export const PAGE_DRAG_CLASS = 'transition-opacity data-[dragging=true]:opacity-40'

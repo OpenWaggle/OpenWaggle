@@ -6,11 +6,11 @@ import {
   SIDEBAR_PAGES_SHOWN,
   type SidebarPageId,
 } from '@/shared/lib/sidebar-pages'
+import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { movePageTo, pagePositionAnnouncement } from '../lib/sidebar-page-order'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
-import { PAGE_ICONS } from './SidebarPageParts'
 
 type MoveDirection = 'up' | 'down'
 
@@ -113,7 +113,7 @@ function ArrangePageRow({
   readonly canMoveDown: boolean
   readonly onMove: (direction: MoveDirection) => void
 }) {
-  const Icon = PAGE_ICONS[page]
+  const Icon = SIDEBAR_PAGE_ICONS[page]
   const label = SIDEBAR_PAGE_LABELS[page]
   return (
     <li data-qa="sidebar-arrange-page" data-page={page} className="flex flex-col text-sm">

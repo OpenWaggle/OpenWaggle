@@ -3,13 +3,13 @@ import { type RefObject, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
+import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import type { SidebarPageDrag } from '../hooks/useSidebarPageDrag'
 import { SidebarArrangePagesDialog } from './SidebarArrangePagesDialog'
 import {
   PAGE_DRAG_CLASS,
-  PAGE_ICONS,
   PAGE_ROW_CLASS,
   PageAttentionDot,
   pageRowLabel,
@@ -91,7 +91,7 @@ export function SidebarPagesMore({
         }
       >
         {pages.map((page) => {
-          const Icon = PAGE_ICONS[page]
+          const Icon = SIDEBAR_PAGE_ICONS[page]
           return (
             <Button
               key={page}

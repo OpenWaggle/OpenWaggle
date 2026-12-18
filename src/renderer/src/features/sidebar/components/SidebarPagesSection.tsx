@@ -9,6 +9,7 @@ import {
   SIDEBAR_PAGE_LABELS,
   type SidebarPageId,
 } from '@/shared/lib/sidebar-pages'
+import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { Button } from '@/shared/ui/Button'
 import { type SidebarPageDrag, useSidebarPageDrag } from '../hooks/useSidebarPageDrag'
 import { movePageTo, pagePositionAnnouncement } from '../lib/sidebar-page-order'
@@ -16,7 +17,6 @@ import type { SidebarSectionLayout } from '../lib/sidebar-section-layout'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import {
   PAGE_DRAG_CLASS,
-  PAGE_ICONS,
   PAGE_ROW_CLASS,
   pageRowLabel,
   type SidebarPageFigures,
@@ -166,7 +166,7 @@ function SidebarPageRow({
   readonly onOpen: () => void
   readonly onKeyboardMove: (index: number) => void
 }) {
-  const Icon = PAGE_ICONS[page]
+  const Icon = SIDEBAR_PAGE_ICONS[page]
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
