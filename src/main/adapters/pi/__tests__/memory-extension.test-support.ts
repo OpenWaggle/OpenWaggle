@@ -20,6 +20,7 @@ import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import { prepareRunMemory } from '../../../application/memory/run-memory'
 import type { AgentKernelRunMemory } from '../../../ports/agent-kernel-memory'
+import type { MemoryProviderShape } from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { createCombMemoryProvider } from '../../memory/comb-memory-provider'
 import { createFileSeenNotesStore } from '../../memory/file-seen-notes-store'
@@ -28,6 +29,8 @@ import { createMemoryExtension, MEMORY_PROMPT_SECTION } from '../memory-extensio
 interface HarnessOptions {
   /** Pi's compaction settings; a small `maxThresholdTokens` compacts before a Run's request. */
   readonly compaction?: { readonly keepRecentTokens?: number; readonly maxThresholdTokens?: number }
+  /** The Memory provider; Comb in a temporary folder when absent. */
+  readonly provider?: MemoryProviderShape
 }
 
 interface RunOptions {
@@ -51,7 +54,8 @@ export async function createHarness(options: HarnessOptions = {}) {
     retry: { enabled: false },
     compaction: { keepRecentTokens: 10, ...options.compaction },
   })
-  const provider = createCombMemoryProvider({ personalFolder: path.join(directory, 'notes') })
+  const provider =
+    options.provider ?? createCombMemoryProvider({ personalFolder: path.join(directory, 'notes') })
   const seenNotes = createFileSeenNotesStore(path.join(directory, 'seen-notes'))
   const sessionFiles = new Map<string, string>()
   const requests: TranscriptContext[] = []

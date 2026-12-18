@@ -124,6 +124,18 @@ OpenWaggle creates a default folder the first time it saves a note there. **Chan
 
 Each folder holds one Markdown file per note, named by the note's ID, which starts with `n_`. The note's fields are in the file's YAML frontmatter. `index.md` lists the notes, and `log.md` names each change by note ID only, so a corrected or removed note leaves none of its text behind. Comb, the built-in notes store, writes `index.md` and `log.md` only in a folder it made or one that had neither file, so a notes vault's own files stay as they were.
 
+When Memory uses your Obsidian vault, OpenWaggle writes in the vault only in the agent's folder: its own pages, and a hidden temporary file beside each page while it writes it. Pinning or unpinning one of your pages changes only its `openwaggle` property. Everything else is in `session-host/memory-vault-index/` in the app data folder:
+
+| File | What it holds |
+| --- | --- |
+| `<hash>.sqlite` | The vault's search index: each page's size and modification time, its text as you wrote it, secrets included, search passages with secret-looking text removed, and their meaning vectors. SQLite keeps `-wal` and `-shm` files beside it. |
+| `<hash>.write.lock` | A folder that exists while OpenWaggle writes in the vault, so only one OpenWaggle process writes there at a time. |
+| `<hash>.page-backup` | A copy of one of your pages, with its path in the vault, while OpenWaggle pins or unpins it. It exists only for the moment of the write, and OpenWaggle copies it back if the write fails. If OpenWaggle stopped before that, or could not put the page back, its next change to the vault puts the page back and removes the file. If you changed the page more than a minute after the failed write, OpenWaggle leaves your page as it is and keeps the copy. A copy that is not complete is removed and your page is left as it is. |
+| `<hash>.page-backup.tmp` | The copy above while OpenWaggle writes it, renamed to `<hash>.page-backup` once all of it is written. If OpenWaggle stopped during that write, its next change to the vault removes the file; your page was not touched. |
+| `<hash>.page-backup-<time>` | A copy OpenWaggle kept instead of putting it back over a page you changed later. `<time>` is when the copy was made, in UTC, such as `20261218T125959.123Z`. OpenWaggle never reads it again, so delete it once you no longer need it. |
+
+`<hash>` is the first 16 hexadecimal digits of the SHA-256 of the vault folder's full path.
+
 The Session Host keeps a few Memory records of its own in `session-host/`, never in a notes folder: `memory-seen-notes/`, the notes each session was shown, `memory-activity.json`, the counts of the last 30 days in **Settings > Memory**, by note ID, `memory-replaced-notes.json`, the IDs of notes a correction replaced, and `environment-identity.json`, a random ID each note records as the computer that saved it.
 
 ## Temporary files

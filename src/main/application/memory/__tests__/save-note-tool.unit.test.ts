@@ -9,6 +9,7 @@ import { PERSONAL_NOTES } from '../../../domain/memory/note'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import type { NoteMutationApproval } from '../note-mutation-approval'
 import { createSaveNoteTool } from '../save-note-tool'
+import { recordingProvider, userPage } from './read-only-pages.test-support'
 
 const NOW = Date.UTC(2026, 11, 15, 12)
 
@@ -161,4 +162,33 @@ describe('save_note corrections and removals', () => {
     expect(result).toMatchObject({ isError: true, details: null })
     expect(result.text).toContain(reason)
   })
+})
+
+describe("save_note and the user's own pages (#622 decision 24)", () => {
+  it.each([
+    ['correct', { text: 'Prefers aisle seats.' }],
+    ['remove', {}],
+  ])(
+    'refuses to %s a read-only page, says what to do instead, and writes nothing',
+    async (_verb, args) => {
+      const page = userPage()
+      const { provider, writes } = recordingProvider([page])
+      const tool = createSaveNoteTool({
+        scope: PERSONAL_NOTES,
+        sourceSessionId: 'chat-1',
+        provider,
+        environment: { current: () => Effect.succeed('env-home') },
+        alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+        approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+        now: () => NOW,
+      })
+
+      const result = await tool.execute({ ...args, replaces: [page.id] })
+
+      expect(result).toMatchObject({ isError: true, details: null })
+      expect(result.text).toContain(`${page.id} ("Travel") is a page the user wrote`)
+      expect(result.text).toMatch(/save your own note.*without "replaces".*tell the user/is)
+      expect(writes).toEqual([])
+    },
+  )
 })

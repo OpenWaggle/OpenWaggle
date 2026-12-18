@@ -13,6 +13,8 @@ import type {
   SETTINGS_KEY_MEMORY_FIRST_SAVE_EXPLANATION,
   SETTINGS_KEY_MEMORY_IN_CHATS,
   SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS,
+  SETTINGS_KEY_MEMORY_PROVIDER,
+  SETTINGS_KEY_MEMORY_VAULT,
   SETTINGS_KEY_WEB_SEARCH,
 } from './keys'
 import {
@@ -24,6 +26,10 @@ import {
   resolveStoredMemoryFirstSaveSettings,
 } from './memory-first-save-settings'
 import { resolveNextMemorySettings, resolveStoredMemorySettings } from './memory-settings'
+import {
+  resolveNextMemoryVaultSettings,
+  resolveStoredMemoryVaultSettings,
+} from './memory-vault-settings'
 import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 
 /**
@@ -34,6 +40,8 @@ export function resolveStoredSettings(storedSettings: {
   readonly [SETTINGS_KEY_CHAT_INSTRUCTIONS]?: unknown
   readonly [SETTINGS_KEY_MEMORY_IN_CHATS]?: unknown
   readonly [SETTINGS_KEY_MEMORY_COMB_FOLDERS]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_PROVIDER]?: unknown
+  readonly [SETTINGS_KEY_MEMORY_VAULT]?: unknown
   readonly [SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS]?: unknown
   readonly [SETTINGS_KEY_MEMORY_ALWAYS_LOADED_LIMIT]?: unknown
   readonly [SETTINGS_KEY_MEMORY_BY_PROJECT]?: unknown
@@ -45,6 +53,7 @@ export function resolveStoredSettings(storedSettings: {
   return {
     ...resolveStoredChatInstructionsSettings(storedSettings),
     ...resolveStoredMemoryCombFolderSettings(storedSettings),
+    ...resolveStoredMemoryVaultSettings(storedSettings),
     ...resolveStoredMemorySettings(storedSettings),
     ...resolveStoredMemoryFirstSaveSettings(storedSettings),
     ...resolveStoredWebSearchSettings(storedSettings),
@@ -55,6 +64,7 @@ export function resolveNextSettings(current: Settings, partial: Partial<Settings
   return {
     ...resolveNextChatInstructionsSettings(current, partial),
     ...resolveNextMemoryCombFolderSettings(current, partial),
+    ...resolveNextMemoryVaultSettings(current, partial),
     ...resolveNextMemorySettings(current, partial),
     ...resolveNextMemoryFirstSaveSettings(current, partial),
     ...resolveNextWebSearchSettings(current, partial),

@@ -13,7 +13,9 @@
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import { parseDocument, stringify } from 'yaml'
 import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import type { NoteLoadKind } from '@shared/types/memory'
 import {
+  isNoteId,
   type Note,
   type NoteAuthor,
   type NoteId,
@@ -26,6 +28,8 @@ const FRONTMATTER_FENCE = '---'
 const AGENT_ACTOR = 'openwaggle/agent'
 /** OKF §7: only a `human:` actor makes a concept human-written. */
 const USER_ACTOR = 'human:user'
+/** The other tool's file an imported note came from (#622 slice 16, decision Q22). */
+const IMPORTED_FROM = 'x-openwaggle-imported-from'
 /** OKF §5.4: any other status value is not current. */
 const CURRENT_STATUSES: ReadonlySet<unknown> = new Set(['stable', 'draft'])
 
@@ -66,6 +70,7 @@ export function serializeCombNote(note: Note) {
     ...(note.sourceSessionId === undefined
       ? {}
       : { 'x-openwaggle-source-session': note.sourceSessionId }),
+    ...(note.importedFrom === undefined ? {} : { [IMPORTED_FROM]: note.importedFrom }),
     'x-openwaggle-environment': note.environmentId,
     'x-openwaggle-created': isoTime(note.createdAt),
   }
@@ -114,6 +119,9 @@ export function rewriteCombNote(content: string, note: Note) {
     note.sourceSessionId === undefined
       ? { path: ['x-openwaggle-source-session'] }
       : { path: ['x-openwaggle-source-session'], value: note.sourceSessionId },
+    note.importedFrom === undefined
+      ? { path: [IMPORTED_FROM] }
+      : { path: [IMPORTED_FROM], value: note.importedFrom },
     { path: ['x-openwaggle-environment'], value: note.environmentId },
     optionalTimeEdit('x-openwaggle-created', note.createdAt),
   ]
@@ -133,18 +141,24 @@ const verifiedSchema = Schema.Struct({ by: Schema.String, at: isoTimeSchema })
 
 const verifiedFrontmatterSchema = Schema.Struct({ verified: Schema.optionalKey(verifiedSchema) })
 
-const combNoteFrontmatterSchema = Schema.Struct({
-  type: Schema.String,
+/** OKF's and OpenWaggle's fields of a note, wherever the file keeps its load kind. */
+const noteFieldsSchema = Schema.Struct({
   description: Schema.String,
   generated: Schema.Struct({ by: Schema.String, at: isoTimeSchema }),
   verified: Schema.optionalKey(verifiedSchema),
   'x-openwaggle-id': Schema.String,
-  'x-openwaggle-load': Schema.Literals(NOTE_LOAD_KINDS),
   'x-openwaggle-expires': Schema.optionalKey(Schema.NullOr(Schema.String)),
   'x-openwaggle-source-session': Schema.optionalKey(Schema.NullOr(Schema.String)),
+  [IMPORTED_FROM]: Schema.optionalKey(Schema.NullOr(Schema.String)),
   'x-openwaggle-environment': Schema.String,
   'x-openwaggle-created': isoTimeSchema,
   status: Schema.optionalKey(Schema.Unknown),
+})
+
+const combNoteFrontmatterSchema = Schema.Struct({
+  ...noteFieldsSchema.fields,
+  type: Schema.String,
+  'x-openwaggle-load': Schema.Literals(NOTE_LOAD_KINDS),
 })
 
 /**
@@ -194,6 +208,12 @@ function unreadable(reason: string) {
   return reading
 }
 
+/** Whether OKF's `status` takes a note out of current knowledge (§5.4). */
+export function retiredByStatus(status: unknown) {
+  const value = present(status)
+  return value !== undefined && !CURRENT_STATUSES.has(value)
+}
+
 /** The YAML between the fences, ending in a newline, and the body after them. */
 export function splitFrontmatter(content: string) {
   const text = content.replace(/\r\n/g, '\n')
@@ -217,7 +237,12 @@ function present<T>(value: T | null | undefined) {
 export function frontmatterValue(yamlText: string) {
   const document = parseDocument(yamlText)
   if (document.errors.length > 0) {
-    return { ok: false, reason: document.errors.map((error) => error.message).join('; ') } as const
+    return {
+      ok: false,
+      reason: document.errors.map((error) => error.message).join('; '),
+      // The messages quote the header's lines; the codes name what failed without its text.
+      codes: document.errors.map((error) => error.code),
+    } as const
   }
   const value: unknown = document.toJS({ maxAliasCount: 0 })
   return { ok: true, value } as const
@@ -242,7 +267,31 @@ export function readCombNoteFile(content: string, id: NoteId) {
       `Its x-openwaggle-id ${JSON.stringify(fields['x-openwaggle-id'])} is not ${id}`,
     )
   }
+  return noteOfFields(fields, id, parts.body, fields['x-openwaggle-load'])
+}
+
+/**
+ * A note from frontmatter `value` whose load kind the caller read, and `body` as its details: the
+ * Vault provider's agent pages written before 2026-12-18 keep Comb's fields with the load kind as
+ * `openwaggle: always` (#622 decision 24). `unreadable` when `value` carries no valid
+ * `x-openwaggle-id`.
+ */
+export function readNoteFields(value: unknown, body: string, load: NoteLoadKind) {
+  const decoded = safeDecodeUnknown(noteFieldsSchema, value)
+  if (!decoded.success) return unreadable(decoded.issues.join('; '))
+  const id = decoded.data['x-openwaggle-id']
+  if (!isNoteId(id)) return unreadable(`x-openwaggle-id ${JSON.stringify(id)} is not a note ID`)
+  return noteOfFields(decoded.data, id, body, load)
+}
+
+function noteOfFields(
+  fields: typeof noteFieldsSchema.Type,
+  id: NoteId,
+  body: string,
+  load: NoteLoadKind,
+) {
   const sourceSessionId = present(fields['x-openwaggle-source-session'])
+  const importedFrom = present(fields[IMPORTED_FROM])
   const expires = present(fields['x-openwaggle-expires'])
   const expiresAt = expires === undefined ? undefined : Date.parse(expires)
   // An expiry it cannot read is never taken as "does not expire" (as OKF §5.5 says of stale_after).
@@ -256,17 +305,16 @@ export function readCombNoteFile(content: string, id: NoteId) {
     // A hand-edited description may span lines (a `|` block, a quoted "\n"); the opening, updates,
     // search and token counts all take a note's text as one line. The file stays as written.
     text: noteTextAsOneLine(fields.description),
-    ...(parts.body ? { details: parts.body } : {}),
-    load: fields['x-openwaggle-load'],
+    ...(body ? { details: body } : {}),
+    load,
     ...(expiresAt === undefined ? {} : { expiresAt }),
     ...(sourceSessionId === undefined ? {} : { sourceSessionId }),
+    ...(importedFrom === undefined ? {} : { importedFrom }),
     createdAt: Date.parse(fields['x-openwaggle-created']),
     updatedAt: Date.parse(fields.generated.at),
     generatedBy: authorOf(fields.generated.by),
     ...(confirmedAt === undefined ? {} : { confirmedByUserAt: Date.parse(confirmedAt) }),
   }
-  const status = present(fields.status)
-  const retired = status !== undefined && !CURRENT_STATUSES.has(status)
-  const reading: CombFileReading = { kind: 'note', note, retired }
+  const reading: CombFileReading = { kind: 'note', note, retired: retiredByStatus(fields.status) }
   return reading
 }

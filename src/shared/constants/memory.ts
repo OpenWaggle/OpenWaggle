@@ -59,3 +59,9 @@ export const OPENWAGGLE_MEMORY_UNAVAILABLE_CUSTOM_TYPE = 'openwaggle-memory-unav
  * the dialog is answered; `answered` once Turn on, Not now or a dismissal closed it.
  */
 export const MEMORY_EXISTING_USER_SETUP_STATES = ['not-needed', 'pending', 'answered'] as const
+
+/**
+ * Where notes are kept (#622 decisions 5 and 24): Comb, the built-in default, or the Vault provider
+ * over the user's own Obsidian vault. One is active at a time.
+ */
+export const MEMORY_PROVIDER_CHOICES = ['comb', 'vault'] as const

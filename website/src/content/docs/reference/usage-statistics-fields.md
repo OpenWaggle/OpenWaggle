@@ -82,7 +82,7 @@ These go with `install.active`. They describe Memory as the day's last run found
 | `memory_notes` | Number of Personal notes, expired ones included, as a range: `0`, `1-5`, `6-20`, `21-100` or `>100` |
 | `memory_saves` | Notes the agent saved in the last 30 days, as a range: `0`, `1-5`, `6-20`, `21-100` or `>100` |
 | `memory_saves_undone` | Saves you undid in the last 30 days, as a range: `0`, `1`, `2-5` or `>5` |
-| `memory_provider` | The kind of provider that keeps your notes: `comb` (built in), `extension` or `mcp`. Never its name |
+| `memory_provider` | The kind of provider that keeps your notes: `comb` or `vault` (both built in), `extension` or `mcp`. Never its name |
 
 The two save counts are the ones **Settings > Memory** shows. The app leaves out `memory_notes` when it cannot read your notes, and `memory_saves` and `memory_saves_undone` when it cannot read its record of note changes. Versions before Memory send none of these fields.
 

@@ -50,6 +50,7 @@
     "tests/fixtures/child-process/**/*.mts",
     "tests/fixtures/git/**/*.mts",
     "tests/fixtures/mcp-stdio-server/**/*.mts",
+    "tests/fixtures/memory/**/*.mts",
     "tests/fixtures/package-runner/**/*.mts",
     "tests/fixtures/pi-extensions/**/*.ts",
     "tests/fixtures/session-host/**/*.mts",

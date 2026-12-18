@@ -1654,12 +1654,20 @@ The **Notes** about one project, kept in OpenWaggle's own data and never committ
 _Avoid_: project memory, repository notes, team notes, AGENTS.md (the instructions a team writes and reviews)
 
 **Memory provider**:
-The storage that keeps **Notes**, either **Comb** or one the user installed.
+The storage that keeps **Notes**: **Comb**, the **Vault provider**, or one the user installed.
 _Avoid_: memory plugin, memory backend, memory server, memory engine, provider (bare; that is a model provider)
 
 **Comb**:
 The built-in **Memory provider**, a folder of Markdown files in the Open Knowledge Format.
 _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory store
+
+**Vault provider**:
+The built-in **Memory provider** that keeps **Notes** in the user's own Obsidian vault, reading its pages directly; the agent reads every page and changes only its own.
+_Avoid_: Obsidian provider, Obsidian integration, vault (bare; that is the user's folder of pages)
+
+**Agent folder**:
+The folder in the user's vault where the **Vault provider** writes the agent's own pages, `OpenWaggle/` unless the user picks another.
+_Avoid_: OpenWaggle folder, notes folder, memory folder
 
 ## Relationships
 

@@ -21,6 +21,12 @@ describe('the always-loaded limit (#622 decision 16)', () => {
     expect(alwaysLoadedTokens([])).toBe(0)
   })
 
+  it('counts a read-only page in full, as the opening loads it', () => {
+    const page = { ...noteOf(1, 60), details: 'y'.repeat(29), readOnly: true as const }
+    // The line gains " (the user's own page, read-only):" (34) and the indented page "\n  " + 29.
+    expect(alwaysLoadedTokens([page])).toBe(Math.ceil((60 + 34 + 3 + 29) / 3))
+  })
+
   it('loads the pinned notes in order up to the limit and counts the rest', () => {
     const notes = [noteOf(1, 150), noteOf(2, 150), noteOf(3, 40), noteOf(4, 40)]
     // 100 tokens hold the first two lines (300 characters); the third would pass the limit.

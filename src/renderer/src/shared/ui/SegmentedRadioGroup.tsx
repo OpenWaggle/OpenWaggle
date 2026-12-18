@@ -14,8 +14,11 @@ const KEY_STEPS: Readonly<Record<string, number>> = {
   ArrowUp: -1,
 }
 
-/** The option index a navigation key moves to, or null for any other key. */
-function targetIndex(key: string, index: number, count: number) {
+/**
+ * The option index a navigation key moves to in a radio group, or null for any other key: arrows
+ * wrap, Home and End jump. Shared with radio groups whose options are richer than a label.
+ */
+export function radioTargetIndex(key: string, index: number, count: number) {
   const step = KEY_STEPS[key]
   if (step !== undefined) return (index + step + count) % count
   if (key === 'Home') return 0
@@ -53,7 +56,7 @@ export function SegmentedRadioGroup<Value extends string>({
   }
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
-    const next = targetIndex(event.key, index, options.length)
+    const next = radioTargetIndex(event.key, index, options.length)
     if (next === null) return
     event.preventDefault()
     if (pending) return

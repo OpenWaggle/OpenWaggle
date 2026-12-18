@@ -42,6 +42,15 @@ export const SESSION_HOST_SCRIPT = {
   concurrentSessionWriter: path.join(FIXTURES, 'session-host', 'concurrent-session-writer.mts'),
 } as const
 
+/** Child processes of the Memory tests: tests/fixtures/memory/. */
+export const MEMORY_SCRIPT = {
+  /**
+   * `<index file> <go file>`: once the go file appears, opens the vault index and prints `opened`
+   * or the error. Run with Bun: the index's own imports name no extension.
+   */
+  openVaultIndex: path.join(FIXTURES, 'memory', 'open-vault-index.mts'),
+} as const
+
 /** Child processes of the Git tests: tests/fixtures/git/. */
 export const GIT_SCRIPT = {
   /** `<common Git directory>`: takes its mutation lock, prints `held`, and holds it. */

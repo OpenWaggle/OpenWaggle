@@ -14,7 +14,7 @@ import type {
 } from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { prepareRunMemory } from '../run-memory'
-import { withSecretScrubbing } from '../secret-scrubbing-memory-provider'
+import { withSearchResultScrubbing, withSecretScrubbing } from '../secret-scrubbing-memory-provider'
 
 /* Joined at run time so secret scanners never see a whole fake secret in the source. */
 const API_KEY = ['sk-', 'proj-', 'A1b2C3d4E5f6G7h8I9j0'].join('')
@@ -224,5 +224,35 @@ describe('note tools given a secret', () => {
     const { tool } = await saveNoteTool()
     const result = await tool.execute({ text: 'Answers in Spanish.' })
     expect(result.text).not.toMatch(/removed|secret/iu)
+  })
+})
+
+describe('withSearchResultScrubbing (#622 decision 24)', () => {
+  it("scrubs a found page's title, page and passage before they reach the agent", async () => {
+    const { provider } = recordingProvider()
+    const page: Note = { ...note, readOnly: true, text: `Keys ${AWS_KEY}` }
+    const searching: MemoryProviderShape = {
+      ...provider,
+      kind: 'vault',
+      search: () =>
+        Effect.succeed({ results: [{ note: page, score: 2, passage: `the key ${API_KEY}` }] }),
+    }
+
+    const { results } = await Effect.runPromise(
+      withSearchResultScrubbing(searching).search({ scope: PERSONAL_NOTES, query: 'key' }),
+    )
+
+    expect(results).toEqual([
+      {
+        note: {
+          ...page,
+          text: 'Keys [REDACTED_ACCESS_KEY]',
+          details: 'Backup AWS key [REDACTED_ACCESS_KEY]',
+        },
+        score: 2,
+        passage: 'the key [REDACTED_API_KEY]',
+      },
+    ])
+    expect(withSearchResultScrubbing(searching).kind).toBe('vault')
   })
 })

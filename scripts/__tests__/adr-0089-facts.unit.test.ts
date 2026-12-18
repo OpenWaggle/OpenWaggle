@@ -45,6 +45,13 @@ function number(text: string) {
   return Number(text.replaceAll(',', ''))
 }
 
+/** `metric`'s budget counts in `quantum` and holds at least the value the ADR left it at. */
+function expectGrownFrom(metric: string, value: number, quantum: number) {
+  const current = budget(metric)
+  expect(current?.quantum, metric).toBe(quantum)
+  expect(Number(current?.value), metric).toBeGreaterThanOrEqual(value)
+}
+
 describe('ADR 0089', () => {
   it("names every function of the Pi synchronous hooks' folder, as its rule reason does", () => {
     const reason = NODE_BUILTIN_OWNERS.find((owner) => owner.owners.includes(SYNC_HOOKS))?.reason
@@ -70,9 +77,8 @@ describe('ADR 0089', () => {
       const metrics = metric.includes('<entry>')
         ? entries.map((entry) => metric.replace('<entry>', entry))
         : [metric]
-      for (const name of metrics) {
-        expect(budget(name), name).toEqual({ value: number(to), quantum: number(quantum) })
-      }
+      // The ADR states the growth its own change made; a later change may grow a budget again.
+      for (const name of metrics) expectGrownFrom(name, number(to), number(quantum))
       expect(number(from) + number(count) * number(quantum), metric).toBe(number(to))
     }
   })

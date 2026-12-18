@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatNoteId } from '../note'
+import { formatNoteId, formatPageNoteId, PAGE_NOTE_ID_DIGEST_BYTES } from '../note'
 import { NOTE_REPLACES_MAX, normalizeReplacedNoteIds, parseNoteUntil } from '../note-arguments'
 
 const NOW = Date.UTC(2026, 11, 15, 12)
@@ -35,6 +35,12 @@ describe('normalizeReplacedNoteIds', () => {
       ok: true,
       value: [id(1), id(2)],
     })
+  })
+
+  it("takes a page's ID, so a save naming a vault page reaches the read-only refusal", () => {
+    const page = formatPageNoteId(new Uint8Array(PAGE_NOTE_ID_DIGEST_BYTES).fill(7))
+
+    expect(normalizeReplacedNoteIds([page, id(1)])).toEqual({ ok: true, value: [page, id(1)] })
   })
 
   it('refuses anything that is not a note ID, and too many IDs', () => {

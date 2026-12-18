@@ -168,6 +168,17 @@ export function scrubNoteSecrets<Content extends NoteContent>(content: Content) 
   }
 }
 
+/**
+ * A note as it reaches the model: a page the user wrote, such as one pinned in their vault, with
+ * its secrets scrubbed as a search result's are, since no save scrubbed it (#622 decision 24). The
+ * agent's own notes were scrubbed when they were saved and come back as they are.
+ */
+export function scrubbedUserPage<Content extends NoteContent & { readonly readOnly?: true }>(
+  note: Content,
+) {
+  return note.readOnly === true ? scrubNoteSecrets(note).content : note
+}
+
 const REDACTION_MARKER = /\[REDACTED(?:_[A-Z_]+)?\]/gu
 
 /** Whether scrubbed text says anything besides the markers that replaced its secrets. */
@@ -213,11 +224,16 @@ export function scrubNoteForSaving<Content extends NoteContent>(content: Content
     removed: scrubbed.removed,
     ...(notice === undefined ? {} : { notice }),
   }
-  if (!hasTextBesidesSecrets(scrubbed.content.text)) {
-    result = {
-      ok: false,
-      reason: `The note text was only ${describeRemovedSecrets(scrubbed.removed)}, and notes never keep secrets.`,
-    }
-  }
+  const refusal = onlySecretsRefusal(scrubbed.content.text, scrubbed.removed)
+  if (refusal !== undefined) result = { ok: false, reason: refusal }
   return result
+}
+
+/**
+ * Why scrubbed text cannot be a note: it said nothing but the secrets of `kinds` that were removed
+ * from it. Undefined when it says something else too.
+ */
+export function onlySecretsRefusal(scrubbedText: string, kinds: readonly NoteSecretKind[]) {
+  if (hasTextBesidesSecrets(scrubbedText)) return undefined
+  return `The note text was only ${describeRemovedSecrets(kinds)}, and notes never keep secrets.`
 }

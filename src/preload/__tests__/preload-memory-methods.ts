@@ -1,7 +1,7 @@
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 
 /**
- * The preload methods behind Memory (#622): Settings > Memory, Undo and Restore from a note row,
+ * The preload methods behind Memory (#622): Settings > Memory and its copy on switch, Undo and Restore from a note row,
  * and the notes a Session saved, which its delete confirmation lists.
  */
 export const PRELOAD_MEMORY_METHODS = [
@@ -9,6 +9,12 @@ export const PRELOAD_MEMORY_METHODS = [
   'manageMemoryNotes',
   'getMemoryActivityCounts',
   'selectMemoryFolder',
+  'getMemoryProviderNotesCount',
+  'copyMemoryNotes',
+  'listMemoryImportSources',
+  'previewMemoryImport',
+  'importMemoryNotes',
+  'chooseMemoryImportFile',
   'getSessionNoteChangeState',
   'revertSessionNoteChange',
   'listSessionSavedNotes',

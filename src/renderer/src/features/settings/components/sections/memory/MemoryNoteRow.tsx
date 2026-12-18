@@ -61,7 +61,11 @@ function NoteSource(props: { readonly source: MemoryNoteSource; readonly chat: b
   )
 }
 
-function NoteMeta({
+/**
+ * Who wrote the note and when: "Written by you · edited by you", a Session's name, or for a note
+ * imported from another tool, its file and when the person added it, then any later edit.
+ */
+function NoteAuthorship({
   note,
   actions,
 }: {
@@ -69,14 +73,62 @@ function NoteMeta({
   readonly actions: MemoryNoteActions
 }) {
   const byUser = note.generatedBy === 'user'
+  if (note.importedFrom !== undefined) {
+    return (
+      <>
+        <span className="min-w-0">Imported from {note.importedFrom}</span>
+        <span aria-hidden="true">·</span>
+        <span>added by you {formatRelativeTime(note.createdAt, actions.now)}</span>
+        {note.updatedAt > note.createdAt ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>edited by you {formatRelativeTime(note.updatedAt, actions.now)}</span>
+          </>
+        ) : null}
+      </>
+    )
+  }
   return (
-    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
+    <>
       <NoteSource source={note.source} chat={actions.scope.kind === 'personal'} />
       <span aria-hidden="true">·</span>
       <span>
         {byUser ? 'edited by you' : 'saved by the agent'}{' '}
         {formatRelativeTime(byUser ? note.updatedAt : note.createdAt, actions.now)}
       </span>
+    </>
+  )
+}
+
+function NoteMeta({
+  note,
+  actions,
+}: {
+  readonly note: MemoryNoteView
+  readonly actions: MemoryNoteActions
+}) {
+  if (note.readOnly) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
+        <span>
+          Your page in the vault
+          {note.pageFolder === undefined ? null : (
+            <>
+              {' '}
+              in <code className="font-mono">{note.pageFolder}/</code>
+            </>
+          )}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>changed {formatRelativeTime(note.updatedAt, actions.now)}</span>
+        <Badge>Read-only</Badge>
+        {note.overLimit ? <Badge tone="error">Not loaded: over the limit</Badge> : null}
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
+      <NoteAuthorship note={note} actions={actions} />
       {note.confirmedByUserAt === undefined ? null : <Badge>Confirmed by you</Badge>}
       {note.expiresAt === undefined ? null : <Badge>{untilLabel(note.expiresAt)}</Badge>}
       {note.overLimit ? <Badge tone="error">Not loaded: over the limit</Badge> : null}
@@ -104,7 +156,10 @@ function IconAction(props: {
   )
 }
 
-/** One note: its text, where it came from, its badges, and pin, edit and delete. */
+/**
+ * One note: its text, where it came from, its badges, and pin, edit and delete. A page the user
+ * wrote in their vault offers only pin and unpin.
+ */
 export function MemoryNoteRow(props: {
   readonly note: MemoryNoteView
   readonly expired: boolean
@@ -142,18 +197,23 @@ export function MemoryNoteRow(props: {
             onClick={() => actions.onPin(note)}
           />
         )}
-        <IconAction
-          label="Edit"
-          icon={<Pencil className="size-3.5" />}
-          disabled={actions.busy}
-          onClick={() => actions.onEdit(note)}
-        />
-        <IconAction
-          label="Delete"
-          icon={<Trash2 className="size-3.5" />}
-          disabled={actions.busy}
-          onClick={() => actions.onDelete(note)}
-        />
+        {/* A page the user wrote is theirs to change in the vault (#622 decision 24). */}
+        {note.readOnly ? null : (
+          <>
+            <IconAction
+              label="Edit"
+              icon={<Pencil className="size-3.5" />}
+              disabled={actions.busy}
+              onClick={() => actions.onEdit(note)}
+            />
+            <IconAction
+              label="Delete"
+              icon={<Trash2 className="size-3.5" />}
+              disabled={actions.busy}
+              onClick={() => actions.onDelete(note)}
+            />
+          </>
+        )}
       </div>
     </li>
   )

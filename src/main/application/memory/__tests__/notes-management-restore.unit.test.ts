@@ -1,13 +1,15 @@
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { MemoryNotesCommand } from '@shared/types/memory-notes-page'
+import { decodeUnknownOrThrow } from '@shared/schema'
+import { memoryNotesCommandSchema } from '@shared/schemas/memory-notes-page'
+import type { MemoryNotesCommand, MemoryNotesScope } from '@shared/types/memory-notes-page'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it } from 'vitest'
 import { createFileMemoryActivityLog } from '../../../adapters/memory/file-memory-activity-log'
 import { NOW, testComb, testNote } from '../../../adapters/memory/__tests__/comb-test-support'
-import { PERSONAL_NOTES } from '../../../domain/memory/note'
+import { type Note, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { MemoryActivityLog } from '../../../ports/memory-activity-log'
 import {
   MemoryProvider,
@@ -17,6 +19,8 @@ import {
 import { SettingsService } from '../../../services/settings-service'
 import { memoryActivityCounts } from '../memory-activity'
 import { manageMemoryNotes } from '../notes-management'
+
+const PERSONAL: MemoryNotesScope = { kind: 'personal' }
 
 /** Settings > Memory over Comb, whose save fails once, at `failingSave` (1 is the first). */
 async function harness(failingSave: number) {
@@ -100,5 +104,48 @@ describe('Undo of a delete in Settings > Memory that stops partway', () => {
       message: 'Nothing changed: The notes folder is offline.',
     })
     expect(await memory.texts()).toEqual([])
+  })
+})
+
+describe('a note imported from another tool', () => {
+  it('keeps where it came from through an edit, a pin, and a delete undone', async () => {
+    const memory = await harness(0)
+    const list = async () =>
+      (await Effect.runPromise(memory.provider.list({ scope: PERSONAL_NOTES, expiry: 'all' })))
+        .notes
+    const { sourceSessionId: _none, ...rest } = testNote({ load: 'on-demand', generatedBy: 'user' })
+    const note: Note = { ...rest, importedFrom: 'Hermes USER.md' }
+    await memory.save(note)
+
+    await memory.manage({
+      operation: 'edit',
+      scope: PERSONAL,
+      noteId: note.id,
+      text: 'Answers in Portuguese.',
+      details: '',
+      until: { kind: 'keep' },
+    })
+    await memory.manage({ operation: 'set-load', scope: PERSONAL, noteId: note.id, load: 'always' })
+    expect(await list()).toEqual([
+      expect.objectContaining({ text: 'Answers in Portuguese.', importedFrom: 'Hermes USER.md' }),
+    ])
+
+    const deleted = await memory.manage({
+      operation: 'delete',
+      scope: PERSONAL,
+      noteIds: [note.id],
+    })
+    if (deleted.kind !== 'deleted') throw new Error('Expected deleted notes')
+    // The restore crosses IPC, so it is decoded as the Session Host decodes it.
+    const restore = decodeUnknownOrThrow(memoryNotesCommandSchema, {
+      operation: 'restore',
+      scope: PERSONAL,
+      notes: deleted.notes,
+    })
+    await memory.manage(restore)
+
+    expect(await list()).toEqual([
+      expect.objectContaining({ id: note.id, importedFrom: 'Hermes USER.md' }),
+    ])
   })
 })

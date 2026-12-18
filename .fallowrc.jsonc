@@ -56,6 +56,8 @@
     "src/main/adapters/pi/provider-apis/pi-provider-apis-module-entry.ts",
     // The entry the build makes http-server-module.js from (scripts/vite/http-server-lazy-module.ts).
     "src/main/adapters/http-server/http-server-module-entry.ts",
+    // The entry the build makes memory-vault-module.js from (scripts/vite/memory-vault-lazy-module.ts).
+    "src/main/adapters/memory/memory-vault-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -362,6 +364,9 @@
     // The HTTP server module's peer stand-ins read their package through it: the main build
     // names it as the slot's export (`slotExport`, scripts/vite/http-server-lazy-module.ts).
     { "file": "src/main/adapters/http-server/http-server-module-peers.ts", "exports": ["httpServerPeer"] },
+    // The Vault provider module's peer stand-ins read their module through it: the main build names
+    // it as the slot's export (`slotExport`, scripts/vite/memory-vault-lazy-module.ts).
+    { "file": "src/main/adapters/memory/memory-vault-module-peers.ts", "exports": ["memoryVaultPeer"] },
     { "file": "scripts/package-release-promotion.ts", "exports": ["verifyPromotionBundle"] },
     {
       "file": "scripts/package-release-artifact-contract.ts",

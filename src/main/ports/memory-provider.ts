@@ -63,6 +63,11 @@ export interface NoteSearchResult {
   readonly note: Note
   /** The provider's own ranking, higher first; no meaning across providers. */
   readonly score?: number
+  /**
+   * The part of a long note or page that matched, such as one section of a vault page; absent
+   * when the note's text is the match.
+   */
+  readonly passage?: string
 }
 
 export interface DeleteNotesRequest {
@@ -77,15 +82,18 @@ export interface ListNotesBySourceSessionRequest {
 }
 
 /**
- * What kind of provider stores the notes: the built-in Comb, one an extension package registers, or
- * a mapped MCP server (decision 5). Usage statistics report it (decision 18).
+ * What kind of provider stores the notes: the built-in Comb, the built-in Vault provider over the
+ * user's Obsidian vault (decision 24), one an extension package registers, or a mapped MCP server
+ * (decision 5). Usage statistics report it (decision 18).
  */
-export type MemoryProviderKind = 'comb' | 'extension' | 'mcp'
+export type MemoryProviderKind = 'comb' | 'vault' | 'extension' | 'mcp'
 
 /**
  * Storage for Notes, and nothing else (#622 decisions 5 and 13): OpenWaggle decides when notes
- * load, who may save, how many always load and what leaves the computer. Comb is the built-in
- * provider; an extension package or a mapped MCP server can implement the same five operations.
+ * load, who may save, how many always load and what leaves the computer. Comb and the Vault
+ * provider are built in; an extension package or a mapped MCP server can implement the same five
+ * operations. A provider may hold notes the agent cannot change, such as the user's own vault
+ * pages: they come back `readOnly`, and a save or delete that would change one fails as `invalid`.
  * The operations follow the Open Memory Protocol's remember, recall, lookup and forget where that
  * costs nothing (decision 8). Results are notes, never errors, for what the scope does not hold.
  */

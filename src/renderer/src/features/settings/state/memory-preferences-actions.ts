@@ -1,6 +1,10 @@
 import { projectMemorySettings } from '@shared/domain/project-memory-settings'
 import type { MemoryNotesScope } from '@shared/types/memory-notes-page'
-import type { ProjectMemorySettings } from '@shared/types/memory'
+import type {
+  MemoryProviderChoice,
+  MemoryVaultSettings,
+  ProjectMemorySettings,
+} from '@shared/types/memory'
 import type { Settings } from '@shared/types/settings'
 import { api } from '@/shared/lib/ipc'
 import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
@@ -57,7 +61,16 @@ function setMemoryCombFolder(
   return persist({ memoryCombFolders: { ...current, projects } }, set)
 }
 
-/** Settings > Memory's switches, limit and folders (#622 decision 20). */
+/** The Vault provider's settings (#622 decision 24), the ones `patch` leaves out kept. */
+function setMemoryVault(
+  patch: Partial<MemoryVaultSettings>,
+  set: PreferencesSet,
+  get: PreferencesGet,
+) {
+  return persist({ memoryVault: { ...get().settings.memoryVault, ...patch } }, set)
+}
+
+/** Settings > Memory's switches, limit, folders and provider (#622 decisions 5, 20 and 24). */
 export function createMemoryPreferencesActions(set: PreferencesSet, get: PreferencesGet) {
   return {
     setMemoryInChats: (enabled) => setMemorySetting('memoryInChats', enabled, set),
@@ -67,6 +80,8 @@ export function createMemoryPreferencesActions(set: PreferencesSet, get: Prefere
     setMemoryAlwaysLoadedLimit: (limit) => setMemorySetting('memoryAlwaysLoadedLimit', limit, set),
     setProjectMemory: (projectPath, patch) => setProjectMemory(projectPath, patch, set, get),
     setMemoryCombFolder: (scope, folder) => setMemoryCombFolder(scope, folder, set, get),
+    setMemoryProvider: (choice: MemoryProviderChoice) => persist({ memoryProvider: choice }, set),
+    setMemoryVault: (patch) => setMemoryVault(patch, set, get),
   } satisfies Pick<
     PreferencesActions,
     | 'setMemoryInChats'
@@ -75,5 +90,7 @@ export function createMemoryPreferencesActions(set: PreferencesSet, get: Prefere
     | 'setMemoryAlwaysLoadedLimit'
     | 'setProjectMemory'
     | 'setMemoryCombFolder'
+    | 'setMemoryProvider'
+    | 'setMemoryVault'
   >
 }

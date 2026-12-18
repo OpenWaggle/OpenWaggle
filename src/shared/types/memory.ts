@@ -3,7 +3,7 @@
  * conversation shows a save from the real write, never from the agent's words, and the Memory
  * settings.
  */
-import type { NOTE_SECRET_KINDS } from '../constants/memory'
+import type { MEMORY_PROVIDER_CHOICES, NOTE_SECRET_KINDS } from '../constants/memory'
 
 /** Whether a Note loads at the start of every Session, or is found by search when needed. */
 export type NoteLoadKind = 'always' | 'on-demand'
@@ -21,6 +21,8 @@ export interface NoteRecord {
   readonly load: NoteLoadKind
   readonly expiresAt?: number
   readonly sourceSessionId?: string
+  /** The other tool's file an imported note came from, such as "Hermes USER.md". */
+  readonly importedFrom?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly generatedBy: 'agent' | 'user'
@@ -97,6 +99,10 @@ export interface FoundNote {
   readonly load: NoteLoadKind
   /** The Session the note was saved from; absent for a note the person wrote in Settings. */
   readonly sourceSessionId?: string
+  /** A page the user wrote in their vault, which the agent cannot change or remove (decision 24). */
+  readonly readOnly?: true
+  /** The part of a long page that matched, when the provider returns one. */
+  readonly passage?: string
 }
 
 /** The details of a `search_notes` result. */
@@ -146,6 +152,38 @@ export interface MemoryFirstSaveExplanation {
 }
 
 export const DEFAULT_MEMORY_COMB_FOLDERS: MemoryCombFolders = { personal: null, projects: {} }
+
+/** The active Memory provider (#622 decision 5): Comb by default, or the Vault provider. */
+export type MemoryProviderChoice = (typeof MEMORY_PROVIDER_CHOICES)[number]
+
+/**
+ * The Vault provider's settings (#622 decision 24). Folders inside the vault are relative to its
+ * root, with `/` between names. The provider reads them at each operation, so a change applies to
+ * the next one; changing a folder moves no page.
+ */
+export interface MemoryVaultSettings {
+  /** The vault's folder, a full path; null until the user picks one, which leaves it unavailable. */
+  readonly folder: string | null
+  /** Where the agent writes its own pages, `OpenWaggle` by default. */
+  readonly agentFolder: string
+  /** Folders the user left out: never read, never searched. */
+  readonly excludedFolders: readonly string[]
+  /**
+   * Each project's notes folder by project path (stage 7); a project not listed uses
+   * `<agentFolder>/Projects/<project name>`.
+   */
+  readonly projects: Readonly<Record<string, string>>
+}
+
+/** The folder at the vault's root the agent writes its own pages in, unless the user picks one. */
+export const DEFAULT_MEMORY_VAULT_AGENT_FOLDER = 'OpenWaggle'
+
+export const DEFAULT_MEMORY_VAULT_SETTINGS: MemoryVaultSettings = {
+  folder: null,
+  agentFolder: DEFAULT_MEMORY_VAULT_AGENT_FOLDER,
+  excludedFolders: [],
+  projects: {},
+}
 
 /** Who made a change to a note, as far as the note says. */
 export type NoteChangeOrigin =

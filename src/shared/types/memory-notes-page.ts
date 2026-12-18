@@ -3,7 +3,13 @@
  * sends the page for one set of notes, the changes the page asks for, and the local counts of the
  * last 30 days.
  */
-import type { AlwaysLoadedLimit, NoteLoadKind, NoteRecord, NoteSource } from './memory'
+import type {
+  AlwaysLoadedLimit,
+  MemoryProviderChoice,
+  NoteLoadKind,
+  NoteRecord,
+  NoteSource,
+} from './memory'
 
 /** Which set of notes the page shows: Personal notes, or one project's notes. */
 export type MemoryNotesScope =
@@ -26,6 +32,13 @@ export interface MemoryNoteView extends NoteRecord {
    */
   readonly overLimit?: true
   readonly source: MemoryNoteSource
+  /**
+   * A page the user wrote in their vault (#622 decision 24): the page shows it without Edit and
+   * Delete, and Pin and Unpin set or clear its `openwaggle: always`.
+   */
+  readonly readOnly?: true
+  /** The folder such a page is in, such as `Journal`; absent at the top of the vault. */
+  readonly pageFolder?: string
 }
 
 /** The always-loaded notes in effect, with the meter's numbers. */
@@ -131,3 +144,59 @@ export interface MemoryActivityCounts {
   /** Notes edited in Settings > Memory. */
   readonly edited: number
 }
+
+/**
+ * How many notes a Memory provider holds that a copy on switch would take (#622 decision 5), for
+ * "Copy your N notes into …?": every note of every set, expired ones included, and never a page
+ * the user wrote in their vault. `unavailable` when its Personal notes cannot be read.
+ */
+export type MemoryProviderNotesCount =
+  | { readonly kind: 'counted'; readonly notes: number }
+  | { readonly kind: 'unavailable'; readonly reason: string }
+
+/** Copy the notes of one Memory provider into another, before Settings switches to it. */
+export interface MemoryNotesCopyRequest {
+  readonly from: MemoryProviderChoice
+  readonly to: MemoryProviderChoice
+}
+
+/** A note the copy names in its report. */
+export interface MemoryCopiedNote {
+  readonly noteId: string
+  readonly text: string
+}
+
+/** A note the copy could not save, and why. */
+export interface MemoryNoteCopyFailure extends MemoryCopiedNote {
+  readonly reason: string
+}
+
+/**
+ * What a copy on switch did (#622 decisions 5 and 24). The originals are never changed. A note
+ * whose ID the target already holds is skipped, so copying twice copies nothing twice. One note
+ * that fails does not stop the rest.
+ */
+export interface MemoryNotesCopyReport {
+  /** Notes saved into the target, `unpinned` included. */
+  readonly copied: number
+  /** Notes the target already held, by ID. */
+  readonly skipped: number
+  readonly failed: readonly MemoryNoteCopyFailure[]
+  /**
+   * Pinned notes copied as on demand: pinned, they would have taken the target's always-loaded
+   * notes past the limit (#622 decision 16).
+   */
+  readonly unpinned: readonly MemoryCopiedNote[]
+  /** Sets of notes the source could not read, so none of their notes were copied. */
+  readonly unread: readonly { readonly scope: MemoryNotesScope; readonly reason: string }[]
+}
+
+/**
+ * Which folder Settings > Memory asks the folder dialog for: Comb's folder for a set of notes, the
+ * user's Obsidian vault, or a folder inside the vault (a left-out folder), which the dialog opens
+ * in and returns relative to the vault, as `Journal/Private`.
+ */
+export type MemoryFolderPurpose =
+  | { readonly kind: 'comb' }
+  | { readonly kind: 'vault' }
+  | { readonly kind: 'in-vault'; readonly vault: string }

@@ -3,7 +3,7 @@
  * show, and each change the page asks for. The Host checks the note itself (its text, details and
  * `until`) with Memory's own rules; these only bound the shapes.
  */
-import { NOTE_LOAD_KINDS } from '@shared/constants/memory'
+import { MEMORY_PROVIDER_CHOICES, NOTE_LOAD_KINDS } from '@shared/constants/memory'
 import { Schema, SchemaCheck } from '@shared/schema'
 
 const MAX_PATH_LENGTH = 4096
@@ -38,6 +38,7 @@ const noteRecordSchema = Schema.Struct({
   load: noteLoadSchema,
   expiresAt: Schema.optionalKey(Schema.Finite),
   sourceSessionId: Schema.optionalKey(idSchema),
+  importedFrom: Schema.optionalKey(textSchema),
   createdAt: Schema.Finite,
   updatedAt: Schema.Finite,
   generatedBy: Schema.Literals(['agent', 'user']),
@@ -87,4 +88,22 @@ export const memoryNotesCommandSchema = Schema.Union([
     projectPath: pathSchema,
     noteId: idSchema,
   }),
+])
+
+const memoryProviderChoiceSchema = Schema.Literals(MEMORY_PROVIDER_CHOICES)
+
+/** The provider whose notes Settings > Memory counts before a switch (#622 decision 5). */
+export const memoryProviderNotesCountRequestSchema = memoryProviderChoiceSchema
+
+/** The copy Settings > Memory asks for before it switches provider (#622 decisions 5 and 24). */
+export const memoryNotesCopyRequestSchema = Schema.Struct({
+  from: memoryProviderChoiceSchema,
+  to: memoryProviderChoiceSchema,
+})
+
+/** What the folder dialog is for; absent is Comb's folder. */
+export const memoryFolderPurposeSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('comb') }),
+  Schema.Struct({ kind: Schema.Literal('vault') }),
+  Schema.Struct({ kind: Schema.Literal('in-vault'), vault: pathSchema }),
 ])

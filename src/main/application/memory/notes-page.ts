@@ -2,6 +2,8 @@
  * Settings > Memory's list of one set of notes (#622 decision 20): grouped into always loaded,
  * on demand and expired, each note with its estimated tokens and the Session it came from, and
  * Comb's folder for the set. A store that cannot be read is a page that says so, never a failure.
+ * A page the user wrote in their vault goes as a short preview of its text, its tokens counted on
+ * the whole page: a vault holds thousands of pages, and the list shows two lines of each.
  */
 import type {
   MemoryNoteSource,
@@ -23,6 +25,17 @@ const logger = createLogger('memory')
 
 /** Shown when the runtime has no Memory provider, which the Session Host always provides. */
 const NO_PROVIDER = 'Memory is not available here.'
+/** A user's page reaches the list as this much of its text, more than its two lines show. */
+const PAGE_PREVIEW_CHARACTERS = 300
+const ELLIPSIS = '…'
+
+/** The start of a user's page, cut at a word, with an ellipsis when it goes on. */
+function pagePreview(text: string) {
+  if (text.length <= PAGE_PREVIEW_CHARACTERS) return text
+  const room = text.slice(0, PAGE_PREVIEW_CHARACTERS - ELLIPSIS.length + 1)
+  const space = room.search(/\s\S*$/u)
+  return `${(space > 0 ? room.slice(0, space) : room.slice(0, -1)).trimEnd()}${ELLIPSIS}`
+}
 
 /** Comb's folder for the set, or null when the provider keeps notes in no folder. */
 function folderView(scope: NoteScope) {
@@ -51,6 +64,9 @@ function noteView(
   // Spread, so a field a later Note carries (the person's confirmation) reaches the page as is.
   const view: MemoryNoteView = {
     ...note,
+    ...(note.readOnly === true && note.details !== undefined
+      ? { details: pagePreview(note.details) }
+      : {}),
     tokens: noteOpeningTokens(note),
     ...(overLimit.has(note.id) ? { overLimit: true } : {}),
     source: source ?? none,

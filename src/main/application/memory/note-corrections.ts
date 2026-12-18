@@ -27,7 +27,7 @@ export function noteRecord(note: Note) {
 /**
  * The notes `ids` names, expired ones included, or why the save cannot go on: an ID the scope
  * does not hold is refused rather than ignored, so a mistyped ID never turns a correction into a
- * second note.
+ * second note, and a page the user wrote is refused as read-only.
  */
 export function findReplacedNotes(
   provider: MemoryProviderShape,
@@ -42,15 +42,28 @@ export function findReplacedNotes(
     const { notes } = yield* provider.list({ scope, expiry: 'all' })
     const byId = new Map(notes.map((note) => [note.id, note]))
     const missing = ids.filter((id) => !byId.has(id))
-    const found: FoundNotes =
-      missing.length > 0
-        ? {
-            ok: false,
-            reason: `${noteScopeLabel(scope)} hold no note ${missing.join(', ')}. Use the IDs listed at the start of the conversation or found by searching the notes.`,
-          }
-        : { ok: true, notes: ids.flatMap((id) => byId.get(id) ?? []) }
+    const named = ids.flatMap((id) => byId.get(id) ?? [])
+    const readOnly = named.filter((note) => note.readOnly === true)
+    let found: FoundNotes = { ok: true, notes: named }
+    if (readOnly.length > 0) found = { ok: false, reason: readOnlyRefusal(readOnly) }
+    if (missing.length > 0) {
+      found = {
+        ok: false,
+        reason: `${noteScopeLabel(scope)} hold no note ${missing.join(', ')}. Use the IDs listed at the start of the conversation or found by searching the notes.`,
+      }
+    }
     return found
   })
+}
+
+/**
+ * Why a save cannot change pages the user wrote (#622 decision 24), and what the agent does
+ * instead: keep its own note and tell the user.
+ */
+function readOnlyRefusal(pages: readonly Note[]) {
+  const named = pages.map((page) => `${page.id} (${JSON.stringify(page.text)})`).join(', ')
+  const verb = pages.length === 1 ? 'is a page' : 'are pages'
+  return `${named} ${verb} the user wrote, and you cannot change or remove ${pages.length === 1 ? 'it' : 'them'}. To keep what you learned, save your own note without "replaces", and tell the user what their page says.`
 }
 
 export interface RemoveNotesInput {

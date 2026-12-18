@@ -149,9 +149,82 @@ On a new install, Memory starts on in chats and in projects. If you used OpenWag
 
 ## Where notes are kept and who sees them
 
-Notes stay on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** in **Settings > Memory** shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
+Notes stay on your computer. **Where notes are kept** in **Settings > Memory** chooses one of two places, and only one is in use at a time:
+
+- **OpenWaggle (built-in)**, the default, keeps notes in a folder of Markdown files, one file per note.
+- **Obsidian vault** keeps them in your own vault, beside the pages you already write. [Keep notes in your Obsidian vault](#keep-notes-in-your-obsidian-vault) explains it.
+
+With **OpenWaggle (built-in)**, Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** in **Settings > Memory** shows it. **Change folder…** picks another one, such as a folder you sync. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
 
 Notes are sent to the model you use, like the rest of the conversation. The always-loaded notes are part of the start of every session, and a search of your notes adds the notes it finds. [Security and privacy](/docs/configuration/security-privacy#memory-notes) says more. Usage statistics include a few counts about Memory, never the text of a note. [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields) lists them.
+
+## Keep notes in your Obsidian vault
+
+If you already keep notes in Obsidian, the agent can use that vault instead of a folder of its own. It reads your pages and writes its notes as pages of its own. OpenWaggle reads the files directly, so Obsidian does not need to be open and no plugin is needed.
+
+1. Open **Settings > Memory** and choose **Obsidian vault** under **Where notes are kept**. Its setup opens below. Nothing changes yet.
+2. Click **Choose vault…** and pick your vault's folder. OpenWaggle never creates it.
+3. Check **The agent's folder**. The agent writes its pages there, `OpenWaggle` at the top of the vault unless you type another folder.
+4. Under **Left out**, click **Leave out a folder…** for each folder the agent should never read, such as a journal. Private pages are searchable until you leave their folder out.
+5. Click **Keep notes in this vault**. If you have notes already, OpenWaggle asks whether to copy them, as [Switch where notes are kept](#switch-where-notes-are-kept) describes.
+
+The agent reads every page in the vault except these:
+
+- pages in `.obsidian/`, `.trash/` and any other folder whose name starts with a dot, always
+- pages in a folder you left out
+- pages whose properties include `openwaggle: never`
+
+It writes, corrects and removes only its own pages, in its folder. Each page is named after the note, such as `OpenWaggle/Answers in Spanish.md`. Your pages are read-only to it. When it learns something that contradicts one of your pages, it saves a note of its own and tells you in the chat. Renaming one of its pages, or moving it within its folder, keeps it the agent's. Moved out of the folder, it becomes yours.
+
+A page whose properties include `openwaggle: always` loads at the start of every session, in full, and counts toward the **Always-loaded limit**. Every other page is found when the agent searches your notes. Search matches both words and meaning, and shows the agent the page's title and the passage that matched. Meaning search starts once its model is downloaded and the vault is indexed. The index is kept in the app data folder, never in the vault. Secrets in your pages are removed from what reaches the model, and the pages themselves are left as they are.
+
+In **Settings > Memory**, your pages show as **Your page in the vault**, with the folder they are in, and a **Read-only** tag. They have **Pin: always load** and **Unpin: load on demand**, which add or remove `openwaggle: always` in the page's properties, but no **Edit** or **Delete**. Change them in Obsidian. The agent's pages show like any other note.
+
+In Obsidian, each of the agent's pages starts with the note, followed by its details. Its properties include `memory-saved`, the date and time the agent saved it, and `memory-source`, the session it came from. Changing the first line in Obsidian changes the note.
+
+If the vault folder is missing or cannot be read, such as on a drive that is not connected, the notes list says the notes cannot be read now, and runs continue without notes and say so.
+
+## Switch where notes are kept
+
+When you choose another place under **Where notes are kept** and you have notes, OpenWaggle asks, for example, **Copy your 12 notes into your Obsidian vault?**
+
+- **Copy** copies every note, keeping its text, details, the chat it came from, its dates, **Confirmed by you** and whether it is pinned. It then switches.
+- **Start empty** switches without copying.
+- **Cancel** keeps the place you use now.
+
+Either way, your notes stay where they were, so you can switch back. A note the new place already holds is skipped, so switching back and forth never copies a note twice. From a vault, only the agent's pages are copied, never yours. If a pinned note would take the new place past the **Always-loaded limit**, it is copied as on demand. When the copy ends, OpenWaggle shows how many notes it copied, skipped and could not copy, with the reason for each one that failed and the name of each one copied as on demand. If no note could be copied, it keeps the place you use now. If the notes were copied but the change of place could not be saved, it says so and why, and your notes stay where they were. Choose the new place again.
+
+With no notes to copy, OpenWaggle switches without asking.
+
+## Import from other tools
+
+If another agent already keeps notes about you, bring them into your Personal notes. Open **Settings > Memory** and choose **Import from other tools…**. OpenWaggle lists the memory files it finds on this computer, with how many entries each holds:
+
+| Tool | Files it looks for |
+| --- | --- |
+| Hermes Agent | `MEMORY.md` and `USER.md` in `~/.hermes/memories/`, and in the `memories/` folder of each profile in `~/.hermes/profiles/` |
+| OpenClaw | `MEMORY.md` and `USER.md` in `~/.openclaw/workspace/` |
+
+If you set `HERMES_HOME`, OpenWaggle looks there instead of `~/.hermes`. On Windows, Hermes's default folder is `%LOCALAPPDATA%\hermes`. To import any other Markdown file, such as notes another tool exported, choose **Choose a file…**.
+
+Pick a file to review it. OpenWaggle splits it into entries by fixed rules, without a model:
+
+- A Hermes file splits at each line that holds only `§`.
+- Any other file splits into its top-level bullets and its paragraphs. Headings, frontmatter and empty entries are left out.
+
+Each entry becomes a note. Its first line is the note, shortened to its first sentence when it is longer than 300 characters. When the entry does not fit in that line, the whole entry goes into the note's details. The heading the entry was under goes at the end of the details, such as `Section: Directives`.
+
+Each note in the list has a box to tick and **Edit**, which changes its text and details. Secrets are removed from every entry before it shows, and the note says **1 secret removed** without showing it. An entry that was only a secret cannot be imported. A note whose text your Personal notes already hold is marked **Already in your notes** and starts unticked. OpenWaggle compares the texts ignoring case, spacing, curly quotes and a closing full stop.
+
+Nothing is saved until you choose **Import**, which names how many notes it imports. OpenWaggle then shows how many it imported, how many it skipped because they were already in your notes, and each one it could not import, with the reason. One note that fails does not stop the rest.
+
+Imported notes go into the Personal notes of the place shown under **Where notes are kept**, OpenWaggle's folder or your Obsidian vault. They load on demand, so pin the ones you want in every chat. In **Settings > Memory** each one names the file it came from, such as **Imported from Hermes USER.md · added by you**, and **edited by you** once you change it. The agent sees an imported note like any other and never sees which file it came from. OpenWaggle only reads the other tool's files and never changes them.
+
+Some memory is not imported:
+
+- OpenClaw's daily notes in `memory/`.
+- Claude Code's memory for each repository. It belongs with a project, so it waits for notes about a project, which come in a later version.
+- Instruction files such as `AGENTS.md`. They tell an agent how to work, not what it knows about you.
 
 ## Limits
 

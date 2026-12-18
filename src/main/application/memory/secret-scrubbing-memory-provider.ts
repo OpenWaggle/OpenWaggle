@@ -18,7 +18,11 @@ import {
   type ScrubbedText,
 } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
-import type { MemoryProviderShape, SaveNoteRequest } from '../../ports/memory-provider'
+import type {
+  MemoryProviderShape,
+  NoteSearchResult,
+  SaveNoteRequest,
+} from '../../ports/memory-provider'
 
 const logger = createLogger('memory')
 
@@ -73,6 +77,39 @@ export function withSecretScrubbing(provider: MemoryProviderShape) {
         logRemoved('a note search', query.removed)
         return provider.search({ ...request, query: query.text })
       }),
+  }
+  return scrubbing
+}
+
+/** A found note with its text, details and passage scrubbed, naming nothing that was removed. */
+function scrubbedResult(result: NoteSearchResult) {
+  const { note, passage } = result
+  const text = scrubSecrets(note.text)
+  const details = note.details === undefined ? undefined : scrubSecrets(note.details)
+  const scrubbedPassage = passage === undefined ? undefined : scrubSecrets(passage)
+  logRemoved('a found note', [
+    ...new Set([...text.removed, ...(details?.removed ?? []), ...(scrubbedPassage?.removed ?? [])]),
+  ])
+  const scrubbed: NoteSearchResult = {
+    ...result,
+    note: { ...note, text: text.text, ...(details === undefined ? {} : { details: details.text }) },
+    ...(scrubbedPassage === undefined ? {} : { passage: scrubbedPassage.text }),
+  }
+  return scrubbed
+}
+
+/**
+ * Scrubs secrets from what a search finds before it reaches the agent (#622 decision 24). A
+ * provider that holds pages the user wrote, such as their Obsidian vault, can return text no save
+ * ever scrubbed; Comb's notes were scrubbed on the way in, so it does not need this pass.
+ */
+export function withSearchResultScrubbing(provider: MemoryProviderShape) {
+  const scrubbing: MemoryProviderShape = {
+    ...provider,
+    search: (request) =>
+      provider
+        .search(request)
+        .pipe(Effect.map(({ results }) => ({ results: results.map(scrubbedResult) }))),
   }
   return scrubbing
 }

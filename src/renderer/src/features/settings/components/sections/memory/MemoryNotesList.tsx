@@ -16,6 +16,9 @@ import { type MemoryNoteActions, MemoryNoteRow } from './MemoryNoteRow'
 import { AlwaysLoadedMeter } from './AlwaysLoadedMeter'
 import { useManageMemoryNotes } from './use-memory-notes'
 
+/** Rows a group renders at first, and adds at each Show more: a vault holds thousands of pages. */
+const ROWS_PER_STEP = 200
+
 interface Deletion {
   readonly notes: readonly NoteRecord[]
 }
@@ -34,6 +37,8 @@ function NoteGroup(props: {
   readonly aside?: ReactNode
   readonly footer?: ReactNode
 }) {
+  const [shown, setShown] = useState(ROWS_PER_STEP)
+  const more = Math.min(ROWS_PER_STEP, props.notes.length - shown)
   return (
     <section
       aria-label={props.title}
@@ -50,7 +55,7 @@ function NoteGroup(props: {
         <p className="px-5 py-3 text-xs text-text-tertiary">{props.empty}</p>
       ) : (
         <ul>
-          {props.notes.map((note) => (
+          {props.notes.slice(0, shown).map((note) => (
             <MemoryNoteRow
               key={note.id}
               note={note}
@@ -60,6 +65,13 @@ function NoteGroup(props: {
           ))}
         </ul>
       )}
+      {more > 0 ? (
+        <div className="border-t border-border px-5 py-2">
+          <Button size="xs" onClick={() => setShown(shown + ROWS_PER_STEP)}>
+            Show {String(more)} more
+          </Button>
+        </div>
+      ) : null}
     </section>
   )
 }

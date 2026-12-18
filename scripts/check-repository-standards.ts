@@ -75,6 +75,7 @@ const foreignAgentImportFiles = new Set([
   'src/renderer/src/features/settings/components/sections/AgentDefinitionImportDialog.tsx',
   'src/renderer/src/features/settings/components/sections/use-agent-definition-import.ts',
   'website/src/content/docs/extending/agent-definitions.md',
+  'website/src/content/docs/using-openwaggle/memory.md', // Names memory the import skips.
 ])
 
 const scanGlobs: string[] = [
