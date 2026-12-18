@@ -54,7 +54,8 @@ function memory(app: InstalledElectronApp, processes: AppProcessTracker) {
   return { rssBytes: sampled.rssBytes, processCount: sampled.processCount, byRole }
 }
 
-function hostRunning(processes: AppProcessTracker) {
+/** Whether a Session Host is among the processes the launch started. */
+export function hostRunning(processes: AppProcessTracker) {
   return processes.observe().some((row) => isSessionHostCommandLine(row.command))
 }
 
