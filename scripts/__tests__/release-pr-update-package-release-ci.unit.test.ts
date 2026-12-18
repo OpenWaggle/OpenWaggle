@@ -256,8 +256,9 @@ describe("the package release PR's CI run after an update", () => {
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
+    expect(result.reruns).toEqual([])
     expect(result.stdout).toContain(
-      `::error title=CI was not started for package release PR #${String(PACKAGE_PR)}::`,
+      `GitHub refused to start run ${WAITING_RUN} for ${CURRENT_HEAD}`,
     )
   })
 
