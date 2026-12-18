@@ -212,7 +212,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.56] - 2026-12-17
+## [1.0.0-beta.56] - 2026-12-18
 
 ### Features
 
@@ -228,6 +228,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **perf:** classify a Session Host started as Node ([#647](https://github.com/OpenWaggle/OpenWaggle/pull/647))
 - **pr:** print the pr:watch snapshot when its check notes cannot be read ([6f23d15](https://github.com/OpenWaggle/OpenWaggle/commit/6f23d15c40b4445a0a8883bd8a04a7355bdd4932))
 - **pr:** show the notes finished checks leave on files in pr:watch ([067e579](https://github.com/OpenWaggle/OpenWaggle/commit/067e579be9b96387e47fe2bf415c221f4c617f61))
 - **session-host:** name the welcome dialog's requests, not Memory, when an older Host lacks them ([fcf36ec](https://github.com/OpenWaggle/OpenWaggle/commit/fcf36ec4380a43548c6e3c65b9a3097b1e28adfb))
