@@ -9,7 +9,9 @@
  *
  * Pinning a page the user wrote changes only that property: the header is spliced, so every other
  * key, comment, the fences, the line endings (a CRLF page stays CRLF) and the page's text stay byte
- * for byte, and unpinning a page OpenWaggle pinned gives back the bytes it had.
+ * for byte. Unpinning a page OpenWaggle pinned gives back the bytes it had when the page had no
+ * header or a header with other properties; a header left with nothing but the pin goes, so a page
+ * whose header was empty (`---` then `---`) loses it.
  */
 import type { NoteLoadKind } from '@shared/types/memory'
 import type { Note } from '../../domain/memory/note'
