@@ -125,7 +125,8 @@ const TERMINAL_SHELLS_INSTALL_STEP = `      - name: Install terminal integration
  * playwright-core pins, about 100 MB, into node_modules/.cache/openwaggle/host-browser-test. The
  * pin changes only with playwright-core, so its version and the platform key the cache. Every
  * integration job, on Bun and on Node, restores it: Vitest's --shard places the test in a half by
- * a hash of its path, and the Node tier runs it again.
+ * a hash of its path, and the Node tier runs it again. Unit Tests restores it too, for the Session
+ * Host's tests on Node.js 26 (scripts/host-node-26-tests.ts).
  */
 const HOST_BROWSER_TEST_VERSION_STEP = `      - name: Read the playwright-core version the test browser is pinned by
         id: host-browser-test
@@ -274,6 +275,8 @@ export const EXPECTED_STEPS = new Map<string, readonly string[]>([
       BUN_SETUP_STEP,
       NODE_SETUP_STEP,
       INSTALL_COMPOSITE_WITH_ELECTRON_STEP,
+      HOST_BROWSER_TEST_VERSION_STEP,
+      HOST_BROWSER_TEST_CACHE_STEP,
       '      - run: bun run test:unit',
       ...NODE_RUNTIME_UNIT_STEPS,
     ],
