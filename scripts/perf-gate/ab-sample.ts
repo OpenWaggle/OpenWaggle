@@ -25,6 +25,7 @@ import {
   stopElectronApp,
 } from '../bench/electron-installed-app'
 import { type Launched, type LaunchTimings, launchUntilChatReady } from './ab-launch'
+import { isSessionHostCommandLine } from '../bench/session-host-command-line'
 
 const CLI_TIMEOUT_MS = 180_000
 const HOST_EXIT_TIMEOUT_MS = 15_000
@@ -53,8 +54,9 @@ function memory(app: InstalledElectronApp, processes: AppProcessTracker) {
   return { rssBytes: sampled.rssBytes, processCount: sampled.processCount, byRole }
 }
 
-function hostRunning(processes: AppProcessTracker) {
-  return processes.observe().some((row) => row.command.includes('session-host-internal'))
+/** Whether a Session Host is among the processes the launch started. */
+export function hostRunning(processes: AppProcessTracker) {
+  return processes.observe().some((row) => isSessionHostCommandLine(row.command))
 }
 
 /** Quits the window, stops the Host and waits for it to exit, then kills what is left of the app. */
