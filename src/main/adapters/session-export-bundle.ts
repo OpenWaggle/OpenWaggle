@@ -10,7 +10,7 @@ import {
 import { mapInOrder } from '@shared/utils/all-in-order'
 import * as Effect from 'effect/Effect'
 import * as Stream from 'effect/Stream'
-import JSZip from 'jszip'
+import { loadJsZip } from './jszip/jszip'
 import { sha256Hasher } from './platform/hashing'
 import { platformPath, platformPathFor } from '../platform/platform-services'
 
@@ -258,6 +258,7 @@ export async function finalizeSessionExportBundle(input: {
     entries,
   } satisfies SessionExportBundleManifest
 
+  const JSZip = await loadJsZip()
   const zip = new JSZip()
   for (const source of input.sources) {
     zip.file(source.path, NodeStream.toReadableNever(sourceChunks(source, input.signal)))
