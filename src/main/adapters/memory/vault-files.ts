@@ -27,6 +27,8 @@ const STAT_CONCURRENCY = 32
 /** A page larger than this is not read: far above any note, and a sign of an export or a dump. */
 export const VAULT_PAGE_MAX_BYTES = 2 * 1_048_576
 
+const BYTE_ORDER_MARK = '\uFEFF'
+
 /** One page a walk found, by its path inside the vault. */
 export interface VaultFileStat {
   readonly path: string
@@ -114,11 +116,15 @@ async function regularFile(root: string, path: string) {
   }
 }
 
-/** A page's text; null when it is gone or too large to be a page. */
+/**
+ * A page's text; null when it is gone or too large to be a page. A leading byte order mark is left
+ * out: a header is found only at the very start, and a rewrite of the page does not carry it.
+ */
 export async function readPageFile(root: string, path: string) {
   const info = await regularFile(root, path)
   if (info === null || Number(info.size) > VAULT_PAGE_MAX_BYTES) return null
-  return readFileText(absolute(root, path))
+  const text = await readFileText(absolute(root, path))
+  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text
 }
 
 function isInside(root: string, target: string) {

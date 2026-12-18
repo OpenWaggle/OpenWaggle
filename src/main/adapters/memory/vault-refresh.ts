@@ -52,6 +52,13 @@ export function indexedPageOf(stat: VaultFileStat, content: string | null) {
     const never: ReadPage = { ...left, page: { ...skipped, kind: 'never' } }
     return never
   }
+  if (reading.headerErrors !== undefined) {
+    // The codes only: YAML's messages quote the header's lines.
+    logger.warn('Read a vault page whose header does not parse as plain text', {
+      path: stat.path,
+      errors: reading.headerErrors,
+    })
+  }
   if (reading.agentReason !== undefined) {
     logger.warn("Read a vault page with an unreadable OpenWaggle header as the user's page", {
       path: stat.path,

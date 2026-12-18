@@ -18,8 +18,12 @@ import { AGENT_PAGE_ID, readAgentPage } from './vault-agent-page'
 import { ALWAYS, LOAD_PROPERTY, NEVER, pinEdit } from './vault-page-pin'
 
 const HEADER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m
-/** A header that does not parse may still say `never`; such a page is left out, never read. */
-const NEVER_LINE_PATTERN = /^openwaggle:\s*["']?never["']?\s*$/m
+/**
+ * A header that does not parse may still say `never`, with any spacing, quoting or comment; such a
+ * page is left out, never read.
+ */
+const NEVER_LINE_PATTERN =
+  /^[ \t]*(["']?)openwaggle\1[ \t]*:[ \t]*(["']?)never\2[ \t]*(?:#.*)?\r?$/m
 /** The ID key of agent pages written before 2026-12-18, with Comb's fields. */
 const EARLIER_AGENT_PAGE_ID = 'x-openwaggle-id'
 
@@ -36,6 +40,8 @@ export type VaultPageReading =
       readonly body: string
       readonly agent: { readonly note: Note; readonly retired: boolean } | null
       readonly agentReason?: string
+      /** The YAML error codes of a header that does not parse, read as the page's text instead. */
+      readonly headerErrors?: readonly string[]
     }
 
 /** The header's YAML and everything after its closing line, as written. */
@@ -93,7 +99,11 @@ export function readVaultPage(content: string) {
   if (header === null) return plainPage(content.trim())
   const body = header.rest.trim()
   const parsed = frontmatterValue(header.yaml)
-  if (!parsed.ok) return NEVER_LINE_PATTERN.test(header.yaml) ? NEVER_PAGE : plainPage(body)
+  if (!parsed.ok) {
+    if (NEVER_LINE_PATTERN.test(header.yaml)) return NEVER_PAGE
+    const reading: VaultPageReading = { ...plainPage(body), headerErrors: parsed.codes }
+    return reading
+  }
   const property = propertyOf(parsed.value, LOAD_PROPERTY)
   if (property === NEVER) return NEVER_PAGE
   const load: NoteLoadKind = property === ALWAYS ? 'always' : 'on-demand'

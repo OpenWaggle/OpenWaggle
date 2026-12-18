@@ -237,7 +237,12 @@ function present<T>(value: T | null | undefined) {
 export function frontmatterValue(yamlText: string) {
   const document = parseDocument(yamlText)
   if (document.errors.length > 0) {
-    return { ok: false, reason: document.errors.map((error) => error.message).join('; ') } as const
+    return {
+      ok: false,
+      reason: document.errors.map((error) => error.message).join('; '),
+      // The messages quote the header's lines; the codes name what failed without its text.
+      codes: document.errors.map((error) => error.code),
+    } as const
   }
   const value: unknown = document.toJS({ maxAliasCount: 0 })
   return { ok: true, value } as const

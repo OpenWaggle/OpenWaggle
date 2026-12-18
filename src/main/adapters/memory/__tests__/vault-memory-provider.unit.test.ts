@@ -1,7 +1,7 @@
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { type NoteScope, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { MemoryProviderError } from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
@@ -179,5 +179,48 @@ describe('listing', () => {
       vault.provider.listBySourceSession({ sourceSessionId: 'chat-2' }),
     )
     expect(fromSession.notes).toEqual([{ scope: PERSONAL_NOTES, note: expired }])
+  })
+})
+
+describe('page headers (PR #650 review)', () => {
+  it.each([
+    ['a comment after it', 'openwaggle: never   # keep out\n'],
+    ['spaces and quotes', '  openwaggle:   "never"  \n'],
+  ])('leaves out a page whose broken header says never with %s', async (_case, line) => {
+    const vault = await testVault()
+    await vault.write('Health.md', `---\ntags: [unclosed\n${line}---\nprivate`)
+    await vault.write('Kept.md', 'kept')
+
+    expect((await vault.list()).map((note) => note.text)).toEqual(['Kept'])
+  })
+
+  it('reads a header after a byte order mark, and a pin rewrites the page without the mark', async () => {
+    const vault = await testVault()
+    await vault.write('About me.md', '\uFEFF---\nopenwaggle: always\n---\nI live in Lisbon.')
+    await vault.write('Travel.md', '\uFEFF---\ntags: [trips]\n---\nWindow seat.')
+
+    expect(await vault.list({ load: 'always' })).toEqual([
+      expect.objectContaining({ text: 'About me', details: 'I live in Lisbon.' }),
+    ])
+    const travel = (await vault.list()).find((note) => note.text === 'Travel')
+    if (!travel) throw new Error('Expected the page')
+    await vault.save({ ...travel, load: 'always' })
+
+    expect(await vault.read('Travel.md')).toBe(
+      '---\ntags: [trips]\nopenwaggle: always\n---\nWindow seat.',
+    )
+  })
+
+  it('logs a header that does not parse by its path, without the page text', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const vault = await testVault()
+    await vault.write('Broken.md', '---\ntitle: [Secret words\n---\nMore secret words')
+
+    expect((await vault.list()).map((note) => note.details)).toEqual(['More secret words'])
+    const logged = warn.mock.calls.filter(([message]) => String(message).includes('header'))
+    expect(logged).toEqual([
+      [expect.stringContaining('[vault]'), expect.objectContaining({ path: 'Broken.md' })],
+    ])
+    expect(JSON.stringify(logged)).not.toMatch(/Secret words/i)
   })
 })
