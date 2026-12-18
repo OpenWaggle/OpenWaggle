@@ -293,7 +293,7 @@ export async function ensureLocalSessionHost(
 
   await sharedLaunches(dependencies, input.paths.databasePath, input.signal, async (signal) => {
     // Claimed first, so a client that starts while this Host loads waits for it.
-    await dependencies.launchClaims?.claim(input.paths.stateRoot)
+    const claim = await dependencies.launchClaims?.claim(input.paths.stateRoot)
     try {
       input.onLaunching?.()
       await dependencies.launch()
@@ -301,7 +301,7 @@ export async function ensureLocalSessionHost(
       signal.throwIfAborted()
       await waitForCompatibleHost({ ...input, signal }, takeoverTimeoutMs, dependencies)
     } finally {
-      await dependencies.launchClaims?.release(input.paths.stateRoot)
+      if (claim) await dependencies.launchClaims?.release(input.paths.stateRoot, claim)
     }
   })
   return waitForCompatibleHostProbe(input, takeoverTimeoutMs, dependencies)

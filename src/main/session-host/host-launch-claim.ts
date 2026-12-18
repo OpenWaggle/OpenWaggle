@@ -11,7 +11,6 @@ import { fileModifiedMs, isNotFound, withFileSystem } from '../platform/platform
 export const HOST_LAUNCH_CLAIM_MS = 30_000
 
 const PID_RADIX = 10
-const CLAIM_FILE_MODE = 0o600
 
 /** `process.kill(pid, 0)` answers whether the process exists; EPERM means it does, as another user's. */
 export function isProcessAlive(pid: number) {
@@ -23,13 +22,21 @@ export function isProcessAlive(pid: number) {
   }
 }
 
+/** What a claim holds: its process's id and its own token; the boot shim writes the same. */
+function hostLaunchClaimText(pid: number, token: string) {
+  return `${String(pid)} ${token}\n`
+}
+
 export interface HostLaunchClaims {
   /** Whether another live process claimed a launch of this profile's Host, recently enough to wait. */
   readonly launchingElsewhere: (stateRoot: string) => Promise<boolean>
-  /** Claims the launch for this process, just before it launches. */
-  readonly claim: (stateRoot: string) => Promise<void>
-  /** Removes this process's claim once its launch has settled; another process's is left. */
-  readonly release: (stateRoot: string) => Promise<void>
+  /**
+   * Claims the launch for this process, just before it launches. Answers the claim's token, for
+   * `release`; null when the claim could not be written.
+   */
+  readonly claim: (stateRoot: string) => Promise<string | null>
+  /** Removes the claim `token` names once its launch has settled; any other claim is left. */
+  readonly release: (stateRoot: string, token: string) => Promise<void>
 }
 
 /**
@@ -39,6 +46,12 @@ export interface HostLaunchClaims {
  * started then launched a second Host, which found the profile owned and exited. The launching
  * process writes its id here first, the desktop app's boot shim included, and a client that finds
  * another live process's claim younger than `HOST_LAUNCH_CLAIM_MS` waits for that Host.
+ *
+ * Each claim holds its process's id and a token of its own (`<pid> <token>`), and only the launch
+ * that wrote a claim removes it: not another process's that replaced it, nor another launch of the
+ * same process (the boot shim's and `ensureLocalSessionHost`'s). A release reads the claim, then
+ * removes it; a claim another process writes between the two is removed with it, and that launch
+ * is then judged by ownership alone.
  *
  * Two clients that judge the profile free at the same instant can still both launch; the second
  * Host then finds the profile owned and exits, as every Host that loses the ownership race does.
@@ -54,12 +67,13 @@ export function makeHostLaunchClaims(
   const alive = input.isProcessAlive ?? isProcessAlive
   const now = input.now ?? Date.now
 
-  /** The process a claim names and when it was written; null when there is none. */
+  /** The process and token a claim names and when it was written; null when there is none. */
   const readClaim = (fs: FileSystem.FileSystem, file: string) =>
     Effect.gen(function* () {
-      const owner = Number.parseInt((yield* fs.readFileString(file)).trim(), PID_RADIX)
+      const [owner = '', token = ''] = (yield* fs.readFileString(file)).trim().split(' ')
+      const claimant = Number.parseInt(owner, PID_RADIX)
       const written = fileModifiedMs(yield* fs.stat(file))
-      return Number.isInteger(owner) && owner > 0 ? { pid: owner, written } : null
+      return Number.isInteger(claimant) && claimant > 0 ? { pid: claimant, token, written } : null
     }).pipe(Effect.catchIf(isNotFound, () => Effect.succeed(null)))
 
   const claims: HostLaunchClaims = {
@@ -78,21 +92,24 @@ export function makeHostLaunchClaims(
       withFileSystem((fs) =>
         Effect.gen(function* () {
           const file = sessionHostLaunchClaimPath(stateRoot)
-          const temporary = `${file}.${globalThis.crypto.randomUUID()}.tmp`
+          const token = globalThis.crypto.randomUUID()
+          const temporary = `${file}.${token}.tmp`
           yield* fs.makeDirectory(stateRoot, { recursive: true })
-          yield* fs.writeFileString(temporary, `${String(pid)}\n`, { mode: CLAIM_FILE_MODE })
+          // It holds no secret: the file's mode is the umask's.
+          yield* fs.writeFileString(temporary, hostLaunchClaimText(pid, token))
           // Renamed into place, so a reader never sees the file without its process id.
           yield* fs
             .rename(temporary, file)
             .pipe(Effect.onError(() => fs.remove(temporary).pipe(Effect.ignore)))
-        }).pipe(Effect.ignore),
+          return token
+        }).pipe(Effect.orElseSucceed(() => null)),
       ),
-    release: (stateRoot) =>
+    release: (stateRoot, token) =>
       withFileSystem((fs) =>
         Effect.gen(function* () {
           const file = sessionHostLaunchClaimPath(stateRoot)
           const claim = yield* readClaim(fs, file)
-          if (claim?.pid !== pid) return
+          if (claim?.pid !== pid || claim.token !== token) return
           yield* fs.remove(file)
         }).pipe(Effect.ignore),
       ),

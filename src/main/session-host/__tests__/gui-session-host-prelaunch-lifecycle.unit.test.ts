@@ -58,6 +58,7 @@ function prelaunch() {
     userDataRoot: PROFILE,
     ended: new Promise(() => undefined),
     hasEnded: () => false,
+    launchClaim: 'boot-claim',
   } satisfies SessionHostPrelaunch
 }
 
@@ -168,6 +169,7 @@ describe('GUI Session Host lifecycle with a Host launched by the boot shim', () 
       userDataRoot: PROFILE,
       ended: new Promise(() => undefined),
       hasEnded: () => ended,
+      launchClaim: 'boot-claim',
     }
     mocks.cutover.mockImplementation(async () => {
       order.push('cutover')

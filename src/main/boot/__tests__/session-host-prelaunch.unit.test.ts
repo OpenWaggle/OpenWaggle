@@ -93,7 +93,7 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
   const child = new FakeChild()
   const spawn = vi.fn((_launch: DetachedProcessLaunch) => fromAny<ChildProcess, FakeChild>(child))
   const record = vi.fn<(prelaunch: SessionHostPrelaunch) => void>()
-  const claimLaunch = vi.fn<(stateRoot: string) => void>()
+  const claimLaunch = vi.fn<(stateRoot: string) => string>(() => 'boot-claim')
   const switches = new Set<string>(['use-mock-keychain'])
   const input: SessionHostPrelaunchInput = {
     app: {
@@ -140,7 +140,7 @@ describe('startSessionHostPrelaunch', () => {
     try {
       await writeFile(path.join(profile, 'openwaggle.db'), '')
       await writeFile(path.join(profile, 'openwaggle.db-wal'), 'wal frames')
-      const { input, spawn } = prelaunchInput({
+      const { input, spawn, record } = prelaunchInput({
         app: { ...prelaunchInput().input.app, getPath: () => profile },
         temporaryDirectory: () => profile,
       })
@@ -161,9 +161,10 @@ describe('startSessionHostPrelaunch', () => {
       await writeFile(path.join(profile, 'openwaggle.db-wal'), '')
       expect(startSessionHostPrelaunch(real)).toEqual({ kind: 'launch' })
       // Claimed for this process in the Host state root, made for it on a new profile.
-      await expect(
-        readFile(path.join(profile, 'session-host', 'host-launch.pid'), 'utf8'),
-      ).resolves.toBe(`${String(process.pid)}\n`)
+      // It holds this process's id and the token the prelaunch record carries.
+      const claimed = await readFile(path.join(profile, 'session-host', 'host-launch.pid'), 'utf8')
+      const prelaunch = record.mock.calls.at(-1)?.[0]
+      expect(claimed).toBe(`${String(process.pid)} ${prelaunch?.launchClaim ?? 'none'}\n`)
     } finally {
       await rm(profile, { recursive: true, force: true })
     }
@@ -211,7 +212,10 @@ describe('startSessionHostPrelaunch', () => {
     for (const clientScoped of ['OPENWAGGLE_PROFILE', 'OPENWAGGLE_AGENT_RUN']) {
       expect(launch?.environment).not.toHaveProperty(clientScoped)
     }
-    expect(record).toHaveBeenCalledWith(expect.objectContaining({ userDataRoot: PROFILE }))
+    // With its launch claim's token, which the GUI releases the claim with.
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ userDataRoot: PROFILE, launchClaim: 'boot-claim' }),
+    )
   })
 
   it("starts an AppImage's Host through the launcher it reads from the app's resources", () => {

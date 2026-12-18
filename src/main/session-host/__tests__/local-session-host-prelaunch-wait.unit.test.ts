@@ -80,18 +80,22 @@ describe('waitForPrelaunchedLocalSessionHost', () => {
     ['answered', () => true],
     ['ended without answering', () => false],
   ])("releases the boot shim's launch claim once its Host %s", async (_case, answers) => {
-    const release = vi.fn(async (_stateRoot: string) => undefined)
+    const release = vi.fn(async (_stateRoot: string, _token: string) => undefined)
     const launcher = {
       ...dependencies({ canConnect: vi.fn(async () => answers()) }),
-      launchClaims: { launchingElsewhere: vi.fn(async () => false), claim: vi.fn(), release },
+      launchClaims: {
+        launchingElsewhere: vi.fn(async () => false),
+        claim: vi.fn(async () => null),
+        release,
+      },
     }
 
     await waitForPrelaunchedLocalSessionHost(
-      { ...client, prelaunch: { hasEnded: () => !answers() } },
+      { ...client, prelaunch: { hasEnded: () => !answers(), launchClaim: 'boot-claim' } },
       launcher,
     )
 
-    expect(release).toHaveBeenCalledWith('/state')
+    expect(release).toHaveBeenCalledWith('/state', 'boot-claim')
   })
 
   it('keeps waiting while a listening Host does not accept the client yet', async () => {

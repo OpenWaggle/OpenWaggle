@@ -132,22 +132,24 @@ export interface SessionHostPrelaunchInput {
   readonly readLauncher?: (filePath: string) => string
   readonly spawn?: (launch: DetachedProcessLaunch) => ChildProcess
   readonly record?: (prelaunch: SessionHostPrelaunch) => void
-  /** Claims the launch for this process in the Host state root (`host-launch-claim.ts`). */
-  readonly claimLaunch?: (stateRoot: string) => void
+  /** Claims the launch for this process in the Host state root; answers the claim's token. */
+  readonly claimLaunch?: (stateRoot: string) => string
 }
 
 const readLauncherFile = (filePath: string) => readFileSync(filePath, 'utf8')
-const CLAIM_FILE_MODE = 0o600
 
 /**
- * Writes this process's id as the profile's launch claim, so a client that starts while the Host
- * loads waits for it (`session-host/host-launch-claim.ts`, which also releases it).
+ * Writes this process's id and a token of its own as the profile's launch claim, so a client that
+ * starts while the Host loads waits for it (`session-host/host-launch-claim.ts`). The GUI releases
+ * it with that token once it has waited for, or attached past, this Host.
  */
 function claimLaunch(stateRoot: string) {
+  const token = globalThis.crypto.randomUUID()
   mkdirSync(stateRoot, { recursive: true })
-  writeFileSync(sessionHostLaunchClaimPath(stateRoot), `${process.pid}\n`, {
-    mode: CLAIM_FILE_MODE,
-  })
+  // `<pid> <token>`, as `host-launch-claim.ts` writes and reads it. It holds no secret: the file's
+  // mode is the umask's.
+  writeFileSync(sessionHostLaunchClaimPath(stateRoot), `${String(process.pid)} ${token}\n`)
+  return token
 }
 
 const LOG_LEVELS = new Set<string>(['debug', 'info', 'warn', 'error'])
@@ -204,7 +206,7 @@ function prelaunchEnvironment(input: SessionHostPrelaunchInput, userDataRoot: st
   })
 }
 
-function trackLaunchedHost(child: ChildProcess, userDataRoot: string) {
+function trackLaunchedHost(child: ChildProcess, userDataRoot: string, launchClaim: string) {
   let ended = false
   const { promise, resolve } = Promise.withResolvers<void>()
   const end = () => {
@@ -214,7 +216,12 @@ function trackLaunchedHost(child: ChildProcess, userDataRoot: string) {
   child.once('spawn', () => child.unref())
   child.once('error', end)
   child.once('exit', end)
-  const prelaunch: SessionHostPrelaunch = { userDataRoot, ended: promise, hasEnded: () => ended }
+  const prelaunch: SessionHostPrelaunch = {
+    userDataRoot,
+    ended: promise,
+    hasEnded: () => ended,
+    launchClaim,
+  }
   return prelaunch
 }
 
@@ -256,11 +263,13 @@ export function startSessionHostPrelaunch(input: SessionHostPrelaunchInput) {
         : { appImageLauncher: (input.readLauncher ?? readLauncherFile)(launcherPath) }),
     })
     // Before the spawn: a client that starts while this Host loads must find the launch claimed.
-    ;(input.claimLaunch ?? claimLaunch)(sessionHostStateRoot(userDataRoot))
+    const launchClaim = (input.claimLaunch ?? claimLaunch)(sessionHostStateRoot(userDataRoot))
     const child = (input.spawn ?? spawnDetachedProcess)(
       sessionHostLaunch(command, prelaunchEnvironment(input, userDataRoot)),
     )
-    ;(input.record ?? recordSessionHostPrelaunch)(trackLaunchedHost(child, userDataRoot))
+    ;(input.record ?? recordSessionHostPrelaunch)(
+      trackLaunchedHost(child, userDataRoot, launchClaim),
+    )
     const result: SessionHostPrelaunchDecision | null = decision
     return result
   } catch {

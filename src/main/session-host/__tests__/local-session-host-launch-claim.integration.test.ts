@@ -146,19 +146,38 @@ describe("a profile's launch claim", () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
-  it("is this process's own to launch past, and only its own to release", async () => {
+  it("is this process's own to launch past", async () => {
     const live = new Set([APP_PID, CLI_PID])
     const app = makeHostLaunchClaims({ pid: APP_PID, isProcessAlive: (id) => live.has(id) })
     const cli = makeHostLaunchClaims({ pid: CLI_PID, isProcessAlive: (id) => live.has(id) })
     const stateRoot = path.join(root, 'session-host')
 
-    await app.claim(stateRoot)
+    const token = await app.claim(stateRoot)
 
     await expect(app.launchingElsewhere(stateRoot)).resolves.toBe(false)
     await expect(cli.launchingElsewhere(stateRoot)).resolves.toBe(true)
-    await cli.release(stateRoot)
-    await expect(cli.launchingElsewhere(stateRoot)).resolves.toBe(true)
-    await app.release(stateRoot)
+    await app.release(stateRoot, token ?? '')
     await expect(cli.launchingElsewhere(stateRoot)).resolves.toBe(false)
+  })
+
+  // Review 5 of PR #640: a release judged a claim by its process id alone.
+  it('is released only by the launch that wrote it', async () => {
+    const live = new Set([APP_PID, CLI_PID])
+    const bootShim = makeHostLaunchClaims({ pid: APP_PID, isProcessAlive: (id) => live.has(id) })
+    // Another launch of the same process: ensureLocalSessionHost's, whose finally releases.
+    const sameProcess = makeHostLaunchClaims({ pid: APP_PID, isProcessAlive: (id) => live.has(id) })
+    const cli = makeHostLaunchClaims({ pid: CLI_PID, isProcessAlive: (id) => live.has(id) })
+    const stateRoot = path.join(root, 'session-host')
+    const bootToken = await bootShim.claim(stateRoot)
+
+    await sameProcess.release(stateRoot, 'a token of its own')
+    await expect(cli.launchingElsewhere(stateRoot)).resolves.toBe(true)
+
+    // A claim another process wrote over this one stays when this one is released.
+    const cliToken = await cli.claim(stateRoot)
+    await bootShim.release(stateRoot, bootToken ?? '')
+    await expect(bootShim.launchingElsewhere(stateRoot)).resolves.toBe(true)
+    await cli.release(stateRoot, cliToken ?? '')
+    await expect(bootShim.launchingElsewhere(stateRoot)).resolves.toBe(false)
   })
 })

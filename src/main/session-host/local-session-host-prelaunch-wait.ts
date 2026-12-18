@@ -28,7 +28,8 @@ export const PRELAUNCHED_HOST_ANSWER_TIMEOUT_MS = 30_000
  */
 export async function waitForPrelaunchedLocalSessionHost(
   input: LocalSessionClientConnectionInput & {
-    readonly prelaunch: Pick<SessionHostPrelaunch, 'hasEnded'>
+    readonly prelaunch: Pick<SessionHostPrelaunch, 'hasEnded'> &
+      Partial<Pick<SessionHostPrelaunch, 'launchClaim'>>
     readonly timeoutMs?: number
   },
   dependencies: LocalSessionHostLauncherDependencies = defaultLocalSessionHostLauncherDependencies,
@@ -68,8 +69,9 @@ export async function waitForPrelaunchedLocalSessionHost(
     },
   })
   // The boot shim claimed the launch for this process: released once this wait settles.
+  const { launchClaim } = input.prelaunch
   const settled = await waited.finally(() => {
-    void dependencies.launchClaims?.release(input.paths.stateRoot)
+    if (launchClaim) void dependencies.launchClaims?.release(input.paths.stateRoot, launchClaim)
   })
   if (!settled && !handingOver && lastFailure) throw lastFailure.error
   return answered
