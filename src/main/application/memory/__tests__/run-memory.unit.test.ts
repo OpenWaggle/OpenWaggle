@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
 import { createFileMemoryActivityLog } from '../../../adapters/memory/file-memory-activity-log'
 import { createFileSeenNotesStore } from '../../../adapters/memory/file-seen-notes-store'
-import { PERSONAL_NOTES } from '../../../domain/memory/note'
+import { NOTE_TEXT_MAX_LENGTH, PERSONAL_NOTES } from '../../../domain/memory/note'
 import type { AgentKernelRunMemory } from '../../../ports/agent-kernel-memory'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { prepareRunMemory } from '../run-memory'
@@ -58,6 +58,10 @@ async function harness(options: { readonly broken?: boolean; readonly now?: () =
   const counted = () => Effect.runPromise(activity.since(0))
   return { provider, prepare, personalNotes, counted }
 }
+
+// The longest note: 3 fit the lowest limit, 400 tokens, so few synced saves pass it (PR #640 CI).
+const longNote = (index: number) =>
+  `Note ${String(index).padStart(2, '0')} ${'x'.repeat(NOTE_TEXT_MAX_LENGTH - 'Note 00 '.length)}`
 
 function toolOf(memory: AgentKernelRunMemory | undefined, name: string) {
   const tool = memory?.tools.find((candidate) => candidate.name === name)
@@ -252,41 +256,38 @@ describe('Memory by Session kind and Run (#622 decisions 4 and 10)', () => {
 })
 
 describe('the always-loaded limit (#622 decision 16)', () => {
-  /** A note whose opening line, `- [<ID>] <text>` and its line break, is 100 characters. */
-  const longNote = (index: number) => `Note ${String(index).padStart(2, '0')} ${'x'.repeat(58)}`
-
   it('fails a save that would pass the limit with what the agent can do, and drops nothing', async () => {
     const { prepare, personalNotes } = await harness()
     const memory = await prepare({ settings: { ...memoryOn, memoryAlwaysLoadedLimit: 400 } })
     const saveNote = toolOf(memory, 'save_note')
-    for (let index = 1; index <= 12; index += 1) {
+    for (let index = 1; index <= 3; index += 1) {
       expect((await saveNote.execute({ text: longNote(index) })).isError).toBeUndefined()
     }
 
-    const refused = await saveNote.execute({ text: longNote(13) })
+    const refused = await saveNote.execute({ text: longNote(4) })
 
     expect(refused).toMatchObject({ isError: true, details: null })
     expect(refused.text).toMatch(/over their limit of 400/)
     expect(refused.text).toMatch(/Shorten the note, merge it .* or save it with load "on-demand"/)
-    expect(await personalNotes()).toHaveLength(12)
-    const onDemand = await saveNote.execute({ text: longNote(13), load: 'on-demand' })
+    expect(await personalNotes()).toHaveLength(3)
+    const onDemand = await saveNote.execute({ text: longNote(4), load: 'on-demand' })
     expect(onDemand.isError).toBeUndefined()
   })
 
   it('opens with the pinned notes in order up to a lowered limit, and counts the rest', async () => {
     const { prepare, personalNotes } = await harness()
     const saveNote = toolOf(await prepare(), 'save_note')
-    for (let index = 1; index <= 20; index += 1) await saveNote.execute({ text: longNote(index) })
+    for (let index = 1; index <= 5; index += 1) await saveNote.execute({ text: longNote(index) })
 
     const lowered = await prepare({ settings: { ...memoryOn, memoryAlwaysLoadedLimit: 400 } })
 
     expect(lowered?.opening).toMatchObject({
-      sets: [{ scope: 'personal', loaded: 12, overLimit: 8 }],
+      sets: [{ scope: 'personal', loaded: 3, overLimit: 2 }],
     })
     const text = lowered?.opening.kind === 'loaded' ? lowered.opening.text : ''
-    expect(text).toContain(longNote(12))
-    expect(text).not.toContain(longNote(13))
-    expect(await personalNotes()).toHaveLength(20)
+    expect(text).toContain(longNote(3))
+    expect(text).not.toContain(longNote(4))
+    expect(await personalNotes()).toHaveLength(5)
   })
 })
 
@@ -319,12 +320,11 @@ describe('note updates and expiry (#622 decisions 3 and 23)', () => {
       await prepare({ session: { ...chat, id: SessionId('chat-2') } }),
       'save_note',
     )
-    for (let index = 1; index <= 20; index += 1) {
-      await saveNote.execute({ text: `Note ${String(index).padStart(2, '0')} ${'x'.repeat(58)}` })
-    }
+    for (let index = 1; index <= 5; index += 1) await saveNote.execute({ text: longNote(index) })
 
     const lowered = await prepare({ settings: { ...memoryOn, memoryAlwaysLoadedLimit: 400 } })
 
-    expect(lowered?.pendingUpdates[0]?.details.counts.added).toBe(12)
+    expect(lowered?.opening).toMatchObject({ sets: [{ loaded: 3, overLimit: 2 }] })
+    expect(lowered?.pendingUpdates[0]?.details.counts.added).toBe(3)
   })
 })
