@@ -36,11 +36,13 @@ export function packageReleaseArtifactRunEnvironment(
 function missingArtifactMessage(artifactName: string) {
   return [
     `No exact successful release-candidate CI artifact exists for ${artifactName}.`,
-    'CI attests the package tarballs for the Git tree of the release pull request head. Two causes:',
+    'CI attests the package tarballs for the Git tree of the release pull request head. The usual causes:',
     '- CI had not passed on that head when the pull request merged. Re-run this job once it has.',
     '- The pull request merged while behind main, so the merged tree is not the attested one.',
     '  No re-run fixes that: follow "A package release PR merged stale" in',
     '  docs/release-and-versioning.md.',
+    'Otherwise an artifact of that name exists and was refused: it expired (30 days), or its run is',
+    'not a successful ci.yml pull request or dispatch run for its own head.',
   ].join('\n')
 }
 

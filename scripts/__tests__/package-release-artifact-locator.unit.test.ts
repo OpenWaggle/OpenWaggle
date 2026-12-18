@@ -102,5 +102,6 @@ describe('package release artifact locator', () => {
     await expect(failure).rejects.toThrow('merged while behind main')
     await expect(failure).rejects.toThrow('No re-run fixes that')
     await expect(failure).rejects.toThrow('"A package release PR merged stale"')
+    await expect(failure).rejects.toThrow('it expired (30 days)')
   })
 })
