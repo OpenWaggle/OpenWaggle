@@ -35,15 +35,18 @@ stop_mounter() {
   [ -z "$2" ] || rmdir "$2" 2>/dev/null
 }
 # Whether $1 is a mount point still: mountpoint(1) where it exists, else /proc/self/mountinfo,
-# which escapes a backslash, space or tab in a mount point as octal.
+# which names a mount point by its resolved path and escapes a backslash, space or tab in it as
+# octal. OPENWAGGLE_TEST_MOUNTINFO stands in for that file in the launcher's tests only.
 is_mounted() {
   if command -v mountpoint >/dev/null 2>&1; then
     mountpoint -q "$1"
     return
   fi
-  [ -r /proc/self/mountinfo ] || return 1
-  OPENWAGGLE_MOUNT=$(printf '%s' "$1" | sed 's/\\/\\134/g; s/ /\\040/g; s/	/\\011/g') \
-    awk '$5 == ENVIRON["OPENWAGGLE_MOUNT"] { found = 1 } END { exit !found }' /proc/self/mountinfo
+  mountinfo=${OPENWAGGLE_TEST_MOUNTINFO:-/proc/self/mountinfo}
+  [ -r "$mountinfo" ] || return 1
+  resolved=$(realpath "$1" 2>/dev/null || readlink -f "$1" 2>/dev/null) || resolved=$1
+  OPENWAGGLE_MOUNT=$(printf '%s' "$resolved" | sed 's/\\/\\134/g; s/ /\\040/g; s/	/\\011/g') \
+    awk '$5 == ENVIRON["OPENWAGGLE_MOUNT"] { found = 1 } END { exit !found }' "$mountinfo"
 }
 for old in "$parent"/run.*; do
   [ -d "$old" ] || continue
