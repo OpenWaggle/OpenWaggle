@@ -23,9 +23,18 @@ const RETRY_POLL_INTERVAL_MS = 100
 
 /**
  * How long before its deadline a click stops looking for a target it has not found, so it reports
- * "not found" itself instead of losing the race to the action's timeout (#581).
+ * "not found" itself instead of losing the race to the action's timeout (#581). A short timeout
+ * keeps most of its time for the search: the reserve is at most a quarter of it.
  */
 const NOT_FOUND_REPORT_RESERVE_MS = 250
+const NOT_FOUND_REPORT_RESERVE_SHARE = 4
+
+function notFoundReportReserveMs(timeoutMs: number) {
+  return Math.min(
+    NOT_FOUND_REPORT_RESERVE_MS,
+    Math.floor(timeoutMs / NOT_FOUND_REPORT_RESERVE_SHARE),
+  )
+}
 
 function clickTargetNotFound(locator: string, ending: string) {
   return new BrowserPreviewActionNotPerformedError(
@@ -43,6 +52,7 @@ export async function retryBrowserPreviewClickPoint(
   locator: string,
   timeoutMs: number,
 ) {
+  const reserveMs = notFoundReportReserveMs(timeoutMs)
   let searched = false
   while (true) {
     let answer: unknown
@@ -64,7 +74,7 @@ export async function retryBrowserPreviewClickPoint(
       .exhaustive()
     if (point !== null) return point
     searched = true
-    const waitMs = context.remainingTimeMs() - NOT_FOUND_REPORT_RESERVE_MS
+    const waitMs = context.remainingTimeMs() - reserveMs
     if (waitMs <= 0) throw clickTargetNotFound(locator, `within ${String(timeoutMs)} ms`)
     await browserPreviewAutomationDelay(Math.min(RETRY_POLL_INTERVAL_MS, waitMs), context.signal)
   }

@@ -105,6 +105,23 @@ describe('browser preview actions that fail before acting', () => {
     expect(sentMethods(sendCommand)).not.toContain('Input.dispatchMouseEvent')
   })
 
+  it('keeps searching through most of a short click timeout before it reports not found', async () => {
+    let polls = 0
+    const { page } = createPage((pageFunction) => {
+      if (pageFunction === browserPreviewPlaywrightInstalledInPage) return true
+      if (pageFunction === browserPreviewPageClickPoint) polls += 1
+      return { kind: 'not-found' }
+    })
+
+    const click = clickBrowserPreviewPage(new BrowserPreviewAutomationController(), page, {
+      selector: '#does-not-exist-xyz',
+      timeoutMs: 250,
+    })
+
+    await expect(click).rejects.toBeInstanceOf(BrowserPreviewActionNotPerformedError)
+    expect(polls).toBeGreaterThan(1)
+  })
+
   it('fails a click whose search human input ended, without any input', async () => {
     let polls = 0
     const { page, sendCommand, contentsEvents } = createPage((pageFunction) => {
