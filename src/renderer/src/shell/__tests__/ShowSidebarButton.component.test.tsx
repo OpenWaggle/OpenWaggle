@@ -1,6 +1,7 @@
 import type { UpdateStatus } from '@shared/types/updater'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Button } from '@/shared/ui/Button'
 import { ShowSidebarButton } from '../ShowSidebarButton'
 
 const mocks = vi.hoisted(() => ({ getUpdateStatus: vi.fn<() => Promise<UpdateStatus>>() }))
@@ -24,6 +25,19 @@ describe('ShowSidebarButton', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show sidebar' }))
     expect(onToggleSidebar).toHaveBeenCalledOnce()
     expect(document.querySelector('[data-qa="show-sidebar-update-dot"]')).toBeNull()
+  })
+
+  it('moves focus to Hide sidebar, which undoes the press', async () => {
+    render(
+      <>
+        <ShowSidebarButton onToggleSidebar={vi.fn()} />
+        <Button data-qa="sidebar-hide">Hide sidebar</Button>
+      </>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show sidebar' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hide sidebar' })).toHaveFocus())
   })
 
   it('says an update is waiting in the hidden sidebar', async () => {

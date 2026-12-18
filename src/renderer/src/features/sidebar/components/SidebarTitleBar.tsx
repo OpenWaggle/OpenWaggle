@@ -18,6 +18,16 @@ import { useUIStore } from '@/shell/ui-store'
  */
 export function SidebarTitleBar({ isFullscreen }: { readonly isFullscreen: boolean }) {
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
+
+  // The press hides the button it came from, so focus goes to the one that undoes it (the
+  // header's or a page bar's Show sidebar) once that is drawn, not to the page body.
+  function hideSidebar() {
+    toggleSidebar()
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-show-sidebar]')?.focus()
+    })
+  }
+
   return (
     <div
       data-qa="sidebar-titlebar"
@@ -39,7 +49,7 @@ export function SidebarTitleBar({ isFullscreen }: { readonly isFullscreen: boole
         aria-expanded={true}
         title="Hide sidebar"
         data-qa="sidebar-hide"
-        onClick={toggleSidebar}
+        onClick={hideSidebar}
         className="no-drag ml-auto"
       >
         <PanelLeft className="size-4" />

@@ -1,7 +1,7 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useProviderStore } from '@/features/providers/state'
@@ -15,6 +15,7 @@ import {
   resizeObservedTo,
 } from '@/test-utils/delivering-resize-observer'
 import { nextFrame } from '@/test-utils/next-frame'
+import { Button } from '@/shared/ui/Button'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
@@ -140,6 +141,19 @@ describe('Sidebar sections (ADR 0090)', () => {
     fireEvent.click(hide)
 
     expect(useUIStore.getState().sidebarOpen).toBe(false)
+  })
+
+  it('moves focus from Hide sidebar to Show sidebar, which undoes the press', async () => {
+    render(
+      <>
+        <Sidebar />
+        <Button data-show-sidebar="">Show sidebar</Button>
+      </>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show sidebar' })).toHaveFocus())
   })
 
   it('leaves the macOS window buttons their space in the strip', () => {

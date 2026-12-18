@@ -7,17 +7,29 @@ import { Button } from '@/shared/ui/Button'
  *
  * The update button lives in the sidebar footer, so a hidden sidebar would hide an update that is
  * ready, waiting or failed. A dot here says the sidebar has one; the name says which.
+ *
+ * Showing the sidebar removes this button, so focus goes to the sidebar's Hide sidebar, the button
+ * that undoes the press; `data-show-sidebar` is how Hide sidebar finds this one for the same reason.
  */
 export function ShowSidebarButton({ onToggleSidebar }: { readonly onToggleSidebar: () => void }) {
   const update = useUpdateIndicator()
   const label = update ? `Show sidebar · ${update.label}` : 'Show sidebar'
+
+  function showSidebar() {
+    onToggleSidebar()
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-qa="sidebar-hide"]')?.focus()
+    })
+  }
+
   return (
     <Button
       variant="ghost"
       size="icon-sm"
       aria-label={label}
       aria-expanded={false}
-      onClick={onToggleSidebar}
+      data-show-sidebar=""
+      onClick={showSidebar}
       className="no-drag relative shrink-0"
       title={label}
     >
