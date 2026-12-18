@@ -1,7 +1,9 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import type { BrowserPreviewAutomationTypeInput } from '@shared/types/browser-preview-automation'
+import { BrowserPreviewActionNotPerformedError } from '../../../ports/browser-preview-automation-service'
 import type { BrowserPreviewAutomationActionContext } from './browser-preview-automation-control'
 import { browserPreviewAutomationDelay } from './browser-preview-automation-delay'
+import { BrowserPreviewAutomationInterruptedError } from './browser-preview-automation-interruption'
 import { browserPreviewTypePageInput } from './browser-preview-automation-page-inputs'
 import {
   browserPreviewPageClickPoint,
@@ -19,15 +21,40 @@ import {
  */
 const RETRY_POLL_INTERVAL_MS = 100
 
+/**
+ * How long before its deadline a click stops looking for a target it has not found, so it reports
+ * "not found" itself instead of losing the race to the action's timeout (#581).
+ */
+const NOT_FOUND_REPORT_RESERVE_MS = 250
+
+function clickTargetNotFound(locator: string, ending: string) {
+  return new BrowserPreviewActionNotPerformedError(
+    `Click target not found: no visible, enabled element matched ${JSON.stringify(locator)} ${ending}. Nothing was clicked.`,
+  )
+}
+
+/**
+ * Finds the click point, retrying while the target is missing. Every poll before a point is found
+ * returns before acting (`browserPreviewPageClickPoint` scrolls only a found target) and no input
+ * is dispatched until this returns, so a search that ends without a target fails definitely.
+ */
 export async function retryBrowserPreviewClickPoint(
   context: BrowserPreviewAutomationActionContext,
   locator: string,
+  timeoutMs: number,
 ) {
+  let searched = false
   while (true) {
-    const outcome = decodeBrowserPreviewClickPointOutcome(
-      await context.callPageFunction(browserPreviewPageClickPoint, { locator }),
-    )
-    const point = matchBy(outcome, 'kind')
+    let answer: unknown
+    try {
+      answer = await context.callPageFunction(browserPreviewPageClickPoint, { locator })
+    } catch (error) {
+      if (searched && error instanceof BrowserPreviewAutomationInterruptedError) {
+        throw clickTargetNotFound(locator, 'before human input or tab disposal ended the search')
+      }
+      throw error
+    }
+    const point = matchBy(decodeBrowserPreviewClickPointOutcome(answer), 'kind')
       .with('point', ({ x, y }) => ({ x, y }))
       .with('not-found', () => null)
       .with('invalid-selector', ({ message }) => {
@@ -36,10 +63,10 @@ export async function retryBrowserPreviewClickPoint(
       .with('runtime-missing', throwBrowserPreviewRuntimeMissing)
       .exhaustive()
     if (point !== null) return point
-    await browserPreviewAutomationDelay(
-      Math.min(RETRY_POLL_INTERVAL_MS, context.remainingTimeMs()),
-      context.signal,
-    )
+    searched = true
+    const waitMs = context.remainingTimeMs() - NOT_FOUND_REPORT_RESERVE_MS
+    if (waitMs <= 0) throw clickTargetNotFound(locator, `within ${String(timeoutMs)} ms`)
+    await browserPreviewAutomationDelay(Math.min(RETRY_POLL_INTERVAL_MS, waitMs), context.signal)
   }
 }
 
