@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ProjectTaskReference } from '@shared/types/action-definitions'
@@ -94,6 +94,37 @@ describe('a package script outside the declared workspaces', () => {
       'frontend is not a workspace of this project, because "!frontend" in package.json leaves it out. Remove that pattern to run its scripts.',
     )
     expect(await listedDirectories()).toEqual([])
+  })
+
+  /* PR #658 review P3: the reason named pnpm-workspace.yaml whenever it existed. */
+  it('names the file the exclusion comes from when both files declare workspaces', async () => {
+    await json('package.json', { workspaces: ['*', '!frontend'] })
+    await put('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n")
+    await json('frontend/package.json', { scripts: { test: 'vitest' } })
+    expect((await discoverProjectTasks(root, [frontendTask()])).refused?.[0]?.refusal).toEqual({
+      type: 'not-a-workspace',
+      directory: 'frontend',
+      declaredIn: 'package.json',
+      excludedBy: '!frontend',
+    })
+
+    await json('package.json', { workspaces: ['packages/*'] })
+    await put('pnpm-workspace.yaml', "packages:\n  - '*'\n  - '!frontend'\n")
+    expect(
+      (await discoverProjectTasks(root, [frontendTask()])).refused?.[0]?.refusal.declaredIn,
+    ).toBe('pnpm-workspace.yaml')
+  })
+
+  /* PR #658 review P3: a lockfile that could not be checked dropped the reason. */
+  it('keeps the reason when the root lockfile cannot be checked', async () => {
+    await json('package.json', { scripts: {} })
+    await symlink('pnpm-lock.yaml', join(root, 'pnpm-lock.yaml'))
+    await json('frontend/package.json', { scripts: { test: 'vitest' } })
+    expect((await discoverProjectTasks(root, [frontendTask()])).refused?.[0]?.refusal).toEqual({
+      type: 'not-a-workspace',
+      directory: 'frontend',
+      declaredIn: 'package.json',
+    })
   })
 
   it('gives no reason for a script or package.json that really disappeared', async () => {

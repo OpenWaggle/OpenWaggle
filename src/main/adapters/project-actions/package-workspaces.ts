@@ -46,7 +46,10 @@ function safeWorkspacePattern(pattern: string) {
   return pattern
 }
 
-/** The root's declared workspace patterns, and whether a pnpm-workspace.yaml adds to them. */
+/**
+ * The root's declared workspace patterns, whether a pnpm-workspace.yaml adds to them, and the ones
+ * it adds, so a refusal names the file an exclusion came from.
+ */
 export async function workspaceDeclaration(workspace: string, manifest: PackageManifest) {
   const patterns = [
     ...match(manifest.workspaces)
@@ -55,11 +58,16 @@ export async function workspaceDeclaration(workspace: string, manifest: PackageM
       .otherwise(() => []),
   ]
   const pnpmSource = await readTaskSource(workspace, 'pnpm-workspace.yaml')
+  const pnpmPatterns: string[] = []
   if (pnpmSource !== null) {
     const yaml = parseDocument(pnpmSource)
     if (yaml.errors.length) throw new Error(yaml.errors.map((error) => error.message).join('; '))
     const value: unknown = yaml.toJS({ maxAliasCount: 0 })
-    patterns.push(...(decodeUnknownOrThrow(workspaceSchema, value).packages ?? []))
+    pnpmPatterns.push(...(decodeUnknownOrThrow(workspaceSchema, value).packages ?? []))
   }
-  return { patterns: patterns.map(safeWorkspacePattern), pnpmFile: pnpmSource !== null }
+  return {
+    patterns: [...patterns, ...pnpmPatterns].map(safeWorkspacePattern),
+    pnpmFile: pnpmSource !== null,
+    pnpmPatterns: new Set(pnpmPatterns),
+  }
 }

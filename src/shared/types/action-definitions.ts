@@ -157,7 +157,10 @@ export interface ProjectTaskRefusal {
   readonly type: 'not-a-workspace'
   /** The package folder, relative to the project root. */
   readonly directory: string
-  /** Where this project declares its workspace packages: pnpm reads only pnpm-workspace.yaml. */
+  /**
+   * The file to change: the one the excluding pattern comes from; else pnpm-workspace.yaml when it
+   * exists, package.json when it lists workspaces, otherwise the file the project's runner reads.
+   */
   readonly declaredIn: 'package.json' | 'pnpm-workspace.yaml'
   /** The `!` pattern that leaves the folder out, when one does. */
   readonly excludedBy?: string

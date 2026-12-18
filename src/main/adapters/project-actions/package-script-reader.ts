@@ -124,14 +124,18 @@ async function packageSources(workspace: string, manifest: PackageManifest) {
 
 /**
  * Why a folder outside the declared workspaces is refused, when its package.json has the script
- * (ADR 0035). The reason names the file that declares them: pnpm-workspace.yaml when there is
- * one, package.json when it lists workspaces, otherwise the file the project's runner reads.
+ * (ADR 0035). The reason names the file that declares them: the one an excluding pattern comes
+ * from, else pnpm-workspace.yaml when there is one, package.json when it lists workspaces,
+ * otherwise the file the project's runner reads.
  */
 async function workspaceRefusal(
   workspace: string,
   root: PackageManifest,
   reference: ProjectTaskReference,
-  declaration: { readonly pnpmFile: boolean; readonly excludedBy: string | undefined },
+  declaration: {
+    readonly pnpmFile: boolean
+    readonly excludedBy?: { readonly pattern: string; readonly pnpmFile: boolean }
+  },
 ) {
   // A package.json outside the workspaces was never read to run it, so an unreadable one only
   // goes without a reason, as before; the launch still names the reference it refused.
@@ -143,17 +147,27 @@ async function workspaceRefusal(
   ) {
     return {}
   }
+  const { excludedBy } = declaration
   const pnpm =
-    declaration.pnpmFile ||
-    (root.workspaces === undefined &&
-      (await runnerFor(workspace, '.', root.packageManager)).runner === 'pnpm')
+    excludedBy?.pnpmFile ??
+    (declaration.pnpmFile ||
+      (root.workspaces === undefined && (await rootRunsPnpm(workspace, root))))
   const refusal: ProjectTaskRefusal = {
     type: 'not-a-workspace',
     directory: reference.directory,
     declaredIn: pnpm ? 'pnpm-workspace.yaml' : 'package.json',
-    ...(declaration.excludedBy === undefined ? {} : { excludedBy: declaration.excludedBy }),
+    ...(excludedBy === undefined ? {} : { excludedBy: excludedBy.pattern }),
   }
   return { refusal }
+}
+
+/**
+ * Whether the root's runner is pnpm, for the wording of a refusal only: a lockfile that cannot be
+ * checked leaves the reason naming package.json rather than dropping it.
+ */
+async function rootRunsPnpm(workspace: string, root: PackageManifest) {
+  const found = await runnerFor(workspace, '.', root.packageManager).catch(() => null)
+  return found?.runner === 'pnpm'
 }
 
 interface RequestedSources {
@@ -180,7 +194,7 @@ async function requestedPackageSource(
   ) {
     return none
   }
-  const { patterns, pnpmFile } = await workspaceDeclaration(workspace, manifest)
+  const { patterns, pnpmFile, pnpmPatterns } = await workspaceDeclaration(workspace, manifest)
   const ancestors = segments.map((_, index) => segments.slice(0, index + 1).join('/'))
   const declared = patterns.some(
     (pattern) => !pattern.startsWith('!') && matchesWorkspaceDirectory(directory, pattern),
@@ -196,7 +210,9 @@ async function requestedPackageSource(
     ...none,
     ...(await workspaceRefusal(workspace, manifest, reference, {
       pnpmFile,
-      excludedBy: declared ? excludedBy : undefined,
+      ...(declared && excludedBy !== undefined
+        ? { excludedBy: { pattern: excludedBy, pnpmFile: pnpmPatterns.has(excludedBy) } }
+        : {}),
     })),
   }
   return refused
