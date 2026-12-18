@@ -214,7 +214,7 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   one batch at a time instead of looping; page removals under the write lock run through
   `mapWithConcurrency` (8 at once).
 
-## Import from other tools (slice 16, maintainer Q20/Q21)
+## Import from other tools (slice 16, maintainer Q20/Q21/Q22)
 
 - Domain, no I/O: `note-import-entries.ts` splits Hermes files on lines holding only `§` (its
   `ENTRY_DELIMITER` is `\n§\n`, so an inline `§` stays; a pasted `═` rule/`MEMORY (your personal
@@ -222,9 +222,18 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   nested bullets stay in them) and paragraphs, with the nearest heading as `section`; frontmatter,
   HTML comments, rules and empty entries dropped, a fenced block one entry. `note-import-drafts.ts`:
   text = first line, cut to its first sentence or a word + `…` over 300; details = whole entry when
-  shortened, always ending `Imported from <origin>[, under “<section>”].` (the import marker: Note
-  has no field for it, and `sourceSessionId` stays absent). `importedNoteKey` (NFKC, case, spacing,
-  curly quotes, closing punctuation) is the duplicate compare.
+  shortened, then `Section: <heading>` when there is one; otherwise no details. `importedNoteKey`
+  (NFKC, case, spacing, curly quotes, closing punctuation) is the duplicate compare.
+- Provenance (Q22): `Note.importedFrom` (and `NoteRecord.importedFrom`, so Undo of a delete and the
+  vault index's cached JSON keep it) holds the preview's `origin` ("Hermes USER.md", "Hermes
+  MEMORY.md (profile work)", "OpenClaw MEMORY.md", a chosen file's name); the renderer sends it back
+  as `MemoryNotesImportRequest.origin`, and the Host scrubs it to one line. Comb writes
+  `x-openwaggle-imported-from`, vault agent pages `memory-imported-from`, both absent when unset;
+  edits, pins, restores and provider copies keep it through spreads. `sourceSessionId` stays absent
+  and `generatedBy` stays `'user'`. The notes row shows `Imported from <file> · added by you <when>`
+  and `· edited by you <when>` only once `updatedAt > createdAt`. Never in the opening, search
+  results or tool content; an agent correction (`save_note` with `replaces`) is a new agent note and
+  does not carry it.
 - `application/memory/note-import-sources.ts` finds Hermes (`HERMES_HOME` if absolute, a
   `<root>/profiles/<name>` value names its root; else `~/.hermes`, `%LOCALAPPDATA%\hermes` on
   Windows; plus `profiles/<name>/memories`, skipping `.deleted`) and `~/.openclaw/workspace`

@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import { NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
+import { type Note, NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { agentNote, headerOf, testVault } from './vault-test-support'
 
 /** Obsidian 1.15 infers a property as a date and time only from exactly this form (local time). */
@@ -111,6 +111,34 @@ describe("the agent's pages read well in Obsidian (#622 decision 24, 2026-12-18)
     const [listed] = await vault.list()
 
     expect(listed?.updatedAt).toBe(note.updatedAt)
+  })
+
+  it('records where an imported note came from as flat text, kept on a pin and an edit', async () => {
+    const vault = await testVault()
+    const { sourceSessionId: _none, ...rest } = agentNote({
+      load: 'on-demand',
+      generatedBy: 'user',
+    })
+    const imported: Note = { ...rest, importedFrom: 'Hermes MEMORY.md (profile work)' }
+    const file = 'OpenWaggle/Answers in Spanish.md'
+
+    await vault.save(imported)
+    expect(propertiesOf(await vault.read(file))).toMatchObject({
+      'memory-imported-from': 'Hermes MEMORY.md (profile work)',
+      'memory-author': 'user',
+    })
+    expect(await vault.list()).toEqual([imported])
+
+    await vault.save({ ...imported, load: 'always' })
+    await vault.save({ ...imported, details: 'Unless asked.' })
+
+    expect(propertiesOf(await vault.read(file))).toMatchObject({
+      'memory-imported-from': 'Hermes MEMORY.md (profile work)',
+    })
+    expect(await vault.list()).toEqual([{ ...imported, details: 'Unless asked.' }])
+    const { importedFrom: _gone, ...unmarked } = imported
+    await vault.save(unmarked)
+    expect(propertiesOf(await vault.read(file))).not.toHaveProperty('memory-imported-from')
   })
 
   it('reads the text from the first line the person edited, and keeps keys they added on a pin', async () => {

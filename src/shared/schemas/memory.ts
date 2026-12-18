@@ -81,6 +81,7 @@ export const noteRecordSchema: Schema.Codec<NoteRecord> = Schema.Struct({
   load: Schema.Literals(NOTE_LOAD_KINDS),
   expiresAt: Schema.optionalKey(Schema.Number),
   sourceSessionId: Schema.optionalKey(Schema.String),
+  importedFrom: Schema.optionalKey(Schema.String),
   createdAt: Schema.Number,
   updatedAt: Schema.Number,
   generatedBy: Schema.Literals(['agent', 'user']),

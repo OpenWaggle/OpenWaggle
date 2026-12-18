@@ -159,6 +159,27 @@ describe('copying notes when the user switches provider (#622 decisions 5 and 24
     expect(await list(back.provider)).toEqual([note])
   })
 
+  it('keeps where an imported note came from both ways', async () => {
+    const comb = await testComb()
+    const vault = await testVault()
+    const back = await testComb()
+    const { sourceSessionId: _none, ...rest } = wholeMinuteNote({
+      text: 'Prefers answers in British English',
+      load: 'on-demand',
+      generatedBy: 'user',
+    })
+    const note: Note = { ...rest, importedFrom: 'Hermes USER.md' }
+    await comb.save(note)
+
+    await copy(comb.provider, vault.provider)
+    const page = await vault.read('OpenWaggle/Prefers answers in British English.md')
+    await copy(vault.provider, back.provider)
+
+    expect(page).toMatch(/^memory-imported-from: Hermes USER\.md$/m)
+    expect(await vault.list()).toEqual([note])
+    expect(await list(back.provider)).toEqual([note])
+  })
+
   it('copies a pinned note that would take the target past the always-loaded limit as on demand, and says so', async () => {
     const source = inMemoryProvider([
       testNote({ text: 'Answers in Spanish' }),

@@ -36,22 +36,18 @@ const OPENCLAW_MEMORY: MemoryImportSource = {
   path: '/Users/me/.openclaw/workspace/MEMORY.md',
   entries: 3,
 }
-const FROM = 'Imported from Hermes USER.md.'
-
 const PREVIEW: MemoryImportPreview = {
   kind: 'drafts',
   origin: 'Hermes USER.md',
   drafts: [
-    { text: 'Name: Sam, a backend engineer in Lisbon', details: FROM },
-    { text: 'Prefers answers in British English', details: FROM, alreadyThere: true },
+    { text: 'Name: Sam, a backend engineer in Lisbon' },
+    { text: 'Prefers answers in British English', alreadyThere: true },
     {
       text: 'Staging deploy token is [REDACTED_GITHUB_TOKEN], rotated monthly',
-      details: FROM,
       removedSecrets: ['github-token'],
     },
     {
       text: '[REDACTED_API_KEY]',
-      details: FROM,
       removedSecrets: ['api-key'],
       refused: 'The note text was only an API key, and notes never keep secrets.',
     },
@@ -146,6 +142,7 @@ it('imports only the ticked notes, as edited, then reports and reads the notes a
   await user.click(within(review).getByRole('button', { name: 'Import 1 note' }))
 
   expect(api.importMemoryNotes).toHaveBeenCalledWith({
+    origin: 'Hermes USER.md',
     notes: [{ text: 'Name: Sam, backend engineer' }],
   })
   const done = await screen.findByRole('dialog', { name: 'Notes imported' })
@@ -190,7 +187,7 @@ it('reviews a chosen Markdown file, and does nothing when the dialog is cancelle
   api.previewMemoryImport.mockResolvedValue({
     kind: 'drafts',
     origin: 'codex.md',
-    drafts: [{ text: 'Uses fish', details: 'Imported from codex.md.' }],
+    drafts: [{ text: 'Uses fish', details: 'Section: Directives' }],
   })
   await user.click(within(dialog).getByRole('button', { name: 'Choose a file…' }))
 

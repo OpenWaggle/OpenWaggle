@@ -75,18 +75,10 @@ describe('previewMemoryImport', () => {
       kind: 'drafts',
       origin: 'Hermes USER.md',
       drafts: [
-        {
-          text: 'Name: Sam, a backend engineer in Lisbon',
-          details: 'Imported from Hermes USER.md.',
-        },
-        {
-          text: 'Prefers answers in British English',
-          details: 'Imported from Hermes USER.md.',
-          alreadyThere: true,
-        },
+        { text: 'Name: Sam, a backend engineer in Lisbon' },
+        { text: 'Prefers answers in British English', alreadyThere: true },
         {
           text: 'Staging deploy token is [REDACTED_GITHUB_TOKEN], rotated monthly',
-          details: 'Imported from Hermes USER.md.',
           removedSecrets: ['github-token'],
         },
       ],
@@ -107,7 +99,7 @@ describe('previewMemoryImport', () => {
     if (preview.kind !== 'drafts') throw new Error('Expected drafts')
     expect(preview.origin).toBe('codex.md')
     expect(preview.drafts.map((draft) => draft.text)).toHaveLength(5)
-    expect(preview.drafts[1]?.details).toBe('Imported from codex.md, under “Directives”.')
+    expect(preview.drafts[1]?.details).toBe('Section: Directives')
     expect(preview.drafts[4]).toMatchObject({
       removedSecrets: ['api-key'],
       refused: expect.stringContaining('only an API key'),
@@ -131,8 +123,9 @@ describe('previewMemoryImport', () => {
 
 describe('importMemoryNotes', () => {
   const request: MemoryNotesImportRequest = {
+    origin: 'Hermes USER.md',
     notes: [
-      { text: 'Prefers answers in British English', details: 'Imported from Hermes USER.md.' },
+      { text: 'Prefers answers in British English' },
       { text: 'Uses fish as the login shell' },
       { text: 'Uses fish as the login shell.' },
       { text: 'Disk is full here' },
@@ -165,6 +158,7 @@ describe('importMemoryNotes', () => {
         load: 'on-demand',
         generatedBy: 'user',
         environmentId: 'env-home',
+        importedFrom: 'Hermes USER.md',
       }),
       expect.objectContaining({
         text: 'Deploys on Fridays',
@@ -178,7 +172,7 @@ describe('importMemoryNotes', () => {
     const comb = await testComb()
     const report = await runWith(
       comb.provider,
-      importMemoryNotes({ notes: [{ text: 'x'.repeat(301) }] }, NOW),
+      importMemoryNotes({ origin: 'notes.md', notes: [{ text: 'x'.repeat(301) }] }, NOW),
     )
     expect(report.imported).toBe(0)
     expect(report.failed[0]?.reason).toContain('301 characters')
@@ -188,12 +182,18 @@ describe('importMemoryNotes', () => {
     const vault = await testVault()
     const report = await runWith(
       vault.provider,
-      importMemoryNotes({ notes: [{ text: 'Uses fish as the login shell' }] }, NOW),
+      importMemoryNotes(
+        { origin: 'OpenClaw MEMORY.md', notes: [{ text: 'Uses fish as the login shell' }] },
+        NOW,
+      ),
     )
     expect(report.imported).toBe(1)
-    expect(await vault.read('OpenWaggle/Uses fish as the login shell.md')).toContain(
-      'Uses fish as the login shell',
-    )
+    const page = await vault.read('OpenWaggle/Uses fish as the login shell.md')
+    expect(page).toMatch(/^memory-imported-from: OpenClaw MEMORY\.md$/m)
+    expect(page).toContain('---\nUses fish as the login shell\n')
+    expect(await list(vault.provider)).toEqual([
+      expect.objectContaining({ importedFrom: 'OpenClaw MEMORY.md' }),
+    ])
   })
 
   it('fails every note when Personal notes cannot be read', async () => {
@@ -204,7 +204,7 @@ describe('importMemoryNotes', () => {
     }
     const report = await runWith(
       unreadable,
-      importMemoryNotes({ notes: [{ text: 'One' }, { text: 'Two' }] }, NOW),
+      importMemoryNotes({ origin: 'notes.md', notes: [{ text: 'One' }, { text: 'Two' }] }, NOW),
     )
     expect(report).toEqual({
       imported: 0,

@@ -38,6 +38,7 @@ const noteRecordSchema = Schema.Struct({
   load: noteLoadSchema,
   expiresAt: Schema.optionalKey(Schema.Finite),
   sourceSessionId: Schema.optionalKey(idSchema),
+  importedFrom: Schema.optionalKey(textSchema),
   createdAt: Schema.Finite,
   updatedAt: Schema.Finite,
   generatedBy: Schema.Literals(['agent', 'user']),

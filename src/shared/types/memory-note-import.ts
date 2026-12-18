@@ -55,6 +55,8 @@ export type MemoryImportPreview =
 
 /** The notes the person ticked, as they edited them. */
 export interface MemoryNotesImportRequest {
+  /** The preview's `origin`, which each note keeps as where it came from. */
+  readonly origin: string
   readonly notes: readonly { readonly text: string; readonly details?: string }[]
 }
 

@@ -8,7 +8,8 @@
  * - Secrets are scrubbed before a draft is shown, and again before each save.
  * - A note whose text Personal notes already hold is marked in the review and skipped on import.
  * - An imported note loads on demand, names no Session, and is the person's (`generatedBy: 'user'`):
- *   they chose and could edit every one. Its details end with the file it came from.
+ *   they chose and could edit every one. Its `importedFrom` names the file it came from
+ *   (maintainer decision Q22), which the notes page shows and the agent never sees.
  * - The other tool's files are only read. One note that fails does not stop the rest.
  */
 import type {
@@ -27,6 +28,7 @@ import {
   NOTE_ID_RANDOM_BYTES,
   normalizeNoteDetails,
   normalizeNoteText,
+  noteTextAsOneLine,
   PERSONAL_NOTES,
 } from '../../domain/memory/note'
 import { importedNoteDraft, importedNoteKey } from '../../domain/memory/note-import-drafts'
@@ -87,13 +89,13 @@ function personalNoteKeys(provider: MemoryProviderShape) {
 }
 
 /** The entry as a draft: scrubbed first, so shortening cannot cut a secret in two. */
-function draftOf(entry: ImportedEntry, origin: string, held: ReadonlySet<string>) {
+function draftOf(entry: ImportedEntry, held: ReadonlySet<string>) {
   const body = scrubSecrets(entry.body)
   const section = entry.section === undefined ? undefined : scrubSecrets(entry.section)
-  const draft = importedNoteDraft(
-    { body: body.text, ...(section === undefined ? {} : { section: section.text }) },
-    origin,
-  )
+  const draft = importedNoteDraft({
+    body: body.text,
+    ...(section === undefined ? {} : { section: section.text }),
+  })
   const removed = [...new Set([...body.removed, ...(section?.removed ?? [])])]
   const refused = onlySecretsRefusal(draft.text, removed)
   const shown: MemoryImportDraft = {
@@ -108,11 +110,11 @@ function draftOf(entry: ImportedEntry, origin: string, held: ReadonlySet<string>
 }
 
 /** One draft per entry; an entry the file repeats is shown once. */
-function draftsOf(entries: readonly ImportedEntry[], origin: string, held: ReadonlySet<string>) {
+function draftsOf(entries: readonly ImportedEntry[], held: ReadonlySet<string>) {
   const seen = new Set<string>()
   const drafts: MemoryImportDraft[] = []
   for (const entry of entries) {
-    const draft = draftOf(entry, origin, held)
+    const draft = draftOf(entry, held)
     const key = importedNoteKey(draft.text)
     if (seen.has(key)) continue
     seen.add(key)
@@ -154,7 +156,7 @@ export function previewMemoryImport(
     const preview: MemoryImportPreview = {
       kind: 'drafts',
       origin: file.origin,
-      drafts: draftsOf(file.entries, file.origin, held),
+      drafts: draftsOf(file.entries, held),
     }
     return preview
   }).pipe(Effect.catch((error) => Effect.succeed(unavailable(error.message))))
@@ -169,6 +171,8 @@ interface ImportTally {
 interface ImportContext {
   readonly provider: MemoryProviderShape
   readonly environmentId: string
+  /** The file the notes came from, as each note's `importedFrom`. */
+  readonly importedFrom: string
   readonly held: Set<string>
   readonly now: number
   readonly randomBytes: (length: number) => Uint8Array
@@ -198,6 +202,7 @@ function importedNote(
     createdAt,
     updatedAt: createdAt,
     generatedBy: 'user',
+    importedFrom: context.importedFrom,
   }
   return { ok: true, note } as const
 }
@@ -241,6 +246,11 @@ function failedAll(request: MemoryNotesImportRequest, reason: string) {
   return report
 }
 
+/** The file's name as the person's notes keep it: one line, with no secret in it. */
+function originLabel(origin: string) {
+  return scrubSecrets(noteTextAsOneLine(origin)).text
+}
+
 function defaultRandomBytes(length: number) {
   return crypto.getRandomValues(new Uint8Array(length))
 }
@@ -261,6 +271,7 @@ export function importMemoryNotes(
     const context: ImportContext = {
       provider: provider.value,
       environmentId: yield* environment.value.current(),
+      importedFrom: originLabel(request.origin),
       held,
       now,
       randomBytes,

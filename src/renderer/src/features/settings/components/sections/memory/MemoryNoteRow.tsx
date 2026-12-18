@@ -61,7 +61,11 @@ function NoteSource(props: { readonly source: MemoryNoteSource; readonly chat: b
   )
 }
 
-function NoteMeta({
+/**
+ * Who wrote the note and when: "Written by you · edited by you", a Session's name, or for a note
+ * imported from another tool, its file and when the person added it, then any later edit.
+ */
+function NoteAuthorship({
   note,
   actions,
 }: {
@@ -69,6 +73,40 @@ function NoteMeta({
   readonly actions: MemoryNoteActions
 }) {
   const byUser = note.generatedBy === 'user'
+  if (note.importedFrom !== undefined) {
+    return (
+      <>
+        <span className="min-w-0">Imported from {note.importedFrom}</span>
+        <span aria-hidden="true">·</span>
+        <span>added by you {formatRelativeTime(note.createdAt, actions.now)}</span>
+        {note.updatedAt > note.createdAt ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>edited by you {formatRelativeTime(note.updatedAt, actions.now)}</span>
+          </>
+        ) : null}
+      </>
+    )
+  }
+  return (
+    <>
+      <NoteSource source={note.source} chat={actions.scope.kind === 'personal'} />
+      <span aria-hidden="true">·</span>
+      <span>
+        {byUser ? 'edited by you' : 'saved by the agent'}{' '}
+        {formatRelativeTime(byUser ? note.updatedAt : note.createdAt, actions.now)}
+      </span>
+    </>
+  )
+}
+
+function NoteMeta({
+  note,
+  actions,
+}: {
+  readonly note: MemoryNoteView
+  readonly actions: MemoryNoteActions
+}) {
   if (note.readOnly) {
     return (
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
@@ -90,12 +128,7 @@ function NoteMeta({
   }
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
-      <NoteSource source={note.source} chat={actions.scope.kind === 'personal'} />
-      <span aria-hidden="true">·</span>
-      <span>
-        {byUser ? 'edited by you' : 'saved by the agent'}{' '}
-        {formatRelativeTime(byUser ? note.updatedAt : note.createdAt, actions.now)}
-      </span>
+      <NoteAuthorship note={note} actions={actions} />
       {note.confirmedByUserAt === undefined ? null : <Badge>Confirmed by you</Badge>}
       {note.expiresAt === undefined ? null : <Badge>{untilLabel(note.expiresAt)}</Badge>}
       {note.overLimit ? <Badge tone="error">Not loaded: over the limit</Badge> : null}

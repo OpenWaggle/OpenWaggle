@@ -21,6 +21,8 @@ export interface NoteRecord {
   readonly load: NoteLoadKind
   readonly expiresAt?: number
   readonly sourceSessionId?: string
+  /** The other tool's file an imported note came from, such as "Hermes USER.md". */
+  readonly importedFrom?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly generatedBy: 'agent' | 'user'

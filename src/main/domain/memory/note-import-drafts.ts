@@ -1,8 +1,8 @@
 /**
- * An imported entry as a draft note (#622 slice 16, maintainer decision 2026-12-18 Q20): one line
- * within the note limits, the rest of the entry in its details, and a closing line saying where it
- * came from, so an imported note can be told apart (the Note model has no field for it, and an
- * import is no Session). The key compares note texts for duplicates.
+ * An imported entry as a draft note (#622 slice 16, maintainer decisions 2026-12-18 Q20 and Q22):
+ * one line within the note limits, the rest of the entry in its details, and the heading it was
+ * under as a closing `Section: …` line. Where it came from is the note's own `importedFrom`, not a
+ * line of its details. The key compares note texts for duplicates.
  */
 import { NOTE_DETAILS_MAX_LENGTH, NOTE_TEXT_MAX_LENGTH, noteTextAsOneLine } from './note'
 import type { ImportedEntry } from './note-import-entries'
@@ -28,29 +28,32 @@ function shortLine(line: string) {
   return `${(lastSpace > 0 ? room.slice(0, lastSpace) : room).trimEnd()}${ELLIPSIS}`
 }
 
-function originLine(entry: ImportedEntry, origin: string) {
-  return entry.section === undefined
-    ? `Imported from ${origin}.`
-    : `Imported from ${origin}, under “${entry.section}”.`
+function sectionLine(entry: ImportedEntry) {
+  return entry.section === undefined ? undefined : `Section: ${entry.section}`
 }
 
-/** The whole entry and the origin line, the entry cut to fit the details limit. */
-function detailsOf(body: string, origin: string) {
-  const room = NOTE_DETAILS_MAX_LENGTH - origin.length - DETAILS_SEPARATOR.length
-  const kept = body.length <= room ? body : `${body.slice(0, room - ELLIPSIS.length)}${ELLIPSIS}`
-  return `${kept}${DETAILS_SEPARATOR}${origin}`
+/** The whole entry, cut to leave room for the section line within the details limit. */
+function detailsOf(body: string, section: string | undefined) {
+  if (section === undefined) return fitted(body, NOTE_DETAILS_MAX_LENGTH)
+  const room = NOTE_DETAILS_MAX_LENGTH - section.length - DETAILS_SEPARATOR.length
+  return `${fitted(body, room)}${DETAILS_SEPARATOR}${section}`
 }
 
-/** `entry` as a note: its first line (shortened to fit) as the text; `origin` names the file. */
-export function importedNoteDraft(entry: ImportedEntry, origin: string) {
+function fitted(text: string, room: number) {
+  return text.length <= room ? text : `${text.slice(0, room - ELLIPSIS.length)}${ELLIPSIS}`
+}
+
+/** `entry` as a note: its first line (shortened to fit) as the text. */
+export function importedNoteDraft(entry: ImportedEntry) {
   const body = entry.body.trim()
   const firstLine = noteTextAsOneLine(body.split('\n')[0] ?? '')
   const text = shortLine(firstLine)
   const shortened = text !== noteTextAsOneLine(body)
-  const from = originLine(entry, origin)
+  const section = sectionLine(entry)
+  const details = shortened ? detailsOf(body, section) : section
   const draft: ImportedNoteDraft = {
     text,
-    details: shortened ? detailsOf(body, from) : from,
+    ...(details === undefined ? {} : { details }),
     shortened,
   }
   return draft

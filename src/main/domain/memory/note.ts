@@ -37,6 +37,12 @@ export interface Note {
   readonly expiresAt?: number
   /** The Session the note was saved from; absent for a note the person wrote in Settings. */
   readonly sourceSessionId?: string
+  /**
+   * The file another tool kept the note in, for a note the person imported from it (#622 slice
+   * 16, maintainer decision Q22), such as "Hermes USER.md"; absent for every other note. The
+   * notes page shows it; the agent never sees it. Edits, pins and copies keep it.
+   */
+  readonly importedFrom?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly generatedBy: NoteAuthor

@@ -264,3 +264,52 @@ it('changes the notes folder without moving notes, and shows a project with only
     }),
   )
 })
+
+it('labels an imported note with the file it came from, and the edit the person made later', async () => {
+  const user = note({
+    id: 'n_user',
+    text: 'Keeps receipts in Documents/Tax',
+    load: 'on-demand',
+    generatedBy: 'user',
+    source: { kind: 'none' },
+  })
+  const imported = note({
+    id: 'n_imported',
+    text: 'Prefers answers in British English',
+    load: 'on-demand',
+    generatedBy: 'user',
+    source: { kind: 'none' },
+    importedFrom: 'Hermes USER.md',
+  })
+  const importedEdited = note({
+    id: 'n_imported_edited',
+    text: 'Uses pnpm in the jotter repo',
+    load: 'on-demand',
+    generatedBy: 'user',
+    source: { kind: 'none' },
+    importedFrom: 'OpenClaw MEMORY.md',
+    updatedAt: NOW - DAY,
+  })
+  api.listMemoryNotes.mockResolvedValue({
+    ...personalPage(),
+    onDemand: [user, imported, importedEdited],
+  })
+  renderWithQueryClient(<MemorySection />)
+
+  const rowOf = async (text: string) => {
+    const row = (await screen.findByText(text)).closest('li')
+    if (!row) throw new Error(`No row for ${text}`)
+    return row
+  }
+  const userRow = await rowOf(user.text)
+  expect(userRow).toHaveTextContent('Written by you')
+  expect(userRow).toHaveTextContent('edited by you')
+  const importedRow = await rowOf(imported.text)
+  expect(importedRow).toHaveTextContent(/Imported from Hermes USER\.md\s*·\s*added by you/)
+  expect(importedRow).not.toHaveTextContent('Written by you')
+  expect(importedRow).not.toHaveTextContent('edited by you')
+  const editedRow = await rowOf(importedEdited.text)
+  expect(editedRow).toHaveTextContent(
+    /Imported from OpenClaw MEMORY\.md\s*·\s*added by you .+\s*·\s*edited by you/,
+  )
+})

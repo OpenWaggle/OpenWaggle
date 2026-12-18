@@ -10,6 +10,7 @@
  * - `memory-author: user` only for a note the person wrote in Settings;
  * - `memory-confirmed` and `memory-expires` only when set, `memory-source` (the Session it was
  *   saved from) and `memory-environment`;
+ * - `memory-imported-from`, the other tool's file, only for a note the person imported;
  * - `openwaggle: always` when the note is pinned.
  *
  * Times are local `YYYY-MM-DDTHH:mm`, the one form Obsidian infers as a date and time, so a page
@@ -30,10 +31,11 @@ const AUTHOR = 'memory-author'
 const CONFIRMED = 'memory-confirmed'
 const EXPIRES = 'memory-expires'
 const SOURCE = 'memory-source'
+const IMPORTED_FROM = 'memory-imported-from'
 const ENVIRONMENT = 'memory-environment'
 const USER_AUTHOR = 'user'
 const TIME_KEYS = [SAVED, CREATED, CONFIRMED, EXPIRES] as const
-const TEXT_KEYS = [AGENT_PAGE_ID, AUTHOR, SOURCE, ENVIRONMENT, ...TIME_KEYS] as const
+const TEXT_KEYS = [AGENT_PAGE_ID, AUTHOR, SOURCE, IMPORTED_FROM, ENVIRONMENT, ...TIME_KEYS] as const
 type TextKey = (typeof TEXT_KEYS)[number]
 /** The earlier layout's keys, Comb's, which a rewrite removes. */
 const EARLIER_KEYS = [
@@ -45,6 +47,7 @@ const EARLIER_KEYS = [
   'x-openwaggle-load',
   'x-openwaggle-expires',
   'x-openwaggle-source-session',
+  'x-openwaggle-imported-from',
   'x-openwaggle-environment',
   'x-openwaggle-created',
 ]
@@ -89,6 +92,7 @@ function propertiesOf(note: Note) {
   }
   if (note.expiresAt !== undefined) properties[EXPIRES] = pageTime(note.expiresAt)
   if (note.sourceSessionId !== undefined) properties[SOURCE] = note.sourceSessionId
+  if (note.importedFrom !== undefined) properties[IMPORTED_FROM] = note.importedFrom
   properties[ENVIRONMENT] = note.environmentId
   return properties
 }
@@ -135,6 +139,7 @@ export function rewriteAgentPage(content: string, note: Note) {
     timeEdit(CONFIRMED, note.confirmedByUserAt),
     timeEdit(EXPIRES, note.expiresAt),
     textEdit(SOURCE, note.sourceSessionId),
+    textEdit(IMPORTED_FROM, note.importedFrom),
     textEdit(ENVIRONMENT, note.environmentId),
   ]
   const yaml = editFrontmatter(parts.yaml, edits)
@@ -210,6 +215,7 @@ export function readAgentPage(value: unknown, body: string, load: NoteLoadKind) 
   const confirmedAt = times[CONFIRMED]
   const expiresAt = times[EXPIRES]
   const sourceSessionId = fields[SOURCE]
+  const importedFrom = fields[IMPORTED_FROM]
   const note: Note = {
     id,
     environmentId: fields[ENVIRONMENT] ?? '',
@@ -218,6 +224,7 @@ export function readAgentPage(value: unknown, body: string, load: NoteLoadKind) 
     load,
     ...(expiresAt === undefined ? {} : { expiresAt }),
     ...(sourceSessionId === undefined ? {} : { sourceSessionId }),
+    ...(importedFrom === undefined ? {} : { importedFrom }),
     createdAt: times[CREATED] ?? updatedAt,
     updatedAt,
     generatedBy: fields[AUTHOR] === USER_AUTHOR ? 'user' : 'agent',

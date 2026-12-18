@@ -7,6 +7,8 @@ import { Schema, SchemaCheck } from '@shared/schema'
 
 const MAX_PATH_LENGTH = 4096
 const MAX_NAME_LENGTH = 255
+/** "Hermes MEMORY.md (profile <name>)", a profile name being a folder name. */
+const MAX_ORIGIN_LENGTH = 512
 /** A chosen file's text; the window refuses a larger file before it is sent. */
 const MAX_FILE_TEXT_LENGTH = 1024 * 1024
 /** A note's text and details are bounded by Memory's own rules; this only stops a runaway value. */
@@ -33,6 +35,7 @@ export const memoryImportPreviewRequestSchema = Schema.Union([
 ])
 
 export const memoryNotesImportRequestSchema = Schema.Struct({
+  origin: nonEmpty(MAX_ORIGIN_LENGTH),
   notes: Schema.Array(
     Schema.Struct({ text: noteFieldSchema, details: Schema.optionalKey(noteFieldSchema) }),
   ).pipe(

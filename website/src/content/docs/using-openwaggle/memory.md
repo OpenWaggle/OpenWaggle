@@ -212,13 +212,13 @@ Pick a file to review it. OpenWaggle splits it into entries by fixed rules, with
 - A Hermes file splits at each line that holds only `§`.
 - Any other file splits into its top-level bullets and its paragraphs. Headings, frontmatter and empty entries are left out.
 
-Each entry becomes a note. Its first line is the note, shortened to its first sentence when it is longer than 300 characters. When the entry does not fit in that line, the whole entry goes into the note's details. The details end with where the note came from and the heading it was under, such as `Imported from OpenClaw USER.md, under “Directives”.`
+Each entry becomes a note. Its first line is the note, shortened to its first sentence when it is longer than 300 characters. When the entry does not fit in that line, the whole entry goes into the note's details. The heading the entry was under goes at the end of the details, such as `Section: Directives`.
 
 Each note in the list has a box to tick and **Edit**, which changes its text and details. Secrets are removed from every entry before it shows, and the note says **1 secret removed** without showing it. An entry that was only a secret cannot be imported. A note whose text your Personal notes already hold is marked **Already in your notes** and starts unticked. OpenWaggle compares the texts ignoring case, spacing, curly quotes and a closing full stop.
 
 Nothing is saved until you choose **Import**, which names how many notes it imports. OpenWaggle then shows how many it imported, how many it skipped because they were already in your notes, and each one it could not import, with the reason. One note that fails does not stop the rest.
 
-Imported notes go into the Personal notes of the place shown under **Where notes are kept**, OpenWaggle's folder or your Obsidian vault. They load on demand, so pin the ones you want in every chat. In **Settings > Memory** they show as **Written by you**. OpenWaggle only reads the other tool's files and never changes them.
+Imported notes go into the Personal notes of the place shown under **Where notes are kept**, OpenWaggle's folder or your Obsidian vault. They load on demand, so pin the ones you want in every chat. In **Settings > Memory** each one names the file it came from, such as **Imported from Hermes USER.md · added by you**, and **edited by you** once you change it. The agent sees an imported note like any other and never sees which file it came from. OpenWaggle only reads the other tool's files and never changes them.
 
 Some memory is not imported:
 

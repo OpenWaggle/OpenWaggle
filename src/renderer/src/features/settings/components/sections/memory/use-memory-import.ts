@@ -115,7 +115,7 @@ export function useMemoryImport() {
         text: draft.text,
         ...(draft.details === undefined ? {} : { details: draft.details }),
       }))
-    const report = await api.importMemoryNotes({ notes })
+    const report = await api.importMemoryNotes({ origin, notes })
     setState({ step: 'done', origin, report })
     await refreshNotes()
   }
