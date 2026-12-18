@@ -146,6 +146,8 @@ export const sessionOpenRevealSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('surface'), surface: boundedIdSchema }),
   Schema.Struct({ kind: Schema.Literal('panel') }),
   Schema.Struct({ kind: Schema.Literal('terminal') }),
+  /** The Hive panel with only the Session's Running Workers: its header's link (#639). */
+  Schema.Struct({ kind: Schema.Literal('running-workers') }),
   Schema.Struct({
     kind: Schema.Literal('turn-diff'),
     turnId: boundedIdSchema,

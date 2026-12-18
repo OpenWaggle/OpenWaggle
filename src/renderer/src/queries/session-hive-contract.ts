@@ -44,6 +44,8 @@ type HiveSessionSummaryFields = Pick<
   | 'pendingInteractionAt'
   | 'pendingInteractionKind'
   | 'followUpEditHeldAt'
+  /** The Host's latest Run: a Worker with an active or connecting one is running (ADR 0065). */
+  | 'latestRun'
 >
 
 export interface HiveSession extends HiveSessionSummaryFields {

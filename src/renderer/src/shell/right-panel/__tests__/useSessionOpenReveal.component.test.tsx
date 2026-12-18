@@ -30,18 +30,26 @@ function askedTerminal() {
 }
 
 const showSurface = vi.fn()
+const showRunningWorkers = vi.fn()
 const togglePanel = vi.fn()
 
 function renderReveal(sessionKey: string | null, panelOpen = false) {
   return renderHook(
     (props: { sessionKey: string | null }) =>
-      useSessionOpenReveal({ sessionKey: props.sessionKey, panelOpen, showSurface, togglePanel }),
+      useSessionOpenReveal({
+        sessionKey: props.sessionKey,
+        panelOpen,
+        showSurface,
+        showRunningWorkers,
+        togglePanel,
+      }),
     { initialProps: { sessionKey } },
   )
 }
 
 beforeEach(() => {
   showSurface.mockClear()
+  showRunningWorkers.mockClear()
   togglePanel.mockClear()
   useTerminalStore.setState({ groups: {} })
   useChatStore.setState(useChatStore.getInitialState(), true)
@@ -77,6 +85,15 @@ it('opens the Right panel or the Terminal only when they are closed', () => {
   revealWhenSessionOpens('asked', { kind: 'panel' })
   renderReveal('asked', true).unmount()
   expect(togglePanel).toHaveBeenCalledOnce()
+})
+
+// #639: a popped-out Queen's header link opens her Running Workers here, not the whole Hive.
+it('opens the Hive panel on the Session’s Running Workers', () => {
+  useChatStore.setState({ activeSession: loaded('asked') })
+  revealWhenSessionOpens('asked', { kind: 'running-workers' })
+  renderReveal('asked')
+  expect(showRunningWorkers).toHaveBeenCalledOnce()
+  expect(showSurface).not.toHaveBeenCalled()
 })
 
 it('drops a reveal it waited too long for', () => {
