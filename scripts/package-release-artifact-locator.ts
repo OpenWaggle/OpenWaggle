@@ -28,6 +28,22 @@ export function packageReleaseArtifactRunEnvironment(
   return `EXPECTED_ARTIFACT_RUN_ID=${String(selection.runId)}\n`
 }
 
+/**
+ * CI names the artifact after the Git tree of the release pull request's head, and this script looks
+ * for the merged commit's tree. They are one tree only when the pull request held all of main when
+ * it merged. #628 did not (17 December 2026), and its publish job was re-run twice for nothing.
+ */
+function missingArtifactMessage(artifactName: string) {
+  return [
+    `No exact successful release-candidate CI artifact exists for ${artifactName}.`,
+    'CI attests the package tarballs for the Git tree of the release pull request head. Two causes:',
+    '- CI had not passed on that head when the pull request merged. Re-run this job once it has.',
+    '- The pull request merged while behind main, so the merged tree is not the attested one.',
+    '  No re-run fixes that: follow "A package release PR merged stale" in',
+    '  docs/release-and-versioning.md.',
+  ].join('\n')
+}
+
 function isPackageReleaseArtifactEvent(event: string) {
   return event === 'pull_request' || event === 'workflow_dispatch'
 }
@@ -51,7 +67,7 @@ export async function selectPackageReleaseArtifactRun(
       return { runId: candidate.runId, sourceSha: candidate.sourceSha }
     }
   }
-  throw new Error(`No exact successful release-candidate CI artifact exists for ${artifactName}.`)
+  throw new Error(missingArtifactMessage(artifactName))
 }
 
 function runGhApi(endpoint: string) {
