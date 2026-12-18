@@ -1,9 +1,7 @@
 /**
  * The AppImage Host launcher (ADR 0090), the repository's script that the app ships as a resource,
- * read from a fake app's resources as the app reads it, against a fake AppImage runtime: a shell script that
- * mounts by making a folder with a fake Electron in it, prints the folder and waits for HUP, as
- * the real runtime does once TERM is ignored; or, without FUSE, refuses to mount and extracts.
- * `fusermount3` and `setsid` are fakes on PATH (perl's setsid, so it runs on macOS too).
+ * read from a fake app's resources as the app reads it, against the fakes of
+ * `appimage-session-host-launcher-fakes.ts`.
  */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
@@ -17,6 +15,17 @@ import {
   appImageSessionHostLauncherPath,
   sessionHostLaunchCommand,
 } from '../session-host-launch-command'
+import {
+  exists,
+  FAKE_FUSERMOUNT,
+  FAKE_HOST,
+  FAKE_MOUNTPOINT,
+  FAKE_RUNTIME,
+  FAKE_SETSID,
+  hostFields,
+  isAlive,
+  killQuietly,
+} from './appimage-session-host-launcher-fakes'
 
 const POLL_MS = 25
 const WAIT_MS = 15_000
@@ -26,47 +35,6 @@ const TEST_TIMEOUT_MS = 60_000
 const SYSTEM_PATH = '/usr/bin:/bin'
 /** The launcher's folder in the Host's user data (`scripts/appimage-session-host.sh`). */
 const WORK_FOLDER = 'session-host-appimage'
-
-const FAKE_RUNTIME = `#!/bin/sh
-image() {
-  mkdir -p "$1/resources/app.asar/out/main"
-  cp "$FAKE_HOST" "$1/openwaggle"
-  chmod +x "$1/openwaggle"
-  : > "$1/resources/app.asar/out/main/host-main.js"
-}
-case "$1" in
-  --appimage-mount)
-    if [ -n "$FAKE_NO_FUSE" ]; then echo "fuse: device not found" >&2; exit 1; fi
-    mount=$(mktemp -d "$FAKE_ROOT/mount.XXXXXX")
-    image "$mount"
-    echo "mounter $$ $mount" >> "$FAKE_LOG"
-    trap 'echo "mounter unmounted-on-term" >> "$FAKE_LOG"; exit 0' TERM
-    trap 'echo "mounter stopped" >> "$FAKE_LOG"; exit 0' HUP
-    echo "$mount"
-    while :; do sleep 0.05; done
-    ;;
-  --appimage-extract)
-    image "$PWD/squashfs-root"
-    echo "extracted $PWD" >> "$FAKE_LOG"
-    ;;
-esac
-`
-
-const FAKE_HOST = `#!/bin/sh
-echo "launcher $PPID" >> "$FAKE_LOG"
-echo "host $$ $0 run-as-node=$ELECTRON_RUN_AS_NODE compile-cache-off=$NODE_DISABLE_COMPILE_CACHE appimage=$APPIMAGE extract-and-run=$APPIMAGE_EXTRACT_AND_RUN args=$*" >> "$FAKE_LOG"
-trap 'echo "host stopped" >> "$FAKE_LOG"; exit 0' TERM
-while :; do sleep 0.05; done
-`
-
-const FAKE_FUSERMOUNT = `#!/bin/sh
-echo "fusermount3 $*" >> "$FAKE_LOG"
-rm -rf "$2"/*
-`
-
-const FAKE_SETSID = `#!/bin/sh
-exec perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or exit 127' -- "$@"
-`
 
 let root = ''
 
@@ -80,6 +48,7 @@ beforeEach(async () => {
   await writeExecutable(path.join(root, 'OpenWaggle.AppImage'), FAKE_RUNTIME)
   await writeExecutable(path.join(root, 'fake-host'), FAKE_HOST)
   await writeExecutable(path.join(root, 'bin', 'fusermount3'), FAKE_FUSERMOUNT)
+  await writeExecutable(path.join(root, 'bin', 'mountpoint'), FAKE_MOUNTPOINT)
   await writeExecutable(path.join(root, 'bin', 'setsid'), FAKE_SETSID)
   await fs.mkdir(path.join(root, 'app-mount', 'resources', 'app.asar'), { recursive: true })
   await fs.copyFile(
@@ -105,30 +74,6 @@ afterEach(async () => {
   await waitFor(async () => ([...started].some(isAlive) ? undefined : true))
   await fs.rm(root, { recursive: true, force: true })
 })
-
-function killQuietly(pid: number, signal: NodeJS.Signals) {
-  try {
-    process.kill(pid, signal)
-  } catch {
-    // Already gone.
-  }
-}
-
-function isAlive(pid: number) {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function exists(target: string) {
-  return fs.access(target).then(
-    () => true,
-    () => false,
-  )
-}
 
 async function logLines() {
   const text = await fs.readFile(path.join(root, 'log'), 'utf8').catch(() => '')
@@ -204,11 +149,6 @@ async function launchFromApp(environment: Readonly<Record<string, string>> = {})
   const pid = app.pid
   if (pid === undefined) throw new Error('The app did not start.')
   return { quit: () => killQuietly(-pid, 'SIGHUP') }
-}
-
-function hostFields(line: string) {
-  const [, pid, executable] = line.split(' ')
-  return { pid: Number(pid), executable: executable ?? '' }
 }
 
 describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () => {
@@ -330,6 +270,33 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () 
       await waitFor(async () =>
         (await workRuns()).join() === path.basename(hostRuns) ? true : undefined,
       )
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  // PR #640 review: a folder left where the mount was is no mount; the id it names may be reused.
+  it(
+    'leaves alone the mounter a killed launcher names once its image is no longer mounted',
+    async () => {
+      await launchFromApp()
+      const [, mounterPid, mount] = (await waitFor(logLine('mounter '))).split(' ')
+      const mounter = Number(mounterPid)
+      const killedHost = hostFields(await waitFor(logLine('host ')))
+      const [run] = await workRuns()
+      killQuietly(Number(run?.slice('run.'.length)), 'SIGKILL')
+      killQuietly(killedHost.pid, 'SIGKILL')
+      await waitFor(async () => (isAlive(killedHost.pid) ? undefined : true))
+      // Unmounted, as by the system, leaving its folder: the mount point check now says no.
+      await fs.rm(path.join(mount ?? '', 'openwaggle'))
+
+      await launchFromApp()
+      await waitFor(async () =>
+        (await logLines()).filter((line) => line.startsWith('host ')).length > 1 ? true : undefined,
+      )
+
+      expect(isAlive(mounter)).toBe(true)
+      expect(await logLines()).not.toContain(`fusermount3 -uz ${mount}`)
+      expect(await exists(path.join(workFolder(), run ?? ''))).toBe(false)
     },
     TEST_TIMEOUT_MS,
   )

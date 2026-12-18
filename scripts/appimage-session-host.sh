@@ -34,6 +34,17 @@ stop_mounter() {
   done
   [ -z "$2" ] || rmdir "$2" 2>/dev/null
 }
+# Whether $1 is a mount point still: mountpoint(1) where it exists, else /proc/self/mountinfo,
+# which escapes a backslash, space or tab in a mount point as octal.
+is_mounted() {
+  if command -v mountpoint >/dev/null 2>&1; then
+    mountpoint -q "$1"
+    return
+  fi
+  [ -r /proc/self/mountinfo ] || return 1
+  OPENWAGGLE_MOUNT=$(printf '%s' "$1" | sed 's/\\/\\134/g; s/ /\\040/g; s/	/\\011/g') \
+    awk '$5 == ENVIRON["OPENWAGGLE_MOUNT"] { found = 1 } END { exit !found }' /proc/self/mountinfo
+}
 for old in "$parent"/run.*; do
   [ -d "$old" ] || continue
   kill -0 "${old##*/run.}" 2>/dev/null && continue
@@ -41,8 +52,9 @@ for old in "$parent"/run.*; do
   [ -n "$old_host" ] && kill -0 "$old_host" 2>/dev/null && continue
   old_mounter=$(cat "$old/mounter" 2>/dev/null)
   old_mount=$(head -n 1 "$old/mount" 2>/dev/null)
-  # Only a mount still there: a mounter gone with it may have left its id to another process.
-  [ -n "$old_mounter" ] && [ -d "$old_mount" ] && stop_mounter "$old_mounter" "$old_mount"
+  # Only a mount still mounted: a mounter gone with it may have left its id to another process.
+  [ -n "$old_mounter" ] && [ -n "$old_mount" ] && is_mounted "$old_mount" &&
+    stop_mounter "$old_mounter" "$old_mount"
   rm -rf "$old"
 done
 work="$parent/run.$$"
