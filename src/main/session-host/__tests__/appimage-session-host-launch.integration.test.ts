@@ -53,6 +53,7 @@ esac
 `
 
 const FAKE_HOST = `#!/bin/sh
+echo "launcher $PPID" >> "$FAKE_LOG"
 echo "host $$ $0 run-as-node=$ELECTRON_RUN_AS_NODE compile-cache-off=$NODE_DISABLE_COMPILE_CACHE appimage=$APPIMAGE extract-and-run=$APPIMAGE_EXTRACT_AND_RUN args=$*" >> "$FAKE_LOG"
 trap 'echo "host stopped" >> "$FAKE_LOG"; exit 0' TERM
 while :; do sleep 0.05; done
@@ -87,11 +88,26 @@ beforeEach(async () => {
   )
 })
 
+/** Every launcher, Host and mounter a test started: each leads its own group or is in one. */
+const STARTED_KINDS: ReadonlySet<string> = new Set(['launcher', 'host', 'mounter'])
+
+/**
+ * Stops every process a test started, with the groups they lead (a launcher's `fusermount3` and
+ * the mounter's `sleep`), and waits until each is gone before the folder is removed: a launcher
+ * still cleaning up writes to the log, and a log written after the removal left the folder
+ * behind (CI on Linux).
+ */
 afterEach(async () => {
+  const started = new Set<number>()
   for (const line of await logLines()) {
     const [kind, pid] = line.split(' ')
-    if ((kind === 'host' || kind === 'mounter') && pid) killQuietly(Number(pid), 'SIGKILL')
+    if (kind !== undefined && STARTED_KINDS.has(kind) && pid) started.add(Number(pid))
   }
+  for (const pid of started) {
+    killQuietly(-pid, 'SIGKILL')
+    killQuietly(pid, 'SIGKILL')
+  }
+  await waitFor(async () => ([...started].some(isAlive) ? undefined : true))
   await fs.rm(root, { recursive: true, force: true })
 })
 
@@ -315,6 +331,10 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () 
       expect(await exists(hostRuns)).toBe(true)
       const hosts = lines.filter((line) => line.startsWith('host ')).map(hostFields)
       for (const host of hosts) killQuietly(host.pid, 'SIGTERM')
+      // The second launcher unmounts and removes its folder; only the running Host's is left.
+      await waitFor(async () =>
+        (await workRuns()).join() === path.basename(hostRuns) ? true : undefined,
+      )
     },
     TEST_TIMEOUT_MS,
   )
