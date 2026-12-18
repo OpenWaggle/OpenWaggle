@@ -172,6 +172,9 @@ const CLIENT_SCOPED_ENVIRONMENT_VARIABLES = [
   'OPENWAGGLE_AGENT_RUN',
   'OPENWAGGLE_AUTOMATION_LEASE_TOKEN',
   SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE,
+  // Stands in for /proc/self/mountinfo in the AppImage launcher's tests only
+  // (scripts/appimage-session-host.sh): a value the user set never reaches a launcher.
+  'OPENWAGGLE_TEST_MOUNTINFO',
 ] as const
 
 /**

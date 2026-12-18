@@ -146,4 +146,14 @@ describe('Session Host launch command', () => {
       environment: { HOME: '/home/me', PATH: '/bin', ELECTRON_RUN_AS_NODE: '1' },
     })
   })
+
+  // PR #640 review 3: the AppImage launcher reads mountinfo from this variable in its tests.
+  it("keeps the AppImage launcher's test mountinfo out of the Host's environment", () => {
+    const safe = sessionHostSafeEnvironment(
+      { OPENWAGGLE_TEST_MOUNTINFO: '/tmp/fake-mountinfo', HOME: '/home/me' },
+      '/bin',
+    )
+
+    expect(safe).toEqual({ HOME: '/home/me', PATH: '/bin' })
+  })
 })
