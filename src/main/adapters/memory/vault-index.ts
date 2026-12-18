@@ -18,6 +18,8 @@ const SCHEMA_VERSION = 2
 export const VAULT_FOLD_FUNCTION = 'vault_fold'
 /** Another statement on the same file (a second Host process) waits this long for its turn. */
 const BUSY_TIMEOUT_MS = 5000
+/** How long to wait before trying again a step SQLite refused as busy without waiting itself. */
+const BUSY_RETRY_MS = 10
 
 const SCHEMA = `
 CREATE TABLE pages (
@@ -96,20 +98,54 @@ function pageOfRow(value: unknown) {
   return page
 }
 
+function isBusy(error: unknown) {
+  const code: unknown =
+    typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+  return typeof code === 'string' && code.startsWith('SQLITE_BUSY')
+}
+
+/**
+ * Runs `step`, again while SQLite answers busy, for up to the busy timeout. Switching a new file to
+ * WAL while another Host opens it is refused at once, without SQLite's own wait.
+ */
+function whenNotBusy<T>(step: () => T) {
+  const deadline = Date.now() + BUSY_TIMEOUT_MS
+  const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+  while (true) {
+    try {
+      return step()
+    } catch (error) {
+      if (!isBusy(error) || Date.now() >= deadline) throw error
+      Atomics.wait(pause, 0, 0, BUSY_RETRY_MS)
+    }
+  }
+}
+
+function schemaVersion(db: Database.Database) {
+  const version: unknown = db.pragma('user_version', { simple: true })
+  return version
+}
+
+/**
+ * Opens the index, made or rebuilt when its schema is another version. Several Hosts may open a
+ * new file at once: the check and the rebuild run in one write transaction, so the first makes the
+ * schema and the others find it made.
+ */
 function openDatabase(file: string) {
   const db = new Database(file, { timeout: BUSY_TIMEOUT_MS })
-  db.pragma('journal_mode = WAL')
+  whenNotBusy(() => db.pragma('journal_mode = WAL'))
   db.function(VAULT_FOLD_FUNCTION, { deterministic: true }, (value: unknown) =>
     typeof value === 'string' ? value.toLowerCase() : value,
   )
-  const version: unknown = db.pragma('user_version', { simple: true })
-  if (version !== SCHEMA_VERSION) {
+  const rebuild = db.transaction(() => {
+    if (schemaVersion(db) === SCHEMA_VERSION) return
     for (const table of ['passages_fts', 'passage_vectors', 'passages', 'pages']) {
       db.exec(`DROP TABLE IF EXISTS ${table}`)
     }
     db.exec(SCHEMA)
     db.pragma(`user_version = ${String(SCHEMA_VERSION)}`)
-  }
+  })
+  if (schemaVersion(db) !== SCHEMA_VERSION) whenNotBusy(() => rebuild.immediate())
   return db
 }
 
