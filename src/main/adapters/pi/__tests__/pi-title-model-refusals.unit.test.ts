@@ -53,6 +53,7 @@ describe('a Title model the provider refuses', () => {
       getModel: (_provider: string, id: string) =>
         [HAIKU, OPUS].find((candidate) => candidate.id === id),
       getAvailable: async () => [HAIKU, OPUS],
+      listCredentials: async () => [],
       completeSimple: vi.fn(reply),
     })
   }

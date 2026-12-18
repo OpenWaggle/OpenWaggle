@@ -1,3 +1,4 @@
+import type { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import type { ProviderApiKeyAuthSource, ProviderAuthSource } from '@shared/types/llm'
 import { createPiModelRuntime } from './pi-model-runtime'
 
@@ -36,6 +37,21 @@ export function piProviderCredentialState(
     apiKeySource,
     oauthConnected: credentialType === 'oauth',
   }
+}
+
+/**
+ * Whether a provider's stored credential is a subscription sign-in (OAuth, such as Sign in with
+ * ChatGPT) rather than an API key. Pi can list a provider's whole API catalog for such a sign-in
+ * though the account reaches only part of it (#584).
+ */
+export async function piProviderSignsInWithSubscription(
+  modelRuntime: Pick<ModelRuntime, 'listCredentials'>,
+  providerId: string,
+) {
+  const credential = (await modelRuntime.listCredentials()).find(
+    (candidate) => candidate.providerId === providerId,
+  )
+  return piProviderCredentialState(credential?.type, credential !== undefined).oauthConnected
 }
 
 export async function setPiProviderApiKey(providerId: string, apiKey: string) {

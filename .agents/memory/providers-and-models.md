@@ -5,6 +5,10 @@ thinking levels, expired provider credentials (AWS SSO and shared AWS files), an
 installation identifiers.
 Load when touching provider auth, `features/providers`, model or thinking-level selection.
 
+## A subscription sign-in reaches only part of the catalog Pi lists (#584, December 2026)
+
+- With Sign in with ChatGPT (credential type `oauth` under provider `openai`), Pi's openai provider lists the whole priced API catalog (~42 models; its `filterAllModels` only drops classifiers) though the account reaches only the Codex models. Anything that picks a model from `getAvailable` for such a sign-in can pick one the account cannot use: Automatic Title picked `gpt-4o-mini`, refused with `model_not_found` / `model_not_in_accessible_catalog`. Read the sign-in kind with `piProviderSignsInWithSubscription` (`pi-provider-api-key.ts`, from `listCredentials`); Automatic keeps the Session model for it. Do not copy Pi's Codex list into OpenWaggle.
+
 ## Damaged TLS records from the provider (#442, #504, November 2026)
 
 - A run that ends with raw `<digits>:error:1e000065:Cipher functions:OPENSSL_internal:BAD_DECRYPT:../../third_party/boringssl/.../e_aes.cc.inc:86x:` (#442, #504, Bedrock after the Mac slept) is a TLS record from the provider that failed its AEAD check: Node's TLS wrap prints the BoringSSL error queue with a thread-id prefix (`code: ERR_SSL_BAD_DECRYPT`). Reproduce it on Electron's BoringSSL with `ELECTRON_RUN_AS_NODE=1 node_modules/.bin/electron` running an https client behind a TCP proxy that flips one byte of a server record after the handshake; Node's OpenSSL 3 says `decryption failed or bad record mac`. A local `node:crypto` wrong-key decrypt reads `error:1e000065:...` without the prefix. It is classified `connection-corrupted` (retryable) and the pi-ai patch makes Pi retry it. Sentry reports from that machine were renderer unhandled rejections scrubbed to `Error: unknown` with no stack, so the GitHub report's logs were the only evidence.
