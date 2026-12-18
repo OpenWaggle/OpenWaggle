@@ -30,6 +30,11 @@ vi.mock('electron', () => ({
 vi.mock('@huggingface/transformers', () => ({ env: transformersEnv, pipeline: pipelineMock }))
 
 import { registerVoiceHandlers, resetVoiceHandlerForTests } from '../voice-handler'
+import {
+  VoiceModelDownloadStalledError,
+  VoiceModelLoadTimeoutError,
+} from '../../voice/voice-model-download'
+import { describeVoiceModelFailure } from '../../voice/voice-model'
 
 /** The fetch transformers.js was given, before OpenWaggle wraps it with the download's signal. */
 const hostFetch = transformersEnv.fetch
@@ -202,5 +207,14 @@ describe('voice model handlers', () => {
       hostFetch.mock.calls.find((call) => call[0] === url)?.[1]?.signal
     expect(signalOf('https://example.test/download')).toBeInstanceOf(AbortSignal)
     expect(signalOf('https://example.test/transcription')).toBeUndefined()
+  })
+
+  it('describes a stalled download and a load that timed out in seconds and minutes', () => {
+    expect(describeVoiceModelFailure(new VoiceModelDownloadStalledError(60_000))).toBe(
+      'The voice model download stalled: nothing arrived for 60 seconds.',
+    )
+    expect(describeVoiceModelFailure(new VoiceModelLoadTimeoutError(300_000))).toBe(
+      'The voice model downloaded but did not load within 5 minutes.',
+    )
   })
 })
