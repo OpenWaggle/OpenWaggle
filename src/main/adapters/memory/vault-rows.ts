@@ -13,7 +13,6 @@ const pageRowSchema = Schema.Struct({
   size: Schema.Number,
   kind: Schema.Literals(['page', 'never', 'skipped']),
   load: Schema.Literals(['always', 'on-demand']),
-  body: Schema.String,
   agent_json: Schema.NullOr(Schema.String),
   agent_retired: Schema.Number,
 })

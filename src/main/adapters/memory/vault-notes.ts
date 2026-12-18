@@ -5,6 +5,8 @@
  * set's agent folder, however it was renamed or moved there; it reads as the agent's note. Every
  * other page reads as a page the user wrote: read-only, its file name as its text, the page as its
  * details, and an ID from where it is. When two pages carry one ID, the first by path keeps it.
+ * The index keeps no page text in memory, so a user page's details are read from the index file
+ * (`noteWithPage`) only for the notes an operation returns or compares.
  */
 import {
   formatPageNoteId,
@@ -23,6 +25,7 @@ const HEX_PAIR = 2
 
 /** A note of the set and the page it comes from. */
 export interface VaultNote {
+  /** The note; a user page's has no details here (`noteWithPage` adds them). */
   readonly note: Note
   readonly page: IndexedPage
 }
@@ -47,13 +50,20 @@ function userPageNote(page: IndexedPage) {
     environmentId: '',
     text: noteTextAsOneLine(pageTitle(page.path.slice(slash + 1))),
     ...(slash > 0 ? { pageFolder: page.path.slice(0, slash) } : {}),
-    ...(page.body ? { details: page.body } : {}),
     load: page.load,
     createdAt: page.createdAt,
     updatedAt: page.modifiedAt,
     generatedBy: 'user',
     readOnly: true,
   }
+  return note
+}
+
+/** The whole note: a user page's details are its text, read from the index file. */
+export function noteWithPage(held: VaultNote, bodyOf: (path: string) => string) {
+  if (held.note.readOnly !== true) return held.note
+  const body = bodyOf(held.page.path)
+  const note: Note = body ? { ...held.note, details: body } : held.note
   return note
 }
 

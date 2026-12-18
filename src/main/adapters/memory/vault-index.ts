@@ -4,11 +4,13 @@
  * modification time, so an unchanged page is not read again), the page cut into passages for word
  * search through FTS5, and a vector per passage for meaning search once the model has embedded it.
  * The index is a cache of the vault: a file from another schema version is rebuilt from scratch.
+ * Only each page's stamp, load and agent note stay in memory; a page's text stays in the file and
+ * is read when a caller needs it, so a vault of thousands of pages does not sit in the Host's heap.
  */
 import Database from 'better-sqlite3'
 import type { NoteLoadKind } from '@shared/types/memory'
 import { isNoteId, type Note } from '../../domain/memory/note'
-import { decodeAgentNote, decodePageRow, type VaultPageRow } from './vault-rows'
+import { decodeAgentNote, decodePageRow, decodeTextRows, type VaultPageRow } from './vault-rows'
 
 const SCHEMA_VERSION = 1
 /** Folds a path's letter case in SQL as JavaScript does; SQLite's `lower` folds only ASCII. */
@@ -49,7 +51,10 @@ CREATE TRIGGER passages_removed AFTER DELETE ON passages BEGIN
 END;
 `
 
-/** What the index holds of one page: `never` and `skipped` pages keep only their stamp. */
+/**
+ * What the index keeps in memory of one page: `never` and `skipped` pages keep only their stamp.
+ * Its text is in the index file (`VaultIndex.bodyOf`).
+ */
 export interface IndexedPage {
   readonly path: string
   readonly modifiedAt: number
@@ -58,7 +63,6 @@ export interface IndexedPage {
   /** `page`, read; `never`, marked `openwaggle: never`; `skipped`, too large or not readable. */
   readonly kind: 'page' | 'never' | 'skipped'
   readonly load: NoteLoadKind
-  readonly body: string
   /** The agent's note when the header carries one; whether it is the agent's depends on where it is. */
   readonly agent: { readonly note: Note; readonly retired: boolean } | null
 }
@@ -86,7 +90,6 @@ function pageOfRow(value: unknown) {
     size: row.size,
     kind: row.kind,
     load: row.load,
-    body: row.body,
     agent: agentOfRow(row),
   }
   return page
@@ -111,7 +114,15 @@ function openDatabase(file: string) {
 
 export type VaultIndexDatabase = Database.Database
 
-/** One vault's index file: its pages in memory, its passages and vectors in SQLite. */
+/** A page read now: what the index keeps in memory, its text and its passages. */
+export interface ReadPage {
+  readonly page: IndexedPage
+  /** The text after the header (an agent page's details); empty for a page Memory leaves out. */
+  readonly body: string
+  readonly passages: PagePassages | null
+}
+
+/** One vault's index file: its pages' stamps in memory, their text, passages and vectors in SQLite. */
 export class VaultIndex {
   readonly db: VaultIndexDatabase
   readonly #pages = new Map<string, IndexedPage>()
@@ -119,10 +130,14 @@ export class VaultIndex {
   readonly #removePage
   readonly #removePassages
   readonly #addPassage
+  readonly #body
 
   constructor(file: string) {
     this.db = openDatabase(file)
-    for (const value of this.db.prepare('SELECT * FROM pages').all()) {
+    const stamps = this.db.prepare(
+      'SELECT path, modified_at, created_at, size, kind, load, agent_json, agent_retired FROM pages',
+    )
+    for (const value of stamps.all()) {
       const page = pageOfRow(value)
       if (page !== null) this.#pages.set(page.path, page)
     }
@@ -135,30 +150,33 @@ export class VaultIndex {
     this.#addPassage = this.db.prepare(
       'INSERT INTO passages (path, ordinal, title, text) VALUES (?, ?, ?, ?)',
     )
+    this.#body = this.db.prepare('SELECT body AS text FROM pages WHERE path = ?')
   }
 
   get pages(): ReadonlyMap<string, IndexedPage> {
     return this.#pages
   }
 
+  /** The text of the page at `path` as last read; empty when the index holds none. */
+  bodyOf(path: string) {
+    return decodeTextRows(this.#body.all(path))[0]?.text ?? ''
+  }
+
   /** Records pages read again, with their passages, and forgets pages that are gone, at once. */
-  apply(
-    changed: readonly { readonly page: IndexedPage; readonly passages: PagePassages | null }[],
-    removed: readonly string[],
-  ) {
+  apply(changed: readonly ReadPage[], removed: readonly string[]) {
     if (changed.length === 0 && removed.length === 0) return
     this.db.transaction(() => {
       for (const path of removed) {
         this.#removePassages.run(path)
         this.#removePage.run(path)
       }
-      for (const { page, passages } of changed) this.#write(page, passages)
+      for (const read of changed) this.#write(read)
     })()
     for (const path of removed) this.#pages.delete(path)
     for (const { page } of changed) this.#pages.set(page.path, page)
   }
 
-  #write(page: IndexedPage, passages: PagePassages | null) {
+  #write({ page, body, passages }: ReadPage) {
     const agent = page.agent === null ? null : JSON.stringify(page.agent.note)
     this.#putPage.run(
       page.path,
@@ -167,7 +185,7 @@ export class VaultIndex {
       page.size,
       page.kind,
       page.load,
-      page.body,
+      body,
       agent,
       page.agent?.retired === true ? 1 : 0,
     )

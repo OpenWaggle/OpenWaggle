@@ -26,7 +26,7 @@ import type { VaultIndex } from './vault-index'
 import type { VaultIndexes } from './vault-indexes'
 import { scopeFolders, type VaultLayout, vaultLayout } from './vault-layout'
 import type { VaultMeaning } from './vault-meaning'
-import { type VaultNote, vaultNotes } from './vault-notes'
+import { noteWithPage, type VaultNote, vaultNotes } from './vault-notes'
 import { refreshVaultIndex } from './vault-refresh'
 import type { PageHit } from './vault-search'
 import { wordSearch } from './vault-search'
@@ -97,7 +97,7 @@ async function searchVault(context: VaultContext, request: SearchNotesRequest) {
     const held = current.get(hit.path)
     if (!held) return []
     const result: NoteSearchResult = {
-      note: held.note,
+      note: noteWithPage(held, bodyOf(context)),
       score: hit.score,
       ...(held.note.readOnly && hit.passage ? { passage: hit.passage } : {}),
     }
@@ -105,9 +105,14 @@ async function searchVault(context: VaultContext, request: SearchNotesRequest) {
   })
 }
 
+function bodyOf(context: VaultContext) {
+  return (path: string) => context.index.bodyOf(path)
+}
+
 function storeContext(context: VaultContext, scope: NoteScope) {
   return {
     root: context.root,
+    bodyOf: bodyOf(context),
     writeLock: context.writeLock,
     layout: context.layout,
     scope,
@@ -154,9 +159,10 @@ export function createVaultOperations(options: VaultOperationsOptions) {
       ),
     list: (settings: MemoryVaultSettings, request: ListNotesRequest) =>
       inVault(settings, (context) => ({
+        // Filtered first, so a list of the pinned pages reads only their text.
         notes: byExpiry(notesOf(context, request.scope), request.expiry, context.now)
-          .map((held) => held.note)
-          .filter((note) => request.load === undefined || note.load === request.load),
+          .filter((held) => request.load === undefined || held.note.load === request.load)
+          .map((held) => noteWithPage(held, bodyOf(context))),
       })),
     search: (settings: MemoryVaultSettings, request: SearchNotesRequest) =>
       inVault(settings, async (context) => ({ results: await searchVault(context, request) })),

@@ -9,7 +9,7 @@
 import { createLogger } from '../../logger'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { readPageFile, type VaultFileStat, walkVault } from './vault-files'
-import type { IndexedPage, PagePassages, VaultIndex } from './vault-index'
+import type { IndexedPage, PagePassages, ReadPage, VaultIndex } from './vault-index'
 import type { VaultLayout } from './vault-layout'
 import { readVaultPage } from './vault-page-file'
 import { pageTitle } from './vault-page-names'
@@ -39,14 +39,14 @@ export function indexedPageOf(stat: VaultFileStat, content: string | null) {
     ...stamped(stat),
     kind: 'skipped',
     load: 'on-demand',
-    body: '',
     agent: null,
   }
-  if (content === null) return { page: skipped, passages: null }
+  const left: ReadPage = { page: skipped, body: '', passages: null }
+  if (content === null) return left
   const reading = readVaultPage(content)
   if (reading.kind === 'never') {
-    const never: IndexedPage = { ...skipped, kind: 'never' }
-    return { page: never, passages: null }
+    const never: ReadPage = { ...left, page: { ...skipped, kind: 'never' } }
+    return never
   }
   if (reading.agentReason !== undefined) {
     logger.warn("Read a vault page with an unreadable OpenWaggle header as the user's page", {
@@ -58,14 +58,14 @@ export function indexedPageOf(stat: VaultFileStat, content: string | null) {
     ...stamped(stat),
     kind: 'page',
     load: reading.load,
-    body: reading.body,
     agent: reading.agent,
   }
   const passages: PagePassages = {
     title: reading.agent?.note.text ?? pageTitle(fileName(stat.path)),
     passages: pagePassages(reading.body),
   }
-  return { page, passages }
+  const read: ReadPage = { page, body: reading.body, passages }
+  return read
 }
 
 async function readChanged(root: string, stat: VaultFileStat) {

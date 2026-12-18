@@ -147,13 +147,17 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   folder, default `<agent>/Projects/<basename>`), `vault-files.ts` (no symlink followed, writes
   through real folders inside the vault), `vault-refresh.ts` (walk + size/mtime at every
   operation, no watcher), `vault-index.ts` (better-sqlite3 file per vault under
-  `session-host/memory-vault-index/`, pages in memory, passages in FTS5), `vault-search.ts` (BM25,
+  `session-host/memory-vault-index/`, page stamps and agent notes in memory, page text only in the
+  file, read by `noteWithPage` for the notes an operation returns, passages in FTS5), `vault-search.ts` (BM25,
   AND then OR), `vault-meaning.ts` (e5 vectors embedded in the background after each operation,
   RRF fusion), `vault-notes.ts` (page → Note), `vault-store.ts` (writes under a lock,
   `<hash>.write`, beside the index: nothing is written in the vault outside the agent folder). An mtime/size pair that does not change is not re-read: tests that rewrite a page must
   change its size or set its mtime.
 - A user page is a `Note` with `readOnly: true`, a `p_` page ID hashed from its path,
   `generatedBy: 'user'`, `environmentId: ''`, the file name as text and the page as details.
+  Settings gets a 300-character preview of each (`notes-page.ts`, tokens counted on the whole
+  page) and renders 200 rows per group at a time (Show N more): on a 5,000-page vault the page
+  went from 12.2 M to 2.8 M characters and the index's heap from 12.5 to 2.1 MB.
   `normalizeReplacedNoteIds` accepts page IDs (`isNoteReference`) so `findReplacedNotes` can refuse
   them with an actionable message; the provider also fails `invalid` on any change but a pin.
   `memoryOpeningLine` loads a read-only page whole and the limit counts it; an agent page loads

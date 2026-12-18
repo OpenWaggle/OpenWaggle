@@ -14,7 +14,7 @@ import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
 import { folderFileNames, readPageFile, removePageFile, writePageFile } from './vault-files'
 import { agentFolderOf, type VaultLayout } from './vault-layout'
-import type { VaultNote } from './vault-notes'
+import { noteWithPage, type VaultNote } from './vault-notes'
 import { rewriteAgentPage, serializeAgentPage } from './vault-agent-page'
 import { withPagePin } from './vault-page-file'
 import { pageFileStem, pageTitle, uniquePageFileName } from './vault-page-names'
@@ -28,6 +28,8 @@ export interface VaultStoreContext {
   readonly root: string
   /** The file the write lock is taken on, outside the vault. */
   readonly writeLock: string
+  /** A page's text as the index last read it. */
+  readonly bodyOf: (path: string) => string
   readonly layout: VaultLayout
   readonly scope: NoteScope
   /** The set's notes as the index read them just now. */
@@ -149,7 +151,7 @@ export function saveVaultNote(context: VaultStoreContext, note: Note, replaces: 
   const readOnly = replaced.filter((held) => held.note.readOnly === true).map((held) => held.note)
   if (
     existing?.note.readOnly === true &&
-    (!onlyLoadDiffers(existing.note, note) || replaced.length > 0)
+    (!onlyLoadDiffers(noteWithPage(existing, context.bodyOf), note) || replaced.length > 0)
   ) {
     readOnly.unshift(existing.note)
   }
