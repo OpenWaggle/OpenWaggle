@@ -71,11 +71,20 @@ const input = fromPartial<Parameters<typeof createOpenWaggleMcpExtensions>[0]>({
   projectPath: '/p',
 })
 const SETTLED = 'settled'
+const WAITING = 'waiting'
+/**
+ * How long a start that waits for nothing may take: its configuration and tool catalogs are real
+ * file reads, which took over 20 ms under a loaded pre-push run. A start that waits hangs on the
+ * mocks, which never answer, so it never settles within any time.
+ */
+const SETTLE_WITHIN_MS = 5_000
+/** How long a start that waits is watched, once it called what it waits for. */
+const STILL_WAITING_MS = 20
 
-function settledSoon(promise: Promise<unknown>) {
+function settledWithin(promise: Promise<unknown>, milliseconds: number) {
   return Promise.race([
     promise.then(() => SETTLED),
-    new Promise((resolve) => setTimeout(() => resolve('waiting'), 20)),
+    new Promise((resolve) => setTimeout(() => resolve(WAITING), milliseconds)),
   ])
 }
 
@@ -88,7 +97,9 @@ describe("a Run's MCP start", () => {
   it('waits for nothing when no server is turned on', async () => {
     mocks.servers = [{ name: 'off', config: { command: 'x', enabled: false } }]
 
-    await expect(settledSoon(createOpenWaggleMcpExtensions(input))).resolves.toBe(SETTLED)
+    await expect(
+      settledWithin(createOpenWaggleMcpExtensions(input), SETTLE_WITHIN_MS),
+    ).resolves.toBe(SETTLED)
     expect(mocks.signIns).not.toHaveBeenCalled()
     expect(mocks.shell).not.toHaveBeenCalled()
   })
@@ -96,10 +107,12 @@ describe("a Run's MCP start", () => {
   it("waits for the login shell's environment, not old sign-ins, when a command server is on", async () => {
     mocks.servers = [{ name: 'docs', config: { command: 'docs-mcp' } }]
 
-    await expect(settledSoon(createOpenWaggleMcpExtensions(input))).resolves.toBe('waiting')
+    const start = createOpenWaggleMcpExtensions(input)
+    await vi.waitFor(() => expect(mocks.shell).toHaveBeenCalled())
+
+    await expect(settledWithin(start, STILL_WAITING_MS)).resolves.toBe(WAITING)
     // Only a URL server signs in, so only one waits for the old sign-ins' keychain read.
     expect(mocks.signIns).not.toHaveBeenCalled()
-    expect(mocks.shell).toHaveBeenCalled()
   })
 
   it('waits for old sign-ins when a URL server is on', async () => {
@@ -108,8 +121,10 @@ describe("a Run's MCP start", () => {
       { name: 'remote', config: { url: 'https://mcp.example.com' } },
     ]
 
-    await expect(settledSoon(createOpenWaggleMcpExtensions(input))).resolves.toBe('waiting')
-    expect(mocks.signIns).toHaveBeenCalledWith('/p')
+    const start = createOpenWaggleMcpExtensions(input)
+    await vi.waitFor(() => expect(mocks.signIns).toHaveBeenCalledWith('/p'))
+
+    await expect(settledWithin(start, STILL_WAITING_MS)).resolves.toBe(WAITING)
     expect(mocks.shell).toHaveBeenCalled()
   })
 
