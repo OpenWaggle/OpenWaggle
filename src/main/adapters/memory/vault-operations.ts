@@ -47,6 +47,8 @@ interface VaultContext {
   readonly settings: MemoryVaultSettings
   readonly index: VaultIndex
   readonly meaning: VaultMeaning | null
+  /** The vault's write lock, in OpenWaggle's data folder beside the index. */
+  readonly writeLock: string
   readonly now: number
 }
 
@@ -104,7 +106,13 @@ async function searchVault(context: VaultContext, request: SearchNotesRequest) {
 }
 
 function storeContext(context: VaultContext, scope: NoteScope) {
-  return { root: context.root, layout: context.layout, scope, notes: notesOf(context, scope) }
+  return {
+    root: context.root,
+    writeLock: context.writeLock,
+    layout: context.layout,
+    scope,
+    notes: notesOf(context, scope),
+  }
 }
 
 /** The Notes of the sets a source Session's notes can be in: Personal notes and the mapped projects. */
@@ -131,10 +139,10 @@ export function createVaultOperations(options: VaultOperationsOptions) {
   ) {
     const root = await openVaultRoot(settings.folder)
     const layout = vaultLayout(settings)
-    return options.indexes.exclusive(root, async (index, meaning) => {
+    return options.indexes.exclusive(root, async (index, meaning, writeLock) => {
       await refreshVaultIndex(index, root, layout)
       const now = (options.now ?? Date.now)()
-      return run({ root, layout, settings, index, meaning, now })
+      return run({ root, layout, settings, index, meaning, writeLock, now })
     })
   }
 

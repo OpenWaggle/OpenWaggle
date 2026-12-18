@@ -1,8 +1,10 @@
 /**
  * The Vault provider's indexes, one SQLite file per vault in OpenWaggle's data folder (#622
  * decision 24), named by a hash of the vault's real path. Each opens on first use and stays open;
- * operations on one vault run one at a time, so a walk never races a write. After each operation
- * the meaning index catches up in the background (`vault-meaning.ts`).
+ * operations on one vault run one at a time, so a walk never races a write. Beside each index is
+ * the vault's write lock, which every Session Host takes before it changes the vault: in the data
+ * folder, so OpenWaggle writes nothing in the vault outside the agent's folder (ADR 0090). After
+ * each operation the meaning index catches up in the background (`vault-meaning.ts`).
  */
 import { withFileSystem } from '../../platform/platform-file-errors'
 import { platformPath } from '../../platform/platform-services'
@@ -22,6 +24,8 @@ export interface VaultIndexesOptions {
 
 interface OpenIndex {
   readonly index: VaultIndex
+  /** The file the vault's write lock is taken on (proper-lockfile adds `.lock` to it). */
+  readonly writeLock: string
   readonly meaning: VaultMeaning | null
   turn: Promise<unknown>
 }
@@ -30,7 +34,7 @@ export interface VaultIndexes {
   /** Runs `run` with the vault's index once the operations before it on that vault finished. */
   readonly exclusive: <T>(
     root: string,
-    run: (index: VaultIndex, meaning: VaultMeaning | null) => Promise<T>,
+    run: (index: VaultIndex, meaning: VaultMeaning | null, writeLock: string) => Promise<T>,
   ) => Promise<T>
   /** Resolves when no meaning indexing runs in the background. */
   readonly settled: () => Promise<void>
@@ -46,10 +50,11 @@ export function createVaultIndexes(options: VaultIndexesOptions) {
     await withFileSystem((fs) => fs.makeDirectory(options.folder, { recursive: true }))
     const again = open.get(root)
     if (again) return again
-    const name = `${sha256(root, 'hex').slice(0, INDEX_NAME_HASH_LENGTH)}.sqlite`
-    const index = new VaultIndex(platformPath().join(options.folder, name))
+    const name = sha256(root, 'hex').slice(0, INDEX_NAME_HASH_LENGTH)
+    const index = new VaultIndex(platformPath().join(options.folder, `${name}.sqlite`))
     const entry: OpenIndex = {
       index,
+      writeLock: platformPath().join(options.folder, `${name}.write`),
       meaning: options.model ? createVaultMeaning(index.db, options.model) : null,
       turn: Promise.resolve(),
     }
@@ -61,8 +66,8 @@ export function createVaultIndexes(options: VaultIndexesOptions) {
     exclusive: async (root, run) => {
       const entry = await opened(root)
       const result = entry.turn.then(
-        () => run(entry.index, entry.meaning),
-        () => run(entry.index, entry.meaning),
+        () => run(entry.index, entry.meaning, entry.writeLock),
+        () => run(entry.index, entry.meaning, entry.writeLock),
       )
       entry.turn = result.catch(() => undefined)
       try {

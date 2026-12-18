@@ -1,6 +1,7 @@
 /**
  * Changes the Vault provider makes in the vault (#622 decisions 23 and 24), each under a write lock
- * at the vault's root that every Session Host takes, as Comb does. The agent saves, corrects and
+ * every Session Host takes, as Comb does. The lock is in OpenWaggle's data folder beside the
+ * vault's index (`vault-indexes.ts`), so nothing is written in the vault outside the agent folder. The agent saves, corrects and
  * removes only its own pages. A new page goes in the set's agent folder, named after the note; a
  * correction writes its new page and removes the old one, so none of the old text stays; an edit
  * that changes a page's text renames it when it still has the name OpenWaggle gave it. The user's
@@ -9,7 +10,6 @@
  */
 import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
 import { MemoryProviderError } from '../../ports/memory-provider'
-import { platformPath } from '../../platform/platform-services'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
 import { folderFileNames, readPageFile, removePageFile, writePageFile } from './vault-files'
@@ -19,7 +19,6 @@ import { rewriteAgentPage, serializeAgentPage } from './vault-agent-page'
 import { withPagePin } from './vault-page-file'
 import { pageFileStem, pageTitle, uniquePageFileName } from './vault-page-names'
 
-const WRITE_LOCK = '.openwaggle-write'
 /** Another Host's write takes milliseconds; a lock held longer belongs to a stuck process. */
 const WRITE_LOCK_WAIT_MS = 10_000
 /** Page files removed at once; each is a separate file, so the order does not matter. */
@@ -27,6 +26,8 @@ const PAGE_REMOVALS_AT_ONCE = 8
 
 export interface VaultStoreContext {
   readonly root: string
+  /** The file the write lock is taken on, outside the vault. */
+  readonly writeLock: string
   readonly layout: VaultLayout
   readonly scope: NoteScope
   /** The set's notes as the index read them just now. */
@@ -65,8 +66,8 @@ async function removePages(
   return gone.flat()
 }
 
-function locked<T>(root: string, change: () => Promise<T>) {
-  return withProcessFileLock(platformPath().join(root, WRITE_LOCK), change, {
+function locked<T>(context: VaultStoreContext, change: () => Promise<T>) {
+  return withProcessFileLock(context.writeLock, change, {
     waitUntilAvailable: true,
     maxWaitMs: WRITE_LOCK_WAIT_MS,
   })
@@ -153,7 +154,7 @@ export function saveVaultNote(context: VaultStoreContext, note: Note, replaces: 
     readOnly.unshift(existing.note)
   }
   if (readOnly.length > 0) return Promise.reject(readOnlyError(readOnly))
-  return locked(context.root, async () => {
+  return locked(context, async () => {
     if (existing?.note.readOnly === true) {
       await pinUserPage(context, existing, note)
       return []
@@ -171,5 +172,5 @@ export function deleteVaultNotes(context: VaultStoreContext, ids: readonly NoteI
   const readOnly = named.filter((held) => held.note.readOnly === true).map((held) => held.note)
   if (readOnly.length > 0) return Promise.reject(readOnlyError(readOnly))
   if (named.length === 0) return Promise.resolve([])
-  return locked(context.root, () => removePages(context.root, named))
+  return locked(context, () => removePages(context.root, named))
 }

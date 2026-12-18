@@ -149,8 +149,8 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   operation, no watcher), `vault-index.ts` (better-sqlite3 file per vault under
   `session-host/memory-vault-index/`, pages in memory, passages in FTS5), `vault-search.ts` (BM25,
   AND then OR), `vault-meaning.ts` (e5 vectors embedded in the background after each operation,
-  RRF fusion), `vault-notes.ts` (page → Note), `vault-store.ts` (writes under a lock at the vault
-  root). An mtime/size pair that does not change is not re-read: tests that rewrite a page must
+  RRF fusion), `vault-notes.ts` (page → Note), `vault-store.ts` (writes under a lock,
+  `<hash>.write`, beside the index: nothing is written in the vault outside the agent folder). An mtime/size pair that does not change is not re-read: tests that rewrite a page must
   change its size or set its mtime.
 - A user page is a `Note` with `readOnly: true`, a `p_` page ID hashed from its path,
   `generatedBy: 'user'`, `environmentId: ''`, the file name as text and the page as details.

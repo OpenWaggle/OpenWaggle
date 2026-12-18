@@ -1,10 +1,13 @@
-import { mkdir, rename, symlink } from 'node:fs/promises'
+import { chmod, mkdir, rename, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { PERSONAL_NOTES } from '../../../domain/memory/note'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { agentNote, headerOf, testVault } from './vault-test-support'
+
+const READ_AND_LIST_ONLY = 0o555
+const OWNER_ALL = 0o755
 
 describe("the agent's own pages (#622 decision 24)", () => {
   it('saves a note as a page in OpenWaggle/ named after it, and lists it back', async () => {
@@ -102,6 +105,18 @@ describe("the agent's own pages (#622 decision 24)", () => {
 
     expect(deleted).toEqual([note.id])
     expect(await vault.files()).toEqual([])
+  })
+
+  // PR #650 review: the write lock sat at the vault's top, outside the agent's folder.
+  it("writes nothing outside the agent's folder, so a vault whose top cannot be written still saves", async () => {
+    const vault = await testVault()
+    await mkdir(path.join(vault.vault, 'OpenWaggle'))
+    await chmod(vault.vault, READ_AND_LIST_ONLY)
+    onTestFinished(() => chmod(vault.vault, OWNER_ALL))
+
+    await vault.save(agentNote())
+
+    expect(await vault.files()).toEqual(['OpenWaggle/Answers in Spanish.md'])
   })
 
   it('refuses to write through an agent folder that links out of the vault', async () => {
