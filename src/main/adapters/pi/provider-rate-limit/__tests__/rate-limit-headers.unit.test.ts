@@ -55,6 +55,11 @@ describe('providerRateLimitWaitMs (#511)', () => {
       { 'x-ratelimit-remaining-requests': '0', 'x-ratelimit-reset-requests': '2h0m0s' },
       7_200_000,
     ],
+    [
+      'a Retry-After past any reset time as one year, so the reset still names a date',
+      { 'retry-after': '100000000000000000000' },
+      365 * 24 * 3_600_000,
+    ],
   ])('reads %s', (_name, headers, expected) => {
     expect(providerRateLimitWaitMs({ status: 429, headers, now: NOW })).toBe(expected)
   })

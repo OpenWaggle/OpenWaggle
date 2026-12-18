@@ -34,13 +34,21 @@ const DURATION =
 const MS_PER_SECOND = TIME_UNIT.MILLISECONDS_PER_SECOND
 const MS_PER_MINUTE = TIME_UNIT.SECONDS_PER_MINUTE * MS_PER_SECOND
 const MS_PER_HOUR = TIME_UNIT.MINUTES_PER_HOUR * MS_PER_MINUTE
+const DAYS_PER_YEAR = 365
+/**
+ * The longest wait read from a header. No provider means more; a larger value (`Retry-After:
+ * 1e20` written out) would put the reset time past the last date JavaScript can show.
+ */
+const LONGEST_WAIT_MS = DAYS_PER_YEAR * TIME_UNIT.HOURS_PER_DAY * MS_PER_HOUR
 
 function lowercaseHeaders(headers: Readonly<Record<string, string>>) {
   return new Map(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value.trim()]))
 }
 
 function nonNegative(milliseconds: number) {
-  return Number.isFinite(milliseconds) ? Math.max(0, Math.ceil(milliseconds)) : undefined
+  return Number.isFinite(milliseconds)
+    ? Math.min(LONGEST_WAIT_MS, Math.max(0, Math.ceil(milliseconds)))
+    : undefined
 }
 
 /** `Retry-After`: delay seconds or an HTTP date (RFC 9110 §10.2.3). */
