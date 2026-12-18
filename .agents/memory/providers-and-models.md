@@ -8,6 +8,7 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
 ## A subscription sign-in reaches only part of the catalog Pi lists (#584, December 2026)
 
 - With Sign in with ChatGPT (credential type `oauth` under provider `openai`), Pi's openai provider lists the whole priced API catalog (~42 models; its `filterAllModels` only drops classifiers) though the account reaches only the Codex models. Anything that picks a model from `getAvailable` for such a sign-in can pick one the account cannot use: Automatic Title picked `gpt-4o-mini`, refused with `model_not_found` / `model_not_in_accessible_catalog`. Read the sign-in kind with `piProviderSignsInWithSubscription` (`pi-provider-api-key.ts`, from `listCredentials`); Automatic keeps the Session model for it. Do not copy Pi's Codex list into OpenWaggle.
+- That refusal (`OpenAI API error (400): {"code":"model_not_found","message":"The 'gpt-4o-mini' model is not supported when using Codex with a ChatGPT account.","subreason":"model_not_in_accessible_catalog"}`) was `unknown`, so the Title model refusal cooldown never started: the extraction kept only the JSON's `message`. It now also keeps string `code` and `subreason` (top level and `error.code`; Google's numeric `code` is ignored, so it still decodes) for classification, and `model-not-found` matches those codes first, then "model … is not supported" within one sentence.
 
 ## Damaged TLS records from the provider (#442, #504, November 2026)
 

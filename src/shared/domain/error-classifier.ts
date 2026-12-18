@@ -136,8 +136,18 @@ function isContextOverflowError(lower: string) {
   )
 }
 
+/** OpenAI's codes for a model the account cannot use, such as Sign in with ChatGPT (#584). */
+const MODEL_NOT_FOUND_CODES = ['model_not_found', 'model_not_in_accessible_catalog'] as const
+/** "The 'gpt-4o-mini' model is not supported when using Codex with a ChatGPT account." */
+/** Within one sentence; a dot inside a model id (`gpt-5.1`) does not end it. */
+const MODEL_NOT_SUPPORTED = /\bmodel\b(?:[^.]|\.\w)*?\bis not supported\b/
+
 function isModelNotFoundError(lower: string) {
-  return lower.includes('model') && (lower.includes('not found') || lower.includes('not exist'))
+  return (
+    containsAny(lower, MODEL_NOT_FOUND_CODES) ||
+    MODEL_NOT_SUPPORTED.test(lower) ||
+    (lower.includes('model') && (lower.includes('not found') || lower.includes('not exist')))
+  )
 }
 
 /**

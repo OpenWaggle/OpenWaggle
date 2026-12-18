@@ -5,15 +5,21 @@ export interface ExtractedError {
   readonly classifyTarget: string
 }
 
+/** A machine-readable reason; Google sends a numeric `code`, which only a string may name. */
+const errorCode = Schema.optionalKey(Schema.Unknown)
+
 const innerErrorSchema = Schema.Struct({
   error: Schema.optionalKey(
     Schema.Struct({
       message: Schema.optionalKey(Schema.String),
       status: Schema.optionalKey(Schema.String),
       type: Schema.optionalKey(Schema.String),
+      code: errorCode,
     }),
   ),
   message: Schema.optionalKey(Schema.String),
+  code: errorCode,
+  subreason: errorCode,
 })
 
 type InnerErrorData = typeof innerErrorSchema.Type
@@ -33,14 +39,14 @@ function parseInnerErrorData(raw: string) {
 
 /**
  * The inner message is what the user reads, but classification also needs the provider's error
- * type, status, and the HTTP status that prefixes the JSON (`402 {...billing_error...}`). Dropping
+ * type, status, code and subreason (#584), and the HTTP status that prefixes the JSON (`402 {...billing_error...}`). Dropping
  * them classified an OpenRouter billing error as "Something went wrong".
  */
-function extractedFromErrorMessage(message: string, context: readonly (string | undefined)[]) {
+function extractedFromErrorMessage(message: string, context: readonly unknown[]) {
   const lower = message.toLowerCase()
   const extra = context.filter(
     (value): value is string =>
-      value !== undefined && value !== '' && !lower.includes(value.toLowerCase()),
+      typeof value === 'string' && value !== '' && !lower.includes(value.toLowerCase()),
   )
   const error: ExtractedError = {
     message,
@@ -54,13 +60,18 @@ function extractedFromInnerErrorData(data: InnerErrorData, httpStatus: string | 
     const result: ExtractedError | null = extractedFromErrorMessage(data.error.message, [
       data.error.status,
       data.error.type,
+      data.error.code,
       httpStatus,
     ])
     return result
   }
 
   if (data.message) {
-    const result: ExtractedError | null = extractedFromErrorMessage(data.message, [httpStatus])
+    const result: ExtractedError | null = extractedFromErrorMessage(data.message, [
+      data.code,
+      data.subreason,
+      httpStatus,
+    ])
     return result
   }
 
