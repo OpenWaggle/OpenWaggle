@@ -1,4 +1,4 @@
-import { appendFile, chmod, readdir, stat } from 'node:fs/promises'
+import { appendFile, chmod, readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
@@ -79,5 +79,70 @@ describe("changes to the user's page other than its pin (PR #650 review)", () =>
       message: expect.stringContaining('only whether it is pinned'),
     })
     expect(await vault.read('Travel.md')).toBe('Window seat.')
+  })
+})
+
+describe("pin and unpin keep the user's page byte for byte (PR #650 review)", () => {
+  async function pinThenUnpin(content: string) {
+    const vault = await testVault()
+    await vault.write('Travel.md', content)
+    const [page] = await vault.list()
+    if (!page) throw new Error('Expected the page')
+    await vault.save({ ...page, load: 'always' })
+    const pinned = await readFile(path.join(vault.vault, 'Travel.md'))
+    const [again] = await vault.list()
+    if (!again) throw new Error('Expected the page')
+    await vault.save({ ...again, load: 'on-demand' })
+    const unpinned = await readFile(path.join(vault.vault, 'Travel.md'))
+    return { pinned: pinned.toString('utf8'), unpinned: unpinned.toString('utf8') }
+  }
+
+  // The fences and the inserted line were written with `\n`, so a CRLF page came back mixed.
+  it('keeps a CRLF header and its line endings, and unpinning restores the bytes', async () => {
+    const original = '---\r\ntitle: Trips\r\n---\r\nWindow seat.\r\n'
+
+    const { pinned, unpinned } = await pinThenUnpin(original)
+
+    expect(pinned).toBe('---\r\ntitle: Trips\r\nopenwaggle: always\r\n---\r\nWindow seat.\r\n')
+    expect(unpinned).toBe(original)
+  })
+
+  it('gives a CRLF page with no header a CRLF header, which unpinning removes', async () => {
+    const original = 'Window seat.\r\nAisle on night trains.\r\n'
+
+    const { pinned, unpinned } = await pinThenUnpin(original)
+
+    expect(pinned).toBe(`---\r\nopenwaggle: always\r\n---\r\n${original}`)
+    expect(unpinned).toBe(original)
+  })
+
+  // The reader drops a leading byte order mark, so the rewrite dropped it from the file.
+  it('keeps a leading byte order mark', async () => {
+    const original = '\uFEFF---\ntitle: Trips\n---\nWindow seat.\n'
+
+    const { pinned, unpinned } = await pinThenUnpin(original)
+
+    expect(pinned).toBe('\uFEFF---\ntitle: Trips\nopenwaggle: always\n---\nWindow seat.\n')
+    expect(unpinned).toBe(original)
+  })
+
+  it.each([
+    ['only a comment', '# Written by hand\n', 'holds no properties'],
+    ['a list', '- one\n- two\n', 'is a list, not properties'],
+  ])('refuses to pin a page whose header is %s, saying why', async (_case, yaml, reason) => {
+    const vault = await testVault()
+    const original = `---\n${yaml}---\nWindow seat.`
+    await vault.write('Travel.md', original)
+    const [page] = await vault.list()
+    if (!page) throw new Error('Expected the page')
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        vault.provider.save({ scope: PERSONAL_NOTES, note: { ...page, load: 'always' } }),
+      ),
+    )
+
+    expect(error).toMatchObject({ reason: 'invalid', message: expect.stringContaining(reason) })
+    expect(await vault.read('Travel.md')).toBe(original)
   })
 })

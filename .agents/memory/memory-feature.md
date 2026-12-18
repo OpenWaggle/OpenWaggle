@@ -156,8 +156,10 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   AND then OR), `vault-meaning.ts` (e5 vectors embedded in the background after each operation,
   RRF fusion), `vault-notes.ts` (page → Note), `vault-store.ts` (writes under a lock,
   `<hash>.write`, beside the index: nothing is written in the vault outside the agent folder). An mtime/size pair that does not change is not re-read: tests that rewrite a page must
-  change its size or set its mtime. `readPageFile` drops a leading BOM (so a header is found and a
-  rewrite drops it). A pin of a user page is rewritten in place
+  change its size or set its mtime. `readPageFile` drops a leading BOM (so a header is found);
+  `rewritePageFile` puts it back. A pin splices with the page's own fences and line break
+  (`editFrontmatter` inserts lines ended as the YAML's first line), so pin then unpin gives back
+  the bytes; a header that is not a mapping fails `invalid` naming why, never quoting it. A pin of a user page is rewritten in place
   (`rewritePageFile`), never temp + rename: its birthtime orders pinned pages. In place truncates
   first, so its bytes go to a synced `<hash>.page-backup` beside the index (never the vault), are
   written back on a failed write and removed after; one that cannot be put back stays and is named. A header that does not parse is logged with YAML's error codes only, since

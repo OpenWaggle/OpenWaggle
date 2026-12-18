@@ -28,6 +28,7 @@ const STAT_CONCURRENCY = 32
 export const VAULT_PAGE_MAX_BYTES = 2 * 1_048_576
 
 const BYTE_ORDER_MARK = '\uFEFF'
+const UTF8_BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf] as const
 
 /** One page a walk found, by its path inside the vault. */
 export interface VaultFileStat {
@@ -118,7 +119,7 @@ async function regularFile(root: string, path: string) {
 
 /**
  * A page's text; null when it is gone or too large to be a page. A leading byte order mark is left
- * out: a header is found only at the very start, and a rewrite of the page does not carry it.
+ * out, since a header is found only at the very start; `rewritePageFile` puts it back.
  */
 export async function readPageFile(root: string, path: string) {
   const info = await regularFile(root, path)
@@ -204,6 +205,7 @@ export async function writePageFile(root: string, path: string, content: string)
  * Rewrites a page the user wrote in place, through real folders inside the vault: the same file,
  * so its mode, owner and creation time (which orders pinned pages) stay. False when it is gone.
  *
+ * A byte order mark the page starts with is kept: `readPageFile` leaves it out of the text.
  * Writing in place truncates the page first, so its bytes are written and synced to `backup`
  * (outside the vault) before, put back when the write fails, and removed once the page is
  * written. A backup that cannot be put back stays, so the page can still be recovered from it.
@@ -215,8 +217,11 @@ export async function rewritePageFile(root: string, path: string, content: strin
   const file = absolute(root, path)
   const original = await withFileSystem((fs) => fs.readFile(file))
   await runPlatformEffect(writeFileSynced(backup, original, {}))
+  const marked = startsWithByteOrderMark(original) && !content.startsWith(BYTE_ORDER_MARK)
   try {
-    await runPlatformEffect(writeFileSynced(file, content, {}))
+    await runPlatformEffect(
+      writeFileSynced(file, marked ? `${BYTE_ORDER_MARK}${content}` : content, {}),
+    )
   } catch (error) {
     const restored = await runPlatformEffect(writeFileSynced(file, original, {})).then(
       () => true,
@@ -233,6 +238,10 @@ export async function rewritePageFile(root: string, path: string, content: strin
   }
   await removeBackup(backup)
   return true
+}
+
+function startsWithByteOrderMark(bytes: Uint8Array) {
+  return UTF8_BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte)
 }
 
 function removeBackup(backup: string) {

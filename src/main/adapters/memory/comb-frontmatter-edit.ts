@@ -73,10 +73,16 @@ function removal(text: string, document: Document, path: FrontmatterEdit['path']
   return splice
 }
 
-/** A line inserted at `at`, after a newline if the text there lacks one. */
+/** The line break the YAML text uses: `\r\n` when its first line ends so, else `\n`. */
+function lineBreakOf(text: string) {
+  return /\r?\n/.exec(text)?.[0] ?? '\n'
+}
+
+/** A line inserted at `at`, after a line break if the text there lacks one, ended as the text's. */
 function lineInsertion(text: string, at: number, line: string) {
-  const separator = at > 0 && text[at - 1] !== '\n' ? '\n' : ''
-  const splice: Splice = { start: at, end: at, text: `${separator}${line}\n` }
+  const newline = lineBreakOf(text)
+  const separator = at > 0 && text[at - 1] !== '\n' ? newline : ''
+  const splice: Splice = { start: at, end: at, text: `${separator}${line}${newline}` }
   return splice
 }
 
@@ -104,8 +110,8 @@ function spliceFor(text: string, document: Document, edit: FrontmatterEdit) {
   const same = edit.same ?? ((existing: unknown) => existing === value)
   if (same(current.value)) return null
   const [start, end] = current.range
-  const keepsNewline = text.slice(start, end).endsWith('\n')
-  const splice: Splice = { start, end, text: `${scalarText(value)}${keepsNewline ? '\n' : ''}` }
+  const keptBreak = /\r?\n$/.exec(text.slice(start, end))?.[0] ?? ''
+  const splice: Splice = { start, end, text: `${scalarText(value)}${keptBreak}` }
   return splice
 }
 

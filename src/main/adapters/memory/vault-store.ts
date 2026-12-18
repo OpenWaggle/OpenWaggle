@@ -148,13 +148,27 @@ async function writeAgentPage(
  */
 async function pinUserPage(context: VaultStoreContext, page: VaultNote, note: Note) {
   const content = await readPageFile(context.root, page.page.path)
-  const pinned = content === null ? null : withPagePin(content, note.load === 'always')
+  const pinned = content === null ? null : pagePinned(page, content, note.load === 'always')
   if (pinned === content) return
   if (
     pinned === null ||
     !(await rewritePageFile(context.root, page.page.path, pinned, context.pageBackup))
   ) {
     throw readOnlyError([page.note])
+  }
+}
+
+/** The page's text pinned or unpinned; a header that cannot take the pin fails naming the page. */
+function pagePinned(page: VaultNote, content: string, pinned: boolean) {
+  try {
+    return withPagePin(content, pinned)
+  } catch (error) {
+    if (!(error instanceof MemoryProviderError)) throw error
+    throw new MemoryProviderError(
+      'invalid',
+      `${page.page.path} cannot be ${pinned ? 'pinned' : 'unpinned'}. ${error.message}`,
+      { cause: error },
+    )
   }
 }
 

@@ -8,16 +8,18 @@
  * `vault-agent-page.ts`.
  *
  * Pinning a page the user wrote changes only that property: the header is spliced, so every other
- * key, comment and the page's text stay byte for byte.
+ * key, comment, the fences, the line endings (a CRLF page stays CRLF) and the page's text stay byte
+ * for byte, and unpinning a page OpenWaggle pinned gives back the bytes it had.
  */
 import type { NoteLoadKind } from '@shared/types/memory'
 import type { Note } from '../../domain/memory/note'
+import { MemoryProviderError } from '../../ports/memory-provider'
 import { editFrontmatter } from './comb-frontmatter-edit'
 import { frontmatterValue, readNoteFields } from './comb-note-file'
 import { AGENT_PAGE_ID, readAgentPage } from './vault-agent-page'
 import { ALWAYS, LOAD_PROPERTY, NEVER, pinEdit } from './vault-page-pin'
 
-const HEADER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m
+const HEADER_PATTERN = /^(?<open>---[ \t]*\r?\n)(?<yaml>[\s\S]*?)^(?<close>---[ \t]*(?:\r?\n|$))/m
 /**
  * A header that does not parse may still say `never`, with any spacing, quoting or comment; such a
  * page is left out, never read.
@@ -44,11 +46,21 @@ export type VaultPageReading =
       readonly headerErrors?: readonly string[]
     }
 
-/** The header's YAML and everything after its closing line, as written. */
+/** The header's opening line, YAML, closing line and everything after it, as written. */
 function splitHeader(content: string) {
   const match = HEADER_PATTERN.exec(content)
   if (match?.index !== 0) return null
-  return { yaml: match[1] ?? '', rest: content.slice(match[0].length) }
+  return {
+    open: match.groups?.open ?? '',
+    yaml: match.groups?.yaml ?? '',
+    close: match.groups?.close ?? '',
+    rest: content.slice(match[0].length),
+  }
+}
+
+/** The line break `text` uses, from its first line: `\r\n` or `\n`. */
+function lineBreakOf(text: string) {
+  return /\r?\n/.exec(text)?.[0] ?? '\n'
 }
 
 function propertyOf(value: unknown, key: string) {
@@ -111,21 +123,49 @@ export function readVaultPage(content: string) {
   return reading
 }
 
+function unpinnable(reason: string) {
+  return new MemoryProviderError('invalid', reason)
+}
+
+/** The header's properties, or why a pin cannot be added to them (never quoting the header). */
+function headerProperties(yaml: string) {
+  const parsed = frontmatterValue(yaml)
+  if (!parsed.ok) {
+    throw unpinnable(`Its header does not parse as YAML (${parsed.codes.join(', ')}).`)
+  }
+  const { value } = parsed
+  if (value === null || value === undefined) {
+    throw unpinnable('Its header holds no properties, only comments or an empty value.')
+  }
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw unpinnable(
+      `Its header is ${Array.isArray(value) ? 'a list' : 'one value'}, not properties.`,
+    )
+  }
+  return value
+}
+
 /**
- * A page the user wrote, pinned or unpinned: only its `openwaggle` property changes. A page with
- * no header gets one; a header left empty by unpinning goes.
+ * A page the user wrote, pinned or unpinned: only its `openwaggle` property changes, written with
+ * the page's own line break. A page with no header gets one; a header left empty by unpinning
+ * goes. A header that is not properties fails `invalid` with the reason.
  */
 export function withPagePin(content: string, pinned: boolean) {
   const header = splitHeader(content)
-  const pinLine = `${LOAD_PROPERTY}: ${ALWAYS}\n`
-  if (header === null) return pinned ? `---\n${pinLine}---\n${content}` : content
-  if (header.yaml.trim() === '') return pinned ? `---\n${pinLine}---\n${header.rest}` : header.rest
-  const parsed = frontmatterValue(header.yaml)
-  if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) {
-    throw new Error('Its header is not a list of properties OpenWaggle can change.')
+  if (header === null) {
+    const newline = lineBreakOf(content)
+    return pinned
+      ? `---${newline}${LOAD_PROPERTY}: ${ALWAYS}${newline}---${newline}${content}`
+      : content
   }
-  const keys = Object.keys(parsed.value)
+  const newline = lineBreakOf(header.open)
+  const pinLine = `${LOAD_PROPERTY}: ${ALWAYS}${newline}`
+  if (header.yaml.trim() === '') {
+    return pinned ? `${header.open}${pinLine}${header.close}${header.rest}` : header.rest
+  }
+  const keys = Object.keys(headerProperties(header.yaml))
   if (!pinned && keys.length === 1 && keys[0] === LOAD_PROPERTY) return header.rest
   const yaml = editFrontmatter(header.yaml, [pinEdit(pinned)])
-  return `---\n${yaml}${yaml.endsWith('\n') ? '' : '\n'}---\n${header.rest}`
+  const ending = yaml === '' || yaml.endsWith('\n') ? '' : newline
+  return `${header.open}${yaml}${ending}${header.close}${header.rest}`
 }

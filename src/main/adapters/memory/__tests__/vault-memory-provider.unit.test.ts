@@ -194,7 +194,7 @@ describe('page headers (PR #650 review)', () => {
     expect((await vault.list()).map((note) => note.text)).toEqual(['Kept'])
   })
 
-  it('reads a header after a byte order mark, and a pin rewrites the page without the mark', async () => {
+  it('reads a header after a byte order mark, and a pin keeps the mark', async () => {
     const vault = await testVault()
     await vault.write('About me.md', '\uFEFF---\nopenwaggle: always\n---\nI live in Lisbon.')
     await vault.write('Travel.md', '\uFEFF---\ntags: [trips]\n---\nWindow seat.')
@@ -207,7 +207,7 @@ describe('page headers (PR #650 review)', () => {
     await vault.save({ ...travel, load: 'always' })
 
     expect(await vault.read('Travel.md')).toBe(
-      '---\ntags: [trips]\nopenwaggle: always\n---\nWindow seat.',
+      '\uFEFF---\ntags: [trips]\nopenwaggle: always\n---\nWindow seat.',
     )
   })
 
