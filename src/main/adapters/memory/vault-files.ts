@@ -127,18 +127,47 @@ export async function readPageFile(root: string, path: string) {
   return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text
 }
 
+/** Whether `target` is `root` or below it, compared by path segment, so `..notes` is inside. */
 function isInside(root: string, target: string) {
-  const relative = platformPath().relative(root, target)
-  return relative === '' || (!relative.startsWith('..') && !platformPath().isAbsolute(relative))
+  const path = platformPath()
+  const relative = path.relative(root, target)
+  const leaves = relative === '..' || relative.startsWith(`..${path.sep}`)
+  return !leaves && !path.isAbsolute(relative)
 }
 
-/** The real folder `folder` names, made when missing, refused when a link takes it out of the vault. */
+async function exists(path: string) {
+  try {
+    await withFileSystem((fs) => fs.lstat(path))
+    return true
+  } catch (error) {
+    if (isNotFound(error)) return false
+    throw error
+  }
+}
+
+function outside(root: string, folder: string) {
+  return new MemoryProviderError('unavailable', `${folder} leads outside the vault ${root}.`)
+}
+
+/**
+ * The real folder `folder` names, refused when a link takes it out of the vault. The deepest part
+ * that exists is resolved and checked first, and only then is the rest made, one folder at a time
+ * below it, so a linked folder on the way never gets a folder made outside the vault.
+ */
 async function realFolderInside(root: string, folder: string) {
-  const target = absolute(root, folder)
-  await withFileSystem((fs) => fs.makeDirectory(target, { recursive: true }))
-  const real = await runPlatformEffect(realPathAsStored(target))
-  if (!isInside(root, real)) {
-    throw new MemoryProviderError('unavailable', `${folder} leads outside the vault ${root}.`)
+  const segments = folder === '' ? [] : folder.split('/')
+  let existing = segments.length
+  while (existing > 0 && !(await exists(absolute(root, segments.slice(0, existing).join('/'))))) {
+    existing -= 1
+  }
+  let real = await runPlatformEffect(
+    realPathAsStored(absolute(root, segments.slice(0, existing).join('/'))),
+  )
+  if (!isInside(root, real)) throw outside(root, folder)
+  for (const segment of segments.slice(existing)) {
+    real = platformPath().join(real, segment)
+    const made = real
+    await withFileSystem((fs) => fs.makeDirectory(made))
   }
   return real
 }
@@ -175,9 +204,7 @@ export async function writePageFile(root: string, path: string, content: string)
 export async function removePageFile(root: string, path: string) {
   if ((await regularFile(root, path)) === null) return false
   const folder = absolute(root, path.slice(0, Math.max(0, path.lastIndexOf('/'))))
-  if (!isInside(root, await runPlatformEffect(realPathAsStored(folder)))) {
-    throw new MemoryProviderError('unavailable', `${path} leads outside the vault ${root}.`)
-  }
+  if (!isInside(root, await runPlatformEffect(realPathAsStored(folder)))) throw outside(root, path)
   try {
     await withFileSystem((fs) => fs.remove(absolute(root, path)))
     return true

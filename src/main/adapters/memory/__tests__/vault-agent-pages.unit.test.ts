@@ -1,4 +1,4 @@
-import { chmod, mkdir, rename, symlink } from 'node:fs/promises'
+import { chmod, mkdir, readdir, rename, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, onTestFinished } from 'vitest'
@@ -117,6 +117,29 @@ describe("the agent's own pages (#622 decision 24)", () => {
     await vault.save(agentNote())
 
     expect(await vault.files()).toEqual(['OpenWaggle/Answers in Spanish.md'])
+  })
+
+  // PR #650 review: folders were made before the check, so a linked middle folder made some outside.
+  it('creates nothing outside the vault when a folder on the way to the agent folder links out', async () => {
+    const vault = await testVault({ settings: { agentFolder: 'Agent/Memory/Notes' } })
+    const outside = await temporaryTestDirectory('vault-outside-')
+    await symlink(outside, path.join(vault.vault, 'Agent'))
+
+    const error = await Effect.runPromise(
+      Effect.flip(vault.provider.save({ scope: PERSONAL_NOTES, note: agentNote() })),
+    )
+
+    expect(error.message).toMatch(/outside the vault/)
+    expect(await readdir(outside)).toEqual([])
+  })
+
+  // PR #650 review: any name starting with `..` read as outside the vault.
+  it('writes in a folder whose name starts with two dots', async () => {
+    const vault = await testVault({ settings: { agentFolder: '..notes' } })
+
+    await vault.save(agentNote())
+
+    expect(await readdir(path.join(vault.vault, '..notes'))).toEqual(['Answers in Spanish.md'])
   })
 
   it('refuses to write through an agent folder that links out of the vault', async () => {
