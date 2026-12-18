@@ -39,11 +39,6 @@ export function bindHostShellToElectron() {
   })
   bindHostDesktopUi({
     openExternal: desktopUi.openExternal,
-    showItemInFolder: (targetPath) => {
-      desktopUi.showItemInFolder(targetPath)
-      return Promise.resolve()
-    },
-    openInExternalEditor: desktopUi.openInExternalEditor,
     openDesktopApp: desktopUi.openDesktopApp,
     showNativeNotification: desktopUi.showNativeNotification,
     removeDeliveredNativeNotification: desktopUi.removeDeliveredNativeNotification,

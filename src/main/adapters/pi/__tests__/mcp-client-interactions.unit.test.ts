@@ -43,8 +43,6 @@ describe('an MCP URL elicitation', () => {
   it('says the page opened when the Host opened it', async () => {
     bindHostDesktopUi({
       openExternal: () => Promise.resolve(),
-      showItemInFolder: () => Promise.resolve(),
-      openInExternalEditor: () => Promise.resolve(),
       openDesktopApp: () => Promise.resolve(),
       showNativeNotification: () => null,
       removeDeliveredNativeNotification: () => undefined,

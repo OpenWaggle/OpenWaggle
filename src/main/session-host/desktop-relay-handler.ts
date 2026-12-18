@@ -9,14 +9,8 @@ import {
   desktopRelayActionSchema,
 } from '@shared/schemas/desktop-relay'
 import { isAllowedClientRequestUrl } from '@shared/schemas/session-host-machine-events'
-import { isWorkspaceExternalEditorId } from '@shared/types/workspace-external-editor'
 import { parseSessionLink, sessionLink } from '@shared/utils/session-link'
-import * as Effect from 'effect/Effect'
-import * as FileSystem from 'effect/FileSystem'
-import { workspaceExternalEditorDefinition } from '../adapters/workspace-external-editor'
-import type { ExternalEditorOpenRequest } from '../host-shell/desktop-ui'
 import { createLogger } from '../logger'
-import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import type {
   SystemNotificationHandle,
   SystemNotificationHandlers,
@@ -32,19 +26,12 @@ export const PAGE_REFUSAL =
 export const NOTIFICATIONS_OFF_REFUSAL = 'This computer shows no notifications from OpenWaggle.'
 export const UNKNOWN_ACTION_REFUSAL =
   'The desktop app does not know what its Session Host asked it to do; update OpenWaggle so both are the same version.'
-export const UNKNOWN_EDITOR_REFUSAL =
-  'The desktop app does not know the editor its Session Host asked it to open.'
-export const PATH_REFUSAL =
-  'The desktop app opens and reveals only an existing file or folder named by its full path.'
 export const SESSION_LINK_REFUSAL =
   'The desktop app opens only a Session link for its Session Host.'
 
 /** The app's own desktop UI the relay acts through (`desktop-ui.ts`, with its automation policy). */
 export interface DesktopRelayAppUi {
   readonly openExternal: (url: string) => Promise<void>
-  readonly showItemInFolder: (targetPath: string) => void
-  /** Builds the editor's command line itself (`desktop-ui.ts`). */
-  readonly openInExternalEditor: (request: ExternalEditorOpenRequest) => Promise<void>
   /** Starts this app's own executable, on the Session `link` names when there is one. */
   readonly openDesktopApp: (link: string | null) => Promise<void>
   readonly showNativeNotification: (
@@ -52,22 +39,6 @@ export interface DesktopRelayAppUi {
     handlers: SystemNotificationHandlers,
   ) => SystemNotificationHandle | null
   readonly removeDeliveredNativeNotification: (id: string) => void
-}
-
-/**
- * Whether the Host may have the app reveal or open `target`: an absolute, normalized path with no
- * NUL that names an existing item on this computer.
- */
-async function isRelayablePath(target: string) {
-  if (target.includes('\0')) return false
-  const path = platformPath()
-  if (!path.isAbsolute(target) || path.normalize(target) !== target) return false
-  return runPlatformEffect(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      return yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))
-    }),
-  )
 }
 
 function refused(message: string) {
@@ -125,24 +96,6 @@ export function makeDesktopRelayHandler(input: {
       .with({ kind: 'open-url' }, async ({ url }) => {
         if (!isAllowedClientRequestUrl(url)) return refused(PAGE_REFUSAL)
         await input.ui.openExternal(url)
-        return done
-      })
-      .with({ kind: 'reveal' }, async ({ path }) => {
-        if (!(await isRelayablePath(path))) return refused(PATH_REFUSAL)
-        input.ui.showItemInFolder(path)
-        return done
-      })
-      .with({ kind: 'open-in-editor' }, async ({ editor, path, line, column }) => {
-        if (!isWorkspaceExternalEditorId(editor) || !workspaceExternalEditorDefinition(editor)) {
-          return refused(UNKNOWN_EDITOR_REFUSAL)
-        }
-        if (!(await isRelayablePath(path))) return refused(PATH_REFUSAL)
-        await input.ui.openInExternalEditor({
-          editor,
-          filePath: path,
-          ...(line === undefined ? {} : { line }),
-          ...(column === undefined ? {} : { column }),
-        })
         return done
       })
       .with({ kind: 'open-desktop-app' }, async ({ link }) => {

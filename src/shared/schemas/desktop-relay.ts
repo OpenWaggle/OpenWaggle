@@ -1,12 +1,12 @@
 import { Schema } from '@shared/schema'
 import { sessionInputIdSchema } from './session-input'
-import { filePositionSchema } from './workspace-files-requests'
 
 /**
  * What a Session Host asks the desktop app connected to it to do on the person's desktop (ADR
- * 0090): post or withdraw a notification, open a page, reveal an item in Finder or Explorer, open
- * a file in an external editor, or bring the app up on a Session. Each is a typed action whose
- * command line, if any, the app builds itself; the Host never names a program to run. The app
+ * 0090): post or withdraw a notification, open a page, or bring the app up on a Session. Each is a
+ * typed action whose command line, if any, the app builds itself; the Host never names a program
+ * to run. Revealing a file and opening one in an external editor are the window's own actions,
+ * which no Host asks for. The app
  * checks every field (`desktop-relay-handler.ts`) and does it with its own desktop UI.
  */
 export const desktopRelayActionSchema = Schema.Union([
@@ -23,15 +23,6 @@ export const desktopRelayActionSchema = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal('withdraw-notification'), id: Schema.String }),
   Schema.Struct({ kind: Schema.Literal('open-url'), url: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal('reveal'), path: Schema.String }),
-  /** `editor` is a `WorkspaceExternalEditorId` the app looks up; an unknown one is refused. */
-  Schema.Struct({
-    kind: Schema.Literal('open-in-editor'),
-    editor: Schema.String,
-    path: Schema.String,
-    line: Schema.optionalKey(filePositionSchema),
-    column: Schema.optionalKey(filePositionSchema),
-  }),
   /** Brings the app up, on the Session `link` names when there is one (ADR 0056). */
   Schema.Struct({
     kind: Schema.Literal('open-desktop-app'),

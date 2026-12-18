@@ -1,8 +1,4 @@
-import type {
-  WorkspaceAbsoluteFileExternalOpenInput,
-  WorkspaceExternalEditor,
-  WorkspaceFileExternalOpenInput,
-} from '@shared/types/workspace-external-editor'
+import type { WorkspaceExternalEditor } from '@shared/types/workspace-external-editor'
 import type {
   WorkspaceContentMatch,
   WorkspaceDocumentApplyInput,
@@ -72,10 +68,6 @@ export interface WorkspaceFileServiceShape {
     readonly WorkspaceExternalEditor[],
     WorkspaceFileError
   >
-  readonly openFile: (input: WorkspaceFileExternalOpenInput) => EffectType<void, WorkspaceFileError>
-  readonly openAbsoluteFile: (
-    input: WorkspaceAbsoluteFileExternalOpenInput,
-  ) => EffectType<void, WorkspaceFileError>
   readonly createEntry: (
     input: WorkspaceEntryCreateInput,
   ) => EffectType<WorkspaceEntryMutationResult, WorkspaceFileError>
@@ -88,10 +80,6 @@ export interface WorkspaceFileServiceShape {
   readonly trashEntry: (
     input: WorkspaceEntryMutationInput,
   ) => EffectType<WorkspaceEntryMutationResult, WorkspaceFileError>
-  readonly revealEntry: (input: {
-    readonly projectPath: string
-    readonly path: string
-  }) => EffectType<void, WorkspaceFileError>
   readonly readPage: (input: {
     readonly projectPath: string
     readonly path: string

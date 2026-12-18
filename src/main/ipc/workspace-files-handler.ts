@@ -15,6 +15,7 @@ import * as Effect from 'effect/Effect'
 import { invokeConfiguredHostUiRaw } from '../application/gui-session-command-router'
 import { authorizeWorkspaceProject } from '../application/workspace-project-authorization'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
+import { WorkspaceFileDesktopActions } from '../ports/workspace-file-desktop-actions'
 import { WorkspaceFileService } from '../ports/workspace-file-service'
 import { validateProjectPath } from '../utils/project-path-validation'
 import { assertBoundedDocumentEditWorkload } from '../utils/workspace-document-edit-workload'
@@ -185,16 +186,16 @@ function registerWindowWorkspaceFileHandlers() {
     Effect.gen(function* () {
       const input = decodeUnknownOrThrow(workspaceFileExternalOpenInputSchema, rawInput)
       const projectPath = yield* validatedProjectPath(input.projectPath)
-      const workspaceFiles = yield* WorkspaceFileService
-      yield* workspaceFiles.openFile({ ...input, projectPath })
+      const desktopActions = yield* WorkspaceFileDesktopActions
+      yield* desktopActions.openFile({ ...input, projectPath })
     }),
   )
 
   typedHandle('workspace-files:open-absolute-external', (_event, rawInput) =>
     Effect.gen(function* () {
       const input = decodeUnknownOrThrow(workspaceAbsoluteFileExternalOpenInputSchema, rawInput)
-      const workspaceFiles = yield* WorkspaceFileService
-      yield* workspaceFiles.openAbsoluteFile(input)
+      const desktopActions = yield* WorkspaceFileDesktopActions
+      yield* desktopActions.openAbsoluteFile(input)
     }),
   )
 
@@ -202,8 +203,8 @@ function registerWindowWorkspaceFileHandlers() {
     Effect.gen(function* () {
       const projectPath = yield* validatedProjectPath(rawProjectPath)
       const relativePath = decodeUnknownOrThrow(workspaceNonEmptyStringSchema, rawPath)
-      const workspaceFiles = yield* WorkspaceFileService
-      yield* workspaceFiles.revealEntry({ projectPath, path: relativePath })
+      const desktopActions = yield* WorkspaceFileDesktopActions
+      yield* desktopActions.revealEntry({ projectPath, path: relativePath })
     }),
   )
 }

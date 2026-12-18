@@ -4,7 +4,6 @@ import {
   type WorkspaceExternalEditorId,
   workspaceExternalEditorLabel,
 } from '@shared/types/workspace-external-editor'
-import type { ExternalEditorOpenRequest } from '../host-shell/desktop-ui'
 import {
   findAvailableWorkspaceExternalEditorCommand,
   findAvailableWorkspaceExternalEditorMacApplication,
@@ -54,11 +53,18 @@ export function workspaceExternalEditorMacApplicationLaunchArguments(
   ]
 }
 
+/** A file to open in an external editor, at a line and column when given. */
+export interface ExternalEditorOpenRequest {
+  readonly editor: WorkspaceExternalEditorId
+  readonly filePath: string
+  readonly line?: number
+  readonly column?: number
+}
+
 /**
  * Opens a file in an external editor on this computer: finds the editor's command or macOS
- * application and builds its command line, which `launchExternalApplication` starts. The desktop
- * app runs this with its own desktop UI, for itself and for a Host that asked over the desktop
- * relay (ADR 0090).
+ * application and builds its command line, which `launchExternalApplication` starts. Only the
+ * desktop app runs this, with its own desktop UI.
  */
 export async function openWorkspaceFileInExternalEditor(
   input: ExternalEditorOpenRequest,

@@ -21,9 +21,11 @@ import { osShell } from './desktop-shell/os-shell'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { systemNotifications } from './desktop-shell/system-notifications'
 import { launchDetachedProcess } from './boot/detached-process'
-import { openWorkspaceFileInExternalEditor } from './adapters/workspace-external-editor-launcher'
+import {
+  type ExternalEditorOpenRequest,
+  openWorkspaceFileInExternalEditor,
+} from './adapters/workspace-external-editor-launcher'
 import { getSafeChildEnv } from './env'
-import type { ExternalEditorOpenRequest } from './host-shell/desktop-ui'
 import { desktopAppLaunchCommand } from './session-link-forwarding'
 
 /**
@@ -84,8 +86,8 @@ export function launchExternalApplication(command: string, args: readonly string
 }
 
 /**
- * Opens a file in the external editor `request` names, for this app or for a Host that asked over
- * the desktop relay (ADR 0090): the app builds the editor's command line from its own definitions.
+ * Opens a file in the external editor `request` names: the app builds the editor's command line
+ * from its own definitions.
  */
 export function openInExternalEditor(request: ExternalEditorOpenRequest) {
   return openWorkspaceFileInExternalEditor(request, launchExternalApplication)

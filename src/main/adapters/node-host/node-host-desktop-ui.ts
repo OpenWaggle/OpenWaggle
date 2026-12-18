@@ -1,6 +1,5 @@
 import { match } from '@diegogbrisa/ts-match'
 import type { DesktopRelayAction } from '@shared/schemas/desktop-relay'
-import { workspaceExternalEditorLabel } from '@shared/types/workspace-external-editor'
 import type {
   DesktopRelayNotificationEvent,
   DesktopRelayRequestOptions,
@@ -34,7 +33,7 @@ function loggedLink(url: string) {
   }
 }
 
-/** The sentence a refused reveal or editor start gives the person, from what the relay answered. */
+/** The sentence a refused request gives the person, from what the relay answered. */
 function refusal(result: Exclude<DesktopRelayResult, { readonly kind: 'done' }>, what: string) {
   return match(result)
     .with({ kind: 'refused' }, ({ message }) => message)
@@ -65,8 +64,8 @@ async function relayOrRefuse(
  * app attached, or one that refuses: a page the Host's work needs, such as an MCP sign-in, is
  * printed (in full to the Host's standard error, without its query values to the Host log) and
  * refused with the page in the error, so the caller hands the link to the person rather than
- * reporting it opened; a notification shows nothing; revealing an item, opening an editor or
- * bringing up the app is refused with a sentence that says why.
+ * reporting it opened; a notification shows nothing; bringing up the app is refused with a
+ * sentence that says why.
  */
 export function makeNodeHostDesktopUi(input: {
   readonly writeStandardError: (text: string) => void
@@ -88,20 +87,6 @@ export function makeNodeHostDesktopUi(input: {
       printLink(url)
       throw new HostDesktopUiUnavailableError(refusal(result, 'open a page'), { url })
     },
-    showItemInFolder: (targetPath) =>
-      relayOrRefuse(relay, { kind: 'reveal', path: targetPath }, 'show a file in its folder'),
-    openInExternalEditor: ({ editor, filePath, line, column }) =>
-      relayOrRefuse(
-        relay,
-        {
-          kind: 'open-in-editor',
-          editor,
-          path: filePath,
-          ...(line === undefined ? {} : { line }),
-          ...(column === undefined ? {} : { column }),
-        },
-        `open ${workspaceExternalEditorLabel(editor)}`,
-      ),
     openDesktopApp: (link) =>
       relayOrRefuse(
         relay,

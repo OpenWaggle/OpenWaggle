@@ -124,42 +124,29 @@ describe('the desktop relay over a real machine connection (ADR 0090)', () => {
   function appUi() {
     return {
       openExternal: vi.fn(() => Promise.resolve()),
-      showItemInFolder: vi.fn(),
-      openInExternalEditor: vi.fn(() => Promise.resolve()),
       openDesktopApp: vi.fn(() => Promise.resolve()),
       showNativeNotification: vi.fn(() => ({ close: vi.fn() })),
       removeDeliveredNativeNotification: vi.fn(),
     } satisfies DesktopRelayAppUi
   }
 
-  it('has the attached app open a page, reveal an item and open an editor', async () => {
+  it('has the attached app open a page and come up on a Session', async () => {
     const ui = appUi()
     const { host, writeStandardError } = await hostWithApp(ui)
-    const file = path.join(await fs.realpath(temporaryRoot), 'credential')
 
     await host.openExternal(PAGE)
-    await host.showItemInFolder(file)
-    await host.openInExternalEditor({ editor: 'zed', filePath: file, line: 2, column: 4 })
+    await host.openDesktopApp('openwaggle://sessions/s-1')
 
     expect(ui.openExternal).toHaveBeenCalledWith(PAGE)
-    expect(ui.showItemInFolder).toHaveBeenCalledWith(file)
-    expect(ui.openInExternalEditor).toHaveBeenCalledWith({
-      editor: 'zed',
-      filePath: file,
-      line: 2,
-      column: 4,
-    })
+    expect(ui.openDesktopApp).toHaveBeenCalledWith('openwaggle://sessions/s-1')
     expect(writeStandardError).not.toHaveBeenCalled()
   })
 
   it('carries an app refusal back as the sentence the Host refuses with', async () => {
     const ui = appUi()
-    ui.openInExternalEditor.mockRejectedValue(new Error('Zed is not available on this machine.'))
+    ui.openDesktopApp.mockRejectedValue(new Error('OpenWaggle could not start.'))
     const { host } = await hostWithApp(ui)
-    const file = path.join(await fs.realpath(temporaryRoot), 'credential')
 
-    await expect(host.openInExternalEditor({ editor: 'zed', filePath: file })).rejects.toThrow(
-      'Zed is not available on this machine.',
-    )
+    await expect(host.openDesktopApp(null)).rejects.toThrow('OpenWaggle could not start.')
   })
 })
