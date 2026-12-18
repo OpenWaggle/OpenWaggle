@@ -67,6 +67,7 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     'desktop-notifications:list',
     'memory:list-notes',
     'memory:activity-counts',
+    'memory:provider-notes-count',
     // Each area of machine work lists its own (`host-ui-machine-channels/`).
     ...HOST_UI_REVISION_35_READ_ONLY_CHANNELS,
   ])

@@ -139,7 +139,7 @@ Below the limits, pick a project to read its agent definitions and turn each one
 
 ## Memory
 
-A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the notes folder card and the notes list:
+A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, **Where notes are kept**, the notes folder card and the notes list:
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
@@ -156,7 +156,27 @@ A project in the picker shows one switch for that project instead:
 
 Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
 
-The notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
+**Where notes are kept** chooses one place, marked **In use**:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| **OpenWaggle (built-in)** | Yes | Keeps notes in a folder of Markdown files, shown on the notes folder card below. |
+| **Obsidian vault** | No | Keeps notes in your Obsidian vault. Choosing it shows its setup first. |
+
+Switching to another place when you have notes asks **Copy your N notes into** the new place, with **Copy**, **Start empty** and **Cancel**. **Copy** keeps each note's fields and pin, skips notes the new place already holds, copies only the agent's pages from a vault, and copies a pinned note that would pass the limit as on demand. Your notes stay in the old place either way. See [Switch where notes are kept](/docs/using-openwaggle/memory#switch-where-notes-are-kept).
+
+The Obsidian vault setup:
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Vault** | A folder | None | Your vault's folder, picked with **Choose vault…**. Never created. **Open folder** shows it. |
+| **The agent's folder** | A folder inside the vault | `OpenWaggle` | Where the agent writes its own pages. Changing it moves no page. |
+| **Left out** | Folders inside the vault | None | Folders the agent never reads. `.obsidian/` and `.trash/` are always left out. |
+| **Keep notes in this vault** | Button | | Switches to the vault. Shown until the vault is in use, and needs a vault. |
+
+See [Keep notes in your Obsidian vault](/docs/using-openwaggle/memory#keep-notes-in-your-obsidian-vault).
+
+With **OpenWaggle (built-in)** in use, the notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
 
 | Control | What it does |
 | --- | --- |
@@ -181,7 +201,7 @@ The notes list has three groups:
 | **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. |
 | **Delete** | Deletes the note, with **Undo** on the line that follows. |
 
-A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
+A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. A page you wrote in your vault shows **Your page in the vault** and **Read-only**, and has only **Pin: always load** or **Unpin: load on demand**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
 
 The last line counts what happened on this computer in the last 30 days: notes saved, undone in the chat, deleted and edited. The counts never leave your computer unless usage statistics are on, which send two of them as ranges. See [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields).
 

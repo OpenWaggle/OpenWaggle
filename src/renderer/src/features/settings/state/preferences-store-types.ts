@@ -16,7 +16,12 @@ import type {
 } from '@shared/types/browser-preview-controls'
 import type { BrowserProfile } from '@shared/types/browser-profile'
 import type { DesktopNotificationSettings } from '@shared/types/desktop-notification'
-import type { AlwaysLoadedLimit, ProjectMemorySettings } from '@shared/types/memory'
+import type {
+  AlwaysLoadedLimit,
+  MemoryProviderChoice,
+  MemoryVaultSettings,
+  ProjectMemorySettings,
+} from '@shared/types/memory'
 import type { MemoryNotesScope } from '@shared/types/memory-notes-page'
 import type { ProjectPreferencesUpdatePayload } from '@shared/types/openwaggle-api-project'
 import type { WorkspaceKind } from '@shared/types/git'
@@ -106,6 +111,10 @@ export interface PreferencesState {
   setProjectMemory: (projectPath: string, patch: ProjectMemorySettings) => Promise<void>
   /** Comb's folder for a set of notes, or null for the default; notes are not moved. */
   setMemoryCombFolder: (scope: MemoryNotesScope, folder: string | null) => Promise<void>
+  /** Where notes are kept; copying them is a step of its own, before the switch. */
+  setMemoryProvider: (choice: MemoryProviderChoice) => Promise<void>
+  /** The Vault provider's settings; the ones not named keep their value. No page moves. */
+  setMemoryVault: (patch: Partial<MemoryVaultSettings>) => Promise<void>
   setAppearanceTypography: (typography: Partial<AppearanceTypographyPreferences>) => Promise<void>
   setAppearanceTerminalPalette: (
     palette: Partial<AppearanceTerminalPalettePreferences>,

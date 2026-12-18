@@ -6,4 +6,6 @@ export interface OpenWaggleMemoryApi {
   manageMemoryNotes: IpcInvokeMethod<'memory:manage-notes'>
   getMemoryActivityCounts: IpcInvokeMethod<'memory:activity-counts'>
   selectMemoryFolder: IpcInvokeMethod<'memory:select-folder'>
+  getMemoryProviderNotesCount: IpcInvokeMethod<'memory:provider-notes-count'>
+  copyMemoryNotes: IpcInvokeMethod<'memory:copy-notes'>
 }

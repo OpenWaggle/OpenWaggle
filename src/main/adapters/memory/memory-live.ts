@@ -16,6 +16,7 @@ import { appPaths } from '../../desktop-shell/app-paths'
 import { EnvironmentIdentity } from '../../ports/environment-identity'
 import { MemoryActivityLog } from '../../ports/memory-activity-log'
 import { MemoryProvider, MemoryProviderError } from '../../ports/memory-provider'
+import { MemoryProviders } from '../../ports/memory-providers'
 import { type MemoryStoreFolder, MemoryStoreFolders } from '../../ports/memory-store-folder'
 import { ReplacedNotesStore } from '../../ports/replaced-notes-store'
 import { SeenNotesStore } from '../../ports/seen-notes-store'
@@ -80,12 +81,12 @@ function currentSettings(settings: SettingsServiceShape) {
 }
 
 /**
- * The provider `memoryProvider` names, reaching every caller through secret scrubbing (#622
- * decision 6); the vault's search results are scrubbed too, as its pages were never saved through
- * OpenWaggle (decision 24).
+ * Every provider Settings > Memory can choose, each reaching its callers through secret scrubbing
+ * (#622 decision 6); the vault's search results are scrubbed too, as its pages were never saved
+ * through OpenWaggle (decision 24).
  */
-const MemoryProviderLive = Layer.effect(
-  MemoryProvider,
+const MemoryProvidersLive = Layer.effect(
+  MemoryProviders,
   Effect.gen(function* () {
     const settings = yield* SettingsService
     // The vault's code loads, and its indexes open, at the first operation that uses the vault.
@@ -105,16 +106,31 @@ const MemoryProviderLive = Layer.effect(
       settings: () => currentSettings(settings).pipe(Effect.map((current) => current.memoryVault)),
       operations: opened.operations,
     })
-    // No settings read while the layer is built: the settings store reads through this runtime.
-    return selectedMemoryProvider({
-      active: () => currentSettings(settings).pipe(Effect.map((current) => current.memoryProvider)),
-      providers: {
+    return {
+      byChoice: {
         comb: withSecretScrubbing(createCombMemoryProvider(combFolderOptions(settings))),
         vault: withSecretScrubbing(withSearchResultScrubbing(vault)),
       },
-    })
+    }
   }),
 ).pipe(Layer.provide(SettingsService.Live))
+
+/**
+ * The provider `memoryProvider` names at each operation, over the same instances as
+ * `MemoryProviders`, so a copy before a switch writes where the switched provider reads.
+ */
+const MemoryProviderLive = Layer.effect(
+  MemoryProvider,
+  Effect.gen(function* () {
+    const settings = yield* SettingsService
+    const { byChoice } = yield* MemoryProviders
+    // No settings read while the layer is built: the settings store reads through this runtime.
+    return selectedMemoryProvider({
+      active: () => currentSettings(settings).pipe(Effect.map((current) => current.memoryProvider)),
+      providers: byChoice,
+    })
+  }),
+).pipe(Layer.provideMerge(MemoryProvidersLive), Layer.provide(SettingsService.Live))
 
 /**
  * Where the active provider keeps each set, for Settings > Memory's folder card: Comb's folder, or

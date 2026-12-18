@@ -2,7 +2,7 @@
  * The Memory provider every caller uses, whichever one Settings > Memory names (#622 decisions 5
  * and 24): Comb by default, or the Vault provider. One is active at a time, and the setting is read
  * at each operation, so a switch applies to the next one without a restart. Switching moves and
- * copies nothing; copying on switch is its own step (slice 13).
+ * copies nothing; Settings > Memory copies notes first, through `provider-switch-copy.ts`.
  *
  * `kind` reports the provider the latest operation used, read as a getter, so wrap this provider
  * only in ways that keep the object: spreading it would freeze `kind` at that moment.

@@ -171,6 +171,30 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 - `listBySourceSession` covers Personal notes and only the project folders chosen in
   `memoryVault.projects`; a default project folder cannot be mapped back to its project path.
 
+## Where notes are kept and copy on switch (slice 13)
+
+- `ports/memory-providers.ts` (`MemoryProviders.byChoice`) holds every provider instance, each
+  already scrubbing-wrapped; `memory-live.ts` builds `MemoryProvider` (`selectedMemoryProvider`)
+  over the same instances with `Layer.provideMerge`, so a copy writes where the switched provider
+  reads. Only the copy uses `MemoryProviders`; everything else stays on `MemoryProvider`.
+- `application/memory/provider-switch-copy.ts`: `copyNotesBetween` (pure over two
+  `MemoryProviderShape`s, no Pi) lists every scope with `expiry: 'all'`, drops `readOnly` pages,
+  skips IDs the target holds, saves the rest as they are, and copies a pinned note that would pass
+  `checkAlwaysLoadedSave` as `on-demand` (`unpinned` in the report). Failures per note and
+  unreadable scopes are collected, never thrown. Scopes come from Settings (`copyScopes`:
+  Personal + projects with `keepProjectNotes`, a Comb folder or a vault folder), since no provider
+  operation lists sets and Comb's default project folder is a path hash.
+- Host UI channels (revision 37, added before it shipped): `memory:provider-notes-count`
+  (read-only, admitted while draining) and `memory:copy-notes`. `memory:select-folder` takes an
+  optional `MemoryFolderPurpose` (`comb`, `vault`, `in-vault` which returns the folder relative to
+  the vault and refuses one outside it).
+- Renderer: `MemoryProviderPicker` (options from `memory-provider-options.ts`, a list so installed
+  providers can join), `VaultSetup` (vault folder, agent folder text field, left-out list with
+  `.obsidian/` and `.trash/` fixed), `ProviderSwitchDialog` + `use-provider-switch.ts`. Choosing
+  the vault only shows its setup; **Keep notes in this vault** asks. No notes to copy switches at
+  once; a copy that saved and skipped nothing keeps the old provider. Comb's folder card is hidden
+  while the vault is in use. Read-only rows (`MemoryNoteView.readOnly`) have no Edit/Delete.
+
 ## The opening notes stay as the Session began
 
 `memory-extension.ts` sets the `openwaggle_memory` prompt section (a note's own

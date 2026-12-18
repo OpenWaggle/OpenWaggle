@@ -1,41 +1,11 @@
 import { ALWAYS_LOADED_LIMITS } from '@shared/constants/memory'
 import { projectMemorySettings } from '@shared/domain/project-memory-settings'
-import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
-import { createRendererLogger } from '@/shared/lib/logger'
 import { Select } from '@/shared/ui/Select'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { Row } from '../notifications/NotificationSettingRow'
+import { SettingError, useSettingWrite } from './setting-write'
 import { useRefreshMemoryNotes } from './use-memory-notes'
-
-const logger = createRendererLogger('settings/memory')
-
-/**
- * Saves one Memory setting. The store keeps the previous value when the write fails, so the
- * failure is shown and logged, and trying again works.
- */
-function useSettingWrite() {
-  const [error, setError] = useState<string | null>(null)
-  const write = (save: () => Promise<void>, after?: () => unknown) => {
-    setError(null)
-    void save()
-      .then(after)
-      .catch((cause: unknown) => {
-        logger.warn('A Memory setting could not be saved', { error: String(cause) })
-        setError('The setting could not be saved. Try again.')
-      })
-  }
-  return { error, write }
-}
-
-function SettingError({ error }: { readonly error: string | null }) {
-  if (!error) return null
-  return (
-    <p role="alert" className="border-t border-border px-5 py-2 text-xs text-error-text">
-      {error}
-    </p>
-  )
-}
 
 function isAlwaysLoadedLimit(value: number) {
   return ALWAYS_LOADED_LIMITS.find((limit) => limit === value) ?? null
