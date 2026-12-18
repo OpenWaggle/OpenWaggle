@@ -127,11 +127,12 @@ async function openVaultSource(
   const items: HostSecretImportItem[] = []
   const unopened: string[] = []
   const since = previous?.movedAt
+  const unopenedBefore = new Set(previous?.unopened)
   for (const [name, entry] of Object.entries(vault?.secrets ?? {})) {
     // Moved already and not saved again since: the Host keeps what it has, a value it removed
     // stays removed, and a name the keychain could not open stays unopened.
     if (since !== undefined && entry.updatedAt <= since) {
-      if (previous?.unopened.includes(name)) unopened.push(name)
+      if (unopenedBefore.has(name)) unopened.push(name)
       continue
     }
     const opened = await openValue(keychain, Buffer.from(entry.encryptedValue, 'base64'), name)
