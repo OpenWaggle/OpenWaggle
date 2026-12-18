@@ -49,6 +49,12 @@ export const MAIN_BUNDLE_BUDGET_METRICS: readonly PerfBudgetMetric[] = [
     'It runs before V8 compile cache exists; keep anything more out of what src/main/boot.ts imports.',
   ),
   bundleBytes(
+    'main.host-boot.bytes',
+    'Session Host boot entry every Host start compiles from source (host-boot.js)',
+    BOOT_BYTES_QUANTUM,
+    'It runs before V8 compile cache exists; keep anything more out of what src/main/boot/host-boot.ts imports.',
+  ),
+  bundleBytes(
     'main.startup.gui.bytes',
     'Main bundle the desktop app loads at startup',
     MAIN_STARTUP_BYTES_QUANTUM,

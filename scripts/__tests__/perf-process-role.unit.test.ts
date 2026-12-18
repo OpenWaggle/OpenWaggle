@@ -20,6 +20,10 @@ describe('perf process roles', () => {
       'host',
     ],
     [
+      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-boot.js`,
+      'host',
+    ],
+    [
       `${EXECUTABLE} -e require(x) {"model":"m","transformersPath":"/a/transformers"}`,
       'host-embedding',
     ],

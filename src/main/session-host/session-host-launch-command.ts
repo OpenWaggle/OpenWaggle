@@ -5,7 +5,7 @@
  * everything the shim imports is compiled on every launch. The launcher re-exports it.
  */
 import { HOST_NODE_EXPOSE_GC_OPTION } from '../application-cli-arguments'
-import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME, HOST_MAIN_FILE_NAME } from '../host-main-file'
+import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME, HOST_BOOT_FILE_NAME } from '../host-main-file'
 
 /** Passed to a Host launched by a GUI that measures its startup, which has no switches. */
 export const STARTUP_TIMINGS_ENVIRONMENT_VARIABLE = 'OPENWAGGLE_STARTUP_TIMINGS'
@@ -35,14 +35,15 @@ function linuxDirectoryOf(filePath: string) {
 }
 
 /**
- * The Session Host's Node entry inside the app (`out/main/host-main.js`): in a packaged app a path
- * inside `app.asar`, which Electron as Node reads like a directory.
+ * The Session Host's Node entry inside the app: its boot entry (`out/main/host-boot.js`), which
+ * turns on the compile cache and loads `host-main.js`. In a packaged app a path inside `app.asar`,
+ * which Electron as Node reads like a directory.
  */
 export function sessionHostNodeEntryPath(
   appPath: string,
   platform: NodeJS.Platform = process.platform,
 ) {
-  return joinPath(platform, appPath, 'out', 'main', HOST_MAIN_FILE_NAME)
+  return joinPath(platform, appPath, 'out', 'main', HOST_BOOT_FILE_NAME)
 }
 
 /**

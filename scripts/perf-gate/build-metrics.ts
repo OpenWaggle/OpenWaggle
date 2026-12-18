@@ -4,7 +4,8 @@
  * file differs from the measurement, and the Performance Gate when a value grew over main's.
  *
  * - the boot shim, compiled from source on every launch before V8's compile cache exists
- *   (src/main/boot.ts), so whatever it imports every process pays;
+ *   (src/main/boot.ts), so whatever it imports every process pays, and the Session Host's own
+ *   boot entry (src/main/boot/host-boot.ts), which every Host start compiles the same way;
  * - the main bundle bytes each kind of process loads at startup (main-bundle-graph.ts);
  * - the source modules the desktop app evaluates before its window shows: every module of the
  *   chunks its startup reaches (one file today, so the whole main bundle), and how many of them
@@ -40,7 +41,7 @@ import {
   type RendererManifest,
 } from '../renderer-chunk-graph'
 import { MAIN_CHUNK_MANIFEST_PATH } from '../vite/main-chunk-manifest'
-import { HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
+import { HOST_BOOT_FILE_NAME, HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
 
 const MAIN_BOOT_FILE = 'boot.js'
 const GUI_METRIC = 'main.startup.gui.bytes'
@@ -103,6 +104,7 @@ function mainMetrics(out: string) {
       name.endsWith('.js') &&
       name !== MAIN_BOOT_FILE &&
       name !== HOST_MAIN_FILE_NAME &&
+      name !== HOST_BOOT_FILE_NAME &&
       !chunkFiles.has(name) &&
       !lazyModules.has(name),
   )
@@ -117,6 +119,7 @@ function mainMetrics(out: string) {
   }
   return {
     'main.boot.bytes': bytesOf(main, [MAIN_BOOT_FILE]),
+    'main.host-boot.bytes': bytesOf(main, [HOST_BOOT_FILE_NAME]),
     ...startupBytes,
     'main.startup.host-node.bytes': bytesOf(main, [HOST_MAIN_FILE_NAME]),
     'main.startup.modules': modules.length,

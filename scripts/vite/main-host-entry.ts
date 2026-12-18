@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { build, type InlineConfig, type Plugin, type UserConfig } from 'vite'
-import { HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
+import { HOST_BOOT_FILE_NAME, HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
 import { frameRuntimeImportPlugin } from './frame-runtime-import'
 import { lazyExternalRequiresPlugin } from './lazy-external-requires'
 import { isLazyMainExternal, rolldownExternalFixPlugin } from './main-externals'
@@ -10,6 +10,8 @@ import { piInteractiveMainPlugin } from './pi-interactive-main-plugin'
 
 /** The Session Host's Node entry (ADR 0090), emitted beside the main bundle. */
 export const MAIN_HOST_ENTRY = path.resolve('src/main/host-main.ts')
+/** The Host's boot entry, which turns on the compile cache before it loads the Host's bundle. */
+export const MAIN_HOST_BOOT_ENTRY = path.resolve('src/main/boot/host-boot.ts')
 const MAIN_BUNDLE_FILE_NAME = 'index.js'
 
 type ResolveAlias = NonNullable<NonNullable<UserConfig['resolve']>['alias']>
@@ -102,8 +104,44 @@ export function mainHostBuildConfig(input: MainHostBuildInput) {
 }
 
 /**
- * Emits `out/main/host-main.js` after every main build that wrote the app's `index.js`: the Host
- * the desktop app starts with Electron as Node, and a standalone Host runs on Node (ADR 0090).
+ * How the Host's boot entry is built: as the desktop app's boot shim (`main-boot-entry.ts`), one
+ * small CommonJS file of its own, since every Host start compiles it from source before the cache
+ * exists. It loads `host-main.js` at run time, so nothing of the Host's bundle is in it.
+ */
+export function mainHostBootBuildConfig(input: Omit<MainHostBuildInput, 'entry'>) {
+  const config: InlineConfig = {
+    configFile: false,
+    logLevel: 'warn',
+    define: input.define,
+    resolve: { alias: input.alias },
+    ssr: { noExternal: true, target: 'node' },
+    plugins: [hostRefusesElectronPlugin()],
+    build: {
+      ssr: MAIN_HOST_BOOT_ENTRY,
+      outDir: input.outDir,
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: true,
+      sourcemap: 'hidden',
+      rolldownOptions: {
+        external: ['electron'],
+        checks: { bundlerTimings: false },
+        output: {
+          format: 'cjs',
+          entryFileNames: HOST_BOOT_FILE_NAME,
+          codeSplitting: false,
+          keepNames: true,
+        },
+      },
+    },
+  }
+  return config
+}
+
+/**
+ * Emits `out/main/host-main.js` and its boot entry `out/main/host-boot.js` after every main build
+ * that wrote the app's `index.js`: the Host the desktop app starts with Electron as Node, and a
+ * standalone Host runs on Node (ADR 0090).
  */
 export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<unknown> = build) {
   let outDir = ''
@@ -120,6 +158,7 @@ export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<
     async writeBundle(_options, bundle) {
       if (!(MAIN_BUNDLE_FILE_NAME in bundle)) return
       await runBuild(mainHostBuildConfig({ outDir, define, alias }))
+      await runBuild(mainHostBootBuildConfig({ outDir, define, alias }))
     },
   } satisfies Plugin
 }

@@ -23,16 +23,21 @@ describe('the Session Host Node smoke', () => {
       expect(
         hostNodeSmokeCommand({
           target: { runtime: '/bin/runtime', electronAsNode },
-          script: '/repo/out/main/host-main.js',
+          script: '/repo/out/main/host-boot.js',
           userDataRoot: '/tmp/profile',
           temporaryRoot: '/tmp/host',
+          compileCacheRoot: '/tmp/cache',
         }),
       ).toEqual({
         command: '/bin/runtime',
-        args: ['/repo/out/main/host-main.js'],
+        args: ['/repo/out/main/host-boot.js'],
         env: {
           OPENWAGGLE_USER_DATA_DIR: '/tmp/profile',
           OPENWAGGLE_HOST_TMPDIR: '/tmp/host',
+          // The boot entry's compile cache, in a folder of its own and never turned off.
+          OPENWAGGLE_COMPILE_CACHE_DIR: '/tmp/cache',
+          OPENWAGGLE_DISABLE_COMPILE_CACHE: undefined,
+          NODE_DISABLE_COMPILE_CACHE: undefined,
           // Set to undefined, an inherited ELECTRON_RUN_AS_NODE is removed (extendEnv).
           ELECTRON_RUN_AS_NODE: runAsNode,
         },

@@ -83,6 +83,8 @@ describe('the app processes', () => {
     [`${EXE} {"transformersPath":"x"}`, 'embedding'],
     // The Host the app starts as Node (ADR 0090).
     [`${EXE} --expose-gc /app/resources/app.asar/out/main/host-main.js`, 'session-host'],
+    // Through its boot entry, as every launch starts it.
+    [`${EXE} --expose-gc /app/resources/app.asar/out/main/host-boot.js`, 'session-host'],
     ['/home/runner/openwaggle.AppImage', 'launcher'],
     [`${EXE} run --project x`, 'cli'],
     ['/usr/lib/webkit2gtk-4.1/WebKitWebProcess 12', 'webview'],

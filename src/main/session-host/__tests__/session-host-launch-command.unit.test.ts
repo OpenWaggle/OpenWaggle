@@ -84,12 +84,12 @@ describe('Session Host launch command', () => {
   it('joins a Windows entry with backslashes, as the boot shim builds it as text', () => {
     expect(
       sessionHostNodeEntryPath('C:\\Program Files\\OpenWaggle\\resources\\app.asar', 'win32'),
-    ).toBe('C:\\Program Files\\OpenWaggle\\resources\\app.asar\\out\\main\\host-main.js')
+    ).toBe('C:\\Program Files\\OpenWaggle\\resources\\app.asar\\out\\main\\host-boot.js')
   })
 
   it('finds the Node entry in the app path', () => {
     expect(sessionHostNodeEntryPath('/workspace/OpenWaggle')).toBe(
-      path.join('/workspace/OpenWaggle', 'out', 'main', 'host-main.js'),
+      path.join('/workspace/OpenWaggle', 'out', 'main', 'host-boot.js'),
     )
   })
 
@@ -111,7 +111,7 @@ describe('Session Host launch command', () => {
         APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
         '/opt/OpenWaggle.AppImage',
         'openwaggle',
-        'resources/app.asar/out/main/host-main.js',
+        'resources/app.asar/out/main/host-boot.js',
         HOST_NODE_EXPOSE_GC_OPTION,
       ],
       environment: {},

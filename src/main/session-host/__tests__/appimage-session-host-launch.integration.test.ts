@@ -167,7 +167,7 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () 
       expect(hostLine).toContain(`appimage=${path.join(root, 'OpenWaggle.AppImage')} `)
       expect(hostLine).toContain('extract-and-run= ')
       expect(hostLine).toContain(
-        `args=${HOST_NODE_EXPOSE_GC_OPTION} ${mount}/resources/app.asar/out/main/host-main.js`,
+        `args=${HOST_NODE_EXPOSE_GC_OPTION} ${mount}/resources/app.asar/out/main/host-boot.js`,
       )
 
       // The app quits: its group is signalled and its own mount goes away.
@@ -179,7 +179,7 @@ describe('a packaged AppImage starting its Session Host as Node (ADR 0090)', () 
 
       expect(isAlive(host.pid)).toBe(true)
       expect(isAlive(mounter)).toBe(true)
-      expect(await exists(`${mount}/resources/app.asar/out/main/host-main.js`)).toBe(true)
+      expect(await exists(`${mount}/resources/app.asar/out/main/host-boot.js`)).toBe(true)
 
       killQuietly(host.pid, 'SIGTERM')
       await waitFor(async () => ((await workRuns()).length === 0 ? true : undefined))

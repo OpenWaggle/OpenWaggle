@@ -1,8 +1,14 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { InlineConfig, ResolvedConfig } from 'vite'
 import { describe, expect, it } from 'vitest'
-import { HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
-import { MAIN_HOST_ENTRY, mainHostBuildConfig, mainHostEntryPlugin } from '../vite/main-host-entry'
+import { HOST_BOOT_FILE_NAME, HOST_MAIN_FILE_NAME } from '../../src/main/host-main-file'
+import {
+  MAIN_HOST_BOOT_ENTRY,
+  MAIN_HOST_ENTRY,
+  mainHostBootBuildConfig,
+  mainHostBuildConfig,
+  mainHostEntryPlugin,
+} from '../vite/main-host-entry'
 
 const DEFINE = { __OW_BUILD_CHANNEL__: '"dev"' }
 const ALIAS = [{ find: '@shared', replacement: '/repo/src/shared' }]
@@ -29,8 +35,9 @@ async function runPlugin(writtenFiles: readonly string[]) {
 
 describe('the Session Host Node entry build', () => {
   it('builds host-main.js beside the main bundle with its define, aliases and resolution', async () => {
-    const [config, ...others] = await runPlugin(['index.js', 'index.js.map'])
+    const [config, boot, ...others] = await runPlugin(['index.js', 'index.js.map'])
     expect(others).toEqual([])
+    expect(boot?.build?.ssr).toBe(MAIN_HOST_BOOT_ENTRY)
     expect(config?.define).toBe(DEFINE)
     expect(config?.resolve?.alias).toBe(ALIAS)
     expect(config?.ssr).toEqual({ noExternal: true, target: 'node' })
@@ -64,6 +71,27 @@ describe('the Session Host Node entry build', () => {
       'openwaggle:main-lazy-modules',
       'openwaggle:pi-interactive-main',
     ])
+  })
+
+  // Performance Gate on PR #640: a Host started from host-main.js compiled it from source each time.
+  it("builds the Host's boot entry as a small file of its own, refusing electron", () => {
+    const config = mainHostBootBuildConfig({ outDir: '/out', define: DEFINE, alias: ALIAS })
+
+    expect(config.define).toBe(DEFINE)
+    expect(config.build).toMatchObject({
+      ssr: MAIN_HOST_BOOT_ENTRY,
+      outDir: '/out',
+      minify: true,
+      rolldownOptions: {
+        external: ['electron'],
+        output: { format: 'cjs', entryFileNames: HOST_BOOT_FILE_NAME, codeSplitting: false },
+      },
+    })
+    expect(
+      (config.plugins ?? []).map((plugin) =>
+        plugin !== null && typeof plugin === 'object' && 'name' in plugin ? plugin.name : null,
+      ),
+    ).toEqual(['openwaggle:host-refuses-electron'])
   })
 
   it('builds nothing after a build that did not write the app bundle', async () => {

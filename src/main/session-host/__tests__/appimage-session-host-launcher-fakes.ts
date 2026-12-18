@@ -12,7 +12,7 @@ image() {
   mkdir -p "$1/resources/app.asar/out/main"
   cp "$FAKE_HOST" "$1/openwaggle"
   chmod +x "$1/openwaggle"
-  : > "$1/resources/app.asar/out/main/host-main.js"
+  : > "$1/resources/app.asar/out/main/host-boot.js"
 }
 case "$1" in
   --appimage-mount)

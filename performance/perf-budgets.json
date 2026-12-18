@@ -17,6 +17,10 @@
       "value": 26368,
       "quantum": 256
     },
+    "main.host-boot.bytes": {
+      "value": 3072,
+      "quantum": 256
+    },
     "main.startup.gui.bytes": {
       "value": 10223616,
       "quantum": 65536

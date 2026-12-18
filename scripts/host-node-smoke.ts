@@ -1,7 +1,8 @@
 /**
- * Starts the built Session Host Node entry (`out/main/host-main.js`, ADR 0090) on a runtime, with a
- * profile of its own, and checks that it listens, answers a Local Session probe and stops with
- * code 0 on SIGTERM.
+ * Starts the built Session Host Node entry (ADR 0090) on a runtime as every Host launch does,
+ * through its boot entry (`out/main/host-boot.js`), with a profile and a compile cache of its own,
+ * and checks that it listens, answers a Local Session probe, stops with code 0 on SIGTERM and
+ * wrote V8's compile cache, which the boot entry turns on.
  *
  *   bun scripts/host-node-smoke.ts <node executable>
  *   bun scripts/host-node-smoke.ts --electron-as-node [<Electron executable>]
@@ -20,7 +21,7 @@ import * as Path from 'effect/Path'
 import { ChildProcess } from 'effect/process'
 import { probeLocalSessionHost } from '../src/main/session-host/local-session-client'
 import { resolveLocalSessionHostPaths } from '../src/main/session-host/local-session-paths'
-import { HOST_MAIN_FILE_NAME } from '../src/main/host-main-file'
+import { HOST_BOOT_FILE_NAME } from '../src/main/host-main-file'
 import { PlatformServicesLive } from '../src/main/platform/platform-services'
 import { runWhenInvokedDirectly } from './support/direct-invocation'
 
@@ -74,6 +75,7 @@ export function hostNodeSmokeCommand(input: {
   readonly script: string
   readonly userDataRoot: string
   readonly temporaryRoot: string
+  readonly compileCacheRoot: string
 }) {
   return {
     command: input.target.runtime,
@@ -81,6 +83,9 @@ export function hostNodeSmokeCommand(input: {
     env: {
       OPENWAGGLE_USER_DATA_DIR: input.userDataRoot,
       OPENWAGGLE_HOST_TMPDIR: input.temporaryRoot,
+      OPENWAGGLE_COMPILE_CACHE_DIR: input.compileCacheRoot,
+      OPENWAGGLE_DISABLE_COMPILE_CACHE: undefined,
+      NODE_DISABLE_COMPILE_CACHE: undefined,
       ELECTRON_RUN_AS_NODE: input.target.electronAsNode ? '1' : undefined,
     },
   }
@@ -131,7 +136,7 @@ export const runHostNodeSmoke = (target: HostNodeSmokeTarget, outDirectory = 'ou
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const script = path.resolve(outDirectory, HOST_MAIN_FILE_NAME)
+      const script = path.resolve(outDirectory, HOST_BOOT_FILE_NAME)
       if (!(yield* fileSystem.exists(script))) {
         return yield* new HostNodeSmokeError({
           message: `${script} does not exist; run \`bunx electron-vite build\` first.`,
@@ -139,7 +144,16 @@ export const runHostNodeSmoke = (target: HostNodeSmokeTarget, outDirectory = 'ou
       }
       const userDataRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'ow-host-smoke-' })
       const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'ow-host-tmp-' })
-      const launch = hostNodeSmokeCommand({ target, script, userDataRoot, temporaryRoot })
+      const compileCacheRoot = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: 'ow-host-cache-',
+      })
+      const launch = hostNodeSmokeCommand({
+        target,
+        script,
+        userDataRoot,
+        temporaryRoot,
+        compileCacheRoot,
+      })
       const host = yield* ChildProcess.make(launch.command, launch.args, {
         env: launch.env,
         extendEnv: true,
@@ -169,7 +183,14 @@ export const runHostNodeSmoke = (target: HostNodeSmokeTarget, outDirectory = 'ou
           message: `The Host exited with code ${exitCode} after SIGTERM; expected 0.`,
         })
       }
-      return { revision: negotiation.revision, exitCode }
+      // Node writes the cache as the Host exits normally, so a Host the boot entry started left one.
+      const cacheFiles = yield* fileSystem.readDirectory(compileCacheRoot, { recursive: true })
+      if (cacheFiles.length === 0) {
+        return yield* new HostNodeSmokeError({
+          message: `The Host's boot entry wrote no compile cache in ${compileCacheRoot}.`,
+        })
+      }
+      return { revision: negotiation.revision, exitCode, compileCacheFiles: cacheFiles.length }
     }),
   )
 
@@ -183,7 +204,7 @@ async function main() {
   )
   const mode = target.electronAsNode ? ' as Node' : ''
   console.log(
-    `Host on ${target.runtime}${mode}: answered a revision ${result.revision} probe and stopped with code ${result.exitCode}.`,
+    `Host on ${target.runtime}${mode}: answered a revision ${result.revision} probe, stopped with code ${result.exitCode} and left ${result.compileCacheFiles} compile cache entries.`,
   )
 }
 
