@@ -151,8 +151,9 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   on, and the layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
   Pinned is sized in rows and Chats by a dragged height, so a section that turns two-line shows
   fewer Sessions at the same size.
-- Today's spend has no read the sidebar can use yet. The attention dot does:
-  `useScheduledTasksNeedAttention`.
+- Built: the Usage & Cost row reads today's spend from `useTodaySpend` and the Scheduled tasks
+  row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. A drag moves
+  a row among the shown rows only; a page behind More moves from "Arrange pages…".
 
 ## Open
 

@@ -180,7 +180,7 @@ describe('Sidebar sections (ADR 0090)', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Agents', 'Extensions', 'MCP', 'Waggle Mode'])
+    ).toEqual(['Agents', 'Extensions', 'MCP', 'Waggle Mode', 'Arrange pages…'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'MCP' }))
 
     expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'mcp' } })
