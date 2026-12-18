@@ -66,8 +66,11 @@ export const readProcessStartTime = (input: {
   const { command, args } = processStartCommand(input.platform, input.pid)
   return runBoundedCommand(
     ChildProcess.make(command, args, {
-      // `ps` prints the same in every locale, but its errors need none.
+      // `ps` prints the same in every locale, but its errors need none. The rest of the
+      // environment is kept: without PATH no `ps` is found, and without SystemRoot PowerShell
+      // does not start.
       env: { LC_ALL: 'C' },
+      extendEnv: true,
       stdin: 'ignore',
       windowsHide: true,
     }),
