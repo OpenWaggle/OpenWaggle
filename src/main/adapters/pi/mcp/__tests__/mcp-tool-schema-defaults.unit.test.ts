@@ -107,6 +107,53 @@ describe('withDefaultedPropertiesOptional', () => {
     })
   })
 
+  it('repairs then, else and dependentSchemas but leaves if and not alone', () => {
+    const defaulted = { properties: { level: { default: 'info' } }, required: ['level'] }
+    const input = {
+      type: 'object',
+      if: defaulted,
+      then: defaulted,
+      else: defaulted,
+      not: defaulted,
+      dependentSchemas: { url: defaulted },
+    }
+
+    const { schema } = withDefaultedPropertiesOptional(input)
+
+    const optional = { properties: { level: { default: 'info' } } }
+    expect(schema).toEqual({
+      ...input,
+      then: optional,
+      else: optional,
+      dependentSchemas: { url: optional },
+    })
+  })
+
+  it('counts a null default and keeps a key named __proto__ as an own property', () => {
+    const input: unknown = JSON.parse(
+      '{"type":"object","properties":{"__proto__":{"type":"object","properties":{"x":{"default":null}},"required":["x"]}}}',
+    )
+
+    const { schema } = withDefaultedPropertiesOptional(input)
+
+    expect(JSON.stringify(schema)).toBe(
+      '{"type":"object","properties":{"__proto__":{"type":"object","properties":{"x":{"default":null}}}}}',
+    )
+  })
+
+  it('leaves a malformed required or properties, and a schema past the depth bound, as listed', () => {
+    const malformed = [
+      { properties: { a: { default: 1 } }, required: 'a' },
+      { properties: [{ default: 1 }], required: ['0'] },
+    ]
+    let deep: unknown = { properties: { a: { default: 1 } }, required: ['a'] }
+    for (let level = 0; level < 64; level += 1) deep = { items: deep }
+
+    for (const input of [...malformed, deep]) {
+      expect(withDefaultedPropertiesOptional(input)).toEqual({ schema: input, repairs: [] })
+    }
+  })
+
   it('keeps a property whose default lives only behind a $ref required', () => {
     const input = {
       type: 'object',

@@ -8,7 +8,8 @@
  * property is dropped from `required`; no default is inserted, the server applies its own.
  *
  * Only a default written on the property's own schema counts: one that lives behind a `$ref` is
- * not resolved, so that property stays required.
+ * not resolved, so that property stays required. `if` and `not` are not walked: a looser schema
+ * there changes which branch applies or what is excluded, instead of only accepting more calls.
  */
 import {
   isJsonSchemaObject,
@@ -17,15 +18,29 @@ import {
 } from '../json-schema-object'
 
 /** Keywords whose value maps names to subschemas. */
-const SUBSCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'definitions'] as const
+const SUBSCHEMA_MAP_KEYWORDS = [
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  'dependencies',
+  '$defs',
+  'definitions',
+] as const
 /** Keywords whose value is one subschema or a list of them. */
 const SUBSCHEMA_KEYWORDS = [
   'items',
   'prefixItems',
+  'additionalItems',
+  'contains',
   'additionalProperties',
+  'unevaluatedProperties',
+  'unevaluatedItems',
+  'propertyNames',
   'anyOf',
   'oneOf',
   'allOf',
+  'then',
+  'else',
 ] as const
 /** Server schemas are parsed JSON, so they are trees; this only bounds a pathological depth. */
 const MAX_DEPTH = 64
@@ -105,7 +120,8 @@ function walkSchema(schema: unknown, pointer: string, walk: Walk): unknown {
 
 /**
  * `schema` with each property that has a default left out of its object's `required`, at the root
- * and in every nested object schema (`properties`, `items`, `anyOf`/`oneOf`/`allOf`, `$defs`, ...).
+ * and in every nested object schema (`properties`, `items`, `anyOf`/`oneOf`/`allOf`, `then`/`else`,
+ * `$defs`, ...; every subschema keyword but `if` and `not`).
  * Pure: a changed level is copied, and `schema` itself is returned when nothing changed.
  */
 export function withDefaultedPropertiesOptional(schema: unknown) {
