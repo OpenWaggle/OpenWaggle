@@ -186,8 +186,12 @@ The first package release after the rule went off failed (#628, run 50070488713,
 - `release-pr-update.yml` now updates this PR too. A head pushed with GitHub's token gets only
   `action_required` runs and nothing else runs on a push that changes no package, so the workflow
   dispatches `ci.yml` for the new head, as `package-release.yml` does, unless a run is going or
-  passed there: CI's concurrency group is the head SHA for a dispatch, so a second dispatch
-  cancels the first, which `package-release.yml` may be watching.
+  passed there. CI's concurrency group is the head SHA for a dispatch, so a second dispatch
+  cancels the first, which `package-release.yml` may be watching: on a push that starts
+  `package-release.yml` this workflow updates the branch and leaves CI to it.
+- A shell function called as `f || failed=1` runs with `set -e` off. The first version read a
+  failed `gh api` count as "CI already runs" and passed with no run started. Check every read in
+  such a function, and test the read failing.
 
 Two rules from this. Before removing a guard, list every workflow that publishes and ask what each
 assumes about the merged commit; reading the one workflow that names the guard is not enough. And
