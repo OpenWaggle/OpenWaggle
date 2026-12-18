@@ -1,8 +1,7 @@
 import { SessionId } from '@shared/types/brand'
-import { ArrowDownAZ, Calendar, Check, Clock, GripVertical, LayoutList } from 'lucide-react'
+import { ArrowDownAZ, Calendar, Check, Clock, GripVertical } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { Popover } from '@/shared/ui/Popover'
 import {
   PINNED_SHORTCUT_LIMIT,
   type PinnedSessionRow,
@@ -10,15 +9,17 @@ import {
 } from '../lib/pinned-sessions'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem, type SessionRowHighlight } from './SessionListItem'
 import { SidebarScroller } from './SidebarScroller'
-import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
+import { SidebarSectionHead } from './SidebarSectionHead'
+import { SidebarDetailedRowsButton, SidebarSectionOptionsMenu } from './SidebarSectionOptions'
 
 const PINNED_SESSION_DRAG_TYPE = 'application/x-openwaggle-pinned-session'
 
 /**
  * Pinned sort options, with `Manual`, the user's dragged order, as the default. The Projects
- * sort splits into a field and an order (`SidebarProjectSortMenu`); Pinned keeps one flat list.
+ * sort splits into a field and an order (`SidebarProjectsOptionsMenu`); Pinned keeps one flat list.
  */
 const PINNED_SORT_OPTIONS: {
   value: PinnedSortMode
@@ -66,25 +67,11 @@ interface SidebarPinnedSectionProps {
   readonly onReorder: (sessionId: SessionId, targetIndex: number) => void
 }
 
-function PinnedSortMenu({ sort }: { readonly sort: PinnedSortControlState }) {
+/** The Pinned heading's menu (ADR 0090, decision 21): the Pinned sort. A pick closes it. */
+function PinnedOptionsMenu({ sort }: { readonly sort: PinnedSortControlState }) {
   const { mode: sortMode, menuOpen: sortMenuOpen, onSetMenuOpen, onSetMode } = sort
   return (
-    <Popover
-      open={sortMenuOpen}
-      onOpenChange={onSetMenuOpen}
-      placement="bottom-end"
-      className="min-w-49 py-1"
-      role="menu"
-      trigger={
-        <SidebarIconButton
-          label="Sort pinned sessions"
-          isActive={sortMenuOpen}
-          onClick={() => onSetMenuOpen(!sortMenuOpen)}
-        >
-          <LayoutList className="size-3.5" />
-        </SidebarIconButton>
-      }
-    >
+    <SidebarSectionOptionsMenu label="Pinned options" open={sortMenuOpen} onSetOpen={onSetMenuOpen}>
       {PINNED_SORT_OPTIONS.map((option) => (
         <Button
           variant="row"
@@ -104,7 +91,7 @@ function PinnedSortMenu({ sort }: { readonly sort: PinnedSortControlState }) {
           {sortMode === option.value ? <Check className="size-3 shrink-0" /> : null}
         </Button>
       ))}
-    </Popover>
+    </SidebarSectionOptionsMenu>
   )
 }
 
@@ -126,6 +113,7 @@ export function SidebarPinnedSection({
   workerAttentionOf,
   onReorder,
 }: SidebarPinnedSectionProps) {
+  const detailed = useSidebarViewStore((state) => state.detailedRows.pinned)
   if (rows.length === 0) return null
 
   const draggable = sort.mode === 'manual' && sort.reorderable
@@ -140,7 +128,8 @@ export function SidebarPinnedSection({
   return (
     <section aria-label="Pinned sessions" data-qa="sidebar-section-pinned" className="shrink-0">
       <SidebarSectionHead label="Pinned" count={rows.length}>
-        <PinnedSortMenu sort={sort} />
+        <SidebarDetailedRowsButton section="pinned" />
+        <PinnedOptionsMenu sort={sort} />
       </SidebarSectionHead>
       <SidebarScroller maxHeightPx={visible.rows * visible.rowPx}>
         <ul>
@@ -148,7 +137,7 @@ export function SidebarPinnedSection({
             <PinnedSessionListItem
               key={String(row.session.id)}
               row={row}
-              place={{ index: renderIndex, count: rows.length, draggable }}
+              place={{ index: renderIndex, count: rows.length, draggable, detailed }}
               highlight={pinnedRowHighlight({
                 activeSessionId: active.sessionId,
                 activeHiveRootId: active.hiveRootId,
@@ -200,8 +189,16 @@ function PinnedSessionListItem({
   onReorder,
 }: {
   readonly row: PinnedSessionRow
-  /** Where the row sits among the rendered rows, how many there are, and whether it drags. */
-  readonly place: { readonly index: number; readonly count: number; readonly draggable: boolean }
+  /**
+   * Where the row sits among the rendered rows, how many there are, whether it drags, and whether
+   * Pinned draws its rows on two lines.
+   */
+  readonly place: {
+    readonly index: number
+    readonly count: number
+    readonly draggable: boolean
+    readonly detailed: boolean
+  }
   readonly highlight: SessionRowHighlight
   readonly projectLabel: string
   readonly sessionActions: SidebarSessionActions
@@ -223,6 +220,7 @@ function PinnedSessionListItem({
       highlight={highlight}
       actions={sessionActions}
       isPinned
+      detailed={place.detailed}
       workerAttention={workerAttention}
       pinnedRow={{
         projectLabel,

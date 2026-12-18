@@ -11,6 +11,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 
@@ -125,7 +126,11 @@ function resetStores() {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null })
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 /**
@@ -290,6 +295,8 @@ describe('Sidebar status chips and project pips', () => {
 
   it('names the state in words next to its colour', () => {
     seedStatuses()
+    // The state's word is on the second line, which "Detailed rows" draws.
+    useSidebarViewStore.setState({ detailedRows: { pinned: true, projects: true, chats: true } })
     render(<Sidebar />)
 
     const labels = qa('sidebar-row-state').map((el) => el.textContent)

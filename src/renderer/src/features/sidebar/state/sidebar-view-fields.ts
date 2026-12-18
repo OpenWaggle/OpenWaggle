@@ -11,8 +11,8 @@ export const SIDEBAR_SECTION_ORDERS = ['projects-first', 'chats-first'] as const
 export type SidebarSectionOrder = (typeof SIDEBAR_SECTION_ORDERS)[number]
 export const DEFAULT_SECTION_ORDER: SidebarSectionOrder = 'projects-first'
 
-/** Five two-line rows, the prototype's Chats. */
-export const DEFAULT_CHATS_HEIGHT_PX = 5 * SIDEBAR_ROW_PX.chatTwoLine
+/** Five one-line rows, the prototype's Chats with "Detailed rows" off, as it starts. */
+export const DEFAULT_CHATS_HEIGHT_PX = 5 * SIDEBAR_ROW_PX.chatOneLine
 /** Bounds for a stored height; the layout clamps it again to what the window has room for. */
 const CHATS_HEIGHT_STORED_MIN_PX = 0
 export const CHATS_HEIGHT_STORED_MAX_PX = 4000

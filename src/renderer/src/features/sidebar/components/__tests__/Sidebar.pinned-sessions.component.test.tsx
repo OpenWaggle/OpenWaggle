@@ -11,6 +11,8 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
+import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 
 const {
@@ -142,6 +144,7 @@ function resetStores(pins: readonly PinnedSession[]) {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins, sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null, query: '' })
+  useSidebarViewStore.setState({ detailedRows: DEFAULT_DETAILED_ROWS })
 }
 
 const pinnedSection = () => screen.getByRole('region', { name: 'Pinned sessions' })
@@ -193,8 +196,9 @@ describe('Pinned section', () => {
     expect(within(pinnedSection()).queryByText('openwaggle')).toBeNull()
   })
 
-  it('shows a shortcut badge on the first nine rows', () => {
+  it('shows a shortcut badge on the first nine rows, on their second line', () => {
     resetStores([pin(PINNED_ID, 'i'), pin(PLAIN_ID, 'q')])
+    useSidebarViewStore.getState().toggleDetailedRows('pinned')
     render(<Sidebar />)
 
     const section = pinnedSection()

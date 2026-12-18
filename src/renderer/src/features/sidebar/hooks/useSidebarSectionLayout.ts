@@ -36,11 +36,14 @@ function useObservedHeight() {
  * The sections' heights for the space the sidebar gives them (`sidebarSectionLayout`). Put `ref`
  * on the element that holds the sections and takes the sidebar's spare height: its own height
  * must not depend on what it holds, or measuring it would feed back into the layout.
+ *
+ * `rowPx` is the height one row takes in each section as that section draws it now, one line or
+ * two ("Detailed rows"), so each section's rows are counted at their own height.
  */
-export function useSidebarSectionLayout(counts: {
-  readonly pinned: number
-  readonly chats: number
-}) {
+export function useSidebarSectionLayout(
+  counts: { readonly pinned: number; readonly chats: number },
+  rowPx: { readonly pinned: number; readonly chats: number; readonly projects: number },
+) {
   const { ref, height } = useObservedHeight()
   const chatsHeightPx = useSidebarViewStore((state) => state.chatsHeightPx)
   const pagesFolded = useSidebarViewStore((state) => state.pagesFolded)
@@ -57,15 +60,15 @@ export function useSidebarSectionLayout(counts: {
     pinned: {
       count: counts.pinned,
       maxRows: SIDEBAR_PINNED_MAX_ROWS,
-      rowPx: SIDEBAR_ROW_PX.sessionTwoLine,
+      rowPx: rowPx.pinned,
     },
     chats: {
       count: counts.chats,
       heightPx: chatsHeightPx,
-      rowPx: SIDEBAR_ROW_PX.chatTwoLine,
+      rowPx: rowPx.chats,
       handlePx: SIDEBAR_ROW_PX.chatsResizeHandle,
     },
-    projects: { minRows: SIDEBAR_PROJECTS_MIN_ROWS, rowPx: SIDEBAR_ROW_PX.sessionTwoLine },
+    projects: { minRows: SIDEBAR_PROJECTS_MIN_ROWS, rowPx: rowPx.projects },
   })
   return { ref, layout }
 }

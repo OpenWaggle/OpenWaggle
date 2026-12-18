@@ -6,13 +6,11 @@ import {
   Calendar,
   CaseSensitive,
   Check,
-  LayoutList,
   type LucideIcon,
 } from 'lucide-react'
 import { useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { Popover } from '@/shared/ui/Popover'
 import {
   SIDEBAR_SORT_ORDERS,
   type SidebarSessionSortMode,
@@ -20,9 +18,9 @@ import {
   sidebarSortField,
   sidebarSortModeForField,
 } from '../lib/sidebar-sort'
-import { SidebarIconButton } from './SidebarSectionHead'
+import { SidebarSectionOptionsMenu, SidebarSectionOrderItem } from './SidebarSectionOptions'
 
-const SORT_MENU_LABEL = 'Sort projects and sessions'
+const OPTIONS_MENU_LABEL = 'Projects options'
 
 const FIELD_OPTIONS: readonly {
   readonly field: SidebarSortField
@@ -72,15 +70,18 @@ function SortMenuItem({
 }
 
 /**
- * The Projects sort menu: a Sort by group (date or name) and an Order group for that field.
+ * The Projects heading's menu (ADR 0090, decision 16): the Projects sort, a Sort by group (date or
+ * name) and an Order group for that field, then the Section order item. The sort orders Chats too
+ * (decision 22), so it has no menu of its own there.
  *
- * Each group is its own radio set, so it is a `group` named by its visible heading. The heading
- * is hidden from the accessibility tree because the group already announces it. Picking an item
- * keeps the menu open, since a sort is two choices; Escape, Tab, the trigger or a click outside
- * closes it. The Popover's `menu` role supplies the keyboard model: arrow keys, Home and End move
- * across both groups, and focus opens on the checked field and returns to the trigger on close.
+ * Each sort group is its own radio set, so it is a `group` named by its visible heading. The
+ * heading is hidden from the accessibility tree because the group already announces it. Picking a
+ * sort item keeps the menu open, since a sort is two choices; Escape, Tab, the trigger or a click
+ * outside closes it, and so does the Section order item. The Popover's `menu` role supplies the
+ * keyboard model: arrow keys, Home and End move across every item, and focus opens on the checked
+ * field and returns to the trigger on close.
  */
-export function SidebarProjectSortMenu({
+export function SidebarProjectsOptionsMenu({
   open,
   sortMode,
   onSetOpen,
@@ -96,19 +97,7 @@ export function SidebarProjectSortMenu({
   const field = sidebarSortField(sortMode)
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={onSetOpen}
-      placement="bottom-end"
-      className="min-w-49 py-1"
-      role="menu"
-      ariaLabel={SORT_MENU_LABEL}
-      trigger={
-        <SidebarIconButton label={SORT_MENU_LABEL} isActive={open} onClick={() => onSetOpen(!open)}>
-          <LayoutList className="size-3.5" />
-        </SidebarIconButton>
-      }
-    >
+    <SidebarSectionOptionsMenu label={OPTIONS_MENU_LABEL} open={open} onSetOpen={onSetOpen}>
       <div role="group" aria-labelledby={sortByHeadingId}>
         <SortMenuHeading id={sortByHeadingId}>Sort by</SortMenuHeading>
         {FIELD_OPTIONS.map((option) => (
@@ -134,7 +123,9 @@ export function SidebarProjectSortMenu({
           />
         ))}
       </div>
-    </Popover>
+      <hr className="my-1 border-border-light" />
+      <SidebarSectionOrderItem section="projects" onDone={() => onSetOpen(false)} />
+    </SidebarSectionOptionsMenu>
   )
 }
 

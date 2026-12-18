@@ -4,9 +4,10 @@ import { usePreferencesStore } from '@/features/settings/state'
 import { Button } from '@/shared/ui/Button'
 import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
 import { SidebarActionRow } from './SidebarActionRow'
-import { SidebarProjectSortMenu } from './SidebarProjectSortMenu'
+import { SidebarProjectsOptionsMenu } from './SidebarProjectsOptionsMenu'
 import { SidebarSearchRow } from './SidebarSearchBox'
 import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
+import { SidebarDetailedRowsButton } from './SidebarSectionOptions'
 import { SidebarUpdateButton } from './SidebarUpdateButton'
 
 /**
@@ -48,10 +49,9 @@ export function SidebarPrimaryActions({
 }
 
 /**
- * The Projects heading, on the prototype's shared section-head primitive.
- *
- * Actions are hidden until hover, as in the prototype, so a resting sidebar shows content
- * rather than controls.
+ * The Projects heading, on the shared section-head primitive (ADR 0090, decision 16): "Detailed
+ * rows", "Open project folder" and the Projects options menu, which holds the sort and the
+ * Section order item. Always visible (decision 23).
  */
 export function SidebarProjectsHeader({
   projectCount,
@@ -70,10 +70,11 @@ export function SidebarProjectsHeader({
 }) {
   return (
     <SidebarSectionHead label="Projects" count={projectCount}>
+      <SidebarDetailedRowsButton section="projects" />
       <SidebarIconButton label="Open project folder" onClick={onOpenProject}>
         <FolderPlus className="size-3.5" />
       </SidebarIconButton>
-      <SidebarProjectSortMenu
+      <SidebarProjectsOptionsMenu
         open={sortMenuOpen}
         sortMode={sortMode}
         onSetOpen={onSetSortMenuOpen}

@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SIDEBAR_PAGE_IDS } from '@/shared/lib/sidebar-pages'
+import { SIDEBAR_ROW_PX } from '../../constants/sidebar-layout'
 import { DEFAULT_CHATS_HEIGHT_PX, DEFAULT_DETAILED_ROWS } from '../sidebar-view-fields'
 import { useSidebarViewStore } from '../sidebar-view-store'
 
@@ -50,6 +51,8 @@ describe('sidebar view store: section preferences', () => {
     expect(state.pageOrder).toEqual(SIDEBAR_PAGE_IDS)
     expect(state.pagesFolded).toBe(false)
     expect(state.detailedRows).toEqual({ pinned: false, projects: false, chats: false })
+    // Five one-line Chat rows, each 32px with the gap under it.
+    expect(DEFAULT_CHATS_HEIGHT_PX).toBe(5 * SIDEBAR_ROW_PX.chatOneLine)
   })
 
   it('restores every section preference after a relaunch', async () => {

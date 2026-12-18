@@ -241,10 +241,19 @@ describe('the Chats resize handle', () => {
 
     expect(resizeHandle()).toHaveAttribute('aria-valuenow', String(DEFAULT_CHATS_HEIGHT_PX))
     fireEvent.keyDown(resizeHandle(), { key: 'ArrowUp' })
+    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 32)
+    fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
+    fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
+    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX - 32)
+  })
+
+  it('steps by a two-line row while Chats has Detailed rows', () => {
+    useSidebarViewStore.getState().toggleDetailedRows('chats')
+    render(<Sidebar />)
+
+    fireEvent.keyDown(resizeHandle(), { key: 'ArrowUp' })
     expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 50)
-    fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
-    fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
-    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX - 50)
+    expect(resizeHandle()).toHaveAttribute('aria-valuemin', '100')
   })
 
   it('below Chats, ArrowDown makes Chats taller', () => {
@@ -252,27 +261,33 @@ describe('the Chats resize handle', () => {
     render(<Sidebar />)
 
     fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
-    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 50)
+    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 32)
   })
 
   it('stops at two rows', () => {
-    useSidebarViewStore.getState().setChatsHeightPx(120)
+    useSidebarViewStore.getState().setChatsHeightPx(80)
     render(<Sidebar />)
 
     fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
     fireEvent.keyDown(resizeHandle(), { key: 'ArrowDown' })
 
-    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(100)
-    expect(resizeHandle()).toHaveAttribute('aria-valuemin', '100')
+    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(64)
+    expect(resizeHandle()).toHaveAttribute('aria-valuemin', '64')
   })
 
-  it('bounds the Chats list by the height the person set', () => {
+  it('bounds the Chats list by the height the person set, at the height its rows draw', () => {
     useSidebarViewStore.getState().setChatsHeightPx(150)
-    render(<Sidebar />)
+    const { unmount } = render(<Sidebar />)
 
-    const list = within(screen.getByRole('region', { name: 'Chats' })).getByRole('list')
-    // One Chat is 50px, under the 150px the person allowed.
-    expect(list.parentElement).toHaveStyle({ maxHeight: '50px' })
+    const list = () => within(screen.getByRole('region', { name: 'Chats' })).getByRole('list')
+    // One one-line Chat is 32px, under the 150px the person allowed.
+    expect(list().parentElement).toHaveStyle({ maxHeight: '32px' })
+    unmount()
+
+    // With Detailed rows it is a two-line row, 50px.
+    useSidebarViewStore.getState().toggleDetailedRows('chats')
+    render(<Sidebar />)
+    expect(list().parentElement).toHaveStyle({ maxHeight: '50px' })
   })
 })
 
@@ -290,12 +305,14 @@ describe('the short-window rule, measured', () => {
     await nextFrame()
     expect(qa('sidebar-page-row')).toHaveLength(5)
 
-    // Pages 26 + 3 × 28, Chats 26 + 50 + 6, Projects at its minimum 266: 2 rows and More fit.
-    await act(async () => resizeObservedTo(460))
+    // Pages 26 + 3 × 28, Chats 26 + 32 + 6, Projects at its minimum 26 + 5 × 30: 350px, so
+    // 2 rows and More fit in 360px and a third row (378px) does not.
+    await act(async () => resizeObservedTo(360))
     expect(pageRowLabels()).toEqual(['Scheduled tasks', 'Memory'])
     expect(screen.getByRole('button', { name: 'More pages, 7' })).toBeInTheDocument()
 
-    await act(async () => resizeObservedTo(300))
+    // More alone needs 294px.
+    await act(async () => resizeObservedTo(280))
     expect(qa('sidebar-page-row')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Pages' })).toHaveAttribute('aria-expanded', 'false')
     // The fold was for space: the person's own choice is untouched.

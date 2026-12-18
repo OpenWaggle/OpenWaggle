@@ -92,8 +92,8 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     heading gains a "New chat" icon beside its menu. This replaces "New chat has no second
     button", which the earlier prototypes showed.
 16. **Heading controls.** Projects has three icons: "Detailed rows", "Open project folder" and a
-    menu. The menu holds the sort that `SidebarProjectSortMenu` offers today (Sort by, Order) and
-    the order item. Chats has "New chat" and a menu holding the order item, and decision 19 adds
+    menu. The menu holds the sort that `SidebarProjectSortMenu` offered (Sort by, Order) and
+    the order item; it is now `SidebarProjectsOptionsMenu`. Chats has "New chat" and a menu holding the order item, and decision 19 adds
     "Detailed rows" to it and to Pinned. "Detailed rows"
     stays an icon because it is flipped back and forth; the sort is set once and can sit one click
     deeper than today. Rejected: everything but adding in the menu; and four icons on Projects,
@@ -147,7 +147,8 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   apart (208px in the prototype, which assumed Show sidebar follows the window buttons). Not
   confirmed: where `Header.tsx` draws Show sidebar against the window buttons today.
 - "Detailed rows" is three view preferences, one per section, kept with the sort and the collapsed
-  projects (**Sidebar view preference**). Today every row is two lines and there is no switch.
+  projects (**Sidebar view preference**). Built: rows are one line until a section's switch is
+  on, and the layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
   Pinned is sized in rows and Chats by a dragged height, so a section that turns two-line shows
   fewer Sessions at the same size.
 - Today's spend has no read the sidebar can use yet. The attention dot does:

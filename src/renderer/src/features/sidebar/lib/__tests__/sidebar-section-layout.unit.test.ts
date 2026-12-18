@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { SIDEBAR_ROW_PX } from '../../constants/sidebar-layout'
 import { type SidebarSectionLayoutInput, sidebarSectionLayout } from '../sidebar-section-layout'
 
 /*
- * Heights as the sidebar draws them today: 26px headings, 28px page rows, two-line Session rows
- * (48px, 50px with the gap under a Chat), a 6px handle. With nine pages, seven pins and eight
+ * Heights as the sidebar draws them with "Detailed rows" on: 26px headings, 28px page rows,
+ * two-line Session rows (48px, 50px with the gap under a Chat), a 6px handle. With nine pages, seven pins and eight
  * Chats at the default five-row height, the sections want 1,008px:
  *   Pages 26 + 6 × 28 = 194, Pinned 26 + 5 × 48 = 266, Chats 26 + 250 + 6 = 282,
  *   Projects at its minimum 26 + 5 × 48 = 266.
@@ -142,13 +143,28 @@ describe('sidebarSectionLayout', () => {
 
   it('works in the row heights it is given, so one-line rows fit more', () => {
     const oneLine = {
-      pinned: { count: 7, maxRows: 5, rowPx: 28 },
-      chats: { count: 8, heightPx: 250, rowPx: 28, handlePx: 6 },
-      projects: { minRows: 5, rowPx: 28 },
+      pinned: { count: 7, maxRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine },
+      chats: { count: 7, heightPx: 250, rowPx: SIDEBAR_ROW_PX.chatOneLine, handlePx: 6 },
+      projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine },
     }
-    // 194 + (26 + 140) + (26 + 224 + 6) + (26 + 140) = 782: eight one-line Chats fit in 250px.
-    expect(at(782, oneLine)).toMatchObject({ pagesShown: 5, pinnedRows: 5, chatsBodyPx: 224 })
-    expect(at(781, oneLine).pagesShown).toBe(4)
+    // 194 + (26 + 5 × 30) + (26 + 7 × 32 + 6) + (26 + 5 × 30) = 802: seven one-line Chats fit in
+    // the 250px that holds five two-line ones.
+    expect(at(802, oneLine)).toMatchObject({ pagesShown: 5, pinnedRows: 5, chatsBodyPx: 224 })
+    expect(at(801, oneLine).pagesShown).toBe(4)
+  })
+
+  it('sizes each section by its own rows, so one section turning two-line leaves the others', () => {
+    const pinnedTwoLine = {
+      pinned: { count: 7, maxRows: 5, rowPx: SIDEBAR_ROW_PX.sessionTwoLine },
+      chats: { count: 2, heightPx: 250, rowPx: SIDEBAR_ROW_PX.chatOneLine, handlePx: 6 },
+      projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine },
+    }
+    // Pinned is 26 + 5 × 48 = 266 and Chats 26 + 2 × 32 + 6 = 96.
+    expect(at(194 + 266 + 96 + 176, pinnedTwoLine)).toMatchObject({
+      pagesShown: 5,
+      pinnedRows: 5,
+      chatsBodyPx: 64,
+    })
   })
 
   it('lets Chats be dragged to what leaves Projects its minimum with the others at full size', () => {

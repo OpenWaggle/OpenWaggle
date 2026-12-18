@@ -120,12 +120,18 @@ export function describeSessionRow(input: {
   readonly lineageDescription: string | null
   readonly projectLabel: string
   readonly stateLabel: string | null
+  /**
+   * What a one-line row leaves out besides the above, after the state: popped out, a held edit,
+   * the phase, a Queen's Workers, muted notifications. Empty for a two-line row, which shows them.
+   */
+  readonly details?: readonly (string | null)[]
   readonly gitDivergence: string | null
   readonly hasInterruptedRun: boolean
 }) {
   const parts = [
     input.projectLabel,
     input.stateLabel,
+    ...(input.details ?? []),
     input.lineageDescription,
     ...input.indicators.map((indicator) => indicator.description),
     input.gitDivergence,

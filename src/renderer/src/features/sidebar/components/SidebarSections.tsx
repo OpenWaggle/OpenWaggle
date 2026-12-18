@@ -1,5 +1,9 @@
 import { Button } from '@/shared/ui/Button'
-import { SIDEBAR_ROW_PX, SIDEBAR_SQUEEZED_MIN_ROWS } from '../constants/sidebar-layout'
+import {
+  SIDEBAR_SQUEEZED_MIN_ROWS,
+  sidebarChatRowPx,
+  sidebarSessionRowPx,
+} from '../constants/sidebar-layout'
 import type { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSectionLayout } from '../hooks/useSidebarSectionLayout'
 import type {
@@ -45,16 +49,23 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
   const sectionOrder = useSidebarViewStore((state) => state.sectionOrder)
   const chatsHeightPx = useSidebarViewStore((state) => state.chatsHeightPx)
   const setChatsHeightPx = useSidebarViewStore((state) => state.setChatsHeightPx)
+  const detailedRows = useSidebarViewStore((state) => state.detailedRows)
+  // Each section's rows at the height that section draws them, one line or two.
+  const rowPx = {
+    pinned: sidebarSessionRowPx(detailedRows.pinned),
+    chats: sidebarChatRowPx(detailedRows.chats),
+    projects: sidebarSessionRowPx(detailedRows.projects),
+  }
   const chatCount = controller.sessionGroups.chats.length + (controller.draftChat ? 1 : 0)
-  const { ref, layout } = useSidebarSectionLayout({
-    pinned: controller.pinnedRows.length,
-    chats: chatCount,
-  })
+  const { ref, layout } = useSidebarSectionLayout(
+    { pinned: controller.pinnedRows.length, chats: chatCount },
+    rowPx,
+  )
   const active = {
     sessionId: controller.activeSessionId ? String(controller.activeSessionId) : null,
     hiveRootId: controller.activeHiveRootId,
   }
-  const minChatsPx = SIDEBAR_SQUEEZED_MIN_ROWS * SIDEBAR_ROW_PX.chatTwoLine
+  const minChatsPx = SIDEBAR_SQUEEZED_MIN_ROWS * rowPx.chats
 
   // Keyed, so swapping the order moves the sections rather than remounting them.
   const projects = (
@@ -73,7 +84,7 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       minPx={minChatsPx}
       // Before the sidebar is measured there is no room to keep, only the stored bound.
       maxPx={layout.chatsHeightLimitPx ?? CHATS_HEIGHT_STORED_MAX_PX}
-      rowPx={SIDEBAR_ROW_PX.chatTwoLine}
+      rowPx={rowPx.chats}
       onResize={setChatsHeightPx}
     />
   )
@@ -96,7 +107,7 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       <SidebarPinnedSection
         rows={controller.pinnedRows}
         active={active}
-        visible={{ rows: layout.pinnedRows, rowPx: SIDEBAR_ROW_PX.sessionTwoLine }}
+        visible={{ rows: layout.pinnedRows, rowPx: rowPx.pinned }}
         sort={{
           mode: controller.pinnedSortMode,
           menuOpen: controller.pinnedSortMenuOpen,

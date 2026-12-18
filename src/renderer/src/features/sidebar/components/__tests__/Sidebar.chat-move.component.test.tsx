@@ -15,6 +15,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
 const ipc = vi.hoisted(() => ({
@@ -116,7 +117,11 @@ function resetStores(sessions: readonly SessionSummary[] = [PROJECT_SESSION, CHA
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null, query: '' })
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 function renderSidebar(initialPath?: string) {
@@ -230,6 +235,8 @@ describe('A Chat moved to a project, in the sidebar', () => {
       lineage: { ...CHAT_WORKER.lineage, delegationState: 'ready_for_review' },
     } satisfies SessionSummary
     resetStores([PROJECT_SESSION, moved, waiting])
+    // The Queen's waiting Workers are named on the second line.
+    useSidebarViewStore.getState().toggleDetailedRows('projects')
     await renderSidebar()
 
     const chats = screen.getByRole('region', { name: 'Chats' })

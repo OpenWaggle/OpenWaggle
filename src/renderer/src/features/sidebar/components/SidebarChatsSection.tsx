@@ -1,10 +1,12 @@
 import type { SessionSummary } from '@shared/types/session'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
 import { SidebarDraftRow } from './SidebarDraftRow'
 import { SidebarScroller } from './SidebarScroller'
 import { SidebarSectionHead } from './SidebarSectionHead'
+import { SidebarChatsHeadActions } from './SidebarSectionOptions'
 
 interface SidebarChatsActive {
   readonly sessionId: string | null
@@ -36,7 +38,8 @@ function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
  * row reports the ones that need you.
  *
  * Its own section (ADR 0090): as tall as its rows up to the height the person dragged it to, then
- * it scrolls. With nothing to list it shows only its heading.
+ * it scrolls. With nothing to list it shows only its heading, whose controls stay: "Detailed rows",
+ * "New chat" and the menu with the Section order item.
  */
 export function SidebarChatsSection({
   chats,
@@ -47,10 +50,14 @@ export function SidebarChatsSection({
   sessionActions,
   scroll,
 }: SidebarChatsSectionProps) {
+  const detailed = useSidebarViewStore((state) => state.detailedRows.chats)
   const empty = chats.length === 0 && !draftChat.open
   return (
     <section aria-label="Chats" data-qa="sidebar-section-chats" className="shrink-0">
-      <SidebarSectionHead label="Chats" count={chats.length} />
+      <SidebarSectionHead label="Chats" count={chats.length}>
+        {/* "New chat" opens the same draft as the New chat action row and the draft's row. */}
+        <SidebarChatsHeadActions onNewChat={draftChat.onSelect} />
+      </SidebarSectionHead>
       {empty ? null : (
         <SidebarScroller maxHeightPx={scroll.maxHeightPx} onNearEnd={scroll.onNearEnd}>
           <ul className="space-y-0.5">
@@ -70,6 +77,7 @@ export function SidebarChatsSection({
                 highlight={chatHighlight(chat, active)}
                 variant="project"
                 actions={sessionActions}
+                detailed={detailed}
                 workerAttention={workerAttentionOf(String(chat.id))}
                 showLineageParent={narrowed && chat.lineage?.role === 'worker'}
               />

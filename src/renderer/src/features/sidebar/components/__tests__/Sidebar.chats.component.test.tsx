@@ -15,6 +15,7 @@ import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
 const ipc = vi.hoisted(() => ({
@@ -120,7 +121,11 @@ function resetStores(sessions: readonly SessionSummary[]) {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null, query: '' })
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 async function renderSidebar() {
@@ -168,7 +173,11 @@ describe('Sidebar Chats (ADR 0076)', () => {
   it('opens an empty Chat from New chat, with no project', async () => {
     await renderSidebar()
 
-    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    // The action row. The Chats heading's "New chat" icon does the same (Sidebar.section-heads).
+    const actionRows = document.querySelectorAll<HTMLElement>('[data-qa="sidebar-primary-action"]')
+    const newChatRow = [...actionRows].find((row) => row.getAttribute('aria-label') === 'New chat')
+    expect(newChatRow).toBeDefined()
+    if (newChatRow !== undefined) await userEvent.click(newChatRow)
 
     expect(useChatStore.getState().draftSession).toEqual(
       expect.objectContaining({ projectPath: null }),
@@ -228,6 +237,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
 
   it("shows a Chat's Workers with their Chat, as a project shows a Queen's", async () => {
     resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
+    useSidebarViewStore.getState().toggleDetailedRows('chats')
     await renderSidebar()
 
     const chats = chatsSection()
@@ -249,6 +259,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
 
   it('names the Chat that spawned a Worker a search lists', async () => {
     resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
+    useSidebarViewStore.getState().toggleDetailedRows('chats')
     useSidebarFilterStore.setState({ query: 'flight' })
     await renderSidebar()
 

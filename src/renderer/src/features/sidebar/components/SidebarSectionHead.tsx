@@ -2,11 +2,15 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
 /**
- * A section heading: label, count, and actions that appear on hover.
+ * A section heading: label, count, and its controls.
  *
- * One component for Pinned and Projects because the prototype styles them identically, and
+ * One component for Pinned, Projects and Chats because the prototype styles them identically, and
  * two implementations drifted immediately: the app's Projects heading was 30px at 12px medium
  * with no count, against the prototype's 26px at 11px semibold uppercase with one.
+ *
+ * The controls are always visible (ADR 0090, decision 23). They used to appear only on hover or
+ * focus, which hid "Detailed rows" and the section order until the pointer happened to pass over
+ * the heading.
  *
  * Deliberately not sticky. When the heading pinned to the top of the scroll area, session rows
  * slid behind it mid-scroll and a half-hidden row collided with the title, which read as a
@@ -20,18 +24,18 @@ export function SidebarSectionHead({
 }: {
   readonly label: string
   readonly count: number
-  /** Header actions. Hidden until the heading is hovered or holds focus. */
+  /** Heading controls, always shown. */
   readonly children?: React.ReactNode
 }) {
   return (
     <div
       data-qa="sidebar-section-head"
-      className="group/head flex h-6.5 items-center gap-1.5 bg-bg-secondary px-3.5 font-semibold text-xs text-text-tertiary uppercase tracking-wider"
+      className="flex h-6.5 items-center gap-1.5 bg-bg-secondary px-3.5 font-semibold text-xs text-text-tertiary uppercase tracking-wider"
     >
       <span>{label}</span>
       <span className="font-medium text-text-muted tracking-normal">{count}</span>
       {children === undefined ? null : (
-        <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-hover/head:opacity-100 group-focus-within/head:opacity-100">
+        <span data-qa="sidebar-section-head-actions" className="ml-auto flex gap-0.5">
           {children}
         </span>
       )}
@@ -57,7 +61,8 @@ export function SidebarIconButton({
   readonly isActive?: boolean
   readonly onClick: (event: React.MouseEvent<HTMLButtonElement>) => void
   readonly children: React.ReactNode
-  // Aria attributes so a Popover trigger can be told it opens a menu, and whether it is open.
+  // Aria attributes so a Popover trigger can be told it opens a menu, and whether it is open, and
+  // a toggle that it is pressed.
 } & Record<`data-${string}`, unknown> &
   React.AriaAttributes) {
   return (
