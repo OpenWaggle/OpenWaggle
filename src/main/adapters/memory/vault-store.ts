@@ -12,7 +12,13 @@ import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
-import { folderFileNames, readPageFile, removePageFile, writePageFile } from './vault-files'
+import {
+  folderFileNames,
+  readPageFile,
+  removePageFile,
+  rewritePageFile,
+  writePageFile,
+} from './vault-files'
 import { agentFolderOf, type VaultLayout } from './vault-layout'
 import { noteWithPage, type VaultNote } from './vault-notes'
 import { rewriteAgentPage, serializeAgentPage } from './vault-agent-page'
@@ -132,11 +138,17 @@ async function writeAgentPage(
   return target
 }
 
+/**
+ * Pins or unpins the user's page, read again under the lock so an edit made since the index read
+ * it stays, and rewritten in place so the file keeps its mode and creation time.
+ */
 async function pinUserPage(context: VaultStoreContext, page: VaultNote, note: Note) {
   const content = await readPageFile(context.root, page.page.path)
-  if (content === null) throw readOnlyError([page.note])
-  const pinned = withPagePin(content, note.load === 'always')
-  if (pinned !== content) await writePageFile(context.root, page.page.path, pinned)
+  const pinned = content === null ? null : withPagePin(content, note.load === 'always')
+  if (pinned === content) return
+  if (pinned === null || !(await rewritePageFile(context.root, page.page.path, pinned))) {
+    throw readOnlyError([page.note])
+  }
 }
 
 function onlyLoadDiffers(stored: Note, note: Note) {

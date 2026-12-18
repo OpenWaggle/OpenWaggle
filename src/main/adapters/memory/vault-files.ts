@@ -200,6 +200,18 @@ export async function writePageFile(root: string, path: string, content: string)
   }
 }
 
+/**
+ * Rewrites a page the user wrote in place, through real folders inside the vault: the same file,
+ * so its mode, owner and creation time (which orders pinned pages) stay. False when it is gone.
+ */
+export async function rewritePageFile(root: string, path: string, content: string) {
+  if ((await regularFile(root, path)) === null) return false
+  const folder = absolute(root, path.slice(0, Math.max(0, path.lastIndexOf('/'))))
+  if (!isInside(root, await runPlatformEffect(realPathAsStored(folder)))) throw outside(root, path)
+  await runPlatformEffect(writeFileSynced(absolute(root, path), content, {}))
+  return true
+}
+
 /** Removes a page reached through real folders inside the vault; false when it was already gone. */
 export async function removePageFile(root: string, path: string) {
   if ((await regularFile(root, path)) === null) return false
