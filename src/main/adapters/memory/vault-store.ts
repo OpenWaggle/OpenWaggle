@@ -1,11 +1,11 @@
 /**
  * Changes the Vault provider makes in the vault (#622 decisions 23 and 24), each under a write lock
  * every Session Host takes, as Comb does. The lock is in OpenWaggle's data folder beside the
- * vault's index (`vault-indexes.ts`), so nothing is written in the vault outside the agent folder. The agent saves, corrects and
- * removes only its own pages. A new page goes in the set's agent folder, named after the note; a
- * correction writes its new page and removes the old one, so none of the old text stays; an edit
- * that changes a page's text renames it when it still has the name OpenWaggle gave it. The user's
- * pages are read-only: the one change made to one is its `openwaggle` property, when the user pins
+ * vault's index (`vault-indexes.ts`), so nothing is written in the vault outside the agent folder.
+ * The agent saves, corrects and removes only its own pages. A new page goes in the set's agent
+ * folder, named after the note; a correction writes its new page and removes the old one, so none
+ * of the old text stays; an edit that changes a page's text renames it when it still has the name
+ * OpenWaggle gave it. The user's pages are read-only: the one change made to one is its `openwaggle` property, when the user pins
  * or unpins it in Settings, and a save that changes any other field fails before anything is
  * written.
  */
