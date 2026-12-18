@@ -171,7 +171,9 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   (`locked` in `vault-store.ts`): put back when its page differs and was last modified within
   60 s of the backup's mtime (the failed write), then removed. A page changed later is the
   person's edit: left alone, and the backup renamed `<hash>.page-backup-<UTC time>` so it no
-  longer blocks writes. Logged by page path and kept file name only. A header that does not parse is logged with YAML's error codes only, since
+  longer blocks writes. Logged by page path and kept file name only. The rule reads only mtimes:
+  a user edit that keeps an older mtime (`rsync -t`, a restore tool) and lands within the window
+  is taken for the failed write, and the backup is put back over it. A header that does not parse is logged with YAML's error codes only, since
   its messages quote the header's lines.
 - A user page is a `Note` with `readOnly: true`, a `p_` page ID hashed from its path,
   `generatedBy: 'user'`, `environmentId: ''`, the file name as text and the page as details.
