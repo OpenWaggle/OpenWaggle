@@ -1,0 +1,54 @@
+---
+status: accepted
+---
+
+# The sidebar is sections that each scroll, and pages leave Settings
+
+The sidebar listed Pinned, Chats and Projects in one scroll area, under the lockup, two action rows, an always-on filter field and a row of state chips. Chats grew fastest and came first, so eight two-line Chat rows took 417px and the Projects heading started about 640px down. The chip row appeared and disappeared with Session state and moved every row under it. Places a person opens every day, Scheduled tasks and Usage & Cost among them, were tabs of Settings, which covers the sidebar.
+
+The sidebar is now a column of sections that each keep their own height and scroll inside themselves. Places the person returns to are Sidebar pages with their own rows, and they open beside the sidebar.
+
+The spec is `docs/specs/sidebar-sections.md`. It has the 23 decisions with what each one rejected, and the prototype measurements. The terms are in `CONTEXT.md` under "Sidebar quick access". The maintainer made every decision from an interactive prototype, one question at a time.
+
+## Context
+
+Two other coding-agent apps were read before deciding. OpenChamber puts its sessions in one list with a header of icon actions and a footer. T3 Code keeps one scroll area and a search field that opens on demand. Neither has a section that can push another out of view, because neither has two lists of Sessions. OpenWaggle has two since ADR 0076, and a third, Pinned, since the sidebar remodel.
+
+`SidebarScrollArea` records why the three shared one scroll: when only the project list scrolled, nine Pinned rows pushed the projects out of reach in a windowed sidebar. That fix moved the problem to whichever section comes first.
+
+Heights matter more than they look. The prototype sidebar needs about 1,020px to show Pages, Pinned, Chats and Projects at five rows each. A maximized window on a 14-inch laptop is about 900px, and the main window's minimum is 600px (`electron-main-window.ts`).
+
+## Decision
+
+- **Sections, top to bottom.** The title bar strip, three action rows, Pages, Pinned, then Projects and Chats, then the State strip and Settings. Projects comes before Chats by default and the person can swap those two (ADR 0076, amendment of 2026-12-18). No other section moves.
+- **Each section has its own height and scroll.** Projects takes the spare height in either position. Chats is as tall as its rows, up to a height the person sets by dragging its edge. Pinned shows up to five rows. A section with nothing to list folds to its heading, and Pinned is not drawn while nothing is pinned.
+- **A short window takes from Pages first.** Projects keeps a minimum height. When the window cannot give it that, Pages moves its rows into More one at a time, down to the More row alone. Then Chats loses rows, then Pinned, each down to two. Last, Pages folds to its heading. Rows return in the reverse order. The whole sidebar never scrolls, because that nests one scroll in another and puts a section below the fold again.
+- **Sidebar pages.** Nine places leave Settings and the footer and get a row each: Scheduled tasks, Memory, Usage & Cost, Archived items and Skills show, and Agents, Extensions, MCP and Waggle Mode sit behind a More row. A page opens in the main area beside the sidebar, which stays, with its row highlighted. The person orders the rows by dragging or from an "Arrange pages…" list with move up and move down buttons, and no page can be hidden. The test for a page is that it holds things the person sees or manages. A tab that only configures behaviour stays in Settings, which keeps General, Notifications, Browser, Web search, Project actions, Shortcuts, Appearance, Permissions, Worktrees and Connections.
+- **A page's row says little.** Its name, and a figure only when the figure moves while the person works. That is today's spend on Usage & Cost and the attention dot on Scheduled tasks.
+- **Actions are labelled rows.** New session, New chat and Search, each with its shortcut. The Search row becomes the field in place and Escape puts the row back.
+- **Search lists, it does not narrow.** While the person types, one ranked list takes the place of the sections, best match first and then most recent. Each row names its project or says it is a Chat. It matches a Session's title and its project's name, as the filter did.
+- **The State chips move, and open the search list.** They sit in a row above Settings and are otherwise as they were: one chip per state that has a Session in it, and no row while none has. A chip opens the search list limited to that state.
+- **Rows are one line.** A "Detailed rows" icon on the heading of Pinned, Projects and Chats gives that section's rows the second line with state, phase and branch. Each section remembers its own choice and all three start off.
+- **Heading controls are always visible.** Projects has "Detailed rows", "Open project folder" and a menu that holds the sort and the order item. Chats has "Detailed rows", "New chat" and a menu with the order item. Pinned has "Detailed rows" and a menu with its sort. The sort in the Projects menu orders Chats too, as before. A project's own heading does not change.
+- **The lockup sits in the title bar strip.** It keeps its 28px height beside the window buttons, the strip stays in fullscreen to hold it, and its own row goes. A "Hide sidebar" button sits at the far end of the strip. Until now only the shortcut and the command palette hid the sidebar.
+
+## Considered options
+
+- **Keep one scroll area and put Projects first.** The smallest change. Rejected, because the section that comes second is then below the fold instead, and a long project list hides every Chat.
+- **Every section movable.** Dropped. Each section would need a rule for where it may go, and the person asked to swap two.
+- **Rows that deep-link into Settings.** Far cheaper than moving nine places out of Settings. Rejected, because every click would hide the sidebar the row lives in.
+- **Icons in the header for New session, New chat and Search.** Rejected. An icon says nothing until it is hovered.
+- **Search that narrows the sections in place**, as the filter did. Rejected. The matches split across three lists that each scroll, and Pages stays in the way.
+- **Three counts in a strip that never changes height**, needs you, working and finished. The prototype drew this and the maintainer chose the strip from it, then asked for the chips to stay as built. The cost of that choice is that the chip row can wrap, and that Projects or Chats gives up its height when the row appears.
+- **One "Detailed rows" switch on the Projects heading** that also changed Pinned. Rejected, because a control on one heading would act on another section.
+- **Dragging a heading to change the order.** Rejected. The Chats heading sits a few pixels from the edge that sets its height, so two different drags would start in nearly the same place.
+
+## Consequences
+
+- Pinned no longer shares a scroll with Projects. A person with nine pins sees five and scrolls for the rest. The bounded section, with the short-window rule, is what now keeps Projects in reach.
+- Settings has ten tabs, not eighteen. A route to a tab that became a page redirects to the page, so a saved link still lands.
+- A page's route keeps the sidebar. `activeViewFromPathname` no longer treats `/skills`, `/agents` or `/usage` as views that hide it.
+- **Sidebar filter** has no user. Nothing in the sidebar narrows in place, and the term stays in the glossary only to say what **Sidebar search** is not.
+- The sidebar remembers more: the section order, the height of Chats, the order of the pages and three "Detailed rows" choices, kept with the sort and the collapsed projects as **Sidebar view preferences**. The search and the open chip are still never saved.
+- Hide sidebar is at the far end of the strip and Show sidebar is in the header, so the two buttons are apart. The maintainer chose that over moving the lockup away from the window buttons.
+- The strip's height against the window buttons was measured on macOS only. On Windows and Linux the window buttons are not on the left, and the strip there was not checked.

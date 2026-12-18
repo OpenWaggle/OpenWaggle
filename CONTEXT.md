@@ -316,9 +316,9 @@ _Avoid_: live Agent definition, Imported Agent snapshot, agent file reference
 The bounded on-demand listing or search of authorized Agent-definition names, descriptions, and scopes without injecting every definition into each agent Run.
 _Avoid_: automatic prompt injection, eager definition loading, foreign-agent discovery
 
-**Agent definitions settings surface**:
-The unified Settings page for listing, validating, creating, editing, duplicating, importing, and deleting project- and user-scoped Agent definition documents while leaving their Markdown files canonical.
-_Avoid_: session sidebar section, Agent role picker, proprietary definition database
+**Agents page**:
+The **Sidebar page** for listing, validating, creating, editing, duplicating, importing, and deleting project- and user-scoped Agent definition documents while leaving their Markdown files canonical.
+_Avoid_: Agent definitions settings surface (it left Settings in ADR 0090), session sidebar section, Agent role picker, proprietary definition database
 
 **Parent concurrency limit**:
 The user-configurable maximum number of child sessions that one parent session may have running concurrently.
@@ -338,7 +338,7 @@ _Avoid_: child activity surface, subagent store, hidden session list, child tran
 
 **Session identity header**:
 The persistent top-of-session title and metadata surface that identifies the selected Session's Hive role and optional Resolved Agent snapshot without becoming a navigation or management panel.
-_Avoid_: Hive activity surface, Session sidebar row, Agent definitions settings surface
+_Avoid_: Hive activity surface, Session sidebar row, Agents page
 
 **Agent Session identity context**:
 The small host-authored per-Run context that tells an agent its Session identity, Hive role and immediate parent, Resolved Agent snapshot name, current Workspace binding, and effective Session Control operations.
@@ -1490,7 +1490,7 @@ A session the user has explicitly marked for quick access, so it appears in the 
 _Avoid_: favourite, starred, bookmark, pinned project (projects cannot be pinned)
 
 **Pinned section**:
-The region at the top of the sidebar that lists every Pinned session, above the project list. Its purpose is a predictable location: a Pinned session is always found here rather than wherever recency has moved it.
+The **Sidebar section** that lists every Pinned session, below the **Pages section** and above Projects and Chats. It shows up to five rows and scrolls inside itself, and is not drawn while nothing is pinned. Its purpose is a predictable location: a Pinned session is always found here rather than wherever recency has moved it.
 _Avoid_: pinned band, favourites bar, quick access bar
 
 **Manual order**:
@@ -1505,11 +1505,31 @@ _Avoid_: sort mode (ambiguous with the project list's own session sort), filter 
 The keyboard shortcut opening a Pinned session by its **position** in the Pinned section, first row through ninth. Positional by definition, so it re-derives whenever the Pinned sort reorders the list, and rows past the ninth have none.
 _Avoid_: pin number (implies a number stored on the pin), session shortcut (any session can be opened; only Pinned sessions get a positional one)
 
+**Sidebar section**:
+A named region of the sidebar that lists things of one kind under its own heading, such as Projects or Chats.
+_Avoid_: pane, zone, group (a project's Sessions are a project group), panel (that is the right-hand surface)
+
+**Section order**:
+Which of Projects and Chats comes first in the sidebar, which the user chooses from the menu on either heading. Every other **Sidebar section** keeps its place. A view preference: it rearranges the sidebar and never hides a Session.
+_Avoid_: sidebar layout, sidebar sort (a sort orders the rows inside one section), section reordering (only these two swap)
+
+**Detailed rows**:
+The choice, made per **Sidebar section** from an icon on the heading of Pinned, Projects or Chats, to give that section's Session rows a second line carrying state, phase, branch and what a Queen's Workers need. Off at first, so a row is one line. A view preference: it changes how much a row says and never which rows are listed.
+_Avoid_: row density, compact mode (the one-line row is the default, not a mode), expanded row (nothing expands on click)
+
+**Sidebar page**:
+A place the user returns to, such as Scheduled tasks or Usage & Cost, as opposed to a preference set once in Settings. A page holds things the user sees or manages: tasks, notes, spend, presets. A tab that only configures behaviour, such as Notifications, is not one. It has a labelled row in the **Pages section** and opens in the main area beside the sidebar, which stays. Its row shows the name, and a figure only when the figure moves while the user works, such as today's spend; a count of what the page holds is not shown. It is not part of Settings and lists no Sessions.
+_Avoid_: shortcut (that is a key binding), settings link, settings tab, nav item
+
+**Pages section**:
+The **Sidebar section** that holds the **Sidebar pages**, always above Projects and Chats. It shows five pages and keeps the rest behind a More row. When the window is too short for Projects to keep its minimum height, it moves its last rows into More one at a time, before any list loses a row, and they return as the window grows. The user chooses the order, and with it which five show, by dragging a row or from the "Arrange pages…" list; no page is ever hidden.
+_Avoid_: pinned pages (a Pinned session is something else), favourites, quick links
+
 ### Archived items
 
 **Archived items**:
-The Settings section that lists every archived session and archived branch in one searchable list, so a session archived by mistake is found again by what the user remembers about it: words from its title or transcript, its project, or roughly when it was archived. It stays in Settings; the sidebar never lists archived sessions.
-_Avoid_: trash, recycle bin, archive library, archive page
+The **Sidebar page** that lists every archived session and archived branch in one searchable list, so a session archived by mistake is found again by what the user remembers about it: words from its title or transcript, its project, or roughly when it was archived. The sidebar's own lists never show archived sessions.
+_Avoid_: trash, recycle bin, archive library, Settings > Archived items (it left Settings in ADR 0090)
 
 **Archive time**:
 When a session or branch was archived; archiving an already archived item keeps it. It is its own fact, separate from the session's `updated_at`, and it drives the Today / Yesterday / This week grouping and the Archived date filter in **Archived items**.
@@ -1593,21 +1613,29 @@ _Avoid_: urgent, priority, alert (none of these are set by the user or by severi
 A muted icon on a row's second line saying what *kind* of session it is: its git branch, whether it owns a **Session worktree**, how many **SessionBranches** it has, whether a terminal is alive. A separate family from status icons, sharing no glyph with them, because at the size the second line renders a user reads silhouette rather than detail.
 _Avoid_: status icon (that family answers a different question), badge (implies a count or a state)
 
+**State strip**:
+The row above Settings at the bottom of the sidebar that holds the **State chips**. It is not drawn while no chip has anything to show.
+_Avoid_: status bar, toolbar (it holds no fixed controls)
+
 **State chip**:
-A control at the top of the sidebar that narrows the whole tree to one **Session row state**, shown only when something is in that state and always paired with a count. Reaches across every project, so a failed run inside a collapsed project is one click away.
-_Avoid_: tab, filter pill, segmented control (it is a toggle, and several can be present without being mutually exclusive of the tree)
+A control in the **State strip** for one **Session row state**, shown only when a Session is in that state and always paired with a count. It opens **Sidebar search** limited to that state, across every project, so a failed run inside a collapsed project is one click away. Pressing it again brings the sections back.
+_Avoid_: tab, filter pill, segmented control (it is a toggle, and several can be present at once)
 
 **Roll-up pip**:
 A counted marker on a project heading reporting a **Session row state** inside it, restricted to the attention and in-flight tiers. Exists so a collapsed project still answers "is there anything in here for me".
 _Avoid_: badge, dot (a dot carries no count, and a count is what makes the colour legible)
 
 **Sidebar view preference**:
-Sidebar state the user authored and expects to survive a relaunch: the session sort order and which projects are collapsed. Distinct from a **Sidebar filter**, which is discarded on quit.
+Sidebar state the user authored and expects to survive a relaunch: the session sort order, which projects are collapsed, the **Section order**, the height of Chats, the order of the **Sidebar pages** and each section's **Detailed rows** choice. Distinct from **Sidebar search**, which is discarded on quit.
 _Avoid_: sidebar settings (it is not in Settings), layout state (window geometry is a different thing)
 
 **Sidebar filter**:
-A narrowing of the sidebar that hides sessions: a **State chip** or the text filter. Never persisted, because a filter that subtracts sessions should not outlive the intent behind it, and an app that opened on an unexplained subset would look broken.
-_Avoid_: search (it narrows in place rather than producing results), sidebar view preference (that persists; this does not)
+A narrowing of the sidebar that hides sessions in place. The sidebar has none since ADR 0090: the text field became **Sidebar search** and a **State chip** opens that search. Kept as the name of what search is not. A filter is never persisted, because one that subtracts sessions should not outlive the intent behind it.
+_Avoid_: search (that is **Sidebar search**, which lists results instead of narrowing in place), sidebar view preference (that persists; this does not)
+
+**Sidebar search**:
+The search opened from the sidebar's Search row. While the user types, one ranked list of the matching Sessions takes the place of the **Sidebar sections**: best match first, then most recent, each row naming its project or saying it is a Chat. It matches a Session's title and its project's name, can be limited to one state by a **State chip**, and is never persisted.
+_Avoid_: filter, text filter (a **Sidebar filter** narrows in place), command palette (that runs commands)
 
 ### Chats
 
@@ -1928,7 +1956,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 - A **Resolved Agent snapshot** records the selected definition's stable name, source scope, schema version, source digest, instructions, and effective specialization so Session behavior remains explainable without keeping a live source-file dependency.
 - A Session cannot rebind or re-resolve its own **Agent role selection** during a turn or between later turns; using a changed definition requires creating another Session.
 - A later launch or spawn uses the latest valid resolved definition; an invalid current definition emits a visible diagnostic and blocks only new uses of that definition.
-- The **Agent definitions settings surface** lists project- and user-scoped definitions with scope, validity, and source provenance and provides Create, Edit, Duplicate, Import, and Delete actions.
+- The **Agents page** lists project- and user-scoped definitions with scope, validity, and source provenance and provides Create, Edit, Duplicate, Import, and Delete actions.
 - Agent-definition editing renders schema-driven frontmatter controls plus a Markdown instruction editor, validates through the same application service as the CLI, and writes the canonical Markdown document rather than a parallel database representation.
 - Agent definition documents are ordinary files like skill documents; agents may create or modify them through normal filesystem tools when the effective sandbox and approval mode authorize the target path.
 - GUI and CLI Agent-definition mutations pass through normal filesystem authorization and introduce no separate Agent-management capability.
@@ -2634,7 +2662,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 > **Domain expert:** "No — a **Chat** is a Session with no project, not a sandbox. The **Chat folder** is where its files land, and the access mode applies exactly as it does in a project."
 
 > **Dev:** "The user told the agent in a project that they prefer short answers. Does that go in **Personal notes**?"
-> **Domain expert:** "No. Where the Session runs decides where a **Note** goes, so it is one of that project's **Project notes**, and only if the project keeps them. The user can move it to **Personal notes** from Settings > Memory."
+> **Domain expert:** "No. Where the Session runs decides where a **Note** goes, so it is one of that project's **Project notes**, and only if the project keeps them. The user can move it to **Personal notes** from the Memory page."
 
 > **Dev:** "Should **Memory** keep a summary of each conversation so the agent remembers what we did last week?"
 > **Domain expert:** "No. **Memory** holds **Notes** only. Last week's work is in last week's Sessions, and the agent finds it by searching them."
@@ -2968,9 +2996,9 @@ _Avoid_: cron expression, trigger, timer
 The **Right panel** surface that lists the **Scheduled tasks** of the project the user is in, the **Heartbeats** into the open Session first, and shows one task's settings, actions, editor and history of **Scheduled task runs** in place of the list.
 _Avoid_: automations panel, scheduler sidebar
 
-**Scheduled tasks settings**:
-The Settings tab that lists every **Scheduled task** in every project beside one task's detail, with the same detail, actions and editor as the **Scheduled panel**, and holds **Background start**.
-_Avoid_: scheduled tasks page, automations page, inbox, scheduler dashboard
+**Scheduled tasks page**:
+The **Sidebar page** that lists every **Scheduled task** in every project beside one task's detail, with the same detail, actions and editor as the **Scheduled panel**, and holds **Background start**.
+_Avoid_: Scheduled tasks settings (it left Settings in ADR 0090), automations page, inbox, scheduler dashboard
 
 **Scheduled summary section**:
 The Session Summary section that lists the **Heartbeats** that run in the open Session, or the **Launch schedule** that started it, each opening its task and offering Run now, Pause, Edit and Delete from its menu, as Codex's thread summary does.
@@ -3012,7 +3040,7 @@ _Avoid_: auto-disable, expiry, stop (the user's own pause)
 - Creating a **Heartbeat** also requires `sessions:message` on its target Session, and creating a **Launch schedule** requires `sessions:create` and `sessions:start` in its project, so a **Scheduled task** never does more than its creator could do by hand.
 - An agent creates a **Scheduled task** through the **Hive tool** only when the user asks directly or a project or skill instruction authorizes it; work already in progress is finished in the current Run, not scheduled.
 - An MCP client cannot create, read or change a **Scheduled task** in v1: an `openwaggle mcp serve` process's grants end with the process, so no later **Scheduled task run** could revalidate them. MCP-driven agents ask the user, or use the **Hive CLI** under a **CLI client profile**.
-- A **Scheduled task** is opened where the user is: in the **Scheduled panel** when a Session in its project is open, otherwise in **Scheduled tasks settings**; its editor replaces the detail in that same place and is never a modal.
+- A **Scheduled task** is opened where the user is: in the **Scheduled panel** when a Session in its project is open, otherwise in the **Scheduled tasks page**; its editor replaces the detail in that same place and is never a modal.
 - A **Launch schedule**'s Sessions are ordinary sidebar Sessions marked with a scheduled provenance icon; there is no separate inbox, and no **Scheduled task run** is required to end its reply in a particular format.
 - A **Heartbeat** notifies only on failure or attention by default and a **Launch schedule** on every run; a **Scheduled task** disabled or skipped for an authority reason always produces an **Agent notification**.
 - Every **Heartbeat** has a way to finish: a **Stop condition**, an end date, a run count, or an explicit indefinite. Creating one without is refused by the Host, the **Hive tool**, the CLI and the editor; a Heartbeat created before this rule is indefinite and says it has no end. A **Launch schedule** has no **Stop condition**, **Wake check** or **Auto-pause**.
