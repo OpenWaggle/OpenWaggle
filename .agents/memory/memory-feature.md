@@ -166,7 +166,8 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   `vault-page-backup.ts`), written to `.tmp`, synced and renamed into place, never over one
   already there; its first line holds the path, the bytes' length and SHA-256, and a backup that
   does not match them is `unreadable` (cut short: the page is left alone, the backup removed). It
-  is written back on a failed write and removed after. One left by a crash or a failed put-back is settled under the lock before the next write
+  is written back on a failed write and removed after; a write that failed without touching the
+  page (read-only) finds the page intact, removes the backup and rethrows its own error. One left by a crash or a failed put-back is settled under the lock before the next write
   (`locked` in `vault-store.ts`): put back when its page differs and was last modified within
   60 s of the backup's mtime (the failed write), then removed. A page changed later is the
   person's edit: left alone, and the backup renamed `<hash>.page-backup-<UTC time>` so it no

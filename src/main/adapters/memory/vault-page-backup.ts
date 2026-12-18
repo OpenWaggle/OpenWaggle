@@ -49,18 +49,7 @@ export async function rewritePageFile(root: string, path: string, content: strin
       writeFileSynced(file, marked ? `${BYTE_ORDER_MARK}${content}` : content, {}),
     )
   } catch (error) {
-    const restored = await runPlatformEffect(writeFileSynced(file, original, {})).then(
-      () => true,
-      () => false,
-    )
-    if (!restored) {
-      throw new MemoryProviderError(
-        'unavailable',
-        `${path} could not be rewritten or put back; its earlier text is in ${backup}, which the next change to the vault puts back.`,
-        { cause: error },
-      )
-    }
-    await removeBackup(backup)
+    await putBackAfterFailedWrite(path, file, original, backup, error)
     throw error
   }
   await removeBackup(backup)
@@ -84,6 +73,39 @@ async function writeBackup(backup: string, bytes: Uint8Array) {
     await removeBackup(temporary).catch(() => undefined)
     throw error
   }
+}
+
+/**
+ * After the write to the page failed: puts the original bytes back, or finds them still there (a
+ * write that failed before touching the page, such as a read-only page), and removes the backup.
+ * Throws naming the backup only when the page may have lost its text; a backup that cannot be
+ * removed then is left for the next write to settle, never hiding the write's own error.
+ */
+async function putBackAfterFailedWrite(
+  path: string,
+  file: string,
+  original: Uint8Array,
+  backup: string,
+  error: unknown,
+) {
+  const restored = await runPlatformEffect(writeFileSynced(file, original, {})).then(
+    () => true,
+    () => false,
+  )
+  const intact =
+    restored ||
+    (await withFileSystem((fs) => fs.readFile(file)).then(
+      (bytes) => sameBytes(bytes, original),
+      () => false,
+    ))
+  if (!intact) {
+    throw new MemoryProviderError(
+      'unavailable',
+      `${path} could not be rewritten or put back; its earlier text is in ${backup}, which the next change to the vault puts back.`,
+      { cause: error },
+    )
+  }
+  await removeBackup(backup).catch(() => undefined)
 }
 
 function startsWithByteOrderMark(bytes: Uint8Array) {

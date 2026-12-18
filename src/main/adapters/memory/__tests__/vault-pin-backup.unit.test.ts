@@ -1,25 +1,24 @@
-import { readdir, readFile, stat, truncate, utimes, writeFile } from 'node:fs/promises'
+import { chmod, readdir, readFile, stat, truncate, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { agentNote, testVault } from './vault-test-support'
 
 /** The index, its journal and the write lock: every other data file is a backup. */
 const INDEX_AND_LOCK = /\.(sqlite|sqlite-\w+|write|write\.lock)$/
 
 /**
- * Writes to the page named `page` that fail: the next `failures` of them, each after truncating
- * the file and writing a few bytes when `truncate` is set. `writes` counts every write to it.
+ * Writes to the file named `page` that fail: the next `failures` of them, each after truncating
+ * the file and writing a few bytes. `writes` counts every write to it.
  */
 const failing = vi.hoisted(() => {
   const value: {
     page: string | null
     failures: number
-    truncate: boolean
     dataFolder: string | null
     backups: string[]
     writes: number
-  } = { page: null, failures: 0, truncate: true, dataFolder: null, backups: [], writes: 0 }
+  } = { page: null, failures: 0, dataFolder: null, backups: [], writes: 0 }
   return value
 })
 
@@ -36,10 +35,7 @@ vi.mock('../../platform-file-access', async (importOriginal) => {
     failing.writes += 1
     if (failing.failures === 0) return actual.writeFileSynced(filePath, content, options)
     failing.failures -= 1
-    const written = failing.truncate
-      ? actual.writeFileSynced(filePath, content.slice(0, 4), options)
-      : Effect.void
-    return written.pipe(
+    return actual.writeFileSynced(filePath, content.slice(0, 4), options).pipe(
       Effect.andThen(
         Effect.promise(async () => {
           failing.backups = await backupFiles(failing.dataFolder ?? '')
@@ -51,19 +47,20 @@ vi.mock('../../platform-file-access', async (importOriginal) => {
   return { ...actual, writeFileSynced }
 })
 
+/** An error's message and its causes' messages, outermost first. */
+function messagesOf(error: unknown): string[] {
+  if (!(error instanceof Error)) return []
+  return [error.message, ...messagesOf(error.cause)]
+}
+
 /** The data folder's files other than the index, its journal and the write lock. */
 async function backupFiles(dataFolder: string) {
   const names = await readdir(dataFolder)
   return names.filter((name) => !INDEX_AND_LOCK.test(name))
 }
 
-function failPageWrites(
-  page: string,
-  dataFolder: string,
-  failures: number,
-  options: { readonly truncate: boolean } = { truncate: true },
-) {
-  Object.assign(failing, { page, dataFolder, failures, truncate: options.truncate, writes: 0 })
+function failPageWrites(page: string, dataFolder: string, failures: number) {
+  Object.assign(failing, { page, dataFolder, failures, writes: 0 })
 }
 
 async function pinnedPage(vault: Awaited<ReturnType<typeof testVault>>, name: string) {
@@ -74,6 +71,9 @@ async function pinnedPage(vault: Awaited<ReturnType<typeof testVault>>, name: st
 
 /** An edit made well after the failed write that left the backup. */
 const LATER_EDIT_MS = 120_000
+
+const READ_ONLY = 0o444
+const OWNER_READ_WRITE = 0o644
 
 /** Bytes cut from the end of a backup, as a write that did not finish leaves it. */
 const CUT_BYTES = 10
@@ -134,9 +134,11 @@ describe('a backup left by a write that could not finish (PR #650 review)', () =
   it('is only removed by the next write, an agent save, when its page holds the same bytes', async () => {
     const vault = await testVault()
     await vault.write('Travel.md', TRAVEL)
-    failPageWrites('Travel.md', vault.dataFolder, 2, { truncate: false })
+    failPageWrites('Travel.md', vault.dataFolder, 2)
     await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
     expect(await backupFiles(vault.dataFolder)).toHaveLength(1)
+    // The person, or a sync, already put the page back as it was.
+    await writeFile(path.join(vault.vault, 'Travel.md'), TRAVEL)
     const before = await stat(path.join(vault.vault, 'Travel.md'))
     failing.writes = 0
 
@@ -205,6 +207,29 @@ describe('a backup left by a write that could not finish (PR #650 review)', () =
     await pinnedPage(vault, 'Food')
 
     expect((await readFile(page)).toString('hex')).toBe(Buffer.from(TRAVEL).toString('hex'))
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
+  })
+})
+
+describe('a page the pin cannot write at all (PR #650 review)', () => {
+  // The put-back failed as the write did, so the error said the page might be lost, and its
+  // backup stayed, though the page was never touched.
+  it('reports the write failure and keeps no backup when the page is read-only', async () => {
+    const vault = await testVault()
+    await vault.write('Travel.md', TRAVEL)
+    const page = path.join(vault.vault, 'Travel.md')
+    await chmod(page, READ_ONLY)
+    onTestFinished(() => chmod(page, OWNER_READ_WRITE))
+
+    const error = await pinnedPage(vault, 'Travel').then(
+      () => null,
+      (failure: unknown) => failure,
+    )
+
+    expect(error).not.toBeNull()
+    expect(messagesOf(error).join('\n')).not.toMatch(/put back|page-backup/)
+    expect(messagesOf(error).join('\n')).toMatch(/permission denied|EACCES/i)
+    expect(await vault.read('Travel.md')).toBe(TRAVEL)
     expect(await backupFiles(vault.dataFolder)).toEqual([])
   })
 })
