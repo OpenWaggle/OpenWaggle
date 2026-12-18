@@ -101,10 +101,19 @@ export function useActionRuns(scope: ActionManagementScope | null) {
   )
 }
 
-export function useActionDiscovery(scope: ActionManagementScope | null, enabled = true) {
+/**
+ * The project's scripts, and the reason a saved script outside them is refused. `savedTasks` keys
+ * the read by the saved task references it answers for, so an action another Session or the
+ * agent saves is read again without waiting for focus (#587).
+ */
+export function useActionDiscovery(
+  scope: ActionManagementScope | null,
+  enabled = true,
+  savedTasks?: string,
+) {
   return useQuery(
     queryOptions({
-      queryKey: [...actionQueryKey(scope), 'discovery'],
+      queryKey: [...actionQueryKey(scope), 'discovery', ...(savedTasks ? [savedTasks] : [])],
       enabled: scope !== null && enabled,
       staleTime: 0,
       refetchOnWindowFocus: true,

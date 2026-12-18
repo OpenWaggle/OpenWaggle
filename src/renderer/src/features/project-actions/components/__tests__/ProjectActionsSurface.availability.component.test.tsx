@@ -50,13 +50,10 @@ const REASON =
   'frontend is not a workspace of this project. Add it to "workspaces" in package.json to run its scripts.'
 const REMOVED = 'This saved task is no longer available in the workspace.'
 
-function serve(discovery: ProjectTaskDiscovery) {
+function serve(discovery: ProjectTaskDiscovery, saved = [FRONTEND, WEBSITE]) {
   const catalog: ActionCatalog = {
     ...actionCatalog(),
-    actions: [
-      { source: 'project', definition: FRONTEND },
-      { source: 'project', definition: WEBSITE },
-    ],
+    actions: saved.map((definition) => ({ source: 'project' as const, definition })),
   }
   host.manage.mockImplementation(async ({ operation }) => {
     if (operation.type === 'catalog') return { type: 'catalog', catalog }
@@ -101,6 +98,37 @@ describe('ProjectActionsSurface availability', () => {
     expect(run).toHaveAttribute('title', REASON)
     expect(screen.getByText(REMOVED)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Run website-test' })).toBeDisabled()
+  })
+
+  /*
+   * PR #658 review P3: Host events read the catalog again but not discovery, so an action the
+   * agent saved showed "no longer available" until the window was focused again.
+   */
+  it('reads discovery again when another Session saves a refused script', async () => {
+    const refused = {
+      tasks: [],
+      diagnostics: [],
+      refused: [
+        {
+          reference: FRONTEND.invocation.task,
+          refusal: {
+            type: 'not-a-workspace' as const,
+            directory: 'frontend',
+            declaredIn: 'package.json' as const,
+          },
+        },
+      ],
+    }
+    serve({ tasks: [], diagnostics: [] }, [WEBSITE])
+    const { client } = renderWithQueryClient(
+      <ProjectActionsSurface projectPath="/repo" onShowRunOutput={vi.fn()} />,
+    )
+    expect(await screen.findByText(REMOVED)).toBeVisible()
+
+    serve(refused)
+    await client.invalidateQueries({ queryKey: ['native-actions', '/repo', 'session', 'catalog'] })
+
+    expect(await screen.findByText(REASON)).toBeVisible()
   })
 
   it('names pnpm-workspace.yaml for a pnpm project', async () => {

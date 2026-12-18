@@ -62,6 +62,8 @@ const MOUNTED_KEYS = [
   ['native-actions', '/active-project', String(ACTIVE), 'catalog'],
   ['native-actions', '/active-project', String(ACTIVE), 'runs'],
   ['native-actions', '/active-project', String(ACTIVE), 'discovery'],
+  // The panel's discovery, keyed by the saved task references it answers for (#587).
+  ['native-actions', '/active-project', String(ACTIVE), 'discovery', '[]'],
   [
     'native-actions',
     '/active-project',
@@ -100,7 +102,7 @@ function renderRefresh() {
 }
 
 function readKinds() {
-  return manageProjectActions.mock.calls.map(([key]) => `${String(key[1])}:${String(key.at(-1))}`)
+  return manageProjectActions.mock.calls.map(([key]) => `${String(key[1])}:${String(key[3])}`)
 }
 
 /*
