@@ -6,6 +6,7 @@ import { usePreferencesStore } from '@/features/settings/state/preferences-store
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { MemoryActivityLine } from './memory/MemoryActivityLine'
 import { MemoryFolderCard } from './memory/MemoryFolderCard'
+import { MemoryImportButton } from './memory/MemoryImportButton'
 import { MemoryNotesList } from './memory/MemoryNotesList'
 import { MemoryProviderPicker } from './memory/MemoryProviderPicker'
 import { ProviderSwitchDialog } from './memory/ProviderSwitchDialog'
@@ -110,6 +111,7 @@ export function MemorySection() {
           {provider === 'comb' ? (
             <MemoryFolderCard scope={scope} folder={page?.folder ?? null} />
           ) : null}
+          <MemoryImportButton />
           <MemoryNotesList scope={scope} query={notes} />
         </>
       ) : (

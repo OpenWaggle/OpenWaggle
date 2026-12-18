@@ -16,7 +16,8 @@ export const HOST_UI_REVISION_37_FIRST_RUN_CHANNELS = [
  * the conversation and the read of where it stands; Settings > Memory's notes page (one set of
  * notes, the changes the page makes, and the local counts); and the notes Sessions saved, which
  * their delete confirmation offers to delete too. Choosing where notes are kept (decisions 5 and 24)
- * joined it before it shipped: the notes a provider holds, and the copy on switch.
+ * joined it before it shipped: the notes a provider holds, and the copy on switch. So did the import
+ * from other tools (slice 16): the memory files found, one split into draft notes, and the import.
  */
 export const HOST_UI_REVISION_37_REQUIRED_CHANNELS = [
   'sessions:note-change-state',
@@ -27,6 +28,9 @@ export const HOST_UI_REVISION_37_REQUIRED_CHANNELS = [
   'memory:activity-counts',
   'memory:provider-notes-count',
   'memory:copy-notes',
+  'memory:import-sources',
+  'memory:import-preview',
+  'memory:import-notes',
   ...HOST_UI_REVISION_37_FIRST_RUN_CHANNELS,
   'agent-definitions:discover-imports',
 ] as const satisfies readonly IpcInvokeChannel[]

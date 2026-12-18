@@ -196,6 +196,36 @@ Either way, your notes stay where they were, so you can switch back. A note the 
 
 With no notes to copy, OpenWaggle switches without asking.
 
+## Import from other tools
+
+If another agent already keeps notes about you, bring them into your Personal notes. Open **Settings > Memory** and choose **Import from other tools…**. OpenWaggle lists the memory files it finds on this computer, with how many entries each holds:
+
+| Tool | Files it looks for |
+| --- | --- |
+| Hermes Agent | `MEMORY.md` and `USER.md` in `~/.hermes/memories/`, and in the `memories/` folder of each profile in `~/.hermes/profiles/` |
+| OpenClaw | `MEMORY.md` and `USER.md` in `~/.openclaw/workspace/` |
+
+If you set `HERMES_HOME`, OpenWaggle looks there instead of `~/.hermes`. On Windows, Hermes's default folder is `%LOCALAPPDATA%\hermes`. To import any other Markdown file, such as notes another tool exported, choose **Choose a file…**.
+
+Pick a file to review it. OpenWaggle splits it into entries by fixed rules, without a model:
+
+- A Hermes file splits at each line that holds only `§`.
+- Any other file splits into its top-level bullets and its paragraphs. Headings, frontmatter and empty entries are left out.
+
+Each entry becomes a note. Its first line is the note, shortened to its first sentence when it is longer than 300 characters. When the entry does not fit in that line, the whole entry goes into the note's details. The details end with where the note came from and the heading it was under, such as `Imported from OpenClaw USER.md, under “Directives”.`
+
+Each note in the list has a box to tick and **Edit**, which changes its text and details. Secrets are removed from every entry before it shows, and the note says **1 secret removed** without showing it. An entry that was only a secret cannot be imported. A note whose text your Personal notes already hold is marked **Already in your notes** and starts unticked. OpenWaggle compares the texts ignoring case, spacing, curly quotes and a closing full stop.
+
+Nothing is saved until you choose **Import**, which names how many notes it imports. OpenWaggle then shows how many it imported, how many it skipped because they were already in your notes, and each one it could not import, with the reason. One note that fails does not stop the rest.
+
+Imported notes go into the Personal notes of the place shown under **Where notes are kept**, OpenWaggle's folder or your Obsidian vault. They load on demand, so pin the ones you want in every chat. In **Settings > Memory** they show as **Written by you**. OpenWaggle only reads the other tool's files and never changes them.
+
+Some memory is not imported:
+
+- OpenClaw's daily notes in `memory/`.
+- Claude Code's memory for each repository. It belongs with a project, so it waits for notes about a project, which come in a later version.
+- Instruction files such as `AGENTS.md`. They tell an agent how to work, not what it knows about you.
+
 ## Limits
 
 - The checks cover the agent's note tool, not every way to write a file. An agent that can run shell commands could write to the notes folder directly, without a save row or an approval.

@@ -176,6 +176,19 @@ The Obsidian vault setup:
 
 See [Keep notes in your Obsidian vault](/docs/using-openwaggle/memory#keep-notes-in-your-obsidian-vault).
 
+**Import from other tools…** imports another tool's memory into your Personal notes, in the place in use:
+
+| Control | What it does |
+| --- | --- |
+| A found file | Hermes Agent's `MEMORY.md` and `USER.md` (its home and each profile) or OpenClaw's (`~/.openclaw/workspace`), with its entry count. Opens the review. |
+| **Choose a file…** | Picks any Markdown file and opens the review. |
+| A note's box | Ticked to import. Starts unticked for a note marked **Already in your notes**. |
+| **Edit** | Changes the note's text, up to 300 characters, and its details, up to 4,000. |
+| **Back** | Returns to the list of files. |
+| **Import** | Imports the ticked notes, on demand, then shows how many it imported, skipped and could not import. |
+
+A Hermes file splits at each `§` line. Any other file splits into its top-level bullets and paragraphs. Secrets are removed before a note shows. The other tool's files are never changed. See [Import from other tools](/docs/using-openwaggle/memory#import-from-other-tools).
+
 With **OpenWaggle (built-in)** in use, the notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
 
 | Control | What it does |

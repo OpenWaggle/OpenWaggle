@@ -9,6 +9,14 @@ import type {
   MemoryNotesScope,
   MemoryProviderNotesCount,
 } from './memory-notes-page'
+import type {
+  MemoryImportFile,
+  MemoryImportPreview,
+  MemoryImportPreviewRequest,
+  MemoryImportSource,
+  MemoryNotesImportReport,
+  MemoryNotesImportRequest,
+} from './memory-note-import'
 import type { MemoryProviderChoice } from './memory'
 
 /** Settings > Memory (#622 decision 20): the notes page, served by the Session Host. */
@@ -31,4 +39,24 @@ export interface IpcMemoryInvokeChannelMap {
    * folder, or null. It runs in the window, like every native dialog; Settings saves the choice.
    */
   'memory:select-folder': { args: [purpose?: MemoryFolderPurpose]; return: string | null }
+  /** Other tools' memory files on the Host's computer: Hermes and OpenClaw (#622 slice 16). */
+  'memory:import-sources': {
+    args: []
+    return: { readonly sources: readonly MemoryImportSource[] }
+  }
+  /** One file split into draft notes for the review; nothing is saved. */
+  'memory:import-preview': {
+    args: [request: MemoryImportPreviewRequest]
+    return: MemoryImportPreview
+  }
+  /** Imports the notes the person ticked into Personal notes. */
+  'memory:import-notes': {
+    args: [request: MemoryNotesImportRequest]
+    return: MemoryNotesImportReport
+  }
+  /**
+   * The window's file dialog for a Markdown file to import, read on the person's computer: its
+   * name and text, or null when they cancel.
+   */
+  'memory:choose-import-file': { args: []; return: MemoryImportFile | null }
 }

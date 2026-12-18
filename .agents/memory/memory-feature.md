@@ -214,6 +214,36 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   one batch at a time instead of looping; page removals under the write lock run through
   `mapWithConcurrency` (8 at once).
 
+## Import from other tools (slice 16, maintainer Q20/Q21)
+
+- Domain, no I/O: `note-import-entries.ts` splits Hermes files on lines holding only `§` (its
+  `ENTRY_DELIMITER` is `\n§\n`, so an inline `§` stays; a pasted `═` rule/`MEMORY (your personal
+  notes) [..]` header is dropped) and any other Markdown into top-level bullets (indented lines and
+  nested bullets stay in them) and paragraphs, with the nearest heading as `section`; frontmatter,
+  HTML comments, rules and empty entries dropped, a fenced block one entry. `note-import-drafts.ts`:
+  text = first line, cut to its first sentence or a word + `…` over 300; details = whole entry when
+  shortened, always ending `Imported from <origin>[, under “<section>”].` (the import marker: Note
+  has no field for it, and `sourceSessionId` stays absent). `importedNoteKey` (NFKC, case, spacing,
+  curly quotes, closing punctuation) is the duplicate compare.
+- `application/memory/note-import-sources.ts` finds Hermes (`HERMES_HOME` if absolute, a
+  `<root>/profiles/<name>` value names its root; else `~/.hermes`, `%LOCALAPPDATA%\hermes` on
+  Windows; plus `profiles/<name>/memories`, skipping `.deleted`) and `~/.openclaw/workspace`
+  `MEMORY.md`/`USER.md`; files over 1 MB are refused. `note-import.ts`: preview scrubs each entry
+  *before* shortening (a cut cannot split a secret), marks `alreadyThere` against every Personal
+  note (`expiry: 'all'`), drops in-file repeats, and sets `refused` from `onlySecretsRefusal`
+  (`note-secrets.ts`). Import saves each note on its own (`on-demand`, `generatedBy: 'user'`: the
+  person ticked and could edit it, and the model has only agent/user), createdAt `now + index` to
+  keep file order, skipping keys already held or imported earlier in the batch. Nothing records
+  activity: imports are not agent saves.
+- Channels (revision 37): `memory:import-sources` and `memory:import-preview` (read-only, admitted
+  while draining) and `memory:import-notes`. A found file is previewed by path only if discovery
+  finds it again, so the Host never reads a path the renderer names. **Choose a file…** is the
+  window's `memory:choose-import-file`: the window reads the file and sends `{name, text}`.
+- Renderer: `MemoryImportButton` → `MemoryImportDialog` (`use-memory-import.ts`), `MemoryImportReview`.
+  Hidden automation rejects native dialogs, so QA covers found files, not **Choose a file…**.
+- The Memory guide names the per-repository memory it does not import, so it is in
+  `foreignAgentImportFiles` (`scripts/check-repository-standards.ts`); code and memory avoid the name.
+
 ## The opening notes stay as the Session began
 
 `memory-extension.ts` sets the `openwaggle_memory` prompt section (a note's own
