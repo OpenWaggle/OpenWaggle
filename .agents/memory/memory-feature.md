@@ -241,6 +241,8 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   window's `memory:choose-import-file`: the window reads the file and sends `{name, text}`.
 - Renderer: `MemoryImportButton` → `MemoryImportDialog` (`use-memory-import.ts`), `MemoryImportReview`.
   Hidden automation rejects native dialogs, so QA covers found files, not **Choose a file…**.
+  `dev:debug` sets `HOME` to `<profile>/qa-home` and drops `HERMES_HOME`, so QA copies fixture
+  `.hermes`/`.openclaw` folders there; a caller's `HOME`/`HERMES_HOME` never reaches the app.
 - The Memory guide names the per-repository memory it does not import, so it is in
   `foreignAgentImportFiles` (`scripts/check-repository-standards.ts`); code and memory avoid the name.
 

@@ -24,8 +24,8 @@ function DraftTags(props: { readonly draft: ReviewDraft }) {
   ].filter((tag) => tag !== null)
   return (
     <>
-      {tags.length > 0 ? <p className="text-2xs text-text-tertiary">{tags.join(' · ')}</p> : null}
-      {draft.refused ? <p className="text-2xs text-error-text">{draft.refused}</p> : null}
+      {tags.length > 0 ? <p className="text-xs text-text-tertiary">{tags.join(' · ')}</p> : null}
+      {draft.refused ? <p className="text-xs text-error-text">{draft.refused}</p> : null}
     </>
   )
 }
@@ -116,7 +116,7 @@ function DraftRow(props: {
           labelClassName="items-start"
         />
         {draft.details ? (
-          <p className="ml-5.5 line-clamp-3 text-2xs whitespace-pre-line text-text-tertiary">
+          <p className="ml-5.5 line-clamp-3 text-xs whitespace-pre-line text-text-tertiary">
             {draft.details}
           </p>
         ) : null}

@@ -54,9 +54,9 @@ function SourceList(props: { readonly controls: MemoryImportControls }) {
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-text-primary">{sourceName(source)}</span>
-                  <span className="truncate text-2xs text-text-tertiary">{source.path}</span>
+                  <span className="truncate text-xs text-text-tertiary">{source.path}</span>
                 </span>
-                <span className="text-2xs text-text-tertiary">{entriesCount(source.entries)}</span>
+                <span className="text-xs text-text-tertiary">{entriesCount(source.entries)}</span>
               </Button>
             </li>
           ))}
