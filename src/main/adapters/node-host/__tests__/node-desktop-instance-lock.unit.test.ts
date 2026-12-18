@@ -296,6 +296,24 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     await lock.releaseSingleInstanceLock()
   })
 
+  // PR #640 review 2: a lock naming this process counted as left by an earlier one, so a second
+  // lock in the same process took over a lock the first held.
+  it('refuses a second lock in the same process while the first holds the lock file', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const first = await lockFor(stateRoot, LIVE_PID)
+    const second = await lockFor(stateRoot, LIVE_PID)
+
+    expect(await first.requestSingleInstanceLock()).toBe(true)
+    expect(await second.requestSingleInstanceLock()).toBe(false)
+    expect(await readFile(path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME), 'utf8')).toBe(
+      `${String(LIVE_PID)}\n`,
+    )
+
+    await first.releaseSingleInstanceLock()
+    expect(await second.requestSingleInstanceLock()).toBe(true)
+    await second.releaseSingleInstanceLock()
+  })
+
   it('refuses on Windows when Chromium lockfile cannot be removed for any reason', async () => {
     const stateRoot = await temporaryTestDirectory('node-instance-lock-')
     const lockfile = path.join(stateRoot, 'lockfile')

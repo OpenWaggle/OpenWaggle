@@ -32,6 +32,12 @@ export const OWNER_START_SLACK_MS = 60_000
 const TAKEOVER_WAIT_MS = TAKEOVER_LOCK_STALE_MS + 2_000
 const TAKEOVER_RETRY_MS = 20
 
+/**
+ * The lock files a lock of this process holds. A lock file naming this process is stale unless one
+ * of them is it: a second lock in the same process must not take over the first's.
+ */
+const locksHeldInProcess = new Set<string>()
+
 export interface DesktopInstanceLockInput {
   readonly stateRoot: string
   readonly platform: NodeJS.Platform
@@ -108,15 +114,15 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
     /**
      * Whether a lock's owner still holds it. A live process id that started well after the lock
      * was written is another process that reused it; one whose start cannot be read still holds
-     * it, so a failed reading never lets two Hosts write. A lock naming this process, which does
-     * not hold it, was left by an earlier process with the same id: a container's Host restarted
-     * as pid 1 finds its own.
+     * it, so a failed reading never lets two Hosts write. A lock naming this process is live when
+     * another lock in this process holds it; else an earlier process with the same id left it: a
+     * container's Host restarted as pid 1 finds its own.
      */
     const isLive = (owner: Effect.Success<ReturnType<typeof ownerOf>>) =>
       Effect.gen(function* () {
         if (owner === null || owner.kind === 'stale') return false
         if (owner.kind === 'held') return true
-        if (owner.pid === input.pid) return false
+        if (owner.pid === input.pid) return locksHeldInProcess.has(lockPath)
         if (!input.isProcessAlive(owner.pid)) return false
         const started = yield* input.processStartedAt(owner.pid)
         return started === null || started <= owner.written + OWNER_START_SLACK_MS
@@ -144,11 +150,9 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
     })
 
     /**
-     * Takes over a lock file whose owner is gone, under the takeover lock beside it
-     * (`stale-lock-takeover.ts`): judged again there, then replaced in one step, so its name never
-     * goes missing and no other Host creates it meanwhile. A lock gone meanwhile is created the way
-     * every Host creates it. Another takeover in progress is waited for, then the lock is judged
-     * again; a takeover lock a crash left is waited out until it is stale and removed.
+     * Takes over a lock file whose owner is gone, under the takeover lock (`stale-lock-takeover.ts`):
+     * judged again, then replaced in one step, or created if gone. Another takeover is waited for,
+     * and a takeover lock a crash left until it is stale and removed.
      */
     const takeOverStaleLock = Effect.gen(function* () {
       const deadline = input.now() + TAKEOVER_WAIT_MS
@@ -171,22 +175,28 @@ export const makeNodeDesktopInstanceLock = (input: DesktopInstanceLockInput) =>
       }
     })
 
+    const hold = () => {
+      held = true
+      locksHeldInProcess.add(lockPath)
+    }
+
     const request = Effect.gen(function* () {
       if (held) return true
       if (yield* desktopAppHoldsSingleton(input)) return false
       yield* fs.makeDirectory(input.stateRoot, { recursive: true })
       if (yield* createLockFile) {
-        held = true
+        hold()
         return true
       }
       if (yield* isLive(yield* ownerOf(lockPath))) return false
-      held = yield* takeOverStaleLock
+      if (yield* takeOverStaleLock) hold()
       return held
     })
 
     const release = Effect.gen(function* () {
       if (!held) return
       held = false
+      locksHeldInProcess.delete(lockPath)
       const owner = yield* ownerOf(lockPath)
       if (owner?.kind === 'process' && owner.pid === input.pid) {
         yield* fs.remove(lockPath).pipe(Effect.catchIf(isNotFound, () => Effect.void))
