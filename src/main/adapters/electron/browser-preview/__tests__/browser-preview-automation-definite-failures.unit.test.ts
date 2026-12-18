@@ -113,13 +113,22 @@ describe('browser preview actions that fail before acting', () => {
       return { kind: 'not-found' }
     })
 
-    const click = clickBrowserPreviewPage(new BrowserPreviewAutomationController(), page, {
-      selector: '#does-not-exist-xyz',
-      timeoutMs: 250,
-    })
+    // Fake timers: the search window must not depend on how fast a loaded machine polls.
+    vi.useFakeTimers()
+    try {
+      const click = clickBrowserPreviewPage(new BrowserPreviewAutomationController(), page, {
+        selector: '#does-not-exist-xyz',
+        timeoutMs: 250,
+      })
+      const rejection = expect(click).rejects.toBeInstanceOf(BrowserPreviewActionNotPerformedError)
 
-    await expect(click).rejects.toBeInstanceOf(BrowserPreviewActionNotPerformedError)
-    expect(polls).toBeGreaterThan(1)
+      await vi.advanceTimersByTimeAsync(250)
+
+      await rejection
+      expect(polls).toBeGreaterThan(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('fails a click whose search human input ended, without any input', async () => {
