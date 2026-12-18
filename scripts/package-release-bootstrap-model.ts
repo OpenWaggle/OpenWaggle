@@ -55,8 +55,9 @@ export const REQUIRED_CHECK_CONTEXTS = [
  * Whether a pull request must hold main's latest commit before it merges (GitHub's "Require
  * branches to be up to date", `strict_required_status_checks_policy`). Off since December 2026
  * (ADR 0033, "Follow-up: pull requests merge without being up to date"): the rule made every
- * merge invalidate every other open pull request's checks. release-pr-update.yml keeps the one
- * pull request that needs main's latest commit, the release PR, from merging without it.
+ * merge invalidate every other open pull request's checks. release-pr-update.yml keeps the two
+ * pull requests that need main's latest commit, the app release PR and the package release PR,
+ * from merging without it.
  */
 export const REQUIRE_UP_TO_DATE_BRANCHES = false
 

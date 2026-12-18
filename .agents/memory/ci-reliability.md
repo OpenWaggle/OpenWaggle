@@ -186,9 +186,17 @@ The first package release after the rule went off failed (#628, run 50070488713,
 - `release-pr-update.yml` now updates this PR too. A head pushed with GitHub's token gets only
   `action_required` runs and nothing else runs on a push that changes no package, so the workflow
   dispatches `ci.yml` for the new head, as `package-release.yml` does, unless a run is going or
-  passed there. CI's concurrency group is the head SHA for a dispatch, so a second dispatch
-  cancels the first, which `package-release.yml` may be watching: on a push that starts
-  `package-release.yml` this workflow updates the branch and leaves CI to it.
+  passed there.
+- Two workflows write that branch, so the updater waits. `package-release.yml` has Release Please
+  rebuild the branch, pushes the package docs on top, dispatches CI and watches the run. An
+  update in the middle fails its push or its wait for the head, and CI's concurrency group for a
+  dispatch is the head SHA, so a second dispatch for one head cancels the run it watches. Leaving
+  CI to `package-release.yml` on a package push (the second version) was wrong too: Release
+  Please changes an open PR only when its body changes, the validate step is then skipped, and
+  the updated head gets no CI while both jobs are green. The updater now does nothing to the
+  package branch while a `package-release.yml` push run is unfinished (up to 50 minutes, runs
+  took 8 to 21 in late 2026), looks again right before it dispatches, and then starts CI unless
+  a run is going or passed.
 - A shell function called as `f || failed=1` runs with `set -e` off. The first version read a
   failed `gh api` count as "CI already runs" and passed with no run started. Check every read in
   such a function, and test the read failing.
