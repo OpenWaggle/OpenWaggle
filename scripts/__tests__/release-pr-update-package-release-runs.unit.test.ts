@@ -135,9 +135,11 @@ describe('the package release PR update while package-release.yml runs', () => {
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
-    expect(result.updates).toEqual([
-      `repos/${REPOSITORY}/pulls/${String(RELEASE_PR)}/update-branch expected_head_sha=${STALE_HEAD}`,
+    expect(result.events.slice(0, 2)).toEqual([
+      `update of #${String(RELEASE_PR)}`,
+      'package-release.yml runs read',
     ])
+    expect(result.events.filter((event) => event.startsWith('update'))).toHaveLength(1)
   })
 
   it('keeps waiting when GitHub does not list the runs, and goes on once it does', async () => {

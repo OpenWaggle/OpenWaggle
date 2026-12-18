@@ -93,6 +93,7 @@ gh() {
       local answer rest unfinished="" listed=0
       { read -r answer; rest=$(cat); } < "$TEST_FIXTURES/package-release-runs"
       echo "$answer" >> "$TEST_FIXTURES/package-release-reads"
+      echo "package-release.yml runs read" >> "$TEST_FIXTURES/events"
       if [ -n "$rest" ]; then printf '%s\n' "$rest" > "$TEST_FIXTURES/package-release-runs"; fi
       case "$answer" in
         fail) echo 'gh: Server Error (HTTP 502)' >&2; return 1 ;;
@@ -114,6 +115,7 @@ gh() {
       jq -r "$filter" "$TEST_FIXTURES/compare-$(basename "$route" | sed 's/\.\.\..*//').json" ;;
     "PUT repos/$GITHUB_REPOSITORY/pulls/"*"/update-branch")
       echo "$route $field" >> "$TEST_CALLS"
+      echo "update of #$(basename "$(dirname "$route")")" >> "$TEST_FIXTURES/events"
       case "$(cat "$TEST_FIXTURES/update")" in
         accepted-late)
           mv "$TEST_FIXTURES/pull-after.json" "$TEST_FIXTURES/pull-next.json"
@@ -182,6 +184,7 @@ export async function createFixtures() {
     // No package-release.yml run is unfinished.
     fs.writeFile(path.join(directory, 'package-release-runs'), '0\n'),
     fs.writeFile(path.join(directory, 'package-release-reads'), ''),
+    fs.writeFile(path.join(directory, 'events'), ''),
     fs.writeFile(path.join(directory, 'dispatch'), 'accepted'),
     fs.writeFile(path.join(directory, 'dispatches'), ''),
     fs.writeFile(path.join(directory, 'ci-reads'), ''),
@@ -227,5 +230,7 @@ export async function runUpdate(directory: string) {
     dispatches,
     ciReads: await recordedLines(directory, 'ci-reads'),
     packageReleaseReads: await recordedLines(directory, 'package-release-reads'),
+    /** Branch updates and reads of the package-release.yml runs, in the order they happened. */
+    events: await recordedLines(directory, 'events'),
   }
 }
