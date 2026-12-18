@@ -15,10 +15,7 @@ export const HOST_UI_REVISION_37_FIRST_RUN_CHANNELS = [
  * Memory ships with revision 37 (#622): Undo and Restore of a `save_note` change from its row in
  * the conversation and the read of where it stands; Settings > Memory's notes page (one set of
  * notes, the changes the page makes, and the local counts); and the notes Sessions saved, which
- * their delete confirmation offers to delete too. With it comes
- * `sessions:claim-kept-worktree-notices` and `sessions:acknowledge-kept-worktree-notices`, listed
- * below: the worktrees Session deletion recovery kept because their project folder no longer
- * exists (#634), which a window claims, names, then acknowledges.
+ * their delete confirmation offers to delete too.
  */
 export const HOST_UI_REVISION_37_REQUIRED_CHANNELS = [
   'sessions:note-change-state',
@@ -29,8 +26,6 @@ export const HOST_UI_REVISION_37_REQUIRED_CHANNELS = [
   'memory:activity-counts',
   ...HOST_UI_REVISION_37_FIRST_RUN_CHANNELS,
   'agent-definitions:discover-imports',
-  'sessions:claim-kept-worktree-notices',
-  'sessions:acknowledge-kept-worktree-notices',
 ] as const satisfies readonly IpcInvokeChannel[]
 /**
  * Arguments existing channels gained in revision 37: `sessions:delete-archived-sessions`' second

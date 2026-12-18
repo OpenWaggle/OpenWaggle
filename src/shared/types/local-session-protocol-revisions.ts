@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 37 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 38 as const
+export const LOCAL_SESSION_KEPT_WORKTREES_REVISION = 38 as const
 export const LOCAL_SESSION_MEMORY_REVISION = 37 as const
 export const LOCAL_SESSION_FIRST_RUN_REVISION = 37 as const
 export const LOCAL_SESSION_REFUSAL_MESSAGES_REVISION = 36 as const
@@ -162,14 +163,18 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 37 also carries the first-run dialog's Host UI channels (`first-run:detect-ollama`,
  * `first-run:connect-ollama`, `first-run:prepare-sample-project`, `host-ui:first-run-v1`, #619),
  * added before 37 shipped.
- * Revision 37 also names the worktree a Session deletion kept because the Session's project
- * folder no longer exists (#634), added before 37 shipped: a local-ui `delete` answers
+ * Revision 38 names the worktree a Session deletion kept because the Session's project folder no
+ * longer exists (#634); revision 37 shipped in beta.56. A local-ui `delete` answers
  * `keptWorktreePath`, `sessions:delete` and `sessions:delete-archived-sessions` answer
  * `keptWorktrees`, the sessionless `session-deletion-kept-worktree` event says the Host kept one,
- * and `sessions:claim-kept-worktree-notices` hands those startup recovery kept to one window at a
- * time, since recovery runs before the Host listens; they go once the window names them and
- * calls `sessions:acknowledge-kept-worktree-notices`, or return to the windows after 30 seconds. The event carries an absolute path, so
- * only the desktop app receives it (`DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS`).
+ * and `sessions:claim-kept-worktree-notices` (`HOST_UI_REVISION_38_REQUIRED_CHANNELS`) hands those
+ * startup recovery kept to one window at a time, since recovery runs before the Host listens; they
+ * go once the window names them and calls `sessions:acknowledge-kept-worktree-notices`, or return
+ * to the windows after 30 seconds. The event carries an absolute path, so only the desktop app
+ * receives it (`DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS`). A revision-37 desktop app decodes
+ * sessionless events exactly and would reject the new kind, and a revision-37 Host does not know
+ * the channels, so the window narrows to 38: an older client is refused, and a revision-38 app that
+ * finds a revision-37 Host waits for it to drain (`host_upgrade_pending`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

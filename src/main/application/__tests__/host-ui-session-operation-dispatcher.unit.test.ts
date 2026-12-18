@@ -33,11 +33,11 @@ import {
 } from '../host-ui-session-operation-dispatcher'
 
 const EXPECTED_SESSION_CHANNELS = [
+  'sessions:claim-kept-worktree-notices',
+  'sessions:acknowledge-kept-worktree-notices',
   'sessions:note-change-state',
   'sessions:revert-note-change',
   'sessions:list-saved-notes',
-  'sessions:claim-kept-worktree-notices',
-  'sessions:acknowledge-kept-worktree-notices',
   'sessions:list-pending-reports',
   'sessions:create-chat',
   'sessions:chat-folder-contents',
