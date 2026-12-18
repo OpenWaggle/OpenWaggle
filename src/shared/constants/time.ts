@@ -48,6 +48,10 @@ export const AUTH_TIMEOUT = {
 export const VOICE_TIMEOUT = {
   /** Voice model unload after idle */
   MODEL_IDLE_MS: TIME_UNIT.FIVE_MINUTES_MS,
+  /** A voice model download that receives nothing this long fails (#464). */
+  MODEL_DOWNLOAD_STALL_MS: TIME_UNIT.ONE_MINUTE_MS,
+  /** The background voice model download waits this long after the window's backend is ready. */
+  MODEL_DOWNLOAD_START_DELAY_MS: TIME_UNIT.TEN_SECONDS_MS,
 } as const
 
 /** Log file retention */

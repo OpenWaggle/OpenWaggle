@@ -68,6 +68,8 @@ function createVoiceController(overrides: Partial<VoiceCaptureController> = {}) 
     error: null,
     isActive: true,
     mode: 'recording',
+    modelStatus: { state: 'ready' },
+    retryModelDownload: null,
     stopAndSend: vi.fn(),
     stopCapture: vi.fn(),
     toggleVoice: vi.fn(),
@@ -163,6 +165,42 @@ describe('VoiceRecorder', () => {
     expect(voice.stopAndSend).not.toHaveBeenCalled()
     expect(voice.stopCapture).toHaveBeenCalledOnce()
   })
+
+  // #464: a press before the voice model is downloaded shows the download, not a frozen composer.
+  it.each([
+    {
+      modelStatus: { state: 'downloading', loadedBytes: 42, totalBytes: 100 },
+      label: 'Downloading voice model… 42%',
+      percent: '42',
+    },
+    {
+      modelStatus: { state: 'downloading', loadedBytes: 0, totalBytes: 0 },
+      label: 'Downloading voice model…',
+      percent: null,
+    },
+    { modelStatus: { state: 'checking' }, label: 'Preparing voice model…', percent: null },
+  ] satisfies {
+    modelStatus: VoiceCaptureController['modelStatus']
+    label: string
+    percent: string | null
+  }[])(
+    'shows "$label" while voice input waits for the model',
+    ({ modelStatus, label, percent }) => {
+      const voice = createVoiceController({ mode: 'preparing', modelStatus })
+      render(<VoiceRecorder fileInputRef={createFileInputRef()} voice={voice} />)
+
+      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(screen.getByText('Recording starts when it is ready.')).toBeInTheDocument()
+      const progress = screen.getByRole('progressbar', { name: 'Voice model download' })
+      if (percent === null) expect(progress).not.toHaveAttribute('aria-valuenow')
+      else expect(progress).toHaveAttribute('aria-valuenow', percent)
+      expect(screen.queryByTestId('voice-visualizer')).toBeNull()
+      expect(screen.getByTitle('Send recording')).toBeDisabled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel voice input' }))
+      expect(voice.toggleVoice).toHaveBeenCalledOnce()
+    },
+  )
 
   // Icon buttons named by their tooltip alone read as unnamed to a tool that reads the label or the
   // text.

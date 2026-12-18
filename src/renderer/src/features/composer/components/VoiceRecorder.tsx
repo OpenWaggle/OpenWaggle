@@ -1,4 +1,4 @@
-import { ArrowUp, Loader2, Square } from 'lucide-react'
+import { ArrowUp, Loader2, Square, X } from 'lucide-react'
 import type { RefObject } from 'react'
 import { VoiceVisualizer } from 'react-voice-visualizer'
 import { useAppearanceName } from '@/shared/hooks/useAppearanceName'
@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button'
 import type { VoiceCaptureController } from '../hooks/useVoiceCapture'
 import { formatVoiceDuration } from '../hooks/useVoiceCapture'
 import { ComposerAttachButton } from './ComposerAttachButton'
+import { VoiceModelDownloadProgress } from './VoiceModelDownloadProgress'
 
 const INLINE_WAVEFORM_BAR_GAP_PX = 1
 const INLINE_WAVEFORM_BAR_WIDTH_PX = 2
@@ -24,6 +25,8 @@ interface VoiceRecorderProps {
 
 export function VoiceRecorder({ fileInputRef, voice, disabled }: VoiceRecorderProps) {
   const appearanceName = useAppearanceName()
+  const preparing = voice.mode === 'preparing'
+  const canSend = voice.mode === 'recording'
 
   return (
     <div className="flex h-11 items-center justify-between px-4">
@@ -33,20 +36,35 @@ export function VoiceRecorder({ fileInputRef, voice, disabled }: VoiceRecorderPr
           {...(disabled === undefined ? {} : { disabled })}
         />
 
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
-          <div className="relative flex h-9 flex-1 items-center overflow-hidden">
-            <VoiceVisualizer
-              key={appearanceName}
-              {...buildInlineVisualizerProps(voice.visualizerControls, appearanceName)}
-            />
+        {preparing ? (
+          <VoiceModelDownloadProgress status={voice.modelStatus} />
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+            <div className="relative flex h-9 flex-1 items-center overflow-hidden">
+              <VoiceVisualizer
+                key={appearanceName}
+                {...buildInlineVisualizerProps(voice.visualizerControls, appearanceName)}
+              />
+            </div>
+
+            <span className="w-10 text-right text-xs tabular-nums text-text-tertiary">
+              {formatVoiceDuration(voice.elapsedSeconds)}
+            </span>
           </div>
+        )}
 
-          <span className="w-10 text-right text-xs tabular-nums text-text-tertiary">
-            {formatVoiceDuration(voice.elapsedSeconds)}
-          </span>
-        </div>
-
-        {voice.mode === 'recording' ? (
+        {preparing ? (
+          <Button
+            variant="unstyled"
+            type="button"
+            onClick={voice.toggleVoice}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-bg-tertiary text-text-primary transition-colors hover:bg-bg-hover"
+            aria-label="Cancel voice input"
+            title="Cancel voice input"
+          >
+            <X className="size-3.5" />
+          </Button>
+        ) : voice.mode === 'recording' ? (
           <Button
             variant="unstyled"
             type="button"
@@ -67,19 +85,17 @@ export function VoiceRecorder({ fileInputRef, voice, disabled }: VoiceRecorderPr
           variant="unstyled"
           type="button"
           onClick={voice.stopAndSend}
-          disabled={disabled || voice.mode === 'transcribing'}
+          disabled={disabled || !canSend}
           className={cn(
             'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors',
-            voice.mode === 'transcribing'
-              ? 'cursor-not-allowed border border-border bg-bg-tertiary'
-              : 'bg-text-primary text-bg hover:bg-text-primary/90',
+            canSend
+              ? 'bg-text-primary text-bg hover:bg-text-primary/90'
+              : 'cursor-not-allowed border border-border bg-bg-tertiary',
           )}
           aria-label="Send recording"
           title="Send recording"
         >
-          <ArrowUp
-            className={cn('size-4', voice.mode === 'transcribing' ? 'text-text-muted' : 'text-bg')}
-          />
+          <ArrowUp className={cn('size-4', canSend ? 'text-bg' : 'text-text-muted')} />
         </Button>
       </div>
     </div>

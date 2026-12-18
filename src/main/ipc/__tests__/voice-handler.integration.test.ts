@@ -89,7 +89,11 @@ describe('registerVoiceHandlers', () => {
     typedHandleMock.mockReset()
     getPathMock.mockClear()
     mkdirMock.mockClear()
-    restoreFileSystem = installFileSystemOverrides({ makeDirectory: mkdirMock }).restore
+    restoreFileSystem = installFileSystemOverrides({
+      makeDirectory: mkdirMock,
+      // A transcription records the model as downloaded; nothing here writes outside the test.
+      writeFileString: () => Effect.void,
+    }).restore
     pipelineMock.mockReset()
     getPreferredSystemLanguagesMock.mockReturnValue(['en-US'])
     delete transformersEnv.allowLocalModels
