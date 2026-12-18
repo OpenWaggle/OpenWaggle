@@ -583,8 +583,12 @@ A provider refusing requests for seconds or minutes because too many arrived too
 _Avoid_: quota, usage limit
 
 **Provider usage limit**:
-The allowance a provider plan grants over a period, such as a ChatGPT or Claude subscription's hourly, weekly or monthly use. It resets on its own; until then the person waits or chooses another connection or model. OpenWaggle never switches for them.
+The allowance a provider plan grants over a period, such as a ChatGPT or Claude subscription's hourly, weekly or monthly use. It resets on its own; until then the person waits or chooses another connection or model. OpenWaggle never switches for them. A Run it stops takes a **Usage-limit pause**.
 _Avoid_: quota, rate limit (a usage limit lasts hours, not seconds), credits
+
+**Usage-limit pause**:
+What a Run does when a **Provider usage limit** or exhausted **Provider credits** stops it: it waits for the person instead of failing, keeps its run slot, and only a person answers it. The person picks a model to continue on from an empty picker (the allowed models of other providers), waits for the reset when the provider named one, or stops the Run. Continue retries the failed step on the picked model without repeating a tool call. One notice gathers every Session the same provider's limit paused. A **Provider rate limit** never pauses a Run, and a Waggle Run fails instead (ADR 0091).
+_Avoid_: fallback, auto-switch (OpenWaggle never switches the model), quota pause
 
 **Provider credits**:
 The money a pay-as-you-go provider account holds, or the spending cap set on it. When it runs out, only paying, raising the cap or choosing another connection or model lets the Run continue.
@@ -3079,6 +3083,7 @@ _Avoid_: Desktop notification (that one stays on this computer)
 
 - A **Desktop notification** belongs to exactly one Session; a newer one for the same Session replaces the older one rather than stacking.
 - **Needs you** notifies for any Session, Workers included: a Run that parked an approval or a question for the person, or a Worker that became **Stuck**. A Stuck Worker notifies once, and again only after it stops being Stuck and becomes Stuck again.
+- A **Usage-limit pause** notifies once per provider, not once per Session: one **Needs you** notification names the limit, the reset time when known and how many Sessions wait, updates without a sound as more Sessions pause on it, and opens the Session that waited first.
 - Ready to read notifies when the work the person asked a root Session for is finished, once per request. A message sent while nothing below the Session is running is answered when the Session's Run has completed and no **Running Workers** remain, whichever ends last: the Session's own Run or the last Worker Run, the moment its row becomes **Done below**. A message sent while Workers are already running is a question about work in progress, so its reply notifies as soon as that Run completes. A Hive wake Run, or a Run whose Workers are still running, does not notify on its own. Needs you and Failed or interrupted never wait for Workers.
 - Failed or interrupted notifies when a root Session's Run fails, stops waiting for an answer that never came, or is interrupted by losing the **Session Host**, except when the Host was stopped to install an update. A Run the person interrupted never notifies.
 - A Worker's completion, failure, review request or request for help never notifies the person, because its **Next actor** is its parent; pinning a Worker to the sidebar does not change that.

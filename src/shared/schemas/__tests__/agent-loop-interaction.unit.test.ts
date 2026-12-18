@@ -34,6 +34,15 @@ describe('agentLoopResponseInputSchema', () => {
     expect(decode({ ...envelope, response }).response).toEqual(response)
   })
 
+  // ADR 0091: the model the person picked, or Wait for reset, must reach the paused Run.
+  it.each([{ choice: 'continue', model: 'anthropic/claude-opus' }, { choice: 'wait-for-reset' }])(
+    'preserves a usage-limit pause answer: %o',
+    (usageLimit) => {
+      const response = { accepted: true, kind: 'confirm', usageLimit }
+      expect(decode({ ...envelope, response }).response).toEqual(response)
+    },
+  )
+
   it('omits the scope when the decision carries none', () => {
     const decoded = decode({ ...envelope, response: { accepted: true, kind: 'confirm' } })
 

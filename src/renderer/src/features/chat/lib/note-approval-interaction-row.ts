@@ -4,6 +4,7 @@ import type {
 } from '@shared/types/agent-loop-interaction'
 import type { AgentTransportInteractionResolvedEvent } from '@shared/types/stream'
 import { agentLoopInteractionMessage } from './agent-loop-interaction-view'
+import { usageLimitPauseOutcome } from './usage-limit-pause-model'
 
 /** The user's edit of a note save they approved, if they edited it. */
 function editedNoteText(
@@ -18,7 +19,7 @@ function editedNoteText(
  * What the user decided on a note save or removal that waited for them (#622 decision 15), or
  * null for any other confirmation. A save they edited says so, since the row then shows their text.
  */
-export function noteApprovalOutcome(
+function noteApprovalOutcome(
   interaction: Extract<AgentLoopInteraction, { kind: 'confirm' }>,
   response: Extract<AgentLoopInteractionResponse, { kind: 'confirm' }>,
 ) {
@@ -29,6 +30,14 @@ export function noteApprovalOutcome(
       ? { yes: edited ? 'Saved · edited by you' : 'Saved', no: 'Not saved' }
       : { yes: 'Removed', no: 'Not removed' }
   return { accepted: response.accepted, label: response.accepted ? labels.yes : labels.no }
+}
+
+/** The person's decision on a note approval or a usage-limit pause (ADR 0091), or null. */
+export function settledConfirmationOutcome(
+  interaction: Extract<AgentLoopInteraction, { kind: 'confirm' }>,
+  response: Extract<AgentLoopInteractionResponse, { kind: 'confirm' }>,
+) {
+  return noteApprovalOutcome(interaction, response) ?? usageLimitPauseOutcome(interaction, response)
 }
 
 /**

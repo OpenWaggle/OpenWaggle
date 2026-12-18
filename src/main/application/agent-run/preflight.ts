@@ -1,9 +1,12 @@
 import type { SessionDetail } from '@shared/types/session'
 import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import { makeErrorInfo } from '../../agent/error-classifier'
 import { agentDefinitionTogglesForProject } from '../../agents/agent-definition-toggle-settings'
 import type { AgentKernelRunMemory } from '../../ports/agent-kernel-memory'
+import type { AgentKernelUsageLimitPause } from '../../ports/agent-kernel-usage-limit-pause'
+import { SessionSettingsRepository } from '../../ports/session-settings-repository'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { SettingsService } from '../../services/settings-service'
 import { invokesExtensionCommand } from '../agent-extension-commands'
@@ -16,6 +19,7 @@ import { loadSessionForRun } from '../pi-session-projection-refresh'
 import { assignSessionTitleFromUserText, sessionTitleOwed } from '../run-handler-utils'
 import { sessionModelProviderRefusal } from '../project-provider-restriction'
 import { isSessionModelRunnable } from '../session-model-availability'
+import { createUsageLimitPause } from '../usage-limit-pause'
 import type { AgentRunInput, AgentRunResult } from './types'
 
 interface AgentRunPreflightSuccess {
@@ -24,6 +28,7 @@ interface AgentRunPreflightSuccess {
   readonly compactionThresholdPercent: number
   readonly chatInstructions?: string
   readonly memory?: AgentKernelRunMemory
+  readonly usageLimitPause?: AgentKernelUsageLimitPause
   readonly assignedTitle?: string
   readonly skillToggles?: Record<string, boolean>
   readonly agentDefinitionToggles?: Record<string, boolean>
@@ -94,6 +99,7 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
     })
     // Counting notes reads the store: it runs beside the Run and never delays it.
     yield* Effect.forkDetach(recordMemoryForUsageStatistics(settings))
+    const usageLimitPause = yield* usageLimitPauseOption(input, session, memoryContext)
 
     return {
       ok: true,
@@ -101,6 +107,7 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
       compactionThresholdPercent: settings.compactionThresholdPercent,
       ...chatInstructionsOption(settings.chatInstructions),
       ...memory,
+      ...usageLimitPause,
       ...(assignedTitle ? { assignedTitle } : {}),
       ...(enabledOpenWaggleExtensionPackagePaths ? { enabledOpenWaggleExtensionPackagePaths } : {}),
       ...(session.projectPath && settings.skillTogglesByProject[session.projectPath]
@@ -141,6 +148,31 @@ function runMemoryOption({
       signal: input.signal,
     }),
   }).pipe(Effect.map((memory) => (memory ? { memory } : {})))
+}
+
+/**
+ * A usage limit or exhausted credits pauses the Run for the person (ADR 0091). Continue makes the
+ * picked model the Session's, so a runtime without the Session settings store gives no pause.
+ */
+function usageLimitPauseOption(
+  input: AgentRunInput,
+  session: SessionDetail,
+  context: AgentRunMemoryContext,
+) {
+  return Effect.gen(function* () {
+    const sessionSettings = yield* Effect.serviceOption(SessionSettingsRepository)
+    if (Option.isNone(sessionSettings)) return {}
+    const usageLimitPause = yield* createUsageLimitPause({
+      sessionId: input.sessionId,
+      runId: input.runId,
+      projectPath: session.projectPath,
+      runModel: input.model,
+      onEvent: context.onEvent,
+      signal: input.signal,
+      sessionSettings: sessionSettings.value,
+    })
+    return { usageLimitPause }
+  })
 }
 
 /** Only a Chat's opening carries them (ADR 0076); the Pi adapter decides which Run is a Chat. */

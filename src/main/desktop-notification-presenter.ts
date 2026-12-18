@@ -120,7 +120,8 @@ export function presentDesktopNotificationEvent(payload: SessionHostEventPayload
     if (standing && standing.revision >= notification.revision) return
     state.outstanding.delete(notification.id)
     state.outstanding.set(notification.id, notification)
-    present(notification)
+    // One notice per usage limit: a Session joining it updates it without a sound (ADR 0091).
+    present(notification, standing !== undefined && notification.reason === 'usage-limit')
     refreshDesktopNotificationBadge()
     return
   }
@@ -153,7 +154,11 @@ export async function reconcileDesktopNotifications() {
   }
 }
 
-function present(notification: DesktopNotification) {
+function present(notification: DesktopNotification, quietUpdate: boolean) {
+  if (quietUpdate) {
+    if (state.shown.has(notification.id)) showNotification(notification, true)
+    return
+  }
   const window = soundWindow()
   const presentation = desktopNotificationPresentation(
     notification,
@@ -207,15 +212,16 @@ function closeShown(id: string) {
 function openNotification(notification: DesktopNotification) {
   state.shown.delete(notification.id)
   const { target } = notification
-  if (target.kind === 'session') {
-    // A link would reach the main window, whose route guard takes the Session back.
-    if (focusPoppedOutSession(target.sessionId)) return
-    const link = sessionLink(target.sessionId)
-    if (link && requestOpenSessionLink(link)) state.input?.revealWindow()
+  if (target.kind === 'scheduled-task') {
+    state.input?.revealWindow()
+    broadcastToWindows('desktop-notifications:open-scheduled-task', { taskId: target.taskId })
     return
   }
-  state.input?.revealWindow()
-  broadcastToWindows('desktop-notifications:open-scheduled-task', { taskId: target.taskId })
+  // A link would reach the main window, whose route guard takes the Session back. A usage-limit
+  // notice opens the Session that waited first.
+  if (focusPoppedOutSession(target.sessionId)) return
+  const link = sessionLink(target.sessionId)
+  if (link && requestOpenSessionLink(link)) state.input?.revealWindow()
 }
 
 /** Apply the Notification badge after a change to the list or the settings. */

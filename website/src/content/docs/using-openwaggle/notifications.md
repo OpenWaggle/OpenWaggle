@@ -27,6 +27,8 @@ Some things never notify:
 - A run that another agent started, for example through the `hive` tool, the CLI with an agent's access profile, or MCP. Only its **Needs you** notifies.
 - A scheduled task set to notify on failures only, when its run finishes. Its failures still notify.
 
+When a provider's usage limit or your credits stop several sessions, you get one **Needs you** notification for that provider, such as "OpenAI limit reached, resets 14:32" with the number of sessions waiting. It updates without a sound as more sessions stop, and clicking it opens the session that stopped first. See [Providers and models](/docs/providers/overview#when-a-usage-limit-or-your-credits-run-out).
+
 A session has at most one notification. A newer one replaces it, except that only another **Needs you** replaces a **Needs you**. Opening the session clears its notification, except **Needs you**, which stays until you answer the request or the worker is no longer stuck. Archiving the session clears it too.
 
 ## Change what notifies

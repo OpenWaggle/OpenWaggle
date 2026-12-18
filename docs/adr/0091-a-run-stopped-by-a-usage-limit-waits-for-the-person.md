@@ -1,0 +1,46 @@
+---
+status: accepted
+---
+
+# A Run stopped by a usage limit waits for the person
+
+Date: 2026-12-18
+
+Part C of issue #511. Part A (PR #642) taught OpenWaggle to tell a **Provider usage limit** and exhausted **Provider credits** apart from a **Provider rate limit**. Until this decision, a Run that hit either of the first two failed with the usage-limit card. Its work stopped mid-step, and a Hive with several Workers on the same subscription failed one Worker after another.
+
+## Decision
+
+- **A Run stopped by a usage limit or exhausted credits does not fail. It pauses for the person**, like a pending approval. OpenWaggle never switches the model by itself and never suggests or preselects one: the subscription, the cost and the model's fit for the task are the person's call.
+- **A rate limit never pauses.** Pi retries it after seconds, as before.
+- **The pause asks one question, docked above the composer**, with three answers:
+  - **Continue** on a model the person picks. The picker starts empty, and Continue stays disabled until a pick. It lists the person's enabled models that are available, narrowed by the project's **Provider restriction** (ADR 0071), and leaves out every model of the limited provider. Continue makes the pick the Session's model, as `sessions:set-model` does (ADR 0074, #443), and retries the step that failed. A tool call that already ran does not run again.
+  - **Wait for reset**, offered only when the provider's message names a reset time ("Try again in ~33 min", "resets in 3d 2h"). The Run stays paused and retries on its own model at that time. The status row counts down.
+  - **Stop**, which ends the Run as before, with the usage-limit card.
+- **One notice per provider limit**, such as "OpenAI limit reached, resets 14:32: 3 Sessions waiting". It is a Needs you desktop notification, updated without a sound as Sessions join, and opens the Session that waited first. In the app, each paused Session's card lists every Session the same provider's limit paused, each in its own row with its own empty picker, answered one by one. Wait for reset and Stop can apply to all. There is no "use this model for all": a model right for one task may be wrong for another.
+- **Only a person answers the pause.** It is marked `respondents: 'person'` (ADR 0030's amendment of 2026-12-16, as ADR 0088's note approval is), so the Session Host refuses an answer from an agent's tools, the CLI, MCP or an Authorization mode with `interaction-requires-person`. A Worker's parent sees the Worker with `nextActor: user`.
+- **A paused Run keeps its run slot.** It is a Run in flight waiting on an interaction, as one waiting on an approval is, so it counts against the Hive's and the app's running limits until it continues or stops. Releasing the slot would let another Run start on the same exhausted provider, and taking it back on Continue could find no slot free.
+- **Classic Runs only.** A Waggle Run hands turns between two models in a fixed plan, so swapping one of them mid-turn is a different decision. It still fails with the usage-limit card.
+- **Scheduled-task and CLI Runs pause too.** Their deadline for answers still applies: when it passes, the pause ends as Stop would.
+
+## How it works
+
+- The pause reuses the interaction broker (`requestAgentLoopInteraction`). The request is a confirm interaction carrying `usageLimit` (the limit, the provider, the failed model, the allowed choices, the reset time when known). The answer carries `usageLimit: { choice: 'continue', model }` or `{ choice: 'wait-for-reset' }`; Stop is `accepted: false`. The Host checks that a picked model is one of the offered choices and that Wait for reset was offered.
+- The Host computes the choices and the reset time when the pause opens. The renderer only shows them.
+- In the Pi adapter, an extension on Pi's `agent_before_settle` sees a Run about to settle on a response that failed with a usage limit. It holds the Run there until the person answers. On Continue it calls Pi's `setModel`, appends a `context_edit` that drops the failed response from the model's context (Pi's own retry does the same), and returns `continue: true`, so Pi asks the new model for the same step. Tool results already in the context stay; no tool runs again. Wait for reset does the same on the Run's own model after the wait.
+- While paused, the Run's `agent_end` for the failed response is marked `willRetry`, so the renderer shows no error card until the person stops it.
+- The fields ship in Local Session revision 37, which was unreleased when this landed (beta.55 shipped revision 36).
+
+## Considered Options
+
+- **Switch to a fallback model automatically.** Rejected by the maintainer. Cost, quality and data handling differ between providers, and a silent switch hides all three.
+- **Suggest or preselect a model.** Rejected for the same reason: a preselected model gets accepted without being chosen.
+- **Fail the Run, and let the person start a follow-up on another model.** Rejected. The step's progress is lost, and every Worker in a Hive fails separately.
+- **Release the run slot while paused.** Rejected; see above.
+- **A new app-wide panel for limit events.** Not needed. Each paused Session already shows in the sidebar's attention badge, the Hive panel's Needs you, and the dock badge. The card in each Session lists the others.
+
+## Consequences
+
+- A paused Run can hold its slot for hours (a weekly limit). The person sees it as waiting in every attention surface; Stop frees the slot.
+- A provider that names its reset in words OpenWaggle does not parse ("resets on Monday") offers no Wait for reset. The person can still Continue on another model or Stop.
+- A Worker in a Hive with no person around waits until someone answers or its deadline passes. This is intended: spending another provider's money is the person's call.
+- Pi's `agent_before_settle` contract (Pi 1.10) is now load-bearing for the pause. A Pi upgrade that changes it must keep the extension's test green (`usage-limit-pause-extension.integration.test.ts`).

@@ -45,6 +45,10 @@ function CoreStatusIndicator({
 }
 
 function retryLabel(row: Extract<StatusChatRow, { readonly type: 'retry-status' }>) {
+  // Pi's own retry waits a minute at most; a longer wait is for a usage limit to reset (ADR 0091).
+  if (row.delayMs > TIME_UNIT.ONE_MINUTE_MS) {
+    return `Waiting for the usage limit to reset, retrying in ${formatElapsed(row.delayMs)}…`
+  }
   const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
   if (row.rateLimitedBy !== undefined) {
     // Attempt 0: another Run on the connection was told to wait, and this one waits with it.

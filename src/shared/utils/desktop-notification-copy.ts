@@ -14,6 +14,8 @@ export const DESKTOP_NOTIFICATION_BODIES: Readonly<Record<DesktopNotificationRea
   'host-loss': 'Interrupted — can be resumed',
   'agent-error': 'Agent error',
   'scheduled-task-attention': 'Scheduled task needs attention',
+  // The grouped usage-limit notice names its waiting Sessions instead (ADR 0091).
+  'usage-limit': 'Waiting for you to pick a model',
 }
 
 /** The last path segment, as the sidebar names a project without a display name. */

@@ -1,0 +1,103 @@
+import { decodeUnknownExactOrThrow } from '@shared/schema'
+import { agentLoopInteractionSchema } from '@shared/schemas/agent-loop-interaction-request'
+import { describe, expect, it } from 'vitest'
+import {
+  isUsageLimitPauseLimit,
+  providerLimitResetAt,
+  usageLimitModelChoices,
+  usageLimitNotice,
+} from '../usage-limit-pause'
+
+const AT = Date.UTC(2026, 11, 18, 12, 0)
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+describe('the usage-limit pause rules (ADR 0091)', () => {
+  it.each([
+    ['usage-limit-reached', true],
+    ['insufficient-credits', true],
+    // Pi retries a rate limit; it never pauses the Run.
+    ['rate-limited', false],
+    ['api-key-invalid', false],
+  ] as const)('pauses for %s: %s', (code, pauses) => {
+    expect(isUsageLimitPauseLimit(code)).toBe(pauses)
+  })
+
+  it.each([
+    ['You have hit your ChatGPT usage limit (plus plan). Try again in ~33 min.', 33 * MINUTE],
+    [
+      '429 Rate limit exceeded. Monthly Google AI Ultra allowance reached (resets in 3d 2h). Use a Gemini API key until then.',
+      3 * DAY + 2 * HOUR,
+    ],
+    ['Usage limit reached. Please retry in 2 hours and 5 minutes.', 2 * HOUR + 5 * MINUTE],
+    ['Your weekly limit for this plan is used up. It resets on Monday.', undefined],
+    ['The ChatGPT user has reached their usage limit. Try again after it resets.', undefined],
+  ])('reads the reset time in "%s"', (text, offset) => {
+    expect(providerLimitResetAt(text, AT)).toBe(offset === undefined ? undefined : AT + offset)
+  })
+
+  it('offers the enabled, available models of allowed providers, never the limited one', () => {
+    expect(
+      usageLimitModelChoices({
+        enabledModels: [
+          'openai-codex/gpt-6',
+          ' google/gemini ',
+          'blocked/model',
+          'google/offline',
+          'anthropic/opus',
+          'google/gemini',
+          'not-a-reference',
+        ],
+        isAvailable: (modelRef) => modelRef !== 'google/offline',
+        allowsProvider: (provider) => provider !== 'blocked',
+        limitedProvider: 'openai-codex',
+      }),
+    ).toEqual(['google/gemini', 'anthropic/opus'])
+  })
+
+  it('words one notice for every Session the same limit paused', () => {
+    expect(
+      usageLimitNotice({
+        limit: 'usage-limit-reached',
+        providerName: 'OpenAI',
+        waitingSessions: 3,
+        now: AT,
+      }).text,
+    ).toBe('OpenAI limit reached: 3 Sessions waiting')
+    const credits = usageLimitNotice({
+      limit: 'insufficient-credits',
+      providerName: 'Anthropic',
+      resetsAt: AT + 30 * MINUTE,
+      waitingSessions: 1,
+      now: AT,
+    })
+    expect(credits.headline).toMatch(/^Anthropic credits ran out, resets \S+/)
+    expect(credits.waiting).toBe('1 Session waiting')
+  })
+
+  it('decodes a paused Run’s request exactly as the Host sends it', () => {
+    const interaction = {
+      interactionId: 'interaction-1',
+      sessionId: 'session-1',
+      runId: 'run-1',
+      source: 'pi-ui',
+      createdAt: 1,
+      respondents: 'person',
+      kind: 'confirm',
+      title: 'OpenAI limit reached',
+      message: 'Pick another model to continue on, wait for the reset, or stop the Run.',
+      purpose: 'user-input',
+      usageLimit: {
+        limit: 'usage-limit-reached',
+        provider: 'openai-codex',
+        providerName: 'OpenAI',
+        model: 'openai-codex/gpt-6',
+        choices: ['anthropic/opus'],
+        resetsAt: AT,
+        providerMessage: 'Try again in ~33 min.',
+      },
+    }
+    expect(decodeUnknownExactOrThrow(agentLoopInteractionSchema, interaction)).toEqual(interaction)
+  })
+})

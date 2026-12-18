@@ -28,6 +28,16 @@ export const confirmResponseSchema = Schema.Struct({
   scope: Schema.optionalKey(Schema.Literals(AGENT_AUTHORIZATION_DECISION_SCOPES)),
   /** A note approval's text as the user edited it before saving; absent when they did not. */
   noteText: Schema.optionalKey(sessionInputTextSchema),
+  /**
+   * A usage-limit pause's answer with `accepted: true` (ADR 0091): continue on the model the person
+   * picked, or wait for the limit to reset. `accepted: false` is Stop.
+   */
+  usageLimit: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({ choice: Schema.Literal('continue'), model: sessionInputItemTextSchema }),
+      Schema.Struct({ choice: Schema.Literal('wait-for-reset') }),
+    ]),
+  ),
 })
 
 export const selectResponseSchema = Schema.Struct({

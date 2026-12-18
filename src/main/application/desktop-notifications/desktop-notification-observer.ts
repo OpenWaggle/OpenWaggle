@@ -21,6 +21,8 @@ import {
   type DesktopNotificationLedger,
   sessionNotificationTarget,
 } from './desktop-notification-ledger'
+import { interactionPreview, needsYouReason } from './interaction-notification-copy'
+import { UsageLimitNotice } from './usage-limit-notice'
 import {
   type CompletedRootRun,
   originOfRun,
@@ -41,19 +43,6 @@ export interface DesktopNotificationObserverDependencies {
 type StateChanged = Extract<SessionHostEventPayload, { readonly kind: 'session-state-changed' }>
 type ListChanged = Extract<SessionHostEventPayload, { readonly kind: 'session-list-changed' }>
 
-function interactionPreview(interaction: AgentLoopInteraction) {
-  return matchBy(interaction, 'kind')
-    .with('confirm', (confirm) => [confirm.title, confirm.message].filter(Boolean).join(': '))
-    .with('select', 'input', 'editor', (prompt) => prompt.title)
-    .with('custom', (custom) => custom.customType)
-    .with('notify', (notify) => notify.message)
-    .exhaustive()
-}
-
-function needsYouReason(request: HivePendingRequest) {
-  return request === 'approval' ? ('awaiting-approval' as const) : ('awaiting-answer' as const)
-}
-
 /**
  * Reads the Session Host's own events and decides which Desktop notification each one is due
  * (ADR 0062, CONTEXT.md): Needs you for every Session, Ready to read, Failed or interrupted and
@@ -66,12 +55,14 @@ export class DesktopNotificationObserver {
   private readonly lastError = new Map<string, string>()
   private readonly notifiedRuns = new Set<string>()
   private readonly readyToRead: ReadyToReadAfterWorkers
+  private readonly usageLimit: UsageLimitNotice
 
   private readonly dependencies: DesktopNotificationObserverDependencies
 
   constructor(dependencies: DesktopNotificationObserverDependencies) {
     this.dependencies = dependencies
     this.readyToRead = new ReadyToReadAfterWorkers(dependencies)
+    this.usageLimit = new UsageLimitNotice(dependencies.ledger)
   }
 
   handle(envelope: SessionHostEventEnvelope) {
@@ -142,7 +133,9 @@ export class DesktopNotificationObserver {
       .with('agent_interaction_request', (request) =>
         this.onInteractionRequest(sessionId, request.interaction, occurredAt),
       )
-      .with('agent_interaction_resolved', () => this.onInteractionResolved(sessionId))
+      .with('agent_interaction_resolved', (resolved) =>
+        this.onInteractionResolved(sessionId, resolved.interactionId, occurredAt),
+      )
       .otherwise(() => Effect.void)
   }
 
@@ -158,9 +151,14 @@ export class DesktopNotificationObserver {
     }
     const request = hivePendingRequestOf(interaction)
     if (request === null) return Effect.void
+    // A usage-limit pause joins its provider's one notice instead of notifying alone (ADR 0091).
+    const usageLimit = this.usageLimit.owns(interaction)
+      ? this.usageLimit.paused(sessionId, interaction, occurredAt)
+      : null
     return Effect.gen({ self: this }, function* () {
       const session = yield* this.dependencies.facts.session(sessionId)
       if (!session || session.archived) return
+      if (usageLimit !== null) return yield* usageLimit
       // Needs you notifies for every Session, Workers included, whoever started the Run.
       yield* this.dependencies.ledger.show({
         target: sessionNotificationTarget(sessionId),
@@ -173,7 +171,9 @@ export class DesktopNotificationObserver {
     })
   }
 
-  private onInteractionResolved(sessionId: string) {
+  private onInteractionResolved(sessionId: string, interactionId: string, occurredAt: number) {
+    const grouped = this.usageLimit.resolved(interactionId, occurredAt)
+    if (grouped !== null) return grouped
     const target = sessionNotificationTarget(sessionId)
     const standing = this.dependencies.ledger.get(target)
     if (standing?.category !== 'needs-you' || standing.reason === 'stuck') return Effect.void
@@ -305,7 +305,13 @@ export class DesktopNotificationObserver {
       this.readyToRead.drop(payload.sessionId)
       this.lastReply.delete(payload.sessionId)
       this.lastError.delete(payload.sessionId)
-      return this.dependencies.ledger.withdraw(sessionNotificationTarget(payload.sessionId))
+      return this.usageLimit
+        .forgetSession(payload.sessionId, Date.now())
+        .pipe(
+          Effect.andThen(
+            this.dependencies.ledger.withdraw(sessionNotificationTarget(payload.sessionId)),
+          ),
+        )
     }
     // A visit receipt is an update; the ledger reads it only for a standing notification.
     if (payload.change !== 'updated') return Effect.void

@@ -20,6 +20,8 @@ import { useChatDisplayText } from './ChatDisplayPathContext'
 import { FoldedRequestLine, REQUEST_FOLD_LABELS, useFoldedRequestInView } from './FoldedRequestLine'
 import { NOTE_APPROVAL_REQUESTER, NoteApprovalRibbon } from './NoteApprovalRibbon'
 import { PoliteAnnouncer } from './PoliteAnnouncer'
+import { isUsageLimitPauseRequest } from '../lib/usage-limit-pause-model'
+import { UsageLimitPauseRibbon } from './UsageLimitPauseRibbon'
 
 function AgentAuthorizationRibbonContainer({
   interaction,
@@ -134,7 +136,13 @@ export function AgentInteractionComposerPrompt({
   return (
     <>
       <PoliteAnnouncer message={announcement || null} label="Agent request announcements" />
-      {interaction === null ? null : isNoteApprovalRequest(interaction) ? (
+      {interaction === null ? null : isUsageLimitPauseRequest(interaction) ? (
+        <UsageLimitPauseRibbon
+          interaction={interaction}
+          key={interaction.interactionId}
+          onRespond={onRespond}
+        />
+      ) : isNoteApprovalRequest(interaction) ? (
         <NoteApprovalRibbonContainer
           interaction={interaction}
           key={interaction.interactionId}
