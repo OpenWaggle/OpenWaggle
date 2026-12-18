@@ -23,7 +23,7 @@ function resetSections() {
 }
 
 /** Store `state` as a previous launch would have left it, then read it back. */
-async function relaunchWith(state: Record<string, unknown>) {
+async function relaunchWith(state: object) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, version: 1 }))
   await useSidebarViewStore.persist.rehydrate()
   return useSidebarViewStore.getState()
