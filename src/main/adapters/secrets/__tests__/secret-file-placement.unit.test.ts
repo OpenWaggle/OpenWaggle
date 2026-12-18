@@ -5,18 +5,22 @@
  */
 import { mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Fiber from 'effect/Fiber'
 import * as Option from 'effect/Option'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PlatformServicesLive } from '../../../platform/platform-services'
+import { isAlreadyExists } from '../../../platform/platform-file-errors'
 import {
   installFileSystemOverrides,
+  nodePlatformServices,
   restoreNodePlatformServices,
 } from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { makeOwnerFileSecretStore, SECRETS_DIRECTORY_NAME } from '../owner-file-secret-store'
-import { PLACEMENT_LOCK_STALE_MS } from '../secret-file-placement'
+import { PLACEMENT_LOCK_STALE_MS, placeNewFile } from '../secret-file-placement'
 import { readTargetHalfWayThroughWrites, refuseLinks } from './no-hard-links'
 
 const KEY_FILE = 'host-secret-key.bin'
@@ -119,5 +123,80 @@ describe('creating a secret without hard links (ADR 0090)', () => {
 
     expect((await create)._tag).toBe('SecretAlreadyExistsError')
     expect(await readFile(path.join(store.directory, KEY_FILE), 'utf8')).toBe('theirs')
+  })
+
+  // PR #640 review: moving the stale lock aside left its name free, and a third writer took it
+  // there while the writer that moved it put the live lock back: both placed, the second over the
+  // first one's secret.
+  it('never lets a third writer place while a stale lock is taken over', async () => {
+    const folder = await temporaryTestDirectory('secret-placement-')
+    const target = path.join(folder, KEY_FILE)
+    const lock = `${target}.lock`
+    await writeFile(lock, '4242:left-by-a-crash')
+    const staleAt = new Date(Date.now() - PLACEMENT_LOCK_STALE_MS - 1_000)
+    await utimes(lock, staleAt, staleAt)
+    const node = Context.get(nodePlatformServices(), FileSystem.FileSystem)
+    const withoutLinks = (overrides: Partial<FileSystem.FileSystem>) =>
+      FileSystem.makeNoop({ ...node, ...refuseLinks, ...overrides })
+    const place = async (fs: FileSystem.FileSystem, value: string) => {
+      const temporary = path.join(folder, `${value}.tmp`)
+      await writeFile(temporary, value)
+      return run(
+        placeNewFile(fs, temporary, target).pipe(
+          Effect.as('placed'),
+          Effect.catchIf(isAlreadyExists, () => Effect.succeed('exists')),
+          Effect.ensuring(node.remove(temporary).pipe(Effect.ignore)),
+        ),
+      )
+    }
+    const { promise: firstInside, resolve: enterFirst } = Promise.withResolvers<void>()
+    const { promise: gate, resolve: openGate } = Promise.withResolvers<void>()
+    // The first writer holds the lock and has found the name free; it waits there.
+    const first = withoutLinks({
+      exists: (file) =>
+        Effect.tap(node.exists(file), () =>
+          file === target
+            ? Effect.promise(async () => {
+                enterFirst()
+                await gate
+              })
+            : Effect.void,
+        ),
+    })
+    let firstPlacing: Promise<string> | undefined
+    let thirdPlaced: string | undefined
+    let lockReads = 0
+    // The second writer judged the crashed lock stale; the first takes it over before it acts,
+    // and a third writer tries as soon as the second moves the lock's name.
+    const second = withoutLinks({
+      readFileString: (file, encoding) =>
+        Effect.tap(node.readFileString(file, encoding), () =>
+          file !== lock
+            ? Effect.void
+            : Effect.promise(async () => {
+                lockReads += 1
+                if (lockReads === 1) {
+                  firstPlacing = place(first, 'first')
+                  await firstInside
+                } else openGate()
+              }),
+        ),
+      rename: (from, to) =>
+        Effect.tap(node.rename(from, to), () =>
+          from !== lock || thirdPlaced !== undefined
+            ? Effect.void
+            : Effect.promise(async () => {
+                thirdPlaced = await place(withoutLinks({}), 'third')
+                openGate()
+              }),
+        ),
+    })
+
+    const secondPlaced = await place(second, 'second')
+    const outcomes = [await firstPlacing, secondPlaced, thirdPlaced ?? (await place(node, 'third'))]
+
+    expect(outcomes).toEqual(['placed', 'exists', 'exists'])
+    expect(await readFile(target, 'utf8')).toBe('first')
+    expect(await readdir(folder)).toEqual([KEY_FILE])
   })
 })

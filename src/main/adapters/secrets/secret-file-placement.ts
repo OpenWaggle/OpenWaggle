@@ -8,8 +8,14 @@ import type * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import type { PlatformError } from 'effect/PlatformError'
 import { systemFailure } from '../../platform/file-system-in-system-words'
-import { failureCode, isAlreadyExists, isNotFound } from '../../platform/platform-file-errors'
+import { failureCode, isAlreadyExists } from '../../platform/platform-file-errors'
 import { osPlatform } from '../platform/platform-info'
+import {
+  lockFileUnchanged,
+  readLockFile,
+  replaceLockFile,
+  withTakeoverLock,
+} from '../stale-lock-takeover'
 
 /**
  * What a file system without hard links answers a link with (some network, FAT and FUSE file
@@ -17,7 +23,6 @@ import { osPlatform } from '../platform/platform-info'
  */
 const NO_HARD_LINK_CODES: ReadonlySet<string> = new Set(['EPERM', 'ENOTSUP', 'EXDEV'])
 const PLACEMENT_LOCK_SUFFIX = '.lock'
-const STALE_LOCK_SUFFIX = '.stale'
 const PLACEMENT_LOCK_FILE_MODE = 0o600
 /**
  * A holder checks one name and renames one file while it holds the lock, so a lock this old was
@@ -47,23 +52,6 @@ export const syncDirectory = (fs: FileSystem.FileSystem, directory: string) =>
         ).pipe(Effect.ignore),
   )
 
-/** A lock file as one process read it: the holder's token and when it was made. */
-interface SeenLock {
-  readonly token: string
-  readonly modifiedAt: number
-}
-
-const readLock = (fs: FileSystem.FileSystem, lockPath: string) =>
-  Effect.gen(function* () {
-    const info = yield* fs.stat(lockPath)
-    const token = yield* fs.readFileString(lockPath)
-    const seen: SeenLock = {
-      token,
-      modifiedAt: Option.getOrElse(info.mtime, () => new Date(0)).getTime(),
-    }
-    return Option.some(seen)
-  }).pipe(Effect.catchIf(isNotFound, () => Effect.succeed(Option.none<SeenLock>())))
-
 /** Makes the lock file, holding `token`; false when another process holds it. */
 const tryTakeLock = (fs: FileSystem.FileSystem, lockPath: string, token: string) =>
   Effect.gen(function* () {
@@ -79,35 +67,28 @@ const tryTakeLock = (fs: FileSystem.FileSystem, lockPath: string, token: string)
   }).pipe(Effect.catchIf(isAlreadyExists, () => Effect.succeed(false)))
 
 /**
- * Takes over the lock `seen`, which is stale. It is renamed to a name of its own first, so of two
- * processes that found it stale only one moves it. When the file moved is not the one `seen` (its
- * holder crashed and another process took the lock meanwhile), it is put back.
+ * Waits for the lock beside `target` and takes it. One a crash left is taken over once it is
+ * stale, under the takeover lock beside it (`stale-lock-takeover.ts`): taken only if it is still
+ * the lock judged stale, and replaced in one step, so its name never goes missing and no other
+ * writer creates it meanwhile.
  */
-const takeOverStaleLock = (fs: FileSystem.FileSystem, lockPath: string, seen: SeenLock) =>
-  Effect.gen(function* () {
-    const aside = `${lockPath}.${globalThis.crypto.randomUUID()}${STALE_LOCK_SUFFIX}`
-    const moved = yield* fs.rename(lockPath, aside).pipe(
-      Effect.as(true),
-      Effect.catchIf(isNotFound, () => Effect.succeed(false)),
-    )
-    if (!moved) return
-    const movedLock = yield* readLock(fs, aside)
-    const same = Option.exists(
-      movedLock,
-      (lock) => lock.token === seen.token && lock.modifiedAt === seen.modifiedAt,
-    )
-    yield* same ? fs.remove(aside) : fs.rename(aside, lockPath)
-  })
-
-/** Waits for the lock beside `target` and takes it, taking over one a crash left behind. */
 const acquireLock = (fs: FileSystem.FileSystem, lockPath: string, token: string) =>
   Effect.gen(function* () {
     while (true) {
       if (yield* tryTakeLock(fs, lockPath, token)) return
-      const seen = yield* readLock(fs, lockPath)
+      const seen = yield* readLockFile(fs, lockPath)
       if (Option.isSome(seen) && Date.now() - seen.value.modifiedAt >= PLACEMENT_LOCK_STALE_MS) {
-        yield* takeOverStaleLock(fs, lockPath, seen.value)
-        continue
+        const took = yield* withTakeoverLock(
+          fs,
+          lockPath,
+          Date.now,
+          Effect.gen(function* () {
+            if (!(yield* lockFileUnchanged(fs, lockPath, seen.value))) return false
+            yield* replaceLockFile(fs, lockPath, token)
+            return true
+          }),
+        )
+        if (Option.getOrElse(took, () => false)) return
       }
       yield* Effect.sleep(PLACEMENT_LOCK_RETRY_MS)
     }
@@ -115,9 +96,9 @@ const acquireLock = (fs: FileSystem.FileSystem, lockPath: string, token: string)
 
 /** Removes the lock when it is still this process's own; a release never fails. */
 const releaseLock = (fs: FileSystem.FileSystem, lockPath: string, token: string) =>
-  readLock(fs, lockPath).pipe(
+  readLockFile(fs, lockPath).pipe(
     Effect.flatMap((seen) =>
-      Option.exists(seen, (lock) => lock.token === token) ? fs.remove(lockPath) : Effect.void,
+      Option.exists(seen, (lock) => lock.text === token) ? fs.remove(lockPath) : Effect.void,
     ),
     Effect.ignore,
   )
@@ -164,7 +145,8 @@ const targetExists = (target: string) =>
  * A lock file is chosen over a file format that recognises a torn file (a length and checksum):
  * the Host key would then have to be made again, which is safe only when no sealed file depends
  * on it, and the sealed files live in four stores. A crash while the lock is held leaves the lock,
- * which is taken over once it is `PLACEMENT_LOCK_STALE_MS` old, so it never blocks for good.
+ * which is taken over once it is `PLACEMENT_LOCK_STALE_MS` old (`acquireLock`), so it never blocks
+ * for good.
  */
 export const placeNewFile = (fs: FileSystem.FileSystem, temporary: string, target: string) =>
   fs.link(temporary, target).pipe(

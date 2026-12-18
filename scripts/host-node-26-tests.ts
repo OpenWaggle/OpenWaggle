@@ -13,6 +13,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/host-entry-graph.unit.test.ts',
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
+  'src/main/adapters/__tests__/stale-lock-takeover.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-build-identity.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-child-script-runtime.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-desktop-instance-lock.unit.test.ts',

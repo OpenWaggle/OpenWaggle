@@ -182,6 +182,48 @@ describe('the legacy writer lock outside Electron (ADR 0090)', () => {
     expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID + 1)}\n`)
   })
 
+  // PR #640 review: moving the stale lock aside left its name free, and a third Host created it
+  // there while the Host that moved it found a live lock and put it back.
+  it('never lets a third Host in while a stale lock is taken over', async () => {
+    const stateRoot = await temporaryTestDirectory('node-instance-lock-')
+    const lockFile = path.join(stateRoot, HOST_WRITER_LOCK_FILE_NAME)
+    await writeFile(lockFile, `${String(DEAD_PID)}\n`)
+    const first = await lockFor(stateRoot, LIVE_PID)
+    const third = await lockFor(stateRoot, LIVE_PID + 2)
+    let firstTookOver = false
+    let thirdGot: boolean | undefined
+    // The second Host reads the dead owner; the first takes the lock over before it acts, and the
+    // third tries as soon as the second touches the lock's name.
+    installFileSystemOverrides((node) => ({
+      readFileString: (file, encoding) =>
+        Effect.tap(node.readFileString(file, encoding), () =>
+          file !== lockFile || firstTookOver
+            ? Effect.void
+            : Effect.promise(async () => {
+                firstTookOver = true
+                expect(await first.requestSingleInstanceLock()).toBe(true)
+              }),
+        ),
+      rename: (from, to) =>
+        Effect.tap(node.rename(from, to), () =>
+          from !== lockFile || thirdGot !== undefined
+            ? Effect.void
+            : Effect.promise(async () => {
+                thirdGot = await third.requestSingleInstanceLock()
+              }),
+        ),
+    }))
+    const second = await lockFor(stateRoot, LIVE_PID + 1)
+
+    expect(await second.requestSingleInstanceLock()).toBe(false)
+    restoreNodePlatformServices()
+
+    expect(thirdGot ?? (await third.requestSingleInstanceLock())).toBe(false)
+    expect(await readFile(lockFile, 'utf8')).toBe(`${String(LIVE_PID)}\n`)
+    expect((await readdir(stateRoot)).sort()).toEqual([HOST_WRITER_LOCK_FILE_NAME])
+    await first.releaseSingleInstanceLock()
+  })
+
   it('refuses on Windows when Chromium lockfile cannot be removed for any reason', async () => {
     const stateRoot = await temporaryTestDirectory('node-instance-lock-')
     const lockfile = path.join(stateRoot, 'lockfile')
