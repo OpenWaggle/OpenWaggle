@@ -11,7 +11,8 @@
  * imports from `src/main` for that reason.
  */
 const ELECTRON_HOST_COMMAND = 'session-host-internal'
-const NODE_HOST_ENTRY = /[\\/]host-(?:boot|main)\.js(?:\s|$)/u
+/** The entry path ends its argument, which is quoted when the path holds a space. */
+const NODE_HOST_ENTRY = /[\\/]host-(?:boot|main)\.js(?:["'\s]|$)/u
 /** The `$0` of the AppImage Host launcher shell that the Node Host change adds. */
 const APPIMAGE_LAUNCHER_NAME = 'openwaggle-appimage-session-host'
 
