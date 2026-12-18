@@ -12,6 +12,10 @@ import {
   providerBackoffs,
   providerConnectionKey,
 } from './provider-backoff'
+import {
+  type AnthropicResponseUsage,
+  anthropicResponseUsage,
+} from '../provider-usage/anthropic-usage'
 import { PROVIDER_RATE_LIMIT_WAIT_CAP_MS, providerRateLimitWaitMs } from './rate-limit-headers'
 
 const TOO_MANY_REQUESTS = 429
@@ -62,6 +66,8 @@ export interface RunProviderRateLimitsInput {
   /** The Run's model, as its transport events name it. */
   readonly model?: string
   readonly backoffs?: ProviderBackoffs
+  /** Where a reply's usage headers go for the Session Summary's Usage section (ADR 0091). */
+  readonly responseUsage?: Pick<AnthropicResponseUsage, 'note'>
   readonly now?: () => number
   readonly formatResetTime?: (at: number) => string
 }
@@ -149,6 +155,7 @@ function withResetSentence(message: AssistantMessage, sentence: string) {
  */
 export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
   const backoffs = input.backoffs ?? providerBackoffs
+  const responseUsage = input.responseUsage ?? anthropicResponseUsage
   const now = input.now ?? Date.now
   const formatResetTime = input.formatResetTime ?? defaultResetTime
   const retrySettings = createRunRetrySettings()
@@ -194,7 +201,9 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
   }
 
   const factory: ExtensionFactory = (pi) => {
-    pi.on('after_provider_response', (event) => {
+    pi.on('after_provider_response', (event, ctx) => {
+      // An Anthropic API key's limits are only in its replies' headers (#511).
+      if (ctx.model) responseUsage.note(ctx.model.provider, event.headers, now())
       const waitMs = providerRateLimitWaitMs({ ...event, now: now() })
       lastResponse =
         event.status === TOO_MANY_REQUESTS

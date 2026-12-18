@@ -61,6 +61,8 @@ describe('Local Session kept-worktrees revision (38)', () => {
   it.each([
     ['sessions:claim-kept-worktree-notices', []],
     ['sessions:acknowledge-kept-worktree-notices', ['claim-1']],
+    // The Summary's Usage section joined 38 before it shipped (#511).
+    ['providers:get-usage', ['anthropic']],
   ] as const)('sends %s only to a revision-38 Host', (channel, args) => {
     expect(HOST_UI_REVISION_38_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
@@ -73,7 +75,13 @@ describe('Local Session kept-worktrees revision (38)', () => {
     expect(requiredHostUiRevision({ channel: 'memory:list-notes', args: [] })).toBe(37)
   })
 
-  it('names what a revision-37 Host lacks before sending a claim', async () => {
+  it.each([
+    [
+      'sessions:claim-kept-worktree-notices',
+      'The connected Session Host does not support naming the worktrees a deleted Session kept.',
+    ],
+    ['providers:get-usage', 'The connected Session Host does not support reading provider usage.'],
+  ] as const)('names what a revision-37 Host lacks before sending %s', async (channel, message) => {
     vi.mocked(openLocalSessionConnection).mockResolvedValue(
       fromPartial({
         socket: { destroy: vi.fn() },
@@ -91,14 +99,12 @@ describe('Local Session kept-worktrees revision (38)', () => {
     await expect(
       executeLocalSessionCommand({
         paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
-        payload: hostUi('sessions:claim-kept-worktree-notices'),
+        payload: hostUi(channel),
         clientKind: 'gui',
         clientVersion: 'test',
         supportedRevisions: [37],
       }),
-    ).rejects.toThrow(
-      'The connected Session Host does not support naming the worktrees a deleted Session kept.',
-    )
+    ).rejects.toThrow(message)
     expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 

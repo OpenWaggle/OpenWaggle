@@ -1,6 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { AssistantMessage } from '@earendil-works/pi-ai'
-import { InMemoryCredentialStore } from '@earendil-works/pi-ai'
+import { type AssistantMessage, InMemoryCredentialStore } from '@earendil-works/pi-ai'
 import {
   type AgentSessionEvent,
   createAgentSession,
@@ -17,6 +16,10 @@ import {
   type ProviderBackoffs,
   providerConnectionKey,
 } from '../provider-backoff'
+import {
+  type AnthropicResponseUsage,
+  createAnthropicResponseUsage,
+} from '../../provider-usage/anthropic-usage'
 import { createRunProviderRateLimits } from '../provider-rate-limit-extension'
 
 /** How far a timer may fire early, measured by `Date.now()`, before a wait counts as cut short. */
@@ -34,11 +37,11 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))))
 })
 
-function answer(text: string) {
+function answer(text: string, headers: Record<string, string> = {}) {
   const reply: Reply = (response) => {
     const chunk = (delta: object, finish: string | null) =>
       `data: ${JSON.stringify({ id: 'c1', object: 'chat.completion.chunk', created: 1, model: 'echo', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
-    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    response.writeHead(200, { 'content-type': 'text/event-stream', ...headers })
     response.write(chunk({ role: 'assistant', content: text }, null))
     response.write(chunk({}, 'stop'))
     response.end('data: [DONE]\n\n')
@@ -85,6 +88,7 @@ async function piRun(input: {
   readonly baseUrl: string
   readonly backoffs: ProviderBackoffs
   readonly retryEnabled?: boolean
+  readonly responseUsage?: AnthropicResponseUsage
 }) {
   const directory = await temporaryTestDirectory('ow-rate-limit-')
   const modelRuntime = await ModelRuntime.create({
@@ -114,6 +118,7 @@ async function piRun(input: {
   const rateLimits = createRunProviderRateLimits({
     onEvent: (event) => transport.push(event),
     backoffs: input.backoffs,
+    ...(input.responseUsage ? { responseUsage: input.responseUsage } : {}),
     formatResetTime: () => '14:32',
   })
   const settingsManager = SettingsManager.inMemory({
@@ -181,6 +186,28 @@ describe('a provider rate limit in a Run (#511)', () => {
     expect(run.retries[0]?.delayMs).toBeGreaterThan(SHORT_WAIT_MS - TIMER_SLACK_MS)
     expect(run.lastReply()?.stopReason).toBe('stop')
     expect(run.settingsManager.getRetrySettings()).toMatchObject({ maxRetries: 2, baseDelayMs: 1 })
+  })
+
+  it("records an Anthropic reply's rate-limit headers for the Summary's Usage section", async () => {
+    const backend = await provider([
+      answer('done', {
+        'anthropic-ratelimit-requests-limit': '50',
+        'anthropic-ratelimit-requests-remaining': '10',
+      }),
+    ])
+    const responseUsage = createAnthropicResponseUsage()
+    const run = await piRun({
+      providerId: 'anthropic',
+      baseUrl: backend.baseUrl,
+      backoffs: createProviderBackoffs(),
+      responseUsage,
+    })
+
+    await run.session.prompt('hello')
+
+    expect(responseUsage.latest()?.windows).toEqual([
+      expect.objectContaining({ id: 'requests', usedPercent: 80, detail: '10 of 50 left' }),
+    ])
   })
 
   it('does not retry a wait over the cap and tells the person when to try again', async () => {

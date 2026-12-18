@@ -95,6 +95,7 @@ export interface OpenWaggleApi
 
   // Providers
   getProviderModels: IpcInvokeMethod<'providers:get-models'>
+  getProviderUsage: IpcInvokeMethod<'providers:get-usage'>
 
   registerInlineVisualizationFrame: IpcInvokeMethod<'visualizations:register-frame'>
   unregisterInlineVisualizationFrame: IpcInvokeMethod<'visualizations:unregister-frame'>

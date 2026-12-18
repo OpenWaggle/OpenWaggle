@@ -17,7 +17,7 @@ import { MemoryServicesLive } from './adapters/memory/memory-live'
 import { PiSessionTranscriptRepairLive } from './adapters/pi/agent-kernel/snapshot-entry-id-repair'
 import { PiAgentSteeringServiceLive } from './adapters/pi/pi-agent-steering-adapter'
 import { registerPiBundledOAuthFlows } from './adapters/pi/pi-bundled-oauth'
-import { PiProviderAuthLive } from './adapters/pi/pi-provider-auth-service'
+import { PiProviderAccountServicesLive } from './adapters/pi/provider-usage/provider-usage-service-live'
 import { PiProviderOAuthLive } from './adapters/pi/pi-provider-oauth-service'
 import { PiProviderProbeLive } from './adapters/pi/pi-provider-probe-adapter'
 import { ProviderServiceLive } from './adapters/pi/pi-provider-service'
@@ -235,7 +235,7 @@ const AppLayer = Layer.mergeAll(
   SessionTitleServicesLive.pipe(Layer.provide(ExtensionRuntimeSelectionLive)),
   PiAgentKernelWithExtensionSelectionLive,
   McpServicesLive,
-  PiProviderAuthLive,
+  PiProviderAccountServicesLive,
   PiProviderProbeWithExtensionSelectionLive,
   PiProviderOAuthLive,
   ProviderServiceWithExtensionSelectionLive,
