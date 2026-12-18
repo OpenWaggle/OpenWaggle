@@ -41,6 +41,8 @@ describe("a process's start time, for the Node Host's lock (ADR 0090)", () => {
     expect(startTimeFromOutput('win32', 'Get-Process : Cannot find a process', NOW)).toBeNull()
   })
 
+  // Runs on macOS and Linux, where it asks the real ps. On Windows it would start PowerShell,
+  // whose cold start on a CI runner can pass the 5 s bound; the Windows output is read above.
   it.skipIf(process.platform === 'win32')('reads when this process started', async () => {
     const started = await Effect.runPromise(
       readProcessStartTime({ platform: process.platform, pid: process.pid, now: Date.now }).pipe(
@@ -53,6 +55,8 @@ describe("a process's start time, for the Node Host's lock (ADR 0090)", () => {
     expect(started ?? 0).toBeGreaterThan(Date.now() - 3_600_000)
   })
 
+  // Runs on macOS and Linux, where it asks the real ps. On Windows it would start PowerShell,
+  // whose cold start on a CI runner can pass the 5 s bound; the Windows output is read above.
   it.skipIf(process.platform === 'win32')('reads nothing for a process that is gone', async () => {
     await expect(
       Effect.runPromise(
