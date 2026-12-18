@@ -38,6 +38,11 @@ export interface ToastData {
   variant?: 'neutral' | 'success' | 'error'
   /** When set, the toast persists until manually dismissed. */
   persistent?: boolean
+  /**
+   * The message names paths in full, as written: a folder a deletion left on disk is named where
+   * it is, never shortened against the open Session, which may be the one just deleted (#634).
+   */
+  literalPaths?: boolean
   /** Optional action shown as a clickable label. Supports a URL or an onClick callback. */
   action?: { label: string; url?: string; onClick?: () => void }
 }

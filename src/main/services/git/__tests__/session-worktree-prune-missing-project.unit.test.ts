@@ -39,10 +39,18 @@ describe('pruneSessionWorktree when the project folder no longer exists', () => 
   })
 
   function deps(refs: SessionWorktreeRef[], forgotten = true) {
+    const order: string[] = []
     return {
+      order,
       listWorktreeRefs: vi.fn(async () => refs),
       clearWorktree: vi.fn(async () => {}),
-      forgetWorktree: vi.fn(async () => forgotten),
+      forgetWorktree: vi.fn(async () => {
+        order.push('forget')
+        return forgotten
+      }),
+      recordKeptWorktree: vi.fn(async (kept: string | null) => {
+        order.push(`record ${String(kept)}`)
+      }),
     }
   }
 
@@ -76,15 +84,30 @@ describe('pruneSessionWorktree when the project folder no longer exists', () => 
       keptWorktreePath: worktree,
     })
     expect(d.forgetWorktree).toHaveBeenCalledWith(project, worktree)
+    // Journaled before the Workspace is forgotten, so a deletion that stops later still names it.
+    expect(d.order).toEqual([`record ${worktree}`, 'forget'])
     expect(d.clearWorktree).toHaveBeenCalledWith('s1')
     expect(removeGitWorktreeMock).not.toHaveBeenCalled()
     await expect(fs.stat(worktree)).resolves.toBeDefined()
   })
 
-  it('names nothing when the worktree folder went too', async () => {
+  it('names nothing when the worktree folder went too, and journals none', async () => {
     await fs.rm(worktree, { recursive: true })
+    const d = deps([])
 
-    await expect(prune(deps([]))).resolves.toEqual({ status: 'ready-for-deletion' })
+    await expect(prune(d)).resolves.toEqual({ status: 'ready-for-deletion' })
+    expect(d.order).toEqual([`record ${worktree}`, 'forget', 'record null'])
+  })
+
+  // Something is there, though it cannot be read through: the person is told where it is.
+  it('names a worktree that is a link to nothing', async () => {
+    await fs.rm(worktree, { recursive: true })
+    await fs.symlink(path.join(root, 'nowhere'), worktree)
+
+    await expect(prune(deps([]))).resolves.toEqual({
+      status: 'ready-for-deletion',
+      keptWorktreePath: worktree,
+    })
   })
 
   it('keeps the deletion pending when the Host refuses to forget the Workspace', async () => {

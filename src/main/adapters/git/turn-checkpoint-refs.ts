@@ -4,6 +4,8 @@ import { gitChildEnvironment } from './git-child-environment'
 import { pathNotFound } from './platform-files'
 import { gitFailureReason, runGit, type GitExecResult } from './run-git'
 
+const STDERR_LIMIT = 500
+
 export interface CheckpointRefSnapshot {
   readonly name: string
   readonly objectId: string
@@ -48,11 +50,18 @@ async function refsAfterFailedListing(
   listed: GitExecResult,
 ) {
   if (listed.stderr.includes('not a git repository')) return []
-  if (await pathNotFound(projectPath)) return []
-  const stderr = listed.stderr.trim()
+  // A folder that may be there but cannot be looked at keeps its refs: Git's reason is the one told.
+  if (await pathNotFound(projectPath).catch(() => false)) return []
+  const stderr = boundedStderr(listed.stderr)
   throw new Error(
     `Could not list turn checkpoint refs for Session ${sessionId}: ${gitFailureReason(listed)}${stderr ? `: ${stderr}` : '.'}`,
   )
+}
+
+/** Git's own words, at most `STDERR_LIMIT` characters, so a hook's output cannot flood a log line. */
+function boundedStderr(stderr: string) {
+  const trimmed = stderr.trim()
+  return trimmed.length > STDERR_LIMIT ? `${trimmed.slice(0, STDERR_LIMIT - 1)}…` : trimmed
 }
 
 /**

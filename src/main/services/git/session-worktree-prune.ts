@@ -1,4 +1,5 @@
 import { pathExists, pathNotFound } from '../../adapters/git/platform-files'
+import { failureMessage } from '../../platform/platform-file-errors'
 import { removeGitWorktree, validateGitWorktreeRemoval } from '../../adapters/git/worktree'
 import { createLogger } from '../../logger'
 import {
@@ -16,6 +17,11 @@ export interface PruneSessionWorktreeDeps {
    * refuses (its Workspace is changing). Without it nothing but the binding is forgotten.
    */
   readonly forgetWorktree?: (projectPath: string, worktreePath: string) => Promise<boolean>
+  /**
+   * Journals the worktree folder kept (#634), or null for none. Called before the Workspace is
+   * forgotten, so a deletion that stops afterwards still names the folder when it finishes.
+   */
+  readonly recordKeptWorktree?: (worktreePath: string | null) => Promise<void>
   readonly listWorktreeRefs: () => Promise<readonly SessionWorktreeRef[]>
   readonly clearWorktree: (sessionId: string) => Promise<void>
 }
@@ -160,6 +166,7 @@ async function keepWorktreeOfMissingProject(
   if (input.validateOnly) {
     return { status: 'ready-for-deletion' } satisfies PruneSessionWorktreeResult
   }
+  await deps.recordKeptWorktree?.(worktreePath)
   if (deps.forgetWorktree && !(await deps.forgetWorktree(input.projectPath, worktreePath))) {
     return {
       status: 'retained',
@@ -167,7 +174,8 @@ async function keepWorktreeOfMissingProject(
     } satisfies PruneSessionWorktreeResult
   }
   await deps.clearWorktree(input.sessionId)
-  const kept = await pathExists(worktreePath)
+  const kept = await folderMayExist(worktreePath)
+  if (!kept) await deps.recordKeptWorktree?.(null)
   logger.warn('Kept the worktree of a deleted Session whose project folder no longer exists', {
     sessionId: input.sessionId,
     projectPath: input.projectPath,
@@ -179,6 +187,22 @@ async function keepWorktreeOfMissingProject(
       ? { status: 'ready-for-deletion', keptWorktreePath: worktreePath }
       : { status: 'ready-for-deletion' }
   ) satisfies PruneSessionWorktreeResult
+}
+
+/**
+ * Whether a folder may be at `folder`: only `NotFound` says it is not. One that is there but may
+ * not be read, or a link to nothing, is still named, so the person can look at it.
+ */
+async function folderMayExist(folder: string) {
+  try {
+    return !(await pathNotFound(folder))
+  } catch (error) {
+    logger.warn('Could not tell whether a kept worktree folder is there; naming it', {
+      folder,
+      error: failureMessage(error),
+    })
+    return true
+  }
 }
 
 /**

@@ -18,6 +18,7 @@ import type {
   prepareSessionCheckpointRefCleanup,
   prepareSessionDeletion,
   prepareSessionPiFileCleanup,
+  recordSessionDeletionKeptWorktree,
 } from '../store/session-details'
 import { removeSessionFiles } from '../store/session-details/file-deletion'
 import type {
@@ -54,6 +55,7 @@ export interface SessionDeletionStore extends Pick<
   readonly prepareSessionDeletion: typeof prepareSessionDeletion
   readonly prepareSessionCheckpointRefCleanup: typeof prepareSessionCheckpointRefCleanup
   readonly prepareSessionPiFileCleanup: typeof prepareSessionPiFileCleanup
+  readonly recordSessionDeletionKeptWorktree: typeof recordSessionDeletionKeptWorktree
 }
 
 export interface DeletionDependencies {
@@ -178,6 +180,8 @@ export async function pruneWorktreeForSession(
         : {}),
       listWorktreeRefs: () => input.store.listSessionWorktreeRefs(),
       clearWorktree: (sessionId) => input.store.clearSessionWorktree(SessionId(sessionId)),
+      recordKeptWorktree: (worktreePath) =>
+        input.store.recordSessionDeletionKeptWorktree(id, worktreePath),
     },
   )
 }

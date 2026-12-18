@@ -22,13 +22,19 @@ async function claimAndAnnounce() {
 /**
  * Says once where a worktree is that Session deletion recovery kept because its project folder no
  * longer exists (#634). Recovery runs when the Host starts, before any window connects, so the Host
- * holds them until a window claims them: when it opens, and whenever the Host keeps another.
+ * holds them until a window claims them: when it opens, whenever the Host keeps another, and when
+ * the window resyncs with a Host that started again while it stayed open.
  */
 export function useKeptWorktreeNotice() {
   useEffect(() => {
     void claimAndAnnounce()
-    return api.onSessionHostEvent((event) => {
+    const unsubscribeEvents = api.onSessionHostEvent((event) => {
       if (event.payload.kind === 'session-deletion-kept-worktree') void claimAndAnnounce()
     })
+    const unsubscribeResync = api.onSessionHostResyncRequired(() => void claimAndAnnounce())
+    return () => {
+      unsubscribeEvents()
+      unsubscribeResync()
+    }
   }, [])
 }

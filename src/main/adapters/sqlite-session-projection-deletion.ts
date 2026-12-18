@@ -38,6 +38,47 @@ async function commitPreparedSessionDeletion(
   }
 }
 
+/**
+ * Deletes the Session's checkpoint refs and removes or keeps its worktree. A worktree that cannot
+ * be dealt with puts the refs this try removed back, and the deletion stays pending.
+ */
+async function cleanUpRefsAndWorktree(
+  input: DeletionDependencies,
+  deletion: SessionDeletionRecord,
+  id: SessionId,
+  recovering: boolean,
+) {
+  let removed = false
+  try {
+    // Restored only when this call removed some: restoring into a folder that is gone would
+    // throw and hide why the cleanup failed.
+    if (deletion.projectPath) {
+      removed = (await input.deleteCheckpointRefs(deletion.projectPath, String(id))).length > 0
+    }
+    const pruning = await pruneWorktreeForSession(
+      input,
+      deletion,
+      id,
+      'delete',
+      true,
+      false,
+      recovering,
+    )
+    if (pruning.status === 'retained') {
+      throw new Error(`Session cleanup could not remove its Workspace (${pruning.reason}).`)
+    }
+    // The project folder came back since an earlier try kept the worktree: nothing is kept now.
+    if (pruning.keptWorktreePath === undefined && deletion.keptWorktreePath !== null) {
+      await input.store.recordSessionDeletionKeptWorktree(id, null)
+    }
+  } catch (error) {
+    if (deletion.projectPath && removed) {
+      await input.restoreCheckpointRefs(deletion.projectPath, deletion.checkpointRefs)
+    }
+    throw error
+  }
+}
+
 async function deleteSessionDurably(
   input: DeletionDependencies,
   id: SessionId,
@@ -55,7 +96,7 @@ async function deleteSessionDurably(
   if (!deletion) return NOTHING_KEPT
   if (deletion.phase === 'pi-file-cleanup-complete') {
     await input.store.abandonSessionDeletion(id)
-    return NOTHING_KEPT
+    return { ...NOTHING_KEPT, keptWorktreePath: deletion.keptWorktreePath }
   }
   if (deletion.phase === 'prepared') {
     const committed = await commitPreparedSessionDeletion(input, deletion, id)
@@ -71,33 +112,8 @@ async function deleteSessionDurably(
     deletion = { ...deletion, phase: 'checkpoint-ref-cleanup-pending', checkpointRefs: removedRefs }
   }
   let keptChatFolderPath: string | null = null
-  let keptWorktreePath: string | null = null
   if (deletion.phase === 'checkpoint-ref-cleanup-pending') {
-    let removed = false
-    try {
-      if (deletion.projectPath) {
-        await input.deleteCheckpointRefs(deletion.projectPath, String(id))
-        removed = true
-      }
-      const pruning = await pruneWorktreeForSession(
-        input,
-        deletion,
-        id,
-        'delete',
-        true,
-        false,
-        recovering,
-      )
-      if (pruning.status === 'retained') {
-        throw new Error(`Session cleanup could not remove its Workspace (${pruning.reason}).`)
-      }
-      keptWorktreePath = pruning.keptWorktreePath ?? null
-    } catch (error) {
-      if (deletion.projectPath && removed) {
-        await input.restoreCheckpointRefs(deletion.projectPath, deletion.checkpointRefs)
-      }
-      throw error
-    }
+    await cleanUpRefsAndWorktree(input, deletion, id, recovering)
     keptChatFolderPath = await disposeDeletedSessionChatFolder(input, deletion, id)
     await input.store.markSessionDeletionExternalCleanupComplete(id)
   }
@@ -109,7 +125,11 @@ async function deleteSessionDurably(
   await removeTranscriptCopies(input, cleanup)
   await input.store.markSessionPiFileCleanupComplete(id)
   await input.store.abandonSessionDeletion(id)
-  return { keptChatFolderPath, keptWorktreePath } satisfies SessionDeletionOutcome
+  // From the journal, so a worktree an earlier, interrupted try kept is named too.
+  return {
+    keptChatFolderPath,
+    keptWorktreePath: cleanup.keptWorktreePath,
+  } satisfies SessionDeletionOutcome
 }
 
 function recoverPendingDeletions(input: DeletionDependencies) {

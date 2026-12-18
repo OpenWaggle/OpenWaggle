@@ -7,13 +7,19 @@ import { keptWorktreesNotice } from '@/features/sessions/lib'
 import { useUIStore } from '@/shell/ui-store'
 import { useKeptWorktreeNotice } from '../useKeptWorktreeNotice'
 
-const { claim, onSessionHostEvent, revealPath } = vi.hoisted(() => ({
+const { claim, onSessionHostEvent, onSessionHostResyncRequired, revealPath } = vi.hoisted(() => ({
   claim: vi.fn<() => Promise<KeptWorktree[]>>(),
   onSessionHostEvent: vi.fn<(callback: (event: SessionHostEventEnvelope) => void) => () => void>(),
+  onSessionHostResyncRequired: vi.fn<(callback: () => void) => () => void>(),
   revealPath: vi.fn(async (_path: string) => undefined),
 }))
 vi.mock('@/shared/lib/ipc', () => ({
-  api: { claimKeptWorktreeNotices: claim, onSessionHostEvent, revealPath },
+  api: {
+    claimKeptWorktreeNotices: claim,
+    onSessionHostEvent,
+    onSessionHostResyncRequired,
+    revealPath,
+  },
 }))
 
 const KEPT: KeptWorktree = {
@@ -36,6 +42,7 @@ function keptEvent(sequence: number) {
 beforeEach(() => {
   claim.mockReset()
   onSessionHostEvent.mockReset().mockReturnValue(vi.fn())
+  onSessionHostResyncRequired.mockReset().mockReturnValue(vi.fn())
   revealPath.mockClear()
   useUIStore.getState().clearToast()
 })
@@ -81,6 +88,21 @@ it('claims and names a worktree kept while the window is open', async () => {
   const receive = onSessionHostEvent.mock.calls[0]?.[0]
   if (!receive) throw new Error('Host subscription missing')
   act(() => receive(keptEvent(1)))
+
+  await waitFor(() =>
+    expect(useUIStore.getState().toastData?.message).toBe(keptWorktreesNotice([KEPT])),
+  )
+})
+
+// A Host that started again while the window stayed open recovered with no window subscribed.
+it('claims again when the window resyncs with the Host', async () => {
+  claim.mockResolvedValueOnce([]).mockResolvedValueOnce([KEPT])
+
+  renderHook(() => useKeptWorktreeNotice())
+  await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+  const resynced = onSessionHostResyncRequired.mock.calls[0]?.[0]
+  if (!resynced) throw new Error('Resync subscription missing')
+  act(() => resynced())
 
   await waitFor(() =>
     expect(useUIStore.getState().toastData?.message).toBe(keptWorktreesNotice([KEPT])),

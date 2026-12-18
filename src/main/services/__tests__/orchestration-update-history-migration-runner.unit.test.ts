@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../database-constants'
 import { runMigrations } from '../database-migration-runner'
 import { APP_MIGRATIONS } from '../database-migrations'
-import { WORKSPACE_KIND_SETTING_MIGRATION_ID } from '../session-host-schema-identity'
+import {
+  ORCHESTRATION_UPDATE_HISTORY_MIGRATION_ID,
+  WORKSPACE_KIND_SETTING_MIGRATION_ID,
+} from '../session-host-schema-identity'
 import * as SqliteClient from '../sqlite-client'
 
 function onDatabase<A>(filename: string, run: Effect.Effect<A, unknown, SqlClient.SqlClient>) {
@@ -26,7 +29,10 @@ function readShape() {
       SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'session_orchestration_updates'
     `
     const ledger = yield* sql<{ readonly id: number }>`
-      SELECT id FROM _migrations WHERE id > ${WORKSPACE_KIND_SETTING_MIGRATION_ID} ORDER BY id
+      SELECT id FROM _migrations
+      WHERE id > ${WORKSPACE_KIND_SETTING_MIGRATION_ID}
+        AND id <= ${ORCHESTRATION_UPDATE_HISTORY_MIGRATION_ID}
+      ORDER BY id
     `
     return { tableSql: table?.sql ?? '', ledger: ledger.map((row) => row.id) }
   })

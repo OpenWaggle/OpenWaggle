@@ -50,6 +50,7 @@ const {
     worktreePath: '/project/.worktrees/session-managed',
     checkpointRefs: [],
     chatFolderWorkspaceId: null,
+    keptWorktreePath: null,
   })),
   prepareSessionDeletionMock: vi.fn<() => Promise<SessionDeletionRecord>>(async () => ({
     phase: 'prepared' as const,
@@ -61,6 +62,7 @@ const {
     worktreePath: '/project/.worktrees/session-managed',
     checkpointRefs: [],
     chatFolderWorkspaceId: null,
+    keptWorktreePath: null,
   })),
   prepareSessionCheckpointRefCleanupMock: vi.fn(async () => undefined),
   pruneSessionWorktreeMock: vi.fn(),
@@ -82,6 +84,7 @@ function deletionRecord(
     worktreePath: '/project/.worktrees/session-managed',
     checkpointRefs: [],
     chatFolderWorkspaceId: null,
+    keptWorktreePath: null,
     ...overrides,
   }
   return record
@@ -290,6 +293,7 @@ describe('SQLite Session projection deletion', () => {
     prepareSessionDeletionMock.mockResolvedValueOnce(
       deletionRecord('checkpoint-ref-cleanup-pending', { resumed: true, checkpointRefs: refs }),
     )
+    deleteTurnCheckpointRefsMock.mockResolvedValueOnce(refs)
     pruneSessionWorktreeMock.mockResolvedValue({
       status: 'retained',
       reason: 'worktree-removal-refused',
@@ -300,5 +304,25 @@ describe('SQLite Session projection deletion', () => {
     expect(restoreTurnCheckpointRefsMock).toHaveBeenCalledWith('/project', refs)
     expect(abandonSessionDeletionMock).not.toHaveBeenCalled()
     expect(commitSessionDeletionMock).not.toHaveBeenCalled()
+  })
+
+  // Review of #634: restoring refs this try did not remove, as into a project folder that is
+  // gone, threw and hid why the cleanup failed.
+  it('restores no checkpoint refs when the resumed cleanup removed none', async () => {
+    const refs = [{ name: 'refs/openwaggle/checkpoint', objectId: 'abc123' }]
+    listPendingSessionDeletionsMock.mockResolvedValueOnce([SessionId('session-managed')])
+    prepareSessionDeletionMock.mockResolvedValueOnce(
+      deletionRecord('checkpoint-ref-cleanup-pending', { resumed: true, checkpointRefs: refs }),
+    )
+    deleteTurnCheckpointRefsMock.mockResolvedValueOnce([])
+    pruneSessionWorktreeMock.mockResolvedValue({
+      status: 'retained',
+      reason: 'worktree-removal-refused',
+    })
+
+    await expect(recoverPendingDeletions()).resolves.toBeUndefined()
+
+    expect(restoreTurnCheckpointRefsMock).not.toHaveBeenCalled()
+    expect(abandonSessionDeletionMock).not.toHaveBeenCalled()
   })
 })

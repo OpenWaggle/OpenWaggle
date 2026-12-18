@@ -201,13 +201,15 @@ const DESKTOP_APP_CALLER_ID = 'gui:local-user'
 
 /**
  * Sessionless events only the desktop app receives (ADR 0079), not `openwaggle hive watch`: sign-in
- * links, device codes, open-URL requests and machine progress. The one list event admission and
+ * links, device codes, open-URL requests, machine progress, and the absolute path of a worktree a
+ * Session deletion kept (#634). The one list event admission and
  * authorization both read; adding a kind is a foundation change.
  */
 export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'client-request',
   'provider-sign-in-status',
   'git-operation-progress',
+  'session-deletion-kept-worktree',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)

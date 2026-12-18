@@ -5,6 +5,7 @@ interface KeptFolderToast {
   readonly message: string
   readonly variant: 'error'
   readonly persistent: true
+  readonly literalPaths: true
   readonly action: { readonly label: string; readonly onClick: () => void }
 }
 
@@ -28,6 +29,8 @@ export function announceKeptFolder(
     message,
     variant: 'error',
     persistent: true,
+    // Its path is the folder's, in full, even when it is the open Session's worktree.
+    literalPaths: true,
     action: {
       label: 'Reveal in Finder',
       onClick: () => {

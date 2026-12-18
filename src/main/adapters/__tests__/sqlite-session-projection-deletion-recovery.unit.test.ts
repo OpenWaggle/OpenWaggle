@@ -33,6 +33,7 @@ const finished: SessionDeletionRecord = {
   worktreePath: null,
   checkpointRefs: [],
   chatFolderWorkspaceId: null,
+  keptWorktreePath: null,
 }
 
 /*
