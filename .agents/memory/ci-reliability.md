@@ -183,20 +183,27 @@ The first package release after the rule went off failed (#628, run 50070488713,
   report on a head whose CI ran the older workflow. Auto-merge waited 22 minutes, and the merge
   then went through with the admin bypass (`gh api repos/<repo>/rulesets/rule-suites?ref=refs/heads/main`
   shows `result: bypass`). Nothing on the page said **Update branch** was the way out.
-- `release-pr-update.yml` now updates this PR too. A head pushed with GitHub's token gets only
-  `action_required` runs and nothing else runs on a push that changes no package, so the workflow
-  dispatches `ci.yml` for the new head, as `package-release.yml` does, unless a run is going or
-  passed there.
+- `release-pr-update.yml` now updates this PR too, and starts its CI. A head pushed with
+  GitHub's token gets a `pull_request` CI run that is held (`completed`/`action_required`), and
+  only that run's checks count for the ruleset. The updater re-runs it with
+  `POST actions/runs/<id>/rerun`, as `release.yml` does for the app release PR (those reruns
+  show `attempt=2`, triggered by `github-actions[bot]`).
+- A `workflow_dispatch` CI run does not unblock a pull request. The first version of the updater
+  dispatched `ci.yml` for the head, as `package-release.yml` does. On #646 (18 December) that
+  run passed with every required check name, `commits/<sha>/check-runs` listed them all, and
+  the PR's `statusCheckRollup` still held two contexts (Cloudflare Pages, `license/cla`) with
+  `mergeStateStatus: BLOCKED`. It became mergeable only after the held run 50265752220 was
+  re-run. Earlier package release PRs hid this: #565's head was a person's **Update branch**
+  merge, which gets a real run, and on #628 the maintainer approved the held run by hand. The
+  dispatched run and the PR's run both attest `package-release-<tree>`, and publication takes the
+  newest successful one.
 - Two workflows write that branch, so the updater waits. `package-release.yml` has Release Please
-  rebuild the branch, pushes the package docs on top, dispatches CI and watches the run. An
-  update in the middle fails its push or its wait for the head, and CI's concurrency group for a
-  dispatch is the head SHA, so a second dispatch for one head cancels the run it watches. Leaving
-  CI to `package-release.yml` on a package push (the second version) was wrong too: Release
-  Please changes an open PR only when its body changes, the validate step is then skipped, and
-  the updated head gets no CI while both jobs are green. The updater now does nothing to the
-  package branch while a `package-release.yml` push run is unfinished (up to 40 minutes, runs
-  took 8 to 21 in late 2026), looks again right before it dispatches, and then starts CI unless
-  a run is going or passed.
+  rebuild the branch, pushes the package docs on top and waits for that head. An update in the
+  middle fails its push or its wait. The updater does nothing to the package branch while a
+  `package-release.yml` push run is unfinished (up to 40 minutes, runs took 8 to 21 in late
+  2026), and looks again right before it starts CI. On a package push this means two CI runs on
+  one head, the dispatched one and the PR's; `package-release.yml` could re-run the held run
+  instead of dispatching, which nobody has done yet.
 - A shell function called as `f || failed=1` runs with `set -e` off. The first version read a
   failed `gh api` count as "CI already runs" and passed with no run started. Check every read in
   such a function, and test the read failing.
@@ -206,8 +213,13 @@ assumes about the merged commit; reading the one workflow that names the guard i
 a new required check strands every open pull request whose head predates the workflow that
 reports it, so say in the same change how those pull requests get a new head.
 
-Not proven until a Release Please PR is open on `main` again: update-branch on that branch with
-`GITHUB_TOKEN`, the dispatched run reporting every required check, and the recovery steps.
+Recovery of #628, 18 December: the `autorelease: pending` label came off, #644 reverted the
+release commit, Package Release run 50265322273 failed at "version must increase" as planned,
+and two minutes after the merge Release Please had opened #646 with the same three versions. A
+`BEGIN_COMMIT_OVERRIDE` block with a `chore:` line in #644's body kept the revert out of the
+package changelogs (release-please 17.6.1 reads the merged PR's body when it runs). Not seen on
+GitHub yet: update-branch on the Release Please branch with `GITHUB_TOKEN`, and the updater's
+re-run of the held run there.
 
 A workflow command's properties are split on commas, so an `::error title=…` with a comma loses
 everything after it (the runner keeps only pieces with `=`); the message after `::` may have

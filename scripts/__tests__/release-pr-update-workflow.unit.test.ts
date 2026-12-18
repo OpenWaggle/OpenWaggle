@@ -52,7 +52,7 @@ describe('the workflow that updates the release PR when main moves', () => {
     expect(result.passed).toBe(true)
     expect(result.updates).toEqual([UPDATE_OF_STALE_HEAD])
     // release.yml runs CI on the app release PR's new head.
-    expect(result.dispatches).toEqual([])
+    expect(result.reruns).toEqual([])
   })
 
   it('leaves a release PR that already holds the pushed commit', async () => {
