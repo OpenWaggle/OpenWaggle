@@ -65,7 +65,7 @@ On macOS and Linux only your user account can read the `secrets/` folders: the f
 
 Older versions encrypted MCP secrets, MCP sign-ins, web search keys and access profile credentials with the system keychain, in `mcp/vault.json`, `mcp/oauth-states.json`, `web-search-keys.json` and `session-host/profile-credentials/<ID>.credential`. When the desktop app first connects to its Session Host, it reads those files with the keychain and hands the values to the Session Host, which saves them under the new names above. `keychain-secret-move.json` records each file it moved, so a move cut short continues at the next launch.
 
-The old files stay as they are for one release, so an older version you go back to still reads them. The release after that deletes them. A value the keychain cannot open shows **Saved by an older version of OpenWaggle; enter it again.** in Settings.
+The old files stay as they are for one release, so an older version you go back to still reads them. A value you change in that older version moves again when you return, unless you changed the same value in the current version since. The release after that deletes them. A value the keychain cannot open shows **Saved by an older version of OpenWaggle; enter it again.** in Settings.
 
 The session database is not a full backup. Provider credentials live in Pi's `auth.json`, in environment variables or in custom provider configuration, and your project files live in your project and its worktrees.
 

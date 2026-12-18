@@ -310,7 +310,9 @@ save that fails leaves `tokens()` answering with what the store held before it.
 - **Writes** go to the encrypted layer only. Removing a key that exists only in Pi's file writes
   a tombstone holding the hash of Pi's value; the tombstone hides that value until Pi's file
   changes it (a sign-in in the `pi` CLI), so signing out in OpenWaggle never edits Pi's file and
-  a later Pi sign-in still shows through.
+  a later Pi sign-in still shows through. Each key a write signs in, refreshes or signs out gets
+  the time it was written (`writtenAt`), so a sign-in store an older version wrote again after
+  its keychain move replaces only the keys the Host has not written since (ADR 0090).
 - The refresh lock directory is `<userData>/mcp/locks`. A token from Pi's file that
   OpenWaggle refreshes is stored in OpenWaggle's layer only, so a server that rotates refresh
   tokens invalidates the copy the `pi` CLI still holds; that CLI then signs in again.
