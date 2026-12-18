@@ -14,13 +14,12 @@ describe('perf process roles', () => {
   it.each([
     [`${EXECUTABLE} --use-mock-keychain`, 'gui-main'],
     [`/private${EXECUTABLE} --use-mock-keychain session-host-internal`, 'host'],
-    // The Host the app starts as Node (ADR 0090).
     [
-      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-main.js`,
+      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-boot.js`,
       'host',
     ],
     [
-      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-boot.js`,
+      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-main.js`,
       'host',
     ],
     [

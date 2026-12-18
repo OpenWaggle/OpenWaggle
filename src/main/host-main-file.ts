@@ -15,6 +15,7 @@ export const HOST_BOOT_FILE_NAME = 'host-boot.js'
 /**
  * The `$0` of an AppImage's Host launcher shell (`scripts/appimage-session-host.sh`): names it in a
  * process list, apart from the Host it runs. `scripts/bench/session-host-command-line.ts` spells it
- * out (main's copy measures pull requests); `app-processes.unit.test.ts` holds the two together.
+ * out (main's copy measures pull requests); `session-host-command-line-launch.unit.test.ts`
+ * holds it to the launches made here.
  */
 export const APPIMAGE_SESSION_HOST_LAUNCHER_NAME = 'openwaggle-appimage-session-host'

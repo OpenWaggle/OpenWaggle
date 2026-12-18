@@ -1,16 +1,19 @@
 /**
  * Whether a process's command line is a Session Host's, for the measurement scripts that find the
- * Host among an app's processes: the Electron Host that versions before ADR 0090 start with their
- * internal command, or Electron as Node running the Host's Node entry (ADR 0090), through its boot
- * entry or its bundle. An AppImage's launcher shell names the entry too but is not the Host.
+ * Host among an app's processes. Two launch shapes count: the Electron Host started with its
+ * internal command (`session-host-internal`, how every current version starts it), and Electron
+ * run as Node on the Host's Node entry, its boot entry or its bundle (`out/main/host-boot.js`,
+ * `out/main/host-main.js`), how the Node Host change starts it. That change's AppImage launcher
+ * shell names the entry too but is not the Host.
  *
  * The Performance Gate measures a pull request's build with main's copy of these scripts, so this
  * copy has to know a launch shape before the change that brings it merges, and it stays free of
- * imports from `src/main` for that reason: the same file lands on main first.
+ * imports from `src/main` for that reason.
  */
 const ELECTRON_HOST_COMMAND = 'session-host-internal'
-const NODE_HOST_ENTRY = /[\\/]host-(?:boot|main)\.js(?:\s|$)/u
-/** The `$0` of an AppImage's Host launcher shell (`scripts/appimage-session-host.sh`). */
+/** The entry path ends its argument, which is quoted when the path holds a space. */
+const NODE_HOST_ENTRY = /[\\/]host-(?:boot|main)\.js(?:["'\s]|$)/u
+/** The `$0` of the AppImage Host launcher shell that the Node Host change adds. */
 const APPIMAGE_LAUNCHER_NAME = 'openwaggle-appimage-session-host'
 
 export function isSessionHostCommandLine(commandLine: string) {

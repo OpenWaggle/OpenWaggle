@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME } from '../../../src/main/host-main-file'
 import {
   appMemory,
   AppProcessTracker,
@@ -81,25 +80,15 @@ describe('the app processes', () => {
     [`${HELPER} --type=utility --utility-sub-type=network.mojom.NetworkService`, 'network'],
     [`${HELPER} --type=utility --utility-sub-type=storage.mojom.StorageService`, 'utility'],
     [`${HELPER} --type=crashpad-handler`, 'crashpad'],
+    [`${EXE} --expose-gc session-host-internal`, 'session-host'],
+    [`${EXE} --expose-gc ${APP}/Contents/Resources/app.asar/out/main/host-boot.js`, 'session-host'],
+    [`${EXE} --expose-gc ${APP}/Contents/Resources/app.asar/out/main/host-main.js`, 'session-host'],
     [`${EXE} {"transformersPath":"x"}`, 'embedding'],
-    // The Host the app starts as Node (ADR 0090).
-    [`${EXE} --expose-gc /app/resources/app.asar/out/main/host-main.js`, 'session-host'],
-    // Through its boot entry, as every launch starts it.
-    [`${EXE} --expose-gc /app/resources/app.asar/out/main/host-boot.js`, 'session-host'],
     ['/home/runner/openwaggle.AppImage', 'launcher'],
     [`${EXE} run --project x`, 'cli'],
     ['/usr/lib/webkit2gtk-4.1/WebKitWebProcess 12', 'webview'],
   ] as const)('names %s a %s process', (command, role) => {
     expect(processRole(command, [APP])).toBe(role)
-  })
-
-  it("does not take an AppImage Host's launcher shell for the Host it runs", () => {
-    const launcher = [
-      `/bin/sh -c app=$1 ${APPIMAGE_SESSION_HOST_LAUNCHER_NAME} /home/runner/openwaggle.AppImage`,
-      'openwaggle resources/app.asar/out/main/host-main.js --expose-gc',
-    ].join(' ')
-
-    expect(processRole(launcher, [APP])).not.toBe('session-host')
   })
 })
 
