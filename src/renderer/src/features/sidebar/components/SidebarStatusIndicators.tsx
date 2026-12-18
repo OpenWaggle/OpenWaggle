@@ -24,13 +24,14 @@ function StateIcon({
 }
 
 /**
- * Filter chips across the whole tree, in the State strip above Settings (ADR 0090).
+ * State chips across the whole sidebar, in the State strip above Settings (ADR 0090, decision 12).
  *
- * They exist so a state can be reached without hunting through projects: one click isolates
- * every failing session wherever it lives. A chip only appears when something is in that
- * state, so the row is a summary of what is actually happening rather than a fixed toolbar.
- * The strip sits under the sections, so when it appears the lists above give up its height
- * rather than every row moving down.
+ * They exist so a state can be reached without hunting through projects: one click opens Sidebar
+ * search limited to that state, every failing session wherever it lives, with the field focused so
+ * typing narrows the list. The same chip again brings the sections back. A chip only appears when
+ * something is in that state, so the row is a summary of what is actually happening rather than a
+ * fixed toolbar. The strip sits under the sections, so when it appears the lists above give up its
+ * height rather than every row moving down.
  */
 export function SidebarStatusChips({
   counts,
@@ -42,13 +43,13 @@ export function SidebarStatusChips({
   readonly onToggle: (state: SidebarRowState) => void
 }) {
   /*
-   * An active filter keeps its chip even when nothing is in that state any more.
+   * The active chip stays even when nothing is in its state any more.
    *
    * Chips are otherwise a summary of what is happening, so a state with no sessions has no chip.
    * That left a trap: opening the only completed session marks it visited, which reads as idle, so
-   * the completed chip vanished while its filter stayed set. Every row was filtered out and the
-   * only control that could clear the filter had just disappeared, leaving an empty sidebar with no
-   * way back. The zero keeps the reason for the emptiness on screen and stays clickable.
+   * the completed chip vanished while its list stayed open. The list was empty and the control
+   * that closes it had just disappeared. The zero keeps the reason for the emptiness on screen and
+   * stays clickable, so the way back to the sections never disappears.
    */
   const shown =
     activeState !== null && !counts.some(({ state }) => state === activeState)
@@ -60,7 +61,7 @@ export function SidebarStatusChips({
   return (
     <div data-qa="sidebar-state-strip" className="shrink-0 border-t border-border pt-2">
       <fieldset
-        aria-label="Filter sessions by state"
+        aria-label="Show sessions by state"
         data-qa="sidebar-chips"
         className="flex flex-none flex-wrap gap-1 px-2.5 pb-2"
       >
@@ -83,7 +84,8 @@ export function SidebarStatusChips({
               variant="unstyled"
               type="button"
               aria-pressed={isActive}
-              aria-label={`${isActive ? 'Clear filter' : 'Show only'}: ${meta.label}, ${String(count)}`}
+              // One name whether or not it is pressed; aria-pressed says which.
+              aria-label={`Show sessions: ${meta.label}, ${String(count)}`}
               onClick={() => onToggle(state)}
               data-qa="sidebar-chip"
               style={chipStyle}

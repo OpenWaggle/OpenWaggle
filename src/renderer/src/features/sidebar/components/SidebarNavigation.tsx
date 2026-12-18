@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui/Button'
 import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
 import { SidebarActionRow } from './SidebarActionRow'
 import { SidebarProjectsOptionsMenu } from './SidebarProjectsOptionsMenu'
-import { SidebarSearchRow } from './SidebarSearchBox'
+import { type SidebarSearchFieldModel, SidebarSearchRow } from './SidebarSearchBox'
 import { SidebarIconButton, SidebarSectionHead } from './SidebarSectionHead'
 import { SidebarDetailedRowsButton } from './SidebarSectionOptions'
 import { SidebarUpdateButton } from './SidebarUpdateButton'
@@ -19,13 +19,11 @@ import { SidebarUpdateButton } from './SidebarUpdateButton'
 export function SidebarPrimaryActions({
   onNewSession,
   onNewChat,
-  searchQuery,
-  onSearchQueryChange,
+  search,
 }: {
   readonly onNewSession: () => void
   readonly onNewChat: () => void
-  readonly searchQuery: string
-  readonly onSearchQueryChange: (query: string) => void
+  readonly search: SidebarSearchFieldModel
 }) {
   const bindings = usePreferencesStore((state) => state.settings.shortcutBindings)
   return (
@@ -43,7 +41,7 @@ export function SidebarPrimaryActions({
         icon={MessageSquarePlus}
         onClick={onNewChat}
       />
-      <SidebarSearchRow value={searchQuery} onChange={onSearchQueryChange} />
+      <SidebarSearchRow search={search} />
     </div>
   )
 }

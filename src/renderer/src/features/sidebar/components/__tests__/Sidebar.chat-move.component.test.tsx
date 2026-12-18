@@ -3,7 +3,7 @@ import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
@@ -220,8 +220,10 @@ describe('Moving a Chat to a project from the sidebar', () => {
   })
 
   it("never offers it for a Chat's Worker, which stays in the Chat folder", async () => {
+    // Workers live in the Hive panel; the search list is where the sidebar lists one.
     useSidebarFilterStore.setState({ query: 'login query' })
-    await openRowMenu(CHAT_WORKER.title)
+    await renderSidebar()
+    fireEvent.contextMenu(screen.getByRole('option', { name: new RegExp(CHAT_WORKER.title) }))
     expect(screen.getByText('Rename session')).toBeInTheDocument()
     expect(moveItem()).toBeNull()
   })

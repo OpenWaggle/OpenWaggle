@@ -10,16 +10,26 @@ function shortcutHint(label: string) {
   return action.querySelector('[data-qa="sidebar-kb"]')?.textContent
 }
 
-/** The actions with the filter store's query, as the sidebar wires them. */
+/** The actions with the search store's query and chip, as the sidebar wires them. */
 function ConnectedActions() {
   const query = useSidebarFilterStore((state) => state.query)
   const setQuery = useSidebarFilterStore((state) => state.setQuery)
+  const activeState = useSidebarFilterStore((state) => state.activeState)
   return (
     <SidebarPrimaryActions
       onNewSession={vi.fn()}
       onNewChat={vi.fn()}
-      searchQuery={query}
-      onSearchQueryChange={setQuery}
+      search={{
+        value: query,
+        onChange: setQuery,
+        stateActive: activeState !== null,
+        combobox: {
+          listboxId: 'results',
+          activeOptionId: null,
+          expanded: query.trim() !== '' || activeState !== null,
+          onListKey: vi.fn(),
+        },
+      }}
     />
   )
 }
@@ -98,7 +108,7 @@ describe('SidebarPrimaryActions', () => {
   })
 })
 
-const searchField = () => screen.queryByRole('textbox', { name: 'Filter projects and sessions' })
+const searchField = () => screen.queryByRole('combobox', { name: 'Search sessions' })
 
 /** Search is a row until it is pressed, then the field in its place (ADR 0090, decision 10). */
 describe('the Search row', () => {
@@ -114,7 +124,7 @@ describe('the Search row', () => {
     expect(searchField()).toBeNull()
   })
 
-  it('becomes the field in place, focused, and the field narrows the lists', () => {
+  it('becomes the field in place, focused, and the field holds the search', () => {
     renderActions()
 
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -135,9 +145,9 @@ describe('the Search row', () => {
   })
 
   it('Escape clears the query and the chip, and puts the row back with focus on it', () => {
-    useSidebarFilterStore.setState({ activeState: 'error' })
     renderActions()
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    // The chip opens the field, as pressing one in the State strip does.
+    act(() => useSidebarFilterStore.getState().toggleState('error'))
     fireEvent.change(searchField() ?? document.body, { target: { value: 'alpha' } })
 
     fireEvent.keyDown(searchField() ?? document.body, { key: 'Escape' })
@@ -162,5 +172,15 @@ describe('the Search row', () => {
     fireEvent.change(searchField() ?? document.body, { target: { value: '' } })
     fireEvent.blur(searchField() ?? document.body)
     expect(searchField()).toBeNull()
+  })
+
+  it('stays open with nothing typed while a State chip is active', () => {
+    renderActions()
+    act(() => useSidebarFilterStore.getState().toggleState('error'))
+
+    expect(searchField()).toHaveFocus()
+    fireEvent.blur(searchField() ?? document.body)
+    expect(searchField()).toBeInTheDocument()
+    expect(searchField()).toHaveAttribute('placeholder', 'Search sessions…')
   })
 })

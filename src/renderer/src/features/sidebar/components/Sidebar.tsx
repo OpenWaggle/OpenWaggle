@@ -1,11 +1,14 @@
-import type { SessionId } from '@shared/types/brand'
+import { SessionId } from '@shared/types/brand'
+import { useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
+import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
 import { queenWorkerAttention } from '../lib/worker-attention'
 import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
+import { SidebarSearchResults } from './SidebarSearchResults'
 import { SidebarSections } from './SidebarSections'
 import { SidebarStatusChips } from './SidebarStatusIndicators'
 import { SidebarTitleBar } from './SidebarTitleBar'
@@ -30,11 +33,11 @@ export function Sidebar() {
     draftBranch: controller.draftBranch,
     draftSessionProjectPath: controller.draftSessionProjectPath,
     projectPath: controller.projectPath,
-    narrowed: controller.narrowed,
     workerAttentionOf: (queenId: string) =>
       queenWorkerAttention(controller.workerAttentionByQueen, queenId),
   }
   const actions = buildSidebarActions(controller, markUnread)
+  const search = useSidebarSearchList(controller)
 
   return (
     // inert alone: aria-hidden too warned when the sidebar hid around a focused button (#356).
@@ -61,20 +64,68 @@ export function Sidebar() {
           <SidebarPrimaryActions
             onNewSession={controller.handleNewSession}
             onNewChat={controller.handleNewChat}
-            searchQuery={controller.searchQuery}
-            onSearchQueryChange={controller.setSearchQuery}
+            search={search.field}
           />
-          <SidebarSections controller={controller} actions={actions} renderState={renderState} />
+          {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0090). */}
+          {controller.search.active ? (
+            <SidebarSearchResults
+              results={controller.search.results}
+              listbox={search.listbox}
+              activeSessionId={
+                renderState.activeSessionId ? String(renderState.activeSessionId) : null
+              }
+              displayProjectName={controller.displayProjectName}
+              sessionActions={actions.session}
+              paging={{ hasMore: controller.search.hasMore, loadMore: controller.search.loadMore }}
+            />
+          ) : (
+            <SidebarSections controller={controller} actions={actions} renderState={renderState} />
+          )}
         </div>
         <SidebarStatusChips
           counts={controller.chipCounts}
-          activeState={controller.filterState}
-          onToggle={controller.toggleFilterState}
+          activeState={controller.search.state}
+          onToggle={controller.search.toggleState}
         />
         <SidebarSettingsButton onOpenSettings={controller.handleOpenSettings} />
       </nav>
     </div>
   )
+}
+
+/**
+ * Wire the Search field to the search list as a combobox: the list's DOM ids, and the highlight
+ * the field's arrows move while focus stays in the field.
+ */
+function useSidebarSearchList(controller: ReturnType<typeof useSidebarController>) {
+  const { search } = controller
+  const listboxId = useId()
+  const optionId = (sessionId: string) => `${listboxId}-option-${encodeURIComponent(sessionId)}`
+  const navigation = useSidebarSearchNavigation({
+    searchKey: search.key,
+    resultIds: search.results.map((session) => String(session.id)),
+    onOpen: (id) => controller.handleSelectSession(SessionId(id)),
+  })
+  return {
+    listbox: {
+      id: listboxId,
+      optionId,
+      highlightedId: navigation.highlightedId,
+      onHighlight: navigation.highlightId,
+    },
+    field: {
+      value: search.query,
+      onChange: search.setQuery,
+      stateActive: search.state !== null,
+      combobox: {
+        listboxId,
+        activeOptionId:
+          navigation.highlightedId === null ? null : optionId(navigation.highlightedId),
+        expanded: search.active,
+        onListKey: navigation.handleListKey,
+      },
+    },
+  }
 }
 
 /**

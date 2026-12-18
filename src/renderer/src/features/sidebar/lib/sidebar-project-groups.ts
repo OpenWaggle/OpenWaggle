@@ -24,8 +24,8 @@ export interface SidebarProjectGroup {
   /**
    * Every session this project owns, whatever the sidebar is currently showing.
    *
-   * `sessions` is what the tree renders: narrowed by the active filter and with pinned rows
-   * hoisted into the Pinned section. A project-wide action must not act on that subset. Archiving
+   * `sessions` is what the tree renders: pinned rows hoisted into the Pinned section and hidden
+   * Workers left to the Hive panel. A project-wide action must not act on that subset. Archiving
    * from the project menu offered to archive only the visible ones, and a project whose sessions
    * were all pinned reported nothing to archive at all.
    */
@@ -36,8 +36,6 @@ export interface SidebarProjectGroups {
   readonly projects: readonly SidebarProjectGroup[]
   /** Chats, which belong to no project (ADR 0076), unpinned and in the sort order. */
   readonly chats: readonly SessionSummary[]
-  /** Chats listed under Pinned instead, so an empty Chats section can say where they went. */
-  readonly pinnedChatCount: number
 }
 
 interface BuildSidebarProjectGroupsInput {
@@ -52,19 +50,17 @@ interface BuildSidebarProjectGroupsInput {
    */
   readonly pinnedSessionIds?: readonly string[]
   /**
-   * The unfiltered session list, used only to populate `allSessions`.
-   *
-   * Defaults to `sessions`, which is correct when nothing is filtered and keeps existing callers
-   * and tests working unchanged.
+   * The whole session list, used only to populate `allSessions`. Defaults to `sessions`, which is
+   * what the sidebar passes now that no search narrows the sections (ADR 0090).
    */
   readonly allSessions?: readonly SessionSummary[]
   /**
    * Hide unpinned Worker Sessions from their project group (ADR 0051).
    *
-   * Workers live in the Hive panel; the sidebar lists Queens and independent sessions. Only a
-   * status filter or search that matches a Worker lists it flat, and pinned Workers are hoisted
-   * by `pinnedSessionIds` before this rule applies. Off by default so existing callers and
-   * tests keep the unfiltered behaviour.
+   * Workers live in the Hive panel; the sections list Queens and independent sessions. Sidebar
+   * search lists a matching Worker in its own list, and pinned Workers are hoisted by
+   * `pinnedSessionIds` before this rule applies. Off by default so existing callers and tests
+   * keep listing every session.
    */
   readonly excludeUnpinnedWorkers?: boolean
   /**
@@ -104,18 +100,6 @@ function addUniqueProjectPath(paths: string[], path: string | null) {
   }
   paths.push(normalized)
   return true
-}
-
-/**
- * Whether the sidebar is narrowed to a status filter or search, which lists matching Workers
- * flat instead of leaving them to the Hive panel (ADR 0051). Remote results are no exception:
- * a narrowed list must never hide a Worker its chip count included.
- */
-export function sidebarListsWorkersFlat(input: {
-  readonly filterState: string | null
-  readonly normalizedQuery: string
-}) {
-  return input.filterState !== null || input.normalizedQuery !== ''
 }
 
 export function buildSidebarProjectGroups({
@@ -180,9 +164,6 @@ export function buildSidebarProjectGroups({
 
   return {
     chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),
-    pinnedChatCount: sessions.filter(
-      (session) => isChatSession(session) && pinned.has(String(session.id)),
-    ).length,
     projects: projectPaths.map((projectPath) => {
       const projectSessions = sessionsByProject.get(projectPath) ?? []
       const unpinnedSessions = projectSessions.filter(listed)

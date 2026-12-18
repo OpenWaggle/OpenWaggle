@@ -17,8 +17,6 @@ interface SidebarChatsSectionProps {
   readonly chats: readonly SessionSummary[]
   /** A new Chat is open and not yet sent, and what its row opens. */
   readonly draftChat: { readonly open: boolean; readonly onSelect: () => void }
-  /** A status filter or search is narrowing the list. */
-  readonly narrowed: boolean
   /** The open Session, and the Chat whose Worker is open, kept highlighted as a project's Queen is (ADR 0051). */
   readonly active: SidebarChatsActive
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
@@ -44,7 +42,6 @@ function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
 export function SidebarChatsSection({
   chats,
   draftChat,
-  narrowed,
   active,
   workerAttentionOf,
   sessionActions,
@@ -79,7 +76,6 @@ export function SidebarChatsSection({
                 actions={sessionActions}
                 detailed={detailed}
                 workerAttention={workerAttentionOf(String(chat.id))}
-                showLineageParent={narrowed && chat.lineage?.role === 'worker'}
               />
             ))}
           </ul>

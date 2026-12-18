@@ -279,25 +279,28 @@ describe('Pinned section', () => {
   })
 
   /*
-   * A narrowed list cannot be reordered.
-   *
-   * Reordering is "between these two rows", and with rows hidden the two on screen are not the two
-   * in the list: moving a pin past the only other visible one silently jumped every hidden pin
-   * above it. Positions are already computed over the unfiltered section for the same reason.
+   * Sidebar search lists its matches in its own list and never narrows Pinned (ADR 0090), so the
+   * section is always the whole list and can always be reordered.
    */
-  it('withdraws reordering while a filter narrows the section', () => {
+  it('is not drawn while a search is set, and comes back whole and reorderable', () => {
     resetStores([pin(PINNED_ID, 'i'), pin(PLAIN_ID, 'q')])
     useSidebarFilterStore.setState({ query: 'Plain' })
     render(<Sidebar />)
 
+    expect(screen.queryByRole('region', { name: 'Pinned sessions' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search sessions' }), { key: 'Escape' })
+
+    expect(
+      within(pinnedSection())
+        .getAllByRole('listitem')
+        .map((row) => row.getAttribute('data-session-id')),
+    ).toEqual([String(PINNED_ID), String(PLAIN_ID)])
     fireEvent.click(
       within(pinnedSection()).getByRole('button', {
         name: 'Open session actions for Plain session',
       }),
     )
-
-    expect(screen.queryByText('Move up')).not.toBeInTheDocument()
-    expect(screen.queryByText('Move down')).not.toBeInTheDocument()
+    expect(screen.getByText('Move up')).toBeInTheDocument()
   })
 
   it('offers no move on the only pinned row', () => {

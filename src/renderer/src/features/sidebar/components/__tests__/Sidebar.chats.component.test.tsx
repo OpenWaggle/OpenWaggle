@@ -96,15 +96,7 @@ function resetStores(sessions: readonly SessionSummary[]) {
     baseProviderModels: [],
     providerModels: [],
   })
-  useChatStore.setState({
-    sessions: [...sessions],
-    sessionById: new Map(),
-    missingSessionIds: new Set(),
-    draftSession: null,
-    activeSessionId: null,
-    activeSession: null,
-    error: null,
-  })
+  useChatStore.setState({ ...useChatStore.getInitialState(), sessions: [...sessions] })
   useSessionStore.setState({
     ...useSessionStore.getInitialState(),
     sessions: [...sessions],
@@ -229,10 +221,12 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(within(chatsSection()).getByText('Chats')).toBeInTheDocument()
   })
 
-  it('shows only its heading when no Chat matches the search', async () => {
-    useSidebarFilterStore.setState({ query: 'provider' })
+  it('gives way to the search list, where a Chat says "Chat" for its project', async () => {
+    useSidebarFilterStore.setState({ query: 'gift' })
     await renderSidebar()
-    expect(within(chatsSection()).queryByRole('list')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull()
+    const row = screen.getByRole('option', { name: /Gift ideas for dad/ })
+    expect(row.querySelector('[data-qa="sidebar-search-result-place"]')?.textContent).toBe('Chat')
   })
 
   it("shows a Chat's Workers with their Chat, as a project shows a Queen's", async () => {
@@ -257,13 +251,15 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(home?.textContent).toContain('Gift ideas for dad')
   })
 
-  it('names the Chat that spawned a Worker a search lists', async () => {
+  it('lists a Worker a search matches, naming the Chat that spawned it', async () => {
     resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
-    useSidebarViewStore.getState().toggleDetailedRows('chats')
     useSidebarFilterStore.setState({ query: 'flight' })
     await renderSidebar()
 
-    expect(within(chatsSection()).getByText('Spawned by Gift ideas for dad')).toBeInTheDocument()
+    const row = screen.getByRole('option', { name: /Compare flight prices/ })
+    expect(row.querySelector('[data-qa="sidebar-search-result-place"]')?.textContent).toBe(
+      'Spawned by Gift ideas for dad · Chat',
+    )
   })
 
   it('offers rename, pin and the session link on a Chat, but not clone, which needs a project', async () => {

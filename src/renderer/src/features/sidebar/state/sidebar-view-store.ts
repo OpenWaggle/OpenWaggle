@@ -28,10 +28,10 @@ export const DEFAULT_SESSION_SORT_MODE: SidebarSessionSortMode = 'recent'
  *
  * Only preferences the user authored by hand live here: the sort, collapsed projects, and the
  * section preferences of ADR 0090 (`sidebar-view-fields.ts`). Collapsing nine projects to focus
- * on one is work, and losing it on restart threw that work away. The chip filter is
- * deliberately absent: a filter subtracts sessions, so one left over from three days ago
- * would open the app showing a near-empty list with no memory of why. Sorting and
- * collapsing rearrange, and rearrangement is safe to remember.
+ * on one is work, and losing it on restart threw that work away. Sidebar search and its State
+ * chip are deliberately absent: a search left over from three days ago would open the app on a
+ * list of results with no memory of why. Sorting and collapsing rearrange, and rearrangement is
+ * safe to remember.
  */
 interface SidebarViewState {
   readonly sessionSortMode: SidebarSessionSortMode

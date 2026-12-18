@@ -83,7 +83,7 @@ interface SessionListItemProps {
   readonly pinnedRow?: SessionPinnedRowState
   /** How many of this Queen's hidden Workers need the user (ADR 0051); Queen rows only. */
   readonly workerAttention?: QueenWorkerAttention
-  /** Name the Worker's parent on line two: pinned rows always, narrowed rows for flat Workers. */
+  /** Name the Worker's parent on line two: which Pinned rows do, since Pinned lists a Worker without its Queen. */
   readonly showLineageParent?: boolean
   /** The section's "Detailed rows" is on: draw the second line (ADR 0090, decision 19). */
   readonly detailed?: boolean
@@ -99,8 +99,8 @@ interface SessionListItemProps {
 /**
  * The Hive metadata a row's second line carries (ADR 0051).
  *
- * A Pinned Worker row always names its parent; a narrowed project row names it so a flat Worker
- * is never mistaken for an ordinary session.
+ * A Pinned Worker row names its parent, so a Worker listed without its Queen is never mistaken
+ * for an ordinary session.
  */
 function resolveHiveRowMeta(input: {
   readonly session: SessionSummary

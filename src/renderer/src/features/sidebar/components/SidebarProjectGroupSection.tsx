@@ -138,7 +138,6 @@ function ProjectSessionRow({
           onToggle: () => branchActions.toggle(session.id, !disclosure.rowsCollapsed),
         }}
         workerAttention={state.workerAttentionOf(String(session.id))}
-        showLineageParent={state.narrowed && session.lineage?.role === 'worker'}
       />
       <SidebarBranchRows sessionId={String(session.id)} rows={branchRows} actions={branchActions} />
     </div>

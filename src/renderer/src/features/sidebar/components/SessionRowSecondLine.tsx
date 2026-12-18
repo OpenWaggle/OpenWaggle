@@ -40,7 +40,7 @@ export function SessionRowSecondLine({
   readonly shortcutIndex: number | null
   /** A Queen's hidden Workers: "n need you", and a muted "n waiting for ‹Queen›" (ADR 0059). */
   readonly workerAttention?: QueenWorkerAttention
-  /** Name the Worker's parent in text, for Pinned and narrowed flat Worker rows. */
+  /** Name the Worker's parent in text, for a Pinned Worker row. */
   readonly showLineageParent?: boolean
 }) {
   const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
@@ -222,7 +222,7 @@ export function SessionLineageIndicator({
   showParent = false,
 }: {
   readonly session: SessionSummary
-  /** Render the parent's title as text, for pinned and narrowed Worker rows (ADR 0051). */
+  /** Render the parent's title as text, for a Pinned Worker row (ADR 0051). */
   readonly showParent?: boolean
 }) {
   const lineage = sessionLineagePresentation(session)

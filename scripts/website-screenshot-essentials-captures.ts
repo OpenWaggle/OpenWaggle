@@ -130,7 +130,7 @@ export async function captureSidebarStates(context: CaptureContext) {
   await ensureLiveSessions(context)
   await openSession(page, WORKING_TITLE)
   const nav = sidebar(page)
-  const chips = nav.getByRole('group', { name: 'Filter sessions by state' })
+  const chips = nav.getByRole('group', { name: 'Show sessions by state' })
   const interrupted = nav.getByRole('listitem').filter({ hasText: INTERRUPTED_SESSION_TITLE })
   await interrupted.getByText('↑2 ↓1').waitFor({ timeout: UI_TIMEOUT_MS })
   // The seeded Hive finished while nobody had it open, so it reads Done.

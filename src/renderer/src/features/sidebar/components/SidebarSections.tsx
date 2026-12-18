@@ -93,11 +93,10 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       key="chats"
       chats={controller.sessionGroups.chats}
       draftChat={{ open: controller.draftChat, onSelect: controller.handleNewChat }}
-      narrowed={controller.narrowed}
       active={active}
       workerAttentionOf={renderState.workerAttentionOf}
       sessionActions={actions.session}
-      scroll={{ maxHeightPx: layout.chatsBodyPx, onNearEnd: controller.loadMoreVisibleSessions }}
+      scroll={{ maxHeightPx: layout.chatsBodyPx, onNearEnd: controller.loadMoreSessions }}
     />
   )
 
@@ -113,8 +112,6 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
           menuOpen: controller.pinnedSortMenuOpen,
           onSetMenuOpen: controller.setPinnedSortMenuOpen,
           onSetMode: controller.setPinnedSortMode,
-          // A narrowed list is not the list, so it cannot be reordered.
-          reorderable: controller.filterState === null && controller.searchQuery.trim() === '',
         }}
         displayProjectName={controller.displayProjectName}
         sessionActions={actions.session}
@@ -144,10 +141,7 @@ function SidebarProjectsSection({ controller, actions, renderState }: SidebarSec
         onSetSortMenuOpen={controller.setSortMenuOpen}
         onSetSortMode={controller.setSortMode}
       />
-      <SidebarScroller
-        className="min-h-0 flex-1 pb-3"
-        onNearEnd={controller.loadMoreVisibleSessions}
-      >
+      <SidebarScroller className="min-h-0 flex-1 pb-3" onNearEnd={controller.loadMoreSessions}>
         <SidebarProjectList
           sessionGroups={controller.sessionGroups}
           projectRollUp={controller.projectRollUp}
@@ -157,8 +151,8 @@ function SidebarProjectsSection({ controller, actions, renderState }: SidebarSec
           sessionActions={actions.session}
           branchActions={actions.branch}
         />
-        {controller.hasMoreVisibleSessions ? (
-          <SidebarLoadMoreButton loadMore={controller.loadMoreVisibleSessions} />
+        {controller.hasMoreSessions ? (
+          <SidebarLoadMoreButton loadMore={controller.loadMoreSessions} />
         ) : null}
       </SidebarScroller>
     </section>
