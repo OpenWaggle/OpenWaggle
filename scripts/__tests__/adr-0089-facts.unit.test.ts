@@ -144,10 +144,14 @@ describe('ADR 0089', () => {
   })
 
   it('leads each budget a later change moves, in whole quanta, to its value now', () => {
-    for (const { name, from, to } of LATER_CHANGES) {
+    for (const name of new Set(LATER_CHANGES.map((change) => change.name))) {
       const now = budget(name)
-      expect(now?.value, name).toBe(to)
-      expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
+      const changes = LATER_CHANGES.filter((change) => change.name === name)
+      changes.forEach(({ from, to }, index) => {
+        expect(from, name).toBe(changes[index - 1]?.to ?? from)
+        expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
+      })
+      expect(now?.value, name).toBe(changes.at(-1)?.to)
     }
   })
 })
