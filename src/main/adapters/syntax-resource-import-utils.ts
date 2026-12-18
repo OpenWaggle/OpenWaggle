@@ -10,8 +10,8 @@ import type {
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { type ParseError, parse as parseJsonc } from 'jsonc-parser'
-import { parse as parsePlist } from 'plist'
 import { platformPath, platformPathFor, runPlatformEffect } from '../platform/platform-services'
+import { loadPlist } from './plist/plist'
 import {
   linkStatus,
   openGuardedFile,
@@ -225,11 +225,12 @@ async function readBoundedFileHandle(
   return Buffer.concat(chunks, totalBytes)
 }
 
-export function parseTextMatePlist(source: string) {
+export async function parseTextMatePlist(source: string) {
   if (/<!DOCTYPE|<!ENTITY/iu.test(source)) {
     throw new Error('TextMate plist imports cannot contain document types or entities.')
   }
-  const parsed: unknown = parsePlist(source)
+  const { parse } = await loadPlist()
+  const parsed: unknown = parse(source)
   assertSyntaxSourceComplexity(parsed)
   return parsed
 }
