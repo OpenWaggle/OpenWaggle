@@ -164,7 +164,11 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   projects yet" and "N chats pinned above" are gone.
 - **Not built.** In a window too short for even the squeezed sections (under about 374px for
   them), Projects gets less than its minimum. When Pages is folded only for lack of room, its
-  heading still toggles the person's own fold, with nothing to see until the window grows.
+  heading still toggles the person's own fold, with nothing to see until the window grows. A row
+  of the search list opens its menu (pin, rename, archive and the rest) only from a right-click:
+  the row is an option of the field's list, not a focus stop, and the shared `ContextMenu` does
+  not take focus when it opens, so a key on the field would open a menu the keyboard cannot use.
+  From the keyboard, Enter opens the Session and its row in the sections has the menu button.
 
 ## Open
 
