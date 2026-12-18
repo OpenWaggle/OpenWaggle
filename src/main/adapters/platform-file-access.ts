@@ -59,13 +59,17 @@ export interface TemporaryFileWrite {
 export function writeFileSynced(
   filePath: string,
   content: string | Uint8Array,
-  options: { readonly mode?: number },
+  options: {
+    readonly mode?: number
+    /** Fail with `AlreadyExists` rather than truncate a file that is there. */
+    readonly exclusive?: boolean
+  },
 ) {
   return Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const file = yield* fs.open(filePath, {
-        flag: 'w',
+        flag: options.exclusive === true ? 'wx' : 'w',
         ...(options.mode === undefined ? {} : { mode: options.mode }),
       })
       yield* file.writeAll(

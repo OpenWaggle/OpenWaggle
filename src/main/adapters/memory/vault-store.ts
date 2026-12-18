@@ -10,21 +10,19 @@
  * written.
  */
 import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
+import { createLogger } from '../../logger'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
-import {
-  folderFileNames,
-  readPageFile,
-  removePageFile,
-  rewritePageFile,
-  writePageFile,
-} from './vault-files'
+import { folderFileNames, readPageFile, removePageFile, writePageFile } from './vault-files'
+import { rewritePageFile, settlePageBackup } from './vault-page-backup'
 import { agentFolderOf, type VaultLayout } from './vault-layout'
 import { noteWithPage, type VaultNote } from './vault-notes'
 import { rewriteAgentPage, serializeAgentPage } from './vault-agent-page'
 import { withPagePin } from './vault-page-file'
 import { pageFileStem, pageTitle, uniquePageFileName } from './vault-page-names'
+
+const logger = createLogger('vault')
 
 /** Another Host's write takes milliseconds; a lock held longer belongs to a stuck process. */
 const WRITE_LOCK_WAIT_MS = 10_000
@@ -77,11 +75,20 @@ async function removePages(
   return gone.flat()
 }
 
+/**
+ * Runs `change` under the vault's write lock, after putting back a page a pin left cut short: a
+ * crash, or a failed put-back, leaves its backup beside the index. Logged by path only.
+ */
 function locked<T>(context: VaultStoreContext, change: () => Promise<T>) {
-  return withProcessFileLock(context.writeLock, change, {
-    waitUntilAvailable: true,
-    maxWaitMs: WRITE_LOCK_WAIT_MS,
-  })
+  return withProcessFileLock(
+    context.writeLock,
+    async () => {
+      const settled = await settlePageBackup(context.root, context.pageBackup)
+      if (settled !== null) logger.warn('Settled a vault page backup a write left', settled)
+      return change()
+    },
+    { waitUntilAvailable: true, maxWaitMs: WRITE_LOCK_WAIT_MS },
+  )
 }
 
 /** Whether `name` is the one OpenWaggle gives a page about `text`, a clash number included. */

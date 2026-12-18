@@ -1,16 +1,25 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
-import { testVault } from './vault-test-support'
+import { agentNote, testVault } from './vault-test-support'
 
-/** The page whose next in-place write fails after it truncated the file and wrote a few bytes. */
+/** The index, its journal and the write lock: every other data file is a backup. */
+const INDEX_AND_LOCK = /\.(sqlite|sqlite-\w+|write|write\.lock)$/
+
+/**
+ * Writes to the page named `page` that fail: the next `failures` of them, each after truncating
+ * the file and writing a few bytes when `truncate` is set. `writes` counts every write to it.
+ */
 const failing = vi.hoisted(() => {
-  const value: { page: string | null; dataFolder: string | null; backups: string[] } = {
-    page: null,
-    dataFolder: null,
-    backups: [],
-  }
+  const value: {
+    page: string | null
+    failures: number
+    truncate: boolean
+    dataFolder: string | null
+    backups: string[]
+    writes: number
+  } = { page: null, failures: 0, truncate: true, dataFolder: null, backups: [], writes: 0 }
   return value
 })
 
@@ -19,23 +28,21 @@ vi.mock('../../platform-file-access', async (importOriginal) => {
   const writeFileSynced = (
     filePath: string,
     content: string | Uint8Array,
-    options: { readonly mode?: number },
+    options: Parameters<typeof actual.writeFileSynced>[2],
   ) => {
     if (failing.page === null || !filePath.endsWith(failing.page)) {
       return actual.writeFileSynced(filePath, content, options)
     }
-    failing.page = null
-    return actual.writeFileSynced(filePath, content.slice(0, 4), options).pipe(
+    failing.writes += 1
+    if (failing.failures === 0) return actual.writeFileSynced(filePath, content, options)
+    failing.failures -= 1
+    const written = failing.truncate
+      ? actual.writeFileSynced(filePath, content.slice(0, 4), options)
+      : Effect.void
+    return written.pipe(
       Effect.andThen(
         Effect.promise(async () => {
-          const folder = failing.dataFolder ?? ''
-          const names = await readdir(folder)
-          const backups = names.filter(
-            (name) => !/\.(sqlite|sqlite-\w+|write|write\.lock)$/.test(name),
-          )
-          failing.backups = await Promise.all(
-            backups.map((name) => readFile(path.join(folder, name), 'utf8')),
-          )
+          failing.backups = await backupFiles(failing.dataFolder ?? '')
         }),
       ),
       Effect.andThen(Effect.fail(new Error('No space left on device'))),
@@ -45,39 +52,93 @@ vi.mock('../../platform-file-access', async (importOriginal) => {
 })
 
 /** The data folder's files other than the index, its journal and the write lock. */
-async function extraDataFiles(dataFolder: string) {
+async function backupFiles(dataFolder: string) {
   const names = await readdir(dataFolder)
-  return names.filter((name) => !/\.(sqlite|sqlite-\w+|write|write\.lock)$/.test(name))
+  return names.filter((name) => !INDEX_AND_LOCK.test(name))
 }
+
+function failPageWrites(
+  page: string,
+  dataFolder: string,
+  failures: number,
+  options: { readonly truncate: boolean } = { truncate: true },
+) {
+  Object.assign(failing, { page, dataFolder, failures, truncate: options.truncate, writes: 0 })
+}
+
+async function pinnedPage(vault: Awaited<ReturnType<typeof testVault>>, name: string) {
+  const page = (await vault.list()).find((note) => note.text === name)
+  if (!page) throw new Error(`Expected ${name}`)
+  return vault.save({ ...page, load: 'always' })
+}
+
+const TRAVEL = '# Travel\n\nWindow seat.\nAisle on night trains.\n'
 
 describe("pinning the user's page keeps a backup until the page is rewritten (PR #650 review)", () => {
   it('puts the original bytes back when the write fails after truncating the page', async () => {
     const vault = await testVault()
-    const original = '# Travel\n\nWindow seat.\nAisle on night trains.\n'
-    await vault.write('Travel.md', original)
-    const [page] = await vault.list()
-    if (!page) throw new Error('Expected the page')
-    failing.page = 'Travel.md'
-    failing.dataFolder = vault.dataFolder
+    await vault.write('Travel.md', TRAVEL)
+    failPageWrites('Travel.md', vault.dataFolder, 1)
 
-    await expect(vault.save({ ...page, load: 'always' })).rejects.toThrow()
+    await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
 
-    expect(failing.backups).toEqual([original])
-    expect(await vault.read('Travel.md')).toBe(original)
-    expect(await extraDataFiles(vault.dataFolder)).toEqual([])
+    expect(failing.backups).toHaveLength(1)
+    expect(await vault.read('Travel.md')).toBe(TRAVEL)
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
     expect(await vault.files()).toEqual(['Travel.md'])
   })
 
   it('leaves no backup behind once the page is rewritten', async () => {
     const vault = await testVault()
     await vault.write('Travel.md', 'Window seat.')
-    const [page] = await vault.list()
-    if (!page) throw new Error('Expected the page')
 
-    await vault.save({ ...page, load: 'always' })
+    await pinnedPage(vault, 'Travel')
 
     expect(await vault.read('Travel.md')).toBe('---\nopenwaggle: always\n---\nWindow seat.')
-    expect(await extraDataFiles(vault.dataFolder)).toEqual([])
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
     expect(await vault.files()).toEqual(['Travel.md'])
+  })
+})
+
+describe('a backup left by a write that could not finish (PR #650 review)', () => {
+  // A crash, or a failed put-back, left the page cut short and the backup beside the index.
+  it('is put back on its page by the next write, a pin of another page', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const vault = await testVault()
+    await vault.write('Travel.md', TRAVEL)
+    await vault.write('Food.md', 'No coriander.')
+    failPageWrites('Travel.md', vault.dataFolder, 2)
+    await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
+    expect(await vault.read('Travel.md')).not.toBe(TRAVEL)
+    expect(await backupFiles(vault.dataFolder)).toHaveLength(1)
+
+    await pinnedPage(vault, 'Food')
+
+    expect(await vault.read('Travel.md')).toBe(TRAVEL)
+    expect(await vault.read('Food.md')).toBe('---\nopenwaggle: always\n---\nNo coriander.')
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
+    const logged = warn.mock.calls.filter(([message]) => String(message).includes('backup'))
+    expect(logged).toEqual([
+      [expect.stringContaining('[vault]'), expect.objectContaining({ path: 'Travel.md' })],
+    ])
+    expect(JSON.stringify(logged)).not.toMatch(/Window seat/)
+    warn.mockRestore()
+  })
+
+  it('is only removed by the next write, an agent save, when its page holds the same bytes', async () => {
+    const vault = await testVault()
+    await vault.write('Travel.md', TRAVEL)
+    failPageWrites('Travel.md', vault.dataFolder, 2, { truncate: false })
+    await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
+    expect(await backupFiles(vault.dataFolder)).toHaveLength(1)
+    const before = await stat(path.join(vault.vault, 'Travel.md'))
+    failing.writes = 0
+
+    await vault.save(agentNote({ text: 'Prefers trains.' }))
+
+    expect(failing.writes).toBe(0)
+    expect(await readFile(path.join(vault.vault, 'Travel.md'), 'utf8')).toBe(TRAVEL)
+    expect((await stat(path.join(vault.vault, 'Travel.md'))).mtimeMs).toBe(before.mtimeMs)
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
   })
 })

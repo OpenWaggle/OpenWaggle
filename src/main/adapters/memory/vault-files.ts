@@ -27,8 +27,7 @@ const STAT_CONCURRENCY = 32
 /** A page larger than this is not read: far above any note, and a sign of an export or a dump. */
 export const VAULT_PAGE_MAX_BYTES = 2 * 1_048_576
 
-const BYTE_ORDER_MARK = '\uFEFF'
-const UTF8_BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf] as const
+export const BYTE_ORDER_MARK = '\uFEFF'
 
 /** One page a walk found, by its path inside the vault. */
 export interface VaultFileStat {
@@ -106,7 +105,7 @@ export async function walkVault(root: string, layout: VaultLayout) {
 }
 
 /** A regular file at `path`, not a link; null when nothing is there. */
-async function regularFile(root: string, path: string) {
+export async function regularFile(root: string, path: string) {
   try {
     const info = await withFileSystem((fs) => fs.lstat(absolute(root, path)))
     if (info.type !== 'File') throw new Error(`${path} is not a regular file in the vault.`)
@@ -201,51 +200,29 @@ export async function writePageFile(root: string, path: string, content: string)
   }
 }
 
-/**
- * Rewrites a page the user wrote in place, through real folders inside the vault: the same file,
- * so its mode, owner and creation time (which orders pinned pages) stay. False when it is gone.
- *
- * A byte order mark the page starts with is kept: `readPageFile` leaves it out of the text.
- * Writing in place truncates the page first, so its bytes are written and synced to `backup`
- * (outside the vault) before, put back when the write fails, and removed once the page is
- * written. A backup that cannot be put back stays, so the page can still be recovered from it.
- */
-export async function rewritePageFile(root: string, path: string, content: string, backup: string) {
-  if ((await regularFile(root, path)) === null) return false
+/** The page's full path, refused when a link takes its folder out of the vault. */
+export async function pageInside(root: string, path: string) {
   const folder = absolute(root, path.slice(0, Math.max(0, path.lastIndexOf('/'))))
   if (!isInside(root, await runPlatformEffect(realPathAsStored(folder)))) throw outside(root, path)
-  const file = absolute(root, path)
-  const original = await withFileSystem((fs) => fs.readFile(file))
-  await runPlatformEffect(writeFileSynced(backup, original, {}))
-  const marked = startsWithByteOrderMark(original) && !content.startsWith(BYTE_ORDER_MARK)
+  return absolute(root, path)
+}
+
+/** The page's full path when it is still a regular file inside the vault, else null. */
+export async function pageStillThere(root: string, path: string) {
+  const info = await withFileSystem((fs) => fs.lstat(absolute(root, path))).catch(
+    (error: unknown) => {
+      if (isNotFound(error)) return null
+      throw error
+    },
+  )
+  if (info?.type !== 'File') return null
   try {
-    await runPlatformEffect(
-      writeFileSynced(file, marked ? `${BYTE_ORDER_MARK}${content}` : content, {}),
-    )
+    return await pageInside(root, path)
   } catch (error) {
-    const restored = await runPlatformEffect(writeFileSynced(file, original, {})).then(
-      () => true,
-      () => false,
-    )
-    if (!restored) {
-      throw unavailable(
-        `${path} could not be rewritten or put back; its earlier text is in ${backup}.`,
-        error,
-      )
-    }
-    await removeBackup(backup)
+    // A link took its folder out of the vault: nothing is written there.
+    if (error instanceof MemoryProviderError) return null
     throw error
   }
-  await removeBackup(backup)
-  return true
-}
-
-function startsWithByteOrderMark(bytes: Uint8Array) {
-  return UTF8_BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte)
-}
-
-function removeBackup(backup: string) {
-  return withFileSystem((fs) => fs.remove(backup, { force: true }))
 }
 
 /** Removes a page reached through real folders inside the vault; false when it was already gone. */

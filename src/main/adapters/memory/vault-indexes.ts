@@ -27,7 +27,7 @@ export interface VaultIndexesOptions {
 export interface VaultDataFiles {
   /** The file the vault's write lock is taken on (proper-lockfile adds `.lock` to it). */
   readonly writeLock: string
-  /** A user's page as it was, kept while a pin rewrites the page in place. */
+  /** A user's page as it was while a pin rewrites it in place, until a write settles it. */
   readonly pageBackup: string
 }
 

@@ -130,7 +130,7 @@ When Memory uses your Obsidian vault, OpenWaggle writes in the vault only in the
 | --- | --- |
 | `<hash>.sqlite` | The vault's search index: each page's size and modification time, its text as you wrote it, secrets included, search passages with secret-looking text removed, and their meaning vectors. SQLite keeps `-wal` and `-shm` files beside it. |
 | `<hash>.write.lock` | A folder that exists while OpenWaggle writes in the vault, so only one OpenWaggle process writes there at a time. |
-| `<hash>.page-backup` | A copy of one of your pages while OpenWaggle pins or unpins it. It exists only for the moment of the write, and OpenWaggle copies it back if the write fails. If the page could not be put back, the error names this file. |
+| `<hash>.page-backup` | A copy of one of your pages, with its path in the vault, while OpenWaggle pins or unpins it. It exists only for the moment of the write, and OpenWaggle copies it back if the write fails. If OpenWaggle stopped before that, or could not put the page back, its next change to the vault puts the page back and removes the file. |
 
 `<hash>` is the first 16 hexadecimal digits of the SHA-256 of the vault folder's full path.
 
