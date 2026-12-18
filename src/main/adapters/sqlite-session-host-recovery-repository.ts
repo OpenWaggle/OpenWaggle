@@ -1,10 +1,12 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
+import { RunId, SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { SessionHostRecoveryRepositoryError } from '../errors'
 import { SessionHostRecoveryRepository } from '../ports/session-host-recovery-repository'
 import { localUserFollowUpSql } from './sqlite-local-user-follow-up'
+import { settleWorkerRunLostToHost } from './sqlite-worker-host-loss-settlement'
 
 interface RunRow {
   readonly id: string
@@ -115,6 +117,20 @@ function pausePersonFollowUpsPastCapacity(sql: SqlClient.SqlClient, now: number)
   `
 }
 
+/**
+ * A lost Worker Run tells its parent like a failed one (ADR 0030, amended 2026-12-14). Resolves
+ * to the parents a recent loss may wake.
+ */
+function settleLostWorkerRuns(sql: SqlClient.SqlClient, runs: readonly RunRow[], now: number) {
+  return Effect.forEach(runs, (run) =>
+    settleWorkerRunLostToHost(sql, {
+      sessionId: SessionId(run.session_id),
+      runId: RunId(run.id),
+      now,
+    }),
+  ).pipe(Effect.map((parents) => [...new Set(parents.filter((parent) => parent !== undefined))]))
+}
+
 function recoverAfterHostLoss(sql: SqlClient.SqlClient, now: number) {
   return sql
     .withTransaction(
@@ -164,6 +180,7 @@ function recoverAfterHostLoss(sql: SqlClient.SqlClient, now: number) {
             WHERE id IN ${sql.in(runIds)}
           `
         }
+        const wakeParents = yield* settleLostWorkerRuns(sql, runs, now)
         yield* pauseRemainingPendingQueues(sql, now)
         yield* pausePersonFollowUpsPastCapacity(sql, now)
         const pendingOperations = yield* sql<PendingOperationRow>`
@@ -210,6 +227,7 @@ function recoverAfterHostLoss(sql: SqlClient.SqlClient, now: number) {
               ...pendingQueues.map((queue) => queue.session_id),
             ]),
           ],
+          ...(wakeParents.length > 0 ? { lostWorkerWakeParentIds: wakeParents } : {}),
           deniedAuthorizationRequestIds: authorizationRequests.map((request) => request.id),
           recoveredOperationIds: recoverableOperations.map((operation) => String(operation.id)),
           pendingHandoffs: pendingHandoffs.map((operation) => ({

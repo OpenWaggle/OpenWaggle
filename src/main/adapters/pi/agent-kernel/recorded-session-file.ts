@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, dirname, resolve } from 'node:path'
 import { SessionManager } from '@earendil-works/pi-coding-agent'
 import type { SessionDetail } from '@shared/types/session'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { platformPath } from '../../../platform/platform-services'
 import { resolvePiSessionDirectory } from '../pi-session-directory'
 
 /** `2026-10-09T10-41-32-337Z` at the start of a Pi file name, before `_<id>.jsonl`. */
@@ -36,23 +38,26 @@ function neverWritten(session: SessionDetail) {
  * back in `pi --resume` as a stub without its history, and the deletion stop refusing its Runs.
  */
 export function startRecordedPiSessionFile(session: SessionDetail, cwd: string) {
-  const file = session.piSessionFile?.trim()
-  const id = session.piSessionId
-  if (!file || !id || existsSync(file) || !neverWritten(session)) return undefined
-  if (!basename(file).endsWith(`_${id}.jsonl`)) return undefined
-  const header = SessionManager.inMemory(cwd, { id }).getHeader()
-  if (!header) return undefined
-  const timestamp = fileNameTimestamp(basename(file))
-  try {
-    mkdirSync(dirname(file), { recursive: true })
-    // `wx`: never over a file another writer created meanwhile.
-    writeFileSync(file, `${JSON.stringify({ ...header, ...(timestamp ? { timestamp } : {}) })}\n`, {
-      flag: 'wx',
-    })
-  } catch {
-    return existsSync(file) ? file : undefined
-  }
-  return file
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const exists = (candidate: string) =>
+      fs.exists(candidate).pipe(Effect.orElseSucceed(() => false))
+    const file = session.piSessionFile?.trim()
+    const id = session.piSessionId
+    if (!file || !id || !neverWritten(session) || (yield* exists(file))) return undefined
+    if (!path.basename(file).endsWith(`_${id}.jsonl`)) return undefined
+    const header = SessionManager.inMemory(cwd, { id }).getHeader()
+    if (!header) return undefined
+    const timestamp = fileNameTimestamp(path.basename(file))
+    const content = `${JSON.stringify({ ...header, ...(timestamp ? { timestamp } : {}) })}\n`
+    return yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
+      // `wx`: never over a file another writer created meanwhile.
+      Effect.andThen(fs.writeFileString(file, content, { flag: 'wx' })),
+      Effect.as(file),
+      Effect.catch(() => exists(file).pipe(Effect.map((there) => (there ? file : undefined)))),
+    )
+  })
 }
 
 /**
@@ -69,6 +74,8 @@ export function newPiSessionDirectory(session: SessionDetail, runDirectory: stri
   const inWorktree =
     project &&
     (session.workspaceKind === 'worktree' ||
-      (worktree !== undefined && worktree !== '' && resolve(worktree) === resolve(runDirectory)))
+      (worktree !== undefined &&
+        worktree !== '' &&
+        platformPath().resolve(worktree) === platformPath().resolve(runDirectory)))
   return resolvePiSessionDirectory(inWorktree ? project : runDirectory)
 }

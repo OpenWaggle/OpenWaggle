@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { canonicalJson } from '@shared/canonical-json'
 import type { SessionExportManifest } from '@shared/types/session-export'
@@ -83,7 +82,7 @@ function createOperation(
         return { operation: sessionExportOperationRecord(existing), replayed: true }
       }
 
-      const operationId = randomUUID()
+      const operationId = globalThis.crypto.randomUUID()
       const branchScope = input.command.branchScope ?? 'active-branch'
       yield* sql`
         INSERT INTO session_export_operations (

@@ -204,7 +204,7 @@ describe('a Hive Session in the pop-out (decision 15)', () => {
     expect(screen.getByText('reviewer')).toBeTruthy()
   })
 
-  it('opens the Hive panel from a Queen’s Running Workers', async () => {
+  it('opens the Hive panel on a Queen’s Running Workers (issue 639)', async () => {
     startPopOutHeader(bridge, [
       catalogSession({
         lineage: {
@@ -215,16 +215,17 @@ describe('a Hive Session in the pop-out (decision 15)', () => {
         },
       }),
     ])
-    const showSurface = vi.fn()
+    const showRunningWorkers = vi.fn()
     const unregister = registerRightPanelController({
       toggleSurface: vi.fn(),
-      showSurface,
+      showSurface: vi.fn(),
+      showRunningWorkers,
       togglePanel: vi.fn(),
       closePanel: vi.fn(),
     })
     await renderHeader()
-    fireEvent.click(screen.getByRole('button', { name: /open Hive panel/u }))
-    expect(showSurface).toHaveBeenCalledExactlyOnceWith('hive')
+    fireEvent.click(screen.getByRole('button', { name: /show them in the Hive panel/u }))
+    expect(showRunningWorkers).toHaveBeenCalledOnce()
     unregister()
   })
 })

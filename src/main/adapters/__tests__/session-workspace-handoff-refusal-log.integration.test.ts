@@ -56,7 +56,7 @@ describe('the Session Host’s log of a refused Workspace handoff', () => {
     async () => {
       await git(target, ['update-index', '--assume-unchanged', 'old.txt'])
       await fs.writeFile(path.join(target, 'old.txt'), 'the target’s own, and longer\n')
-      const message = `File old.txt has changes in ${namedWorkspace('target', target)} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`
+      const message = `File old.txt has changes in ${await namedWorkspace('target', target)} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`
 
       const { outcome } = await handOffIntoExistingWorkspace({ temporaryRoot, repository, target })
 

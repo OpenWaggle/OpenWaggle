@@ -1,12 +1,14 @@
-import { randomUUID } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import type { PreparedAttachment } from '@shared/types/agent'
-import { isEnoent } from '@shared/utils/node-error'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { toPublicPreparedAttachment } from './attachment-preparation'
 import { browserAttachmentMetadataJson } from './browser-attachment-metadata'
+import { isNotFound } from '../platform/platform-file-errors'
 
 interface PreparedAttachmentCapability {
   readonly attachment: PreparedAttachment
@@ -36,7 +38,39 @@ let loadPromise: Promise<void> | null = null
 let writeQueue: Promise<void> = Promise.resolve()
 
 function normalizeCapabilityPath(filePath: string) {
-  return path.normalize(filePath)
+  return platformPath().normalize(filePath)
+}
+
+/**
+ * The real path of `filePath`, normalized as the registry keeps it: in the letter case the volume
+ * stores, since it keys and persists a capability and is compared with the path an attachment
+ * names.
+ */
+async function realCapabilityPath(filePath: string) {
+  return normalizeCapabilityPath(await runPlatformEffect(realPathAsStored(filePath)))
+}
+
+/**
+ * Whether `filePath` resolves to `realPath`, a real path the registry recorded. The path is
+ * usually that real path itself, and then it resolves to it exactly when no folder on it, nor the
+ * file, is a symbolic link: every level is read at once, where resolving the path reads them one
+ * after another. Any other path is resolved and compared.
+ */
+async function resolvesTo(filePath: string, realPath: string) {
+  if (normalizeCapabilityPath(filePath) !== realPath) {
+    return (await realCapabilityPath(filePath)) === realPath
+  }
+  const path = platformPath()
+  const levels: string[] = []
+  for (let level = realPath; level !== path.dirname(level); level = path.dirname(level)) {
+    levels.push(level)
+  }
+  const entries = await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) =>
+      Effect.forEach(levels, (level) => fs.lstat(level), { concurrency: 'unbounded' }),
+    ),
+  )
+  return entries.every((entry) => entry.type !== 'SymbolicLink')
 }
 
 function compactAttachment(attachment: PreparedAttachment) {
@@ -73,13 +107,12 @@ function sameBrowserPreviewMetadata(
 }
 
 async function loadRegistry(filePath: string) {
-  let raw: string
-  try {
-    raw = await fs.readFile(filePath, 'utf8')
-  } catch (error) {
-    if (isEnoent(error)) return
-    throw error
-  }
+  const raw = await runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readFileString(filePath, 'utf8')).pipe(
+      Effect.catch((error) => (isNotFound(error) ? Effect.succeed(null) : Effect.fail(error))),
+    ),
+  )
+  if (raw === null) return
 
   const decoded = safeDecodeUnknown(registrySchema, JSON.parse(raw))
   if (!decoded.success) {
@@ -110,9 +143,8 @@ function ensureRegistryLoaded() {
   return loadPromise
 }
 
-async function writeRegistry(filePath: string) {
-  await fs.mkdir(path.dirname(filePath), { recursive: true })
-  const temporaryPath = `${filePath}.${randomUUID()}.tmp`
+function writeRegistry(filePath: string) {
+  const temporaryPath = `${filePath}.${globalThis.crypto.randomUUID()}.tmp`
   const capabilities = [...preparedAttachments.values()]
     .sort((left, right) => right.savedAt - left.savedAt)
     .slice(0, MAX_PERSISTED_CAPABILITIES)
@@ -121,17 +153,18 @@ async function writeRegistry(filePath: string) {
       attachment: compactAttachment(capability.attachment),
     }))
 
-  try {
-    await fs.writeFile(
-      temporaryPath,
-      `${JSON.stringify({ version: REGISTRY_FILE_VERSION, capabilities })}\n`,
-      { encoding: 'utf8', mode: REGISTRY_FILE_MODE },
-    )
-    await fs.rename(temporaryPath, filePath)
-  } catch (error) {
-    await fs.rm(temporaryPath, { force: true }).catch(() => undefined)
-    throw error
-  }
+  const content = `${JSON.stringify({ version: REGISTRY_FILE_VERSION, capabilities })}\n`
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.makeDirectory(path.dirname(filePath), { recursive: true })
+      yield* fs.writeFileString(temporaryPath, content, { mode: REGISTRY_FILE_MODE }).pipe(
+        Effect.andThen(fs.rename(temporaryPath, filePath)),
+        Effect.tapError(() => fs.remove(temporaryPath, { force: true }).pipe(Effect.ignore)),
+      )
+    }),
+  )
 }
 
 function persistRegistry() {
@@ -146,7 +179,7 @@ function persistRegistry() {
 }
 
 export function configurePreparedAttachmentRegistry(userDataPath: string) {
-  const nextFilePath = path.join(userDataPath, REGISTRY_FILE_NAME)
+  const nextFilePath = platformPath().join(userDataPath, REGISTRY_FILE_NAME)
   if (registryFilePath === nextFilePath) return
   preparedAttachments.clear()
   registryFilePath = nextFilePath
@@ -156,7 +189,7 @@ export function configurePreparedAttachmentRegistry(userDataPath: string) {
 
 export async function rememberPreparedAttachment(attachment: PreparedAttachment, realPath: string) {
   await ensureRegistryLoaded()
-  const normalizedRealPath = normalizeCapabilityPath(await fs.realpath(realPath))
+  const normalizedRealPath = await realCapabilityPath(realPath)
   const publicAttachment = toPublicPreparedAttachment(attachment)
   preparedAttachments.set(attachment.id, {
     attachment: { ...publicAttachment, path: normalizedRealPath },
@@ -170,9 +203,8 @@ export async function forgetPreparedAttachment(attachment: PreparedAttachment) {
   await ensureRegistryLoaded()
   const capability = preparedAttachments.get(attachment.id)
   if (!capability) return false
-  const requestedPath = normalizeCapabilityPath(await fs.realpath(attachment.path))
   if (
-    requestedPath !== capability.realPath ||
+    !(await resolvesTo(attachment.path, capability.realPath)) ||
     !samePreparedAttachmentMetadata(capability.attachment, attachment)
   ) {
     throw new Error(`Attachment does not match prepared capability: ${attachment.name}`)
@@ -194,8 +226,7 @@ export async function resolvePreparedAttachmentCapability(attachment: PreparedAt
     throw new Error(`Attachment was not prepared by this app: ${attachment.name}`)
   }
 
-  const requestedPath = normalizeCapabilityPath(await fs.realpath(attachment.path))
-  if (requestedPath !== capability.realPath) {
+  if (!(await resolvesTo(attachment.path, capability.realPath))) {
     throw new Error(`Attachment path does not match prepared file: ${attachment.name}`)
   }
 

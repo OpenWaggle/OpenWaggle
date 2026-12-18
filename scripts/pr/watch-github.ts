@@ -1,6 +1,8 @@
 import { SchemaParse } from '@shared/schema'
 import { Schema } from 'effect'
 import { commandOutput, parseJson } from './cli'
+import { checkNotes, reportsNotes } from './watch-checks'
+import type { CheckNotes } from './watch-model'
 import { COMMENT_NODE, pageQuery, REVIEW_NODE, SNAPSHOT_QUERY, THREAD_NODE } from './watch-query'
 import {
   CommentSchema,
@@ -8,6 +10,8 @@ import {
   GraphqlResponseSchema,
   type HeadCommitSchema,
   type PageInfoSchema,
+  RestAnnotationsSchema,
+  RestCheckRunPagesSchema,
   ReviewSchema,
   SnapshotSchema,
   ThreadSchema,
@@ -197,5 +201,50 @@ export function fetchPullRequestState(prNumber: number) {
     threads: threads.map(toThread),
     url: pr.url,
     viewer: data.viewer.login,
+  }
+}
+
+function restGet(endpoint: string) {
+  return parseJson(commandOutput('gh', ['api', '--paginate', '--slurp', endpoint]))
+}
+
+function readCheckNotes(headSha: string, get: (endpoint: string) => unknown) {
+  const pages = SchemaParse.decodeUnknownSync(RestCheckRunPagesSchema)(
+    get(`repos/{owner}/{repo}/commits/${headSha}/check-runs?per_page=100`),
+  )
+  const runs = pages
+    .flatMap((page) => page.check_runs)
+    .map((run) => ({ ...run, conclusion: run.conclusion ?? undefined }))
+    .filter((run) => run.output.annotations_count > 0 && reportsNotes(run))
+    .map((run) => ({
+      annotations: SchemaParse.decodeUnknownSync(Schema.Array(RestAnnotationsSchema))(
+        get(`repos/{owner}/{repo}/check-runs/${String(run.id)}/annotations?per_page=100`),
+      )
+        .flat()
+        .map((annotation) => ({
+          level: annotation.annotation_level ?? 'notice',
+          line: annotation.start_line ?? undefined,
+          message: annotation.message,
+          path: annotation.path,
+        })),
+      conclusion: run.conclusion,
+      name: run.name,
+      status: run.status,
+      url: run.html_url ?? undefined,
+    }))
+  return checkNotes(runs)
+}
+
+/**
+ * The notes the head commit's finished checks left on files. Read once when `pr:watch` prints, not
+ * on every poll: one REST call for the check runs, then one per check run with notes to report. A
+ * failed read is reported, not thrown: notes never block, so they must not cost the snapshot.
+ */
+export function fetchCheckNotes(headSha: string, get: (endpoint: string) => unknown = restGet) {
+  try {
+    return { notes: readCheckNotes(headSha, get), unread: undefined } satisfies CheckNotes
+  } catch (error) {
+    const reason = error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error)
+    return { notes: [], unread: reason } satisfies CheckNotes
   }
 }

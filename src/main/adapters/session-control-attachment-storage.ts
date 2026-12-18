@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { AttachmentKind, AttachmentOrigin } from '@shared/types/agent'
 import * as Effect from 'effect/Effect'
@@ -17,6 +16,7 @@ import { referencedSessionAttachmentIds } from './session-control-attachment-ref
 import { withChatFolderCopies } from './session-control-chat-attachment-copies'
 import type { AttachmentStoragePolicy } from './session-control-attachment-service'
 import { retainedFollowUpEditAttachmentIds } from './sqlite-follow-up-edit-holds'
+import { sha256, sha256Hasher } from './platform/hashing'
 
 interface PreparedAttachmentRow {
   readonly id: string
@@ -105,7 +105,7 @@ function stableAttachmentId(input: {
   readonly index: number
   readonly attachment: PreparedAttachmentSnapshot
 }) {
-  return `attachment-${createHash('sha256')
+  return `attachment-${sha256Hasher()
     .update('openwaggle-prepared-attachment-v1\0')
     .update(input.ownerCallerId)
     .update('\0')
@@ -137,7 +137,7 @@ function attachmentFromRow(row: PreparedAttachmentRow) {
     path: row.real_path,
     mimeType: row.mime_type,
     sizeBytes: row.size_bytes,
-    contentSha256: createHash('sha256').update(row.source_base64, 'base64').digest('hex'),
+    contentSha256: sha256(Buffer.from(row.source_base64, 'base64'), 'hex'),
     extractedText: row.extracted_text,
     ...(row.browser_preview_json === null
       ? {}

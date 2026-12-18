@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFakeChildProcesses } from '../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../test-support/platform-file-system'
 
 /**
  * R6 P3-8: git finds the global excludes file through HOME, or USERPROFILE / HOMEDRIVE+HOMEPATH on
@@ -19,23 +21,18 @@ const shell = vi.hoisted(() => {
   return { ready, release: () => release() }
 })
 
-vi.mock('node:child_process', () => ({
-  execFile: (
-    _file: string,
-    args: readonly string[],
-    options: { readonly env: Record<string, string | undefined> },
-    callback: (error: Error | null, stdout: string) => void,
-  ) => {
-    calls.push({ args, env: options.env })
-    queueMicrotask(() => callback(null, args.includes('rev-parse') ? 'true\n' : ''))
-    return { stdin: { end: () => undefined } }
-  },
-}))
-
 vi.mock('../../desktop-shell-environment-process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../desktop-shell-environment-process')>()),
   desktopShellEnvironmentReady: () => shell.ready,
 }))
+
+beforeAll(() => {
+  installFakeChildProcesses(({ args, env }) => {
+    calls.push({ args, env: { ...env } })
+    return { stdout: args.includes('rev-parse') ? 'true\n' : '' }
+  })
+})
+afterAll(restoreNodePlatformServices)
 
 beforeEach(() => {
   calls.length = 0

@@ -1,7 +1,9 @@
 import type { SchemaType } from '@shared/schema'
 import type {
+  archivedSessionsDeleteRequestOptionsSchema,
   pinnedSessionMoveSchema,
   sessionDeleteOptionsSchema,
+  sessionDeleteRequestOptionsSchema,
   sessionNavigateTreeOptionsSchema,
   sessionTreeUiStatePatchSchema,
   sessionWorkspaceSelectionSchema,
@@ -38,6 +40,12 @@ export type PinnedSessionMove = SchemaType<typeof pinnedSessionMoveSchema>
 export type SessionWorkspaceSelection = SchemaType<typeof sessionWorkspaceSelectionSchema>
 /** How the desktop user deletes a Session. */
 export type SessionDeleteOptions = SchemaType<typeof sessionDeleteOptionsSchema>
+/** What the window may ask for when it deletes a Session (`sessions:delete`). */
+export type SessionDeleteRequestOptions = SchemaType<typeof sessionDeleteRequestOptionsSchema>
+/** What the window may ask for when it deletes archived Sessions. */
+export type ArchivedSessionsDeleteRequestOptions = SchemaType<
+  typeof archivedSessionsDeleteRequestOptionsSchema
+>
 
 export type SessionNavigateTreeOptions = SchemaType<typeof sessionNavigateTreeOptionsSchema>
 
@@ -54,6 +62,12 @@ export interface SessionLineageSummary extends SessionLineageFacts {
   readonly activeDirectWorkerCount: number
   readonly delegationId?: string
   readonly delegationState?: DelegationState
+  /**
+   * While the Delegation is `needs_attention`: the reason of the transition into it, which the
+   * Worker gave when it asked for help (`delegation_state`). It is the Worker agent's own text, cut
+   * to `MAX_ATTENTION_REASON_LENGTH` characters by the Host.
+   */
+  readonly attentionReason?: string
   /** Navigation-only ancestry from the retired MCP task runner, never Host authority. */
   readonly historical?: boolean
 }

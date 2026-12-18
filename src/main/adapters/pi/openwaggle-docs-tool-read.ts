@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto'
-import { readFile, realpath } from 'node:fs/promises'
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize } from '@earendil-works/pi-coding-agent'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { runPlatformEffect } from '../../platform/platform-services'
 import { isPathInside } from '../../utils/paths'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
+import { sha256 } from '../platform/hashing'
 import type { OpenWaggleDocsToolTopic } from './openwaggle-docs-tool-topics'
 
-const HASH_ALGORITHM = 'sha256'
 const HASH_ENCODING = 'hex'
 const UTF8_REPLACEMENT_CHARACTER = '\uFFFD'
 
@@ -18,27 +20,38 @@ const SOURCE_LABELS: Readonly<Record<OpenWaggleDocsToolTopic['source'], string>>
  * An extension doc is read only while it still resolves inside its package and still has the
  * content discovery hashed, so a symlink or a file swapped after discovery cannot reach the agent.
  */
-async function readExtensionDoc(
+function readExtensionDoc(
   entry: OpenWaggleDocsToolTopic,
   extension: NonNullable<OpenWaggleDocsToolTopic['extension']>,
 ) {
-  const [realPackagePath, realDocPath] = await Promise.all([
-    realpath(extension.packagePath),
-    realpath(entry.path),
-  ])
-  if (!isPathInside(realPackagePath, realDocPath)) {
-    throw new Error(`${entry.topic} resolves outside its extension package and cannot be read.`)
-  }
-  const content = await readFile(realDocPath)
-  const hash = createHash(HASH_ALGORITHM).update(content).digest(HASH_ENCODING)
-  if (hash !== extension.contentHash) {
-    throw new Error(`${entry.topic} changed after it was discovered. Run list or search again.`)
-  }
-  return content.toString('utf8')
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const [realPackagePath, realDocPath] = yield* Effect.all(
+      // Compared in the letter case the file system stores, however each path was typed.
+      [realPathAsStored(extension.packagePath), realPathAsStored(entry.path)],
+      { concurrency: 'unbounded' },
+    )
+    if (!isPathInside(realPackagePath, realDocPath)) {
+      return yield* Effect.fail(
+        new Error(`${entry.topic} resolves outside its extension package and cannot be read.`),
+      )
+    }
+    const content = yield* fs.readFile(realDocPath)
+    if (sha256(content, HASH_ENCODING) !== extension.contentHash) {
+      return yield* Effect.fail(
+        new Error(`${entry.topic} changed after it was discovered. Run list or search again.`),
+      )
+    }
+    return new TextDecoder().decode(content)
+  })
 }
 
 export function readDocsToolTopicFile(entry: OpenWaggleDocsToolTopic) {
-  return entry.extension ? readExtensionDoc(entry, entry.extension) : readFile(entry.path, 'utf8')
+  return runPlatformEffect(
+    entry.extension
+      ? readExtensionDoc(entry, entry.extension)
+      : FileSystem.FileSystem.use((fs) => fs.readFileString(entry.path)),
+  )
 }
 
 /** `line` cut to at most `maxBytes` of UTF-8, without a split character at the end. */

@@ -1,5 +1,6 @@
 import type { MessageScheduledTaskOrigin } from './agent'
 import type { SessionId } from './brand'
+import type { MemoryTranscriptMarker } from './memory'
 import type { NestedToolCalls } from './tools'
 import type { WaggleInvocationMetadata } from './waggle'
 
@@ -109,6 +110,8 @@ export interface UIMessageMetadata {
   readonly scheduledTask?: MessageScheduledTaskOrigin
   /** The Host's Hive wake notice: a row the Host wrote, shown as "Hive · Worker updates arrived". */
   readonly hiveWake?: true
+  /** A Memory marker's row: notes loaded, notes changed elsewhere, or Memory unavailable. */
+  readonly memory?: MemoryTranscriptMarker
 }
 
 export interface UIMessage {

@@ -14,7 +14,7 @@ export interface RoutedBrowserPreviewAutomationInput {
 }
 
 /**
- * The Session Host's browser for the agent's tools (ADR 0085): the desktop app's browser while an
+ * The Session Host's browser for the agent's tools (ADR 0091): the desktop app's browser while an
  * app is connected, as before, so a person sees and shares the tab; the Host's headless browser
  * otherwise. Each call decides when it runs, so a Run keeps working across an app that comes and
  * goes, each browser keeping its own tabs.

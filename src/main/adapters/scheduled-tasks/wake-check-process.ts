@@ -1,22 +1,24 @@
-import { type ChildProcess, spawn } from 'node:child_process'
-import { stat } from 'node:fs/promises'
-import { StringDecoder } from 'node:string_decoder'
 import {
   HEARTBEAT_WAKE_CHECK_OUTPUT_LIMIT_BYTES,
   HEARTBEAT_WAKE_CHECK_TIMEOUT_MS,
 } from '@shared/types/scheduled-task-heartbeat'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../../desktop-shell/app-lifecycle'
+import * as Fiber from 'effect/Fiber'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import type { PlatformError } from 'effect/PlatformError'
+import * as ChildProcess from 'effect/process/ChildProcess'
+import type { ExitStatus } from 'effect/process/ChildProcessSpawner'
+import * as Stream from 'effect/Stream'
+import { appLifecycle } from '../../host-shell/app-lifecycle'
 import type {
   WakeCheckExecution,
   WakeCheckRequest,
 } from '../../domain/scheduled-tasks/wake-check-decision'
 import { getInteractiveTerminalEnv } from '../../env'
-import { createLogger } from '../../logger'
+import { runPlatformEffect } from '../../platform/platform-services'
 import { processCommand } from '../project-actions/action-process'
 
-const logger = createLogger('scheduled-task-wake-check')
-const TREE_KILL_TIMEOUT_MS = 1_000
 /** How long output may keep arriving after the command exits, from something it left running. */
 const EXIT_DRAIN_MS = 500
 
@@ -28,80 +30,36 @@ export interface WakeCheckProcessOptions {
 
 /** Collects one stream up to the cap and drains the rest, so a chatty command never blocks. */
 function boundedStream(limit: number) {
-  const chunks: Buffer[] = []
+  const chunks: Uint8Array[] = []
   let bytes = 0
   let truncated = false
   return {
-    push(chunk: Buffer) {
+    push(chunk: Uint8Array) {
       const room = limit - bytes
       if (room <= 0) {
         truncated = true
         return
       }
-      const kept = chunk.length > room ? chunk.subarray(0, room) : chunk
-      if (kept.length < chunk.length) truncated = true
+      const kept = chunk.byteLength > room ? chunk.subarray(0, room) : chunk
+      if (kept.byteLength < chunk.byteLength) truncated = true
       chunks.push(kept)
-      bytes += kept.length
+      bytes += kept.byteLength
     },
-    // The cut at the cap may land inside a character: the decoder holds back its partial bytes.
-    // Uncut output decodes whole, so a lone invalid byte still counts as printing something.
+    // The cut at the cap may land inside a character: a streaming decode holds back its partial
+    // bytes. Uncut output decodes whole, so a lone invalid byte still counts as printing something.
     text: () => {
-      const bytes = Buffer.concat(chunks)
-      return truncated ? new StringDecoder('utf8').write(bytes) : bytes.toString('utf8')
+      const joined = new Uint8Array(bytes)
+      let offset = 0
+      for (const chunk of chunks) {
+        joined.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      return new TextDecoder().decode(joined, { stream: truncated })
     },
     get truncated() {
       return truncated
     },
   }
-}
-
-function errorCode(error: unknown) {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return null
-  return typeof error.code === 'string' ? error.code : null
-}
-
-function killDirect(child: ChildProcess) {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  try {
-    child.kill('SIGKILL')
-  } catch (error) {
-    if (errorCode(error) !== 'ESRCH') {
-      logger.warn('Wake check kill failed', { error: String(error) })
-    }
-  }
-}
-
-/** Stops the command and everything it started: its process group, or its Windows tree. */
-function killTree(child: ChildProcess) {
-  const pid = child.pid
-  if (!pid) return
-  if (process.platform !== 'win32') {
-    // The command leads its own group, which stays addressable after it exits while a
-    // descendant still runs.
-    try {
-      process.kill(-pid, 'SIGKILL')
-    } catch (error) {
-      if (errorCode(error) !== 'ESRCH') killDirect(child)
-    }
-    return
-  }
-  // taskkill finds the tree through the root PID; once that exited, the PID may be reused.
-  if (child.exitCode !== null || child.signalCode !== null) return
-  const treeKill = spawn('taskkill.exe', ['/pid', String(pid), '/t', '/f'], {
-    stdio: 'ignore',
-    windowsHide: true,
-  })
-  const timeout = setTimeout(() => killDirect(treeKill), TREE_KILL_TIMEOUT_MS)
-  timeout.unref?.()
-  treeKill.once('error', () => {
-    clearTimeout(timeout)
-    killDirect(child)
-  })
-  treeKill.once('close', (code) => {
-    clearTimeout(timeout)
-    if (code !== 0) killDirect(child)
-  })
-  treeKill.unref()
 }
 
 function startFailure(message: string) {
@@ -116,14 +74,84 @@ function startFailure(message: string) {
   } satisfies WakeCheckExecution
 }
 
-async function workingDirectoryProblem(workingPath: string) {
-  try {
-    return (await stat(workingPath)).isDirectory()
-      ? null
-      : 'The Session workspace is not a directory.'
-  } catch {
-    return 'The Session workspace no longer exists.'
-  }
+function workingDirectoryProblem(workingPath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    return yield* fs.stat(workingPath).pipe(
+      Effect.map((info) =>
+        info.type === 'Directory' ? null : 'The Session workspace is not a directory.',
+      ),
+      Effect.orElseSucceed(() => 'The Session workspace no longer exists.'),
+    )
+  })
+}
+
+function drain(
+  stream: Stream.Stream<Uint8Array, PlatformError>,
+  into: ReturnType<typeof boundedStream>,
+) {
+  return Stream.runForEach(stream, (chunk) => Effect.sync(() => into.push(chunk)))
+}
+
+/**
+ * Runs the command in its own process group on POSIX (Effect's default) and kills the group, or
+ * the Windows tree, when the run's scope closes: after the timeout, or once the command exited and
+ * its output closed or `EXIT_DRAIN_MS` passed, so nothing it left running survives the check.
+ */
+function runCommand(
+  execution: { readonly command: string; readonly args: readonly string[] },
+  workingPath: string,
+  environment: Record<string, string>,
+  timeoutMs: number,
+  limit: number,
+) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const stdout = boundedStream(limit)
+      const stderr = boundedStream(limit)
+      const observed: { exit: ExitStatus | null } = { exit: null }
+      const handle = yield* ChildProcess.make(execution.command, [...execution.args], {
+        cwd: workingPath,
+        env: environment,
+        killSignal: 'SIGKILL',
+        stdin: 'ignore',
+        windowsHide: true,
+      })
+      const exit = yield* handle.exitStatus.pipe(
+        Effect.tap((status) => Effect.sync(() => (observed.exit = status))),
+        Effect.forkScoped,
+      )
+      const output = yield* Effect.all(
+        [drain(handle.stdout, stdout), drain(handle.stderr, stderr)],
+        {
+          concurrency: 'unbounded',
+          discard: true,
+        },
+      ).pipe(Effect.forkScoped)
+      const exited = yield* Fiber.join(exit).pipe(Effect.timeoutOption(timeoutMs))
+      const timedOut = Option.isNone(exited)
+      if (timedOut) {
+        yield* Effect.forkScoped(Effect.ignore(handle.kill({ killSignal: 'SIGKILL' })))
+      }
+      // A process the kill could not reach, or one the command left running, may hold the output
+      // open: it gets no more time than this.
+      yield* Effect.ignore(
+        Effect.all([Fiber.join(output), Fiber.join(exit)]).pipe(
+          Effect.timeoutOption(EXIT_DRAIN_MS),
+        ),
+      )
+      const status = observed.exit
+      const result: WakeCheckExecution = {
+        exitCode: status?._tag === 'Exited' ? status.code : null,
+        signal: status?._tag === 'Signaled' ? status.signal : null,
+        timedOut,
+        stdout: stdout.text(),
+        stderr: stderr.text(),
+        truncated: stdout.truncated || stderr.truncated,
+      }
+      return result
+    }),
+  )
 }
 
 /**
@@ -136,7 +164,7 @@ export async function runWakeCheckProcess(
   request: WakeCheckRequest,
   options: WakeCheckProcessOptions,
 ) {
-  const problem = await workingDirectoryProblem(request.workingPath)
+  const problem = await runPlatformEffect(workingDirectoryProblem(request.workingPath))
   if (problem) return startFailure(problem)
   const environment = getInteractiveTerminalEnv(options.appVersion, {
     OPENWAGGLE_PROJECT_ROOT: request.projectPath ?? request.workingPath,
@@ -151,54 +179,16 @@ export async function runWakeCheckProcess(
   } catch (error) {
     return startFailure(error instanceof Error ? error.message : String(error))
   }
-  const limit = options.outputLimitBytes ?? HEARTBEAT_WAKE_CHECK_OUTPUT_LIMIT_BYTES
-  return new Promise<WakeCheckExecution>((resolve) => {
-    const stdout = boundedStream(limit)
-    const stderr = boundedStream(limit)
-    let timedOut = false
-    let settled = false
-    let exit: { readonly code: number | null; readonly signal: string | null } | null = null
-    const child = spawn(execution.command, [...execution.args], {
-      cwd: request.workingPath,
-      env: environment,
-      detached: process.platform !== 'win32',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    })
-    const finish = (result: WakeCheckExecution) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timeout)
-      resolve(result)
-    }
-    const collected = () => ({
-      exitCode: exit?.code ?? null,
-      signal: exit?.signal ?? null,
-      timedOut,
-      stdout: stdout.text(),
-      stderr: stderr.text(),
-      truncated: stdout.truncated || stderr.truncated,
-    })
-    const timeout = setTimeout(() => {
-      timedOut = true
-      killTree(child)
-      // A process the kill could not reach may hold the output open; stop waiting for it.
-      setTimeout(() => {
-        child.stdout?.destroy()
-        child.stderr?.destroy()
-        finish(collected())
-      }, EXIT_DRAIN_MS).unref?.()
-    }, options.timeoutMs ?? HEARTBEAT_WAKE_CHECK_TIMEOUT_MS)
-    child.stdout?.on('data', (chunk: Buffer) => stdout.push(chunk))
-    child.stderr?.on('data', (chunk: Buffer) => stderr.push(chunk))
-    child.once('error', (error) => finish(startFailure(error.message)))
-    child.once('exit', (code, signal) => {
-      exit = { code, signal }
-      // Something the command left running may hold its output open; it gets no more time.
-      setTimeout(() => killTree(child), EXIT_DRAIN_MS).unref?.()
-    })
-    child.once('close', () => finish(collected()))
-  })
+  const run = runCommand(
+    execution,
+    request.workingPath,
+    environment,
+    options.timeoutMs ?? HEARTBEAT_WAKE_CHECK_TIMEOUT_MS,
+    options.outputLimitBytes ?? HEARTBEAT_WAKE_CHECK_OUTPUT_LIMIT_BYTES,
+  )
+  return runPlatformEffect(
+    run.pipe(Effect.catch((error) => Effect.succeed(startFailure(error.message)))),
+  )
 }
 
 /** The Session Host's Wake check runner, with this app's version in the terminal environment. */

@@ -91,9 +91,9 @@ describe('the Workspace a submodule refusal names', () => {
       const detached = path.join(temporaryRoot, 'detached-folder')
       await git(repository, ['worktree', 'add', '--detach', detached, 'HEAD'])
 
-      expect(workspaceFolderName(repository)).toBe('the current checkout')
-      expect(workspaceFolderName(detached)).toBe('the worktree in folder detached-folder')
-      expect(workspaceFolderName(path.join(temporaryRoot, 'gone'))).toBe(
+      expect(await workspaceFolderName(repository)).toBe('the current checkout')
+      expect(await workspaceFolderName(detached)).toBe('the worktree in folder detached-folder')
+      expect(await workspaceFolderName(path.join(temporaryRoot, 'gone'))).toBe(
         'the worktree in folder gone',
       )
     },

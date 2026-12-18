@@ -11,6 +11,7 @@ import { ProviderService } from '../../../ports/provider-service'
 import { SessionProjectionRepository } from '../../../ports/session-projection-repository'
 import { SettingsService } from '../../../services/settings-service'
 import { EmptyExtensionRuntimeLayer } from '../../__tests__/extension-runtime-test-layer'
+import { quietRunMemoryContext } from './preflight-test-support'
 
 const state = vi.hoisted(() => {
   const value: { messages: SessionDetail['messages'] } = { messages: [] }
@@ -60,6 +61,7 @@ function preflightTitle(
         model: SupportedModelId('fake/fake-model'),
         payload: { text, attachments },
       }),
+      quietRunMemoryContext(),
     ).pipe(Effect.provide(layer)),
   ).then((result) => ({ result, titled: assignProvisionalTitle.mock.calls.length > 0 }))
 }

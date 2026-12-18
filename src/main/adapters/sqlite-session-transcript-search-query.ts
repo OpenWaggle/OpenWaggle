@@ -1,6 +1,7 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { SESSION_DISCOVERY_WINDOW_LIMIT } from './session-discovery-window-store'
+import { chatSessionsFilter } from './sqlite-session-chat-filter'
 import type { DiscoverySearchRequest } from './sqlite-session-discovery-window'
 
 interface TranscriptSearchParameters {
@@ -54,23 +55,6 @@ function matchingSessionOrder(sql: SqlClient.SqlClient, parameters: TranscriptSe
       ) DESC, seed_terms.session_id`
 }
 
-function attributableNodeId(sql: SqlClient.SqlClient, parameters: TranscriptSearchParameters) {
-  if (parameters.phraseTranscriptSearch === 1) return sql`matching_ids.first_node_id`
-  return sql`(
-    SELECT search_rows.node_id
-    FROM session_node_search_rows AS search_rows
-    JOIN session_nodes AS evidence_nodes ON evidence_nodes.id = search_rows.node_id
-    WHERE search_rows.session_id = matching_ids.session_id
-      AND EXISTS (
-        SELECT 1 FROM session_node_search
-        WHERE session_node_search.rowid = search_rows.search_rowid
-          AND session_node_search MATCH ${parameters.ftsQuery}
-      )
-    ORDER BY evidence_nodes.created_order, evidence_nodes.id
-    LIMIT 1
-  )`
-}
-
 export function transcriptSessionCtes(
   sql: SqlClient.SqlClient,
   request: DiscoverySearchRequest,
@@ -80,9 +64,11 @@ export function transcriptSessionCtes(
 ) {
   const retainSingleTermEvidence =
     parameters.phraseTranscriptSearch === 0 && parameters.transcriptTerms.length === 1
-  const nodeEvidenceSearch =
-    parameters.phraseTranscriptSearch === 1 || parameters.transcriptTerms.length > 1
-  const nodeId = attributableNodeId(sql, parameters)
+  // Only a phrase needs a message holding it to match. Several words may be spread over messages,
+  // so they get no message here: `withBestTranscriptEvidence` names the best one for each Session
+  // found. Finding the first message holding all of them re-probed FTS for every message of every
+  // matching Session, 2 to 5 seconds a search on a real Host of 85,000 messages.
+  const nodeEvidenceSearch = parameters.phraseTranscriptSearch === 1
   return sql`
     ${matchingTranscriptSessionCtes(
       sql,
@@ -109,7 +95,7 @@ export function transcriptSessionCtes(
         ON matching_documents.session_id = matching_ids.session_id
       GROUP BY matching_ids.session_id
     ), attributable_nodes AS MATERIALIZED (
-      SELECT matching_ids.session_id, ${nodeId} AS node_id
+      SELECT matching_ids.session_id, matching_ids.first_node_id AS node_id
       FROM matching_term_session_ids AS matching_ids
       WHERE ${nodeEvidenceSearch ? 1 : 0} = 1
     ), term_transcript_sessions AS MATERIALIZED (
@@ -158,7 +144,9 @@ function matchingTranscriptSessionCtes(
   const workingPath = request.query.workingPath ?? null
   const authorizationBypass = allSessionsAuthorized ? 1 : 0
   const multipleTerms = parameters.transcriptTerms.length > 1 ? 1 : 0
-  const requiresSessionJoin = projectPath !== null || workingPath !== null
+  const chatsOnly = chatSessionsFilter(sql, request.query.chats)
+  const requiresSessionJoin =
+    projectPath !== null || workingPath !== null || request.query.chats === true
   const sessionJoin = requiresSessionJoin
     ? sql`JOIN sessions ON sessions.id = seed_terms.session_id`
     : sql``
@@ -172,7 +160,8 @@ function matchingTranscriptSessionCtes(
             ON catalog_workspace.id = catalog_binding.workspace_id
           WHERE catalog_binding.session_id = sessions.id
             AND catalog_workspace.working_path = ${workingPath}
-        ))`
+        ))
+        AND ${chatsOnly}`
     : sql`
         AND (${parameters.includeArchived} = 1 OR seed_terms.session_id NOT IN (
           SELECT id FROM sessions WHERE id IS NOT NULL AND archived <> 0
@@ -226,6 +215,7 @@ function matchingTranscriptSessionCtes(
             WHERE catalog_binding.session_id = sessions.id
               AND catalog_workspace.working_path = ${workingPath}
           ))
+          AND ${chatsOnly}
         GROUP BY search_rows.session_id
       ) AS phrase_matches
       JOIN session_transcript_terms AS ranked_terms

@@ -20,6 +20,9 @@ compatibility_date = "2025-01-01"
 # functions/install.ts and functions/install.sh.ts serve /install, /install/ and /install.sh, the
 # install script's short addresses: a 302 to the raw script for every request, always. With
 # POSTHOG_PROJECT_KEY each GET is also counted as install_script.fetch; without it they only redirect.
+# functions/download.ts serves /download, the website's Download buttons: a 302 to the visitor's
+# installer in the newest app release from GitHub's releases feed. It needs no setting and counts
+# nothing.
 # A POSTHOG_HOST other than https://eu.i.posthog.com, or a SENTRY_DSN outside Sentry's EU region
 # (*.de.sentry.io), turns forwarding off: those routes answer 503 instead of sending anywhere else.
 #

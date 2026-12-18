@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   AutomaticWorktreeRemovalFailure,
   AutomaticWorktreeRemovalRemoved,
@@ -125,7 +124,7 @@ export function runAutomaticWorktreeRemovalPass(
     const record = (checked: boolean) =>
       Effect.gen(function* () {
         const run: AutomaticWorktreeRemovalRun = {
-          id: randomUUID(),
+          id: globalThis.crypto.randomUUID(),
           startedAt,
           finishedAt: now(),
           archivedDays: rule.archivedDays,

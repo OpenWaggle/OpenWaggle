@@ -56,8 +56,8 @@ describe('a submodule checkout an interrupted handoff created, and a person comm
     return git(library, ['rev-parse', 'HEAD'])
   }
 
-  const kept = () =>
-    `A handoff into ${workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: submodule lib holds files or commits the interrupted handoff did not bring. Commit or discard what the Workspace holds now, then hand off again.`
+  const kept = async () =>
+    `A handoff into ${await workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: submodule lib holds files or commits the interrupted handoff did not bring. Commit or discard what the Workspace holds now, then hand off again.`
 
   it(
     'keeps it while the commit is the one checked out',
@@ -66,7 +66,7 @@ describe('a submodule checkout an interrupted handoff created, and a person comm
       const mine = await commitInLibrary()
 
       const app = await startApp()
-      await expect(app.apply(handoff)).rejects.toThrow(kept())
+      await expect(app.apply(handoff)).rejects.toThrow(await kept())
 
       await expect(git(library, ['rev-parse', 'HEAD'])).resolves.toBe(mine)
     },
@@ -85,7 +85,7 @@ describe('a submodule checkout an interrupted handoff created, and a person comm
       await expect(git(library, ['reflog', '--format=%H'])).resolves.toContain(mine)
 
       const app = await startApp()
-      await expect(app.apply(handoff)).rejects.toThrow(kept())
+      await expect(app.apply(handoff)).rejects.toThrow(await kept())
 
       await expect(git(library, ['show', `${mine}:mine.txt`])).resolves.toBe('mine')
       await expect(recordIn(target)).resolves.toBe(RECORD)

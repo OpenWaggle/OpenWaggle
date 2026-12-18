@@ -161,6 +161,14 @@ export const acceptedReportOutcomeSchema = Schema.Struct({
       status: Schema.Literals(['pending', 'delivered']),
     }),
   ),
+  /**
+   * Target Workers that asked the report's source for help: a report does not answer them (ADR
+   * 0059, amended 2026-12-14), and `note` says how to.
+   */
+  openHelpRequests: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ sessionId: Schema.String, delegationId: Schema.String })),
+  ),
+  note: Schema.optionalKey(Schema.String),
 })
 
 export const queueUpdatedOutcomeSchema = Schema.Struct({

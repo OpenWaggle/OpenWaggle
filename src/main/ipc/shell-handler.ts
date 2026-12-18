@@ -1,9 +1,6 @@
-import { stat } from 'node:fs/promises'
-import path from 'node:path'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics/enablement'
 import { SchemaParse } from '@shared/schema'
-import { errorCode } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import {
@@ -18,6 +15,9 @@ import { sessionHostConnectionState } from '../session-host/gui-session-host-rea
 import { usageStatisticsEnv } from '../usage-statistics-env'
 import { createLogger } from '../logger'
 import { typedHandle, typedOn } from './typed-ipc'
+import { PlatformServicesLive, platformPath } from '../platform/platform-services'
+import * as FileSystem from 'effect/FileSystem'
+import { isMissingPath } from '../platform/platform-file-errors'
 
 const logger = createLogger('ipc:shell')
 
@@ -40,33 +40,32 @@ const NOT_A_WEB_LINK = 'OpenWaggle opens only http and https links in your brows
 const BROWSER_REFUSED = "Couldn't open the link in your browser."
 
 function missingPathMessage(targetPath: string) {
+  const path = platformPath()
   return `${path.basename(targetPath)} isn't there anymore. It may have been moved or deleted.`
 }
 
 function unrevealedPathMessage(targetPath: string) {
+  const path = platformPath()
   return `Couldn't show ${path.basename(targetPath)} in its folder.`
 }
 
 function unopenedPathMessage(targetPath: string) {
+  const path = platformPath()
   return `Couldn't open ${path.basename(targetPath)}. No app on this computer opened it.`
 }
-
-/** What `stat` reports for a path that names nothing: the path or one of its folders is gone. */
-const MISSING_PATH_CODES: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR'])
 
 /**
  * Fails with the user's message when nothing exists at `targetPath`. Any other `stat` failure,
  * such as a denied permission, leaves the decision to the system's own open or reveal.
  */
 function requireExistingPath(targetPath: string) {
-  return Effect.tryPromise(() => stat(targetPath)).pipe(
+  return FileSystem.FileSystem.use((fs) => fs.stat(targetPath)).pipe(
     Effect.asVoid,
-    Effect.catch((failure) => {
-      const code = errorCode(failure.cause)
-      return MISSING_PATH_CODES.has(code)
-        ? Effect.fail(new Error(missingPathMessage(targetPath)))
-        : Effect.void
-    }),
+    // The path or one of its folders is gone.
+    Effect.catch((failure) =>
+      isMissingPath(failure) ? Effect.fail(new Error(missingPathMessage(targetPath))) : Effect.void,
+    ),
+    Effect.provide(PlatformServicesLive),
   )
 }
 

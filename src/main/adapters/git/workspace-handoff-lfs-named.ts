@@ -1,7 +1,7 @@
-import { stat } from 'node:fs/promises'
 import { runGit } from './run-git'
 import { streamGit } from './stream-git'
 import { lfsObjectFile, lfsObjectsFolder } from './workspace-handoff-lfs'
+import { fileSizeBytes, withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * An LFS object a handoff copied into a repository is removed when the handoff is taken back.
@@ -29,9 +29,11 @@ async function pointerBlob(repository: string, name: string, size: number) {
 
 /** The first word of each line of output that arrives in pieces. */
 function firstWords(onWord: (word: string) => void) {
+  // One byte is one character, so a piece that ends inside a line cuts no character.
+  const decoder = new TextDecoder('latin1')
   let pending = ''
-  return (chunk: Buffer) => {
-    const lines = (pending + chunk.toString('latin1')).split('\n')
+  return (chunk: Uint8Array) => {
+    const lines = (pending + decoder.decode(chunk)).split('\n')
     pending = lines.pop() ?? ''
     for (const line of lines) onWord(line.split(' ', 1)[0] ?? '')
   }
@@ -47,9 +49,11 @@ export async function lfsObjectsStillNamed(repository: string, names: readonly s
   const held = (
     await Promise.all(
       names.map(async (name) => {
-        const file = await stat(lfsObjectFile(objects, { id: name })).catch(() => null)
-        return file?.isFile()
-          ? ([await pointerBlob(repository, name, file.size), name] as const)
+        const file = await withFileSystem((fs) =>
+          fs.stat(lfsObjectFile(objects, { id: name })),
+        ).catch(() => null)
+        return file?.type === 'File'
+          ? ([await pointerBlob(repository, name, fileSizeBytes(file)), name] as const)
           : null
       }),
     )

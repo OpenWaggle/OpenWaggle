@@ -30,7 +30,9 @@ export default defineConfig({
     setupFiles: [
       'scripts/test-support/isolate-user-home.ts',
       'src/main/test-support/isolate-user-mcp-files.ts',
+      'src/main/test-support/host-shell-bindings.ts',
       'src/main/test-support/child-script-sources.ts',
+      'src/main/install-node-platform-services.ts',
     ],
     env: { ...ISOLATED_SOURCE_CONTROL_CLI_ENV, ...TEST_TIME_ZONE_ENV },
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'packages/**/*.test.ts'],

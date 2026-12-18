@@ -18,6 +18,31 @@ export interface CheckRun {
   readonly workflowName: string | undefined
 }
 
+/** A note a check left on a file of the head commit: a GitHub annotation. */
+export interface CheckNote {
+  readonly check: string
+  readonly level: string
+  readonly line: number | undefined
+  readonly message: string
+  readonly path: string
+  readonly url: string | undefined
+}
+
+/** What `fetchCheckNotes` read: the notes, or why it could not read them. */
+export interface CheckNotes {
+  readonly notes: readonly CheckNote[]
+  readonly unread: string | undefined
+}
+
+/** A check run of the head commit with its annotations, as `fetchCheckNotes` reads them. */
+export interface AnnotatedCheckRun {
+  readonly annotations: readonly Omit<CheckNote, 'check' | 'url'>[]
+  readonly conclusion: string | undefined
+  readonly name: string
+  readonly status: string
+  readonly url: string | undefined
+}
+
 export interface StatusContext {
   readonly context: string
   readonly isRequired: boolean

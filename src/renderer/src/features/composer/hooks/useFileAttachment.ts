@@ -6,6 +6,7 @@ import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { DRAFT_CHANGED_MESSAGE } from '../lib/attachment-refusal-messages'
+import { captureComposerFocusReturn } from '../lib/composer-focus-return'
 import { trackAttachmentPreparation } from '../state/composer-activity-store'
 import { discardPreparedAttachments } from '../state/composer-attachment-lifecycle'
 import { useComposerInputGuard } from './useComposerInputGuard'
@@ -118,6 +119,8 @@ interface PrepareAndAttachInput {
   readonly setAttachmentError: (error: string | null) => void
   readonly onToast: ((message: string) => void) | undefined
   readonly isCurrentDraft: () => boolean
+  /** Puts the caret back in the composer once the files are in the draft. */
+  readonly returnFocus: () => void
 }
 
 async function prepareAndAttach(input: PrepareAndAttachInput) {
@@ -126,6 +129,7 @@ async function prepareAndAttach(input: PrepareAndAttachInput) {
     setAttachmentError(null)
     const prepared = await trackAttachmentPreparation(
       prepareSelectedFiles(input.projectPath, files),
+      files.map((file) => file.name),
     )
     if (!isCurrentDraft()) {
       // The draft that took them is gone: the Host's copies stop counting against its quota.
@@ -139,37 +143,44 @@ async function prepareAndAttach(input: PrepareAndAttachInput) {
     }
     registerAttachmentPreviewUrls(prepared, files)
     input.addAttachments(prepared.map(({ attachment }) => attachment))
+    input.returnFocus()
     onToast?.(attachedMessage(prepared.length, files.length - prepared.length, input.overCapacity))
   } catch (err) {
     reportAttachmentError(err, setAttachmentError, onToast, isCurrentDraft)
   }
 }
 
+/** The clipboard's image as a prepared attachment, or null when the clipboard holds none. */
+async function prepareClipboardImage() {
+  const image = await api.readClipboardImage()
+  if (!image) return null
+  return api.prepareImageAttachment(image.bytes, PASTED_IMAGE_NAME, image.mimeType)
+}
+
 /**
  * The clipboard read and the attachment it becomes, at module scope for the React Compiler.
- * `isCurrentDraft` is captured by the caller before the first await.
+ * `isCurrentDraft` and `returnFocus` are captured by the caller before the first await.
  */
 async function attachClipboardImageFromShell(input: {
   readonly addAttachments: (attachments: PreparedAttachment[]) => void
   readonly isCurrentDraft: () => boolean
+  readonly returnFocus: () => void
   readonly onToast: ((message: string) => void) | undefined
   readonly setAttachmentError: (error: string | null) => void
 }) {
   try {
     input.setAttachmentError(null)
-    const image = await api.readClipboardImage()
-    if (!image) return
-    const attachment = await api.prepareImageAttachment(
-      image.bytes,
+    const attachment = await trackAttachmentPreparation(prepareClipboardImage(), [
       PASTED_IMAGE_NAME,
-      image.mimeType,
-    )
+    ])
+    if (!attachment) return
     if (!input.isCurrentDraft()) {
       discardPreparedAttachments([attachment])
       input.onToast?.(DRAFT_CHANGED_MESSAGE)
       return
     }
     input.addAttachments([attachment])
+    input.returnFocus()
     input.onToast?.('Attached 1 file.')
   } catch (err) {
     reportAttachmentError(err, input.setAttachmentError, input.onToast, input.isCurrentDraft)
@@ -233,6 +244,7 @@ export function useFileAttachment({
       setAttachmentError,
       onToast,
       isCurrentDraft: captureInputGuard(),
+      returnFocus: captureComposerFocusReturn(),
     })
   }
 
@@ -262,6 +274,7 @@ export function useFileAttachment({
     void attachClipboardImageFromShell({
       addAttachments,
       isCurrentDraft: captureInputGuard(),
+      returnFocus: captureComposerFocusReturn(),
       onToast,
       setAttachmentError,
     })

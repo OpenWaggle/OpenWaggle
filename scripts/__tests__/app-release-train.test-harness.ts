@@ -16,6 +16,7 @@ import {
   isolatedGitEnv,
   readIfPresent,
   releaseCommit,
+  staleSquashMerge,
 } from './app-release-files.test-harness'
 
 /**
@@ -39,7 +40,7 @@ export type ReleaseTrainHistoryEntry =
 type ReleaseTrainRun =
   | { readonly kind: 'dispatch'; readonly targetVersion: string }
   | { readonly kind: 'merge' }
-  | { readonly kind: 'release-merge'; readonly version: string }
+  | { readonly kind: 'release-merge'; readonly version: string; readonly stale?: boolean }
 
 export interface ReleaseTrainOptions {
   /** The version of the fixture's first commit. */
@@ -49,7 +50,8 @@ export interface ReleaseTrainOptions {
   readonly changelog?: string
   /**
    * `dispatch` is a `target_version` dispatch, `merge` an ordinary push to main (the bump step runs
-   * first), and `release-merge` the push of a maintainer-merged release PR for `version`.
+   * first), and `release-merge` the push of a maintainer-merged release PR for `version`, `stale`
+   * when main moved after the PR's release files were written and the PR was merged as it was.
    */
   readonly run: ReleaseTrainRun
   /** Whether the macOS signing secrets are configured (default true). */
@@ -162,9 +164,11 @@ async function buildTrainFixture(
     const version = options.run.version
     // The release workflow's own commits: main plus the generated package.json and CHANGELOG.md.
     const branchSha = await releaseCommit(paths.author, env, version, `chore(release): v${version}`)
-    mainSha = await releaseCommit(paths.author, env, version, `chore(release): v${version} (#301)`)
     await git(paths.author, 'branch', `app-release-v${version}`, branchSha)
-    await git(paths.author, 'merge', '--ff-only', mainSha)
+    mainSha = options.run.stale
+      ? await staleSquashMerge(git, paths.author, branchSha, `chore(release): v${version} (#301)`)
+      : await releaseCommit(paths.author, env, version, `chore(release): v${version} (#301)`)
+    if (!options.run.stale) await git(paths.author, 'merge', '--ff-only', mainSha)
     await git(paths.author, 'push', 'origin', `app-release-v${version}`)
   }
   await git(paths.author, 'push', '--follow-tags', 'origin', 'main')

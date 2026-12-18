@@ -44,7 +44,7 @@ const BETA_52_SETTINGS: readonly SavedSetting[] = [
  */
 async function seedBeta52Profile(rows: readonly SavedSetting[]) {
   const { disposeAppRuntime, resetAppRuntimeForTests } = await import('../../runtime')
-  const { appPaths } = await import('../../desktop-shell/app-paths')
+  const { appPaths } = await import('../../host-shell/app-paths')
   await disposeAppRuntime()
   const directory = path.join(appPaths.userData(), 'session-host')
   await fs.rm(directory, { recursive: true, force: true })
@@ -112,7 +112,8 @@ describe('default Workspace kind saved by an older release', () => {
 
     const { getSettings } = await loadSettingsModule()
 
-    await expect(readLedgerIds()).resolves.toEqual([95, 96])
+    // 97 rebuilds the orchestration updates (ADR 0030, amended 2026-12-14) on the same profile.
+    await expect(readLedgerIds()).resolves.toEqual([95, 96, 97])
     expect(getSettings().defaultWorkspaceKind).toBe('worktree')
     expect(getSettings().updateChannel).toBe('beta')
     expect(getSettings().defaultAuthorizationMode).toBe('ask-for-approval')

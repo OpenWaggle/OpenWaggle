@@ -1,18 +1,19 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { safeDecodeUnknown } from '@shared/schema'
 import { installedDocsManifestSchema } from '@shared/schemas/docs'
 import type { FirstPartyDocTopic } from '@shared/types/docs'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../host-shell/app-lifecycle'
 import { DocsBundleError } from '../errors'
 import { DocsBundleService, type LoadedDocsBundle } from '../ports/docs-bundle-service'
+import { platformPath } from '../platform/platform-services'
+import { readFileText } from './platform-file-access'
 
 const INSTALLED_DOCS_DIR = 'openwaggle-docs'
 const INSTALLED_DOCS_INDEX = 'index.json'
 
 function getBundleRootPath() {
+  const path = platformPath()
   if (appLifecycle.isPackaged()) {
     return path.join(process.resourcesPath, INSTALLED_DOCS_DIR)
   }
@@ -21,8 +22,9 @@ function getBundleRootPath() {
 }
 
 async function loadBundle() {
+  const path = platformPath()
   const bundlePath = getBundleRootPath()
-  const rawManifest = await readFile(path.join(bundlePath, INSTALLED_DOCS_INDEX), 'utf8')
+  const rawManifest = await readFileText(path.join(bundlePath, INSTALLED_DOCS_INDEX))
   const parsed: unknown = JSON.parse(rawManifest)
   const decoded = safeDecodeUnknown(installedDocsManifestSchema, parsed)
   if (!decoded.success) {

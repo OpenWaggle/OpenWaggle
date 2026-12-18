@@ -1,4 +1,4 @@
-import { constants as osConstants } from 'node:os'
+import { signalNumber as systemSignalNumber } from '../platform/platform-info'
 import type * as NodePtyModule from 'node-pty'
 import type {
   TerminalKernelProcessInfo,
@@ -199,7 +199,7 @@ export function signalTerminalProcessIdentity(
     const value: TerminalIdentitySignalResult = 'unavailable'
     return value
   }
-  const signalNumber = osConstants.signals[signal]
+  const signalNumber = systemSignalNumber(signal)
   if (!positiveInteger(signalNumber)) {
     const value: TerminalIdentitySignalResult = 'unavailable'
     return value

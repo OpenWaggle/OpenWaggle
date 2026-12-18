@@ -39,6 +39,8 @@ export interface HiveTreeItem {
   /** Live descendants that need you or wait for an agent, shown only while collapsed. */
   readonly rollUp: HiveTreeRollUp | null
   readonly dimmed: boolean
+  /** Shown only as the path to a running Worker under the Running only filter (#639): greyed. */
+  readonly context: boolean
   /** The parent's title while its page is not loaded; the row sits at the top level. */
   readonly orphanParentTitle: string | null
 }
@@ -148,6 +150,8 @@ export function buildHiveTreeItems(input: {
   readonly showArchived: boolean
   readonly collapsed: ReadonlySet<string>
   readonly statusOf?: HiveStatusOf
+  /** Members shown only as path context (`selectHiveRunningWorkers`); their rows are greyed. */
+  readonly contextIds?: ReadonlySet<string>
 }) {
   if (input.root === null) return [] satisfies readonly HiveTreeItem[]
   const rootNode = buildNodes(input.root, input.members)
@@ -172,6 +176,7 @@ export function buildHiveTreeItems(input: {
     const expanded = shownChildren.length === 0 ? null : !collapsed
     const rollUp = facts.get(node)?.rollUp
     const parentTitle = ancestry.at(-1) ?? null
+    const context = input.contextIds?.has(String(node.session.id)) === true
     items.push({
       session: node.session,
       isRoot: depth === 0,
@@ -188,7 +193,8 @@ export function buildHiveTreeItems(input: {
       expanded,
       archivedCount,
       rollUp: expanded === false && rollUp && rollUp.needsYou + rollUp.waiting > 0 ? rollUp : null,
-      dimmed: node.session.archived === true,
+      dimmed: node.session.archived === true || context,
+      context,
       orphanParentTitle: node.orphanParentTitle,
     })
     if (expanded !== true) return

@@ -1,14 +1,12 @@
-import { closeSync, openSync } from 'node:fs'
-import { createInterface } from 'node:readline/promises'
-import { ReadStream, WriteStream } from 'node:tty'
+import {
+  type OpenedTerminal,
+  openControllingTerminal,
+  openLinePrompt,
+} from './adapters/terminal-io/terminal-io'
 
 export type UpdateRunChoice = 'when-idle' | 'now' | 'cancel'
 
-export interface PromptTerminal {
-  readonly input: NodeJS.ReadableStream
-  readonly output: NodeJS.WritableStream
-  readonly close: () => void
-}
+export type PromptTerminal = OpenedTerminal
 
 const RUN_PROMPT_ANSWERS: Readonly<Record<string, UpdateRunChoice>> = {
   '': 'when-idle',
@@ -25,38 +23,18 @@ export function runsPhrase(activeRuns: number) {
   return `${runsNoun(activeRuns)} ${activeRuns === 1 ? 'is' : 'are'}`
 }
 
-/** The controlling terminal as TTY streams, which close cleanly unlike a file read of /dev/tty. */
-function openControllingTerminal() {
-  if (process.platform === 'win32') return null
-  let inputDescriptor: number | undefined
-  let outputDescriptor: number
-  try {
-    // Both before either stream, which then owns its descriptor.
-    inputDescriptor = openSync('/dev/tty', 'r')
-    outputDescriptor = openSync('/dev/tty', 'w')
-  } catch {
-    if (inputDescriptor !== undefined) closeSync(inputDescriptor)
-    return null
-  }
-  const input = new ReadStream(inputDescriptor)
-  const output = new WriteStream(outputDescriptor)
-  return {
-    input,
-    output,
-    close: () => {
-      input.destroy()
-      output.destroy()
-    },
-  }
-}
-
 /**
  * The terminal to ask on. Not stdin when it is redirected: `curl … | bash` gives the installer the
  * script as its stdin, and with stderr redirected the question would not be seen.
  */
 export function openPromptTerminal() {
   if (process.stdin.isTTY && process.stderr.isTTY) {
-    return { input: process.stdin, output: process.stderr, close: () => undefined }
+    const standard: PromptTerminal = {
+      input: process.stdin,
+      output: process.stderr,
+      close: () => undefined,
+    }
+    return standard
   }
   return openControllingTerminal()
 }
@@ -76,14 +54,12 @@ export async function askRunHandling(
     return 'when-idle' as const
   }
   const question = `${runsPhrase(activeRuns)} still working. Wait until they finish [W], stop them now [n], or cancel [c]? `
-  const prompt = createInterface({ input: terminal.input, output: terminal.output })
-  const aborted = new AbortController()
-  prompt.once('SIGINT', () => aborted.abort())
-  prompt.once('close', () => aborted.abort())
+  const prompt = openLinePrompt(terminal)
   try {
     while (true) {
-      const answer = await prompt.question(question, { signal: aborted.signal }).catch(() => 'c')
-      const choice = RUN_PROMPT_ANSWERS[answer.trim().toLowerCase().slice(0, 1)]
+      const answer = await prompt.askLine(question)
+      if (answer.kind !== 'line') return 'cancel'
+      const choice = RUN_PROMPT_ANSWERS[answer.text.trim().toLowerCase().slice(0, 1)]
       if (choice) return choice
     }
   } finally {

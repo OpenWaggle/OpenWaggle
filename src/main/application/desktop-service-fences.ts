@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type {
   DesktopFenceRecord,
   DesktopMutationScope,
@@ -77,7 +76,7 @@ export class DesktopServiceFences {
         throw new Error('A desktop mutation already owns this scope. Finish or recover it first.')
       }
       const record: DesktopFenceRecord & { readonly state: 'active' } = {
-        token: randomUUID(),
+        token: globalThis.crypto.randomUUID(),
         hostInstanceId: this.input.leases.hostInstanceId(),
         scope,
         state: 'active',

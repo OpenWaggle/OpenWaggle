@@ -1,4 +1,5 @@
-import path from 'node:path'
+import { pathListDelimiter } from './adapters/platform/platform-info'
+import { platformPathFor } from './platform/platform-services'
 
 /**
  * Variables that describe the terminal session a process was started from, not the person: the
@@ -53,7 +54,9 @@ function binFolders(environment: Readonly<Record<string, string>>, platform: Nod
     const root = environment[name]
     if (root === undefined || root === '') continue
     folders.add(
-      platform === 'win32' ? path.win32.join(root, 'Scripts') : path.posix.join(root, 'bin'),
+      platform === 'win32'
+        ? platformPathFor('win32').join(root, 'Scripts')
+        : platformPathFor('posix').join(root, 'bin'),
     )
   }
   return folders
@@ -69,7 +72,7 @@ export function withoutLaunchingTerminalSession(
   platform: NodeJS.Platform,
 ) {
   const activated = binFolders(environment, platform)
-  const delimiter = platform === 'win32' ? path.win32.delimiter : path.posix.delimiter
+  const delimiter = pathListDelimiter(platform)
   const result: Record<string, string> = {}
   for (const [name, value] of Object.entries(environment)) {
     if (LAUNCHING_TERMINAL_ENV_NAMES.has(name.toUpperCase())) continue

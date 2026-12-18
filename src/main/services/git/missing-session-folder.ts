@@ -1,10 +1,11 @@
-import { realpath, stat } from 'node:fs/promises'
-import path from 'node:path'
+import { realPathOf } from '../../adapters/git/platform-files'
+import { platformPath } from '../../platform/platform-services'
 import {
   SESSION_FOLDER_MISSING_MESSAGE,
   SESSION_WORKTREE_FOLDER_MISSING_MESSAGE,
 } from '@shared/domain/session-worktree-messages'
 import { managedWorktreeRoot } from './session-worktree-path'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /** A file error that says a path does not exist. */
 export function isMissingPathError(error: unknown) {
@@ -13,8 +14,8 @@ export function isMissingPathError(error: unknown) {
 }
 
 function isInside(root: string, folder: string) {
-  const relative = path.relative(root, folder)
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+  const relative = platformPath().relative(root, folder)
+  return relative !== '' && !relative.startsWith('..') && !platformPath().isAbsolute(relative)
 }
 
 /**
@@ -25,15 +26,15 @@ function isInside(root: string, folder: string) {
  */
 export async function missingSessionFolderSentence(folder: string) {
   try {
-    await stat(folder)
+    await withFileSystem((fs) => fs.stat(folder))
     return null
   } catch (error) {
     if (!isMissingPathError(error)) return null
   }
   const root = managedWorktreeRoot()
   // The stored path may be the resolved one (`/private/tmp/…` on macOS).
-  const roots = [root, await realpath(root).catch(() => root)]
-  const resolved = path.resolve(folder)
+  const roots = [root, await realPathOf(root).catch(() => root)]
+  const resolved = platformPath().resolve(folder)
   return roots.some((candidate) => isInside(candidate, resolved))
     ? SESSION_WORKTREE_FOLDER_MISSING_MESSAGE
     : SESSION_FOLDER_MISSING_MESSAGE

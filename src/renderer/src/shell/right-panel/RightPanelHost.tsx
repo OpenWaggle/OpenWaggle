@@ -24,6 +24,7 @@ export function RightPanelHost() {
     sessionKey: model.sessionKey,
     panelOpen: model.shown.open,
     showSurface: controller.showSurface,
+    showRunningWorkers: controller.showRunningWorkers,
     togglePanel: controller.togglePanel,
   })
   const railVisibleWhenClosed = usePreferencesStore(

@@ -1,14 +1,14 @@
-import { join } from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { appLifecycle } from '../../desktop-shell/app-lifecycle'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appLifecycle } from '../../host-shell/app-lifecycle'
+import { appPaths } from '../../host-shell/app-paths'
 import { createLogger } from '../../logger'
 import { ActionCatalogService } from '../../ports/action-catalog-service'
 import { ActionRunService } from '../../ports/action-run-service'
 import { WorkspaceExecutionAdmission } from '../../ports/workspace-execution-admission'
 import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
+import { platformPath } from '../../platform/platform-services'
 import { getSessionHostEventRuntime } from '../../session-host/session-host-events'
 import { recordUsageStatistics } from '../../usage-statistics/usage-statistics-recorder'
 import { makeTerminalHistoryStore } from '../terminal/terminal-history-store'
@@ -32,7 +32,9 @@ export const HostActionRunServiceLive = Layer.effect(
     const preparation = yield* WorkspacePreparationService
     const persistence = createSqliteActionRunPersistence(sql)
     const admission = yield* WorkspaceExecutionAdmission
-    const history = makeTerminalHistoryStore(join(appPaths.userData(), 'action-logs'))
+    const history = makeTerminalHistoryStore(
+      platformPath().join(appPaths.userData(), 'action-logs'),
+    )
     const cleanupHistory = cleanupDeletedActionHistory(sql, history, (workspaceId, cause) =>
       logger.warn('Deleted workspace action history cleanup will be retried', {
         workspaceId,

@@ -48,7 +48,7 @@ export function runFinished(properties: Record<string, unknown> = {}, day = YEST
     properties: {
       entry_point: 'app',
       provider: 'anthropic',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-opus-4-7',
       thinking_level: 'high',
       access_mode: 'yolo',
       waggle: false,

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../platform/hashing'
 import type { ContextEvent, SessionEntry } from '@earendil-works/pi-coding-agent'
 import { PI_WAGGLE_USER_REQUEST_CUSTOM_TYPE } from '@openwaggle/pi-waggle/protocol'
 import { OPENWAGGLE_RUN_IDENTITY_CUSTOM_TYPE } from '@shared/constants/run-identity'
@@ -43,7 +43,7 @@ export interface RunIdentityEntryData {
 }
 
 function promptDigest(message: PromptMessage) {
-  return createHash('sha256').update(JSON.stringify(message.content)).digest('hex')
+  return sha256(JSON.stringify(message.content), 'hex')
 }
 
 function isPrompt(message: ContextMessage, prompt: RunIdentityEntryData['prompt']) {

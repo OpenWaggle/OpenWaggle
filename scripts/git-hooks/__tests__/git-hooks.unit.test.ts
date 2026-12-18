@@ -69,7 +69,7 @@ describe('pre-push', () => {
     ])
   })
 
-  it('runs the fast verify for a fast-forward or a new branch', () => {
+  it('runs verify, with only the affected unit tests, for a fast-forward or a new branch', () => {
     expect(planPrePush([update('refs/heads/feature', NEW, OLD)], GIT)).toEqual({
       kind: 'run',
       script: 'verify',
@@ -80,7 +80,7 @@ describe('pre-push', () => {
     })
   })
 
-  it('runs the full gate for a push to main', () => {
+  it('runs the full gate, every test tier included, for a push to main', () => {
     expect(planPrePush([update('refs/heads/main', NEW, OLD)], GIT)).toEqual({
       kind: 'run',
       script: 'prepush:main',

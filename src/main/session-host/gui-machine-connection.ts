@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionClientSocket } from './local-session-client-socket'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import {
   localSessionMachineResultSchema,
@@ -88,7 +88,7 @@ const defaultDependencies: GuiMachineConnectionDependencies = {
  * wait here (`GuiMachineRequests`).
  */
 export class GuiMachineConnection {
-  private socket: Socket | null = null
+  private socket: LocalSessionClientSocket | null = null
   private readonly requests = new GuiMachineRequests((request) => this.transmit(request))
   private readonly connectedWaiters = new Set<() => void>()
   private readonly credit = new GuiMachineStreamCredit(() => this.socket)
@@ -250,7 +250,7 @@ export class GuiMachineConnection {
     })
   }
 
-  private attach(socket: Socket) {
+  private attach(socket: LocalSessionClientSocket) {
     if (this.stopped.signal.aborted) {
       socket.destroy()
       return

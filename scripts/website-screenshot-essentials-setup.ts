@@ -54,7 +54,8 @@ const prepared = new WeakMap<Page, Promise<EssentialsState>>()
 async function prepare(context: CaptureContext) {
   const { userDataDir, homeDir } = context
   const project = await createEssentialsProject({
-    scratchRoot: path.dirname(userDataDir),
+    // The scratch root: HOME's parent. User data sits inside HOME, as an installed app's does.
+    scratchRoot: path.dirname(homeDir),
     homeDir,
   })
   await seedEssentialsSessions(userDataDir, project)

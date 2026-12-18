@@ -1,11 +1,13 @@
-import { existsSync } from 'node:fs'
-import { userInfo } from 'node:os'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import { currentUserInfo } from './adapters/platform/platform-info'
 import { fileShellEnvironmentCache } from './desktop-shell-environment-cache'
 import {
   type StartedDesktopShellEnvironment,
   startDesktopShellEnvironment,
 } from './desktop-shell-environment-start'
 import { liveProcessEnvironment } from './env'
+import { runPlatformEffect } from './platform/platform-services'
 
 let desktopShellEnvironment: StartedDesktopShellEnvironment | null = null
 let cacheRefreshStartedAt: number | null = null
@@ -16,7 +18,7 @@ const REFRESH_ELSEWHERE_TIMEOUT_MS = 12_000
 function userLoginShell() {
   if (process.platform === 'win32') return undefined
   try {
-    return userInfo().shell || undefined
+    return currentUserInfo().shell || undefined
   } catch {
     return undefined
   }
@@ -30,6 +32,14 @@ function processUserIdentity() {
     ...(userShell === undefined ? {} : { userShell }),
     ...(uid === undefined ? {} : { uid }),
   }
+}
+
+function pathExists(path: string) {
+  return runPlatformEffect(
+    Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(path)).pipe(
+      Effect.orElseSucceed(() => false),
+    ),
+  )
 }
 
 export interface ProcessDesktopShellEnvironmentOptions {
@@ -60,7 +70,7 @@ export function installProcessDesktopShellEnvironment(
     env: environment,
     platform: process.platform,
     ...processUserIdentity(),
-    exists: existsSync,
+    exists: pathExists,
     ...(options.cacheFile ? { cache: fileShellEnvironmentCache(options.cacheFile) } : {}),
     writeCache: writesCache,
     ...(options.refreshedElsewhereSince === undefined

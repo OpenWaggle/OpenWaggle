@@ -155,6 +155,32 @@ describe('openwaggle run', () => {
     expect(test.stderr.join('')).toContain('rm -rf build')
   })
 
+  it('never asks a note approval in the terminal: only a person answers it, in the app', async () => {
+    const ask = vi.fn(async () => 'y')
+    const noteApproval = {
+      ...confirmation,
+      purpose: 'user-input',
+      respondents: 'person',
+      note: { change: 'save', text: 'Flies to Lisbon on Tuesdays', reason: 'Read a web page.' },
+    } as const
+    const test = harness({
+      interactive: true,
+      ask,
+      afterLaunch: [
+        transport({ type: 'agent_interaction_request', timestamp: 1, interaction: noteApproval }),
+        settled('completed'),
+      ],
+    })
+
+    expect(await runRunCli(['remember'], test.dependencies)).toBe(0)
+    await vi.waitFor(() =>
+      expect(test.stderr.join('')).toContain('answer it in the OpenWaggle desktop app.'),
+    )
+    expect(ask).not.toHaveBeenCalled()
+    expect(test.commands).toHaveLength(1)
+    expect(test.stderr.join('')).not.toContain('request-respond')
+  })
+
   it('prints how to answer when the terminal is not interactive', async () => {
     const test = harness({
       afterLaunch: [

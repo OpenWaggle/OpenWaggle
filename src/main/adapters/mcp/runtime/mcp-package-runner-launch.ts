@@ -1,8 +1,8 @@
 /** How a package runner launch (`npx pkg args…`) is read, and how its bin is found (D1.2). */
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import { namedGroups } from '@shared/utils/regex-named-groups'
+import { platformPath, platformPathFor } from '../../../platform/platform-services'
+import { readFileText } from '../../platform-file-access'
 
 export type PackageRunner = 'npx' | 'npm-exec' | 'pnpm-dlx' | 'bunx'
 
@@ -31,7 +31,7 @@ const REGISTRY_SPEC =
 const EXACT_VERSION = /^v?\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/u
 
 function runnerOf(command: string, args: readonly string[]) {
-  const base = path
+  const base = platformPath()
     .basename(command)
     .toLowerCase()
     .replace(/\.(?:cmd|exe|bat)$/u, '')
@@ -92,12 +92,13 @@ function runnerOptions(runner: PackageRunner, rest: readonly string[]) {
  * The package name of a spec: a registry spec names it; a local folder (`file:<dir>`) names it in
  * its `package.json`, found from the server's folder `cwd`.
  */
-function packageNameOf(spec: string, cwd: string | undefined) {
+async function packageNameOf(spec: string, cwd: string | undefined) {
   if (spec.startsWith('file:')) {
     if (cwd === undefined) return undefined
+    const path = platformPath()
     const folder = path.resolve(cwd, spec.slice('file:'.length))
     try {
-      const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'))
+      const manifest: unknown = JSON.parse(await readFileText(path.join(folder, 'package.json')))
       if (typeof manifest !== 'object' || manifest === null || !('name' in manifest)) {
         return undefined
       }
@@ -117,7 +118,7 @@ function packageNameOf(spec: string, cwd: string | undefined) {
  * a form the bypass does not reproduce exactly (several packages, `-c`, git or tarball specs, …).
  * A `file:` folder is read from `cwd`.
  */
-export function parsePackageRunnerCommand(
+export async function parsePackageRunnerCommand(
   command: string,
   args: readonly string[] = [],
   cwd?: string,
@@ -130,7 +131,7 @@ export function parsePackageRunnerCommand(
   if (!options || positional === undefined) return undefined
   const binName = options.packageSpec === undefined ? undefined : positional
   const spec = options.packageSpec ?? positional
-  const named = packageNameOf(spec, cwd)
+  const named = await packageNameOf(spec, cwd)
   if (!named || (binName !== undefined && !/^[\w.@~-]+$/u.test(binName))) return undefined
   return {
     runner,
@@ -195,17 +196,18 @@ function cmdEscapedArgument(argument: string, twice: boolean) {
 }
 
 /**
- * The `cmd.exe /d /s /c "…"` command line that runs a Windows runner (`npx.cmd`, `pnpm.cmd`) with
- * exactly these arguments. Node's `shell: true` joins arguments unquoted, so `cmd.exe` split the
- * probe at `||` and the probe never worked on Windows (review R5 P1-2).
+ * The line in `cmd.exe /d /s /c "<line>"` that runs a Windows runner (`npx.cmd`, `pnpm.cmd`) with
+ * exactly these arguments, every argument escaped here; Node's `shell` adds the outer quotes that
+ * `/s` strips. Node's `shell: true` joins arguments unquoted, so `cmd.exe` split the probe at `||`
+ * and the probe never worked on Windows (review R5 P1-2).
  */
 export function windowsCommandLine(command: string, args: readonly string[]) {
   const twice = NPM_CMD_SHIM.test(command)
   // The program in plain quotes, which `cmd.exe` keeps (a path cannot hold a quote): an absolute
   // `C:\Program Files\nodejs\npx.cmd` stays one word.
   const line = [
-    `"${path.win32.normalize(command)}"`,
+    `"${platformPathFor('win32').normalize(command)}"`,
     ...args.map((argument) => cmdEscapedArgument(argument, twice)),
   ].join(' ')
-  return `"${line}"`
+  return line
 }

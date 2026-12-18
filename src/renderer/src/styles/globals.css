@@ -1134,6 +1134,31 @@
     width: min(64rem, calc(100vw - 1.5rem));
   }
 
+  /*
+   * Memory's brain with a small sign in its bottom-right corner (MemoryIcon). The brain is cut
+   * round the sign rather than drawn over a disc, so the sign reads on any background: hover,
+   * selection, a warning tint, light or dark. Sizes are shares of the icon's box.
+   */
+  .memory-icon {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .memory-icon-cut {
+    width: 100%;
+    height: 100%;
+    mask-image: radial-gradient(42% 42% at 87% 87%, transparent 96%, black 100%);
+  }
+
+  .memory-icon-badge {
+    position: absolute;
+    right: -18%;
+    bottom: -18%;
+    width: 62%;
+    height: 62%;
+  }
+
   @media (min-width: 640px) {
     .inline-visualization-dialog {
       max-height: calc(100dvh - 3rem);
@@ -1487,6 +1512,29 @@
   .activity-shimmer {
     color: var(--color-text-tertiary);
     background: none;
+    animation: none;
+  }
+}
+
+/* An attachment the Host is preparing: a bar with no value that sweeps until it is ready. */
+@keyframes attachment-progress-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.attachment-progress-indeterminate {
+  animation: attachment-progress-indeterminate 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attachment-progress-indeterminate {
+    width: 100%;
+    opacity: 0.5;
     animation: none;
   }
 }

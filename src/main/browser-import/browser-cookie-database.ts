@@ -1,35 +1,49 @@
-import { mkdtemp, rm, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { BrowserImportError } from './browser-import-errors'
 
 const SNAPSHOT_PREFIX = 'openwaggle-browser-import-'
 
-async function assertDatabaseSize(databasePath: string) {
-  const databaseStat = await stat(databasePath).catch((cause: unknown) => {
-    throw new BrowserImportError(
-      'read-failed',
-      'The browser cookie store could not be read.',
-      cause,
-    )
+/** Checks the store's size and makes the private folder its snapshot goes in, in one run. */
+function prepareSnapshotFolder(databasePath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const databaseStat = yield* fs
+      .stat(databasePath)
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new BrowserImportError(
+              'read-failed',
+              'The browser cookie store could not be read.',
+              cause,
+            ),
+        ),
+      )
+    if (
+      databaseStat.type !== 'File' ||
+      Number(databaseStat.size) > BROWSER_IMPORT_LIMITS.DATABASE_BYTES
+    ) {
+      return yield* Effect.fail(
+        new BrowserImportError(
+          'resource-limit',
+          `The browser cookie store exceeds the ${String(BROWSER_IMPORT_LIMITS.DATABASE_BYTES)} byte import limit.`,
+        ),
+      )
+    }
+    return yield* fs.makeTempDirectory({ prefix: SNAPSHOT_PREFIX })
   })
-  if (!databaseStat.isFile() || databaseStat.size > BROWSER_IMPORT_LIMITS.DATABASE_BYTES) {
-    throw new BrowserImportError(
-      'resource-limit',
-      `The browser cookie store exceeds the ${String(BROWSER_IMPORT_LIMITS.DATABASE_BYTES)} byte import limit.`,
-    )
-  }
 }
 
 export async function withCookieDatabaseSnapshot<T>(
   databasePath: string,
   read: (database: DatabaseSync) => T | Promise<T>,
 ) {
-  await assertDatabaseSize(databasePath)
-  const tempDirectory = await mkdtemp(path.join(tmpdir(), SNAPSHOT_PREFIX))
-  const snapshotPath = path.join(tempDirectory, 'cookies.sqlite')
+  const tempDirectory = await runPlatformEffect(prepareSnapshotFolder(databasePath))
+  const snapshotPath = platformPath().join(tempDirectory, 'cookies.sqlite')
   let source: DatabaseSync | undefined
   let snapshot: DatabaseSync | undefined
   try {
@@ -49,7 +63,9 @@ export async function withCookieDatabaseSnapshot<T>(
   } finally {
     snapshot?.close()
     source?.close()
-    await rm(tempDirectory, { force: true, recursive: true })
+    await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.remove(tempDirectory, { force: true, recursive: true })),
+    )
   }
 }
 

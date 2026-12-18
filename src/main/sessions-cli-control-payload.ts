@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
 import {
   SESSION_CONTROL_CONTRACT_VERSION,
@@ -284,8 +283,8 @@ export function buildSessionsCliControlPayload(
     ...(attachmentPaths.length > 0 ? { transport: { attachmentPaths } } : {}),
     request: {
       contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: option(arguments_, 'idempotency-key') ?? randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: option(arguments_, 'idempotency-key') ?? globalThis.crypto.randomUUID(),
       command:
         command === 'authorization-set'
           ? authorizationCommand(arguments_)

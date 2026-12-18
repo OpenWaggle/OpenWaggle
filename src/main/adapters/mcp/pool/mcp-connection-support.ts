@@ -60,8 +60,17 @@ export interface McpPooledConnectionOptions {
    * is the costly part); until then `initialize`, `tools/list` and `ping` are answered from it.
    */
   readonly lazyStart?: boolean
-  /** Another Session is filling the missing catalog: wait for it, then serve it if fresh. */
-  readonly catalogFill?: Promise<void>
+  /**
+   * Whether the connection starts lazily, known once its stored catalog is read: with a fill to
+   * wait for when another Session is filling the missing catalog (then served if fresh), and
+   * undefined when the server starts with the connection after all.
+   */
+  readonly catalogStart?: Promise<McpCatalogStart | undefined>
+}
+
+/** A lazy start's catalog: fresh now, or once another Session's `fill` ends. */
+export interface McpCatalogStart {
+  readonly fill?: Promise<void>
 }
 
 export class McpServerError extends Error {
@@ -82,6 +91,15 @@ export const DISCARDING_ERRORS = new Set([
   'McpAuthRequiredError',
   'McpOAuthAuthorizationRequiredError',
   'McpConnectionClosedError',
+])
+
+/**
+ * The discarding errors that mean the server needs a sign-in. Pi tells them by their type, so a
+ * client's `initialize` that hit one fails with the error itself (`McpConnectionHandshake.answer`).
+ */
+export const AUTH_REQUIRED_ERRORS = new Set([
+  'McpAuthRequiredError',
+  'McpOAuthAuthorizationRequiredError',
 ])
 
 export const INITIALIZE = 'initialize'

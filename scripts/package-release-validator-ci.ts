@@ -9,9 +9,9 @@ import {
 
 const CI_WORKFLOW_PATH = '.github/workflows/ci.yml'
 // Occurrences of the exact `== 'release-please--branches--main'` guard in ci.yml: two
-// rehearsal triggers, the gate's release-pr CI_TIER selector, and the three release-pr skip
+// rehearsal triggers, the gate's release-pr CI_TIER selector, and the six release-pr skip
 // conditions on the test jobs (each identity-scoped with `github.head_ref == '...'`).
-const REHEARSAL_BRANCH_GUARD_COUNT = 6
+const REHEARSAL_BRANCH_GUARD_COUNT = 9
 
 export function validateCiWorkflow(ciWorkflowText: string, violations: string[]) {
   validateYaml(CI_WORKFLOW_PATH, ciWorkflowText, violations)
@@ -45,8 +45,8 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
         `${CI_WORKFLOW_PATH} must rehearse the exact Node 22.19.0 runtime for package consumers.`,
       ],
       [
-        'node-version: 24.14.0',
-        `${CI_WORKFLOW_PATH} must rehearse the exact Node 24.14.0 runtime for docs and website gates.`,
+        'node-version: 24.23.0',
+        `${CI_WORKFLOW_PATH} must rehearse the exact Node 24.23.0 runtime for docs and website gates.`,
       ],
       [
         'bun run package-release:validate',
@@ -137,8 +137,8 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
     websiteRehearsal,
     [
       [
-        'name: Website & Docs Rehearsal (Node 24.14.0)',
-        `${CI_WORKFLOW_PATH} must expose the website and docs rehearsal on the exact Node 24.14.0 runtime.`,
+        'name: Website & Docs Rehearsal (Node 24.23.0)',
+        `${CI_WORKFLOW_PATH} must expose the website and docs rehearsal on the exact Node 24.23.0 runtime.`,
       ],
       [
         'bun run website:build',
@@ -286,6 +286,18 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
       [
         '- test-integration-component',
         `${CI_WORKFLOW_PATH} Package Release Gate must depend on integration and component tests.`,
+      ],
+      [
+        '- test-integration-2',
+        `${CI_WORKFLOW_PATH} Package Release Gate must depend on the second half of the integration tests.`,
+      ],
+      [
+        '- test-node-integration-1',
+        `${CI_WORKFLOW_PATH} Package Release Gate must depend on the first half of the Node integration tests.`,
+      ],
+      [
+        '- test-node-integration-2',
+        `${CI_WORKFLOW_PATH} Package Release Gate must depend on the second half of the Node integration tests.`,
       ],
       [
         '- test-mcp-conformance',

@@ -6,6 +6,7 @@ import {
   stopOpenWaggleMcpSignInMigration,
 } from './adapters/pi/mcp/openwaggle-mcp-migration'
 import { migrateLegacyProviderCredentialsOnHostStart } from './adapters/pi/pi-legacy-provider-credentials'
+import { logKeychainSecretsAwaitingMove } from './adapters/secrets/keychain-secrets-awaiting-move'
 import { runSessionScratchSweepBackground } from './adapters/session-scratch-sweep-background'
 import {
   installSessionModelDownloadHold,
@@ -129,6 +130,7 @@ export function startHostServicesOnceListening<R = never>(options: HostServiceOp
  * sign-in migration, which reads the keychain. MCP connections and sign-ins wait for it instead.
  */
 export function startHostServicesAfterListening() {
+  void logKeychainSecretsAwaitingMove()
   return migrateOpenWaggleMcpSignInsAfterHostStart()
 }
 

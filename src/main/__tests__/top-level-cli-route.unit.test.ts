@@ -15,6 +15,7 @@ function environment(paths: Readonly<Record<string, CliPathKind>> = {}, isPackag
   return {
     workingDirectory: WORKING_DIRECTORY,
     homeDirectory: HOME_DIRECTORY,
+    path,
     pathKind: (absolutePath) => paths[absolutePath] ?? 'missing',
     isPackaged,
   } satisfies TopLevelCliEnvironment

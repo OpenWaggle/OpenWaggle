@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GIT_OUTPUT_AFTER_EXIT_MS, superviseGitChild } from '../git-process-tree'
+import {
+  installFakeChildProcesses,
+  type FakeChildAnswer,
+} from '../../../test-support/platform-doubles'
+import { restoreNodePlatformServices } from '../../../test-support/platform-file-system'
 
-type PsCallback = (error: Error | null, out: string) => void
-
-const psCalls: PsCallback[] = []
-
-vi.mock('node:child_process', () => ({
-  execFile: (_file: string, _args: readonly string[], _options: unknown, callback: PsCallback) => {
-    psCalls.push(callback)
-  },
-}))
-
-const { GIT_OUTPUT_AFTER_EXIT_MS, superviseGitChild } = await import('../git-process-tree')
+/** Each `ps` run waiting for its table. */
+const psCalls: ((out: string) => void)[] = []
 
 const GIT_PID = 4_100
 const HOOK_PID = 4_101
@@ -46,14 +43,17 @@ function fakeChild() {
 }
 
 function answerPs(out = PS_TABLE) {
-  const callback = psCalls.shift()
-  if (!callback) throw new Error('No ps call is waiting.')
-  callback(null, out)
+  const answer = psCalls.shift()
+  if (!answer) throw new Error('No ps call is waiting.')
+  answer(out)
 }
 
 beforeEach(() => {
   vi.useFakeTimers()
   psCalls.length = 0
+  installFakeChildProcesses(
+    () => new Promise<FakeChildAnswer>((resolve) => psCalls.push((stdout) => resolve({ stdout }))),
+  )
   signals.length = 0
   alive.clear()
   for (const pid of [GIT_PID, HOOK_PID, HOOK_CHILD_PID]) alive.add(pid)
@@ -69,6 +69,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  restoreNodePlatformServices()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -120,7 +121,9 @@ describe.skipIf(process.platform === 'win32')('superviseGitChild', () => {
     supervision.dispose()
   })
 
-  it('stops a running Git with its tree, deepest first, then frees its output', async () => {
+  // A process signalled after its child sees the child die first and may go on: Git writes a file
+  // unfiltered when a filter that is not required dies, and then exits 0.
+  it('stops a running Git, then its tree from the top down, then frees its output', async () => {
     const { child, exit } = fakeChild()
     const supervision = superviseGitChild(child, { timeoutMs: LIMIT_MS, signal: undefined })
 
@@ -128,9 +131,9 @@ describe.skipIf(process.platform === 'win32')('superviseGitChild', () => {
     answerPs()
     await vi.advanceTimersByTimeAsync(0)
     expect(signals).toEqual([
-      { pid: HOOK_CHILD_PID, signal: 'SIGTERM' },
-      { pid: HOOK_PID, signal: 'SIGTERM' },
       { pid: GIT_PID, signal: 'SIGTERM' },
+      { pid: HOOK_PID, signal: 'SIGTERM' },
+      { pid: HOOK_CHILD_PID, signal: 'SIGTERM' },
     ])
     expect(child.destroyOutput).toHaveBeenCalledOnce()
     exit()

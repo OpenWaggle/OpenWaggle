@@ -22,13 +22,15 @@ const { recordMcpFileMigrationOutcome } = await import('../../../mcp/migration/m
 
 const globalFile = () => path.join(homedir(), '.openwaggle', 'mcp.json')
 
-afterEach(() => {
-  recordMcpFileMigrationOutcome(globalFile())
+afterEach(async () => {
+  await recordMcpFileMigrationOutcome(globalFile())
 })
 
 describe('Check connection while the scope waits for its migration', () => {
   it('fails with the reason, not "No MCP server named"', async () => {
-    recordMcpFileMigrationOutcome(globalFile(), 'the migration lock is held', { cause: 'wait' })
+    await recordMcpFileMigrationOutcome(globalFile(), 'the migration lock is held', {
+      cause: 'wait',
+    })
 
     const inspection = await inspectMcpServer(
       { projectPath: null, name: 'docs' },

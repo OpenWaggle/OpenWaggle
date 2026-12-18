@@ -76,6 +76,18 @@ describe('resolveAgentDefinitionProject (the Host projectOfWorkspace rule)', () 
     })
   })
 
+  it('matches a project typed in another letter case where the volume ignores it', async () => {
+    const respelled = path.join(root, 'PROJECT')
+    const caseInsensitive = await fs.stat(respelled).then(
+      () => true,
+      () => false,
+    )
+    await expect(resolver()(respelled)).resolves.toMatchObject({
+      projectPath: caseInsensitive ? project : respelled,
+      known: caseInsensitive,
+    })
+  })
+
   it('treats a directory OpenWaggle does not know as its own project', async () => {
     const elsewhere = path.join(root, 'elsewhere')
     await expect(resolver()(elsewhere)).resolves.toEqual({

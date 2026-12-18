@@ -4,11 +4,11 @@
  * projects whose servers kept their old on/off state), so it never handles
  * the same thing twice.
  */
-import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import type { McpMigrationFs } from './migration-fs'
-import { sameMigrationLocation } from './project-spellings'
+import { someSameLocation } from './project-spellings'
+import { platformPath } from '../../../platform/platform-services'
 
 /**
  * Bump only with a new migration step: a file recorded at an older version is
@@ -83,7 +83,7 @@ export type McpMigrationOAuthRecord = typeof oauthRecordSchema.Type
 export type McpMigrationSessionSwitchRecord = typeof sessionSwitchRecordSchema.Type
 
 export function migrationRecordPath(homeDir: string) {
-  return path.join(homeDir, '.openwaggle', 'mcp', 'migration.json')
+  return platformPath().join(homeDir, '.openwaggle', 'mcp', 'migration.json')
 }
 
 /** Mutable in-memory view of the record, persisted after every handled file. */
@@ -193,9 +193,9 @@ export class McpMigrationRecord {
   }
 
   /** Noticed under this spelling of the home folder or another reaching it. */
-  isHomeFolderNoticed(projectPath: string) {
+  async isHomeFolderNoticed(projectPath: string) {
     if (this.homeNotices.has(projectPath)) return true
-    return [...this.homeNotices].some((noticed) => sameMigrationLocation(noticed, projectPath))
+    return someSameLocation([...this.homeNotices], projectPath)
   }
 
   async recordHomeFolderNotice(projectPath: string) {
@@ -204,12 +204,10 @@ export class McpMigrationRecord {
   }
 
   /** Recorded under this spelling, or another reaching the same file (a record of any build). */
-  isFileMigrated(filePath: string) {
+  async isFileMigrated(filePath: string) {
     const migrated = (key: string) => (this.files[key]?.version ?? 0) >= MCP_FILE_MIGRATION_VERSION
     if (migrated(filePath)) return true
-    return Object.keys(this.files).some(
-      (key) => migrated(key) && sameMigrationLocation(key, filePath),
-    )
+    return someSameLocation(Object.keys(this.files).filter(migrated), filePath)
   }
 
   isOAuthHandled(key: string) {

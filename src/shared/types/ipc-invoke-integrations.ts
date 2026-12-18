@@ -15,6 +15,7 @@ import type {
   FeedbackSubmitResult,
   GhCliStatus,
 } from './feedback'
+import type { OllamaConnectOutcome, OllamaDetection } from './first-run'
 import type { GuiStartupStatus } from './gui-startup'
 import type { SessionHostConnectionState } from './session-host-connection'
 import type { IpcAttachmentInvokeChannelMap } from './ipc-invoke-attachments'
@@ -139,6 +140,21 @@ export interface IpcIntegrationInvokeChannelMap
   'app:recover-native-admission': {
     args: []
     return: DesktopNativeRecoveryOutcome
+  }
+  /** The first-run dialog: whether a local Ollama server answers, and its models. */
+  'first-run:detect-ollama': {
+    args: []
+    return: OllamaDetection
+  }
+  /** Probes Ollama again and adds the chat models it reports to Pi's `models.json`. */
+  'first-run:connect-ollama': {
+    args: []
+    return: OllamaConnectOutcome
+  }
+  /** Writes the bundled sample project, once, and returns its folder. */
+  'first-run:prepare-sample-project': {
+    args: []
+    return: string
   }
   // Waggle mode
   'agent:send-waggle-message': {

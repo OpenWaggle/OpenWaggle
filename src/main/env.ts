@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { decodeUnknownOrThrow, Schema, type SchemaType } from '@shared/schema'
+import { homeDirectory } from './adapters/platform/platform-info'
+import { installLinuxSessionBusEnvironment as fillLinuxSessionBusFromBoot } from './boot/profile-directories'
 import { applyPreparedEnvironment, type PreparedEnvironment } from './domain/prepared-environment'
 import {
   buildNpmCompatiblePath,
@@ -11,7 +11,6 @@ import {
 } from './environment-paths'
 import { liveEnvSchema, SOURCE_CONTROL_CLI_STRIPPED_VARIABLES } from './env-live-schema'
 import { withoutLaunchingTerminalSession } from './launching-terminal-environment'
-import { fillLinuxSessionBusAddress } from './linux-session-bus-environment'
 import {
   applyPiPackageDirectoryTo,
   withShellPiPackageDirectory,
@@ -133,13 +132,17 @@ export function takeShellEnvironmentRefreshedSince() {
   return Number.isSafeInteger(since) && since > 0 ? since : undefined
 }
 
+/**
+ * A Host Electron's binary runs as Node (ADR 0090) takes `ELECTRON_RUN_AS_NODE` out of its own
+ * environment once running, so the agent's tools and terminals it starts do not run an Electron
+ * app as Node; its child scripts set it again (`makeNodeChildScriptRuntime`).
+ */
+export function dropElectronRunAsNode() {
+  Reflect.deleteProperty(process.env, 'ELECTRON_RUN_AS_NODE')
+}
+
 /** Fills a missing Linux session bus address in this process before Electron is ready. */
-export const installLinuxSessionBusEnvironment = () =>
-  fillLinuxSessionBusAddress(process.env, {
-    platform: process.platform,
-    ...(process.getuid ? { uid: process.getuid() } : {}),
-    exists: existsSync,
-  })
+export const installLinuxSessionBusEnvironment = () => fillLinuxSessionBusFromBoot(process.env)
 
 /** Points bundled Pi at its installed package (see `pi-package-directory-environment.ts`). */
 export const applyPiPackageDirectory = (directory?: string) =>
@@ -236,7 +239,11 @@ export function getInteractiveTerminalEnv(appVersion: string, overrides: Prepare
   setEnvironmentValue(
     terminalEnv,
     'PATH',
-    buildNpmCompatiblePath(readEnvironmentValue(terminalEnv, 'PATH'), process.platform, homedir()),
+    buildNpmCompatiblePath(
+      readEnvironmentValue(terminalEnv, 'PATH'),
+      process.platform,
+      homeDirectory(),
+    ),
   )
   setEnvironmentValue(terminalEnv, 'TERM', TERMINAL_TYPE)
   setEnvironmentValue(terminalEnv, 'COLORTERM', TERMINAL_COLOR_TYPE)
@@ -281,7 +288,7 @@ export function getEnvWithOverrides(overrides: Readonly<Record<string, string>>)
 }
 
 export function getNpmCompatiblePath() {
-  return buildNpmCompatiblePath(readLiveEnv().PATH, process.platform, homedir())
+  return buildNpmCompatiblePath(readLiveEnv().PATH, process.platform, homeDirectory())
 }
 
 export async function withNpmCompatibleProcessEnv<T>(operation: () => Promise<T>) {

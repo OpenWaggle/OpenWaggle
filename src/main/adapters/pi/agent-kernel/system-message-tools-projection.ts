@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../../platform/hashing'
 import { toJsonValue } from '../pi-message-mapper'
 
 /**
@@ -11,11 +11,6 @@ import { toJsonValue } from '../pi-message-mapper'
 export function systemMessageTools(tools: readonly { readonly name: string }[]) {
   return {
     toolsAdded: tools.map((tool) => ({ name: tool.name })),
-    toolsAddedDigest:
-      tools.length === 0
-        ? null
-        : createHash('sha256')
-            .update(JSON.stringify(toJsonValue(tools)))
-            .digest('hex'),
+    toolsAddedDigest: tools.length === 0 ? null : sha256(JSON.stringify(toJsonValue(tools)), 'hex'),
   }
 }

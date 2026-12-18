@@ -1,25 +1,17 @@
-import { access, lstat, readdir, realpath, stat } from 'node:fs/promises'
-import path from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import { platformPath } from '../../platform/platform-services'
+import { realPathOf } from './platform-files'
 import { runGit, type RunGitOptions } from './run-git'
 import { missingFilterPrograms, missingFilterSentence } from './workspace-handoff-required-filters'
 import { nulSeparatedEntries, streamGit } from './stream-git'
 import { isOsLitter } from './os-litter'
 import { readableName } from './unreadable-name'
+import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 
 /** The mode of a tree entry that names a submodule's commit. */
 const GITLINK_ENTRY_PREFIX = '160000 commit '
 /** The mode of an index entry that names a submodule's commit. */
 const GITLINK_MODE = '160000 '
 const MODULES_FOLDER = 'modules'
-
-/** Whether anything is at `target` on disk. */
-export function exists(target: string) {
-  return access(target).then(
-    () => true,
-    () => false,
-  )
-}
 
 /**
  * Runs Git in a submodule's folder and nowhere else. Git looks for a repository in the folders
@@ -29,7 +21,7 @@ export function exists(target: string) {
 export function submoduleGit(folder: string, args: string[], options: RunGitOptions = {}) {
   return runGit(folder, args, {
     ...options,
-    env: { ...options.env, GIT_CEILING_DIRECTORIES: path.dirname(folder) },
+    env: { ...options.env, GIT_CEILING_DIRECTORIES: platformPath().dirname(folder) },
   })
 }
 
@@ -39,7 +31,7 @@ export async function checkoutRoot(workingPath: string) {
   if (result.code !== 0) {
     throw new Error(`Finding the top of the Workspace failed: ${result.stderr.trim()}`)
   }
-  return realpath(result.stdout.trim())
+  return realPathOf(result.stdout.trim())
 }
 
 /** A checkout's own Git directory: a linked worktree's is under the repository's `worktrees`. */
@@ -48,7 +40,7 @@ export async function checkoutGitDir(workingPath: string) {
   if (result.code !== 0) {
     throw new Error(`Finding the Workspace's Git directory failed: ${result.stderr.trim()}`)
   }
-  return realpath(result.stdout.trim())
+  return realPathOf(result.stdout.trim())
 }
 
 /**
@@ -58,10 +50,10 @@ export async function checkoutGitDir(workingPath: string) {
 export function submoduleFolder(root: string, submodulePath: string) {
   const segments = submodulePath.split('/')
   const unsafe = segments.some((segment) => segment === '' || segment === '.' || segment === '..')
-  if (unsafe || path.isAbsolute(submodulePath) || segments.includes('.git')) {
+  if (unsafe || platformPath().isAbsolute(submodulePath) || segments.includes('.git')) {
     throw new Error(`Submodule path "${submodulePath}" does not stay inside the Workspace.`)
   }
-  return path.join(root, ...segments)
+  return platformPath().join(root, ...segments)
 }
 
 /**
@@ -175,7 +167,7 @@ export async function inspectSubmoduleCheckout(folder: string, named?: string) {
     )
   }
   const checkout: SubmoduleCheckout = {
-    gitDir: await realpath(located.stdout.trim()),
+    gitDir: await realPathOf(located.stdout.trim()),
     head: head.code === 0 ? head.stdout.trim() : null,
     headRef: headRef.code === 0 ? headRef.stdout.trim() : null,
     dirty: status.stdout.trim() !== '',
@@ -197,9 +189,10 @@ export function submoduleLayout(input: {
   readonly folder: string
   readonly gitDir: string
 }) {
-  if (input.gitDir === path.join(input.folder, '.git')) {
+  if (input.gitDir === platformPath().join(input.folder, '.git')) {
     return { kind: 'embedded' } satisfies SubmoduleLayout
   }
+  const path = platformPath()
   const name = path.relative(path.join(input.parentGitDir, MODULES_FOLDER), input.gitDir)
   const segments = name.split(path.sep)
   const outside = name === '' || path.isAbsolute(name) || segments.includes('..')
@@ -212,7 +205,7 @@ export function moduleGitDir(parentGitDir: string, name: string) {
   if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
     throw new Error(`Submodule name "${name}" does not stay inside the Git directory.`)
   }
-  return path.join(parentGitDir, MODULES_FOLDER, ...segments)
+  return platformPath().join(parentGitDir, MODULES_FOLDER, ...segments)
 }
 
 /** Folders deeper than this under a Git directory's `modules` are not read: the worktree is kept. */
@@ -232,12 +225,19 @@ interface ModuleRepository {
  * nowhere, so the link itself is read.
  */
 async function isRepository(folder: string) {
+  const path = platformPath()
   const [head, objects] = await Promise.all([
-    lstat(path.join(folder, 'HEAD')).catch(() => null),
-    stat(path.join(folder, 'objects')).catch(() => null),
+    withFileSystem((fs) => fs.lstat(path.join(folder, 'HEAD'))).catch(() => null),
+    withFileSystem((fs) => fs.stat(path.join(folder, 'objects'))).catch(() => null),
   ])
-  const headIsThere = head?.isFile() === true || head?.isSymbolicLink() === true
-  return headIsThere && objects?.isDirectory() === true
+  const headIsThere = head?.type === 'File' || head?.type === 'SymbolicLink'
+  return headIsThere && objects?.type === 'Directory'
+}
+
+/** No entries for a folder that is not there; any other failure stands. */
+function noEntries(error: unknown) {
+  if (isNotFound(error)) return []
+  throw error
 }
 
 /**
@@ -256,16 +256,14 @@ async function repositoriesIn(
   if (depth > MAX_MODULES_FOLDER_DEPTH) {
     throw new Error(`Submodule repositories are nested deeper than can be checked in ${folder}.`)
   }
-  const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
-    if (isEnoent(error)) return []
-    throw error
-  })
+  const path = platformPath()
+  const entries = await withFileSystem((fs) => fs.readDirectoryEntries(folder)).catch(noEntries)
   const found = await Promise.all(
     entries.map(async (entry) => {
       if (isOsLitter(entry)) return []
       const child = path.join(folder, entry.name)
       const name = `${prefix}${readableName(entry.name, 'Modules entry')}`
-      if (!entry.isDirectory()) {
+      if (entry.type !== 'Directory') {
         throw new Error(`${child} is in a modules folder and is no submodule repository.`)
       }
       if (!(await isRepository(child))) return repositoriesIn(child, `${name}/`, depth + 1)
@@ -310,6 +308,7 @@ export async function repositoriesNotCheckedOut(
   roots: readonly ModulesRoot[],
   used: ReadonlySet<string>,
 ) {
+  const path = platformPath()
   const found = await Promise.all(
     roots.map((root) => repositoriesIn(path.join(root.gitDir, MODULES_FOLDER), root.prefix, 0)),
   )

@@ -45,7 +45,7 @@ interface MainWorkerEntry {
 }
 
 export const OCR_TESSERACT_WORKER_ENTRY: MainWorkerEntry = {
-  entry: path.resolve('src/main/utils/ocr-tesseract-worker-entry.ts'),
+  entry: path.resolve('src/main/adapters/process-entries/ocr-tesseract-worker-entry.ts'),
   fileName: OCR_TESSERACT_WORKER_FILE_NAME,
   external: [],
   // tesseract.js starts it from the parser worker, as `ocrWorkerPath` beside the parser entry.
@@ -54,7 +54,7 @@ export const OCR_TESSERACT_WORKER_ENTRY: MainWorkerEntry = {
 }
 
 export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
-  entry: path.resolve('src/main/utils/attachment-parser-worker-entry.ts'),
+  entry: path.resolve('src/main/adapters/process-entries/attachment-parser-worker-entry.ts'),
   fileName: ATTACHMENT_PARSER_WORKER_FILE_NAME,
   // The parsers load on first use from the installed packages (scripts/packaged-runtime-packages.ts).
   external: ['jszip', 'mammoth', 'sharp', 'tesseract.js', 'unpdf'],
@@ -63,7 +63,7 @@ export const ATTACHMENT_PARSER_WORKER_ENTRY: MainWorkerEntry = {
 }
 
 export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
-  entry: path.resolve('src/main/adapters/sqlite-wal-checkpoint-worker-entry.ts'),
+  entry: path.resolve('src/main/adapters/process-entries/sqlite-wal-checkpoint-worker-entry.ts'),
   fileName: SQLITE_WAL_CHECKPOINT_WORKER_FILE_NAME,
   // Loaded by the path the Host resolved, so both connections share one SQLite library. Listed so a
   // static import stays a require, which check:main-bundle refuses, instead of being bundled.
@@ -73,7 +73,7 @@ export const SQLITE_WAL_CHECKPOINT_WORKER_ENTRY: MainWorkerEntry = {
 }
 
 export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
-  entry: path.resolve('src/main/utils/heic-decode-worker-entry.ts'),
+  entry: path.resolve('src/main/adapters/process-entries/heic-decode-worker-entry.ts'),
   fileName: HEIC_DECODE_WORKER_FILE_NAME,
   // Loaded by the paths the caller resolved: libheif stays a separate, replaceable file (ADR 0068).
   // Listed so a static import stays a require, which check:main-bundle refuses, instead of being
@@ -84,9 +84,10 @@ export const HEIC_DECODE_WORKER_ENTRY: MainWorkerEntry = {
 }
 
 /**
- * A script the shell's script runtime starts by path at `path.join(__dirname, fileName)`. Its
- * source sits beside the module that starts it, named after the file it is emitted to, so a test
- * runtime finds it from that path (src/main/test-support/child-script-sources.ts).
+ * A script the shell's script runtime starts by path at `path.join(__dirname, fileName)`. Every
+ * entry's source sits in src/main/adapters/process-entries/ beside the module that joins its path
+ * (process-entry-paths.ts), named after the file it is emitted to, so a test runtime finds it from
+ * that path (src/main/test-support/child-script-sources.ts).
  */
 function childScriptEntry(entry: string, fileName: string) {
   return {
@@ -100,7 +101,7 @@ function childScriptEntry(entry: string, fileName: string) {
 
 /** The Session Host's embedding process; it loads transformers.js from the path in its job. */
 export const SESSION_EMBEDDING_ENTRY = childScriptEntry(
-  'src/main/adapters/session-embedding-entry.ts',
+  'src/main/adapters/process-entries/session-embedding-entry.ts',
   SESSION_EMBEDDING_FILE_NAME,
 )
 
@@ -110,31 +111,31 @@ export const SESSION_EMBEDDING_ENTRY = childScriptEntry(
  */
 export const BOUND_CHILD_SCRIPT_ENTRIES = {
   pinnedDirectoryCreator: childScriptEntry(
-    'src/main/utils/pinned-directory-creator-entry.ts',
+    'src/main/adapters/process-entries/pinned-directory-creator-entry.ts',
     PINNED_DIRECTORY_CREATOR_FILE_NAME,
   ),
   agentDefinitionCatalogReader: childScriptEntry(
-    'src/main/agents/agent-definition-catalog-reader-entry.ts',
+    'src/main/adapters/process-entries/agent-definition-catalog-reader-entry.ts',
     AGENT_DEFINITION_CATALOG_READER_FILE_NAME,
   ),
   agentDefinitionMutation: childScriptEntry(
-    'src/main/agents/agent-definition-mutation-entry.ts',
+    'src/main/adapters/process-entries/agent-definition-mutation-entry.ts',
     AGENT_DEFINITION_MUTATION_FILE_NAME,
   ),
   cliShimMutation: childScriptEntry(
-    'src/main/services/cli-shim-mutation-entry.ts',
+    'src/main/adapters/process-entries/cli-shim-mutation-entry.ts',
     CLI_SHIM_MUTATION_FILE_NAME,
   ),
   profileCredentialInstaller: childScriptEntry(
-    'src/main/session-host/profile-credential-installer-entry.ts',
+    'src/main/adapters/process-entries/profile-credential-installer-entry.ts',
     PROFILE_CREDENTIAL_INSTALLER_FILE_NAME,
   ),
   profileCredentialOwnedFile: childScriptEntry(
-    'src/main/session-host/profile-credential-owned-file-entry.ts',
+    'src/main/adapters/process-entries/profile-credential-owned-file-entry.ts',
     PROFILE_CREDENTIAL_OWNED_FILE_NAME,
   ),
   sessionExportCopyInstall: childScriptEntry(
-    'src/main/adapters/session-export-copy-install-entry.ts',
+    'src/main/adapters/process-entries/session-export-copy-install-entry.ts',
     SESSION_EXPORT_COPY_INSTALL_FILE_NAME,
   ),
 } as const satisfies Record<string, MainWorkerEntry>
@@ -144,7 +145,7 @@ export const BOUND_CHILD_SCRIPT_ENTRIES = {
  * unpacks it (electron-builder.ts) and the Host starts the unpacked copy.
  */
 export const MCP_PACKAGE_RUNNER_PROBE_ENTRY: MainWorkerEntry = {
-  entry: path.resolve('src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts'),
+  entry: path.resolve('src/main/adapters/process-entries/mcp-package-runner-probe-entry.ts'),
   fileName: MCP_PACKAGE_RUNNER_PROBE_FILE_NAME,
   external: [],
   kind: 'user-node-script',

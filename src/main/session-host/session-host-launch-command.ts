@@ -4,12 +4,8 @@
  * GUI's Host from it before the main bundle loads (src/main/boot/session-host-prelaunch.ts), and
  * everything the shim imports is compiled on every launch. The launcher re-exports it.
  */
-import path from 'node:path'
-
-import { FORWARDED_DISPLAY_SWITCH, HOST_EXPOSE_GC_SWITCH } from '../application-cli-arguments'
-
-/** The internal argument that turns an OpenWaggle process into the detached Session Host. */
-export const SESSION_HOST_INTERNAL_COMMAND = 'session-host-internal'
+import { HOST_NODE_EXPOSE_GC_OPTION } from '../application-cli-arguments'
+import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME, HOST_BOOT_FILE_NAME } from '../host-main-file'
 
 /** Passed to a Host launched by a GUI that measures its startup, which has no switches. */
 export const STARTUP_TIMINGS_ENVIRONMENT_VARIABLE = 'OPENWAGGLE_STARTUP_TIMINGS'
@@ -25,103 +21,146 @@ export type SessionHostLogLevel = 'debug' | 'info' | 'warn' | 'error'
 export const SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE =
   'OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE'
 
-export function sessionHostLaunchArguments(input: {
-  readonly isPackaged: boolean
-  readonly appPath: string
-}) {
-  return input.isPackaged
-    ? [SESSION_HOST_INTERNAL_COMMAND]
-    : [input.appPath, SESSION_HOST_INTERNAL_COMMAND]
+/**
+ * The boot shim imports this module before the platform services exist, so it builds paths as
+ * text, with the separator of the platform it launches on.
+ */
+function joinPath(platform: NodeJS.Platform, ...parts: readonly string[]) {
+  return parts.join(platform === 'win32' ? '\\' : '/')
+}
+
+/** The folder of a Linux path, which an AppImage's paths are. */
+function linuxDirectoryOf(filePath: string) {
+  return filePath.slice(0, filePath.lastIndexOf('/'))
 }
 
 /**
- * The Linux display backend switches this process was started with, read from Electron's parsed
- * command line: the same source as the sibling forwarded switches, so an application argument that
- * merely reads like a switch (a prompt word after `--`, say) is never mistaken for one.
+ * The Session Host's Node entry inside the app: its boot entry (`out/main/host-boot.js`), which
+ * turns on the compile cache and loads `host-main.js`. In a packaged app a path inside `app.asar`,
+ * which Electron as Node reads like a directory.
  */
-function displayBackendSwitches(commandLine: SessionHostLaunchSwitches) {
-  const valueSwitches = ['ozone-platform', 'ozone-platform-hint'].map(
-    (name) => `--${name}=${commandLine.getSwitchValue(name)}`,
-  )
-  // A switch the Host's parser cannot recognize as a runtime prefix would kill it at parse time,
-  // so forward exactly the values that parser accepts (applicationCliArguments).
-  return [
-    ...valueSwitches,
-    ...(commandLine.hasSwitch('disable-gpu') ? ['--disable-gpu'] : []),
-  ].filter((argument) => FORWARDED_DISPLAY_SWITCH.test(argument))
+export function sessionHostNodeEntryPath(
+  appPath: string,
+  platform: NodeJS.Platform = process.platform,
+) {
+  return joinPath(platform, appPath, 'out', 'main', HOST_BOOT_FILE_NAME)
 }
 
-export function sessionHostLaunchCommand(input: {
+/**
+ * Electron's binary runs the Host's Node entry as Node only with this variable set. The launch sets
+ * it itself: the safe environment strips an inherited one, and the Host removes it from its own
+ * environment once it runs, so its tools and terminals do not inherit it.
+ */
+const RUN_AS_NODE_ENVIRONMENT: Readonly<Record<string, string>> = { ELECTRON_RUN_AS_NODE: '1' }
+
+/**
+ * The AppImage Host launcher among the app's resources (`extraResources` in electron-builder.ts,
+ * from `scripts/appimage-session-host.sh`).
+ */
+export const APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE = 'appimage-session-host.sh'
+
+/** Where the app reads a Host launch, the parts of it that decide which launch it is. */
+interface SessionHostLaunchTarget {
   readonly platform: NodeJS.Platform
   readonly isPackaged: boolean
-  readonly executablePath: string
   readonly appPath: string
   readonly appImagePath?: string
-  readonly parentNoSandbox?: boolean
-  /** Chromium's --use-mock-keychain on the GUI: QA keeps credential prompts off the screen. */
-  readonly parentUseMockKeychain?: boolean
-  /** The value of the GUI's --password-store switch, which only Linux Chromium reads. */
-  readonly parentPasswordStore?: string
-  /** The GUI's display backend switches, which its Host must repeat on Linux (FORWARDED_DISPLAY_SWITCH). */
-  readonly parentDisplaySwitches?: readonly string[]
+}
+
+/** The AppImage this packaged Linux app runs from, whose Host starts from a mount of its own. */
+function packagedAppImage(input: SessionHostLaunchTarget) {
+  // Linux only, where an absolute path starts at `/`.
+  return input.platform === 'linux' && input.isPackaged && input.appImagePath?.startsWith('/')
+    ? input.appImagePath
+    : undefined
+}
+
+/**
+ * The AppImage Host launcher the caller reads before it launches the Host, or undefined when the
+ * launch needs none: the resource beside `app.asar`, read while the app's mount still exists.
+ */
+export function appImageSessionHostLauncherPath(input: SessionHostLaunchTarget) {
+  return packagedAppImage(input) === undefined
+    ? undefined
+    : `${linuxDirectoryOf(input.appPath)}/${APPIMAGE_SESSION_HOST_LAUNCHER_RESOURCE}`
+}
+
+/**
+ * The launch of an AppImage's Host from its own mount: `sh -c` with the launcher's text, read by
+ * the caller from the app's resources, since the app's mount ends with the app. The Host's
+ * executable and entry are at the same places in its mount as the app's are in the app's.
+ */
+function appImageSessionHostLaunchCommand(input: {
+  readonly appImagePath: string
+  readonly executablePath: string
+  readonly appPath: string
+  readonly launcher: string
 }) {
-  // Restricted Linux environments may launch the GUI with this explicit Electron switch.
-  // Its detached authority needs the same policy; never disable the sandbox by default.
-  // The Host reads and writes credentials too, so it uses the GUI's credential store switches.
-  // Every Host exposes V8's gc, which it runs when it slims down without clients.
-  const electronArguments = [
-    HOST_EXPOSE_GC_SWITCH,
-    ...(input.platform === 'linux' && input.parentNoSandbox ? ['--no-sandbox'] : []),
-    ...(input.parentUseMockKeychain ? ['--use-mock-keychain'] : []),
-    ...(input.platform === 'linux' && input.parentPasswordStore
-      ? [`--password-store=${input.parentPasswordStore}`]
-      : []),
-    ...(input.platform === 'linux' ? (input.parentDisplaySwitches ?? []) : []),
-  ]
-  if (
-    input.platform === 'linux' &&
-    input.isPackaged &&
-    input.appImagePath &&
-    path.isAbsolute(input.appImagePath)
-  ) {
-    return {
-      command: input.appImagePath,
-      args: [...electronArguments, SESSION_HOST_INTERNAL_COMMAND],
-    }
+  const root = linuxDirectoryOf(input.executablePath)
+  const entryPath = sessionHostNodeEntryPath(input.appPath, 'linux')
+  return {
+    command: '/bin/sh',
+    args: [
+      '-c',
+      input.launcher,
+      APPIMAGE_SESSION_HOST_LAUNCHER_NAME,
+      input.appImagePath,
+      input.executablePath.slice(root.length + 1),
+      entryPath.slice(root.length + 1),
+      HOST_NODE_EXPOSE_GC_OPTION,
+    ],
+    environment: {},
+  }
+}
+
+/**
+ * How a Host is started (ADR 0090): the app's executable as Node (`ELECTRON_RUN_AS_NODE=1`) running
+ * the Host's Node entry, with V8's gc exposed for its idle slim. Without Chromium it needs none of
+ * the window's sandbox, credential store or display switches. A packaged AppImage runs from a
+ * mount that ends with the app, so its Host runs the same executable and entry from a mount of
+ * its own (`scripts/appimage-session-host.sh`), whose text the caller reads first
+ * (`appImageSessionHostLauncherPath`).
+ */
+export function sessionHostLaunchCommand(
+  input: SessionHostLaunchTarget & {
+    readonly executablePath: string
+    readonly appImageLauncher?: string
+  },
+) {
+  const appImagePath = packagedAppImage(input)
+  if (appImagePath !== undefined) {
+    // A plain error: the boot shim carries this module, so it stays small.
+    if (input.appImageLauncher === undefined) throw new Error('AppImage Host launcher not read')
+    return appImageSessionHostLaunchCommand({
+      appImagePath,
+      executablePath: input.executablePath,
+      appPath: input.appPath,
+      launcher: input.appImageLauncher,
+    })
   }
   return {
     command: input.executablePath,
-    args: [...electronArguments, ...sessionHostLaunchArguments(input)],
+    args: [HOST_NODE_EXPOSE_GC_OPTION, sessionHostNodeEntryPath(input.appPath, input.platform)],
+    environment: RUN_AS_NODE_ENVIRONMENT,
   }
 }
 
-/** The switches of this Electron process that its Host launch command depends on. */
+/** The detached launch: the command, its arguments and the child environment it adds to. */
+export function sessionHostLaunch(
+  command: ReturnType<typeof sessionHostLaunchCommand>,
+  environment: Readonly<Record<string, string | undefined>>,
+) {
+  return {
+    command: command.command,
+    args: command.args,
+    environment: { ...environment, ...command.environment },
+  }
+}
+
+/** The switches of the Electron process that launches a Host. */
 export interface SessionHostLaunchSwitches {
   readonly hasSwitch: (name: string) => boolean
   readonly getSwitchValue: (name: string) => string
-}
-
-/** The command that launches a Host with the switches the launching process was started with. */
-export function sessionHostLaunchCommandFor(input: {
-  readonly platform: NodeJS.Platform
-  readonly isPackaged: boolean
-  readonly executablePath: string
-  readonly appPath: string
-  readonly appImagePath?: string
-  readonly commandLine: SessionHostLaunchSwitches
-}) {
-  const passwordStore = input.commandLine.getSwitchValue('password-store')
-  return sessionHostLaunchCommand({
-    platform: input.platform,
-    isPackaged: input.isPackaged,
-    executablePath: input.executablePath,
-    appPath: input.appPath,
-    parentNoSandbox: input.commandLine.hasSwitch('no-sandbox'),
-    parentUseMockKeychain: input.commandLine.hasSwitch('use-mock-keychain'),
-    ...(passwordStore ? { parentPasswordStore: passwordStore } : {}),
-    parentDisplaySwitches: displayBackendSwitches(input.commandLine),
-    ...(input.appImagePath ? { appImagePath: input.appImagePath } : {}),
-  })
 }
 
 /** Client-scoped OpenWaggle credentials and Electron execution switches a Host must not keep. */
@@ -133,6 +172,9 @@ const CLIENT_SCOPED_ENVIRONMENT_VARIABLES = [
   'OPENWAGGLE_AGENT_RUN',
   'OPENWAGGLE_AUTOMATION_LEASE_TOKEN',
   SHELL_ENVIRONMENT_REFRESHED_SINCE_VARIABLE,
+  // Stands in for /proc/self/mountinfo in the AppImage launcher's tests only
+  // (scripts/appimage-session-host.sh): a value the user set never reaches a launcher.
+  'OPENWAGGLE_TEST_MOUNTINFO',
 ] as const
 
 /**

@@ -54,6 +54,10 @@ import {
   MACHINE_V1_CONFIG_INTERACTIVE_CHANNELS,
   MACHINE_V1_CONFIG_READ_ONLY_CHANNELS,
 } from './config'
+import {
+  MACHINE_V1_DESKTOP_RELAY_CHANNELS,
+  MACHINE_V1_DESKTOP_RELAY_INTERACTIVE_CHANNELS,
+} from './desktop-relay'
 
 /**
  * Every area's revision-35 Host UI channels (ADR 0079). Each package adds lines to its own area
@@ -104,6 +108,7 @@ export const MACHINE_V1_CHANNELS = [
   ...MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS,
   ...MACHINE_V1_ATTACHMENTS_CHANNELS,
   ...MACHINE_V1_CONFIG_CHANNELS,
+  ...MACHINE_V1_DESKTOP_RELAY_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Machine channels that do not count as foreground work for the Host's background gate. */
@@ -114,6 +119,7 @@ export const MACHINE_V1_INTERACTIVE_CHANNELS = [
   ...MACHINE_V1_PROVIDER_SIGN_IN_INTERACTIVE_CHANNELS,
   ...MACHINE_V1_ATTACHMENTS_INTERACTIVE_CHANNELS,
   ...MACHINE_V1_CONFIG_INTERACTIVE_CHANNELS,
+  ...MACHINE_V1_DESKTOP_RELAY_INTERACTIVE_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Machine channels that only read; the Host answers them while it drains, as interactive ones. */

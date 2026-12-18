@@ -1,4 +1,4 @@
-import { Buffer } from 'node:buffer'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import type {
   AgentToolResult,
   AgentToolUpdateCallback,
@@ -30,7 +30,7 @@ function serialize(value: unknown) {
 
 function boundedApprovalArguments(value: unknown) {
   const serialized = serialize(value)
-  if (Buffer.byteLength(serialized) <= APPROVAL_ARGUMENT_BYTES) return serialized
+  if (utf8ByteLength(serialized) <= APPROVAL_ARGUMENT_BYTES) return serialized
   return `${serialized.slice(0, APPROVAL_ARGUMENT_BYTES)}…`
 }
 
@@ -96,7 +96,7 @@ export function deniedBrowserPreviewResult(operation: string) {
 
 export function browserPreviewTextResult(operation: string, result: unknown) {
   const text = serialize(result)
-  if (Buffer.byteLength(text) > BROWSER_PREVIEW_AUTOMATION_LIMITS.RESULT_BYTES) {
+  if (utf8ByteLength(text) > BROWSER_PREVIEW_AUTOMATION_LIMITS.RESULT_BYTES) {
     throw new Error('Browser preview result exceeded the 64 KB result limit.')
   }
   const value: AgentToolResult<BrowserPreviewToolDetails> = {
@@ -108,7 +108,7 @@ export function browserPreviewTextResult(operation: string, result: unknown) {
 
 /**
  * Runs a browser operation. With `update`, what the operation waits for (the Session Host's first
- * browser download, ADR 0085) shows in the tool's row while it runs.
+ * browser download, ADR 0091) shows in the tool's row while it runs.
  */
 export function runBrowserPreviewEffect<A>(
   effect: EffectType<A, Error>,

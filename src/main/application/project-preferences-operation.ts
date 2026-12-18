@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { safeDecodeUnknown } from '@shared/schema'
 import { projectPreferencesUpdateSchema } from '@shared/schemas/validation'
 import { isAgentAuthorizationMode } from '@shared/types/agent-authorization'
@@ -16,6 +15,7 @@ import { resolveReferenceIdentity } from './project-model-removal-operation'
 import { validateProjectPath } from '../utils/project-path-validation'
 import { resolveEffectiveAuthorizationMode } from './agent-authorization-mode'
 import { grantPendingAuthorizationsWhereFullAccess } from './agent-loop-authorization-grants'
+import { platformPath } from '../platform/platform-services'
 
 /** A default to write: `null` clears it, an invalid reference fails the write. */
 function validDefaultModel(value: string | null | undefined, label: string) {
@@ -97,6 +97,7 @@ export function getProjectPreferencesOperation(rawProjectPath: unknown) {
  * file, so it skips the folder check: a folder deleted since it was added can still drop its row.
  */
 export function setProjectPreferencesOperation(rawProjectPath: unknown, rawPreferences: unknown) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const requestedPath = typeof rawProjectPath === 'string' ? rawProjectPath.trim() : null
     const { personalDefaultModel, sharedDefaultModel, filePreferences } =

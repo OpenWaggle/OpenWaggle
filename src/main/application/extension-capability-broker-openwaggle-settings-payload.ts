@@ -1,8 +1,8 @@
-import { isAbsolute } from 'node:path'
 import { OPENWAGGLE_EXTENSION_BROKER } from '@shared/constants/extension-broker'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import type { ExtensionSettingsUpdatePayload } from '@shared/types/extension-broker'
 import { unsupportedPayloadIssues } from './extension-capability-broker-payload'
+import { platformPath } from '../platform/platform-services'
 
 const SETTINGS_GET_PAYLOAD_KEYS = new Set(['key', 'projectPath'])
 const SETTINGS_GET_MODEL_PREFERENCES_PAYLOAD_KEYS = new Set(['key'])
@@ -67,7 +67,7 @@ function validateProjectDisplayNamePath(projectPath: string) {
       message: 'Project path is required.',
     } satisfies ProjectDisplayNamePathValidationResult
   }
-  if (!isAbsolute(normalized)) {
+  if (!platformPath().isAbsolute(normalized)) {
     return {
       _tag: 'invalid',
       message: 'Project path must be absolute.',

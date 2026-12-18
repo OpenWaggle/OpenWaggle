@@ -1,7 +1,9 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import type { Options as FastGlobOptions } from 'fast-glob'
 import ignore, { type Ignore } from 'ignore'
+import { platformPathFor, runPlatformEffect } from '../platform/platform-services'
 import { makeAsyncEventLoopSlicer } from '../utils/event-loop-slice'
 
 export const WORKSPACE_FILE_GLOB_IGNORES = [
@@ -31,17 +33,28 @@ async function gitignoreMatchers(
     unique: true,
     dot: true,
   })
-  return Promise.all(
-    files
-      .map((file) => file.replaceAll('\\', '/'))
-      .sort((left, right) => left.split('/').length - right.split('/').length)
-      .map(
-        async (file) =>
-          ({
-            base: path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file),
-            matcher: ignore().add(await fs.readFile(path.join(projectRoot, file), 'utf8')),
-          }) satisfies GitignoreMatcher,
-      ),
+  const posix = platformPathFor('posix')
+  const ordered = files
+    .map((file) => file.replaceAll('\\', '/'))
+    .sort((left, right) => left.split('/').length - right.split('/').length)
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      return yield* Effect.forEach(
+        ordered,
+        (file) =>
+          Effect.map(
+            fs.readFileString(path.join(projectRoot, file), 'utf8'),
+            (source) =>
+              ({
+                base: posix.dirname(file) === '.' ? '' : posix.dirname(file),
+                matcher: ignore().add(source),
+              }) satisfies GitignoreMatcher,
+          ),
+        { concurrency: 'unbounded' },
+      )
+    }),
   )
 }
 

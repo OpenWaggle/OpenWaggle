@@ -8,6 +8,7 @@ import {
 } from './agent-definition-display-operations'
 import {
   decodeAgentDefinitionInput,
+  discoverHostUiAgentDefinitionImports,
   manageHostUiAgentDefinitions,
 } from './host-ui-agent-definition-operation'
 import {
@@ -41,6 +42,12 @@ export function dispatchHostUiAgentDefinitionOperation(
           command: input.command,
           ...(input.selectedSourcePaths ? { selectedSourcePaths: input.selectedSourcePaths } : {}),
         })
+      }),
+    )
+    .with('agent-definitions:discover-imports', () =>
+      Effect.gen(function* () {
+        yield* requireHostUiArgCount(args, 0, 1)
+        return yield* discoverHostUiAgentDefinitionImports(args[0])
       }),
     )
     .with('agent-definitions:list-display', () =>

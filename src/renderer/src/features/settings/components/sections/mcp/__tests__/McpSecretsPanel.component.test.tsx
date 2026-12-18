@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   listMcpSecrets: vi.fn(),
   setMcpSecret: vi.fn(),
   removeMcpSecret: vi.fn(),
+  listUnopenedSecrets: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({ api }))
@@ -24,6 +25,27 @@ describe('Settings > MCP > Secrets', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.listMcpSecrets.mockResolvedValue([])
+    api.listUnopenedSecrets.mockResolvedValue({ webSearchKeys: [], mcpSecrets: [] })
+  })
+
+  it('asks again for a secret an older version saved that the keychain would not open', async () => {
+    api.listMcpSecrets.mockResolvedValue([{ name: 'SAVED', createdAt: 1, updatedAt: 1 }])
+    api.listUnopenedSecrets.mockResolvedValue({
+      webSearchKeys: [],
+      mcpSecrets: ['GITHUB_TOKEN', 'SAVED'],
+    })
+    renderWithQueryClient(<McpSecretsPanel />)
+
+    const list = await screen.findByRole('list', { name: 'Secrets to enter again' })
+    expect(
+      within(list).getByText(/Saved by an older version of OpenWaggle; enter it again\./),
+    ).toBeVisible()
+    expect(within(list).getByText('GITHUB_TOKEN')).toBeVisible()
+    // A secret saved again since is not asked for.
+    expect(within(list).queryByText('SAVED')).not.toBeInTheDocument()
+
+    fireEvent.click(within(list).getByRole('button', { name: 'Enter GITHUB_TOKEN again' }))
+    expect(screen.getByLabelText('Secret name')).toHaveValue('GITHUB_TOKEN')
   })
 
   it('says it is saving while the system keychain is asked', async () => {

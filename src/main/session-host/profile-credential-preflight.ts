@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { CliError } from '../cli-error'
 import type { ProfileCredentialDestination } from './profile-credential-destination'
 import {
@@ -7,9 +6,11 @@ import {
   decodeCredentialContent,
 } from './profile-credential-destination-support'
 import { readOwnedFile } from './profile-credential-owned-files'
+import { platformPath } from '../platform/platform-services'
 
 interface CredentialPreflightInput {
   readonly destination: ProfileCredentialDestination
+  readonly profileName: string
   readonly targetPath: string
   readonly selectedCredential: string
   readonly replace: boolean
@@ -33,6 +34,7 @@ async function matchesInstalledCredential(
   stagedDestinationIdentity: Awaited<ReturnType<typeof assertReplaceable>>,
 ) {
   if (!stagedDestinationIdentity || input.replace) return false
+  const path = platformPath()
   const target = await readOwnedFile(
     path.dirname(input.targetPath),
     path.basename(input.targetPath),
@@ -40,7 +42,11 @@ async function matchesInstalledCredential(
   if (!target.content) {
     throw new CliError('conflict', 'Credential destination changed during preparation.')
   }
-  const targetCredential = await decodeCredentialContent(input.destination, target.content)
+  const targetCredential = await decodeCredentialContent(
+    input.destination,
+    input.profileName,
+    target.content,
+  )
   if (credentialFingerprint(targetCredential) === credentialFingerprint(input.selectedCredential)) {
     return true
   }
@@ -66,7 +72,7 @@ export async function validateStagedCredentialDestination(
   try {
     return await validateCredentialDestination(input)
   } catch (cause) {
-    const recoveryLocation = path.join(input.stagingDirectory, input.temporaryName)
+    const recoveryLocation = platformPath().join(input.stagingDirectory, input.temporaryName)
     throw new ProfileCredentialPreparationError(recoveryLocation, cause)
   }
 }

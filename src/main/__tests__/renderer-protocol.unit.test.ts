@@ -5,7 +5,12 @@ import { OPENWAGGLE_EXTENSION_FRAME_PROTOCOL } from '@shared/constants/extension
 import { INLINE_VISUALIZATION_PROTOCOL } from '@shared/constants/inline-visualization'
 import { MCP_APP_FRAME_PROTOCOL } from '@shared/constants/mcp-app-frame'
 import { SESSION_RESOURCE_PROTOCOL } from '@shared/constants/session-resource-protocol'
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installPlatformServices } from '../platform/platform-services'
+import { nodePlatformServices } from '../test-support/platform-file-system'
 
 const HTTP_OK_STATUS = 200
 const HTTP_NOT_FOUND_STATUS = 404
@@ -37,7 +42,7 @@ const protocolMocks = vi.hoisted(() => {
       commandLine: { appendSwitch: vi.fn() },
       getPath: vi.fn(() => '/tmp/user-data'),
     },
-    existsSync: vi.fn(),
+    rendererFileExists: vi.fn(),
     fetch: vi.fn((url: string) => Promise.resolve(new Response(url))),
     registerSchemesAsPrivileged: vi.fn(),
     handle: vi.fn((scheme: string, handler: ProtocolHandler) => {
@@ -49,10 +54,6 @@ const protocolMocks = vi.hoisted(() => {
     },
   }
 })
-
-vi.mock('node:fs', () => ({
-  existsSync: protocolMocks.existsSync,
-}))
 
 vi.mock('../desktop-shell/app-lifecycle', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../desktop-shell/app-lifecycle')>()
@@ -75,6 +76,15 @@ vi.mock('../env', () => ({
 }))
 
 let tmpRoot = ''
+
+/** Node's services with a file system whose renderer files are the ones `rendererFileExists` names. */
+function installRendererFiles() {
+  const fileSystem = FileSystem.makeNoop({
+    exists: (candidatePath) =>
+      Effect.sync(() => protocolMocks.rendererFileExists(candidatePath) === true),
+  })
+  installPlatformServices(Context.add(nodePlatformServices(), FileSystem.FileSystem, fileSystem))
+}
 
 async function loadRendererProtocol() {
   return import('../renderer-protocol')
@@ -102,7 +112,8 @@ describe('renderer protocol', () => {
     protocolMocks.env.ELECTRON_RENDERER_URL = ''
     protocolMocks.env.OPENWAGGLE_AUTOMATION_LEASE_TOKEN = undefined
     protocolMocks.app.getPath.mockReturnValue(path.join(tmpRoot, 'user-data'))
-    protocolMocks.existsSync.mockReset()
+    protocolMocks.rendererFileExists.mockReset()
+    installRendererFiles()
     protocolMocks.fetch.mockClear()
     protocolMocks.registerSchemesAsPrivileged.mockClear()
     protocolMocks.app.commandLine.appendSwitch.mockClear()
@@ -111,6 +122,7 @@ describe('renderer protocol', () => {
   })
 
   afterEach(async () => {
+    installPlatformServices(nodePlatformServices())
     if (tmpRoot) {
       await fs.rm(tmpRoot, { recursive: true, force: true })
       tmpRoot = ''
@@ -215,7 +227,7 @@ describe('renderer protocol', () => {
   })
 
   it('serves existing renderer assets and returns not-found for missing assets', async () => {
-    protocolMocks.existsSync.mockImplementation((candidatePath: string) =>
+    protocolMocks.rendererFileExists.mockImplementation((candidatePath: string) =>
       candidatePath.endsWith('assets/main.js'),
     )
     const { registerRendererProtocolOnce } = await loadRendererProtocol()
@@ -238,7 +250,7 @@ describe('renderer protocol', () => {
   })
 
   it('falls back to index.html for deep links, invalid hosts, traversal, and malformed URLs', async () => {
-    protocolMocks.existsSync.mockReturnValue(false)
+    protocolMocks.rendererFileExists.mockReturnValue(false)
     const { registerRendererProtocolOnce } = await loadRendererProtocol()
 
     registerRendererProtocolOnce()

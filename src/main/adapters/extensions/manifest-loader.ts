@@ -1,9 +1,10 @@
-import { readFile } from 'node:fs/promises'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { parseJsonUnknown, safeDecodeUnknown } from '@shared/schema'
 import { openWaggleExtensionManifestSchema } from '@shared/schemas/extensions'
-import { formatErrorMessage, isEnoent } from '@shared/utils/node-error'
+import { formatErrorMessage } from '@shared/utils/node-error'
 import type { DiscoveredExtensionPackage, ExtensionDiagnostic } from '../../extensions/types'
+import { readFileText } from '../platform-file-access'
+import { failureMessage, isPlatformFailure } from '../../platform/platform-file-errors'
 
 export interface LoadedManifestResult {
   readonly manifest: DiscoveredExtensionPackage['manifest']
@@ -14,9 +15,9 @@ export interface LoadedManifestResult {
 export async function loadExtensionManifest(manifestPath: string) {
   let rawManifest: string
   try {
-    rawManifest = await readFile(manifestPath, 'utf-8')
+    rawManifest = await readFileText(manifestPath)
   } catch (error) {
-    if (isEnoent(error)) {
+    if (isPlatformFailure(error, 'NotFound')) {
       const result: LoadedManifestResult = {
         manifest: null,
         rawManifest: null,
@@ -38,7 +39,7 @@ export async function loadExtensionManifest(manifestPath: string) {
         {
           severity: 'error',
           code: 'filesystem-error',
-          message: `Failed to read manifest: ${formatErrorMessage(error)}`,
+          message: `Failed to read manifest: ${failureMessage(error)}`,
           path: manifestPath,
         },
       ],

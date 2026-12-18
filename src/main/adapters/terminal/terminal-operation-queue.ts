@@ -1,5 +1,5 @@
-import path from 'node:path'
 import type { TerminalKey, TerminalOwnerKey } from '@shared/types/terminal'
+import { platformPath } from '../../platform/platform-services'
 
 type TerminalOperationTail = Promise<void>
 type TerminalBlockDisposition = 'cancel' | 'retry'
@@ -70,7 +70,7 @@ export function enqueueTerminalOperation<Result>(
   queue.tails.set(key, tail)
   if (cwd !== undefined) {
     const cwds = queue.operationCwds.get(key) ?? new Set<string>()
-    cwds.add(path.resolve(cwd))
+    cwds.add(platformPath().resolve(cwd))
     queue.operationCwds.set(key, cwds)
   }
   void tail.then(() => {
@@ -127,7 +127,7 @@ export function blockTerminalOwner(
 }
 
 export const blockTerminalPath = (queue: TerminalOperationQueue, directoryPath: string) =>
-  increment(queue.blockedPaths, path.resolve(directoryPath))
+  increment(queue.blockedPaths, platformPath().resolve(directoryPath))
 
 export function blockAllTerminals(queue: TerminalOperationQueue) {
   queue.blockedAll += 1
@@ -140,6 +140,7 @@ export function blockAllTerminals(queue: TerminalOperationQueue) {
 }
 
 export function isTerminalPathWithin(candidatePath: string, directoryPath: string) {
+  const path = platformPath()
   const relative = path.relative(directoryPath, path.resolve(candidatePath))
   return (
     relative === '' ||

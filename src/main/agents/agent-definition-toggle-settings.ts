@@ -1,4 +1,5 @@
-import fs from 'node:fs/promises'
+import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
+import { runPlatformEffect } from '../platform/platform-services'
 
 /** A project may be opened through a symlink (for example /var -> /private/var on macOS). */
 export async function agentDefinitionTogglesForProject(
@@ -6,6 +7,8 @@ export async function agentDefinitionTogglesForProject(
   projectPath: string,
 ) {
   if (Object.keys(togglesByProject).length === 0) return {}
-  const canonicalPath = await fs.realpath(projectPath).catch(() => projectPath)
+  const canonicalPath = await runPlatformEffect(realPathAsStored(projectPath)).catch(
+    () => projectPath,
+  )
   return togglesByProject[canonicalPath] ?? togglesByProject[projectPath] ?? {}
 }

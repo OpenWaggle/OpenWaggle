@@ -1,7 +1,7 @@
-import { homedir } from 'node:os'
-import path from 'node:path'
 import type { ExtensionFactory } from '@earendil-works/pi-coding-agent'
 import { isPathInside } from '../../utils/paths'
+import { homeDirectory } from '../platform/platform-info'
+import { platformPath } from '../../platform/platform-services'
 
 /** Longest skill description the prompt lists; the whole one stays in the skill's SKILL.md. */
 export const SKILL_PROMPT_DESCRIPTION_LIMIT = 160
@@ -13,7 +13,8 @@ const ELLIPSIS = '…'
  * which is also the same text in every worktree of a project, `~/…` for one under the home
  * directory (Pi's read tool and shells expand `~`), and the absolute path otherwise.
  */
-export function promptSkillLocation(filePath: string, cwd: string, home = homedir()) {
+export function promptSkillLocation(filePath: string, cwd: string, home = homeDirectory()) {
+  const path = platformPath()
   const absolute = path.resolve(filePath)
   if (isPathInside(path.resolve(cwd), absolute)) {
     return path.relative(cwd, absolute).split(path.sep).join('/')
@@ -67,7 +68,7 @@ export function promptSkillDescription(description: string) {
 /**
  * Shortens the `<skills>` listing: relative or `~` locations and capped descriptions (C7 of the v1
  * performance research: absolute paths were a third of a 9k-token listing). It changes only the
- * prompt's copy; Pi still reads every skill, and expands `/skill:` commands, from its real path.
+ * prompt's copy; Pi still reads every skill, and expands `/skill:` commands, from its real platformPath().
  */
 export function skillPromptListingExtension() {
   const factory: ExtensionFactory = (pi) => {

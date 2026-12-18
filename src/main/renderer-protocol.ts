@@ -1,12 +1,13 @@
-import { existsSync } from 'node:fs'
-import { extname, join, posix, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { AUTOMATION_IDENTITY_QUERY_PARAM } from '@shared/constants/electron-automation'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { networkFetch } from './desktop-shell/network-fetch'
 import { trustedOrigins } from './desktop-shell/trusted-origins'
 import { env } from './env'
+import { platformPath, platformPathFor, runPlatformEffect } from './platform/platform-services'
 import { TRUSTED_ORIGIN_SCHEMES } from './trusted-origin-schemes'
 
 export { isTrustedRendererRequest } from './renderer-request-trust'
@@ -45,17 +46,17 @@ export function registerRendererScheme() {
 }
 
 function rendererRootPath() {
-  return resolve(__dirname, '../renderer')
+  return platformPath().resolve(__dirname, '../renderer')
 }
 
 function normalizedRendererRequestPath(requestUrl: string) {
   const url = new URL(requestUrl)
-  return posix.normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, '')
+  return platformPathFor('posix').normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, '')
 }
 
 function isRendererStaticAssetRequest(requestUrl: string) {
   try {
-    return extname(normalizedRendererRequestPath(requestUrl)).length > 0
+    return platformPath().extname(normalizedRendererRequestPath(requestUrl)).length > 0
   } catch {
     return false
   }
@@ -70,29 +71,32 @@ function isRendererIndexRequest(requestUrl: string) {
   }
 }
 function resolveRendererFilePath(rendererRoot: string, requestUrl: string) {
-  const indexPath = join(rendererRoot, INDEX_HTML)
-  const url = new URL(requestUrl)
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const indexPath = path.join(rendererRoot, INDEX_HTML)
+    const url = new URL(requestUrl)
 
-  if (url.host !== RENDERER_PROTOCOL_HOST) {
-    return indexPath
-  }
+    if (url.host !== RENDERER_PROTOCOL_HOST) {
+      return indexPath
+    }
 
-  const normalizedPath = normalizedRendererRequestPath(requestUrl)
-  if (normalizedPath.includes('..')) {
-    return indexPath
-  }
+    const normalizedPath = normalizedRendererRequestPath(requestUrl)
+    if (normalizedPath.includes('..')) {
+      return indexPath
+    }
 
-  const requestedPath = normalizedPath.length > 0 ? normalizedPath : INDEX_HTML
-  const candidatePath = resolve(rendererRoot, requestedPath)
-  const rendererRootPrefix = `${rendererRoot}${sep}`
-  const isInsideRendererRoot =
-    candidatePath === rendererRoot || candidatePath.startsWith(rendererRootPrefix)
+    const requestedPath = normalizedPath.length > 0 ? normalizedPath : INDEX_HTML
+    const candidatePath = path.resolve(rendererRoot, requestedPath)
+    const rendererRootPrefix = `${rendererRoot}${path.sep}`
+    const isInsideRendererRoot =
+      candidatePath === rendererRoot || candidatePath.startsWith(rendererRootPrefix)
 
-  if (isInsideRendererRoot && existsSync(candidatePath)) {
-    return candidatePath
-  }
-
-  return indexPath
+    const exists =
+      isInsideRendererRoot &&
+      (yield* fs.exists(candidatePath).pipe(Effect.orElseSucceed(() => false)))
+    return exists ? candidatePath : indexPath
+  })
 }
 
 export function devRendererUrl() {
@@ -109,8 +113,8 @@ export function rendererUrlWithAutomationIdentity(url: string) {
   return rendererUrl.toString()
 }
 
-async function fileResponse(filePath: string) {
-  const response = await networkFetch.fetch(pathToFileURL(filePath).toString())
+async function fileResponse(fileUrl: URL) {
+  const response = await networkFetch.fetch(fileUrl.toString())
   const headers = new Headers(response.headers)
   headers.set(ACCESS_CONTROL_ALLOW_ORIGIN_HEADER, CORS_ANY_ORIGIN)
   return new Response(response.body, {
@@ -131,18 +135,25 @@ export function registerRendererProtocolOnce() {
 
   rendererProtocolRegistered = true
   const rendererRoot = rendererRootPath()
-  const indexPath = join(rendererRoot, INDEX_HTML)
+  const indexPath = platformPath().join(rendererRoot, INDEX_HTML)
 
-  trustedOrigins.serve('renderer', (request) => {
-    try {
-      const candidatePath = resolveRendererFilePath(rendererRoot, request.url)
-      const isAssetRequest = isRendererStaticAssetRequest(request.url)
-      if (isAssetRequest && candidatePath === indexPath && !isRendererIndexRequest(request.url)) {
-        return notFoundResponse()
+  // The file a request is answered with, or null for a missing asset.
+  const responseFile = (requestUrl: string) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const candidatePath = yield* resolveRendererFilePath(rendererRoot, requestUrl)
+      const isAssetRequest = isRendererStaticAssetRequest(requestUrl)
+      if (isAssetRequest && candidatePath === indexPath && !isRendererIndexRequest(requestUrl)) {
+        return null
       }
-      return fileResponse(candidatePath)
-    } catch {
-      return fileResponse(indexPath)
-    }
+      return yield* path.toFileUrl(candidatePath)
+    }).pipe(
+      // A malformed request URL is answered with the app, as a deep link is.
+      Effect.catchCause(() => Effect.flatMap(Path.Path, (path) => path.toFileUrl(indexPath))),
+    )
+
+  trustedOrigins.serve('renderer', async (request) => {
+    const file = await runPlatformEffect(responseFile(request.url))
+    return file === null ? notFoundResponse() : fileResponse(file)
   })
 }

@@ -1,10 +1,11 @@
-import { setTimeout as sleep } from 'node:timers/promises'
 import {
   type ExtensionAPI,
   getMcpToolExposure,
   type McpServerEntry,
 } from '@earendil-works/pi-coding-agent'
+import * as Effect from 'effect/Effect'
 import { mcpServerIdentity } from '../../mcp/pool/mcp-connection-pool-api'
+import { runEffectWithAbortSignal } from '../../../utils/run-effect-with-abort-signal'
 import { mcpAppToolNames } from './mcp-app-registry'
 import { type CachedMcpAppTools, knownMcpAppTools } from './mcp-known-app-tools'
 import { knownMcpServerState } from './mcp-server-status-registry'
@@ -91,15 +92,19 @@ export function registerUnknownMcpAppToolWait(
     waiting = []
     if (servers.length === 0) return
     const deadline = Date.now() + input.waitMs
-    while (Date.now() < deadline && !ctx.signal?.aborted) {
-      const settled = servers.every(
+    const settled = () =>
+      servers.every(
         (server) =>
           input.failed?.(server) === true ||
           unusableSince(server, startedAt) ||
           listedAndRegistered(input.registered, input.sessionId, server),
       )
-      if (settled) return
-      await sleep(POLL_INTERVAL_MS)
-    }
+    // One Effect polls the whole wait; stopping the Run interrupts it, which ends the wait.
+    const poll = Effect.gen(function* () {
+      while (Date.now() < deadline && !settled()) yield* Effect.sleep(POLL_INTERVAL_MS)
+    })
+    await runEffectWithAbortSignal(poll, ctx.signal).catch((error: unknown) => {
+      if (!ctx.signal?.aborted) throw error
+    })
   })
 }

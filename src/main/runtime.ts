@@ -1,4 +1,3 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import * as Deferred from 'effect/Deferred'
 import type { Effect as EffectType } from 'effect/Effect'
 import * as Effect from 'effect/Effect'
@@ -14,6 +13,7 @@ import { FilesystemSessionExportResourceResolverLive } from './adapters/filesyst
 import { FilesystemSessionResourceStoreLive } from './adapters/filesystem-session-resource-store'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import { LocalSessionCredentialVerifierLive } from './adapters/local-session-credential-verifier'
+import { MemoryServicesLive } from './adapters/memory/memory-live'
 import { PiSessionTranscriptRepairLive } from './adapters/pi/agent-kernel/snapshot-entry-id-repair'
 import { PiAgentSteeringServiceLive } from './adapters/pi/pi-agent-steering-adapter'
 import { registerPiBundledOAuthFlows } from './adapters/pi/pi-bundled-oauth'
@@ -78,6 +78,7 @@ import { AppDatabaseLive } from './services/database-service'
 import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
 import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
+import { PlatformServicesLive } from './platform/platform-services'
 import { setStoreEffectRunner } from './store/store-runtime'
 
 const SqliteSessionRepositoryLive = SqliteSessionRepositoryWithoutRepairLive.pipe(
@@ -187,6 +188,7 @@ const SessionControlRunExecutorWithDependenciesLive = SessionControlRunExecutorL
       AppDatabaseLive,
       SessionControlPersistenceLive,
       PiSessionContinuationServicesLive.pipe(Layer.provide(ExtensionRuntimeSelectionLive)),
+      MemoryServicesLive,
     ),
   ),
 )
@@ -212,7 +214,7 @@ registerPiBundledOAuthFlows()
 
 const AppLayer = Layer.mergeAll(
   ActionServicesLive,
-  NodeServices.layer,
+  PlatformServicesLive,
   AppLogger.Live,
   AppDatabaseLive,
   SettingsService.Live,
@@ -249,6 +251,7 @@ const AppLayer = Layer.mergeAll(
   FilesystemInlineVisualizationLive,
   DesktopServicesLive,
   UsageStatisticsServicesLive,
+  MemoryServicesLive, // Memory's Host UI channels; the Run executor's layer too, one instance.
 )
 
 let currentRuntime = ManagedRuntime.make(AppLayer)
@@ -271,7 +274,7 @@ function installStoreEffectRunner() {
 
 export async function initializeAppRuntime() {
   // Settings shared with Pi, and prompt cache warming, before anything loads Settings or runs.
-  installPiRuntimeIntegration()
+  await installPiRuntimeIntegration()
   await getAppRuntime().runPromise(
     Effect.gen(function* () {
       const settings = yield* SettingsService

@@ -6,6 +6,7 @@ import {
   loadGitHandlers,
   registeredHandler,
   resetGitHandlerMocks,
+  STATUS_WORK_TREE_AND_BRANCH,
   showMessageBoxMock,
 } from './git-handler.test-harness'
 
@@ -198,7 +199,7 @@ describe('registerGitHandlers working-tree actions', () => {
       ) => {
         match(args.join(' '))
           .with('rev-parse --is-inside-work-tree', () => callback(null, 'true\n', ''))
-          .with('rev-parse --abbrev-ref HEAD', () => callback(null, 'main\n', ''))
+          .with(STATUS_WORK_TREE_AND_BRANCH, () => callback(null, 'true\nmain\n', ''))
           .with('-c core.quotePath=false status --porcelain=v1 -z', () =>
             callback(null, ' M modified.txt\n', ''),
           )
@@ -247,7 +248,7 @@ describe('registerGitHandlers working-tree actions', () => {
       ) => {
         match(args.join(' '))
           .with('rev-parse --is-inside-work-tree', () => callback(null, 'true\n', ''))
-          .with('rev-parse --abbrev-ref HEAD', () => callback(null, 'main\n', ''))
+          .with(STATUS_WORK_TREE_AND_BRANCH, () => callback(null, 'true\nmain\n', ''))
           .with('-c core.quotePath=false status --porcelain=v1 -z', () => {
             statusCallCount += 1
             if (statusCallCount === 1) {
@@ -294,7 +295,7 @@ describe('registerGitHandlers working-tree actions', () => {
       ) => {
         match(args.join(' '))
           .with('rev-parse --is-inside-work-tree', () => callback(null, 'true\n', ''))
-          .with('rev-parse --abbrev-ref HEAD', () => callback(null, 'main\n', ''))
+          .with(STATUS_WORK_TREE_AND_BRANCH, () => callback(null, 'true\nmain\n', ''))
           .with('-c core.quotePath=false status --porcelain=v1 -z', () => {
             statusCallCount += 1
             callback(null, '', '')

@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import type { Socket } from 'node:net'
+import type { LocalSessionClientSocket } from './local-session-client-socket'
 import { Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
 import { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
 import type { BackgroundRunSnapshot } from '@shared/types/background-run'
@@ -82,12 +81,12 @@ export type LocalSessionWatchInput = LocalSessionClientConnectionInput & {
 }
 
 async function establishSubscription(
-  socket: Socket,
+  socket: LocalSessionClientSocket,
   reader: LocalSessionFrameReader,
   timeoutMs: number,
   input: LocalSessionWatchInput,
 ) {
-  const requestId = randomUUID()
+  const requestId = globalThis.crypto.randomUUID()
   await writeLocalSessionFrame(socket, {
     kind: 'subscribe',
     requestId,

@@ -8,6 +8,10 @@ import {
   SessionManager,
 } from '@earendil-works/pi-coding-agent'
 import { DEFAULT_COMPACTION_THRESHOLD_PERCENT } from '@shared/types/settings'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../../../platform/platform-services'
 import type { AgentKernelSessionInput } from '../../../ports/agent-kernel-service'
 import { getPiAgentDir, type PiModel } from '../pi-provider-catalog'
 import { resolvePiSessionDirectory } from '../pi-session-directory'
@@ -79,7 +83,7 @@ export async function withPiSession<T>(
   operation: PiSessionOperation<T>,
 ) {
   await idleCacheWarming.release(input.session.id)
-  const projectPath = resolveSessionWorkingPath(input.session)
+  const projectPath = await resolveSessionWorkingPath(input.session)
   const { session } = await createSessionWithActivationIsolation({
     operation: 'Pi session initialization',
     extensionIsolation: input,
@@ -92,7 +96,7 @@ export async function withPiSession<T>(
       ...(input.skillToggles ? { skillToggles: input.skillToggles } : {}),
     },
     createSession: async ({ services, model }) => {
-      const sessionManager = createSessionManagerForSession(input.session, projectPath, {
+      const sessionManager = await createSessionManagerForSession(input.session, projectPath, {
         forRun: false,
       })
       return createOpenWaggleAgentSessionFromServices({
@@ -120,7 +124,7 @@ export async function withReadOnlyPiSession<T>(
   input: AgentKernelSessionInput & PiRuntimeExtensionIsolationInput,
   operation: PiSessionOperation<T>,
 ) {
-  const projectPath = resolveSessionWorkingPath(input.session)
+  const projectPath = await resolveSessionWorkingPath(input.session)
   const sessionManager = await createReadOnlySessionManagerForSession(input.session, projectPath)
   const { session } = await createSessionWithActivationIsolation({
     operation: 'Pi session read',
@@ -163,10 +167,10 @@ export async function createPiSessionRuntime(
   } = {},
 ) {
   await idleCacheWarming.release(input.session.id)
-  const projectPath = resolveSessionWorkingPath(input.session)
+  const projectPath = await resolveSessionWorkingPath(input.session)
   const initialSessionManager =
     hooks.sessionManager ??
-    createSessionManagerForSession(input.session, projectPath, { forRun: false })
+    (await createSessionManagerForSession(input.session, projectPath, { forRun: false }))
   const createRuntime: CreateAgentSessionRuntimeFactory = async (requested) => {
     const forkManager =
       requested.sessionStartEvent?.reason === 'fork'
@@ -229,11 +233,26 @@ export async function createPiSession(projectPath: string) {
   // Where `pi --resume` looks for this folder's sessions, so it can continue this one too.
   // Headed and filed under the physical folder, as `pi` run there would be.
   const sessionManager = SessionManager.create(
-    physicalPath(projectPath),
+    await physicalPath(projectPath),
     resolvePiSessionDirectory(projectPath),
   )
+  const sessionFile = sessionManager.getSessionFile()
+  // Pi 1.8 creates the folder only when it writes the first file. OpenWaggle reads a recorded file
+  // whose folder is missing as out of reach (`unavailabilityOf`), never as one not written yet, so
+  // the folder is created here, where Pi created it before.
+  if (sessionFile) await makeSessionFolder(sessionFile)
   return {
     piSessionId: sessionManager.getSessionId(),
-    ...piSessionFileField(sessionManager.getSessionFile()),
+    ...piSessionFileField(sessionFile),
   }
+}
+
+function makeSessionFolder(sessionFile: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.makeDirectory(path.dirname(sessionFile), { recursive: true })
+    }),
+  )
 }

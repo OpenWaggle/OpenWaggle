@@ -1,6 +1,8 @@
-import { spawn } from 'node:child_process'
+import { matchBy } from '@diegogbrisa/ts-match'
 import { getWindowsSecurityChildEnv } from '../env'
+import { runPlatformEffect } from '../platform/platform-services'
 import {
+  runWindowsPowerShellHelper,
   WINDOWS_POWERSHELL_HELPER_ARGUMENTS,
   windowsPowerShellExecutable,
   windowsPowerShellHelperInput,
@@ -25,14 +27,9 @@ export type WindowsUserOnlySecurity = (
 export class WindowsUserOnlySecurityTimeoutError extends Error {
   readonly stage: string
   readonly exitCode: number | null
-  readonly signalCode: NodeJS.Signals | null
+  readonly signalCode: string | null
 
-  constructor(
-    stage: string,
-    exitCode: number | null,
-    signalCode: NodeJS.Signals | null,
-    stderr: string,
-  ) {
+  constructor(stage: string, exitCode: number | null, signalCode: string | null, stderr: string) {
     super(
       `Timed out applying Windows user-only security. Last stage: ${stage}. ` +
         `Exit code: ${String(exitCode)}; signal: ${String(signalCode)}. ` +
@@ -52,14 +49,9 @@ export class WindowsUserOnlySecurityTimeoutError extends Error {
 export class WindowsUserOnlySecurityError extends Error {
   readonly stage: string
   readonly exitCode: number | null
-  readonly signalCode: NodeJS.Signals | null
+  readonly signalCode: string | null
 
-  constructor(
-    stage: string,
-    exitCode: number | null,
-    signalCode: NodeJS.Signals | null,
-    stderr: string,
-  ) {
+  constructor(stage: string, exitCode: number | null, signalCode: string | null, stderr: string) {
     super(
       `Windows user-only security verification failed${stderr.trim() ? `: ${stderr.trim()}` : '.'}`,
     )
@@ -148,81 +140,51 @@ Write-SecurityStage 'complete'
 [Console]::Out.Write($owner.Value)
 `
 
-function appendBounded(output: string, chunk: Buffer) {
-  if (Buffer.byteLength(output, 'utf8') + chunk.byteLength > MAX_HELPER_OUTPUT_BYTES) {
-    throw new Error('The Windows user-only security helper exceeded its output limit.')
-  }
-  return output + chunk.toString('utf8')
-}
-
 function lastSecurityStage(stderr: string) {
   const stages = stderr.matchAll(/OW_SECURITY_STAGE:(?<stage>[a-z-]+)/g)
   const { stage = 'startup' } = [...stages].at(-1)?.groups ?? {}
   return stage
 }
 
-export const secureWindowsUserOnly: WindowsUserOnlySecurity = (targets) =>
-  new Promise((resolve, reject) => {
-    if (targets.length === 0) {
-      reject(new Error('At least one Windows user-only security target is required.'))
-      return
-    }
-    const command = windowsUserOnlySecurityCommand()
-    const input = windowsPowerShellHelperInput(WINDOWS_SECURITY_SCRIPT, targets)
-    const child = spawn(command.command, command.arguments, {
-      env: command.env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-    })
-    let stdout = ''
-    let stderr = ''
-    let settled = false
-    const fail = (error: Error) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      child.kill()
-      reject(error)
-    }
-    const timer = setTimeout(() => {
-      fail(
-        new WindowsUserOnlySecurityTimeoutError(
-          lastSecurityStage(stderr),
-          child.exitCode,
-          child.signalCode,
-          stderr,
-        ),
-      )
-    }, WINDOWS_SECURITY_TIMEOUT_MS)
-    child.stdout.on('data', (chunk: Buffer) => {
-      try {
-        stdout = appendBounded(stdout, chunk)
-      } catch (error) {
-        fail(error instanceof Error ? error : new Error(String(error)))
-      }
-    })
-    child.stderr.on('data', (chunk: Buffer) => {
-      try {
-        stderr = appendBounded(stderr, chunk)
-      } catch (error) {
-        fail(error instanceof Error ? error : new Error(String(error)))
-      }
-    })
-    child.stdin.once('error', (error) => fail(error))
-    child.once('error', (error) => fail(error))
-    child.once('close', (code, signal) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
+export const secureWindowsUserOnly: WindowsUserOnlySecurity = async (targets) => {
+  if (targets.length === 0) {
+    throw new Error('At least one Windows user-only security target is required.')
+  }
+  const env = getWindowsSecurityChildEnv()
+  const outcome = await runPlatformEffect(
+    runWindowsPowerShellHelper({
+      input: windowsPowerShellHelperInput(WINDOWS_SECURITY_SCRIPT, targets),
+      systemRoot: env.SystemRoot,
+      env,
+      timeoutMs: WINDOWS_SECURITY_TIMEOUT_MS,
+      maxOutputBytes: MAX_HELPER_OUTPUT_BYTES,
+      outputBound: 'each',
+    }),
+  )
+  return matchBy(outcome, 'kind')
+    .with('exited', ({ exitCode, signalCode, stdout, stderr }) => {
       const userSid = windowsPowerShellHelperOutput(stdout)
-      if (code !== 0 || !WINDOWS_SID_PATTERN.test(userSid)) {
-        reject(new WindowsUserOnlySecurityError(lastSecurityStage(stderr), code, signal, stderr))
-        return
+      if (exitCode !== 0 || !WINDOWS_SID_PATTERN.test(userSid)) {
+        throw new WindowsUserOnlySecurityError(
+          lastSecurityStage(stderr),
+          exitCode,
+          signalCode,
+          stderr,
+        )
       }
-      resolve({ userSid })
+      return { userSid }
     })
-    child.stdin.end(input)
-  })
+    .with('timed-out', ({ stderr }) => {
+      throw new WindowsUserOnlySecurityTimeoutError(lastSecurityStage(stderr), null, null, stderr)
+    })
+    .with('output-limit', () => {
+      throw new Error('The Windows user-only security helper exceeded its output limit.')
+    })
+    .with('spawn-failed', 'input-failed', 'output-failed', ({ cause }) => {
+      throw cause instanceof Error ? cause : new Error(String(cause))
+    })
+    .exhaustive()
+}
 
 /** The helper's executable, arguments and environment: nothing on its command line but switches. */
 function windowsUserOnlySecurityCommand() {

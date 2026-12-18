@@ -7,8 +7,10 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
+import type { AgentKernelMemoryTool } from '../../../ports/agent-kernel-memory'
 import {
   AGENT_DEFINITION_PROMPT_SECTION,
+  agentRunContextAllowlists,
   createAgentRunContextExtension,
   createAgentToolAllowlistGuard,
   RUN_IDENTITY_CUSTOM_TYPE,
@@ -44,7 +46,7 @@ function installExtension(
   const pi = fromPartial<ExtensionAPI>({
     on: (event: string, candidate: BeforeAgentStartHandler & ToolCallHandler & ContextHandler) => {
       if (event === 'tool_call') toolCall = candidate
-      if (event === 'context') context = candidate
+      if (event === 'context_with_system') context = candidate
       if (event === 'before_agent_start') handler = candidate
     },
     getActiveTools: () => [...activeTools],
@@ -288,5 +290,27 @@ describe('Agent run context extension', () => {
     expect(extension.callTool('mcp__dev_radius__lookup')).toBeUndefined()
     expect(extension.callTool('codemode')).toBeUndefined()
     expect(extension.callTool('mcp__github__get_issue')).toMatchObject({ block: true })
+  })
+
+  // #622 decision 4: `memory`, not `tools`, decides the note tools.
+  it("lets the Run's note tools through an allowlist that does not name them", async () => {
+    const searchOnly = {
+      opening: { kind: 'loaded', text: '', sets: [], notes: [] },
+      tools: [fromPartial<AgentKernelMemoryTool>({ name: 'search_notes' })],
+      pendingUpdates: [],
+    } as const
+    const extension = installExtension(
+      {
+        sessionIdentityContext: '- Session ID: worker-1',
+        ...agentRunContextAllowlists({ toolAllowlist: ['read'], memory: searchOnly }),
+      },
+      ['read', 'bash', 'search_notes'],
+    )
+
+    await extension.start()
+
+    expect(extension.setActiveTools).toHaveBeenCalledWith(['read', 'search_notes'])
+    expect(extension.callTool('search_notes')).toBeUndefined()
+    expect(extension.callTool('save_note')).toMatchObject({ block: true })
   })
 })

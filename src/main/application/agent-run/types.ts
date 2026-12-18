@@ -36,6 +36,10 @@ export interface AgentRunInput {
   readonly runIdentityContext?: string
   /** The Scheduled task whose run sent this Run's request, recorded with its prompt message. */
   readonly scheduledTask?: MessageScheduledTaskOrigin
+  /** The Run's Session is a Worker: it has a parent Session. */
+  readonly worker?: true
+  /** The Session's Agent definition says `memory: false`: the Run gets no notes (#622). */
+  readonly agentMemoryOff?: true
   /**
    * The Host started this Run on an idle parent because Worker results arrived: its prompt is a
    * Host-authored message, not a user message (`hive-parent-wake.ts`).

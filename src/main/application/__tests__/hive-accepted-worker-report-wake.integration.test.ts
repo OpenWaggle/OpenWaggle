@@ -168,8 +168,8 @@ describe('a report from a Worker whose result is already in', () => {
   })
 
   it('wakes the Queen for a Run it sent while the Worker’s result waits for review', async () => {
-    // Only an accepted Delegation reopens, and settlement captures no reply on ready_for_review,
-    // so the report is the only word the Queen gets for the work its agent sent.
+    // The result stays as it was, and the Run's reply reaches the Queen as its own update
+    // beside the report (ADR 0030, amended 2026-12-14); one wake takes both.
     const result = await reportFromWorkerRun(
       'ready-for-review.sqlite',
       'ready_for_review',
@@ -177,10 +177,11 @@ describe('a report from a Worker whose result is already in', () => {
     )
 
     expect(result.delegation.state).toBe('ready_for_review')
-    expect(result.updates).toEqual([])
+    expect(result.updates).toEqual([{ state: 'ready_for_review' }])
     expect(result.candidateWhileRunning).toBeUndefined()
     expect(wakeRequests).toContain('queen')
     expect(result.candidate?.triggerCallerIds).toEqual([
+      `session-agent:worker:${String(result.workerRunId)}`,
       `session-agent:worker:${String(result.workerRunId)}`,
     ])
     expect(result.mayWake).toBe(true)

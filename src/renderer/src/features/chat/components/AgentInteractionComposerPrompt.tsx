@@ -10,6 +10,7 @@ import {
 } from '../hooks/useResponseSubmission'
 import {
   isAuthorizationRequest,
+  isNoteApprovalRequest,
   isPromptInteraction,
   queuedRequestCount,
 } from '../lib/agent-authorization-ribbon-model'
@@ -17,6 +18,7 @@ import { AgentAuthorizationRibbon } from './AgentAuthorizationRibbon'
 import { AgentQuestionRibbon } from './AgentQuestionRibbon'
 import { useChatDisplayText } from './ChatDisplayPathContext'
 import { FoldedRequestLine, REQUEST_FOLD_LABELS, useFoldedRequestInView } from './FoldedRequestLine'
+import { NOTE_APPROVAL_REQUESTER, NoteApprovalRibbon } from './NoteApprovalRibbon'
 import { PoliteAnnouncer } from './PoliteAnnouncer'
 
 function AgentAuthorizationRibbonContainer({
@@ -66,6 +68,45 @@ function AgentAuthorizationRibbonContainer({
   )
 }
 
+/** A note save or removal that waits for the user (#622): folds and docks as a request does. */
+function NoteApprovalRibbonContainer({
+  interaction,
+  queuedCount,
+  onRespond,
+}: {
+  readonly interaction: Extract<AgentLoopInteraction, { readonly kind: 'confirm' }>
+  readonly queuedCount: number
+  readonly onRespond: SubmitInteractionResponse
+}) {
+  const response = useResponseSubmission(interaction, onRespond)
+  const sectionRef = useRef<HTMLElement>(null)
+  const fold = useDockedCardFold(sectionRef, null, 'request', true)
+  const layout = useDockedCardLayout(fold, REQUEST_FOLD_LABELS.authorization)
+  useDockedCardTopInView(sectionRef, !fold.folded, interaction.interactionId)
+  useFoldedRequestInView(sectionRef, fold.folded, interaction.interactionId)
+  if (!isNoteApprovalRequest(interaction)) return null
+
+  if (fold.folded) {
+    return (
+      <FoldedRequestLine
+        ref={sectionRef}
+        interaction={interaction}
+        onExpand={fold.open}
+        requester={NOTE_APPROVAL_REQUESTER}
+      />
+    )
+  }
+  return (
+    <NoteApprovalRibbon
+      ref={sectionRef}
+      interaction={interaction}
+      layout={layout}
+      queuedCount={queuedCount}
+      response={response}
+    />
+  )
+}
+
 /**
  * The request ribbon above the composer.
  *
@@ -93,7 +134,14 @@ export function AgentInteractionComposerPrompt({
   return (
     <>
       <PoliteAnnouncer message={announcement || null} label="Agent request announcements" />
-      {interaction === null ? null : isAuthorizationRequest(interaction) ? (
+      {interaction === null ? null : isNoteApprovalRequest(interaction) ? (
+        <NoteApprovalRibbonContainer
+          interaction={interaction}
+          key={interaction.interactionId}
+          onRespond={onRespond}
+          queuedCount={queuedCount}
+        />
+      ) : isAuthorizationRequest(interaction) ? (
         <AgentAuthorizationRibbonContainer
           interaction={interaction}
           key={interaction.interactionId}

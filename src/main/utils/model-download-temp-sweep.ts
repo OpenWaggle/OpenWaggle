@@ -1,5 +1,9 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../platform/platform-services'
+import { fileModifiedMs, fileSizeBytes } from '../platform/platform-file-errors'
 
 const HOUR_MS = 60 * 60 * 1000
 /** A download untouched this long is not in progress: an active one writes every chunk. */
@@ -12,6 +16,8 @@ export const ORPHANED_MODEL_DOWNLOAD_MIN_AGE_MS = HOUR_MS
  * `decoder_model_merged.onnx.tmp.76206.l1lcuz` of Whisper.
  */
 const MODEL_DOWNLOAD_TEMP_NAME = /\.tmp\.(\d+)\.[0-9a-z]+$/u
+
+const NO_ENTRIES: readonly FileSystem.DirectoryEntry[] = []
 
 export interface ModelDownloadTempFile {
   readonly name: string
@@ -40,41 +46,46 @@ export interface ModelDownloadSweepResult {
  * Remove orphaned model download temporaries anywhere under `modelsRoot`. Only regular files are
  * considered and symbolic links are never followed. A missing root is an empty sweep.
  */
-export async function sweepOrphanedModelDownloads(
+export function sweepOrphanedModelDownloads(
   modelsRoot: string,
   now: number,
   currentPid: number = process.pid,
 ) {
-  let removedFiles = 0
-  let removedBytes = 0
-  const pending = [modelsRoot]
-  while (true) {
-    const directory = pending.pop()
-    if (directory === undefined) break
-    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => [])
-    for (const entry of entries) {
-      const entryPath = path.join(directory, entry.name)
-      if (entry.isDirectory()) {
-        pending.push(entryPath)
-        continue
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      let removedFiles = 0
+      let removedBytes = 0
+      const pending = [modelsRoot]
+      while (true) {
+        const directory = pending.pop()
+        if (directory === undefined) break
+        const entries = yield* fs
+          .readDirectoryEntries(directory)
+          .pipe(Effect.orElseSucceed(() => NO_ENTRIES))
+        for (const entry of entries) {
+          const entryPath = path.join(directory, entry.name)
+          if (entry.type === 'Directory') {
+            pending.push(entryPath)
+            continue
+          }
+          if (entry.type !== 'File' || !MODEL_DOWNLOAD_TEMP_NAME.test(entry.name)) continue
+          const stats = yield* fs.lstat(entryPath).pipe(Effect.option)
+          if (Option.isNone(stats) || stats.value.type !== 'File') continue
+          const file = { name: entry.name, modifiedAtMs: fileModifiedMs(stats.value) }
+          if (!isOrphanedModelDownload(file, now, currentPid)) continue
+          const removed = yield* fs.remove(entryPath).pipe(
+            Effect.as(true),
+            Effect.orElseSucceed(() => false),
+          )
+          if (!removed) continue
+          removedFiles += 1
+          removedBytes += fileSizeBytes(stats.value)
+        }
       }
-      if (!entry.isFile() || !MODEL_DOWNLOAD_TEMP_NAME.test(entry.name)) continue
-      const stats = await fs.lstat(entryPath).catch(() => undefined)
-      if (!stats?.isFile()) continue
-      if (
-        !isOrphanedModelDownload({ name: entry.name, modifiedAtMs: stats.mtimeMs }, now, currentPid)
-      ) {
-        continue
-      }
-      const removed = await fs.rm(entryPath).then(
-        () => true,
-        () => false,
-      )
-      if (!removed) continue
-      removedFiles += 1
-      removedBytes += stats.size
-    }
-  }
-  const result: ModelDownloadSweepResult = { removedFiles, removedBytes }
-  return result
+      const result: ModelDownloadSweepResult = { removedFiles, removedBytes }
+      return result
+    }),
+  )
 }

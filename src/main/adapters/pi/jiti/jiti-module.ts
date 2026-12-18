@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import { isObjectValue } from '@shared/utils/object-shape'
 import {
   type MainLazyModuleFileRuntime,
@@ -26,7 +26,7 @@ function isJitiModule(value: unknown): value is JitiModule {
  * the load (main-lazy-module-file.ts), and returns its `createJiti`.
  */
 export function loadJitiModule(
-  file: string = path.join(__dirname, JITI_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, JITI_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(file, { name: 'jiti module', is: isJitiModule }, runtime)

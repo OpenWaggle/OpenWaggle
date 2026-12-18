@@ -17,7 +17,7 @@ function fakePi() {
       return () => undefined
     },
   })
-  const emit = (event: string) => handlers.get(event)?.({}, { signal: undefined })
+  const emit = (event: string, signal?: AbortSignal) => handlers.get(event)?.({}, { signal })
   return { pi, emit }
 }
 
@@ -50,6 +50,22 @@ describe('first-request wait for servers with unknown App tools (C2)', () => {
     registered.add('apps/show')
     await waiting
     expect(done).toBe(true)
+  })
+
+  it('stops waiting when the Run is stopped', async () => {
+    const { pi, emit } = fakePi()
+    registerUnknownMcpAppToolWait(pi, {
+      sessionId: SESSION,
+      servers: [server],
+      waitMs: 5_000,
+      registered: () => false,
+    })
+    emit('session_start')
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(), 20)
+    const started = Date.now()
+    await emit('before_agent_start', controller.signal)
+    expect(Date.now() - started).toBeLessThan(1_000)
   })
 
   it('gives up after the bound, and does not wait for known or hidden servers', async () => {

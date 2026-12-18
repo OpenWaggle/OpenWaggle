@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import {
   createMcpExtension,
   type ExtensionAPI,
@@ -24,12 +24,13 @@ import {
   withKnownMcpAppToolsOf,
   withOpenWaggleMcpExposure,
 } from './mcp-openwaggle-exposure'
-import { forOpenWaggleMcpSurface } from './mcp-openwaggle-surface'
+import { createMcpRunNotices, forOpenWaggleMcpSurface } from './mcp-openwaggle-surface'
 import { attachSessionMcpContext } from './mcp-session-context'
-import { createRunSignInOpener } from './mcp-sign-in-page'
+import { createRunSignInOpener, handBackRunSignInPage } from './mcp-sign-in-page'
 import { registerMcpToolApproval } from './mcp-tool-approval-hook'
 import {
   cachedMcpAppToolNames,
+  readMcpToolCatalogs,
   mcpToolCatalogKeyOf,
   withCachedMcpDescriptions,
 } from './mcp-tool-catalogs'
@@ -163,7 +164,11 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
   if (input.sessionMcpEnabled === false) return [] satisfies readonly InlineExtension[]
   await migrateOpenWaggleMcpFilesOnce(input.projectPath)
   const config = await loadMcpRuntimeConfig({
-    roots: { homeDir: homedir(), piAgentDir: getPiAgentDir(), projectPath: input.projectPath },
+    roots: {
+      homeDir: homeDirectory(),
+      piAgentDir: getPiAgentDir(),
+      projectPath: input.projectPath,
+    },
     // No keychain while loading: present secrets are read when Pi connects their server.
     resolveSecret: deferredMcpVaultSecret,
     ...(input.sessionMcpEnabled === undefined
@@ -186,13 +191,19 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
       mcpShellEnvironmentReady(),
     ])
   }
+  const refusal = await openWaggleMcpUpdateRefusal(input.projectPath)
   const extensionServers = createMcpExtensionServers()
+  const catalogKeyOf = (entry: McpServerEntry) =>
+    mcpToolCatalogKeyOf({ entry, config, projectPath: input.projectPath })
+  // Pi loads the configuration synchronously: the servers' stored catalogs are read now.
+  const catalogs = await readMcpToolCatalogs(config.loaded.servers.map(catalogKeyOf))
   const cachedAppTools = (entry: McpServerEntry) =>
-    cachedMcpAppToolNames(mcpToolCatalogKeyOf({ entry, config, projectPath: input.projectPath }))
+    cachedMcpAppToolNames(catalogKeyOf(entry), catalogs)
   // With codemode off (`-builtin:codemode`), a file's `direct` stays `direct` (review R5 P2-3).
   const codemode = mcpCodemodeReach(config.loaded.autoEnableCodemode ?? true)
   const fileConfigOf = (name: string) =>
     config.merged.servers.find((server) => server.name === name)?.config
+  const runNotices = createMcpRunNotices()
   const mcp = forOpenWaggleMcpSurface(
     withOpenWaggleMcpExposure(
       input.sessionId,
@@ -207,21 +218,22 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
                 cachedAppTools,
               ),
             ),
-            (entry) => mcpToolCatalogKeyOf({ entry, config, projectPath: input.projectPath }),
+            catalogKeyOf,
+            catalogs,
           ),
         createTransport: openWaggleMcpTransport(input, config),
         credentials: getOpenWaggleMcpCredentials(),
         logPath: openWaggleMcpLogPath(),
         // Servers Pi extensions registered sign in too; the companion reads them at session start.
-        openUrl: createRunSignInOpener(() => [
-          ...config.loaded.servers,
-          ...extensionServers.entries(),
-        ]),
+        openUrl: createRunSignInOpener(
+          () => [...config.loaded.servers, ...extensionServers.entries()],
+          (href) => handBackRunSignInPage(runNotices.notify, href),
+        ),
         updateConfig: createMcpUpdateConfig(
           (filePath) => input.onConfigChanged?.(filePath),
           (name) => config.merged.servers.find((server) => server.name === name)?.override?.path,
           // As Settings: a change made before the scope's migration succeeds would be undone by it.
-          openWaggleMcpUpdateRefusal(input.projectPath),
+          refusal,
         ),
         startupWaitMs: MCP_STARTUP_WAIT_MS,
       }),
@@ -234,6 +246,7 @@ export async function createOpenWaggleMcpExtensions(input: OpenWaggleMcpSessionI
       },
       codemode,
     ),
+    runNotices,
   )
   return [
     { name: 'mcp', factory: mcp, replaceable: true, builtin: true },

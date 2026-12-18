@@ -1,5 +1,5 @@
-import { access, readdir, rm, rmdir } from 'node:fs/promises'
-import path from 'node:path'
+import { removeEmptyFolder } from './platform-files'
+import { platformPath } from '../../platform/platform-services'
 import { withoutPersonHooks } from './git-child-hooks'
 import { applyTreeDelta } from './workspace-handoff-git'
 import {
@@ -12,24 +12,29 @@ import { hiddenIsBack, takeBackHidden } from './workspace-handoff-submodule-hidd
 import { removeCopiedLfsObjects } from './workspace-handoff-submodule-lfs-objects'
 import { inspectSubmoduleCheckout, moduleGitDir } from './workspace-handoff-submodule-state'
 import { applyWorktreeDelta } from './workspace-handoff-worktree-delta'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /** Removes a checkout the apply created: the folder's content, then its repository. */
 async function removeCreatedSubmodule(carry: SubmoduleCarry) {
-  const names = await readdir(carry.folder).catch(() => [])
+  const names = await withFileSystem((fs) => fs.readDirectory(carry.folder)).catch(() => [])
   await Promise.all(
-    names.map((name) => rm(path.join(carry.folder, name), { recursive: true, force: true })),
+    names.map((name) =>
+      withFileSystem((fs) =>
+        fs.remove(platformPath().join(carry.folder, name), { recursive: true, force: true }),
+      ),
+    ),
   )
-  await rm(carry.moduleDir, { recursive: true, force: true })
+  await withFileSystem((fs) => fs.remove(carry.moduleDir, { recursive: true, force: true }))
   // The folders made for the repository, up to the target's `modules`, when nothing else is there.
-  const modulesRoot = path.dirname(moduleGitDir(carry.parentGitDir, 'x'))
-  let folder = path.dirname(carry.moduleDir)
+  const modulesRoot = platformPath().dirname(moduleGitDir(carry.parentGitDir, 'x'))
+  let folder = platformPath().dirname(carry.moduleDir)
   while (folder.startsWith(modulesRoot)) {
-    const removed = await rmdir(folder).then(
+    const removed = await withFileSystem((fs) => removeEmptyFolder(fs, folder)).then(
       () => true,
       () => false,
     )
     if (!removed) return
-    folder = path.dirname(folder)
+    folder = platformPath().dirname(folder)
   }
 }
 
@@ -74,7 +79,7 @@ async function restoreExistingSubmodule(progress: CarryProgress, before: { head:
 export async function submoduleCarryIsUndone(carry: SubmoduleCarry) {
   const checkout = await inspectSubmoduleCheckout(carry.folder)
   if (carry.target === null) {
-    const repository = await access(carry.moduleDir).then(
+    const repository = await withFileSystem((fs) => fs.access(carry.moduleDir)).then(
       () => true,
       () => false,
     )

@@ -1,8 +1,5 @@
-import { execFile } from 'node:child_process'
-import path from 'node:path'
 import { isMatching, P } from '@diegogbrisa/ts-match'
-import { BASE_TEN } from '@shared/constants/math'
-import { BYTES_PER_KIBIBYTE, FEEDBACK } from '@shared/constants/resource-limits'
+import { FEEDBACK } from '@shared/constants/resource-limits'
 import type {
   FeedbackPayload,
   FeedbackSubmitResult,
@@ -15,30 +12,12 @@ import { createLogger, getLogFilePath, sessionHostLogPathFor } from '../logger'
 import { userFacingErrorDetail } from '../utils/describe-error'
 import { collectDiagnostics, readLogTail, redactForReport } from '../utils/feedback-report-sources'
 import { typedHandle } from './typed-ipc'
+import { platformPath } from '../platform/platform-services'
+import { execFilePromise } from './feedback-gh-command'
 
 const logger = createLogger('ipc:feedback')
 
 const FEEDBACK_REPO = 'OpenWaggle/OpenWaggle'
-
-function execFilePromise(command: string, args: string[], options?: { env?: NodeJS.ProcessEnv }) {
-  return new Promise<{ readonly stdout: string; readonly stderr: string }>((resolve, reject) => {
-    execFile(
-      command,
-      args,
-      { maxBuffer: BASE_TEN * BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE, ...options },
-      (error, stdout, stderr) => {
-        if (error) {
-          // Attach stderr to the error for better diagnostics
-          const enriched = new Error(stderr || error.message)
-          enriched.cause = error
-          reject(enriched)
-          return
-        }
-        resolve({ stdout, stderr })
-      },
-    )
-  })
-}
 
 /** How long a report waits for the Session Host's half before it reads the Host log itself. */
 const HOST_DIAGNOSTICS_TIMEOUT_MS = 5_000
@@ -84,6 +63,7 @@ async function readHostDiagnostics(lineCount: number) {
  * ADR 0079: the same folder holds both when the Host runs on this computer.
  */
 async function readLocalHostLog(guiLogPath: string, lineCount: number) {
+  const path = platformPath()
   const hostLogPath = sessionHostLogPathFor(guiLogPath)
   if (hostLogPath === guiLogPath) return { logName: '', recentLogs: '' }
   return {

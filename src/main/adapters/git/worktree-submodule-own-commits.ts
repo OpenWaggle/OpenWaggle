@@ -1,9 +1,8 @@
-import { readdir, readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { isEnoent } from '@shared/utils/node-error'
+import { platformPath } from '../../platform/platform-services'
 import { commonDirectory, isNetworkRemoteUrl } from './owning-project-path'
 import { submoduleGit } from './workspace-handoff-submodule-state'
 import { worktreeFailure } from './worktree-failures'
+import { withFileSystem, isNotFound } from '../../platform/platform-file-errors'
 
 /*
  * What a submodule's repository holds of the person's own that removing the worktree would delete
@@ -34,10 +33,13 @@ const REMOTE_URL = /^([^\t]+)\t(.*) \((?:fetch|push)\)$/u
  * which `--pretty=raw` shows from the commit itself. None for a whole repository.
  */
 async function shallowCommits(folder: string, common: string) {
-  const listed = await readFile(path.join(common, 'shallow'), 'utf8').catch((error: unknown) => {
-    if (isEnoent(error)) return ''
-    throw error
-  })
+  const shallow = platformPath().join(common, 'shallow')
+  const listed = await withFileSystem((fs) => fs.readFileString(shallow, 'utf8')).catch(
+    (error: unknown) => {
+      if (isNotFound(error)) return ''
+      throw error
+    },
+  )
   const cut = listed.split('\n').filter((line) => line !== '')
   if (cut.length === 0) return cut
   const shown = await submoduleGit(folder, ['log', '--pretty=raw', '--no-walk', '--stdin'], {
@@ -50,15 +52,17 @@ async function shallowCommits(folder: string, common: string) {
 
 /** Every reflog file under `folder`, at every depth; none when it is not there. */
 async function reflogFiles(folder: string): Promise<string[]> {
-  const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
-    if (isEnoent(error)) return []
-    throw error
-  })
+  const entries = await withFileSystem((fs) => fs.readDirectoryEntries(folder)).catch(
+    (error: unknown) => {
+      if (isNotFound(error)) return []
+      throw error
+    },
+  )
   const found = await Promise.all(
     entries.map(async (entry) => {
-      const child = path.join(folder, entry.name)
-      if (entry.isDirectory()) return reflogFiles(child)
-      return entry.isFile() ? [child] : []
+      const child = platformPath().join(folder, entry.name)
+      if (entry.type === 'Directory') return reflogFiles(child)
+      return entry.type === 'File' ? [child] : []
     }),
   )
   return found.flat()
@@ -107,12 +111,14 @@ function fetchArguments(message: string) {
  * None for a repository whose reflogs are not files (reftable) or were not kept.
  */
 async function remoteTracking(folder: string, common: string) {
-  const logs = path.join(common, 'logs')
+  const logs = platformPath().join(common, 'logs')
   const [remotes, files] = await Promise.all([
     readRemotes(folder),
-    reflogFiles(path.join(logs, 'refs', 'remotes')),
+    reflogFiles(platformPath().join(logs, 'refs', 'remotes')),
   ])
-  const texts = await Promise.all(files.map((file) => readFile(file, 'utf8')))
+  const texts = await Promise.all(
+    files.map((file) => withFileSystem((fs) => fs.readFileString(file, 'utf8'))),
+  )
   const negates = (message: string) => {
     const [repository, ...more] = fetchArguments(message).filter((arg) => !arg.startsWith('-'))
     return (
@@ -130,7 +136,7 @@ async function remoteTracking(folder: string, common: string) {
   const fetched = new Set<string>()
   const pushed = new Set<string>()
   files.forEach((file, index) => {
-    const ref = path.relative(logs, file).split(path.sep).join('/')
+    const ref = platformPath().relative(logs, file).split(platformPath().sep).join('/')
     const name = ref.slice('refs/remotes/'.length)
     const remote = remotes.of(name)
     if (remote === undefined || !remotes.network.has(remote)) return
@@ -271,8 +277,10 @@ function ownCommitsSentence(name: string, kind: 'stash' | 'commits') {
  * cannot be read throws.
  */
 async function hasWorktreesOfItsOwn(gitDir: string) {
-  const entries = await readdir(path.join(gitDir, 'worktrees')).catch((error: unknown) => {
-    if (isEnoent(error)) return []
+  const entries = await withFileSystem((fs) =>
+    fs.readDirectory(platformPath().join(gitDir, 'worktrees')),
+  ).catch((error: unknown) => {
+    if (isNotFound(error)) return []
     throw error
   })
   return entries.length > 0

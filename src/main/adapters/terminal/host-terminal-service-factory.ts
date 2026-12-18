@@ -1,4 +1,4 @@
-import { appLifecycle } from '../../desktop-shell/app-lifecycle'
+import { appLifecycle } from '../../host-shell/app-lifecycle'
 import type { TerminalEventSinkShape } from '../../ports/terminal-event-sink'
 import {
   makeNodePtyTerminalService,

@@ -4,7 +4,7 @@ import {
 } from './host-browser-install-paths'
 
 /**
- * What `openwaggle browser setup` puts on a Linux host (ADR 0085), modelled on t3code's
+ * What `openwaggle browser setup` puts on a Linux host (ADR 0091), modelled on t3code's
  * `t3 browser setup` (MIT, pingdotgg/t3code apps/server/src/preview/PreviewBrowserHost.ts).
  */
 

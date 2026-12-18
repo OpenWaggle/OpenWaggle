@@ -27,6 +27,8 @@ afterEach(async () => {
 /** Writes a Pi file named the way Pi names it, `<creation time>_<Pi session id>.jsonl`. */
 async function writePiFile(cwd: string, piSessionId: string, createdAt: string) {
   const directory = SessionManager.create(cwd).getSessionDir()
+  // Pi creates the folder with the first file it writes, which this one stands for.
+  await fs.mkdir(directory, { recursive: true })
   const file = path.join(directory, `${createdAt}_${piSessionId}.jsonl`)
   await fs.writeFile(file, '{"type":"session"}\n', 'utf8')
   return file
@@ -53,7 +55,7 @@ describe('listPiSessionTranscriptFiles', () => {
       '2026-10-04T18-48-47-000Z',
     )
 
-    const files = listPiSessionTranscriptFiles({
+    const files = await listPiSessionTranscriptFiles({
       transcriptFile: recorded,
       projectPath,
       worktreePath,
@@ -73,7 +75,7 @@ describe('listPiSessionTranscriptFiles', () => {
     )
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptFile: prepared.getSessionFile() ?? null,
         projectPath,
         worktreePath,
@@ -86,7 +88,7 @@ describe('listPiSessionTranscriptFiles', () => {
     await writePiFile(projectPath, 'pi-session-other', '2026-10-04T18-41-34-000Z')
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptId: 'pi-session-explicit',
         transcriptFile: null,
         projectPath,
@@ -100,7 +102,7 @@ describe('listPiSessionTranscriptFiles', () => {
     await writePiFile(projectPath, 'review_pi-session-x', '2026-10-04T18-48-47-000Z')
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptId: 'pi-session-x',
         transcriptFile: null,
         projectPath,
@@ -113,7 +115,7 @@ describe('listPiSessionTranscriptFiles', () => {
     await writePiFile(projectPath, 'pi-session', '2026-10-04T18-41-34-000Z')
 
     expect(
-      listPiSessionTranscriptFiles({
+      await listPiSessionTranscriptFiles({
         transcriptFile: path.join(root, 'custom.jsonl'),
         projectPath,
         worktreePath: null,
@@ -141,7 +143,7 @@ describe('piSessionIdOfFile', () => {
       const unreadable = await writePiFile(projectPath, piSessionId, '2026-10-04T18-41-34-000Z')
       await fs.chmod(unreadable, 0o000)
 
-      const files = listPiSessionTranscriptFiles({
+      const files = await listPiSessionTranscriptFiles({
         transcriptId: piSessionId,
         transcriptFile: null,
         projectPath,

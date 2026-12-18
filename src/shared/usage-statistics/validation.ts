@@ -5,6 +5,7 @@
 import {
   USAGE_STATISTICS_ARCHITECTURES,
   USAGE_STATISTICS_BUILD_CHANNELS,
+  USAGE_STATISTICS_CONDITIONAL_EVENT_FIELDS,
   USAGE_STATISTICS_CONTEXT_FIELDS,
   USAGE_STATISTICS_EVENT_FIELDS,
   USAGE_STATISTICS_MAX_EVENT_AGE_DAYS,
@@ -125,6 +126,18 @@ function failure(field: string, reason: string) {
   return { ok: false, field, reason } as const
 }
 
+/** The first accepted field whose condition the event does not meet, such as `failure_code`. */
+function unmetConditionField(
+  name: UsageStatisticsEventName,
+  accepted: Readonly<Record<string, UsageStatisticsValue>>,
+) {
+  const conditions = USAGE_STATISTICS_CONDITIONAL_EVENT_FIELDS[name] ?? {}
+  return Object.entries(conditions).find(
+    ([field, condition]) =>
+      Object.hasOwn(accepted, field) && accepted[condition.field] !== condition.value,
+  )
+}
+
 function firstUnknownKey(
   value: Readonly<Record<string, unknown>>,
   allowed: (key: string) => boolean,
@@ -240,6 +253,13 @@ function validateProperties(
   if (missing !== undefined) {
     const validation: UsageStatisticsValidation<Readonly<Record<string, UsageStatisticsValue>>> =
       failure(missing, 'missing field')
+    return validation
+  }
+  const unmet = unmetConditionField(name, accepted)
+  if (unmet !== undefined) {
+    const [field, condition] = unmet
+    const validation: UsageStatisticsValidation<Readonly<Record<string, UsageStatisticsValue>>> =
+      failure(field, `allowed only when ${condition.field} is ${condition.value}`)
     return validation
   }
   const validation: UsageStatisticsValidation<Readonly<Record<string, UsageStatisticsValue>>> = {

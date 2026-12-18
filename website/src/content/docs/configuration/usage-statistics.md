@@ -21,18 +21,20 @@ Usage statistics hold:
 - the app version, build and update channel, operating system and CPU architecture, and the UTC date, never a time of day
 - your country, which the endpoint adds from the request before it drops your IP address
 - when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
-- for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals
+- for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals, plus, for a run that failed, the kind of error as a fixed code such as `rate-limited`, never the error's text
 - once a day, which features the install used, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
+- once a day, whether Memory's notes are on in chats and in projects, roughly how many notes you have, how many the agent saved and how many of those saves you undid in the last 30 days, and which kind of provider keeps them
 
 Usage statistics never contain:
 
 - prompts, model output, code or diffs
 - file paths, or project, repository or branch names
 - names of custom providers, models, MCP servers, extensions or skills
+- the text, titles or search words of your notes
 - install, session, thread or turn identifiers
 - error text
 
-The app asks one optional question. Until a new install sends its first-day report, the new-chat screen asks "How did you hear about OpenWaggle?". You pick one of a fixed set of answers, never free text, and the app sends your choice once, with the onboarding report. **Prefer not to say** and **Skip** send nothing. The question never appears while statistics are off, and turning them off deletes an answer that has not gone out yet.
+The app asks one optional question. On a new install, the last page of the welcome dialog asks "How did you hear about OpenWaggle?". You pick one of a fixed set of answers, never free text. The app saves your choice when the dialog closes and sends it once, with the onboarding report. **Prefer not to say**, or no choice, sends nothing. The dialog asks only until the install sends its first-day report. The question never appears while statistics are off, and turning them off deletes an answer that has not gone out yet.
 
 A provider, model, MCP server or skill that is not in the public catalogs becomes `custom`. [Usage statistics fields](/docs/reference/usage-statistics-fields) lists every event, field and value. The statistics endpoint rejects anything that is not on that page.
 
@@ -116,7 +118,7 @@ Search terms that bring people to the site come from Google Search Console, whic
 The totals PostHog receives identify no one, so they are not personal data under the GDPR. Five things can be personal data:
 
 - your IP address, while the endpoint handles a request
-- your IP address in Cloudflare's rate-limiting rule for `/api/v1/` and the install script address, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
+- your IP address in Cloudflare's rate-limiting rule for `/api/v1/`, the install script address and the Download redirect, which counts requests per address, briefly blocks an address that sends too many, and lists blocked requests in Cloudflare's security events for the maintainer
 - a stored statistics entry, which holds one install's report for one UTC day until the daily job publishes it, at most 45 days after that day ends
 - a weekly or monthly entry, which holds only the once-per-week or once-per-month facts of one install's day until its week or month is published, at most 45 days after the week or month ends
 - a website visitor key, until that day's random value expires
@@ -167,4 +169,4 @@ Neither a stored entry nor a published total carries an identifier, so OpenWaggl
 
 This page and [Usage statistics fields](/docs/reference/usage-statistics-fields) describe everything the endpoint accepts. When that changes, they change with it.
 
-Last updated on 8 December 2026.
+Last updated on 15 December 2026.

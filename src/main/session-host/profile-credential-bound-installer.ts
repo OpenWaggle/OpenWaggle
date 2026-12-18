@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto'
-import fs, { type FileHandle } from 'node:fs/promises'
-import path from 'node:path'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
+import { linkStatus, openPinnedDirectory } from '../adapters/protected-files/protected-files'
 import { CliError } from '../cli-error'
 import { getSafeChildEnv } from '../env'
-import { spawnChildScript } from '../utils/child-script-spawn'
+import { platformPath } from '../platform/platform-services'
+import { spawnChildScript } from '../adapters/process-entries/child-script-launcher'
 import {
   abortValidatedChild,
   releaseValidatedChild,
@@ -12,20 +12,15 @@ import {
 import {
   INSTALLATION_FAILED_EXIT_CODE,
   PENDING_CLEANUP_FAILED_EXIT_CODE,
-  PROFILE_CREDENTIAL_INSTALLER_FILE_NAME,
   type ProfileCredentialInstallerJob,
   ROLLBACK_DESTINATION_OCCUPIED_EXIT_CODE,
   ROLLBACK_OCCUPIED_AND_PENDING_CLEANUP_FAILED_EXIT_CODE,
   ROLLBACK_RESTORED_EXIT_CODE,
 } from './profile-credential-installer-job'
+import { type CredentialSourceHandle, storedRealPath } from './profile-credential-owned-files'
 
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_DIRECTORY_NO_FOLLOW =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_DIRECTORY ?? 0) |
-  (filesystemConstants.O_NOFOLLOW ?? 0)
-/** The installer entry the main build emits beside the main bundle (profile-credential-installer-entry.ts). */
-const CREDENTIAL_INSTALLER_ENTRY = path.join(__dirname, PROFILE_CREDENTIAL_INSTALLER_FILE_NAME)
+/** The installer entry the main build emits beside the main bundle (process-entries/profile-credential-installer-entry.ts). */
+const CREDENTIAL_INSTALLER_ENTRY = processEntryPaths.profileCredentialInstaller()
 
 export class ProfileCredentialInstallerRecoveryError extends Error {
   readonly recoveryLocations: readonly string[]
@@ -47,8 +42,9 @@ export function profileCredentialInstallerFailure(input: {
   readonly displacedName: string
 }) {
   if (input.exitCode === 0) return null
-  const pendingPath = path.join(input.directory, input.pendingName)
-  const displacedPath = path.join(input.directory, input.displacedName)
+  const platform = platformPath()
+  const pendingPath = platform.join(input.directory, input.pendingName)
+  const displacedPath = platform.join(input.directory, input.displacedName)
   if (input.exitCode === ROLLBACK_DESTINATION_OCCUPIED_EXIT_CODE) {
     return new ProfileCredentialInstallerRecoveryError([displacedPath])
   }
@@ -76,17 +72,18 @@ export async function installCredentialInBoundDirectory(input: {
   readonly mode: 'create' | 'replace'
   readonly expectedIdentity?: string
   readonly expectedDigest?: string
-  readonly sourceHandle: FileHandle
+  readonly sourceHandle: CredentialSourceHandle
   readonly beforeMutation?: () => Promise<void>
   readonly beforeSpawn?: () => Promise<void>
 }) {
-  const pendingName = `.openwaggle-credential-${randomUUID()}.pending`
-  const displacedName = `.openwaggle-credential-${randomUUID()}.displaced`
-  const directoryHandle = await fs.open(input.directory, OPEN_DIRECTORY_NO_FOLLOW)
+  const platform = platformPath()
+  const pendingName = `.openwaggle-credential-${globalThis.crypto.randomUUID()}.pending`
+  const displacedName = `.openwaggle-credential-${globalThis.crypto.randomUUID()}.displaced`
+  const directoryHandle = await openPinnedDirectory(input.directory)
   try {
-    const directoryStats = await directoryHandle.stat()
-    const canonicalDirectory = await fs.realpath(input.directory)
-    if (`${directoryStats.dev}:${directoryStats.ino}` !== input.directoryIdentity) {
+    const directoryStats = await directoryHandle.status()
+    const canonicalDirectory = await storedRealPath(input.directory)
+    if (`${directoryStats.device}:${directoryStats.inode}` !== input.directoryIdentity) {
       throw new CliError('conflict', 'The credential destination changed after it was prepared.')
     }
     await input.beforeSpawn?.()
@@ -104,19 +101,19 @@ export async function installCredentialInBoundDirectory(input: {
       {
         cwd: input.directory,
         env: getSafeChildEnv(),
-        stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle.fd],
+        stdio: ['pipe', 'pipe', 'pipe', input.sourceHandle.descriptor],
       },
     )
     const exitCodePromise = waitForChildExit(child)
     try {
       const [currentPath, currentStats] = await Promise.all([
-        fs.realpath(input.directory),
-        fs.stat(input.directory),
+        storedRealPath(input.directory),
+        linkStatus(input.directory),
       ])
       if (
         currentPath !== canonicalDirectory ||
-        currentStats.dev !== directoryStats.dev ||
-        currentStats.ino !== directoryStats.ino
+        currentStats.device !== directoryStats.device ||
+        currentStats.inode !== directoryStats.inode
       ) {
         throw new CliError('conflict', 'The credential destination changed after it was prepared.')
       }
@@ -134,7 +131,10 @@ export async function installCredentialInBoundDirectory(input: {
       exitCode = await exitCodePromise
     } catch (cause) {
       throw new ProfileCredentialInstallerRecoveryError(
-        [path.join(input.directory, pendingName), path.join(input.directory, displacedName)],
+        [
+          platform.join(input.directory, pendingName),
+          platform.join(input.directory, displacedName),
+        ],
         { cause },
       )
     }

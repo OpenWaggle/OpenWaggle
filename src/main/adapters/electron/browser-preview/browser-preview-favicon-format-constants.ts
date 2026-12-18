@@ -1,7 +1,5 @@
-import { Buffer } from 'node:buffer'
-
 export const MAX_FAVICON_SOURCE_PIXELS = 1_048_576
-export const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+export const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
 export const PNG_FORMAT = { MIN_BYTES: 24, WIDTH_OFFSET: 16, HEIGHT_OFFSET: 20 } as const
 export const GIF_FORMAT = {
   HEADER_BYTES: 13,
@@ -53,7 +51,7 @@ export const WEBP_FORMAT = {
   UINT24_BYTES: 3,
   VP8_SIGNATURE_START: 23,
   VP8_SIGNATURE_END: 26,
-  VP8_SIGNATURE: Buffer.from([0x9d, 0x01, 0x2a]),
+  VP8_SIGNATURE: new Uint8Array([0x9d, 0x01, 0x2a]),
   VP8_WIDTH_OFFSET: 26,
   VP8_HEIGHT_OFFSET: 28,
   VP8_DIMENSION_MASK: 0x3fff,

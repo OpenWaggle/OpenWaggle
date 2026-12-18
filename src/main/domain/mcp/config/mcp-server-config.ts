@@ -28,41 +28,56 @@ export interface McpVaultSecretReference {
 /** An `env` or `headers` value as configured: plain text, or a vault reference in OpenWaggle's files. */
 export type McpConfiguredValue = string | McpVaultSecretReference
 
+/**
+ * The MCP protocol revision a server is spoken to with (Pi 1.8.0). `auto`, the default, starts with
+ * `initialize` and falls back to the stateless `2026-07-28` revision when the server rejects it.
+ */
+export const MCP_PROTOCOLS = ['auto', '2026-07-28'] as const
+
+export type McpProtocol = (typeof MCP_PROTOCOLS)[number]
+
+// explicit undefined: Pi's config types allow undefined on optional fields since Pi 1.8.0 derived
+// them from its published `mcp.json` schema, and OpenWaggle takes Pi's validated configs as its own.
+// `exposure` and `toolExposure` do not, like Pi's validated types, which redeclare them.
 export interface McpServerConfigBase {
   exposure?: McpExposure
-  description?: string
+  description?: string | undefined
   toolExposure?: Record<string, McpExposure>
-  enabled?: boolean
-  timeout?: number
+  enabled?: boolean | undefined
+  protocol?: McpProtocol | undefined
+  timeout?: number | undefined
 }
 
+// explicit undefined: as McpServerConfigBase, Pi's stdio config type.
 export interface McpStdioServerConfigOf<Value> extends McpServerConfigBase {
   command: string
-  args?: string[]
-  env?: Record<string, Value>
-  cwd?: string
+  args?: string[] | undefined
+  env?: Record<string, Value> | undefined
+  cwd?: string | undefined
 }
 
+// explicit undefined: as McpServerConfigBase, Pi's OAuth config type.
 export interface McpOAuthConfig {
-  clientId?: string
-  clientSecret?: string
-  callbackPort?: number
-  callbackUrl?: string
-  scope?: string
-  clientName?: string
+  clientId?: string | undefined
+  clientSecret?: string | undefined
+  callbackPort?: number | undefined
+  callbackUrl?: string | undefined
+  scope?: string | undefined
+  clientName?: string | undefined
   /**
    * Pi 1.6.0 added `"auto"`, the default: identify with a client ID metadata document when one is
    * available, and register when `clientName` is set or the documents do not list the callback.
    */
-  clientRegistration?: 'auto' | 'dcr' | 'cimd'
-  authServerMetadataUrl?: string
+  clientRegistration?: 'auto' | 'dcr' | 'cimd' | undefined
+  authServerMetadataUrl?: string | undefined
 }
 
+// explicit undefined: as McpServerConfigBase, Pi's HTTP config type.
 export interface McpHttpServerConfigOf<Value> extends McpServerConfigBase {
   url: string
-  headers?: Record<string, Value>
-  oauth?: McpOAuthConfig
-  auth?: { provider: string }
+  headers?: Record<string, Value> | undefined
+  oauth?: McpOAuthConfig | undefined
+  auth?: { provider: string } | undefined
 }
 
 export type McpServerConfigOf<Value> = McpStdioServerConfigOf<Value> | McpHttpServerConfigOf<Value>
@@ -133,6 +148,10 @@ export function getMcpToolExposure(
     if (pattern.includes('*') && toolPatternRegExp(pattern).test(toolName)) return exposure
   }
   return (config.exposure ?? 'codemode') satisfies McpExposure
+}
+
+export function isMcpProtocol(value: unknown): value is McpProtocol {
+  return MCP_PROTOCOLS.some((protocol) => protocol === value)
 }
 
 export function isMcpExposure(value: unknown): value is McpExposure {

@@ -21,6 +21,7 @@ import {
 import type { OpenWagglePiExtensionSelectionServices } from './openwaggle-pi-extension-selection'
 import { registerPiBundledBedrockProvider } from './pi-bundled-bedrock'
 import { createPiModelRuntime } from './pi-model-runtime'
+import { piProviderSignsInWithSubscription } from './pi-provider-api-key'
 import { loadWithProjectExtensions } from './pi-project-runtime-load'
 import { createPiRuntimeServices } from './pi-provider-catalog'
 import { getPiRuntimeExtensionLoadErrors } from './pi-runtime-extension-load-errors'
@@ -92,13 +93,23 @@ function findModel(runtime: ModelRuntime, reference: string | null) {
   return parsed ? (runtime.getModel(parsed.provider, parsed.modelId) ?? null) : null
 }
 
+/**
+ * The Automatic Title model. A subscription sign-in keeps the Session model: Pi lists the
+ * provider's whole API catalog for it, so the cheapest listed model can be one the account cannot
+ * use, as `gpt-4o-mini` is for Sign in with ChatGPT (#584).
+ */
+async function automaticTitleModel(runtime: ModelRuntime, sessionModel: PiModel) {
+  if (await piProviderSignsInWithSubscription(runtime, sessionModel.provider)) return sessionModel
+  return selectAutomaticTitleModel(sessionModel, await runtime.getAvailable(sessionModel.provider))
+}
+
 async function candidateModels(runtime: ModelRuntime, request: SessionTitleGenerationRequest) {
   const sessionModel =
     findModel(runtime, request.sessionModel) ?? findModel(runtime, request.fallbackModel ?? null)
   const preferred =
     request.titleModel === SESSION_TITLE_MODEL_AUTOMATIC
       ? sessionModel
-        ? selectAutomaticTitleModel(sessionModel, await runtime.getAvailable(sessionModel.provider))
+        ? await automaticTitleModel(runtime, sessionModel)
         : null
       : findModel(runtime, request.titleModel)
   const candidates = [preferred, sessionModel].filter((model) => model !== null)

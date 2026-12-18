@@ -1,6 +1,6 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { Effect, Layer } from 'effect'
+import { FirstRunSetupLive } from './adapters/first-run/first-run-setup-live'
 import { HostBrowserDirectoryLive } from './adapters/host-browser/host-browser-directory-live'
 import { makeLazyHostHeadlessBrowser } from './adapters/host-browser/host-browser-module'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
@@ -16,6 +16,7 @@ import { BrowserPreviewAutomationService } from './ports/browser-preview-automat
 import { DesktopOwnerRepository } from './ports/desktop-owner-repository'
 import { DesktopServiceBroker } from './ports/desktop-service-broker'
 import { HostBrowserDirectory } from './ports/host-browser-directory'
+import { PlatformServicesLive } from './platform/platform-services'
 import { AppDatabaseLive } from './services/database-service'
 import { SettingsService } from './services/settings-service'
 import { getSessionHostEventRuntime } from './session-host/session-host-events'
@@ -56,7 +57,7 @@ export function makeHostTerminalsLive<E, R>(database: Layer.Layer<SqlClient.SqlC
 const HostTerminalsLive = makeHostTerminalsLive(AppDatabaseLive)
 
 /**
- * The agent's browser tools (ADR 0085): the desktop app's browser tabs through the reverse bridge
+ * The agent's browser tools (ADR 0091): the desktop app's browser tabs through the reverse bridge
  * while an app is connected, the Host's own headless browser otherwise.
  */
 const HostBrowserPreviewAutomationLive = Layer.effect(
@@ -82,8 +83,8 @@ const HostBrowserPreviewAutomationLive = Layer.effect(
     Layer.mergeAll(
       DesktopServiceBrokerLive,
       SettingsService.Live,
-      HostBrowserDirectoryLive.pipe(Layer.provide(NodeServices.layer)),
-      NodeServices.layer,
+      HostBrowserDirectoryLive.pipe(Layer.provide(PlatformServicesLive)),
+      PlatformServicesLive,
     ),
   ),
 )
@@ -91,10 +92,12 @@ const HostBrowserPreviewAutomationLive = Layer.effect(
 /**
  * The Session Host's desktop services. It owns terminals itself; the desktop app's browser tabs
  * stay in the window and are reached through the reverse bridge, and its own headless browser
- * serves the agent's browser tools when no app is connected.
+ * serves the agent's browser tools when no app is connected. The first-run dialog's machine work
+ * (finding Ollama, writing the sample project) runs here too.
  */
 export const DesktopServicesLive = Layer.mergeAll(
   DesktopServiceBrokerLive,
   HostTerminalsLive,
   HostBrowserPreviewAutomationLive,
+  FirstRunSetupLive,
 )

@@ -1,7 +1,5 @@
-import { readdir } from 'node:fs/promises'
-import path from 'node:path'
+import * as FileSystem from 'effect/FileSystem'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import { formatErrorMessage, isEnoent } from '@shared/utils/node-error'
 import { checkExtensionSdkCompatibility } from '../../extensions/sdk-compatibility'
 import type {
   DiscoveredExtensionPackage,
@@ -11,12 +9,14 @@ import type {
   ExtensionPackageScope,
   ExtensionSdkCompatibility,
 } from '../../extensions/types'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { getExtensionBuildPlan } from './build-plan'
 import { getManifestContentHashInput } from './content-hash-input'
 import { getProjectExtensionRoot } from './extension-paths'
 import { loadExtensionManifest } from './manifest-loader'
 import { calculateContentHash, validateDeclaredFiles } from './package-files'
 import { diagnoseRuntimeRequirements } from './runtime-requirements'
+import { failureMessage, isPlatformFailure } from '../../platform/platform-file-errors'
 
 function scopeSortKey(scope: ExtensionPackageScope) {
   return scope.kind === OPENWAGGLE_EXTENSION.SCOPE.GLOBAL_KIND
@@ -51,16 +51,18 @@ function getDiscoveryRoots(options: ExtensionDiscoveryOptions) {
 
 async function listPackageDirectories(rootPath: string) {
   try {
-    const entries = await readdir(rootPath, { withFileTypes: true })
+    const entries = await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.readDirectoryEntries(rootPath)),
+    )
     const directoryNames: string[] = []
     for (const entry of entries) {
-      if (entry.isDirectory()) {
+      if (entry.type === 'Directory') {
         directoryNames.push(entry.name)
       }
     }
     return directoryNames.sort((left, right) => left.localeCompare(right))
   } catch (error) {
-    if (isEnoent(error)) {
+    if (isPlatformFailure(error, 'NotFound')) {
       return []
     }
     throw error
@@ -68,7 +70,7 @@ async function listPackageDirectories(rootPath: string) {
 }
 
 function getManifestPath(packagePath: string) {
-  return path.join(packagePath, OPENWAGGLE_EXTENSION.MANIFEST_FILE)
+  return platformPath().join(packagePath, OPENWAGGLE_EXTENSION.MANIFEST_FILE)
 }
 
 function getSdkCompatibility(requiredRange: string, hostSdkVersion: string) {
@@ -124,7 +126,7 @@ async function discoverPackage(
   packageDirectoryName: string,
   hostSdkVersion: string,
 ) {
-  const packagePath = path.join(root.rootPath, packageDirectoryName)
+  const packagePath = platformPath().join(root.rootPath, packageDirectoryName)
   const manifestPath = getManifestPath(packagePath)
   const manifestResult = await loadExtensionManifest(manifestPath)
   const baseDiagnostics: ExtensionDiagnostic[] = [...manifestResult.diagnostics]
@@ -217,7 +219,7 @@ async function discoverRoot(root: ExtensionDiscoveryRoot, hostSdkVersion: string
   } catch (error) {
     const result: readonly DiscoveredExtensionPackage[] = [
       {
-        id: path.basename(root.rootPath),
+        id: platformPath().basename(root.rootPath),
         scope: root.scope,
         packagePath: root.rootPath,
         manifestPath: getManifestPath(root.rootPath),
@@ -229,7 +231,7 @@ async function discoverRoot(root: ExtensionDiscoveryRoot, hostSdkVersion: string
           {
             severity: 'error',
             code: 'filesystem-error',
-            message: `Failed to discover extension root: ${formatErrorMessage(error)}`,
+            message: `Failed to discover extension root: ${failureMessage(error)}`,
             path: root.rootPath,
           },
         ],

@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
+# The Download buttons' redirect to an installer (functions/download.ts) is not a page.
+Disallow: /download
 Sitemap: https://openwaggle.ai/sitemap-index.xml

@@ -93,6 +93,8 @@ export async function createPiSessionForRun(input: {
       OPENWAGGLE_AGENT_RUN: '1',
     },
   })
+  // Pi 1.10 hands Git Bash on Windows its command in a variable itself (earendil-works/pi#12340,
+  // OpenWaggle #583), so the command goes to Pi as the agent wrote it.
   const customTools: ToolDefinition[] = [
     defineTool(createBashToolDefinition(input.services.cwd, { spawnHook: markAgentRun })),
     ...(offersPowerShellTool(process.platform)

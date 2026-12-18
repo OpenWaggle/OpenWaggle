@@ -26,6 +26,9 @@ Three surfaces disappear (`RunSummary`, `InterruptedRunNotice`, the tool-block i
 
 The fold hides process detail by default, which is the point — but it means a settled transcript no longer shows *how* the result was produced without one click. That trade is the decision.
 
+## Amendment (2026-12-15): Memory save rows stay visible when a turn folds (#622)
+
+A settled turn still folds, but a message whose parts include a `save_note` call stays in sight with `turnPresentation: 'notes-only'`: its save, correction and removal rows ("Saved to Personal notes · …", with Undo and Restore) and a declined save ("Not saved") show, and its other tool rows and text fold as before. A note change is not process detail. It changes what every later Session reads, Undo is the person's way to take back a save the agent made without asking (#622 decision 2), and the first save carries the one-time explanation of Memory (Got it / See my notes / Turn off Memory), which must not sit behind a click the person has no reason to make. `search_notes` rows still fold.
 ## Amendment: an interrupted fold says "Interrupted" (December 2026)
 
 The fold's interrupted state follows the branch's interrupted Run, and only a Run that OpenWaggle or its Session Host lost before it finished becomes one. A stop the person makes settles the Run and folds as "Worked for Xs". So "You stopped after Xs" blamed the person for a Run that was killed (QA round 6 of #599). The interrupted fold now reads "Interrupted after Xs", or "Interrupted" without a known duration. `InterruptedRunNotice` was kept: it says what interrupted the Run.

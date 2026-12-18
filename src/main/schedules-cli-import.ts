@@ -1,9 +1,11 @@
-import { readFile } from 'node:fs/promises'
 import { decodeUnknownExactOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
 import { scheduledTaskInputSchema } from '@shared/schemas/scheduled-task'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { ScheduledTaskInput } from '@shared/types/scheduled-task'
 import { asUsageErrorsSync } from './cli-error'
 import { CommandCliUsageError } from './command-cli-option-contract'
+import { runPlatformEffect } from './platform/platform-services'
 import {
   SCHEDULED_TASKS_EXPORT_SCHEMA_VERSION,
   SCHEDULED_TASKS_EXPORT_TYPE,
@@ -95,6 +97,11 @@ export async function readImport(source: string | undefined) {
           process.stdin.on('end', () => resolve(data))
           process.stdin.on('error', reject)
         })
-      : await readFile(source, 'utf8')
+      : await runPlatformEffect(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem
+            return yield* fs.readFileString(source, 'utf8')
+          }),
+        )
   return asUsageErrorsSync(() => importedScheduledTasks(parseJsonUnknown(text)))
 }

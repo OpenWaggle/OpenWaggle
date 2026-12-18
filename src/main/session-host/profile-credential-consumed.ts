@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-import path from 'node:path'
 import type { ProfileCredentialDestination } from './profile-credential-destination'
 import { ProfileCredentialPendingRecoveryError } from './profile-credential-destination-errors'
 import {
@@ -9,6 +7,8 @@ import {
 } from './profile-credential-destination-support'
 import { readOwnedFile, writeOwnedFile } from './profile-credential-owned-files'
 import { validateProfileCredential } from './profile-credential-storage'
+import { sha256 } from '../adapters/platform/hashing'
+import { platformPath } from '../platform/platform-services'
 
 const CONSUMED_MARKER_CONTENT = 'foreign-ineligible\n'
 
@@ -19,9 +19,7 @@ export interface CredentialScope {
 }
 
 function consumedMarkerName(prefix: string, sourceName: string, sourceIdentity: string) {
-  const identity = createHash('sha256')
-    .update(JSON.stringify([sourceName, sourceIdentity]))
-    .digest('hex')
+  const identity = sha256(JSON.stringify([sourceName, sourceIdentity]), 'hex')
   return `${prefix}${identity}.consumed`
 }
 
@@ -31,7 +29,7 @@ export async function isConsumedPending(
   sourceName: string,
   sourceIdentity: string,
 ) {
-  const sourceLocation = path.join(input.stagingDirectory, sourceName)
+  const sourceLocation = platformPath().join(input.stagingDirectory, sourceName)
   try {
     const marker = await readOwnedFile(
       input.stagingDirectory,
@@ -54,7 +52,7 @@ export async function markConsumedPending(
   sourceIdentity: string,
 ) {
   if (await isConsumedPending(input, prefix, sourceName, sourceIdentity)) return
-  const sourceLocation = path.join(input.stagingDirectory, sourceName)
+  const sourceLocation = platformPath().join(input.stagingDirectory, sourceName)
   const markerName = consumedMarkerName(prefix, sourceName, sourceIdentity)
   const markerHandle = await openUnlinkedCredentialSource(CONSUMED_MARKER_CONTENT).catch(
     (cause: unknown) => {
@@ -81,9 +79,14 @@ export async function markConsumedPending(
 export async function installedStoreCredential(input: CredentialScope) {
   if (input.destination.kind !== 'credential-store') return undefined
   const targetPath = destinationPath(input.destination, input.profileName)
+  const path = platformPath()
   const installed = await readOwnedFile(path.dirname(targetPath), path.basename(targetPath))
   if (!installed.content) return undefined
-  const credential = await decodeCredentialContent(input.destination, installed.content)
+  const credential = await decodeCredentialContent(
+    input.destination,
+    input.profileName,
+    installed.content,
+  )
   validateProfileCredential(credential)
   return credential
 }

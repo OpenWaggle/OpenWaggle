@@ -71,6 +71,17 @@ export function successfulFirstPackageTransaction(packageName: string) {
   ])
 }
 
+/** The required checks of the ruleset as it was deployed in December 2026. */
+export const DEPLOYED_CHECKS = [
+  { context: 'Package Release Gate' },
+  { context: 'Commit Policy' },
+  { context: 'Typecheck & Lint' },
+  { context: 'Unit Tests' },
+  { context: 'Integration & Component Tests' },
+  { context: 'MCP Conformance' },
+  { context: 'license/cla' },
+]
+
 export function compatibleRuleset(
   requiredStatusChecks: unknown[] = [
     { context: 'Package Release Gate' },
@@ -78,9 +89,14 @@ export function compatibleRuleset(
     { context: 'Typecheck & Lint' },
     { context: 'Unit Tests' },
     { context: 'Integration & Component Tests' },
+    { context: 'Integration Tests (2/2)' },
+    { context: 'Node Integration Tests (1/2)' },
+    { context: 'Node Integration Tests (2/2)' },
     { context: 'MCP Conformance' },
     { context: 'license/cla' },
   ],
+  // The ruleset deployed before December 2026 required pull requests to be up to date.
+  requireUpToDateBranches = false,
 ) {
   const fixture: CompatibleRulesetFixture = {
     bypass_actors: [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
@@ -110,7 +126,7 @@ export function compatibleRuleset(
         parameters: {
           do_not_enforce_on_create: true,
           required_status_checks: requiredStatusChecks,
-          strict_required_status_checks_policy: true,
+          strict_required_status_checks_policy: requireUpToDateBranches,
         },
         type: 'required_status_checks',
       },

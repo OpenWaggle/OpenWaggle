@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { openReadDescriptor } from '../../adapters/protected-files/protected-files'
 import { mutateDefinitionInBoundDirectory } from '../agent-definition-bound-mutation'
 
 describe('bound Agent definition mutation recovery', () => {
@@ -33,7 +34,7 @@ describe('bound Agent definition mutation recovery', () => {
       const [directoryStats, destinationStats, sourceHandle] = await Promise.all([
         fs.stat(directory),
         fs.stat(destinationPath),
-        fs.open(sourcePath, 'r'),
+        openReadDescriptor(sourcePath),
       ])
       try {
         await expect(

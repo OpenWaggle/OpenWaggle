@@ -11,7 +11,7 @@ import { findPiSessionFiles, piSessionIdOfFile } from './agent-kernel/session-ma
  * `*_<piSessionId>.jsonl` in the Pi session directories of the recorded file, the checkout and the
  * worktree. The run directory is always one of the latter two.
  */
-export function listPiSessionTranscriptFiles(location: SessionTranscriptLocation) {
+export async function listPiSessionTranscriptFiles(location: SessionTranscriptLocation) {
   const piSessionId =
     location.transcriptId ??
     (location.transcriptFile ? piSessionIdOfFile(location.transcriptFile) : undefined)
@@ -28,7 +28,7 @@ export const PiSessionTranscriptFilesLive = Layer.succeed(
   SessionTranscriptFiles,
   SessionTranscriptFiles.of({
     listTranscriptFiles: (location) =>
-      Effect.try({
+      Effect.tryPromise({
         try: () => listPiSessionTranscriptFiles(location),
         catch: (cause) => new SessionTranscriptFilesError({ cause }),
       }),

@@ -1,6 +1,12 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../test-support/platform-file-system'
 import { createGitWorktree } from '../git/worktree'
 import {
   createHandoffRepository,
@@ -17,20 +23,22 @@ import { commitLfsFiles } from './workspace-handoff-lfs.test-support'
  */
 const disk = vi.hoisted(() => ({ full: false, roomFor: 0 }))
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<typeof import('node:fs/promises')>()
-  const copyFile: typeof real.copyFile = async (from, to, mode) => {
-    const outOfLfs = String(from).includes(`${path.sep}lfs${path.sep}objects${path.sep}`)
-    disk.roomFor -= disk.full && outOfLfs ? 1 : 0
-    if (disk.full && outOfLfs && disk.roomFor < 0) {
-      throw Object.assign(new Error('ENOSPC: no space left on device, copyfile'), {
-        code: 'ENOSPC',
-      })
-    }
-    await real.copyFile(from, to, mode)
-  }
-  return { ...real, default: { ...real, copyFile }, copyFile }
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    copyFile: (from, to) => {
+      const outOfLfs = from.includes(`${path.sep}lfs${path.sep}objects${path.sep}`)
+      disk.roomFor -= disk.full && outOfLfs ? 1 : 0
+      if (disk.full && outOfLfs && disk.roomFor < 0) {
+        const message = 'ENOSPC: no space left on device, copyfile'
+        return Effect.fail(
+          systemFailure({ code: 'ENOSPC', method: 'copyFile', path: from, message }),
+        )
+      }
+      return real.copyFile(from, to)
+    },
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const BRANCH = 'ow/session-lfs'
 const REFUSAL =

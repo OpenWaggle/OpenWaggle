@@ -106,7 +106,9 @@ describe('publication workspace identity', () => {
     const workspacePath = await interruptPublication()
     const before = structuredClone(rows.get(projectPath))
     await rm(workspacePath, { recursive: true })
-    await expect(catalog.read(sessionScope())).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(catalog.read(sessionScope())).rejects.toMatchObject({
+      reason: { _tag: 'NotFound' },
+    })
     expect(rows.get(projectPath)).toEqual(before)
     await expect(lstat(workspacePath)).rejects.toMatchObject({ code: 'ENOENT' })
   })
@@ -202,7 +204,7 @@ describe('publication workspace identity', () => {
       createActionPublication(workspacePath, async () => {
         await rm(workspacePath, { recursive: true, force: true })
       }),
-    ).rejects.toMatchObject({ code: 'ENOENT' })
+    ).rejects.toMatchObject({ reason: { _tag: 'NotFound' } })
     await expect(lstat(workspacePath)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

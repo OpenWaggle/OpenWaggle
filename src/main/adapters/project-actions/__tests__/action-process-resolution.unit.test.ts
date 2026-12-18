@@ -153,6 +153,19 @@ describe('action executable resolution', () => {
     },
   )
 
+  // access(2) with X_OK moved to the stat-based isExecutablePath (ADR 0089): a file this process
+  // may not run is passed over for the next PATH entry, as access refused it before.
+  it.skipIf(process.platform === 'win32')(
+    'passes over a PATH entry this process may not execute',
+    async () => {
+      const blocked = join(workspace, 'blocked')
+      await mkdir(blocked)
+      await writeFile(join(blocked, RUNNER_NAME), '#!/bin/sh\nexit 0\n', { mode: 0o600 })
+      const expected = await executable(join(workspace, 'bin'))
+      await expectResolution(RUNNER_NAME, `blocked${delimiter}bin`, expected)
+    },
+  )
+
   it('resolves an explicit relative executable without searching PATH', async () => {
     const expected = await executable(join(workspace, 'bin'))
     const decoy = join(workspace, 'other-path-entry')

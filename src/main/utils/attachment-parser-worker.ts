@@ -1,11 +1,11 @@
-import os from 'node:os'
-import path from 'node:path'
-import { Worker } from 'node:worker_threads'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
+import { homeDirectory } from '../adapters/platform/platform-info'
+import { processEntryPaths } from '../adapters/process-entries/process-entry-paths'
+import { startWorkerThread } from '../adapters/process-entries/worker-thread-launcher'
+import { platformPath } from '../platform/platform-services'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
 import {
   attachmentParseReply,
-  ATTACHMENT_PARSER_WORKER_FILE_NAME,
   type AttachmentParseJob,
   type AttachmentParserKind,
 } from './attachment-parser-job'
@@ -35,14 +35,15 @@ const PARSER_STACK_MB = 4
  * build emits it) for one job. The OCR worker entry is emitted beside it.
  */
 export function attachmentParserWorkerFactory(entryPath: string) {
-  const create: ParserWorkerFactory = (input) =>
-    new Worker(entryPath, {
+  const create: ParserWorkerFactory = (input) => {
+    const path = platformPath()
+    return startWorkerThread(entryPath, {
       workerData: {
         ...input,
         maxExtractedTextChars: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
         maxImagePixels: ATTACHMENT.MAX_IMAGE_PIXELS,
         maxOcrImagePixels: ATTACHMENT.MAX_OCR_IMAGE_PIXELS,
-        ocrCachePath: path.join(os.homedir(), '.openwaggle', 'cache', 'tesseract'),
+        ocrCachePath: path.join(homeDirectory(), '.openwaggle', 'cache', 'tesseract'),
         ocrWorkerPath: path.join(path.dirname(entryPath), OCR_TESSERACT_WORKER_FILE_NAME),
       } satisfies AttachmentParseJob,
       resourceLimits: {
@@ -51,13 +52,12 @@ export function attachmentParserWorkerFactory(entryPath: string) {
         stackSizeMb: PARSER_STACK_MB,
       },
     })
+  }
   return create
 }
 
-/** The main bundle is one file, so `__dirname` is where the main build emits the worker entries. */
-const createParserWorker = attachmentParserWorkerFactory(
-  path.join(__dirname, ATTACHMENT_PARSER_WORKER_FILE_NAME),
-)
+/** The parser entry the main build emits beside the main bundle (process-entries/). */
+const createParserWorker = attachmentParserWorkerFactory(processEntryPaths.attachmentParserWorker())
 
 export function runAttachmentParserWorker(
   input: { readonly kind: AttachmentParserKind; readonly buffer: Buffer },

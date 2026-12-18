@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import type {
   SessionResourceActivity,
@@ -43,7 +42,7 @@ export function captureMetadataResource(input: MetadataResourceCaptureInput) {
 
     const existing = yield* repository.findByCanonicalKey(input.sessionId, input.canonicalKey)
     yield* repository.upsert({
-      id: existing?.id ?? randomUUID(),
+      id: existing?.id ?? globalThis.crypto.randomUUID(),
       sessionId: input.sessionId,
       canonicalKey: input.canonicalKey,
       kind: input.kind,

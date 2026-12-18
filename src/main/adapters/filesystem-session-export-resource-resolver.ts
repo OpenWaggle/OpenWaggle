@@ -1,18 +1,17 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionExportArtifactError } from '../errors'
 import { SessionExportResourceResolver } from '../ports/session-export-resource-resolver'
 import { isPathInsideDirectory } from '../utils/project-path-validation'
+import { platformPathFor, runPlatformEffect } from '../platform/platform-services'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
+import { openGuardedFile, type ProtectedFileHandle } from './protected-files/protected-files'
 
 const MAX_BUNDLED_RESOURCE_BYTES = 256 * 1024 * 1024
-const filesystemConstants = process.getBuiltinModule('node:fs').constants
-const OPEN_READ_NO_FOLLOW_NONBLOCKING =
-  filesystemConstants.O_RDONLY |
-  (filesystemConstants.O_NOFOLLOW ?? 0) |
-  (filesystemConstants.O_NONBLOCK ?? 0)
 
 function resourceError(operation: string, cause: unknown) {
   return new SessionExportArtifactError({
@@ -24,63 +23,89 @@ function resourceError(operation: string, cause: unknown) {
 
 function normalizeRelativePath(resourcePath: string) {
   const slashPath = resourcePath.replaceAll('\\', '/').trim()
-  if (!slashPath || path.posix.isAbsolute(slashPath)) {
+  if (!slashPath || platformPathFor('posix').isAbsolute(slashPath)) {
     throw new Error('Bundled workspace resource path must be relative.')
   }
-  const normalized = path.posix.normalize(slashPath)
+  const normalized = platformPathFor('posix').normalize(slashPath)
   if (normalized === '..' || normalized.startsWith('../')) {
     throw new Error('Bundled workspace resource path cannot leave the Session workspace.')
   }
   return normalized.replace(/^\.\//, '')
 }
 
-function sameFile(
-  left: { readonly dev: number | bigint; readonly ino: number | bigint },
-  right: { readonly dev: number | bigint; readonly ino: number | bigint },
-) {
-  return left.dev === right.dev && left.ino === right.ino
+/** A Promise step as an effect that fails with what the Promise rejected with. */
+function attempt<A>(step: () => Promise<A>) {
+  return Effect.tryPromise({ try: step, catch: (cause) => cause })
 }
 
-export async function openFilesystemSessionExportResource(input: {
-  readonly workspacePath: string
-  readonly resourcePath: string
-}) {
-  const workspaceRoot = await fs.realpath(input.workspacePath)
-  const relativePath = normalizeRelativePath(input.resourcePath)
-  const candidate = path.resolve(workspaceRoot, relativePath)
-  if (!isPathInsideDirectory(workspaceRoot, candidate)) {
-    throw new Error('Bundled workspace resource path cannot leave the Session workspace.')
-  }
-
-  // Open first, then prove that the descriptor is the same file reached by the authorized
-  // canonical path. From this point onward the descriptor, not the path, is the authority.
-  // An ancestor swapped before/during this sequence either resolves outside the workspace or
-  // produces a different device/inode pair and is rejected.
-  const sourceHandle = await fs.open(candidate, OPEN_READ_NO_FOLLOW_NONBLOCKING)
-  try {
-    const openedStats = await sourceHandle.stat()
-    if (!openedStats.isFile()) throw new Error('Bundled workspace resource must be a file.')
-    if (openedStats.size > MAX_BUNDLED_RESOURCE_BYTES) {
-      throw new Error('Bundled workspace resource exceeds the 256 MiB safety limit.')
+/**
+ * Opens the descriptor first, then proves it is the same file the authorized canonical path
+ * reaches. From then on the descriptor, not the path, is the authority. An ancestor swapped
+ * before or during this sequence either resolves outside the workspace or reaches a file with
+ * another device and inode, and is refused.
+ */
+function authorizedResource(
+  workspaceRoot: string,
+  candidate: string,
+  relativePath: string,
+  sourceHandle: ProtectedFileHandle,
+) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const [opened, identity] = yield* attempt(() =>
+      Promise.all([sourceHandle.status(), sourceHandle.exactIdentity()]),
+    )
+    if (opened.kind !== 'file') {
+      return yield* Effect.fail(new Error('Bundled workspace resource must be a file.'))
     }
-    const sourcePath = await fs.realpath(candidate)
+    if (opened.size > MAX_BUNDLED_RESOURCE_BYTES) {
+      return yield* Effect.fail(
+        new Error('Bundled workspace resource exceeds the 256 MiB safety limit.'),
+      )
+    }
+    const sourcePath = yield* realPathAsStored(candidate)
     if (!isPathInsideDirectory(workspaceRoot, sourcePath)) {
-      throw new Error('Bundled workspace resource resolves outside the Session workspace.')
+      return yield* Effect.fail(
+        new Error('Bundled workspace resource resolves outside the Session workspace.'),
+      )
     }
-    const linkedStats = await fs.stat(sourcePath)
-    if (!sameFile(openedStats, linkedStats)) {
-      throw new Error('Bundled workspace resource changed while it was being authorized.')
+    const linked = yield* fs.stat(sourcePath)
+    if (linked.dev !== identity.device || !Option.contains(linked.ino, identity.inode)) {
+      return yield* Effect.fail(
+        new Error('Bundled workspace resource changed while it was being authorized.'),
+      )
     }
     return {
       path: relativePath,
       sourceHandle,
-      size: openedStats.size,
-      identity: { dev: openedStats.dev, ino: openedStats.ino },
+      size: opened.size,
+      identity: { dev: identity.device, ino: identity.inode },
     }
-  } catch (error) {
-    await sourceHandle.close().catch(() => undefined)
-    throw error
-  }
+  })
+}
+
+/** Opens a workspace file for the export, refusing a link in its place and a FIFO or device. */
+export function openFilesystemSessionExportResource(input: {
+  readonly workspacePath: string
+  readonly resourcePath: string
+}) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const path = yield* Path.Path
+      const workspaceRoot = yield* realPathAsStored(input.workspacePath)
+      const relativePath = normalizeRelativePath(input.resourcePath)
+      const candidate = path.resolve(workspaceRoot, relativePath)
+      if (!isPathInsideDirectory(workspaceRoot, candidate)) {
+        return yield* Effect.fail(
+          new Error('Bundled workspace resource path cannot leave the Session workspace.'),
+        )
+      }
+      const sourceHandle = yield* attempt(() => openGuardedFile(candidate))
+      return yield* authorizedResource(workspaceRoot, candidate, relativePath, sourceHandle).pipe(
+        Effect.onError(() => Effect.promise(() => sourceHandle.close().catch(() => undefined))),
+      )
+    }),
+  )
 }
 
 function resolveResource(
@@ -105,7 +130,7 @@ function resolveResource(
       const workspace = rows[0]
       if (!workspace) throw new Error('Session workspace not found.')
       if (workspace.lifecycle_state !== 'ready') throw new Error('Session workspace is not ready.')
-      const liveWorkspacePath = await fs.realpath(workspace.working_path)
+      const liveWorkspacePath = await runPlatformEffect(realPathAsStored(workspace.working_path))
       if (input.expectedWorkspacePath && liveWorkspacePath !== input.expectedWorkspacePath) {
         throw new Error('Session workspace changed after export resource authorization.')
       }

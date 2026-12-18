@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { SourceControlProviderAccount } from '@shared/types/source-control'
 import { isSourceControlHostName, sourceControlHostKey } from '@shared/types/source-control'
 import { parse } from 'yaml'
 import { createLogger } from '../../logger'
+import { platformPath } from '../../platform/platform-services'
 import { getSourceControlCliConfigDirectories } from './source-control-environment'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 const logger = createLogger('source-control-cli-hosts')
 
@@ -44,9 +44,10 @@ function nonEmptyString(value: unknown) {
 
 async function readFirstYaml(directories: readonly string[], fileName: string) {
   for (const directory of directories) {
+    const file = platformPath().join(directory, fileName)
     let raw: string
     try {
-      raw = await readFile(join(directory, fileName), 'utf-8')
+      raw = await withFileSystem((fs) => fs.readFileString(file, 'utf-8'))
     } catch {
       continue
     }
@@ -55,7 +56,7 @@ async function readFirstYaml(directories: readonly string[], fileName: string) {
       return isRecord(parsed) ? parsed : null
     } catch (error) {
       logger.warn('Could not parse a source-control CLI config file', {
-        file: join(directory, fileName),
+        file,
         error: error instanceof Error ? error.message : String(error),
       })
       return null

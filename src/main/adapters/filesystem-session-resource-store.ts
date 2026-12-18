@@ -1,27 +1,36 @@
-import { createHash } from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { isEnoent, isNodeError } from '@shared/utils/node-error'
+import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
-import { appPaths } from '../desktop-shell/app-paths'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import { appPaths } from '../host-shell/app-paths'
 import { SessionResourceStoreError } from '../errors'
 import {
   SessionResourceStore,
   type SessionResourceStoreShape,
-  type StoreSessionResourceBytesInput,
 } from '../ports/session-resource-store'
 import { removeManagedSessionResource } from './filesystem-session-resource-deletion'
 import { copyBoundedSessionResourceFile } from './filesystem-session-resource-file-copy'
 import { readBoundedSessionResourceSource } from './filesystem-session-resource-source-reader'
 import {
   openManagedSessionResourceFile,
-  openManagedSessionResourceStream,
+  readWholeSessionResource,
+  sessionResourceStream,
 } from './filesystem-session-resource-stream'
 import {
   createSessionResourceTemporaryPathManager,
   SESSION_RESOURCE_TEMPORARY_SUFFIX,
 } from './filesystem-session-resource-temporary-files'
+import { sha256 } from './platform/hashing'
+import type { ProtectedFileHandle } from './protected-files/protected-files'
+import {
+  type PlatformServices,
+  platformPath,
+  runPlatformEffect,
+} from '../platform/platform-services'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
+import { isPlatformFailure } from '../platform/platform-file-errors'
 
 const RESOURCE_DIRECTORY = 'session-resources'
 const MAX_DIRECTORY_ENTRY_BYTES = 255
@@ -33,6 +42,7 @@ function storeError(operation: string, cause: unknown) {
 }
 
 function safeFileName(fileName: string) {
+  const path = platformPath()
   const normalized = path.basename(fileName).replaceAll(/[^a-zA-Z0-9._-]/g, '-')
   return normalized.length > 0 ? normalized : 'resource'
 }
@@ -51,6 +61,7 @@ function truncateUtf8(value: string, maxBytes: number) {
 }
 
 function truncateFileName(fileName: string, maxBytes: number) {
+  const path = platformPath()
   if (Buffer.byteLength(fileName) <= maxBytes) return fileName
   const candidateExtension = path.extname(fileName)
   const extension =
@@ -70,153 +81,195 @@ function managedFileName(resourceId: string, fileName: string) {
 }
 
 function isWithinRoot(root: string, candidate: string) {
+  const path = platformPath()
   const relative = path.relative(root, candidate)
   return relative.length > 0 && !relative.startsWith(`..${path.sep}`) && relative !== '..'
 }
 
 function digest(bytes: Uint8Array) {
-  return createHash('sha256').update(bytes).digest('hex')
+  return sha256(bytes, 'hex')
 }
 
 function sessionDirectoryName(sessionId: string) {
-  return createHash('sha256').update(sessionId).digest('hex')
+  return sha256(sessionId, 'hex')
 }
 
-async function sessionDirectoryFor(root: string, sessionId: string) {
-  await fs.mkdir(root, { recursive: true })
-  const realRoot = await fs.realpath(root)
-  const target = path.join(realRoot, sessionDirectoryName(sessionId))
-  await fs.mkdir(target).catch(async (cause: unknown) => {
-    if (!isNodeError(cause, 'EEXIST')) throw cause
-    const stats = await fs.lstat(target)
-    if (stats.isSymbolicLink() || !stats.isDirectory()) {
-      throw new Error('Session resource directory is not a managed directory.')
+/**
+ * The Session's folder under the resource root's real path. The folder must be a real folder, not
+ * a link: its path is then its real path, inside the root, with no second real path to resolve
+ * (one `lstat` where resolving cost a step per folder above it).
+ */
+function sessionDirectoryFor(realRoot: string, sessionId: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const target = path.join(realRoot, sessionDirectoryName(sessionId))
+    yield* fs.makeDirectory(target).pipe(
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'AlreadyExists'),
+        () => Effect.void,
+      ),
+    )
+    if ((yield* fs.lstat(target)).type !== 'Directory') {
+      return yield* Effect.fail(new Error('Session resource directory is not a managed directory.'))
     }
+    return target
   })
-  const realTarget = await fs.realpath(target)
-  if (!isWithinRoot(realRoot, realTarget)) {
-    throw new Error('Session resource directory escapes the managed resource root.')
-  }
-  return realTarget
 }
 
-async function writeBytesAtomically(temporaryPath: string, targetPath: string, bytes: Uint8Array) {
-  let handle: fs.FileHandle | null = null
-  let ownsTemporary = false
-  try {
-    handle = await fs.open(temporaryPath, 'wx')
-    ownsTemporary = true
-    await handle.writeFile(bytes)
-    await handle.close()
-    handle = null
-    await fs.rename(temporaryPath, targetPath)
-  } catch (cause) {
-    await handle?.close().catch(() => {})
-    if (ownsTemporary) await fs.rm(temporaryPath, { force: true }).catch(() => {})
-    throw cause
-  }
+function writeBytesAtomically(temporaryPath: string, targetPath: string, bytes: Uint8Array) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    let ownsTemporary = false
+    const written = Effect.scoped(
+      Effect.gen(function* () {
+        const file = yield* fs.open(temporaryPath, { flag: 'wx' })
+        ownsTemporary = true
+        yield* file.writeAll(bytes)
+      }),
+    )
+    yield* Effect.andThen(written, fs.rename(temporaryPath, targetPath)).pipe(
+      Effect.onError(() =>
+        ownsTemporary ? Effect.ignore(fs.remove(temporaryPath, { force: true })) : Effect.void,
+      ),
+    )
+  })
+}
+
+/** One store operation: its platform effect run once, a failure in the store's error. */
+function storeOperation<A, E>(operation: string, effect: Effect.Effect<A, E, PlatformServices>) {
+  return Effect.tryPromise({
+    try: () => runPlatformEffect(effect),
+    catch: (cause) => storeError(operation, cause),
+  })
+}
+
+/**
+ * `root`'s real path, resolved on first use and kept: a platform real path costs a step per
+ * folder above the root (Effect's `realPath` took 0.5 ms, nine times Node's native one), and
+ * every stored or read resource needs it.
+ */
+function realPathOnce(root: string) {
+  let resolved: string | undefined
+  return Effect.suspend(() =>
+    resolved === undefined
+      ? Effect.map(realPathAsStored(root), (realPath) => {
+          resolved = realPath
+          return realPath
+        })
+      : Effect.succeed(resolved),
+  )
 }
 
 function makeStore(root: string) {
+  const path = platformPath()
   const prepareTemporaryPath = createSessionResourceTemporaryPathManager()
+  const resolveRealRoot = realPathOnce(root)
+  // The root is made again before each write, in case it was removed.
+  const realRoot = Effect.andThen(
+    FileSystem.FileSystem.use((fs) => fs.makeDirectory(root, { recursive: true })),
+    resolveRealRoot,
+  )
+  const managedFile = (managedPath: string) =>
+    Effect.flatMap(resolveRealRoot, (real) =>
+      Effect.tryPromise({
+        try: () => openManagedSessionResourceFile({ lexical: root, real }, managedPath),
+        catch: (cause) => cause,
+      }),
+    )
+  /** `withFile` with the managed file open; the file closes after it. */
+  const withManagedFile = <A>(
+    managedPath: string,
+    withFile: (handle: ProtectedFileHandle) => Promise<A>,
+  ) =>
+    Effect.acquireUseRelease(
+      managedFile(managedPath),
+      (handle) => Effect.tryPromise({ try: () => withFile(handle), catch: (cause) => cause }),
+      (handle) => Effect.promise(() => handle.close().catch(() => undefined)),
+    )
 
-  function storeBytes(input: StoreSessionResourceBytesInput) {
-    return Effect.tryPromise({
-      try: async () => {
-        const sessionDirectory = await sessionDirectoryFor(root, String(input.sessionId))
-        const target = path.join(
-          sessionDirectory,
-          managedFileName(input.resourceId, input.fileName),
-        )
-        const temporary = await prepareTemporaryPath(sessionDirectory, target)
-        await writeBytesAtomically(temporary, target, input.bytes)
-        return {
-          path: target,
-          sha256: digest(input.bytes),
-          sizeBytes: input.bytes.byteLength,
-        }
-      },
-      catch: (cause) => storeError('storeBytes', cause),
+  function managedTarget(input: {
+    readonly sessionId: SessionId
+    readonly resourceId: string
+    readonly fileName: string
+  }) {
+    return Effect.gen(function* () {
+      const sessionDirectory = yield* sessionDirectoryFor(yield* realRoot, String(input.sessionId))
+      const target = path.join(sessionDirectory, managedFileName(input.resourceId, input.fileName))
+      const temporary = yield* prepareTemporaryPath(sessionDirectory, target)
+      return { target, temporary }
     })
   }
 
   return {
-    storeBytes,
+    storeBytes: (input) =>
+      storeOperation(
+        'storeBytes',
+        Effect.gen(function* () {
+          const { target, temporary } = yield* managedTarget(input)
+          yield* writeBytesAtomically(temporary, target, input.bytes)
+          return {
+            path: target,
+            sha256: digest(input.bytes),
+            sizeBytes: input.bytes.byteLength,
+          }
+        }),
+      ),
     storeFile: (input) =>
-      Effect.tryPromise({
-        try: async () => {
-          const sessionDirectory = await sessionDirectoryFor(root, String(input.sessionId))
-          const target = path.join(
-            sessionDirectory,
-            managedFileName(input.resourceId, input.fileName),
-          )
-          const temporary = await prepareTemporaryPath(sessionDirectory, target)
-          const copied = await copyBoundedSessionResourceFile({
+      storeOperation(
+        'storeFile',
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          const { target, temporary } = yield* managedTarget(input)
+          const copied = yield* copyBoundedSessionResourceFile({
             sourcePath: input.sourcePath,
             temporaryPath: temporary,
             expectedSizeBytes: input.expectedSizeBytes,
             ...(input.expectedSha256 === undefined ? {} : { expectedSha256: input.expectedSha256 }),
             maxSizeBytes: input.maxSizeBytes,
           })
-          try {
-            await fs.rename(temporary, target)
-          } catch (cause) {
-            await fs.rm(temporary, { force: true }).catch(() => {})
-            throw cause
-          }
+          yield* fs
+            .rename(temporary, target)
+            .pipe(Effect.onError(() => Effect.ignore(fs.remove(temporary, { force: true }))))
           return { path: target, ...copied }
-        },
-        catch: (cause) => storeError('storeFile', cause),
-      }),
+        }),
+      ),
     readSource: (input) =>
       Effect.tryPromise({
         try: () => readBoundedSessionResourceSource(input),
         catch: (cause) => storeError('readSource', cause),
       }),
     inspect: (managedPath) =>
-      Effect.tryPromise({
-        try: () =>
-          openManagedSessionResourceFile(root, managedPath).then((handle) => handle.close()),
-        catch: (cause) => storeError('inspect', cause),
-      }),
+      storeOperation(
+        'inspect',
+        withManagedFile(managedPath, async () => undefined),
+      ),
     openReadStream: (managedPath) =>
-      Effect.tryPromise({
-        try: () => openManagedSessionResourceStream(root, managedPath),
-        catch: (cause) => storeError('openReadStream', cause),
-      }),
+      storeOperation('openReadStream', Effect.map(managedFile(managedPath), sessionResourceStream)),
     read: (managedPath) =>
-      Effect.tryPromise({
-        try: async () => {
-          const handle = await openManagedSessionResourceFile(root, managedPath)
-          try {
-            return await handle.readFile()
-          } finally {
-            await handle.close()
-          }
-        },
-        catch: (cause) => storeError('read', cause),
-      }),
+      storeOperation('read', withManagedFile(managedPath, readWholeSessionResource)),
     remove: (managedPath) =>
-      Effect.tryPromise({
-        try: () => removeManagedSessionResource(root, managedPath),
-        catch: (cause) => storeError('remove', cause),
-      }),
+      storeOperation('remove', removeManagedSessionResource(root, managedPath)),
     removeSession: (sessionId) =>
-      Effect.tryPromise({
-        try: async () => {
-          const realRoot = await fs.realpath(root).catch((cause: unknown) => {
-            if (isEnoent(cause)) return null
-            throw cause
-          })
-          if (realRoot === null) return
-          const target = path.join(realRoot, sessionDirectoryName(String(sessionId)))
-          if (!isWithinRoot(realRoot, target)) {
-            throw new Error('Session resource cleanup target is invalid.')
+      storeOperation(
+        'removeSession',
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          const realRoot = yield* realPathAsStored(root).pipe(
+            Effect.map(Option.some),
+            Effect.catchIf(
+              (error) => isPlatformFailure(error, 'NotFound'),
+              () => Effect.succeed(Option.none<string>()),
+            ),
+          )
+          if (Option.isNone(realRoot)) return
+          const target = path.join(realRoot.value, sessionDirectoryName(String(sessionId)))
+          if (!isWithinRoot(realRoot.value, target)) {
+            return yield* Effect.fail(new Error('Session resource cleanup target is invalid.'))
           }
-          await fs.rm(target, { recursive: true, force: true })
-        },
-        catch: (cause) => storeError('removeSession', cause),
-      }),
+          yield* fs.remove(target, { recursive: true, force: true })
+        }),
+      ),
   } satisfies SessionResourceStoreShape
 }
 
@@ -227,6 +280,7 @@ export function makeFilesystemSessionResourceStoreLayer(root: string) {
 export const FilesystemSessionResourceStoreLive = Layer.effect(
   SessionResourceStore,
   Effect.sync(() => {
+    const path = platformPath()
     const root = path.join(appPaths.userData(), RESOURCE_DIRECTORY)
     return SessionResourceStore.of(makeStore(root))
   }),

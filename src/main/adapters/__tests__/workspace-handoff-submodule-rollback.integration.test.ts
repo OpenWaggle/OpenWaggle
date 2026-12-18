@@ -157,7 +157,7 @@ describe('the rollback of a Workspace handoff that carried a submodule', () => {
       const kept = await everythingInTarget()
 
       await expect(rollBack()).rejects.toThrow(
-        `Submodule lib has commits of its own in the target Workspace (${workspaceFolderName(target)}); rollback kept it.`,
+        `Submodule lib has commits of its own in the target Workspace (${await workspaceFolderName(target)}); rollback kept it.`,
       )
 
       await expect(everythingInTarget()).resolves.toEqual(kept)
@@ -184,7 +184,7 @@ describe('the rollback of a Workspace handoff that carried a submodule', () => {
       await expect(git(lib, ['reflog', '--format=%H'])).resolves.toContain(own)
 
       await expect(rollBack()).rejects.toThrow(
-        `Submodule lib has commits of its own in the target Workspace (${workspaceFolderName(target)}); rollback kept it.`,
+        `Submodule lib has commits of its own in the target Workspace (${await workspaceFolderName(target)}); rollback kept it.`,
       )
 
       await expect(everythingInTarget()).resolves.toEqual(kept)

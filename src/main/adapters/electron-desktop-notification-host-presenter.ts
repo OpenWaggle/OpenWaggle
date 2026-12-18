@@ -2,15 +2,14 @@ import type { DesktopNotification } from '@shared/types/desktop-notification'
 import { sessionLink } from '@shared/utils/session-link'
 import * as Layer from 'effect/Layer'
 import {
-  launchExternalApplication,
+  openDesktopApp,
   removeDeliveredNativeNotification,
   showNativeNotification,
-} from '../desktop-ui'
+} from '../host-shell/desktop-ui'
 import { describeError } from '../error-description'
 import { createLogger } from '../logger'
 import { DesktopNotificationHostPresenter } from '../ports/desktop-notification-host-presenter'
 import type { SystemNotificationHandle } from '../ports/desktop-shell/system-notifications'
-import { desktopAppLaunchArguments, desktopAppOpenArguments } from '../session-link-forwarding'
 
 const logger = createLogger('desktop-notifications/host')
 
@@ -23,19 +22,10 @@ export function nativeNotificationBody(notification: DesktopNotification) {
  * Start the desktop app on the notification's Session. The app opens it, or hands it to the
  * running app through the single-instance lock (ADR 0056).
  */
-function openDesktopApp(notification: DesktopNotification) {
+function openNotificationSession(notification: DesktopNotification) {
   const link =
     notification.target.kind === 'session' ? sessionLink(notification.target.sessionId) : null
-  const launch =
-    process.platform === 'darwin'
-      ? launchExternalApplication(
-          'open',
-          link
-            ? desktopAppLaunchArguments(process.execPath, link)
-            : desktopAppOpenArguments(process.execPath),
-        )
-      : launchExternalApplication(process.execPath, link ? [link] : [])
-  void launch.catch((error: unknown) => {
+  void openDesktopApp(link).catch((error: unknown) => {
     logger.warn('Could not open the desktop app from a notification', describeError(error))
   })
 }
@@ -58,7 +48,7 @@ function makeHostPresenter() {
           onClick: () => {
             shown.get(notification.id)?.close()
             shown.delete(notification.id)
-            openDesktopApp(notification)
+            openNotificationSession(notification)
           },
           onFailed: (error) => logger.warn('The system refused a notification', { error }),
         },

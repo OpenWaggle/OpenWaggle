@@ -74,16 +74,14 @@ function hasNativeRebuildMarkerScalars(
 }
 
 export function parseNativeRebuildMarker(value: unknown) {
-  if (
-    !(
-      typeof value === 'object' &&
-      value !== null &&
-      hasNativeRebuildMarkerScalars(value) &&
-      'artifacts' in value &&
-      Array.isArray(value.artifacts) &&
-      value.artifacts.every(isNativeArtifactSignature)
-    )
-  ) {
+  if (!(
+    typeof value === 'object' &&
+    value !== null &&
+    hasNativeRebuildMarkerScalars(value) &&
+    'artifacts' in value &&
+    Array.isArray(value.artifacts) &&
+    value.artifacts.every(isNativeArtifactSignature)
+  )) {
     return null
   }
 

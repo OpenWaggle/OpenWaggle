@@ -12,6 +12,8 @@ const mocks = await vi.hoisted(async () => {
   return {
     api: {
       listWebSearchKeys: vi.fn<() => Promise<readonly string[]>>(),
+      listUnopenedSecrets:
+        vi.fn<() => Promise<{ webSearchKeys: readonly string[]; mcpSecrets: readonly string[] }>>(),
       saveWebSearchKey: vi.fn(),
       removeWebSearchKey: vi.fn(),
     },
@@ -31,6 +33,7 @@ import { WebSearchSection } from '../sections/WebSearchSection'
 function useSettings(change: Partial<WebSearchSettings> = {}, keys: readonly string[] = []) {
   mocks.preferences.settings.webSearch = { ...DEFAULT_WEB_SEARCH_SETTINGS, ...change }
   mocks.api.listWebSearchKeys.mockResolvedValue(keys)
+  mocks.api.listUnopenedSecrets.mockResolvedValue({ webSearchKeys: [], mcpSecrets: [] })
 }
 
 function lastSaved() {

@@ -124,9 +124,9 @@ describe("Settings' MCP server states after a change", () => {
 
     // Turned off and on again from the CLI or Pi's /mcp: each saved change is seen.
     mocks.servers.set('/p2', { enabled: false, secretStamp: 'TOKEN@1' })
-    forgetStatesOfSwitchedMcpServers()
+    await forgetStatesOfSwitchedMcpServers()
     mocks.servers.delete('/p2')
-    forgetStatesOfSwitchedMcpServers()
+    await forgetStatesOfSwitchedMcpServers()
 
     expect(await docsStatus('/p2')).toEqual({ name: 'docs', source: 'not-checked' })
   })
@@ -143,7 +143,7 @@ describe("Settings' MCP server states after a change", () => {
   it('keep it while nothing about the server changed', async () => {
     checkedConnected()
     await docsStatus('/p4')
-    forgetStatesOfSwitchedMcpServers()
+    await forgetStatesOfSwitchedMcpServers()
 
     expect(await docsStatus('/p4')).toMatchObject({
       source: 'last-check',
@@ -167,7 +167,7 @@ describe("Settings' MCP server states after a change", () => {
     await docsStatus('/p6')
 
     mocks.servers.set('/p6', { removed: true, enabled: true, secretStamp: 'TOKEN@1' })
-    forgetStatesOfSwitchedMcpServers()
+    await forgetStatesOfSwitchedMcpServers()
     mocks.servers.delete('/p6')
 
     expect(await docsStatus('/p6')).toEqual({ name: 'docs', source: 'not-checked' })
@@ -211,7 +211,7 @@ describe("Settings' MCP server states after a change", () => {
       await docsStatus('/l7')
 
       mocks.servers.set('/l7', { unreadable: true, enabled: false, secretStamp: 'TOKEN@1' })
-      forgetStatesOfSwitchedMcpServers()
+      await forgetStatesOfSwitchedMcpServers()
       mocks.servers.delete('/l7')
 
       expect(await docsStatus('/l7')).toMatchObject({ source: 'last-check' })
@@ -224,9 +224,9 @@ describe("Settings' MCP server states after a change", () => {
       await docsStatus('/l8')
 
       mocks.servers.set('/l8', { ...sibling, enabled: false })
-      forgetStatesOfSwitchedMcpServers()
+      await forgetStatesOfSwitchedMcpServers()
       mocks.servers.set('/l8', { ...sibling, enabled: true })
-      forgetStatesOfSwitchedMcpServers()
+      await forgetStatesOfSwitchedMcpServers()
 
       expect(await docsStatus('/l8')).toEqual({ name: 'docs', source: 'not-checked' })
     })
@@ -236,7 +236,7 @@ describe("Settings' MCP server states after a change", () => {
       await docsStatus('/l9')
 
       mocks.servers.set('/l9', { rejected: true, enabled: true, secretStamp: 'TOKEN@1' })
-      forgetStatesOfSwitchedMcpServers()
+      await forgetStatesOfSwitchedMcpServers()
       mocks.servers.delete('/l9')
 
       expect(await docsStatus('/l9')).toMatchObject({ source: 'last-check' })

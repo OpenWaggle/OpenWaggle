@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto'
 import { chmod, mkdir, readdir, readFile, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { GitDiffSuccess } from '@shared/types/git'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { getGitDiff, getGitStatus } from '../status-service'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 import { repositoryStatus } from './repository-status.test-support'
@@ -27,30 +33,33 @@ const injected = vi.hoisted(() => {
 /** A modification time well before the index was written, so Git trusts its stat data. */
 const PAST = new Date('2020-01-01T00:00:00Z')
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:fs/promises')>()
-  const failure = (code: string) => Object.assign(new Error(`${code}: injected`), { code })
-  return {
-    ...actual,
-    mkdtemp: async (prefix: string, options?: BufferEncoding) => {
-      if (injected.failScratch && path.basename(prefix).startsWith('openwaggle-diff-index-')) {
-        throw failure('EMFILE')
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    makeTempDirectory: (options) => {
+      if (injected.failScratch && (options?.prefix ?? '').startsWith('openwaggle-diff-index-')) {
+        const failure = { code: 'EMFILE', method: 'makeTempDirectory', path: options?.prefix ?? '' }
+        return Effect.fail(systemFailure({ ...failure, message: 'EMFILE: injected' }))
       }
-      return actual.mkdtemp(prefix, options)
+      return real.makeTempDirectory(options)
     },
-    copyFile: async (source: string, destination: string, mode?: number) => {
-      if (injected.failCopy) throw failure('EACCES')
-      return actual.copyFile(source, destination, mode)
+    copyFile: (source, destination) => {
+      if (injected.failCopy) {
+        const failure = { code: 'EACCES', method: 'copyFile', path: source }
+        return Effect.fail(systemFailure({ ...failure, message: 'EACCES: injected' }))
+      }
+      return real.copyFile(source, destination)
     },
     // A file that goes away right after the diff looked at it, as one can while an agent runs.
-    lstat: async (file: string) => {
-      const details = await actual.lstat(file)
-      const vanishing = injected.vanishAfterStat
-      if (vanishing !== null && file.endsWith(vanishing)) await actual.rm(file, { force: true })
-      return details
-    },
-  }
+    lstat: (file) =>
+      Effect.tap(real.lstat(file), () => {
+        const vanishing = injected.vanishAfterStat
+        return vanishing !== null && file.endsWith(vanishing)
+          ? real.remove(file, { force: true })
+          : Effect.void
+      }),
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 vi.mock('../../../adapters/git/stream-git', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../adapters/git/stream-git')>()

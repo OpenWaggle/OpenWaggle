@@ -17,6 +17,7 @@ import {
   useHiveRowView,
   useRowMenu,
 } from './HiveRowParts'
+import { HiveStuckWorkerCard, isFromStuckWorkerCard } from './HiveStuckWorkerCard'
 
 /** One indentation step of the tree, in pixels (inline for the same reason as the grid). */
 const INDENT_STEP_PX = 14
@@ -26,15 +27,25 @@ const DISCLOSURE_OFFSET_PX = 2
 /** What a tree row does; the tree owns focus and the keyboard model. */
 export interface HiveTreeItemActions {
   readonly onOpen: () => void
+  /** Opens another Session of the Hive, as a stuck Worker's Open ‹parent› does. */
+  readonly onOpenSession: (sessionId: string) => void
   readonly onToggle: () => void
   readonly onFocusItem: () => void
   /** The tree's keyboard model; it acts only on keys pressed on a row itself. */
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void
 }
 
+/** An event from the row's own DOM, not a portaled menu, nor a stuck Worker's card in the row. */
 function isOwnEvent(event: React.SyntheticEvent<HTMLElement>) {
-  return event.target instanceof Node && event.currentTarget.contains(event.target)
+  return (
+    event.target instanceof Node &&
+    event.currentTarget.contains(event.target) &&
+    !isFromStuckWorkerCard(event)
+  )
 }
+
+/** What a greyed path row is, for assistive technology: its greying says it visually (#639). */
+const HIVE_PATH_CONTEXT_LABEL = 'shown as the path to running Workers'
 
 function workersLabel(count: number) {
   return `${String(count)} ${count === 1 ? 'Worker' : 'Workers'}`
@@ -92,7 +103,7 @@ export function HiveTreeItemRow({
   readonly tabbable: boolean
   readonly actions: HiveTreeItemActions
 }) {
-  const { onOpen, onToggle, onFocusItem, onKeyDown } = actions
+  const { onOpen, onOpenSession, onToggle, onFocusItem, onKeyDown } = actions
   const view = useHiveRowView(item.session, item.isRoot)
   const menu = useRowMenu()
   const rename = useSessionTitleRename(view.sessionId, view.session.title)
@@ -113,13 +124,13 @@ export function HiveTreeItemRow({
       aria-posinset={item.posInSet}
       aria-expanded={item.expanded === null ? undefined : item.expanded}
       aria-current={isCurrent ? 'true' : undefined}
-      aria-label={hiveRowAccessibleName(
-        view,
-        item.parentTitle,
-        meta.map((part) => part.text),
-      )}
+      aria-label={hiveRowAccessibleName(view, item.parentTitle, [
+        ...meta.map((part) => part.text),
+        ...(item.context ? [HIVE_PATH_CONTEXT_LABEL] : []),
+      ])}
       tabIndex={tabbable ? 0 : -1}
       data-dimmed={item.dimmed ? 'true' : undefined}
+      data-path-context={item.context ? 'true' : undefined}
       // A row opens its Session on click, like the sidebar's row buttons; as a plain `div` it
       // otherwise showed the text cursor over its words and selected them on a double-click.
       className={cn(
@@ -169,6 +180,9 @@ export function HiveTreeItemRow({
         <HiveWorkspaceCell view={view} />
         <HiveStateCell view={view} />
       </div>
+      {rename.isEditing ? null : (
+        <HiveStuckWorkerCard session={view.session} onOpenSession={onOpenSession} />
+      )}
       {rename.isEditing ? null : (
         <HiveRowMenu view={view} menu={menu} onRename={rename.start} buttonClassName="top-2" />
       )}

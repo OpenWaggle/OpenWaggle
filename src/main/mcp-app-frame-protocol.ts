@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   MAX_MCP_APP_DOCUMENT_BYTES,
   MAX_MCP_APP_FRAMES_PER_RENDERER,
@@ -71,7 +70,7 @@ export function registerMcpAppFrame(input: McpAppFrameRegisterInput, ownerId: nu
   if (registeredFrames.has(host)) throw new Error('MCP App frame id is already registered')
   const owned = [...registeredFrames.values()].filter((frame) => frame.ownerId === ownerId).length
   if (owned >= MAX_MCP_APP_FRAMES_PER_RENDERER) throw new Error('Too many MCP App frames are open')
-  const registrationId = randomUUID()
+  const registrationId = globalThis.crypto.randomUUID()
   registeredFrames.set(host, {
     registrationId,
     ownerId,

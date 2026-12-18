@@ -1,9 +1,10 @@
-import type { Dirent } from 'node:fs'
-import { lstat, opendir } from 'node:fs/promises'
-import path from 'node:path'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
 import { createLogger } from '../logger'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import {
   type WorktreeSpaceMeasurement,
   WorktreeSpaceService,
@@ -20,70 +21,77 @@ const LSTAT_CONCURRENCY = 32
 
 interface WalkState {
   bytes: number
-  readonly device: number
+  readonly device: bigint
 }
 
-function allocatedBytes(stats: { readonly blocks: number; readonly size: number }) {
+function allocatedBytes(info: FileSystem.File.Info) {
+  const blocks = Option.getOrUndefined(info.blocks)
   // Windows reports no blocks; the size is the best estimate there.
-  return Number.isFinite(stats.blocks) && stats.blocks > 0
-    ? stats.blocks * STAT_BLOCK_BYTES
-    : stats.size
+  return blocks !== undefined && blocks > 0n ? Number(blocks) * STAT_BLOCK_BYTES : Number(info.size)
 }
 
-async function measureEntry(directory: string, entry: Dirent, state: WalkState) {
-  const entryPath = path.join(directory, entry.name)
-  try {
-    const stats = await lstat(entryPath)
-    // Another file system mounted inside is not freed by removing this folder.
-    if (stats.dev !== state.device) return null
-    if (stats.isDirectory()) {
-      state.bytes += allocatedBytes(stats)
-      return entryPath
-    }
-    // A file hard-linked from elsewhere (a package store) keeps its blocks after removal.
-    if (stats.nlink <= 1) state.bytes += allocatedBytes(stats)
-  } catch (error) {
-    logger.debug('Skipped an entry while measuring a worktree', {
-      path: entryPath,
+function skipped(message: string, path: string, error: unknown) {
+  return Effect.sync(() => {
+    logger.debug(message, {
+      path,
       error: error instanceof Error ? error.message : String(error),
     })
-  }
-  return null
+  })
 }
 
-async function readEntries(directory: string) {
-  const entries: Dirent[] = []
-  try {
-    for await (const entry of await opendir(directory)) entries.push(entry)
-  } catch (error) {
-    logger.debug('Skipped a folder while measuring a worktree', {
-      path: directory,
-      error: error instanceof Error ? error.message : String(error),
-    })
-  }
-  return entries
+function measureEntry(fs: FileSystem.FileSystem, entryPath: string, state: WalkState) {
+  return fs.lstat(entryPath).pipe(
+    Effect.map((info) => {
+      // Another file system mounted inside is not freed by removing this folder.
+      if (info.dev !== state.device) return null
+      if (info.type === 'Directory') {
+        state.bytes += allocatedBytes(info)
+        return entryPath
+      }
+      // A file hard-linked from elsewhere (a package store) keeps its blocks after removal.
+      if (Option.getOrElse(info.nlink, () => 1n) <= 1n) state.bytes += allocatedBytes(info)
+      return null
+    }),
+    Effect.catch((error) =>
+      Effect.as(skipped('Skipped an entry while measuring a worktree', entryPath, error), null),
+    ),
+  )
+}
+
+function readEntries(fs: FileSystem.FileSystem, directory: string) {
+  return fs
+    .readDirectory(directory)
+    .pipe(
+      Effect.catch((error) =>
+        Effect.as(skipped('Skipped a folder while measuring a worktree', directory, error), []),
+      ),
+    )
 }
 
 /** Reclaimable space of one folder: blocks of everything in it that is not linked from elsewhere. */
-export async function measureReclaimableBytes(root: string) {
-  const rootStats = await lstat(root)
-  if (!rootStats.isDirectory()) return 0
-  const state: WalkState = { bytes: allocatedBytes(rootStats), device: rootStats.dev }
-  const pending = [root]
-  while (pending.length > 0) {
-    const directory = pending.pop()
-    if (directory === undefined) break
-    const entries = await readEntries(directory)
-    for (let start = 0; start < entries.length; start += LSTAT_CONCURRENCY) {
-      const folders = await Promise.all(
-        entries
-          .slice(start, start + LSTAT_CONCURRENCY)
-          .map((entry) => measureEntry(directory, entry, state)),
-      )
-      for (const folder of folders) if (folder !== null) pending.push(folder)
-    }
-  }
-  return state.bytes
+export function measureReclaimableBytes(root: string) {
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const rootInfo = yield* fs.lstat(root)
+      if (rootInfo.type !== 'Directory') return 0
+      const state: WalkState = { bytes: allocatedBytes(rootInfo), device: rootInfo.dev }
+      const pending = [root]
+      while (pending.length > 0) {
+        const directory = pending.pop()
+        if (directory === undefined) break
+        const names = yield* readEntries(fs, directory)
+        const folders = yield* Effect.forEach(
+          names,
+          (name) => measureEntry(fs, path.join(directory, name), state),
+          { concurrency: LSTAT_CONCURRENCY },
+        )
+        for (const folder of folders) if (folder !== null) pending.push(folder)
+      }
+      return state.bytes
+    }),
+  )
 }
 
 /**
@@ -133,13 +141,13 @@ export function createWorktreeSpaceService(
   return WorktreeSpaceService.of({
     measure: (worktreePath) =>
       Effect.tryPromise({
-        try: () => measure(path.resolve(worktreePath)),
+        try: () => measure(platformPath().resolve(worktreePath)),
         catch: (cause) => new Error(`Could not measure ${worktreePath}.`, { cause }),
       }),
-    cached: (worktreePath) => Effect.sync(() => fresh(path.resolve(worktreePath))),
+    cached: (worktreePath) => Effect.sync(() => fresh(platformPath().resolve(worktreePath))),
     forget: (worktreePath) =>
       Effect.sync(() => {
-        const resolved = path.resolve(worktreePath)
+        const resolved = platformPath().resolve(worktreePath)
         cache.delete(resolved)
         inFlight.delete(resolved)
         generations.set(resolved, (generations.get(resolved) ?? 0) + 1)

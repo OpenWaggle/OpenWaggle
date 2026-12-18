@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { createPiWaggleExtension } from '@openwaggle/pi-waggle/loop'
 import { appendPiWaggleModeState, enabledPiWaggleModeState } from '@openwaggle/pi-waggle/mode-state'
@@ -175,7 +174,7 @@ function createConfiguredWaggleExtension(input: {
 export async function runPiWaggle(input: PiWaggleKernelRunInput) {
   const startedAt = Date.now()
   const projectPath = input.workingPath
-  const waggleSessionId = randomUUID()
+  const waggleSessionId = globalThis.crypto.randomUUID()
   const runtimeConfig = resolveWaggleRuntimeConfig({
     config: input.waggle.config,
     inheritedModel: input.waggle.inheritedModel,

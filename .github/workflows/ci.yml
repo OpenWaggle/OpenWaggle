@@ -73,7 +73,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -132,7 +132,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -161,7 +161,10 @@ jobs:
     # The release-pr gate tier accepts this skip; every ordinary PR still runs it.
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Main's Unit Tests took 4.7 to 8 minutes over its last eight runs; the Session Host's
+    # smokes and its Node.js 26 tests add about a minute (6m41s on #640 up to its Node 26
+    # tests). Twice the slowest of those, rounded up.
+    timeout-minutes: 20
     steps:
       - name: Verify dispatched commit identity
         if: github.event_name == 'workflow_dispatch'
@@ -182,7 +185,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -194,8 +197,28 @@ jobs:
       - name: Unit tests of shipped Node.js code on Node.js
         run: bun run test:node-runtime:raw
 
+      - name: Session Host's Node entry on Node.js
+        run: bunx electron-vite build --logLevel warn && bun scripts/host-node-smoke.ts "$(command -v node)"
+
+      - name: Session Host's Node entry on Electron as Node.js
+        run: bun scripts/host-node-smoke.ts --electron-as-node
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+
+      - name: Session Host's tests on Node.js 26
+        run: bun run prepare:native:node && bun scripts/host-node-26-tests.ts
+
+      - name: Session Host's Node entry on Node.js 26
+        run: bun scripts/host-node-smoke.ts "$(command -v node)"
+
   test-integration-component:
     name: Integration & Component Tests
+    # Half of the Bun integration tests (Vitest's --shard splits the files by a hash of their
+    # path) and every component test; Integration Tests (2/2) runs the other half. The name stays
+    # because the main ruleset requires it.
     # Skipped on the Release Please version-bump PR (see test-unit).
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
@@ -220,7 +243,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -252,10 +275,186 @@ jobs:
           path: node_modules/.cache/openwaggle/host-browser-test
           key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
 
-      - run: bun run test:integration && bun run test:component
+      - run: bun run test:integration --shard=1/2 && bun run test:component
 
-      - name: Integration tests of the main process on Node.js
-        run: bun run test:node-runtime:integration:raw
+  test-integration-2:
+    name: Integration Tests (2/2)
+    # The other half of the Bun integration tests (see test-integration-component).
+    # Skipped on the Release Please version-bump PR (see test-unit).
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Verify dispatched commit identity
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISPATCHED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ inputs.head_sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+
+      - uses: ./.github/actions/bun-install
+        with:
+          electron-binary: 'true'
+
+      - name: Install terminal integration shells
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update || echo "::warning::apt-get update could not refresh every package source (attempt $attempt)."
+            if sudo apt-get install --yes zsh; then break; fi
+            sleep 15
+          done
+          /bin/zsh --version
+          while IFS= read -r insecure_path; do
+            [ -n "$insecure_path" ] || continue
+            sudo chown root -- "$insecure_path"
+            sudo chmod go-w -- "$insecure_path"
+          done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
+          /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
+
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
+      - run: bun run test:integration --shard=2/2
+
+  test-node-integration-1:
+    name: Node Integration Tests (1/2)
+    # The main process's integration tests again, on Node.js, in two halves (Vitest's --shard).
+    # Skipped on the Release Please version-bump PR (see test-unit).
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Verify dispatched commit identity
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISPATCHED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ inputs.head_sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+
+      - uses: ./.github/actions/bun-install
+
+      - name: Install terminal integration shells
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update || echo "::warning::apt-get update could not refresh every package source (attempt $attempt)."
+            if sudo apt-get install --yes zsh; then break; fi
+            sleep 15
+          done
+          /bin/zsh --version
+          while IFS= read -r insecure_path; do
+            [ -n "$insecure_path" ] || continue
+            sudo chown root -- "$insecure_path"
+            sudo chmod go-w -- "$insecure_path"
+          done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
+          /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
+
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
+      - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=1/2
+
+  test-node-integration-2:
+    name: Node Integration Tests (2/2)
+    # The other half (see test-node-integration-1).
+    # Skipped on the Release Please version-bump PR (see test-unit).
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Verify dispatched commit identity
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISPATCHED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ inputs.head_sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
+
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+
+      - uses: ./.github/actions/bun-install
+
+      - name: Install terminal integration shells
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update || echo "::warning::apt-get update could not refresh every package source (attempt $attempt)."
+            if sudo apt-get install --yes zsh; then break; fi
+            sleep 15
+          done
+          /bin/zsh --version
+          while IFS= read -r insecure_path; do
+            [ -n "$insecure_path" ] || continue
+            sudo chown root -- "$insecure_path"
+            sudo chmod go-w -- "$insecure_path"
+          done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
+          /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'
+
+      - name: Read the playwright-core version the test browser is pinned by
+        id: host-browser-test
+        run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Session Host test browser
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules/.cache/openwaggle/host-browser-test
+          key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
+
+      - run: bun run prepare:native:node && bun run test:node-runtime:integration:raw --shard=2/2
 
   test-mcp-conformance:
     name: MCP Conformance
@@ -283,7 +482,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -399,7 +598,7 @@ jobs:
         run: bun run package:smoke
 
   package-release-rehearsal-website:
-    name: Website & Docs Rehearsal (Node 24.14.0)
+    name: Website & Docs Rehearsal (Node 24.23.0)
     timeout-minutes: 25
     needs: changes
     if: >-
@@ -419,7 +618,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: ./.github/actions/bun-install
@@ -495,7 +694,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -573,7 +772,7 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - name: Enforce package release candidate readiness
@@ -588,6 +787,9 @@ jobs:
       - check
       - test-unit
       - test-integration-component
+      - test-integration-2
+      - test-node-integration-1
+      - test-node-integration-2
       - test-mcp-conformance
       - changes
       - package-release-rehearsal-package
@@ -610,8 +812,8 @@ jobs:
 
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: 24.14.0
+          node-version: 24.23.0
           package-manager-cache: false
 
       - name: Enforce package release readiness
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/package-release-gate.ts "$CI_TIER" "${{ needs.commit-policy.result }}" "${{ needs.check.result }}" "${{ needs.changes.result }}" "${{ needs.test-unit.result }}" "${{ needs.test-integration-component.result }}" "${{ needs.test-mcp-conformance.result }}" "${{ needs.package-release-rehearsal-package.result }}" "${{ needs.package-release-rehearsal-website.result }}" "${{ needs.package-release-candidate.result }}"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/package-release-gate.ts "$CI_TIER" "${{ needs.commit-policy.result }}" "${{ needs.check.result }}" "${{ needs.changes.result }}" "${{ needs.test-unit.result }}" "${{ needs.test-integration-component.result }}" "${{ needs.test-integration-2.result }}" "${{ needs.test-node-integration-1.result }}" "${{ needs.test-node-integration-2.result }}" "${{ needs.test-mcp-conformance.result }}" "${{ needs.package-release-rehearsal-package.result }}" "${{ needs.package-release-rehearsal-website.result }}" "${{ needs.package-release-candidate.result }}"

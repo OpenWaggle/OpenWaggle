@@ -28,12 +28,12 @@ describe('the Host and warming sessions', () => {
     await idleCacheWarming.settle('imported-only', session, { aborted: false })
 
     promptCacheWarming().closeSession('imported-only')
-    expect(idleCacheWarming.borrow('imported-only')).toBe(session)
+    expect(await idleCacheWarming.borrow('imported-only')).toBe(session)
 
     const { initializeAppRuntime } = await import('../runtime')
     await initializeAppRuntime()
     promptCacheWarming().closeSession('imported-only')
-    expect(idleCacheWarming.borrow('imported-only')).toBeUndefined()
+    expect(await idleCacheWarming.borrow('imported-only')).toBeUndefined()
   })
 
   it('ends the warming session before an archived or deleted Session is removed', async () => {
@@ -45,7 +45,7 @@ describe('the Host and warming sessions', () => {
 
     await Effect.runPromise(runSessionRemovalHooks(sessionId))
 
-    expect(idleCacheWarming.borrow(sessionId)).toBeUndefined()
+    expect(await idleCacheWarming.borrow(sessionId)).toBeUndefined()
     expect(session.dispose).toHaveBeenCalledOnce()
     await expect(
       idleCacheWarming.settle(sessionId, warmingPiSession(), { aborted: false }),
@@ -59,7 +59,7 @@ describe('the Host and warming sessions', () => {
 
     await stopSessionHostOwnedServices()
 
-    expect(idleCacheWarming.borrow('warming-at-stop')).toBeUndefined()
+    expect(await idleCacheWarming.borrow('warming-at-stop')).toBeUndefined()
     expect(session.dispose).toHaveBeenCalledOnce()
   })
 })

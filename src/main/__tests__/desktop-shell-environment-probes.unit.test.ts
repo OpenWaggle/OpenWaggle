@@ -1,159 +1,171 @@
-import type { ChildProcessByStdio, SpawnOptions } from 'node:child_process'
-import { EventEmitter } from 'node:events'
-import type { Readable } from 'node:stream'
-import { PassThrough } from 'node:stream'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { afterEach, describe, expect, it } from 'vitest'
+import { runBoundedShellEnvironmentCommand } from '../desktop-shell-environment-probes'
+import { installFakeChildProcessSpawner } from '../test-support/fake-child-process-spawner'
 
-type ProbeChild = ChildProcessByStdio<null, Readable, null>
+const PROBE_TIMEOUT_MS = 200
+const POSIX = process.platform !== 'win32'
 
-const spawnMock = vi.hoisted(() =>
-  vi.fn<(command: string, args: readonly string[], options: SpawnOptions) => ProbeChild>(),
-)
+let restore: (() => void) | null = null
+const helpers: number[] = []
 
-vi.mock('node:child_process', () => ({ spawn: spawnMock }))
-
-const { runBoundedShellEnvironmentCommand } = await import('../desktop-shell-environment-probes')
-
-const PROBE_PID = 71_401
-const PROBE_TIMEOUT_MS = 50
-
-function fakeChild(pid: number) {
-  const stdout = new PassThrough()
-  const exitState: { exitCode: number | null } = { exitCode: null }
-  const child = Object.assign(new EventEmitter(), exitState, {
-    kill: vi.fn<(signal?: NodeJS.Signals | number) => boolean>(() => true),
-    pid,
-    signalCode: null,
-    stderr: null,
-    stdin: null,
-    stdout,
-    unref: vi.fn<() => void>(),
-  })
-  return {
-    child: fromPartial<ProbeChild>(child),
-    exitWithoutClose: (code: number) => {
-      child.exitCode = code
-      child.emit('exit', code, null)
-    },
-    destroy: vi.spyOn(stdout, 'destroy'),
+function isRunning(processId: number) {
+  try {
+    process.kill(processId, 0)
+    return true
+  } catch {
+    return false
   }
 }
 
+afterEach(() => {
+  restore?.()
+  restore = null
+  for (const helper of helpers.splice(0)) {
+    if (isRunning(helper)) process.kill(helper, 'SIGKILL')
+  }
+})
+
+function fakeSpawner() {
+  const fake = installFakeChildProcessSpawner()
+  restore = fake.restore
+  return fake.spawned
+}
+
 describe('bounded desktop shell environment probes', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    spawnMock.mockReset()
-  })
+  it('starts probes in their own POSIX process group, hidden on Windows', async () => {
+    const spawned = fakeSpawner()
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.useRealTimers()
-  })
-
-  it('settles empty at its deadline when an exited parent never closes inherited stdout', async () => {
-    const probe = fakeChild(PROBE_PID)
-    const treeKill = fakeChild(PROBE_PID + 1)
-    spawnMock.mockImplementation((command) =>
-      command === 'taskkill.exe' ? treeKill.child : probe.child,
-    )
-    const processKill = vi.spyOn(process, 'kill').mockReturnValue(true)
-    const settlement = vi.fn<(value: string) => void>()
-
-    const result = runBoundedShellEnvironmentCommand({
+    await runBoundedShellEnvironmentCommand({
       probe: 'login-shell',
       command: '/bin/example-shell',
       args: ['-ilc', 'printenv PATH'],
       timeoutMs: PROBE_TIMEOUT_MS,
     })
-    void result.then(settlement)
 
-    // A background descendant retains stdout, so the parent emits exit but the
-    // child-process close event never arrives.
-    probe.exitWithoutClose(0)
-    await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS)
-
-    try {
-      expect(settlement).toHaveBeenCalledExactlyOnceWith('')
-      expect(probe.destroy).toHaveBeenCalledOnce()
-      expect(probe.child.unref).toHaveBeenCalledOnce()
-      if (process.platform === 'win32') {
-        expect(spawnMock).toHaveBeenCalledOnce()
-      } else {
-        expect(processKill).toHaveBeenCalledWith(-PROBE_PID, 'SIGKILL')
-      }
-    } finally {
-      probe.child.emit('close', 0, null)
-      treeKill.child.emit('close', 0, null)
-      await result
-    }
+    expect(spawned).toHaveLength(1)
+    expect(spawned[0]?.command).toBe('/bin/example-shell')
+    expect(spawned[0]?.args).toEqual(['-ilc', 'printenv PATH'])
+    // Unset, the spawner detaches a POSIX child into its own group and kills the group.
+    expect(spawned[0]?.options.detached).toBeUndefined()
+    expect(spawned[0]?.options).toMatchObject({ windowsHide: true, killSignal: 'SIGKILL' })
   })
 
-  it('starts probes in their own POSIX process group', () => {
-    const probe = fakeChild(PROBE_PID)
-    spawnMock.mockReturnValue(probe.child)
+  it('starts a probe with the environment it is given, not this process', async () => {
+    const spawned = fakeSpawner()
 
-    const result = runBoundedShellEnvironmentCommand({
-      probe: 'login-shell',
-      command: '/bin/example-shell',
-      args: [],
-      timeoutMs: PROBE_TIMEOUT_MS,
-    })
-    probe.child.emit('close', 0, null)
-
-    expect(spawnMock).toHaveBeenCalledWith(
-      '/bin/example-shell',
-      [],
-      expect.objectContaining({ detached: process.platform !== 'win32' }),
-    )
-    return result
-  })
-
-  it('starts a probe with the environment it is given, not this process', () => {
-    const probe = fakeChild(PROBE_PID)
-    spawnMock.mockReturnValue(probe.child)
-
-    const result = runBoundedShellEnvironmentCommand({
+    await runBoundedShellEnvironmentCommand({
       probe: 'login-shell',
       command: '/bin/example-shell',
       args: [],
       timeoutMs: PROBE_TIMEOUT_MS,
       env: { PATH: '/launch/bin', HOME: '/Users/test' },
     })
-    probe.child.emit('close', 0, null)
 
-    expect(spawnMock).toHaveBeenCalledWith(
-      '/bin/example-shell',
-      [],
-      expect.objectContaining({ env: { PATH: '/launch/bin', HOME: '/Users/test' } }),
-    )
-    return result
+    expect(spawned[0]?.options.env).toEqual({ PATH: '/launch/bin', HOME: '/Users/test' })
+    expect(spawned[0]?.options.extendEnv).toBeUndefined()
   })
 
-  it.runIf(process.platform === 'win32')(
-    'uses bounded taskkill tree termination for a live Windows root',
+  // POSIX only: it runs a real /bin/sh probe.
+  it.runIf(POSIX)('settles with what the probe wrote', async () => {
+    await expect(
+      runBoundedShellEnvironmentCommand({
+        probe: 'login-shell',
+        command: '/bin/sh',
+        args: ['-c', 'printf "%s" "$OPENWAGGLE_PROBE_VALUE"'],
+        timeoutMs: 5_000,
+        env: { OPENWAGGLE_PROBE_VALUE: '/probe/bin' },
+      }),
+    ).resolves.toBe('/probe/bin')
+  })
+
+  // POSIX only: it runs a real /bin/sh probe.
+  it.runIf(POSIX)('settles empty when the probe exits non-zero', async () => {
+    await expect(
+      runBoundedShellEnvironmentCommand({
+        probe: 'login-shell',
+        command: '/bin/sh',
+        args: ['-c', 'printf partial; exit 3'],
+        timeoutMs: 5_000,
+      }),
+    ).resolves.toBe('')
+  })
+
+  // POSIX only: it runs a real /bin/sh probe.
+  it.runIf(POSIX)('settles empty when the probe writes more than a mebibyte', async () => {
+    await expect(
+      runBoundedShellEnvironmentCommand({
+        probe: 'login-shell-full',
+        command: '/bin/sh',
+        args: ['-c', 'yes | head -c 1100000'],
+        timeoutMs: 5_000,
+      }),
+    ).resolves.toBe('')
+  })
+
+  // POSIX only: it runs a real /bin/sh probe.
+  it.runIf(POSIX)(
+    'settles empty at its deadline when an exited parent leaves a descendant holding stdout',
     async () => {
-      const probe = fakeChild(PROBE_PID)
-      const treeKill = fakeChild(PROBE_PID + 1)
-      spawnMock.mockReturnValueOnce(probe.child).mockReturnValueOnce(treeKill.child)
-
-      const result = runBoundedShellEnvironmentCommand({
-        probe: 'powershell-profile',
-        command: 'pwsh.exe',
-        args: [],
-        timeoutMs: PROBE_TIMEOUT_MS,
-      })
-      await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS)
-      treeKill.child.emit('close', 0, null)
-
-      expect(spawnMock).toHaveBeenNthCalledWith(
-        2,
-        'taskkill.exe',
-        ['/pid', String(PROBE_PID), '/t', '/f'],
-        expect.objectContaining({ stdio: 'ignore', windowsHide: true }),
-      )
-      expect(treeKill.child.unref).toHaveBeenCalledOnce()
-      await result
+      const started = Date.now()
+      await expect(
+        runBoundedShellEnvironmentCommand({
+          probe: 'login-shell',
+          command: '/bin/sh',
+          args: ['-c', 'sleep 30 & printf early'],
+          timeoutMs: PROBE_TIMEOUT_MS,
+        }),
+      ).resolves.toBe('')
+      // The process group was killed, not waited for.
+      expect(Date.now() - started).toBeLessThan(5_000)
     },
   )
+
+  // POSIX only: it runs a real /bin/sh probe whose rc-file-like helper detaches from its stdout.
+  it.runIf(POSIX)('leaves a helper the probe started running once the probe succeeds', async () => {
+    const output = await runBoundedShellEnvironmentCommand({
+      probe: 'login-shell',
+      command: '/bin/sh',
+      args: ['-c', 'sleep 30 >/dev/null 2>&1 & printf "%s" "$!"'],
+      timeoutMs: 5_000,
+    })
+    const helper = Number(output)
+    helpers.push(helper)
+
+    await new Promise((settle) => setTimeout(settle, 100))
+    expect(isRunning(helper)).toBe(true)
+  })
+
+  // POSIX only: it runs a real /bin/sh probe.
+  it.runIf(POSIX)('kills what the probe started when it misses its deadline', async () => {
+    let helper = 0
+    const pidFile = `${tmpdir()}/ow-probe-helper-${process.pid}-${Date.now()}`
+    try {
+      await runBoundedShellEnvironmentCommand({
+        probe: 'login-shell',
+        command: '/bin/sh',
+        args: ['-c', `sleep 30 >/dev/null 2>&1 & echo $! > "${pidFile}"; sleep 30`],
+        timeoutMs: PROBE_TIMEOUT_MS,
+      })
+      helper = Number(readFileSync(pidFile, 'utf8'))
+      helpers.push(helper)
+    } finally {
+      rmSync(pidFile, { force: true })
+    }
+
+    await new Promise((settle) => setTimeout(settle, 100))
+    expect(isRunning(helper)).toBe(false)
+  })
+
+  it('settles empty when the command cannot start', async () => {
+    await expect(
+      runBoundedShellEnvironmentCommand({
+        probe: 'login-shell',
+        command: '/nonexistent/openwaggle-probe-shell',
+        args: [],
+        timeoutMs: 5_000,
+      }),
+    ).resolves.toBe('')
+  })
 })

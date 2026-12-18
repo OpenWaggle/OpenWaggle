@@ -6,7 +6,11 @@ import { usePreferencesStore } from '@/features/settings/state/preferences-store
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
-import { webSearchKeysQueryOptions, webSearchQueryKeys } from '@/queries/web-search'
+import {
+  unopenedSecretsQueryOptions,
+  webSearchKeysQueryOptions,
+  webSearchQueryKeys,
+} from '@/queries/web-search'
 
 const logger = createRendererLogger('settings/web-search')
 
@@ -28,6 +32,9 @@ export function useWebSearchSettings() {
   const queryClient = useQueryClient()
   const keysQuery = useQuery(webSearchKeysQueryOptions())
   const keys = keysQuery.data ? new Set(keysQuery.data) : NO_KEYS
+  // An older version's key the keychain would not open, until a key is saved for it again.
+  const unopenedQuery = useQuery(unopenedSecretsQueryOptions())
+  const unopened = unopenedQuery.data ? new Set(unopenedQuery.data.webSearchKeys) : NO_KEYS
   const [error, setError] = useState<string | null>(null)
 
   function update(next: WebSearchSettings) {
@@ -61,7 +68,7 @@ export function useWebSearchSettings() {
     },
   })
 
-  return { settings, keys, update, error, saveKey, removeKey }
+  return { settings, keys, unopened, update, error, saveKey, removeKey }
 }
 
 export type WebSearchSettingsModel = ReturnType<typeof useWebSearchSettings>

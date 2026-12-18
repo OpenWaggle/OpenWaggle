@@ -5,13 +5,13 @@ import {
   gitMutationStopMessage,
   runBoundedGitMutation,
 } from '../../services/git/git-mutation-bounds'
+import { pathExists } from './platform-files'
 import { runWithGitMutationLock } from '../../services/git/mutation-lock'
 import { GitMutationLockBusyError } from '../../services/git/mutation-lock-file'
 import { runGit } from './run-git'
 import { STOPPED } from './workspace-handoff-submodule-carry'
 import {
   checkoutRoot,
-  exists,
   gitlinksOf,
   submoduleFolder,
   submoduleGit,
@@ -105,7 +105,7 @@ async function heldIndexLocks(workingPath: string) {
   const candidates = [own.code === 0 ? own.stdout.trim() : '', ...inSubmodules].filter(
     (lock) => lock !== '',
   )
-  const held = await Promise.all(candidates.map(exists))
+  const held = await Promise.all(candidates.map((lock) => pathExists(lock)))
   return candidates.filter((_lock, index) => held[index])
 }
 

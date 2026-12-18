@@ -44,7 +44,7 @@ export async function queryMcpAgentDefinitions(
       'Agent-definition discovery requires an explicit MCP workspace grant.',
     )
   }
-  const grantedPath = assertProjectAllowed(options, requested)
+  const grantedPath = await assertProjectAllowed(options, requested)
   if (input.operation === 'agent-definitions-search' && !input.message?.trim()) {
     throw new Error('message is required for agent-definitions-search.')
   }

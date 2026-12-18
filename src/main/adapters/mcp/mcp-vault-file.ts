@@ -1,13 +1,13 @@
 /** The vault file's format: parsing, reading, and atomic writes. Nothing here decrypts. */
-import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import { MCP_CONFIG } from '@shared/constants/mcp'
 import type { McpSecretSummary } from '@shared/types/mcp'
 import { Schema } from '@shared/schema'
 import { isRecord } from '@shared/utils/validation'
 import { Option } from 'effect'
 import { McpVaultError } from '../../ports/mcp-errors'
+import { readFileText, writeFileAtomically } from '../platform-file-access'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
+import { runPlatformEffect } from '../../platform/platform-services'
 
 export interface VaultEntry {
   readonly encryptedValue: string
@@ -24,7 +24,7 @@ const VAULT_DIRECTORY_MODE = 0o700
 const VAULT_FILE_MODE = 0o600
 
 export function isEnoent(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+  return isPlatformFailure(error, 'NotFound')
 }
 
 function parseVaultEntry(name: string, value: unknown) {
@@ -82,7 +82,7 @@ export const EMPTY_VAULT: VaultFile = { version: 1, secrets: {} }
 /** The vault at `filePath`, or undefined when there is none yet. */
 export async function readVaultFile(filePath: string) {
   try {
-    return parseVault(await readFile(filePath, 'utf8'))
+    return parseVault(await readFileText(filePath))
   } catch (error) {
     if (isEnoent(error)) return undefined
     throw error
@@ -90,19 +90,13 @@ export async function readVaultFile(filePath: string) {
 }
 
 export async function writeVault(filePath: string, vault: VaultFile) {
-  await mkdir(path.dirname(filePath), { recursive: true, mode: VAULT_DIRECTORY_MODE })
-  const temporaryPath = `${filePath}.${randomUUID()}.tmp`
-  try {
-    await writeFile(
-      temporaryPath,
+  await runPlatformEffect(
+    writeFileAtomically(
+      filePath,
       `${JSON.stringify(vault, null, MCP_CONFIG.JSON_INDENT_SPACES)}\n`,
-      { mode: VAULT_FILE_MODE },
-    )
-    await rename(temporaryPath, filePath)
-  } catch (error) {
-    await rm(temporaryPath, { force: true }).catch(() => undefined)
-    throw error
-  }
+      { mode: VAULT_FILE_MODE, directoryMode: VAULT_DIRECTORY_MODE },
+    ),
+  )
 }
 
 export function summaries(vault: VaultFile) {
@@ -110,4 +104,45 @@ export function summaries(vault: VaultFile) {
     .map(([name, entry]) => ({ name, createdAt: entry.createdAt, updatedAt: entry.updatedAt }))
     .sort((left, right) => left.name.localeCompare(right.name))
   return summary
+}
+
+/** `vault` with `name` set to `encryptedValue`, saved now. */
+export function withSecret(vault: VaultFile, name: string, encryptedValue: string) {
+  const timestamp = Date.now()
+  const existing = vault.secrets[name]
+  const next: VaultFile = {
+    version: 1,
+    secrets: {
+      ...vault.secrets,
+      [name]: { encryptedValue, createdAt: existing?.createdAt ?? timestamp, updatedAt: timestamp },
+    },
+  }
+  return next
+}
+
+/**
+ * `vault` with a secret the desktop app moved from an older version's keychain-sealed vault (ADR
+ * 0090), or `vault` itself when it keeps the one it has. Without `replaceUnchangedSince` (a first
+ * move) it keeps any; with it (the older vault was written again after its move, recorded at that
+ * time) it keeps only one saved after that time, by its `updatedAt`.
+ */
+export function withImportedSecret(
+  vault: VaultFile,
+  name: string,
+  encryptedValue: string,
+  replaceUnchangedSince?: number,
+) {
+  const existing = vault.secrets[name]
+  const kept =
+    existing !== undefined &&
+    (replaceUnchangedSince === undefined || existing.updatedAt > replaceUnchangedSince)
+  return kept ? vault : withSecret(vault, name, encryptedValue)
+}
+
+export function secretNotFound(name: string) {
+  return new McpVaultError({
+    reason: 'secret-not-found',
+    secretName: name,
+    message: `MCP secret ${JSON.stringify(name)} was not found.`,
+  })
 }

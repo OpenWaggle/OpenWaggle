@@ -1,6 +1,7 @@
 import { readdir, realpath, rm, stat, utimes } from 'node:fs/promises'
-import nodeModule from 'node:module'
-import path from 'node:path'
+import { constants, enableCompileCache, flushCompileCache, getCompileCacheDir } from 'node:module'
+// Named imports: a default import makes the boot bundles carry an ESM interop helper.
+import { basename, dirname, join, resolve } from 'node:path'
 import type { MainCompileCacheLocation } from './main-compile-cache-location'
 
 /**
@@ -76,6 +77,14 @@ export interface MainCompileCache {
   readonly pruneStale?: () => Promise<void>
 }
 
+/** Node's compile cache API (`node:module`). */
+const NODE_COMPILE_CACHE: CompileCacheApi = {
+  enableCompileCache,
+  flushCompileCache,
+  getCompileCacheDir,
+  constants,
+}
+
 const DISABLED_CACHE: MainCompileCache = { enabled: false, flush: () => undefined }
 
 /** See `MainCompileCache.pruneStale`. */
@@ -84,13 +93,13 @@ export async function pruneStaleCompileCaches(
   fileSystem: CompileCacheFileSystem,
   now: number,
 ) {
-  const parent = path.dirname(current)
-  const own = path.basename(current)
+  const parent = dirname(current)
+  const own = basename(current)
   try {
     await fileSystem.touch(current, new Date(now))
     for (const name of await fileSystem.readdir(parent)) {
       if (name === own) continue
-      const entry = path.join(parent, name)
+      const entry = join(parent, name)
       const info = await fileSystem.stat(entry).catch(() => null)
       if (!info?.isDirectory() || now - info.mtimeMs < STALE_COMPILE_CACHE_AGE_MS) continue
       await fileSystem.rm(entry).catch(() => undefined)
@@ -107,7 +116,7 @@ export async function pruneStaleCompileCaches(
  */
 export function enableMainCompileCache(
   location: MainCompileCacheLocation,
-  api: CompileCacheApi = nodeModule,
+  api: CompileCacheApi = NODE_COMPILE_CACHE,
   fileSystem: CompileCacheFileSystem = NODE_FILE_SYSTEM,
   now: () => number = Date.now,
 ) {
@@ -134,8 +143,8 @@ export function enableMainCompileCache(
       // Only below the directory this shim chose (Node reports it resolved, /tmp as /private/tmp).
       const chosen = await fileSystem
         .realpath(location.directory)
-        .catch(() => path.resolve(location.directory))
-      if (path.dirname(current) !== chosen) return
+        .catch(() => resolve(location.directory))
+      if (dirname(current) !== chosen) return
       await pruneStaleCompileCaches(current, fileSystem, now())
     },
   } satisfies MainCompileCache

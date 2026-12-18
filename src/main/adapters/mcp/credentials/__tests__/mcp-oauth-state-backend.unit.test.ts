@@ -5,6 +5,8 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -176,5 +178,44 @@ describe('MCP OAuth state backend', () => {
     const kept = readdirSync(path.dirname(storePath)).filter((name) => name.includes('unreadable'))
     expect(kept).toHaveLength(1)
     expect(existsSync(storePath)).toBe(false)
+  })
+})
+
+describe('the encrypted store cache', () => {
+  /**
+   * The store as this build writes it, holding one token whose text keeps the file's size, and
+   * the 13-digit time its sign-in was written.
+   */
+  function storeText(token: string) {
+    const layer = JSON.stringify({
+      states: { srv: { token } },
+      tombstones: {},
+      writtenAt: { srv: 1_700_000_000_000 },
+    })
+    const encrypted = Buffer.from(`sealed:${layer}`).toString('base64')
+    return `${JSON.stringify({ version: 1, encrypted }, null, 2)}\n`
+  }
+
+  it('reads a same-size rewrite in place made within the same millisecond', async () => {
+    const backend = createMcpOAuthStateBackend({ piAuthPath, storePath, encryption })
+    await update(backend, (states) => {
+      states.srv = { token: 't1' }
+    })
+    expect(await read(backend)).toEqual({ srv: { token: 't1' } })
+    const before = statSync(storePath)
+
+    writeFileSync(storePath, storeText('t2'))
+    // Same inode and size, and the same whole millisecond: only the fraction differs.
+    const wholeMs = Math.floor(before.mtimeMs)
+    const fraction = before.mtimeMs - wholeMs === 0.5 ? 0.25 : 0.5
+    utimesSync(storePath, before.atime, (wholeMs + fraction) / 1000)
+    const after = statSync(storePath)
+    expect([after.ino, after.size, Math.floor(after.mtimeMs)]).toEqual([
+      before.ino,
+      before.size,
+      wholeMs,
+    ])
+
+    expect(await read(backend)).toEqual({ srv: { token: 't2' } })
   })
 })

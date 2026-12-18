@@ -1,14 +1,16 @@
-import { constants } from 'node:fs'
-import { mkdir, mkdtemp, open, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
 import type { ActionInvocation } from '@shared/types/action-definitions'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
 import {
   capturePreparedEnvironment,
   type PreparedEnvironment,
 } from '../../domain/prepared-environment'
 import { getInteractiveTerminalEnv } from '../../env'
+import { runPlatformEffect } from '../../platform/platform-services'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import { type ActionProcessRunner, resolveActionShell } from './action-process'
 import { createPreparationLaunches } from './preparation-launch'
@@ -22,56 +24,119 @@ import { resolveActionInvocation } from './task-discovery'
 const ENVIRONMENT_BYTES = 512 * 1_024
 const PRIVATE_DIRECTORY_MODE = 0o700
 const PRIVATE_FILE_MODE = 0o600
+/** How much the export's read buffer grows when the file grew after its stat. */
+const READ_BUFFER_GROWTH = 2
+
+/** Keeps a byte order mark as text, as Node's `readFile(…, 'utf8')` does. */
+const utf8 = new TextDecoder('utf-8', { ignoreBOM: true })
+
+/**
+ * Opens without following a final symbolic link. Windows has no such flag, and Node ignored it
+ * there before, so it is asked for everywhere else.
+ */
+function openWithoutFollowing(fs: FileSystem.FileSystem, path: string) {
+  return fs.open(path, { flag: 'r', noFollow: process.platform !== 'win32' })
+}
+
+function verifyExport(verifiedPath: string) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const verification = yield* openWithoutFollowing(fs, verifiedPath)
+      if ((yield* verification.stat).type !== 'File') {
+        return yield* Effect.fail(new Error('Invalid verification file'))
+      }
+    }),
+  ).pipe(
+    Effect.catch(() =>
+      Effect.fail(
+        new Error(
+          'Setup completed without a verified environment export. Review its exit behavior and retry.',
+        ),
+      ),
+    ),
+  )
+}
+
+/** The export's text: at most ENVIRONMENT_BYTES of a regular file, read through one handle. */
+function readExport(path: string) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const handle = yield* openWithoutFollowing(fs, path)
+      const identity = yield* handle.stat
+      if (identity.type !== 'File' || Number(identity.size) > ENVIRONMENT_BYTES) {
+        return yield* Effect.fail(
+          new Error('The setup environment export is invalid or too large.'),
+        )
+      }
+      // Sized from the stat and grown up to one byte past the bound, so a file that grew since
+      // is still read whole, or reads as too large.
+      let buffer = new Uint8Array(Number(identity.size) + 1)
+      let bytesRead = 0
+      while (true) {
+        if (bytesRead === buffer.length) {
+          if (buffer.length > ENVIRONMENT_BYTES) break
+          const grown = new Uint8Array(
+            Math.min(buffer.length * READ_BUFFER_GROWTH, ENVIRONMENT_BYTES + 1),
+          )
+          grown.set(buffer)
+          buffer = grown
+        }
+        const read = yield* handle.read(buffer.subarray(bytesRead), {
+          position: BigInt(bytesRead),
+        })
+        if (read === 0) break
+        bytesRead += read
+      }
+      return utf8.decode(buffer.subarray(0, bytesRead))
+    }),
+  )
+}
 
 async function readCapturedEnvironment(
   path: string,
   format: 'json' | 'nul',
   verifiedPath?: string,
 ) {
-  if (verifiedPath) {
-    try {
-      const verification = await open(verifiedPath, constants.O_RDONLY | constants.O_NOFOLLOW)
-      try {
-        if (!(await verification.stat()).isFile()) throw new Error('Invalid verification file')
-      } finally {
-        await verification.close()
-      }
-    } catch {
-      throw new Error(
-        'Setup completed without a verified environment export. Review its exit behavior and retry.',
-      )
-    }
+  const source = await runPlatformEffect(
+    (verifiedPath ? verifyExport(verifiedPath) : Effect.void).pipe(
+      Effect.andThen(readExport(path)),
+    ),
+  )
+  if (!source) {
+    throw new Error(
+      'Setup completed without an environment export. Review its exit behavior and retry.',
+    )
   }
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
-  try {
-    const identity = await handle.stat()
-    if (!identity.isFile() || identity.size > ENVIRONMENT_BYTES) {
-      throw new Error('The setup environment export is invalid or too large.')
-    }
-    const source = await handle.readFile('utf8')
-    if (!source) {
-      throw new Error(
-        'Setup completed without an environment export. Review its exit behavior and retry.',
-      )
-    }
-    if (Buffer.byteLength(source) > ENVIRONMENT_BYTES) {
-      throw new Error('The setup environment export is too large.')
-    }
-    if (format === 'json') {
-      return decodeUnknownOrThrow(
-        Schema.Record(Schema.String, Schema.String),
-        parseJsonUnknown(source),
-      )
-    }
-    const environment: Record<string, string> = {}
-    for (const entry of source.split('\0')) {
-      const separator = entry.indexOf('=')
-      if (separator > 0) environment[entry.slice(0, separator)] = entry.slice(separator + 1)
-    }
-    return environment
-  } finally {
-    await handle.close()
+  if (utf8ByteLength(source) > ENVIRONMENT_BYTES) {
+    throw new Error('The setup environment export is too large.')
   }
+  if (format === 'json') {
+    return decodeUnknownOrThrow(
+      Schema.Record(Schema.String, Schema.String),
+      parseJsonUnknown(source),
+    )
+  }
+  const environment: Record<string, string> = {}
+  for (const entry of source.split('\0')) {
+    const separator = entry.indexOf('=')
+    if (separator > 0) environment[entry.slice(0, separator)] = entry.slice(separator + 1)
+  }
+  return environment
+}
+
+/** A private folder for one capture under `directory`, holding the empty export file. */
+function makeCaptureFolder(directory: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    yield* fs.makeDirectory(directory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
+    const temporary = yield* fs.makeTempDirectory({ directory, prefix: 'preparation-' })
+    const destination = path.join(temporary, 'environment')
+    yield* fs.writeFileString(destination, '', { flag: 'wx', mode: PRIVATE_FILE_MODE })
+    return { temporary, destination }
+  })
 }
 
 /** `fields` with the caller's abort signal, when it has one. */
@@ -106,11 +171,7 @@ export function createPreparationExecutor(
       OPENWAGGLE_WORKTREE_PATH: input.workspace.workspacePath,
     }
     await runner.validate(resolved, environment)
-    await mkdir(directory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
-    const temporary = await mkdtemp(join(directory, 'preparation-'))
-    const destination = join(temporary, 'environment')
-    const file = await open(destination, 'wx', PRIVATE_FILE_MODE)
-    await file.close()
+    const { temporary, destination } = await runPlatformEffect(makeCaptureFolder(directory))
     try {
       const effectiveEnvironment = getInteractiveTerminalEnv(appVersion, environment)
       const capture = input.captureEnvironment
@@ -158,7 +219,9 @@ export function createPreparationExecutor(
       )
       return { exitCode, environment: changes }
     } finally {
-      await rm(temporary, { recursive: true, force: true })
+      await runPlatformEffect(
+        FileSystem.FileSystem.use((fs) => fs.remove(temporary, { recursive: true, force: true })),
+      )
     }
   }
   return Object.assign(execute, {

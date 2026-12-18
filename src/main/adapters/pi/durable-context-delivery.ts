@@ -13,7 +13,11 @@ export interface DurableContextMessage {
 
 interface DurableContextDeliveryInput<Item> {
   readonly pi: ExtensionAPI
-  readonly pendingItems: readonly Item[]
+  /**
+   * Items to deliver when Pi starts the session. A function decides then, from the session: Memory
+   * reports its updates covered, unsent, when the Run gets a new opening.
+   */
+  readonly pendingItems: readonly Item[] | ((context: ExtensionContext) => readonly Item[])
   readonly itemId: (item: Item) => string
   readonly idsDetailKey: string
   readonly customType: string
@@ -148,7 +152,9 @@ export function installDurableContextDelivery<Item>(input: DurableContextDeliver
 
   input.pi.on('session_start', (_event, context) => {
     sessionManager = context.sessionManager
-    const startItems = [...input.pendingItems, ...beforeStart.values()]
+    const pending =
+      typeof input.pendingItems === 'function' ? input.pendingItems(context) : input.pendingItems
+    const startItems = [...pending, ...beforeStart.values()]
     beforeStart.clear()
     if (!onModelRequest) acknowledgePersisted(startItems.map(input.itemId))
     deliver(startItems)

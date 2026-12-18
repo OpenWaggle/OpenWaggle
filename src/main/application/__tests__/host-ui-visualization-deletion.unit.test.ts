@@ -7,6 +7,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { makeFilesystemInlineVisualizationService } from '../../adapters/filesystem-inline-visualization-service'
+import { createFileSeenNotesStore } from '../../adapters/memory/file-seen-notes-store'
 import { SessionProjectionRepositoryError } from '../../errors'
 import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import {
@@ -15,6 +16,7 @@ import {
   SessionProjectionRepository,
   type SessionProjectionRepositoryShape,
 } from '../../ports/session-projection-repository'
+import { SeenNotesStore } from '../../ports/seen-notes-store'
 import { SessionRepository, type SessionRepositoryShape } from '../../ports/session-repository'
 import {
   SessionSettingsRepository,
@@ -48,6 +50,9 @@ async function prepareDeletion(
   const directory = await Effect.runPromise(visualizations.prepareSession(sessionId))
   const sourcePath = path.join(directory, 'private-map.html')
   await fs.writeFile(sourcePath, '<main>Session data</main>')
+  // What the Session was shown of its notes (#622), which goes with it.
+  const seenNotes = createFileSeenNotesStore(path.join(temporaryRoot, 'seen-notes'))
+  await Effect.runPromise(seenNotes.update(sessionId, () => ({ revision: 1, notes: [] })))
   let ownerExists = true
   const deleteOptions: unknown[] = []
   const layer = Layer.mergeAll(
@@ -57,6 +62,7 @@ async function prepareDeletion(
     Layer.succeed(SessionSettingsRepository, fromPartial<SessionSettingsRepositoryShape>({})),
     Layer.succeed(ThinkingLevelDefaultService, fromPartial<ThinkingLevelDefaultServiceShape>({})),
     Layer.succeed(InlineVisualizationService, visualizations),
+    Layer.succeed(SeenNotesStore, seenNotes),
     Layer.succeed(
       SessionRepository,
       fromPartial<SessionRepositoryShape>({
@@ -91,6 +97,7 @@ async function prepareDeletion(
     directory,
     sourcePath,
     visualizations,
+    seenNotes,
     markOwnerDeleted: () => {
       ownerExists = false
     },
@@ -107,12 +114,13 @@ async function prepareDeletion(
 }
 
 it('removes visualization files through the actual Host Session deletion command', async () => {
-  const { deleteFromHost, directory } = await prepareDeletion()
+  const { deleteFromHost, directory, seenNotes, sessionId } = await prepareDeletion()
 
   await Effect.runPromise(deleteFromHost)
 
   await expect(fs.stat(directory)).rejects.toMatchObject({ code: 'ENOENT' })
   expect(await fs.readdir(path.dirname(directory))).toEqual([])
+  expect(await Effect.runPromise(seenNotes.read(sessionId))).toBeUndefined()
 })
 
 it("tells the Session's deletion that its project is being removed", async () => {
@@ -146,6 +154,7 @@ it('restores staged visualization files when Host persistence rejects deletion',
 
   expect((await deleting)._tag).toBe('Failure')
   expect(await fs.readFile(fixture.sourcePath, 'utf8')).toBe('<main>Session data</main>')
+  expect(await Effect.runPromise(fixture.seenNotes.read(fixture.sessionId))).toBeDefined()
   expect(await fs.readdir(path.dirname(fixture.directory))).toEqual([String(fixture.sessionId)])
   expect(hasAnyActiveRun(fixture.sessionId)).toBe(false)
 })

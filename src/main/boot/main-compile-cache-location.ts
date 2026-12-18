@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import type { BuildChannel } from '@shared/types/build-identity'
 import type { BootEnvironment } from './boot-environment'
 
@@ -22,18 +22,16 @@ function perUserCacheRoot(environment: MainCompileCacheEnvironment) {
   const { homeDirectory, platform } = environment
   const env: BootEnvironment = environment.env
   if (platform === 'darwin') {
-    return path.join(homeDirectory, 'Library', 'Caches', APPLICATION_DIRECTORY_NAME)
+    return join(homeDirectory, 'Library', 'Caches', APPLICATION_DIRECTORY_NAME)
   }
   if (platform === 'win32') {
-    const localAppData = env.LOCALAPPDATA || path.join(homeDirectory, 'AppData', 'Local')
-    return path.join(localAppData, APPLICATION_DIRECTORY_NAME, 'Cache')
+    const localAppData = env.LOCALAPPDATA || join(homeDirectory, 'AppData', 'Local')
+    return join(localAppData, APPLICATION_DIRECTORY_NAME, 'Cache')
   }
   const xdgCacheHome = env.XDG_CACHE_HOME
   const cacheHome =
-    xdgCacheHome && path.isAbsolute(xdgCacheHome)
-      ? xdgCacheHome
-      : path.join(homeDirectory, '.cache')
-  return path.join(cacheHome, LINUX_APPLICATION_DIRECTORY_NAME)
+    xdgCacheHome && isAbsolute(xdgCacheHome) ? xdgCacheHome : join(homeDirectory, '.cache')
+  return join(cacheHome, LINUX_APPLICATION_DIRECTORY_NAME)
 }
 
 /**
@@ -59,16 +57,16 @@ export function mainCompileCacheLocation(environment: MainCompileCacheEnvironmen
     return location
   }
   const override = env.OPENWAGGLE_COMPILE_CACHE_DIR
-  if (override && path.isAbsolute(override)) {
+  if (override && isAbsolute(override)) {
     const location: MainCompileCacheLocation = {
       kind: 'enabled',
-      directory: path.join(override, channel),
+      directory: join(override, channel),
     }
     return location
   }
   const location: MainCompileCacheLocation = {
     kind: 'enabled',
-    directory: path.join(perUserCacheRoot(environment), CACHE_DIRECTORY_NAME, channel),
+    directory: join(perUserCacheRoot(environment), CACHE_DIRECTORY_NAME, channel),
   }
   return location
 }

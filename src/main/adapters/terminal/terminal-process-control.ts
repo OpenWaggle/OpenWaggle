@@ -1,5 +1,7 @@
-import { access } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../../logger'
+import { runPlatformEffect } from '../../platform/platform-services'
 import type { TerminalProcessIdentity } from './terminal-process-identity'
 import { signalTerminalProcessIdentity } from './terminal-process-kernel-api'
 import { refreshTerminalProcessPids, TERMINAL_PROCESS_SNAPSHOT_MS } from './terminal-process-tree'
@@ -48,10 +50,6 @@ export function terminalExitProofIsComplete(proof: TerminalExitProof) {
 
 function isMissingProcessError(error: unknown) {
   return error instanceof Error && 'code' in error && error.code === 'ESRCH'
-}
-
-function isMissingTtyError(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
 }
 
 export function signalTree(
@@ -236,14 +234,18 @@ export async function waitForRootExit(state: ExitObservation, deadline: number) 
   return true
 }
 
+/** Whether the tty's device node is gone; only a missing node counts, not one we cannot read. */
 export async function terminalTtyIsClosed(tty: string | null) {
   if (process.platform === 'win32' || tty === null) return false
-  try {
-    await access(`/dev/${tty}`)
-    return false
-  } catch (error) {
-    return isMissingTtyError(error)
-  }
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      return yield* fs.access(`/dev/${tty}`).pipe(
+        Effect.as(false),
+        Effect.catch((error) => Effect.succeed(error.reason._tag === 'NotFound')),
+      )
+    }),
+  )
 }
 
 /** Give node-pty's asynchronous descriptor close one bounded turn to release devfs. */

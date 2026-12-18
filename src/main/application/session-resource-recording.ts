@@ -1,10 +1,10 @@
-import { createHash, randomUUID } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import type { RecordSessionChangeRequestInput } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
 import { SessionRepository } from '../ports/session-repository'
 import { SessionResourceRepository } from '../ports/session-resource-repository'
 import { withSessionResourceInvalidation } from './session-resource-invalidation'
+import { sha256 } from '../adapters/platform/hashing'
 
 const SHORT_COMMIT_HASH_LENGTH = 12
 
@@ -36,7 +36,7 @@ export function resolveSessionOutputOccurrenceContext(sessionId: SessionId) {
 }
 
 function stableChangeRequestOccurrenceId(sessionId: SessionId, url: string) {
-  const digest = createHash('sha256').update(url).digest('hex')
+  const digest = sha256(url, 'hex')
   return `created:change-request:${sessionId}:${digest}`
 }
 
@@ -52,7 +52,7 @@ export function recordSessionChangeRequest(
       const context = occurrenceContext ?? (yield* resolveSessionOutputOccurrenceContext(sessionId))
       const createdAt = context.createdAt
       const updatedAt = context.updatedAt ?? createdAt
-      const resourceId = randomUUID()
+      const resourceId = globalThis.crypto.randomUUID()
       return yield* repository.upsert({
         id: resourceId,
         sessionId,
@@ -92,7 +92,7 @@ export function recordSessionCommit(
       const context = occurrenceContext ?? (yield* resolveSessionOutputOccurrenceContext(sessionId))
       const createdAt = context.createdAt
       const updatedAt = context.updatedAt ?? createdAt
-      const resourceId = randomUUID()
+      const resourceId = globalThis.crypto.randomUUID()
       return yield* repository.upsert({
         id: resourceId,
         sessionId,

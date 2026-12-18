@@ -56,8 +56,10 @@ export const HOST_UI_REVISION_35_PROVIDER_SIGN_IN_ARGUMENT_COUNTS = {} as const 
  * Channels the window sends as `machine` frames on its persistent connection (`machineHandle`):
  * frames on one lane run in order, lanes run side by side, and a reply may open a machine stream.
  */
-export const MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS =
-  [] as const satisfies readonly IpcInvokeChannel[]
+export const MACHINE_V1_PROVIDER_SIGN_IN_CHANNELS = [
+  // The desktop app's one move of the keychain-sealed Host secrets (ADR 0090).
+  'secrets:import-sealed',
+] as const satisfies readonly IpcInvokeChannel[]
 
 /** Machine channels a person drives by typing or watching; they never hold background work off. */
 export const MACHINE_V1_PROVIDER_SIGN_IN_INTERACTIVE_CHANNELS =

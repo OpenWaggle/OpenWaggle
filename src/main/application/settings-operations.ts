@@ -1,4 +1,4 @@
-import { homedir } from 'node:os'
+import { homeDirectory } from '../adapters/platform/platform-info'
 import { type SchemaType, safeDecodeUnknown } from '@shared/schema'
 import { settingsUpdateSchema } from '@shared/schemas/settings'
 import { parseSessionTitleModelSetting } from '@shared/session-title-model'
@@ -185,7 +185,7 @@ export function getSettingsOperation() {
 function providerRestrictionScopeRejection(byPath: unknown) {
   if (typeof byPath !== 'object' || byPath === null) return null
   for (const scopePath of Object.keys(byPath)) {
-    const rejection = providerScopePathRejection(scopePath, homedir())
+    const rejection = providerScopePathRejection(scopePath, homeDirectory())
     if (rejection !== null) return rejection
   }
   return null

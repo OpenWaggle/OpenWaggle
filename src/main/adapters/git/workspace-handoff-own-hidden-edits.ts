@@ -40,7 +40,8 @@ export function ownHiddenEdit(edited: readonly EditedFlaggedFile[], brought: rea
 export async function assertNoHiddenEditOfItsOwn(checkout: CleanCheckout) {
   const file = ownHiddenEdit(await hiddenEditsOfTarget(checkout), checkout.brought)
   if (file === undefined) return
+  const target = await namedWorkspace('target', checkout.workingPath)
   throw new Error(
-    `File ${file} has changes in ${namedWorkspace('target', checkout.workingPath)} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`,
+    `File ${file} has changes in ${target} that Git is told not to look at (assume-unchanged or skip-worktree), and the handoff does not bring them. Commit or discard them there first.`,
   )
 }

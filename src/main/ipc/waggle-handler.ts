@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { agentSendPayloadSchema, toAgentSendPayload } from '@shared/schemas/validation'
 import type { AgentSendPayload } from '@shared/types/agent'
@@ -58,7 +57,7 @@ function explicitWaggleCancellationPayload(sessionId: SessionId) {
     contract: 'session-waggle-cancel-v1',
     request: {
       contractVersion: SESSION_WAGGLE_CONTRACT_VERSION,
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       sessionId,
     },
   } satisfies Extract<LocalSessionCommandPayload, { contract: 'session-waggle-cancel-v1' }>
@@ -75,8 +74,8 @@ function explicitWagglePayload(
     contract: 'session-waggle-v1',
     request: {
       contractVersion: SESSION_WAGGLE_CONTRACT_VERSION,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
+      idempotencyKey: globalThis.crypto.randomUUID(),
       sessionId,
       payload: { ...validatedPayload, attachments: [...validatedPayload.attachments] },
       model,

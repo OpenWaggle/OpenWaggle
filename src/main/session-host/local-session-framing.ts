@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { Schema } from '@shared/schema'
 import { SerializedLocalSessionFrame } from './local-session-serialized-frame'
 
@@ -78,7 +77,7 @@ export function* encodeLocalSessionFrameSegments(payload: Buffer) {
       `Local Session logical message exceeds ${MAX_LOCAL_SESSION_LOGICAL_MESSAGE_BYTES} bytes.`,
     )
   }
-  const id = randomUUID()
+  const id = globalThis.crypto.randomUUID()
   const total = Math.ceil(payload.byteLength / LOGICAL_CHUNK_PAYLOAD_BYTES)
   for (let index = 0; index < total; index += 1) {
     const offset = index * LOGICAL_CHUNK_PAYLOAD_BYTES
@@ -275,12 +274,10 @@ export class LocalSessionFrameDecoder {
   }
 
   push(chunk: Buffer, maxFrames = Number.POSITIVE_INFINITY) {
-    if (
-      !(
-        maxFrames === Number.POSITIVE_INFINITY ||
-        (Number.isSafeInteger(maxFrames) && maxFrames > 0)
-      )
-    ) {
+    if (!(
+      maxFrames === Number.POSITIVE_INFINITY ||
+      (Number.isSafeInteger(maxFrames) && maxFrames > 0)
+    )) {
       throw new Error('Local Session frame decode limit must be a positive safe integer.')
     }
     if (chunk.byteLength > 0) {

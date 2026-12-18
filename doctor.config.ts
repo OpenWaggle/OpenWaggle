@@ -52,6 +52,12 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // A correction writes the new note before it removes the notes it replaces, so a crash
+        // between the two leaves both and never neither. comb-stores.unit.test covers the save.
+        files: ['src/main/adapters/memory/comb-store.ts'],
+        rules: ['react-doctor/server-sequential-independent-await'],
+      },
+      {
         // The workspace environment is read only after the action's invocation resolved:
         // reading it can finish a pending worktree's setup, which a launch that fails on its
         // invocation must not do. action-launch-preflight.unit.test checks the order.
@@ -184,6 +190,16 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // The keychain move (ADR 0090) opens one value at a time, so the system keychain shows
+        // at most one prompt and a refusal names the value it refused; the Host then saves the
+        // values in order, so the first failure leaves the rest for the next start to send.
+        files: [
+          'src/main/adapters/secrets/keychain-secret-move.ts',
+          'src/main/adapters/secrets/host-secret-import.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
         // Every read here draws on one shared byte budget (`remainingBytes`), checked and
         // then decremented per file, so read order decides which file crosses the limit.
         // Reading the kinds concurrently would make the outcome depend on I/O timing.
@@ -241,6 +257,25 @@ const config: DoctorConfig = {
           'src/renderer/src/features/sidebar/hooks/sidebar-project-session-deletion.ts',
         ],
         rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
+        // A workspace handoff writes the target worktree in steps that depend on each other and
+        // are taken back in reverse: each submodule carry is recorded before it starts, so the
+        // undo knows exactly which ones to take back, last first, stopping at the first that is
+        // not back; a removed link goes before the empty folders above it, which the next
+        // removal may share.
+        files: [
+          'src/main/adapters/git/workspace-handoff-submodule-apply.ts',
+          'src/main/adapters/git/workspace-handoff-submodule-undo.ts',
+          'src/main/adapters/git/workspace-handoff-symlink-files.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
+        // The Run's Pi session manager may start a new Pi session file, which must not happen
+        // when the Run's runtime could not be created: the two are created in that order.
+        files: ['src/main/adapters/pi/agent-kernel/run-lifecycle.ts'],
+        rules: ['react-doctor/server-sequential-independent-await'],
       },
       {
         // Closing terminals removes or releases each one's history through the history

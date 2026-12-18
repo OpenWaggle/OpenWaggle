@@ -1,7 +1,8 @@
-import { isIPv4 } from 'node:net'
-import { stripVTControlCharacters } from 'node:util'
+import * as Result from 'effect/Result'
+import { ipv4FromString } from 'effect/net/NetAddress'
 import type { ActionRun } from '@shared/types/action-runs'
 import { normalizeBrowserPreviewAddress } from '@shared/utils/browser-preview-url'
+import { stripVTControlCharacters } from '@shared/utils/vt-control-characters'
 
 const OUTPUT_PAGE_BYTES = 64 * 1_024
 const UTF8_CONTINUATION_MASK = 0xc0
@@ -51,7 +52,7 @@ export function previewFromActionOutput(text: string) {
     if (
       url.hostname === 'localhost' ||
       url.hostname === '[::1]' ||
-      (isIPv4(url.hostname) && url.hostname.startsWith('127.'))
+      (url.hostname.startsWith('127.') && Result.isSuccess(ipv4FromString(url.hostname)))
     ) {
       detected = url.href
     }

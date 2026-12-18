@@ -1,5 +1,5 @@
-import { realpath } from 'node:fs/promises'
-import { isDeepStrictEqual } from 'node:util'
+import * as Effect from 'effect/Effect'
+import * as Equal from 'effect/Equal'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { actionCatalogEditSchema, actionManifestSchema } from '@shared/schemas/action-definitions'
 import type {
@@ -18,6 +18,8 @@ import {
   durableDirectoryIdentityKey,
   type WorkspaceDirectoryIdentity,
 } from '../../domain/workspace-generation'
+import { runPlatformEffect } from '../../platform/platform-services'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
 import type { ActionCatalogScope } from '../../ports/action-catalog-service'
 import { resolveOwningProjectPath } from '../git/owning-project-path'
 import {
@@ -55,7 +57,7 @@ async function restorePreparationReviewState(
   const current = stored.state.document.reviews.find(
     (review) => review.definitionId === granted.definitionId,
   )
-  if (stored.state.pending || !isDeepStrictEqual(current, granted)) {
+  if (stored.state.pending || !Equal.equals(current, granted)) {
     throw new Error(
       'Project Actions changed while undoing a failed preparation review. Reload and review the shared setup.',
     )
@@ -85,10 +87,12 @@ async function serializedActionCatalog<T>(
   scope: ActionCatalogScope,
   operation: (owned: OwnedActionScope) => Promise<T>,
 ) {
-  const [projectPath, workspacePath] = await Promise.all([
-    realpath(scope.projectPath),
-    realpath(scope.workspacePath),
-  ])
+  // In the case the file system stores, so two spellings of one folder share a key.
+  const [projectPath, workspacePath] = await runPlatformEffect(
+    Effect.all([realPathAsStored(scope.projectPath), realPathAsStored(scope.workspacePath)], {
+      concurrency: 'unbounded',
+    }),
+  )
   const owningPath = await resolveOwningProjectPath(projectPath)
   // Two spellings of one project share one queue entry, so they cannot race.
   return enqueueProjectConfigWrite(`actions:${owningPath}`, () =>

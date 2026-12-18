@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { isObjectValue } from '@shared/utils/object-shape'
 import {
   type MainLazyModuleFileRuntime,
@@ -10,6 +9,7 @@ import {
   MCP_SERVER_SDK_EXPORTS,
   MCP_SERVER_SDK_MODULE_FILE_NAME,
 } from './mcp-server-sdk-module-file'
+import { platformPath } from '../platform/platform-services'
 
 /** What the emitted file exports: the SDK functions and classes the server code reads. */
 export type McpServerSdk = typeof McpServerSdkEntry
@@ -26,7 +26,7 @@ function isMcpServerSdkModule(value: unknown): value is McpServerSdk {
  * entry after the load (main-lazy-module-file.ts), and returns the SDK functions it exports.
  */
 export function loadMcpServerSdkModule(
-  file: string = path.join(__dirname, MCP_SERVER_SDK_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, MCP_SERVER_SDK_MODULE_FILE_NAME),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   return requireMainLazyModuleFile(

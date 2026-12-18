@@ -1,10 +1,11 @@
-import { constants as fsConstants } from 'node:fs'
-import { access } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import type { OpenWaggleExtensionManifest } from '@shared/schemas/extensions'
 import { getSafeChildEnv } from '../../env'
 import type { ExtensionDiagnostic } from '../../extensions/types'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { isExecutablePath } from '../platform-file-access'
+import { pathListDelimiter } from '../platform/platform-info'
 import { validateDeclaredFiles } from './package-files'
 
 const WINDOWS_EXECUTABLE_EXTENSIONS = ['.EXE', '.CMD', '.BAT', '.COM'] as const
@@ -26,11 +27,12 @@ function runtimeRequirementCommand(requirement: RuntimeRequirement) {
 
 function pathDirectories() {
   return getSafeChildEnv()
-    .PATH.split(path.delimiter)
+    .PATH.split(pathListDelimiter())
     .filter((entry) => entry.length > 0)
 }
 
 function executableCandidates(binary: string) {
+  const path = platformPath()
   const directories = pathDirectories()
   if (process.platform !== 'win32') {
     return directories.map((directory) => path.join(directory, binary))
@@ -46,17 +48,10 @@ function executableCandidates(binary: string) {
   )
 }
 
-async function canAccessExecutable(filePath: string) {
-  try {
-    await access(filePath, process.platform === 'win32' ? fsConstants.F_OK : fsConstants.X_OK)
-    return true
-  } catch {
-    return false
-  }
-}
-
 async function isBinaryAvailable(binary: string) {
-  const availability = await Promise.all(executableCandidates(binary).map(canAccessExecutable))
+  const availability = await runPlatformEffect(
+    Effect.forEach(executableCandidates(binary), isExecutablePath, { concurrency: 'unbounded' }),
+  )
   return availability.some(Boolean)
 }
 

@@ -185,7 +185,7 @@ const installPackages = (system: HostBrowserSetupSystem, needs: HostBrowserSetup
   })
 
 /**
- * `openwaggle browser setup` (ADR 0085): prepares a Linux host for the Session Host's headless
+ * `openwaggle browser setup` (ADR 0091): prepares a Linux host for the Session Host's headless
  * browser, which downloads itself on first use. It loads the AppArmor profile Chrome's sandbox
  * needs on Ubuntu 23.10 and later and installs the libraries and fonts the browser loads. A
  * regular user runs it; each step that needs root runs through sudo.

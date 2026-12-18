@@ -1,4 +1,4 @@
-import { uptime } from 'node:os'
+import { systemUptimeSeconds } from '../platform/platform-info'
 import { parseJsonUnknown, safeDecodeUnknown, Schema, type SchemaType } from '@shared/schema'
 import { isSameProcessRunning, ownProcessStart } from '../../services/git/process-start'
 import { runGit } from './run-git'
@@ -94,7 +94,7 @@ const PROCESS_STARTED = Date.now() - Math.round(process.uptime() * MILLISECONDS_
 export async function writerMayBeRunning(writer: ApplyMarker['writer']) {
   if (writer === undefined || writer.pid === process.pid) return false
   if (writer.systemStart !== undefined) return isSameProcessRunning(writer)
-  const machineStarted = Date.now() - Math.round(uptime() * MILLISECONDS_PER_SECOND)
+  const machineStarted = Date.now() - Math.round(systemUptimeSeconds() * MILLISECONDS_PER_SECOND)
   if (writer.started < machineStarted - CLOCK_SLACK_MS) return false
   return isSameProcessRunning(writer)
 }

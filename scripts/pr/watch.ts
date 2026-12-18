@@ -12,7 +12,8 @@ import {
   runInherited,
 } from './cli'
 import { MAX_CHECK_ATTEMPTS } from './watch-checks'
-import { fetchPullRequestState } from './watch-github'
+import { fetchCheckNotes, fetchPullRequestState } from './watch-github'
+import type { PullRequestState } from './watch-model'
 import { buildSnapshot, isActionable, type WatchSnapshot } from './watch-snapshot'
 
 const USER_ARGS_START_INDEX = 2
@@ -65,6 +66,11 @@ function takeSnapshot(prNumber: number) {
   return buildSnapshot(fetchPullRequestState(prNumber), Date.now())
 }
 
+/** The snapshot to print, with the notes checks left on files, which the polls do not read. */
+function printedSnapshot(state: PullRequestState) {
+  return buildSnapshot(state, Date.now(), fetchCheckNotes(state.headSha))
+}
+
 function print(value: unknown) {
   console.log(JSON.stringify(value, null, JSON_INDENT))
 }
@@ -74,13 +80,15 @@ async function watch(prNumber: number, seconds: number, since: string | undefine
     since === undefined ? isActionable(snapshot) : snapshot.signature !== since
   const deadline = Date.now() + seconds * MS_PER_SECOND
   let polls = 1
-  let snapshot = takeSnapshot(prNumber)
+  let state = fetchPullRequestState(prNumber)
+  let snapshot = buildSnapshot(state, Date.now())
   while (!done(snapshot) && Date.now() + POLL_INTERVAL_SECONDS * MS_PER_SECOND < deadline) {
     await sleep(POLL_INTERVAL_SECONDS * MS_PER_SECOND)
-    snapshot = takeSnapshot(prNumber)
+    state = fetchPullRequestState(prNumber)
+    snapshot = buildSnapshot(state, Date.now())
     polls += 1
   }
-  print({ ...snapshot, watch: { polls, timedOut: !done(snapshot) } })
+  print({ ...printedSnapshot(state), watch: { polls, timedOut: !done(snapshot) } })
 }
 
 function rerunJob(prNumber: number, rawJobId: string, force: boolean) {
@@ -122,7 +130,7 @@ async function main() {
     await watch(prNumber, seconds, flagValue(args, '--since'))
     return
   }
-  print(takeSnapshot(prNumber))
+  print(printedSnapshot(fetchPullRequestState(prNumber)))
 }
 
 void main().catch((error: unknown) => {

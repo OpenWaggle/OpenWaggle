@@ -14,6 +14,7 @@ export function useSessionOpenReveal(input: {
   readonly sessionKey: string | null
   readonly panelOpen: boolean
   readonly showSurface: (surface: RightPanelSurfaceId) => void
+  readonly showRunningWorkers: () => void
   readonly togglePanel: () => void
 }) {
   const loadedSessionId = useChatStore((state) => state.activeSession?.id ?? null)
@@ -26,6 +27,7 @@ export function useSessionOpenReveal(input: {
       .with({ kind: 'surface' }, ({ surface }) => {
         if (isRightPanelSurfaceId(surface)) input.showSurface(surface)
       })
+      .with({ kind: 'running-workers' }, () => input.showRunningWorkers())
       .with({ kind: 'panel' }, () => {
         if (!input.panelOpen) input.togglePanel()
       })

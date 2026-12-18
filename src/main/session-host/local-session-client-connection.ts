@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises'
-import net, { type Socket } from 'node:net'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { Schema } from '@shared/schema'
 import { decodeLocalSessionNegotiationResult } from '@shared/schemas/local-session-protocol'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
@@ -15,9 +15,13 @@ import {
   localSessionClientProtocolError,
 } from './local-session-client-protocol-error'
 import { isWindowsPipe } from './local-session-endpoint'
+import { runPlatformEffect } from '../platform/platform-services'
+import {
+  connectLocalSessionSocket,
+  type LocalSessionClientSocket,
+} from './local-session-client-socket'
 import { encodeLocalSessionFrame, LocalSessionFrameDecoder } from './local-session-framing'
 import type { LocalSessionHostPaths } from './local-session-paths'
-import { SessionHostUnreachableError } from './session-host-unreachable-error'
 import {
   createLocalSessionServerAuthenticationRequest,
   verifyLocalSessionServerAuthenticationResponse,
@@ -26,15 +30,6 @@ import {
 export const LOCAL_SESSION_DEFAULT_CLIENT_TIMEOUT_MS = 10_000
 
 export { LocalSessionHostUpgradePendingError } from './local-session-client-protocol-error'
-
-export class LocalSessionHostConnectionClosedError extends SessionHostUnreachableError {
-  override readonly name = 'LocalSessionHostConnectionClosedError'
-  readonly code = 'ECONNRESET'
-
-  constructor() {
-    super('Local Session Host connection closed.')
-  }
-}
 
 /** A reader failure handed to the waiting `next`, which rejects with its error. */
 class ReaderFailure {
@@ -53,20 +48,25 @@ export class LocalSessionFrameReader {
   private waiter: ((value: unknown) => void) | null = null
   private failure: Error | null = null
 
-  private readonly socket: Socket
+  private readonly socket: LocalSessionClientSocket
 
-  constructor(socket: Socket) {
+  constructor(socket: LocalSessionClientSocket) {
     this.socket = socket
     socket.pause()
-    socket.on('data', (chunk) => {
-      try {
-        for (const value of this.decoder.push(chunk)) this.push(value)
-      } catch (error) {
-        this.fail(error instanceof Error ? error : new Error(String(error)))
-      }
+    socket.listen({
+      data: (chunk) => {
+        try {
+          for (const value of this.decoder.push(
+            Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength),
+          )) {
+            this.push(value)
+          }
+        } catch (error) {
+          this.fail(error instanceof Error ? error : new Error(String(error)))
+        }
+      },
+      close: (error) => this.fail(error),
     })
-    socket.once('error', (error) => this.fail(error))
-    socket.once('close', () => this.fail(new LocalSessionHostConnectionClosedError()))
   }
 
   private push(value: unknown) {
@@ -145,9 +145,21 @@ export interface ResolvedLocalSessionClientAuthentication {
   }
 }
 
+/**
+ * Reads the local-user credential. A failure rejects with Node's own error, whose `ENOENT` the
+ * window and the CLI show as a missing credential file and read to tell a stopped Host apart.
+ */
+function readCredentialFile(path: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readFileString(path)).pipe(
+      Effect.mapError((error) => (error.cause instanceof Error ? error.cause : error)),
+    ),
+  )
+}
+
 export async function resolveLocalSessionClientAuthentication(
   input: Pick<LocalSessionClientConnectionInput, 'paths' | 'profile' | 'profileCredential'>,
-  readLocalUserCredential: (path: string) => Promise<string> = (path) => readFile(path, 'utf8'),
+  readLocalUserCredential: (path: string) => Promise<string> = readCredentialFile,
 ) {
   if (input.profile !== undefined) {
     if (input.profile.length === 0) throw new Error('A Local Session profile name is required.')
@@ -175,7 +187,7 @@ export async function resolveLocalSessionClientAuthentication(
 }
 
 export async function authenticateLocalSessionServer(input: {
-  readonly socket: Socket
+  readonly socket: LocalSessionClientSocket
   readonly reader: LocalSessionFrameReader
   readonly credential: string
   readonly profile?: string
@@ -205,7 +217,7 @@ export async function openLocalSessionConnection(input: LocalSessionClientConnec
   const timeoutMs = input.timeoutMs ?? LOCAL_SESSION_DEFAULT_CLIENT_TIMEOUT_MS
   const authentication = await resolveLocalSessionClientAuthentication(input)
   throwIfAborted(input.signal)
-  const socket = await connect(input.paths.endpoint, timeoutMs, input.signal)
+  const socket = await connectLocalSessionSocket(input.paths.endpoint, timeoutMs, input.signal)
   const reader = new LocalSessionFrameReader(socket)
   const detachAbort = attachConnectionAbortSignal(socket, input.signal)
   try {
@@ -263,7 +275,7 @@ function throwIfAborted(signal?: AbortSignal) {
   signal?.throwIfAborted()
 }
 
-function attachConnectionAbortSignal(socket: Socket, signal?: AbortSignal) {
+function attachConnectionAbortSignal(socket: LocalSessionClientSocket, signal?: AbortSignal) {
   if (!signal) return () => undefined
   if (signal.aborted) {
     socket.destroy()
@@ -281,43 +293,6 @@ function abortError(signal?: AbortSignal) {
   return error
 }
 
-function connect(endpoint: string, timeoutMs: number, signal?: AbortSignal) {
-  return new Promise<Socket>((resolve, reject) => {
-    signal?.throwIfAborted()
-    const socket = net.createConnection(endpoint)
-    const abort = () => {
-      const error = abortError(signal)
-      clearTimeout(timer)
-      socket.destroy()
-      reject(error)
-    }
-    const settle = () => signal?.removeEventListener('abort', abort)
-    const timer = setTimeout(() => {
-      settle()
-      socket.destroy()
-      reject(
-        new LocalSessionHostUnavailableError('Timed out connecting to the Local Session Host.'),
-      )
-    }, timeoutMs)
-    socket.once('connect', () => {
-      clearTimeout(timer)
-      settle()
-      resolve(socket)
-    })
-    socket.once('error', (error) => {
-      clearTimeout(timer)
-      settle()
-      reject(error)
-    })
-    signal?.addEventListener('abort', abort, { once: true })
-  })
-}
-
-export function writeLocalSessionFrame(socket: Socket, value: unknown) {
-  return new Promise<void>((resolve, reject) => {
-    socket.write(encodeLocalSessionFrame(value), (error) => {
-      if (error) reject(error)
-      else resolve()
-    })
-  })
+export function writeLocalSessionFrame(socket: LocalSessionClientSocket, value: unknown) {
+  return socket.write(encodeLocalSessionFrame(value))
 }

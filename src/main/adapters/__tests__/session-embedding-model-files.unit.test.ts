@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MultilingualE5SessionEmbeddingModel } from '../multilingual-e5-session-embedding-model'
 import type { SessionEmbeddingJob } from '../session-embedding-job'
 import { withModelAvailability } from '../semantic-discovery-model-readiness'
@@ -288,6 +288,13 @@ describe('the Session embedding model with files fetched on first use', () => {
     const files = store({ fetch, now: () => now })
     const model = new MultilingualE5SessionEmbeddingModel({ spawnChild: answeringChild([]) })
     model.useModelFiles(files)
+    const ensure = vi.spyOn(files, 'ensure')
+    /** The download the last availability read asked for, which the read does not wait for. */
+    const asked = () => {
+      const result = ensure.mock.results.at(-1)
+      if (result?.type !== 'return') throw new Error('The read asked for no download.')
+      return result.value
+    }
     const states = (state: SessionEmbeddingModelAvailability['state']) =>
       new Promise<void>((resolve) => {
         const stop = files.onChange((availability) => {
@@ -303,7 +310,10 @@ describe('the Session embedding model with files fetched on first use', () => {
     offline = false
 
     expect((await model.availability()).state).toBe('offline')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    // The read's download checks the disk before it reads the clock, and the read does not wait for
+    // it. A fixed 20 ms wait was flaky on Node.js: on a slow runner the clock below moved first and
+    // the download started. So wait for the refusal itself.
+    await expect(asked()).rejects.toBeInstanceOf(SessionEmbeddingModelUnavailableError)
     expect(host.requested).toEqual([])
 
     now += SESSION_EMBEDDING_MODEL_RETRY_BASE_MS

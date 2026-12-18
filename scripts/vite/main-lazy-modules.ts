@@ -2,12 +2,14 @@ import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import { HOST_BROWSER_LAZY_MODULE } from './host-browser-lazy-module'
+import { HTTP_SERVER_LAZY_MODULE } from './http-server-lazy-module'
 import { JITI_LAZY_MODULE } from './jiti-lazy-module'
 import { bundledPeerSources, peerSourceOf } from './main-lazy-module-source-peers'
 import * as lazyModuleStandIns from './main-lazy-module-stand-ins'
 import { MCP_SDK_LAZY_MODULES } from './mcp-sdk-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
 import { PI_INTERACTIVE_LAZY_MODULE } from './pi-interactive-lazy-module'
+import { PI_PROVIDER_APIS_LAZY_MODULE } from './pi-provider-apis-lazy-module'
 import { GOOGLE_GENAI_LAZY_MODULE, OPENAI_LAZY_MODULE } from './provider-sdk-lazy-modules'
 import { UNDICI_LAZY_MODULE } from './undici-lazy-module'
 import { ANTHROPIC_LAZY_MODULE, AWS_SDK_LAZY_MODULE } from './anthropic-bedrock-lazy-modules'
@@ -83,11 +85,13 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   HIGHLIGHT_LANGUAGES_LAZY_MODULE,
   UNDICI_LAZY_MODULE,
   ...MCP_SDK_LAZY_MODULES,
+  HTTP_SERVER_LAZY_MODULE,
   ANTHROPIC_LAZY_MODULE,
   AWS_SDK_LAZY_MODULE,
   PI_INTERACTIVE_LAZY_MODULE,
   WORKSPACE_HANDOFF_LAZY_MODULE,
   HOST_BROWSER_LAZY_MODULE,
+  PI_PROVIDER_APIS_LAZY_MODULE,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

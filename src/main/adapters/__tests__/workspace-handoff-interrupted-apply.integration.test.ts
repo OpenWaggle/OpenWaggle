@@ -182,8 +182,8 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
     REAL_GIT_TEST_TIMEOUT_MS,
   )
 
-  const notPutBack = (why: string) =>
-    `A handoff into ${workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: ${why} Commit or discard what the Workspace holds now, then hand off again.`
+  const notPutBack = async (why: string) =>
+    `A handoff into ${await workspaceFolderName(target)} was not finished, and the Workspace could not be put back as it was before that handoff: ${why} Commit or discard what the Workspace holds now, then hand off again.`
 
   // Only a path that still holds what the handoff wrote is put back.
   it(
@@ -195,7 +195,7 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
 
       const app = await startApp()
       await expect(app.apply(handoff)).rejects.toThrow(
-        notPutBack('its files still differ from the ones it had.'),
+        await notPutBack('its files still differ from the ones it had.'),
       )
       await expect(fs.readFile(edited, 'utf8')).resolves.toBe('mine\n')
       await expect(recordIn(target)).resolves.toBe(RECORD)
@@ -237,7 +237,9 @@ describe('a Workspace handoff apply that the app quit in the middle of', () => {
 
       const app = await startApp()
       await expect(app.apply(handoff)).rejects.toThrow(
-        notPutBack('submodule lib holds files or commits the interrupted handoff did not bring.'),
+        await notPutBack(
+          'submodule lib holds files or commits the interrupted handoff did not bring.',
+        ),
       )
       await expect(fs.readFile(mine, 'utf8')).resolves.toBe('mine\n')
 

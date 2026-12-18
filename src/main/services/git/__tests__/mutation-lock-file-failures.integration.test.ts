@@ -2,7 +2,15 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import type { File } from 'effect/FileSystem'
+import type { PlatformError } from 'effect/PlatformError'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { runWithGitMutationLock } from '../mutation-lock'
 import {
   acquireGitMutationFileLock,
@@ -19,8 +27,6 @@ const WRITABLE = 0o755
 const NO_ONE_MAY_READ = 0o000
 const OLD_ENOUGH_MS = 60_000
 
-type FileSystem = typeof import('node:fs/promises')
-
 /** What making or writing the lock file does next, in place of the system; empty for the system. */
 const system = vi.hoisted(() => {
   const state: { open: string[]; write: string[]; opened: number } = {
@@ -31,23 +37,37 @@ const system = vi.hoisted(() => {
   return state
 })
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
-  const failing = (code: string) => Object.assign(new Error(`${code}: as the test says`), { code })
-  const open: typeof real.open = async (file, flags, mode) => {
-    if (flags !== 'wx' || !String(file).endsWith('openwaggle-mutation.lock')) {
-      return real.open(file, flags, mode)
-    }
-    system.opened += 1
-    const refused = system.open.shift()
-    if (refused !== undefined) throw failing(refused)
-    const handle = await real.open(file, flags, mode)
-    const unwritable = system.write.shift()
-    if (unwritable === undefined) return handle
-    return Object.assign(handle, { writeFile: () => Promise.reject(failing(unwritable)) })
-  }
-  return { ...real, open, default: { ...real.default, open } }
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    open: (file, options) => {
+      if (options?.flag !== 'wx' || !file.endsWith('openwaggle-mutation.lock')) {
+        return real.open(file, options)
+      }
+      system.opened += 1
+      const refused = system.open.shift()
+      if (refused !== undefined) {
+        return Effect.fail(systemFailure({ code: refused, method: 'open', path: file }))
+      }
+      const unwritable = system.write.shift()
+      if (unwritable === undefined) return real.open(file, options)
+      return Effect.map(real.open(file, options), (handle) =>
+        failingWrites(handle, systemFailure({ code: unwritable, method: 'writeAll', path: file })),
+      )
+    },
+  }))
 })
+afterAll(restoreNodePlatformServices)
+
+/** `handle`, whose writes fail with `failure`. */
+function failingWrites(handle: File, failure: PlatformError) {
+  return new Proxy(handle, {
+    get: (target, key) => {
+      if (key === 'writeAll') return () => Effect.fail(failure)
+      const value: unknown = Reflect.get(target, key, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+}
 
 const warned = vi.hoisted(() => {
   const lines: { message: string; data: unknown }[] = []

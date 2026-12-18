@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionHostEventCursor } from '@shared/types/session-host-event'
 import { acquireSubscriptionLiveness } from '../application/desktop-notifications/desktop-app-presence'
 import {
@@ -126,7 +125,7 @@ export class LocalSessionConnectionSubscriptions {
       ) {
         return false
       }
-      const subscriptionId = randomUUID()
+      const subscriptionId = globalThis.crypto.randomUUID()
       releaseLiveness = acquireSubscriptionLiveness(this.input.dependencies, caller, sessionIds)
       const active = {
         subscription: result.subscription,

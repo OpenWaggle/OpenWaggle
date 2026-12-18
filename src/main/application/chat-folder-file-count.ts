@@ -1,5 +1,6 @@
-import { readdir } from 'node:fs/promises'
-import path from 'node:path'
+import * as FileSystem from 'effect/FileSystem'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { failureCode } from '../platform/platform-file-errors'
 
 /** Where counting a Chat folder's files stops: the delete dialog then says "more than". */
 export const CHAT_FOLDER_FILE_COUNT_LIMIT = 10_000
@@ -9,16 +10,14 @@ const MISSING = new Set(['ENOENT'])
 /** What reading a subfolder fails with when it is gone or the person may not read it. */
 const SKIPPED_SUBFOLDER = new Set(['ENOENT', 'EACCES', 'EPERM'])
 
-function errorCode(error: unknown) {
-  return error instanceof Error && 'code' in error ? error.code : undefined
-}
-
 /** The entries of `directory`, or null when reading it fails with one of `skipped`. */
 async function entriesOf(directory: string, skipped: ReadonlySet<unknown>) {
   try {
-    return await readdir(directory, { withFileTypes: true })
+    return await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.readDirectoryEntries(directory)),
+    )
   } catch (error) {
-    if (skipped.has(errorCode(error))) return null
+    if (skipped.has(failureCode(error))) return null
     throw error
   }
 }
@@ -29,10 +28,11 @@ async function entriesOf(directory: string, skipped: ReadonlySet<unknown>) {
  * not read, is skipped and the rest counted.
  */
 async function countInto(directory: string, count: { files: number }, limit: number) {
+  const path = platformPath()
   if (count.files > limit) return
   const entries = (await entriesOf(directory, SKIPPED_SUBFOLDER)) ?? []
   const subfolders = entries
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.type === 'Directory')
     .map((entry) => path.join(directory, entry.name))
   count.files += entries.length - subfolders.length
   await Promise.all(subfolders.map((subfolder) => countInto(subfolder, count, limit)))

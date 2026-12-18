@@ -12,6 +12,9 @@ import { OpenWaggleMcpCredentialStore } from '../openwaggle-mcp-credential-store
 const NAME = 'docs'
 const URL_ = 'https://docs.example.com/mcp'
 const KEY = `mcp__docs|${URL_}`
+/** How long a watch test writes again before it fails, and how far apart. */
+const WATCH_WAIT_MS = 10_000
+const WATCH_POLL_MS = 100
 const SIGNED_IN = { serverUrl: URL_, tokens: { access_token: 'a', token_type: 'Bearer' } }
 
 let root: string
@@ -32,14 +35,22 @@ function sealingEncryption() {
   return { encryption, calls }
 }
 
-function storeFor(encryption = sealingEncryption().encryption, onRead = () => {}) {
+/** `onRead` hears each finished read of the store, with the states it read. */
+function storeFor(
+  encryption = sealingEncryption().encryption,
+  onRead: (read: string | undefined) => void = () => {},
+) {
   const backend = createMcpOAuthStateBackend({ piAuthPath, storePath, encryption })
   const store = new OpenWaggleMcpCredentialStore(
     {
       ...backend,
       withLockAsync: async (fn) => {
-        const result = await backend.withLockAsync(fn)
-        onRead()
+        let read: string | undefined
+        const result = await backend.withLockAsync((current) => {
+          read = current
+          return fn(current)
+        })
+        onRead(read)
         return result
       },
     },
@@ -87,39 +98,54 @@ describe("OpenWaggle's MCP sign-in store for Pi", () => {
     expect(store.tokens(NAME, URL_)).toEqual(SIGNED_IN.tokens)
   })
 
-  /** A store that counts its finished reads, to wait for the one a file change starts. */
-  function watchingStore() {
-    const reads = { count: 0 }
-    const store = storeFor(sealingEncryption().encryption, () => (reads.count += 1))
+  /**
+   * A store that counts its finished reads, and those that found the sign-in, to wait for the one
+   * a file change starts. Its one `tokens()` call reads once and starts its watch.
+   */
+  async function watchingStore() {
+    const reads = { count: 0, signedIn: 0 }
+    const store = storeFor(sealingEncryption().encryption, (read) => {
+      reads.count += 1
+      if (read?.includes(KEY)) reads.signedIn += 1
+    })
     // Pi asks while the server waits for a sign-in; the store starts watching then.
     expect(store.tokens(NAME, URL_)).toBeUndefined()
+    await vi.waitFor(() => expect(reads.count).toBe(1))
     return { store, reads }
   }
 
-  async function nextRead(reads: { count: number }, before: number) {
-    await vi.waitFor(() => expect(reads.count).toBeGreaterThan(before))
+  /**
+   * Makes `write` until the watch has the store read the sign-in, with no `tokens()` call between:
+   * on macOS the watch's FSEvents stream starts late and never reports a write made before it
+   * runs (.agents/memory/testing.md). Each write saves the same sign-in.
+   */
+  async function writeUntilWatchReads(reads: { signedIn: number }, write: () => unknown) {
+    await vi.waitFor(
+      async () => {
+        if (reads.signedIn === 0) await write()
+        expect(reads.signedIn).toBeGreaterThan(0)
+      },
+      { timeout: WATCH_WAIT_MS, interval: WATCH_POLL_MS },
+    )
     await new Promise((resolve) => setImmediate(resolve))
   }
 
+  // PR #640: a single write before the watch had started was never reported (flaky on macOS).
   it('sees a sign-in another process saved, once the file changes', async () => {
-    const { store, reads } = watchingStore()
-    await nextRead(reads, 0)
-    const before = reads.count
+    const { store, reads } = await watchingStore()
 
-    await storeFor().forServer(NAME, URL_).save(SIGNED_IN)
-    await nextRead(reads, before)
+    await writeUntilWatchReads(reads, () => storeFor().forServer(NAME, URL_).save(SIGNED_IN))
 
     // A single synchronous answer, as Pi's next turn asks once.
     expect(store.tokens(NAME, URL_)).toEqual(SIGNED_IN.tokens)
   })
 
   it("sees a sign-in made in Pi's CLI", async () => {
-    const { store, reads } = watchingStore()
-    await nextRead(reads, 0)
-    const before = reads.count
+    const { store, reads } = await watchingStore()
 
-    writeFileSync(piAuthPath, JSON.stringify({ [KEY]: SIGNED_IN }))
-    await nextRead(reads, before)
+    await writeUntilWatchReads(reads, () =>
+      writeFileSync(piAuthPath, JSON.stringify({ [KEY]: SIGNED_IN })),
+    )
 
     expect(store.tokens(NAME, URL_)).toEqual(SIGNED_IN.tokens)
   })

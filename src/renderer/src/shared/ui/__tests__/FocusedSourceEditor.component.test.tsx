@@ -92,8 +92,13 @@ describe('FocusedSourceEditor', () => {
     expect(pierreMocks.highlighterOptions).toHaveBeenCalledWith({
       langs: ['typescript'],
       theme: 'dark-plus',
+      // Editable files keep their highlighted DOM when edit mode starts (@pierre/diffs 1.7).
+      useTokenTransformer: true,
     })
-    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({ theme: 'dark-plus' })
+    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({
+      theme: 'dark-plus',
+      useTokenTransformer: true,
+    })
   })
 
   it('updates the mounted Pierre worker when the active Syntax theme changes', () => {
@@ -114,7 +119,10 @@ describe('FocusedSourceEditor', () => {
     pierreMocks.syntaxTheme.variant = 'light'
     view.rerender(<FocusedSourceEditor {...props} />)
 
-    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({ theme: 'github-light' })
+    expect(pierreMocks.setRenderOptions).toHaveBeenCalledWith({
+      theme: 'github-light',
+      useTokenTransformer: true,
+    })
   })
 
   it('pastes from the system clipboard through the desktop bridge', async () => {

@@ -10,6 +10,7 @@ import {
   hydrateSessionMessage,
   hydrateStructuralSessionMessage,
 } from '../session-details/message-hydration'
+import { isSilentMemoryOpeningNode } from '../session-details/memory-marker-hydration'
 import type { SessionNodeRow } from '../session-details/types'
 import { CUSTOM_MESSAGE_ENTRY_TYPE, MESSAGE_ENTRY_TYPE } from './constants'
 import { parseJson } from './json'
@@ -65,6 +66,8 @@ const HIDDEN_STATE_CUSTOM_TYPES = new Set<string>([
 
 function isHiddenCustomStateRow(row: SessionNodeRow) {
   if (row.pi_entry_type !== 'custom') return false
+  // Memory's opening shows as the "notes loaded" line when it loaded notes (#622 decision 20).
+  if (isSilentMemoryOpeningNode(row)) return true
   const content = parseJson(row.content_json, `node:${row.id}:content`)
   return (
     isRecord(content) &&

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { sha256 } from '../../platform/hashing'
 import type { AgentSession, SessionEntry } from '@earendil-works/pi-coding-agent'
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
@@ -68,9 +68,7 @@ export function buildUserInputProjection(
     ...(durableText === undefined
       ? {}
       : {
-          durableTextSha256: createHash('sha256')
-            .update(stripAtomicVisualizationContext(durableText), 'utf8')
-            .digest('hex'),
+          durableTextSha256: sha256(stripAtomicVisualizationContext(durableText), 'hex'),
         }),
   }
 }

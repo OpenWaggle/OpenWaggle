@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { constants } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -12,12 +11,12 @@ import { FilesystemSessionExportArtifactWriterLive } from '../filesystem-session
 import { openFilesystemSessionExportResource } from '../filesystem-session-export-resource-resolver'
 import { finalizeSessionExportBundle } from '../session-export-bundle'
 import {
+  authorizedResource,
+  exclusiveFileWith,
   exportOperation,
   exportManifest as manifest,
   exportRecords as records,
 } from './filesystem-session-export-artifact-writer.test-support'
-
-const OPEN_READ_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
 
 describe('filesystem Session export artifact writer', () => {
   let temporaryRoot = ''
@@ -96,7 +95,9 @@ describe('filesystem Session export artifact writer', () => {
     await fs.mkdir(exportOperation.temporaryPath)
     await fs.writeFile(path.join(exportOperation.temporaryPath, 'retained'), 'data')
 
-    await expect(Effect.runPromise(sink.discard())).rejects.toThrow('Path is a directory')
+    await expect(Effect.runPromise(sink.discard())).rejects.toThrow(
+      'ENOTEMPTY: directory not empty',
+    )
   })
 
   it('installs a scoped artifact from app-owned staging through its open descriptor', async () => {
@@ -132,8 +133,7 @@ describe('filesystem Session export artifact writer', () => {
     const exportOperation = operation('bundle', 'session.zip')
     const sourcePath = path.join(temporaryRoot, 'README.md')
     await fs.writeFile(sourcePath, '# Included resource\n')
-    const sourceHandle = await fs.open(sourcePath, OPEN_READ_NO_FOLLOW)
-    const sourceStats = await sourceHandle.stat()
+    const readme = await authorizedResource(sourcePath)
 
     await Effect.runPromise(
       Effect.gen(function* () {
@@ -141,12 +141,7 @@ describe('filesystem Session export artifact writer', () => {
         const sink = yield* writer.open(exportOperation)
         yield* sink.writeManifest(manifest)
         yield* sink.writeRecords(records)
-        yield* sink.writeResource({
-          path: 'docs/README.md',
-          sourceHandle,
-          expectedSize: sourceStats.size,
-          expectedIdentity: { dev: sourceStats.dev, ino: sourceStats.ino },
-        })
+        yield* sink.writeResource({ path: 'docs/README.md', ...readme })
         yield* sink.finalize()
       }).pipe(Effect.provide(FilesystemSessionExportArtifactWriterLive)),
     )
@@ -175,9 +170,8 @@ describe('filesystem Session export artifact writer', () => {
   it('stops bundle finalization when its cancellation signal is aborted', async () => {
     const transcriptPath = path.join(temporaryRoot, 'cancelled-transcript.jsonl')
     const destinationPath = path.join(temporaryRoot, 'cancelled-bundle.zip')
-    await fs.writeFile(transcriptPath, '{"record":"manifest"}\n')
-    const transcriptHandle = await fs.open(transcriptPath, 'r')
-    const destinationHandle = await fs.open(destinationPath, 'w+')
+    const transcriptHandle = await exclusiveFileWith(transcriptPath, '{"record":"manifest"}\n')
+    const destinationHandle = await exclusiveFileWith(destinationPath)
     const controller = new AbortController()
     controller.abort(new Error('cancel bundle finalization'))
     try {
@@ -211,15 +205,9 @@ describe('filesystem Session export artifact writer', () => {
     const before = (await fs.readdir(descriptorDirectory)).length
     try {
       for (let index = 0; index < SESSION_EXPORT_RESOURCE_LIMIT; index += 1) {
-        const sourceHandle = await fs.open(sourcePath, OPEN_READ_NO_FOLLOW)
-        const sourceStats = await sourceHandle.stat()
+        const resource = await authorizedResource(sourcePath)
         await Effect.runPromise(
-          sink.writeResource({
-            path: `resource-${String(index)}.txt`,
-            sourceHandle,
-            expectedSize: sourceStats.size,
-            expectedIdentity: { dev: sourceStats.dev, ino: sourceStats.ino },
-          }),
+          sink.writeResource({ path: `resource-${String(index)}.txt`, ...resource }),
         )
       }
       const after = (await fs.readdir(descriptorDirectory)).length

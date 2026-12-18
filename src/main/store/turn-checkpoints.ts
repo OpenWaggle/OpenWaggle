@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
@@ -54,7 +53,7 @@ export async function recordTurnCheckpoint(input: RecordTurnCheckpointInput) {
           id, session_id, turn_id, turn_index, created_at, started_at, diff, insertions, deletions, snapshot_ref
         )
         SELECT
-          ${randomUUID()}, ${input.sessionId}, ${input.turnId},
+          ${globalThis.crypto.randomUUID()}, ${input.sessionId}, ${input.turnId},
           (SELECT COALESCE(MAX(turn_index), -1) + 1 FROM turn_checkpoints WHERE session_id = ${input.sessionId}),
           ${createdAt}, ${input.startedAt ?? null}, ${input.diff}, ${insertions}, ${deletions}, ${input.snapshotRef ?? null}
         ON CONFLICT(session_id, turn_id) DO UPDATE SET

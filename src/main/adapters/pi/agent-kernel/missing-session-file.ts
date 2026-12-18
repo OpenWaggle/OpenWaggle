@@ -1,13 +1,14 @@
-import { accessSync, constants, existsSync, lstatSync } from 'node:fs'
-import { dirname } from 'node:path'
 import {
   deletedCreatedPiSessionFileMessage,
   deletedPiSessionFileMessage,
   unavailablePiSessionFileMessage,
 } from '@shared/domain/pi-session-file-messages'
 import type { SessionDetail } from '@shared/types/session'
-import { errorCode } from '@shared/utils/node-error'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { logger } from './constants'
+import { isNotFound } from '../../../platform/platform-file-errors'
 
 /** A Session's Pi file cannot be used, so nothing is started in its place. */
 export class PiSessionFileUnavailableError extends Error {
@@ -32,25 +33,26 @@ export function hasProjectedEntries(session: SessionDetail) {
  * Undefined when it was deleted from a folder that is there.
  */
 export function unavailabilityOf(file: string) {
-  try {
-    lstatSync(file)
-    // Something is there that could not be followed or read.
-    return 'file' as const
-  } catch (cause) {
-    const code = errorCode(cause)
-    if (code !== 'ENOENT') return 'file'
-    return existsSync(dirname(file)) ? undefined : 'folder'
-  }
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const missing = yield* fs.lstat(file).pipe(
+      // Something is there that could not be followed or read.
+      Effect.as(false),
+      Effect.catch((error) => Effect.succeed(isNotFound(error))),
+    )
+    if (!missing) return 'file' as const
+    const folderThere = yield* fs.exists(path.dirname(file)).pipe(Effect.orElseSucceed(() => false))
+    return folderThere ? undefined : ('folder' as const)
+  })
 }
 
 /** Whether a Pi file is there and may be read: one that may not is out of reach, not opened. */
 export function isReadablePiSessionFile(file: string) {
-  try {
-    accessSync(file, constants.R_OK)
-    return true
-  } catch {
-    return false
-  }
+  return FileSystem.FileSystem.use((fs) => fs.access(file, { readable: true })).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  )
 }
 
 /** What needs the Session's Pi file, as the message names it: `forking`, `compacting`. */
@@ -72,24 +74,29 @@ export function missingPiSessionFileError(
   unreadableFolder?: string,
 ) {
   const file = session.piSessionFile?.trim() || `the Pi session file of ${String(session.id)}`
-  const unavailability = unavailabilityOf(file)
-  if (unavailability) {
-    return new PiSessionFileUnavailableError(unavailablePiSessionFileMessage(file, unavailability))
-  }
-  if (session.piEntryNodeIdPrefix === undefined && unreadableFolder) {
-    return new PiSessionFileUnavailableError(
-      unavailablePiSessionFileMessage(file, 'copies', unreadableFolder),
-    )
-  }
-  return new PiSessionFileUnavailableError(
-    session.piEntryNodeIdPrefix === undefined
-      ? deletedCreatedPiSessionFileMessage(file, action)
-      : deletedPiSessionFileMessage(file),
+  return unavailabilityOf(file).pipe(
+    Effect.map((unavailability) => {
+      if (unavailability) {
+        return new PiSessionFileUnavailableError(
+          unavailablePiSessionFileMessage(file, unavailability),
+        )
+      }
+      if (session.piEntryNodeIdPrefix === undefined && unreadableFolder) {
+        return new PiSessionFileUnavailableError(
+          unavailablePiSessionFileMessage(file, 'copies', unreadableFolder),
+        )
+      }
+      return new PiSessionFileUnavailableError(
+        session.piEntryNodeIdPrefix === undefined
+          ? deletedCreatedPiSessionFileMessage(file, action)
+          : deletedPiSessionFileMessage(file),
+      )
+    }),
   )
 }
 
 /**
- * Throws when the Session's Pi file cannot be found and a new one under the same Pi session id
+ * Fails when the Session's Pi file cannot be found and a new one under the same Pi session id
  * would replace the history the Session shows (ADR 0051):
  *
  * - a discovered Session, whose history is its Pi file: deleted, or out of reach;
@@ -100,15 +107,21 @@ export function missingPiSessionFileError(
  * new transcript.
  */
 export function assertNoPiSessionFileToReplace(session: SessionDetail) {
-  const file = session.piSessionFile?.trim()
-  if (!file || !hasProjectedEntries(session)) return
-  const unavailability = unavailabilityOf(file)
-  if (unavailability) {
-    throw new PiSessionFileUnavailableError(unavailablePiSessionFileMessage(file, unavailability))
-  }
-  if (session.piEntryNodeIdPrefix !== undefined) {
-    throw new PiSessionFileUnavailableError(deletedPiSessionFileMessage(file))
-  }
+  return Effect.gen(function* () {
+    const file = session.piSessionFile?.trim()
+    if (!file || !hasProjectedEntries(session)) return
+    const unavailability = yield* unavailabilityOf(file)
+    if (unavailability) {
+      return yield* Effect.fail(
+        new PiSessionFileUnavailableError(unavailablePiSessionFileMessage(file, unavailability)),
+      )
+    }
+    if (session.piEntryNodeIdPrefix !== undefined) {
+      return yield* Effect.fail(
+        new PiSessionFileUnavailableError(deletedPiSessionFileMessage(file)),
+      )
+    }
+  })
 }
 
 const sessionsWarnedForLostTranscript = new Set<string>()

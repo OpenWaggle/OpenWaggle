@@ -1,14 +1,17 @@
-import { spawn } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
-import { rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import * as ChildProcess from 'effect/process/ChildProcess'
+import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
+import { sha256 } from './adapters/platform/hashing'
+import { temporaryDirectory } from './adapters/platform/platform-info'
 import { CliError } from './cli-error'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { appPaths } from './desktop-shell/app-paths'
 import { launchExternalApplication } from './desktop-ui'
 import { getEnvWithOverrides } from './env'
+import { platformPath, runPlatformEffect } from './platform/platform-services'
 
 const INSTALLER_FAILURE_EXIT_CODE = 1
 const WINDOWS_INSTALLER_MODE = 0o700
@@ -36,6 +39,7 @@ export async function releaseForTag(tag: string) {
 
 /** Installs an exact release through the bundled shell installer without opening the app. */
 export async function runBundledInstaller(tag: string) {
+  const path = platformPath()
   const installerPath = appLifecycle.isPackaged()
     ? path.join(process.resourcesPath, 'openwaggle-install.sh')
     : path.join(appPaths.appRoot(), 'scripts', 'install.sh')
@@ -43,15 +47,26 @@ export async function runBundledInstaller(tag: string) {
   // quit first with status 0, so the installer's own status is the result.
   const stopHoldingQuit = appLifecycle.onBeforeQuit((event) => event.preventDefault())
   try {
-    return await new Promise<number>((resolve, reject) => {
-      // A terminal update runs with the desktop app closed and must not open a window.
-      const child = spawn('bash', [installerPath], {
-        stdio: 'inherit',
-        env: getEnvWithOverrides({ OPENWAGGLE_RELEASE_TAG: tag, OPENWAGGLE_NO_LAUNCH: '1' }),
-      })
-      child.once('error', reject)
-      child.once('exit', (code) => resolve(code ?? INSTALLER_FAILURE_EXIT_CODE))
-    })
+    const status = await runPlatformEffect(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const spawner = yield* ChildProcessSpawner
+          // A terminal update runs with the desktop app closed and must not open a window. The
+          // installer stays in this terminal's process group, so the terminal's Ctrl-C reaches it.
+          const installer = yield* spawner.spawn(
+            ChildProcess.make('bash', [installerPath], {
+              stdin: 'inherit',
+              stdout: 'inherit',
+              stderr: 'inherit',
+              detached: false,
+              env: getEnvWithOverrides({ OPENWAGGLE_RELEASE_TAG: tag, OPENWAGGLE_NO_LAUNCH: '1' }),
+            }),
+          )
+          return yield* installer.exitStatus
+        }),
+      ),
+    )
+    return status._tag === 'Exited' ? status.code : INSTALLER_FAILURE_EXIT_CODE
   } finally {
     stopHoldingQuit()
   }
@@ -60,7 +75,7 @@ export async function runBundledInstaller(tag: string) {
 async function download(url: string) {
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Download failed with HTTP ${response.status}.`)
-  return Buffer.from(await response.arrayBuffer())
+  return new Uint8Array(await response.arrayBuffer())
 }
 
 /** Downloads and verifies the NSIS installer; returns a launcher, so nothing stops until it is ready. */
@@ -75,20 +90,33 @@ export async function prepareWindowsInstaller(tag: string) {
     download(installer.browser_download_url),
     download(checksums.browser_download_url),
   ])
-  const expected = checksumContents
-    .toString('utf8')
+  const expected = new TextDecoder()
+    .decode(checksumContents)
     .split('\n')
     .find((line) => line.trimEnd().endsWith(` ${installer.name}`))
     ?.trim()
     .split(/\s+/u)[0]
-  const actual = createHash('sha256').update(contents).digest('hex')
+  const actual = sha256(contents, 'hex')
   if (!expected || expected !== actual) {
     throw new Error(`Release ${tag} failed checksum verification.`)
   }
-  const destination = path.join(tmpdir(), `openwaggle-update-${randomUUID()}.exe`)
-  await writeFile(destination, contents, { mode: WINDOWS_INSTALLER_MODE })
+  const destination = await runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const file = path.join(
+        temporaryDirectory(),
+        `openwaggle-update-${globalThis.crypto.randomUUID()}.exe`,
+      )
+      yield* fs.writeFile(file, contents, { mode: WINDOWS_INSTALLER_MODE })
+      return file
+    }),
+  )
   return {
     launch: () => launchExternalApplication(destination, ['/S']),
-    discard: () => rm(destination, { force: true }),
+    discard: () =>
+      runPlatformEffect(
+        Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(destination, { force: true })),
+      ),
   }
 }

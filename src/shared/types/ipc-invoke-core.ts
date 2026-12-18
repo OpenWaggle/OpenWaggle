@@ -1,6 +1,8 @@
 import type { AgentSendPayload, AgentSendReport } from './agent'
 import type { AgentDefinitionDisplayItem } from './agent-definition'
 import type {
+  AgentDefinitionImportDiscovery,
+  AgentDefinitionImportDiscoveryRequest,
   AgentDefinitionManagementCommand,
   AgentDefinitionManagementOutcome,
 } from './agent-definition-management'
@@ -10,7 +12,7 @@ import type {
 } from './agent-loop-interaction'
 import type { SessionId } from './brand'
 import type { CliShimMutationResult, CliShimStatus } from './cli-shim'
-import type { ContextCompactionResult, ContextUsageSnapshot } from './context-usage'
+import type { ContextUsageSnapshot, ManualCompactionOutcome } from './context-usage'
 import type {
   DocsDiscoveryView,
   DocsListInput,
@@ -83,6 +85,14 @@ export interface IpcCoreInvokeChannelMap
     args: [command: AgentDefinitionManagementCommand]
     return: AgentDefinitionManagementOutcome
   }
+  /**
+   * Agent definition files of other tools on the Host's computer, each planned for import into
+   * the user scope unless the request names another; works before a project is chosen.
+   */
+  'agent-definitions:discover-imports': {
+    args: [request?: AgentDefinitionImportDiscoveryRequest]
+    return: AgentDefinitionImportDiscovery
+  }
   'agent-definitions:list-display': {
     args: [projectPath: string]
     return: readonly AgentDefinitionDisplayItem[]
@@ -142,7 +152,7 @@ export interface IpcCoreInvokeChannelMap
   }
   'agent:compact-session': {
     args: [sessionId: SessionId, model: SupportedModelId, customInstructions?: string]
-    return: ContextCompactionResult
+    return: ManualCompactionOutcome
   }
   'settings:get': {
     args: []

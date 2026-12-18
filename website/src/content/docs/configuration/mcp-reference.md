@@ -24,6 +24,7 @@ Each key under `mcpServers` in an MCP file is a server name: letters, digits, `-
 | `auth` | `{ "provider": "<id>" }` | None | Sign in through a model provider. Works only in a global file. |
 | `description` | string | None | What the server offers, shown in Settings and to the agent. |
 | `enabled` | boolean | `true` | `false` keeps the server without connecting to it. |
+| `protocol` | `"auto"`, `"2026-07-28"` | `"auto"` | The MCP protocol revision. `"auto"` starts with `initialize` and uses the stateless `2026-07-28` revision when the server rejects it. `"2026-07-28"` always uses it. |
 | `exposure` | string | `"codemode"` | How the server's tools reach the agent. See [Exposure values](#exposure-values). |
 | `toolExposure` | object | None | Exposure for single tools, by tool name. A name with `*` matches several tools. |
 | `timeout` | number | `60` | How long one request may take, in seconds. |

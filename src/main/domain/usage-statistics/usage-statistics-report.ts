@@ -11,7 +11,10 @@ import {
 } from '@shared/usage-statistics/contract'
 import { usageStatisticsEpochDay } from '@shared/usage-statistics/validation'
 import type { UsageStatisticsInstallState } from './usage-statistics-host-state'
-import type { UsageStatisticsDay } from './usage-statistics-observations'
+import type {
+  UsageStatisticsDay,
+  UsageStatisticsMemoryState,
+} from './usage-statistics-observations'
 
 const DAYS_PER_WEEK = 7
 const INSTALL_AGE_FIRST_WEEK_MAX_DAYS = 7
@@ -19,6 +22,10 @@ const INSTALL_AGE_FIRST_MONTH_MAX_DAYS = 30
 const INSTALL_AGE_FIRST_QUARTER_MAX_DAYS = 90
 const INSTALL_AGE_FIRST_YEAR_MAX_DAYS = 365
 const EXTENSIONS_SMALL_BUCKET_MAX = 5
+const MEMORY_COUNT_FEW_MAX = 5
+const MEMORY_COUNT_SOME_MAX = 20
+const MEMORY_COUNT_MANY_MAX = 100
+const UNDONE_SMALL_BUCKET_MAX = 5
 const MONDAY_OFFSET_FROM_EPOCH = 3
 const MONTH_KEY_LENGTH = 7
 
@@ -41,6 +48,39 @@ export function usageStatisticsExtensionsBucket(count: number) {
   if (count <= 0) return '0' as const
   if (count === 1) return '1' as const
   return count <= EXTENSIONS_SMALL_BUCKET_MAX ? ('2-5' as const) : ('>5' as const)
+}
+
+/** The range of a Memory count: Personal notes, or saves in the last 30 days. */
+export function usageStatisticsMemoryCountBucket(count: number) {
+  if (count <= 0) return '0' as const
+  if (count <= MEMORY_COUNT_FEW_MAX) return '1-5' as const
+  if (count <= MEMORY_COUNT_SOME_MAX) return '6-20' as const
+  return count <= MEMORY_COUNT_MANY_MAX ? ('21-100' as const) : ('>100' as const)
+}
+
+export function usageStatisticsMemoryUndoneBucket(count: number) {
+  if (count <= 0) return '0' as const
+  if (count === 1) return '1' as const
+  return count <= UNDONE_SMALL_BUCKET_MAX ? ('2-5' as const) : ('>5' as const)
+}
+
+/** Memory's `install.active` fields (#622 decision 18); a count that was not read is left out. */
+function memoryProperties(memory: UsageStatisticsMemoryState | undefined) {
+  if (!memory) return {}
+  return {
+    memory_chats: memory.notesInChats,
+    memory_projects: memory.personalNotesInProjects,
+    memory_provider: memory.provider,
+    ...(memory.notes === undefined
+      ? {}
+      : { memory_notes: usageStatisticsMemoryCountBucket(memory.notes) }),
+    ...(memory.saves === undefined
+      ? {}
+      : { memory_saves: usageStatisticsMemoryCountBucket(memory.saves) }),
+    ...(memory.savesUndone === undefined
+      ? {}
+      : { memory_saves_undone: usageStatisticsMemoryUndoneBucket(memory.savesUndone) }),
+  }
 }
 
 /** The ISO (Monday-based) week of a UTC day, as the epoch day of that week's Monday. */
@@ -77,6 +117,7 @@ function installActiveProperties(
       ? { mcp_servers: [...observations.mcpServers].sort() }
       : {}),
     ...(observations.skills.length > 0 ? { skills: [...observations.skills].sort() } : {}),
+    ...memoryProperties(observations.memory),
   }
 }
 

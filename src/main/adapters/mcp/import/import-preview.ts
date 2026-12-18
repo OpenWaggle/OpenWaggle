@@ -2,8 +2,6 @@
  * Preview of servers that can be imported from other tools. Reads their
  * configuration files and writes nothing.
  */
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { isRecord } from '@shared/utils/validation'
 import { type ParseError, parse as parseJsonc } from 'jsonc-parser'
 import { parse as parseToml } from 'smol-toml'
@@ -23,6 +21,8 @@ import {
   MCP_IMPORT_SOURCES,
   type McpImportTarget,
 } from './import-types'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
+import { fileTextIfPresent } from '../../platform-file-access'
 
 export type McpImportTargetServers = Partial<
   Record<McpImportTarget, Readonly<Record<string, unknown>>>
@@ -40,13 +40,8 @@ interface SourceServer {
   readonly suggestedTarget: McpImportTarget
 }
 
-async function readTextFromDisk(filePath: string) {
-  try {
-    return await readFile(filePath, 'utf8')
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
-    throw error
-  }
+function readTextFromDisk(filePath: string) {
+  return runPlatformEffect(fileTextIfPresent(filePath))
 }
 
 function parseSourceFile(importPath: McpImportPath, text: string) {
@@ -168,7 +163,9 @@ function candidateFor(
 
 export async function previewMcpImports(input: PreviewMcpImportsInput) {
   const readText = input.readText ?? readTextFromDisk
-  const projectPath = input.projectPath?.trim() ? path.resolve(input.projectPath) : undefined
+  const projectPath = input.projectPath?.trim()
+    ? platformPath().resolve(input.projectPath)
+    : undefined
   const candidates = new Map<string, ExternalMcpImportCandidate>()
   const errors: ExternalMcpImportSourceError[] = []
   const found = new Set<ExternalMcpImportSource>()

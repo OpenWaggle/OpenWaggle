@@ -580,6 +580,13 @@ export default defineConfig({
       },
     },
     {
+      // The main process runs on Effect platform services (ADR 0089); the rule skips tests.
+      files: ['src/main/**/*.{ts,tsx}'],
+      rules: {
+        'openwaggle/main-node-builtins': 'error',
+      },
+    },
+    {
       // Tests pass untyped fixtures and mocks on purpose, and one describe body holds a whole
       // scenario, so the unsafe-flow rules and the function length limit stay off there.
       files: TEST_FILES,
@@ -682,11 +689,13 @@ export default defineConfig({
       // The modules that read process.env: env.ts for the main process (.agents/standards.md,
       // Electron runtime); the boot shim, where importing env.ts would compile Effect Schema on
       // every launch; and the package-runner probe, which runs under the user's own Node to report
-      // the PATH their runner set, and loads nothing but built-ins.
+      // the PATH their runner set, and loads nothing but built-ins. The Session Host's boot entry
+      // reads it for the compile cache's folder for the same reason as the boot shim.
       files: [
         'src/main/env.ts',
         'src/main/boot.ts',
-        'src/main/adapters/mcp/runtime/mcp-package-runner-probe-entry.ts',
+        'src/main/boot/host-boot.ts',
+        'src/main/adapters/process-entries/mcp-package-runner-probe-entry.ts',
       ],
       rules: { 'node/no-process-env': 'off' },
     },

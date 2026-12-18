@@ -1,12 +1,13 @@
-import type { FileHandle } from 'node:fs/promises'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { fromPartial } from '@total-typescript/shoehorn'
 import JSZip from 'jszip'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { finalizeSessionExportBundle } from '../session-export-bundle'
-import { exportManifest } from './filesystem-session-export-artifact-writer.test-support'
+import {
+  exclusiveFileWith,
+  exportManifest,
+} from './filesystem-session-export-artifact-writer.test-support'
 
 const RESOURCE_COUNT = 10
 
@@ -17,17 +18,17 @@ function memorySource(
   reads: { inFlight: number; most: number },
 ) {
   const bytes = Buffer.from(contents)
-  const handle = fromPartial<FileHandle>({
-    stat: async () => fromPartial({ size: bytes.length }),
-    read: async (buffer: Buffer, offset: number, length: number, position: number) => {
+  const handle = {
+    size: async () => bytes.length,
+    read: async (buffer: Uint8Array, offset: number, length: number, position: number) => {
       reads.inFlight += 1
       reads.most = Math.max(reads.most, reads.inFlight)
       await new Promise((resolve) => setTimeout(resolve, 5))
       const bytesRead = bytes.copy(buffer, offset, position, position + length)
       reads.inFlight -= 1
-      return { bytesRead, buffer }
+      return bytesRead
     },
-  })
+  }
   return { path: filePath, handle }
 }
 
@@ -53,7 +54,7 @@ describe('finalizeSessionExportBundle hashing', () => {
       most: 0,
     })
     const destinationPath = path.join(root, 'bundle.zip')
-    const destination = await fs.open(destinationPath, 'w')
+    const destination = await exclusiveFileWith(destinationPath)
     try {
       await finalizeSessionExportBundle({
         sources: [...resources].reverse().concat(transcript),

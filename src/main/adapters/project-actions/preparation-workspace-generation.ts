@@ -1,16 +1,19 @@
-import { lstat, realpath } from 'node:fs/promises'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import { worktreePreparationHeadline } from '@shared/domain/worktree-preparation-messages'
-import { isEnoent, isNodeError } from '@shared/utils/node-error'
 import {
   isSameDurableDirectoryIdentity,
   type WorkspaceDirectoryIdentity,
   type WorkspaceGenerationCheck,
 } from '../../domain/workspace-generation'
 import { createLogger } from '../../logger'
+import { runPlatformEffect } from '../../platform/platform-services'
+import { realPathAsStored } from '../filesystem/real-path-as-stored'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
-import { readActionWorkspaceIdentity } from './action-manifest-file'
+import { actionWorkspaceIdentity } from './action-manifest-file'
 import type { StoredWorkspacePreparation } from './preparation-persistence'
 import { EMPTY_PREPARATION_EXECUTION } from './workspace-preparation-model'
+import { isPlatformFailure } from '../../platform/platform-file-errors'
 
 export function resetPreparationForBirth(state: StoredWorkspacePreparation) {
   return {
@@ -57,13 +60,17 @@ export function isPendingPreparationBirth(state: StoredWorkspacePreparation) {
   )
 }
 
-export async function readPreparationWorkspaceIdentity(workspacePath: string) {
-  try {
-    return await readActionWorkspaceIdentity(await realpath(workspacePath))
-  } catch (error) {
-    if (isEnoent(error) || isNodeError(error, 'ENOTDIR') || isNodeError(error, 'ELOOP')) return null
-    throw error
-  }
+export function readPreparationWorkspaceIdentity(workspacePath: string) {
+  return runPlatformEffect(
+    realPathAsStored(workspacePath).pipe(
+      Effect.flatMap(actionWorkspaceIdentity),
+      // A missing folder, a file on the way there or a looping link: no folder to record.
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'NotFound', 'BadResource'),
+        () => Effect.succeed(null),
+      ),
+    ),
+  )
 }
 
 /**
@@ -152,15 +159,16 @@ export function unreadableWorktreeError(workspace: ActionRunWorkspace, error: un
  * Whether anything is at the path. A looping link or a file on the way there counts as
  * something: Recreate worktree cannot create a folder under either until it is removed.
  */
-async function pathExists(workspacePath: string) {
-  try {
-    await lstat(workspacePath)
-    return true
-  } catch (error) {
-    if (isNodeError(error, 'ELOOP') || isNodeError(error, 'ENOTDIR')) return true
-    if (isEnoent(error)) return false
-    throw error
-  }
+function pathExists(workspacePath: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.lstat(workspacePath)).pipe(
+      Effect.as(true),
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'NotFound', 'BadResource'),
+        (error) => Effect.succeed(!isPlatformFailure(error, 'NotFound')),
+      ),
+    ),
+  )
 }
 
 async function observeGeneration(workspacePath: string, recorded: WorkspaceDirectoryIdentity) {

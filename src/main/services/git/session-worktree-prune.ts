@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { pathExists } from '../../adapters/git/platform-files'
 import { removeGitWorktree, validateGitWorktreeRemoval } from '../../adapters/git/worktree'
 import { createLogger } from '../../logger'
 import {
@@ -127,7 +127,7 @@ async function removalFailedFor(
     path: worktreePath,
   })
   if (result.ok) return false
-  if (result.code === 'not-found' && (allowMissingWorktree || !existsSync(worktreePath))) {
+  if (result.code === 'not-found' && (allowMissingWorktree || !(await pathExists(worktreePath)))) {
     // Settings may have removed an archived Session's worktree (ADR 0060); nothing is left to keep.
     return false
   }

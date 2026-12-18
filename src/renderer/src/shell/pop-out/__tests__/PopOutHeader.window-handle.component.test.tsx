@@ -97,7 +97,7 @@ describe('the pop-out header is its window handle on macOS', () => {
       (element) => element.getAttribute('aria-label') ?? element.textContent,
     )
     expect(outOfDrag).toEqual([
-      '3 Workers running, open Hive panel',
+      '3 Workers running, show them in the Hive panel',
       expect.stringMatching(/Session Summary$/u),
       'Return to app',
     ])

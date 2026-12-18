@@ -42,9 +42,9 @@ floors, such as `"js-yaml@^4": ^4.3.2`, which force a transitive dependency up t
 and on purpose still accept its later patches. Other overrides pin a transitive version exactly
 because two packages must agree on it, as with the TanStack Router packages.
 When the fix is only in a new major, the override pins it under the one parent that needs it:
-`{"@sentry/bundler-plugins": {"glob": "14.0.6"}}` replaces the `glob@^13` that
-`@sentry/bundler-plugins` 11.10 takes (GHSA-3g3m-2fjr-6pw4, fixed in 14.0.2), until a Sentry
-release that depends on `glob@^14` (11.20) is seven days old.
+`{"@sentry/bundler-plugins": {"glob": "14.0.6"}}` replaced the `glob@^13` that
+`@sentry/bundler-plugins` 11.10 took (GHSA-3g3m-2fjr-6pw4, fixed in 14.0.2) until
+`@sentry/electron` 8.5 brought `@sentry/bundler-plugins` 11.16, which depends on `glob@^14`.
 `bun run check:repository-standards` checks their *form*: every override must be written the way npm reads it, so a transitive pin is
 the parent's object (`{"@huggingface/transformers": {"onnxruntime-node": "1.23.2"}}`) and never a
 `pkg>dep` key. npm 11 rejects a `pkg>dep` key with `Override without name`, and `npx`/`npm exec`
@@ -87,6 +87,19 @@ from npm and go through the release-age gate and the provenance check like any o
 new version. Versions already in `bun.lock` are not checked again. A new exception needs an exact
 `name@version` entry in `minimumReleaseAgeExcludes`, with its reason in a comment next to it.
 
+Pi packages are the one standing exception. `minimumReleaseAgeExcludes` names every
+`@earendil-works/pi-*` package by its bare name, which Bun reads as every version. That covers
+the `pi-runtime` catalog and the Pi packages the release pulls in without a catalog pin, such as
+`pi-schema`. OpenWaggle runs on Pi and shows Pi's models, providers and sign-ins, so it takes a Pi
+release when it ships, as a person who upgrades Pi on their own machine would. Waiting seven days
+would leave OpenWaggle users a week behind Pi users on the same models and fixes. Pi packages
+still go through `check:provenance`, and each upgrade is reviewed by hand, because its patches
+have to be re-ported ([Pi runtime upgrades](pi-runtime-upgrades.md)). `check:pi-runtime` fails
+when a Pi package the catalog pins or `bun.lock` resolves has no bare-name entry, when an entry
+names a Pi package neither has, and when a Pi entry carries a version or a wildcard. The exemption
+does not reach the packages Pi depends on, so a dependency a new Pi release moves to a version
+younger than seven days still needs its own exact entry.
+
 Bun has no provenance trust policy, so `bun run check:provenance`, part of `bun run check`, does
 what pnpm's `trustPolicy: no-downgrade` did. It fails when a locked version has no npm provenance
 but a stable version of the same package published before it had. Versions published more than 30
@@ -111,9 +124,8 @@ Update Pi with each matched Pi release, by following [Pi runtime upgrades](pi-ru
 The patches to `pi-ai` and `pi-coding-agent` have to be re-ported every time.
 
 Take a security fix as soon as the fixed release is seven days old. If it can't wait, add a
-release-age exception with its reason and the date it can be removed. Only the Pi entries have an
-expiry that `check:pi-runtime` enforces. For any other exception the date is a comment, so remove
-the entry by hand once it passes. A vulnerable transitive dependency gets an override floor
+release-age exception with its reason and the date it can be removed. The date is a comment, so
+remove the entry by hand once it passes. A vulnerable transitive dependency gets an override floor
 instead.
 
 Update everything else in batches, about once a month, and never during an RC freeze. Run

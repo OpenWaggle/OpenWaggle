@@ -1,3 +1,9 @@
+// A process of its own: it installs the main process's platform services before any main module
+// it loads reads them (ADR 0089), and binds the Electron Host shell before any reads a slot (ADR
+// 0090), as the app's composition root does. Staging a credential starts the bound child scripts
+// through the child script runtime slot.
+import '../../../../src/main/install-node-platform-services'
+import '../../../../src/main/desktop-shell/host-shell-electron'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -69,7 +75,7 @@ async function descriptorProbe() {
           {
             env: { ...getSafeChildEnv(), ELECTRON_RUN_AS_NODE: '1' },
             windowsHide: true,
-            stdio: ['ignore', 'pipe', 'ignore', source.fd],
+            stdio: ['ignore', 'pipe', 'ignore', source.descriptor],
           },
         )
         const timer = setTimeout(() => child.kill('SIGKILL'), CHILD_TIMEOUT_MS)

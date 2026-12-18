@@ -88,11 +88,12 @@ describe('SessionAuthorizationModeMenu', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Session access mode: YOLO' }))
+    // With nothing chosen anywhere, the session inherits the app default, Ask for Approval.
+    fireEvent.click(screen.getByRole('button', { name: 'Session access mode: Ask for approval' }))
     const options = screen.getAllByRole('menuitemradio')
     expect(options).toHaveLength(2)
-    expect(screen.getByRole('menuitemradio', { name: 'YOLO (Full Access)' })).toBeChecked()
-    expect(screen.getByRole('menuitemradio', { name: 'Ask for Approval' })).not.toBeChecked()
+    expect(screen.getByRole('menuitemradio', { name: 'Ask for Approval' })).toBeChecked()
+    expect(screen.getByRole('menuitemradio', { name: 'YOLO (Full Access)' })).not.toBeChecked()
     expect(screen.queryByText(/Default/)).not.toBeInTheDocument()
   })
 
@@ -105,10 +106,10 @@ describe('SessionAuthorizationModeMenu', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Session access mode: YOLO' }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ask for Approval' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Session access mode: Ask for approval' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'YOLO (Full Access)' }))
 
-    expect(onSetAuthorizationMode).toHaveBeenCalledWith('ask-for-approval')
+    expect(onSetAuthorizationMode).toHaveBeenCalledWith('yolo')
   })
 
   it('lets a draft choose an explicit mode before the session exists', () => {
@@ -121,15 +122,11 @@ describe('SessionAuthorizationModeMenu', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Session access mode: YOLO' }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Ask for Approval' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Session access mode: Ask for approval' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'YOLO (Full Access)' }))
 
-    expect(
-      screen.getByRole('button', { name: 'Session access mode: Ask for approval' }),
-    ).toBeEnabled()
-    expect(useDraftAuthorizationModeStore.getState().byProjectPath['/tmp/project']).toBe(
-      'ask-for-approval',
-    )
+    expect(screen.getByRole('button', { name: 'Session access mode: YOLO' })).toBeEnabled()
+    expect(useDraftAuthorizationModeStore.getState().byProjectPath['/tmp/project']).toBe('yolo')
     expect(onSetAuthorizationMode).not.toHaveBeenCalled()
   })
 })

@@ -7,6 +7,10 @@ import { SettingsStoreReadError } from '../errors'
 import { createLogger } from '../logger'
 import { publishSettingsStoreState, resetHostSnapshotForTests } from './authoritative-settings'
 import { collectInitialDefaultWrites } from './settings/initial-default-writes'
+import {
+  forgetMemorySetupProfileForTests,
+  withInitialDefaults,
+} from './settings/initial-defaults-read'
 import { CURRENT_SETTINGS_KEYS } from './settings/keys'
 import { validatePersistedSettings } from './settings/persisted-validation'
 import { collectSettingsPatchWrites } from './settings/persistence-plan'
@@ -17,10 +21,12 @@ import {
 } from './settings/snapshot'
 import {
   chainWriteQueue,
+  clearUncommittedInitialWrites,
   describeError,
   enqueueSettingsWrite,
   flushWriteQueue,
   queueStoredSettingWrite,
+  writeInitialSettingsToDb,
   writeStoredSettingsToDb,
 } from './settings/write-queue'
 import { runStoreEffect } from './store-runtime'
@@ -102,13 +108,19 @@ export async function initializeSettingsStore() {
     try {
       const storedSettings = await listStoredSettings()
       validatePersistedSettings(storedSettings)
-      const built = buildSettingsSnapshot(storedSettings)
+      const built = buildSettingsSnapshot(await withInitialDefaults(storedSettings))
       settingsCache = built.settings
       settingsReadError = null
       publishSettingsState({ ready: true })
 
-      for (const write of collectInitialDefaultWrites(storedSettings, built.settings)) {
-        void queueStoredSettingWrite(write.key, write.value).catch(() => undefined)
+      // One transaction. If it fails, every later write retries it, filling only unsaved keys:
+      // saved settings without an access mode would make a new install look old on its next start.
+      const initialWrites = collectInitialDefaultWrites(storedSettings, built.settings)
+      if (initialWrites.length > 0) {
+        void enqueueSettingsWrite(
+          () => writeInitialSettingsToDb(initialWrites),
+          'initial defaults',
+        ).catch(() => undefined)
       }
     } catch (error) {
       settingsReadError = toSettingsReadError(error)
@@ -134,7 +146,7 @@ export function refreshSettingsStore() {
     try {
       const storedSettings = await listStoredSettings()
       validatePersistedSettings(storedSettings)
-      settingsCache = buildSettingsSnapshot(storedSettings).settings
+      settingsCache = buildSettingsSnapshot(await withInitialDefaults(storedSettings)).settings
       settingsReadError = null
       publishSettingsState({ ready: true })
     } catch (error) {
@@ -180,8 +192,10 @@ export async function flushSettingsStoreForTests() {
  */
 export async function resetSettingsStoreForTests() {
   await flushWriteQueue()
+  clearUncommittedInitialWrites()
   initializationPromise = null
   settingsReadError = null
+  forgetMemorySetupProfileForTests()
   settingsCache = createDefaultSettingsSnapshot()
   resetHostSnapshotForTests()
   publishSettingsState({ ready: false })

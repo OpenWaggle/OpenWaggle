@@ -48,6 +48,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'capability_denied',
     'follow_up_adopt_requires_desktop_user',
     'follow_up_edit_requires_desktop_user',
+    'interaction-requires-person',
     'machine_work_requires_desktop_user',
     'management_envelope_exceeded',
     'management_envelope_missing',
@@ -82,6 +83,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'task_not_found',
   ],
   conflict: [
+    'already_compacted',
     'chat_worker_not_movable',
     'creator_identity_unsupported',
     'cursor_expired',
@@ -120,6 +122,7 @@ const RELEASED_REFUSAL_KINDS: Readonly<Record<SessionHostErrorKind, readonly str
     'machine_lane_backpressure',
     'model_provider_restricted',
     'model_requires_idle_session',
+    'nothing_to_compact',
     'parent_capacity_reached',
     'parent_concurrency_limit_reached',
     'parent_run_changed',

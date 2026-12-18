@@ -1,23 +1,26 @@
-import { existsSync, readdirSync, statSync } from 'node:fs'
-import path, { basename, dirname, join, resolve } from 'node:path'
-import { getAgentDir, SessionManager } from '@earendil-works/pi-coding-agent'
+import { SessionManager } from '@earendil-works/pi-coding-agent'
 import { SESSION_WORKTREE_MISSING_MESSAGE } from '@shared/domain/session-worktree-messages'
 import type { SessionDetail } from '@shared/types/session'
-import { errorCode } from '@shared/utils/node-error'
-import { resolvePiSessionDirectory } from '../pi-session-directory'
-import { isInsideProjectLocation, physicalPath } from '../pi-session-project-paths'
-import { logger, REUSE_PARSED_PI_FILE } from './constants'
-import { loggedErrorCode } from './logged-error-code'
+import * as Effect from 'effect/Effect'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../../../platform/platform-services'
+import { pathExists as folderExists } from '../pi-file-info'
+import { isInsideProjectLocation, physicalPath, physicalPathOf } from '../pi-session-project-paths'
+import { REUSE_PARSED_PI_FILE } from './constants'
 import { piFileCwd } from './pi-file-header-cwd'
-import {
-  assertNoPiSessionFileToReplace,
-  isReadablePiSessionFile,
-  unavailabilityOf,
-  warnIfTranscriptLost,
-} from './missing-session-file'
+import { assertNoPiSessionFileToReplace, warnIfTranscriptLost } from './missing-session-file'
 import { piEntryNodeIds } from './pi-entry-node-ids'
 import { newPiSessionDirectory, startRecordedPiSessionFile } from './recorded-session-file'
 import { onlyUsageAppendedAfter } from './usage-only-appends'
+import { existingPiSessionFile, findExistingPiSessionFile } from './pi-session-file-search'
+
+export {
+  findExistingPiSessionFile,
+  findPiSessionFiles,
+  piSessionDirectoryFor,
+  piSessionIdOfFile,
+  piSessionSearchDirectories,
+} from './pi-session-file-search'
 
 /**
  * The opened checkout for a session.
@@ -52,10 +55,22 @@ export function sessionRootPath(session: SessionDetail) {
  * the project falls back to the checkout.
  */
 export function resolveLocalWorkingPath(session: SessionDetail, projectPath: string) {
-  const cwd = session.piSessionCwd ?? piFileCwd(session.piSessionFile)
-  // Pi records the physical folder, so a project opened through a link is matched by both.
-  if (!cwd || !isInsideProjectLocation(cwd, projectPath) || !existsSync(cwd)) return projectPath
-  return path.resolve(cwd)
+  return runPlatformEffect(localWorkingPath(session, projectPath))
+}
+
+function localWorkingPath(session: SessionDetail, projectPath: string) {
+  return Effect.gen(function* () {
+    const cwd = session.piSessionCwd ?? (yield* piFileCwd(session.piSessionFile))
+    if (!cwd) return projectPath
+    // Pi records the physical folder, so a project opened through a link is matched by both.
+    const [inside, there] = yield* Effect.all(
+      [isInsideProjectLocation(cwd, projectPath), folderExists(cwd)],
+      { concurrency: 'unbounded' },
+    )
+    if (!inside || !there) return projectPath
+    const path = yield* Path.Path
+    return path.resolve(cwd)
+  })
 }
 
 /**
@@ -64,12 +79,16 @@ export function resolveLocalWorkingPath(session: SessionDetail, projectPath: str
  * or switched, so a read that only shows something answers "unknown" instead of refusing.
  */
 export function sessionWorkingFolderMissing(session: SessionDetail) {
-  if (session.projectPath === null && session.chatFolderPath) {
-    return !existsSync(session.chatFolderPath)
-  }
-  if (session.workspaceKind !== 'worktree') return false
-  const worktreePath = session.worktreePath?.trim()
-  return worktreePath ? !existsSync(worktreePath) : false
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      if (session.projectPath === null && session.chatFolderPath) {
+        return !(yield* folderExists(session.chatFolderPath))
+      }
+      if (session.workspaceKind !== 'worktree') return false
+      const worktreePath = session.worktreePath?.trim()
+      return worktreePath ? !(yield* folderExists(worktreePath)) : false
+    }),
+  )
 }
 
 /**
@@ -86,18 +105,25 @@ export function sessionWorkingFolderMissing(session: SessionDetail) {
  * who hits this has a way forward that does not involve guessing.
  */
 export function resolveSessionWorkingPath(session: SessionDetail) {
-  if (session.projectPath === null && session.chatFolderPath) {
-    if (existsSync(session.chatFolderPath)) return session.chatFolderPath
-    throw new Error(`The Chat folder ${session.chatFolderPath} is missing.`)
-  }
-  const projectPath = requireSessionProjectPath(session)
-  if (session.workspaceKind !== 'worktree') return resolveLocalWorkingPath(session, projectPath)
+  return runPlatformEffect(sessionWorkingPath(session))
+}
 
-  const worktreePath = session.worktreePath?.trim()
-  if (!worktreePath) return projectPath
-  if (existsSync(worktreePath)) return worktreePath
+function sessionWorkingPath(session: SessionDetail) {
+  return Effect.gen(function* () {
+    const chatFolderPath = session.projectPath === null ? session.chatFolderPath : undefined
+    if (chatFolderPath) {
+      if (yield* folderExists(chatFolderPath)) return chatFolderPath
+      return yield* Effect.fail(new Error(`The Chat folder ${chatFolderPath} is missing.`))
+    }
+    const projectPath = requireSessionProjectPath(session)
+    if (session.workspaceKind !== 'worktree') return yield* localWorkingPath(session, projectPath)
 
-  throw new Error(SESSION_WORKTREE_MISSING_MESSAGE)
+    const worktreePath = session.worktreePath?.trim()
+    if (!worktreePath) return projectPath
+    if (yield* folderExists(worktreePath)) return worktreePath
+
+    return yield* Effect.fail(new Error(SESSION_WORKTREE_MISSING_MESSAGE))
+  })
 }
 
 /**
@@ -136,116 +162,6 @@ function leafContinuesThrough(sessionManager: SessionManager, entryId: string) {
   return false
 }
 
-function piSessionFilesIn(directory: string, piSessionId: string) {
-  try {
-    // Exact id match: Pi allows `_` in session ids, so `<time>_review_<id>.jsonl` also ends with
-    // `_<id>.jsonl` but belongs to another Pi session. Every file is listed, readable or not.
-    return readdirSync(directory)
-      .filter((name) => piSessionIdOfFile(name) === piSessionId)
-      .map((name) => join(directory, name))
-  } catch (error) {
-    if (errorCode(error) !== 'ENOENT') {
-      logger.warn('Could not list a Pi session directory', {
-        directory,
-        code: loggedErrorCode(error),
-      })
-    }
-    return []
-  }
-}
-
-function modifiedAt(file: string) {
-  try {
-    return statSync(file).mtimeMs
-  } catch {
-    return Number.NEGATIVE_INFINITY
-  }
-}
-
-/**
- * The directory Pi keeps `cwd`'s session files in, computed without creating it: a configured
- * session directory (`resolvePiSessionDirectory`), otherwise Pi's default folder for `cwd`.
- */
-export function piSessionDirectoryFor(cwd: string) {
-  const configured = resolvePiSessionDirectory(cwd)
-  if (configured) return configured
-  const safePath = `--${resolve(cwd)
-    .replace(/^[/\\]/, '')
-    .replace(/[/\\:]/g, '-')}--`
-  return join(getAgentDir(), 'sessions', safePath)
-}
-
-type PiSessionFileLocation = Pick<
-  SessionDetail,
-  'piSessionFile' | 'piSessionId' | 'projectPath' | 'worktreePath'
->
-
-const PI_SESSION_FILE_EXTENSION = '.jsonl'
-
-/**
- * The Pi session id a Pi session file belongs to, read from its name.
- *
- * Pi names every session file `<creation time>_<Pi session id>.jsonl`, and the creation time holds
- * no underscore. A path that does not follow that convention identifies no Pi session.
- */
-export function piSessionIdOfFile(file: string) {
-  const name = basename(file)
-  if (!name.endsWith(PI_SESSION_FILE_EXTENSION)) return undefined
-  const separator = name.indexOf('_')
-  if (separator < 0) return undefined
-  const piSessionId = name.slice(separator + 1, -PI_SESSION_FILE_EXTENSION.length)
-  return piSessionId || undefined
-}
-
-/**
- * Every file that holds a transcript of the Session's Pi session id, newest first.
- *
- * Looks in the folders of its run directory, recorded path, checkout and worktree, as it moves.
- * See {@link findExistingPiSessionFile} for why a transcript can live outside the recorded path.
- * Only files named for the Session's own Pi session id are returned, never another session's.
- */
-export function findPiSessionFiles(session: PiSessionFileLocation, runDirectory?: string) {
-  const piSessionId = session.piSessionId
-  if (!piSessionId) return []
-  const candidates = piSessionSearchDirectories(session, runDirectory).flatMap((directory) =>
-    piSessionFilesIn(directory, piSessionId),
-  )
-  // The newest file is the one the last run wrote; earlier ones are abandoned copies.
-  return candidates.sort((left, right) => modifiedAt(right) - modifiedAt(left))
-}
-
-// The folders `findPiSessionFiles` looks in for the Session's Pi files.
-export function piSessionSearchDirectories(session: PiSessionFileLocation, runDirectory?: string) {
-  const directories = new Set<string>()
-  // A folder's files may be under its path or the one it resolves to, as `pi` files them.
-  const addFolder = (folder: string) => {
-    directories.add(piSessionDirectoryFor(folder))
-    directories.add(piSessionDirectoryFor(physicalPath(folder)))
-  }
-  if (runDirectory) addFolder(runDirectory)
-  if (session.piSessionFile) directories.add(dirname(session.piSessionFile))
-  if (session.projectPath) addFolder(session.projectPath)
-  const worktreePath = session.worktreePath?.trim()
-  if (worktreePath) addFolder(worktreePath)
-  return [...directories]
-}
-
-/**
- * Finds the Pi file a Session's transcript lives in, which may be another than the recorded one:
- * an earlier first run wrote its own file, by Pi session id, in the run directory's Pi folder, and
- * a Host that stopped before the run's snapshot was saved left the Session pointing at a file that
- * was never written. Starting a fresh manager then silently drops the whole conversation, so look
- * for that file first, with {@link findPiSessionFiles}. Only a file that may be read is found, and
- * only when the recorded file is gone from a folder that is there: one out of reach (its folder
- * missing or not searchable, or the file unreadable) is never replaced by an older copy.
- */
-export function findExistingPiSessionFile(session: PiSessionFileLocation, runDirectory?: string) {
-  const recorded = session.piSessionFile
-  if (recorded && isReadablePiSessionFile(recorded)) return recorded
-  if (recorded && unavailabilityOf(recorded)) return undefined
-  return findPiSessionFiles(session, runDirectory).find(isReadablePiSessionFile)
-}
-
 /**
  * Only a Run's manager starts the Session's Pi file; any other operation (`forRun: false`) on a
  * Session without one gets a manager that does not persist, never a file `pi --resume` lists.
@@ -255,28 +171,33 @@ export function createSessionManagerForSession(
   projectPath: string,
   options: { readonly forRun?: boolean } = {},
 ) {
-  const existingFile = findExistingPiSessionFile(session, projectPath)
-  if (existingFile) return openSessionManager(session, existingFile, projectPath)
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const existingFile = yield* existingPiSessionFile(session, projectPath)
+      if (existingFile) return openSessionManager(session, existingFile, projectPath)
 
-  assertNoPiSessionFileToReplace(session)
-  if (options.forRun === false) {
-    return SessionManager.inMemory(
-      physicalPath(projectPath),
-      session.piSessionId ? { id: session.piSessionId } : undefined,
-    )
-  }
-  warnIfTranscriptLost(session)
-  const started = startRecordedPiSessionFile(session, physicalPath(projectPath))
-  if (started) return openSessionManager(session, started, projectPath)
-  // Headed and filed under the physical folder, as `pi` run there would be.
-  const fresh = SessionManager.create(
-    physicalPath(projectPath),
-    newPiSessionDirectory(session, projectPath),
+      yield* assertNoPiSessionFileToReplace(session)
+      const physicalProjectPath = yield* physicalPathOf(projectPath)
+      if (options.forRun === false) {
+        return SessionManager.inMemory(
+          physicalProjectPath,
+          session.piSessionId ? { id: session.piSessionId } : undefined,
+        )
+      }
+      warnIfTranscriptLost(session)
+      const started = yield* startRecordedPiSessionFile(session, physicalProjectPath)
+      if (started) return openSessionManager(session, started, projectPath)
+      // Headed and filed under the physical folder, as `pi` run there would be.
+      const fresh = SessionManager.create(
+        physicalProjectPath,
+        newPiSessionDirectory(session, projectPath),
+      )
+      if (session.piSessionId) {
+        fresh.newSession({ id: session.piSessionId })
+      }
+      return fresh
+    }),
   )
-  if (session.piSessionId) {
-    fresh.newSession({ id: session.piSessionId })
-  }
-  return fresh
 }
 
 function openSessionManager(session: SessionDetail, file: string, projectPath: string) {
@@ -300,10 +221,10 @@ export async function createReadOnlySessionManagerForSession(
   session: SessionDetail,
   projectPath: string,
 ) {
-  const file = findExistingPiSessionFile(session, projectPath)
+  const file = await findExistingPiSessionFile(session, projectPath)
   if (!file) {
     return SessionManager.inMemory(
-      physicalPath(projectPath),
+      await physicalPath(projectPath),
       session.piSessionId ? { id: session.piSessionId } : undefined,
     )
   }

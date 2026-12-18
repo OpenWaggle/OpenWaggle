@@ -10,6 +10,7 @@ import { ProviderService } from '../../../ports/provider-service'
 import { SessionProjectionRepository } from '../../../ports/session-projection-repository'
 import { SettingsService } from '../../../services/settings-service'
 import { EmptyExtensionRuntimeLayer } from '../../__tests__/extension-runtime-test-layer'
+import { quietRunMemoryContext } from './preflight-test-support'
 
 const session = fromPartial<SessionDetail>({
   id: SessionId('chat-1'),
@@ -62,7 +63,7 @@ async function kernelInputWith(chatInstructions: string) {
   })
   await Effect.runPromise(
     Effect.gen(function* () {
-      const preflight = yield* loadAgentRunPreflight(input)
+      const preflight = yield* loadAgentRunPreflight(input, quietRunMemoryContext())
       if (!preflight.ok) throw new Error('The preflight refused the Run')
       yield* runAgentKernel(input, { ...input.payload, attachments: [] }, preflight)
     }).pipe(Effect.provide(layer)),

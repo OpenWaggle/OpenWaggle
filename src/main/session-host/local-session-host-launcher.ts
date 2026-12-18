@@ -1,10 +1,12 @@
-import { appLifecycle } from '../desktop-shell/app-lifecycle'
-import { appPaths } from '../desktop-shell/app-paths'
 import { desktopShellEnvironmentRefreshStartedAt } from '../desktop-shell-environment-process'
-import { launchHeadlessBackgroundProcess } from '../desktop-ui'
+import { launchHeadlessBackgroundProcess } from '../headless-background-process'
+import { appLifecycle } from '../host-shell/app-lifecycle'
+import { appPaths } from '../host-shell/app-paths'
 import { env, getSessionHostChildEnv } from '../env'
+import { withFileSystem } from '../platform/platform-file-errors'
 import { startupTimingsRequested } from '../startup-timing'
 import { awaitWithSignal } from './await-with-signal'
+import { type HostLaunchClaims, hostLaunchClaims } from './host-launch-claim'
 import { canConnectToLocalSessionHost } from './local-session-host-connect-probe'
 import { probeLocalSessionHost } from './local-session-client'
 import {
@@ -27,7 +29,9 @@ import { refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
   type SessionHostLogLevel,
   sessionHostChildEnvironmentFrom,
-  sessionHostLaunchCommandFor,
+  sessionHostLaunch,
+  appImageSessionHostLauncherPath,
+  sessionHostLaunchCommand,
 } from './session-host-launch-command'
 import type { SessionHostOwnership } from './session-host-ownership'
 import { makeSharedOperations } from './shared-operations'
@@ -43,18 +47,27 @@ export type { LaunchedSessionHost }
  */
 export const MAX_ENDED_HOST_LAUNCHES = 3
 
-export { sessionHostLaunchCommand } from './session-host-launch-command'
-
-/** The command that launches a Host with the switches this process was started with. */
-export function currentSessionHostLaunchCommand() {
+/**
+ * The command that launches this app's Host. An AppImage's launcher is read from the app's
+ * resources first, while the app's mount still exists.
+ */
+export async function currentSessionHostLaunchCommand() {
   const appImagePath = env.APPIMAGE
-  return sessionHostLaunchCommandFor({
+  const target = {
     platform: process.platform,
     isPackaged: appLifecycle.isPackaged(),
-    executablePath: process.execPath,
     appPath: appPaths.appRoot(),
     ...(appImagePath ? { appImagePath } : {}),
-    commandLine: appLifecycle.commandLine,
+  }
+  const launcherPath = appImageSessionHostLauncherPath(target)
+  const appImageLauncher =
+    launcherPath === undefined
+      ? undefined
+      : await withFileSystem((fs) => fs.readFileString(launcherPath))
+  return sessionHostLaunchCommand({
+    ...target,
+    executablePath: process.execPath,
+    ...(appImageLauncher === undefined ? {} : { appImageLauncher }),
   })
 }
 
@@ -91,6 +104,8 @@ export interface LocalSessionHostLauncherDependencies extends LocalSessionHostRe
    * that never ends, and the wait for it to listen then runs to its deadline.
    */
   readonly launch: () => LaunchedSessionHost | undefined | Promise<LaunchedSessionHost | undefined>
+  /** Another client's launch in progress; without it every client judges by ownership alone. */
+  readonly launchClaims?: HostLaunchClaims
 }
 
 export function isLocalSessionHostUnavailable(error: unknown) {
@@ -111,16 +126,18 @@ export const defaultLocalSessionHostLauncherDependencies: LocalSessionHostLaunch
       throw error
     }
   },
-  launch: () =>
-    launchHeadlessBackgroundProcess({
-      ...currentSessionHostLaunchCommand(),
-      environment: sessionHostChildEnvironment({
-        userDataRoot: appPaths.userData(),
-        ...(env.OPENWAGGLE_LOG_LEVEL ? { logLevel: env.OPENWAGGLE_LOG_LEVEL } : {}),
-        startupTimings: startupTimingsRequested(),
-        ...shellEnvironmentRefresh(),
-      }),
-    }),
+  launch: async () =>
+    launchHeadlessBackgroundProcess(
+      sessionHostLaunch(
+        await currentSessionHostLaunchCommand(),
+        sessionHostChildEnvironment({
+          userDataRoot: appPaths.userData(),
+          ...(env.OPENWAGGLE_LOG_LEVEL ? { logLevel: env.OPENWAGGLE_LOG_LEVEL } : {}),
+          startupTimings: startupTimingsRequested(),
+          ...shellEnvironmentRefresh(),
+        }),
+      ),
+    ),
   now: Date.now,
   wait: (milliseconds, signal) =>
     new Promise((resolve, reject) => {
@@ -136,6 +153,7 @@ export const defaultLocalSessionHostLauncherDependencies: LocalSessionHostLaunch
       signal?.addEventListener('abort', abort, { once: true })
     }),
   refreshPaths: refreshLocalSessionHostEndpoint,
+  launchClaims: hostLaunchClaims,
 }
 
 /** Waits until the Host at `endpoint` stops listening; false once `timeoutMs` passed first. */
@@ -151,6 +169,16 @@ export async function waitForLocalSessionHostRelease(
     dependencies,
     ...(signal ? { signal } : {}),
   })
+}
+
+/** Whether another live process claimed a launch of this profile's Host (`host-launch-claim.ts`). */
+async function launchingElsewhere(
+  input: LocalSessionClientConnectionInput,
+  dependencies: LocalSessionHostLauncherDependencies,
+) {
+  const claims = dependencies.launchClaims
+  if (!claims) return false
+  return awaitWithSignal(claims.launchingElsewhere(input.paths.stateRoot), input.signal)
 }
 
 async function waitForLocalSessionHostAuthority(
@@ -199,6 +227,12 @@ async function waitForLocalSessionHostAuthority(
       await awaitWithSignal(dependencies.wait(HOST_POLL_INTERVAL_MS, input.signal), input.signal)
       continue
     }
+    // Free so far, but another client launched a Host that has not taken the profile yet: its
+    // socket is waited for, as an owner's is, instead of launching a second Host that would exit.
+    if (await launchingElsewhere(input, dependencies)) {
+      await awaitWithSignal(dependencies.wait(HOST_POLL_INTERVAL_MS, input.signal), input.signal)
+      continue
+    }
     const ownership = await dependencies.tryAcquireOwnership(input.paths.databasePath)
     if (ownership) {
       await ownership.release()
@@ -243,11 +277,17 @@ export async function ensureLocalSessionHost(
     if (authority.status === 'connected') return authority.negotiation
     try {
       await sharedLaunches(dependencies, input.paths.databasePath, input.signal, async (signal) => {
-        input.onLaunching?.()
-        const launched = await dependencies.launch()
-        input.onLaunched?.()
-        signal.throwIfAborted()
-        await waitForCompatibleHost({ ...input, signal }, remaining(), dependencies, launched)
+        // Claimed first, so a client that starts while this Host loads waits for it.
+        const claim = await dependencies.launchClaims?.claim(input.paths.stateRoot)
+        try {
+          input.onLaunching?.()
+          const launched = await dependencies.launch()
+          input.onLaunched?.()
+          signal.throwIfAborted()
+          await waitForCompatibleHost({ ...input, signal }, remaining(), dependencies, launched)
+        } finally {
+          if (claim) await dependencies.launchClaims?.release(input.paths.stateRoot, claim)
+        }
       })
     } catch (error) {
       // The Host it launched exited before it listened: look for authority again, which attaches

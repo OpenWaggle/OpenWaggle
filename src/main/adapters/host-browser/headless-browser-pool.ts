@@ -32,7 +32,7 @@ export function toError(cause: unknown) {
 }
 
 /**
- * The Host's one headless browser, launched on first use (downloading it first, ADR 0085) and
+ * The Host's one headless browser, launched on first use (downloading it first, ADR 0091) and
  * closed after it sits idle, with one browser context per Session so Sessions share no cookies.
  */
 export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {

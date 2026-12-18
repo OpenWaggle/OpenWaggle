@@ -37,7 +37,7 @@ const ocrWorkerReplySchema = Schema.Struct({
 })
 
 /**
- * Starts the OCR worker entry file (src/main/utils/ocr-tesseract-worker-entry.ts, as the main build
+ * Starts the OCR worker entry file (src/main/adapters/process-entries/ocr-tesseract-worker-entry.ts, as the main build
  * emits it) and sends it the first job `createWorker` sends: load and start the Tesseract core. It
  * resolves once the core's WASM runs, before any language data loads, so the packaged app's own
  * entry, modules and core files are checked on every platform. It rejects on a `reject` reply, a

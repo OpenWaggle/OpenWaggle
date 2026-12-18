@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResourceActivity, SessionResourceActor } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
@@ -72,7 +71,7 @@ export function captureLink(input: LinkCaptureInput) {
     const repository = yield* SessionResourceRepository
     const id = linkOccurrenceId(input)
     if (yield* repository.hasOccurrence(input.sessionId, id)) return
-    const resourceId = randomUUID()
+    const resourceId = globalThis.crypto.randomUUID()
     const canonicalKey = `${input.link.image ? 'image-url' : 'url'}:${input.link.url}`
     const existing = yield* findExistingLinkResource(repository, input, canonicalKey)
     if (existing._tag === 'Blocked') return

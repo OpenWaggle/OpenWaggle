@@ -1,23 +1,22 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Effect from 'effect/Effect'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFileSystemOverrides } from '../../../test-support/platform-file-system'
 
 const {
   calculateContentHashMock,
   diagnoseRuntimeRequirementsMock,
   getExtensionBuildPlanMock,
   loadExtensionManifestMock,
-  readdirMock,
   validateDeclaredFilesMock,
 } = vi.hoisted(() => ({
   calculateContentHashMock: vi.fn(),
   diagnoseRuntimeRequirementsMock: vi.fn(),
   getExtensionBuildPlanMock: vi.fn(),
   loadExtensionManifestMock: vi.fn(),
-  readdirMock: vi.fn(),
   validateDeclaredFilesMock: vi.fn(),
 }))
 
-vi.mock('node:fs/promises', () => ({ readdir: readdirMock }))
 vi.mock('../build-plan', () => ({ getExtensionBuildPlan: getExtensionBuildPlanMock }))
 vi.mock('../manifest-loader', () => ({ loadExtensionManifest: loadExtensionManifestMock }))
 vi.mock('../package-files', () => ({
@@ -39,18 +38,24 @@ function pendingOperation() {
 }
 
 describe('extension package discovery concurrency', () => {
+  let restore = () => {}
+
+  afterEach(() => restore())
+
   beforeEach(() => {
     calculateContentHashMock.mockReset()
     diagnoseRuntimeRequirementsMock.mockReset()
     getExtensionBuildPlanMock.mockReset()
     loadExtensionManifestMock.mockReset()
-    readdirMock.mockReset()
     validateDeclaredFilesMock.mockReset()
   })
 
   it('starts independent package analysis after manifest decoding without changing result order', async () => {
     const operation = pendingOperation()
-    readdirMock.mockResolvedValue([{ isDirectory: () => true, name: 'sample-extension' }])
+    restore = installFileSystemOverrides({
+      readDirectoryEntries: () =>
+        Effect.succeed([{ name: 'sample-extension', type: 'Directory' as const }]),
+    }).restore
     loadExtensionManifestMock.mockResolvedValue({
       diagnostics: [],
       manifest: {
@@ -85,11 +90,7 @@ describe('extension package discovery concurrency', () => {
       globalRootPath: '/extensions',
       hostSdkVersion: OPENWAGGLE_EXTENSION.SDK_VERSION,
     })
-    for (let index = 0; index < 5; index += 1) {
-      await Promise.resolve()
-    }
-
-    expect(validateDeclaredFilesMock).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(validateDeclaredFilesMock).toHaveBeenCalledTimes(2))
     expect(calculateContentHashMock).toHaveBeenCalledTimes(1)
     expect(getExtensionBuildPlanMock).toHaveBeenCalledTimes(1)
     expect(diagnoseRuntimeRequirementsMock).toHaveBeenCalledTimes(1)

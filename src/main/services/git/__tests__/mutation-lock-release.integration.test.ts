@@ -3,7 +3,12 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { systemFailure } from '../../../adapters/git/__tests__/file-system-doubles.test-support'
+import {
+  installFileSystemOverrides,
+  restoreNodePlatformServices,
+} from '../../../test-support/platform-file-system'
 import { runWithGitMutationLock, withGitMutationLock } from '../mutation-lock'
 import { gitMutationLockFile } from '../mutation-lock-file'
 
@@ -11,35 +16,33 @@ const TEST_TIMEOUT_MS = 60_000
 const WAIT_MS = 30_000
 const TRIES_AT_A_RELEASE = 5
 
-type FileSystem = typeof import('node:fs/promises')
-
 /**
  * How often removing the lock file fails next, in place of the system, and how often it was
  * tried; and how often reading the file fails next.
  */
 const system = vi.hoisted(() => ({ failures: 0, tried: 0, unreadable: 0 }))
 
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const real = await importOriginal<FileSystem & { readonly default: FileSystem }>()
-  const rm: typeof real.rm = async (file, options) => {
-    if (!String(file).endsWith('openwaggle-mutation.lock')) return real.rm(file, options)
-    system.tried += 1
-    if (system.failures > 0) {
-      system.failures -= 1
-      throw Object.assign(new Error('EBUSY: as the test says'), { code: 'EBUSY' })
-    }
-    return real.rm(file, options)
-  }
-  const readFile = new Proxy(real.readFile, {
-    apply: (read, self, args: unknown[]) => {
-      const isLock = String(args[0]).endsWith('openwaggle-mutation.lock')
-      if (!isLock || system.unreadable === 0) return Reflect.apply(read, self, args)
-      system.unreadable -= 1
-      return Promise.reject(Object.assign(new Error('EBUSY: as the test says'), { code: 'EBUSY' }))
+beforeAll(() => {
+  installFileSystemOverrides((real) => ({
+    remove: (file, options) => {
+      if (!file.endsWith('openwaggle-mutation.lock')) return real.remove(file, options)
+      system.tried += 1
+      if (system.failures > 0) {
+        system.failures -= 1
+        return Effect.fail(systemFailure({ code: 'EBUSY', method: 'remove', path: file }))
+      }
+      return real.remove(file, options)
     },
-  })
-  return { ...real, rm, readFile, default: { ...real.default, rm, readFile } }
+    readFileString: (file, encoding) => {
+      if (!file.endsWith('openwaggle-mutation.lock') || system.unreadable === 0) {
+        return real.readFileString(file, encoding)
+      }
+      system.unreadable -= 1
+      return Effect.fail(systemFailure({ code: 'EBUSY', method: 'readFile', path: file }))
+    },
+  }))
 })
+afterAll(restoreNodePlatformServices)
 
 const warned = vi.hoisted(() => {
   const lines: { message: string; data: unknown }[] = []

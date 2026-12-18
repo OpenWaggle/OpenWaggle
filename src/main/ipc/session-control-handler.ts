@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import {
   decodeFollowUpEditHoldReference,
   decodeSessionControlMutationRequest,
@@ -55,7 +54,7 @@ function renewHold(hold: WindowFollowUpEditHold) {
     dispatchGuiCommand({
       contract: 'local-ui-v1',
       request: {
-        requestId: randomUUID(),
+        requestId: globalThis.crypto.randomUUID(),
         command: { operation: 'renew-follow-up-edit-hold', ...hold },
       },
     }),

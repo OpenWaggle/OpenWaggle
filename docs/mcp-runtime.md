@@ -310,7 +310,9 @@ save that fails leaves `tokens()` answering with what the store held before it.
 - **Writes** go to the encrypted layer only. Removing a key that exists only in Pi's file writes
   a tombstone holding the hash of Pi's value; the tombstone hides that value until Pi's file
   changes it (a sign-in in the `pi` CLI), so signing out in OpenWaggle never edits Pi's file and
-  a later Pi sign-in still shows through.
+  a later Pi sign-in still shows through. Each key a write signs in, refreshes or signs out gets
+  the time it was written (`writtenAt`), so a sign-in store an older version wrote again after
+  its keychain move replaces only the keys the Host has not written since (ADR 0090).
 - The refresh lock directory is `<userData>/mcp/locks`. A token from Pi's file that
   OpenWaggle refreshes is stored in OpenWaggle's layer only, so a server that rotates refresh
   tokens invalidates the copy the `pi` CLI still holds; that CLI then signs in again.
@@ -335,7 +337,10 @@ of the configured `oauth.authServerMetadataUrl`; pi-mcp itself only refuses `jav
 `data:`, and `vbscript:`. Pi's `openUrl` receives only the URL, so the page is matched to its
 server by the pending sign-in's `state`. During non-disruptive automation the GUI and the
 detached Session Host both install the desktop UI blockers, so nothing opens; the Host-owned
-sign-in reports the URL instead.
+sign-in reports the URL instead. A checked page that could not be opened (that refusal, or a Host
+on Node with no desktop app attached, ADR 0090) is handed back: the Host-owned sign-in returns it
+as `not-opened`, and a Run's opener tells the Run the link as a warning notice, through the
+context of the extension's latest handler (`createMcpRunNotices`), since `openUrl` gets none.
 
 Token refreshes go through the hardened fetch: OpenWaggle sends the stored token as it is, and
 an expired one gets the server's 401, after which Pi refreshes through the fetch the transport
@@ -492,7 +497,12 @@ a lease on the pool, which can answer without a server process:
   fingerprint without the Run's working directory, and project (`mcp-tool-catalogs.ts`), in
   `<userData>/mcp/tool-catalogs/`. A catalog younger than a day is served: a Session's Pi client gets
   `initialize`, `tools/list` and `ping` from it at once, so its tools are registered before the
-  first model request of every Run instead of mid-Run.
+  first model request of every Run instead of mid-Run. The store reads and writes asynchronously
+  (ADR 0089): a connection reads its catalog while it is made, and its lazy start answers nothing
+  until the read decided whether the server waits. Pi's `loadConfig` is synchronous, so a Run's MCP
+  extension reads its servers' catalogs once when it loads (`readMcpToolCatalogs`) for the
+  cached descriptions and App tools; a server a Pi extension registered is read on its first
+  lookup and found from the next one.
 - **Cold wave.** Several Sessions starting a server whose catalog is missing or stale (a Hive's
   first wave) do not each start it: the first starts it and lists its tools itself once
   initialized; the others wait for that catalog (`McpCatalogFills`, at most 30 s) and are then
@@ -629,6 +639,14 @@ reads the keychain through `safeStorage`; the Host starts it once it serves clie
 App connections and Settings' server states (which say whether a server is signed in) wait for
 it.
 
+Since ADR 0090 the Session Host seals the vault (`mcp/vault.host.json`), the sign-in store
+(`mcp/oauth-states.host.json`) and CLI profile credentials with its own AES-256-GCM key, binding
+each value's store and name as additional data (`host-secret-sealing.ts`), and never asks the
+keychain. What this document says about `safeStorage` and the keychain holds for the
+keychain-sealed files of older versions (`vault.json`, `oauth-states.json`, `<id>.credential`),
+which only the desktop app reads, to move their values to the Host once
+(`keychain-secret-move.ts`, `secrets:import-sealed`).
+
 The vault, the old sign-ins' source, uses only `safeStorage`'s asynchronous API
 (`isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`), as do the OAuth store
 and CLI profile credentials: the `SecureStorage` port has no synchronous calls since Electron 45
@@ -662,7 +680,7 @@ Session's) is one project (`project-spellings.ts`): records, this process's atte
 failures are matched by real location, and the project is migrated under the spelling the old
 state.json used for it, the one it names, else the one whose server keys it holds, so its old
 switches are found. Real locations resolve the deepest part of a path that exists
-(`realLocation`, `realpathSync.native`, so case is the stored one on macOS and Windows), so
+(`realLocation`, through `realPathAsStored`, so case is the stored one on macOS and Windows), so
 two spellings of a project with no `.openwaggle` folder yet agree. Limit: a project file's
 backup is found by the spelling it was migrated under (`migrationBackupPath` hashes that path),
 so a later legacy read through another spelling (old sign-ins, old server names) reads the
@@ -701,6 +719,8 @@ are migrated again (`migratePendingKeptProjects`) before a global or everywhere 
 Settings or the CLI and before a global import, awaited; when Settings > MCP opens (`getView`),
 started without waiting; and in the background when Pi's `/mcp` change to a global file is
 refused, since Pi asks synchronously (one retry at a time, so the next `/mcp` can go through).
+That refusal checks the migration failures recorded when Pi asks against where the files led when
+the Run's MCP extension loaded (`mcpUpdateRefusal`), as real locations are read asynchronously.
 Each pass skips the project the call has just migrated, does nothing when the call's own
 migration hit a lock timeout (`lastMcpMigrationLockTimeout` changed, whether or not it recorded
 a failure), and stops at the first project whose migration waits for the lock again, refusing

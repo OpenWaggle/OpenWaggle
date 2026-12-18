@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionSocket } from './local-session-socket'
 import type { SessionHostRefusalCode } from '@shared/domain/session-host-refusals'
 import {
   LocalSessionInboundCapacityError,
@@ -8,7 +8,7 @@ import { MAX_DECODED_FRAMES_PER_CHUNK } from './local-session-resource-policy'
 import { describeLocalSessionServerError } from './local-session-server-frame'
 
 interface LocalSessionConnectionInputOptions {
-  readonly socket: Socket
+  readonly socket: LocalSessionSocket
   readonly inbound: LocalSessionInboundRetention
   readonly closed: () => boolean
   readonly handleValue: (value: unknown) => Promise<void>

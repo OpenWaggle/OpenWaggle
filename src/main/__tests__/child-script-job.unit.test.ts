@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { INVALID_JOB_EXIT_CODE } from '../child-script-job'
 
 /** The pinned directory creator's source: the first thing it does is read its job. */
-const ENTRY = path.resolve('src/main/utils/pinned-directory-creator-entry.ts')
+const ENTRY = path.resolve('src/main/adapters/process-entries/pinned-directory-creator-entry.ts')
 
 let directory = ''
 

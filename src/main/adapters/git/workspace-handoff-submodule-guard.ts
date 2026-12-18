@@ -1,16 +1,15 @@
-import { readdir } from 'node:fs/promises'
 import { createLogger } from '../../logger'
+import { pathExists } from './platform-files'
 import { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 import { readSnapshotCheckout } from './workspace-handoff-manifest'
 import type { SubmoduleCarry } from './workspace-handoff-submodule-carry'
 import {
   type SubmoduleRefusalReason,
-  WorkspaceHandoffSubmoduleRefusal,
+  submoduleRefusal,
   type WorkspaceRole,
 } from './workspace-handoff-submodule-refusal'
 import {
   checkoutRoot,
-  exists,
   indexedSubmodulePaths,
   inspectSubmoduleCheckout,
   submoduleFolder,
@@ -19,6 +18,7 @@ import {
   submoduleLinks,
   submoduleMoved,
 } from './workspace-handoff-submodule-state'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 const logger = createLogger('workspace-handoff-submodules')
 
@@ -53,7 +53,7 @@ export async function refuseNestedChanges(input: {
   )
   const nested = changed.find((name) => name !== null)
   if (nested === undefined) return
-  throw new WorkspaceHandoffSubmoduleRefusal('nested-submodule-changed', input.submodulePath, {
+  throw await submoduleRefusal('nested-submodule-changed', input.submodulePath, {
     [input.workspace.role]: input.workspace.folder,
     nested: { in: input.workspace.role, path: `${input.submodulePath}/${nested}` },
   })
@@ -87,7 +87,8 @@ async function nestedFindingBelow(
       const repository = await submoduleGit(nested, ['rev-parse', '--git-dir'])
       if (repository.code !== 0) {
         const inUse: NestedFinding = { reason: 'nested-submodule-folder-in-use', path: nestedPath }
-        if ((await readdir(nested).catch(() => [])).length > 0) return inUse
+        const held = await withFileSystem((fs) => fs.readDirectory(nested)).catch(() => [])
+        if (held.length > 0) return inUse
         passed.push(nestedPath)
         return null
       }
@@ -128,7 +129,7 @@ export async function refuseNestedHiddenEdits(input: {
     return
   }
   const { reason, ...where } = nested
-  throw new WorkspaceHandoffSubmoduleRefusal(reason, input.submodulePath, {
+  throw await submoduleRefusal(reason, input.submodulePath, {
     [input.workspace.role]: input.workspace.folder,
     nested: { in: input.workspace.role, ...where },
   })
@@ -137,7 +138,7 @@ export async function refuseNestedHiddenEdits(input: {
 /** Whether the source's repository still holds the snapshot the handoff recorded for a carry. */
 async function sourceSnapshotKept(carry: SubmoduleCarry) {
   const { gitDir, seed } = carry.entry
-  if (!(await exists(gitDir))) return false
+  if (!(await pathExists(gitDir))) return false
   const kept = await submoduleGit(gitDir, ['rev-parse', '--verify', '--quiet', seed.ref])
   return kept.code === 0 && kept.stdout.trim() === seed.commit
 }
@@ -150,8 +151,9 @@ async function carryRefusal(carry: SubmoduleCarry, headLink: string | undefined)
     if (target.head === null || target.head !== headLink) return 'target-at-another-commit'
     return target.dirty ? 'target-has-edits' : null
   }
-  if ((await readdir(carry.folder).catch(() => [])).length > 0) return 'target-folder-in-use'
-  return (await exists(carry.moduleDir)) ? 'target-repository-without-checkout' : null
+  const held = await withFileSystem((fs) => fs.readDirectory(carry.folder)).catch(() => [])
+  if (held.length > 0) return 'target-folder-in-use'
+  return (await pathExists(carry.moduleDir)) ? 'target-repository-without-checkout' : null
 }
 
 /**
@@ -203,7 +205,7 @@ export async function assertSubmodulesFitTarget(input: {
     .toSorted(([left], [right]) => left.localeCompare(right))
     .find(([, why]) => why !== null) ?? [null, null]
   if (submodulePath === null || reason === null) return
-  throw new WorkspaceHandoffSubmoduleRefusal(reason, submodulePath, {
+  throw await submoduleRefusal(reason, submodulePath, {
     source: await readSnapshotCheckout(input.projectPath, input.snapshotRef),
     target: input.workingPath,
   })

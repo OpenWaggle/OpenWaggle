@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { isObjectValue } from '@shared/utils/object-shape'
 import type * as Undici from 'undici'
 import {
@@ -6,6 +5,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
+import { platformPath } from '../../platform/platform-services'
 import { PI_UNDICI_IMPORTS } from '../pi/undici/pi-undici-imports'
 import { UNDICI_MODULE_FILE_NAME } from './undici-module-file'
 
@@ -68,7 +68,7 @@ export const NODE_UNDICI_MODULE_RUNTIME: UndiciModuleRuntime = {
  * fetch or undici is this function (scripts/support/pi-main-bundle-undici-dispatcher-smoke.ts).
  */
 export function loadUndiciModule(
-  file: string = path.join(__dirname, UNDICI_MODULE_FILE_NAME),
+  file: string = platformPath().join(__dirname, UNDICI_MODULE_FILE_NAME),
   runtime: UndiciModuleRuntime = NODE_UNDICI_MODULE_RUNTIME,
 ) {
   // `Headers` is one of the globals Node defines lazily: its first read loads Node's fetch

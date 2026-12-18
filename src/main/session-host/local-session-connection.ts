@@ -1,4 +1,4 @@
-import type { Socket } from 'node:net'
+import type { LocalSessionSocket } from './local-session-socket'
 import { decodeLocalSessionClientFrame } from '@shared/schemas/local-session-protocol'
 import type { LocalSessionClientFrame } from '@shared/types/local-session-client-frame'
 import { createLogger } from '../logger'
@@ -58,13 +58,13 @@ export class LocalSessionConnection {
   private readonly outbound: LocalSessionOutboundWriter
   private readonly invalidationCloser = new LocalSessionInvalidationCloser()
 
-  private readonly socket: Socket
+  private readonly socket: LocalSessionSocket
   private readonly dependencies: LocalSessionServerDependencies
   private readonly authenticationBudget: LocalSessionAuthenticationBudget
   private readonly cursorProjection: LocalSessionEventCursorProjection
 
   constructor(
-    socket: Socket,
+    socket: LocalSessionSocket,
     dependencies: LocalSessionServerDependencies,
     inboundBudget: LocalSessionInboundByteBudget,
     authenticationBudget: LocalSessionAuthenticationBudget,

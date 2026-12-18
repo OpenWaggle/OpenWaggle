@@ -1,8 +1,8 @@
-import path from 'node:path'
 import { createLogger } from '../../../logger'
 import { mcpBuildStateDirectory } from '../credentials/mcp-build-state-paths'
 import { fileBackedPackageBinStore } from './mcp-package-runner-bin-store'
 import { PackageRunnerBypass } from './mcp-package-runner-bypass'
+import { platformPath } from '../../../platform/platform-services'
 
 const logger = createLogger('mcp-package-runner')
 
@@ -12,7 +12,7 @@ let bypass: PackageRunnerBypass | undefined
 export function hostPackageRunnerBypass() {
   bypass ??= new PackageRunnerBypass({
     store: fileBackedPackageBinStore(() =>
-      path.join(mcpBuildStateDirectory(), 'package-runner-bins.json'),
+      platformPath().join(mcpBuildStateDirectory(), 'package-runner-bins.json'),
     ),
     onProbeFailed: (error, launch) => {
       logger.warn('Could not resolve an MCP package runner launch; it keeps the runner', {

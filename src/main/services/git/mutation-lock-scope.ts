@@ -1,9 +1,10 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { pathExists, realPathOf } from '../../adapters/git/platform-files'
+import { platformPath } from '../../platform/platform-services'
 import { isGitHostDraining } from './git-mutation-bounds'
-import { failureOf, GitMutationLockBusyError, PASSING_FAILURES } from './mutation-lock-file'
+import { GitMutationLockBusyError, PASSING_FAILURES } from './mutation-lock-file'
+import { failureOf, pause } from './mutation-lock-file-system'
 import { unreadGitPointerRefusal } from './mutation-lock-refusal'
+import { withFileSystem } from '../../platform/platform-file-errors'
 
 /*
  * Which lock the Git work of a checkout takes. Every checkout of a repository shares its common
@@ -37,7 +38,7 @@ function noMoreTries(code: string, deadline: number) {
 async function readPointer(file: string, wait: ReadWait) {
   const deadline = Date.now() + (wait?.waitLimitMs ?? 0)
   while (true) {
-    const read = await fs.readFile(file, 'utf8').catch(failureOf)
+    const read = await withFileSystem((fs) => fs.readFileString(file, 'utf8')).catch(failureOf)
     if (typeof read === 'string') return read
     // The network lock orders this process's own fetches and pushes: it takes the key it gets.
     if (NOT_THERE.has(read.code) || wait === null) return ''
@@ -48,41 +49,36 @@ async function readPointer(file: string, wait: ReadWait) {
         unreadGitPointerRefusal({ file, reason: read.reason, stopped, waitLimitMs }),
       )
     }
-    await sleep(POLL_MS)
+    await pause(POLL_MS)
   }
-}
-
-async function pathExists(candidate: string) {
-  return fs.access(candidate).then(
-    () => true,
-    () => false,
-  )
 }
 
 async function canonicalGitDirectory(gitEntry: string, wait: ReadWait) {
-  const entryStats = await fs.lstat(gitEntry).catch(() => null)
-  if (entryStats?.isDirectory()) {
-    return fs.realpath(gitEntry).catch(() => path.resolve(gitEntry))
+  const entryStats = await withFileSystem((fs) => fs.lstat(gitEntry)).catch(() => null)
+  if (entryStats?.type === 'Directory') {
+    return realPathOf(gitEntry).catch(() => platformPath().resolve(gitEntry))
   }
-  if (!entryStats?.isFile()) return path.resolve(gitEntry)
+  if (entryStats?.type !== 'File') return platformPath().resolve(gitEntry)
 
   const pointer = await readPointer(gitEntry, wait)
   const gitDirValue = /^gitdir:\s*(.+)$/imu.exec(pointer)?.[1]?.trim()
-  if (!gitDirValue) return path.resolve(gitEntry)
-  const gitDir = path.resolve(path.dirname(gitEntry), gitDirValue)
-  const commonDirValue = (await readPointer(path.join(gitDir, 'commondir'), wait)).trim()
-  const commonDir = commonDirValue ? path.resolve(gitDir, commonDirValue) : gitDir
-  return fs.realpath(commonDir).catch(() => commonDir)
+  if (!gitDirValue) return platformPath().resolve(gitEntry)
+  const gitDir = platformPath().resolve(platformPath().dirname(gitEntry), gitDirValue)
+  const commonDirValue = (await readPointer(platformPath().join(gitDir, 'commondir'), wait)).trim()
+  const commonDir = commonDirValue ? platformPath().resolve(gitDir, commonDirValue) : gitDir
+  return realPathOf(commonDir).catch(() => commonDir)
 }
 
 /** Resolve path aliases and opened subdirectories to one checkout without merging linked worktrees. */
 export async function resolveGitWorktreeScope(workingPath: string) {
-  const resolvedWorkingPath = await fs.realpath(workingPath).catch(() => path.resolve(workingPath))
+  const resolvedWorkingPath = await realPathOf(workingPath).catch(() =>
+    platformPath().resolve(workingPath),
+  )
   let candidate = resolvedWorkingPath
   while (true) {
-    const gitEntry = path.join(candidate, '.git')
+    const gitEntry = platformPath().join(candidate, '.git')
     if (await pathExists(gitEntry)) return candidate
-    const parent = path.dirname(candidate)
+    const parent = platformPath().dirname(candidate)
     if (parent === candidate) return resolvedWorkingPath
     candidate = parent
   }
@@ -95,7 +91,7 @@ export async function resolveGitWorktreeScope(workingPath: string) {
  */
 export async function resolveGitMutationScope(workingPath: string, wait: ReadWait) {
   const checkoutPath = await resolveGitWorktreeScope(workingPath)
-  const gitEntry = path.join(checkoutPath, '.git')
+  const gitEntry = platformPath().join(checkoutPath, '.git')
   const isRepository = await pathExists(gitEntry)
   return {
     key: isRepository ? await canonicalGitDirectory(gitEntry, wait) : checkoutPath,

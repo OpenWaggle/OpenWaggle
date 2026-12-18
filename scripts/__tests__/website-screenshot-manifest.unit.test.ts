@@ -5,19 +5,16 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  capturesReadme,
   publishScreenshots,
+  README_SCREENSHOTS,
   selectedScreenshots,
   WEBSITE_SCREENSHOTS,
 } from '../website-screenshot-manifest'
+import { README_SCREENSHOT_DIRECTORY } from '../website-screenshot-readme'
 
-const SCREENSHOT_DIRECTORY = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  'website',
-  'public',
-  'screenshots',
-)
+const REPOSITORY_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const SCREENSHOT_DIRECTORY = path.join(REPOSITORY_ROOT, 'website', 'public', 'screenshots')
 
 describe('website screenshot manifest', () => {
   it('captures exactly the screenshots the website ships', () => {
@@ -31,6 +28,14 @@ describe('website screenshot manifest', () => {
       'hive-sessions.png',
       'session-summary.png',
     ])
+  })
+
+  it("captures exactly the README's images with --readme, and refuses --only beside it", () => {
+    const shipped = readdirSync(path.join(REPOSITORY_ROOT, README_SCREENSHOT_DIRECTORY))
+    expect([...README_SCREENSHOTS].sort()).toEqual(shipped.sort())
+    expect(capturesReadme(['--readme'])).toBe(true)
+    expect(capturesReadme([])).toBe(false)
+    expect(() => capturesReadme(['--readme', '--only', 'hive-sessions'])).toThrow('--readme')
   })
 
   it('refuses a screenshot name it does not know instead of capturing nothing', () => {

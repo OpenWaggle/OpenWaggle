@@ -2,6 +2,7 @@ import type { GitWorktreeMutationResult } from '@shared/types/git'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoundWorkspaceResource } from '../../../../store/session-details'
 import { session } from './session-worktree-birth-test-helpers'
+import { answerExistsInEachTest } from '../../../../test-support/platform-file-system'
 
 const mocks = vi.hoisted(() => ({
   createGitWorktree:
@@ -19,7 +20,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 // The folder the worktree is born in is not there yet.
-vi.mock('node:fs', () => ({ existsSync: () => false }))
+// Whether a folder is there, as the code asks the platform FileSystem.
+answerExistsInEachTest(() => false)
 vi.mock('../../../git/run-git', () => ({
   runGit: async () => ({ code: 0, stdout: 'main\n', stderr: '' }),
 }))

@@ -63,6 +63,22 @@ describe('MCP server entry validation', () => {
     })
   })
 
+  it("keeps the protocol revision and rejects one Pi does not speak, as Pi's validator does", () => {
+    expect(
+      validateMcpServerEntry('s', { url: 'https://a', protocol: '2026-07-28' }, plainFile),
+    ).toEqual({
+      ok: true,
+      server: { config: { url: 'https://a', protocol: '2026-07-28' }, transport: 'http' },
+    })
+    expect(validateMcpServerEntry('s', { command: 'x', protocol: 'auto' }, plainFile)).toEqual({
+      ok: true,
+      server: { config: { command: 'x', protocol: 'auto' }, transport: 'stdio' },
+    })
+    expect(
+      validateMcpServerEntry('s', { command: 'x', protocol: '2025-11-25', timeout: 0 }, plainFile),
+    ).toEqual({ ok: false, error: 'server "s": protocol must be "auto" or "2026-07-28"' })
+  })
+
   it('accepts a stdio command with type stdio even when a url is present', () => {
     expect(
       validateMcpServerEntry('s', { type: 'stdio', url: 'https://a', command: 'x' }, plainFile),

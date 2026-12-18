@@ -20,7 +20,7 @@ flowchart TD
   W3 -.->|sends its result| W2
 ```
 
-The session's header shows **Queen** or **Worker** under its title, followed by the agent definition's name when it has one. While workers below the session are running, the line adds how many, such as **3 Workers running**. Click it to open the Hive panel.
+The session's header shows **Queen** or **Worker** under its title, followed by the agent definition's name when it has one. While workers below the session are running, the line adds how many, such as **3 Workers running**. Click it to open the Hive panel with only those workers listed. See [Show only running workers](#show-only-running-workers).
 
 A worker is a full session. It has its own transcript, model and queue of messages, and it is saved like any other session. It keeps running when you switch to another session, and it can keep going after the Queen's own turn ends. Being the Queen gives a session no extra permissions over other sessions.
 
@@ -57,9 +57,17 @@ The panel is a table with three columns. **Session** is the title, **Workspace**
 - Archived workers are hidden and counted on their parent. Turn on **Show archived** to see them.
 - With the keyboard, the arrow keys move through the tree and open or close a parent, and Enter opens a session.
 
-A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
+A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open on her running workers. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
 The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. A pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. The sidebar's status filters and search still find workers, listed flat with their parent named.
+
+### Show only running workers
+
+Click the running workers in a session's header, such as **2 Workers running**, to see what is running right now. The Hive panel opens with the Queen on top and only the workers below that session that have a run going, each under its parent. A parent that is not running itself stays in the tree, greyed, so you can see where each worker sits.
+
+The filter shows as a chip, such as **Running only · 2**. Once the panel has loaded the whole Hive, the chip's count matches the header; until then it counts the loaded workers and ends with **+**. Opening a session from the filtered list keeps the filter on the session whose header you clicked, so you can move between its running workers. The list keeps up as runs start and end. A worker whose run ends leaves the list, and a worker that starts a run appears. When nothing is running any more, the panel says so and offers **Show all** instead of an empty list.
+
+Click **Show all**, or the **×** on the chip, to go back to the whole Hive. Opening the panel from the panel rail, the Session Summary or the command palette always shows the whole Hive.
 
 ### Who acts next
 
@@ -70,7 +78,7 @@ Each row's **State** says who acts next and why. Turn on **By next actor** to gr
 | Group | Who acts next | What a row says |
 | --- | --- | --- |
 | **Needs you** | You | **Waiting for your approval**, **Waiting for your answer**, or **Stuck — no agent will pick it up** |
-| **Waiting for ‹parent›** | The agent that created the worker | **Ready for review**, **Run failed, ‹parent› notified**, **Asked ‹parent› for help**, or **Finished its turn** |
+| **Waiting for ‹parent›** | The agent that created the worker | **Ready for review**, **Run failed, ‹parent› notified**, **Run cut off when the app closed, ‹parent› notified**, **Asked ‹parent› for help**, or **Finished its turn** |
 | **Working** | The worker | **Working**, **Revising**, or **Connecting** |
 | **Closed** | Nobody | **Accepted** or **Cancelled** |
 | **Archived · n** | Nobody | Collapsed until you open it |
@@ -79,9 +87,16 @@ Each row's **State** says who acts next and why. Turn on **By next actor** to gr
 
 **Needs you** holds only what you must unblock: a worker, or the Queen session itself, waiting for your approval or your answer, and a worker that is stuck. A worker is stuck when its last run failed or was interrupted, or it asked its parent for help, and its parent is not running and has nothing queued. No agent will pick it up, so its row says **Stuck — no agent will pick it up**. While the parent is running, the same worker waits for the parent instead.
 
+A stuck worker's row in the Hive panel opens a card under it, in the tree and in **By next actor**, that says what happened and what you can do. You don't have to open the worker:
+
+- A worker that asked for help shows its question, for example "Asked Prepare the 1.0 release for help: Reuse the retry helper or add one?" Type your answer in the box under it and press Enter or choose **Send answer**. The worker gets it as a message from you and goes back to work. Choose **Open ‹parent›** to go to the parent instead.
+- A worker whose last run failed, or was cut off when the app closed, says so. Choose **Retry** to send its last message again, or **Open ‹parent›**.
+
+The card goes away when the worker is no longer stuck, for example once you answer or its parent starts a run.
+
 The **Hive** row in the Session Summary counts the open session's direct workers by the same groups.
 
-The labels clear when the situation ends. **Run failed, ‹parent› notified** clears as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, or when the worker says it is working again. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
+The labels clear when the situation ends. **Run failed, ‹parent› notified** and **Run cut off when the app closed, ‹parent› notified** clear as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, when you send it a message, or when the worker says it is working again. A report from the parent does not clear it. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
 
 Two things reach you outside the panel. **Needs you** shows as an orange dot on the panel rail icon, a line under the Queen in the sidebar such as "1 needs you", and a count in the Session Summary. The Queen's sidebar line also shows a muted count of the workers waiting on it, with its title and no dot, such as "2 waiting for Prepare the 1.0 release".
 
@@ -103,6 +118,8 @@ Switching between sessions never stops a run. A worker's Session Summary works a
 
 To pass a finding along without starting new work, ask a worker to report it to its parent. A report reaches the other session as a note and never steers a run. If the parent is idle, it reads the report at its next run. A worker whose result the parent already has is the exception, as [Review and accept results](#review-and-accept-results) describes.
 
+Until the session reads a report, it waits above that session's message box, next to queued messages, as **Report from ‹sender›** with its first line. It says **Waiting for the next model request** while the session runs and **Waiting for the next run** while it is idle. Click it to read the whole report, see when it was sent, and open the session that sent it. A report belongs to its sender, so you cannot edit, remove or send it from there. It disappears once the agent has read it.
+
 If a worker's result needs fixing, you can also tell the Queen what to change, and its agent asks the worker for a new revision. The [Hive reference](/docs/reference/hive#send-messages-and-control-runs) lists every message action and the queue rules.
 
 ## Review and accept results
@@ -111,9 +128,15 @@ When a worker finishes, it submits its result to the agent that created it. That
 
 The parent does not have to stay busy while its workers run. If it has finished its turn when a result or a request for help arrives, OpenWaggle starts a new run on it, and it picks up from there. A Queen that told you it would report back when its workers are done gets that run and can report back. A run you stopped stays stopped until you send something. The [Hive reference](/docs/reference/hive#when-a-worker-reports-to-an-idle-parent) lists the exact rules.
 
+A worker reads the [notes](/docs/using-openwaggle/memory) its parent reads but cannot save one, so it puts anything worth keeping in its result for the parent to save.
+
 A worker that ends its run with a reply but forgets to submit still has that reply kept as its result. A worker that asked for help keeps waiting for an answer, even if its last reply was text.
 
 A parent can give a worker more work after accepting its result. When the parent agent sends that worker a message or a follow-up, OpenWaggle reopens its delegation as soon as the new run starts. The worker's answer then comes back as a new result, wakes an idle parent the same way, and waits for the parent to accept it again. A report from a worker on new work never wakes the parent, so the worker sends its answer as its result, not only as a report.
+
+The parent can also send more work before it has reviewed a result. The result stays ready for review, and the parent can still accept it. Whatever the new run says when it ends, or the fact that it failed, comes back to the parent and wakes it if it is idle. The worker can also submit a new revision from that run. If the parent accepts the earlier result while the new run is still going, the delegation reopens straight away, and the run's answer comes back as the next result. To have the worker replace its result, the parent asks for a revision instead.
+
+If OpenWaggle closes or crashes while a worker runs, that run is cut off. When you open OpenWaggle again, the worker's parent hears about it, and an idle parent starts a run if the worker was active in the last 2 hours. The worker's run does not start again by itself.
 
 A worker can keep running after its result is in, for example on a Heartbeat that watches a ticket. Those runs do not reopen its delegation, so they have no result to send. When such a run reports news to the worker's parent or Queen, OpenWaggle starts a run on that session once the worker's run ends, if it is idle. A run that reports nothing leaves the parent alone.
 
@@ -184,6 +207,8 @@ If there isn't one, launch a session in ~/Projects/OpenWaggle on a new worktree 
 ```
 
 To start work in another repository, the agent passes its path and chooses a local checkout or a new worktree. An agent in a chat must always pass the path, because a chat has no project of its own. Without a choice, it uses that project's main checkout. The same capabilities and access limits apply there as in the agent's own project.
+
+An agent also searches past sessions to find what an earlier conversation said, archived ones included, as [Memory](/docs/using-openwaggle/memory#find-what-an-earlier-chat-said) explains.
 
 Workers stay inside their own Hive. A turn started by a worker's follow-up, or by a restricted CLI profile, stays in the session's own project, and a restricted profile cannot steer a turn that reaches other projects. A session started from a named CLI profile stays in its own project unless the profile covers every project. When OpenWaggle refuses a request, the tool says why, such as a missing capability.
 

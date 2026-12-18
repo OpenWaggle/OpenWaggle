@@ -50,6 +50,7 @@ export function readDelegationHistoryHighWater(sql: SqlClient.SqlClient) {
         COALESCE((SELECT MAX(rowid) FROM delegation_submissions), 0) AS submission,
         COALESCE((SELECT MAX(rowid) FROM delegation_state_transitions), 0) AS transition,
         COALESCE((SELECT MAX(rowid) FROM delegation_undeclared_writes), 0) AS undeclared_write,
+        COALESCE((SELECT MAX(rowid) FROM session_orchestration_updates), 0) AS "update",
         COALESCE((SELECT MAX(rowid) FROM delegation_verifications), 0) AS verification
     `.pipe(Effect.flatMap(decodeSqlRows(delegationHistoryHighWaterRowSchema, 'delegation history')))
     const row = rows[0]
@@ -63,6 +64,7 @@ export function readDelegationHistoryHighWater(sql: SqlClient.SqlClient) {
       submission: row.submission,
       transition: row.transition,
       'undeclared-write': row.undeclared_write,
+      update: row.update,
       verification: row.verification,
     } satisfies DelegationHistoryHighWater
   })
@@ -147,6 +149,10 @@ export function readDelegationHistoryDescriptors(
             OR COALESCE(right_lineage.hive_root_session_id, right_worker.id)
               IN ${sql.in(allowed.hiveRootSessionIds)})
         ))
+      UNION ALL
+      SELECT 'update', rowid, created_at, length(CAST(summary AS BLOB)) + 8192
+      FROM session_orchestration_updates
+      WHERE delegation_id = ${delegationId} AND rowid <= ${highWater.update}
       UNION ALL
       SELECT 'amendment', rowid, created_at,
         length(CAST(specification_json AS BLOB)) + length(CAST(reason AS BLOB)) + 8192

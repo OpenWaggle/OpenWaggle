@@ -36,6 +36,7 @@ import {
   recordUsageStatistics,
   resetUsageStatisticsRecorderForTests,
   USAGE_STATISTICS_DIRECTORY_NAME,
+  usageStatisticsGuiRecorder,
   usageStatisticsHostRecorder,
 } from '../usage-statistics-recorder'
 import {
@@ -101,6 +102,22 @@ describe('Usage statistics recorder', () => {
       entryPoints: ['cli'],
       features: ['worktree'],
     })
+  })
+
+  it("keeps the day's Memory state in its file (#622)", async () => {
+    configureHost()
+    const state = {
+      notesInChats: true,
+      personalNotesInProjects: false,
+      provider: 'comb',
+      notes: 4,
+      saves: 6,
+      savesUndone: 1,
+    } as const
+    recordUsageStatistics({ kind: 'memory', state })
+    await flushUsageStatistics()
+
+    expect((await readHostFile()).days[DAY]?.memory).toEqual(state)
   })
 
   it('turns a launch of a higher version into update.installed', async () => {
@@ -236,6 +253,8 @@ describe('Usage statistics recorder', () => {
   it('saves GUI observations synchronously when the app quits', async () => {
     configureUsageStatisticsGuiRecorder({ userDataDirectory: userData, now: () => NOW })
     recordUsageStatistics({ kind: 'feature', flag: 'voice' })
+    // The observations file is read ahead; nothing replaces it before it was read.
+    await usageStatisticsGuiRecorder()?.file.ready
 
     flushUsageStatisticsSync()
 

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import type {
   AgentDefinitionDocument,
@@ -23,6 +22,7 @@ import {
   uriString,
 } from '../json-schema-primitives'
 import { isAgentDefinitionName } from './agent-definition-name'
+import { sha256 } from '../adapters/platform/hashing'
 
 const MAX_DOCUMENT_BYTES = 128 * 1024
 const MAX_INSTRUCTION_BYTES = 64 * 1024
@@ -55,6 +55,8 @@ export const agentDefinitionFrontmatterSchema = Schema.Struct({
   ),
   authorizationMode: optional(enumeration(...AGENT_AUTHORIZATION_MODES)),
   workspace: optional(enumeration('share-parent', 'local', 'new-worktree')),
+  /** Notes (#622): on by default, following the Session's rules; false gives the role none. */
+  memory: optional(Schema.Boolean),
   import: optional(
     Schema.Struct({
       sourceTool: enumeration(
@@ -223,10 +225,22 @@ export function resolvedAgentDefinitionSnapshot(
     ...definition,
     scope,
     sourcePath,
-    contentDigest: createHash('sha256').update(JSON.stringify(definition)).digest('hex'),
+    contentDigest: sha256(JSON.stringify(definition), 'hex'),
   }
 }
 
 export function parseResolvedAgentDefinitionSnapshot(value: unknown) {
   return decodeFrontmatter(resolvedSnapshotSchema, value) satisfies ResolvedAgentDefinitionSnapshot
+}
+
+/** A Session's stored Agent-definition snapshot, or undefined when it has none. */
+export function parseResolvedAgentDefinitionSnapshotJson(value: string | null) {
+  if (!value) return undefined
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch (cause) {
+    throw new Error('Invalid resolved Agent-definition snapshot JSON.', { cause })
+  }
+  return parseResolvedAgentDefinitionSnapshot(parsed)
 }

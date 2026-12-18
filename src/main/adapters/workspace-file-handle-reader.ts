@@ -1,28 +1,29 @@
-interface FileRangeReader {
+import * as Effect from 'effect/Effect'
+
+/** The part of an open `FileSystem.File` a bounded range read uses. */
+interface FileRangeReader<E> {
   readonly read: (
-    buffer: Buffer,
-    offset: number,
-    length: number,
-    position: number,
-  ) => Promise<{ readonly bytesRead: number }>
+    buffer: Uint8Array,
+    options: { readonly position: bigint },
+  ) => Effect.Effect<number, E>
 }
 
-export async function readBoundedFileRange(
-  handle: FileRangeReader,
+/** Up to `length` bytes from `position`, continuing across short reads until the end of file. */
+export function readBoundedFileRange<E>(
+  file: FileRangeReader<E>,
   length: number,
   position: number,
 ) {
-  const buffer = Buffer.alloc(length)
-  let bytesRead = 0
-  while (bytesRead < buffer.length) {
-    const result = await handle.read(
-      buffer,
-      bytesRead,
-      buffer.length - bytesRead,
-      position + bytesRead,
-    )
-    if (result.bytesRead === 0) break
-    bytesRead += result.bytesRead
-  }
-  return buffer.subarray(0, bytesRead)
+  return Effect.gen(function* () {
+    const buffer = new Uint8Array(length)
+    let bytesRead = 0
+    while (bytesRead < buffer.length) {
+      const read = yield* file.read(buffer.subarray(bytesRead), {
+        position: BigInt(position + bytesRead),
+      })
+      if (read === 0) break
+      bytesRead += read
+    }
+    return buffer.subarray(0, bytesRead)
+  })
 }

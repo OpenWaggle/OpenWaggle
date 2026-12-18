@@ -1,4 +1,5 @@
 import { removePreparedWorktree } from '../application/prepared-worktree-removal'
+import { osShell } from '../host-shell/os-shell'
 import type { ActionRunServiceShape } from '../ports/action-run-service'
 import { ActionRunService } from '../ports/action-run-service'
 import {
@@ -135,12 +136,8 @@ async function releaseUnusedHandoffSeeds(seeds: readonly UnusedHandoffSeed[]) {
   )
 }
 
-/**
- * Moves a deleted Chat's folder to the Trash through the OsShell port (ADR 0064), as a workspace
- * entry is. Loaded on use: its binding reaches Electron, which this module never needs.
- */
+/** Moves a deleted Chat's folder to the Trash through the Host shell (ADR 0090), as a workspace entry is. */
 async function trashChatFolder(folderPath: string) {
-  const { osShell } = await import('../desktop-shell/os-shell')
   await osShell.trashItem(folderPath)
 }
 
@@ -191,9 +188,9 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
     return Layer.succeed(
       SessionProjectionRepository,
       SessionProjectionRepository.of({
-        get: (id) =>
+        get: (id, read) =>
           Effect.tryPromise({
-            try: () => store.getSessionDetail(id),
+            try: () => store.getSessionDetail(id, read),
             catch: (cause) => new SessionProjectionRepositoryError({ operation: 'get', cause }),
           }).pipe(
             Effect.flatMap((session) =>
@@ -208,7 +205,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
             ),
           ),
 
-        getOptional: (id) => repoOp('getOptional', () => store.getSessionDetail(id)),
+        getOptional: (id, read) => repoOp('getOptional', () => store.getSessionDetail(id, read)),
 
         list: (limit) => repoOp('list', () => store.listSessionSummaries(limit)),
 

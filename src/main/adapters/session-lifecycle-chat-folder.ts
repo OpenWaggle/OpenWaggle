@@ -1,14 +1,16 @@
-import { mkdir, readdir, rmdir } from 'node:fs/promises'
-import path from 'node:path'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { type ChatLifecycleCommand, chatFirstMessage } from '@shared/types/session-lifecycle'
-import { isNodeError } from '@shared/utils/node-error'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
 import { chatFolderName, endsLikeChatFolderOf } from '../domain/chats/chat-folder-name'
 import { SessionLifecyclePreparationError } from '../errors'
 import { createLogger } from '../logger'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { chatFoldersRoot } from '../services/chat-folder-path'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { removeEmptyFolder } from './git/platform-files'
+import { failureMessage, isPlatformFailure } from '../platform/platform-file-errors'
 
 /**
  * A Chat folder is its owner's alone, with what is copied and written into it, and so is the
@@ -17,11 +19,18 @@ import { chatFoldersRoot } from '../services/chat-folder-path'
 const CHAT_FOLDER_MODE = 0o700
 
 /** Makes `chatFoldersRoot()` its owner's alone, in a `~/.openwaggle` made with the default mode. */
-async function makeChatFoldersRoot() {
-  const root = chatFoldersRoot()
-  await mkdir(path.dirname(root), { recursive: true })
-  await mkdir(root, { mode: CHAT_FOLDER_MODE }).catch((error: unknown) => {
-    if (!isNodeError(error, 'EEXIST')) throw error
+function makeChatFoldersRoot() {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const root = chatFoldersRoot()
+    yield* fs.makeDirectory(path.dirname(root), { recursive: true })
+    yield* fs.makeDirectory(root, { mode: CHAT_FOLDER_MODE }).pipe(
+      Effect.catchIf(
+        (error) => isPlatformFailure(error, 'AlreadyExists'),
+        () => Effect.void,
+      ),
+    )
   })
 }
 
@@ -36,6 +45,7 @@ export function makeChatFolder(
   sessionId: string,
   onFolder: (folderPath: string) => void,
 ) {
+  const path = platformPath()
   const folderPath = path.join(
     chatFoldersRoot(),
     chatFolderName({
@@ -46,8 +56,14 @@ export function makeChatFolder(
   )
   return Effect.tryPromise({
     try: async () => {
-      await makeChatFoldersRoot()
-      await mkdir(folderPath, { mode: CHAT_FOLDER_MODE })
+      await runPlatformEffect(
+        Effect.andThen(
+          makeChatFoldersRoot(),
+          FileSystem.FileSystem.use((fs) =>
+            fs.makeDirectory(folderPath, { mode: CHAT_FOLDER_MODE }),
+          ),
+        ),
+      )
       onFolder(folderPath)
       return folderPath
     },
@@ -59,25 +75,30 @@ export function makeChatFolder(
 /** Removes a Chat folder nothing was written to; one that holds anything is left alone. */
 export function removeEmptyChatFolder(folderPath: string | undefined) {
   if (!folderPath) return Effect.void
-  return Effect.promise(() => rmdir(folderPath).catch(() => undefined))
+  return Effect.promise(() =>
+    runPlatformEffect(FileSystem.FileSystem.use((fs) => removeEmptyFolder(fs, folderPath))).catch(
+      () => undefined,
+    ),
+  )
 }
 
 const logger = createLogger('session-lifecycle/chat-folder')
 
 /** The folders in `chatFoldersRoot()` whose names end as `sessionId`'s Chat folder's does. */
 function foldersEndingLikeChatFolderOf(sessionId: string) {
+  const path = platformPath()
   const root = chatFoldersRoot()
   return Effect.promise(() =>
-    readdir(root).then(
+    runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.readDirectory(root))).then(
       (names) =>
         names
           .filter((name) => endsLikeChatFolderOf(name, sessionId))
           .map((name) => path.join(root, name)),
       (error: unknown) => {
-        if (!isNodeError(error, 'ENOENT')) {
+        if (!isPlatformFailure(error, 'NotFound')) {
           logger.warn('Could not list the Chat folders to recover an unfinished create.', {
             sessionId,
-            error: String(error),
+            error: failureMessage(error),
           })
         }
         return []

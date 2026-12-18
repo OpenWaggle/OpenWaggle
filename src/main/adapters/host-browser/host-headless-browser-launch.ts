@@ -4,7 +4,7 @@ import { getSafeChildEnv, readEnvironmentVariables } from '../../env'
 import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-automation-service'
 import { HOST_BROWSER_SETUP_COMMAND } from './host-browser-errors'
 
-/** Set to `0` where Chrome's sandbox cannot run (some containers); documented (ADR 0085). */
+/** Set to `0` where Chrome's sandbox cannot run (some containers); documented (ADR 0091). */
 export const HOST_BROWSER_SANDBOX_VARIABLE = 'OPENWAGGLE_HOST_BROWSER_SANDBOX'
 const LAUNCH_TIMEOUT_MS = 30_000
 const ROOT_USER_ID = 0

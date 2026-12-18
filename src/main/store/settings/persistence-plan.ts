@@ -2,6 +2,9 @@ import type { Settings } from '@shared/types/settings'
 import { appendChatInstructionsSettingsWrites } from './chat-instructions-settings'
 import { appendDesktopNotificationSettingsWrites } from './desktop-notification-settings'
 import { appendDiffSettingsWrites } from './diff-appearance-settings-snapshot'
+import { appendMemoryCombFolderSettingsWrites } from './memory-comb-folder-settings'
+import { appendMemoryFirstSaveSettingsWrites } from './memory-first-save-settings'
+import { appendMemorySettingsWrites } from './memory-settings'
 import {
   SETTINGS_KEY_AGENT_DEFINITION_TOGGLES_BY_PROJECT,
   SETTINGS_KEY_APPEARANCE_PREFERENCES,
@@ -282,6 +285,9 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendPiRuntimeSettingsWrites(writes, partial, next)
   appendSessionTitleSettingsWrites(writes, partial, next)
   appendChatInstructionsSettingsWrites(writes, partial, next)
+  appendMemoryCombFolderSettingsWrites(writes, partial, next)
+  appendMemorySettingsWrites(writes, partial, next)
+  appendMemoryFirstSaveSettingsWrites(writes, partial, next)
   appendProviderRestrictionSettingsWrites(writes, partial, next)
   appendPiSessionContinuationSettingsWrites(writes, partial, next)
   appendSourceControlSettingsWrites(writes, partial, next)

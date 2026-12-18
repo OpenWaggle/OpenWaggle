@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import type { LocalSessionProfileManagementCommand } from '@shared/types/local-session-profile-management'
 import * as Effect from 'effect/Effect'
 import { createProfileCredentialVerifier } from '../session-host/profile-credential'
 import { profileCredentialGenerationBudget } from '../session-host/profile-credential-generation-budget'
 import { canonicalizeExistingDirectoryRoots } from '../utils/canonical-directory-roots'
+import { sha256 } from '../adapters/platform/hashing'
 
 export function prepareLocalSessionProfileCredential(input: {
   readonly callerId: string
@@ -15,7 +15,7 @@ export function prepareLocalSessionProfileCredential(input: {
   if (command.operation !== 'create' && command.operation !== 'rotate') {
     return Effect.succeed(undefined)
   }
-  const fingerprint = createHash('sha256').update(command.credential).digest('base64url')
+  const fingerprint = sha256(command.credential, 'base64url')
   const targetName = (command.operation === 'create' ? command.name : command.profileName).trim()
   const operationKey = JSON.stringify([
     command.operation,

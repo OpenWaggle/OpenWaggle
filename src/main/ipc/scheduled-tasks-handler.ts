@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { getParseIssues } from '@shared/schema'
 import { decodeScheduledTasksRequest } from '@shared/schemas/scheduled-task'
 import { SCHEDULED_TASKS_CONTRACT_VERSION } from '@shared/types/scheduled-task'
@@ -19,7 +18,7 @@ function invalidCommandError(error: unknown) {
 export function registerScheduledTasksHandlers() {
   typedHandle('scheduled-tasks:execute', (_event, command: unknown, idempotencyKey?: unknown) =>
     Effect.gen(function* () {
-      const requestId = randomUUID()
+      const requestId = globalThis.crypto.randomUUID()
       const request = yield* Effect.try({
         try: () =>
           decodeScheduledTasksRequest({

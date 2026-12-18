@@ -1,9 +1,9 @@
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
+import { platformPath } from '../../platform/platform-services'
 import type { GitCommitFailure } from '@shared/types/git'
 import { runGit } from './shared'
 import { GIT_RAW_PATHS } from './status-constants'
 import { parsePorcelain } from './status-parse'
+import { failureCode, withFileSystem } from '../../platform/platform-file-errors'
 
 interface SelectedRename {
   readonly from: string
@@ -78,7 +78,7 @@ async function resolveSelectedRenames(projectPath: string, paths: readonly strin
   const inspected = await Promise.all(
     pairs.map(async (pair) => ({
       pair,
-      occupancy: await inspectPathOccupancy(path.join(projectPath, pair.from)),
+      occupancy: await inspectPathOccupancy(platformPath().join(projectPath, pair.from)),
     })),
   )
   const renames: SelectedRename[] = []
@@ -115,10 +115,7 @@ function expandRenameSources(paths: readonly string[], renames: readonly Selecte
 }
 
 function fileSystemErrorCode(error: unknown) {
-  if (!(error instanceof Error) || !('code' in error) || typeof error.code !== 'string') {
-    return null
-  }
-  return error.code
+  return failureCode(error) ?? null
 }
 
 function describeFileSystemError(error: unknown) {
@@ -130,7 +127,7 @@ function describeFileSystemError(error: unknown) {
 /** Check whether anything sits at this path without following broken symlinks. */
 async function inspectPathOccupancy(absolutePath: string) {
   try {
-    await lstat(absolutePath)
+    await withFileSystem((fs) => fs.lstat(absolutePath))
     return { ok: true, occupied: true } satisfies PathOccupancyResult
   } catch (error) {
     const code = fileSystemErrorCode(error)

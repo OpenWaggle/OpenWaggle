@@ -1,6 +1,7 @@
-import { createDecipheriv, createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { BROWSER_IMPORT_LIMITS } from '@shared/types/browser-import'
+import { aes128CbcDecrypt, aes256GcmOpen } from '../adapters/platform/cipher'
+import { sha256 } from '../adapters/platform/hashing'
 import {
   bytesColumn,
   numberColumn,
@@ -33,13 +34,19 @@ const SAMESITE_LAX = 1
 const SAMESITE_STRICT = 2
 const WEBKIT_EPOCH_OFFSET_SECONDS = 11_644_473_600
 
+const SHA256_BYTES = 32
+
 function stripDomainBinding(plaintext: Buffer, domain: string, schemaVersion: number) {
   if (schemaVersion < CHROMIUM_DOMAIN_BINDING_SCHEMA) return plaintext
-  const domainHash = createHash('sha256').update(domain).digest()
-  return plaintext.length >= domainHash.length &&
-    plaintext.subarray(0, domainHash.length).equals(domainHash)
-    ? plaintext.subarray(domainHash.length)
+  return plaintext.length >= SHA256_BYTES &&
+    plaintext.subarray(0, SHA256_BYTES).toString('hex') === sha256(domain, 'hex')
+    ? plaintext.subarray(SHA256_BYTES)
     : null
+}
+
+/** Decrypted bytes as a Buffer view, for the binding check and the text. */
+function bufferOf(bytes: Uint8Array) {
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 }
 
 function decryptCbcVersion(
@@ -68,25 +75,22 @@ function decryptWindowsValue(
   return decryptGcm(payload, keys.gcmV10, domain, schemaVersion)
 }
 
-function decryptCbc(payload: Buffer, key: Buffer, domain: string, schemaVersion: number) {
+function decryptCbc(payload: Buffer, key: Uint8Array, domain: string, schemaVersion: number) {
   try {
-    const decipher = createDecipheriv('aes-128-cbc', key, AES_CBC_IV)
-    const plaintext = Buffer.concat([decipher.update(payload), decipher.final()])
+    const plaintext = bufferOf(aes128CbcDecrypt(key, AES_CBC_IV, payload))
     return stripDomainBinding(plaintext, domain, schemaVersion)?.toString('utf8') ?? null
   } catch {
     return null
   }
 }
 
-function decryptGcm(payload: Buffer, key: Buffer, domain: string, schemaVersion: number) {
+function decryptGcm(payload: Buffer, key: Uint8Array, domain: string, schemaVersion: number) {
   if (payload.length < AES_GCM_NONCE_BYTES + AES_GCM_TAG_BYTES) return null
   try {
     const nonce = payload.subarray(0, AES_GCM_NONCE_BYTES)
     const ciphertext = payload.subarray(AES_GCM_NONCE_BYTES, -AES_GCM_TAG_BYTES)
     const tag = payload.subarray(-AES_GCM_TAG_BYTES)
-    const decipher = createDecipheriv('aes-256-gcm', key, nonce)
-    decipher.setAuthTag(tag)
-    const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
+    const plaintext = bufferOf(aes256GcmOpen({ key, iv: nonce, ciphertext, tag }))
     return stripDomainBinding(plaintext, domain, schemaVersion)?.toString('utf8') ?? null
   } catch {
     return null

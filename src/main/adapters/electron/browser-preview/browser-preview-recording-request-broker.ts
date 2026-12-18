@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { BrowserPreviewRecordingArtifact } from '@shared/types/browser-preview-controls'
 import type {
   BrowserPreviewRecordingCancelRequest,
@@ -110,7 +109,7 @@ export class BrowserPreviewRecordingRequestBroker {
       return Promise.reject(new Error('A browser preview recording action is already pending.'))
     }
     const request: BrowserPreviewRecordingRequest = {
-      requestId: randomUUID(),
+      requestId: globalThis.crypto.randomUUID(),
       previewId: record.previewId,
       action,
     }

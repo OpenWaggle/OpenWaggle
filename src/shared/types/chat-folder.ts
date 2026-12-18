@@ -1,4 +1,5 @@
 import type { SessionId } from './brand'
+import type { SavedNotesDeletion } from './memory'
 
 /**
  * A deleted Session's Chat folder that stayed where it was instead of moving to the Trash: the
@@ -48,4 +49,6 @@ export interface ChatFolderFiles {
 /** What deleting a Session, with the Workers under it, left on disk. */
 export interface SessionDeletionResult {
   readonly keptChatFolders: readonly KeptChatFolder[]
+  /** What happened to the notes the Session saved, when the person asked to delete them (#622). */
+  readonly savedNotes?: SavedNotesDeletion
 }

@@ -8,6 +8,7 @@ import {
   type SyntaxSourceParser,
 } from '../syntax-resource-project-catalog'
 import { SyntaxSourceValidationError } from '../syntax-source-errors'
+import { parseSyntaxThemeSource } from '../syntax-theme-import'
 
 const EMPTY_CATALOG = {
   themes: [],
@@ -59,4 +60,25 @@ describe('project syntax parser errors', () => {
       )
     },
   )
+
+  // Regression: FileSystem fails with a PlatformError, which has no Node `code`, so a project
+  // extension missing a declared theme read as a malformed source and the catalog skipped it.
+  it('stops on a file system failure inside a project extension', async () => {
+    const extension = path.join(projectPath, '.openwaggle', 'themes', 'extension')
+    await fs.mkdir(extension)
+    await fs.writeFile(
+      path.join(extension, 'package.json'),
+      JSON.stringify({
+        name: 'missing-theme',
+        contributes: { themes: [{ label: 'Missing', path: './themes/missing.json' }] },
+      }),
+    )
+
+    const failure = await readProjectSyntaxCatalog(projectPath, parseSyntaxThemeSource).catch(
+      (error: unknown) => error,
+    )
+
+    expect(failure).toMatchObject({ reason: { _tag: 'NotFound' } })
+    expect(failure).not.toBeInstanceOf(SyntaxSourceValidationError)
+  })
 })

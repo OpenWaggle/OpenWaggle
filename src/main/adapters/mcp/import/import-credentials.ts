@@ -5,10 +5,10 @@
  * (Docker's `-e NAME`, mcp-remote's `--header Name:${VAR}`), the value becomes a vault secret in
  * `env`; everywhere else it is dropped, with its flag. A warning never repeats the value.
  */
-import path from 'node:path'
 import type { ImportedCredential } from './import-types'
 import type { ImportValueContext } from './import-values'
 import { sourceVariablePattern } from './import-variables'
+import { platformPath } from '../../../platform/platform-services'
 
 /** Last words that make a flag, variable, or header name a credential. */
 const CREDENTIAL_WORDS = new Set([
@@ -46,7 +46,7 @@ function environmentName(name: string) {
 }
 
 function commandName(command: string | undefined) {
-  return command ? path.basename(command).toLowerCase() : ''
+  return command ? platformPath().basename(command).toLowerCase() : ''
 }
 
 /** A whole-value variable reference in the syntax the source tool expands, kept with a warning. */

@@ -3,11 +3,11 @@ import type { GitWorktreeMutationResult } from '@shared/types/git'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoundWorkspaceResource } from '../../../../store/session-details'
 import { session, unrelatedWorktreeGitResult } from './session-worktree-birth-test-helpers'
+import { answerExistsInEachTest } from '../../../../test-support/platform-file-system'
 
 const {
   adoptSessionWorktreeForSetupMock,
   resetSessionWorktreeSetupMock,
-  existsSyncMock,
   runGitMock,
   createGitWorktreeMock,
   applyWorkspaceHandoffSeedMock,
@@ -18,7 +18,6 @@ const {
 } = vi.hoisted(() => ({
   adoptSessionWorktreeForSetupMock: vi.fn(async () => null),
   resetSessionWorktreeSetupMock: vi.fn(),
-  existsSyncMock: vi.fn((_candidate: string) => true),
   runGitMock: vi.fn(async (_cwd: string, _args: readonly string[]) => ({
     code: 0,
     stdout: 'main\n',
@@ -43,7 +42,8 @@ const {
   ),
 }))
 
-vi.mock('node:fs', () => ({ existsSync: existsSyncMock }))
+const existsSyncMock = vi.fn((_candidate: string) => true)
+answerExistsInEachTest(existsSyncMock)
 vi.mock('../../../git/run-git', () => ({ runGit: runGitMock }))
 vi.mock('../session-branch-freshness', () => ({
   resolveFreshWorktreeBaseRef: resolveFreshWorktreeBaseRefMock,

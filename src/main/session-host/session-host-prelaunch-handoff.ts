@@ -1,55 +1,47 @@
 /**
  * The Session Host the boot shim launched for this GUI before the main bundle loaded
  * (src/main/boot/session-host-prelaunch.ts), handed to the GUI's Host startup, which waits for it
- * instead of launching its own. The shim and the main bundle are built separately, so the record
- * travels on `globalThis` under a registered symbol both copies of this module agree on.
+ * instead of launching its own. The shim writes the record (`session-host-prelaunch-record.ts`);
+ * this module, which reads paths through the platform services, is the GUI's side.
  */
-import path from 'node:path'
+import { platformPath } from '../platform/platform-services'
+import {
+  isSessionHostPrelaunch,
+  type PrelaunchScope,
+  SESSION_HOST_PRELAUNCH_KEY,
+} from './session-host-prelaunch-record'
 
-const PRELAUNCH_KEY = Symbol.for('openwaggle.session-host-prelaunch')
-
-export interface SessionHostPrelaunch {
-  /** The profile the Host was launched for; a GUI that resolves another one ignores it. */
-  readonly userDataRoot: string
-  /** Settles once the launched process has exited, or could not be started. */
-  readonly ended: Promise<void>
-  readonly hasEnded: () => boolean
-}
-
-type PrelaunchScope = object
-
-function isSessionHostPrelaunch(value: unknown): value is SessionHostPrelaunch {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'userDataRoot' in value &&
-    typeof value.userDataRoot === 'string' &&
-    'ended' in value &&
-    value.ended instanceof Promise &&
-    'hasEnded' in value &&
-    typeof value.hasEnded === 'function'
-  )
-}
-
-export function recordSessionHostPrelaunch(
-  prelaunch: SessionHostPrelaunch,
-  scope: PrelaunchScope = globalThis,
-) {
-  Reflect.set(scope, PRELAUNCH_KEY, prelaunch)
-}
+export {
+  recordSessionHostPrelaunch,
+  type SessionHostPrelaunch,
+} from './session-host-prelaunch-record'
 
 /**
  * Whether this process launched a Host from its boot shim that nothing has taken yet, for
  * `userDataRoot` when given.
  */
 export function hasSessionHostPrelaunch(userDataRoot?: string, scope: PrelaunchScope = globalThis) {
-  const prelaunch: unknown = Reflect.get(scope, PRELAUNCH_KEY)
+  const prelaunch: unknown = Reflect.get(scope, SESSION_HOST_PRELAUNCH_KEY)
   if (!isSessionHostPrelaunch(prelaunch)) return false
   return userDataRoot === undefined || sameProfile(prelaunch.userDataRoot, userDataRoot)
 }
 
 function sameProfile(left: string, right: string) {
+  const path = platformPath()
   return path.resolve(left) === path.resolve(right)
+}
+
+/**
+ * The token of the launch claim the boot shim wrote for this profile's Host, without taking that
+ * Host: a GUI that attached to another Host releases it (`host-launch-claim.ts`).
+ */
+export function sessionHostPrelaunchClaim(
+  userDataRoot: string,
+  scope: PrelaunchScope = globalThis,
+) {
+  const prelaunch: unknown = Reflect.get(scope, SESSION_HOST_PRELAUNCH_KEY)
+  if (!isSessionHostPrelaunch(prelaunch)) return null
+  return sameProfile(prelaunch.userDataRoot, userDataRoot) ? prelaunch.launchClaim : null
 }
 
 /**
@@ -57,8 +49,8 @@ function sameProfile(left: string, right: string) {
  * A Host launched for another profile, or one that already ended, is not returned.
  */
 export function takeSessionHostPrelaunch(userDataRoot: string, scope: PrelaunchScope = globalThis) {
-  const prelaunch: unknown = Reflect.get(scope, PRELAUNCH_KEY)
-  Reflect.deleteProperty(scope, PRELAUNCH_KEY)
+  const prelaunch: unknown = Reflect.get(scope, SESSION_HOST_PRELAUNCH_KEY)
+  Reflect.deleteProperty(scope, SESSION_HOST_PRELAUNCH_KEY)
   if (!isSessionHostPrelaunch(prelaunch)) return null
   if (!sameProfile(prelaunch.userDataRoot, userDataRoot)) return null
   return prelaunch.hasEnded() ? null : prelaunch

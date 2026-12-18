@@ -28,6 +28,8 @@ export interface ProviderCapabilities {
   readonly models: readonly ProviderModelCapabilities[]
   readonly testModel: string
   readonly apiKeyManagementUrl?: string
+  /** Pi's own default model id of a signed-in provider, when Pi has one. */
+  readonly defaultModelId?: string
 }
 
 export interface ProviderServiceShape {

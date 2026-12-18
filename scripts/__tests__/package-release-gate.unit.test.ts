@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { validatePackageReleaseGate } from '../package-release-gate'
+import { runPackageReleaseGateCli, validatePackageReleaseGate } from '../package-release-gate'
 
 const ALL_SUCCESS = {
   candidateResult: 'success',
@@ -11,6 +12,9 @@ const ALL_SUCCESS = {
   rehearsalPackageResult: 'success',
   rehearsalWebsiteResult: 'success',
   testIntegrationComponentResult: 'success',
+  testIntegrationSecondHalfResult: 'success',
+  testNodeIntegrationFirstHalfResult: 'success',
+  testNodeIntegrationSecondHalfResult: 'success',
   testUnitResult: 'success',
 } as const
 
@@ -69,6 +73,9 @@ describe('Package Release Gate', () => {
           ...ALL_SUCCESS,
           testUnitResult: 'skipped',
           testIntegrationComponentResult: 'skipped',
+          testIntegrationSecondHalfResult: 'skipped',
+          testNodeIntegrationFirstHalfResult: 'skipped',
+          testNodeIntegrationSecondHalfResult: 'skipped',
           mcpConformanceResult: 'skipped',
           changesResult: 'skipped',
           rehearsalPackageResult: 'skipped',
@@ -84,6 +91,15 @@ describe('Package Release Gate', () => {
     ['full', 'rehearsalPackageResult', 'failure', 'package consumer rehearsal'],
     ['full', 'rehearsalWebsiteResult', 'cancelled', 'website and docs rehearsal'],
     ['fast', 'testUnitResult', 'skipped', 'unit tests'],
+    ['full', 'testNodeIntegrationFirstHalfResult', 'skipped', 'Node integration tests (1/2)'],
+    ['fast', 'testNodeIntegrationFirstHalfResult', 'skipped', 'Node integration tests (1/2)'],
+    ['fast', 'testNodeIntegrationSecondHalfResult', 'skipped', 'Node integration tests (2/2)'],
+    ['fast', 'testNodeIntegrationSecondHalfResult', 'failure', 'Node integration tests (2/2)'],
+    ['release-pr', 'testNodeIntegrationFirstHalfResult', 'failure', 'Node integration tests (1/2)'],
+    // Each half of a tier is required: one half passing proves half the files.
+    ['fast', 'testIntegrationSecondHalfResult', 'skipped', 'integration tests (2/2)'],
+    ['full', 'testIntegrationSecondHalfResult', 'cancelled', 'integration tests (2/2)'],
+    ['fast', 'testIntegrationComponentResult', 'failure', 'integration (1/2) and component tests'],
     ['fast', 'candidateResult', 'failure', 'package release candidate'],
     // A pull request that changes packages or docs runs the rehearsals, and their failure fails it.
     ['fast', 'rehearsalPackageResult', 'failure', 'package consumer rehearsal'],
@@ -115,6 +131,36 @@ describe('Package Release Gate', () => {
         tier: 'full',
       }),
     ).toThrow('changed-surface detection did not succeed: failure.')
+  })
+
+  it('reads the results in the order the CI gate step passes them', () => {
+    const workflow = readFileSync('.github/workflows/ci.yml', 'utf8')
+    const gateStep = workflow
+      .split('\n')
+      .find((line) => line.includes('scripts/package-release-gate.ts'))
+    const jobs = [...(gateStep ?? '').matchAll(/needs\.([\w-]+)\.result/gu)].map(
+      (match) => match[1],
+    )
+    expect(jobs).toEqual([
+      'commit-policy',
+      'check',
+      'changes',
+      'test-unit',
+      'test-integration-component',
+      'test-integration-2',
+      'test-node-integration-1',
+      'test-node-integration-2',
+      'test-mcp-conformance',
+      'package-release-rehearsal-package',
+      'package-release-rehearsal-website',
+      'package-release-candidate',
+    ])
+    const results = jobs.map(() => 'success')
+    expect(() => runPackageReleaseGateCli(['fast', ...results])).not.toThrow()
+    results[jobs.indexOf('test-node-integration-2')] = 'failure'
+    expect(() => runPackageReleaseGateCli(['fast', ...results])).toThrow(
+      'Node integration tests (2/2) did not succeed: failure.',
+    )
   })
 
   it('rejects unknown tiers', () => {

@@ -26,6 +26,10 @@ export const CHILD_SCRIPT = {
   stayAlive: path.join(FIXTURES, 'child-process', 'stay-alive.mts'),
   /** `<file> <text>`: writes the text to the file, relative to its working directory. */
   writeFile: path.join(FIXTURES, 'child-process', 'write-file.mts'),
+  /** `<folder>`: watches the folder natively, prints `watching` and returns with the watch open. */
+  watchAndReturn: path.join(FIXTURES, 'child-process', 'watch-and-return.mts'),
+  /** `<text>`: writes `ready`, waits for a line on stdin, then writes the text. */
+  validatedHelper: path.join(FIXTURES, 'child-process', 'validated-helper.mts'),
 } as const
 
 /** Child processes and workers of the Session Host tests: tests/fixtures/session-host/. */
@@ -56,6 +60,8 @@ export const PACKAGE_RUNNER_SCRIPT = {
   hanging: path.join(FIXTURES, 'package-runner', 'hanging-runner.mts'),
   /** Fails the way npm 11 does on a `pkg>dep` override key, with its reason on stderr. */
   overrideWithoutName: path.join(FIXTURES, 'package-runner', 'override-without-name.mts'),
+  /** Fails the way Node does on a missing script: its error line, then its stack and properties. */
+  moduleNotFound: path.join(FIXTURES, 'package-runner', 'module-not-found.mts'),
 } as const
 
 /**

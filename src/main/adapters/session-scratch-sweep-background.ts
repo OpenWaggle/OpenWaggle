@@ -1,8 +1,7 @@
-import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { createLogger } from '../logger'
 import {
   cleanupTempAttachments,
@@ -11,6 +10,7 @@ import {
 import { sweepOrphanedModelDownloads } from '../utils/model-download-temp-sweep'
 import { sessionScratchRoot } from '../utils/session-scratch-directory'
 import { sweepSessionScratchDirectories } from '../utils/session-scratch-sweep'
+import { platformPath } from '../platform/platform-services'
 
 const logger = createLogger('session-scratch-sweep')
 
@@ -39,6 +39,7 @@ const MODELS_DIRECTORY_NAME = 'models'
 export function sweepOrphanedModelDownloadsOnce(
   options: { readonly root?: string; readonly now?: number } = {},
 ) {
+  const path = platformPath()
   return Effect.gen(function* () {
     const root = options.root ?? path.join(appPaths.userData(), MODELS_DIRECTORY_NAME)
     const result = yield* Effect.tryPromise(() =>

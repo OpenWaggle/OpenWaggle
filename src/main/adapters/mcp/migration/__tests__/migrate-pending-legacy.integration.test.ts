@@ -36,7 +36,7 @@ describe('the old state a pending migration keeps', () => {
     // Everything asked for is migrated and decided, so the old state is not even read.
     expect(report.error).toBeUndefined()
     expect(await connectable(null)).toEqual(['g'])
-    expect(pendingMcpFileMigration(homeDir, null)).toBeUndefined()
+    expect(await pendingMcpFileMigration(homeDir, null)).toBeUndefined()
   })
 
   it('leaves a fresh install alone when a state.json it never had appears broken', async () => {
@@ -60,7 +60,7 @@ describe('the old state a pending migration keeps', () => {
 
     expect(report.error).toBeUndefined()
     expect(config.loaded.servers.map((server) => server.name)).toEqual(['pi'])
-    expect(pendingMcpFileMigration(homeDir, null)).toBeUndefined()
+    expect(await pendingMcpFileMigration(homeDir, null)).toBeUndefined()
   })
 
   it('is none for a project added after the first run, which only converts its format', async () => {
@@ -72,7 +72,7 @@ describe('the old state a pending migration keeps', () => {
 
     // Its file is left out, but nothing in it waits to be applied: its scope stays open.
     expect(await connectable(added)).toContain('added-mcp')
-    expect(pendingMcpFileMigration(homeDir, added)).toMatchObject({ keepsLegacyState: false })
+    expect(await pendingMcpFileMigration(homeDir, added)).toMatchObject({ keepsLegacyState: false })
   })
 
   it("lets a global write through while a kept project's file needs fixing", async () => {
@@ -130,10 +130,10 @@ describe('the old state a pending migration keeps', () => {
     const globalFile = path.join(homeDir, '.openwaggle', 'mcp.json')
 
     expect(
-      mcpUpdateRefusal({ homeDir, piAgentDir, projectPath: other })(globalFile),
+      (await mcpUpdateRefusal({ homeDir, piAgentDir, projectPath: other }))(globalFile),
     ).toBeUndefined()
     // In that project's own Run, its file still waits to be fixed.
-    const inKept = mcpUpdateRefusal({ homeDir, piAgentDir, projectPath: kept })
+    const inKept = await mcpUpdateRefusal({ homeDir, piAgentDir, projectPath: kept })
     expect(inKept(path.join(kept, '.openwaggle', 'mcp.json'))?.message).toContain('Fix')
   })
 })

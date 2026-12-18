@@ -25,7 +25,7 @@ describe('Check connection of a server whose file is left out', () => {
     mkdirSync(path.dirname(projectFile), { recursive: true })
     writeFileSync(projectFile, JSON.stringify({ mcpServers: { local: { command: 'local-mcp' } } }))
     // Added after the first run: its migration only converts the format, so the scope stays open.
-    recordMcpFileMigrationOutcome(projectFile, 'EACCES: permission denied', {
+    await recordMcpFileMigrationOutcome(projectFile, 'EACCES: permission denied', {
       keepsLegacyState: false,
     })
 

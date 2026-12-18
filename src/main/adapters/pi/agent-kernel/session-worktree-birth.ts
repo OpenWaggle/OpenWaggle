@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { SESSION_WORKTREE_MISSING_MESSAGE } from '@shared/domain/session-worktree-messages'
 import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
@@ -21,7 +20,9 @@ import {
   applyPendingHandoffSeedToNewWorktree,
   createWorktreeFor,
   fallbackWorkspace,
+  folderIsThere,
   requireBirthableWorkspace,
+  isLiveWorktreeOf,
   isWorktreeOf,
   releaseAppliedHandoffSeed,
 } from './session-worktree-birth-support'
@@ -79,7 +80,7 @@ async function recoverRecordedWorktree(input: {
   readonly options: SessionWorktreeBirthOptions
 }) {
   if (!input.existing) return undefined
-  if (existsSync(input.existing) && (await isWorktreeOf(input.primaryPath, input.existing))) {
+  if (await isLiveWorktreeOf(input.primaryPath, input.existing)) {
     // Later turns pass here idle (reporting flashed a card per turn); a retried first send reports.
     const reportsRecovery =
       input.workspace.handoffSeedState === 'pending' || input.session.messages.length === 0
@@ -129,7 +130,7 @@ async function adoptDeterministicWorktree(input: {
   readonly workspace: BoundWorkspaceResource
   readonly options: SessionWorktreeBirthOptions
 }) {
-  if (!existsSync(input.worktreePath)) return undefined
+  if (!(await folderIsThere(input.worktreePath))) return undefined
   if (await isWorktreeOf(input.primaryPath, input.worktreePath)) {
     input.options.onProgress?.({
       stage: 'preparing-workspace',

@@ -1,8 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import { chmod, lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import path from 'node:path'
-import { danglingMcpFileLink } from '../config/mcp-config-files'
-import { mcpFileWriteTargetAsync } from '../config/mcp-file-write-target'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { danglingMcpFileLinkOf, mcpFileWriteTargetOf } from '../config/mcp-file-links'
+import { readFileText } from '../../platform-file-access'
+import { isMissingPath, isPlatformFailure } from '../../../platform/platform-file-errors'
+import { runPlatformEffect } from '../../../platform/platform-services'
 
 /** The file operations the migration needs; injectable for tests. */
 export interface McpMigrationFs {
@@ -30,66 +32,73 @@ const NEW_FILE_MODE = 0o600
 const PRIVATE_DIRECTORY_MODE = 0o700
 const PERMISSION_BITS = 0o777
 
-function errorCode(error: unknown) {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined
-}
-
 /** Throws when the path, or one of its folders, is a link whose target does not resolve. */
-function danglingLinkRefusal(filePath: string, cause?: unknown) {
-  const dangling = danglingMcpFileLink(filePath)
+async function danglingLinkRefusal(filePath: string, cause?: unknown) {
+  const dangling = await runPlatformEffect(danglingMcpFileLinkOf(filePath))
   if (dangling) throw new Error(`${filePath}: ${dangling}`, { cause })
 }
+
+const writeTextAtomic = Effect.fnUntraced(function* (linkOrFile: string, content: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  // A symbolic link stays a link: the file it points to is replaced.
+  const filePath = yield* mcpFileWriteTargetOf(linkOrFile)
+  yield* fs.makeDirectory(path.dirname(filePath), { recursive: true })
+  const tempPath = `${filePath}.${globalThis.crypto.randomUUID()}.tmp`
+  // The rewritten file keeps the mode it had; the rename would otherwise give it the default.
+  const mode = yield* fs.stat(filePath).pipe(
+    Effect.map((info) => info.mode & PERMISSION_BITS),
+    Effect.orElseSucceed(() => NEW_FILE_MODE),
+  )
+  yield* fs.writeFileString(tempPath, content, { mode }).pipe(
+    Effect.andThen(fs.chmod(tempPath, mode)),
+    Effect.andThen(fs.rename(tempPath, filePath)),
+    Effect.onError(() => Effect.ignore(fs.remove(tempPath, { force: true }))),
+  )
+})
+
+const createTextExclusive = Effect.fnUntraced(function* (filePath: string, content: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  // Backups of project files are kept in the user's OpenWaggle data, private like the files.
+  yield* fs.makeDirectory(path.dirname(filePath), { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
+  return yield* fs.writeFileString(filePath, content, { flag: 'wx', mode: NEW_FILE_MODE }).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      (error) => isPlatformFailure(error, 'AlreadyExists'),
+      () => Effect.succeed(false),
+    ),
+  )
+})
 
 export const nodeMcpMigrationFs: McpMigrationFs = {
   async readText(filePath) {
     try {
-      return await readFile(filePath, 'utf8')
+      return await readFileText(filePath)
     } catch (error) {
-      const code = errorCode(error)
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error
-      danglingLinkRefusal(filePath, error)
+      if (!isMissingPath(error)) throw error
+      await danglingLinkRefusal(filePath, error)
       return undefined
     }
   },
   async writeTextAtomic(linkOrFile, content) {
-    danglingLinkRefusal(linkOrFile)
-    // A symbolic link stays a link: the file it points to is replaced.
-    const filePath = await mcpFileWriteTargetAsync(linkOrFile)
-    await mkdir(path.dirname(filePath), { recursive: true })
-    const tempPath = `${filePath}.${randomUUID()}.tmp`
-    // The rewritten file keeps the mode it had; the rename would otherwise give it the default.
-    const mode = await stat(filePath).then(
-      (stats) => stats.mode & PERMISSION_BITS,
-      () => NEW_FILE_MODE,
-    )
-    try {
-      await writeFile(tempPath, content, { encoding: 'utf8', mode })
-      await chmod(tempPath, mode)
-      await rename(tempPath, filePath)
-    } catch (error) {
-      await rm(tempPath, { force: true }).catch(() => undefined)
-      throw error
-    }
+    await danglingLinkRefusal(linkOrFile)
+    await runPlatformEffect(writeTextAtomic(linkOrFile, content))
   },
-  async createTextExclusive(filePath, content) {
-    // Backups of project files are kept in the user's OpenWaggle data, private like the files.
-    await mkdir(path.dirname(filePath), { recursive: true, mode: PRIVATE_DIRECTORY_MODE })
-    try {
-      await writeFile(filePath, content, { encoding: 'utf8', flag: 'wx', mode: NEW_FILE_MODE })
-      return true
-    } catch (error) {
-      if (errorCode(error) === 'EEXIST') return false
-      throw error
-    }
+  createTextExclusive(filePath, content) {
+    return runPlatformEffect(createTextExclusive(filePath, content))
   },
   projectFolderGone(projectPath) {
-    return lstat(projectPath).then(
-      () => false,
-      // Below a folder link whose target is missing (an unmounted volume) it is not gone.
-      (error: unknown) =>
-        errorCode(error) === 'ENOENT' && danglingMcpFileLink(projectPath) === undefined,
+    return runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.lstat(projectPath)).pipe(
+        Effect.as(false),
+        Effect.catch((error) =>
+          isPlatformFailure(error, 'NotFound')
+            ? // Below a folder link whose target is missing (an unmounted volume) it is not gone.
+              Effect.map(danglingMcpFileLinkOf(projectPath), (dangling) => dangling === undefined)
+            : Effect.succeed(false),
+        ),
+      ),
     )
   },
 }

@@ -6,6 +6,7 @@ import {
 } from '@/features/chat/hooks'
 import { ActionPanelLayout } from '@/features/project-actions'
 import { useScheduledTasksMonitor } from '@/features/scheduled-tasks'
+import { usePreferencesStore } from '@/features/settings/state'
 import { Sidebar } from '@/features/sidebar/components'
 import { useTerminalActivityMonitor } from '@/features/terminal'
 import { Header } from '@/shell/Header'
@@ -46,6 +47,12 @@ const LazyDesktopNativeAdmissionNotice = lazy(() =>
     default: module.DesktopNativeAdmissionNotice,
   })),
 )
+// Loaded only for a profile that had Sessions before Memory shipped, until it answers (#622).
+const LazyMemorySetupDialog = lazy(() =>
+  import('@/features/onboarding/components/MemorySetupDialog').then((module) => ({
+    default: module.MemorySetupDialog,
+  })),
+)
 const LazyWorkspaceBrowserFloatingPreview = lazy(() =>
   import('./WorkspaceBrowserFloatingPreview').then((module) => ({
     default: module.WorkspaceBrowserFloatingPreview,
@@ -78,6 +85,9 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
   useEffect(loadDesktopNativeAdmission, [loadDesktopNativeAdmission])
   const feedbackModalOpen = useUIStore((s) => s.feedbackModalOpen)
+  const memorySetupPending = usePreferencesStore(
+    (state) => state.isLoaded && state.settings.memoryExistingUserSetup === 'pending',
+  )
   const commandSurface = useUIStore((s) => s.commandSurface)
   const settingsOpen = useRouterState({
     select: (state) => /^\/(?:settings|usage)(?:\/|$)/.test(state.location.pathname),
@@ -117,6 +127,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <ToastOverlay />
         <Suspense fallback={null}>
           {feedbackModalOpen && <LazyFeedbackModal />}
+          {memorySetupPending && <LazyMemorySetupDialog />}
           {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}
           {commandSurface === 'files' && <LazyProjectFilePicker />}
           {commandSurface === 'content' && <LazyProjectContentSearch />}

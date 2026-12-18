@@ -6,7 +6,7 @@
  * those reads saw) compare each server with how they last saw it, and forget a state that no
  * longer applies.
  */
-import { homedir } from 'node:os'
+import { homeDirectory } from '../../platform/platform-info'
 import type { McpConfiguredServerConfig } from '../../../domain/mcp/config/mcp-server-config'
 import { loadMcpMergedConfig } from '../../mcp/config/mcp-runtime-config'
 import { mcpServerIdentity } from '../../mcp/pool/mcp-connection-pool-api'
@@ -108,14 +108,16 @@ export function configuredMcpServerIdentity(name: string, config: McpConfiguredS
  * After a saved MCP change (Settings, the CLI, or Pi's `/mcp`), forgets the state of each server
  * turned off or on in a project Settings has shown, even if Settings does not look in between.
  */
-export function forgetStatesOfSwitchedMcpServers() {
-  for (const key of [...seen.keys()]) {
-    const projectPath = key === '' ? null : key
-    const merged = loadMcpMergedConfig({
-      homeDir: homedir(),
-      piAgentDir: getPiAgentDir(),
-      projectPath,
-    })
+export async function forgetStatesOfSwitchedMcpServers() {
+  const projects = [...seen.keys()].map((key) => (key === '' ? null : key))
+  const configs = await Promise.all(
+    projects.map((projectPath) =>
+      loadMcpMergedConfig({ homeDir: homeDirectory(), piAgentDir: getPiAgentDir(), projectPath }),
+    ),
+  )
+  for (const [index, projectPath] of projects.entries()) {
+    const merged = configs[index]
+    if (!merged) continue
     // While a file cannot be read, nothing can be told about its servers.
     if (merged.incomplete) continue
     forgetStaleMcpServerStates(

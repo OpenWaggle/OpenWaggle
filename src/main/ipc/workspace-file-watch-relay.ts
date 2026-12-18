@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { safeDecodeUnknown, Schema } from '@shared/schema'
 import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
 import { isFolderMissingAnswer } from '@shared/utils/folder-missing'
@@ -10,6 +9,7 @@ import {
   onGuiMachineStream,
   requestGuiMachine,
 } from '../session-host/gui-machine-client'
+import { sha256 } from '../adapters/platform/hashing'
 
 /**
  * The window's half of the Files panel watcher (ADR 0079, plan §4.2). The Session Host watches;
@@ -61,7 +61,7 @@ function message(error: unknown) {
 function folderFor(requestedPath: string) {
   const existing = folders.get(requestedPath)
   if (existing) return existing
-  const digest = createHash('sha256').update(requestedPath).digest('hex')
+  const digest = sha256(requestedPath, 'hex')
   const folder: WatchedFolder = {
     requestedPath,
     laneKey: `workspace-files:watch:${digest.slice(0, LANE_HASH_LENGTH)}`,

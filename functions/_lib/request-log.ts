@@ -4,6 +4,7 @@ import {
   USAGE_STATISTICS_SNAPSHOT_PATH,
   USAGE_STATISTICS_WEB_PATH,
 } from '../../src/shared/usage-statistics/contract'
+import type { APP_DOWNLOAD_PATH } from '../../website/src/lib/app-download'
 import {
   ANONYMOUS_DISTINCT_ID,
   type PostHogEvent,
@@ -31,7 +32,12 @@ export const UNKNOWN_PATH = '(unknown)'
  * the log names only this one path for the three.
  */
 export const INSTALL_SCRIPT_PATH = '/install'
-export type LoggedPath = StatisticsRoutePath | typeof INSTALL_SCRIPT_PATH | typeof UNKNOWN_PATH
+export type LoggedPath =
+  | StatisticsRoutePath
+  | typeof INSTALL_SCRIPT_PATH
+  /** The website's Download buttons (`functions/download.ts`), logged without their query. */
+  | typeof APP_DOWNLOAD_PATH
+  | typeof UNKNOWN_PATH
 
 export type RequestOutcome = 'accepted' | 'rejected' | 'forward_failed' | 'skipped' | 'error'
 

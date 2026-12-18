@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import type { SqlError } from 'effect/sql/SqlError'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
@@ -14,6 +13,7 @@ import {
 import { sessionSemanticQueryInferenceGate } from './session-semantic-inference-gate'
 import { SessionTranscriptSemanticIndexCache } from './session-transcript-semantic-index-cache'
 import type { DiscoverySearchRequest } from './sqlite-session-discovery-window'
+import { chatSessionsFilter } from './sqlite-session-chat-filter'
 import {
   authorizedSessionScope,
   type SessionQuerySummaryRow,
@@ -67,6 +67,7 @@ function loadEligibleSessionIds(
         WHERE catalog_binding.session_id = sessions.id
           AND catalog_workspace.working_path = ${request.query.workingPath ?? null}
       ))
+      AND ${chatSessionsFilter(sql, request.query.chats)}
       AND (${allowed.all} = 1 OR sessions.project_path IN ${sql.in(allowed.projectPaths)}
         OR sessions.id IN ${sql.in(allowed.sessionIds)}
         OR COALESCE(session_spawn_lineage.hive_root_session_id, sessions.id)
@@ -143,7 +144,7 @@ export class SqliteSessionTranscriptSemanticSearch {
     request: DiscoverySearchRequest,
   ) {
     return Effect.gen({ self: this }, function* () {
-      const operationId = randomUUID()
+      const operationId = globalThis.crypto.randomUUID()
       const rows = yield* loadEligibleSessionIds(this.sql, authority, request)
       const truncated = rows.length > TRANSCRIPT_SEMANTIC_SESSION_SCOPE_LIMIT
       const sessionIds = rows

@@ -171,15 +171,12 @@ describe('file logger', () => {
 
   it('reports append failures to stderr fallback', async () => {
     const stderrWriteSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
-    vi.spyOn(fs, 'appendFile').mockImplementation((_path, _data, callback) => {
-      callback(new Error('append failed'))
-      return undefined
-    })
 
     await initFileLogger(mockLogsDir)
+    // Today's log file is a directory, so the append fails.
+    fs.mkdirSync(getLogFilePath())
     createLogger('test').info('trigger append failure')
-
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await drainFileLogger()
 
     expect(stderrWriteSpy).toHaveBeenCalledWith(
       expect.stringContaining('[file-logger] failed to append log batch'),

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomToken } from '../platform/random'
 import type { IPty } from 'node-pty'
 import { createLogger } from '../../logger'
 import { normalizeTerminalExitCode } from './terminal-exit-code'
@@ -228,8 +228,7 @@ export function makeTerminalSpawner(deps: TerminalSpawnerDeps) {
     record.exitCode = null
     record.activity = null
     record.sanitizer = createTerminalHistorySanitizer()
-    const readinessNonce =
-      expectedReadinessNonce ?? randomBytes(READINESS_NONCE_BYTES).toString('base64url')
+    const readinessNonce = expectedReadinessNonce ?? randomToken(READINESS_NONCE_BYTES)
     record.promptDetector = createTerminalPromptReadinessDetector(readinessNonce)
     deps.input.emitReadiness(record)
 

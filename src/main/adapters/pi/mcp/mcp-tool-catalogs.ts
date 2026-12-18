@@ -1,11 +1,12 @@
-import path from 'node:path'
+import { platformPath } from '../../../platform/platform-services'
 import type { McpServerEntry } from '@earendil-works/pi-coding-agent'
 import type { McpTransportKind } from '../../../domain/mcp/config/mcp-server-config'
 import { realLocation } from '../../mcp/config/mcp-config-files'
 import { mcpBuildStateDirectory } from '../../mcp/credentials/mcp-build-state-paths'
 import {
   fileBackedMcpToolCatalogStore,
-  McpConnectionCatalog,
+  loadMcpConnectionCatalog,
+  type McpConnectionCatalog,
   type McpToolCatalogStore,
   mcpToolCatalogKey,
 } from '../../mcp/pool/mcp-connection-catalog'
@@ -15,7 +16,7 @@ import { mcpConnectionConfig } from './pi-mcp-server-oauth'
 
 /** The Host's MCP tool catalogs, next to its other MCP state (D1.3). */
 export const hostMcpToolCatalogStore: McpToolCatalogStore = fileBackedMcpToolCatalogStore(() =>
-  path.join(mcpBuildStateDirectory(), 'tool-catalogs'),
+  platformPath().join(mcpBuildStateDirectory(), 'tool-catalogs'),
 )
 
 /** Where a server's catalog is kept: the same key from the configuration and from a lease. */
@@ -47,20 +48,57 @@ export function mcpToolCatalogKeyOf(input: {
  * or out (review R5 P2-5). The project is matched however it is spelled, as Sessions and Settings
  * may spell it differently.
  */
-export function forgetMcpToolCatalog(
+export async function forgetMcpToolCatalog(
   input: Parameters<typeof mcpToolCatalogKeyOf>[0],
   store: McpToolCatalogStore = hostMcpToolCatalogStore,
 ) {
   const projects = new Set([
     input.projectPath,
-    input.projectPath === null ? null : realLocation(input.projectPath),
+    input.projectPath === null ? null : await realLocation(input.projectPath),
   ])
-  for (const projectPath of projects) store.forget(mcpToolCatalogKeyOf({ ...input, projectPath }))
+  await Promise.all(
+    [...projects].map((projectPath) =>
+      store.forget(mcpToolCatalogKeyOf({ ...input, projectPath })),
+    ),
+  )
+}
+
+/** Stored catalogs read ahead, for Pi's synchronous `loadConfig` (`readMcpToolCatalogs`). */
+export interface McpToolCatalogsRead {
+  readonly get: (key: string) => McpConnectionCatalog | undefined
+}
+
+/**
+ * The stored catalogs of `keys`, read once when a Run's MCP extension loads: Pi asks for its
+ * configuration synchronously. Another key (a server a Pi extension registered) is read on its
+ * first lookup, which finds nothing yet; a later one finds what was stored then.
+ */
+export async function readMcpToolCatalogs(
+  keys: Iterable<string>,
+  store: McpToolCatalogStore = hostMcpToolCatalogStore,
+) {
+  const catalogs = new Map<string, McpConnectionCatalog>()
+  const reading = new Set<string>()
+  const read = (key: string) => {
+    reading.add(key)
+    return loadMcpConnectionCatalog(store, key).then((catalog) => {
+      catalogs.set(key, catalog)
+    })
+  }
+  await Promise.all([...new Set(keys)].map(read))
+  const lookup: McpToolCatalogsRead = {
+    get: (key) => {
+      const catalog = catalogs.get(key)
+      if (!catalog && !reading.has(key)) void read(key)
+      return catalog
+    },
+  }
+  return lookup
 }
 
 /** The first line of the server instructions its last handshake gave. */
-function cachedInstructionsLine(store: McpToolCatalogStore, key: string) {
-  const initialize = new McpConnectionCatalog(store, key).servedInitialize
+function cachedInstructionsLine(catalogs: McpToolCatalogsRead, key: string) {
+  const initialize = catalogs.get(key)?.servedInitialize
   if (typeof initialize !== 'object' || initialize === null || !('instructions' in initialize)) {
     return undefined
   }
@@ -75,14 +113,10 @@ function cachedInstructionsLine(store: McpToolCatalogStore, key: string) {
  */
 export function withCachedMcpDescriptions<
   T extends { readonly servers: readonly McpServerEntry[] },
->(
-  loaded: T,
-  keyOf: (entry: McpServerEntry) => string,
-  store: McpToolCatalogStore = hostMcpToolCatalogStore,
-) {
+>(loaded: T, keyOf: (entry: McpServerEntry) => string, catalogs: McpToolCatalogsRead) {
   const servers = loaded.servers.map((entry) => {
     if (entry.config.description?.trim()) return entry
-    const description = cachedInstructionsLine(store, keyOf(entry))
+    const description = cachedInstructionsLine(catalogs, keyOf(entry))
     return description ? { ...entry, config: { ...entry.config, description } } : entry
   })
   return { ...loaded, servers }
@@ -92,11 +126,8 @@ export function withCachedMcpDescriptions<
  * The MCP App tools a server's cached catalog lists, or undefined without a fresh catalog: what
  * a Session knows of a server before it lists its tools in this Host process.
  */
-export function cachedMcpAppToolNames(
-  key: string,
-  store: McpToolCatalogStore = hostMcpToolCatalogStore,
-) {
-  const catalog = new McpConnectionCatalog(store, key)
-  if (!catalog.canServe) return undefined
+export function cachedMcpAppToolNames(key: string, catalogs: McpToolCatalogsRead) {
+  const catalog = catalogs.get(key)
+  if (!catalog?.canServe) return undefined
   return catalog.servedToolPages().flatMap(mcpAppToolNamesOf)
 }

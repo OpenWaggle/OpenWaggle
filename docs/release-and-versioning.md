@@ -6,11 +6,11 @@ Husky is configured with a `pre-push` hook. Pushes to `main` run the heavyweight
 
 - `bun run prepush:main` (`bun run check`, `bun run format`, and `bun run test:all`, which runs the unit, integration, component, and MCP conformance tests; there is no E2E suite)
 
-Feature-branch pushes run `bun run verify`: conventional-commit policy against the `origin/main` merge base, typecheck, lint, and unit tests. This keeps deterministic failures out of CI entirely; `--no-verify` remains available to humans for exceptional cases.
+Feature-branch pushes run `bun run verify`: conventional-commit policy against the `origin/main` merge base, typecheck, lint, and the unit tests that depend on files changed since that merge base (`.agents/verification.md`, "Pre-Push Baseline", says how they are chosen and what a push can miss). CI runs every tier on the pushed commit. `--no-verify` remains available to humans for exceptional cases.
 
 ## CI/CD
 
-CI is not tiered behind a merge queue (ADR 0033 refines ADR 0029). Pull requests and pushes to `main` run the same gate: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, MCP Conformance, plus the always-present Package Release Gate that aggregates them. The `main` ruleset also requires `license/cla`, the CLA Assistant status check (ADR 0067). A pull request that changes packages also runs the Package Consumer Rehearsal, and one that changes the website or docs runs the Website & Docs Rehearsal; the gate accepts a rehearsal skipped because its paths did not change and fails one that ran and did not succeed. There is no Electron E2E and no merge queue; a PR merges directly once the required checks pass. A non-gating nightly canary (`.github/workflows/nightly.yml`) builds and smokes the packaged app on macOS/Linux/Windows.
+CI is not tiered behind a merge queue (ADR 0033 refines ADR 0029). Pull requests and pushes to `main` run the same gate: Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Integration Tests (2/2), Node Integration Tests (1/2), Node Integration Tests (2/2), MCP Conformance, plus the always-present Package Release Gate that aggregates them. Each integration tier runs as two halves in two jobs (Vitest's `--shard`); the first Bun half shares `Integration & Component Tests` with the component tests. The `main` ruleset also requires `license/cla`, the CLA Assistant status check (ADR 0067). A pull request that changes packages also runs the Package Consumer Rehearsal, and one that changes the website or docs runs the Website & Docs Rehearsal; the gate accepts a rehearsal skipped because its paths did not change and fails one that ran and did not succeed. There is no Electron E2E and no merge queue; a PR merges directly once the required checks pass, whether or not it holds `main`'s latest commit (ADR 0033). A non-gating nightly canary (`.github/workflows/nightly.yml`) builds and smokes the packaged app on macOS/Linux/Windows.
 
 Dispatched CI runs accept a `ci_tier` input — `full` (default, release validation) or `fast`.
 
@@ -20,12 +20,33 @@ Dispatched Commit Policy checks the commits after the candidate's merge base wit
 
 The release workflow is Conventional Commit derived: when release-eligible commits land on `main`, `release.yml` opens a generated release PR with `gh pr create`. The PR changes exactly `package.json`, for the version, and `CHANGELOG.md`, for the version's entry (see "Release Notes" below); `scripts/app-release-state.ts` validates the version transition, and `scripts/app-release-tree.ts` builds and verifies the release files. Release Please is used only for the npm packages. GitHub creates that PR's CI in approval-required state because the PR uses `GITHUB_TOKEN`; the release workflow reruns that PR-associated run for the exact head, waits for it, and leaves the green PR open as an explicit maintainer gate. Release PR creation uses bounded retries and checks for an exact same-repository PR after each failed mutation so a transient or ambiguous GitHub API error cannot strand a valid release branch. The workflow checks fetched Git ancestry to detect a stale release branch, including when GitHub reports its merge state as `UNKNOWN` or `BLOCKED`. Before synchronizing, it checks that the branch changes nothing but the release files against the branch's merge base. A sync merges `main` in with GitHub's update-branch, first pushing a commit that takes `main`'s release files when `main` changed one, so the merge cannot conflict, and then pushes a commit that writes the release files again. It then checks the exact release tree against the pinned current `main`. If `main` advances during CI, the workflow updates the release branch and repeats exact-head CI. The workflow never merges its own version PR. A maintainer merges the green release PR directly, like any other PR; there is no merge queue (ADR 0033). The release run then verifies the exact release commit, by building its release files again from its parent, and its same-repository release PR, pushes only its tag, builds platform artifacts, and uploads them with checksums to a draft GitHub Release. `scripts/verify-release-assets.ts` checks that the draft holds exactly the built files, each fully uploaded at its built size, with the update metadata (`*.yml`) and `SHA256SUMS.txt` byte-identical; only then does the job publish the release and verify it again. Publishing before the uploads finish let `1.0.0-beta.25`'s update checks get a 404 for `beta-mac.yml`. A rerun that finds the release already published only verifies it. Preparation runs share a coalescing concurrency group, while every publication run is keyed by its immutable merge SHA so a later `main` push cannot replace a queued release. Reruns adopt compatible existing release branches, PRs, protected merge commits, and tags while rejecting conflicting state.
 
+### A release PR merged stale
+
+A release PR merged in the seconds before `release-pr-update.yml` updated it lands without a
+line for the newest commit on `main`. The release run of that merge stops with **The release
+commit does not match main** on its run page, pushes no tag and publishes nothing. A release
+commit edited by hand stops the same way. `main` then carries the new version with no tag, and
+later runs wait for that tag with a notice. To recover:
+
+1. Open a pull request that reverts the release commit (`git revert <release commit>`), titled
+   for example `revert: the v1.0.0-beta.57 release commit, merged stale`, and merge it.
+2. Dispatch the Release workflow with `target_version` set to the next version after the
+   reverted one (here `1.0.0-beta.58`). The reverted version number is skipped: its release PR
+   counts as merged, so the workflow does not open another for it.
+3. Merge the new release PR once it is green.
+
+`app-release-train.integration.test.ts` covers the stopped release and the dispatch after the
+revert, against a local Git remote with a mocked GitHub API. It has not happened on GitHub.
+
 ### Required-Check Settings Runbook
 
-The workflow's job set and the repository ruleset must stay in sync. Apply these settings in the same admin window as the merge — between merge and swap, open PRs wait on a check that no longer reports (an administrator can use the ruleset's emergency bypass if something must land in that window):
+The workflow's job set and the repository ruleset must stay in sync. When a change renames or removes a required job, apply these settings in the same admin window as the merge: between merge and swap, open PRs wait on a check that no longer reports (an administrator can use the ruleset's emergency bypass if something must land in that window). The December 2026 change only adds jobs, so it has no such window, but its edits come after the merge, for the reason in step 2:
 
-1. `Settings → Rules → Rulesets → OpenWaggle main protections → required_status_checks`: set the required contexts to `Commit Policy`, `Typecheck & Lint`, `Unit Tests`, `Integration & Component Tests`, `MCP Conformance`, `Package Release Gate`, `license/cla` (ADR 0067).
-2. Remove the `merge_queue` rule from the same ruleset (ADR 0033): PRs merge directly once the required checks pass.
+1. `Settings → Rules → Rulesets → OpenWaggle main protections → required_status_checks`: set the required contexts to `Commit Policy`, `Typecheck & Lint`, `Unit Tests`, `Integration & Component Tests`, `Integration Tests (2/2)`, `Node Integration Tests (1/2)`, `Node Integration Tests (2/2)`, `MCP Conformance`, `Package Release Gate`, `license/cla` (ADR 0067). The three integration contexts after `Integration & Component Tests` are from December 2026, when the Node.js integration tests got jobs of their own and both tiers were split in two. The seven contexts deployed before are all still reported, so nothing waits on the edit; until it is made, the three new jobs run on every pull request without being required. `REQUIRED_CHECK_CONTEXTS` in `scripts/package-release-bootstrap-model.ts` is the list the bootstrap checks the ruleset against.
+2. In the same rule, turn off **Require branches to be up to date before merging** (ADR 0033, December 2026). Do this only after `.github/workflows/release-pr-update.yml` is on `main`: it is what keeps a stale app release PR or package release PR from merging.
+3. Remove the `merge_queue` rule from the same ruleset (ADR 0033): PRs merge directly once the required checks pass.
+
+`bun run package-release:bootstrap` reports a ruleset that still has the seven deployed contexts, or still requires up-to-date branches, as pending, and its `--execute` mode makes both edits in one request. Because that request also turns off up-to-date branches, run `--execute` only once `release-pr-update.yml` is on `main`, as step 2 says.
 
 macOS release artifacts are signed and notarized when the signing secrets below are configured; Windows and Linux artifacts are unsigned.
 
@@ -60,10 +81,20 @@ Platform trust for v1:
   runner failure fails the job. Rerunning the failed jobs reuses the version job's result, but a
   rerun uses the workflow as it was at the release commit. A workflow fix only reaches the next
   release.
-- The macOS installer check runs on `macos-15`, the image that builds the installers, not on
-  `macos-latest`. In December 2026 `macos-latest` meant `macos-26` arm64, and GitHub left the
-  check without a runner for 15 minutes ("not acquired by Runner of type hosted") and cancelled
-  it, so the release was skipped. **Re-run failed jobs** recovers from that once a runner is free.
+- When Apple refuses to notarize because the developer account has an unsigned or expired
+  agreement (notarytool reports `HTTP status code: 403. A required agreement is missing or has
+  expired`), the build fails on the first attempt and the run page shows an error that says so.
+  The account holder signs the agreement at <https://developer.apple.com/account>, and **Re-run
+  failed jobs** on the same run then publishes that version. No new version is needed:
+  `1.0.0-beta.40` to `beta.42` were three versions and five attempts for this one cause.
+- `build-macos` checks its own installers (both DMGs and both ZIPs exist, and the arm64 DMG mounts
+  and holds an executable app) before it uploads them; there is no separate macOS check job.
+  GitHub cancels a macOS arm64 job that waited 15 minutes for a runner ("not acquired by Runner
+  of type hosted"), on `macos-latest` and on `macos-15` alike, and a cancelled job skips the
+  release. In December 2026 that was about one macOS job in four, so a release asks for one
+  macOS runner, not two. `rerun-unstarted-jobs.yml` reruns a release job that no runner picked
+  up, ten minutes later and twice at most; after that, **Re-run failed jobs** recovers once a
+  runner is free.
 - Windows code signing does not block `1.0.0`; it is tracked as post-v1 work (ADR 0069). Windows installers are unsigned, so SmartScreen warns on the first install of every version: Microsoft documents that an unsigned file starts at zero reputation and cannot carry reputation to the next release, so the warning does not fade as the app gains users. The SignPath Foundation declined the project's application in November 2026 for lack of public visibility signals and invited a reapplication once it has them, which is the free path. Azure Artifact Signing ($9.99/month Basic, 5,000 signatures) is the paid path, triggered by a sponsor covering it or by evidence that the warning costs Windows installs. The release publishes `SHA256SUMS.txt` for every artifact including the Windows installer, which is what a reader checks in place of a signature. EV certificates are not a path because Microsoft's SmartScreen documentation states EV no longer bypasses it.
 - Linux AppImage artifacts are not signed.
 
@@ -500,6 +531,13 @@ file at [openwaggle.ai/changelog](https://openwaggle.ai/changelog/), with an RSS
   same check on every `app-release-v*` PR head, so a hand edit or GitHub's **Update branch** fails
   CI until the next push to `main` writes the files again; edit `## [Unreleased]` on `main`
   instead. Released entries are not rewritten.
+- The release PR is the one pull request that must hold `main`'s latest commit when it merges,
+  and the ruleset no longer requires that of any pull request (ADR 0033). So on every push to
+  `main`, `release-pr-update.yml` asks GitHub to merge `main` into the open release PR, about ten
+  seconds after the push. The new head has no passing checks, so GitHub does not merge it until
+  `release.yml` has written the release files on it and CI has passed again. The prepare run of
+  `release.yml` alone was too slow for this: while it watches CI it holds its concurrency group,
+  and a push during that watch waited 2 to 19 minutes for the next run.
 - `CHANGELOG.md` has an entry for every published `1.0.0-beta.N`, backfilled from the tag ranges
   between published releases; earlier `0.x` builds remain listed in GitHub Releases.
 - The `1.0.0` entry starts with notes for the whole v1 train, not only the last RC.
@@ -567,7 +605,28 @@ Package releases fail before merge. Every pull request reports an always-present
 
 The Release Please pull request is the final release candidate. Its green gate builds each final-version tarball once, records the Git tree identity and SHA-256 digest, and uploads the immutable artifacts with GitHub provenance. The repository pins the exact Release Please runtime embedded in the immutable action revision and preflight-tests its generated changelog shape and coordinated PR-title policy. For every upgrade, inspect that revision's `dist/index.js` for the exact runtime version. Dependency metadata alone is not evidence because upstream dependency bumps and bundle rebuilds can be separate commits. Update the root exact pin and lockfile, `scripts/release-please-contract.ts`, workflow SHA, validator fixtures and tests, and workflow AST hash together. Merging that pull request is an explicit maintainer decision; release pull requests are never auto-merged and repository rules have no routine release bypass.
 
+The Release Please pull request must hold all of `main` when it merges. CI names the artifact after the Git tree of the pull request's head, publication looks for the merged commit's tree, and a squash or rebase merge of a pull request that is behind `main` produces another tree, unless the commits it lacks happen to change nothing. The `main` ruleset does not require up-to-date branches (ADR 0033), so `.github/workflows/release-pr-update.yml` keeps this pull request current: on every push to `main` it asks GitHub to merge `main` into the release branch and starts the pull request's CI run on the new head, unless that run is already going or passed. That takes about a minute. The run it starts is the one GitHub creates for the head and holds for approval (`action_required`), because GitHub's own token pushed the head. The checks the ruleset requires are that run's. The CI run that `package-release.yml` dispatches after Release Please rebuilds the branch attests the artifact, but GitHub counts its checks for the commit and not for the pull request: #646 stayed blocked with that run green until its held run was started (18 December 2026). The updater does nothing to this pull request while a `package-release.yml` run for a push is unfinished, because that run may be rebuilding the same branch: it waits for the run, then updates the branch and starts the held run. If the run is still going after 40 minutes, the job fails, leaves the pull request as it is and says to re-run it. Until the update lands, the pull request keeps its old head and that head's checks, so do not merge it while a Package Release run or an Update release PR run is in progress. The new head has no passing checks until that run finishes, and GitHub refuses to merge it until then. If a head shows only `license/cla` and no CI checks, its run is still held: open the pull request's **Checks** tab and choose **Approve and run**, or run `gh run rerun <run id>` on the `action_required` CI run. Do not bypass the ruleset to merge a Release Please pull request whose checks are missing or pending: missing checks mean its head is stale.
+
 After merge, publication must not rebuild, regenerate docs, or rerun quality checks. The publish workflow resolves the successful release-candidate artifact for the merged Git tree, verifies its provenance against `.github/workflows/ci.yml` and the selected source SHA and workflow run, verifies tree identity, digest, package/version plan, OIDC identity, dependency availability, and unpublished npm state, then publishes that exact tarball through npm Trusted Publishing. Every npm integrity and dependency observation uses bounded retries for transient registry/network failures only; deterministic content or response failures fail immediately and belong in the pre-merge gate.
+
+#### A package release PR merged stale
+
+A Release Please pull request merged while behind `main` cannot be published. The `Promote attested package artifacts` job stops at `Locate successful Release Please PR artifacts` with "No exact successful release-candidate CI artifact exists", and no re-run changes that: the artifact that exists is named after another tree. Nothing has been published at that point, `main` carries the new package versions with no tags, and the merged pull request keeps `autorelease: pending`. The recovery dispatch below does not help either. CI plans a release by comparing package versions with `main`, and `main` already has the new ones, so no run can attest the merged tree any more. It happened once, to #628 on 17 December 2026 (run 50070488713), before `release-pr-update.yml` covered this pull request.
+
+Check that this is the cause: `git rev-parse <pull request head>^{tree} <merge commit>^{tree}` prints two different trees, and `npm view @openwaggle/<package> version` still shows the previous versions. If the trees are equal, CI had not passed on the head yet: wait for it and re-run the failed job. Otherwise:
+
+1. Remove the `autorelease: pending` label from the merged pull request. It was never tagged, and Release Please opens no new release pull request while a merged one has that label.
+2. Open a pull request that reverts the release commit (`git revert <release commit>`), titled for example `revert: release OpenWaggle packages (#628), merged stale`, and squash-merge it. Its tree is the one `main` had before the release commit. Put this block in the pull request body, so that Release Please reads the revert as a `chore` and leaves it out of the package changelogs:
+
+   ```text
+   BEGIN_COMMIT_OVERRIDE
+   chore: revert the package release that merged stale (#628)
+   END_COMMIT_OVERRIDE
+   ```
+3. That merge starts a Package Release run. Its `Detect merged package versions` job fails with "version must increase", because the versions went back. That failure is expected. Its `Maintain coordinated package release PR` job opens a new Release Please pull request for the same versions.
+4. Merge the new pull request once it is green. `release-pr-update.yml` keeps it current.
+
+Steps 1 to 3 ran this way for #628 on 18 December 2026: #644 was the revert, Package Release run 50265322273 failed at `Detect merged package versions` as expected, and two minutes after the merge Release Please had opened #646 with the same three versions and no line for the revert. Step 4 ran the same day. A push to `main` (#647) had `release-pr-update.yml` merge `main` into #646 with the workflow token, GitHub listed the held CI run of the new head within half a minute, and the maintainer started that run by hand, because the updater of that day dispatched a run instead (#648 fixed that after). #646 merged as `7dcf3f06c` with the tree of its head, and Package Release run 50280994040 published `extension-sdk` 0.3.3, `extension-react` 0.2.4 and `pi-waggle` 0.2.4, tagged them and relabelled #646 `autorelease: tagged`. Still not seen on GitHub: the updater starting the held run itself, which the next package release PR that meets a push to `main` will show.
 
 Publish bases before dependents. A release plan that changes `@openwaggle/extension-sdk` must also release `@openwaggle/extension-react`, and a plan that changes `@openwaggle/waggle-core` must also release `@openwaggle/pi-waggle`; base-only plans fail before artifact preparation or promotion. After npm accepts and serves the exact version, create the immutable package tag and only then publish the matching GitHub Release. A GitHub Release must never claim availability before npm does. Once promotion has created every tag, the `mark-release-tagged` job relabels the merged release pull request from `autorelease: pending` to `autorelease: tagged`. Release Please does that itself only when it creates GitHub Releases, which `skip-github-release: true` turns off, and it refuses to open the next release pull request while any merged release pull request among the 200 most recently updated still has `autorelease: pending` ("There are untagged, merged release PRs outstanding - aborting", run 40071078024 on 2026-10-24, caused by #136).
 
@@ -681,8 +740,8 @@ Package publishing should follow the `ts-match` release model:
 - Publish `extension-sdk` and `waggle-core` before `extension-react` and `pi-waggle`, respectively, and verify each base version is resolvable before publishing its dependent.
 - The release job runs on Node 24 with pinned npm `11.18.0` until that pin is deliberately updated. Do not install `npm@latest` during a release.
 - The protected GitHub `npm` environment has no npm secrets or required reviewers, accepts deployments only from `main`, and prevents concurrent package release runs.
-- The additive `main` ruleset requires pull requests and green CI (Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, MCP Conformance, Package Release Gate, `license/cla`) before a PR merges directly (ADR 0033, no merge queue). It allows only squash and rebase, and blocks force pushes and deletion without a routine bypass. Release Please package PRs remain open until a maintainer or explicitly authorized agent chooses to merge them. Repository settings disable merge commits so GitHub cannot synthesize a package-changing merge subject that passes PR checks but fails the commit policy on `main`.
-- Recovery dispatches the Package Release workflow from `main` with the exact merged release commit SHA. The workflow verifies that commit is reachable from `origin/main`, finds the newest first-parent commit that changed a package manifest and uses its parent as the pre-release baseline, matches the merged release Git tree to the successful attested release-candidate artifact, and resumes only missing package versions whose registry integrity still matches. Recovery never rebuilds or replaces an existing version.
+- The additive `main` ruleset requires pull requests and green CI (Commit Policy, Typecheck & Lint, Unit Tests, Integration & Component Tests, Integration Tests (2/2), Node Integration Tests (1/2), Node Integration Tests (2/2), MCP Conformance, Package Release Gate, `license/cla`) before a PR merges directly (ADR 0033, no merge queue). It allows only squash and rebase, and blocks force pushes and deletion without a routine bypass. Release Please package PRs remain open until a maintainer or explicitly authorized agent chooses to merge them. Repository settings disable merge commits so GitHub cannot synthesize a package-changing merge subject that passes PR checks but fails the commit policy on `main`.
+- Recovery of a run that failed after a correct merge dispatches the Package Release workflow from `main` with the exact merged release commit SHA. It cannot recover a release pull request merged behind `main` ("A package release PR merged stale" above). The workflow verifies that commit is reachable from `origin/main`, finds the newest first-parent commit that changed a package manifest and uses its parent as the pre-release baseline, matches the merged release Git tree to the successful attested release-candidate artifact, and resumes only missing package versions whose registry integrity still matches. Recovery never rebuilds or replaces an existing version.
 - A bad published version is deprecated and followed by a corrected patch. Do not overwrite or routinely unpublish immutable package history.
 - Normal package releases are stable semver versions published to `latest`. The workflow does not support `next`, `beta`, or `rc` channels until a separate prerelease policy is accepted; the setup-only `bootstrap` tag is the sole exception.
 - Package-only publishing does not require full desktop app release validation unless the same change touches app behavior.

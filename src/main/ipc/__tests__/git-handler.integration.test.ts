@@ -5,6 +5,7 @@ import {
   loadGitHandlers,
   registeredHandler,
   resetGitHandlerMocks,
+  STATUS_WORK_TREE_AND_BRANCH,
 } from './git-handler.test-harness'
 
 describe('registerGitHandlers status', () => {
@@ -30,7 +31,7 @@ describe('registerGitHandlers status', () => {
         const key = args.join(' ')
         match(key)
           .with('rev-parse --is-inside-work-tree', () => cb(null, 'true\n', ''))
-          .with('rev-parse --abbrev-ref HEAD', () => cb(null, 'main\n', ''))
+          .with(STATUS_WORK_TREE_AND_BRANCH, () => cb(null, 'true\nmain\n', ''))
           .with('-c core.quotePath=false status --porcelain=v1 -z', () =>
             cb(null, ' M src/main/index.ts\n?? docs/new.md\n', ''),
           )
@@ -79,7 +80,7 @@ describe('registerGitHandlers status', () => {
         const key = args.join(' ')
         match(key)
           .with('rev-parse --is-inside-work-tree', () => cb(null, 'true\n', ''))
-          .with('rev-parse --abbrev-ref HEAD', () => cb(null, 'main\n', ''))
+          .with(STATUS_WORK_TREE_AND_BRANCH, () => cb(null, 'true\nmain\n', ''))
           .with('-c core.quotePath=false status --porcelain=v1 -z', () =>
             // `RM` is what git emits for a rename that was then modified; `MM` never carries a rename.
             cb(null, 'RM old.txt -> new.txt\n', ''),

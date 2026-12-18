@@ -35,6 +35,11 @@ export interface AgentDefinitionDocument {
   readonly sessionCapabilities?: readonly SessionCapability[]
   readonly authorizationMode?: AgentAuthorizationMode
   readonly workspace?: 'share-parent' | 'local' | 'new-worktree'
+  /**
+   * Memory (#622): notes follow the Session's rules unless this is false, which gives Sessions of
+   * this definition no notes and no note tools.
+   */
+  readonly memory?: boolean
   readonly import?: AgentDefinitionImportProvenance
   readonly instructions: string
 }

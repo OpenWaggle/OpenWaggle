@@ -15,7 +15,7 @@ import {
 export { runBrowserCli } from './host-browser-cli'
 
 /**
- * The Host's headless browser (ADR 0085), downloading into `root` on its first use. It lives in the
+ * The Host's headless browser (ADR 0091), downloading into `root` on its first use. It lives in the
  * caller's scope: the download it starts outlives the browser action that started it.
  */
 export function makeHostHeadlessBrowser(input: {

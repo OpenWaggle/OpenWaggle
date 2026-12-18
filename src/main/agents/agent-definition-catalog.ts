@@ -1,6 +1,3 @@
-import { createHash } from 'node:crypto'
-import os from 'node:os'
-import path from 'node:path'
 import type {
   AgentDefinitionCatalogItem,
   AgentDefinitionScope,
@@ -12,6 +9,9 @@ import {
   parseAgentDefinition,
   resolvedAgentDefinitionSnapshot,
 } from './agent-definition-parser'
+import { sha256 } from '../adapters/platform/hashing'
+import { platformPath } from '../platform/platform-services'
+import { homeDirectory } from '../adapters/platform/platform-info'
 
 interface DefinitionRoot {
   readonly scope: AgentDefinitionScope
@@ -20,6 +20,7 @@ interface DefinitionRoot {
 }
 
 function appWideRoot(userHome: string) {
+  const path = platformPath()
   return {
     scope: 'user',
     root: userHome,
@@ -28,6 +29,7 @@ function appWideRoot(userHome: string) {
 }
 
 function roots(projectPath: string, userHome: string) {
+  const path = platformPath()
   return [
     {
       scope: 'project',
@@ -44,6 +46,7 @@ function roots(projectPath: string, userHome: string) {
 }
 
 async function loadRoot(root: DefinitionRoot) {
+  const path = platformPath()
   const items = await Promise.all(
     (await readBoundAgentDefinitionSources(root)).map(async (source) => {
       const sourcePath = path.join(root.directory, source.name)
@@ -56,7 +59,7 @@ async function loadRoot(root: DefinitionRoot) {
           description: definition.description,
           scope: root.scope,
           sourcePath,
-          contentDigest: createHash('sha256').update(markdown).digest('hex'),
+          contentDigest: sha256(markdown, 'hex'),
           definition,
         } satisfies AgentDefinitionCatalogItem
       } catch (error) {
@@ -85,7 +88,7 @@ export async function listAgentDefinitions(input: {
   readonly userHome?: string
 }) {
   const selected = new Map<string, AgentDefinitionCatalogItem>()
-  for (const root of roots(input.projectPath, input.userHome ?? os.homedir())) {
+  for (const root of roots(input.projectPath, input.userHome ?? homeDirectory())) {
     for (const item of await loadRoot(root)) {
       if (!selected.has(item.name)) selected.set(item.name, item)
     }
@@ -95,7 +98,7 @@ export async function listAgentDefinitions(input: {
 
 /** The app-wide Agent definitions: the only ones a Chat made with no folder of its own yet sees. */
 export function listAppWideAgentDefinitions(input: { readonly userHome?: string } = {}) {
-  return loadRoot(appWideRoot(input.userHome ?? os.homedir()))
+  return loadRoot(appWideRoot(input.userHome ?? homeDirectory()))
 }
 
 export async function listAllAgentDefinitions(input: {
@@ -104,7 +107,7 @@ export async function listAllAgentDefinitions(input: {
 }) {
   // Every root loads at once; a failure is the first root's in order, as when loaded in turn.
   const loaded = await allInOrder(
-    roots(input.projectPath, input.userHome ?? os.homedir()).map(loadRoot),
+    roots(input.projectPath, input.userHome ?? homeDirectory()).map(loadRoot),
   )
   return loaded
     .flat()
@@ -153,11 +156,12 @@ export async function previewAgentDefinition(input: {
   readonly name: string
   readonly userHome?: string
 }) {
+  const path = platformPath()
   const item = (await listAgentDefinitions(input)).find(
     (candidate) => candidate.name === input.name,
   )
   if (!item) throw new Error(`Agent definition ${JSON.stringify(input.name)} was not found.`)
-  const root = roots(input.projectPath, input.userHome ?? os.homedir()).find(
+  const root = roots(input.projectPath, input.userHome ?? homeDirectory()).find(
     (candidate) => candidate.scope === item.scope,
   )
   if (!root) throw new Error('Agent definition scope is unavailable.')
@@ -167,10 +171,7 @@ export async function previewAgentDefinition(input: {
   if (!source) {
     throw new Error('Agent definition changed while loading its preview. Refresh the list.')
   }
-  if (
-    item.contentDigest &&
-    createHash('sha256').update(source.markdown).digest('hex') !== item.contentDigest
-  ) {
+  if (item.contentDigest && sha256(source.markdown, 'hex') !== item.contentDigest) {
     throw new Error('Agent definition changed while loading its preview. Refresh the list.')
   }
   return source.markdown

@@ -9,7 +9,7 @@ import type { MainLazyModule } from './main-lazy-modules'
 
 /**
  * The Session Host's headless browser, its download and `openwaggle browser setup`
- * (src/main/adapters/host-browser/host-browser-module-file.ts, ADR 0085). Its peers are the main
+ * (src/main/adapters/host-browser/host-browser-module-file.ts, ADR 0091). Its peers are the main
  * bundle's modules it imports, the refused-action error and the notices service among them, so the
  * file holds no copy of a module the main bundle holds (`peers.sources`, checked by
  * `check:main-bundle`). playwright-core stays installed and loads when the browser launches.

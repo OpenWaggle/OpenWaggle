@@ -16,7 +16,7 @@
  * it follows the Setting the Session Host last saved, or the default on an install that never
  * stored Settings ({@link startErrorReportingWithoutSettings}, issue #446).
  */
-import { homedir, tmpdir } from 'node:os'
+import { homeDirectory, osRelease, temporaryDirectory } from './adapters/platform/platform-info'
 import { BUILD_CHANNEL } from '@shared/build-identity-runtime'
 import {
   ERROR_REPORT_FLUSH_TIMEOUT_MS,
@@ -24,9 +24,11 @@ import {
   errorReportingRelease,
 } from '@shared/error-reporting/error-report-constants'
 import { resolveUsageStatisticsEnvironmentBlock } from '@shared/usage-statistics/enablement'
-import { appLifecycle } from './desktop-shell/app-lifecycle'
-import { appPaths } from './desktop-shell/app-paths'
+import { appLifecycle } from './host-shell/app-lifecycle'
+import { errorReporterSdk } from './host-shell/error-reporter-sdk'
+import { appPaths } from './host-shell/app-paths'
 import { usageStatisticsEnv } from './usage-statistics-env'
+import { installHostErrorReporter } from './application/host-error-report'
 import { describeError } from './error-description'
 import { createLogger } from './logger'
 import type { ErrorReporter, ErrorReportOrigin } from './ports/error-reporter'
@@ -34,9 +36,6 @@ import { type StartupFailureContext, StartupFailureSummary } from './startup-fai
 
 const logger = createLogger('error-reporting')
 
-/** Loaded only when this process reports errors, so a process that never does skips the SDK. */
-const importSentryMainErrorReporter = () =>
-  import('./adapters/electron/error-reporting/sentry-main-error-reporter')
 /** Loaded on start, after Settings: it reads the settings store, which startup loads late. */
 const importUsageStatisticsEnablement = () =>
   import('./usage-statistics/usage-statistics-enablement')
@@ -85,10 +84,18 @@ function fixedOptOutApplies() {
   )
 }
 
+/** Electron's `process.getSystemVersion()`, or the kernel's release on Node, which has none. */
+function systemVersion() {
+  const electronSystemVersion: unknown = Reflect.get(process, 'getSystemVersion')
+  if (typeof electronSystemVersion !== 'function') return osRelease()
+  const version: unknown = Reflect.apply(electronSystemVersion, process, [])
+  return typeof version === 'string' ? version : osRelease()
+}
+
 function operatingSystem() {
   return {
     name: OPERATING_SYSTEM_NAMES[process.platform] ?? process.platform,
-    version: process.getSystemVersion(),
+    version: systemVersion(),
   }
 }
 
@@ -96,13 +103,13 @@ async function startSdk(
   processKind: ErrorReportingProcess,
   enablement: UsageStatisticsEnablementModule,
 ) {
-  const { startSentryMainErrorReporter } = await importSentryMainErrorReporter()
-  reporter = startSentryMainErrorReporter({
+  // Loaded only when this process reports errors, so a process that never does skips the SDK.
+  reporter = await errorReporterSdk.start({
     process: processKind,
     release: errorReportingRelease(appLifecycle.version()),
     environment: BUILD_CHANNEL,
-    homeDirectory: homedir(),
-    temporaryDirectory: tmpdir(),
+    homeDirectory: homeDirectory(),
+    temporaryDirectory: temporaryDirectory(),
     isEnabled: enablement.isUsageStatisticsEnabled,
     operatingSystem: operatingSystem(),
     arch: process.arch,
@@ -159,6 +166,8 @@ export function startErrorReporting(processKind: ErrorReportingProcess) {
   // Only a Host whose Settings loaded saves the Setting, so a Host that fails before then (and
   // may not own the profile) never writes the file. Not awaited: it never delays reporting.
   if (processKind === 'session-host') void recordLastKnownSetting().catch(() => undefined)
+  // The Host also reports handled errors and broken Hive rules (ADR 0030, amended 2026-12-14).
+  if (processKind === 'session-host') installHostErrorReporter(reportError)
   startup = beginErrorReporting(processKind)
   return startup
 }
@@ -198,7 +207,7 @@ async function assumeLastKnownSetting() {
     const current = enablement.currentUsageStatisticsEnablement()
     if (current.enabled || current.reason !== 'settings-unavailable') return
     enablement.assumeUsageStatisticsSettingUntilSettingsLoad(
-      lastKnown.usageStatisticsSettingWithoutSettings(appPaths.userData()),
+      await lastKnown.usageStatisticsSettingWithoutSettings(appPaths.userData()),
     )
   } catch (error) {
     logger.warn('The last known Usage statistics Setting could not be read', describeError(error))

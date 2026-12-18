@@ -69,7 +69,7 @@ The zoom steps are 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250
 | **Browser sign-in for Gemini** | On, off | Off | Uses the Google sign-in in your browser. Reads that browser's cookies. |
 | **Summaries** | On, off | Off | Has a small model summarize results first, on your model's credits. |
 
-With **Automatic**, OpenAI's own search comes first when the session's model runs on a ChatGPT sign-in. Any other model, including one on an OpenAI API key or on Azure, starts with the first checked service in **Order for Automatic**. Once **OpenAI** is checked there, **Automatic** tries it only at its place, for every model, with any OpenAI sign-in or key. **Add key** beside a service saves its key, encrypted, in `web-search-keys.json` in the app data folder. **Order for Automatic** and the settings below it are under **Advanced**. See [Web search](/docs/using-openwaggle/web-search).
+With **Automatic**, OpenAI's own search comes first when the session's model runs on a ChatGPT sign-in. Any other model, including one on an OpenAI API key or on Azure, starts with the first checked service in **Order for Automatic**. Once **OpenAI** is checked there, **Automatic** tries it only at its place, for every model, with any OpenAI sign-in or key. **Add key** beside a service saves its key, encrypted, in `web-search-keys.host.json` in the app data folder. **Order for Automatic** and the settings below it are under **Advanced**. See [Web search](/docs/using-openwaggle/web-search).
 
 ## Project actions
 
@@ -137,6 +137,56 @@ Both limits apply to agents' work only. Your runs in sessions you made never cou
 
 Below the limits, pick a project to read its agent definitions and turn each one on or off for new sessions. See [Agent definitions](/docs/extending/agent-definitions).
 
+## Memory
+
+A picker at the top chooses **Personal notes** or a project, such as **Project · jotter**. **Personal notes** shows these settings, the notes folder card and the notes list:
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Notes in Chats** | On, off | On on a new install. Off if you had sessions before Memory, until you turn it on | Chats read your Personal notes and save new ones. |
+| **Use my Personal notes in projects** | On, off | Same as **Notes in Chats** | Sessions in projects read your Personal notes. They never save to them. |
+| **Ask me before saving** | On, off | Off | Every save, correction and removal waits for your approval. One after outside content always does. |
+| **Always-loaded limit** | 400, 800, 1,600 or 3,000 tokens | 800 tokens | How much pinned notes may take at the start of a session. |
+
+A project in the picker shows one switch for that project instead:
+
+| Setting | Values | Default | What it does |
+| --- | --- | --- | --- |
+| **Use my Personal notes here** | On, off | On | Sessions in this project read your Personal notes. Dimmed and off while **Use my Personal notes in projects** is off. |
+
+Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
+
+The notes folder card reads **Kept by Comb, the built-in notes store**, with the folder's path, your home folder shortened to `~`:
+
+| Control | What it does |
+| --- | --- |
+| **Open folder** | Shows the folder in your file manager. |
+| **Change folder…** | Picks another folder for your Personal notes. |
+| **Use the default folder** | Goes back to the default folder. Shown only after you chose one. |
+
+The default folder is `memory/personal/` in the app data folder. See [Data and file locations](/docs/reference/data-locations#memory-notes). Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds. OpenWaggle never creates a folder you chose. If it is missing, such as on a drive that is not connected, the notes cannot be read, and runs continue without them and say so.
+
+The notes list has three groups:
+
+| Group | Notes in it |
+| --- | --- |
+| **Always loaded** | Pinned notes, with a meter of the tokens they take against the limit. |
+| **On demand** | Notes the agent finds by searching. |
+| **Expired** | Notes past their **Until** date, with **Delete expired**. Shown only when there are some. |
+
+| Note action | What it does |
+| --- | --- |
+| **Pin: always load** | Moves the note to **Always loaded**. Refused when it would pass the limit. |
+| **Unpin: load on demand** | Moves the note to **On demand**. |
+| **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. |
+| **Delete** | Deletes the note, with **Undo** on the line that follows. |
+
+A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
+
+The last line counts what happened on this computer in the last 30 days: notes saved, undone in the chat, deleted and edited. The counts never leave your computer unless usage statistics are on, which send two of them as ranges. See [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields).
+
+See [Memory](/docs/using-openwaggle/memory).
+
 ## Scheduled tasks
 
 Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks that belong to no project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
@@ -145,7 +195,7 @@ Lists scheduled tasks for **All projects**, one project, or **Chats**, the tasks
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
-| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **YOLO (Full Access)** | The access mode of every project and session that has not chosen its own. |
+| **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **Ask for Approval** (**YOLO (Full Access)** if you used OpenWaggle before Ask for Approval became the default and never chose one) | The access mode of every project and session that has not chosen its own. |
 | **Selected project** | **Use default**, **YOLO (Full Access)**, **Ask for Approval** | **Use default** | The access mode of the project chosen in the picker. Saved in the project's `.openwaggle/settings.json`. |
 | **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project. |
 
@@ -190,7 +240,7 @@ A key test sends one short prompt and gives up after 15 seconds. See [API keys](
 
 | **Title model** choice | What happens |
 | --- | --- |
-| **Automatic** | The cheapest available model from each session's own provider and model family writes its title, with the same sign-in and region. |
+| **Automatic** | The cheapest available model from each session's own provider and model family writes its title, with the same sign-in and region. When you signed in to that provider with a subscription (browser sign-in), the session's own model writes it. |
 | A model | That model writes every title. |
 | **Off** | OpenWaggle generates no titles. Sessions keep their opening message as the title, and **Regenerate title** is hidden. |
 

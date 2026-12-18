@@ -1,5 +1,5 @@
-import { Buffer } from 'node:buffer'
 import { TERMINAL } from '@shared/constants/resource-limits'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { retainTerminalHistorySuffix } from './terminal-history-retention'
 import { stripTerminalReplaySequences } from './terminal-history-sanitizer'
 
@@ -57,11 +57,10 @@ export function savedColdReplaySessionBoundary(history: string) {
 export function coldTerminalReplay(history: string) {
   if (history.length === 0) return ''
   const sanitized = stripTerminalReplaySequences(history)
-  const reservedBytes = Buffer.byteLength(
+  const reservedBytes = utf8ByteLength(
     COLD_REPLAY_TRAILING_LINE_BREAK +
       COLD_REPLAY_STATE_BOUNDARY +
       PREVIOUS_TERMINAL_SESSION_SEPARATOR,
-    'utf8',
   )
   const body = retainTerminalHistorySuffix(
     sanitized,

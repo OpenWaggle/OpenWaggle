@@ -9,6 +9,7 @@ import {
   createAgentToolAllowlistGuard,
 } from '../agent-run-context-extension'
 import { createDelegationSpecificationUpdateExtension } from '../delegation-specification-update-extension'
+import { createMemoryExtension } from '../memory-extension'
 import { createOrchestrationUpdateExtension } from '../orchestration-update-extension'
 import { createPeerAgentReportExtension } from '../peer-agent-report-extension'
 import { createRunAttributionExtension } from '../run-attribution-extension'
@@ -61,6 +62,8 @@ export function createWaggleRunExtensions(
       orchestrationUpdates.factory,
       specificationUpdates.factory,
       ...(input.sessionsExtensionFactory ? [input.sessionsExtensionFactory] : []),
+      // The Session's notes in its opening and search_notes; a Waggle never saves (#622).
+      ...(input.memory ? [createMemoryExtension(input.memory)] : []),
       ...(input.extensionFactories ?? []),
       ...(input.sessionIdentityContext
         ? [

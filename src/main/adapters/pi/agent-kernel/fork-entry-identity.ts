@@ -1,10 +1,12 @@
-import { randomUUID } from 'node:crypto'
-import { open, rename, rm, stat } from 'node:fs/promises'
-import { dirname } from 'node:path'
 import { Schema, type SchemaType } from '@shared/schema'
 import { isRecord } from '@shared/utils/validation'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Path from 'effect/Path'
+import { runPlatformEffect } from '../../../platform/platform-services'
 import { logger } from './constants'
 import { loggedErrorCode } from './logged-error-code'
+import { fileModifiedMs, fileSizeBytes } from '../../../platform/platform-file-errors'
 
 /**
  * Pi entry fields that name another entry of the same session file. `parentId` links the tree;
@@ -30,7 +32,7 @@ const RECONSTRUCTION_REFERENCE_FIELDS = [
  */
 function nextEntryId(taken: ReadonlySet<string>) {
   while (true) {
-    const id = randomUUID()
+    const id = globalThis.crypto.randomUUID()
     if (!taken.has(id)) return id
   }
 }
@@ -126,21 +128,35 @@ function remapReferences(
  * fsync, and network and FUSE mounts may refuse it; the rename has already replaced the file
  * then, so a refusal is logged rather than reported as a failed write.
  */
-async function syncDirectory(directory: string) {
-  if (process.platform === 'win32') return
-  try {
-    const handle = await open(directory, 'r')
-    try {
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-  } catch (error) {
-    logger.warn('Could not sync the Pi session directory after replacing a file', {
-      directory,
-      code: loggedErrorCode(error),
-    })
-  }
+function syncDirectory(directory: string) {
+  if (process.platform === 'win32') return Effect.void
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* Effect.scoped(Effect.flatMap(fs.open(directory, { flag: 'r' }), (handle) => handle.sync))
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() =>
+        logger.warn('Could not sync the Pi session directory after replacing a file', {
+          directory,
+          code: loggedErrorCode(error),
+        }),
+      ),
+    ),
+  )
+}
+
+/** Writes `text` to a new file and syncs it before the file is closed. */
+function writeSynced(file: string, text: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* fs.open(file, { flag: 'w' })
+        yield* handle.writeAll(new TextEncoder().encode(text))
+        yield* handle.sync
+      }),
+    )
+  })
 }
 
 /**
@@ -149,39 +165,63 @@ async function syncDirectory(directory: string) {
  * file or the new one, never a truncated one.
  *
  * With `unchangedSince`, the file is replaced only if its size and modification time still match,
- * so an append that raced the rewrite is not lost; the result says whether it was replaced.
+ * so an append that raced the rewrite is not lost; the result says whether it was replaced. Read
+ * them with {@link sessionFileState}, which reads the modification time the same way.
  */
-export async function writeSessionLinesAtomically(
+export function writeSessionLinesAtomically(
   sessionFile: string,
   lines: readonly unknown[],
-  options: { readonly unchangedSince?: { readonly size: number; readonly mtimeMs: number } } = {},
+  options: { readonly unchangedSince?: SessionFileState } = {},
 ) {
-  const temporaryFile = `${sessionFile}.${randomUUID()}.rekey`
-  try {
-    const handle = await open(temporaryFile, 'w')
-    try {
-      await handle.writeFile(`${lines.map((line) => JSON.stringify(line)).join('\n')}\n`, 'utf8')
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    if (options.unchangedSince) {
-      const current = await stat(sessionFile)
-      if (
-        current.size !== options.unchangedSince.size ||
-        current.mtimeMs !== options.unchangedSince.mtimeMs
-      ) {
-        await rm(temporaryFile, { force: true })
-        return false
-      }
-    }
-    await rename(temporaryFile, sessionFile)
-    await syncDirectory(dirname(sessionFile))
-    return true
-  } catch (error) {
-    await rm(temporaryFile, { force: true })
-    throw error
-  }
+  const temporaryFile = `${sessionFile}.${globalThis.crypto.randomUUID()}.rekey`
+  return runPlatformEffect(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const replace = Effect.gen(function* () {
+        yield* writeSynced(
+          temporaryFile,
+          `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`,
+        )
+        if (options.unchangedSince) {
+          const current = yield* fileStateOf(sessionFile)
+          if (
+            current.size !== options.unchangedSince.size ||
+            current.mtimeMs !== options.unchangedSince.mtimeMs
+          ) {
+            yield* fs.remove(temporaryFile, { force: true })
+            return false
+          }
+        }
+        yield* fs.rename(temporaryFile, sessionFile)
+        yield* syncDirectory(path.dirname(sessionFile))
+        return true
+      })
+      return yield* replace.pipe(
+        Effect.onError(() => Effect.ignore(fs.remove(temporaryFile, { force: true }))),
+      )
+    }),
+  )
+}
+
+/** A session file's size and modification time, to tell whether it changed since. */
+export interface SessionFileState {
+  readonly size: number
+  readonly mtimeMs: number
+}
+
+function fileStateOf(file: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const info = yield* fs.stat(file)
+    const state: SessionFileState = { size: fileSizeBytes(info), mtimeMs: fileModifiedMs(info) }
+    return state
+  })
+}
+
+/** {@link fileStateOf} for Promise code: the state `unchangedSince` compares. */
+export function sessionFileState(file: string) {
+  return runPlatformEffect(fileStateOf(file))
 }
 
 /**

@@ -16,6 +16,7 @@ import {
 } from './sqlite-delegation-read-descriptors'
 import { readDelegationPrimaryHistory } from './sqlite-delegation-read-primary'
 import { readDelegationScopeHistory } from './sqlite-delegation-read-scope'
+import { readDelegationUpdateHistory } from './sqlite-delegation-read-updates'
 import { readDelegationVerificationHistory } from './sqlite-delegation-read-verification'
 
 export function readDelegationRows(
@@ -50,6 +51,7 @@ export function readDelegationRows(
       ...primary,
       ...scope,
       ...verification,
+      updates: yield* readDelegationUpdateHistory(sql, selected),
     }
     return fitDelegationHistoryPage(request, rows, selected, descriptors.length, highWater)
   })

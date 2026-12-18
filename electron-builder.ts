@@ -92,7 +92,7 @@ const config = {
     '**/node_modules/quickjs-wasi/**',
     '**/node_modules/@silvia-odwyer/photon-node/**',
     // The Session Host runs playwright-core's installer to download its headless browser
-    // (ADR 0085); it and the download child it forks read their own files by path.
+    // (ADR 0091); it and the download child it forks read their own files by path.
     '**/node_modules/playwright-core/**',
   ],
   files: [
@@ -158,6 +158,8 @@ const config = {
     { from: channelIcon, to: 'icon.png' },
     { from: 'build/openwaggle-docs', to: 'openwaggle-docs' },
     { from: 'scripts/install.sh', to: 'openwaggle-install.sh' },
+    // The AppImage Session Host launcher the app reads at launch (ADR 0090).
+    { from: 'scripts/appimage-session-host.sh', to: 'appimage-session-host.sh' },
     // MIT notices for code adapted from other projects (generated Session titles, ADR 0043).
     { from: 'THIRD_PARTY_NOTICES.md', to: 'THIRD_PARTY_NOTICES.md' },
   ],

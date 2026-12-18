@@ -24,6 +24,7 @@ export const AGENT_ERROR_CODES: ReadonlySet<string> = new Set([
   'provider-down',
   'model-not-found',
   'provider-unavailable',
+  'connection-reset',
   'connection-corrupted',
   'session-not-found',
   'no-project',

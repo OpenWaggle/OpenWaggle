@@ -1,6 +1,6 @@
-import { readFile, stat } from 'node:fs/promises'
 import { SessionManager } from '@earendil-works/pi-coding-agent'
-import { Effect, Layer } from 'effect'
+import { Effect, FileSystem, Layer } from 'effect'
+import { runPlatformEffect } from '../../../platform/platform-services'
 import type { PersistSessionSnapshotInput } from '../../../ports/session-repository'
 import {
   SessionTranscriptRepair,
@@ -9,6 +9,7 @@ import {
 import {
   rekeySessionLines,
   sessionEntryIdOf,
+  sessionFileState,
   writeSessionLinesAtomically,
 } from './fork-entry-identity'
 import { projectPiSessionSnapshot } from './session-projection'
@@ -84,13 +85,19 @@ export async function repairForeignSnapshotEntryIds(
 
 const MAX_REWRITE_ATTEMPTS = 3
 
+function readSessionFileText(sessionFile: string) {
+  return runPlatformEffect(
+    FileSystem.FileSystem.use((fs) => fs.readFileString(sessionFile, 'utf8')),
+  )
+}
+
 async function renameEntriesOnce(
   input: PersistSessionSnapshotInput,
   sessionFile: string,
   foreignNodeIds: ReadonlySet<string>,
 ) {
-  const before = await stat(sessionFile)
-  const lines = parseSessionLines(await readFile(sessionFile, 'utf8'))
+  const before = await sessionFileState(sessionFile)
+  const lines = parseSessionLines(await readSessionFileText(sessionFile))
   if (!lines) return null
   const fileEntryIds = entryIdsOf(lines)
   for (const id of foreignNodeIds) {
@@ -101,7 +108,7 @@ async function renameEntriesOnce(
   const changed = changedEntryIds(lines, rekeyed.lines)
   const newIdByOldId = new Map([...rekeyed.sourceIdById].map(([id, oldId]) => [oldId, id]))
   const written = await writeSessionLinesAtomically(sessionFile, rekeyed.lines, {
-    unchangedSince: { size: before.size, mtimeMs: before.mtimeMs },
+    unchangedSince: before,
   })
   if (!written) return 'file-changed' as const
 

@@ -1,0 +1,97 @@
+/**
+ * Corrections and removals by `save_note` (#622 decision 23). Before a save replaces or removes
+ * notes, the tool reads them, so its result can carry their text and fields: the store keeps none
+ * of the old text, and Undo restores the old notes from the Session's transcript.
+ */
+import type { NoteRecord, RemovedNotesToolDetails } from '@shared/types/memory'
+import * as Effect from 'effect/Effect'
+import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
+import type { OwnNoteWrite } from '../../domain/memory/note-changes'
+import type { AgentKernelMemoryToolResult } from '../../ports/agent-kernel-memory'
+import type { MemoryProviderShape } from '../../ports/memory-provider'
+
+type FoundNotes =
+  | { readonly ok: true; readonly notes: readonly Note[] }
+  | { readonly ok: false; readonly reason: string }
+
+/** What the user calls the scope's notes. */
+export function noteScopeLabel(scope: NoteScope) {
+  return scope.kind === 'personal' ? 'Personal notes' : 'Project notes'
+}
+
+export function noteRecord(note: Note) {
+  const record: NoteRecord = note
+  return record
+}
+
+/**
+ * The notes `ids` names, expired ones included, or why the save cannot go on: an ID the scope
+ * does not hold is refused rather than ignored, so a mistyped ID never turns a correction into a
+ * second note.
+ */
+export function findReplacedNotes(
+  provider: MemoryProviderShape,
+  scope: NoteScope,
+  ids: readonly NoteId[],
+) {
+  return Effect.gen(function* () {
+    if (ids.length === 0) {
+      const none: FoundNotes = { ok: true, notes: [] }
+      return none
+    }
+    const { notes } = yield* provider.list({ scope, expiry: 'all' })
+    const byId = new Map(notes.map((note) => [note.id, note]))
+    const missing = ids.filter((id) => !byId.has(id))
+    const found: FoundNotes =
+      missing.length > 0
+        ? {
+            ok: false,
+            reason: `${noteScopeLabel(scope)} hold no note ${missing.join(', ')}. Use the IDs listed at the start of the conversation or found by searching the notes.`,
+          }
+        : { ok: true, notes: ids.flatMap((id) => byId.get(id) ?? []) }
+    return found
+  })
+}
+
+export interface RemoveNotesInput {
+  readonly provider: MemoryProviderShape
+  readonly scope: NoteScope
+  readonly notes: readonly Note[]
+  /** The user approved the removal when it waited for them (decision 15). */
+  readonly confirmedByUser: boolean
+  readonly onWritten?: (write: OwnNoteWrite) => Effect.Effect<void>
+}
+
+/**
+ * Removes the notes a `save_note` without text named, and records them for Undo. `onWritten` hears
+ * the removal before the agent reads the result, so it never comes back to this Session.
+ */
+export function removeNotes(input: RemoveNotesInput) {
+  const { provider, scope, notes, onWritten } = input
+  return Effect.gen(function* () {
+    const { deleted } = yield* provider.delete({ scope, ids: notes.map((note) => note.id) })
+    if (onWritten) yield* onWritten({ removed: deleted })
+    const deletedIds = new Set<string>(deleted)
+    const removed = notes.filter((note) => deletedIds.has(note.id))
+    if (removed.length === 0) {
+      const gone: AgentKernelMemoryToolResult = {
+        text: `Those notes were already gone from ${noteScopeLabel(scope)}.`,
+        details: null,
+      }
+      return gone
+    }
+    const details: RemovedNotesToolDetails = {
+      kind: 'removed',
+      scope: scope.kind,
+      notes: removed.map(noteRecord),
+      ...(input.confirmedByUser ? { confirmedByUser: true } : {}),
+    }
+    const lines = removed.map((note) => `- ${note.id}: ${note.text}`)
+    const approved = input.confirmedByUser ? 'The user approved this removal. ' : ''
+    const result: AgentKernelMemoryToolResult = {
+      text: `${approved}Removed from ${noteScopeLabel(scope)}:\n${lines.join('\n')}`,
+      details,
+    }
+    return result
+  })
+}

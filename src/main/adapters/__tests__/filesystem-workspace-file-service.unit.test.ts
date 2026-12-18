@@ -32,20 +32,6 @@ describe('FilesystemWorkspaceFileLive', () => {
     expect(allResults.map((entry) => entry.path)).not.toContain('node_modules/ignored/package.js')
   })
 
-  it('accepts only absolute regular-file targets for external-editor launches', async () => {
-    await expect(
-      runWithWorkspaceFiles((service) =>
-        service.openAbsoluteFile({ path: 'src/alpha.ts', editor: 'vscode' }),
-      ),
-    ).rejects.toThrow('File path must be absolute')
-
-    await expect(
-      runWithWorkspaceFiles((service) =>
-        service.openAbsoluteFile({ path: projectPath, editor: 'vscode' }),
-      ),
-    ).rejects.toThrow('Path must resolve to a file')
-  })
-
   it('applies nested generated-directory and gitignore rules with re-inclusions', async () => {
     await fs.mkdir(path.join(projectPath, 'packages', 'app', 'node_modules', 'dep'), {
       recursive: true,

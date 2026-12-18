@@ -1,10 +1,11 @@
-import { statSync } from 'node:fs'
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
-import { type PiSessionFileTail, readPiSessionFileTail } from './pi-session-file-tail'
+import { runPlatformEffect } from '../platform/platform-services'
+import { type PiSessionFileTail, piSessionFileInfoAndTail } from './pi-session-file-tail'
 import { discoveredPiEntryNodeIdPrefix } from './session-details/discovered-pi-entry-node-ids'
 import { runStoreEffect } from './store-runtime'
+import { fileModifiedMs, fileSizeBytes } from '../platform/platform-file-errors'
 
 /**
  * The Pi file state each Session's projection was read from (ADR 0051), kept with the projection.
@@ -50,21 +51,24 @@ export interface PiProjectionFreshness {
 const INITIAL_REVISION = 0
 const FIRST_RECORDED_REVISION = 1
 
+/**
+ * The file's state now. Its time is whole milliseconds (`fileModifiedMs`), as the Pi adapter's
+ * fingerprints read it, so a refresh of a file nothing wrote since compares equal.
+ */
 export function statPiSessionFile(file: string | undefined) {
-  if (!file) return null
-  try {
-    const stats = statSync(file)
-    // Read after the size: an entry appended in between is past the size, so it is read next time.
-    const tail = readPiSessionFileTail(file)
-    return {
-      size: stats.size,
-      mtimeMs: stats.mtimeMs,
-      tail: tail && tail.offset <= stats.size ? tail : null,
-    }
-  } catch {
-    // Pi writes a session file only once it has something to keep.
-    return null
-  }
+  if (!file) return Promise.resolve(null)
+  return runPlatformEffect(
+    Effect.map(piSessionFileInfoAndTail(file), (read) => {
+      // Pi writes a session file only once it has something to keep.
+      if (!read) return null
+      const state: PiSessionFileState = {
+        size: fileSizeBytes(read.info),
+        mtimeMs: fileModifiedMs(read.info),
+        tail: read.tail,
+      }
+      return state
+    }),
+  )
 }
 
 function tailOfProjection(

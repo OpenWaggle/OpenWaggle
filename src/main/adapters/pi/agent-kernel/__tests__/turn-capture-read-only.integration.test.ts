@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import lifecycleFs from 'node:fs/promises'
 import lifecycleOs from 'node:os'
 import path from 'node:path'
@@ -37,7 +39,7 @@ vi.mock('../../../git/run-git', async (importOriginal) => {
   }
 })
 
-const { execFileAsync } = await import('../../../git/run-git')
+const execFileAsync = promisify(execFile)
 const { createSession } = await import('../../../../store/session-details')
 const { getTurnDiffFiles, listTurnCheckpoints } = await import('../../../../store/turn-checkpoints')
 const { captureTurnCheckpoint } = await import('../turn-capture')

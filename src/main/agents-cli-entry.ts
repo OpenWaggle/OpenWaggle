@@ -13,7 +13,7 @@ export function startAgentsCliIfRequested(argv: readonly string[]) {
     .then(async () => {
       // This CLI loads Settings and builds Pi runtimes in-process, as the Host does.
       const { installPiRuntimeIntegration } = await import('./runtime-pi-integration')
-      installPiRuntimeIntegration()
+      await installPiRuntimeIntegration()
       const { runAgentsCli } = await import('./agents-cli')
       const exitCode = await runAgentsCli(argv.slice(1))
       await flushCliOutput()

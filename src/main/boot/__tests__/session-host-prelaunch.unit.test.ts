@@ -1,13 +1,14 @@
 import type { ChildProcess } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { HOST_EXPOSE_GC_SWITCH } from '../../application-cli-arguments'
-import type { DetachedProcessLaunch } from '../../detached-process'
+import { HOST_NODE_EXPOSE_GC_OPTION } from '../../application-cli-arguments'
+import type { DetachedProcessLaunch } from '../detached-process'
 import { resolveLocalSessionHostPaths } from '../../session-host/local-session-paths'
+import { sessionHostNodeEntryPath } from '../../session-host/session-host-launch-command'
 import type { SessionHostPrelaunch } from '../../session-host/session-host-prelaunch-handoff'
 import {
   type SessionHostPrelaunchDecisionInput,
@@ -92,6 +93,7 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
   const child = new FakeChild()
   const spawn = vi.fn((_launch: DetachedProcessLaunch) => fromAny<ChildProcess, FakeChild>(child))
   const record = vi.fn<(prelaunch: SessionHostPrelaunch) => void>()
+  const claimLaunch = vi.fn<(stateRoot: string) => string>(() => 'boot-claim')
   const switches = new Set<string>(['use-mock-keychain'])
   const input: SessionHostPrelaunchInput = {
     app: {
@@ -111,7 +113,7 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
       OPENWAGGLE_HOST_TMPDIR: '/var/folders/xy/T',
       OPENWAGGLE_PROFILE: 'agent-profile',
       OPENWAGGLE_AGENT_RUN: '1',
-      ELECTRON_RUN_AS_NODE: '1',
+      ELECTRON_RUN_AS_NODE: 'inherited',
       OPENWAGGLE_LOG_LEVEL: 'debug',
       OPENWAGGLE_STARTUP_TIMINGS: '1',
       ANTHROPIC_API_KEY: 'provider-key',
@@ -126,9 +128,10 @@ function prelaunchInput(overrides: Partial<SessionHostPrelaunchInput> = {}) {
     legacyStorePresent: () => false,
     spawn,
     record,
+    claimLaunch,
     ...overrides,
   }
-  return { input, child, spawn, record, switches }
+  return { input, child, spawn, record, claimLaunch, switches }
 }
 
 describe('startSessionHostPrelaunch', () => {
@@ -137,11 +140,16 @@ describe('startSessionHostPrelaunch', () => {
     try {
       await writeFile(path.join(profile, 'openwaggle.db'), '')
       await writeFile(path.join(profile, 'openwaggle.db-wal'), 'wal frames')
-      const { input, spawn } = prelaunchInput({
+      const { input, spawn, record } = prelaunchInput({
         app: { ...prelaunchInput().input.app, getPath: () => profile },
         temporaryDirectory: () => profile,
       })
-      const { pathExists: _pathExists, legacyStorePresent: _legacyStorePresent, ...real } = input
+      const {
+        pathExists: _pathExists,
+        legacyStorePresent: _legacyStorePresent,
+        claimLaunch: _claimLaunch,
+        ...real
+      } = input
 
       expect(startSessionHostPrelaunch(real)).toEqual({
         kind: 'skip',
@@ -152,9 +160,26 @@ describe('startSessionHostPrelaunch', () => {
       // With no WAL frames it holds nothing, and the Host is launched.
       await writeFile(path.join(profile, 'openwaggle.db-wal'), '')
       expect(startSessionHostPrelaunch(real)).toEqual({ kind: 'launch' })
+      // Claimed for this process in the Host state root, made for it on a new profile.
+      // It holds this process's id and the token the prelaunch record carries.
+      const claimed = await readFile(path.join(profile, 'session-host', 'host-launch.pid'), 'utf8')
+      const prelaunch = record.mock.calls.at(-1)?.[0]
+      expect(claimed).toBe(`${String(process.pid)} ${prelaunch?.launchClaim ?? 'none'}\n`)
     } finally {
       await rm(profile, { recursive: true, force: true })
     }
+  })
+
+  // PR #640 CI QA: a CLI started while this Host loaded launched a second Host.
+  it('claims the launch in the Host state root before it starts the Host', () => {
+    const { input, spawn, claimLaunch } = prelaunchInput()
+
+    startSessionHostPrelaunch(input)
+
+    expect(claimLaunch).toHaveBeenCalledWith(path.join(PROFILE, 'session-host'))
+    expect(claimLaunch.mock.invocationCallOrder[0]).toBeLessThan(
+      spawn.mock.invocationCallOrder[0] ?? 0,
+    )
   })
 
   it("launches the Host as the GUI would, with the Host's environment, and records it", () => {
@@ -165,12 +190,14 @@ describe('startSessionHostPrelaunch', () => {
     expect(spawn).toHaveBeenCalledOnce()
     const launch = spawn.mock.calls[0]?.[0]
     expect(launch?.command).toBe('/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle')
+    // Electron as Node runs the Host's Node entry from app.asar, with no Chromium switch (ADR 0090).
     expect(launch?.args).toEqual([
-      HOST_EXPOSE_GC_SWITCH,
-      '--use-mock-keychain',
-      'session-host-internal',
+      HOST_NODE_EXPOSE_GC_OPTION,
+      sessionHostNodeEntryPath('/Applications/OpenWaggle.app/Contents/Resources/app.asar'),
     ])
     expect(launch?.environment).toMatchObject({
+      // Set by the launch, never the value this process inherited.
+      ELECTRON_RUN_AS_NODE: '1',
       OPENWAGGLE_USER_DATA_DIR: PROFILE,
       OPENWAGGLE_LOG_LEVEL: 'debug',
       OPENWAGGLE_STARTUP_TIMINGS: '1',
@@ -182,14 +209,35 @@ describe('startSessionHostPrelaunch', () => {
       OPENWAGGLE_SHELL_ENVIRONMENT_REFRESHED_SINCE: '1800000000000',
     })
     expect(launch?.environment).toHaveProperty('PATH', expect.stringMatching(/^\/usr\/bin/u))
-    for (const clientScoped of [
-      'OPENWAGGLE_PROFILE',
-      'OPENWAGGLE_AGENT_RUN',
-      'ELECTRON_RUN_AS_NODE',
-    ]) {
+    for (const clientScoped of ['OPENWAGGLE_PROFILE', 'OPENWAGGLE_AGENT_RUN']) {
       expect(launch?.environment).not.toHaveProperty(clientScoped)
     }
-    expect(record).toHaveBeenCalledWith(expect.objectContaining({ userDataRoot: PROFILE }))
+    // With its launch claim's token, which the GUI releases the claim with.
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ userDataRoot: PROFILE, launchClaim: 'boot-claim' }),
+    )
+  })
+
+  it("starts an AppImage's Host through the launcher it reads from the app's resources", () => {
+    const readLauncher = vi.fn((_filePath: string) => 'the launcher text')
+    const { input, spawn } = prelaunchInput({
+      platform: 'linux',
+      executablePath: '/tmp/.mount_ow/openwaggle',
+      app: {
+        ...prelaunchInput().input.app,
+        getAppPath: () => '/tmp/.mount_ow/resources/app.asar',
+      },
+      environment: { ...prelaunchInput().input.environment, APPIMAGE: '/opt/OpenWaggle.AppImage' },
+      readLauncher,
+    })
+
+    expect(startSessionHostPrelaunch(input)).toEqual({ kind: 'launch' })
+
+    expect(readLauncher).toHaveBeenCalledWith('/tmp/.mount_ow/resources/appimage-session-host.sh')
+    const launch = spawn.mock.calls[0]?.[0]
+    expect(launch?.command).toBe('/bin/sh')
+    expect(launch?.args.slice(0, 2)).toEqual(['-c', 'the launcher text'])
+    expect(launch?.args).toContain('/opt/OpenWaggle.AppImage')
   })
 
   it('gives a Linux Host the session bus the GUI used to hydrate before launching it', () => {

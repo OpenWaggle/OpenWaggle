@@ -12,9 +12,19 @@ OpenWaggle is a desktop app for working on code with an AI agent. You describe a
 
 Download the installer for your computer from [GitHub Releases](https://github.com/OpenWaggle/OpenWaggle/releases), install it, and open the app. [Installation](/docs/getting-started/installation) has the steps for each platform, a one-line installer for the terminal, and the Homebrew command for macOS.
 
-On a new install, the new-chat screen asks how you heard about OpenWaggle. Answering is optional, and **Skip** hides the question. [Usage statistics and error reports](/docs/configuration/usage-statistics) explains what the app sends.
-
 You also need an account with an AI provider. OpenWaggle uses your account, so the provider's prices and usage limits apply. With a hosted model, your messages and the code the agent reads go to that provider.
+
+## Use the welcome dialog
+
+On a new install, OpenWaggle opens **Welcome to OpenWaggle**, a dialog with five pages. **Next** moves on once a page is done, and **Back** returns to the one before.
+
+1. **Connect a model provider.** Sign in with a subscription you already have, connect an Ollama server running on your computer, or paste an API key. **Get a key** opens the provider's page for making one. **Show all** lists every provider, with a search box. If OpenWaggle already finds a key on your computer, such as one in an environment variable, that provider is connected when the dialog opens, and the dialog starts on the next page.
+2. **Choose your models.** Each provider you connected starts with its recommended model turned on, marked **Recommended**. It is the model the Pi agent runtime starts on for that provider. A provider with 5 models or fewer starts with all of them on. Check the models you want to see in the model picker, and choose **Default** next to the one new sessions start on. Each connected provider needs at least one model on.
+3. **Bring your setup.** OpenWaggle lists the MCP servers and agent definitions it finds in other coding tools on your computer, all checked. Uncheck anything you don't want, because an MCP server runs its command on your computer. **Import N and continue** copies the checked ones into OpenWaggle. This page also asks whether the agent asks you before a protected action, such as running a project action or an MCP tool: **Ask for Approval** asks first, and **YOLO (Full Access)** doesn't. [Approvals and permissions](/docs/configuration/approvals-permissions) explains both.
+4. **Choose a project.** Choose **Open a folder…** for your own project, or **Try the sample project** for a tiny project with one bug that OpenWaggle makes on your computer.
+5. **Send your first prompt.** Pick one of the suggested prompts and click **Send prompt**. The dialog closes and the reply appears in a new session. This page may also ask how you heard about OpenWaggle. Answering is optional. [Usage statistics and error reports](/docs/configuration/usage-statistics) explains what the app sends.
+
+**Skip for now** closes the dialog for good, and everything in it is also in **Settings**. If you skip it and connect a provider later, OpenWaggle turns on that provider's recommended model, so you can send a message right away. Pick another model in the model picker beside the message box at any time. The rest of this guide covers each step by hand.
 
 ## Connect a model
 
@@ -22,7 +32,7 @@ A provider gives you access to models. You connect a provider once, then pick a 
 
 1. Click **Settings** at the bottom of the sidebar, then choose **Connections**.
 2. Expand **API Key Providers** to paste an API key, or **OAuth Providers** to sign in through your browser.
-3. Under **Available Models**, turn on a model you have access to. The models you turn on appear in the model picker beside the message box.
+3. Under **Available Models**, check which models are on. If none was on, OpenWaggle turned on the recommended model of the provider you connected. The models you turn on appear in the model picker beside the message box.
 
 ![Settings > Connections with API Key Providers and OAuth Providers collapsed, Source control, and Available Models with 3 models selected](/screenshots/settings-connections.png)
 
@@ -39,7 +49,7 @@ A session is one conversation with the agent about your project. Choose **New se
 ![The message box of a new session in the jotter project, with Current checkout, the main branch, Ask for approval and the GPT-5.4 model](/screenshots/composer-new-session.png)
 
 1. Leave **Current checkout** selected to work in the folder you opened. The agent's edits change files in that folder, so start on a development branch and commit or put aside unrelated work first.
-2. Check the access mode. New sessions use **YOLO** unless you changed the default, so the agent runs protected actions, such as opening the browser preview, without asking you. To have it ask first, open the access menu and choose **Ask for Approval**, as in the message box above. Neither mode asks before every file read, and in both the agent can edit files in the project. [Approvals and permissions](/docs/configuration/approvals-permissions) explains each mode and how to make **Ask for Approval** the default.
+2. Check the access mode. New sessions use **Ask for approval** unless you changed the default, so the agent asks you before protected actions, such as opening the browser preview. To let it run them without asking, open the access menu and choose **YOLO (Full Access)**. Neither mode asks before every file read, and in both the agent can edit files in the project. [Approvals and permissions](/docs/configuration/approvals-permissions) explains each mode and how to change the default.
 3. Pick the model you turned on. If the same model is listed under several providers, pick the provider you connected.
 
 To keep the agent's changes out of your folder, choose **New worktree** instead and pick a base branch. The session then gets its own Git worktree, a separate checkout of the repository. If the project has a setup command, OpenWaggle runs it while creating the worktree, before the agent starts, so check what it does. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).

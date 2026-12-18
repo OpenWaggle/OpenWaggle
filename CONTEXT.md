@@ -24,6 +24,10 @@ _Avoid_: Pi MCP extension, MCP plugin
 The promise that OpenWaggle is the GUI for the Pi ecosystem: everything a Pi coding-agent user carries, including configuration, logins, MCP servers, extensions and packages, skills, prompts, context files, and existing Pi sessions, works in OpenWaggle unchanged, and OpenWaggle supports every capability the Pi coding agent supports.
 _Avoid_: Pi import, Pi compatibility mode, partial Pi support
 
+**Agent harness**:
+The program that runs an agent's loop for a Session, such as Pi, the only one OpenWaggle uses today.
+_Avoid_: agent runtime, kernel, agent backend, provider (that is a model provider or a **Memory provider**)
+
 **Discovered Pi session**:
 A Pi session created outside OpenWaggle, such as by the `pi` CLI, whose working directory is an OpenWaggle project or a folder inside it, listed in that project as an ordinary Session that keeps using the same Pi session file.
 _Avoid_: imported session, Pi session import, Session discovery (which is search)
@@ -341,7 +345,7 @@ The small host-authored per-Run context that tells an agent its Session identity
 _Avoid_: eager Hive transcript, child-session prompt injection, Agent instructions, user-authored identity claim
 
 **Orchestration update**:
-An OpenWaggle-authored model-visible report of child-session progress or completion delivered to its parent workflow.
+An OpenWaggle-authored model-visible report of child-session progress or completion delivered to its parent workflow. Each one is its own entry, delivered in the order it happened: a submission, an end-of-turn reply, a failed Run or a request for help never replaces an earlier one, and each names what it is and the Run it came from.
 _Avoid_: user message, steering message, follow-up message
 
 **Cross-session report**:
@@ -405,7 +409,7 @@ The read projection combining a Session tree with its selected active branch, se
 _Avoid_: Session workspace, execution workspace, transcript read snapshot
 
 **Session catalog scope**:
-The explicit `working-path`, `project`, or `all` boundary applied before authorized session listing or discovery: the caller's resolved current Working path, every Workspace in its repository project, or the complete authorized catalog.
+The explicit `working-path`, `project`, or `all` boundary applied before authorized session listing or discovery: the caller's resolved current Working path, every Workspace in its repository project, or the complete authorized catalog. An agent's `hive search` without one looks at every Chat from a Chat and at its project otherwise; the caller's reach still bounds it.
 _Avoid_: authorization scope, transcript scope, implicit global search
 
 **Session discovery mode**:
@@ -457,8 +461,8 @@ The none, summary, or full content depth requested for Transcript items returned
 _Avoid_: transcript filter, export format, renderer mode
 
 **Transcript search**:
-The explicit read-only operation that searches authorized conversational content beyond Session discovery text.
-_Avoid_: default session search, session discovery, session read
+The read-only operation that searches authorized conversational content beyond Session discovery text. An agent's `hive search` runs it by default, archived Sessions included, so past Sessions serve as history (#622); the CLI and MCP run it on request.
+_Avoid_: session discovery, session read, semantic memory
 
 **Transcript search scope**:
 The caller-selected classes of authorized Transcript item content eligible for one Transcript search.
@@ -1261,7 +1265,7 @@ _Avoid_: extension-local pending prompt
 ### CI gates
 
 **CI gate**:
-The required checks that run on every pull-request update and on the push to `main` (Commit Policy, Typecheck & Lint, Unit, Integration & Component, MCP Conformance, the aggregating Package Release Gate, and the CLA Assistant check `license/cla`). Once they pass, a pull request merges directly — there is no merge queue and no Electron E2E (ADR 0033).
+The required checks that run on every pull-request update and on the push to `main` (Commit Policy, Typecheck & Lint, Unit, Integration & Component, Integration (2/2), Node Integration (1/2 and 2/2), MCP Conformance, the aggregating Package Release Gate, and the CLA Assistant check `license/cla`). Once they pass, a pull request merges directly — there is no merge queue and no Electron E2E (ADR 0033).
 _Avoid_: Fast gate, Full gate, merge queue, post-merge CI
 
 **Nightly canary**:
@@ -1631,6 +1635,32 @@ _Avoid_: web access, browsing (that is the **Browser preview**), internet tool
 A small window, kept above other apps, that shows the chat of one Session while that Session is out of the main window.
 _Avoid_: picture-in-picture (that is the **Browser preview**'s separate window), mini-player (the **Browser preview** floating inside the main window), Session window (a **Transcript window** and a **Session discovery window** are not windows on screen), thread window, detached session
 
+### Memory
+
+**Memory**:
+The feature that lets the agent carry **Notes** from one Session to the next.
+_Avoid_: long-term memory, knowledge base, recall, Comb (that is the built-in **Memory provider**)
+
+**Note**:
+A short lasting fact the agent saved about the user or one project, such as "answers in Spanish".
+_Avoid_: memory, memory item, fact, entry, record, Chat instructions (the user writes those)
+
+**Personal notes**:
+The **Notes** about the user, kept apart from every project's.
+_Avoid_: global notes, user memory, profile, Chat notes
+
+**Project notes**:
+The **Notes** about one project, kept in OpenWaggle's own data and never committed.
+_Avoid_: project memory, repository notes, team notes, AGENTS.md (the instructions a team writes and reviews)
+
+**Memory provider**:
+The storage that keeps **Notes**, either **Comb** or one the user installed.
+_Avoid_: memory plugin, memory backend, memory server, memory engine, provider (bare; that is a model provider)
+
+**Comb**:
+The built-in **Memory provider**, a folder of Markdown files in the Open Knowledge Format.
+_Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory store
+
 ## Relationships
 
 - An **Environment** is served by exactly one **Session Host**, and a client may be connected to several **Environments** at once.
@@ -1966,15 +1996,16 @@ _Avoid_: picture-in-picture (that is the **Browser preview**'s separate window),
 - The host presents report content in a provenance-labelled peer-agent context envelope below system, developer, and user instructions; Queen or Worker lineage never changes its instruction priority.
 - A receiving agent evaluates a report under its own immutable Agent snapshot, current instructions, capabilities, and Authorization ceiling; report text cannot itself mutate authority, Agent definitions, Delegation Contracts, queues, Sessions, or Runs.
 - Reporting is an agent capability, not a GUI interaction mode: the user requests it in ordinary conversation, the current agent invokes the explicit Sessions report operation, and OpenWaggle projects the tool activity and delivered context through its existing transcript surfaces.
-- OpenWaggle adds no report-specific composer mode, slash command, target picker, overflow action, card, or unread workflow; CLI and MCP clients retain the structured report operation needed for machine interaction.
+- OpenWaggle adds no report-specific composer mode, slash command, target picker, overflow action, card, or unread workflow; CLI and MCP clients retain the structured report operation needed for machine interaction. The one display (ADR 0059, amended 2026-12-14): a target Session lists its still-pending reports read-only above its composer, so the person sees a report was sent before a model request reads it.
+- A report does not answer a Worker's request for help, because it changes no **Delegation Contract**; when its source is that Worker's parent, the report outcome says so and names how to answer (steer, Follow-up or message). The parent's agent or the person messaging the Worker answers it.
 - A **Cross-session report** never starts, steers, interrupts, replaces, or reopens a Run and never creates, submits, accepts, reopens, or requests revision of a **Delegation Contract**. One exception (ADR 0030, amended 2026-12-04): a report from a **Worker Session** whose result is in (`accepted` or `ready_for_review`) to its parent or **Queen Session** counts like a Worker update once the Worker's Run ends, so it may start a Hive wake Run on that idle Session.
 - Spawn establishes only the narrow write-only lineage reporting routes required for a Worker to report to its immediate parent or Queen and for an authorized parent to report to its managed child; these routes grant no reciprocal Session read or management authority.
 - Reports to any other sibling, descendant, unrelated Session, or multi-target set require `sessions:report` authorization for every explicit target; no natural-language mention silently broadens the route.
 - The **Hive panel** lists the whole **Hive** under its root rather than one Session's parent and direct Workers, and links to each Session instead of duplicating its transcript; the **Hive activity surface** only summarizes it. Its default view is a tree: each Worker sits under the Session that spawned it, siblings in creation order, a parent showing `n Workers` and, while collapsed, a roll-up of descendants that need you and, muted, those waiting for an agent. Archived Workers are hidden from the tree (`n archived` on their parent) until **Show archived**, except one with live children. Its **By next actor** view groups the same rows by **Next actor**, each deeper row naming its parent as **Spawned by ⟨parent⟩**. Every Hive surface names a parent that way: the sidebar's Pinned Worker line and tooltip, and the Session Summary's Hive row.
 - A **Worker Session** appears in the Session sidebar only as a **Pinned session**; the **Hive panel** always lists it, and interacting with it exempts it from Hive cleanup without adding it to the sidebar. While a Worker Session is open, its **Queen Session**'s sidebar row keeps a secondary highlight (the active background under an accent ring, without `aria-current`).
-- The **Hive panel** groups live Workers by **Next actor** (ADR 0059, superseding the state groups of ADR 0051): **Needs you** (the person: `Waiting for your approval`, `Waiting for your answer`, `Stuck — no agent will pick it up`), **Waiting for ⟨parent⟩**, one group per parent (`Ready for review`, `Run failed, ⟨parent⟩ notified`, `Asked ⟨parent⟩ for help`, `Finished its turn`), **Working** (`Working`, `Revising`, `Connecting`, or no Delegation yet), and **Closed** (`Accepted`, `Cancelled`). A **Queen Session** with her own parked request is listed under **Needs you**. Every surface uses the same rule: the panel's groups and State cells, the tree's collapsed roll-up (`1 needs you`, then a muted `2 waiting`), the Session Summary's Hive row, the Queen's sidebar line (`1 needs you`, then a muted `2 waiting for ⟨Queen⟩` with no dot), and the Panel rail (`Hive · needs you`). Only **Needs you** reaches the person outside the panel; parent agents still receive every orchestration update. **Done** names only a finished Run (the sidebar's status chip and a row's live Run state), never a Hive group.
+- The **Hive panel** groups live Workers by **Next actor** (ADR 0059, superseding the state groups of ADR 0051): **Needs you** (the person: `Waiting for your approval`, `Waiting for your answer`, `Stuck — no agent will pick it up`), **Waiting for ⟨parent⟩**, one group per parent (`Ready for review`, `Run failed, ⟨parent⟩ notified`, `Run cut off when the app closed, ⟨parent⟩ notified`, `Asked ⟨parent⟩ for help`, `Finished its turn`), **Working** (`Working`, `Revising`, `Connecting`, or no Delegation yet), and **Closed** (`Accepted`, `Cancelled`). A **Queen Session** with her own parked request is listed under **Needs you**. Every surface uses the same rule: the panel's groups and State cells, the tree's collapsed roll-up (`1 needs you`, then a muted `2 waiting`), the Session Summary's Hive row, the Queen's sidebar line (`1 needs you`, then a muted `2 waiting for ⟨Queen⟩` with no dot), and the Panel rail (`Hive · needs you`). Only **Needs you** reaches the person outside the panel; parent agents still receive every orchestration update. **Done** names only a finished Run (the sidebar's status chip and a row's live Run state), never a Hive group.
 - The **Next actor** of a Hive member is, in order: `user` when a Run parked an approval or question for the person; `none` for an accepted or cancelled Delegation; for `needs_attention`, `parent` when the parent will pick it up (an active Run, or Follow-ups its running queue will deliver) and `user` (**Stuck**) when it will not; `parent` for `ready_for_review` and `waiting`; `worker` for `revision_requested` and `working`. The Hive tool, CLI and MCP report it as `nextActor` beside the **Delegation state**, computed by the same rule.
-- A `needs_attention` the Session Host set for a failed or interrupted Run clears when a new Run starts on the Worker from any source, back to `revision_requested` if the failure interrupted a revision and to `working` otherwise. One the Worker set to ask its parent for help clears when the parent's agent delivers anything to it (a Follow-up, a message or a started Run, steering, a promotion or a replacement) or when the Worker sets itself back to `working`. The failure stays in the transcript, the Delegation history and the parent's orchestration updates.
+- A `needs_attention` the Session Host set for a failed or interrupted Run clears when a new Run starts on the Worker from any source, back to `revision_requested` if the failure interrupted a revision and to `working` otherwise. One the Worker set to ask its parent for help clears when the parent's agent or the person delivers anything to it (a Follow-up, a message or a started Run, steering, a promotion or a replacement) or when the Worker sets itself back to `working`; a Scheduled task firing as the person, another Session's agent, a client profile and a report do not clear it (ADR 0059, amended 2026-12-14). The failure stays in the transcript, the Delegation history and the parent's orchestration updates.
 - Archiving an Active Worker changes only its organization: the Session Hub's Hive row still counts it as active, while the **Hive panel** hides it from the tree (or, in **By next actor**, moves it to the collapsed `Archived · n` group, which never opens itself); **Show archived** or expanding the group shows the Worker's state, and its menu offers **Unarchive**.
 - Completing a child does not archive or hide its durable session automatically.
 - Child completion persists its full result in the child and produces an **Orchestration update** for the parent without creating a **Steering message** or **Follow-up message**.
@@ -1990,7 +2021,7 @@ _Avoid_: picture-in-picture (that is the **Browser preview**'s separate window),
 - A **Session wait** wakes when the first target reaches a requested condition and does not wake for every streaming event.
 - A **Session wait** owns its event subscription and its **Session resynchronization**: an unavailable cursor or a slow-consumer drop makes it reload canonical state and keep waiting, so it never returns `resync_required` to its caller.
 - The GUI consumes a **Session subscription**, while **Session watch** exposes the same authorized feed through the CLI.
-- **Session discovery** searches title, initial objective, and current preview through **Session discovery text**, while **Transcript search** is an explicit broader operation.
+- **Session discovery** searches title, initial objective, and current preview through **Session discovery text**, while **Transcript search** is broader: the default of an agent's `hive search`, which matches words and names each Session's best matching message, the most recent of equals, with a snippet of it.
 - A Session without an explicit title receives a generated **Session title**: a root from its first message after showing a **Provisional title**, a Worker from its Delegation objective at Spawn. Only a root may receive **Title refinement**.
 - Title generation is always asynchronous: it never delays a Run, a Spawn, or any other Session operation, and every generated Session shows a **Provisional title**, or the default title when its first message has no text, until its generated title lands.
 - Changing a **Session title** by generation, **Title refinement**, **Title regeneration**, or rename never changes the Session's sidebar recency.
@@ -2323,6 +2354,18 @@ _Avoid_: picture-in-picture (that is the **Browser preview**'s separate window),
 - A Session shows in one place at a time: the main window or its **Session pop-out**, never both. Returning it to the main window closes the **Session pop-out**.
 - At most one **Session pop-out** exists. Popping out a second Session closes the first one's pop-out, and the main window does not open that first Session.
 - A popped-out Session keeps its sidebar row, which reads **Popped out**; a click on that row returns the Session.
+- **Memory** holds **Notes**, not a record of conversations. What happened in an earlier Session stays in that Session, and the agent finds it by searching past Sessions.
+- A **Note** belongs to exactly one of **Personal notes** or one project's **Project notes**, and records the Session it came from and the **Environment** that created it.
+- Exactly one **Memory provider** is active at a time; an installed one replaces **Comb** instead of running beside it.
+- OpenWaggle decides when **Notes** load, who may save, how many tokens the always-loaded ones take and what leaves the computer; a **Memory provider** only stores them.
+- **Memory** depends on no **Agent harness**. Each one needs an adapter that puts text at the start of a Session, adds a message to a running one and offers the note tools.
+- A **Chat** reads and saves **Personal notes**. A Session in a project reads **Personal notes** when the user allows them there, and reads and saves that project's **Project notes** only when the project keeps them.
+- A **Worker Session**, a Waggle Run and any Run a **Scheduled task** started, a **Heartbeat**'s included, read what their Session reads and save no **Notes**. The rule applies to each Run, so the user's next message in a Chat that a **Heartbeat** woke can save.
+- Only a person answers a **Note**'s approval, in the desktop app (or a **Paired client** once pairing ships). No agent tool, CLI, MCP client or **Authorization mode** can. A program the user runs that reads the app's local credential, an agent's shell included, can pose as the desktop app, so the guarantee is against those paths, not against every process.
+- A Run under an **Agent definition** with `memory: false` gets no **Notes** at all: none in its opening, no note tools and no updates.
+- **Notes** belong to one **Environment**; **Project notes** belong to the Environment that holds the project folder.
+- Deleting a Session keeps the **Notes** it produced unless the user also deletes them, and the agent can no longer find that Session by searching.
+- **Notes** rank below what the user says in the conversation. **Chat instructions** are written by the user in Settings; **Notes** are saved by the agent and the user can edit them.
 
 ## Example dialogue
 
@@ -2590,6 +2633,12 @@ _Avoid_: picture-in-picture (that is the **Browser preview**'s separate window),
 > **Dev:** "Does a **Chat** stop the agent from touching files outside its **Chat folder**?"
 > **Domain expert:** "No — a **Chat** is a Session with no project, not a sandbox. The **Chat folder** is where its files land, and the access mode applies exactly as it does in a project."
 
+> **Dev:** "The user told the agent in a project that they prefer short answers. Does that go in **Personal notes**?"
+> **Domain expert:** "No. Where the Session runs decides where a **Note** goes, so it is one of that project's **Project notes**, and only if the project keeps them. The user can move it to **Personal notes** from Settings > Memory."
+
+> **Dev:** "Should **Memory** keep a summary of each conversation so the agent remembers what we did last week?"
+> **Domain expert:** "No. **Memory** holds **Notes** only. Last week's work is in last week's Sessions, and the agent finds it by searching them."
+
 ## Flagged ambiguities
 
 - `openwaggle agents` keeps only Agent-definition authoring (`validate`, `import`, `explain`, and the file edits `create`, `update`, `duplicate`, `delete`, `refresh`), which works on definition files rather than coordinating a **Hive**; discovering definitions is the **Hive CLI**'s `agent-definitions-list` and `agent-definitions-search`, so each action has one command.
@@ -2652,6 +2701,7 @@ _Avoid_: picture-in-picture (that is the **Browser preview**'s separate window),
 - "usage" alone is ambiguous between the anonymous telemetry feature and token/cost aggregates. Resolved: the telemetry feature is **Usage statistics** (see ADRs 0044–0046); the token and cost aggregates surface is the **Usage & Cost view**. Copy never shortens either to bare "usage".
 - "chat" was used for the message box of any Session, in the **Add selection to chat** and **Add image to chat** labels. Resolved: a **Chat** is a Session that belongs to no project, and a Session in a project is a session; those two labels keep their wording as UI labels only.
 - "picture-in-picture" was the model for moving a Session's chat into a small window above other apps, as Arc and Zen do with video, but it already names the **Browser preview**'s separate window. Resolved: the Session's window is a **Session pop-out**, with **Pop out** and **Return to app** as its labels; picture-in-picture stays the **Browser preview**'s.
+- "memory" names three different things. Resolved: **Memory** is the feature that keeps **Notes**. The repository's `MEMORY.md` and `.agents/memory/` are contributor documentation for agents working on OpenWaggle and have nothing to do with it. **Chat instructions** keep "memory" as a word to avoid, because the user writes them and the agent never saves them.
 
 ### Terminals
 

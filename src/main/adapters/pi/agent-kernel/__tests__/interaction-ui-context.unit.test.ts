@@ -64,13 +64,16 @@ describe('Pi interaction UI context', () => {
       throw new Error('Expected pending interaction request')
     }
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-pi-ui',
-      interactionId: request.interaction.interactionId,
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: true },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-pi-ui',
+        interactionId: request.interaction.interactionId,
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: true },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(confirmed).resolves.toBe(true)
   })
@@ -95,13 +98,16 @@ describe('Pi interaction UI context', () => {
       throw new Error('Expected pending interaction request')
     }
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-pi-ui',
-      interactionId: request.interaction.interactionId,
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: false },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-pi-ui',
+        interactionId: request.interaction.interactionId,
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: false },
+      },
+      { respondent: 'person' },
+    )
     await expect(confirmed).resolves.toBe(false)
   })
 
@@ -158,13 +164,16 @@ describe('Pi interaction UI context', () => {
       throw new Error('Expected pending interaction request')
     }
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-pi-ui',
-      interactionId: request.interaction.interactionId,
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: false },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-pi-ui',
+        interactionId: request.interaction.interactionId,
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: false },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(confirmed).resolves.toBe(false)
   })
@@ -247,13 +256,16 @@ describe('Pi interaction UI context', () => {
       throw new Error('Expected pending custom interaction request')
     }
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-pi-ui',
-      interactionId: request.interaction.interactionId,
-      kind: 'custom',
-      response: { kind: 'custom', value: { approved: true } },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-pi-ui',
+        interactionId: request.interaction.interactionId,
+        kind: 'custom',
+        response: { kind: 'custom', value: { approved: true } },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(customResult).resolves.toEqual({ approved: true })
     expect(emitted[1]).toMatchObject({
@@ -278,13 +290,16 @@ describe('Pi interaction UI context', () => {
       throw new Error('Expected pending interaction request')
     }
 
-    submitAgentLoopInteractionResponse({
-      sessionId,
-      runId: 'run-pi-ui',
-      interactionId: request.interaction.interactionId,
-      kind: 'confirm',
-      response: { kind: 'confirm', accepted: true },
-    })
+    submitAgentLoopInteractionResponse(
+      {
+        sessionId,
+        runId: 'run-pi-ui',
+        interactionId: request.interaction.interactionId,
+        kind: 'confirm',
+        response: { kind: 'confirm', accepted: true },
+      },
+      { respondent: 'person' },
+    )
 
     await expect(confirmed).resolves.toBe(true)
     expect(getEventListeners(runController.signal, 'abort')).toHaveLength(0)

@@ -182,8 +182,8 @@ async function restartMissingCwd(
 async function restartOnce(context: TerminalActionContext, input: TerminalOpenInput) {
   const { runtime } = context
   const key = terminalKeyOf(input.ownerKey, input.terminalId)
+  const cwd = await validateTerminalCwd(input.cwd)
   const existing = runtime.records.get(key)
-  const cwd = validateTerminalCwd(input.cwd)
   if (cwd === null) return restartMissingCwd(runtime, key, existing)
   const record = existing ?? runtime.makeRecord(input, cwd)
   if (!(await runtime.killLive(record))) throw new Error('Terminal process could not be stopped.')

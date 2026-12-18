@@ -12,7 +12,7 @@ interface AgentExpressionEvaluateParams {
 
 /**
  * Sends the one CDP command this needs: the desktop browser's debugger and the Host's headless
- * browser's typed CDP session (ADR 0085) both take it.
+ * browser's typed CDP session (ADR 0091) both take it.
  */
 type RuntimeEvaluateSend = (
   method: 'Runtime.evaluate',

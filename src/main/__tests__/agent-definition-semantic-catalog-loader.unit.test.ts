@@ -230,4 +230,20 @@ describe('loadAgentDefinitionSemanticCatalog', () => {
     expect(catalogMocks.migrateOpenWaggleMcpFilesOnce).not.toHaveBeenCalled()
     await rm(home, { recursive: true, force: true })
   })
+
+  it('lists the bundled web tools with no project, so a foreign WebSearch is not marked for review', async () => {
+    const home = await mkdtemp(path.join(tmpdir(), 'ow-catalog-home-'))
+
+    const catalog = await loadAgentDefinitionSemanticCatalog({
+      userHome: home,
+      piAgentDir: path.join(home, '.pi', 'agent'),
+      extensionSelectionServices: extensionSelectionServices(
+        managedExtension('/tmp/unused'),
+        enabledLifecycle('/tmp/unused'),
+      ),
+    })
+
+    expect(catalog.tools).toEqual(expect.arrayContaining(['read', 'web_search', 'fetch_content']))
+    await rm(home, { recursive: true, force: true })
+  })
 })

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResourceActor } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
@@ -90,7 +89,7 @@ export function captureGeneratedImage(input: {
       })
       return
     }
-    const resourceId = randomUUID()
+    const resourceId = globalThis.crypto.randomUUID()
     const stored = yield* store.storeBytes({
       sessionId: input.sessionId,
       resourceId,
@@ -153,7 +152,7 @@ export function captureUnavailableGeneratedImage(input: {
     const repository = yield* SessionResourceRepository
     const canonicalKey = `unavailable-image:${input.sessionId}:${input.nodeId}:${String(input.index)}`
     const existing = yield* repository.findByCanonicalKey(input.sessionId, canonicalKey)
-    const id = existing?.id ?? randomUUID()
+    const id = existing?.id ?? globalThis.crypto.randomUUID()
     yield* repository.upsert({
       id,
       sessionId: input.sessionId,

@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
-import { stripVTControlCharacters } from 'node:util'
 import type { ActionDefinition } from '@shared/types/action-definitions'
 import type { ActionRun } from '@shared/types/action-runs'
 import { normalizeBrowserPreviewAddress } from '@shared/utils/browser-preview-url'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
+import { stripVTControlCharacters } from '@shared/utils/vt-control-characters'
 import type { PreparedEnvironment } from '../../domain/prepared-environment'
 import type { StartManagedActionInput } from '../../ports/action-run-service'
 import { createTerminalHistorySanitizer } from '../terminal/terminal-history-sanitizer'
@@ -62,7 +62,7 @@ function outputHandler(
     lookbehind = (lookbehind + clean).slice(-URL_LOOKBEHIND_CHARACTERS)
     const current = context.active.get(run.id)
     const previous = current?.run ?? run
-    const outputBytes = previous.outputBytes + Buffer.byteLength(clean)
+    const outputBytes = previous.outputBytes + utf8ByteLength(clean)
     context.deps.history.appendWithCursor(historyKey(run), clean, outputBytes)
     const previewUrl =
       configuredPreviewUrl ?? previewFromActionOutput(lookbehind) ?? previous.previewUrl
@@ -203,7 +203,7 @@ export async function launchManagedAction(
     ? normalizeBrowserPreviewAddress(action.previewUrl)
     : null
   let run: ActionRun = {
-    id: randomUUID(),
+    id: globalThis.crypto.randomUUID(),
     requestId: input.requestId,
     workspaceId: input.workspace.workspaceId,
     projectPath: input.workspace.projectPath,

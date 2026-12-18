@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
 import { turnCheckpointSessionNamespace } from '@shared/utils/turn-checkpoint-ref'
+import { runChildProcess } from './child-process-run'
 import { gitChildEnvironment } from './git-child-environment'
 import { runGit } from './run-git'
 
@@ -8,38 +8,19 @@ export interface CheckpointRefSnapshot {
   readonly objectId: string
 }
 
-function updateRefsAtomically(projectPath: string, commands: readonly string[]) {
-  return new Promise<void>((resolve, reject) => {
-    const env = gitChildEnvironment()
-    const child = spawn('git', ['update-ref', '--stdin'], {
-      cwd: projectPath,
-      ...(env ? { env } : {}),
-      stdio: ['pipe', 'ignore', 'pipe'],
-    })
-    let stderr = ''
-    let settled = false
-    const fail = (error: Error) => {
-      if (settled) return
-      settled = true
-      reject(error)
-    }
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk
-    })
-    child.once('error', fail)
-    child.stdin.once('error', fail)
-    child.once('close', (code) => {
-      if (settled) return
-      if (code === 0) {
-        settled = true
-        resolve()
-      } else {
-        fail(new Error(stderr.trim() || `git update-ref failed with exit code ${String(code)}.`))
-      }
-    })
-    child.stdin.end(`start\n${commands.join('\n')}\nprepare\ncommit\n`)
+async function updateRefsAtomically(projectPath: string, commands: readonly string[]) {
+  const updated = await runChildProcess('git', ['update-ref', '--stdin'], {
+    cwd: projectPath,
+    env: gitChildEnvironment(),
+    input: `start\n${commands.join('\n')}\nprepare\ncommit\n`,
   })
+  if (updated.error !== null) throw updated.error
+  const code = updated.exit?._tag === 'Exited' ? updated.exit.code : null
+  if (code !== 0) {
+    throw new Error(
+      updated.stderr.trim() || `git update-ref failed with exit code ${String(code)}.`,
+    )
+  }
 }
 
 function parseRefSnapshots(stdout: string) {

@@ -11,7 +11,6 @@
 import { Schema } from '@shared/schema'
 import { lenientOptional } from '@shared/schemas/lenient'
 import { Option } from 'effect'
-import path from 'node:path'
 import { match } from '@diegogbrisa/ts-match'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
@@ -40,6 +39,7 @@ import { piSessionUsageSchema } from './pi-session-jsonl-entry'
 
 const SKILL_FILE_NAME = 'SKILL.md'
 /** `<root>/<skill name>/SKILL.md`, counted from the end of the path. */
+const FILE_NAME_SEGMENT = -1
 const SKILL_DIRECTORY_SEGMENT = -2
 const SKILLS_ROOT_SEGMENT = -3
 const BROWSER_PREVIEW_TOOL_PREFIX = 'preview_'
@@ -80,8 +80,8 @@ function builtInSkillName(name: string) {
 /** The skill a `read` of `filePath` loads: a built-in name, `custom`, or nothing. */
 export function piSkillReadIdentifier(filePath: string) {
   const normalized = filePath.replaceAll('\\', '/')
-  if (path.posix.basename(normalized) !== SKILL_FILE_NAME) return undefined
   const segments = normalized.split('/')
+  if (segments.at(FILE_NAME_SEGMENT) !== SKILL_FILE_NAME) return undefined
   const skillName = segments.at(SKILL_DIRECTORY_SEGMENT)
   const root = segments.at(SKILLS_ROOT_SEGMENT)
   if (!skillName) return undefined

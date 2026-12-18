@@ -19,6 +19,7 @@ import {
   type RebuildMode,
   writeNativeRebuildMarker,
 } from './native-rebuild-cache'
+import { withDirectoryLock } from './support/directory-lock'
 import {
   type CommandInvocation,
   electronNativeRebuildInvocation,
@@ -48,6 +49,8 @@ const PROJECT_ROOT = join(dirname(SCRIPT_PATH), '..')
 const MODE_ARG_INDEX = 2
 const FORCE_FLAG_START_INDEX = 3
 const FORCE_REBUILD_FLAG = '--force'
+/** A from-source rebuild of every native module takes minutes; a waiter must outlast it. */
+const NATIVE_REBUILD_WAIT_ATTEMPTS = 900
 const NATIVE_REBUILD_CACHE_PATHS = {
   projectRoot: PROJECT_ROOT,
   electronPackageJsonPath: join(PROJECT_ROOT, 'node_modules', 'electron', 'package.json'),
@@ -259,7 +262,24 @@ async function rebuildForElectron() {
   await runCommand(invocation.command, invocation.args, invocation.environment)
 }
 
-async function rebuildNativeDependencies(options: RebuildOptions) {
+/**
+ * One native rebuild at a time in a checkout. Two that start together, as two `bun run dev:debug`
+ * in one checkout do, otherwise run node-gyp in the same build directories and fail there
+ * (`EEXIST` on `node_gyp_bins`, `ENOENT` on `build`). The second waits, then usually finds the
+ * cache fresh.
+ */
+function rebuildNativeDependencies(options: RebuildOptions) {
+  return withDirectoryLock(
+    NATIVE_REBUILD_CACHE_PATHS.cacheDirectory,
+    () => rebuildNativeDependenciesUnderLock(options),
+    {
+      waitAttempts: NATIVE_REBUILD_WAIT_ATTEMPTS,
+      onWait: () => console.log('Waiting for another native rebuild in this checkout to finish.'),
+    },
+  )
+}
+
+async function rebuildNativeDependenciesUnderLock(options: RebuildOptions) {
   const plan = await createNativeRebuildPlan(
     NATIVE_REBUILD_CACHE_PATHS,
     options.mode,

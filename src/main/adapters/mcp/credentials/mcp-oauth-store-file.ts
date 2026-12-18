@@ -2,14 +2,21 @@
  * This build's encrypted MCP sign-in file (`oauth-states.json`): its format, decryption, atomic
  * writes, the decoded-layer cache, and taking over the store every build shared before.
  */
-import { randomUUID } from 'node:crypto'
-import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
-import { lenientStringRecordSchema } from '@shared/schemas/lenient'
+import { lenientRecord, lenientStringRecordSchema } from '@shared/schemas/lenient'
 import { isRecord } from '@shared/utils/validation'
 import { isKeychainTimeout, KeychainTimeoutError, keychainAnswer } from './mcp-oauth-keychain'
 import type { McpOAuthEncryption, McpOAuthStateBackendOptions } from './mcp-oauth-state-backend'
+import { readFileText, throughTemporaryFile, writeFileAtomically } from '../../platform-file-access'
+import { fileStatus } from '../../protected-files/protected-files'
+import {
+  failureCode,
+  failureMessage,
+  isPlatformFailure,
+  withFileSystem,
+} from '../../../platform/platform-file-errors'
+import { runPlatformEffect } from '../../../platform/platform-services'
 
 type States = Record<string, unknown>
 
@@ -20,6 +27,13 @@ export interface OwnLayer {
   states: States
   /** Keys removed in OpenWaggle while Pi's file still has them, with the hash of Pi's value. */
   tombstones: Record<string, string>
+  /**
+   * When this store last signed each key in or out itself, in epoch ms, kept after a sign-out
+   * too. A sign-in has no time of its own, so this is how a later move of an older version's
+   * sign-ins (ADR 0090) tells one the Host changed since that move from one it did not; a key a
+   * move brought in has none.
+   */
+  writtenAt?: Record<string, number>
 }
 
 const STORE_VERSION = 1
@@ -27,8 +41,9 @@ const FILE_MODE = 0o600
 const DIRECTORY_MODE = 0o700
 const JSON_INDENT = 2
 
+/** Nothing is at the path: a platform `NotFound`, or Node's `ENOENT` from `fileStatus`. */
 export function isMissing(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+  return isPlatformFailure(error, 'NotFound') || failureCode(error) === 'ENOENT'
 }
 
 /** The store is sealed by a key this process cannot use now: another build's, or a refused keychain. */
@@ -56,6 +71,7 @@ const storeFileSchema = Schema.Struct({
 const ownLayerSchema = Schema.Struct({
   states: Schema.optionalKey(Schema.Unknown),
   tombstones: lenientStringRecordSchema,
+  writtenAt: lenientRecord(Schema.Number),
 })
 
 export async function decodeOwnLayer(text: string, encryption: McpOAuthEncryption) {
@@ -69,6 +85,7 @@ export async function decodeOwnLayer(text: string, encryption: McpOAuthEncryptio
   const result: OwnLayer = {
     states: isRecord(layer.states) ? { ...layer.states } : {},
     tombstones: { ...layer.tombstones },
+    ...(Object.keys(layer.writtenAt).length === 0 ? {} : { writtenAt: { ...layer.writtenAt } }),
   }
   return result
 }
@@ -82,7 +99,7 @@ export async function decodeOwnLayer(text: string, encryption: McpOAuthEncryptio
 async function setAsideUnreadableStore(storePath: string, error: unknown, warn: StoreWarning) {
   const asidePath = `${storePath}.unreadable-${Date.now()}`
   try {
-    await rename(storePath, asidePath)
+    await withFileSystem((fs) => fs.rename(storePath, asidePath))
   } catch (renameError) {
     throw new Error('OpenWaggle MCP sign-in storage could not be read or moved aside.', {
       cause: renameError,
@@ -98,34 +115,31 @@ async function setAsideUnreadableStore(storePath: string, error: unknown, warn: 
 
 /** Writes the store file atomically, readable by this user only. */
 async function writeStoreText(storePath: string, text: string) {
-  await mkdir(path.dirname(storePath), { recursive: true, mode: DIRECTORY_MODE })
-  const temporaryPath = `${storePath}.${randomUUID()}.tmp`
-  try {
-    await writeFile(temporaryPath, text, { mode: FILE_MODE })
-    await rename(temporaryPath, storePath)
-  } catch (error) {
-    await rm(temporaryPath, { force: true })
-    throw error
-  }
+  await runPlatformEffect(
+    writeFileAtomically(storePath, text, { mode: FILE_MODE, directoryMode: DIRECTORY_MODE }),
+  )
 }
 
 /**
  * Creates the store only when it does not exist yet, atomically and without the store's lock (a
  * read may run under it): false when another process created it first, whose store is kept.
  */
-async function createStoreTextIfMissing(storePath: string, text: string) {
-  await mkdir(path.dirname(storePath), { recursive: true, mode: DIRECTORY_MODE })
-  const temporaryPath = `${storePath}.${randomUUID()}.tmp`
-  try {
-    await writeFile(temporaryPath, text, { mode: FILE_MODE })
-    await link(temporaryPath, storePath)
-    return true
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false
-    throw error
-  } finally {
-    await rm(temporaryPath, { force: true })
-  }
+function createStoreTextIfMissing(storePath: string, text: string) {
+  return runPlatformEffect(
+    throughTemporaryFile(
+      storePath,
+      text,
+      { mode: FILE_MODE, directoryMode: DIRECTORY_MODE, removeAfter: 'always' },
+      (fs, temporaryPath) =>
+        fs.link(temporaryPath, storePath).pipe(
+          Effect.as(true),
+          Effect.catchIf(
+            (error) => isPlatformFailure(error, 'AlreadyExists'),
+            () => Effect.succeed(false),
+          ),
+        ),
+    ),
+  )
 }
 
 type LegacyStoreRead =
@@ -143,16 +157,13 @@ async function readLegacyStore(
 ) {
   let text: string
   try {
-    text = await readFile(legacyStorePath, 'utf8')
+    text = await readFileText(legacyStorePath)
   } catch (error) {
     if (isMissing(error)) {
       const read: LegacyStoreRead = { kind: 'none' }
       return read
     }
-    const read: LegacyStoreRead = {
-      kind: 'retry',
-      error: error instanceof Error ? error.message : String(error),
-    }
+    const read: LegacyStoreRead = { kind: 'retry', error: failureMessage(error) }
     return read
   }
   try {
@@ -174,9 +185,14 @@ async function readLegacyStore(
   }
 }
 
+/**
+ * The store file's version: inode, size, and modification and change times with Node's fraction
+ * of a millisecond (main's `mtimeMs`), so a same-size rewrite in place within one millisecond is a
+ * new version. Effect's `File.Info` keeps whole milliseconds only.
+ */
 async function fileVersion(filePath: string) {
-  const stats = await stat(filePath)
-  return `${stats.ino}:${stats.size}:${stats.mtimeMs}`
+  const status = await fileStatus(filePath)
+  return `${status.inode}:${status.size}:${status.modifiedMs}:${status.changedMs}`
 }
 
 /**
@@ -213,7 +229,7 @@ export class OwnLayerFile {
       return this.takeLegacyStore()
     }
     if (this.cached?.version === version) return structuredClone(this.cached.layer)
-    const text = await readFile(this.options.storePath, 'utf8')
+    const text = await readFileText(this.options.storePath)
     try {
       const layer = await decodeOwnLayer(text, this.options.encryption)
       this.cached = { version, layer: structuredClone(layer) }

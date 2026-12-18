@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { toHostUiJsonValue } from '@shared/host-ui-json'
 import { HOST_UI_CONTRACT_VERSION, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type { IpcInvokeReturn } from '@shared/types/ipc'
@@ -20,7 +19,7 @@ export async function executeHostUi(input: {
   readonly channel: HostBackedGuiChannel
   readonly args: readonly unknown[]
 }): Promise<unknown> {
-  const requestId = randomUUID()
+  const requestId = globalThis.crypto.randomUUID()
   const response = await executeLocalSessionCommand({
     ...input.client,
     payload: {

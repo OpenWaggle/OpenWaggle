@@ -101,27 +101,25 @@ export function prepareSessionCommandAttachments(input: {
   return effect
 }
 
-function prepareControlAttachments(input: {
-  readonly payload: Extract<LocalSessionCommandPayload, { contract: 'session-control-v2' }>
+/**
+ * Prepares the paths a caller sent and puts their attachment IDs in the command; with no paths
+ * the command goes on unchanged, without its transport.
+ */
+function withPreparedPaths(input: {
+  readonly unchanged: LocalSessionCommandPayload
   readonly caller: LocalSessionCallerIdentity
   readonly paths: readonly string[]
   readonly workingDirectory?: string
   readonly allowedRoots?: readonly string[]
+  readonly requestId: string
+  readonly withAttachmentIds: (attachmentIds: readonly string[]) => LocalSessionCommandPayload
 }) {
-  const { payload, paths } = input
-  const command = payload.request.command
-  if (!isAttachmentControlCommand(command)) {
-    return Effect.fail(new Error(`${command.operation} does not accept attachment paths.`))
-  }
-  if (command.input.attachmentIds.length > 0) {
-    return Effect.fail(new Error('Use attachment paths or prepared attachment IDs, not both.'))
-  }
-  if (paths.length === 0) {
+  if (input.paths.length === 0) {
     const effect: Effect.Effect<
       LocalSessionCommandPayload,
       Error,
       SessionControlAttachmentService
-    > = Effect.succeed({ contract: payload.contract, request: payload.request })
+    > = Effect.succeed(input.unchanged)
     return effect
   }
   if (!input.workingDirectory) {
@@ -130,23 +128,42 @@ function prepareControlAttachments(input: {
   const effect: Effect.Effect<LocalSessionCommandPayload, Error, SessionControlAttachmentService> =
     preparePaths({
       baseDirectory: input.workingDirectory,
-      paths,
+      paths: input.paths,
       ownerCallerId: input.caller.callerId,
-      requestId: `${command.sessionId}\0${payload.request.idempotencyKey}`,
+      requestId: input.requestId,
       ...(input.allowedRoots ? { allowedRoots: input.allowedRoots } : {}),
-    }).pipe(
-      Effect.map(
-        (attachmentIds) =>
-          ({
-            contract: payload.contract,
-            request: {
-              ...payload.request,
-              command: { ...command, input: { ...command.input, attachmentIds } },
-            },
-          }) satisfies LocalSessionCommandPayload,
-      ),
-    )
+    }).pipe(Effect.map(input.withAttachmentIds))
   return effect
+}
+
+function prepareControlAttachments(input: {
+  readonly payload: Extract<LocalSessionCommandPayload, { contract: 'session-control-v2' }>
+  readonly caller: LocalSessionCallerIdentity
+  readonly paths: readonly string[]
+  readonly workingDirectory?: string
+  readonly allowedRoots?: readonly string[]
+}) {
+  const { payload } = input
+  const command = payload.request.command
+  if (!isAttachmentControlCommand(command)) {
+    return Effect.fail(new Error(`${command.operation} does not accept attachment paths.`))
+  }
+  if (command.input.attachmentIds.length > 0) {
+    return Effect.fail(new Error('Use attachment paths or prepared attachment IDs, not both.'))
+  }
+  return withPreparedPaths({
+    ...input,
+    unchanged: { contract: payload.contract, request: payload.request },
+    requestId: `${command.sessionId}\0${payload.request.idempotencyKey}`,
+    withAttachmentIds: (attachmentIds) =>
+      ({
+        contract: payload.contract,
+        request: {
+          ...payload.request,
+          command: { ...command, input: { ...command.input, attachmentIds } },
+        },
+      }) satisfies LocalSessionCommandPayload,
+  })
 }
 
 function prepareLifecycleAttachments(input: {
@@ -156,7 +173,7 @@ function prepareLifecycleAttachments(input: {
   readonly workingDirectory?: string
   readonly allowedRoots?: readonly string[]
 }) {
-  const { payload, paths } = input
+  const { payload } = input
   const command = payload.request.command
   if (command.operation !== 'launch' && command.operation !== 'spawn') {
     return Effect.fail(new Error(`${command.operation} does not accept attachment paths.`))
@@ -164,38 +181,20 @@ function prepareLifecycleAttachments(input: {
   if ((command.attachmentIds ?? []).length > 0) {
     return Effect.fail(new Error('Use attachment paths or prepared attachment IDs, not both.'))
   }
-  if (paths.length === 0) {
-    const effect: Effect.Effect<
-      LocalSessionCommandPayload,
-      Error,
-      SessionControlAttachmentService
-    > = Effect.succeed({ contract: payload.contract, request: payload.request })
-    return effect
-  }
-  if (!input.workingDirectory) {
-    return Effect.fail(new Error('Attachment paths require a caller working directory.'))
-  }
-  const effect: Effect.Effect<LocalSessionCommandPayload, Error, SessionControlAttachmentService> =
-    preparePaths({
-      baseDirectory: input.workingDirectory,
-      paths,
-      ownerCallerId: input.caller.callerId,
-      requestId: `${command.operation}\0${
-        command.operation === 'spawn'
-          ? command.parentSessionId
-          : 'chat' in command
-            ? 'chat'
-            : command.projectPath
-      }\0${payload.request.idempotencyKey}`,
-      ...(input.allowedRoots ? { allowedRoots: input.allowedRoots } : {}),
-    }).pipe(
-      Effect.map(
-        (attachmentIds) =>
-          ({
-            contract: payload.contract,
-            request: { ...payload.request, command: { ...command, attachmentIds } },
-          }) satisfies LocalSessionCommandPayload,
-      ),
-    )
-  return effect
+  return withPreparedPaths({
+    ...input,
+    unchanged: { contract: payload.contract, request: payload.request },
+    requestId: `${command.operation}\0${
+      command.operation === 'spawn'
+        ? command.parentSessionId
+        : 'chat' in command
+          ? 'chat'
+          : command.projectPath
+    }\0${payload.request.idempotencyKey}`,
+    withAttachmentIds: (attachmentIds) =>
+      ({
+        contract: payload.contract,
+        request: { ...payload.request, command: { ...command, attachmentIds } },
+      }) satisfies LocalSessionCommandPayload,
+  })
 }

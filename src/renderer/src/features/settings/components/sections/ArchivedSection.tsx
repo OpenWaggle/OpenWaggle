@@ -11,6 +11,7 @@ import { hasArchivedFacetFilter, isSearching } from '../../lib/archived-items-vi
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { ArchivedEmptyState } from './ArchivedEmptyState'
 import { ArchivedErrorAlert } from './ArchivedErrorAlert'
+import { ArchivedDeleteDialog } from './archived/ArchivedDeleteDialog'
 import { ArchivedResults } from './archived/ArchivedResults'
 import { ArchivedSelectionBar } from './archived/ArchivedSelectionBar'
 import { ArchivedToolbar } from './archived/ArchivedToolbar'
@@ -81,6 +82,7 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
           }}
         />
       ) : null}
+      {actions.pendingDelete ? <ArchivedDeleteDialog pending={actions.pendingDelete} /> : null}
       <ArchivedSelectionBar
         selection={selection}
         pending={actions.pending}

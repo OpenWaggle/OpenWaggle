@@ -1,5 +1,3 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import * as SqlClient from 'effect/sql/SqlClient'
 import type { LocalSessionProfileScope } from '@shared/types/local-session-profile'
 import * as Effect from 'effect/Effect'
@@ -13,6 +11,8 @@ import { isPathInsideDirectory } from '../utils/project-path-validation'
 import { runInputWidensReach } from './session-agent-run-input-reach'
 import { listLiveScopedDerivedAuthorities } from './sqlite-session-derived-authority'
 import { authorizedSessionScope } from './sqlite-session-query-support'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
+import { realPathAsStored } from './filesystem/real-path-as-stored'
 
 interface TargetRow {
   readonly session_id: string
@@ -48,6 +48,7 @@ function targetFromRow(row: TargetRow) {
 }
 
 function workspaceDescendantPrefix(root: string) {
+  const path = platformPath()
   return root.endsWith(path.sep) ? root : `${root}${path.sep}`
 }
 
@@ -96,8 +97,12 @@ async function canonicalWorkspaceProjects(
   projectPaths: readonly string[],
 ) {
   // Missing or inaccessible projects are outside the live workspace grant.
-  const candidates = await Promise.all(
-    projectPaths.map((projectPath) => fs.realpath(projectPath).catch(() => null)),
+  const candidates = await runPlatformEffect(
+    Effect.forEach(
+      projectPaths,
+      (projectPath) => realPathAsStored(projectPath).pipe(Effect.orElseSucceed(() => null)),
+      { concurrency: 'unbounded' },
+    ),
   )
   const allowed = candidates
     .filter((candidate) => candidate !== null)
@@ -176,6 +181,7 @@ function listActiveDescendantTargets(sql: SqlClient.SqlClient, ancestorSessionId
 export const SqliteSessionAuthorizationTargetRepositoryLive = Layer.effect(
   SessionAuthorizationTargetRepository,
   Effect.gen(function* () {
+    const path = platformPath()
     const sql = yield* SqlClient.SqlClient
     return SessionAuthorizationTargetRepository.of({
       listActiveDescendantTargets: (ancestorSessionId) =>
@@ -185,11 +191,16 @@ export const SqliteSessionAuthorizationTargetRepositoryLive = Layer.effect(
         Effect.gen(function* () {
           const canonicalRoots = yield* Effect.tryPromise({
             try: async () => {
-              const roots = await Promise.all(
-                workspaceRoots.map(async (root) => ({
-                  absolute: path.resolve(root),
-                  canonical: await fs.realpath(root),
-                })),
+              const roots = await runPlatformEffect(
+                Effect.forEach(
+                  workspaceRoots,
+                  (root) =>
+                    Effect.map(realPathAsStored(root), (canonical) => ({
+                      absolute: path.resolve(root),
+                      canonical,
+                    })),
+                  { concurrency: 'unbounded' },
+                ),
               )
               const changed = roots.find((root) => root.absolute !== root.canonical)
               if (changed) {
