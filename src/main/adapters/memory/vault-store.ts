@@ -10,6 +10,7 @@
 import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
 import { MemoryProviderError } from '../../ports/memory-provider'
 import { platformPath } from '../../platform/platform-services'
+import { mapWithConcurrency } from '../../utils/map-with-concurrency'
 import { withProcessFileLock } from '../mcp/process-file-lock'
 import { folderFileNames, readPageFile, removePageFile, writePageFile } from './vault-files'
 import { agentFolderOf, type VaultLayout } from './vault-layout'
@@ -20,6 +21,8 @@ import { pageFileStem, pageTitle, uniquePageFileName } from './vault-page-names'
 const WRITE_LOCK = '.openwaggle-write'
 /** Another Host's write takes milliseconds; a lock held longer belongs to a stuck process. */
 const WRITE_LOCK_WAIT_MS = 10_000
+/** Page files removed at once; each is a separate file, so the order does not matter. */
+const PAGE_REMOVALS_AT_ONCE = 8
 
 export interface VaultStoreContext {
   readonly root: string
@@ -44,6 +47,21 @@ function readOnlyError(notes: readonly Note[]) {
     'invalid',
     `${named} ${notes.length === 1 ? 'is a page' : 'are pages'} the user wrote in their vault; OpenWaggle never changes or removes them.`,
   )
+}
+
+/**
+ * Removes the pages of `notes`, a few at once, except those `keep` names; returns the IDs whose
+ * page is gone, kept ones included.
+ */
+async function removePages(
+  root: string,
+  notes: readonly VaultNote[],
+  keep: (held: VaultNote) => boolean = () => false,
+) {
+  const gone = await mapWithConcurrency(notes, PAGE_REMOVALS_AT_ONCE, async (held) =>
+    keep(held) || (await removePageFile(root, held.page.path)) ? [held.note.id] : [],
+  )
+  return gone.flat()
 }
 
 function locked<T>(root: string, change: () => Promise<T>) {
@@ -140,12 +158,8 @@ export function saveVaultNote(context: VaultStoreContext, note: Note, replaces: 
       return []
     }
     const written = (await writeAgentPage(context, note, existing, replaced)).toLowerCase()
-    const removed: NoteId[] = []
-    for (const old of replaced) {
-      const same = old.page.path.toLowerCase() === written
-      if (same || (await removePageFile(context.root, old.page.path))) removed.push(old.note.id)
-    }
-    return removed
+    // The written page may carry a replaced note's path, so it is kept rather than removed.
+    return removePages(context.root, replaced, (old) => old.page.path.toLowerCase() === written)
   })
 }
 
@@ -156,11 +170,5 @@ export function deleteVaultNotes(context: VaultStoreContext, ids: readonly NoteI
   const readOnly = named.filter((held) => held.note.readOnly === true).map((held) => held.note)
   if (readOnly.length > 0) return Promise.reject(readOnlyError(readOnly))
   if (named.length === 0) return Promise.resolve([])
-  return locked(context.root, async () => {
-    const removed: NoteId[] = []
-    for (const held of named) {
-      if (await removePageFile(context.root, held.page.path)) removed.push(held.note.id)
-    }
-    return removed
-  })
+  return locked(context.root, () => removePages(context.root, named))
 }

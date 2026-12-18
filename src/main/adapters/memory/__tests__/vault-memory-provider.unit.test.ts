@@ -57,6 +57,21 @@ describe('the Vault provider reads the vault (#622 decision 24)', () => {
     ])
   })
 
+  it('names the folder of a page below the top of the vault, so pages with one name differ', async () => {
+    const vault = await testVault()
+    await vault.write('Journal/2026/Monday.md', 'Long walk.')
+    await vault.write('Monday.md', 'Gym.')
+
+    const pages = await vault.list()
+
+    expect(pages.map((page) => [page.text, page.pageFolder])).toEqual(
+      expect.arrayContaining([
+        ['Monday', 'Journal/2026'],
+        ['Monday', undefined],
+      ]),
+    )
+  })
+
   it('keeps a page ID while the page stays where it is', async () => {
     const vault = await testVault()
     await vault.write('Travel.md', 'one')

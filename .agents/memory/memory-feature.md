@@ -193,7 +193,13 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   `.obsidian/` and `.trash/` fixed), `ProviderSwitchDialog` + `use-provider-switch.ts`. Choosing
   the vault only shows its setup; **Keep notes in this vault** asks. No notes to copy switches at
   once; a copy that saved and skipped nothing keeps the old provider. Comb's folder card is hidden
-  while the vault is in use. Read-only rows (`MemoryNoteView.readOnly`) have no Edit/Delete.
+  while the vault is in use. Read-only rows (`MemoryNoteView.readOnly`) have no Edit/Delete and
+  name their folder from `Note.pageFolder` (set by `vault-notes.ts` for a user page below the
+  vault's top). The picker is a roving-tabindex radio group (`radioTargetIndex` from
+  `SegmentedRadioGroup`): arrows move and choose, so an arrow onto OpenWaggle opens the dialog.
+- React Doctor's `async-await-in-loop`: the vault's background embedding and `settled` recurse
+  one batch at a time instead of looping; page removals under the write lock run through
+  `mapWithConcurrency` (8 at once).
 
 ## The opening notes stay as the Session began
 

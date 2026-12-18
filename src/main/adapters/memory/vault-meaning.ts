@@ -82,21 +82,30 @@ export function createVaultMeaning(db: VaultIndexDatabase, model: SessionEmbeddi
     return availability === null || availability.state === 'ready'
   }
 
-  async function embedPending() {
-    while (!stopped && (await ready())) {
-      const rows = decodePendingRows(pending.all(EMBED_BATCH))
-      if (rows.length === 0) return
-      const vectors = await model.embedPassages(
-        rows.map((row) => `${row.title}\n${row.text}`.trim()),
-      )
-      if (stopped) return
-      db.transaction(() => {
-        rows.forEach((row, index) => {
-          const vector = vectors[index]
-          if (vector) store.run(row.id, bytesOf(normalized(vector)), row.id)
-        })
-      })()
-    }
+  /**
+   * Embeds one batch of the passages that have no vector yet, then the next, one batch at a time:
+   * the next batch is read from what the last one stored, and the model embeds one batch at once.
+   */
+  async function embedPending(): Promise<void> {
+    if (stopped || !(await ready())) return
+    const rows = decodePendingRows(pending.all(EMBED_BATCH))
+    if (rows.length === 0) return
+    const vectors = await model.embedPassages(rows.map((row) => `${row.title}\n${row.text}`.trim()))
+    if (stopped) return
+    db.transaction(() => {
+      rows.forEach((row, index) => {
+        const vector = vectors[index]
+        if (vector) store.run(row.id, bytesOf(normalized(vector)), row.id)
+      })
+    })()
+    return embedPending()
+  }
+
+  /** Waits for the background embedding, and for one a later operation started meanwhile. */
+  async function settled(): Promise<void> {
+    if (!running) return
+    await running
+    return settled()
   }
 
   const meaning: VaultMeaning = {
@@ -112,9 +121,7 @@ export function createVaultMeaning(db: VaultIndexDatabase, model: SessionEmbeddi
           running = null
         })
     },
-    settled: async () => {
-      while (running) await running
-    },
+    settled,
     stop: () => {
       stopped = true
     },

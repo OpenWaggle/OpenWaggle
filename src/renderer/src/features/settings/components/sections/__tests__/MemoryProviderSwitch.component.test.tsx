@@ -1,21 +1,10 @@
-import type {
-  MemoryFolderPurpose,
-  MemoryNotesCopyReport,
-  MemoryNotesCopyRequest,
-  MemoryNotesPage,
-  MemoryNoteView,
-  MemoryProviderNotesCount,
-} from '@shared/types/memory-notes-page'
-import type { MemoryProviderChoice } from '@shared/types/memory'
-import { DEFAULT_MEMORY_VAULT_SETTINGS } from '@shared/types/memory'
-import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { DEFAULT_MEMORY_VAULT_SETTINGS } from '@shared/types/memory'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
-
-const VAULT = '/Users/me/Notes'
-const NOW = Date.now()
+import { createApi, option, useVault, VAULT } from './memory-provider.test-support'
 
 const holder = vi.hoisted(() => {
   const value: { api: object } = { api: {} }
@@ -27,75 +16,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 import { MemorySection } from '../MemorySection'
 
-const USER_PAGE: MemoryNoteView = {
-  id: 'p_travel',
-  environmentId: '',
-  text: 'Travel',
-  details: 'Window seat, always.',
-  load: 'always',
-  createdAt: NOW,
-  updatedAt: NOW,
-  generatedBy: 'user',
-  readOnly: true,
-  tokens: 9,
-  source: { kind: 'none' },
-}
-const AGENT_PAGE: MemoryNoteView = {
-  id: 'n_spanish',
-  environmentId: 'env-home',
-  text: 'Answers in Spanish',
-  load: 'on-demand',
-  createdAt: NOW,
-  updatedAt: NOW,
-  generatedBy: 'agent',
-  tokens: 9,
-  source: { kind: 'none' },
-}
-
-function page(notes: { always: MemoryNoteView[]; onDemand: MemoryNoteView[] }) {
-  const loaded: MemoryNotesPage = {
-    kind: 'loaded',
-    scope: { kind: 'personal' },
-    folder: { path: '/data/memory/personal', chosen: false },
-    alwaysLoaded: { notes: notes.always, tokens: 9, limitTokens: 800, overLimit: 0 },
-    onDemand: notes.onDemand,
-    expired: [],
-  }
-  return loaded
-}
-
-const REPORT: MemoryNotesCopyReport = {
-  copied: 2,
-  skipped: 1,
-  failed: [{ noteId: 'n_bad', text: 'Booking QX7K2P', reason: 'The disk is full.' }],
-  unpinned: [{ noteId: 'n_long', text: 'A long pinned note' }],
-  unread: [],
-}
-
-function createApi() {
-  return {
-    listMemoryNotes: vi.fn<() => Promise<MemoryNotesPage>>(() =>
-      Promise.resolve(page({ always: [], onDemand: [] })),
-    ),
-    manageMemoryNotes: vi.fn(() => Promise.resolve({ kind: 'done' } as const)),
-    getMemoryActivityCounts: vi.fn(() =>
-      Promise.resolve({ days: 30, saved: 0, undone: 0, deleted: 0, edited: 0 }),
-    ),
-    getMemoryProviderNotesCount: vi.fn<
-      (choice: MemoryProviderChoice) => Promise<MemoryProviderNotesCount>
-    >(() => Promise.resolve({ kind: 'counted', notes: 3 })),
-    copyMemoryNotes: vi.fn<(request: MemoryNotesCopyRequest) => Promise<MemoryNotesCopyReport>>(
-      () => Promise.resolve(REPORT),
-    ),
-    selectMemoryFolder: vi.fn<(purpose?: MemoryFolderPurpose) => Promise<string | null>>(() =>
-      Promise.resolve(VAULT),
-    ),
-    updateSettings: vi.fn(() => Promise.resolve({ ok: true } as const)),
-    openPath: vi.fn(() => Promise.resolve(undefined)),
-    getHomeDirectory: vi.fn(() => '/Users/me'),
-  }
-}
-
 let api = createApi()
 
 beforeEach(() => {
@@ -103,21 +23,6 @@ beforeEach(() => {
   holder.api = api
   usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, memoryInChats: true } })
 })
-
-function useVault(folder: string | null, excludedFolders: string[] = []) {
-  usePreferencesStore.setState({
-    settings: {
-      ...DEFAULT_SETTINGS,
-      memoryProvider: 'vault',
-      memoryVault: { ...DEFAULT_MEMORY_VAULT_SETTINGS, folder, excludedFolders },
-    },
-  })
-}
-
-function option(name: string) {
-  const picker = screen.getByRole('radiogroup', { name: 'Where notes are kept' })
-  return within(picker).getByRole('radio', { name: new RegExp(name) })
-}
 
 it('offers OpenWaggle and the Obsidian vault, and shows the vault setup without switching', async () => {
   renderWithQueryClient(<MemorySection />)
@@ -151,40 +56,31 @@ it('offers OpenWaggle and the Obsidian vault, and shows the vault setup without 
   expect(api.updateSettings).not.toHaveBeenCalledWith({ memoryProvider: 'vault' })
 })
 
-it('changes the agent folder, refusing one outside the vault, and adds and removes left-out folders', async () => {
-  useVault(VAULT, ['Journal'])
-  api.selectMemoryFolder.mockResolvedValueOnce('Health')
+it('is one tab stop, and arrow keys move between the options and choose them', async () => {
   renderWithQueryClient(<MemorySection />)
-  const setup = await screen.findByRole('region', { name: 'Obsidian vault setup' })
-  // In use already, so the setup offers no switch.
-  expect(within(setup).queryByRole('button', { name: 'Keep notes in this vault' })).toBeNull()
+  await screen.findByRole('region', { name: 'Always loaded' })
+  const builtIn = option('OpenWaggle \\(built-in\\)')
+  const vault = option('Obsidian vault')
+  expect(builtIn).toHaveAttribute('tabindex', '0')
+  expect(vault).toHaveAttribute('tabindex', '-1')
 
-  const agentFolder = within(setup).getByRole('textbox', { name: "The agent's folder" })
-  expect(agentFolder).toHaveValue('OpenWaggle')
-  fireEvent.change(agentFolder, { target: { value: '../Elsewhere' } })
-  fireEvent.blur(agentFolder)
-  expect(within(setup).getByRole('alert')).toHaveTextContent('Name a folder inside the vault')
-  fireEvent.change(agentFolder, { target: { value: ' Agents/OpenWaggle/ ' } })
-  fireEvent.keyDown(agentFolder, { key: 'Enter' })
-  await waitFor(() =>
-    expect(api.updateSettings).toHaveBeenLastCalledWith({
-      memoryVault: expect.objectContaining({ agentFolder: 'Agents/OpenWaggle' }),
-    }),
-  )
+  builtIn.focus()
+  fireEvent.keyDown(builtIn, { key: 'ArrowDown' })
 
-  fireEvent.click(within(setup).getByRole('button', { name: 'Leave out a folder…' }))
-  expect(api.selectMemoryFolder).toHaveBeenCalledWith({ kind: 'in-vault', vault: VAULT })
-  await waitFor(() =>
-    expect(api.updateSettings).toHaveBeenLastCalledWith({
-      memoryVault: expect.objectContaining({ excludedFolders: ['Journal', 'Health'] }),
-    }),
-  )
-  fireEvent.click(within(setup).getByRole('button', { name: 'Stop leaving out Journal' }))
-  await waitFor(() =>
-    expect(api.updateSettings).toHaveBeenLastCalledWith({
-      memoryVault: expect.objectContaining({ excludedFolders: ['Health'] }),
-    }),
-  )
+  expect(vault).toHaveFocus()
+  expect(vault).toHaveAttribute('aria-checked', 'true')
+  expect(vault).toHaveAttribute('tabindex', '0')
+  expect(builtIn).toHaveAttribute('tabindex', '-1')
+  expect(screen.getByRole('region', { name: 'Obsidian vault setup' })).toBeInTheDocument()
+
+  // Arrows wrap: back to OpenWaggle, already in use, so nothing is asked.
+  fireEvent.keyDown(vault, { key: 'ArrowDown' })
+  expect(builtIn).toHaveFocus()
+  expect(builtIn).toHaveAttribute('aria-checked', 'true')
+  expect(screen.queryByRole('region', { name: 'Obsidian vault setup' })).toBeNull()
+  fireEvent.keyDown(builtIn, { key: 'End' })
+  expect(vault).toHaveFocus()
+  expect(api.getMemoryProviderNotesCount).not.toHaveBeenCalled()
 })
 
 it('asks before switching, copies, reports what failed and what loads on demand, then switches', async () => {
@@ -268,46 +164,4 @@ it('switches at once when there is nothing to copy, and keeps the provider when 
   expect(within(report).getByRole('alert')).toHaveTextContent('Personal notes: The drive is gone.')
   expect(within(report).getByRole('status')).toHaveTextContent('notes are still kept in OpenWaggle')
   expect(api.updateSettings).not.toHaveBeenCalledWith({ memoryProvider: 'vault' })
-})
-
-it("shows the user's vault pages read-only, with Pin and Unpin, and the agent's pages as notes", async () => {
-  useVault(VAULT)
-  api.listMemoryNotes.mockResolvedValue(page({ always: [USER_PAGE], onDemand: [AGENT_PAGE] }))
-  renderWithQueryClient(<MemorySection />)
-
-  const always = await screen.findByRole('region', { name: 'Always loaded' })
-  expect(within(always).getByText('Read-only')).toBeInTheDocument()
-  expect(within(always).getByText('Your page in the vault')).toBeInTheDocument()
-  expect(within(always).queryByRole('button', { name: 'Edit' })).toBeNull()
-  expect(within(always).queryByRole('button', { name: 'Delete' })).toBeNull()
-  fireEvent.click(within(always).getByRole('button', { name: 'Unpin: load on demand' }))
-  await waitFor(() =>
-    expect(api.manageMemoryNotes).toHaveBeenCalledWith({
-      operation: 'set-load',
-      scope: { kind: 'personal' },
-      noteId: 'p_travel',
-      load: 'on-demand',
-    }),
-  )
-
-  const onDemand = screen.getByRole('region', { name: 'On demand' })
-  expect(within(onDemand).getByRole('button', { name: 'Edit' })).toBeInTheDocument()
-  expect(within(onDemand).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
-  // The vault has its own setup, so Comb's folder card is not shown.
-  expect(screen.queryByRole('region', { name: 'Notes folder' })).toBeNull()
-})
-
-it('shows the unavailable state when the vault cannot be read', async () => {
-  useVault('/Volumes/Gone/Notes')
-  api.listMemoryNotes.mockResolvedValue({
-    kind: 'unavailable',
-    scope: { kind: 'personal' },
-    folder: null,
-    reason: 'The vault /Volumes/Gone/Notes cannot be read.',
-  })
-  renderWithQueryClient(<MemorySection />)
-
-  expect(await screen.findByText(/These notes cannot be read now/)).toHaveTextContent(
-    'The vault /Volumes/Gone/Notes cannot be read.',
-  )
 })

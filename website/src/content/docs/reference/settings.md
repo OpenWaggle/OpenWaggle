@@ -201,7 +201,7 @@ The notes list has three groups:
 | **Edit** | Changes **Note**, up to 300 characters, **Details**, up to 4,000, and **Until**. **No end date** clears the date. |
 | **Delete** | Deletes the note, with **Undo** on the line that follows. |
 
-A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. A page you wrote in your vault shows **Your page in the vault** and **Read-only**, and has only **Pin: always load** or **Unpin: load on demand**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
+A note shows its source, **From** and the chat or session that saved it, **From a deleted Chat**, or **Written by you**. A page you wrote in your vault shows **Your page in the vault**, with its folder when it is not at the top, and **Read-only**, and has only **Pin: always load** or **Unpin: load on demand**. Its tags are **Confirmed by you** for a save you approved, **Until** and its last day, and **Not loaded: over the limit**. An **Until** date lasts through the end of that day in your computer's time zone.
 
 The last line counts what happened on this computer in the last 30 days: notes saved, undone in the chat, deleted and edited. The counts never leave your computer unless usage statistics are on, which send two of them as ranges. See [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields).
 

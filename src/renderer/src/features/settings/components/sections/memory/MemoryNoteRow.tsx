@@ -72,7 +72,15 @@ function NoteMeta({
   if (note.readOnly) {
     return (
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-tertiary">
-        <span>Your page in the vault</span>
+        <span>
+          Your page in the vault
+          {note.pageFolder === undefined ? null : (
+            <>
+              {' '}
+              in <code className="font-mono">{note.pageFolder}/</code>
+            </>
+          )}
+        </span>
         <span aria-hidden="true">·</span>
         <span>changed {formatRelativeTime(note.updatedAt, actions.now)}</span>
         <Badge>Read-only</Badge>

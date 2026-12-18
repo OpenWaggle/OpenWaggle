@@ -40,10 +40,12 @@ export function pageNoteId(path: string) {
 }
 
 function userPageNote(page: IndexedPage) {
+  const slash = page.path.lastIndexOf('/')
   const note: Note = {
     id: pageNoteId(page.path),
     environmentId: '',
-    text: noteTextAsOneLine(pageTitle(page.path.slice(page.path.lastIndexOf('/') + 1))),
+    text: noteTextAsOneLine(pageTitle(page.path.slice(slash + 1))),
+    ...(slash > 0 ? { pageFolder: page.path.slice(0, slash) } : {}),
     ...(page.body ? { details: page.body } : {}),
     load: page.load,
     createdAt: page.createdAt,

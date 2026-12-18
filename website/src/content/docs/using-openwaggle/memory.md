@@ -178,7 +178,7 @@ It writes, corrects and removes only its own pages, in its folder. Each page is 
 
 A page whose properties include `openwaggle: always` loads at the start of every session, in full, and counts toward the **Always-loaded limit**. Every other page is found when the agent searches your notes. Search matches both words and meaning, and shows the agent the page's title and the passage that matched. Meaning search starts once its model is downloaded and the vault is indexed. The index is kept in the app data folder, never in the vault. Secrets in your pages are removed from what reaches the model, and the pages themselves are left as they are.
 
-In **Settings > Memory**, your pages show as **Your page in the vault** with a **Read-only** tag. They have **Pin: always load** and **Unpin: load on demand**, which add or remove `openwaggle: always` in the page's properties, but no **Edit** or **Delete**. Change them in Obsidian. The agent's pages show like any other note.
+In **Settings > Memory**, your pages show as **Your page in the vault**, with the folder they are in, and a **Read-only** tag. They have **Pin: always load** and **Unpin: load on demand**, which add or remove `openwaggle: always` in the page's properties, but no **Edit** or **Delete**. Change them in Obsidian. The agent's pages show like any other note.
 
 If the vault folder is missing or cannot be read, such as on a drive that is not connected, the notes list says the notes cannot be read now, and runs continue without notes and say so.
 

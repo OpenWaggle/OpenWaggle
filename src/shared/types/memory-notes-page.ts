@@ -37,6 +37,8 @@ export interface MemoryNoteView extends NoteRecord {
    * Delete, and Pin and Unpin set or clear its `openwaggle: always`.
    */
   readonly readOnly?: true
+  /** The folder such a page is in, such as `Journal`; absent at the top of the vault. */
+  readonly pageFolder?: string
 }
 
 /** The always-loaded notes in effect, with the meter's numbers. */

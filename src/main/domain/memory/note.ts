@@ -51,6 +51,11 @@ export interface Note {
    * ID, and `details` holds the page.
    */
   readonly readOnly?: true
+  /**
+   * The folder a read-only page is in within its provider, such as `Journal` for
+   * `Journal/Monday.md`, so the person can tell pages with the same name apart; absent at the top.
+   */
+  readonly pageFolder?: string
 }
 
 /** A one-line note that fits an always-loaded list; longer facts belong in `details`. */
