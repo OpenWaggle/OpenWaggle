@@ -10,7 +10,7 @@ import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { openProjectInDraft } from './open-project-in-draft'
 import { clearComposerDraftsForSessions, errorMessage } from './sidebar-action-utils'
-import { announceKeptChatFolders, announceKeptWorktrees } from './sidebar-kept-chat-folders'
+import { announceDeletionAftermath } from './sidebar-kept-chat-folders'
 import {
   listProjectRemovalSessions,
   listProjectSessionSummaries,
@@ -176,8 +176,7 @@ async function removeProject(deps: SidebarProjectActionDeps, path: string) {
     await removeProjectWith(deps, path, aftermath)
   } finally {
     for (const releaseDraft of aftermath.releaseDrafts) releaseDraft()
-    announceKeptChatFolders(deps, aftermath.keptChatFolders)
-    announceKeptWorktrees(deps, aftermath.keptWorktrees)
+    announceDeletionAftermath(deps, aftermath)
   }
 }
 
