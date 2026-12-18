@@ -77,3 +77,19 @@ it('lists only the open Session’s Running Workers from that link, the whole Hi
   expect(route.open).toHaveBeenCalledTimes(2)
   expect(result.current.runningOnlyFor).toBeNull()
 })
+
+it('sets no filter when the Hive panel is unavailable, so no later way in opens it filtered', () => {
+  const disabled = { ...entry('hive', ChessQueen), disabledReason: 'No Hive here' }
+  const unavailable: RightPanelModel = {
+    ...model,
+    surfaces: [entry('all-panels', LayoutGrid), disabled],
+  }
+  const { result } = renderHook(() => ({
+    controller: useRightPanelController(unavailable, '/repo'),
+    runningOnlyFor: useHiveRunningOnlyFor(),
+  }))
+
+  act(() => result.current.controller.showRunningWorkers())
+  expect(route.open).not.toHaveBeenCalled()
+  expect(result.current.runningOnlyFor).toBeNull()
+})

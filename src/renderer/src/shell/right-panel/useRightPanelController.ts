@@ -234,7 +234,9 @@ export function useRightPanelController(model: RightPanelModel, workingPath: str
   /** The Hive panel with only the open Session's Running Workers: its header's link (#639). */
   function showRunningWorkers() {
     showSurface('hive')
-    if (sessionKey !== null) showHiveRunningOnly(sessionKey)
+    // A missing or disabled Hive panel stays closed, so no filter waits for a later way in.
+    const hive = model.surfaces.find((surface) => surface.id === 'hive')
+    if (sessionKey !== null && hive?.disabledReason === null) showHiveRunningOnly(sessionKey)
   }
 
   const controller = { toggleSurface, showSurface, showRunningWorkers, togglePanel, closePanel }
