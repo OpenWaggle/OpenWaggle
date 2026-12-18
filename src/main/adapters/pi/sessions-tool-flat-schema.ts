@@ -89,7 +89,10 @@ function groupedActions(valuesByAction: ReadonlyMap<string, readonly string[]>) 
  * action takes: the flat schema offers their union, and a given action refuses the others (#582).
  * Read from the variants. To stay short in every request, the values all actions share come
  * first and each action then lists only its own (`local|new-worktree for all; plus spawn:
- * share-parent; …`). Undefined when the actions agree or one takes more than fixed strings.
+ * share-parent; …`). Undefined when the actions agree, share no value or one takes more than
+ * fixed strings. With no value shared, such as `outcome`, the values rarely get crossed between
+ * actions and the argument error names each action's own, so a note would mostly add prompt
+ * tokens to every request.
  */
 function perActionChoicesNote(variants: readonly SessionsToolRuntimeVariant[], key: string) {
   const valuesByAction = new Map<string, readonly string[]>()
@@ -105,7 +108,7 @@ function perActionChoicesNote(variants: readonly SessionsToolRuntimeVariant[], k
   const [first = []] = sets
   const shared = first.filter((value) => sets.every((values) => values.includes(value)))
   if (sets.every((values) => values.length === shared.length)) return undefined
-  if (shared.length === 0) return `Per action: ${groupedActions(valuesByAction).join('; ')}.`
+  if (shared.length === 0) return undefined
   const sharedValues = new Set(shared)
   const own = new Map(
     [...valuesByAction].map(([action, values]) => [
