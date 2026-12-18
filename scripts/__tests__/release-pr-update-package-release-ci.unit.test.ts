@@ -228,19 +228,37 @@ describe("the package release PR's CI run after an update", () => {
   })
 
   // Another job of this workflow, or a person, started the run between the read and the request.
-  it('passes when GitHub refuses to start a run that someone else has started', async () => {
+  it.each(['queued', 'in_progress'] as const)(
+    'passes when GitHub refuses to start a run that someone else has started (%s)',
+    async (status) => {
+      await Promise.all([
+        fs.writeFile(path.join(directory, 'rerun'), 'refused'),
+        fs.writeFile(
+          path.join(directory, 'ci-runs-next.json'),
+          ciRuns({ ...APPROVAL_WAITING_RUN, status, conclusion: null }),
+        ),
+      ])
+
+      const result = await runUpdate(directory)
+
+      expect(result.passed).toBe(true)
+      expect(result.stdout).toContain(`CI already runs on ${CURRENT_HEAD}`)
+    },
+  )
+
+  it('fails when GitHub refuses to start the run and then does not say what state it is in', async () => {
     await Promise.all([
       fs.writeFile(path.join(directory, 'rerun'), 'refused'),
-      fs.writeFile(
-        path.join(directory, 'ci-runs-next.json'),
-        ciRuns({ ...APPROVAL_WAITING_RUN, status: 'queued', conclusion: null }),
-      ),
+      // The second read finds no such run.
+      fs.writeFile(path.join(directory, 'ci-runs-next.json'), ciRuns()),
     ])
 
     const result = await runUpdate(directory)
 
-    expect(result.passed).toBe(true)
-    expect(result.stdout).toContain(`CI already runs on ${CURRENT_HEAD}`)
+    expect(result.passed).toBe(false)
+    expect(result.stdout).toContain(
+      `::error title=CI was not started for package release PR #${String(PACKAGE_PR)}::`,
+    )
   })
 
   it('fails and says not to merge when GitHub refuses to start the CI run', async () => {
