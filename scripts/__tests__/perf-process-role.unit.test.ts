@@ -15,6 +15,14 @@ describe('perf process roles', () => {
     [`${EXECUTABLE} --use-mock-keychain`, 'gui-main'],
     [`/private${EXECUTABLE} --use-mock-keychain session-host-internal`, 'host'],
     [
+      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-boot.js`,
+      'host',
+    ],
+    [
+      `${EXECUTABLE} --expose-gc ${BUNDLE}/Contents/Resources/app.asar/out/main/host-main.js`,
+      'host',
+    ],
+    [
       `${EXECUTABLE} -e require(x) {"model":"m","transformersPath":"/a/transformers"}`,
       'host-embedding',
     ],
