@@ -22,7 +22,8 @@
 # one concurrency group while it watches CI, so a push inside that watch waited 2 to 19 minutes in
 # December 2026 (.agents/memory/ci-reliability.md); this workflow has no such wait. For the package
 # release PR nothing else runs on a push that changes no package, so this workflow dispatches CI,
-# the way package-release.yml does after Release Please rebuilds the branch.
+# the way package-release.yml does after Release Please rebuilds the branch. On a push that changes
+# a package it leaves CI to package-release.yml.
 #
 # A release PR that conflicts with main is left alone: GitHub does not merge a conflicting pull
 # request.
@@ -56,16 +57,23 @@ jobs:
           set -euo pipefail
           package_branch=release-please--branches--main
 
-          # Runs CI on the package release PR's head, unless a run is already going or passed there:
-          # package-release.yml dispatches CI itself after Release Please rebuilds the branch, and a
-          # second dispatch for one head would cancel the run it watches. A pull request run counts
-          # only once it is in progress: the one GitHub creates for a head its own token pushed waits
-          # for approval and never starts.
+          # Runs CI on the package release PR's head, unless something else does or did.
+          #
+          # A push that changes a package also starts package-release.yml, which dispatches CI for
+          # the head itself once Release Please has rebuilt the branch, and watches that run. CI's
+          # concurrency group for a dispatch is the head SHA, so a second dispatch for one head
+          # cancels the first. This workflow therefore leaves CI to package-release.yml on such a
+          # push, and otherwise starts no run where one is going or has passed. A pull request run
+          # counts only once it is in progress: the one GitHub creates for a head its own token
+          # pushed waits for approval and never starts.
+          #
+          # Called as `... || failed=1`, which turns `set -e` off inside it: every read is checked.
           validate_package_release_head() {
-            local pr=$1 head="" poll runs
+            local pr=$1 head="" poll missing package_runs runs
             for poll in $(seq 1 12); do
-              head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.head.sha')
-              if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$head...$GITHUB_SHA" --jq '.ahead_by')" = "0" ]; then
+              if head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.head.sha') &&
+                missing=$(gh api "repos/$GITHUB_REPOSITORY/compare/$head...$GITHUB_SHA" --jq '.ahead_by') &&
+                [ "$missing" = "0" ]; then
                 break
               fi
               echo "Waiting for package release PR #$pr to show a head that holds $GITHUB_SHA ($poll/12)."
@@ -76,8 +84,21 @@ jobs:
               echo "::error title=Package release PR #$pr has no CI run on its new head::Its branch did not show $GITHUB_SHA within a minute, so CI was not started. Do not merge it until its checks have run on a head that holds $GITHUB_SHA."
               return 1
             fi
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&per_page=100" \
-              --jq '[.workflow_runs[] | select(.conclusion == "success" or (.event == "workflow_dispatch" and .status != "completed") or (.event == "pull_request" and .status == "in_progress"))] | length')
+            if ! package_runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/package-release.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" \
+              --jq '.workflow_runs | length') || ! [[ "$package_runs" =~ ^[0-9]+$ ]]; then
+              echo "::error title=CI was not started for package release PR #$pr::GitHub did not say whether package-release.yml runs for $GITHUB_SHA. The checks of $head may not have run. Do not merge it until they have."
+              return 1
+            fi
+            if [ "$package_runs" != "0" ]; then
+              echo "::notice::package-release.yml runs for $GITHUB_SHA and starts CI on the head of package release PR #$pr itself."
+              return 0
+            fi
+            if ! runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&per_page=100" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success" or (.event == "workflow_dispatch" and .status != "completed") or (.event == "pull_request" and .status == "in_progress"))] | length') ||
+              ! [[ "$runs" =~ ^[0-9]+$ ]]; then
+              echo "::error title=CI was not started for package release PR #$pr::GitHub did not list the CI runs of $head. Its checks may not have run. Do not merge it until they have."
+              return 1
+            fi
             if [ "$runs" != "0" ]; then
               echo "::notice::CI already runs or has passed on $head, the head of package release PR #$pr."
               return 0

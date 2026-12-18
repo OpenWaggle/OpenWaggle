@@ -46,6 +46,7 @@ export async function readWorkflow() {
 // Stands in for `gh api`: reads answer from the fixture files through real jq. An update-branch
 // request is recorded and answered as the `update` fixture says, and an accepted one gives the
 // pull request its `pull-after.json` head. A CI dispatch is recorded with its body.
+// A read whose fixture file is missing fails, as GitHub does on a server error.
 const GITHUB_MOCK = String.raw`
 gh() {
   if [ "$1" != api ]; then echo "Unexpected gh command: $*" >&2; return 1; fi
@@ -66,10 +67,24 @@ gh() {
     "GET repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100")
       jq -r "$filter" "$TEST_FIXTURES/pulls.json" ;;
     "GET repos/$GITHUB_REPOSITORY/pulls/"*)
+      if [ ! -e "$TEST_FIXTURES/pull.json" ]; then
+        echo 'gh: Server Error (HTTP 502)' >&2
+        return 1
+      fi
       jq -r "$filter" "$TEST_FIXTURES/pull.json" ;;
     "GET repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha="*)
       echo "$route" >> "$TEST_CI_READS"
+      if [ ! -e "$TEST_FIXTURES/ci-runs.json" ]; then
+        echo 'gh: Server Error (HTTP 502)' >&2
+        return 1
+      fi
       jq -r "$filter" "$TEST_FIXTURES/ci-runs.json" ;;
+    "GET repos/$GITHUB_REPOSITORY/actions/workflows/package-release.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=100")
+      if [ ! -e "$TEST_FIXTURES/package-release-runs.json" ]; then
+        echo 'gh: Server Error (HTTP 502)' >&2
+        return 1
+      fi
+      jq -r "$filter" "$TEST_FIXTURES/package-release-runs.json" ;;
     "POST repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches")
       if [ "$(cat "$TEST_FIXTURES/dispatch")" != accepted ]; then
         echo 'gh: Server Error (HTTP 502)' >&2
@@ -82,7 +97,9 @@ gh() {
       echo "$route $field" >> "$TEST_CALLS"
       case "$(cat "$TEST_FIXTURES/update")" in
         accepted)
-          cp "$TEST_FIXTURES/pull-after.json" "$TEST_FIXTURES/pull.json"
+          # Without a pull-after.json the pull request cannot be read once it is updated.
+          cp "$TEST_FIXTURES/pull-after.json" "$TEST_FIXTURES/pull.json" 2>/dev/null ||
+            rm -f "$TEST_FIXTURES/pull.json"
           echo '{"message":"Updating pull request branch."}' ;;
         conflict) echo 'gh: merge conflict between base and head (HTTP 422)' >&2; return 1 ;;
         other-run-won)
@@ -140,6 +157,8 @@ export async function createFixtures() {
     fs.writeFile(path.join(directory, 'update'), 'accepted'),
     fs.writeFile(path.join(directory, 'calls'), ''),
     fs.writeFile(path.join(directory, 'ci-runs.json'), ciRuns(APPROVAL_WAITING_RUN)),
+    // The push changed no package, so package-release.yml did not start.
+    fs.writeFile(path.join(directory, 'package-release-runs.json'), '{"workflow_runs":[]}'),
     fs.writeFile(path.join(directory, 'dispatch'), 'accepted'),
     fs.writeFile(path.join(directory, 'dispatches'), ''),
     fs.writeFile(path.join(directory, 'ci-reads'), ''),
