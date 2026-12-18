@@ -2,52 +2,31 @@
  * One Markdown page of the user's vault as the Vault provider reads and writes it (#622 decision
  * 24). Every page is read as the user wrote it. Its `openwaggle` property decides how it loads:
  * `always` puts it at the start of every Session, `never` keeps it out of Memory entirely, and any
- * other page is found by search. A page whose header carries `x-openwaggle-id` with Comb's fields
- * (ADR 0085) may be one of the agent's own pages; where it lives decides that (`vault-layout.ts`).
+ * other page is found by search. A page whose header carries `memory-id`, or `x-openwaggle-id` with
+ * Comb's fields as pages written before 2026-12-18 do, may be one of the agent's own pages; where
+ * it lives decides that (`vault-layout.ts`). The agent's pages are laid out in
+ * `vault-agent-page.ts`.
  *
- * The agent's pages keep Comb's header, with the load kind as `openwaggle: always`. Pinning a page
- * the user wrote changes only that property: the header is spliced, so every other key, comment
- * and the page's text stay byte for byte.
+ * Pinning a page the user wrote changes only that property: the header is spliced, so every other
+ * key, comment and the page's text stay byte for byte.
  */
 import type { NoteLoadKind } from '@shared/types/memory'
 import type { Note } from '../../domain/memory/note'
-import { editFrontmatter, type FrontmatterEdit } from './comb-frontmatter-edit'
-import {
-  frontmatterValue,
-  type NoteLoadField,
-  readNoteFields,
-  rewriteNoteFile,
-  serializeNoteFile,
-} from './comb-note-file'
+import { editFrontmatter } from './comb-frontmatter-edit'
+import { frontmatterValue, readNoteFields } from './comb-note-file'
+import { AGENT_PAGE_ID, readAgentPage } from './vault-agent-page'
+import { ALWAYS, LOAD_PROPERTY, NEVER, pinEdit } from './vault-page-pin'
 
-const LOAD_PROPERTY = 'openwaggle'
-const ALWAYS = 'always'
-const NEVER = 'never'
 const HEADER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m
 /** A header that does not parse may still say `never`; such a page is left out, never read. */
 const NEVER_LINE_PATTERN = /^openwaggle:\s*["']?never["']?\s*$/m
-
-/** Where the agent's pages keep their load kind: `openwaggle: always`, or nothing. */
-const VAULT_LOAD_FIELD: NoteLoadField = {
-  entry: (note) => {
-    const entry: Readonly<Record<string, string>> =
-      note.load === 'always' ? { [LOAD_PROPERTY]: ALWAYS } : {}
-    return entry
-  },
-  edit: (note) => pinEdit(note.load === 'always'),
-}
-
-function pinEdit(pinned: boolean) {
-  const edit: FrontmatterEdit = pinned
-    ? { path: [LOAD_PROPERTY], value: ALWAYS }
-    : { path: [LOAD_PROPERTY] }
-  return edit
-}
+/** The ID key of agent pages written before 2026-12-18, with Comb's fields. */
+const EARLIER_AGENT_PAGE_ID = 'x-openwaggle-id'
 
 /**
  * What a page holds: `never`, which Memory leaves out, or a `page` with its load kind, its text
- * after the header, and the agent's note when the header carries one (`agentReason` says why one
- * that has `x-openwaggle-id` could not be read).
+ * after the header (an agent page's details), and the agent's note when the header carries one
+ * (`agentReason` says why one with an ID could not be read).
  */
 export type VaultPageReading =
   | { readonly kind: 'never' }
@@ -72,18 +51,32 @@ function propertyOf(value: unknown, key: string) {
   return property
 }
 
-function hasAgentMark(value: unknown) {
-  return propertyOf(value, 'x-openwaggle-id') !== undefined
+/** The header read as an agent page, in the current layout or the earlier one; null without an ID. */
+function agentReading(value: unknown, body: string, load: NoteLoadKind) {
+  if (propertyOf(value, AGENT_PAGE_ID) !== undefined) return readAgentPage(value, body, load)
+  if (propertyOf(value, EARLIER_AGENT_PAGE_ID) !== undefined) {
+    return readNoteFields(value, body, load)
+  }
+  return null
 }
 
+/**
+ * The agent's note when the header carries one, and the page's text left for search: the details
+ * of an agent page in the current layout, whose first line is the note's text, or the whole body.
+ * `agentReason` says why a header with an ID could not be read.
+ */
 function agentOf(value: unknown, body: string, load: NoteLoadKind) {
-  if (!hasAgentMark(value)) return { agent: null }
-  const reading = readNoteFields(value, body, load)
+  const reading = agentReading(value, body, load)
+  if (reading === null) return { agent: null, body }
   if (reading.kind === 'note') {
-    return { agent: { note: reading.note, retired: reading.retired } }
+    return {
+      agent: { note: reading.note, retired: reading.retired },
+      body: reading.note.details ?? '',
+    }
   }
   return {
     agent: null,
+    body,
     agentReason: reading.kind === 'unreadable' ? reading.reason : 'not a note',
   }
 }
@@ -104,23 +97,8 @@ export function readVaultPage(content: string) {
   const property = propertyOf(parsed.value, LOAD_PROPERTY)
   if (property === NEVER) return NEVER_PAGE
   const load: NoteLoadKind = property === ALWAYS ? 'always' : 'on-demand'
-  const reading: VaultPageReading = {
-    kind: 'page',
-    load,
-    body,
-    ...agentOf(parsed.value, body, load),
-  }
+  const reading: VaultPageReading = { kind: 'page', load, ...agentOf(parsed.value, body, load) }
   return reading
-}
-
-/** A new page for the agent's note: Comb's header, then its details. */
-export function serializeAgentPage(note: Note) {
-  return serializeNoteFile(note, VAULT_LOAD_FIELD)
-}
-
-/** The agent's page after `note` replaced the one it held; keys others added stay. */
-export function rewriteAgentPage(content: string, note: Note) {
-  return rewriteNoteFile(content, note, VAULT_LOAD_FIELD)
 }
 
 /**

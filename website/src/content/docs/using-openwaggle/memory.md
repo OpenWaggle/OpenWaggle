@@ -180,6 +180,8 @@ A page whose properties include `openwaggle: always` loads at the start of every
 
 In **Settings > Memory**, your pages show as **Your page in the vault**, with the folder they are in, and a **Read-only** tag. They have **Pin: always load** and **Unpin: load on demand**, which add or remove `openwaggle: always` in the page's properties, but no **Edit** or **Delete**. Change them in Obsidian. The agent's pages show like any other note.
 
+In Obsidian, each of the agent's pages starts with the note, followed by its details. Its properties include `memory-saved`, the date and time the agent saved it, and `memory-source`, the session it came from. Changing the first line in Obsidian changes the note.
+
 If the vault folder is missing or cannot be read, such as on a drive that is not connected, the notes list says the notes cannot be read now, and runs continue without notes and say so.
 
 ## Switch where notes are kept

@@ -1,6 +1,7 @@
 /**
  * The notes one set holds in the vault (#622 decision 24), from the pages the index keeps. A page
- * is the agent's when its header carries `x-openwaggle-id` with Comb's fields and it lies in the
+ * is the agent's when its header carries its ID (`memory-id`, or `x-openwaggle-id` on a page in the
+ * earlier layout, see `vault-agent-page.ts`) and it lies in the
  * set's agent folder, however it was renamed or moved there; it reads as the agent's note. Every
  * other page reads as a page the user wrote: read-only, its file name as its text, the page as its
  * details, and an ID from where it is. When two pages carry one ID, the first by path keeps it.

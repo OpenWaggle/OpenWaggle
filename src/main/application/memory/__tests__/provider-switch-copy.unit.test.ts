@@ -24,6 +24,16 @@ import {
 } from '../provider-switch-copy'
 import { recordingProvider, userPage } from './read-only-pages.test-support'
 
+const MINUTE_MS = 60_000
+let minute = 0
+
+/** A Comb note at a whole minute, since a vault page keeps its times to the minute. */
+function wholeMinuteNote(overrides: Partial<Note> = {}) {
+  minute += 1
+  const at = Date.UTC(2026, 11, 15, 9) + minute * MINUTE_MS
+  return testNote({ createdAt: at, updatedAt: at, ...overrides })
+}
+
 const PROJECT_PATH = '/work/openwaggle'
 const PROJECT: NoteScope = { kind: 'project', projectPath: PROJECT_PATH }
 
@@ -67,13 +77,16 @@ describe('copying notes when the user switches provider (#622 decisions 5 and 24
   it('copies every Comb note into the vault with its fields, a pinned one as an always-loaded page, and leaves Comb as it was', async () => {
     const comb = await testComb()
     const vault = await testVault()
-    const pinned = testNote({
+    const pinned = wholeMinuteNote({
       text: 'Answers in Spanish',
       details: 'Even when the user writes in English.',
       confirmedByUserAt: NOW,
     })
-    const onDemand = testNote({ text: 'Booking reference QX7K2P', load: 'on-demand' })
-    const expiring = testNote({ text: 'In Lisbon this week', expiresAt: Date.UTC(2027, 0, 11) })
+    const onDemand = wholeMinuteNote({ text: 'Booking reference QX7K2P', load: 'on-demand' })
+    const expiring = wholeMinuteNote({
+      text: 'In Lisbon this week',
+      expiresAt: Date.UTC(2027, 0, 11),
+    })
     for (const note of [pinned, onDemand, expiring]) await comb.save(note)
     const before = await list(comb.provider)
 
@@ -107,7 +120,7 @@ describe('copying notes when the user switches provider (#622 decisions 5 and 24
     const comb = await testComb()
     await vault.write('Travel.md', '---\nopenwaggle: always\n---\nWindow seat, always.\n')
     await vault.write('Journal/Monday.md', 'Long walk.')
-    const agentPage = testNote({ text: 'Answers in Spanish' })
+    const agentPage = wholeMinuteNote({ text: 'Answers in Spanish' })
     await vault.save(agentPage)
 
     const report = await copy(vault.provider, comb.provider)
@@ -117,6 +130,33 @@ describe('copying notes when the user switches provider (#622 decisions 5 and 24
     expect(await vault.read('Travel.md')).toBe(
       '---\nopenwaggle: always\n---\nWindow seat, always.\n',
     )
+  })
+
+  it("keeps every field both ways, Comb to the vault's page layout and back", async () => {
+    const comb = await testComb()
+    const vault = await testVault()
+    const back = await testComb()
+    const note = wholeMinuteNote({
+      text: 'Confirmed: deploys go through staging first.',
+      details: 'Said in the release chat.\n\n- see [[Travel]]',
+      load: 'on-demand',
+      generatedBy: 'user',
+      createdAt: Date.UTC(2026, 11, 14, 8),
+      confirmedByUserAt: Date.UTC(2026, 11, 15, 10),
+      expiresAt: Date.UTC(2027, 0, 11, 18),
+    })
+    await comb.save(note)
+
+    await copy(comb.provider, vault.provider)
+    const page = await vault.read('OpenWaggle/Confirmed deploys go through staging first.md')
+    await copy(vault.provider, back.provider)
+
+    expect(await vault.list()).toEqual([note])
+    expect(page).toMatch(/^memory-confirmed: \S+$/m)
+    expect(page).toMatch(/^memory-author: user$/m)
+    expect(page).toContain('---\nConfirmed: deploys go through staging first.\n\nSaid in')
+    expect(page).not.toMatch(/^(description|generated|verified|x-openwaggle-id):/m)
+    expect(await list(back.provider)).toEqual([note])
   })
 
   it('copies a pinned note that would take the target past the always-loaded limit as on demand, and says so', async () => {
@@ -234,7 +274,7 @@ describe('the copy the Session Host runs for Settings > Memory', () => {
       'OpenWaggle/Projects/openwaggle/Uses bun.md',
     ])
     expect(await readFile(path.join(vault.vault, 'OpenWaggle/Prefers tea.md'), 'utf8')).toContain(
-      'x-openwaggle-source-session: chat-1',
+      'memory-source: chat-1',
     )
   })
 

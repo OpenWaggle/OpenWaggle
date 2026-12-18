@@ -30,7 +30,8 @@ function nodeEnd(range: readonly [number, number, number]) {
   return end
 }
 
-function scalarText(value: string) {
+/** `value` as one YAML scalar, quoted only when it would otherwise read as something else. */
+export function scalarText(value: string) {
   return stringify(value, { lineWidth: 0 }).replace(/\n$/, '')
 }
 

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { DEFAULT_MEMORY_VAULT_SETTINGS, type MemoryVaultSettings } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import { onTestFinished } from 'vitest'
+import { parse } from 'yaml'
 import {
   formatNoteId,
   type Note,
@@ -20,7 +21,20 @@ export const NOW = Date.UTC(2026, 11, 17, 12)
 
 let sequence = 0
 
-/** An agent's note made at a distinct, increasing time. */
+const MINUTE_MS = 60_000
+
+/** A page's header as a value. */
+export function headerOf(page: string) {
+  const match = /^---\n([\s\S]*?)\n?---\n/.exec(page)
+  if (match?.[1] === undefined) throw new Error('The page has no header')
+  const parsed: unknown = parse(match[1])
+  return parsed
+}
+
+/**
+ * An agent's note made at a distinct, increasing time, on a whole minute: a vault page keeps its
+ * times to the minute, the precision Obsidian shows as a date and time.
+ */
 export function agentNote(overrides: Partial<Note> = {}) {
   sequence += 1
   const note: Note = {
@@ -29,8 +43,8 @@ export function agentNote(overrides: Partial<Note> = {}) {
     text: 'Answers in Spanish.',
     load: 'always',
     sourceSessionId: 'chat-1',
-    createdAt: Date.UTC(2026, 11, 17, 9) + sequence,
-    updatedAt: Date.UTC(2026, 11, 17, 9) + sequence,
+    createdAt: Date.UTC(2026, 11, 17, 9) + sequence * MINUTE_MS,
+    updatedAt: Date.UTC(2026, 11, 17, 9) + sequence * MINUTE_MS,
     generatedBy: 'agent',
     ...overrides,
   }

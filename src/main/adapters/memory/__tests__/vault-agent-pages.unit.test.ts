@@ -2,38 +2,18 @@ import { mkdir, rename, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
 import { PERSONAL_NOTES } from '../../../domain/memory/note'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import { agentNote, testVault } from './vault-test-support'
-
-function headerOf(page: string) {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(page)
-  if (!match?.[1]) throw new Error('The page has no header')
-  const parsed: unknown = parse(match[1])
-  return parsed
-}
+import { agentNote, headerOf, testVault } from './vault-test-support'
 
 describe("the agent's own pages (#622 decision 24)", () => {
-  it('saves a note as a page in OpenWaggle/ named after it, with Comb fields, and lists it back', async () => {
+  it('saves a note as a page in OpenWaggle/ named after it, and lists it back', async () => {
     const vault = await testVault()
     const note = agentNote({ details: 'Even when the user writes in English.' })
 
     await vault.save(note)
 
     expect(await vault.files()).toEqual(['OpenWaggle/Answers in Spanish.md'])
-    const page = await vault.read('OpenWaggle/Answers in Spanish.md')
-    expect(headerOf(page)).toEqual({
-      type: 'Note',
-      description: 'Answers in Spanish.',
-      generated: { by: 'openwaggle/agent', at: new Date(note.updatedAt).toISOString() },
-      openwaggle: 'always',
-      'x-openwaggle-id': note.id,
-      'x-openwaggle-source-session': 'chat-1',
-      'x-openwaggle-environment': 'env-home',
-      'x-openwaggle-created': new Date(note.createdAt).toISOString(),
-    })
-    expect(page.endsWith('---\nEven when the user writes in English.\n')).toBe(true)
     expect(await vault.list()).toEqual([note])
   })
 

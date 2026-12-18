@@ -161,6 +161,17 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   `withSearchResultScrubbing` scrubs vault results (Comb's are not wrapped), and `run-memory.ts`
   scrubs read-only pages at the opening (`scrubbedUserPage`, after the limit is applied to the
   page as stored); the page on disk is untouched.
+- Agent pages (`vault-agent-page.ts`, maintainer decision 2026-12-18, ADR 0090 amendment): text
+  is the first body line, details after a blank line; flat `memory-*` keys (`id`, `saved`,
+  `created` only when another minute, `author: user` only when the person wrote it, `confirmed`,
+  `expires`, `source`, `environment`) plus `openwaggle: always`. Times are local
+  `YYYY-MM-DDTHH:mm`: Obsidian 1.15 infers `datetime` only from exactly that form (`cE` in
+  app.js), and seconds or a `Z` make it text, so vault times are kept to the minute
+  (vault test fixtures use whole minutes). Properties labels show ~12 characters (9em), so an
+  `openwaggle-` prefix would truncate saved/source and created/confirmed to one label. Pages with
+  `x-openwaggle-id` (earlier layout) read through `readNoteFields`; any rewrite converts them.
+  `vault-agent-page.ts` is in the lazy module, so it uses `scalarText` and hand guards, not yaml
+  or Schema directly.
 - The vault code is a main-build lazy module (`memory-vault-module.js`): `vault-memory-provider.ts`
   (Effect façade, main bundle) reads the settings and calls `vault-operations.ts` (Promise code, in
   the file) through `lazyVaultOperations` in `memory-vault.ts`, which loads the code and opens the

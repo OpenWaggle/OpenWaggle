@@ -53,27 +53,8 @@ function bodyOf(note: Note) {
   return note.details === undefined ? '' : `${note.details}\n`
 }
 
-/**
- * Where a file keeps a note's load kind: Comb's `x-openwaggle-load`, or the Vault provider's
- * `openwaggle: always` (#622 decision 24), as a frontmatter entry and as the edit that sets it.
- */
-export interface NoteLoadField {
-  readonly entry: (note: Note) => Readonly<Record<string, string>>
-  readonly edit: (note: Note) => FrontmatterEdit
-}
-
-const COMB_LOAD_FIELD: NoteLoadField = {
-  entry: (note) => ({ 'x-openwaggle-load': note.load }),
-  edit: (note) => ({ path: ['x-openwaggle-load'], value: note.load }),
-}
-
 /** The file's text for a new note, frontmatter keys in a fixed order so a rewrite diffs small. */
 export function serializeCombNote(note: Note) {
-  return serializeNoteFile(note, COMB_LOAD_FIELD)
-}
-
-/** `serializeCombNote` with the load kind kept in `loadField`. */
-export function serializeNoteFile(note: Note, loadField: NoteLoadField) {
   const frontmatter = {
     type: COMB_NOTE_TYPE,
     description: note.text,
@@ -82,7 +63,7 @@ export function serializeNoteFile(note: Note, loadField: NoteLoadField) {
       ? {}
       : { verified: { by: USER_ACTOR, at: isoTime(note.confirmedByUserAt) } }),
     'x-openwaggle-id': note.id,
-    ...loadField.entry(note),
+    'x-openwaggle-load': note.load,
     ...(note.expiresAt === undefined ? {} : { 'x-openwaggle-expires': isoTime(note.expiresAt) }),
     ...(note.sourceSessionId === undefined
       ? {}
@@ -110,13 +91,8 @@ function optionalTimeEdit(key: string, time: number | undefined) {
  * becomes the note's details, and every other key and value stays as written.
  */
 export function rewriteCombNote(content: string, note: Note) {
-  return rewriteNoteFile(content, note, COMB_LOAD_FIELD)
-}
-
-/** `rewriteCombNote` with the load kind kept in `loadField`. */
-export function rewriteNoteFile(content: string, note: Note, loadField: NoteLoadField) {
   const parts = splitFrontmatter(content)
-  if (!parts) return serializeNoteFile(note, loadField)
+  if (!parts) return serializeCombNote(note)
   const edits: FrontmatterEdit[] = [
     {
       path: ['description'],
@@ -135,7 +111,7 @@ export function rewriteNoteFile(content: string, note: Note, loadField: NoteLoad
       same: sameInstant(note.updatedAt),
     },
     { path: ['x-openwaggle-id'], value: note.id },
-    loadField.edit(note),
+    { path: ['x-openwaggle-load'], value: note.load },
     optionalTimeEdit('x-openwaggle-expires', note.expiresAt),
     note.sourceSessionId === undefined
       ? { path: ['x-openwaggle-source-session'] }
@@ -225,6 +201,12 @@ function unreadable(reason: string) {
   return reading
 }
 
+/** Whether OKF's `status` takes a note out of current knowledge (§5.4). */
+export function retiredByStatus(status: unknown) {
+  const value = present(status)
+  return value !== undefined && !CURRENT_STATUSES.has(value)
+}
+
 /** The YAML between the fences, ending in a newline, and the body after them. */
 export function splitFrontmatter(content: string) {
   const text = content.replace(/\r\n/g, '\n')
@@ -278,8 +260,9 @@ export function readCombNoteFile(content: string, id: NoteId) {
 
 /**
  * A note from frontmatter `value` whose load kind the caller read, and `body` as its details: the
- * Vault provider's agent pages keep the load kind as `openwaggle: always` (#622 decision 24).
- * `other` when `value` carries no valid `x-openwaggle-id`.
+ * Vault provider's agent pages written before 2026-12-18 keep Comb's fields with the load kind as
+ * `openwaggle: always` (#622 decision 24). `unreadable` when `value` carries no valid
+ * `x-openwaggle-id`.
  */
 export function readNoteFields(value: unknown, body: string, load: NoteLoadKind) {
   const decoded = safeDecodeUnknown(noteFieldsSchema, value)
@@ -318,8 +301,6 @@ function noteOfFields(
     generatedBy: authorOf(fields.generated.by),
     ...(confirmedAt === undefined ? {} : { confirmedByUserAt: Date.parse(confirmedAt) }),
   }
-  const status = present(fields.status)
-  const retired = status !== undefined && !CURRENT_STATUSES.has(status)
-  const reading: CombFileReading = { kind: 'note', note, retired }
+  const reading: CombFileReading = { kind: 'note', note, retired: retiredByStatus(fields.status) }
   return reading
 }

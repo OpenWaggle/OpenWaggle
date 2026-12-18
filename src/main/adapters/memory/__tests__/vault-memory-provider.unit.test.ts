@@ -165,7 +165,8 @@ describe('listing', () => {
     const current = agentNote({ text: 'Current.' })
     const expired = agentNote({
       text: 'Away in Lisbon.',
-      expiresAt: NOW - 1,
+      // A whole minute: a vault page keeps its times to the minute.
+      expiresAt: NOW - 60_000,
       sourceSessionId: 'chat-2',
     })
     await vault.save(current)
