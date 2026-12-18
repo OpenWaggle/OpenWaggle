@@ -1,21 +1,32 @@
-# Updates the open release PR as soon as main moves, so that it cannot be merged stale.
+# Updates the open release PRs as soon as main moves, so that neither can be merged stale.
 #
 # The `main` ruleset does not require a pull request to be up to date with main (ADR 0033,
-# "Follow-up: pull requests merge without being up to date"). One pull request must be: the
-# release PR, whose CHANGELOG.md entry lists every commit since the last release. Merged without
-# main's latest commit, it fails release.yml's check of the merged release commit, and the
-# release has to be recovered by hand (docs/release-and-versioning.md, "A release PR merged
-# stale").
+# "Follow-up: pull requests merge without being up to date"). Two pull requests must be:
 #
-# release.yml brings the release PR up to date itself, but its prepare run holds one concurrency
-# group while it watches CI, so a push inside that watch waited 2 to 19 minutes in December 2026
-# (.agents/memory/ci-reliability.md). Until then the old head kept its green checks. This workflow
-# has no such wait: it asks GitHub to merge main into the release branch, which gives the PR a new
-# head without passing checks, and GitHub then refuses to merge it. release.yml writes the release
-# files on that head and CI runs again.
+# - The app release PR (`app-release-v*`), whose CHANGELOG.md entry lists every commit since the
+#   last release. Merged without main's latest commit, it fails release.yml's check of the merged
+#   release commit (docs/release-and-versioning.md, "A release PR merged stale").
+# - The package release PR (`release-please--branches--main`). CI attests the package tarballs for
+#   the Git tree of its head, and package-release.yml publishes only what was attested for the
+#   merged tree. Merged without main's latest commit, the two trees differ, nothing can be
+#   published and no re-run fixes it: #628 on 17 December 2026, run 50070488713
+#   (docs/release-and-versioning.md, "A package release PR merged stale").
+#
+# Both are recovered by hand, so this workflow keeps them from happening. It asks GitHub to merge
+# main into the release branch, which gives the PR a new head without passing checks, and GitHub
+# then refuses to merge it until CI has passed on that head.
+#
+# The two differ in who runs CI on the new head. A head pushed with GitHub's token gets only runs
+# that wait for approval. For the app release PR, release.yml writes the release files on that head
+# and runs CI again. release.yml brings that PR up to date itself too, but its prepare run holds
+# one concurrency group while it watches CI, so a push inside that watch waited 2 to 19 minutes in
+# December 2026 (.agents/memory/ci-reliability.md); this workflow has no such wait. For the package
+# release PR nothing else runs on a push that changes no package, so this workflow dispatches CI,
+# the way package-release.yml does after Release Please rebuilds the branch. It does both only
+# while no package-release.yml run is unfinished, so the two never work on the branch at once.
 #
 # A release PR that conflicts with main is left alone: GitHub does not merge a conflicting pull
-# request, and release.yml resolves the conflict when it runs.
+# request.
 name: Update release PR
 
 on:
@@ -32,52 +43,186 @@ jobs:
   update:
     name: Update the release PR branch
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The package release PR may wait up to 40 minutes for package-release.yml. A newer push
+    # cancels this run and starts over.
+    timeout-minutes: 60
     permissions:
+      # Dispatches CI on the package release PR's new head.
+      actions: write
       contents: write
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Merge main into the open release PR
+      - name: Merge main into the open release PRs
         run: |
           set -euo pipefail
-          # Only branches of this repository: a fork cannot create `app-release-v*` here.
-          prs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
-            --jq '.[] | select((.head.ref | startswith("app-release-v")) and .head.repo.full_name == env.GITHUB_REPOSITORY) | .number')
+          package_branch=release-please--branches--main
+          api="repos/$GITHUB_REPOSITORY"
+
+          # Bash turns `set -e` off inside a function called as `f || failed=1`, so every function
+          # here checks each read itself.
+
+          # Asks GitHub to merge main into the pull request's branch. Sets `state` to current,
+          # conflict or stale, and reports a stale one as an error.
+          update_branch() {
+            local pr=$1 branch=$2 attempt head missing refusal mergeable
+            state=stale
+            for attempt in 1 2 3; do
+              if ! head=$(gh api "$api/pulls/$pr" --jq '.head.sha') ||
+                ! missing=$(gh api "$api/compare/$head...$GITHUB_SHA" --jq '.ahead_by'); then
+                echo "GitHub did not say whether release PR #$pr holds $GITHUB_SHA ($attempt/3)." >&2
+                sleep 5
+                continue
+              fi
+              if [ "$missing" = "0" ]; then
+                echo "::notice::Release PR #$pr already holds $GITHUB_SHA."
+                state=current
+                return 0
+              fi
+              if refusal=$(gh api --method PUT "$api/pulls/$pr/update-branch" \
+                -f "expected_head_sha=$head" 2>&1 >/dev/null); then
+                echo "::notice::Release PR #$pr is being updated with $GITHUB_SHA; its checks start over."
+                state=current
+                return 0
+              fi
+              mergeable=$(gh api "$api/pulls/$pr" --jq '.mergeable_state') || mergeable=""
+              if [ "$mergeable" = "dirty" ] || grep -qi 'merge conflict' <<<"$refusal"; then
+                if [ "$branch" = "$package_branch" ]; then
+                  echo "::notice::Package release PR #$pr conflicts with main, so GitHub does not merge it. Release Please rebuilds its branch with the next package change; until then, resolve the conflict on the pull request."
+                else
+                  echo "::notice::Release PR #$pr conflicts with main, so GitHub does not merge it; release.yml resolves the conflict."
+                fi
+                state=conflict
+                return 0
+              fi
+              echo "GitHub refused to update release PR #$pr ($attempt/3): $refusal" >&2
+              sleep 5
+            done
+            echo "::error title=Release PR #$pr was not updated::It may still show passing checks from before $GITHUB_SHA. Do not merge it until its checks have run again."
+          }
+
+          # Prints how many package-release.yml runs for a push have not finished. Such a run may
+          # be about to rebuild the package release branch, push to it or dispatch CI on its head.
+          unfinished_package_release_runs() {
+            local count
+            count=$(gh api "$api/actions/workflows/package-release.yml/runs?event=push&per_page=100" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length') &&
+              [[ "$count" =~ ^[0-9]+$ ]] && echo "$count"
+          }
+
+          # Brings the package release PR up to date and makes sure CI runs on its head, while
+          # package-release.yml is not at work on the same branch.
+          #
+          # package-release.yml starts on a push that changes a package. Release Please then may
+          # rebuild the branch, the run pushes the package docs on top, dispatches CI on that head
+          # and watches the run. An update of the branch in the middle of that makes its push or its
+          # wait for the head fail, and CI's concurrency group for a dispatch is the head SHA, so a
+          # second dispatch for one head cancels the run it watches. So this function waits until no
+          # such run is unfinished, and looks again right before it dispatches: GitHub may list a
+          # run a few seconds after the push that started it. When Release Please changes nothing,
+          # package-release.yml starts no CI, and this function does once that run has finished.
+          #
+          # A pull request run counts as CI only once it is in progress: the one GitHub creates for
+          # a head its own token pushed waits for approval and never starts. A run that failed does
+          # not count, so CI runs again on that head.
+          #
+          # During the wait the pull request keeps its old head, with the checks that head has.
+          keep_package_release_pr_current() {
+            local pr=$1 round polls=0 unfinished open head poll missing runs
+            for round in 1 2 3; do
+              unfinished=unknown
+              while [ "$polls" -lt 120 ]; do
+                polls=$((polls + 1))
+                unfinished=$(unfinished_package_release_runs) || unfinished=unknown
+                if [ "$unfinished" = "0" ]; then
+                  break
+                fi
+                echo "package-release.yml may be at work on the branch of package release PR #$pr; waiting for it to finish ($polls/120)."
+                sleep 20
+              done
+              if [ "$unfinished" != "0" ]; then
+                echo "::error title=Package release PR #$pr was not updated::package-release.yml did not finish within 40 minutes, or GitHub did not list its runs. The pull request may lack $GITHUB_SHA or have no CI run on its head. Do not merge it; re-run this job once package-release.yml has finished."
+                return 1
+              fi
+              if ! open=$(gh api "$api/pulls/$pr" --jq '.state'); then
+                echo "::error title=Package release PR #$pr was not updated::GitHub did not return the pull request. It may lack $GITHUB_SHA. Do not merge it until its checks have run on a head that holds $GITHUB_SHA."
+                return 1
+              fi
+              if [ "$open" != "open" ]; then
+                echo "::notice::Package release PR #$pr is $open now, so there is nothing to update."
+                return 0
+              fi
+              update_branch "$pr" "$package_branch"
+              if [ "$state" = "conflict" ]; then
+                return 0
+              fi
+              if [ "$state" = "stale" ]; then
+                return 1
+              fi
+              head=""
+              for poll in $(seq 1 12); do
+                if head=$(gh api "$api/pulls/$pr" --jq '.head.sha') &&
+                  missing=$(gh api "$api/compare/$head...$GITHUB_SHA" --jq '.ahead_by') &&
+                  [ "$missing" = "0" ]; then
+                  break
+                fi
+                echo "Waiting for package release PR #$pr to show a head that holds $GITHUB_SHA ($poll/12)."
+                head=""
+                sleep 5
+              done
+              if [ -z "$head" ]; then
+                echo "::error title=Package release PR #$pr has no CI run on its new head::Its branch did not show $GITHUB_SHA within a minute, so CI was not started. Do not merge it until its checks have run on a head that holds $GITHUB_SHA."
+                return 1
+              fi
+              if ! unfinished=$(unfinished_package_release_runs); then
+                echo "::error title=CI was not started for package release PR #$pr::GitHub did not list the runs of package-release.yml. The checks of $head may not have run. Do not merge it until they have."
+                return 1
+              fi
+              if [ "$unfinished" != "0" ]; then
+                echo "package-release.yml started in the meantime and may move the branch of package release PR #$pr; starting over ($round/3)."
+                continue
+              fi
+              if ! runs=$(gh api "$api/actions/workflows/ci.yml/runs?head_sha=$head&per_page=100" \
+                --jq '[.workflow_runs[] | select(.conclusion == "success" or (.event == "workflow_dispatch" and .status != "completed") or (.event == "pull_request" and .status == "in_progress"))] | length') ||
+                ! [[ "$runs" =~ ^[0-9]+$ ]]; then
+                echo "::error title=CI was not started for package release PR #$pr::GitHub did not list the CI runs of $head. Its checks may not have run. Do not merge it until they have."
+                return 1
+              fi
+              if [ "$runs" != "0" ]; then
+                echo "::notice::CI already runs or has passed on $head, the head of package release PR #$pr."
+                return 0
+              fi
+              if ! jq -n --arg ref "$package_branch" --arg sha "$head" '{ref: $ref, inputs: {head_sha: $sha}}' |
+                gh api --method POST "$api/actions/workflows/ci.yml/dispatches" --input -; then
+                echo "::error title=CI was not started for package release PR #$pr::GitHub refused the dispatch for $head. Its checks have not run on that head. Do not merge it until they have."
+                return 1
+              fi
+              echo "::notice::CI dispatched on $head, the head of package release PR #$pr."
+              return 0
+            done
+            echo "::error title=CI was not started for package release PR #$pr::package-release.yml started three times while this job worked. The checks of the pull request's head may not have run. Do not merge it until they have; re-run this job."
+            return 1
+          }
+
+          # Only branches of this repository: a fork cannot create either branch here. The package
+          # release PR comes last, because it may wait for package-release.yml.
+          prs=$(gh api --paginate "$api/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(((.head.ref | startswith("app-release-v")) or .head.ref == "release-please--branches--main") and .head.repo.full_name == env.GITHUB_REPOSITORY) | "\(if .head.ref == "release-please--branches--main" then 1 else 0 end) \(.number) \(.head.ref)"' |
+            sort -n)
           if [ -z "$prs" ]; then
             echo "::notice::No release PR is open."
             exit 0
           fi
           failed=0
-          for pr in $prs; do
-            updated=false
-            for attempt in 1 2 3; do
-              head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.head.sha')
-              missing=$(gh api "repos/$GITHUB_REPOSITORY/compare/$head...$GITHUB_SHA" --jq '.ahead_by')
-              if [ "$missing" = "0" ]; then
-                echo "::notice::Release PR #$pr already holds $GITHUB_SHA."
-                updated=true
-                break
-              fi
-              if refusal=$(gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$pr/update-branch" \
-                -f "expected_head_sha=$head" 2>&1 >/dev/null); then
-                echo "::notice::Release PR #$pr is being updated with $GITHUB_SHA; its checks start over."
-                updated=true
-                break
-              fi
-              state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.mergeable_state')
-              if [ "$state" = "dirty" ] || grep -qi 'merge conflict' <<<"$refusal"; then
-                echo "::notice::Release PR #$pr conflicts with main, so GitHub does not merge it; release.yml resolves the conflict."
-                updated=true
-                break
-              fi
-              echo "GitHub refused to update release PR #$pr ($attempt/3): $refusal" >&2
-              sleep 5
-            done
-            if [ "$updated" != "true" ]; then
-              echo "::error title=Release PR #$pr was not updated::It may still show passing checks from before $GITHUB_SHA. Do not merge it until its checks have run again."
+          while read -r _ pr branch <&3; do
+            if [ "$branch" = "$package_branch" ]; then
+              keep_package_release_pr_current "$pr" || failed=1
+              continue
+            fi
+            update_branch "$pr" "$branch"
+            if [ "$state" = "stale" ]; then
               failed=1
             fi
-          done
+          done 3<<<"$prs"
           exit "$failed"

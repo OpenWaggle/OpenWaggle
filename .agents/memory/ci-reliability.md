@@ -164,6 +164,51 @@ seconds after the branch has it. Recovery from a stale merge: revert the
 release commit, then dispatch the next version (docs/release-and-versioning.md, "A release PR
 merged stale"; proven only against the mocked GitHub of `app-release-train.integration.test.ts`).
 
+### The package release PR was a second exception, and it was missed (17 December 2026)
+
+The first package release after the rule went off failed (#628, run 50070488713, three attempts):
+"No exact successful release-candidate CI artifact exists for package-release-7cf1943c…".
+
+- CI names the artifact after the tree of the Release Please PR's head (`215ccdd7…`).
+  `package-release.yml` looks for the merged commit's tree (`7cf1943c…`). A squash merge gives the
+  head's tree only when the PR holds all of `main`. #628 was 101 commits behind.
+- The old rule had enforced that silently. The five package releases before (#409 to #565) merged
+  0 commits behind with equal trees, three of them after **Update branch**.
+- Merging `main` into #628's head locally gives `7cf1943c…`, and CI's plan for that head names the
+  artifact the publish job wanted. Once the stale merge is on `main`, the plan for that tree has
+  `has_release=false` (versions equal to `main`'s), so no run can attest it and the documented
+  recovery dispatch cannot help. Recovery is a revert and a new release PR
+  (docs/release-and-versioning.md, "A package release PR merged stale").
+- The ruleset did block the merge, by accident: the three checks added the same morning never
+  report on a head whose CI ran the older workflow. Auto-merge waited 22 minutes, and the merge
+  then went through with the admin bypass (`gh api repos/<repo>/rulesets/rule-suites?ref=refs/heads/main`
+  shows `result: bypass`). Nothing on the page said **Update branch** was the way out.
+- `release-pr-update.yml` now updates this PR too. A head pushed with GitHub's token gets only
+  `action_required` runs and nothing else runs on a push that changes no package, so the workflow
+  dispatches `ci.yml` for the new head, as `package-release.yml` does, unless a run is going or
+  passed there.
+- Two workflows write that branch, so the updater waits. `package-release.yml` has Release Please
+  rebuild the branch, pushes the package docs on top, dispatches CI and watches the run. An
+  update in the middle fails its push or its wait for the head, and CI's concurrency group for a
+  dispatch is the head SHA, so a second dispatch for one head cancels the run it watches. Leaving
+  CI to `package-release.yml` on a package push (the second version) was wrong too: Release
+  Please changes an open PR only when its body changes, the validate step is then skipped, and
+  the updated head gets no CI while both jobs are green. The updater now does nothing to the
+  package branch while a `package-release.yml` push run is unfinished (up to 40 minutes, runs
+  took 8 to 21 in late 2026), looks again right before it dispatches, and then starts CI unless
+  a run is going or passed.
+- A shell function called as `f || failed=1` runs with `set -e` off. The first version read a
+  failed `gh api` count as "CI already runs" and passed with no run started. Check every read in
+  such a function, and test the read failing.
+
+Two rules from this. Before removing a guard, list every workflow that publishes and ask what each
+assumes about the merged commit; reading the one workflow that names the guard is not enough. And
+a new required check strands every open pull request whose head predates the workflow that
+reports it, so say in the same change how those pull requests get a new head.
+
+Not proven until a Release Please PR is open on `main` again: update-branch on that branch with
+`GITHUB_TOKEN`, the dispatched run reporting every required check, and the recovery steps.
+
 A workflow command's properties are split on commas, so an `::error title=…` with a comma loses
 everything after it (the runner keeps only pieces with `=`); the message after `::` may have
 them. Keep commas and colons out of titles.
