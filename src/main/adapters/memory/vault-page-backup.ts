@@ -3,11 +3,11 @@
  * written in place so the file keeps its mode and creation time. In place truncates the page
  * first, so its path and bytes wait in a synced backup in OpenWaggle's data folder, beside the
  * vault's index and write lock, until the page is written, and a backup a crash or a failed
- * put-back left is put back before the next write.
+ * put-back left is put back before the next write, unless the person changed the page since.
  */
 import { MemoryProviderError } from '../../ports/memory-provider'
-import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
-import { runPlatformEffect } from '../../platform/platform-services'
+import { fileModifiedMs, isNotFound, withFileSystem } from '../../platform/platform-file-errors'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { writeFileSynced } from '../platform-file-access'
 import { BYTE_ORDER_MARK, pageInside, pageStillThere, regularFile } from './vault-files'
 
@@ -15,6 +15,11 @@ const UTF8_BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf] as const
 const LINE_FEED = 0x0a
 /** The first line of a page backup, before the page's path inside the vault. */
 const BACKUP_HEADER = 'openwaggle-page-backup '
+/**
+ * A page modified up to this long after its backup was written was modified by the write that
+ * failed; one modified later was changed by the person, so the backup is not put back over it.
+ */
+const FAILED_WRITE_WINDOW_MS = 60_000
 
 /**
  * Rewrites a page the user wrote in place, through real folders inside the vault: the same file,
@@ -103,39 +108,72 @@ async function readBackup(backup: string) {
 
 /**
  * What became of a backup a write left: `restored` to its page, which differed; `matched`, its
- * page already the same; `gone`, its page no longer there; `unreadable`, cut short while it was
- * written, before its page was touched.
+ * page already the same; `gone`, its page no longer there; `kept` under `keptBackup` (a file
+ * name in the data folder), its page changed by the person after the failed write; `unreadable`,
+ * cut short while it was written, before its page was touched.
  */
 type SettledPageBackup =
   | { readonly outcome: 'restored' | 'matched' | 'gone'; readonly path: string }
+  | { readonly outcome: 'kept'; readonly path: string; readonly keptBackup: string }
   | { readonly outcome: 'unreadable' }
 
+interface LeftBackup {
+  readonly path: string
+  readonly original: Uint8Array
+  /** When the backup was written, just before the write that failed. */
+  readonly writtenAt: number
+  readonly file: string
+}
+
 /**
- * Puts a backup left by a write that could not finish back on its page when the page differs,
- * then removes it; null when there is none. A backup whose page cannot be written stays.
+ * Settles a backup left by a write that could not finish: put back on its page when the page
+ * differs and was last modified by that write (within a minute of the backup), and removed. A
+ * page the person changed later is left as it is, and the backup is kept under a dated name
+ * (`<hash>.page-backup-<UTC time>`) so it no longer stops writes. Null when there is none. A
+ * backup whose page cannot be written stays.
  */
 export async function settlePageBackup(root: string, backup: string) {
   const bytes = await readBackup(backup)
   if (bytes === null) return null
   const left = backupOf(bytes)
-  const settled: SettledPageBackup =
-    left === null ? { outcome: 'unreadable' } : await putBack(root, left)
-  await removeBackup(backup)
+  if (left === null) {
+    await removeBackup(backup)
+    const settled: SettledPageBackup = { outcome: 'unreadable' }
+    return settled
+  }
+  const info = await withFileSystem((fs) => fs.stat(backup))
+  const settled = await putBack(root, { ...left, writtenAt: fileModifiedMs(info), file: backup })
+  if (settled.outcome !== 'kept') await removeBackup(backup)
   return settled
 }
 
-async function putBack(
-  root: string,
-  left: { readonly path: string; readonly original: Uint8Array },
-) {
+async function putBack(root: string, left: LeftBackup) {
   const { path } = left
   const file = await pageStillThere(root, path)
-  if (file === null) return { outcome: 'gone' as const, path }
+  if (file === null) return { outcome: 'gone', path } satisfies SettledPageBackup
   if (sameBytes(await withFileSystem((fs) => fs.readFile(file)), left.original)) {
-    return { outcome: 'matched' as const, path }
+    return { outcome: 'matched', path } satisfies SettledPageBackup
+  }
+  if (await changedSince(file, left.writtenAt)) {
+    const keptBackup = await keptUnderDate(left)
+    return { outcome: 'kept', path, keptBackup } satisfies SettledPageBackup
   }
   await runPlatformEffect(writeFileSynced(file, left.original, {}))
-  return { outcome: 'restored' as const, path }
+  return { outcome: 'restored', path } satisfies SettledPageBackup
+}
+
+/** Whether the page was modified after the write that failed: later than a minute after `at`. */
+async function changedSince(file: string, at: number) {
+  const page = await withFileSystem((fs) => fs.stat(file))
+  return fileModifiedMs(page) > at + FAILED_WRITE_WINDOW_MS
+}
+
+/** Renames the backup to `<name>-<UTC time it was written>`; returns the new file name. */
+async function keptUnderDate(left: LeftBackup) {
+  const stamp = new Date(left.writtenAt).toISOString().replaceAll(/[-:]/g, '')
+  const kept = `${left.file}-${stamp}`
+  await withFileSystem((fs) => fs.rename(left.file, kept))
+  return platformPath().basename(kept)
 }
 
 function removeBackup(backup: string) {

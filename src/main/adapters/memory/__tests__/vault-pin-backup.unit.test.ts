@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { readdir, readFile, stat, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
@@ -72,6 +72,9 @@ async function pinnedPage(vault: Awaited<ReturnType<typeof testVault>>, name: st
   return vault.save({ ...page, load: 'always' })
 }
 
+/** An edit made well after the failed write that left the backup. */
+const LATER_EDIT_MS = 120_000
+
 const TRAVEL = '# Travel\n\nWindow seat.\nAisle on night trains.\n'
 
 describe("pinning the user's page keeps a backup until the page is rewritten (PR #650 review)", () => {
@@ -140,5 +143,40 @@ describe('a backup left by a write that could not finish (PR #650 review)', () =
     expect(await readFile(path.join(vault.vault, 'Travel.md'), 'utf8')).toBe(TRAVEL)
     expect((await stat(path.join(vault.vault, 'Travel.md'))).mtimeMs).toBe(before.mtimeMs)
     expect(await backupFiles(vault.dataFolder)).toEqual([])
+  })
+
+  // Putting the backup back would overwrite what the person wrote since the write failed.
+  it('keeps a page edited after the failed write, and keeps the backup under a dated name', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const vault = await testVault()
+    await vault.write('Travel.md', TRAVEL)
+    await vault.write('Food.md', 'No coriander.')
+    failPageWrites('Travel.md', vault.dataFolder, 2)
+    await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
+    const [left] = await backupFiles(vault.dataFolder)
+    if (left === undefined) throw new Error('Expected the backup')
+    const backupWritten = (await stat(path.join(vault.dataFolder, left))).mtime
+    const edited = '# Travel\n\nRewritten by hand after the crash.\n'
+    const page = path.join(vault.vault, 'Travel.md')
+    await writeFile(page, edited)
+    const later = new Date(backupWritten.getTime() + LATER_EDIT_MS)
+    await utimes(page, later, later)
+
+    await pinnedPage(vault, 'Food')
+
+    expect(await vault.read('Travel.md')).toBe(edited)
+    const kept = await backupFiles(vault.dataFolder)
+    expect(kept).toEqual([expect.stringMatching(/^[0-9a-f]+\.page-backup-\d{8}T\d{6}\.\d{3}Z$/)])
+    expect(await readFile(path.join(vault.dataFolder, kept[0] ?? ''), 'utf8')).toContain(TRAVEL)
+    const logged = warn.mock.calls.filter(([message]) => String(message).includes('backup'))
+    expect(logged).toEqual([
+      [
+        expect.stringContaining('[vault]'),
+        expect.objectContaining({ path: 'Travel.md', keptBackup: kept[0] }),
+      ],
+    ])
+    expect(JSON.stringify(logged)).not.toMatch(/Window seat|Rewritten by hand/)
+    expect(JSON.stringify(logged)).not.toContain(vault.dataFolder)
+    warn.mockRestore()
   })
 })
