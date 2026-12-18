@@ -45,8 +45,11 @@ export async function readWorkflow() {
 
 // Stands in for `gh api`: reads answer from the fixture files through real jq. An update-branch
 // request is recorded and answered as the `update` fixture says, and an accepted one gives the
-// pull request its `pull-after.json` head. A CI dispatch is recorded with its body.
-// A read whose fixture file is missing fails, as GitHub does on a server error.
+// pull request its `pull-after.json` head, at once or (`accepted-late`) after one more read of the
+// old head. A CI dispatch is recorded with its body. A read whose fixture file is missing fails, as
+// GitHub does on a server error. The `package-release-runs` fixture answers the list of
+// package-release.yml runs line by line, and its last line again for every later read: a number of
+// unfinished runs, `fail` for a server error, or `blank` for an answer with nothing in it.
 const GITHUB_MOCK = String.raw`
 gh() {
   if [ "$1" != api ]; then echo "Unexpected gh command: $*" >&2; return 1; fi
@@ -71,20 +74,35 @@ gh() {
         echo 'gh: Server Error (HTTP 502)' >&2
         return 1
       fi
-      jq -r "$filter" "$TEST_FIXTURES/pull.json" ;;
+      jq -r "$filter" "$TEST_FIXTURES/pull.json"
+      if [ -e "$TEST_FIXTURES/pull-next.json" ]; then
+        mv "$TEST_FIXTURES/pull-next.json" "$TEST_FIXTURES/pull.json"
+      fi ;;
     "GET repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha="*)
       echo "$route" >> "$TEST_CI_READS"
       if [ ! -e "$TEST_FIXTURES/ci-runs.json" ]; then
         echo 'gh: Server Error (HTTP 502)' >&2
         return 1
       fi
+      # An empty fixture is an answer with nothing in it.
+      if [ ! -s "$TEST_FIXTURES/ci-runs.json" ]; then return 0; fi
       jq -r "$filter" "$TEST_FIXTURES/ci-runs.json" ;;
-    "GET repos/$GITHUB_REPOSITORY/actions/workflows/package-release.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=100")
-      if [ ! -e "$TEST_FIXTURES/package-release-runs.json" ]; then
-        echo 'gh: Server Error (HTTP 502)' >&2
-        return 1
+    "GET repos/$GITHUB_REPOSITORY/actions/workflows/package-release.yml/runs?event=push&per_page=100")
+      local answer
+      answer=$(head -n 1 "$TEST_FIXTURES/package-release-runs")
+      echo "$answer" >> "$TEST_FIXTURES/package-release-reads"
+      if [ "$(wc -l < "$TEST_FIXTURES/package-release-runs")" -gt 1 ]; then
+        tail -n +2 "$TEST_FIXTURES/package-release-runs" > "$TEST_FIXTURES/package-release-runs.rest"
+        mv "$TEST_FIXTURES/package-release-runs.rest" "$TEST_FIXTURES/package-release-runs"
       fi
-      jq -r "$filter" "$TEST_FIXTURES/package-release-runs.json" ;;
+      case "$answer" in
+        fail) echo 'gh: Server Error (HTTP 502)' >&2; return 1 ;;
+        blank) ;;
+        *)
+          jq -n --argjson unfinished "$answer" \
+            '{workflow_runs: ([range($unfinished) | {status: "in_progress"}] + [{status: "completed"}])}' |
+            jq -r "$filter" ;;
+      esac ;;
     "POST repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/dispatches")
       if [ "$(cat "$TEST_FIXTURES/dispatch")" != accepted ]; then
         echo 'gh: Server Error (HTTP 502)' >&2
@@ -96,6 +114,9 @@ gh() {
     "PUT repos/$GITHUB_REPOSITORY/pulls/"*"/update-branch")
       echo "$route $field" >> "$TEST_CALLS"
       case "$(cat "$TEST_FIXTURES/update")" in
+        accepted-late)
+          mv "$TEST_FIXTURES/pull-after.json" "$TEST_FIXTURES/pull-next.json"
+          echo '{"message":"Updating pull request branch."}' ;;
         accepted)
           # Without a pull-after.json the pull request cannot be read once it is updated.
           cp "$TEST_FIXTURES/pull-after.json" "$TEST_FIXTURES/pull.json" 2>/dev/null ||
@@ -114,8 +135,8 @@ gh() {
 sleep() { :; }
 `
 
-export function pullRequest(head: string, mergeableState = 'blocked') {
-  return JSON.stringify({ head: { sha: head }, mergeable_state: mergeableState })
+export function pullRequest(head: string, mergeableState = 'blocked', state = 'open') {
+  return JSON.stringify({ head: { sha: head }, mergeable_state: mergeableState, state })
 }
 
 interface CiRun {
@@ -157,8 +178,9 @@ export async function createFixtures() {
     fs.writeFile(path.join(directory, 'update'), 'accepted'),
     fs.writeFile(path.join(directory, 'calls'), ''),
     fs.writeFile(path.join(directory, 'ci-runs.json'), ciRuns(APPROVAL_WAITING_RUN)),
-    // The push changed no package, so package-release.yml did not start.
-    fs.writeFile(path.join(directory, 'package-release-runs.json'), '{"workflow_runs":[]}'),
+    // No package-release.yml run is unfinished.
+    fs.writeFile(path.join(directory, 'package-release-runs'), '0\n'),
+    fs.writeFile(path.join(directory, 'package-release-reads'), ''),
     fs.writeFile(path.join(directory, 'dispatch'), 'accepted'),
     fs.writeFile(path.join(directory, 'dispatches'), ''),
     fs.writeFile(path.join(directory, 'ci-reads'), ''),
@@ -203,5 +225,6 @@ export async function runUpdate(directory: string) {
     updates: await recordedLines(directory, 'calls'),
     dispatches,
     ciReads: await recordedLines(directory, 'ci-reads'),
+    packageReleaseReads: await recordedLines(directory, 'package-release-reads'),
   }
 }

@@ -125,35 +125,13 @@ describe('the workflow that updates the package release PR when main moves', () 
     expect((await runUpdate(directory)).dispatches).toEqual([CI_ON_NEW_HEAD])
   })
 
-  // package-release.yml dispatches CI for the head itself and watches that run (see the workflow).
-  it('updates the branch and leaves CI to package-release.yml on a push that starts it', async () => {
-    await fs.writeFile(
-      path.join(directory, 'package-release-runs.json'),
-      JSON.stringify({ workflow_runs: [{ status: 'in_progress' }] }),
-    )
-
-    const result = await runUpdate(directory)
-
-    expect(result.passed).toBe(true)
-    expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
-    expect(result.dispatches).toEqual([])
-    expect(result.stdout).toContain('package-release.yml runs for')
-  })
-
   /*
    * The function that starts CI is called as `... || failed=1`, where Bash ignores `set -e`. A
    * failed read left an empty count, the step read that as "CI already runs", and the job passed
    * with no run on the new head.
    */
-  it.each([
-    ['the CI runs of the head', 'ci-runs.json', 'GitHub did not list the CI runs of'],
-    [
-      'whether package-release.yml runs',
-      'package-release-runs.json',
-      'GitHub did not say whether package-release.yml runs',
-    ],
-  ])('fails when GitHub does not answer %s', async (_what, fixture, message) => {
-    await fs.rm(path.join(directory, fixture))
+  it('fails when GitHub does not list the CI runs of the head', async () => {
+    await fs.rm(path.join(directory, 'ci-runs.json'))
 
     const result = await runUpdate(directory)
 
@@ -162,26 +140,51 @@ describe('the workflow that updates the package release PR when main moves', () 
     expect(result.stdout).toContain(
       `::error title=CI was not started for package release PR #${String(PACKAGE_PR)}::`,
     )
-    expect(result.stdout).toContain(message)
+    expect(result.stdout).toContain('GitHub did not list the CI runs of')
   })
 
-  it('fails when GitHub answers the CI run count with something that is not a number', async () => {
-    await fs.writeFile(path.join(directory, 'ci-runs.json'), '{"workflow_runs":null}')
+  it('fails when GitHub answers the CI run count with nothing', async () => {
+    await fs.writeFile(path.join(directory, 'ci-runs.json'), '')
 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
     expect(result.dispatches).toEqual([])
+    expect(result.stdout).toContain('GitHub did not list the CI runs of')
   })
 
   it('fails when the pull request cannot be read', async () => {
-    // The update loop reads the head first, at the top level, where `set -e` ends the step.
     await fs.rm(path.join(directory, 'pull.json'))
 
     const result = await runUpdate(directory)
 
     expect(result.passed).toBe(false)
     expect(result.dispatches).toEqual([])
+  })
+
+  it('waits for the pull request to show its new head before it starts CI', async () => {
+    await fs.writeFile(path.join(directory, 'update'), 'accepted-late')
+
+    const result = await runUpdate(directory)
+
+    expect(result.passed).toBe(true)
+    expect(result.dispatches).toEqual([CI_ON_NEW_HEAD])
+    expect(result.stdout).toContain(
+      `Waiting for package release PR #${String(PACKAGE_PR)} to show a head that holds`,
+    )
+  })
+
+  it('fails when GitHub does not say whether the new head holds the pushed commit', async () => {
+    await fs.rm(path.join(directory, `compare-${CURRENT_HEAD}.json`))
+
+    const result = await runUpdate(directory)
+
+    expect(result.passed).toBe(false)
+    expect(result.updates).toEqual([UPDATE_OF_STALE_PACKAGE_HEAD])
+    expect(result.dispatches).toEqual([])
+    expect(result.stdout).toContain(
+      `::error title=Package release PR #${String(PACKAGE_PR)} has no CI run on its new head::`,
+    )
   })
 
   it('fails when the updated pull request cannot be read back', async () => {
@@ -251,9 +254,10 @@ describe('the workflow that updates the package release PR when main moves', () 
     await Promise.all([
       fs.writeFile(
         path.join(directory, 'pulls.json'),
+        // The app release PR goes first whatever the order: the package one may have to wait.
         JSON.stringify([
-          listed(RELEASE_PR, 'app-release-v1.0.0-beta.56'),
           listed(PACKAGE_PR, PACKAGE_BRANCH),
+          listed(RELEASE_PR, 'app-release-v1.0.0-beta.56'),
         ]),
       ),
       // One head fixture serves both pull requests: neither update moves it here.
