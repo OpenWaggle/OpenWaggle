@@ -123,3 +123,8 @@ Tried and not kept: one group over every `$initial` module with `entriesAware` (
 
 - To check for test or build tools in the main bundle, grep `out/main/.vite/main-chunks.json` for vitest/vite/rolldown. In PR #617 none was there: a +16 `main.startup.modules` recorded in the vitest commit was growth from the earlier Effect 4.2.1 upgrade, which had not rerun the budget step.
 - `renderer.initial.bytes` is two quanta over main (measured 1,812,769; budget 1,818,624 against 1,802,240): lexical 0.54 (+9.6 KB, one ESM module the composer store, mention nodes and command palette import at first load) and @tanstack/hotkeys 0.34 (+5.7 KB). The maintainer accepted it in PR #617: moving lexical out of the first load would delay the composer.
+
+## The inlined mark is in renderer.initial.bytes (December 2026)
+
+- `assets/openwaggle-mark.png?inline` is the largest single source in the first load: StartupSkeleton and WelcomeScreen inline it as base64 (24.5 KB of `renderer.initial.bytes` at 18,346 bytes), on purpose (LCP, no blink; see "What every process pays"). Re-encoding its pixel data at zlib level 9 with adaptive filtering, keeping its `gAMA` and `cHRM` chunks byte for byte and dropping the eXIf/iTXt metadata, gave 15,162 bytes with identical decoded RGBA (sharp `raw()` compare, transparent pixels included): -4,248 bytes of first-load script. Do not let sharp's `effort`, `quality` or `colours` options near it: any of them turns on palette quantization, which is lossy.
+- As with the main bundle, room under a budget is under one quantum (8,192 here), so a cut helps the PRs that come after it only if the measurement stays in its quantum: the cut left 5,549 bytes under 1,835,008, where a 6,891-byte cut would have left 0.
