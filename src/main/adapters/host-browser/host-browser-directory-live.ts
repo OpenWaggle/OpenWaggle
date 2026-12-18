@@ -1,12 +1,13 @@
 import { Effect, Layer } from 'effect'
 import * as Path from 'effect/Path'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 import { HostBrowserDirectory } from '../../ports/host-browser-directory'
 import { HOST_BROWSER_DIRECTORY_NAME } from './host-browser-install-paths'
 
 /**
- * The desktop app's Host keeps its browser under Electron's `userData`, the Host state root that
- * Host and window share today. The standalone Host (ADR 0084) binds its own state root here.
+ * The Host keeps its browser under its state root (`userData`), read through the Host shell's app
+ * paths: Electron's `userData` in a Host the desktop app runs, the state root `host-main.ts` binds
+ * in a Host on Node (ADR 0090). Both resolve the same folder, so the browser is downloaded once.
  */
 export const HostBrowserDirectoryLive = Layer.effect(
   HostBrowserDirectory,

@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as Path from 'effect/Path'
-import { childScriptRuntime } from '../../desktop-shell/child-runtime'
 import { getSafeChildEnv, readEnvironmentVariables } from '../../env'
+import { childScriptRuntime } from '../../host-shell/child-runtime'
 import { playwrightCoreCliPath } from '../platform/playwright-core-cli'
 import { makeHostBrowserInstall } from './host-browser-install'
 import {

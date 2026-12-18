@@ -1,4 +1,3 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect } from 'effect'
 import { HostBrowserDirectoryLive } from './adapters/host-browser/host-browser-directory-live'
 import { loadHostBrowser } from './adapters/host-browser/host-browser-module'
@@ -7,6 +6,7 @@ import { flushCliOutput } from './cli-output-flush'
 import { writeCliStdout } from './cli-stdout'
 import { appLifecycle } from './desktop-shell/app-lifecycle'
 import { env } from './env'
+import { PlatformServicesLive } from './platform/platform-services'
 import { HostBrowserDirectory } from './ports/host-browser-directory'
 import { configureAppStoragePaths } from './session-data'
 
@@ -24,7 +24,7 @@ async function runBrowserCli(args: readonly string[]) {
         write: writeCliStdout,
         writeError: (text) => process.stderr.write(text),
       })
-    }).pipe(Effect.provide(HostBrowserDirectoryLive), Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(HostBrowserDirectoryLive), Effect.provide(PlatformServicesLive)),
   )
 }
 

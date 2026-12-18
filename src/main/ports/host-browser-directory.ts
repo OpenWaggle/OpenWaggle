@@ -1,10 +1,10 @@
 import { Context } from 'effect'
 
 /**
- * Where the Session Host keeps the browser it downloads for its headless browser (ADR 0085): one
+ * Where the Session Host keeps the browser it downloads for its headless browser (ADR 0091): one
  * folder the Host owns under its state root, holding Playwright's browser folders and the staging
- * folder of a download in progress. A port so the standalone Host (ADR 0084) can bind its own
- * state root while the desktop app's Host keeps Electron's `userData`.
+ * folder of a download in progress. The live binding reads the state root from the Host shell's
+ * app paths (ADR 0090), the same folder under Electron and on Node; a test binds a folder of its own.
  */
 export interface HostBrowserDirectoryShape {
   /** The folder itself; it may not exist yet. */

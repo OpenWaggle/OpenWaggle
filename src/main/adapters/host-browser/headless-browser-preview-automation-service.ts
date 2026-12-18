@@ -11,11 +11,11 @@ import {
   resolveBrowserPreviewAutomationViewport,
   validateBrowserPreviewAutomationOpen,
   validateBrowserPreviewAutomationTimeout,
-} from '../electron/browser-preview/browser-preview-automation-validation'
+} from '../browser-preview/browser-preview-automation-validation'
 import {
   browserPreviewAutomationPrecondition,
   createBrowserPreviewAutomationAccessGuard,
-} from '../electron/browser-preview/electron-browser-preview-automation-effects'
+} from '../browser-preview/browser-preview-automation-effects'
 import {
   clickHeadlessBrowserPage,
   evaluateInHeadlessBrowserPage,

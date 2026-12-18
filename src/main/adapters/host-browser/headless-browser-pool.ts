@@ -6,7 +6,7 @@ import {
   BrowserPreviewAutomationNotices,
   type BrowserPreviewAutomationScope,
 } from '../../ports/browser-preview-automation-service'
-import { browserPreviewAutomationPrecondition } from '../electron/browser-preview/electron-browser-preview-automation-effects'
+import { browserPreviewAutomationPrecondition } from '../browser-preview/browser-preview-automation-effects'
 import {
   addHeadlessBrowserTab,
   HEADLESS_FILL_VIEWPORT,

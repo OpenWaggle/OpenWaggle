@@ -11,10 +11,10 @@ vi.mock('electron', () => ({ webContents: { getFocusedWebContents: vi.fn() } }))
 
 const { BrowserPreviewAutomationController } = await import('../browser-preview-automation-control')
 const { BrowserPreviewAutomationDocumentChangedError } =
-  await import('../browser-preview-automation-document-change')
+  await import('../../../browser-preview/browser-preview-automation-document-change')
 const { waitForBrowserPreviewPage } = await import('../browser-preview-automation-page-actions')
 const { browserPreviewPageViewport, browserPreviewPageWaitMatch } =
-  await import('../browser-preview-automation-page-functions')
+  await import('../../../browser-preview/browser-preview-automation-page-functions')
 
 type Fixture = ReturnType<typeof createPage>
 

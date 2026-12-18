@@ -17,13 +17,15 @@ import type { SinkKind } from './code-from-strings-sinks'
  * `executeJavaScript*` and `Runtime.evaluate` fails.
  */
 const BROWSER_PREVIEW = 'src/main/adapters/electron/browser-preview'
+/** The browser automation both the desktop app's browser and the Host's headless one use. */
+const SHARED_BROWSER_PREVIEW = 'src/main/adapters/browser-preview'
 const PAGE_SOURCE_SENDERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   [
     `${BROWSER_PREVIEW}/browser-preview-isolated-world-script.ts`,
     new Set(['runBrowserPreviewIsolatedWorldScript']),
   ],
   [
-    `${BROWSER_PREVIEW}/browser-preview-agent-expression.ts`,
+    `${SHARED_BROWSER_PREVIEW}/browser-preview-agent-expression.ts`,
     new Set(['evaluateBrowserPreviewAgentExpression']),
   ],
 ])

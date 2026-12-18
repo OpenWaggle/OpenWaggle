@@ -5,7 +5,7 @@ import {
   validateBrowserPreviewAutomationClick,
   validateBrowserPreviewAutomationOpen,
   validateBrowserPreviewAutomationWait,
-} from '../browser-preview-automation-validation'
+} from '../../../browser-preview/browser-preview-automation-validation'
 
 describe('browser preview automation validation', () => {
   it('normalizes public and environment-relative navigation targets', () => {

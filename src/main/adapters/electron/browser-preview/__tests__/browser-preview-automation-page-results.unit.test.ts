@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BrowserPreviewAutomationDocumentChangedError } from '../browser-preview-automation-document-change'
+import { BrowserPreviewAutomationDocumentChangedError } from '../../../browser-preview/browser-preview-automation-document-change'
 import {
   assertBrowserPreviewActionOutcome,
   boundedBrowserPreviewAccessibilityTree,
@@ -7,7 +7,7 @@ import {
   decodeBrowserPreviewPageSnapshot,
   decodeBrowserPreviewViewport,
   decodeBrowserPreviewWaitMatch,
-} from '../browser-preview-automation-page-results'
+} from '../../../browser-preview/browser-preview-automation-page-results'
 
 describe('browser preview automation page results', () => {
   it('decodes trusted page and viewport data at the CDP boundary', () => {

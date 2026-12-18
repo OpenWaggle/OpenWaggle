@@ -1,5 +1,5 @@
 import { uncheckedFields } from '@shared/utils/object-shape'
-import * as automationPageFunctions from '../browser-preview-automation-page-functions'
+import * as automationPageFunctions from '../../../browser-preview/browser-preview-automation-page-functions'
 import * as playwrightPageFunctions from '../browser-preview-playwright-page-functions'
 import type { CdpCommandParams } from '../browser-preview-cdp-input-params'
 

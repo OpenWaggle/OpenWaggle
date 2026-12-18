@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
-import { BrowserPreviewActionRefusedError } from '../../../ports/browser-preview-automation-service'
-import type { SettingsServiceShape } from '../../../services/settings-service'
+import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-automation-service'
+import type { SettingsServiceShape } from '../../services/settings-service'
 
 export type BrowserPreviewAutomationAccessGuard = <A>(
   operation: Effect.Effect<A, Error>,

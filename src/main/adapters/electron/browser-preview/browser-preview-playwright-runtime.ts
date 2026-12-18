@@ -2,7 +2,7 @@ import { Schema } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
-import { browserPreviewCdpEvaluationValue } from './browser-preview-automation-cdp-result'
+import { browserPreviewCdpEvaluationValue } from '../../browser-preview/browser-preview-automation-cdp-result'
 import type { CdpCommandParams } from './browser-preview-cdp-input-params'
 import {
   browserPreviewPlaywrightInstalledInPage,

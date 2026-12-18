@@ -1,4 +1,3 @@
-import * as NodePath from '@effect/platform-node/NodePath'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
 import type * as FileSystem from 'effect/FileSystem'
@@ -15,9 +14,10 @@ import * as FileSystemModule from 'effect/FileSystem'
 import * as browserPreviewAutomationTypes from '@shared/types/browser-preview-automation'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as cliError from '../../cli-error'
-import * as childRuntime from '../../desktop-shell/child-runtime'
 import * as env from '../../env'
+import * as childRuntime from '../../host-shell/child-runtime'
 import * as logger from '../../logger'
+import { platformPath } from '../../platform/platform-services'
 import * as browserPreviewAutomationPort from '../../ports/browser-preview-automation-service'
 import {
   BrowserPreviewActionRefusedError,
@@ -31,13 +31,14 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
-import * as agentExpression from '../electron/browser-preview/browser-preview-agent-expression'
-import * as pageFunctions from '../electron/browser-preview/browser-preview-automation-page-functions'
-import * as pageInputs from '../electron/browser-preview/browser-preview-automation-page-inputs'
-import * as pageResults from '../electron/browser-preview/browser-preview-automation-page-results'
-import * as validation from '../electron/browser-preview/browser-preview-automation-validation'
-import * as automationEffects from '../electron/browser-preview/electron-browser-preview-automation-effects'
+import * as agentExpression from '../browser-preview/browser-preview-agent-expression'
+import * as pageFunctions from '../browser-preview/browser-preview-automation-page-functions'
+import * as pageInputs from '../browser-preview/browser-preview-automation-page-inputs'
+import * as pageResults from '../browser-preview/browser-preview-automation-page-results'
+import * as validation from '../browser-preview/browser-preview-automation-validation'
+import * as automationEffects from '../browser-preview/browser-preview-automation-effects'
 import type * as HostBrowserApiModule from './host-browser-api'
+import * as packageResolution from '../platform/package-resolution'
 import * as installPaths from './host-browser-install-paths'
 import { HOST_BROWSER_MODULE_FILE_NAME, type HostBrowserPeers } from './host-browser-module-file'
 
@@ -60,19 +61,16 @@ interface HostBrowserModule {
  * would keep all of it in every process's startup bundle.
  */
 const HOST_BROWSER_PEERS: HostBrowserPeers = {
-  'src/main/adapters/electron/browser-preview/browser-preview-agent-expression.ts': agentExpression,
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-page-functions.ts':
-    pageFunctions,
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-page-inputs.ts':
-    pageInputs,
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-page-results.ts':
-    pageResults,
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-validation.ts': validation,
-  'src/main/adapters/electron/browser-preview/electron-browser-preview-automation-effects.ts':
-    automationEffects,
+  'src/main/adapters/browser-preview/browser-preview-agent-expression.ts': agentExpression,
+  'src/main/adapters/browser-preview/browser-preview-automation-page-functions.ts': pageFunctions,
+  'src/main/adapters/browser-preview/browser-preview-automation-page-inputs.ts': pageInputs,
+  'src/main/adapters/browser-preview/browser-preview-automation-page-results.ts': pageResults,
+  'src/main/adapters/browser-preview/browser-preview-automation-validation.ts': validation,
+  'src/main/adapters/browser-preview/browser-preview-automation-effects.ts': automationEffects,
   'src/main/adapters/host-browser/host-browser-install-paths.ts': installPaths,
+  'src/main/adapters/platform/package-resolution.ts': packageResolution,
   'src/main/cli-error.ts': cliError,
-  'src/main/desktop-shell/child-runtime.ts': childRuntime,
+  'src/main/host-shell/child-runtime.ts': childRuntime,
   'src/main/env.ts': env,
   'src/main/logger.ts': logger,
   'src/main/ports/browser-preview-automation-service.ts': browserPreviewAutomationPort,
@@ -151,17 +149,16 @@ export const HOST_BROWSER_UNAVAILABLE =
   "OpenWaggle could not load the Session Host's headless browser, so the browser action did not run. Reinstall OpenWaggle if this keeps happening."
 
 /** The emitted file, beside the main bundle. */
-const BUILT_FILE = Effect.gen(function* () {
-  const path = yield* Path.Path
-  return path.join(__dirname, HOST_BROWSER_MODULE_FILE_NAME)
-}).pipe(Effect.provide(NodePath.layer))
+function builtFile() {
+  return platformPath().join(__dirname, HOST_BROWSER_MODULE_FILE_NAME)
+}
 
 /**
  * Loads the emitted Session Host browser module from beside the main bundle, writing its compile
  * cache entry after the load (main-lazy-module-file.ts), and hands it the peers.
  */
 export async function loadHostBrowserModule(
-  file: string = Effect.runSync(BUILT_FILE),
+  file: string = builtFile(),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   const loaded = requireMainLazyModuleFile(

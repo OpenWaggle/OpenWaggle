@@ -1,9 +1,9 @@
 import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
-import { browserPreviewPageSnapshot } from '../electron/browser-preview/browser-preview-automation-page-functions'
+import { browserPreviewPageSnapshot } from '../browser-preview/browser-preview-automation-page-functions'
 import {
   boundedBrowserPreviewAccessibilityTree,
   decodeBrowserPreviewPageSnapshot,
-} from '../electron/browser-preview/browser-preview-automation-page-results'
+} from '../browser-preview/browser-preview-automation-page-results'
 import {
   headlessBrowserCdp,
   type HeadlessBrowserSession,

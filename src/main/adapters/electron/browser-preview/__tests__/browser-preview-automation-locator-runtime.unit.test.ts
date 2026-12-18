@@ -7,14 +7,15 @@ vi.mock('electron', () => ({ webContents: { getFocusedWebContents: vi.fn() } }))
 
 const { BrowserPreviewAutomationController } = await import('../browser-preview-automation-control')
 const { BrowserPreviewAutomationDocumentChangedError } =
-  await import('../browser-preview-automation-document-change')
+  await import('../../../browser-preview/browser-preview-automation-document-change')
 const {
   clickBrowserPreviewPage,
   scrollBrowserPreviewPage,
   typeIntoBrowserPreviewPage,
   waitForBrowserPreviewPage,
 } = await import('../browser-preview-automation-page-actions')
-const { browserPreviewPageWaitMatch } = await import('../browser-preview-automation-page-functions')
+const { browserPreviewPageWaitMatch } =
+  await import('../../../browser-preview/browser-preview-automation-page-functions')
 const { browserPreviewPlaywrightInstalledInPage, installBrowserPreviewPlaywrightInjectedScript } =
   await import('../browser-preview-playwright-page-functions')
 

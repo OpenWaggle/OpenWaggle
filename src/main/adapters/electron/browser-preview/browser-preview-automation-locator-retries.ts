@@ -2,16 +2,16 @@ import { matchBy } from '@diegogbrisa/ts-match'
 import type { BrowserPreviewAutomationTypeInput } from '@shared/types/browser-preview-automation'
 import type { BrowserPreviewAutomationActionContext } from './browser-preview-automation-control'
 import { browserPreviewAutomationDelay } from './browser-preview-automation-delay'
-import { browserPreviewTypePageInput } from './browser-preview-automation-page-inputs'
+import { browserPreviewTypePageInput } from '../../browser-preview/browser-preview-automation-page-inputs'
 import {
   browserPreviewPageClickPoint,
   browserPreviewPageType,
-} from './browser-preview-automation-page-functions'
+} from '../../browser-preview/browser-preview-automation-page-functions'
 import {
   decodeBrowserPreviewActionOutcome,
   decodeBrowserPreviewClickPointOutcome,
   throwBrowserPreviewRuntimeMissing,
-} from './browser-preview-automation-page-results'
+} from '../../browser-preview/browser-preview-automation-page-results'
 
 /**
  * The locator actions' retries: each polls its page function until the target is there and

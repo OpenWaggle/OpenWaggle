@@ -152,7 +152,7 @@ describe('no code run from strings: in-process and in-page sinks', () => {
   describe('the accepted page-source senders', () => {
     const preview = 'src/main/adapters/electron/browser-preview'
     const isolatedWorld = `${preview}/browser-preview-isolated-world-script.ts`
-    const agentExpression = `${preview}/browser-preview-agent-expression.ts`
+    const agentExpression = 'src/main/adapters/browser-preview/browser-preview-agent-expression.ts'
     const runScript = (name: string) =>
       `export async function ${name}(contents, worldId, code) {\n  await contents.executeJavaScriptInIsolatedWorld(worldId, [{ code }])\n}`
     const evaluate = (name: string) =>

@@ -18,15 +18,16 @@ export const HOST_BROWSER_MODULE_FILE_NAME = 'host-browser-module.js'
  * browser preview helpers, whichever code uses them.
  */
 export const HOST_BROWSER_PEER_SOURCES = [
-  'src/main/adapters/electron/browser-preview/browser-preview-agent-expression.ts',
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-page-functions.ts',
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-page-inputs.ts',
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-page-results.ts',
-  'src/main/adapters/electron/browser-preview/browser-preview-automation-validation.ts',
-  'src/main/adapters/electron/browser-preview/electron-browser-preview-automation-effects.ts',
+  'src/main/adapters/browser-preview/browser-preview-agent-expression.ts',
+  'src/main/adapters/browser-preview/browser-preview-automation-page-functions.ts',
+  'src/main/adapters/browser-preview/browser-preview-automation-page-inputs.ts',
+  'src/main/adapters/browser-preview/browser-preview-automation-page-results.ts',
+  'src/main/adapters/browser-preview/browser-preview-automation-validation.ts',
+  'src/main/adapters/browser-preview/browser-preview-automation-effects.ts',
   'src/main/adapters/host-browser/host-browser-install-paths.ts',
+  'src/main/adapters/platform/package-resolution.ts',
   'src/main/cli-error.ts',
-  'src/main/desktop-shell/child-runtime.ts',
+  'src/main/host-shell/child-runtime.ts',
   'src/main/env.ts',
   'src/main/logger.ts',
   'src/main/ports/browser-preview-automation-service.ts',

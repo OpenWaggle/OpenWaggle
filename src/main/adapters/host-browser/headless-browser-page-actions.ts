@@ -8,15 +8,15 @@ import type {
 } from '@shared/types/browser-preview-automation'
 import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
 import type { Page } from 'playwright-core'
-import { evaluateBrowserPreviewAgentExpression } from '../electron/browser-preview/browser-preview-agent-expression'
-import { browserPreviewAutomationLocator } from '../electron/browser-preview/browser-preview-automation-page-inputs'
+import { evaluateBrowserPreviewAgentExpression } from '../browser-preview/browser-preview-agent-expression'
+import { browserPreviewAutomationLocator } from '../browser-preview/browser-preview-automation-page-inputs'
 import {
   validateBrowserPreviewAutomationClick,
   validateBrowserPreviewAutomationScroll,
   validateBrowserPreviewAutomationTimeout,
   validateBrowserPreviewAutomationType,
   validateBrowserPreviewAutomationWait,
-} from '../electron/browser-preview/browser-preview-automation-validation'
+} from '../browser-preview/browser-preview-automation-validation'
 import {
   headlessBrowserCdp,
   type HeadlessBrowserSession,
