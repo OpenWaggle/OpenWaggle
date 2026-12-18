@@ -1,17 +1,15 @@
-import { match, P } from '@diegogbrisa/ts-match'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import * as Result from 'effect/Result'
-import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
 import {
   ACTION_DEFINITION_LIMITS,
   type DiscoveredProjectTask,
   type ProjectTaskDiscovery,
   type ProjectTaskReference,
+  type ProjectTaskRefusal,
+  type RefusedProjectTask,
 } from '@shared/types/action-definitions'
 import glob from 'fast-glob'
-import micromatch from 'micromatch'
-import { parseDocument } from 'yaml'
 import { platformPathFor, runPlatformEffect } from '../../platform/platform-services'
 import {
   isInvocableTaskName,
@@ -20,21 +18,15 @@ import {
   sameTaskReference,
   taskReadError,
 } from './task-discovery-types'
-import { actionPathWithin, isFolderChain, readTaskSource } from './task-source-files'
+import {
+  matchesWorkspaceDirectory,
+  type PackageManifest,
+  packageManifest,
+  workspaceDeclaration,
+} from './package-workspaces'
+import { actionPathWithin, isFolderChain } from './task-source-files'
 import { isPlatformFailure } from '../../platform/platform-file-errors'
 
-const stringList = Schema.Array(Schema.String)
-const manifestSchema = Schema.Struct({
-  name: Schema.optionalKey(Schema.String),
-  packageManager: Schema.optionalKey(Schema.String),
-  scripts: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
-  workspaces: Schema.optionalKey(
-    Schema.Union([stringList, Schema.Struct({ packages: stringList })]),
-  ),
-})
-const workspaceSchema = Schema.Struct({
-  packages: Schema.optionalKey(stringList),
-})
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
 const LOCKFILES = [
   ['package-lock.json', 'npm'],
@@ -59,20 +51,6 @@ const EXCLUDED_DIRECTORIES = [
   '.next',
 ]
 const WORKSPACE_GLOB_DEPTH = 16
-const WORKSPACE_MATCH_OPTIONS = { dot: false, matchBase: false, posix: true, strictSlashes: false }
-
-function matchesWorkspaceDirectory(directory: string, pattern: string) {
-  return (
-    micromatch.isMatch(directory, pattern, WORKSPACE_MATCH_OPTIONS) ||
-    micromatch.isMatch(`${directory}/`, pattern, WORKSPACE_MATCH_OPTIONS)
-  )
-}
-
-async function packageManifest(workspace: string, source: string) {
-  const raw = await readTaskSource(workspace, source)
-  return raw === null ? null : decodeUnknownOrThrow(manifestSchema, parseJsonUnknown(raw))
-}
-
 async function runnerFor(workspace: string, directory: string, declared: string | undefined) {
   if (declared !== undefined) {
     const manager = declared.split('@')[0] ?? ''
@@ -121,45 +99,8 @@ async function runnerFor(workspace: string, directory: string, declared: string 
   }
 }
 
-function safeWorkspacePattern(pattern: string) {
-  const positive = pattern.startsWith('!') ? pattern.slice(1) : pattern
-  if (
-    !positive ||
-    positive.startsWith('/') ||
-    positive.includes('\\') ||
-    positive.includes(':') ||
-    positive.split('/').includes('..')
-  ) {
-    throw new Error(`Workspace pattern must stay inside the project: ${pattern}`)
-  }
-  return pattern
-}
-
-async function workspacePatterns(
-  workspace: string,
-  manifest: NonNullable<Awaited<ReturnType<typeof packageManifest>>>,
-) {
-  const patterns = [
-    ...match(manifest.workspaces)
-      .with(P.array(P.string), (workspaces) => workspaces)
-      .with({ packages: P.select() }, (packages) => packages)
-      .otherwise(() => []),
-  ]
-  const pnpmSource = await readTaskSource(workspace, 'pnpm-workspace.yaml')
-  if (pnpmSource !== null) {
-    const yaml = parseDocument(pnpmSource)
-    if (yaml.errors.length) throw new Error(yaml.errors.map((error) => error.message).join('; '))
-    const value: unknown = yaml.toJS({ maxAliasCount: 0 })
-    patterns.push(...(decodeUnknownOrThrow(workspaceSchema, value).packages ?? []))
-  }
-  return patterns.map(safeWorkspacePattern)
-}
-
-async function packageSources(
-  workspace: string,
-  manifest: NonNullable<Awaited<ReturnType<typeof packageManifest>>>,
-) {
-  const patterns = await workspacePatterns(workspace, manifest)
+async function packageSources(workspace: string, manifest: PackageManifest) {
+  const { patterns } = await workspaceDeclaration(workspace, manifest)
   if (patterns.length === 0) return ['package.json']
   const matches = await glob(patterns, {
     cwd: workspace,
@@ -181,14 +122,54 @@ async function packageSources(
   ]
 }
 
+/**
+ * Why a folder outside the declared workspaces is refused, when its package.json has the script
+ * (ADR 0035). The reason names the file that declares them: pnpm-workspace.yaml when there is
+ * one, package.json when it lists workspaces, otherwise the file the project's runner reads.
+ */
+async function workspaceRefusal(
+  workspace: string,
+  root: PackageManifest,
+  reference: ProjectTaskReference,
+  declaration: { readonly pnpmFile: boolean; readonly excludedBy: string | undefined },
+) {
+  // A package.json outside the workspaces was never read to run it, so an unreadable one only
+  // goes without a reason, as before; the launch still names the reference it refused.
+  const manifest = await packageManifest(workspace, reference.source).catch(() => null)
+  if (
+    manifest === null ||
+    !isInvocableTaskName(reference.task) ||
+    !Object.hasOwn(manifest.scripts ?? {}, reference.task)
+  ) {
+    return {}
+  }
+  const pnpm =
+    declaration.pnpmFile ||
+    (root.workspaces === undefined &&
+      (await runnerFor(workspace, '.', root.packageManager)).runner === 'pnpm')
+  const refusal: ProjectTaskRefusal = {
+    type: 'not-a-workspace',
+    directory: reference.directory,
+    declaredIn: pnpm ? 'pnpm-workspace.yaml' : 'package.json',
+    ...(declaration.excludedBy === undefined ? {} : { excludedBy: declaration.excludedBy }),
+  }
+  return { refusal }
+}
+
+interface RequestedSources {
+  readonly sources: readonly string[]
+  readonly refusal?: ProjectTaskRefusal
+}
+
 async function requestedPackageSource(
   workspace: string,
-  manifest: NonNullable<Awaited<ReturnType<typeof packageManifest>>>,
+  manifest: PackageManifest,
   reference: ProjectTaskReference,
 ) {
+  const none: RequestedSources = { sources: [] }
   const directory = reference.directory
-  if (reference.source !== platformPathFor('posix').join(directory, 'package.json')) return []
-  if (directory === '.') return ['package.json']
+  if (reference.source !== platformPathFor('posix').join(directory, 'package.json')) return none
+  if (directory === '.') return { ...none, sources: ['package.json'] }
   const segments = directory.split('/')
   if (
     segments.length > WORKSPACE_GLOB_DEPTH ||
@@ -197,30 +178,35 @@ async function requestedPackageSource(
         !segment || segment === '.' || segment === '..' || EXCLUDED_DIRECTORIES.includes(segment),
     )
   ) {
-    return []
+    return none
   }
-  const patterns = await workspacePatterns(workspace, manifest)
+  const { patterns, pnpmFile } = await workspaceDeclaration(workspace, manifest)
   const ancestors = segments.map((_, index) => segments.slice(0, index + 1).join('/'))
-  if (
-    !patterns.some(
-      (pattern) => !pattern.startsWith('!') && matchesWorkspaceDirectory(directory, pattern),
-    ) ||
-    patterns.some(
-      (pattern) =>
-        pattern.startsWith('!') &&
-        ancestors.some((ancestor) => matchesWorkspaceDirectory(ancestor, pattern.slice(1))),
-    )
-  ) {
-    return []
+  const declared = patterns.some(
+    (pattern) => !pattern.startsWith('!') && matchesWorkspaceDirectory(directory, pattern),
+  )
+  const excludedBy = patterns.find(
+    (pattern) =>
+      pattern.startsWith('!') &&
+      ancestors.some((ancestor) => matchesWorkspaceDirectory(ancestor, pattern.slice(1))),
+  )
+  if (!(await isFolderChain(workspace, segments))) return none
+  if (declared && excludedBy === undefined) return { ...none, sources: [reference.source] }
+  const refused: RequestedSources = {
+    ...none,
+    ...(await workspaceRefusal(workspace, manifest, reference, {
+      pnpmFile,
+      excludedBy: declared ? excludedBy : undefined,
+    })),
   }
-  return (await isFolderChain(workspace, segments)) ? [reference.source] : []
+  return refused
 }
 
 /** One package source's tasks and diagnostics. Only a source that was read checks the task limit. */
 async function packageSourceTasks(
   workspace: string,
   source: string,
-  root: NonNullable<Awaited<ReturnType<typeof packageManifest>>>,
+  root: PackageManifest,
   requested?: ProjectTaskReference,
 ) {
   const tasks: DiscoveredProjectTask[] = []
@@ -268,11 +254,16 @@ async function list(workspace: string, requested?: ProjectTaskReference) {
     } satisfies ProjectTaskDiscovery
   }
   if (root === null) return { tasks, diagnostics } satisfies ProjectTaskDiscovery
-  let sources = ['package.json']
+  let sources: readonly string[] = ['package.json']
+  const refused: RefusedProjectTask[] = []
   try {
-    sources = requested
-      ? await requestedPackageSource(workspace, root, requested)
-      : await packageSources(workspace, root)
+    if (requested) {
+      const resolved = await requestedPackageSource(workspace, root, requested)
+      sources = resolved.sources
+      if (resolved.refusal) refused.push({ reference: requested, refusal: resolved.refusal })
+    } else {
+      sources = await packageSources(workspace, root)
+    }
   } catch (error) {
     diagnostics.push(taskReadError('package.json / pnpm-workspace.yaml', error))
   }
@@ -295,6 +286,7 @@ async function list(workspace: string, requested?: ProjectTaskReference) {
   return {
     tasks: tasks.slice(0, ACTION_DEFINITION_LIMITS.DISCOVERED_TASKS),
     diagnostics,
+    ...(refused.length ? { refused } : {}),
   } satisfies ProjectTaskDiscovery
 }
 

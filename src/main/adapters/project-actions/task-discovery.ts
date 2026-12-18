@@ -3,9 +3,12 @@ import { actionInvocationSchema } from '@shared/schemas/action-definitions'
 import {
   ACTION_DEFINITION_LIMITS,
   type ActionInvocation,
+  type DiscoveredProjectTask,
+  type ProjectTaskReference,
   type ResolvedActionInvocation,
 } from '@shared/types/action-definitions'
 import { projectTaskArguments } from '@shared/utils/project-task-command'
+import { describeProjectTaskRefusal } from '@shared/utils/project-task-refusal'
 import { cargoAliasReader } from './cargo-alias-reader'
 import { hatchScriptReader } from './hatch-script-reader'
 import { packageScriptReader } from './package-script-reader'
@@ -18,8 +21,38 @@ const READERS: readonly ProjectTaskReader[] = [
   cargoAliasReader,
 ]
 
-/** Fresh reads are intentional: a branch switch must never leave cached executable task bodies. */
-export async function discoverProjectTasks(workspace: string) {
+/**
+ * Why each saved reference that discovery did not list was left out, when it was left out on
+ * purpose. Each one is resolved on its own, as a launch would resolve it.
+ */
+async function refusedTasks(
+  workspace: string,
+  saved: readonly ProjectTaskReference[],
+  listed: readonly DiscoveredProjectTask[],
+) {
+  const missing = saved.filter(
+    (reference, index) =>
+      !listed.some((task) => sameTaskReference(task.reference, reference)) &&
+      saved.findIndex((other) => sameTaskReference(other, reference)) === index,
+  )
+  const resolved = await Promise.all(
+    missing.flatMap((reference) =>
+      READERS.filter((reader) => reader.provider === reference.provider).map((reader) =>
+        reader.list(workspace, reference),
+      ),
+    ),
+  )
+  return resolved.flatMap((discovery) => discovery.refused ?? [])
+}
+
+/**
+ * Fresh reads are intentional: a branch switch must never leave cached executable task bodies.
+ * `saved` names the saved task references to explain when discovery leaves them out.
+ */
+export async function discoverProjectTasks(
+  workspace: string,
+  saved: readonly ProjectTaskReference[] = [],
+) {
   const discoveries = await Promise.all(READERS.map((reader) => reader.list(workspace)))
   const tasks = discoveries.flatMap((discovery) => discovery.tasks)
   const diagnostics = discoveries.flatMap((discovery) => discovery.diagnostics)
@@ -29,7 +62,9 @@ export async function discoverProjectTasks(workspace: string) {
       message: 'Task discovery reached its size limit. Narrow the workspace package patterns.',
     })
   }
-  return { tasks: tasks.slice(0, ACTION_DEFINITION_LIMITS.DISCOVERED_TASKS), diagnostics }
+  const listed = tasks.slice(0, ACTION_DEFINITION_LIMITS.DISCOVERED_TASKS)
+  const refused = await refusedTasks(workspace, saved, listed)
+  return { tasks: listed, diagnostics, ...(refused.length ? { refused } : {}) }
 }
 
 export async function resolveActionInvocation(workspace: string, input: ActionInvocation) {
@@ -50,8 +85,15 @@ export async function resolveActionInvocation(workspace: string, input: ActionIn
     sameTaskReference(candidate.reference, reference),
   )
   if (!task) {
+    const refusal = discovery.refused?.find((refused) =>
+      sameTaskReference(refused.reference, reference),
+    )?.refusal
+    const reasons = [
+      ...(refusal ? [describeProjectTaskRefusal(refusal)] : []),
+      ...discovery.diagnostics.map((diagnostic) => diagnostic.message),
+    ]
     throw new Error(
-      `Task unavailable: ${reference.source} · ${reference.task}. ${discovery.diagnostics.map((diagnostic) => diagnostic.message).join(' ')}`.trim(),
+      `Task unavailable: ${reference.source} · ${reference.task}. ${reasons.join(' ')}`.trim(),
     )
   }
   if (task.runner === null) {

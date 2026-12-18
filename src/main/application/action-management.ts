@@ -132,11 +132,12 @@ export function manageProjectActions(rawRequest: unknown) {
         answerFolderMissing(
           workspace.workspacePath,
           catalog
-            .discover(
-              workspace.workspacePath.startsWith('pending://')
+            .discover({
+              ...workspace,
+              workspacePath: workspace.workspacePath.startsWith('pending://')
                 ? workspace.projectPath
                 : workspace.workspacePath,
-            )
+            })
             .pipe(Effect.map((discovery) => ({ type: 'discovery', discovery }) as const)),
         ),
       )

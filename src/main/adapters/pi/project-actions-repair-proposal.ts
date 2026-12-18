@@ -59,7 +59,7 @@ export async function proposeRepair(input: {
   if (!definition) throw new Error('Saved action not found. Use list to inspect available actions.')
   const discovery =
     definition.invocation.type === 'task'
-      ? await Effect.runPromise(input.catalog.discover(workspace.workspacePath))
+      ? await Effect.runPromise(input.catalog.discover(workspace))
       : { tasks: [], diagnostics: [] }
   const current = currentCommand(definition, discovery)
   const decoded = safeDecodeUnknown(commandRepairProposalSchema, {
