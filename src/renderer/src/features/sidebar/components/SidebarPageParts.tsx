@@ -25,6 +25,9 @@ export const PAGE_ICONS: Readonly<Record<SidebarPageId, LucideIcon>> = {
   waggle: Waypoints,
 }
 
+/** A dragged page dims where it started. */
+export const PAGE_DRAG_CLASS = 'transition-opacity data-[dragging=true]:opacity-40'
+
 export const PAGE_ROW_CLASS =
   'no-drag flex h-7 w-full gap-2 px-2 font-normal text-sm text-text-secondary'
 

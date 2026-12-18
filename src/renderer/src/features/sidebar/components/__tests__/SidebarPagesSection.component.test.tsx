@@ -1,10 +1,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SIDEBAR_PAGE_IDS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
+import { SIDEBAR_PAGE_IDS } from '@/shared/lib/sidebar-pages'
 import { installModalDialogStub } from '@/test-utils/modal-dialog'
-import type { SidebarSectionLayout } from '../../lib/sidebar-section-layout'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { SidebarPagesSection } from '../SidebarPagesSection'
+import {
+  LAYOUT,
+  moreRow,
+  openMore,
+  orderWithLast,
+  pageOrder,
+  row,
+} from './sidebar-pages.test-utils'
 
 const { figures, navigateMock } = vi.hoisted(() => {
   const initial: { todaySpend: string | null; needsAttention: boolean } = {
@@ -25,50 +32,6 @@ vi.mock('@/features/usage-cost', () => ({ useTodaySpend: () => figures.todaySpen
 vi.mock('@/features/scheduled-tasks', () => ({
   useScheduledTasksNeedAttention: () => figures.needsAttention,
 }))
-
-const LAYOUT: SidebarSectionLayout = {
-  pagesShown: 5,
-  pagesMore: true,
-  pagesFolded: false,
-  pagesFoldedForSpace: false,
-  pinnedRows: 0,
-  chatsBodyPx: 0,
-  chatsHeightLimitPx: null,
-}
-
-/** The order with `pages` moved to the end, behind More. */
-function orderWithLast(pages: readonly SidebarPageId[]) {
-  return [...SIDEBAR_PAGE_IDS.filter((page) => !pages.includes(page)), ...pages]
-}
-
-const row = (page: SidebarPageId) => {
-  const element = document.querySelector<HTMLElement>(
-    `[data-qa="sidebar-page-row"][data-page="${page}"]`,
-  )
-  if (!element) throw new Error(`No row for ${page}`)
-  return element
-}
-const pageOrder = () => useSidebarViewStore.getState().pageOrder
-const moreRow = () => document.querySelector<HTMLElement>('[data-qa="sidebar-pages-more"]')
-const openMore = () => {
-  const more = moreRow()
-  if (!more) throw new Error('No More row')
-  fireEvent.click(more)
-  return screen.getByRole('menu', { name: 'More pages' })
-}
-
-/** A DataTransfer stand-in with `types`, which jsdom does not implement. */
-function makeDataTransfer() {
-  const store = new Map<string, string>()
-  return {
-    effectAllowed: 'none',
-    get types() {
-      return [...store.keys()]
-    },
-    setData: (format: string, value: string) => store.set(format, value),
-    getData: (format: string) => store.get(format) ?? '',
-  }
-}
 
 beforeAll(installModalDialogStub)
 
@@ -125,41 +88,7 @@ describe('page row figures (ADR 0090, decision 7)', () => {
   })
 })
 
-describe('reordering page rows (ADR 0090, decision 4)', () => {
-  it('moves a dragged row to the row it is dropped on, and the drag does not open the page', () => {
-    render(<SidebarPagesSection layout={LAYOUT} />)
-    const dataTransfer = makeDataTransfer()
-
-    fireEvent.dragStart(row('skills'), { dataTransfer })
-    expect(row('skills')).toHaveAttribute('data-dragging', 'true')
-    fireEvent.dragOver(row('memory'), { dataTransfer })
-    expect(row('memory')).toHaveAttribute('data-drop-target', 'true')
-    fireEvent.drop(row('memory'), { dataTransfer })
-    fireEvent.dragEnd(row('skills'), { dataTransfer })
-    fireEvent.click(row('skills'))
-
-    expect(pageOrder().slice(0, 5)).toEqual(['scheduled', 'skills', 'memory', 'usage', 'archived'])
-    expect(row('memory')).not.toHaveAttribute('data-drop-target')
-    expect(navigateMock).not.toHaveBeenCalled()
-
-    // The next press is a click again.
-    fireEvent.pointerDown(row('skills'))
-    fireEvent.click(row('skills'))
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'skills' } })
-  })
-
-  it('ignores a drag that carries no page', () => {
-    render(<SidebarPagesSection layout={LAYOUT} />)
-    const dataTransfer = makeDataTransfer()
-    dataTransfer.setData('text/plain', 'memory')
-
-    fireEvent.dragOver(row('scheduled'), { dataTransfer })
-    fireEvent.drop(row('scheduled'), { dataTransfer })
-
-    expect(row('scheduled')).not.toHaveAttribute('data-drop-target')
-    expect(pageOrder()).toEqual(SIDEBAR_PAGE_IDS)
-  })
-
+describe('moving page rows from the keyboard (ADR 0090, decision 4)', () => {
   it('moves the focused row with Alt+ArrowUp and Alt+ArrowDown, keeping focus and announcing', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
@@ -170,14 +99,41 @@ describe('reordering page rows (ADR 0090, decision 4)', () => {
     expect(row('memory')).toHaveFocus()
     expect(screen.getByRole('status')).toHaveTextContent('Memory, 1 of 9')
 
-    // The ends of the shown rows stop it: More is ordered from Arrange pages.
+    // The top stops it.
     fireEvent.keyDown(row('memory'), { key: 'ArrowUp', altKey: true })
-    fireEvent.keyDown(row('skills'), { key: 'ArrowDown', altKey: true })
     expect(pageOrder()).toEqual(['memory', 'scheduled', ...SIDEBAR_PAGE_IDS.slice(2)])
 
     fireEvent.keyDown(row('memory'), { key: 'ArrowDown', altKey: true })
     expect(pageOrder()).toEqual(SIDEBAR_PAGE_IDS)
     expect(row('memory')).toHaveFocus()
+  })
+
+  it('moves the last shown row behind More with Alt+ArrowDown, focusing More', () => {
+    render(<SidebarPagesSection layout={LAYOUT} />)
+
+    act(() => row('skills').focus())
+    fireEvent.keyDown(row('skills'), { key: 'ArrowDown', altKey: true })
+
+    expect(pageOrder().slice(3, 7)).toEqual(['archived', 'agents', 'skills', 'extensions'])
+    expect(row('agents')).toBeTruthy()
+    expect(moreRow()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Skills, 6 of 9, in More')
+
+    // Moving a page out of More from the keyboard is the dialog's.
+    const menu = openMore()
+    const skills = within(menu)
+      .getAllByRole('menuitem')
+      .find((item) => item.getAttribute('data-page') === 'skills')
+    fireEvent.keyDown(skills ?? document.body, { key: 'ArrowUp', altKey: true })
+    expect(pageOrder()[5]).toBe('skills')
+  })
+
+  it('leaves the last row alone when no page is behind More', () => {
+    render(<SidebarPagesSection layout={{ ...LAYOUT, pagesShown: 9, pagesMore: false }} />)
+
+    fireEvent.keyDown(row('waggle'), { key: 'ArrowDown', altKey: true })
+
+    expect(pageOrder()).toEqual(SIDEBAR_PAGE_IDS)
   })
 })
 

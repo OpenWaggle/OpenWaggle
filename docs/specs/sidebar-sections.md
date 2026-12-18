@@ -152,8 +152,11 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   Pinned is sized in rows and Chats by a dragged height, so a section that turns two-line shows
   fewer Sessions at the same size.
 - Built: the Usage & Cost row reads today's spend from `useTodaySpend` and the Scheduled tasks
-  row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. A drag moves
-  a row among the shown rows only; a page behind More moves from "Arrange pages…".
+  row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Decision 4
+  as built: a shown row drags among the shown rows, or onto the More row to go behind More first;
+  a page drags out of the More menu onto a shown row, which pushes the last shown row into More.
+  From the keyboard, Alt+ArrowUp and Alt+ArrowDown move a shown row and Alt+ArrowDown on the last
+  one moves it behind More; a page leaves More from "Arrange pages…".
 
 ## Open
 

@@ -10,10 +10,12 @@ import {
   type SidebarPageId,
 } from '@/shared/lib/sidebar-pages'
 import { Button } from '@/shared/ui/Button'
+import { type SidebarPageDrag, useSidebarPageDrag } from '../hooks/useSidebarPageDrag'
 import { movePageTo, pagePositionAnnouncement } from '../lib/sidebar-page-order'
 import type { SidebarSectionLayout } from '../lib/sidebar-section-layout'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import {
+  PAGE_DRAG_CLASS,
   PAGE_ICONS,
   PAGE_ROW_CLASS,
   pageRowLabel,
@@ -23,8 +25,6 @@ import {
 import { SidebarPagesMore } from './SidebarPagesMore'
 
 const PAGE_PATH_PREFIX = '/pages/'
-/** A custom type, so a Pinned row or selected text dragged over a page row is never read as a move. */
-const SIDEBAR_PAGE_DRAG_TYPE = 'application/x-openwaggle-sidebar-page'
 
 /** The page the main area shows, when it shows one. */
 function sidebarPageFromPathname(pathname: string) {
@@ -37,9 +37,11 @@ function sidebarPageFromPathname(pathname: string) {
  * The Pages section (ADR 0090, decisions 3, 4, 7 and 9): a row per Sidebar page in the person's
  * order, the first ones shown and the rest behind More. How many show is the section layout's
  * call, so a short window moves rows into More without touching the order. A page opens in the
- * main area beside the sidebar, and its row is marked as the current page. A shown row is dragged,
- * or moved with Alt+ArrowUp and Alt+ArrowDown, to a new place among the shown rows; the rows
- * behind More are ordered from "Arrange pages…".
+ * main area beside the sidebar, and its row is marked as the current page.
+ *
+ * A row is dragged among the shown rows or onto More, and a More item onto a shown row
+ * (`useSidebarPageDrag`). From the keyboard, Alt+ArrowUp and Alt+ArrowDown move a shown row, and
+ * Alt+ArrowDown on the last one moves it behind More; a page leaves More from "Arrange pages…".
  */
 export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectionLayout }) {
   const pageOrder = useSidebarViewStore((state) => state.pageOrder)
@@ -55,6 +57,7 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const activePage = sidebarPageFromPathname(pathname)
   const listId = useId()
+  const moreRef = useRef<HTMLButtonElement>(null)
   const [announcement, setAnnouncement] = useState('')
   const shown = pageOrder.slice(0, layout.pagesShown)
   const rest = pageOrder.slice(layout.pagesShown)
@@ -63,11 +66,27 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
     void navigate({ to: '/pages/$page', params: { page } })
   }
 
-  /** Rows are keyed by page, so a moved row keeps its node and, moved from the keyboard, focus. */
+  /** Rows are keyed by page, so a row moved among the shown rows keeps its node and its focus. */
   function move(page: SidebarPageId, index: number) {
     const next = movePageTo(pageOrder, page, index)
     setPageOrder(next)
-    setAnnouncement(pagePositionAnnouncement(next, page))
+    const position = pagePositionAnnouncement(next, page)
+    setAnnouncement(next.indexOf(page) >= layout.pagesShown ? `${position}, in More` : position)
+  }
+
+  const drag = useSidebarPageDrag({ pageOrder, shownCount: layout.pagesShown, onMove: move })
+
+  /** A keyboard move: among the shown rows, or from the last one to behind More. */
+  function moveByKeyboard(page: SidebarPageId, index: number) {
+    if (index < 0 || index > shown.length) return
+    if (index < shown.length) {
+      move(page, index)
+      return
+    }
+    if (!layout.pagesMore) return
+    // The row leaves the list, so focus goes to where the page went.
+    moreRef.current?.focus()
+    move(page, index)
   }
 
   return (
@@ -94,11 +113,12 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
             <li key={page}>
               <SidebarPageRow
                 page={page}
-                place={{ index, count: shown.length }}
+                index={index}
                 active={page === activePage}
                 figures={figures}
+                drag={drag}
                 onOpen={() => open(page)}
-                onMove={move}
+                onKeyboardMove={(target) => moveByKeyboard(page, target)}
               />
             </li>
           ))}
@@ -108,6 +128,8 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
                 pages={rest}
                 activePage={activePage}
                 figures={figures}
+                drag={drag}
+                triggerRef={moreRef}
                 onOpen={open}
               />
             </li>
@@ -122,41 +144,35 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
 }
 
 /**
- * One shown page row. It drags as the Pinned rows do: native drag and drop under a custom type,
- * feedback written to the node rather than through state (a re-render of the dragged node cancels
- * the drag), and the drop line on the row it lands on. Alt+ArrowUp and Alt+ArrowDown are the same
- * move from the keyboard. A press that became a drag never opens the page.
+ * One shown page row: a drag source and a drop target (`useSidebarPageDrag`), whose drop line sits
+ * on the edge the page lands on. Alt+ArrowUp and Alt+ArrowDown are the same move from the keyboard.
+ * A press that became a drag never opens the page.
  */
 function SidebarPageRow({
   page,
-  place,
+  index,
   active,
   figures,
+  drag,
   onOpen,
-  onMove,
+  onKeyboardMove,
 }: {
   readonly page: SidebarPageId
-  /** Where the row sits among the shown rows, and how many are shown. */
-  readonly place: { readonly index: number; readonly count: number }
+  /** Where the row sits among the shown rows. */
+  readonly index: number
   readonly active: boolean
   readonly figures: SidebarPageFigures
+  readonly drag: SidebarPageDrag
   readonly onOpen: () => void
-  readonly onMove: (page: SidebarPageId, index: number) => void
+  readonly onKeyboardMove: (index: number) => void
 }) {
   const Icon = PAGE_ICONS[page]
-  // Set by a drag, cleared by the next press or key: Chromium sends no click after a drag, and this
-  // keeps it that way should one arrive.
-  const dragged = useRef(false)
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    // A key press is a new gesture too: Enter after an earlier drag must open the page.
-    dragged.current = false
     if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
     event.preventDefault()
-    const target = place.index + (event.key === 'ArrowUp' ? -1 : 1)
-    if (target < 0 || target >= place.count) return
-    onMove(page, target)
+    onKeyboardMove(index + (event.key === 'ArrowUp' ? -1 : 1))
   }
 
   return (
@@ -169,47 +185,17 @@ function SidebarPageRow({
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       data-qa="sidebar-page-row"
       data-page={page}
-      draggable
-      onPointerDown={() => {
-        dragged.current = false
-      }}
-      onClick={() => {
-        if (dragged.current) {
-          dragged.current = false
-          return
-        }
-        onOpen()
+      {...drag.source(page, 'shown')}
+      {...drag.row(page, index)}
+      onClick={(event) => {
+        if (!drag.consumeClick(event)) onOpen()
       }}
       onKeyDown={onKeyDown}
-      onDragStart={(event) => {
-        dragged.current = true
-        event.dataTransfer.effectAllowed = 'move'
-        event.dataTransfer.setData(SIDEBAR_PAGE_DRAG_TYPE, page)
-        event.currentTarget.setAttribute('data-dragging', 'true')
-      }}
-      onDragEnd={(event) => {
-        event.currentTarget.removeAttribute('data-dragging')
-        event.currentTarget.removeAttribute('data-drop-target')
-      }}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(SIDEBAR_PAGE_DRAG_TYPE)) return
-        event.preventDefault()
-        event.currentTarget.setAttribute('data-drop-target', 'true')
-      }}
-      onDragLeave={(event) => {
-        event.currentTarget.removeAttribute('data-drop-target')
-      }}
-      onDrop={(event) => {
-        event.currentTarget.removeAttribute('data-drop-target')
-        const source = event.dataTransfer.getData(SIDEBAR_PAGE_DRAG_TYPE)
-        if (!isSidebarPageId(source)) return
-        event.preventDefault()
-        if (source !== page) onMove(source, place.index)
-      }}
       className={cn(
         PAGE_ROW_CLASS,
-        'transition-opacity data-[dragging=true]:opacity-40',
-        'data-[drop-target=true]:shadow-[inset_0_2px_0_var(--color-accent)]',
+        PAGE_DRAG_CLASS,
+        'data-[drop-target=before]:shadow-[inset_0_2px_0_var(--color-accent)]',
+        'data-[drop-target=after]:shadow-[inset_0_-2px_0_var(--color-accent)]',
         active && 'bg-bg-active text-text-primary hover:bg-bg-active',
       )}
     >
