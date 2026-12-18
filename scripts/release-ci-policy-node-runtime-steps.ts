@@ -33,8 +33,9 @@ const HOST_NODE_26_TESTS_STEP = `      - name: Session Host's tests on Node.js 2
         run: bun run prepare:native:node && bun scripts/host-node-26-tests.ts`
 
 /*
- * The Session Host's Node entry (out/main/host-main.js) must start, answer its probe and stop with
- * code 0 on SIGTERM. Unit Tests builds it once and runs it on each Node.js line.
+ * The Session Host's Node entry (out/main/host-boot.js, which loads host-main.js) must start,
+ * answer its probe, stop with code 0 on SIGTERM and leave a compile cache. Unit Tests builds it
+ * once and runs it on each Node.js line.
  */
 const HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on Node.js
         run: bunx electron-vite build --logLevel warn && bun scripts/host-node-smoke.ts "$(command -v node)"`
