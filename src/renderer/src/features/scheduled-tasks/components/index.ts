@@ -1,2 +1,2 @@
 export { ScheduledTasksPanel } from './ScheduledTasksPanel'
-export { ScheduledTasksSettings } from './ScheduledTasksSettings'
+export { ScheduledTasksPage } from './ScheduledTasksPage'

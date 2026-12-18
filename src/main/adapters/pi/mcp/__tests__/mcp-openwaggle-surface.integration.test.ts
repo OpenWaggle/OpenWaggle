@@ -147,7 +147,7 @@ describe("Pi's MCP extension in OpenWaggle", () => {
     expect(wrapped).toEqual([])
   })
 
-  it('tells the model to use Settings > MCP when a tool result says to run /mcp', async () => {
+  it('tells the model to use the MCP page when a tool result says to run /mcp', async () => {
     // A tool that fails as Pi's MCP tools do when their server needs sign-in.
     const signInRequired = forOpenWaggleMcpSurface((pi) => {
       pi.registerTool({
@@ -167,11 +167,11 @@ describe("Pi's MCP extension in OpenWaggle", () => {
     ])
 
     expect(toolResultTexts(session)).toEqual([
-      'MCP server "docs" requires sign-in. Sign in from Settings > MCP.',
+      'MCP server "docs" requires sign-in. Sign in from the MCP page.',
     ])
   })
 
-  it('still warns when an MCP server fails to connect, pointing at Settings > MCP', async () => {
+  it('still warns when an MCP server fails to connect, pointing at the MCP page', async () => {
     const notices = await noticesOfFirstPrompt(
       forOpenWaggleMcpSurface(mcpExtension('broken', BROKEN_SERVER)),
       (calls) => calls.length > 0,
@@ -180,7 +180,7 @@ describe("Pi's MCP extension in OpenWaggle", () => {
     expect(notices).toEqual([
       [
         expect.stringMatching(
-          /^MCP servers need attention:\n {2}broken: [\s\S]*\nOpen Settings > MCP to fix this\.$/,
+          /^MCP servers need attention:\n {2}broken: [\s\S]*\nOpen MCP in the sidebar to fix this\.$/,
         ),
         'warning',
       ],

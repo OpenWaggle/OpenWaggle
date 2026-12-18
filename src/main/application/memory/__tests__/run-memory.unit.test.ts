@@ -102,7 +102,7 @@ describe("a Chat Run's Memory", () => {
         generatedBy: 'agent',
       }),
     ])
-    // Settings > Memory counts the save, by its note ID only (#622 decision 18).
+    // The Memory page counts the save, by its note ID only (#622 decision 18).
     expect(await counted()).toEqual([{ kind: 'saved', at: expect.any(Number), noteId: id }])
     const next = await prepare({ session: { ...chat, id: SessionId('chat-2') } })
     expect(next?.opening).toMatchObject({

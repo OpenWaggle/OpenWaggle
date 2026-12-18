@@ -67,7 +67,7 @@ async function openServer(name: string) {
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Open ${name} `) }))
 }
 
-describe('Settings > MCP servers', () => {
+describe('The MCP page servers', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue(mcpView(SERVERS))

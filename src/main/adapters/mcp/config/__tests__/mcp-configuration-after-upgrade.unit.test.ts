@@ -22,7 +22,7 @@ function write(filePath: string, value: unknown) {
   writeFileSync(filePath, JSON.stringify(value, null, 2))
 }
 
-describe('Settings > MCP right after an upgrade', () => {
+describe('The MCP page right after an upgrade', () => {
   it('shows the on/off state the old version had, not the files as they were', async () => {
     const piAgentDir = path.join(homeDir, '.pi', 'agent')
     write(path.join(piAgentDir, 'mcp.json'), { mcpServers: { tools: { command: 'tools-mcp' } } })

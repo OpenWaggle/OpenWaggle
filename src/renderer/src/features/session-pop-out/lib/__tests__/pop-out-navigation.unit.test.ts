@@ -53,9 +53,11 @@ describe('popOutNavigationDecision', () => {
     })
   })
 
-  // Settings, the home screen or anything else opens in the main window as a location.
+  // Settings, a Sidebar page, the home screen or anything else opens in the main window as a
+  // location.
   it.each([
     ['Settings', location('/settings/general')],
+    ['a Sidebar page', location('/pages/memory')],
     ['the home screen', location('/')],
     ['a path below its own Session', location(`${OWN_PATH}/tree`)],
   ])('sends %s to the main window', (_name, target) => {

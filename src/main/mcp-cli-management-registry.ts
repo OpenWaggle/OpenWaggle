@@ -151,13 +151,13 @@ export function vaultSecretLines(secrets: readonly string[], existingSecrets: re
   const lines: string[] = []
   if (missing.length > 0) {
     lines.push(
-      `It reads the vault secret${missing.length === 1 ? '' : 's'} ${missing.join(', ')}. Add ${missing.length === 1 ? 'it' : 'them'} in Settings > MCP > Secrets before using it.`,
+      `It reads the vault secret${missing.length === 1 ? '' : 's'} ${missing.join(', ')}. Add ${missing.length === 1 ? 'it' : 'them'} under Secrets on the MCP page before using it.`,
     )
   }
   if (existingSecrets.length > 0) {
     const one = existingSecrets.length === 1
     lines.push(
-      `It uses the vault secret${one ? '' : 's'} ${existingSecrets.join(', ')}, which already exist${one ? 's' : ''}; replace ${one ? 'it' : 'them'} in Settings > MCP > Secrets if ${one ? 'it holds' : 'they hold'} another value.`,
+      `It uses the vault secret${one ? '' : 's'} ${existingSecrets.join(', ')}, which already exist${one ? 's' : ''}; replace ${one ? 'it' : 'them'} under Secrets on the MCP page if ${one ? 'it holds' : 'they hold'} another value.`,
     )
   }
   return lines

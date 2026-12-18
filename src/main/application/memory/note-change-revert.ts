@@ -63,7 +63,7 @@ export interface RevertNoteChangeOperationInput extends NoteChangeInput {
 }
 
 const CHANGED_MESSAGE =
-  'These notes changed since, in another Session or in Settings, so they were left as they are.'
+  'These notes changed since, in another Session or on the Memory page, so they were left as they are.'
 const UNAVAILABLE_MESSAGE = 'Memory is unavailable right now, so nothing changed.'
 const NOT_RESTORABLE_MESSAGE = 'This note was saved before it could be restored from here.'
 const NOT_WRITABLE_MESSAGE =
@@ -78,7 +78,7 @@ const REPLACED_MESSAGE = 'A later correction replaced this note, so it was left 
 const UNDO_STOPPED_MESSAGE = 'The Undo of these notes stopped partway. Undo again to finish.'
 
 function overLimitMessage(neededTokens: number, limitTokens: number) {
-  return `Restoring this note would take always-loaded notes to about ${String(neededTokens)} tokens, over the limit of ${String(limitTokens)}. Unpin or shorten another note in Settings > Memory first.`
+  return `Restoring this note would take always-loaded notes to about ${String(neededTokens)} tokens, over the limit of ${String(limitTokens)}. Unpin or shorten another note on the Memory page first.`
 }
 
 /**

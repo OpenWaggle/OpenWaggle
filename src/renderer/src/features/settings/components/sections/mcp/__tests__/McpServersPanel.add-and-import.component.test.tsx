@@ -31,7 +31,7 @@ async function openAddForm() {
   return screen.getByRole('form', { name: 'Add server' })
 }
 
-describe('Settings > MCP: adding servers', () => {
+describe('The MCP page: adding servers', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue(mcpView([]))
@@ -156,7 +156,7 @@ describe('Settings > MCP: adding servers', () => {
   })
 })
 
-describe('Settings > MCP: importing from other apps', () => {
+describe('The MCP page: importing from other apps', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue(mcpView([]))

@@ -52,7 +52,7 @@ function ExtensionRouteShell({
       >
         <Button
           className="no-drag inline-flex h-8 items-center gap-2 rounded-md px-2 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
-          onClick={() => void navigate({ to: '/settings/$tab', params: { tab: 'extensions' } })}
+          onClick={() => void navigate({ to: '/pages/$page', params: { page: 'extensions' } })}
           type="button"
           variant="unstyled"
         >

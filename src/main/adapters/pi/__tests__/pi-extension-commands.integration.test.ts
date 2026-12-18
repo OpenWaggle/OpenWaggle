@@ -36,7 +36,7 @@ describe("a Session's Pi extension commands", () => {
 })
 
 describe("Pi's MCP extension in OpenWaggle", () => {
-  it('registers no /mcp command, since MCP is managed in Settings > MCP', async () => {
+  it('registers no /mcp command, since MCP is managed on the MCP page', async () => {
     const { session } = await createOpenWagglePiSession({
       extensionFactories: [
         forOpenWaggleMcpSurface(

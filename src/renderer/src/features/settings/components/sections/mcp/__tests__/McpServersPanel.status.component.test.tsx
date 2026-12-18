@@ -20,7 +20,7 @@ function renderPanel() {
   return renderWithQueryClient(<McpServersPanel projectPath={PROJECT} />)
 }
 
-describe('Settings > MCP server state', () => {
+describe('The MCP page server state', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue(mcpView(SERVERS))

@@ -74,7 +74,7 @@ describe("a global change waiting on another kept project's migration lock", () 
     await vi.waitFor(() => expect(refusal(globalFile)).toBeUndefined())
   })
 
-  it('is no longer refused once Settings > MCP is opened again, from any scope', async () => {
+  it('is no longer refused once the MCP page is opened again, from any scope', async () => {
     const { homeDir, release, service } = await keptWaitingProject()
     release()
 

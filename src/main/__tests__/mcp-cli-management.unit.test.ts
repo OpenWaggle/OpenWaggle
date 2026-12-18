@@ -170,7 +170,7 @@ describe('openwaggle mcp list', () => {
     })
 
     expect(result.logs).toContain('api: needs secret (codemode, global)')
-    expect(result.logs).toContain('  add the secret under Settings > MCP > Secrets')
+    expect(result.logs).toContain('  add the secret under Secrets on the MCP page')
     expect(result.logs).not.toContain('api: failed')
     expect(result.exitCode).toBe(1)
   })

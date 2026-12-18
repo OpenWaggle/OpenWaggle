@@ -58,14 +58,14 @@ function entryVisibility(entry: ExtensionContributionRegistryEntry, requested: r
     return {
       kind: 'needs',
       label: 'Needs trust',
-      reason: `Trust ${entry.extensionName} in Settings › Extensions to use this panel.`,
+      reason: `Trust ${entry.extensionName} on the Extensions page to use this panel.`,
     } satisfies EntryVisibility
   }
   if (eligibility.sdkCompatible === false || eligibility.updateAvailable) {
     return {
       kind: 'needs',
       label: 'Needs update',
-      reason: `Update ${entry.extensionName} in Settings › Extensions to use this panel.`,
+      reason: `Update ${entry.extensionName} on the Extensions page to use this panel.`,
     } satisfies EntryVisibility
   }
   return { kind: 'available' } satisfies EntryVisibility

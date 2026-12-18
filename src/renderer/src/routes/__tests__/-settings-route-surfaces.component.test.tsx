@@ -19,43 +19,27 @@ vi.mock('@/features/settings/components', () => ({
   ),
 }))
 
-vi.mock('@/shell', () => ({
-  SETTINGS_TABS: [
-    'general',
-    'waggle',
-    'extensions',
-    'skills',
-    'agents',
-    'mcp',
-    'archived',
-    'connections',
-  ] as const,
-}))
-
-describe('settings and skills route surfaces', () => {
+describe('settings route surface', () => {
   beforeEach(() => {
     routeMocks.pathname = '/settings/general'
   })
 
-  it('derives the settings tab from the route tab segment', async () => {
-    routeMocks.pathname = '/settings/extensions'
+  it.each(['connections', 'worktrees', 'permissions', 'notifications'])(
+    'derives the %s tab from the route tab segment',
+    async (tab) => {
+      routeMocks.pathname = `/settings/${tab}`
 
-    render(<SettingsRouteSurface tab="general" />)
+      render(<SettingsRouteSurface tab="general" />)
 
-    expect(await screen.findByText('Settings tab: extensions')).toBeInTheDocument()
-  })
+      expect(await screen.findByText(`Settings tab: ${tab}`)).toBeInTheDocument()
+    },
+  )
 
   it('falls back to the provided settings tab for non-tab paths', async () => {
     routeMocks.pathname = '/settings/unknown'
 
-    render(<SettingsRouteSurface tab="waggle" />)
+    render(<SettingsRouteSurface tab="appearance" />)
 
-    expect(await screen.findByText('Settings tab: waggle')).toBeInTheDocument()
-  })
-
-  it('shows the selected resource settings tab', async () => {
-    routeMocks.pathname = '/settings/skills'
-    render(<SettingsRouteSurface tab="general" />)
-    expect(await screen.findByText('Settings tab: skills')).toBeInTheDocument()
+    expect(await screen.findByText('Settings tab: appearance')).toBeInTheDocument()
   })
 })

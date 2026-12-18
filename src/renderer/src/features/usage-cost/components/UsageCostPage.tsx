@@ -4,12 +4,10 @@ import type {
   UsageCostSessionRow,
   UsageCostView,
 } from '@shared/types/usage-cost'
-import { ArrowLeft, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { useFullscreen } from '@/shell/useFullscreen'
-import type { UsageCostDrillDown } from '../hooks/use-usage-cost-view'
+import { type UsageCostDrillDown, useUsageCostView } from '../hooks/use-usage-cost-view'
 import { formatTimestampLabel } from '../lib/usage-cost-format'
 import { UsageCostBreakdownList } from './UsageCostBreakdownList'
 import { UsageCostDailyChart } from './UsageCostDailyChart'
@@ -37,8 +35,6 @@ export interface UsageCostPageState {
 
 interface UsageCostPageProps {
   readonly state: UsageCostPageState
-  /** Leaves the full-page view; the shell hides the sidebar and header on this route. */
-  readonly onBack: () => void
 }
 
 function hasActiveDrillDown(drillDown: UsageCostDrillDown) {
@@ -63,38 +59,22 @@ function formatTierSummary(totals: UsageCostBucket) {
   return parts.length > 0 ? parts.join(', ') : 'no priced tokens yet'
 }
 
-export function UsageCostPage({ state, onBack }: UsageCostPageProps) {
+/**
+ * The Usage & Cost page's body. It opens in the Sidebar page frame, which names it and holds the
+ * window's drag region (ADR 0090).
+ */
+export function UsageCostPage({ state }: UsageCostPageProps) {
   return (
-    <div className="flex size-full flex-col bg-bg">
-      <UsageCostTopBar onBack={onBack} />
-      <div className="min-h-0 flex-1">
-        <UsageCostBody state={state} />
-      </div>
+    <div className="size-full bg-bg">
+      <UsageCostBody state={state} />
     </div>
   )
 }
 
-/** Mirrors the Settings top bar: window drag region, traffic-light inset, and a way back. */
-function UsageCostTopBar({ onBack }: { readonly onBack: () => void }) {
-  const isFullscreen = useFullscreen()
-  return (
-    <div
-      className={cn(
-        'drag-region flex h-12 shrink-0 items-center gap-3 border-b border-border px-4',
-        !isFullscreen && 'pl-20',
-      )}
-    >
-      <Button
-        variant="unstyled"
-        onClick={onBack}
-        className="no-drag flex items-center gap-2 rounded-md px-2 py-1 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
-      >
-        <ArrowLeft className="size-4" />
-        <span className="text-xs">Back to app</span>
-      </Button>
-      <span className="no-drag text-base font-medium text-text-primary">Usage & Cost</span>
-    </div>
-  )
+/** The Usage & Cost page with its data: what the page route opens. */
+export function UsageCostPageView() {
+  const state = useUsageCostView()
+  return <UsageCostPage state={state} />
 }
 
 function CenteredMessage({ children }: { readonly children: ReactNode }) {

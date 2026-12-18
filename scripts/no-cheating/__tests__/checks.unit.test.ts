@@ -275,6 +275,15 @@ describe('silencing casts', () => {
     ])
     expect(newSuppressions('src/a.ts', after, after)).toEqual([])
   })
+
+  it('leaves the casts the route generator writes for a new route', () => {
+    const route = 'const PagesPageRoute = PagesPageRouteImport.update({\n} as any)\n'
+    expect(newSuppressions('src/renderer/src/routeTree.gen.ts', '', route)).toEqual([])
+    expect(newSuppressions('src/renderer/src/routes/pages.$page.tsx', '', route)).toHaveLength(1)
+    expect(
+      newSuppressions('src/renderer/src/routeTree.gen.ts', '', '// @ts-nocheck\n'),
+    ).toHaveLength(1)
+  })
 })
 
 describe('new open-record types', () => {

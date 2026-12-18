@@ -212,7 +212,7 @@ describe('commands a draining Session Host still accepts', () => {
       'worktrees:automatic-removal-log',
       // The Host's outstanding Desktop notifications, held in memory.
       'desktop-notifications:list',
-      // Settings > Memory's notes page and counts read the notes folder and a small Host file.
+      // The Memory page's notes list and counts read the notes folder and a small Host file.
       'memory:list-notes',
       'memory:activity-counts',
       'first-run:detect-ollama', // One request to a local Ollama, bounded at 1.5 s.

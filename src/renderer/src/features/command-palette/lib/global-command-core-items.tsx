@@ -239,7 +239,7 @@ function createViewAndOpenItems(settings: Settings, actions: CoreCommandActions)
     },
     {
       id: 'waggle',
-      label: 'Waggle settings',
+      label: 'Waggle Mode',
       icon: <Waypoints className="size-3.5" />,
       section: 'Open',
       action: () => actions.finish(() => actions.navigateTo('waggle')),

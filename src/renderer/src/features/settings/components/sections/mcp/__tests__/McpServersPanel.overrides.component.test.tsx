@@ -20,7 +20,7 @@ const PROJECT_OPENWAGGLE = {
   path: `${PROJECT}/.openwaggle/mcp.json`,
 } as const
 
-describe('Settings > MCP switches and overrides', () => {
+describe('The MCP page switches and overrides', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpServerStatuses.mockResolvedValue([])

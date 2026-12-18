@@ -106,7 +106,7 @@ function baseState(overrides: Partial<UsageCostPageState> = {}) {
 
 describe('UsageCostPage', () => {
   it('leads each Session row with its title, so the rows can be told apart', () => {
-    render(<UsageCostPage onBack={vi.fn()} state={baseState()} />)
+    render(<UsageCostPage state={baseState()} />)
 
     const sessions = screen.getByRole('region', { name: 'Sessions' })
     const row = within(sessions).getByText('Fix the flaky checkout test').closest('li')
@@ -116,21 +116,21 @@ describe('UsageCostPage', () => {
 
   it('names an untitled Session by when it started', () => {
     const untitled = SESSIONS.map((row) => ({ ...row, title: null }))
-    render(<UsageCostPage onBack={vi.fn()} state={baseState({ sessions: untitled })} />)
+    render(<UsageCostPage state={baseState({ sessions: untitled })} />)
 
     const sessions = screen.getByRole('region', { name: 'Sessions' })
     expect(within(sessions).getByText('Untitled session')).toBeInTheDocument()
   })
 
   it('counts Sessions by token use, which is not spending when the spend is $0.00', () => {
-    render(<UsageCostPage onBack={vi.fn()} state={baseState()} />)
+    render(<UsageCostPage state={baseState()} />)
 
     expect(screen.getByText('with token use in range')).toBeInTheDocument()
     expect(screen.queryByText('with spending in range')).toBeNull()
   })
 
   it('renders summary cards, the daily chart, and both breakdowns', () => {
-    render(<UsageCostPage onBack={vi.fn()} state={baseState()} />)
+    render(<UsageCostPage state={baseState()} />)
 
     expect(screen.getByText('Estimated spend')).toBeInTheDocument()
     expect(screen.getByText('$1.75')).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('UsageCostPage', () => {
   })
 
   it('shows the unpriced-tokens notice when a share has no price', () => {
-    render(<UsageCostPage onBack={vi.fn()} state={baseState()} />)
+    render(<UsageCostPage state={baseState()} />)
     expect(screen.getByText(/no recorded price and are excluded from cost/i)).toBeInTheDocument()
   })
 
@@ -157,7 +157,7 @@ describe('UsageCostPage', () => {
         models: VIEW.models.map((model) => ({ ...model, unpricedTokens: 0 })),
       },
     })
-    render(<UsageCostPage onBack={vi.fn()} state={state} />)
+    render(<UsageCostPage state={state} />)
     expect(screen.queryByText(/no recorded price and are excluded/i)).toBeNull()
   })
 
@@ -167,7 +167,7 @@ describe('UsageCostPage', () => {
       drillDown: { provider: 'anthropic', modelId: 'claude-opus-5-5' },
       toggleModel,
     })
-    render(<UsageCostPage onBack={vi.fn()} state={state} />)
+    render(<UsageCostPage state={state} />)
 
     fireEvent.click(screen.getByRole('button', { name: /claude-opus-5-5/ }))
     expect(toggleModel).toHaveBeenCalledWith(
@@ -194,7 +194,7 @@ describe('UsageCostPage', () => {
       },
       sessions: [],
     })
-    render(<UsageCostPage onBack={vi.fn()} state={state} />)
+    render(<UsageCostPage state={state} />)
 
     expect(screen.getByText('No spending in this window')).toBeInTheDocument()
     expect(screen.queryByText('Daily spending')).toBeNull()
@@ -203,10 +203,7 @@ describe('UsageCostPage', () => {
   it('surfaces a retryable error state', () => {
     const refresh = vi.fn()
     render(
-      <UsageCostPage
-        onBack={vi.fn()}
-        state={baseState({ isError: true, errorMessage: 'Scan failed.', refresh })}
-      />,
+      <UsageCostPage state={baseState({ isError: true, errorMessage: 'Scan failed.', refresh })} />,
     )
 
     expect(screen.getByText('Usage & Cost is unavailable')).toBeInTheDocument()
@@ -214,20 +211,8 @@ describe('UsageCostPage', () => {
     expect(refresh).toHaveBeenCalled()
   })
 
-  it('offers a way back to the app in every state', () => {
-    const onBack = vi.fn()
-    const { rerender } = render(<UsageCostPage onBack={onBack} state={baseState({ view: null })} />)
+  it('says it is scanning until the first view arrives', () => {
+    render(<UsageCostPage state={baseState({ view: null })} />)
     expect(screen.getByRole('status')).toHaveTextContent('Scanning Pi sessions…')
-    // The top bar names the view even before the scan finishes.
-    expect(screen.getByText('Usage & Cost')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /back to app/i }))
-
-    rerender(<UsageCostPage onBack={onBack} state={baseState({ isError: true })} />)
-    fireEvent.click(screen.getByRole('button', { name: /back to app/i }))
-
-    rerender(<UsageCostPage onBack={onBack} state={baseState()} />)
-    fireEvent.click(screen.getByRole('button', { name: /back to app/i }))
-
-    expect(onBack).toHaveBeenCalledTimes(3)
   })
 })

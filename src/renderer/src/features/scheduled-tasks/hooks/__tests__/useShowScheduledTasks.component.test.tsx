@@ -62,7 +62,7 @@ const TASKS = [
     target: { kind: 'launch', projectPath: null, archiveFinishedSessions: false },
   }),
 ]
-const SETTINGS = { to: '/settings/$tab', params: { tab: 'scheduled' } }
+const PAGE = { to: '/pages/$page', params: { page: 'scheduled' } }
 
 function renderShow(withTasks = true) {
   const rendered = renderHookWithQueryClient(() => useShowScheduledTasks())
@@ -79,7 +79,7 @@ describe('opening a Scheduled task where the user is', () => {
     mocks.chatSessionId = null
     useScheduledTasksNavigationStore.setState({
       panel: { kind: 'list' },
-      settings: { kind: 'list' },
+      page: { kind: 'list' },
     })
   })
 
@@ -94,11 +94,11 @@ describe('opening a Scheduled task where the user is', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
-  it('uses Settings for another project’s task, a task the list does not know, or no chat', () => {
+  it('uses the page for another project’s task, a task the list does not know, or no chat', () => {
     const show = renderShow()
     act(() => show.current({ kind: 'task', taskId: 'beta' }))
-    expect(mocks.navigate).toHaveBeenLastCalledWith(SETTINGS)
-    expect(useScheduledTasksNavigationStore.getState().settings).toEqual({
+    expect(mocks.navigate).toHaveBeenLastCalledWith(PAGE)
+    expect(useScheduledTasksNavigationStore.getState().page).toEqual({
       kind: 'task',
       taskId: 'beta',
     })
@@ -106,7 +106,7 @@ describe('opening a Scheduled task where the user is', () => {
     act(() => show.current({ kind: 'task', taskId: 'not-loaded' }))
     expect(mocks.navigate).toHaveBeenCalledTimes(2)
 
-    mocks.pathname = '/usage'
+    mocks.pathname = '/pages/usage'
     act(() => show.current({ kind: 'new', defaults: { kind: 'launch' } }))
     expect(mocks.navigate).toHaveBeenCalledTimes(3)
     expect(mocks.showSurface).not.toHaveBeenCalled()
@@ -136,11 +136,11 @@ describe('opening a Scheduled task where the user is', () => {
       ['a Heartbeat into another chat', { kind: 'task', taskId: 'into-other-chat' }],
       ['a project’s task', { kind: 'task', taskId: 'beta' }],
       ['a new task in a project', { kind: 'new', defaults: { projectPath: '/projects/beta' } }],
-    ] as const)('uses Settings for %s', (_name, view) => {
+    ] as const)('uses the page for %s', (_name, view) => {
       const show = renderShow()
       act(() => show.current(view))
-      expect(mocks.navigate).toHaveBeenLastCalledWith(SETTINGS)
-      expect(useScheduledTasksNavigationStore.getState().settings).toEqual(view)
+      expect(mocks.navigate).toHaveBeenLastCalledWith(PAGE)
+      expect(useScheduledTasksNavigationStore.getState().page).toEqual(view)
       expect(mocks.showSurface).not.toHaveBeenCalled()
     })
   })

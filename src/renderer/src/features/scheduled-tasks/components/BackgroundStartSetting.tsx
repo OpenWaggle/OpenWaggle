@@ -3,7 +3,7 @@ import { useBackgroundStart } from '../hooks/useBackgroundStart'
 
 const LABEL = 'Background start'
 
-/** Settings › Scheduled tasks row: start only the Session Host at login, so Scheduled tasks survive a restart. */
+/** The Scheduled tasks page's row: start only the Session Host at login, so Scheduled tasks survive a restart. */
 export function BackgroundStartSetting() {
   const backgroundStart = useBackgroundStart()
   const status = backgroundStart.status

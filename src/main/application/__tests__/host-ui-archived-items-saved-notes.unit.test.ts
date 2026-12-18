@@ -24,7 +24,7 @@ vi.mock('../../utils/stream-bridge', () => ({
 import { deleteArchivedSessions } from '../host-ui-archived-items-operations'
 
 /**
- * Settings > Archived items deletes the notes the deleted sessions saved when the person ticked it
+ * The Archived items page deletes the notes the deleted sessions saved when the person ticked it
  * (#622 decision 9), and only theirs.
  */
 

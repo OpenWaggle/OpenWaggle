@@ -20,7 +20,7 @@ async function save(name: string, value: string) {
   return form
 }
 
-describe('Settings > MCP > Secrets', () => {
+describe("The MCP page's Secrets", () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.listMcpSecrets.mockResolvedValue([])
