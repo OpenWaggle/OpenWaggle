@@ -1,4 +1,4 @@
-import { readdir, readFile, stat, utimes, writeFile } from 'node:fs/promises'
+import { readdir, readFile, stat, truncate, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
@@ -74,6 +74,9 @@ async function pinnedPage(vault: Awaited<ReturnType<typeof testVault>>, name: st
 
 /** An edit made well after the failed write that left the backup. */
 const LATER_EDIT_MS = 120_000
+
+/** Bytes cut from the end of a backup, as a write that did not finish leaves it. */
+const CUT_BYTES = 10
 
 const TRAVEL = '# Travel\n\nWindow seat.\nAisle on night trains.\n'
 
@@ -178,5 +181,43 @@ describe('a backup left by a write that could not finish (PR #650 review)', () =
     expect(JSON.stringify(logged)).not.toMatch(/Window seat|Rewritten by hand/)
     expect(JSON.stringify(logged)).not.toContain(vault.dataFolder)
     warn.mockRestore()
+  })
+
+  // A crash before the backup reached the disk, or a short write, left its header but not all of
+  // the page: putting it back would cut the person's untouched page to a prefix of itself.
+  it('leaves the page byte for byte when the backup it left was cut short', async () => {
+    const vault = await testVault()
+    await vault.write('Travel.md', TRAVEL)
+    await vault.write('Food.md', 'No coriander.')
+    failPageWrites('Travel.md', vault.dataFolder, 2)
+    await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
+    const [left] = await backupFiles(vault.dataFolder)
+    if (left === undefined) throw new Error('Expected the backup')
+    const backup = path.join(vault.dataFolder, left)
+    const written = await stat(backup)
+    await truncate(backup, written.size - CUT_BYTES)
+    await utimes(backup, written.mtime, written.mtime)
+    // The page as it was: the failed write never reached it.
+    const page = path.join(vault.vault, 'Travel.md')
+    await writeFile(page, TRAVEL)
+    await utimes(page, written.mtime, written.mtime)
+
+    await pinnedPage(vault, 'Food')
+
+    expect((await readFile(page)).toString('hex')).toBe(Buffer.from(TRAVEL).toString('hex'))
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
+  })
+})
+
+describe("the backup's own write (PR #650 review)", () => {
+  it('goes through a temporary file, removed when the write fails, and the page is not touched', async () => {
+    const vault = await testVault()
+    await vault.write('Travel.md', TRAVEL)
+    failPageWrites('.page-backup.tmp', vault.dataFolder, 1)
+
+    await expect(pinnedPage(vault, 'Travel')).rejects.toThrow()
+
+    expect(await vault.read('Travel.md')).toBe(TRAVEL)
+    expect(await backupFiles(vault.dataFolder)).toEqual([])
   })
 })

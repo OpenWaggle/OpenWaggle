@@ -162,9 +162,11 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   (`editFrontmatter` inserts lines ended as the YAML's first line), so pin then unpin gives back
   the bytes; a header that is not a mapping fails `invalid` naming why, never quoting it. A pin of a user page is rewritten in place
   (`rewritePageFile`), never temp + rename: its birthtime orders pinned pages. In place truncates
-  first, so its path and bytes go to a synced `<hash>.page-backup` beside the index (never the
-  vault; `vault-page-backup.ts`), created exclusively, written back on a failed write and removed
-  after. One left by a crash or a failed put-back is settled under the lock before the next write
+  first, so its path and bytes go to a `<hash>.page-backup` beside the index (never the vault;
+  `vault-page-backup.ts`), written to `.tmp`, synced and renamed into place, never over one
+  already there; its first line holds the path, the bytes' length and SHA-256, and a backup that
+  does not match them is `unreadable` (cut short: the page is left alone, the backup removed). It
+  is written back on a failed write and removed after. One left by a crash or a failed put-back is settled under the lock before the next write
   (`locked` in `vault-store.ts`): put back when its page differs and was last modified within
   60 s of the backup's mtime (the failed write), then removed. A page changed later is the
   person's edit: left alone, and the backup renamed `<hash>.page-backup-<UTC time>` so it no

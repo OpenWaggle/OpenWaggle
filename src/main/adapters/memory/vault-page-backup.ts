@@ -8,13 +8,19 @@
 import { MemoryProviderError } from '../../ports/memory-provider'
 import { fileModifiedMs, isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { sha256 } from '../platform/hashing'
 import { writeFileSynced } from '../platform-file-access'
 import { BYTE_ORDER_MARK, pageInside, pageStillThere, regularFile } from './vault-files'
 
 const UTF8_BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf] as const
 const LINE_FEED = 0x0a
-/** The first line of a page backup, before the page's path inside the vault. */
+/**
+ * The first line of a page backup starts so, then names the page's path inside the vault, the
+ * length of the page's bytes and their SHA-256, separated by spaces.
+ */
 const BACKUP_HEADER = 'openwaggle-page-backup '
+/** A backup's own write goes to this file beside it and is renamed into place once synced. */
+const BACKUP_TEMPORARY_SUFFIX = '.tmp'
 /**
  * A page modified up to this long after its backup was written was modified by the write that
  * failed; one modified later was changed by the person, so the backup is not put back over it.
@@ -27,15 +33,16 @@ const FAILED_WRITE_WINDOW_MS = 60_000
  * A byte order mark the page starts with is kept: `readPageFile` leaves it out of the text.
  *
  * Writing in place truncates the page first, so its path and bytes are written and synced to
- * `backup` (outside the vault, never over a backup already there) before, put back when the write
- * fails, and removed once the page is written. A backup a crash or a failed put-back leaves is put
- * back by `settlePageBackup` before the next write.
+ * `backup` (outside the vault, through a temporary file renamed into place, never over a backup
+ * already there) before, put back when the write fails, and removed once the page is written. A
+ * backup a crash or a failed put-back leaves is put back by `settlePageBackup` before the next
+ * write.
  */
 export async function rewritePageFile(root: string, path: string, content: string, backup: string) {
   if ((await regularFile(root, path)) === null) return false
   const file = await pageInside(root, path)
   const original = await withFileSystem((fs) => fs.readFile(file))
-  await runPlatformEffect(writeFileSynced(backup, backupBytes(path, original), { exclusive: true }))
+  await writeBackup(backup, backupBytes(path, original))
   const marked = startsWithByteOrderMark(original) && !content.startsWith(BYTE_ORDER_MARK)
   try {
     await runPlatformEffect(
@@ -60,13 +67,33 @@ export async function rewritePageFile(root: string, path: string, content: strin
   return true
 }
 
+/**
+ * Writes the backup to a temporary file, syncs it and renames it into place, so a backup is there
+ * only once all of it is; the temporary file goes when the write fails. Never over a backup:
+ * `settlePageBackup` runs first under the same lock.
+ */
+async function writeBackup(backup: string, bytes: Uint8Array) {
+  if ((await readBackup(backup)) !== null) {
+    throw new MemoryProviderError('unavailable', `A page backup is still at ${backup}.`)
+  }
+  const temporary = `${backup}${BACKUP_TEMPORARY_SUFFIX}`
+  try {
+    await runPlatformEffect(writeFileSynced(temporary, bytes, {}))
+    await withFileSystem((fs) => fs.rename(temporary, backup))
+  } catch (error) {
+    await removeBackup(temporary).catch(() => undefined)
+    throw error
+  }
+}
+
 function startsWithByteOrderMark(bytes: Uint8Array) {
   return UTF8_BYTE_ORDER_MARK.every((byte, index) => bytes[index] === byte)
 }
 
-/** A backup: one line naming the page by its path inside the vault, then the page's bytes. */
+/** A backup: one line naming the page and its bytes' length and SHA-256, then the bytes. */
 function backupBytes(path: string, original: Uint8Array) {
-  const header = new TextEncoder().encode(`${BACKUP_HEADER}${encodeURIComponent(path)}\n`)
+  const fields = [encodeURIComponent(path), original.length, sha256(original, 'hex')]
+  const header = new TextEncoder().encode(`${BACKUP_HEADER}${fields.join(' ')}\n`)
   const bytes = new Uint8Array(header.length + original.length)
   bytes.set(header)
   bytes.set(original, header.length)
@@ -81,16 +108,22 @@ function decodedPath(encoded: string) {
   }
 }
 
-/** The page a backup names and its bytes; null when the backup was cut short or is not one. */
+/**
+ * The page a backup names and its bytes; null when the backup is not one, or was cut short: its
+ * bytes are not the length and SHA-256 its first line gives.
+ */
 function backupOf(bytes: Uint8Array) {
   const end = bytes.indexOf(LINE_FEED)
   if (end === -1) return null
   const line = new TextDecoder().decode(bytes.subarray(0, end))
   if (!line.startsWith(BACKUP_HEADER)) return null
-  const path = decodedPath(line.slice(BACKUP_HEADER.length))
+  const [encodedPath = '', length, hash] = line.slice(BACKUP_HEADER.length).split(' ')
+  const path = decodedPath(encodedPath)
   const segments = path?.split('/') ?? []
   if (path === null || segments.some((segment) => segment === '' || segment === '..')) return null
-  return { path, original: bytes.subarray(end + 1) }
+  const original = bytes.subarray(end + 1)
+  if (length !== String(original.length) || hash !== sha256(original, 'hex')) return null
+  return { path, original }
 }
 
 function sameBytes(left: Uint8Array, right: Uint8Array) {
@@ -110,7 +143,8 @@ async function readBackup(backup: string) {
  * What became of a backup a write left: `restored` to its page, which differed; `matched`, its
  * page already the same; `gone`, its page no longer there; `kept` under `keptBackup` (a file
  * name in the data folder), its page changed by the person after the failed write; `unreadable`,
- * cut short while it was written, before its page was touched.
+ * not a backup or not all of one (a length or SHA-256 that does not match its bytes): its page is
+ * left as it is, since a write that did not finish the backup cannot have reached the page.
  */
 type SettledPageBackup =
   | { readonly outcome: 'restored' | 'matched' | 'gone'; readonly path: string }
@@ -133,6 +167,7 @@ interface LeftBackup {
  * backup whose page cannot be written stays.
  */
 export async function settlePageBackup(root: string, backup: string) {
+  await removeBackup(`${backup}${BACKUP_TEMPORARY_SUFFIX}`)
   const bytes = await readBackup(backup)
   if (bytes === null) return null
   const left = backupOf(bytes)
