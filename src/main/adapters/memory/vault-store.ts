@@ -35,6 +35,8 @@ export interface VaultStoreContext {
   readonly root: string
   /** The file the write lock is taken on, outside the vault. */
   readonly writeLock: string
+  /** Where a user's page is kept while a pin rewrites it, outside the vault. */
+  readonly pageBackup: string
   /** A page's text as the index last read it. */
   readonly bodyOf: (path: string) => string
   readonly layout: VaultLayout
@@ -141,13 +143,17 @@ async function writeAgentPage(
 
 /**
  * Pins or unpins the user's page, read again under the lock so an edit made since the index read
- * it stays, and rewritten in place so the file keeps its mode and creation time.
+ * it stays, and rewritten in place so the file keeps its mode and creation time. The page as it
+ * was is kept in the data folder until the rewrite is done, so a failed write puts it back.
  */
 async function pinUserPage(context: VaultStoreContext, page: VaultNote, note: Note) {
   const content = await readPageFile(context.root, page.page.path)
   const pinned = content === null ? null : withPagePin(content, note.load === 'always')
   if (pinned === content) return
-  if (pinned === null || !(await rewritePageFile(context.root, page.page.path, pinned))) {
+  if (
+    pinned === null ||
+    !(await rewritePageFile(context.root, page.page.path, pinned, context.pageBackup))
+  ) {
     throw readOnlyError([page.note])
   }
 }

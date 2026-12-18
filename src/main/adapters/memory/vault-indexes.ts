@@ -2,8 +2,9 @@
  * The Vault provider's indexes, one SQLite file per vault in OpenWaggle's data folder (#622
  * decision 24), named by a hash of the vault's real path. Each opens on first use and stays open;
  * operations on one vault run one at a time, so a walk never races a write. Beside each index is
- * the vault's write lock, which every Session Host takes before it changes the vault: in the data
- * folder, so OpenWaggle writes nothing in the vault outside the agent's folder (ADR 0090). After
+ * the vault's write lock, which every Session Host takes before it changes the vault, and the
+ * backup of a user's page while a pin rewrites it: in the data folder, so OpenWaggle writes nothing
+ * in the vault outside the agent's folder (ADR 0090). After
  * each operation the meaning index catches up in the background (`vault-meaning.ts`).
  */
 import { withFileSystem } from '../../platform/platform-file-errors'
@@ -22,10 +23,17 @@ export interface VaultIndexesOptions {
   readonly model?: SessionEmbeddingModel
 }
 
-interface OpenIndex {
-  readonly index: VaultIndex
+/** The files beside a vault's index that its writes use, in OpenWaggle's data folder. */
+export interface VaultDataFiles {
   /** The file the vault's write lock is taken on (proper-lockfile adds `.lock` to it). */
   readonly writeLock: string
+  /** A user's page as it was, kept while a pin rewrites the page in place. */
+  readonly pageBackup: string
+}
+
+interface OpenIndex {
+  readonly index: VaultIndex
+  readonly files: VaultDataFiles
   readonly meaning: VaultMeaning | null
   turn: Promise<unknown>
 }
@@ -34,7 +42,7 @@ export interface VaultIndexes {
   /** Runs `run` with the vault's index once the operations before it on that vault finished. */
   readonly exclusive: <T>(
     root: string,
-    run: (index: VaultIndex, meaning: VaultMeaning | null, writeLock: string) => Promise<T>,
+    run: (index: VaultIndex, meaning: VaultMeaning | null, files: VaultDataFiles) => Promise<T>,
   ) => Promise<T>
   /** Resolves when no meaning indexing runs in the background. */
   readonly settled: () => Promise<void>
@@ -54,7 +62,10 @@ export function createVaultIndexes(options: VaultIndexesOptions) {
     const index = new VaultIndex(platformPath().join(options.folder, `${name}.sqlite`))
     const entry: OpenIndex = {
       index,
-      writeLock: platformPath().join(options.folder, `${name}.write`),
+      files: {
+        writeLock: platformPath().join(options.folder, `${name}.write`),
+        pageBackup: platformPath().join(options.folder, `${name}.page-backup`),
+      },
       meaning: options.model ? createVaultMeaning(index.db, options.model) : null,
       turn: Promise.resolve(),
     }
@@ -66,8 +77,8 @@ export function createVaultIndexes(options: VaultIndexesOptions) {
     exclusive: async (root, run) => {
       const entry = await opened(root)
       const result = entry.turn.then(
-        () => run(entry.index, entry.meaning, entry.writeLock),
-        () => run(entry.index, entry.meaning, entry.writeLock),
+        () => run(entry.index, entry.meaning, entry.files),
+        () => run(entry.index, entry.meaning, entry.files),
       )
       entry.turn = result.catch(() => undefined)
       try {

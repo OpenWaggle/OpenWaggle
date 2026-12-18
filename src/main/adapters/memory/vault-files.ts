@@ -203,13 +203,40 @@ export async function writePageFile(root: string, path: string, content: string)
 /**
  * Rewrites a page the user wrote in place, through real folders inside the vault: the same file,
  * so its mode, owner and creation time (which orders pinned pages) stay. False when it is gone.
+ *
+ * Writing in place truncates the page first, so its bytes are written and synced to `backup`
+ * (outside the vault) before, put back when the write fails, and removed once the page is
+ * written. A backup that cannot be put back stays, so the page can still be recovered from it.
  */
-export async function rewritePageFile(root: string, path: string, content: string) {
+export async function rewritePageFile(root: string, path: string, content: string, backup: string) {
   if ((await regularFile(root, path)) === null) return false
   const folder = absolute(root, path.slice(0, Math.max(0, path.lastIndexOf('/'))))
   if (!isInside(root, await runPlatformEffect(realPathAsStored(folder)))) throw outside(root, path)
-  await runPlatformEffect(writeFileSynced(absolute(root, path), content, {}))
+  const file = absolute(root, path)
+  const original = await withFileSystem((fs) => fs.readFile(file))
+  await runPlatformEffect(writeFileSynced(backup, original, {}))
+  try {
+    await runPlatformEffect(writeFileSynced(file, content, {}))
+  } catch (error) {
+    const restored = await runPlatformEffect(writeFileSynced(file, original, {})).then(
+      () => true,
+      () => false,
+    )
+    if (!restored) {
+      throw unavailable(
+        `${path} could not be rewritten or put back; its earlier text is in ${backup}.`,
+        error,
+      )
+    }
+    await removeBackup(backup)
+    throw error
+  }
+  await removeBackup(backup)
   return true
+}
+
+function removeBackup(backup: string) {
+  return withFileSystem((fs) => fs.remove(backup, { force: true }))
 }
 
 /** Removes a page reached through real folders inside the vault; false when it was already gone. */

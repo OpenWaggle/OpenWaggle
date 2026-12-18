@@ -158,7 +158,9 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   `<hash>.write`, beside the index: nothing is written in the vault outside the agent folder). An mtime/size pair that does not change is not re-read: tests that rewrite a page must
   change its size or set its mtime. `readPageFile` drops a leading BOM (so a header is found and a
   rewrite drops it). A pin of a user page is rewritten in place
-  (`rewritePageFile`), never temp + rename: its birthtime orders pinned pages. A header that does not parse is logged with YAML's error codes only, since
+  (`rewritePageFile`), never temp + rename: its birthtime orders pinned pages. In place truncates
+  first, so its bytes go to a synced `<hash>.page-backup` beside the index (never the vault), are
+  written back on a failed write and removed after; one that cannot be put back stays and is named. A header that does not parse is logged with YAML's error codes only, since
   its messages quote the header's lines.
 - A user page is a `Note` with `readOnly: true`, a `p_` page ID hashed from its path,
   `generatedBy: 'user'`, `environmentId: ''`, the file name as text and the page as details.

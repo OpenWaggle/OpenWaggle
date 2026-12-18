@@ -52,12 +52,13 @@ export interface TemporaryFileWrite {
 }
 
 /**
- * Writes `text` to a new file at `filePath` (or truncates the one there) and syncs it to disk
- * before closing it, as `open`, `writeFile`, `sync` and `close` on a Node file handle did.
+ * Writes `content` (text as UTF-8, or bytes as they are) to a new file at `filePath` (or truncates
+ * the one there) and syncs it to disk before closing it, as `open`, `writeFile`, `sync` and
+ * `close` on a Node file handle did.
  */
 export function writeFileSynced(
   filePath: string,
-  text: string,
+  content: string | Uint8Array,
   options: { readonly mode?: number },
 ) {
   return Effect.scoped(
@@ -67,7 +68,9 @@ export function writeFileSynced(
         flag: 'w',
         ...(options.mode === undefined ? {} : { mode: options.mode }),
       })
-      yield* file.writeAll(new TextEncoder().encode(text))
+      yield* file.writeAll(
+        typeof content === 'string' ? new TextEncoder().encode(content) : content,
+      )
       yield* file.sync
     }),
   )

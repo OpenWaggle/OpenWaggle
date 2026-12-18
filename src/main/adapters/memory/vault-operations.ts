@@ -23,7 +23,7 @@ import type {
 } from '../../ports/memory-provider'
 import { openVaultRoot } from './vault-files'
 import type { VaultIndex } from './vault-index'
-import type { VaultIndexes } from './vault-indexes'
+import type { VaultDataFiles, VaultIndexes } from './vault-indexes'
 import { scopeFolders, type VaultLayout, vaultLayout } from './vault-layout'
 import type { VaultMeaning } from './vault-meaning'
 import { noteWithPage, type VaultNote, vaultNotes } from './vault-notes'
@@ -47,8 +47,8 @@ interface VaultContext {
   readonly settings: MemoryVaultSettings
   readonly index: VaultIndex
   readonly meaning: VaultMeaning | null
-  /** The vault's write lock, in OpenWaggle's data folder beside the index. */
-  readonly writeLock: string
+  /** The vault's write lock and page backup, in OpenWaggle's data folder beside the index. */
+  readonly files: VaultDataFiles
   readonly now: number
 }
 
@@ -113,7 +113,8 @@ function storeContext(context: VaultContext, scope: NoteScope) {
   return {
     root: context.root,
     bodyOf: bodyOf(context),
-    writeLock: context.writeLock,
+    writeLock: context.files.writeLock,
+    pageBackup: context.files.pageBackup,
     layout: context.layout,
     scope,
     notes: notesOf(context, scope),
@@ -144,10 +145,10 @@ export function createVaultOperations(options: VaultOperationsOptions) {
   ) {
     const root = await openVaultRoot(settings.folder)
     const layout = vaultLayout(settings)
-    return options.indexes.exclusive(root, async (index, meaning, writeLock) => {
+    return options.indexes.exclusive(root, async (index, meaning, files) => {
       await refreshVaultIndex(index, root, layout)
       const now = (options.now ?? Date.now)()
-      return run({ root, layout, settings, index, meaning, writeLock, now })
+      return run({ root, layout, settings, index, meaning, files, now })
     })
   }
 
