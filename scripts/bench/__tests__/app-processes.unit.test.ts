@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { APPIMAGE_SESSION_HOST_LAUNCHER_NAME } from '../../../src/main/host-main-file'
 import {
   appMemory,
   AppProcessTracker,
@@ -94,7 +95,7 @@ describe('the app processes', () => {
 
   it("does not take an AppImage Host's launcher shell for the Host it runs", () => {
     const launcher = [
-      '/bin/sh -c app=$1 openwaggle-appimage-session-host /home/runner/openwaggle.AppImage',
+      `/bin/sh -c app=$1 ${APPIMAGE_SESSION_HOST_LAUNCHER_NAME} /home/runner/openwaggle.AppImage`,
       'openwaggle resources/app.asar/out/main/host-main.js --expose-gc',
     ].join(' ')
 

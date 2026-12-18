@@ -30,7 +30,7 @@ import {
   stopElectronApp,
   stopProcessesUnder,
 } from './electron-installed-app'
-import { isSessionHostCommandLine } from '../../src/main/host-main-file'
+import { isSessionHostCommandLine } from './session-host-command-line'
 
 const IDLE_MS = 10_000
 const LAUNCH_TIMEOUT_MS = 120_000

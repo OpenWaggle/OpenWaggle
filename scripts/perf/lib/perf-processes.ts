@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { isSessionHostCommandLine } from '../../../src/main/host-main-file'
+import { isSessionHostCommandLine } from '../../bench/session-host-command-line'
 
 export interface ProcessSample {
   readonly footprint: number

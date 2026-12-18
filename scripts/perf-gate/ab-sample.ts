@@ -25,7 +25,7 @@ import {
   stopElectronApp,
 } from '../bench/electron-installed-app'
 import { type Launched, type LaunchTimings, launchUntilChatReady } from './ab-launch'
-import { isSessionHostCommandLine } from '../../src/main/host-main-file'
+import { isSessionHostCommandLine } from '../bench/session-host-command-line'
 
 const CLI_TIMEOUT_MS = 180_000
 const HOST_EXIT_TIMEOUT_MS = 15_000

@@ -16,7 +16,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { isSessionHostCommandLine } from '../../src/main/host-main-file'
+import { isSessionHostCommandLine } from './session-host-command-line'
 
 export interface ProcessRow {
   readonly pid: number
