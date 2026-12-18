@@ -100,10 +100,15 @@ function namesPlanAllowance(lower: string) {
   )
 }
 
+/**
+ * A 429 is a rate limit whatever else the text says. Rate-limit prose alone is not, beside a 401 or
+ * 403: an auth failure that links to rate-limit docs still needs its key fixed, not a Retry.
+ */
 function isRateLimited(lower: string) {
   return (
     containsStatus(lower, ['429']) ||
-    containsAny(lower, ['rate limit', 'rate_limit', 'too many requests'])
+    (containsAny(lower, ['rate limit', 'rate_limit', 'too many requests']) &&
+      !containsStatus(lower, ['401', '403']))
   )
 }
 

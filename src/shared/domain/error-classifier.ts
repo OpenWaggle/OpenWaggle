@@ -23,11 +23,15 @@ function shownMessage(meta: ErrorCodeMeta, message: string) {
   return start < 0 ? meta.userMessage : message.slice(start)
 }
 
-/** The provider's own words, without the JSON body and status a provider SDK wraps them in. */
+/**
+ * The provider's own words, without the JSON body and status a provider SDK wraps them in. None
+ * when all there is is the headline itself, as for a Run the Host settled as failed without the
+ * provider's error reaching this window: the card would say it twice.
+ */
 function providerMessage(meta: ErrorCodeMeta, message: string) {
   if (!meta.showsProviderMessage) return undefined
   const text = (extractInnerErrorMessage(message)?.message ?? message).trim()
-  return text === '' ? undefined : text
+  return text === '' || text === meta.userMessage ? undefined : text
 }
 
 /**

@@ -171,6 +171,14 @@ describe('classifyErrorMessage', () => {
         'api-key-invalid',
         'a 429 inside a trace id, which is no status',
       ],
+      [
+        'Error: 401 invalid. Rate limit docs: use an API key',
+        'api-key-invalid',
+        'an auth failure that names rate limits',
+      ],
+      ['status:503 upstream unavailable', 'provider-down', 'a standalone 503'],
+      ['Error code: 529 - overloaded', 'provider-down', 'a standalone 529'],
+      ['upstream answered in 503ms', 'unknown', 'a 503 glued to a unit, which is no status'],
     ])('classifies %s as %s (%s)', (message, code) => {
       expect(classifyErrorMessage(message).code).toBe(code)
     })
@@ -204,6 +212,14 @@ describe('classifyErrorMessage', () => {
         providerMessage: 'You have hit your ChatGPT usage limit (plus plan). Try again in ~33 min.',
         retryable: false,
       })
+    })
+
+    it('shows no provider text that only repeats the headline', () => {
+      expect(classifyErrorMessage('Usage limit reached')).toMatchObject({
+        code: 'usage-limit-reached',
+        userMessage: 'Usage limit reached',
+      })
+      expect(classifyErrorMessage('Usage limit reached').providerMessage).toBeUndefined()
     })
 
     it('shows the provider text without the JSON Pi wraps it in, keeping its usage link', () => {
