@@ -195,7 +195,8 @@ The first package release after the rule went off failed (#628, run 50070488713,
   `mergeStateStatus: BLOCKED`. It became mergeable only after the held run 50265752220 was
   re-run. Earlier package release PRs hid this: #565's head was a person's **Update branch**
   merge, which gets a real run, and on #628 the maintainer approved the held run by hand. The
-  dispatched run still matters for one thing: it attests `package-release-<tree>`.
+  dispatched run and the PR's run both attest `package-release-<tree>`, and publication takes the
+  newest successful one.
 - Two workflows write that branch, so the updater waits. `package-release.yml` has Release Please
   rebuild the branch, pushes the package docs on top and waits for that head. An update in the
   middle fails its push or its wait. The updater does nothing to the package branch while a

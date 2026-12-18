@@ -127,8 +127,8 @@ jobs:
           # The run it starts is the pull request's own. GitHub creates one for every head, and the
           # one for a head its own token pushed waits for approval (`action_required`) until someone
           # re-runs it. Its checks are the ones the ruleset requires, and its package artifact is
-          # the one publication looks for. A run that is going or has passed is left alone, and one
-          # that failed is reported, not started again.
+          # the one publication looks for. A run that is going or has passed is left alone, one that
+          # failed is reported and not started again, and one that ended any other way fails the job.
           #
           # During the wait the pull request keeps its old head, with the checks that head has.
           keep_package_release_pr_current() {
@@ -211,11 +211,21 @@ jobs:
                 echo "::notice::CI already runs or has passed on $head, the head of package release PR #$pr."
                 return 0
               fi
-              if [ "$conclusion" != "action_required" ]; then
-                echo "::warning title=CI did not pass on package release PR #$pr::Its run $run_id on $head ended as $conclusion. Re-run it from the pull request."
+              if [ "$conclusion" = "failure" ]; then
+                echo "::warning title=CI failed on package release PR #$pr::Its run $run_id on $head failed. Read it on the pull request."
                 return 0
               fi
+              if [ "$conclusion" != "action_required" ]; then
+                echo "::error title=CI did not run on package release PR #$pr::Its run $run_id on $head ended as $conclusion. Its checks have not run on that head. Re-run it from the pull request."
+                return 1
+              fi
               if ! gh api --method POST "$api/actions/runs/$run_id/rerun" >/dev/null; then
+                # Another job, or a person, may have started it between the read and the request.
+                if seen=$(gh api "$api/actions/runs/$run_id" --jq '.status') &&
+                  { [ "$seen" = "queued" ] || [ "$seen" = "in_progress" ]; }; then
+                  echo "::notice::CI already runs on $head, the head of package release PR #$pr (run $run_id)."
+                  return 0
+                fi
                 echo "::error title=CI was not started for package release PR #$pr::GitHub refused to start run $run_id for $head. Its checks have not run on that head. Do not merge it until they have."
                 return 1
               fi

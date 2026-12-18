@@ -107,6 +107,9 @@ gh() {
           done
           jq -r "$filter" <<<"{\"workflow_runs\":[$unfinished{\"status\":\"completed\"}]}" ;;
       esac ;;
+    "GET repos/$GITHUB_REPOSITORY/actions/runs/"*)
+      jq -r --argjson id "$(basename "$route")" \
+        ".workflow_runs[] | select(.id == \$id) | $filter" "$TEST_FIXTURES/ci-runs.json" ;;
     "POST repos/$GITHUB_REPOSITORY/actions/runs/"*"/rerun")
       if [ "$(cat "$TEST_FIXTURES/rerun")" != accepted ]; then
         echo 'gh: Server Error (HTTP 502)' >&2
