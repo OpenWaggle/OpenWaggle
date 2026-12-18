@@ -2,8 +2,8 @@
  * New inline suppressions (`suppression`) and silencing casts (`cast`): lint and type-check
  * directive comments, `as any`, `as unknown as` and `as never` that a change added, compared with
  * the same file at the base commit. Existing ones are left to the lint rules; the gate only stops new
- * ones from slipping in, including in files lint does not cover or still exempts. The generated
- * route tree is the one file whose casts are not counted.
+ * ones from slipping in, including in files lint does not cover or still exempts. The one cast not
+ * counted is the line the route generator writes for each route in the generated route tree.
  */
 import { addedLines } from './added-lines'
 import type { Finding } from './findings'
@@ -18,10 +18,12 @@ const DIRECTIVE =
 const TYPESCRIPT_FILE = /\.(?:[cm]?tsx?|astro|vue|svelte)$/u
 const SILENCING_CAST = /\bas\s+(?<cast>any|never|unknown\s+as)\b/u
 /**
- * The TanStack route tree: its generator writes `} as any)` for every route, so a new route file
- * adds one that nobody typed and nobody can type. Lint already ignores the file.
+ * The TanStack route tree: its generator writes `} as any)` on a line of its own for every route,
+ * so a new route file adds one that nobody typed and nobody can type. Lint already ignores the
+ * file. Only that exact line is left out, so any other cast edited into the file is still counted.
  */
 const GENERATED_CAST_FILE = /^src\/renderer\/src\/routeTree\.gen\.ts$/u
+const GENERATED_CAST_LINE = '} as any)'
 
 export interface Suppression {
   readonly line: number
@@ -75,11 +77,13 @@ export function newSuppressions(file: string, before: string | undefined, after:
 
 /** Casts that turn the type checker off for a value, added since `before`. */
 function silencingCasts(file: string, before: string | undefined, after: string) {
-  if (!TYPESCRIPT_FILE.test(file) || GENERATED_CAST_FILE.test(file)) {
+  if (!TYPESCRIPT_FILE.test(file)) {
     const finding: Finding[] = []
     return finding
   }
+  const generated = GENERATED_CAST_FILE.test(file)
   return addedLines(before, after).flatMap<Finding>((added) => {
+    if (generated && added.text.trim() === GENERATED_CAST_LINE) return []
     const match = SILENCING_CAST.exec(added.text)
     const cast = namedGroups(match, ['cast'])?.cast
     if (match === null || cast === undefined) return []

@@ -15,6 +15,11 @@ describe('casts in the generated route tree', () => {
     )
   })
 
+  it('still blocks any other cast in the route tree', () => {
+    const edited = 'const tree = rootRouteImport as unknown as never\nconst other = {} as any\n'
+    expect(newSuppressions(ROUTE_TREE, '', edited)).toHaveLength(2)
+  })
+
   it('still blocks a new directive comment in the route tree', () => {
     expect(newSuppressions(ROUTE_TREE, '', '// @ts-nocheck\n')).toHaveLength(1)
   })
