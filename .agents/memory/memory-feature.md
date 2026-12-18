@@ -138,9 +138,10 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
 
 - `memoryProvider` (`comb` default, `vault`) and `memoryVault` (`folder`, `agentFolder`,
   `excludedFolders`, `projects`) in `store/settings/memory-vault-settings.ts`; folders inside the
-  vault are relative, and a value with `..`, a full path or a hidden segment (`.obsidian`, which
-  the walk never reads, so the agent could not read back its own pages) is dropped; the renderer's
-  `vaultFolderInput` refuses the same. `memory-live.ts` provides
+  vault are relative, and a value with `..` or a full path is dropped. The agent and project
+  folders (`vaultWritableFolder`, and the renderer's `vaultFolderInput`) also refuse a hidden
+  segment (`.obsidian`: the walk never reads it, so the agent could not read back its pages); a
+  left-out folder may be hidden (`.private`, `..notes`) and stays in the Left out list. `memory-live.ts` provides
   `selectedMemoryProvider` (application), which reads the setting at each operation; its `kind` is
   a getter for the provider the latest operation used, so never spread it. No settings read while
   the layer is built: the settings store reads through the same runtime and deadlocks.

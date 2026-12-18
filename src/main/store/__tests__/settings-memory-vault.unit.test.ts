@@ -76,6 +76,26 @@ describe('memoryProvider and memoryVault settings', () => {
     },
   )
 
+  it('keeps a hidden left-out folder, which the walk skips anyway, in the Left out list', async () => {
+    const settings = await loadSettingsModule()
+
+    await settings.updateSettingsDurably({
+      memoryVault: {
+        folder: null,
+        agentFolder: 'OpenWaggle',
+        excludedFolders: ['.private', '..notes', 'Journal/.drafts', '../Out', '..'],
+        projects: {},
+      },
+    })
+    await settings.refreshSettingsStore()
+
+    expect(settings.getSettings().memoryVault.excludedFolders).toEqual([
+      '.private',
+      '..notes',
+      'Journal/.drafts',
+    ])
+  })
+
   it('fails closed on a saved provider it does not know', async () => {
     await writeRawSetting('memoryProvider', 'notion')
     const { getSettings } = await loadSettingsModule()
