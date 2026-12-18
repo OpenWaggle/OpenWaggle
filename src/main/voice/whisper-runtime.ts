@@ -5,6 +5,7 @@
 import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { VOICE_TIMEOUT } from '@shared/constants/time'
 import { VOICE_MODEL_BASE, VOICE_MODEL_TINY, type VoiceModel } from '@shared/types/voice'
+import { makeAsyncContext } from '../adapters/platform/async-context'
 import { appPaths } from '../desktop-shell/app-paths'
 import { isMissingPath, withFileSystem } from '../platform/platform-file-errors'
 import { platformPath } from '../platform/platform-services'
@@ -71,8 +72,11 @@ const transcriberPromises: Partial<Record<VoiceModel, Promise<WhisperTranscriber
 const lastUsedAt: Partial<Record<VoiceModel, number>> = {}
 const evictionTimers: Partial<Record<VoiceModel, ReturnType<typeof setTimeout>>> = {}
 
-/** The signal of the download under way: every request transformers.js makes meanwhile carries it. */
-let downloadSignal: AbortSignal | null = null
+/**
+ * The signal of the background download: the requests its own `pipeline()` call makes carry it.
+ * Scoped to that call, so a transcription load running alongside never sees it.
+ */
+const downloadSignal = makeAsyncContext<AbortSignal>()
 let signalFetch: TransformersFetch | null = null
 
 function isWhisperTranscriber(value: unknown): value is WhisperTranscriber {
@@ -114,12 +118,12 @@ function transformersCacheDirectory() {
   return platformPath().join(appPaths.userData(), 'models', 'transformers')
 }
 
-/** Lets the download under way abort the requests transformers.js makes, which take no signal. */
+/** Lets the background download abort the requests transformers.js makes, which take no signal. */
 function installSignalFetch(env: TransformersEnv) {
   const baseFetch = env.fetch
   if (!baseFetch || baseFetch === signalFetch) return
   signalFetch = (input, init) => {
-    const signal = downloadSignal
+    const signal = downloadSignal.get()
     if (!signal) return baseFetch(input, init)
     const signals = init?.signal ? [init.signal, signal] : [signal]
     return baseFetch(input, { ...init, signal: AbortSignal.any(signals) })
@@ -194,7 +198,6 @@ export function resetWhisperRuntimeForTests() {
     if (timer) clearTimeout(timer)
     delete evictionTimers[model]
   }
-  downloadSignal = null
 }
 
 /**
@@ -238,6 +241,14 @@ function totalProgressOf(info: unknown) {
   return progress
 }
 
+/** The file a per-file `initiate` or `done` event names, if `info` is one. */
+function fileEventOf(info: unknown) {
+  if (typeof info !== 'object' || info === null) return null
+  if (!('status' in info) || (info.status !== 'initiate' && info.status !== 'done')) return null
+  if (!('file' in info) || typeof info.file !== 'string') return null
+  return { status: info.status, file: info.file }
+}
+
 /**
  * Downloads `model` the way transcription loads it, with the same files and dtype: transformers.js
  * keeps the files it finished, so an interrupted download resumes with the rest. The pipeline is
@@ -247,19 +258,24 @@ export function whisperModelDownloadSource(model: VoiceModel) {
   const { modelId, dtype } = VOICE_MODEL_CONFIG[model]
   const source: VoiceModelDownloadSource = {
     isCached: () => isWhisperModelDownloaded(model),
-    download: async ({ signal, onActivity }) => {
+    download: async ({ signal, onActivity, onFilesReceived }) => {
       const transformers = await configuredTransformers()
       signal.throwIfAborted()
-      downloadSignal = signal
-      try {
-        const loaded = await transformers.pipeline(SPEECH_RECOGNITION_TASK, modelId, {
+      const loadingFiles = new Set<string>()
+      const loaded = await downloadSignal.run(signal, () =>
+        transformers.pipeline(SPEECH_RECOGNITION_TASK, modelId, {
           dtype,
-          progress_callback: (info) => onActivity(totalProgressOf(info)),
-        })
-        if (isDisposable(loaded)) await loaded.dispose()
-      } finally {
-        if (downloadSignal === signal) downloadSignal = null
-      }
+          progress_callback: (info) => {
+            onActivity(totalProgressOf(info))
+            const fileEvent = fileEventOf(info)
+            if (fileEvent?.status === 'initiate') loadingFiles.add(fileEvent.file)
+            if (fileEvent?.status !== 'done') return
+            loadingFiles.delete(fileEvent.file)
+            if (loadingFiles.size === 0) onFilesReceived()
+          },
+        }),
+      )
+      if (isDisposable(loaded)) await loaded.dispose()
       signal.throwIfAborted()
       await rememberWhisperModelDownloaded(model)
     },

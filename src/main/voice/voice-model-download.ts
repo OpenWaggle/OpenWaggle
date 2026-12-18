@@ -15,11 +15,14 @@ export interface VoiceModelDownloadSource {
   /**
    * Downloads every file the model needs into the cache, resuming with the files a past attempt
    * finished. `onActivity` is called on each sign of progress, with the bytes when they are known.
+   * `onFilesReceived` is called when no file is downloading, so what follows until the next
+   * activity is local work, such as building the inference session, and not a wait on the network.
    * Rejects when `signal` aborts.
    */
   readonly download: (input: {
     readonly signal: AbortSignal
     readonly onActivity: (progress: VoiceModelDownloadProgress | null) => void
+    readonly onFilesReceived: () => void
   }) => Promise<void>
 }
 
@@ -27,7 +30,7 @@ export interface VoiceModelDownloadOptions {
   readonly source: VoiceModelDownloadSource
   /** Called when the status changes, and while downloading at most once per whole percent. */
   readonly publish: (status: VoiceModelStatus) => void
-  /** A download that shows no activity this long is aborted and fails. */
+  /** A download that shows no activity this long while a file is downloading is aborted and fails. */
   readonly stallTimeoutMs: number
   /** The words a person reads for a failed attempt. */
   readonly describeFailure: (error: unknown) => string
@@ -114,6 +117,8 @@ export function createVoiceModelDownload(options: VoiceModelDownloadOptions) {
           armStallTimer()
           if (progress) set({ state: 'downloading', ...progress })
         },
+        // Loading the received files can outlast the stall timeout on a slow machine.
+        onFilesReceived: () => clearTimeout(stallTimer),
       })
       signal.throwIfAborted()
       if (owns()) set({ state: 'ready' })

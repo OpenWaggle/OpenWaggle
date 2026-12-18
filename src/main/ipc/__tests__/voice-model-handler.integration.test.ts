@@ -11,7 +11,10 @@ const { typedHandleMock, getPathMock, pipelineMock, broadcastMock, transformersE
     getPathMock: vi.fn(() => ''),
     pipelineMock: vi.fn(),
     broadcastMock: vi.fn(),
-    transformersEnv: { backends: { onnx: {} } },
+    transformersEnv: {
+      backends: { onnx: {} },
+      fetch: vi.fn(async (_input: string | URL, _init?: RequestInit) => new Response('')),
+    },
   }),
 )
 
@@ -27,6 +30,9 @@ vi.mock('electron', () => ({
 vi.mock('@huggingface/transformers', () => ({ env: transformersEnv, pipeline: pipelineMock }))
 
 import { registerVoiceHandlers, resetVoiceHandlerForTests } from '../voice-handler'
+
+/** The fetch transformers.js was given, before OpenWaggle wraps it with the download's signal. */
+const hostFetch = transformersEnv.fetch
 
 function handle(name: string, ...args: unknown[]) {
   const handler: unknown = typedHandleMock.mock.calls.find(
@@ -164,5 +170,37 @@ describe('voice model handlers', () => {
     finishDownload()
     await expect(transcription).resolves.toMatchObject({ text: 'hello' })
     expect(pipelineMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("aborts only the download's own requests, never a transcription load beside it", async () => {
+    await launch()
+    hostFetch.mockClear()
+    let releaseTranscriberLoad = () => {}
+    pipelineMock.mockImplementation(
+      async (_task: string, _model: string, options?: { progress_callback?: unknown }) => {
+        if (options?.progress_callback) {
+          await transformersEnv.fetch('https://example.test/download')
+          return new Promise(() => {})
+        }
+        await new Promise<void>((resolve) => {
+          releaseTranscriberLoad = resolve
+        })
+        await transformersEnv.fetch('https://example.test/transcription')
+        return transcriber
+      },
+    )
+
+    // A transcription starts before the download; the download then starts beside it.
+    const transcription = handle('voice:transcribe-local', ONE_SAMPLE)
+    await vi.waitFor(() => expect(pipelineMock).toHaveBeenCalledOnce())
+    await handle('voice:prepare-model')
+    await vi.waitFor(() => expect(hostFetch).toHaveBeenCalledOnce())
+    releaseTranscriberLoad()
+    await expect(transcription).resolves.toMatchObject({ text: 'hello' })
+
+    const signalOf = (url: string) =>
+      hostFetch.mock.calls.find((call) => call[0] === url)?.[1]?.signal
+    expect(signalOf('https://example.test/download')).toBeInstanceOf(AbortSignal)
+    expect(signalOf('https://example.test/transcription')).toBeUndefined()
   })
 })

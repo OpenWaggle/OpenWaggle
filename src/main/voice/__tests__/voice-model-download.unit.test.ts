@@ -12,6 +12,7 @@ const STALL_MS = 60_000
 interface DownloadCall {
   readonly signal: AbortSignal
   readonly onActivity: (progress: VoiceModelDownloadProgress | null) => void
+  readonly onFilesReceived: () => void
   readonly resolve: () => void
   readonly reject: (error: unknown) => void
 }
@@ -23,11 +24,12 @@ function fakeSource(cached = false) {
   const source: VoiceModelDownloadSource = {
     isCached: vi.fn(async () => state.cached),
     download: vi.fn(
-      ({ signal, onActivity }) =>
+      ({ signal, onActivity, onFilesReceived }) =>
         new Promise<void>((resolve, reject) => {
           calls.push({
             signal,
             onActivity,
+            onFilesReceived,
             resolve: () => {
               state.cached = true
               resolve()
@@ -125,6 +127,25 @@ describe('createVoiceModelDownload (#464)', () => {
 
     await vi.advanceTimersByTimeAsync(1)
     expect(call.signal.aborted).toBe(true)
+    expect(download.status()).toEqual({ state: 'failed', message: 'stalled' })
+    await download.settled()
+  })
+
+  it('waits past the stall timeout while the received files load, until a file downloads again', async () => {
+    const { source, calls } = fakeSource()
+    const { download } = startDownload(source)
+    download.prepare()
+    await vi.advanceTimersByTimeAsync(0)
+    const call = calls[0]
+    if (!call) throw new Error('No download started.')
+
+    call.onActivity({ loadedBytes: 100, totalBytes: 100 })
+    call.onFilesReceived()
+    await vi.advanceTimersByTimeAsync(10 * STALL_MS)
+    expect(download.status()).toMatchObject({ state: 'downloading' })
+
+    call.onActivity(null)
+    await vi.advanceTimersByTimeAsync(STALL_MS)
     expect(download.status()).toEqual({ state: 'failed', message: 'stalled' })
     await download.settled()
   })
