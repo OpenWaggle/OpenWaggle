@@ -196,6 +196,10 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   directly: what it needs of them goes through modules the main bundle hands over
   (`MEMORY_VAULT_PEER_FILES`, `vault-rows.ts` for the SQLite row decoders), or the build fails.
   Handing `effect/Effect` and `effect/Option` themselves cost 31 KB of startup bytes (measured).
+- ADR 0090's timings come from a throwaway script (5,000 seeded pages in 25 × 7 folders, run with
+  `bun` over `createVaultOperations`). Take walk and word-search figures from runs without the
+  model: while passages embed in the background every operation runs two to three times slower.
+  Re-measure when the index or refresh path changes.
 - `listBySourceSession` covers Personal notes and only the project folders chosen in
   `memoryVault.projects`; a default project folder cannot be mapped back to its project path.
 

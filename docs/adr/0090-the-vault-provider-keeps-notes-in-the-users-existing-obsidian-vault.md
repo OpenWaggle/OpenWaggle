@@ -39,7 +39,7 @@ This ADR records decision 24 of issue #622, settled on 2026-12-17 while planning
 ## Consequences
 
 - OpenWaggle maintains a vault reader and a search index. It sees pages as stored, not what Obsidian plugins compute, such as Dataview results.
-- On a generated vault of 5,000 pages (16,003 passages), the first operation indexed it in 0.6 to 1.1 s, each later operation's walk took 40 to 90 ms, a word search 40 to 70 ms, and a word and meaning search about 100 ms. Embedding every passage took 4 minutes 23 s in the background. The index took 27 MB, 60 MB with vectors.
+- On a generated vault of 5,000 pages (16,003 passages), measured on 2026-12-18 with secrets scrubbed before passages are cut, the first operation indexed it in 0.8 to 1.6 s, each later operation's walk took 35 to 75 ms, a word search 40 to 55 ms on average (170 ms at worst), and a word and meaning search 80 to 100 ms. Embedding every passage took 6 minutes in the background, and operations during it ran up to three times slower. The index took 55 MB, page text included, and 87 MB with vectors.
 - The meaning-search index can share background indexing with the code index of #32.
 - `MemoryProviderKind` gains `vault` next to `comb`, and so does the usage statistics field `memory_provider`.
 - Private pages are searchable by default, so the setup step must say so.
