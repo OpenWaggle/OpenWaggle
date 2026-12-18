@@ -306,23 +306,26 @@ describe('SQLite Session projection deletion', () => {
     expect(commitSessionDeletionMock).not.toHaveBeenCalled()
   })
 
-  // Review of #634: restoring refs this try did not remove, as into a project folder that is
-  // gone, threw and hid why the cleanup failed.
-  it('restores no checkpoint refs when the resumed cleanup removed none', async () => {
+  // Review of #643: the first pass deletes the refs before the worktree step, whose own delete
+  // then finds none, so a kept worktree must still get the journaled refs back. A restore that
+  // fails (a project folder that is gone, #634) must not hide why the cleanup failed.
+  it.each([false, true])('puts the journaled refs back (restore fails: %s)', async (fails) => {
     const refs = [{ name: 'refs/openwaggle/checkpoint', objectId: 'abc123' }]
-    listPendingSessionDeletionsMock.mockResolvedValueOnce([SessionId('session-managed')])
-    prepareSessionDeletionMock.mockResolvedValueOnce(
-      deletionRecord('checkpoint-ref-cleanup-pending', { resumed: true, checkpointRefs: refs }),
-    )
-    deleteTurnCheckpointRefsMock.mockResolvedValueOnce([])
-    pruneSessionWorktreeMock.mockResolvedValue({
-      status: 'retained',
-      reason: 'worktree-removal-refused',
+    pruneSessionWorktreeMock
+      .mockResolvedValueOnce({ status: 'ready-for-deletion' })
+      .mockResolvedValue({ status: 'retained', reason: 'worktree-removal-refused' })
+    deleteTurnCheckpointRefsMock
+      .mockImplementationOnce(async (_projectPath, _sessionId, beforeDelete) => {
+        await beforeDelete?.(refs)
+        return refs
+      })
+      .mockResolvedValueOnce([])
+    if (fails) restoreTurnCheckpointRefsMock.mockRejectedValueOnce(new Error('folder is gone'))
+
+    await expect(deleteManagedSession()).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('worktree-removal-refused') },
     })
-
-    await expect(recoverPendingDeletions()).resolves.toBeUndefined()
-
-    expect(restoreTurnCheckpointRefsMock).not.toHaveBeenCalled()
+    expect(restoreTurnCheckpointRefsMock).toHaveBeenCalledWith('/project', refs)
     expect(abandonSessionDeletionMock).not.toHaveBeenCalled()
   })
 })

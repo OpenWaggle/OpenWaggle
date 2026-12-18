@@ -39,8 +39,28 @@ async function commitPreparedSessionDeletion(
 }
 
 /**
+ * Puts the journaled checkpoint refs back after a failed cleanup. A restore that fails, as into a
+ * project folder that is gone, is logged and must not hide why the cleanup failed.
+ */
+async function restoreRefsAfterFailedCleanup(
+  input: DeletionDependencies,
+  projectPath: string,
+  refs: SessionDeletionRecord['checkpointRefs'],
+  id: SessionId,
+) {
+  try {
+    await input.restoreCheckpointRefs(projectPath, refs)
+  } catch (restoreError) {
+    logger.warn('Could not put checkpoint refs back after a failed Session cleanup', {
+      sessionId: String(id),
+      error: restoreError instanceof Error ? restoreError.message : String(restoreError),
+    })
+  }
+}
+
+/**
  * Deletes the Session's checkpoint refs and removes or keeps its worktree. A worktree that cannot
- * be dealt with puts the refs this try removed back, and the deletion stays pending.
+ * be dealt with puts the journaled refs back, and the deletion stays pending.
  */
 async function cleanUpRefsAndWorktree(
   input: DeletionDependencies,
@@ -48,12 +68,13 @@ async function cleanUpRefsAndWorktree(
   id: SessionId,
   recovering: boolean,
 ) {
-  let removed = false
+  // The first pass already deleted the journaled refs before this step, so this call may find
+  // none: what to put back is the journal's list.
+  let removed = deletion.checkpointRefs.length > 0
   try {
-    // Restored only when this call removed some: restoring into a folder that is gone would
-    // throw and hide why the cleanup failed.
     if (deletion.projectPath) {
-      removed = (await input.deleteCheckpointRefs(deletion.projectPath, String(id))).length > 0
+      const removedNow = await input.deleteCheckpointRefs(deletion.projectPath, String(id))
+      removed ||= removedNow.length > 0
     }
     const pruning = await pruneWorktreeForSession(
       input,
@@ -73,7 +94,7 @@ async function cleanUpRefsAndWorktree(
     }
   } catch (error) {
     if (deletion.projectPath && removed) {
-      await input.restoreCheckpointRefs(deletion.projectPath, deletion.checkpointRefs)
+      await restoreRefsAfterFailedCleanup(input, deletion.projectPath, deletion.checkpointRefs, id)
     }
     throw error
   }
