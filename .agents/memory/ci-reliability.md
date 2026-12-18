@@ -221,7 +221,7 @@ package changelogs (release-please 17.6.1 reads the merged PR's body when it run
 landed on `main`: updater run 50275647880 merged `main` into #646 with `GITHUB_TOKEN` (so
 update-branch works on the Release Please branch), the held `pull_request` run 50275703974 was
 listed 21 seconds after that updater run started, and the dispatched run passed without
-unblocking the PR a second time. The maintainer approved the held run, #646 merged as
+unblocking the PR a second time. The maintainer started the held run by hand, #646 merged as
 `7dcf3f06c` with its head's tree, and Package Release run 50280994040 published extension-sdk
 0.3.3, extension-react 0.2.4 and pi-waggle 0.2.4. Not seen on GitHub yet: the updater's own
 re-run of a held run (#648 merged a minute after #646, with no package release PR open).
