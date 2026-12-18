@@ -196,7 +196,9 @@ Pi's estimators. `save_note` checks the limit before `provider.save`, without th
   while the vault is in use. Read-only rows (`MemoryNoteView.readOnly`) have no Edit/Delete and
   name their folder from `Note.pageFolder` (set by `vault-notes.ts` for a user page below the
   vault's top). The picker is a roving-tabindex radio group (`radioTargetIndex` from
-  `SegmentedRadioGroup`): arrows move and choose, so an arrow onto OpenWaggle opens the dialog.
+  `SegmentedRadioGroup`), but arrows, Home and End only move focus; Space, Enter or a click
+  chooses (maintainer's decision: choosing opens the switch dialog). `SegmentedRadioGroup` itself
+  still chooses on arrows.
 - React Doctor's `async-await-in-loop`: the vault's background embedding and `settled` recurse
   one batch at a time instead of looping; page removals under the write lock run through
   `mapWithConcurrency` (8 at once).

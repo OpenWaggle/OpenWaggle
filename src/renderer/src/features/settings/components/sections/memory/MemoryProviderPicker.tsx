@@ -1,5 +1,5 @@
 import type { MemoryProviderChoice } from '@shared/types/memory'
-import { type KeyboardEvent, useRef } from 'react'
+import { type FocusEvent, type KeyboardEvent, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { radioTargetIndex } from '@/shared/ui/SegmentedRadioGroup'
@@ -7,8 +7,10 @@ import { MEMORY_PROVIDER_OPTIONS } from './memory-provider-options'
 
 /**
  * "Where notes are kept" (#622 decisions 5 and 24): one option per provider, the one in use marked.
- * `shown` is the option whose setup the page shows, which may not be in use yet. A WAI-ARIA radio
- * group: one tab stop on the checked option, arrow keys move and choose, Home and End jump. While
+ * `shown` is the option whose setup the page shows, which may not be in use yet. A radio group
+ * with one tab stop: arrow keys, Home and End only move focus, and Space, Enter or a click
+ * chooses, because choosing another place opens the switch dialog (maintainer's decision). The
+ * tab stop follows focus and returns to the checked option when focus leaves the group. While
  * `pending` the options stay focusable but choose nothing.
  */
 export function MemoryProviderPicker(props: {
@@ -18,8 +20,10 @@ export function MemoryProviderPicker(props: {
   readonly onChoose: (choice: MemoryProviderChoice) => void
 }) {
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // The option arrow keys moved focus to; null while focus is outside the group.
+  const [focused, setFocused] = useState<number | null>(null)
   const checkedIndex = MEMORY_PROVIDER_OPTIONS.findIndex((option) => option.choice === props.shown)
-  const tabStop = Math.max(checkedIndex, 0)
+  const tabStop = focused ?? Math.max(checkedIndex, 0)
 
   function choose(index: number) {
     const option = MEMORY_PROVIDER_OPTIONS[index]
@@ -27,13 +31,17 @@ export function MemoryProviderPicker(props: {
     props.onChoose(option.choice)
   }
 
+  /** Space and Enter press the focused option's button, which chooses it on click. */
   function onKeyDown(event: KeyboardEvent, index: number) {
     const next = radioTargetIndex(event.key, index, MEMORY_PROVIDER_OPTIONS.length)
     if (next === null) return
     event.preventDefault()
-    if (props.pending) return
+    setFocused(next)
     optionRefs.current[next]?.focus()
-    choose(next)
+  }
+
+  function onBlur(event: FocusEvent) {
+    if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
   }
 
   return (
@@ -50,6 +58,7 @@ export function MemoryProviderPicker(props: {
         aria-label="Where notes are kept"
         aria-busy={props.pending || undefined}
         className="flex flex-col gap-2 p-3"
+        onBlur={onBlur}
       >
         {MEMORY_PROVIDER_OPTIONS.map((option, index) => {
           const checked = option.choice === props.shown
@@ -68,7 +77,10 @@ export function MemoryProviderPicker(props: {
                 'flex w-full items-start gap-3 rounded-md border px-3 py-2 text-left transition-colors aria-disabled:cursor-progress',
                 checked ? 'border-accent/50 bg-accent/5' : 'border-border hover:bg-bg-hover',
               )}
-              onClick={() => choose(index)}
+              onClick={() => {
+                setFocused(index)
+                choose(index)
+              }}
               onKeyDown={(event) => onKeyDown(event, index)}
             >
               <span

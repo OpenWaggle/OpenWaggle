@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { DEFAULT_MEMORY_VAULT_SETTINGS } from '@shared/types/memory'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -56,31 +57,44 @@ it('offers OpenWaggle and the Obsidian vault, and shows the vault setup without 
   expect(api.updateSettings).not.toHaveBeenCalledWith({ memoryProvider: 'vault' })
 })
 
-it('is one tab stop, and arrow keys move between the options and choose them', async () => {
+it('is one tab stop: arrow keys only move focus, and Space or Enter chooses', async () => {
+  useVault(VAULT)
+  const user = userEvent.setup()
   renderWithQueryClient(<MemorySection />)
   await screen.findByRole('region', { name: 'Always loaded' })
   const builtIn = option('OpenWaggle \\(built-in\\)')
   const vault = option('Obsidian vault')
-  expect(builtIn).toHaveAttribute('tabindex', '0')
-  expect(vault).toHaveAttribute('tabindex', '-1')
-
-  builtIn.focus()
-  fireEvent.keyDown(builtIn, { key: 'ArrowDown' })
-
-  expect(vault).toHaveFocus()
-  expect(vault).toHaveAttribute('aria-checked', 'true')
   expect(vault).toHaveAttribute('tabindex', '0')
   expect(builtIn).toHaveAttribute('tabindex', '-1')
-  expect(screen.getByRole('region', { name: 'Obsidian vault setup' })).toBeInTheDocument()
 
-  // Arrows wrap: back to OpenWaggle, already in use, so nothing is asked.
-  fireEvent.keyDown(vault, { key: 'ArrowDown' })
+  vault.focus()
+  await user.keyboard('{ArrowDown}')
+
+  // Arrows wrap and move focus and the tab stop, but choose nothing and ask nothing.
   expect(builtIn).toHaveFocus()
-  expect(builtIn).toHaveAttribute('aria-checked', 'true')
-  expect(screen.queryByRole('region', { name: 'Obsidian vault setup' })).toBeNull()
-  fireEvent.keyDown(builtIn, { key: 'End' })
+  expect(builtIn).toHaveAttribute('tabindex', '0')
+  expect(vault).toHaveAttribute('tabindex', '-1')
+  expect(vault).toHaveAttribute('aria-checked', 'true')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.keyboard('{End}')
   expect(vault).toHaveFocus()
+  await user.keyboard('{Home}')
+  expect(builtIn).toHaveFocus()
   expect(api.getMemoryProviderNotesCount).not.toHaveBeenCalled()
+
+  await user.keyboard(' ')
+  const spaceDialog = await screen.findByRole('dialog', {
+    name: 'Copy your 3 notes into OpenWaggle?',
+  })
+  await user.click(within(spaceDialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  builtIn.focus()
+  await user.keyboard('{Enter}')
+  expect(
+    await screen.findByRole('dialog', { name: 'Copy your 3 notes into OpenWaggle?' }),
+  ).toBeInTheDocument()
+  expect(api.getMemoryProviderNotesCount).toHaveBeenCalledTimes(2)
 })
 
 it('asks before switching, copies, reports what failed and what loads on demand, then switches', async () => {
