@@ -31,6 +31,13 @@ describe("the Session Host Node entry's build (ADR 0090)", () => {
     ).rejects.toThrow(/imports electron/u)
   })
 
+  // PR #640 review: only static imports were checked, so a lazy `import('electron')` passed.
+  it('fails when the Host imports electron lazily', async () => {
+    await expect(
+      buildHostEntry("void import('electron').then((electron) => console.log(electron))\n"),
+    ).rejects.toThrow(/imports electron/u)
+  })
+
   it('builds a Host that imports no electron', async () => {
     const built = await buildHostEntry("import path from 'node:path'\nconsole.log(path.sep)\n")
 
