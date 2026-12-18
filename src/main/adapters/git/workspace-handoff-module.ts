@@ -1,4 +1,3 @@
-import * as NodePath from '@effect/platform-node/NodePath'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as gitPatchPaths from '@shared/utils/git-patch-paths'
@@ -6,7 +5,6 @@ import * as nodeError from '@shared/utils/node-error'
 import * as worktree from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
-import * as Path from 'effect/Path'
 import * as logger from '../../logger'
 import * as handoffPort from '../../ports/session-workspace-handoff-service'
 import * as gitMutationBounds from '../../services/git/git-mutation-bounds'
@@ -21,9 +19,14 @@ import {
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
 import * as mapWithConcurrency from '../../utils/map-with-concurrency'
+import * as hashing from '../platform/hashing'
+import * as platformInfo from '../platform/platform-info'
+import * as platformFileErrors from '../../platform/platform-file-errors'
+import * as platformServices from '../../platform/platform-services'
 import * as gitChildHooks from './git-child-hooks'
 import * as commitIdentity from './openwaggle-commit-identity'
 import * as owningProjectPath from './owning-project-path'
+import * as platformFiles from './platform-files'
 import * as runGit from './run-git'
 import * as streamGit from './stream-git'
 import type * as WorkspaceHandoffApiModule from './workspace-handoff-api'
@@ -54,12 +57,17 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
   'src/main/adapters/git/git-child-hooks.ts': gitChildHooks,
   'src/main/adapters/git/openwaggle-commit-identity.ts': commitIdentity,
   'src/main/adapters/git/owning-project-path.ts': owningProjectPath,
+  'src/main/adapters/git/platform-files.ts': platformFiles,
   'src/main/adapters/git/run-git.ts': runGit,
   'src/main/adapters/git/stream-git.ts': streamGit,
   'src/main/adapters/git/workspace-handoff-lfs-downloads.ts': lfsDownloads,
   'src/main/adapters/git/worktree-failures.ts': worktreeFailures,
   'src/main/adapters/git/worktree-git.ts': worktreeGit,
+  'src/main/adapters/platform/hashing.ts': hashing,
+  'src/main/adapters/platform/platform-info.ts': platformInfo,
   'src/main/logger.ts': logger,
+  'src/main/platform/platform-file-errors.ts': platformFileErrors,
+  'src/main/platform/platform-services.ts': platformServices,
   'src/main/ports/session-workspace-handoff-service.ts': handoffPort,
   'src/main/services/git/git-mutation-bounds.ts': gitMutationBounds,
   'src/main/services/git/mutation-lock-file.ts': mutationLockFile,
@@ -86,17 +94,26 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
   'src/shared/utils/node-error.ts': nodeError,
   'src/shared/utils/worktree.ts': worktree,
   'effect/Effect': {
+    andThen: Effect.andThen,
     as: Effect.as,
     asVoid: Effect.asVoid,
     flatMap: Effect.flatMap,
+    forEach: Effect.forEach,
     gen: Effect.gen,
+    ignore: Effect.ignore,
     map: Effect.map,
+    orElseSucceed: Effect.orElseSucceed,
     promise: Effect.promise,
     succeed: Effect.succeed,
+    tapError: Effect.tapError,
     tryPromise: Effect.tryPromise,
     void: Effect.void,
   },
-  'effect/Option': { getOrUndefined: Option.getOrUndefined },
+  'effect/Option': {
+    getOrElse: Option.getOrElse,
+    getOrUndefined: Option.getOrUndefined,
+    match: Option.match,
+  },
 }
 
 function isWorkspaceHandoffModule(value: unknown): value is WorkspaceHandoffModule {
@@ -119,17 +136,16 @@ export const WORKSPACE_HANDOFF_UNAVAILABLE =
   "OpenWaggle could not load the code that moves a Session's work to another checkout, so nothing was moved. Reinstall OpenWaggle if this keeps happening."
 
 /** The emitted file, beside the main bundle. */
-const BUILT_FILE = Effect.gen(function* () {
-  const path = yield* Path.Path
-  return path.join(__dirname, WORKSPACE_HANDOFF_MODULE_FILE_NAME)
-}).pipe(Effect.provide(NodePath.layer))
+function builtFile() {
+  return platformServices.platformPath().join(__dirname, WORKSPACE_HANDOFF_MODULE_FILE_NAME)
+}
 
 /**
  * Loads the emitted Workspace handoff module from beside the main bundle, writing its compile
  * cache entry after the load (main-lazy-module-file.ts), and hands it the peers.
  */
 export async function loadWorkspaceHandoffModule(
-  file: string = Effect.runSync(BUILT_FILE),
+  file: string = builtFile(),
   runtime: MainLazyModuleFileRuntime = NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
 ) {
   const loaded = requireMainLazyModuleFile(
