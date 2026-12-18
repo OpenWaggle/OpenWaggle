@@ -1,7 +1,9 @@
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { VOICE_MODEL_BASE } from '@shared/types/voice'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerStore } from '@/features/composer/state/composer-store'
+import { usePreferencesStore } from '@/features/settings/state'
 import type { VoiceVisualizerControls } from '../../hooks/useVoiceCapture'
 
 const mocks = vi.hoisted(() => ({
@@ -80,6 +82,7 @@ describe('useVoiceCapture', () => {
 
   beforeEach(() => {
     useComposerStore.setState(useComposerStore.getInitialState())
+    usePreferencesStore.setState({ settings: DEFAULT_SETTINGS })
     mocks.decodeAudioBlob.mockClear()
     mocks.transcribeVoiceLocal.mockClear()
     visualizerControls = createVisualizerControls()
@@ -170,27 +173,36 @@ describe('useVoiceCapture', () => {
     expect(sendComposed).not.toHaveBeenCalled()
   })
 
-  it('stops and transcribes into the composer input', async () => {
-    const hook = renderVoiceHook()
+  // #512: a picked Voice language reaches the transcription; none lets main use the system's.
+  it.each([
+    { voiceLanguage: null, language: {} },
+    { voiceLanguage: 'de', language: { language: 'de' } },
+  ] as const)(
+    'stops and transcribes into the composer input (voice language $voiceLanguage)',
+    async ({ voiceLanguage, language }) => {
+      usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, voiceLanguage } })
+      const hook = renderVoiceHook()
 
-    act(() => {
-      hook.result.current.toggleVoice()
-    })
-    hook.rerender()
+      act(() => {
+        hook.result.current.toggleVoice()
+      })
+      hook.rerender()
 
-    act(() => {
-      hook.result.current.stopCapture()
-    })
-    hook.rerender()
+      act(() => {
+        hook.result.current.stopCapture()
+      })
+      hook.rerender()
 
-    await waitFor(() => expect(hook.result.current.mode).toBe('idle'))
-    expect(mocks.transcribeVoiceLocal).toHaveBeenCalledWith({
-      pcm16: expect.any(Uint8Array),
-      sampleRate: 16_000,
-      model: VOICE_MODEL_BASE,
-    })
-    expect(useComposerStore.getState().input).toBe('draft transcript')
-  })
+      await waitFor(() => expect(hook.result.current.mode).toBe('idle'))
+      expect(mocks.transcribeVoiceLocal).toHaveBeenCalledWith({
+        pcm16: expect.any(Uint8Array),
+        sampleRate: 16_000,
+        model: VOICE_MODEL_BASE,
+        ...language,
+      })
+      expect(useComposerStore.getState().input).toBe('draft transcript')
+    },
+  )
 
   it('stops and sends the transcript in one action', async () => {
     useComposerStore.setState({ input: 'prefix' })

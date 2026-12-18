@@ -19,9 +19,3 @@ export const AUDIO_RECORDING = {
   /** Audio stride length in seconds */
   STRIDE_LENGTH_S: 2,
 } as const
-
-/** Language code validation */
-export const LANGUAGE_CODE = {
-  MIN_LENGTH: 2,
-  MAX_LENGTH: 16,
-} as const

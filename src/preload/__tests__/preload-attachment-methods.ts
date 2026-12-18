@@ -8,4 +8,5 @@ export const PRELOAD_ATTACHMENT_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'prepareImageAttachment',
   'onPrepareAttachmentFromTextProgress',
   'transcribeVoiceLocal',
+  'getSystemVoiceLanguage',
 ]

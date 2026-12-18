@@ -31,6 +31,9 @@ export class FakeApp extends EventEmitter {
   /** Each `app.focus()` call's options, in order. */
   readonly appFocusCalls: ({ readonly steal: boolean } | undefined)[] = []
   readonly loginItems = new Map<string, boolean>()
+  /** What `getPreferredSystemLanguages` reports; `systemLocale` answers when it is empty. */
+  preferredSystemLanguages: string[] = ['en-US']
+  systemLocale = 'en-US'
   readonly dock = { setIcon: (icon: string) => void (this.dockIcon = icon) }
   readonly commandLine = {
     hasSwitch: (name: string) => this.switches.has(name),
@@ -98,6 +101,12 @@ export class FakeApp extends EventEmitter {
     readonly openAtLogin: boolean
   }) {
     this.loginItems.set(`${item.path} ${item.args.join(' ')}`, item.openAtLogin)
+  }
+  getPreferredSystemLanguages() {
+    return [...this.preferredSystemLanguages]
+  }
+  getSystemLocale() {
+    return this.systemLocale
   }
   setBadgeCount(count: number) {
     this.badgeCount = count

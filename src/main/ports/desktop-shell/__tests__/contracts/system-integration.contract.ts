@@ -11,6 +11,8 @@ export interface SystemIntegrationContractHarness {
   readonly wakeFromSleep: () => void
   /** The system opens an `openwaggle:` link (macOS). */
   readonly openUrl: (url: string) => void
+  /** The operating system's preferred languages, most preferred first, are these from now on. */
+  readonly systemLanguagesAre: (tags: readonly string[]) => void
 }
 
 export const systemIntegrationContract = definePortContract<SystemIntegrationContractHarness>(
@@ -51,6 +53,14 @@ export const systemIntegrationContract = definePortContract<SystemIntegrationCon
       wakeFromSleep()
       openUrl('openwaggle://sessions/s-2')
       expect(seen).toEqual(['launch openwaggle /project', 'resume', 'openwaggle://sessions/s-1'])
+    },
+
+    "reports the system's preferred languages, most preferred first": async ({
+      subject,
+      systemLanguagesAre,
+    }) => {
+      systemLanguagesAre(['de-DE', 'en-US'])
+      expect(subject.preferredSystemLanguages()).toEqual(['de-DE', 'en-US'])
     },
 
     'remembers whether a login item opens at login': async ({ subject }) => {
