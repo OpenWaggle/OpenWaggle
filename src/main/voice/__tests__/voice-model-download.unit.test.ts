@@ -5,9 +5,11 @@ import {
   type VoiceModelDownloadProgress,
   type VoiceModelDownloadSource,
   VoiceModelDownloadStalledError,
+  VoiceModelLoadTimeoutError,
 } from '../voice-model-download'
 
 const STALL_MS = 60_000
+const LOAD_MS = 300_000
 
 interface DownloadCall {
   readonly signal: AbortSignal
@@ -49,8 +51,12 @@ function startDownload(source: VoiceModelDownloadSource) {
     source,
     publish: (status) => published.push(status),
     stallTimeoutMs: STALL_MS,
-    describeFailure: (error) =>
-      error instanceof VoiceModelDownloadStalledError ? 'stalled' : `failed: ${String(error)}`,
+    loadTimeoutMs: LOAD_MS,
+    describeFailure: (error) => {
+      if (error instanceof VoiceModelDownloadStalledError) return 'stalled'
+      if (error instanceof VoiceModelLoadTimeoutError) return 'load timed out'
+      return `failed: ${String(error)}`
+    },
   })
   return { download, published }
 }
@@ -131,7 +137,7 @@ describe('createVoiceModelDownload (#464)', () => {
     await download.settled()
   })
 
-  it('waits past the stall timeout while the received files load, until a file downloads again', async () => {
+  it('gives the received files the longer load timeout, until a file downloads again', async () => {
     const { source, calls } = fakeSource()
     const { download } = startDownload(source)
     download.prepare()
@@ -141,12 +147,28 @@ describe('createVoiceModelDownload (#464)', () => {
 
     call.onActivity({ loadedBytes: 100, totalBytes: 100 })
     call.onFilesReceived()
-    await vi.advanceTimersByTimeAsync(10 * STALL_MS)
+    await vi.advanceTimersByTimeAsync(LOAD_MS - 1)
     expect(download.status()).toMatchObject({ state: 'downloading' })
 
     call.onActivity(null)
     await vi.advanceTimersByTimeAsync(STALL_MS)
     expect(download.status()).toEqual({ state: 'failed', message: 'stalled' })
+    await download.settled()
+  })
+
+  it('fails received files that never finish loading', async () => {
+    const { source, calls } = fakeSource()
+    const { download } = startDownload(source)
+    download.prepare()
+    await vi.advanceTimersByTimeAsync(0)
+    const call = calls[0]
+    if (!call) throw new Error('No download started.')
+
+    call.onFilesReceived()
+    await vi.advanceTimersByTimeAsync(LOAD_MS)
+
+    expect(call.signal.aborted).toBe(true)
+    expect(download.status()).toEqual({ state: 'failed', message: 'load timed out' })
     await download.settled()
   })
 

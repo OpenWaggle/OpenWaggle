@@ -32,6 +32,8 @@ export interface VoiceModelDownloadOptions {
   readonly publish: (status: VoiceModelStatus) => void
   /** A download that shows no activity this long while a file is downloading is aborted and fails. */
   readonly stallTimeoutMs: number
+  /** Loading the received files, which reports no activity, is aborted and fails after this long. */
+  readonly loadTimeoutMs: number
   /** The words a person reads for a failed attempt. */
   readonly describeFailure: (error: unknown) => string
 }
@@ -44,6 +46,17 @@ export class VoiceModelDownloadStalledError extends Error {
     super(`The download received nothing for ${String(stallTimeoutMs)} ms.`)
     this.name = 'VoiceModelDownloadStalledError'
     this.stallTimeoutMs = stallTimeoutMs
+  }
+}
+
+/** Received files that did not finish loading within `loadTimeoutMs`. */
+export class VoiceModelLoadTimeoutError extends Error {
+  readonly loadTimeoutMs: number
+
+  constructor(loadTimeoutMs: number) {
+    super(`Loading the downloaded files took longer than ${String(loadTimeoutMs)} ms.`)
+    this.name = 'VoiceModelLoadTimeoutError'
+    this.loadTimeoutMs = loadTimeoutMs
   }
 }
 
@@ -90,11 +103,15 @@ export function createVoiceModelDownload(options: VoiceModelDownloadOptions) {
     const { signal } = controller
     let stallTimer: ReturnType<typeof setTimeout> | undefined
     const owns = () => attempt?.controller === controller
-    function armStallTimer() {
+    function armTimer(timeoutMs: number, reason: () => Error) {
       clearTimeout(stallTimer)
-      stallTimer = setTimeout(() => {
-        controller.abort(new VoiceModelDownloadStalledError(options.stallTimeoutMs))
-      }, options.stallTimeoutMs)
+      stallTimer = setTimeout(() => controller.abort(reason()), timeoutMs)
+    }
+    function armStallTimer() {
+      armTimer(
+        options.stallTimeoutMs,
+        () => new VoiceModelDownloadStalledError(options.stallTimeoutMs),
+      )
     }
     function fail(error: unknown) {
       if (owns()) set({ state: 'failed', message: options.describeFailure(error) })
@@ -117,8 +134,15 @@ export function createVoiceModelDownload(options: VoiceModelDownloadOptions) {
           armStallTimer()
           if (progress) set({ state: 'downloading', ...progress })
         },
-        // Loading the received files can outlast the stall timeout on a slow machine.
-        onFilesReceived: () => clearTimeout(stallTimer),
+        // Loading the received files can outlast the stall timeout on a slow machine, so it gets
+        // a longer bound of its own; one that never ends must not leave voice input waiting.
+        onFilesReceived: () => {
+          if (signal.aborted || !owns()) return
+          armTimer(
+            options.loadTimeoutMs,
+            () => new VoiceModelLoadTimeoutError(options.loadTimeoutMs),
+          )
+        },
       })
       signal.throwIfAborted()
       if (owns()) set({ state: 'ready' })

@@ -9,7 +9,11 @@ import { isAutomationMode } from '../desktop-automation-policy'
 import { env } from '../env'
 import { createLogger } from '../logger'
 import { broadcastToWindows } from '../utils/broadcast'
-import { createVoiceModelDownload, VoiceModelDownloadStalledError } from './voice-model-download'
+import {
+  createVoiceModelDownload,
+  VoiceModelDownloadStalledError,
+  VoiceModelLoadTimeoutError,
+} from './voice-model-download'
 import {
   loadTranscriber,
   rememberWhisperModelDownloaded,
@@ -18,6 +22,7 @@ import {
 
 const logger = createLogger('voice-model')
 const MS_PER_SECOND = 1000
+const SECONDS_PER_MINUTE = 60
 
 /** The model the composer asks for (`useVoiceCapture`), so the one downloaded ahead of time. */
 const DOWNLOADED_VOICE_MODEL: VoiceModel = VOICE_MODEL_BASE
@@ -35,6 +40,10 @@ export function describeVoiceModelFailure(error: unknown) {
   if (error instanceof VoiceModelDownloadStalledError) {
     const seconds = error.stallTimeoutMs / MS_PER_SECOND
     return `The voice model download stalled: nothing arrived for ${String(seconds)} seconds.`
+  }
+  if (error instanceof VoiceModelLoadTimeoutError) {
+    const minutes = error.loadTimeoutMs / MS_PER_SECOND / SECONDS_PER_MINUTE
+    return `The voice model downloaded but did not load within ${String(minutes)} minutes.`
   }
   const message = error instanceof Error ? error.message : String(error)
   const code = errorCodeOf(error)
@@ -64,6 +73,7 @@ function createAppVoiceModelDownload() {
     source: whisperModelDownloadSource(DOWNLOADED_VOICE_MODEL),
     publish: publishVoiceModelStatus,
     stallTimeoutMs: VOICE_TIMEOUT.MODEL_DOWNLOAD_STALL_MS,
+    loadTimeoutMs: VOICE_TIMEOUT.MODEL_DOWNLOAD_LOAD_MS,
     describeFailure: describeVoiceModelFailure,
   })
 }

@@ -94,7 +94,7 @@ The model is about 294 MB, downloaded from Hugging Face. When it is not on your 
 
 If you click the microphone before the download is done, the message box shows **Downloading voice model…** with the percentage so far. Recording starts by itself once the model is ready. Click the X to stop waiting. The download carries on in the background.
 
-The download fails when your computer is offline, or when it receives nothing for 60 seconds. OpenWaggle does not retry by itself and says nothing at startup. The error appears above the message box when you next click the microphone. Click **Retry** to start the download again. The next start of OpenWaggle also tries again.
+The download fails when your computer is offline, when it receives nothing for 60 seconds, or when the downloaded model does not load within 5 minutes. OpenWaggle does not retry by itself and says nothing at startup. The error appears above the message box when you next click the microphone. Click **Retry** to start the download again. The next start of OpenWaggle also tries again.
 
 ### When dictation fails
 
