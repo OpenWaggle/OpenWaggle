@@ -32,10 +32,6 @@ function sameProfile(left: string, right: string) {
 }
 
 /**
- * Takes the boot shim's Host for `userDataRoot`, once: a later start (a Retry) launches as usual.
- * A Host launched for another profile, or one that already ended, is not returned.
- */
-/**
  * The token of the launch claim the boot shim wrote for this profile's Host, without taking that
  * Host: a GUI that attached to another Host releases it (`host-launch-claim.ts`).
  */
@@ -48,6 +44,10 @@ export function sessionHostPrelaunchClaim(
   return sameProfile(prelaunch.userDataRoot, userDataRoot) ? prelaunch.launchClaim : null
 }
 
+/**
+ * Takes the boot shim's Host for `userDataRoot`, once: a later start (a Retry) launches as usual.
+ * A Host launched for another profile, or one that already ended, is not returned.
+ */
 export function takeSessionHostPrelaunch(userDataRoot: string, scope: PrelaunchScope = globalThis) {
   const prelaunch: unknown = Reflect.get(scope, SESSION_HOST_PRELAUNCH_KEY)
   Reflect.deleteProperty(scope, SESSION_HOST_PRELAUNCH_KEY)
