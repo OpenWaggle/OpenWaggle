@@ -1,6 +1,6 @@
 import { OPENWAGGLE_EXTENSION } from '@shared/constants/extensions'
 import { Effect, Layer } from 'effect'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { ExtensionDiscoveryError } from '../errors'
 import { ExtensionManagerService } from '../ports/extension-manager-service'
 import { discoverExtensionPackages } from './extensions/discovery'

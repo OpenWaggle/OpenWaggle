@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   states: new Map<string, unknown>(),
 }))
 
-vi.mock('../../../../desktop-ui', () => ({ openExternal: mocks.openExternal }))
+vi.mock('../../../../host-shell/desktop-ui', () => ({ openExternal: mocks.openExternal }))
 vi.mock('../openwaggle-mcp-credentials', () => ({
   getOpenWaggleMcpCredentials: () => ({
     forServer: (name: string) => ({ load: () => mocks.states.get(name) }),
@@ -37,7 +37,10 @@ describe('MCP servers Pi extensions register', () => {
       }),
     )
     mocks.states.set('jira', { serverUrl: 'unused', oauthState: 'state-jira' })
-    const open = createRunSignInOpener(() => extensionServers.entries())
+    const open = createRunSignInOpener(
+      () => extensionServers.entries(),
+      () => undefined,
+    )
 
     open('https://mcp.jira.example/authorize?state=state-jira')
 

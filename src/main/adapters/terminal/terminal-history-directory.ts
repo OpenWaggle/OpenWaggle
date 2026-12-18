@@ -1,4 +1,4 @@
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 import { platformPath } from '../../platform/platform-services'
 
 const TERMINAL_LOGS_DIR_NAME = 'terminal-logs'

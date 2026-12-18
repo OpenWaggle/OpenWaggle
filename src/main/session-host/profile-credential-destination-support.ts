@@ -2,7 +2,7 @@ import { sha256 } from '../adapters/platform/hashing'
 import { temporaryDirectory } from '../adapters/platform/platform-info'
 import { openReadDescriptor } from '../adapters/protected-files/protected-files'
 import { CliError } from '../cli-error'
-import { secureStorage } from '../desktop-shell/secure-storage'
+import { hostSecretSealing } from '../adapters/secrets/host-secret-sealing'
 import { platformPath } from '../platform/platform-services'
 import type {
   ProfileCredentialDestination,
@@ -12,6 +12,7 @@ import { credentialDestinationIdentity } from './profile-credential-destination-
 import { readOwnedFile } from './profile-credential-owned-files'
 import { isSameReceiptDirectory, parseCredentialReceipt } from './profile-credential-receipt'
 import {
+  profileCredentialSealedItem,
   storedProfileCredentialPath,
   validateProfileCredential,
 } from './profile-credential-storage'
@@ -40,28 +41,35 @@ export function destinationMetadata(
   return metadata
 }
 
-async function assertCredentialStoreAvailable() {
-  if (!(await secureStorage.isAsyncEncryptionAvailable())) {
+/** The credential store's sealing: the Host's key of its state root (ADR 0090). */
+async function availableCredentialStore(stateRoot: string) {
+  const sealing = hostSecretSealing(stateRoot)
+  if (!(await sealing.isAsyncEncryptionAvailable())) {
     throw new Error('The platform credential store is unavailable on this machine.')
   }
+  return sealing
 }
 
+/** `profileName`'s credential as its destination keeps it: sealed for the profile in the store. */
 export async function credentialContent(
   destination: ProfileCredentialDestination,
+  profileName: string,
   credential: string,
 ) {
   if (destination.kind === 'file') return Buffer.from(`${credential}\n`, 'utf8')
-  await assertCredentialStoreAvailable()
-  return secureStorage.encryptStringAsync(credential)
+  const sealing = await availableCredentialStore(destination.stateRoot)
+  return sealing.seal(profileCredentialSealedItem(profileName), credential)
 }
 
+/** `profileName`'s credential from what its destination keeps; refuses another profile's. */
 export async function decodeCredentialContent(
   destination: ProfileCredentialDestination,
+  profileName: string,
   content: Buffer,
 ) {
   if (destination.kind === 'file') return content.toString('utf8').trim()
-  await assertCredentialStoreAvailable()
-  return (await secureStorage.decryptStringAsync(content)).result
+  const sealing = await availableCredentialStore(destination.stateRoot)
+  return sealing.open(profileCredentialSealedItem(profileName), content)
 }
 
 export function credentialFingerprint(credential: string) {
@@ -87,6 +95,7 @@ export function receiptPath(stateRoot: string, profileName: string, stagingIdent
 
 export async function recoverInstalledCredential(input: {
   readonly destination: ProfileCredentialDestination
+  readonly profileName: string
   readonly targetPath: string
   readonly receiptPath: string
 }) {
@@ -108,7 +117,11 @@ export async function recoverInstalledCredential(input: {
   if (!isSameReceiptDirectory(receipt.directory, targetFile)) {
     throw new Error('The credential destination directory changed after installation.')
   }
-  const credential = await decodeCredentialContent(input.destination, targetFile.content)
+  const credential = await decodeCredentialContent(
+    input.destination,
+    input.profileName,
+    targetFile.content,
+  )
   validateProfileCredential(credential)
   if (credentialFingerprint(credential) !== receipt.fingerprint) {
     throw new CliError(

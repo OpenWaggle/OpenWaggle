@@ -8,8 +8,8 @@ const trash = vi.hoisted(() => {
   return { items }
 })
 
-// The OsShell port the Session Host trashes through (ADR 0064), not Electron's shell.
-vi.mock('../../desktop-shell/os-shell', () => ({
+// The Host shell's trash the Session Host trashes through (ADR 0090), not Electron's shell.
+vi.mock('../../host-shell/os-shell', () => ({
   osShell: {
     trashItem: async (target: string) => {
       trash.items.push(target)

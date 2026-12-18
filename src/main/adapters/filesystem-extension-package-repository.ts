@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { appPaths } from '../desktop-shell/app-paths'
+import { appPaths } from '../host-shell/app-paths'
 import { ExtensionPackageRepositoryError } from '../errors'
 import {
   ExtensionPackageRepository,

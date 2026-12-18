@@ -4,7 +4,7 @@
  */
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import path from 'node:path'
+import { posix, win32 } from 'node:path'
 import type { TopLevelCliEnvironment } from '../top-level-cli-route'
 
 function pathKind(absolutePath: string) {
@@ -30,7 +30,8 @@ export function nodeTopLevelCliEnvironment(isPackaged: boolean) {
   const environment: TopLevelCliEnvironment = {
     workingDirectory: workingDirectory(),
     homeDirectory: homedir(),
-    path,
+    // `node:path` itself, by name: a default import would add an ES module helper to the boot shim.
+    path: process.platform === 'win32' ? win32 : posix,
     pathKind,
     isPackaged,
   }

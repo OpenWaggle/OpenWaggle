@@ -7,6 +7,7 @@ import {
   MACHINE_STREAM_KINDS,
   machineStreamAckSchema,
 } from '../local-session-machine'
+import { DESKTOP_RELAY_MACHINE_STREAMS } from '../machine-streams/desktop-relay'
 import { TERMINAL_MACHINE_STREAMS } from '../machine-streams/terminal'
 import { WORKSPACE_FILES_MACHINE_STREAMS } from '../machine-streams/workspace-files'
 import { Schema } from '@shared/schema'
@@ -16,6 +17,7 @@ describe('Machine stream declarations', () => {
     const declared = [
       ...Object.keys(TERMINAL_MACHINE_STREAMS),
       ...Object.keys(WORKSPACE_FILES_MACHINE_STREAMS),
+      ...Object.keys(DESKTOP_RELAY_MACHINE_STREAMS),
     ]
 
     expect(MACHINE_STREAM_KINDS.toSorted()).toEqual(declared.toSorted())

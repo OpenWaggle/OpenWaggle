@@ -6,7 +6,7 @@
  * Host's marks on one wall clock. Off unless the switch, or the variable the GUI passes to the
  * Host it launches, is set.
  */
-import { appLifecycle } from './desktop-shell/app-lifecycle'
+import { appLifecycle } from './host-shell/app-lifecycle'
 import { readEnvironmentVariables } from './env'
 import { createLogger } from './logger'
 import {

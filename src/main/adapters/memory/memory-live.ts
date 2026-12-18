@@ -7,7 +7,7 @@
 import * as Effect from 'effect/Effect'
 import { Layer } from 'effect'
 import { withSecretScrubbing } from '../../application/memory/secret-scrubbing-memory-provider'
-import { appPaths } from '../../desktop-shell/app-paths'
+import { appPaths } from '../../host-shell/app-paths'
 import { EnvironmentIdentity } from '../../ports/environment-identity'
 import { MemoryActivityLog } from '../../ports/memory-activity-log'
 import { MemoryProvider, MemoryProviderError } from '../../ports/memory-provider'

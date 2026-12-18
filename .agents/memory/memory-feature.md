@@ -327,3 +327,7 @@ rewrites a hand-edited note. Logs name kinds only.
   `searchForgetsSentence` ("The agent won't find this chat/session in searches anymore.", "these
   sessions" for several, which Remove project's confirmation also says; it has no notes option, as
   a project's notes are stage 7's question). Copy is lowercase, as the dialog's own text.
+
+## Testing note saves
+
+- A test that saves through `save_note` pays 5 fsyncs per save (note, `index.md`, `log.md`, `activity.json`, the Session's seen notes). Pass the always-loaded limit with the longest notes (three 300-character notes fit the 400-token minimum), not dozens of saves: 20 saves timed out at 60 s on a slow CI disk, and the loop then recreated its temp folder after teardown.

@@ -6,16 +6,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const paths = vi.hoisted(() => ({ root: '' }))
 
-vi.mock('electron', () => ({
-  safeStorage: {
-    isAsyncEncryptionAvailable: async () => true,
-    encryptStringAsync: async (value: string) => Buffer.from(`sealed:${value}`),
-    decryptStringAsync: async (value: Buffer) => ({
-      result: value.toString().replace(/^sealed:/, ''),
-      shouldReEncrypt: false,
-    }),
-  },
-}))
 vi.mock('../credentials/mcp-build-state-paths', () => ({
   mcpBuildStateDirectory: () => path.join(paths.root, 'build'),
   sharedMcpStateDirectory: () => path.join(paths.root, 'shared'),
@@ -27,8 +17,12 @@ const { EncryptedMcpSecretVaultServiceLive, deferredMcpVaultSecret, mcpVaultSecr
 const { McpSecretVaultService } = await import('../../../ports/mcp-secret-vault-service')
 const { deferredMcpSecret } = await import('../config/mcp-deferred-secrets')
 
-const buildVault = () => path.join(paths.root, 'build', 'vault.json')
-const sharedVault = () => path.join(paths.root, 'shared', 'vault.json')
+/** The live vault is sealed with the Host's key (ADR 0090); `vault.json` is the keychain's. */
+const buildVault = () => path.join(paths.root, 'build', 'vault.host.json')
+const keychainVaults = () => [
+  path.join(paths.root, 'build', 'vault.json'),
+  path.join(paths.root, 'shared', 'vault.json'),
+]
 
 function writeVault(filePath: string, secrets: Record<string, number>) {
   mkdirSync(path.dirname(filePath), { recursive: true })
@@ -57,14 +51,23 @@ afterAll(() => {
 })
 
 describe("a vault secret's stamp, which names the connections that read it", () => {
-  it('is the same after the takeover save of another secret', async () => {
-    writeVault(sharedVault(), { OLD: 5 })
+  it('is the same after the save of another secret', async () => {
+    writeVault(buildVault(), { OLD: 5 })
     const before = await mcpVaultSecretStamps()('OLD')
 
     await save('NEW', 'value')
 
     expect(before).toBe('OLD@5')
     await expect(mcpVaultSecretStamps()('OLD')).resolves.toBe(before)
+  })
+
+  it('reads nothing from the keychain-sealed vaults, which the desktop app moves', async () => {
+    for (const vault of keychainVaults()) writeVault(vault, { OLD: 5 })
+
+    await expect(mcpVaultSecretStamps()('OLD')).resolves.toBe('OLD@')
+    await expect(deferredMcpVaultSecret('OLD')).rejects.toMatchObject({
+      reason: 'secret-not-found',
+    })
   })
 
   it('changes when the same secret is saved again', async () => {

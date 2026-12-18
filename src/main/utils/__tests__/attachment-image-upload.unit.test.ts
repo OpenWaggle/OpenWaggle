@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 
 const userData = vi.hoisted(() => ({ path: '' }))
-vi.mock('../../desktop-shell/app-paths', () => ({
+vi.mock('../../host-shell/app-paths', () => ({
   appPaths: { userData: () => userData.path },
 }))
 

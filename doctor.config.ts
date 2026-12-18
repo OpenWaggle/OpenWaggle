@@ -190,6 +190,16 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // The keychain move (ADR 0090) opens one value at a time, so the system keychain shows
+        // at most one prompt and a refusal names the value it refused; the Host then saves the
+        // values in order, so the first failure leaves the rest for the next start to send.
+        files: [
+          'src/main/adapters/secrets/keychain-secret-move.ts',
+          'src/main/adapters/secrets/host-secret-import.ts',
+        ],
+        rules: ['react-doctor/async-await-in-loop'],
+      },
+      {
         // Every read here draws on one shared byte budget (`remainingBytes`), checked and
         // then decremented per file, so read order decides which file crosses the limit.
         // Reading the kinds concurrently would make the outcome depend on I/O timing.

@@ -19,8 +19,12 @@ import { refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
   hasSessionHostPrelaunch,
   type SessionHostPrelaunch,
+  sessionHostPrelaunchClaim,
   takeSessionHostPrelaunch,
 } from './session-host-prelaunch-handoff'
+import { hostLaunchClaims } from './host-launch-claim'
+import { startDesktopRelay } from './gui-desktop-relay'
+import { startKeychainSecretMove } from './gui-keychain-secret-move'
 import { startRemoteSessionHostRendererBridge } from './session-host-renderer-bridge'
 import { releaseSessionHostForUpdate } from './session-host-update-release'
 
@@ -63,6 +67,8 @@ async function attachToRemoteSessionHost(input: {
     // Opens on first use, so attaching adds no connection until machine work needs one.
     configureGuiMachineConnection(client)
     setGuiAttachedToRemoteSessionHost(true)
+    void startKeychainSecretMove()
+    void startDesktopRelay()
     return startRemoteSessionHostRendererBridge(client)
   } catch (error) {
     if (error instanceof LocalSessionHostUpgradePendingError) {
@@ -80,7 +86,23 @@ async function attachToRemoteSessionHost(input: {
   }
 }
 
-export async function prepareGuiSessionHostLifecycle(input: {
+/**
+ * Attached to a Host that already listened: the claim the boot shim wrote for the Host it
+ * launched, which will find the profile owned and exit, goes now instead of holding other clients'
+ * launches for its 30 seconds.
+ */
+async function releasePrelaunchClaim(
+  input: Pick<
+    GuiSessionHostLifecycleInput,
+    'userDataRoot' | 'prelaunchedHostClaim' | 'releaseLaunchClaim'
+  >,
+  paths: LocalSessionHostPaths,
+) {
+  const token = (input.prelaunchedHostClaim ?? sessionHostPrelaunchClaim)(input.userDataRoot)
+  if (token) await (input.releaseLaunchClaim ?? hostLaunchClaims.release)(paths.stateRoot, token)
+}
+
+export interface GuiSessionHostLifecycleInput {
   readonly userDataRoot: string
   readonly clientVersion: string
   readonly startupMark: (label: string) => void
@@ -96,7 +118,13 @@ export async function prepareGuiSessionHostLifecycle(input: {
   readonly takePrelaunchedHost?: (userDataRoot: string) => SessionHostPrelaunch | null
   /** Waits for that Host to answer; false once it ended without answering. */
   readonly waitForPrelaunchedHost?: typeof waitForPrelaunchedLocalSessionHost
-}) {
+  /** The token of the launch claim the boot shim wrote for that Host, without taking it. */
+  readonly prelaunchedHostClaim?: (userDataRoot: string) => string | null
+  /** Removes the launch claim `token` names (`host-launch-claim.ts`). */
+  readonly releaseLaunchClaim?: (stateRoot: string, token: string) => Promise<void>
+}
+
+export async function prepareGuiSessionHostLifecycle(input: GuiSessionHostLifecycleInput) {
   const takePrelaunchedHost = input.takePrelaunchedHost ?? takeSessionHostPrelaunch
   const hostPrelaunched = (input.hasPrelaunchedHost ?? hasSessionHostPrelaunch)(input.userDataRoot)
   const { paths } = await prepareGuiSessionHostStartup({ ...input, hostPrelaunched })
@@ -157,7 +185,9 @@ export async function prepareGuiSessionHostLifecycle(input: {
       stopping = false
       // Attached already: a second attachment would forward every Host event twice and leak.
       if (stopRendererBridge) return
-      if (!(await attachToExistingHost(signal)) && !(await attachToPrelaunchedHost(signal))) {
+      const attachedToRunningHost = await attachToExistingHost(signal)
+      if (attachedToRunningHost) await releasePrelaunchClaim(input, paths)
+      if (!attachedToRunningHost && !(await attachToPrelaunchedHost(signal))) {
         if (stopping) throw new Error('GUI Session Host startup was stopped.')
         signal?.throwIfAborted()
         await moveStoreUnlessPrelaunchedHostLives()
