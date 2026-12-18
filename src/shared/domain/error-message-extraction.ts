@@ -39,8 +39,9 @@ function parseInnerErrorData(raw: string) {
 
 /**
  * The inner message is what the user reads, but classification also needs the provider's error
- * type, status, code and subreason (#584), and the HTTP status that prefixes the JSON (`402 {...billing_error...}`). Dropping
- * them classified an OpenRouter billing error as "Something went wrong".
+ * type, status, code and subreason (#584), and the HTTP status that prefixes the JSON
+ * (`402 {...billing_error...}`). Dropping them classified an OpenRouter billing error as "Something
+ * went wrong".
  */
 function extractedFromErrorMessage(message: string, context: readonly unknown[]) {
   const lower = message.toLowerCase()

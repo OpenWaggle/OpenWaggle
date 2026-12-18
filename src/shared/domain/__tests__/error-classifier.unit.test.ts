@@ -164,10 +164,12 @@ describe('classifyErrorMessage', () => {
       expect(classifyErrorMessage(message).code).toBe('model-not-found')
     })
 
-    it('does not read "is not supported" in a later sentence as the model', () => {
-      expect(classifyErrorMessage('Pick a model. Streaming is not supported here.').code).toBe(
-        'unknown',
-      )
+    it.each([
+      ['Pick a model. Streaming is not supported here.', 'a later sentence'],
+      ["The model's temperature is not supported.", 'a parameter of the model'],
+      ["model gpt-5: 'reasoning_effort xhigh' is not supported", 'a parameter after the id'],
+    ])('does not read "%s" (%s) as a refused model', (message) => {
+      expect(classifyErrorMessage(message).code).toBe('unknown')
     })
 
     it('keeps a numeric error code from hiding the provider message', () => {
