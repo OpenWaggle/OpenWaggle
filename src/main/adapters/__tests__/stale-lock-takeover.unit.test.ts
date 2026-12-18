@@ -69,6 +69,26 @@ describe('taking over a stale lock file (ADR 0090)', () => {
     expect(await run(take)).toEqual(Option.some('took'))
   })
 
+  // PR #640 review 2: a process killed between writing a lock's temporary file and placing it left
+  // the file for good.
+  it("removes the lock's temporary files a killed process left, and only those", async () => {
+    const folder = await temporaryTestDirectory('stale-lock-takeover-')
+    const lock = path.join(folder, 'lock')
+    const left = `${lock}.0f8fad5b-d9cb-469f-a165-70867728950e.tmp`
+    const writing = `${lock}.7c9e6679-7425-40de-944b-e07fc1f90ae7.tmp`
+    const other = path.join(folder, 'other.0f8fad5b-d9cb-469f-a165-70867728950e.tmp')
+    for (const file of [left, writing, other]) await writeFile(file, '1\n')
+    const old = new Date(Date.now() - TAKEOVER_LOCK_STALE_MS - 1_000)
+    await utimes(left, old, old)
+    await utimes(other, old, old)
+
+    await run((fs) => withTakeoverLock(fs, lock, Date.now, Effect.void))
+
+    expect((await readdir(folder)).sort()).toEqual(
+      [path.basename(writing), path.basename(other)].sort(),
+    )
+  })
+
   it('replaces a lock file in one step, leaving no temporary file', async () => {
     const folder = await temporaryTestDirectory('stale-lock-takeover-')
     const lock = path.join(folder, 'lock')

@@ -63,9 +63,31 @@ const createExclusively = (fs: FileSystem.FileSystem, target: string, text: stri
     }),
   )
 
+/** A temporary file this module or a lock's own create writes beside `<lock>`: `<lock>.<uuid>.tmp`. */
+const TEMPORARY_FILE = /^(.*)\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/u
+
+/**
+ * Removes the temporary files beside `lockPath` that a process killed between writing and placing
+ * one left: those older than `TAKEOVER_LOCK_STALE_MS`, as no write in progress is that old. Run
+ * under the takeover lock; a file that cannot be read or removed is left for the next takeover.
+ */
+const sweepLeftTemporaryFiles = (fs: FileSystem.FileSystem, lockPath: string, now: () => number) =>
+  Effect.gen(function* () {
+    const separator = Math.max(lockPath.lastIndexOf('/'), lockPath.lastIndexOf('\\'))
+    const folder = lockPath.slice(0, separator)
+    const lockName = lockPath.slice(separator + 1)
+    for (const name of yield* fs.readDirectory(folder)) {
+      if (TEMPORARY_FILE.exec(name)?.[1] !== lockName) continue
+      const file = `${folder}${lockPath.charAt(separator)}${name}`
+      const modified = Option.getOrElse((yield* fs.stat(file)).mtime, () => new Date(0)).getTime()
+      if (now() - modified >= TAKEOVER_LOCK_STALE_MS) yield* fs.remove(file)
+    }
+  }).pipe(Effect.ignore)
+
 /**
  * Runs `use` while this process holds the takeover lock beside `lockPath`, or answers none when
- * another process holds it (the caller tries again). A takeover lock a crash left is removed then,
+ * another process holds it (the caller tries again). It first removes the lock's temporary files a
+ * killed process left (`sweepLeftTemporaryFiles`). A takeover lock a crash left is removed then,
  * once it is `TAKEOVER_LOCK_STALE_MS` old and still unchanged.
  */
 export const withTakeoverLock = <A, E, R>(
@@ -96,7 +118,11 @@ export const withTakeoverLock = <A, E, R>(
         Effect.catchIf(isAlreadyExists, () => Effect.succeed(false)),
         Effect.flatMap((took) =>
           took
-            ? restore(use).pipe(Effect.map(Option.some), Effect.ensuring(release))
+            ? sweepLeftTemporaryFiles(fs, lockPath, now).pipe(
+                Effect.andThen(restore(use)),
+                Effect.map(Option.some),
+                Effect.ensuring(release),
+              )
             : removeIfLeft.pipe(Effect.as(Option.none<A>())),
         ),
       ),
