@@ -138,6 +138,8 @@ describe('hive arguments of rarer actions', () => {
     const result = await callAsPi(registeredTool(), { action: 'list', limit: 'twenty' })
 
     expect(result).toMatchObject({ isError: true })
-    expect(JSON.stringify(result.content)).toContain('/limit')
+    expect(JSON.stringify(result.content)).toContain(
+      'limit: \\"twenty\\" is not accepted by list. Expected: integer 1..200.',
+    )
   })
 })

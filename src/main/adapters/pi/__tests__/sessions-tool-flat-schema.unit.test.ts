@@ -1,12 +1,16 @@
 import { fromAny } from '@total-typescript/shoehorn'
+import { Type } from 'typebox'
 import { Check } from 'typebox/value'
 import { describe, expect, it } from 'vitest'
 import { sessionsToolSchemaForCapabilities } from '../sessions-tool-capability-schema'
 import {
   assertSessionsToolActionArguments,
   flattenSessionsToolParameters,
+  parseSessionsToolActionArguments,
   sessionsToolParameterVariants,
+  variantActionName,
 } from '../sessions-tool-flat-schema'
+import { invalidHiveArgumentsMessage } from '../sessions-tool-argument-errors'
 import type { SessionsToolParameters } from '../sessions-tool-parameters'
 
 // The runtime receives whatever arguments survived provider parsing, so the fixtures below
@@ -58,13 +62,13 @@ describe('hive tool flattened schema', () => {
     ).not.toThrow()
 
     expect(() => assertSessionsToolActionArguments(asParams({ action: 'spawn' }))).toThrow(
-      /Invalid arguments for hive action "spawn"/,
+      /^objective: required by spawn\./,
     )
     expect(() =>
       assertSessionsToolActionArguments(asParams({ action: 'search', query: 'queen' })),
     ).not.toThrow()
     expect(() => assertSessionsToolActionArguments(asParams({ action: 'search' }))).toThrow(
-      /Invalid arguments for hive action "search"/,
+      /^query: required by search\./,
     )
   })
 
@@ -105,7 +109,7 @@ describe('hive tool flattened schema', () => {
 
   it('enforces required fields for actions that share one parameter variant', () => {
     expect(() => assertSessionsToolActionArguments(asParams({ action: 'archive' }))).toThrow(
-      /Invalid arguments for hive action "archive"/,
+      /^sessionId: required by archive\./,
     )
     expect(() =>
       assertSessionsToolActionArguments(asParams({ action: 'unarchive', sessionId: 'session-a' })),
@@ -116,5 +120,180 @@ describe('hive tool flattened schema', () => {
     expect(() =>
       assertSessionsToolActionArguments(asParams({ action: '__no_permitted_actions__' })),
     ).toThrow(/Unknown hive action/)
+  })
+})
+
+// Issue #582: the flat schema merges every action's values, so an action refused one it offered,
+// and the refusal was raw TypeBox output ("must be equal to constant" x3, "anyOf").
+describe('hive per-action argument errors', () => {
+  it('names the action and the values it accepts for a refused workspace', () => {
+    expect(() =>
+      parseSessionsToolActionArguments({
+        action: 'spawn',
+        objective: 'Fix it',
+        workspace: 'current',
+      }),
+    ).toThrow(
+      new Error(
+        'workspace: "current" is not accepted by spawn. Use one of: share-parent, local, new-worktree. Call help with topic "spawn" for every parameter.',
+      ),
+    )
+  })
+
+  it('names a missing required field and the action that requires it', () => {
+    expect(() =>
+      parseSessionsToolActionArguments({ action: 'steer', sessionId: 'session-a', text: 'Stop' }),
+    ).toThrow(
+      new Error(
+        'expectedRunId: required by steer. Expected: string. Call help with topic "steer" for every parameter.',
+      ),
+    )
+  })
+
+  it('says what shape a nested value takes', () => {
+    expect(() =>
+      parseSessionsToolActionArguments({
+        action: 'delegation_submit',
+        delegationId: 'delegation-a',
+        summary: 'Done',
+        evidence: ['tests pass'],
+      }),
+    ).toThrow(
+      /^evidence: \["tests pass"\] is not accepted by delegation_submit\. Expected: array of \{ kind: observed-command\|workspace-diff\|artifact\|source-reference\|asserted-note, summary: string, reference\?: string, provenance\?: object \}/,
+    )
+  })
+
+  it('writes one line per bad field and never the raw validator output', () => {
+    let message = ''
+    try {
+      parseSessionsToolActionArguments({ action: 'spawn', workspace: 'share-source' })
+    } catch (error) {
+      message = error instanceof Error ? error.message : ''
+    }
+    expect(message.split('\n')).toEqual([
+      'objective: required by spawn. Expected: non-empty string.',
+      'workspace: "share-source" is not accepted by spawn. Use one of: share-parent, local, new-worktree. Call help with topic "spawn" for every parameter.',
+    ])
+    expect(message).not.toMatch(/anyOf|must be equal to constant/)
+  })
+
+  it('falls back to a readable message for a failure no property explains', () => {
+    const variant = Type.Object(
+      { action: Type.Literal('closed'), name: Type.String() },
+      { additionalProperties: false },
+    )
+    const message = invalidHiveArgumentsMessage('closed', variant, {
+      action: 'closed',
+      name: 'a',
+      extra: 1,
+    })
+    expect(message).toBe(
+      'extra: not accepted by closed.\narguments: must not have additional properties. Call help with topic "closed" for every parameter.',
+    )
+  })
+})
+
+describe('hive per-action accepted values in the flat schema', () => {
+  function workspaceDescription(schema: unknown) {
+    return fromAny<{ properties: { workspace?: { description?: string } } }, unknown>(
+      structuredClone(schema),
+    ).properties.workspace?.description
+  }
+
+  /** The values each action accepts for `workspace`, read from its variant by Check. */
+  function acceptedWorkspaceValues(variants: typeof sessionsToolParameterVariants) {
+    const candidates = [
+      'current',
+      'local',
+      'new-worktree',
+      'existing',
+      'share-source',
+      'share-parent',
+    ]
+    const accepted = new Map<string, string>()
+    for (const variant of variants) {
+      const schema = variant.properties.workspace
+      const action = variantActionName(variant)
+      if (!schema || !action) continue
+      accepted.set(
+        action,
+        candidates
+          .filter((value) => Check(schema, value))
+          .sort()
+          .join('|'),
+      )
+    }
+    return accepted
+  }
+
+  /**
+   * The note as action -> sorted values: "s|t for all; plus a, b: x|y; c: z." (unlisted actions
+   * take the shared values only) or "Per action: a, b: x|y; c: z.".
+   */
+  function parsePerActionNote(description: string, actions: readonly string[]) {
+    const note =
+      /(?:^| )(?:Per action: |(\S+) for all; plus )(.+?)\.(?: |$)/.exec(description) ?? []
+    const shared = note[1]?.split('|') ?? []
+    const parsed = new Map(actions.map((action) => [action, [...shared]]))
+    for (const group of (note[2] ?? '').split('; ')) {
+      const [names = '', values = ''] = group.split(': ')
+      for (const action of names.split(', ')) {
+        parsed.set(action, [...(parsed.get(action) ?? []), ...values.split('|')])
+      }
+    }
+    return new Map([...parsed].map(([action, values]) => [action, values.sort().join('|')]))
+  }
+
+  it('lists each action’s workspace values, in sync with the variants', () => {
+    const description = workspaceDescription(
+      flattenSessionsToolParameters(sessionsToolParameterVariants),
+    )
+    const accepted = acceptedWorkspaceValues(sessionsToolParameterVariants)
+    expect(description).toMatch(/^local\|new-worktree for all; plus .*spawn: share-parent[;.]/)
+    expect(parsePerActionNote(description ?? '', [...accepted.keys()])).toEqual(accepted)
+  })
+
+  it('lists them in the provider schema too, for the permitted actions only', () => {
+    const description = workspaceDescription(
+      sessionsToolSchemaForCapabilities({
+        capabilities: ['sessions:create', 'sessions:start', 'sessions:spawn'],
+        modelMultiAgentEnabled: true,
+      }),
+    )
+    expect(parsePerActionNote(description ?? '', ['create', 'launch', 'spawn'])).toEqual(
+      new Map([
+        ['create', 'current|existing|local|new-worktree'],
+        ['launch', 'current|existing|local|new-worktree'],
+        ['spawn', 'local|new-worktree|share-parent'],
+      ]),
+    )
+  })
+
+  it('lists every action’s values in full when they share none', () => {
+    const variant = (action: string, values: readonly string[]) =>
+      Type.Object({
+        action: Type.Literal(action),
+        mode: Type.Optional(Type.Union(values.map((value) => Type.Literal(value)))),
+      })
+    const shape = fromAny<{ properties: { mode?: { description?: string } } }, unknown>(
+      structuredClone(
+        flattenSessionsToolParameters([
+          variant('first', ['a', 'b']),
+          variant('second', ['c']),
+          variant('third', ['a', 'b']),
+        ]),
+      ),
+    )
+    expect(shape.properties.mode?.description).toBe('Per action: first, third: a|b; second: c.')
+  })
+
+  it('adds no note when every permitted action accepts the same values', () => {
+    const description = workspaceDescription(
+      sessionsToolSchemaForCapabilities({
+        capabilities: ['sessions:spawn'],
+        modelMultiAgentEnabled: true,
+      }),
+    )
+    expect(description ?? '').not.toMatch(/Per action|for all/)
   })
 })
