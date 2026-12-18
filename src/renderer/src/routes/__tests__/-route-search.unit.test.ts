@@ -142,13 +142,16 @@ describe('parseChatRouteSearch', () => {
 })
 
 describe('settings route guard', () => {
-  it('accepts the extensions settings route tab', () => {
-    expect(isSettingsTab('extensions')).toBe(true)
-    expect(isSettingsTab('skills')).toBe(true)
-    expect(isSettingsTab('agents')).toBe(true)
+  it('accepts a tab Settings still has', () => {
+    expect(isSettingsTab('general')).toBe(true)
+    expect(isSettingsTab('worktrees')).toBe(true)
   })
 
-  it('rejects unknown settings route tabs', () => {
+  // Extensions, Skills and Agents are Sidebar pages now (ADR 0090); their route redirects.
+  it('rejects a tab that became a Sidebar page, and an unknown one', () => {
+    expect(isSettingsTab('extensions')).toBe(false)
+    expect(isSettingsTab('skills')).toBe(false)
+    expect(isSettingsTab('agents')).toBe(false)
     expect(isSettingsTab('unknown')).toBe(false)
   })
 })
