@@ -80,6 +80,7 @@ function setup() {
     startDraftSession: vi.fn(),
     clearActiveSession: vi.fn(),
     getActiveSessionId: () => null,
+    isOnSidebarPage: () => false,
     clearTransientDraftContext: vi.fn(),
   } satisfies Parameters<typeof createSidebarProjectActions>[0]
   return { deps, actions: createSidebarProjectActions(deps) }

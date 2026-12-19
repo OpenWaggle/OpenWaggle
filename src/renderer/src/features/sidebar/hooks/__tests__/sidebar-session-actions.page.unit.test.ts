@@ -22,12 +22,14 @@ beforeEach(() => {
 
 const [A, B, C] = [SessionId('a'), SessionId('b'), SessionId('c')]
 
-/** The chat store still names B, the Session the reader left; `onSidebarPage` says where they are. */
-function actionsWith(input: { readonly onSidebarPage: boolean }) {
+/**
+ * The chat store still names B, the Session the reader left; `place.onSidebarPage` says where they
+ * are, and may change while the removal runs.
+ */
+function actionsWith(place: { onSidebarPage: boolean }) {
   const navigate = vi.fn()
   const selectSession = vi.fn()
   const clearActiveSession = vi.fn()
-  const loaded = vi.fn(async () => {})
   const actions = createSidebarSessionActions({
     activeSessionId: B,
     removalNavigation: {
@@ -37,7 +39,7 @@ function actionsWith(input: { readonly onSidebarPage: boolean }) {
       isSessionListed: () => true,
       selectSession,
       clearActiveSession,
-      isOnSidebarPage: () => input.onSidebarPage,
+      isOnSidebarPage: () => place.onSidebarPage,
     },
     matchingActiveSessionTree: null,
     matchingActiveWorkspace: null,
@@ -49,12 +51,12 @@ function actionsWith(input: { readonly onSidebarPage: boolean }) {
     showPersistentToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => ({ keptChatFolders: [] }),
-    loadChatSessions: loaded,
+    loadChatSessions: async () => {},
     loadSessionTrees: async () => {},
     refreshSessionWorkspace: async () => {},
     togglePin: vi.fn(),
   })
-  return { actions, navigate, selectSession, clearActiveSession, loaded }
+  return { actions, navigate, selectSession, clearActiveSession }
 }
 
 describe('removing the Session the reader left for a Sidebar page (ADR 0091)', () => {
@@ -86,6 +88,28 @@ describe('removing the Session the reader left for a Sidebar page (ADR 0091)', (
     const { actions, selectSession, clearActiveSession } = actionsWith({ onSidebarPage: false })
 
     actions.archive(B)
+
+    await vi.waitFor(() => expect(selectSession).toHaveBeenCalledWith(C))
+    expect(clearActiveSession).not.toHaveBeenCalled()
+  })
+
+  it('stays on a page the reader opened while the archive ran', async () => {
+    const place = { onSidebarPage: false }
+    const { actions, selectSession, clearActiveSession } = actionsWith(place)
+
+    actions.archive(B)
+    place.onSidebarPage = true
+
+    await vi.waitFor(() => expect(clearActiveSession).toHaveBeenCalledOnce())
+    expect(selectSession).not.toHaveBeenCalled()
+  })
+
+  it('opens the neighbour when the reader went back to the Session while the archive ran', async () => {
+    const place = { onSidebarPage: true }
+    const { actions, selectSession, clearActiveSession } = actionsWith(place)
+
+    actions.archive(B)
+    place.onSidebarPage = false
 
     await vi.waitFor(() => expect(selectSession).toHaveBeenCalledWith(C))
     expect(clearActiveSession).not.toHaveBeenCalled()

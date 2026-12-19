@@ -6,6 +6,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const apiMock = vi.hoisted(() => ({
+  archiveSessionBranch: vi.fn(async () => undefined),
   navigateSessionTree: vi.fn(async () => undefined),
   getSessionDetail: vi.fn<() => Promise<SessionDetail | null>>(async () => null),
   getSettings: vi.fn(async () => DEFAULT_SETTINGS),
@@ -114,5 +115,44 @@ describe('switching the branch of a Session whose model is gone', () => {
     await vi.waitFor(() => expect(apiMock.navigateSessionTree).toHaveBeenCalled())
     expect(apiMock.getProviderModels).toHaveBeenCalledTimes(1)
     expect(showToast).not.toHaveBeenCalled()
+  })
+})
+
+describe('archiving the branch that is open in a Session', () => {
+  const BRANCH = fromPartial<SessionBranch>({ id: SessionBranchId(`${SESSION_ID}:branch:b`) })
+
+  function archiveOpenBranch(onSidebarPage: boolean) {
+    const navigate = vi.fn()
+    const actions = createSidebarBranchActions(
+      fromPartial({
+        activeBranchId: BRANCH.id,
+        activeSessionId: SESSION_ID,
+        navigate,
+        refreshAfterSessionMutation: vi.fn(async () => undefined),
+        sessions: [],
+        showToast: vi.fn(),
+        isOnSidebarPage: () => onSidebarPage,
+      }),
+    )
+    actions.archive(String(SESSION_ID), BRANCH)
+    return navigate
+  }
+
+  it('returns the reader to the Session on its main branch', async () => {
+    const navigate = archiveOpenBranch(false)
+
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ params: { sessionId: String(SESSION_ID) } }),
+      ),
+    )
+  })
+
+  it('leaves a reader on a Sidebar page where they are (ADR 0091)', async () => {
+    const navigate = archiveOpenBranch(true)
+
+    await vi.waitFor(() => expect(apiMock.archiveSessionBranch).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(navigate).not.toHaveBeenCalled()
   })
 })

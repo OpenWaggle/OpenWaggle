@@ -55,8 +55,7 @@ function createDomainActions(
         void state.navigate({ to: '/sessions/$sessionId', params: { sessionId: String(id) } })
       },
       clearActiveSession: () => useChatStore.getState().setActiveSession(null),
-      // Read when the row's menu acts, from the render that drew the menu.
-      isOnSidebarPage: () => state.activeView === 'page',
+      isOnSidebarPage: state.isOnSidebarPage,
     },
     clearTransientDraftContext,
     deleteSession: state.chat.deleteSession,
@@ -88,6 +87,7 @@ function createDomainActions(
     defaultModel: state.preferences.defaultModel,
     sessions: state.sessions.sessions,
     showToast: state.showToast,
+    isOnSidebarPage: state.isOnSidebarPage,
   })
   const project = createSidebarProjectActions({
     activeSessionId: state.activeSessionId ? String(state.activeSessionId) : null,
@@ -114,6 +114,7 @@ function createDomainActions(
       const active = useChatStore.getState().activeSessionId
       return active === null ? null : String(active)
     },
+    isOnSidebarPage: state.isOnSidebarPage,
   })
 
   return { branch, project, session }

@@ -31,6 +31,8 @@ interface SidebarBranchActionDeps {
   readonly defaultModel: SupportedModelId
   readonly sessions: readonly SessionSummary[]
   readonly showToast: (message: string) => void
+  /** A Sidebar page is open (ADR 0091), read when an archive settles: the reader stays on it. */
+  readonly isOnSidebarPage: () => boolean
 }
 
 function navigateToSessionBranch(
@@ -134,7 +136,10 @@ export function createSidebarBranchActions(deps: SidebarBranchActionDeps) {
         )
         .then(() => deps.refreshAfterSessionMutation(targetSessionId))
         .then(() => {
-          if (deps.activeBranchId === branch.id) navigateToMainBranchAfterArchive(deps, sessionId)
+          // On a Sidebar page nobody is viewing the branch, and opening the Session again shows
+          // the branch the Host then names.
+          if (deps.activeBranchId !== branch.id || deps.isOnSidebarPage()) return
+          navigateToMainBranchAfterArchive(deps, sessionId)
         })
         .catch((error: unknown) => {
           deps.showToast(`Failed to archive branch: ${errorMessage(error)}`)

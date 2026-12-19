@@ -35,8 +35,8 @@ export interface SidebarRemovalNavigation {
   /** Leave every session without creating a new draft session. */
   readonly clearActiveSession: () => void
   /**
-   * A Sidebar page is open (ADR 0091). The chat store still names the Session the reader left for
-   * it, but they are not viewing that Session.
+   * A Sidebar page is open (ADR 0091), read at settle time. The chat store still names the
+   * Session the reader left for it, but they are not viewing that Session.
    */
   readonly isOnSidebarPage: () => boolean
 }
@@ -87,7 +87,6 @@ export function adjacentSessionId(
 interface RemovalStart {
   readonly order: readonly SessionId[]
   readonly wasActive: boolean
-  readonly onSidebarPage: boolean
 }
 
 /** Captured before the mutation: deletion clears the active session before it resolves. */
@@ -95,7 +94,6 @@ function startRemoval(navigation: SidebarRemovalNavigation, sessionId: SessionId
   return {
     order: navigation.getVisibleSessionIds(),
     wasActive: String(navigation.getActiveSessionId()) === String(sessionId),
-    onSidebarPage: navigation.isOnSidebarPage(),
   }
 }
 
@@ -103,9 +101,9 @@ function startRemoval(navigation: SidebarRemovalNavigation, sessionId: SessionId
  * Archiving or deleting the open session moves the reader to its neighbour in the sidebar. It
  * used to start a new draft session instead, so every archive looked like it had created a
  * session. With no neighbour left, the reader returns to the empty home, still without a draft.
- * If the reader opened something else while the removal ran, they stay there. A reader on a
- * Sidebar page stays on it: the Session they left for the page is only forgotten, so nothing
- * reopens it.
+ * If the reader opened something else while the removal ran, they stay there. A reader who is on
+ * a Sidebar page when the removal settles stays on it, whether they started there or went there
+ * meanwhile: the Session they left for the page is only forgotten, so nothing reopens it.
  */
 function leaveRemovedActiveSession(
   deps: SidebarSessionActionDeps,
@@ -117,7 +115,7 @@ function leaveRemovedActiveSession(
   const active = navigation.getActiveSessionId()
   if (active !== null && String(active) !== String(sessionId)) return
   if (active === null && navigation.hasDraftSession()) return
-  if (start.onSidebarPage) {
+  if (navigation.isOnSidebarPage()) {
     if (active !== null) navigation.clearActiveSession()
     return
   }

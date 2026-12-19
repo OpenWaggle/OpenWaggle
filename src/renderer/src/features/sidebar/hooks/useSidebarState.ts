@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useGit } from '@/features/git/hooks'
 import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions/hooks'
@@ -58,6 +58,12 @@ export function useSidebarState() {
   const showPersistentToast = useUIStore((s) => s.showPersistentToast)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // An archive or a delete settles after the reader may have gone to a page or come back from
+  // one, so what it does then is decided from where they are then, not where the menu was drawn.
+  const pathnameRef = useRef(pathname)
+  useEffect(() => {
+    pathnameRef.current = pathname
+  }, [pathname])
   const project = useProject()
   // None while a Chat is open, whatever the saved project still names (ADR 0076).
   const openProjectPath = useOpenProjectPath()
@@ -150,6 +156,8 @@ export function useSidebarState() {
     activeSessionId: activeSession.activeSessionId,
     activeHiveRootId,
     activeView: activeViewFromPathname(pathname),
+    /** A Sidebar page is open now; read when an action settles, never from a render. */
+    isOnSidebarPage: () => activeViewFromPathname(pathnameRef.current) === 'page',
     chat,
     chipCounts: mergeExactTerminalCounts(rowStates.chipCounts, search.terminalCounts),
     displayProjectName,
