@@ -72,24 +72,33 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
     idleTimer.unref?.()
   }
 
-  const runningBrowser = Semaphore.withPermit(launching)(
-    Effect.gen(function* () {
-      if (browser?.isConnected()) return browser
-      const notices = yield* Effect.serviceOption(BrowserPreviewAutomationNotices)
-      const executable = yield* input.install.executable((message) => {
-        if (Option.isSome(notices)) notices.value.notify(message)
-      })
-      const launched = yield* input.launch(executable.executablePath)
-      launched.on('disconnected', () => {
-        if (browser === launched) {
-          browser = null
-          sessions.clear()
-        }
-      })
-      browser = launched
-      return launched
-    }),
-  )
+  /** Launches the browser unless another caller already did; one launch runs at a time. */
+  const launchedBrowser = (executablePath: string) =>
+    Semaphore.withPermit(launching)(
+      Effect.gen(function* () {
+        if (browser?.isConnected()) return browser
+        const launched = yield* input.launch(executablePath)
+        launched.on('disconnected', () => {
+          if (browser === launched) {
+            browser = null
+            sessions.clear()
+          }
+        })
+        browser = launched
+        return launched
+      }),
+    )
+
+  const runningBrowser = Effect.gen(function* () {
+    if (browser?.isConnected()) return browser
+    const notices = yield* Effect.serviceOption(BrowserPreviewAutomationNotices)
+    // Each caller waits for the download on its own, outside the launch permit, so a Session
+    // waiting for it does not hold back another Session's wait and notice.
+    const executable = yield* input.install.executable((message) => {
+      if (Option.isSome(notices)) notices.value.notify(message)
+    })
+    return yield* launchedBrowser(executable.executablePath)
+  })
 
   const sessionFor = (scope: BrowserPreviewAutomationScope) =>
     Effect.gen(function* () {

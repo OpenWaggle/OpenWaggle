@@ -5,7 +5,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { Effect } from 'effect'
 import * as Option from 'effect/Option'
 import type { Browser } from 'playwright-core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SettingsServiceShape } from '../../../services/settings-service'
 import { makeHeadlessBrowserPreviewAutomationService } from '../headless-browser-preview-automation-service'
 import type { HostBrowserInstallShape } from '../host-browser-install'
@@ -64,6 +64,7 @@ const settings = fromPartial<SettingsServiceShape>({
   get: () => Effect.succeed({ ...DEFAULT_SETTINGS, enableAgentBrowserAccess: true }),
 })
 const scope = { sessionId: SessionId('pool-one'), workingPath: '/work' }
+const otherScope = { sessionId: SessionId('pool-two'), workingPath: '/work' }
 
 function installedBrowser() {
   return fromPartial<HostBrowserInstallShape>({
@@ -98,5 +99,32 @@ describe('the Host headless browser pool', () => {
     expect(page?.listenerCount('requestfinished')).toBe(1)
     const status = await Effect.runPromise(service.status(scope, {}))
     expect(status.tabId).toBe(opened.tabId)
+  })
+
+  it("waits for the download in each Session at once, not behind another Session's wait", async () => {
+    let finish: () => void = () => undefined
+    const downloaded = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    let waiting = 0
+    const install = fromPartial<HostBrowserInstallShape>({
+      installed: Effect.succeed(Option.none()),
+      executable: (notify) =>
+        Effect.gen(function* () {
+          notify('downloading')
+          waiting += 1
+          yield* Effect.promise(() => downloaded)
+          return EXECUTABLE
+        }),
+    })
+    const { service, browsers } = headlessBrowser({ install })
+
+    const first = Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+    const second = Effect.runPromise(service.open(otherScope, { url: 'http://127.0.0.1:1/' }))
+    await vi.waitFor(() => expect(waiting).toBe(2))
+    finish()
+    await Promise.all([first, second])
+
+    expect(browsers).toHaveLength(1)
   })
 })
