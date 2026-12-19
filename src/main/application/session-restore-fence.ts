@@ -7,7 +7,7 @@ export const SESSION_RESTORE_FENCED_MESSAGE =
 
 /**
  * Restoring takes no removal fence of its own, so it is refused while one is held: a restore that
- * lands during a delete's teardown would otherwise be deleted with it (Settings > Archived items
+ * lands during a delete's teardown would otherwise be deleted with it (the Archived items page
  * deletes only what is still archived).
  */
 export function refuseRestoreWhileRemovalFenced(sessionId: SessionId) {

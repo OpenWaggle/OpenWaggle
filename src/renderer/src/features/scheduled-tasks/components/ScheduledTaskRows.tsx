@@ -84,7 +84,7 @@ function TaskRow({
   )
 }
 
-/** Task rows in labelled groups, shared by the Right panel and Settings. */
+/** Task rows in labelled groups, shared by the Right panel and the Scheduled tasks page. */
 export function ScheduledTaskRows({
   groups,
   selectedTaskId,

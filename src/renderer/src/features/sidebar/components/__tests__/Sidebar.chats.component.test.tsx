@@ -15,6 +15,7 @@ import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
 const ipc = vi.hoisted(() => ({
@@ -95,15 +96,7 @@ function resetStores(sessions: readonly SessionSummary[]) {
     baseProviderModels: [],
     providerModels: [],
   })
-  useChatStore.setState({
-    sessions: [...sessions],
-    sessionById: new Map(),
-    missingSessionIds: new Set(),
-    draftSession: null,
-    activeSessionId: null,
-    activeSession: null,
-    error: null,
-  })
+  useChatStore.setState({ ...useChatStore.getInitialState(), sessions: [...sessions] })
   useSessionStore.setState({
     ...useSessionStore.getInitialState(),
     sessions: [...sessions],
@@ -120,7 +113,11 @@ function resetStores(sessions: readonly SessionSummary[]) {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null, query: '' })
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 async function renderSidebar() {
@@ -151,11 +148,16 @@ describe('Sidebar Chats (ADR 0076)', () => {
     ipc.listPinnedSessions.mockResolvedValue([])
   })
 
-  it('lists Chats under Chats, above Projects', async () => {
+  // Projects comes first by default (ADR 0091, amending ADR 0076).
+  it('lists Chats under Chats, below Projects', async () => {
     await renderSidebar()
 
     const heads = [...document.querySelectorAll('[data-qa="sidebar-section-head"]')]
-    expect(heads.map((head) => head.firstElementChild?.textContent)).toEqual(['Chats', 'Projects'])
+    expect(heads.map((head) => head.firstElementChild?.textContent)).toEqual([
+      'Pages',
+      'Projects',
+      'Chats',
+    ])
     expect(within(chatsSection()).getByText('Gift ideas for dad')).toBeInTheDocument()
     expect(within(chatsSection()).queryByText('Fix provider scoping')).toBeNull()
   })
@@ -163,7 +165,11 @@ describe('Sidebar Chats (ADR 0076)', () => {
   it('opens an empty Chat from New chat, with no project', async () => {
     await renderSidebar()
 
-    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    // The action row. The Chats heading's "New chat" icon does the same (Sidebar.section-heads).
+    const actionRows = document.querySelectorAll<HTMLElement>('[data-qa="sidebar-primary-action"]')
+    const newChatRow = [...actionRows].find((row) => row.getAttribute('aria-label') === 'New chat')
+    expect(newChatRow).toBeDefined()
+    if (newChatRow !== undefined) await userEvent.click(newChatRow)
 
     expect(useChatStore.getState().draftSession).toEqual(
       expect.objectContaining({ projectPath: null }),
@@ -207,20 +213,25 @@ describe('Sidebar Chats (ADR 0076)', () => {
     },
   )
 
-  it('says when there are no Chats', async () => {
+  // A section with nothing to list shows only its heading (ADR 0091).
+  it('shows only its heading when there are no Chats', async () => {
     resetStores([PROJECT_SESSION])
     await renderSidebar()
-    expect(within(chatsSection()).getByText('No chats yet')).toBeInTheDocument()
+    expect(within(chatsSection()).queryByRole('list')).toBeNull()
+    expect(within(chatsSection()).getByText('Chats')).toBeInTheDocument()
   })
 
-  it('says when no Chat matches the search', async () => {
-    useSidebarFilterStore.setState({ query: 'provider' })
+  it('gives way to the search list, where a Chat says "Chat" for its project', async () => {
+    useSidebarFilterStore.setState({ query: 'gift' })
     await renderSidebar()
-    expect(within(chatsSection()).getByText('No chats match')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull()
+    const row = screen.getByRole('option', { name: /Gift ideas for dad/ })
+    expect(row.querySelector('[data-qa="sidebar-search-result-place"]')?.textContent).toBe('Chat')
   })
 
   it("shows a Chat's Workers with their Chat, as a project shows a Queen's", async () => {
     resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
+    useSidebarViewStore.getState().toggleDetailedRows('chats')
     await renderSidebar()
 
     const chats = chatsSection()
@@ -240,12 +251,15 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(home?.textContent).toContain('Gift ideas for dad')
   })
 
-  it('names the Chat that spawned a Worker a search lists', async () => {
+  it('lists a Worker a search matches, naming the Chat that spawned it', async () => {
     resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
     useSidebarFilterStore.setState({ query: 'flight' })
     await renderSidebar()
 
-    expect(within(chatsSection()).getByText('Spawned by Gift ideas for dad')).toBeInTheDocument()
+    const row = screen.getByRole('option', { name: /Compare flight prices/ })
+    expect(row.querySelector('[data-qa="sidebar-search-result-place"]')?.textContent).toBe(
+      'Spawned by Gift ideas for dad · Chat',
+    )
   })
 
   it('offers rename, pin and the session link on a Chat, but not clone, which needs a project', async () => {
@@ -263,14 +277,15 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(screen.queryByText('Clone to new session')).toBeNull()
   })
 
-  it('says the Chats are pinned above when every Chat is pinned', async () => {
+  it('lists a pinned Chat under Pinned only, leaving Chats its heading', async () => {
     const pin = { sessionId: CHAT.id, pinnedAt: 1, sortKey: 'a' }
     ipc.listPinnedSessions.mockResolvedValue([pin])
     usePinnedSessionsStore.setState({ pins: [pin], sortMode: 'manual' })
     await renderSidebar()
 
-    expect(await within(chatsSection()).findByText('1 chat pinned above')).toBeInTheDocument()
-    expect(within(chatsSection()).queryByText('No chats yet')).toBeNull()
+    const pinned = await screen.findByRole('region', { name: 'Pinned sessions' })
+    expect(within(pinned).getByText('Gift ideas for dad')).toBeInTheDocument()
+    expect(within(chatsSection()).queryByText('Gift ideas for dad')).toBeNull()
   })
 
   it('asks before deleting a Chat, saying its folder and its files move to the Trash', async () => {

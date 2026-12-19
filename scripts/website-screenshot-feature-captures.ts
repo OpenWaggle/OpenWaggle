@@ -2,6 +2,7 @@ import {
   around,
   CROP_MARGIN_PX,
   regionOf,
+  shootPageContent,
   shootRegion,
   shootSettingsContent,
 } from './website-screenshot-capture-kit'
@@ -14,9 +15,10 @@ import { THREAD_TITLE } from './website-screenshot-fixture'
 import {
   type CaptureContext,
   closeRightPanel,
-  leaveSettings,
+  backToApp,
   openSession,
   openSettingsSection,
+  openSidebarPage,
   setSessionSummary,
   showRailSurface,
   UI_TIMEOUT_MS,
@@ -25,6 +27,8 @@ import {
 
 /** Smaller windows for Settings pages, so their content is not stretched across 1600 pixels. */
 const SETTINGS_WINDOW = { width: 1280, height: 800 } as const
+/** Settings' window, wider by the sidebar a page keeps beside it in place of the section list. */
+export const PAGE_WINDOW = { width: 1380, height: 800 } as const
 const NARROW_SETTINGS_WINDOW = { width: 1100, height: 700 } as const
 const ALL_PANELS_WINDOW = { width: 1600, height: 720 } as const
 /** Tall enough for the expanded codemode card, its output and the reply under it. */
@@ -41,7 +45,7 @@ const THRICE = 3
 /** Seeds the feature Sessions on first use and reloads, so the sidebar lists them. */
 async function openFeatureSession(context: CaptureContext, title: string) {
   const { page } = context
-  await leaveSettings(page)
+  await backToApp(page)
   if (await context.seedFeatureSessionsOnce()) {
     await page.reload()
     await page
@@ -55,7 +59,7 @@ async function openFeatureSession(context: CaptureContext, title: string) {
 /** The Right panel's All panels list beside its rail, cropped to the panel. */
 export async function captureAllPanels(context: CaptureContext) {
   const { page } = context
-  await leaveSettings(page)
+  await backToApp(page)
   await openSession(page, THREAD_TITLE)
   await setSessionSummary(page, false)
   await withWindowSize(context, ALL_PANELS_WINDOW, async () => {
@@ -151,10 +155,10 @@ export async function captureMissingWorktree(context: CaptureContext) {
   )
 }
 
-/** Settings > Skills with a project skill selected. */
-export async function captureSettingsSkills(context: CaptureContext) {
+/** The Skills page with a project skill selected. */
+export async function captureSkillsPage(context: CaptureContext) {
   const { page } = context
-  await openSettingsSection(page, 'Skills')
+  await openSidebarPage(page, 'skills')
   await page
     .getByRole('button', { name: /review-change/ })
     .first()
@@ -163,15 +167,15 @@ export async function captureSettingsSkills(context: CaptureContext) {
     .getByText('Read the diff and the affected callers', { exact: false })
     .first()
     .waitFor({ timeout: UI_TIMEOUT_MS })
-  await withWindowSize(context, SETTINGS_WINDOW, () =>
-    shootSettingsContent(context, 'settings-skills.png', SKILLS_CROP_BOTTOM_PX),
+  await withWindowSize(context, PAGE_WINDOW, () =>
+    shootPageContent(context, 'skills-page.png', SKILLS_CROP_BOTTOM_PX),
   )
 }
 
-/** Settings > Agents with a project agent definition selected. */
-export async function captureSettingsAgents(context: CaptureContext) {
+/** The Agents page with a project agent definition selected. */
+export async function captureAgentsPage(context: CaptureContext) {
   const { page } = context
-  await openSettingsSection(page, 'Agents')
+  await openSidebarPage(page, 'agents')
   await page
     .getByRole('button', { name: /release-verifier/ })
     .first()
@@ -180,8 +184,8 @@ export async function captureSettingsAgents(context: CaptureContext) {
     .getByText('Work through the release checklist', { exact: false })
     .first()
     .waitFor({ timeout: UI_TIMEOUT_MS })
-  await withWindowSize(context, SETTINGS_WINDOW, () =>
-    shootSettingsContent(context, 'settings-agents.png', AGENTS_CROP_BOTTOM_PX),
+  await withWindowSize(context, PAGE_WINDOW, () =>
+    shootPageContent(context, 'agents-page.png', AGENTS_CROP_BOTTOM_PX),
   )
 }
 

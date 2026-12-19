@@ -1,5 +1,5 @@
 /**
- * Settings > MCP and the MCP CLI read and change the ADR 0051 file set through these shapes. They
+ * The MCP page and the MCP CLI read and change the ADR 0051 file set through these shapes. They
  * describe Pi's configuration as OpenWaggle merges it; nothing here is OpenWaggle-only state
  * except a Session's MCP switch.
  */
@@ -119,7 +119,7 @@ export interface McpServerInspection {
  */
 export type McpServerStatusSource = 'live' | 'last-check' | 'not-checked'
 
-/** A server's state as Settings > MCP shows it on open. Reading it never starts a server. */
+/** A server's state as the MCP page shows it on open. Reading it never starts a server. */
 export interface McpServerStatusView {
   readonly name: string
   readonly source: McpServerStatusSource

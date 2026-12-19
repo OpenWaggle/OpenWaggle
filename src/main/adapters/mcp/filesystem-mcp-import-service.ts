@@ -118,7 +118,7 @@ export function createFilesystemMcpImportService(options: FilesystemMcpImportSer
     if (input.target === 'project' && !hasProjectFile) {
       throw new McpConfigurationError({
         reason: 'validation',
-        message: `${PROJECT_FILE_IS_GLOBAL} Import for all projects instead: choose All projects in Settings, or leave out -l and --project in the CLI.`,
+        message: `${PROJECT_FILE_IS_GLOBAL} Import for all projects instead: choose All projects on the MCP page, or leave out -l and --project in the CLI.`,
       })
     }
     const [current, servers, merged] = await Promise.all([

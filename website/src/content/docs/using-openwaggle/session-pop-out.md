@@ -22,7 +22,7 @@ Use any of these:
 - **Pop out session** in the command palette.
 - The **Pop out session** shortcut. It has no keys until you assign them in **Settings > Shortcuts**.
 
-The chat moves into the pop-out with its message draft, attachments included. If the main window was showing that session, it goes to the home screen, and the session's row stays in the sidebar with **Popped out** under its title. Any session can pop out: a project session, a chat, a Queen or a worker.
+The chat moves into the pop-out with its message draft, attachments included. If the main window was showing that session, it goes to the home screen, and the session's row stays in the sidebar with the pop-out icon beside its time. With [**Detailed rows**](/docs/using-openwaggle/sidebar#turn-on-detailed-rows) on, the row says **Popped out** under its title. Any session can pop out: a project session, a chat, a Queen or a worker.
 
 Only one session is popped out at a time. If you pop out a second one, the first becomes an ordinary session again, with its draft kept, and the main window does not open it.
 

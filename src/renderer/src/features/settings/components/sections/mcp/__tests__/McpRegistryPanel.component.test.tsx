@@ -43,7 +43,7 @@ async function searchFor(query: string) {
   return screen.findByRole('list', { name: 'Registry servers' })
 }
 
-describe('Settings > MCP: MCP Registry', () => {
+describe('The MCP page: MCP Registry', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue(mcpView([mcpServer('files')]))

@@ -5,9 +5,10 @@ import { useSidebarFilterStore } from '../state/sidebar-filter-store'
 import { activeViewFromPathname } from './sidebar-view'
 
 /**
- * Mod+F focuses the sidebar's filter field, and Escape clears it while it holds focus.
+ * Mod+F opens the sidebar's Search field in place of its row and focuses it, and Escape clears
+ * it and puts the row back while it holds focus.
  *
- * The field advertises Mod+F on its right-hand side, so the binding has to exist: a hint for a
+ * The row and the field advertise Mod+F, so the binding has to exist: a hint for a
  * shortcut that does nothing is worse than no hint, because the user stops trusting the others.
  * Opens the sidebar first when it is collapsed, since focusing a hidden field would silently do
  * nothing, and records the request in the store so the field can focus itself rather than being

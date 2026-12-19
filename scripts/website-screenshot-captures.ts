@@ -46,10 +46,10 @@ import {
   captureCodemodeCard,
   captureCompactionMarker,
   captureMissingWorktree,
-  captureSettingsAgents,
+  captureAgentsPage,
   captureSettingsPermissions,
   captureSettingsShortcuts,
-  captureSettingsSkills,
+  captureSkillsPage,
 } from './website-screenshot-feature-captures'
 import {
   captureHiveNextActor,
@@ -66,7 +66,7 @@ import {
   captureMemoryChatMarkers,
   captureMemoryDeleteChat,
   captureMemorySavedRow,
-  captureMemorySettings,
+  captureMemoryPage,
   captureMemorySetupDialog,
 } from './website-screenshot-memory-captures'
 import { capturePiSessionContinuePrompt } from './website-screenshot-pi-cli-captures'
@@ -81,10 +81,15 @@ import {
   captureTerminalContextChip,
   captureTerminalSplitPanes,
 } from './website-screenshot-terminal-captures'
+import {
+  captureSidebar,
+  captureSidebarPagesMore,
+  captureSidebarSearch,
+} from './website-screenshot-sidebar-captures'
 import type { CaptureContext } from './website-screenshot-ui'
 import {
   captureUsageCostPage,
-  captureUsageCostSidebarButton,
+  captureUsageCostSidebarRow,
 } from './website-screenshot-usage-cost-captures'
 import {
   captureVisualizationExpanded,
@@ -95,7 +100,7 @@ import { captureVisualizationPrototype } from './website-screenshot-visualizatio
 import {
   captureContextMeter,
   captureWaggleConversation,
-  captureWaggleSettings,
+  captureWagglePage,
   captureWaggleWindow,
 } from './website-screenshot-waggle-captures'
 
@@ -111,7 +116,7 @@ export const CAPTURES: Readonly<
   'scheduled-tasks.png': captureScheduledTasks,
   'settings-worktrees.png': captureSettingsWorktrees,
   'usage-cost-page.png': captureUsageCostPage,
-  'usage-cost-sidebar-button.png': captureUsageCostSidebarButton,
+  'usage-cost-sidebar-row.png': captureUsageCostSidebarRow,
   'feature-coding-agent.png': captureCodingAgent,
   'feature-git-workflow.png': captureGitWorkflow,
   'session-tree-panel.png': captureSessionTree,
@@ -120,11 +125,11 @@ export const CAPTURES: Readonly<
   'codemode-script-card.png': captureCodemodeCard,
   'context-compacted.png': captureCompactionMarker,
   'missing-worktree.png': captureMissingWorktree,
-  'settings-skills.png': captureSettingsSkills,
-  'settings-agents.png': captureSettingsAgents,
+  'skills-page.png': captureSkillsPage,
+  'agents-page.png': captureAgentsPage,
   'settings-permissions.png': captureSettingsPermissions,
   'settings-shortcuts.png': captureSettingsShortcuts,
-  'settings-waggle-mode.png': captureWaggleSettings,
+  'waggle-mode-page.png': captureWagglePage,
   'waggle-conversation.png': captureWaggleConversation,
   'feature-waggle.png': captureWaggleWindow,
   'context-meter.png': captureContextMeter,
@@ -168,7 +173,10 @@ export const CAPTURES: Readonly<
   'memory-saved-row.png': captureMemorySavedRow,
   'memory-approval-card.png': captureMemoryApprovalCard,
   'memory-chat-markers.png': captureMemoryChatMarkers,
-  'memory-settings.png': captureMemorySettings,
+  'memory-page.png': captureMemoryPage,
   'memory-delete-chat.png': captureMemoryDeleteChat,
+  'sidebar.png': captureSidebar,
+  'sidebar-search.png': captureSidebarSearch,
+  'sidebar-pages-more.png': captureSidebarPagesMore,
   'memory-setup-dialog.png': captureMemorySetupDialog,
 }

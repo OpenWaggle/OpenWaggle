@@ -3,7 +3,7 @@ import type { AgentExtensionCommand } from '@shared/types/extension-command'
 /**
  * The extension commands each Session's latest Run had. A Run loads extensions a read of the
  * Session's file does not; the slash menu lists their commands from here. Pi's MCP extension is one
- * of them, but its `/mcp` is left out: MCP is managed in Settings > MCP
+ * of them, but its `/mcp` is left out: MCP is managed on the MCP page
  * (`mcp-openwaggle-surface.ts`).
  */
 const runCommandsBySession = new Map<string, readonly AgentExtensionCommand[]>()

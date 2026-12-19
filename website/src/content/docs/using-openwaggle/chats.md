@@ -23,7 +23,7 @@ OpenWaggle tells the agent in a chat to say what it changed outside the chat's f
 
 OpenWaggle doesn't ask for a folder. When you send the first message, it creates one for the chat in `~/.openwaggle/chats/`, named from the date, the first words of your message and a short code, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. A message with no Latin letters or digits gets the word `chat` instead. [Data locations](/docs/reference/data-locations#chat-folders) has the exact rule. The folder keeps that name when you rename the chat.
 
-The sidebar lists chats under **Chats**, above **Projects**. A chat you pin moves to **Pinned**, like any session. When no project is open, OpenWaggle starts on a new chat.
+The sidebar lists chats under **Chats**, below **Projects** unless you swap the two. A chat you pin moves to **Pinned**, like any session. [The sidebar](/docs/using-openwaggle/sidebar) explains how to swap the sections and how tall **Chats** grows. When no project is open, OpenWaggle starts on a new chat.
 
 While a chat is open, no project is open, so **New session** starts another chat. To start a session in a project, hover over the project's name in the sidebar and click its **+**, or choose **New session in a project** in the command palette.
 
@@ -84,6 +84,6 @@ A session you moved out of **Chats** still owns the chat's folder, so deleting i
 
 ## Schedule a chat, or give it workers
 
-A [scheduled task](/docs/using-openwaggle/scheduled-tasks) made in a chat runs **Into this chat**, which wakes this conversation, or **New chat each time**, which starts a new chat with a folder of its own each time it fires. **Settings > Scheduled tasks** lists them under **Chats**.
+A [scheduled task](/docs/using-openwaggle/scheduled-tasks) made in a chat runs **Into this chat**, which wakes this conversation, or **New chat each time**, which starts a new chat with a folder of its own each time it fires. The [**Scheduled tasks** page](/docs/using-openwaggle/sidebar#open-a-page) lists them under **Chats**.
 
 The agent in a chat can start [workers](/docs/using-openwaggle/hives-and-sessions). They belong to no project, work in the chat's folder and get the chat instructions. The Hive panel shows their workspace as **Chat folder**. The agent can also find, message and start sessions in your projects, as an agent in a project can. To start one, it has to name the project.

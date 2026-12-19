@@ -36,7 +36,7 @@ const UNANSWERED_REASON = "It needed the user's approval, and the Run ended befo
 /** The notes a correction or removal named were changed or deleted while the card waited. */
 function notesChangedWhileWaiting(action: 'saved' | 'removed') {
   return notSaved(
-    "The notes it names changed while it waited for the user's approval, in another Session or in Settings, so nothing changed. Search the notes again before you change them.",
+    "The notes it names changed while it waited for the user's approval, in another Session or on the Memory page, so nothing changed. Search the notes again before you change them.",
     action,
   )
 }

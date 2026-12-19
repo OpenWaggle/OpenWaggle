@@ -6,6 +6,7 @@ import { loadInBatches } from '@shared/utils/batches'
 import { useEffect } from 'react'
 import { isTerminalTransportEvent } from '@/features/chat/lib'
 import { useBackgroundRunStore, useChatStore } from '@/features/chat/state'
+import { useReaderPlaceStore } from '@/features/sessions/state/reader-place-store'
 import { useSessionStatusStore } from '@/features/sessions/state/session-status-store'
 import { useSessionStore } from '@/features/sessions/state/session-store'
 import { subscribeAgentEvents } from '@/shared/lib/agent-event-hub'
@@ -112,6 +113,18 @@ async function loadRunningWorkerParents(
 }
 
 /**
+ * The reader is looking at this Session: it is the active one and no full page (Settings or a
+ * Sidebar page) is open over it. The active Session survives a visit to such a page, so on its own
+ * it would mark a Run the reader never saw as seen, and its row would never show Done.
+ */
+function isReaderViewing(sessionId: SessionId) {
+  return (
+    sessionId === useChatStore.getState().activeSessionId &&
+    !useReaderPlaceStore.getState().onFullPage
+  )
+}
+
+/**
  * Subscribes to agent lifecycle events and maintains per-session status
  * in the session-status store. Mounted once at workspace level.
  *
@@ -146,10 +159,7 @@ export function useSessionStatusMonitor() {
       // If the user is currently viewing this session and it's a terminal status, auto-mark visited
       if (TERMINAL_STATUSES.has(status)) {
         completedDuringHydration.add(sessionId)
-        const activeId = useChatStore.getState().activeSessionId
-        if (sessionId === activeId) {
-          markVisited(sessionId)
-        }
+        if (isReaderViewing(sessionId)) markVisited(sessionId)
       }
     }
 
@@ -193,7 +203,7 @@ export function useSessionStatusMonitor() {
       completedDuringHydration.add(sessionId)
       activeWaggleSessions.delete(sessionId)
       markRunCompleted(sessionId)
-      if (sessionId === useChatStore.getState().activeSessionId) markVisited(sessionId)
+      if (isReaderViewing(sessionId)) markVisited(sessionId)
       void useBackgroundRunStore.getState().reconcileTerminalRun(sessionId)
     })
 

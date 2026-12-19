@@ -8,7 +8,6 @@ describe('useUIStore integration', () => {
       sidebarOpen: true,
       terminalOpen: false,
       activeView: 'chat',
-      activeSettingsTab: 'general',
       toastMessage: null,
       toastData: null,
       slashCommandMenuOpen: false,
@@ -27,7 +26,6 @@ describe('useUIStore integration', () => {
     expect(state.sidebarOpen).toBe(true)
     expect(state.terminalOpen).toBe(false)
     expect(state.activeView).toBe('chat')
-    expect(state.activeSettingsTab).toBe('general')
     expect(state.toastMessage).toBeNull()
   })
 
@@ -40,14 +38,6 @@ describe('useUIStore integration', () => {
 
     useUIStore.getState().closeTerminal()
     expect(useUIStore.getState().terminalOpen).toBe(false)
-  })
-
-  it('stores route projections for the active view and settings tab', () => {
-    useUIStore.getState().setActiveView('settings')
-    useUIStore.getState().setActiveSettingsTab('skills')
-
-    expect(useUIStore.getState().activeView).toBe('settings')
-    expect(useUIStore.getState().activeSettingsTab).toBe('skills')
   })
 
   it('showToast sets message and auto-dismisses after the toast delay', () => {

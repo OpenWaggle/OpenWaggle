@@ -5,12 +5,12 @@ import type { MemoryProviderError } from './memory-provider'
 /** The folder a file-based Memory provider keeps one set of notes in. */
 export interface MemoryStoreFolder {
   readonly path: string
-  /** The person chose it in Settings > Memory; otherwise it is the default in OpenWaggle's data. */
+  /** The person chose it on the Memory page; otherwise it is the default in OpenWaggle's data. */
   readonly chosen: boolean
 }
 
 /**
- * Where Comb keeps each set of notes, for Settings > Memory's folder card (#622 decision 21). Not
+ * Where Comb keeps each set of notes, for the Memory page's folder card (#622 decision 21). Not
  * one of a provider's five operations: a provider that keeps notes elsewhere, such as a server,
  * has no folder, and the runtime then provides no service.
  */

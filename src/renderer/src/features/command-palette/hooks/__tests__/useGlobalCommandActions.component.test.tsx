@@ -99,6 +99,20 @@ afterEach(async () => {
 const toast = () => useUIStore.getState().toastData
 
 describe('useGlobalCommandActions', () => {
+  it.each([
+    ['settings', { to: '/settings' }],
+    // ADR 0091: these left Settings and open as Sidebar pages.
+    ['skills', { to: '/pages/$page', params: { page: 'skills' } }],
+    ['waggle', { to: '/pages/$page', params: { page: 'waggle' } }],
+    ['extensions', { to: '/pages/$page', params: { page: 'extensions' } }],
+  ] as const)('opens %s where it lives', (target, location) => {
+    const { result } = renderHook(() => useGlobalCommandActions())
+
+    result.current.actions.navigateTo(target)
+
+    expect(ipc.navigate).toHaveBeenCalledExactlyOnceWith(location)
+  })
+
   it('re-reads the Session detail and workspace after compacting', async () => {
     // The chat route shows the Session: only the shown Session's workspace is read (issue 547).
     await useSessionStore.getState().showSessionWorkspace(SESSION_ID)

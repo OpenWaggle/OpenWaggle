@@ -112,7 +112,7 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
 }
 
 /**
- * The Run's Memory (#622), from Settings > Memory, its Session and who started the Run. A Hive
+ * The Run's Memory (#622), from the Memory page, its Session and who started the Run. A Hive
  * wake of a Chat's Queen is an ordinary Chat Run here.
  */
 function runMemoryOption({

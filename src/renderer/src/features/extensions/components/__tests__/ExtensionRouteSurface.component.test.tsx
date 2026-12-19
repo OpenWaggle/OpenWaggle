@@ -111,6 +111,17 @@ describe('ExtensionRouteSurfaceContent', () => {
     expect(frame).not.toHaveAttribute('srcdoc')
   })
 
+  it.each([
+    ['macOS, whose window buttons are drawn over it', 'Macintosh; Intel Mac OS X', true],
+    ['Windows, which draws its own title bar', 'Windows NT 10.0; Win64; x64', false],
+  ])('insets its bar for the window buttons on %s', (_platform, userAgent, inset) => {
+    const agent = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    const { container } = renderRouteSurface({ registry: REGISTRY })
+
+    expect(container.querySelector('header')?.classList.contains('pl-20')).toBe(inset)
+    agent.mockRestore()
+  })
+
   it('renders a contained not-found state for unknown route ids', () => {
     renderRouteSurface({ registry: REGISTRY, routeId: 'missing.route' })
 

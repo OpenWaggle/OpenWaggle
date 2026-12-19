@@ -114,7 +114,7 @@ function deletesSavedNotes(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
  * Naming the worktrees a Session deletion kept ships with revision 38, Memory and the first-run
  * dialog with 37, pending reports with 36, machine work with 35, Chats with 33, Desktop
  * notifications with 31, Settings > Worktrees across projects with 30, bounded Session reads with
- * 29, Settings > Archived items with 25, MCP configuration and more with 24.
+ * 29, the Archived items page with 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
   if (includesChannel(HOST_UI_REVISION_38_REQUIRED_CHANNELS, request.channel)) {

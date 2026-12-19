@@ -129,6 +129,7 @@ describe('SessionListItem', () => {
       <SessionListItem
         session={queen}
         actions={NOOP_ACTIONS}
+        detailed
         workerAttention={{ needYou: 2, waiting: 1 }}
       />,
     )
@@ -143,6 +144,7 @@ describe('SessionListItem', () => {
       <SessionListItem
         session={queen}
         actions={NOOP_ACTIONS}
+        detailed
         workerAttention={{ needYou: 1, waiting: 0 }}
       />,
     )
@@ -155,6 +157,7 @@ describe('SessionListItem', () => {
       <SessionListItem
         session={queen}
         actions={NOOP_ACTIONS}
+        detailed
         workerAttention={{ needYou: 0, waiting: 0 }}
       />,
     )

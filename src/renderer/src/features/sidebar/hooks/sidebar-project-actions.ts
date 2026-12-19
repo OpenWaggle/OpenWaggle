@@ -68,6 +68,8 @@ export interface SidebarProjectActionDeps {
   readonly clearActiveSession: () => void
   /** The live active session, read after the confirmation and the archives settle. */
   readonly getActiveSessionId: () => string | null
+  /** A Sidebar page is open (ADR 0091), read when a removal settles: the reader stays on it. */
+  readonly isOnSidebarPage: () => boolean
   readonly clearTransientDraftContext: () => void
 }
 
@@ -149,11 +151,12 @@ async function archiveProjectSessions(deps: SidebarProjectActionDeps, path: stri
   const archivedActiveSession =
     activeSessionId !== null &&
     projectSessions.some((session) => String(session.id) === activeSessionId)
-  // Archiving is not a request for a new session: return to the empty home without a draft.
+  // Archiving is not a request for a new session: return to the empty home without a draft. A
+  // reader on a Sidebar page was not viewing the Session, so only the Session is forgotten.
   if (archivedActiveSession) {
     deps.clearTransientDraftContext()
     deps.clearActiveSession()
-    void deps.navigate({ to: '/' })
+    if (!deps.isOnSidebarPage()) void deps.navigate({ to: '/' })
   }
 }
 
@@ -263,7 +266,7 @@ async function removeProjectWith(
   if (projectSessionIds.has(String(deps.activeSessionId)) || deps.projectPath === path) {
     deps.startDraftSession(null)
     deps.refreshGit(null)
-    void deps.navigate({ to: '/' })
+    if (!deps.isOnSidebarPage()) void deps.navigate({ to: '/' })
   }
 }
 

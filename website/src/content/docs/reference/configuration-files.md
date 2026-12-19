@@ -13,8 +13,8 @@ This page lists every file OpenWaggle and Pi read configuration from, where it l
 | --- | --- | --- | --- |
 | `<project>/.openwaggle/settings.json` | Project settings: worker limits, the project's access mode, saved approvals, source control hosts, and Pi settings in a `pi` object. | You, and Settings | [`project-settings.schema.json`](https://openwaggle.ai/schemas/project-settings.schema.json) |
 | `<project>/.openwaggle/actions.json` | Shared project actions, setup profiles, and worktree setup and cleanup. | **Settings > Project actions**, when you share an action | [`project-actions-v1.schema.json`](https://openwaggle.ai/schemas/project-actions-v1.schema.json) |
-| `<project>/.openwaggle/mcp.json` | The project's MCP servers. | You, and **Settings > MCP** | [`mcp.schema.json`](https://openwaggle.ai/schemas/mcp.schema.json) |
-| `~/.openwaggle/mcp.json` | Your MCP servers for every project. | You, and **Settings > MCP** | [`mcp.schema.json`](https://openwaggle.ai/schemas/mcp.schema.json) |
+| `<project>/.openwaggle/mcp.json` | The project's MCP servers. | You, and the **MCP** page | [`mcp.schema.json`](https://openwaggle.ai/schemas/mcp.schema.json) |
+| `~/.openwaggle/mcp.json` | Your MCP servers for every project. | You, and the **MCP** page | [`mcp.schema.json`](https://openwaggle.ai/schemas/mcp.schema.json) |
 | `<project>/.openwaggle/agents/*.md` | The project's agent definitions. | You | [`agent-definition-v1.schema.json`](https://openwaggle.ai/schemas/agent-definition-v1.schema.json), for the frontmatter |
 | `<project>/.agents/agents/*.md` | More project agent definitions, shared with other tools. | You | [`agent-definition-v1.schema.json`](https://openwaggle.ai/schemas/agent-definition-v1.schema.json), for the frontmatter |
 | `~/.openwaggle/agents/*.md` | Your agent definitions for every project. | You | [`agent-definition-v1.schema.json`](https://openwaggle.ai/schemas/agent-definition-v1.schema.json), for the frontmatter |
@@ -36,8 +36,8 @@ Pi is the agent engine inside OpenWaggle, and it reads its own files too. Paths 
 | `~/.pi/agent/mcp.json` | Your MCP servers, shared with Pi. | You | None |
 | `<project>/.pi/mcp.json` | The project's MCP servers, shared with Pi. | You | None |
 | `<project>/.mcp.json` | The project's MCP servers, in the file other tools also read. | You | None |
-| `~/.pi/agent/waggle-presets.json` | Your Waggle presets for every project. | **Settings > Waggle Mode** | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
-| `<project>/.pi/waggle-presets.json` | The project's Waggle presets. | **Settings > Waggle Mode** | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
+| `~/.pi/agent/waggle-presets.json` | Your Waggle presets for every project. | The **Waggle Mode** page | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
+| `<project>/.pi/waggle-presets.json` | The project's Waggle presets. | The **Waggle Mode** page | [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json) |
 | `<project>/.pi/skills/`, `extensions/`, `prompts/`, `themes/` | Pi skills, extensions, prompts and themes. | You | None |
 | `<project>/.agents/skills/`, `extensions/`, `prompts/`, `themes/` | Skills, extensions, prompts and themes shared with other agent tools. | You | None |
 

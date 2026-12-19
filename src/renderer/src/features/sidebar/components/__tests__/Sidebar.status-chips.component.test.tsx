@@ -11,6 +11,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 
@@ -68,7 +69,7 @@ function makeSessions() {
   ] satisfies SessionSummary[]
 }
 
-/** Statuses spread across two projects, so a filter has to reach beyond one group. */
+/** Statuses spread across two projects, so a chip's list has to reach beyond one group. */
 function seedStatuses() {
   useSessionStatusStore.setState({
     statuses: new Map([
@@ -124,8 +125,12 @@ function resetStores() {
   })
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
-  useSidebarFilterStore.setState({ activeState: null })
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarFilterStore.setState(useSidebarFilterStore.getInitialState())
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 /**
@@ -135,12 +140,13 @@ function resetStores() {
  */
 const qa = (name: string) => [...document.querySelectorAll(`[data-qa="${name}"]`)]
 
-const chipGroup = () => screen.getByRole('group', { name: 'Filter sessions by state' })
+const chipGroup = () => screen.getByRole('group', { name: 'Show sessions by state' })
 const chipNames = () =>
   within(chipGroup())
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label'))
 const rowTitles = () => qa('sidebar-session-row').map((row) => row.textContent ?? '')
+const resultTitles = () => qa('sidebar-search-result-title').map((title) => title.textContent ?? '')
 
 describe('Sidebar status chips and project pips', () => {
   beforeEach(() => {
@@ -157,9 +163,9 @@ describe('Sidebar status chips and project pips', () => {
     render(<Sidebar />)
 
     expect(chipNames()).toEqual([
-      'Show only: Needs your input, 1',
-      'Show only: Run failed, 2',
-      'Show only: Working, 1',
+      'Show sessions: Needs your input, 1',
+      'Show sessions: Run failed, 2',
+      'Show sessions: Working, 1',
     ])
     expect(chipNames().some((label) => label?.includes('Idle'))).toBe(false)
   })
@@ -167,38 +173,38 @@ describe('Sidebar status chips and project pips', () => {
   it('renders no chip group at all when every session is idle', () => {
     render(<Sidebar />)
 
-    expect(
-      screen.queryByRole('group', { name: 'Filter sessions by state' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Show sessions by state' })).not.toBeInTheDocument()
   })
 
   /**
-   * The point of the chips: one click isolates a state wherever it lives, including in projects
-   * the user has not expanded.
+   * The point of the chips: one click lists a state wherever it lives, including in projects the
+   * user has not expanded (ADR 0091, decision 12).
    */
-  it('filters across every project, not just the current one', () => {
+  it('opens the search list limited to its state, across every project', () => {
     seedStatuses()
     render(<Sidebar />)
 
-    fireEvent.click(within(chipGroup()).getByRole('button', { name: 'Show only: Run failed, 2' }))
+    fireEvent.click(
+      within(chipGroup()).getByRole('button', { name: 'Show sessions: Run failed, 2' }),
+    )
 
-    const titles = rowTitles()
-    expect(titles.some((text) => text.includes('Failed session'))).toBe(true)
-    expect(titles.some((text) => text.includes('Other project failure'))).toBe(true)
-    expect(titles.some((text) => text.includes('Working session'))).toBe(false)
-    expect(titles.some((text) => text.includes('Quiet session'))).toBe(false)
+    expect(resultTitles()).toEqual(['Failed session', 'Other project failure'])
+    expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Search sessions' })).toHaveFocus()
   })
 
   it('keeps every chip visible while one is active, so another state is one click away', () => {
     seedStatuses()
     render(<Sidebar />)
 
-    fireEvent.click(within(chipGroup()).getByRole('button', { name: 'Show only: Run failed, 2' }))
+    fireEvent.click(
+      within(chipGroup()).getByRole('button', { name: 'Show sessions: Run failed, 2' }),
+    )
 
     expect(chipNames()).toEqual([
-      'Show only: Needs your input, 1',
-      'Clear filter: Run failed, 2',
-      'Show only: Working, 1',
+      'Show sessions: Needs your input, 1',
+      'Show sessions: Run failed, 2',
+      'Show sessions: Working, 1',
     ])
   })
 
@@ -206,25 +212,41 @@ describe('Sidebar status chips and project pips', () => {
     seedStatuses()
     render(<Sidebar />)
 
-    const chip = within(chipGroup()).getByRole('button', { name: 'Show only: Working, 1' })
+    const chip = within(chipGroup()).getByRole('button', { name: 'Show sessions: Working, 1' })
     expect(chip).toHaveAttribute('aria-pressed', 'false')
 
     fireEvent.click(chip)
 
     expect(
-      within(chipGroup()).getByRole('button', { name: 'Clear filter: Working, 1' }),
+      within(chipGroup()).getByRole('button', { name: 'Show sessions: Working, 1' }),
     ).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('clicking the active chip clears the filter', () => {
+  it('clicking the active chip again brings the sections back', () => {
     seedStatuses()
     render(<Sidebar />)
 
-    fireEvent.click(within(chipGroup()).getByRole('button', { name: 'Show only: Working, 1' }))
-    fireEvent.click(within(chipGroup()).getByRole('button', { name: 'Clear filter: Working, 1' }))
+    fireEvent.click(within(chipGroup()).getByRole('button', { name: 'Show sessions: Working, 1' }))
+    fireEvent.click(within(chipGroup()).getByRole('button', { name: 'Show sessions: Working, 1' }))
 
     expect(useSidebarFilterStore.getState().activeState).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Search results' })).toBeNull()
     expect(rowTitles().some((text) => text.includes('Quiet session'))).toBe(true)
+    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
+  })
+
+  it('lets typing narrow the list within the chip', () => {
+    seedStatuses()
+    render(<Sidebar />)
+
+    fireEvent.click(
+      within(chipGroup()).getByRole('button', { name: 'Show sessions: Run failed, 2' }),
+    )
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search sessions' }), {
+      target: { value: 'other' },
+    })
+
+    expect(resultTitles()).toEqual(['Other project failure'])
   })
 
   /**
@@ -290,6 +312,8 @@ describe('Sidebar status chips and project pips', () => {
 
   it('names the state in words next to its colour', () => {
     seedStatuses()
+    // The state's word is on the second line, which "Detailed rows" draws.
+    useSidebarViewStore.setState({ detailedRows: { pinned: true, projects: true, chats: true } })
     render(<Sidebar />)
 
     const labels = qa('sidebar-row-state').map((el) => el.textContent)
@@ -299,27 +323,29 @@ describe('Sidebar status chips and project pips', () => {
   })
 })
 
-describe('an active filter stays clearable', () => {
+describe('an active chip stays to close its list', () => {
   /*
    * Opening the only completed session marks it visited, which reads as idle, so the completed chip
-   * had nothing to count and disappeared while its filter stayed set. Every row was filtered out
-   * and the one control that could clear the filter had just gone, leaving an empty sidebar with no
-   * way back.
+   * had nothing to count and disappeared while its list stayed open. The list was empty and the one
+   * control that could close it had just gone, leaving no way back to the sections.
    */
-  it('keeps a zero-count chip for the state being filtered', () => {
+  it('keeps a zero-count chip for the state whose list is open', () => {
     resetStores()
     useSidebarFilterStore.setState({ activeState: 'completed' })
     render(<Sidebar />)
 
-    const chips = screen.getByRole('group', { name: 'Filter sessions by state' })
+    const chips = screen.getByRole('group', { name: 'Show sessions by state' })
     const chip = within(chips).getByRole('button', {
-      name: /Clear filter: Finished while you were away, 0/,
+      name: /Show sessions: Finished while you were away, 0/,
     })
 
     expect(chip).toBeInTheDocument()
     expect(chip).toHaveAttribute('aria-pressed', 'true')
 
+    expect(screen.getByText('No sessions match')).toBeInTheDocument()
+
     fireEvent.click(chip)
     expect(useSidebarFilterStore.getState().activeState).toBeNull()
+    expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument()
   })
 })

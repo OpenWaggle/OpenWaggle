@@ -19,9 +19,9 @@ vi.mock('@/shared/lib/ipc', () => ({
 }))
 
 import { useScheduledTasksNavigationStore } from '../../state/scheduled-tasks-navigation-store'
-import { ScheduledTasksSettings } from '../ScheduledTasksSettings'
+import { ScheduledTasksPage } from '../ScheduledTasksPage'
 
-/** Settings › Scheduled tasks lists the tasks with no project apart (ADR 0076). */
+/** The Scheduled tasks page lists the tasks with no project apart (ADR 0076). */
 
 const PROJECT = scheduledTask({ id: 'triage', name: 'Morning triage' })
 const INTO_CHAT = heartbeatTask({
@@ -38,7 +38,7 @@ const NEW_CHAT = scheduledTask({
 })
 const TASKS = [PROJECT, INTO_CHAT, NEW_CHAT]
 
-describe('Settings › Scheduled tasks with Chats', () => {
+describe('The Scheduled tasks page with Chats', () => {
   beforeEach(() => {
     mocks.execute.mockReset()
     mocks.execute.mockImplementation(async (command) => {
@@ -52,11 +52,11 @@ describe('Settings › Scheduled tasks with Chats', () => {
       }
       return { effect: 'runs-listed', runs: [] }
     })
-    useScheduledTasksNavigationStore.setState({ settings: { kind: 'list' } })
+    useScheduledTasksNavigationStore.setState({ page: { kind: 'list' } })
   })
 
   it('says what the Scheduled panel shows in a project Session and in a chat', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     expect(
       await screen.findByText(
@@ -66,7 +66,7 @@ describe('Settings › Scheduled tasks with Chats', () => {
   })
 
   it('groups the tasks with no project under Chats, and filters to them', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     const chats = await screen.findByRole('region', { name: 'Chats' })
     expect(within(chats).getByText('Parcel check')).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe('Settings › Scheduled tasks with Chats', () => {
   })
 
   it('starts a new task under Chats as a new chat each time, or into a chosen Session', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     fireEvent.change(await screen.findByRole('combobox', { name: 'Project' }), {
       target: { value: 'chats' },

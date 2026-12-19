@@ -156,6 +156,7 @@ function navigation(input: {
     isSessionListed: input.listed ?? (() => true),
     selectSession: vi.fn(),
     clearActiveSession: vi.fn(),
+    isOnSidebarPage: () => false,
   }
 }
 

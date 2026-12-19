@@ -32,7 +32,7 @@ import {
 import { resolveNextWebSearchSettings, resolveStoredWebSearchSettings } from './web-search-settings'
 
 /**
- * The Chat instructions (ADR 0076), Settings > Memory (#622), Settings > Web search (ADR 0077) and
+ * The Chat instructions (ADR 0076), the Memory page (#622), Settings > Web search (ADR 0077) and
  * the Voice language (#512), resolved together to keep the settings snapshot within its line budget.
  */
 export function resolveStoredSettings(storedSettings: {

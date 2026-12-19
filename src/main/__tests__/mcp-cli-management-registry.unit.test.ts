@@ -94,9 +94,11 @@ describe('openwaggle mcp registry', () => {
     expect(result.logs).toContain(
       'Installed global MCP server "weather" from the MCP Registry in /home/.openwaggle/mcp.json.',
     )
-    expect(result.logs).toContain('It reads the vault secret WEATHER_KEY. Add it in')
     expect(result.logs).toContain(
-      'It uses the vault secret WEATHER_TOKEN, which already exists; replace it in Settings > MCP > Secrets if it holds another value.',
+      'It reads the vault secret WEATHER_KEY. Add it under Secrets on the MCP page',
+    )
+    expect(result.logs).toContain(
+      'It uses the vault secret WEATHER_TOKEN, which already exists; replace it under Secrets on the MCP page if it holds another value.',
     )
   })
 

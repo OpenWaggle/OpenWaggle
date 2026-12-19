@@ -69,10 +69,11 @@ export function actions() {
   return result
 }
 
+/** A row as a section with "Detailed rows" on draws it, unless `extra` says otherwise. */
 export function renderRow(target: SessionSummary = session(), extra: Record<string, unknown> = {}) {
   const result: RenderResult = render(
     <ul>
-      <SessionListItem session={target} actions={actions()} {...extra} />
+      <SessionListItem session={target} actions={actions()} detailed {...extra} />
     </ul>,
   )
   return result

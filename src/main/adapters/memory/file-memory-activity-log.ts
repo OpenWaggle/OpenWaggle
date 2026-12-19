@@ -1,5 +1,5 @@
 /**
- * Settings > Memory's local counts (#622 decision 18) as one small JSON file in the Session Host's
+ * The Memory page's local counts (#622 decision 18) as one small JSON file in the Session Host's
  * state folder. Each entry holds a kind, a time and a note ID, and each write drops what is older
  * than the counts reach.
  */

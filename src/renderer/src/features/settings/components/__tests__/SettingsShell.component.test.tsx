@@ -6,16 +6,15 @@ import { useChatStore } from '@/features/chat/state'
 import { useProviderStore } from '@/features/providers/state'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
-import type { SettingsTab } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { AppSettingsView } from '../AppSettingsView'
 import { SettingsNav } from '../SettingsNav'
 import { SettingsPage } from '../SettingsPage'
 
 /*
- * Only the preload, the router and the two tabs that read whole Host catalogs are replaced:
- * the nav, the back-to-app hook, the chat, preference and provider stores, and the Skills,
- * Agents and Permissions tabs are the real ones. With no project open those tabs read nothing.
+ * Only the preload, the router and the tab that reads every provider's sign-in are replaced:
+ * the nav, the back-to-app hook, the chat, preference and provider stores, and the Permissions
+ * tab are the real ones.
  */
 const mocks = vi.hoisted(() => ({ navigate: vi.fn() }))
 
@@ -28,9 +27,8 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 // Settings navigation targets the app route tree, which a component test does not build.
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }))
-// The MCP tab reads the server registry and the Connections tab every provider's sign-in; each
-// has its own tests, and here they only show which tab is mounted.
-vi.mock('../sections/McpSection', () => ({ McpSection: () => <div>MCP settings</div> }))
+// The Connections tab reads every provider's sign-in; it has its own tests, and here it only
+// shows which tab is mounted.
 vi.mock('../sections/ConnectionsSection', () => ({
   ConnectionsSection: () => <div>Connections settings</div>,
 }))
@@ -61,10 +59,8 @@ function navButton(name: RegExp) {
 
 describe('settings shell components', () => {
   it.each([
-    { label: /Waggle Mode/, to: { to: '/settings/$tab', params: { tab: 'waggle' } } },
-    { label: /Extensions/, to: { to: '/settings/$tab', params: { tab: 'extensions' } } },
-    { label: /^Skills$/, to: { to: '/settings/$tab', params: { tab: 'skills' } } },
-    { label: /^Agents$/, to: { to: '/settings/$tab', params: { tab: 'agents' } } },
+    { label: /Worktrees/, to: { to: '/settings/$tab', params: { tab: 'worktrees' } } },
+    { label: /Permissions/, to: { to: '/settings/$tab', params: { tab: 'permissions' } } },
     { label: /General/, to: { to: '/settings' } },
   ])('navigates to the $label tab from the nav', ({ label, to }) => {
     renderWithQueryClient(<SettingsNav activeTab="general" />)
@@ -78,23 +74,44 @@ describe('settings shell components', () => {
     renderWithQueryClient(<SettingsNav activeTab="general" />)
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Settings section' }), {
-      target: { value: 'mcp' },
+      target: { value: 'connections' },
     })
 
     expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
       to: '/settings/$tab',
-      params: { tab: 'mcp' },
+      params: { tab: 'connections' },
     })
   })
 
   it('lists active tabs only, active and inactive items in the same layout position', () => {
-    renderWithQueryClient(<SettingsNav activeTab="extensions" />)
+    renderWithQueryClient(<SettingsNav activeTab="appearance" />)
 
     expect(screen.queryByRole('button', { name: /Git/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Personalization/ })).not.toBeInTheDocument()
     expect(navButton(/Worktrees/)).toBeInTheDocument()
-    expect(navButton(/Extensions/)).toHaveClass('w-full', 'justify-start')
-    expect(navButton(/Waggle Mode/)).toHaveClass('w-full', 'justify-start')
+    expect(navButton(/Appearance/)).toHaveClass('w-full', 'justify-start')
+    expect(navButton(/Shortcuts/)).toHaveClass('w-full', 'justify-start')
+  })
+
+  it('lists none of the tabs that became Sidebar pages (ADR 0091)', () => {
+    renderWithQueryClient(<SettingsNav activeTab="general" />)
+
+    const nav = within(screen.getByRole('navigation'))
+    expect(nav.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'General',
+      'Notifications',
+      'Browser',
+      'Web search',
+      'Project actions',
+      'Shortcuts',
+      'Appearance',
+      'Permissions',
+      'Worktrees',
+      'Connections',
+    ])
+    const picker = screen.getByRole('combobox', { name: 'Settings section' })
+    expect(within(picker).queryByRole('option', { name: 'Memory' })).not.toBeInTheDocument()
+    expect(within(picker).getAllByRole('option')).toHaveLength(10)
   })
 
   it('routes back to the active session from the settings page header', () => {
@@ -110,22 +127,29 @@ describe('settings shell components', () => {
     })
   })
 
-  it.each<{ tab: SettingsTab; shows: string; hive: boolean }>([
-    { tab: 'skills', shows: 'Open a project folder to browse its skills.', hive: false },
-    { tab: 'agents', shows: 'Open a project folder to browse its agents.', hive: true },
-    { tab: 'permissions', shows: 'Access modes and saved approvals.', hive: false },
-  ])('renders the $tab tab, with Hive controls only beside agents', ({ tab, shows, hive }) => {
-    renderWithQueryClient(<SettingsPage activeTab={tab} />)
+  it.each([
+    ['macOS, whose window buttons are drawn over it', 'Macintosh; Intel Mac OS X', true],
+    ['Windows, which draws its own title bar', 'Windows NT 10.0; Win64; x64', false],
+  ])('insets its header for the window buttons on %s', (_platform, userAgent, inset) => {
+    const agent = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    renderWithQueryClient(<SettingsPage activeTab="permissions" />)
 
-    expect(screen.getByText(shows)).toBeInTheDocument()
-    expect(navButton(new RegExp(`^${tab}$`, 'i'))).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Hive controls' }) !== null).toBe(hive)
+    const header = screen.getByRole('button', { name: /Back to app/ }).parentElement
+    expect(header?.classList.contains('pl-20')).toBe(inset)
+    agent.mockRestore()
+  })
+
+  it('renders the tab the route names', () => {
+    renderWithQueryClient(<SettingsPage activeTab="permissions" />)
+
+    expect(screen.getByText('Access modes and saved approvals.')).toBeInTheDocument()
+    expect(navButton(/^permissions$/i)).toBeInTheDocument()
   })
 
   it('renders AppSettingsView through the panel boundary', () => {
-    renderWithQueryClient(<AppSettingsView activeTab="mcp" />)
+    renderWithQueryClient(<AppSettingsView activeTab="connections" />)
 
-    expect(screen.getByText('MCP settings')).toBeInTheDocument()
+    expect(screen.getByText('Connections settings')).toBeInTheDocument()
     expect(screen.getByText('Settings')).toBeInTheDocument()
   })
 })

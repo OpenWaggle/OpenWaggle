@@ -7,17 +7,17 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 
 /**
- * Pi's MCP extension as OpenWaggle shows it. Settings > MCP is where servers are managed in
- * OpenWaggle, so:
+ * Pi's MCP extension as OpenWaggle shows it. The MCP page, a Sidebar page (ADR 0091), is where
+ * servers are managed in OpenWaggle, so:
  *
  * - Pi's `/mcp` command is not registered. It is a terminal menu; in OpenWaggle it only printed a
  *   status notice, and the slash menu offered it next to commands that do something.
  * - Notices and tool errors that tell the user to run `/mcp` (or `/login <provider>`) name the
- *   Settings section instead (`withOpenWaggleMcpGuidance`).
+ *   page or Settings section instead (`withOpenWaggleMcpGuidance`).
  * - The "MCP servers are still connecting" notice is dropped. Pi's `before_agent_start` handler
  *   waits briefly for servers with direct tools and, when one is slower, notifies at `info` level
  *   on every new Session; OpenWaggle already reports a server that is still connecting as a launch
- *   step and in Settings > MCP. Only `info` notices from `before_agent_start` are dropped: warnings
+ *   step and on the MCP page. Only `info` notices from `before_agent_start` are dropped: warnings
  *   and errors (servers that need attention, failed loads) and every other event's notices show.
  */
 export function forOpenWaggleMcpSurface(factory: ExtensionFactory, notices?: McpRunNotices) {
@@ -53,18 +53,18 @@ export function createMcpRunNotices() {
 
 type McpRunNotices = ReturnType<typeof createMcpRunNotices>
 
-/** Pi's MCP command, which Settings > MCP replaces in OpenWaggle. */
+/** Pi's MCP command, which the MCP page replaces in OpenWaggle. */
 const PI_MCP_COMMAND = 'mcp'
 
 /**
- * Pi's MCP extension and runtime point the user at its terminal commands. In OpenWaggle the same
- * things are done in Settings: servers in Settings > MCP, provider sign-in in Settings >
- * Connections. Pi's own wording is matched exactly, so a server's own message is left alone.
+ * Pi's MCP extension and runtime point the user at its terminal commands. In OpenWaggle servers
+ * are managed on the MCP page and provider sign-in is in Settings > Connections. Pi's own wording
+ * is matched exactly, so a server's own message is left alone.
  */
 export function withOpenWaggleMcpGuidance(text: string) {
   return text
-    .replaceAll('Run /mcp to fix.', 'Open Settings > MCP to fix this.')
-    .replaceAll('Run /mcp to sign in.', 'Sign in from Settings > MCP.')
+    .replaceAll('Run /mcp to fix.', 'Open the MCP page to fix this.')
+    .replaceAll('Run /mcp to sign in.', 'Sign in from the MCP page.')
     .replace(
       /Run \/login (\S+) to sign in\./g,
       (_match, provider: string) => `Sign in to ${provider} from Settings > Connections.`,

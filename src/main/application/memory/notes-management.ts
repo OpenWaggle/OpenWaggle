@@ -1,5 +1,5 @@
 /**
- * The changes Settings > Memory makes to notes (#622 decisions 16, 18, 20 and 23): edit, pin or
+ * The changes the Memory page makes to notes (#622 decisions 16, 18, 20 and 23): edit, pin or
  * unpin, delete with undo, delete the expired, and move a Project note to Personal notes. Each
  * goes through the active Memory provider, so an open Session sees the change at its next message
  * as an update from Settings (decision 3). Pinning, and an edit that makes the always-loaded set

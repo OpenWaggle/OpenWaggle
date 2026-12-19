@@ -44,7 +44,7 @@ function uniqueItems(pages: readonly { readonly items: readonly ArchivedItem[] }
 }
 
 /**
- * The Settings > Archived items view and its results. The search text settles before it queries,
+ * The Archived items page view and its results. The search text settles before it queries,
  * and clearing it applies at once; the facets and sort apply on change. Earlier results stay on
  * screen while the next ones load.
  */

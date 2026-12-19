@@ -13,7 +13,7 @@ import type { SavedNotesDeletion } from './memory'
 
 /**
  * Archived items (CONTEXT.md): the archived sessions and archived branches of active sessions that
- * Settings > Archived items lists, searches, and restores as one collection.
+ * The Archived items page lists, searches, and restores as one collection.
  */
 export const ARCHIVED_ITEM_KINDS = ['session', 'branch'] as const
 

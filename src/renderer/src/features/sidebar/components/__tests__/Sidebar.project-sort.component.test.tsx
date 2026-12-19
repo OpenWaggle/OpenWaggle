@@ -119,8 +119,9 @@ async function renderSidebar() {
   )
 }
 
-const sortTrigger = () => screen.getByRole('button', { name: 'Sort projects and sessions' })
-const sortMenu = () => screen.queryByRole('menu', { name: 'Sort projects and sessions' })
+// The sort lives in the Projects heading's menu (ADR 0091, decision 16).
+const sortTrigger = () => screen.getByRole('button', { name: 'Projects options' })
+const sortMenu = () => screen.queryByRole('menu', { name: 'Projects options' })
 const option = (name: string) => screen.getByRole('menuitemradio', { name })
 
 describe('Sidebar project sort', () => {
@@ -184,12 +185,15 @@ describe('Sidebar project sort', () => {
     // Picking a field keeps the menu open on it, so the order is one key away.
     expect(option('Name')).toHaveFocus()
 
-    await userEvent.keyboard('{End}{Enter}')
+    // The last item is the Section order item, after the Order group.
+    await userEvent.keyboard('{End}')
+    expect(screen.getByRole('menuitem', { name: 'Move below Chats' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}{Enter}')
     expect(option('Z to A')).toHaveAttribute('aria-checked', 'true')
     await userEvent.keyboard('{Home}')
     expect(option('Date')).toHaveFocus()
     await userEvent.keyboard('{ArrowUp}')
-    expect(option('Z to A')).toHaveFocus()
+    expect(screen.getByRole('menuitem', { name: 'Move below Chats' })).toHaveFocus()
 
     await userEvent.keyboard('{Escape}')
     expect(sortMenu()).toBeNull()

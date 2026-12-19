@@ -20,7 +20,7 @@ import { McpServersPanel } from '../McpServersPanel'
  */
 const HOME_PROJECT_FILES = FILES.filter((file) => file.fileId !== 'project-openwaggle')
 
-describe('Settings > MCP for a project that is the home folder', () => {
+describe('The MCP page for a project that is the home folder', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue({

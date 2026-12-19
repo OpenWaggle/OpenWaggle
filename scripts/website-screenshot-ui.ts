@@ -173,10 +173,67 @@ export async function openSettingsSection(page: Page, section: string, heading?:
   await waitForUi(page)
 }
 
-/** Back to the app, when Settings is open. */
-export async function leaveSettings(page: Page) {
+/** The frame a Sidebar page opens in, beside the sidebar (ADR 0091). */
+export function sidebarPageFrame(page: Page) {
+  return page.locator('[data-sidebar-page-frame]')
+}
+
+/** A Sidebar page's body, below the bar that names the page. */
+export function sidebarPageBody(page: Page) {
+  return sidebarPageFrame(page).locator('xpath=./header/following-sibling::div[1]')
+}
+
+/** A Sidebar page's id, the last part of its `/pages/<id>` route and its row's `data-page`. */
+export type SidebarPageId =
+  | 'scheduled'
+  | 'memory'
+  | 'usage'
+  | 'archived'
+  | 'skills'
+  | 'agents'
+  | 'extensions'
+  | 'mcp'
+  | 'waggle'
+
+/**
+ * Opens a Sidebar page from its row under Pages, or from the More menu when the row is behind
+ * More, and waits for its route. Settings covers the sidebar, so it is left first.
+ */
+export async function openSidebarPage(page: Page, id: SidebarPageId) {
+  await backToApp(page)
+  const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
+  const row = sidebar.locator(`[data-qa="sidebar-page-row"][data-page="${id}"]`)
+  if ((await row.count()) > 0) {
+    await row.click()
+  } else {
+    await sidebar.locator('[data-qa="sidebar-pages-more"]').click()
+    await page.getByRole('menu', { name: 'More pages' }).locator(`[data-page="${id}"]`).click()
+  }
+  await page.waitForFunction((pageId) => window.location.hash.startsWith(`#/pages/${pageId}`), id, {
+    timeout: UI_TIMEOUT_MS,
+  })
+  await sidebarPageFrame(page).waitFor({ timeout: UI_TIMEOUT_MS })
+  await waitForUi(page)
+}
+
+/** Opened pages at most, so a page opened from a page is left too. */
+const PAGE_HISTORY_DEPTH = 4
+
+/**
+ * Back to the app from Settings or a Sidebar page. Settings has Back to app; a page has none, since
+ * the sidebar beside it is the way out, so the capture goes back in the window's history.
+ */
+export async function backToApp(page: Page) {
   const back = page.getByRole('button', { name: 'Back to app' }).first()
   if (await back.isVisible()) await back.click()
+  for (let step = 0; step < PAGE_HISTORY_DEPTH; step += 1) {
+    if (!(await sidebarPageFrame(page).isVisible())) break
+    await page.evaluate(() => window.history.back())
+    await waitForUi(page)
+  }
+  if (await sidebarPageFrame(page).isVisible()) {
+    throw new Error('A Sidebar page is still open after going back.')
+  }
   await waitForUi(page)
 }
 

@@ -48,7 +48,7 @@ Pi AgentSession (one per Run, disposed by withPiSession)
 | `src/main/mcp-runtime-layers.ts` | composition | The Host's one pool (with OpenWaggle's connection hooks) and what is built over it: the agent kernel, the server and App runtime services, Host stop. Session removal gets it from `mcp-host-start.ts`. |
 | `src/main/ports/mcp-*.ts` | ports | `McpConfigurationService`, `McpServerRuntimeService`, `McpAppRuntimeService`, `McpImportService`, `McpRegistryService`, `McpSecretVaultService`. The connection pool is not a port: it lives in the pool adapter. |
 | `src/main/application/mcp-*.ts` | application | Settings and CLI operations over the ports. |
-| `src/renderer/src/features/settings/.../mcp/` | renderer | Settings > MCP, a thin view over the Host's data. |
+| `src/renderer/src/features/settings/.../mcp/` | renderer | The MCP page, a thin view over the Host's data. |
 | `src/renderer/src/features/mcp/` | renderer | The MCP App host (`McpAppHost`) and its bridge. |
 
 `openwaggle mcp serve` (OpenWaggle's own MCP server, `src/main/mcp-server-*` and
@@ -180,16 +180,16 @@ identity) are given to Pi as exact `toolExposure` `direct` entries in `loadConfi
 for their server; an App tool first listed during the Run is re-registered `direct` by the same
 proxy's `registerTool` (Pi names an MCP tool's server in `namespace.aliases[0]` and its label
 `<server>/<tool>`). Only tools that would run as `codemode` are promoted; hidden and deferred
-ones keep their exposure. Settings > MCP offers codemode or hidden (`mcpExposureChoices`) and
+ones keep their exposure. The MCP page offers codemode or hidden (`mcpExposureChoices`) and
 shows `direct` as codemode (`mcpShownExposure`, via `@shared/utils/mcp-exposure`).
 
 ### Pi's commands and notices
 
 Pi's MCP extension is written for its terminal: a `/mcp` menu, and notices and tool errors that
-say "Run /mcp to fix." or "Run /mcp to sign in.". OpenWaggle manages servers in Settings > MCP, so
+say "Run /mcp to fix." or "Run /mcp to sign in.". OpenWaggle manages servers on the MCP page, so
 `forOpenWaggleMcpSurface` (`adapters/pi/mcp/mcp-openwaggle-surface.ts`) wraps the extension:
 `/mcp` is not registered (the slash menu never offers it), notices and tool results that name
-`/mcp` or `/login <provider>` name Settings > MCP or Settings > Connections instead, and the `info`
+`/mcp` or `/login <provider>` name the MCP page or Settings > Connections instead, and the `info`
 notices of Pi's `before_agent_start` wait are dropped (see [When servers connect](#when-servers-connect)).
 Only Pi's exact wording is rewritten, so a server's own text is left alone. The rest of this page
 still names Pi's `/mcp` where Pi's `updateConfig` and `openUrl` options are described. With `/mcp`
@@ -217,7 +217,7 @@ land in the same place as Settings changes.
 
 ## Registry Install
 
-Settings > MCP and `openwaggle mcp registry` search the MCP Registry
+The MCP page and `openwaggle mcp registry` search the MCP Registry
 (`registry.modelcontextprotocol.io`, `/v0.1/servers`) and install a server through the Host
 channels `mcp:search-registry`, `mcp:get-registry-server`, and `mcp:install-registry-server`
 (Host UI revision 24). `McpRegistryService.prepareEntry` turns one Registry server into an
@@ -262,7 +262,7 @@ They answer from the states the store last read or wrote; a change to `oauth-sta
 Pi's `mcp-auth.json` (watched by directory, debounced), and each `tokens()` call, reads them
 again in the background. `remove()` queues the removal ahead of any later read. OpenWaggle's own
 sign-out and `mcpSignedIn` await `removeSignIn()` and `readTokens()`; a read that fails leaves
-that one server's sign-in unknown in Settings > MCP instead of failing every server's status. A
+that one server's sign-in unknown on the MCP page instead of failing every server's status. A
 save that fails leaves `tokens()` answering with what the store held before it.
 
 - **Reads** merge two layers: Pi's `~/.pi/agent/mcp-auth.json` (read-only fallback) and
@@ -585,7 +585,7 @@ build saved that this build cannot decrypt. Settings then shows no "Needs secret
 never decrypts; the Run reports that secret as saved by another OpenWaggle build and asks to save
 it again.
 
-Opening Settings > MCP calls `mcp:get-server-statuses` (`McpServerRuntimeService.getServerStatuses`),
+Opening the MCP page calls `mcp:get-server-statuses` (`McpServerRuntimeService.getServerStatuses`),
 which starts no server and sends no request. For each configured server it reports, in order:
 
 1. **`live`**: a Session of the project being viewed (for no project, a Session with none)
@@ -714,7 +714,7 @@ spaces), and `git check-ignore` confirms it afterwards; otherwise agent turns wo
 build left next to a project file is still read as the old content. An OpenWaggle file whose migration failed is
 not loaded for a Run or an MCP App until a later run migrates it (`migration-health.ts`): it still
 has the old format, without the `enabled` overrides that keep old-off servers off. The error is
-shown in Settings > MCP and in the Run's MCP notice. That includes a run that could not take the
+shown on the MCP page and in the Run's MCP notice. That includes a run that could not take the
 migration lock within its wait: the files it has not recorded as migrated are gated the same way
 (`migration-gate.ts`), except a managed worktree's, which no run migrates. At Host start, after
 one such wait the scopes left are gated at once for the usual retry, not waited for in turn.
@@ -728,7 +728,7 @@ project's migration would write overrides over it. Another project's failure the
 (an unmounted dotfiles checkout) does not hold global writes back, as it could for good: a project
 whose update is waiting keeps its old on/off choices once it is updated. Those waiting projects
 are migrated again (`migratePendingKeptProjects`) before a global or everywhere write from
-Settings or the CLI and before a global import, awaited; when Settings > MCP opens (`getView`),
+Settings or the CLI and before a global import, awaited; when the MCP page opens (`getView`),
 started without waiting; and in the background when Pi's `/mcp` change to a global file is
 refused, since Pi asks synchronously (one retry at a time, so the next `/mcp` can go through).
 That refusal checks the migration failures recorded when Pi asks against where the files led when

@@ -144,7 +144,7 @@ export async function captureScheduledTasks(context: CaptureContext) {
   const { page } = context
   await openSession(page, HIVE_QUEEN_TITLE)
   await showRailSurface(page, 'Scheduled')
-  const footer = page.getByText(/^Tasks in other projects are in/).first()
+  const footer = page.getByText(/^Tasks in other projects are on the/).first()
   await footer.waitFor({ timeout: UI_TIMEOUT_MS })
   // The innermost element holding both the panel's close button and its footer is the panel.
   const panel = page

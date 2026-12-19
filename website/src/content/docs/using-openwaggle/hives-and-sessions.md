@@ -59,7 +59,7 @@ The panel is a table with three columns. **Session** is the title, **Workspace**
 
 A Queen or a worker can pop out into its own small window from the **...** menu of its row in the panel. The row's **State** column then reads **Popped out**. Cleanup does not archive a worker while you watch it in the pop-out. Clicking the running workers in a popped-out Queen's header returns the Queen to the main window with this panel open on her running workers. Clicking a worker's row there opens the worker in the main window and leaves the Queen popped out. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
-The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. A pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. The sidebar's status filters and search still find workers, listed flat with their parent named.
+The sidebar lists only top-level sessions, not workers. To keep a worker there, choose **Pin session** from its row's ⋯ menu or right-click menu, which are the same menus as in the sidebar. With **Detailed rows** on, a pinned worker shows its project and **Spawned by** its parent. **Unpin session** sends it back to the panel. Sidebar search and the state chips still find workers, and name the session that started each one. See [Find a session](/docs/using-openwaggle/sidebar#find-a-session).
 
 ### Show only running workers
 
@@ -98,7 +98,7 @@ The **Hive** row in the Session Summary counts the open session's direct workers
 
 The labels clear when the situation ends. **Run failed, ‹parent› notified** and **Run cut off when the app closed, ‹parent› notified** clear as soon as a new run starts on the worker, whoever starts it. **Asked ‹parent› for help** clears when the parent sends the worker anything, when you send it a message, or when the worker says it is working again. A report from the parent does not clear it. The failure stays in the worker's transcript and its delegation history, and the parent agent still hears about every change.
 
-Two things reach you outside the panel. **Needs you** shows as an orange dot on the panel rail icon, a line under the Queen in the sidebar such as "1 needs you", and a count in the Session Summary. The Queen's sidebar line also shows a muted count of the workers waiting on it, with its title and no dot, such as "2 waiting for Prepare the 1.0 release".
+Two things reach you outside the panel. **Needs you** shows as an orange dot on the panel rail icon, a count in the Session Summary, and on the Queen's row in the sidebar, where the count beside the queen icon turns orange and counts the workers that need you. With [**Detailed rows**](/docs/using-openwaggle/sidebar#turn-on-detailed-rows) on, the Queen's second line says it in words, such as "1 needs you", and adds a muted count of the workers waiting on it, with its title and no dot, such as "2 waiting for Prepare the 1.0 release".
 
 The other is whether the Hive is still running. While any worker below a session runs, that session's sidebar row shows **Working**, even if the session itself is idle. If the session itself needs your input, failed or was interrupted, the row shows that instead. Its header says how many workers are running, and the panel rail icon shows a green dot. When the last of them finishes while you are away, the row shows **Done** until you open the session. A worker that failed still counts as finished here. It reaches you through **Needs you** or waits for its parent. An orange **Needs you** dot replaces the green one.
 
@@ -156,13 +156,13 @@ A [chat](/docs/using-openwaggle/chats) has no repository, so its workers always 
 
 ## Limit how many workers run
 
-**Settings > Agents > Hive controls** has three settings:
+**Hive controls** on the [**Agents** page](/docs/using-openwaggle/sidebar#open-a-page) has three settings:
 
 - **Agent-created Workers** lets agents create workers in this app, and start new top-level sessions with `launch`.
 - **Workers per parent** is how many workers can run at once under one parent. The default is 4.
 - **Active Workers** is how many worker runs can go at once across the whole app, in every Hive. Sessions that agents launch, create or fork count as workers too, and so does a run an agent starts in one of your sessions. The default is 16.
 
-Both limits are for agents' work only. However busy your Hives are, you can always reply to a Queen, keep working in your other sessions and start new ones. Neither limit has a fixed maximum, but high values can strain your machine or your provider. A worker run that would go past a limit fails with an error the agent can retry later. It does not wait in a queue. A run OpenWaggle starts for a parent whose workers reported is the exception, as the [Hive reference](/docs/reference/hive#run-limits) describes. Saved sessions do not count toward either limit. A project's `.openwaggle/settings.json` can set its own **Agent-created Workers** and **Workers per parent**, as [App settings](/docs/configuration/app-settings#let-agents-share-work) describes.
+Both limits are for agents' work only. However busy your Hives are, you can always reply to a Queen, keep working in your other sessions and start new ones. Neither limit has a fixed maximum, but high values can strain your machine or your provider. A worker run that would go past a limit fails with an error the agent can retry later. It does not wait in a queue. A run OpenWaggle starts for a parent whose workers reported is the exception, as the [Hive reference](/docs/reference/hive#run-limits) describes. Saved sessions do not count toward either limit. A project's `.openwaggle/settings.json` can set its own **Agent-created Workers** and **Workers per parent**, as the [settings reference](/docs/reference/settings#agents) describes.
 
 ## Stop workers and clean up
 
@@ -174,7 +174,7 @@ Interacting with a worker keeps it out of this cleanup. That means sending it a 
 
 OpenWaggle also leaves a worker alone while it is open in the app, or while it has a terminal, a browser preview or a running project service that archiving would stop. A worker you leave while it runs stops counting as open once its run ends. OpenWaggle checks again on its own whether it can archive a worker it kept, first after 15 seconds and then less often, up to every 5 minutes. So closing the worker is enough. You do not need to start another run. The [Hive reference](/docs/reference/hive#worker-cleanup-timing) has the exact times. Cleanup works the same whether the worker shares a checkout or has its own worktree.
 
-Archived workers stay listed under **Archived · n** in the Hive panel and in **Settings > Archived items**. To bring one back, choose **Unarchive session** from its menu in the Hive panel, or **Restore** in Settings.
+Archived workers stay listed under **Archived · n** in the Hive panel and on the **Archived items** page. To bring one back, choose **Unarchive session** from its menu in the Hive panel, or **Restore** on the **Archived items** page.
 
 Sending new work to a worker that cleanup archived brings it back in the same step. That covers a message, a started run, a follow-up, steering, a replaced run, and reopening or asking for a revision of its result, whether you do it or an agent does. OpenWaggle does not archive a worker you brought back again. One that an agent brought back stays visible until its result is accepted or cancelled again, and then cleanup can archive it once more. A worker that you or an agent archived on purpose stays archived when it gets new work, and the parent agent can bring it back with `unarchive`.
 
@@ -183,9 +183,9 @@ Sending new work to a worker that cleanup archived brings it back in the same st
 In the app, **Archive session** and **Delete session** act on the session and every worker under it. Archiving a Queen archives her whole Hive, and deleting her deletes it.
 
 - **Archive session** archives the session first, then each worker under it, parents before their own workers. Archiving stops any run still going in them. Workers that were already archived stay as they were.
-- **Unarchive session**, or **Restore** in **Settings > Archived items**, brings back the session and the workers its archive took along. A worker archived on its own, by you, an agent or cleanup, stays archived, and so do the workers under it. Archiving and restoring a worker this way counts as interacting with it, so cleanup leaves the workers that came back alone.
+- **Unarchive session**, or **Restore** on the **Archived items** page, brings back the session and the workers its archive took along. A worker archived on its own, by you, an agent or cleanup, stays archived, and so do the workers under it. Archiving and restoring a worker this way counts as interacting with it, so cleanup leaves the workers that came back alone.
 - **Delete session** asks first, and says when the session has workers. It archives the whole Hive, which stops every run in it, then deletes the deepest workers first and the session last. If a worker or the session itself cannot be deleted, for example because a session forked or cloned from it still exists, OpenWaggle keeps the session, archived, and tells you why. Workers it already deleted stay deleted.
-- Deleting an archived session from **Settings > Archived items** deletes the archived workers under it too. If the session or one of those workers was restored in the meantime, OpenWaggle deletes none of them.
+- Deleting an archived session from the **Archived items** page deletes the archived workers under it too. If the session or one of those workers was restored in the meantime, OpenWaggle deletes none of them.
 
 The `openwaggle hive archive` command and an agent's `hive` tool still archive one session at a time.
 

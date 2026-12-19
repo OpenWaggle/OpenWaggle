@@ -32,7 +32,7 @@ function editorKey(view: Extract<ScheduledTasksView, { kind: 'edit' | 'new' }>) 
 
 /**
  * A task's detail, or the editor in its place, for one Scheduled tasks container. The Right
- * panel and Settings render the same body at their own width (CONTEXT.md, Scheduled tasks).
+ * panel and the Scheduled tasks page render the same body at their own width (CONTEXT.md, Scheduled tasks).
  */
 export function ScheduledTasksViewBody({
   container,

@@ -21,7 +21,7 @@ import { McpServerRuntimeService } from '../ports/mcp-server-runtime-service'
 import { WorkspaceProjectAuthorization } from '../ports/workspace-project-authorization'
 
 /**
- * Settings > MCP and `openwaggle mcp` operations over Pi's MCP files (ADR 0051). The Session Host
+ * The MCP page and `openwaggle mcp` operations over Pi's MCP files (ADR 0051). The Session Host
  * runs them for both the GUI and the CLI; every input is decoded here, at the Host boundary.
  * Writes answer with the configuration as it is afterwards, so a client never shows a stale list.
  */
@@ -182,7 +182,7 @@ export function inspectMcpServerOperation(raw: unknown) {
   })
 }
 
-/** Settings > MCP on open: every server's state without connecting to any of them. */
+/** The MCP page on open: every server's state without connecting to any of them. */
 export function getMcpServerStatusesOperation(raw: unknown) {
   return Effect.gen(function* () {
     const input = yield* decode(mcpConfigurationScopeRequestSchema, raw, 'server statuses', 'read')

@@ -59,9 +59,9 @@ export interface UsageStatisticsMemoryState {
   readonly provider: UsageStatisticsMemoryProvider
   /** Personal notes in the store, expired ones included. */
   readonly notes?: number
-  /** Notes the agent saved in the last 30 days, as Settings > Memory counts them. */
+  /** Notes the agent saved in the last 30 days, as the Memory page counts them. */
   readonly saves?: number
-  /** Saves undone in the last 30 days, as Settings > Memory counts them. */
+  /** Saves undone in the last 30 days, as the Memory page counts them. */
   readonly savesUndone?: number
 }
 

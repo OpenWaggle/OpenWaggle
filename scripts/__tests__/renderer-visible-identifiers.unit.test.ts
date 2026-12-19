@@ -137,7 +137,7 @@ describe('no internal identifier is visible in renderer UI', () => {
     expect(offenders).toEqual([])
   })
 
-  it('sees the Pi file labels of Settings > MCP, and allows them', () => {
+  it('sees the Pi file labels of the MCP page, and allows them', () => {
     const labels = sources.map(({ source }) => visibleLabels(source)).join('\n')
 
     expect(labels).toContain('Pi, all projects')

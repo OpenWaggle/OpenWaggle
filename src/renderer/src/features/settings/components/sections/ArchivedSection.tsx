@@ -96,7 +96,7 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
 }
 
 /**
- * Settings > Archived items (CONTEXT.md): every archived session and branch in one list that the
+ * The Archived items page (CONTEXT.md): every archived session and branch in one list that the
  * search, the Archive facets, and the sort narrow, with bulk restore (and Undo) and delete.
  */
 export function ArchivedSection() {

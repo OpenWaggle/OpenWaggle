@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
 /**
- * Parts of a two-line session row, split out so the row file stays assembly only.
+ * Parts of a session row, one line or two, split out so the row file stays assembly only.
  */
 
 export interface SessionBranchDisclosure {
@@ -95,13 +95,18 @@ function isTitleText(target: EventTarget) {
   return target instanceof HTMLElement && target.getAttribute('data-qa') === TITLE_TEXT_QA
 }
 
-/** Line one: the title owns the full width. Nothing shares it, nothing hides on hover. */
+/**
+ * Line one. On a two-line row the title owns the full width and nothing shares it. A one-line row
+ * passes `trailing`, its Worker count and time, which keep their width while the title truncates.
+ */
 export function SessionRowTitle({
   isActive,
   isInFlight,
   session,
   rename,
   onSelect,
+  trailing,
+  descriptionId,
 }: {
   readonly isActive: boolean
   /** In-flight rows recede, so prominence stays with rows that need a human. */
@@ -109,26 +114,32 @@ export function SessionRowTitle({
   readonly session: SessionSummary
   readonly rename: SessionTitleRenameController
   readonly onSelect: () => void
+  /** What follows the title on a one-line row. */
+  readonly trailing?: React.ReactNode
+  /** The element that describes the row, for a one-line row whose second line is not drawn. */
+  readonly descriptionId?: string
 }) {
   const { isEditing, returnFocusRef, start: startRename } = rename
   if (isEditing) {
     return (
       <span
         data-qa="sidebar-row-title-line"
-        className="relative z-20 flex h-4.5 min-w-0 items-center"
+        className="relative z-20 flex h-4.5 min-w-0 items-center gap-1.5"
       >
         <SessionTitleInput rename={rename} className="font-medium text-sm leading-normal" />
+        {trailing}
       </span>
     )
   }
 
   return (
-    <span data-qa="sidebar-row-title-line" className="flex h-4.5 min-w-0 items-center">
+    <span data-qa="sidebar-row-title-line" className="flex h-4.5 min-w-0 items-center gap-1.5">
       {/*
        * The hit area is the whole row, not the width of the title text.
        *
-       * A two-line row is 48px tall and 316px wide while the title occupies one short line, so a
-       * button sized to its own text leaves most of the row dead to clicks. The pseudo-element
+       * A two-line row is 48px tall and 316px wide while the title occupies one short line, and a
+       * one-line row puts its time beside the title, so a button sized to its own text leaves most
+       * of the row dead to clicks. The pseudo-element
        * stretches this control over the row's padding box instead, which keeps one focusable
        * element with the title as its accessible name. Controls that do something else are
        * layered above it.
@@ -137,6 +148,7 @@ export function SessionRowTitle({
         ref={returnFocusRef}
         variant="unstyled"
         type="button"
+        aria-describedby={descriptionId}
         onClick={onSelect}
         onDoubleClick={(event) => {
           if (!isTitleText(event.target)) return
@@ -168,6 +180,7 @@ export function SessionRowTitle({
           {session.title}
         </span>
       </Button>
+      {trailing}
     </span>
   )
 }

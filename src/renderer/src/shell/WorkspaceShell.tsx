@@ -6,6 +6,7 @@ import {
 } from '@/features/chat/hooks'
 import { ActionPanelLayout } from '@/features/project-actions'
 import { useScheduledTasksMonitor } from '@/features/scheduled-tasks'
+import { useReaderPlaceStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { Sidebar } from '@/features/sidebar/components'
 import { useTerminalActivityMonitor } from '@/features/terminal'
@@ -58,6 +59,9 @@ const LazyWorkspaceBrowserFloatingPreview = lazy(() =>
   })),
 )
 
+/** Settings and a Sidebar page; `/usage` only redirects to its page now. */
+const FULL_PAGE_PATH = /^\/(?:settings|pages)(?:\/|$)/
+
 function AdmissionNotice({ placement }: { readonly placement: 'top' | 'bottom' }) {
   const shown = useDesktopNativeAdmissionStore((state) => state.notice.kind !== 'hidden')
   if (!shown) return null
@@ -88,9 +92,16 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
     (state) => state.isLoaded && state.settings.memoryExistingUserSetup === 'pending',
   )
   const commandSurface = useUIStore((s) => s.commandSurface)
-  const settingsOpen = useRouterState({
-    select: (state) => /^\/(?:settings|usage)(?:\/|$)/.test(state.location.pathname),
+  // Settings and the Sidebar pages fill the main area: no chat header, which names a Session, and
+  // no right panel (ADR 0091).
+  const fullPageOpen = useRouterState({
+    select: (state) => FULL_PAGE_PATH.test(state.location.pathname),
   })
+  // The status monitor's handlers run outside a render and cannot ask the router.
+  const setReaderOnFullPage = useReaderPlaceStore((state) => state.setOnFullPage)
+  useEffect(() => {
+    setReaderOnFullPage(fullPageOpen)
+  }, [fullPageOpen, setReaderOnFullPage])
   const chatRoute = useRouterState({
     select: (state) => isRightPanelChatPath(state.location.pathname),
   })
@@ -101,11 +112,11 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {!settingsOpen && <Header />}
-          {!settingsOpen && <AdmissionNotice placement="top" />}
+          {!fullPageOpen && <Header />}
+          {!fullPageOpen && <AdmissionNotice placement="top" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             <ActionPanelLayout>
-              <WorkspaceRightPanel hidden={settingsOpen}>
+              <WorkspaceRightPanel hidden={fullPageOpen}>
                 <div className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
                   {children}
                   <WorkspaceTerminal />
@@ -118,7 +129,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             {chatRoute ? <RightPanelHost /> : null}
             <RightPanelMaximizePublisher />
           </div>
-          {settingsOpen && <AdmissionNotice placement="bottom" />}
+          {fullPageOpen && <AdmissionNotice placement="bottom" />}
         </div>
 
         <ToastOverlay />

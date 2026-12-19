@@ -11,6 +11,8 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
+import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 
 const {
@@ -142,6 +144,7 @@ function resetStores(pins: readonly PinnedSession[]) {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins, sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null, query: '' })
+  useSidebarViewStore.setState({ detailedRows: DEFAULT_DETAILED_ROWS })
 }
 
 const pinnedSection = () => screen.getByRole('region', { name: 'Pinned sessions' })
@@ -193,8 +196,9 @@ describe('Pinned section', () => {
     expect(within(pinnedSection()).queryByText('openwaggle')).toBeNull()
   })
 
-  it('shows a shortcut badge on the first nine rows', () => {
+  it('shows a shortcut badge on the first nine rows, on their second line', () => {
     resetStores([pin(PINNED_ID, 'i'), pin(PLAIN_ID, 'q')])
+    useSidebarViewStore.getState().toggleDetailedRows('pinned')
     render(<Sidebar />)
 
     const section = pinnedSection()
@@ -275,25 +279,28 @@ describe('Pinned section', () => {
   })
 
   /*
-   * A narrowed list cannot be reordered.
-   *
-   * Reordering is "between these two rows", and with rows hidden the two on screen are not the two
-   * in the list: moving a pin past the only other visible one silently jumped every hidden pin
-   * above it. Positions are already computed over the unfiltered section for the same reason.
+   * Sidebar search lists its matches in its own list and never narrows Pinned (ADR 0091), so the
+   * section is always the whole list and can always be reordered.
    */
-  it('withdraws reordering while a filter narrows the section', () => {
+  it('is not drawn while a search is set, and comes back whole and reorderable', () => {
     resetStores([pin(PINNED_ID, 'i'), pin(PLAIN_ID, 'q')])
     useSidebarFilterStore.setState({ query: 'Plain' })
     render(<Sidebar />)
 
+    expect(screen.queryByRole('region', { name: 'Pinned sessions' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search sessions' }), { key: 'Escape' })
+
+    expect(
+      within(pinnedSection())
+        .getAllByRole('listitem')
+        .map((row) => row.getAttribute('data-session-id')),
+    ).toEqual([String(PINNED_ID), String(PLAIN_ID)])
     fireEvent.click(
       within(pinnedSection()).getByRole('button', {
         name: 'Open session actions for Plain session',
       }),
     )
-
-    expect(screen.queryByText('Move up')).not.toBeInTheDocument()
-    expect(screen.queryByText('Move down')).not.toBeInTheDocument()
+    expect(screen.getByText('Move up')).toBeInTheDocument()
   })
 
   it('offers no move on the only pinned row', () => {

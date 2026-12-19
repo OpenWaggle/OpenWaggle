@@ -133,7 +133,7 @@ describe('openwaggle mcp doctor', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.logs).toContain('  api: needs secret (global, /home/.openwaggle/mcp.json)')
-    expect(result.logs).toContain('    add the secret under Settings > MCP > Secrets')
+    expect(result.logs).toContain('    add the secret under Secrets on the MCP page')
     // The error names the secret.
     expect(result.logs).toContain('names vault secret "API_TOKEN"')
     expect(result.logs).not.toContain('api: failed')

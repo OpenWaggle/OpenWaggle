@@ -3,7 +3,7 @@
  * project's notes are separate stores. By default they live in OpenWaggle's user data: Personal
  * notes in one folder, and each project in a folder of its own named after the project and keyed
  * by a hash of its path, so all worktrees of a project share it. The user can choose another
- * folder for any store in Settings > Memory; Comb reads that choice at every operation, never
+ * folder for any store on the Memory page; Comb reads that choice at every operation, never
  * moves notes between folders, and never creates a chosen folder that is missing: a missing drive
  * makes the store unavailable rather than starting an empty one in its place.
  */

@@ -10,7 +10,7 @@ import {
 } from './mcp-tool-list-schema'
 
 /**
- * The last known state of each MCP server, kept in memory by server identity so Settings > MCP
+ * The last known state of each MCP server, kept in memory by server identity so the MCP page
  * can show it on open without starting anything. A check ("Check connection", `openwaggle mcp
  * list`) records its result, and a Run's `tools/list` results passing through the transport layer
  * record the tools a connected server offers. Exposure is not kept: it follows the current

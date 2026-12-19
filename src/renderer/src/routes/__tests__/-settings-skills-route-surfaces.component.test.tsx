@@ -2,21 +2,6 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsRouteSurface } from '../-settings-route-surface'
 
-type SettingsTab =
-  | 'general'
-  | 'configuration'
-  | 'waggle'
-  | 'extensions'
-  | 'mcp'
-  | 'personalization'
-  | 'git'
-  | 'environments'
-  | 'worktrees'
-  | 'archived'
-  | 'connections'
-  | 'skills'
-  | 'agents'
-
 const routeMocks = vi.hoisted(() => ({ pathname: '/settings/general' }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -26,48 +11,33 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/features/settings/components', () => ({
-  AppSettingsView: ({ activeTab }: { readonly activeTab: SettingsTab }) => (
+  AppSettingsView: ({ activeTab }: { readonly activeTab: string }) => (
     <section>Settings tab: {activeTab}</section>
   ),
 }))
 
-vi.mock('@/shell', () => ({
-  SETTINGS_TABS: [
-    'general',
-    'waggle',
-    'extensions',
-    'skills',
-    'agents',
-    'mcp',
-    'archived',
-    'connections',
-  ] as const,
-}))
+/** ADR 0091: eight tabs left Settings to become Sidebar pages. */
+const MOVED_TABS = [
+  'waggle',
+  'extensions',
+  'skills',
+  'agents',
+  'memory',
+  'scheduled',
+  'mcp',
+  'archived',
+] as const
 
-describe('settings and skills route surfaces', () => {
+describe('Settings without the tabs that became Sidebar pages', () => {
   beforeEach(() => {
     routeMocks.pathname = '/settings/general'
   })
 
-  it('derives the settings tab from a route tab segment', async () => {
-    routeMocks.pathname = '/settings/extensions'
-    render(<SettingsRouteSurface tab="general" />)
-    expect(await screen.findByText('Settings tab: extensions')).toBeInTheDocument()
-  })
+  it.each(MOVED_TABS)('falls back to the route tab when the path names %s', async (tab) => {
+    routeMocks.pathname = `/settings/${tab}`
 
-  it('falls back to the route-provided tab for unknown paths', async () => {
-    routeMocks.pathname = '/settings/unknown'
-    render(<SettingsRouteSurface tab="waggle" />)
-    expect(await screen.findByText('Settings tab: waggle')).toBeInTheDocument()
-  })
-
-  it('recognizes Skills and Agents as settings tabs', async () => {
-    routeMocks.pathname = '/settings/skills'
-    const view = render(<SettingsRouteSurface tab="general" />)
-    expect(await screen.findByText('Settings tab: skills')).toBeInTheDocument()
-    view.unmount()
-    routeMocks.pathname = '/settings/agents'
     render(<SettingsRouteSurface tab="general" />)
-    expect(await screen.findByText('Settings tab: agents')).toBeInTheDocument()
+
+    expect(await screen.findByText('Settings tab: general')).toBeInTheDocument()
   })
 })

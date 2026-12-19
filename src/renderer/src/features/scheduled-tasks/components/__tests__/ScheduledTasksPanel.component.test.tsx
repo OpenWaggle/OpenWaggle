@@ -90,15 +90,15 @@ describe('Scheduled panel', () => {
     })
   })
 
-  it('sends tasks of other projects to Settings', async () => {
+  it('sends tasks of other projects to the Scheduled tasks page', async () => {
     renderWithQueryClient(
       <ScheduledTasksPanel sessionId="session-1" projectPath="/projects/alpha" />,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings › Scheduled tasks' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Scheduled tasks page' }))
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: '/settings/$tab',
-      params: { tab: 'scheduled' },
+      to: '/pages/$page',
+      params: { page: 'scheduled' },
     })
   })
 

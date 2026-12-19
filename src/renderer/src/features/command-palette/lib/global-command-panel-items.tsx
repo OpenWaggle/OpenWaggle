@@ -17,7 +17,7 @@ import { truncateCommandDescription } from './command-palette-text'
 
 const PANELS_SECTION = 'Panels'
 const EXTENSION_PANEL_CANNOT_RUN_YET =
-  'Cannot run yet: trust or update its extension in Settings › Extensions'
+  'Cannot run yet: trust or update its extension on the Extensions page'
 
 /**
  * Why a surface cannot be shown right now, or null when it can. The shell's Right panel owner
