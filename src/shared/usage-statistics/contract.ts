@@ -73,6 +73,7 @@ export const USAGE_STATISTICS_FAILURE_CODES = [
   'api-key-invalid',
   'session-expired',
   'insufficient-credits',
+  'usage-limit-reached',
   'rate-limited',
   'provider-down',
   'model-not-found',

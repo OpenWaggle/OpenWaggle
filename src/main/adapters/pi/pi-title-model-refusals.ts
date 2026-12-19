@@ -21,12 +21,14 @@ const REFUSAL_CODES = new Set([
   'session-expired',
   'model-not-found',
   'insufficient-credits',
+  'usage-limit-reached',
 ])
 
 /**
- * A failure that the same request will meet again: access, sign-in, billing, or a model the
- * account cannot use, such as Bedrock's `AccessDeniedException` for a model without a
- * Marketplace subscription (#357). Rate limits and outages pass.
+ * A failure that the same request will meet again: access, sign-in, billing, a plan's usage limit
+ * (which resets after hours, not seconds), or a model the account cannot use, such as Bedrock's
+ * `AccessDeniedException` for a model without a Marketplace subscription (#357). Rate limits and
+ * outages pass.
  */
 export function isTitleModelRefusal(message: string) {
   return ACCESS_REFUSAL.test(message) || REFUSAL_CODES.has(classifyErrorMessage(message).code)
