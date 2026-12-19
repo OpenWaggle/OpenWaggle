@@ -22,10 +22,7 @@ import {
   hostBrowserLaunchPrecondition,
   launchHostHeadlessBrowser,
 } from '../host-headless-browser-launch'
-import {
-  HOST_BROWSER_APPARMOR_PROFILE_PATH,
-  USERNS_RESTRICTION_PATH,
-} from '../host-browser-setup-plan'
+import { hostBrowserAppArmorProfilePath, USERNS_RESTRICTION_PATH } from '../host-browser-setup-plan'
 import { makePlaywrightBrowserInstaller } from '../playwright-browser-installer'
 
 /**
@@ -55,7 +52,8 @@ function testHost() {
   const restricted =
     existsSync(USERNS_RESTRICTION_PATH) &&
     readFileSync(USERNS_RESTRICTION_PATH, 'utf8').trim() === '1' &&
-    !existsSync(HOST_BROWSER_APPARMOR_PROFILE_PATH)
+    host.userId !== undefined &&
+    !existsSync(hostBrowserAppArmorProfilePath(host.userId))
   return host.userId === 0 || restricted ? { ...host, sandboxSetting: '0' } : host
 }
 

@@ -2,10 +2,10 @@ import * as Effect from 'effect/Effect'
 import { HOST_BROWSER_SANDBOX_VARIABLE } from './host-headless-browser-launch'
 import {
   aptOffersPackage,
-  HOST_BROWSER_APPARMOR_PROFILE_PATH,
   HOST_BROWSER_DEBIAN_PACKAGES,
   HOST_BROWSER_FONT_PACKAGES,
   hostBrowserAppArmorProfile,
+  hostBrowserAppArmorProfilePath,
   missingLibrariesFrom,
   USERNS_RESTRICTION_PATH,
 } from './host-browser-setup-plan'
@@ -44,6 +44,8 @@ export class HostBrowserSetupStepError extends Error {
 
 interface HostBrowserSetupNeeds {
   readonly profile: boolean
+  /** This user's AppArmor profile, which covers only their browser folder. */
+  readonly profilePath: string
   readonly packages: readonly string[]
   /** Libraries a downloaded browser lacks, on a host without apt. */
   readonly libraries: readonly string[]
@@ -81,16 +83,18 @@ const downloadedBrowserLibraries = (system: HostBrowserSetupSystem) =>
     return [...missing]
   })
 
-const setupNeeds = (system: HostBrowserSetupSystem) =>
+const setupNeeds = (system: HostBrowserSetupSystem, userId: number) =>
   Effect.gen(function* () {
-    const isRoot = system.userId === ROOT_USER_ID
+    const isRoot = userId === ROOT_USER_ID
     const restricted = (yield* system.readFile(USERNS_RESTRICTION_PATH))?.trim() === '1'
-    const profileOnDisk = yield* system.exists(HOST_BROWSER_APPARMOR_PROFILE_PATH)
+    const profilePath = hostBrowserAppArmorProfilePath(userId)
+    const profileOnDisk = yield* system.exists(profilePath)
     const hasApt = yield* system.exists(APT_GET)
     return {
       // The kernel can lack a profile that is on disk (a host restored from an image), and only
       // root can read what is loaded, so root loads it again on every run.
       profile: restricted && (isRoot || !profileOnDisk),
+      profilePath,
       packages: hasApt ? (yield* missingPackages(system)).map((names) => names[0]) : [],
       libraries: hasApt ? [] : yield* downloadedBrowserLibraries(system),
       fonts: !(yield* fontAvailable(system)),
@@ -127,7 +131,7 @@ function describeNeeds(needs: HostBrowserSetupNeeds) {
   return [
     ...(needs.profile
       ? [
-          `This host blocks the sandbox Chrome runs in (AppArmor on Ubuntu 23.10 and later). Setup loads an AppArmor profile at ${HOST_BROWSER_APPARMOR_PROFILE_PATH} that allows it.`,
+          `This host blocks the sandbox Chrome runs in (AppArmor on Ubuntu 23.10 and later). Setup loads an AppArmor profile at ${needs.profilePath} that allows it.`,
         ]
       : []),
     ...(needs.packages.length > 0
@@ -141,25 +145,22 @@ function describeNeeds(needs: HostBrowserSetupNeeds) {
   ]
 }
 
-const installProfile = (system: HostBrowserSetupSystem) =>
+const installProfile = (system: HostBrowserSetupSystem, userId: number, profilePath: string) =>
   Effect.gen(function* () {
     // A profile already on disk may carry an administrator's edits, so it is loaded as it is.
-    if (!(yield* system.exists(HOST_BROWSER_APPARMOR_PROFILE_PATH))) {
+    if (!(yield* system.exists(profilePath))) {
       const written = yield* system.writeTemporaryFile(
-        hostBrowserAppArmorProfile(system.browsersPath),
+        hostBrowserAppArmorProfile(system.browsersPath, userId),
       )
-      yield* runAsRoot(system, `write ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`, 'install', [
+      yield* runAsRoot(system, `write ${profilePath}`, 'install', [
         '-m',
         '0644',
         written,
-        HOST_BROWSER_APPARMOR_PROFILE_PATH,
+        profilePath,
       ])
     }
-    yield* runAsRoot(system, 'load the AppArmor profile', 'apparmor_parser', [
-      '-r',
-      HOST_BROWSER_APPARMOR_PROFILE_PATH,
-    ])
-    yield* system.print(`Loaded the AppArmor profile at ${HOST_BROWSER_APPARMOR_PROFILE_PATH}.`)
+    yield* runAsRoot(system, 'load the AppArmor profile', 'apparmor_parser', ['-r', profilePath])
+    yield* system.print(`Loaded the AppArmor profile at ${profilePath}.`)
   })
 
 /** The name apt offers for each missing library: the `t64` name where the release has it. */
@@ -199,11 +200,13 @@ export const runHostBrowserSetup = (
   options: { readonly dryRun: boolean },
 ) =>
   Effect.gen(function* () {
-    if (system.platform !== 'linux') {
+    // Node has a user ID on every POSIX system, so only off Linux is there none.
+    const userId = system.userId
+    if (system.platform !== 'linux' || userId === undefined) {
       yield* system.print("Nothing to set up: the Session Host's browser runs as it is here.")
       return
     }
-    const needs = yield* setupNeeds(system)
+    const needs = yield* setupNeeds(system, userId)
     const warning = rootWarning(system)
     if (!needs.profile && needs.packages.length === 0 && !needs.fonts) {
       if (needs.libraries.length > 0) {
@@ -220,7 +223,7 @@ export const runHostBrowserSetup = (
       yield* system.print('Nothing was changed (--dry-run).')
       return
     }
-    if (needs.profile) yield* installProfile(system)
+    if (needs.profile) yield* installProfile(system, userId, needs.profilePath)
     if (!needs.hasApt && needs.fonts) {
       yield* system.print(
         "Install fontconfig and a system font with this host's package manager, then run this again.",

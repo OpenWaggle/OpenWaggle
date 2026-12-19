@@ -8,8 +8,20 @@ const BROWSER_FOLDER_PREFIX = 'chromium_headless_shell-'
 
 /** Set on Ubuntu 23.10 and later: an unprivileged user namespace needs an AppArmor profile. */
 export const USERNS_RESTRICTION_PATH = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
-export const HOST_BROWSER_APPARMOR_PROFILE_NAME = 'openwaggle-chrome-headless-shell'
-export const HOST_BROWSER_APPARMOR_PROFILE_PATH = `/etc/apparmor.d/${HOST_BROWSER_APPARMOR_PROFILE_NAME}`
+const APPARMOR_PROFILE_PREFIX = 'openwaggle-chrome-headless-shell'
+
+/**
+ * Each user's profile is named by their user ID, since it covers only that user's browser folder:
+ * a second user's setup on the same host writes and loads its own instead of finding the first
+ * user's file and loading that.
+ */
+export function hostBrowserAppArmorProfileName(userId: number) {
+  return `${APPARMOR_PROFILE_PREFIX}-${String(userId)}`
+}
+
+export function hostBrowserAppArmorProfilePath(userId: number) {
+  return `/etc/apparmor.d/${hostBrowserAppArmorProfileName(userId)}`
+}
 
 /** AppArmor reads these as globbing or quoting in a path; a backslash makes each literal. */
 const APPARMOR_SPECIAL_CHARACTERS = /[\\"*?[\]{}^]/gu
@@ -24,16 +36,17 @@ function appArmorLiteral(path: string) {
  * needs, for the Chrome Headless Shell builds in this Host's browser folder and no other path, so
  * no other program and no other user's files get user namespaces through it.
  */
-export function hostBrowserAppArmorProfile(browsersPath: string) {
+export function hostBrowserAppArmorProfile(browsersPath: string, userId: number) {
   const builds = appArmorLiteral(`${browsersPath}/${BROWSER_FOLDER_PREFIX}`)
+  const name = hostBrowserAppArmorProfileName(userId)
   return `# Written by \`openwaggle browser setup\`: lets the Session Host's headless browser use Chrome's sandbox.
 abi <abi/4.0>,
 include <tunables/global>
 
-profile ${HOST_BROWSER_APPARMOR_PROFILE_NAME} "${builds}*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {
+profile ${name} "${builds}*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {
   userns,
 
-  include if exists <local/${HOST_BROWSER_APPARMOR_PROFILE_NAME}>
+  include if exists <local/${name}>
 }
 `
 }

@@ -260,7 +260,7 @@ openwaggle browser setup
 
 With no desktop app open, the Session Host runs the agent's browser tools in a headless browser it downloads on first use. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open). On Linux, `browser setup` prepares the machine for it once:
 
-- On Ubuntu 23.10 and later, it writes and loads the AppArmor profile `/etc/apparmor.d/openwaggle-chrome-headless-shell`, which lets Chrome's sandbox start for the browser in your Session Host's folder and for nothing else. A profile already there is loaded as it is.
+- On Ubuntu 23.10 and later, it writes and loads the AppArmor profile `/etc/apparmor.d/openwaggle-chrome-headless-shell-<uid>`, where `<uid>` is your user ID. The profile lets Chrome's sandbox start for the browser in your Session Host's folder and for nothing else. Each user on the machine gets their own profile, and a profile already there is loaded as it is.
 - It installs the libraries the browser loads, and `fontconfig` and `fonts-liberation` when the machine has no font, with `apt-get`. Where a library has a newer `t64` name, it installs the name your release offers.
 - Without `apt-get`, it names the libraries the downloaded browser is missing, for you to install with your package manager.
 

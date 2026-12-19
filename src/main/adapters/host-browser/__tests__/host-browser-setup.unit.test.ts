@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { runHostBrowserSetup, type HostBrowserSetupSystem } from '../host-browser-setup'
 import {
   aptOffersPackage,
-  HOST_BROWSER_APPARMOR_PROFILE_PATH,
   missingLibrariesFrom,
   USERNS_RESTRICTION_PATH,
 } from '../host-browser-setup-plan'
@@ -13,7 +12,8 @@ interface FakeHost {
   readonly userId?: number
   readonly sudoUser?: string
   readonly restricted?: boolean
-  readonly profileOnDisk?: boolean
+  /** The users whose AppArmor profile is already in /etc/apparmor.d. */
+  readonly profilesOnDisk?: readonly number[]
   readonly apt?: boolean
   /** Packages dpkg reports installed. */
   readonly installed?: readonly string[]
@@ -25,6 +25,12 @@ interface FakeHost {
 }
 
 const BROWSERS_PATH = '/home/ada/.config/OpenWaggle/host-browser/browsers'
+/** The profile of user 1000, the fake host's user unless a test names another. */
+const ADA_PROFILE = '/etc/apparmor.d/openwaggle-chrome-headless-shell-1000'
+
+function profilePath(userId: number) {
+  return `/etc/apparmor.d/openwaggle-chrome-headless-shell-${String(userId)}`
+}
 
 /** What the host's commands print: fontconfig, dpkg, apt and a downloaded browser. */
 function captured(host: FakeHost, command: string, name: string) {
@@ -52,7 +58,7 @@ function fakeSystem(host: FakeHost) {
     browsersPath: host.browsersPath ?? BROWSERS_PATH,
     exists: (file) =>
       Effect.succeed(
-        (file === HOST_BROWSER_APPARMOR_PROFILE_PATH && host.profileOnDisk === true) ||
+        (host.profilesOnDisk ?? []).some((userId) => file === profilePath(userId)) ||
           (file === '/usr/bin/apt-get' && host.apt !== false),
       ),
     readFile: (file) =>
@@ -123,16 +129,36 @@ describe('openwaggle browser setup', () => {
     })
     expect(temporaryFiles).toHaveLength(1)
     expect(commands).toEqual([
-      `sudo -- install -m 0644 /tmp/profile ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`,
-      `sudo -- apparmor_parser -r ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`,
+      `sudo -- install -m 0644 /tmp/profile ${ADA_PROFILE}`,
+      `sudo -- apparmor_parser -r ${ADA_PROFILE}`,
     ])
+  })
+
+  it("writes a second user's own profile beside the first user's, for their own folder", async () => {
+    const { commands, temporaryFiles } = await setup({
+      restricted: true,
+      installed: EVERY_LIBRARY,
+      userId: 1001,
+      browsersPath: '/home/bob/.config/OpenWaggle/host-browser/browsers',
+      profilesOnDisk: [1000],
+    })
+    expect(commands).toEqual([
+      `sudo -- install -m 0644 /tmp/profile ${profilePath(1001)}`,
+      `sudo -- apparmor_parser -r ${profilePath(1001)}`,
+    ])
+    expect(temporaryFiles[0]).toContain(
+      'profile openwaggle-chrome-headless-shell-1001 "/home/bob/.config/OpenWaggle/host-browser/browsers/chromium_headless_shell-*/',
+    )
+    expect(temporaryFiles[0]).toContain(
+      'include if exists <local/openwaggle-chrome-headless-shell-1001>',
+    )
   })
 
   it("writes the profile for this Host's browser folder only, not any user's", async () => {
     const { temporaryFiles } = await setup({ restricted: true, installed: EVERY_LIBRARY })
     const attachment = temporaryFiles[0]?.split('\n').find((line) => line.startsWith('profile '))
     expect(attachment).toBe(
-      `profile openwaggle-chrome-headless-shell "${BROWSERS_PATH}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {`,
+      `profile openwaggle-chrome-headless-shell-1000 "${BROWSERS_PATH}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {`,
     )
   })
 
@@ -148,18 +174,22 @@ describe('openwaggle browser setup', () => {
   })
 
   it('leaves a profile already on disk as it is, and loads it again as root', async () => {
-    const asUser = await setup({ restricted: true, profileOnDisk: true, installed: EVERY_LIBRARY })
+    const asUser = await setup({
+      restricted: true,
+      profilesOnDisk: [1000],
+      installed: EVERY_LIBRARY,
+    })
     expect(asUser.commands).toEqual([])
 
     const asRoot = await setup({
       restricted: true,
-      profileOnDisk: true,
+      profilesOnDisk: [0],
       installed: EVERY_LIBRARY,
       userId: 0,
       sudoUser: 'ada',
     })
     expect(asRoot.temporaryFiles).toEqual([])
-    expect(asRoot.commands).toEqual([`apparmor_parser -r ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`])
+    expect(asRoot.commands).toEqual([`apparmor_parser -r ${profilePath(0)}`])
   })
 
   it('installs the missing libraries under the names apt offers, and the fonts', async () => {
@@ -184,7 +214,7 @@ describe('openwaggle browser setup', () => {
   it('only reports what it would do with --dry-run', async () => {
     const { commands, output } = await setup({ restricted: true, font: false }, true)
     expect(commands).toEqual([])
-    expect(output.join('\n')).toContain(HOST_BROWSER_APPARMOR_PROFILE_PATH)
+    expect(output.join('\n')).toContain(ADA_PROFILE)
     expect(output.at(-1)).toContain('--dry-run')
   })
 
