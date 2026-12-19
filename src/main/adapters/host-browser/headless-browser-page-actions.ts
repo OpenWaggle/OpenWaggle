@@ -73,6 +73,11 @@ function stopReason(signal: AbortSignal) {
     : new Error('The browser action was stopped.')
 }
 
+/** What is left of an action's one timeout, for its next wait: each wait does not get it anew. */
+function remaining(deadline: number) {
+  return Math.max(1, deadline - Date.now())
+}
+
 function throwIfStopped(signal: AbortSignal) {
   if (signal.aborted) throw stopReason(signal)
 }
@@ -98,11 +103,12 @@ export async function clickHeadlessBrowserPage(
   const timeout = validateBrowserPreviewAutomationTimeout(input.timeoutMs)
   const locator = browserPreviewAutomationLocator(input)
   if (locator !== null) {
+    const deadline = Date.now() + timeout
     const target = tab.page.locator(locator)
     // A trial click scrolls the element into view and waits until it can take the click at its
     // centre, and clicks nothing. The click itself goes to that point, which waits for nothing.
     await untilStopped(signal, target.click({ timeout, trial: true }))
-    const box = await untilStopped(signal, target.boundingBox({ timeout }))
+    const box = await untilStopped(signal, target.boundingBox({ timeout: remaining(deadline) }))
     if (box === null) throw new Error('The element to click is no longer visible.')
     throwIfStopped(signal)
     await tab.page.mouse.click(box.x + box.width / HALF, box.y + box.height / HALF)
@@ -132,9 +138,10 @@ export async function typeIntoHeadlessBrowserPage(
   const timeout = validateBrowserPreviewAutomationTimeout(input.timeoutMs)
   const locator = browserPreviewAutomationLocator(input)
   if (locator !== null) {
+    const deadline = Date.now() + timeout
     const state = input.clear === true ? 'visible' : 'attached'
     await untilStopped(signal, tab.page.locator(locator).first().waitFor({ state, timeout }))
-    const element = await locatedElement(tab.page, locator, timeout, signal)
+    const element = await locatedElement(tab.page, locator, remaining(deadline), signal)
     try {
       if (input.clear === true && !(await untilStopped(signal, element.isEditable()))) {
         throw new Error('The element to type into is not editable.')
@@ -247,7 +254,7 @@ export async function waitForHeadlessBrowserPage(
         tab.page.waitForFunction(
           pageMatches,
           { text: input.text ?? null, urlIncludes: input.urlIncludes ?? null },
-          { timeout: Math.max(1, deadline - Date.now()), polling: WAIT_POLL_INTERVAL_MS },
+          { timeout: remaining(deadline), polling: WAIT_POLL_INTERVAL_MS },
         ),
       )
     }
