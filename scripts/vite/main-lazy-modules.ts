@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { build, type Plugin, type UserConfig } from 'vite'
+import { FILE_FORMAT_LAZY_MODULES } from './file-format-lazy-modules'
 import { HIGHLIGHT_LANGUAGES_LAZY_MODULE } from './highlight-languages-lazy-module'
 import { HOST_BROWSER_LAZY_MODULE } from './host-browser-lazy-module'
 import { HTTP_SERVER_LAZY_MODULE } from './http-server-lazy-module'
@@ -92,6 +93,7 @@ export const MAIN_LAZY_MODULES: readonly MainLazyModule[] = [
   WORKSPACE_HANDOFF_LAZY_MODULE,
   HOST_BROWSER_LAZY_MODULE,
   PI_PROVIDER_APIS_LAZY_MODULE,
+  ...FILE_FORMAT_LAZY_MODULES,
 ]
 
 const PEER_MODULE_PREFIX = '\0openwaggle-lazy-module-peer:'

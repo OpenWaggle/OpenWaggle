@@ -145,7 +145,7 @@ export async function parseTextMateSyntaxFile(
   readBudget?: SyntaxReadBudget,
 ) {
   const path = platformPath()
-  const raw: unknown = parseTextMatePlist(
+  const raw: unknown = await parseTextMatePlist(
     (await readBoundedFile(filePath, undefined, readBudget)).toString('utf8'),
   )
   const source = decodeSource(fileSourceSchema, raw)

@@ -16,8 +16,30 @@ const ADR = readFileSync(
  * ADRs after 0089 that grow the same budgets, in order: a budget 0089 raised and a later ADR raised
  * again starts that ADR's growth from 0089's value, and the last growth is the budget's value.
  */
-const LATER_ADRS = [
-  'docs/adr/0090-the-session-host-runs-without-electron.md',
+const LATER_ADRS = ['docs/adr/0090-the-session-host-runs-without-electron.md'].map((file) =>
+  readFileSync(path.join(ROOT, file), 'utf8'),
+)
+/**
+ * Budget changes after those ADRs that no ADR states, in order: moving packages into lazy modules
+ * lowers the startup budgets and raises the lazy modules' one. A budget changed here starts from the
+ * value the ADRs left it at, and the last change is the budget's value.
+ */
+const STARTUP_ENTRIES = ['gui', 'session-host', 'hive', 'run', 'mcp']
+const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
+  // plist and JSZip move into lazy modules (scripts/vite/file-format-lazy-modules.ts).
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 10_223_616,
+    to: 9_961_472,
+  })),
+  { name: 'main.startup.modules', from: 5_360, to: 5_264 },
+  { name: 'main.lazy-modules.bytes', from: 10_747_904, to: 11_010_048 },
+]
+/**
+ * ADRs that change the same budgets after those changes, in order: a budget one changes starts from
+ * the value the changes left it at, and the last change is the budget's value.
+ */
+const ADRS_AFTER_CHANGES = [
   'docs/adr/0091-the-session-host-runs-a-headless-browser-it-downloads-once.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
@@ -81,15 +103,32 @@ function budgetGrowths(adr: string) {
 }
 
 /**
- * The value a budget has after ADR 0089, or after the later ADR at `index`: where a still later ADR
- * changes it from, else its budget now.
+ * The value a budget has after the ADRs after the changes, from the one at `index` on: where a still
+ * later one changes it from, else its budget now.
  */
-function valueAfter(name: string, index = -1) {
-  const later = LATER_ADRS.slice(index + 1)
+function valueAfterLastAdrs(name: string, index = -1) {
+  const [next] = ADRS_AFTER_CHANGES.slice(index + 1)
     .flatMap((adr) => budgetGrowths(adr).growths)
     .filter((growth) => growth.name === name)
-  const [next] = later
   return next === undefined ? budget(name) : { value: next.from, quantum: next.quantum }
+}
+
+/** The value a budget has after the ADRs: where a later change moves it from, else after those. */
+function valueAfterAdrs(name: string) {
+  const change = LATER_CHANGES.find((candidate) => candidate.name === name)
+  const after = valueAfterLastAdrs(name)
+  return change === undefined || after === null
+    ? after
+    : { value: change.from, quantum: after.quantum }
+}
+
+/** The value a budget has after ADR 0089: where a later ADR grows it from, else after the ADRs. */
+function valueAfter(name: string) {
+  const later = LATER_ADRS.flatMap((adr) => budgetGrowths(adr).growths).filter(
+    (growth) => growth.name === name,
+  )
+  const [next] = later
+  return next === undefined ? valueAfterAdrs(name) : { value: next.from, quantum: next.quantum }
 }
 
 describe('ADR 0089', () => {
@@ -116,12 +155,35 @@ describe('ADR 0089', () => {
     }
   })
 
-  it('leads each budget a later ADR changes again to the next change, or to its value now', () => {
-    for (const [index, adr] of LATER_ADRS.entries()) {
+  it('leads each budget a later ADR grows again to its value now', () => {
+    for (const adr of LATER_ADRS) {
       const { growths } = budgetGrowths(adr)
       expect(growths.length).toBeGreaterThan(0)
       for (const { name, from, to, count, quantum } of growths) {
-        expect(valueAfter(name, index), name).toEqual({ value: to, quantum })
+        expect(valueAfterAdrs(name), name).toEqual({ value: to, quantum })
+        expect(from + count * quantum, name).toBe(to)
+      }
+    }
+  })
+
+  it('leads each budget a later change moves, in whole quanta, to where the next ADR starts', () => {
+    for (const name of new Set(LATER_CHANGES.map((change) => change.name))) {
+      const now = valueAfterLastAdrs(name)
+      const changes = LATER_CHANGES.filter((change) => change.name === name)
+      changes.forEach(({ from, to }, index) => {
+        expect(from, name).toBe(changes[index - 1]?.to ?? from)
+        expect(Math.abs(to - from) % Number(now?.quantum), name).toBe(0)
+      })
+      expect(now?.value, name).toBe(changes.at(-1)?.to)
+    }
+  })
+
+  it('leads each budget an ADR after the changes changes again to the next one, or to its value now', () => {
+    for (const [index, adr] of ADRS_AFTER_CHANGES.entries()) {
+      const { growths } = budgetGrowths(adr)
+      expect(growths.length).toBeGreaterThan(0)
+      for (const { name, from, to, count, quantum } of growths) {
+        expect(valueAfterLastAdrs(name, index), name).toEqual({ value: to, quantum })
         expect(from + count * quantum, name).toBe(to)
       }
     }
