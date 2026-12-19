@@ -29,11 +29,14 @@ export function isPiSessionFileRefusal(error: { readonly message: string }) {
 }
 
 /**
- * Whether a send never left the window: no Session Host answered within its wait, so nothing was
- * sent, and the caller puts the message back in the composer (`session-host-not-reached`).
+ * Whether a send ended with no word from the Session Host on its message: none answered within
+ * its wait, so nothing was sent (`session-host-not-reached`), or the Host may have taken it and
+ * never answered (`session-host-unanswered`). The caller puts the message back in the composer,
+ * so the transcript shows it only once the Host confirms it.
  */
-export function isMessageNotSent(error: { readonly message: string }) {
-  return classifyErrorMessage(error.message).code === 'session-host-not-reached'
+export function isSendUnconfirmed(error: { readonly message: string }) {
+  const { code } = classifyErrorMessage(error.message)
+  return code === 'session-host-not-reached' || code === 'session-host-unanswered'
 }
 
 /** True when the message reached the agent and only the run that followed failed. */

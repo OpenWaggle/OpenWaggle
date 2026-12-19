@@ -3,8 +3,8 @@ import type { AgentSendReport } from '@shared/types/agent'
 import type { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import {
-  isMessageNotSent,
   isPiSessionFileRefusal,
+  isSendUnconfirmed,
   MessageNotDelivered,
   SendFailedOutOfView,
 } from '../lib/message-delivery'
@@ -59,14 +59,15 @@ export function forgetIfFailedOutOfView(
 
 /**
  * A send whose invoke failed before any Run. One that failed out of view leaves the chain, as
- * `forgetIfFailedOutOfView` says. One that never left the window, as no Session Host answered
- * within its wait, keeps its failure on screen, but its message is back in the composer, so it
- * leaves the transcript too: kept, its row stayed held at the top with its reply space under it,
- * and the transcript looked empty under the failure card (QA of #663).
+ * `forgetIfFailedOutOfView` says. One the Session Host never confirmed (none answered within its
+ * wait, or it took the message and never answered) keeps its failure on screen, but its message
+ * is back in the composer, so it leaves the transcript too: kept, its row stayed held at the top
+ * with its reply space under it, and the transcript looked empty under the failure card (QA of
+ * #663), and sending it again showed it twice. A message the Host did take shows once it answers.
  */
 export function forgetFailedSend(sent: Parameters<typeof forgetSendWithoutRun>[0], error: Error) {
   const outOfView = forgetIfFailedOutOfView(sent, error)
-  if (!outOfView && isMessageNotSent(error)) dropOptimisticSend(sent)
+  if (!outOfView && isSendUnconfirmed(error)) dropOptimisticSend(sent)
   return outOfView
 }
 

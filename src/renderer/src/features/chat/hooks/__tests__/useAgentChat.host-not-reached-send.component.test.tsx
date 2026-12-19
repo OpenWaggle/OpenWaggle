@@ -1,4 +1,7 @@
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from '@shared/domain/session-host-unreachable'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { SessionDetail } from '@shared/types/session'
@@ -18,8 +21,10 @@ import {
 const SESSION_ID = SessionId('session-host-not-reached')
 const MODEL = SupportedModelId('openrouter/anthropic/claude-haiku-4.5')
 const NOT_SENT = `Error invoking remote method 'agent:send-message': GuiSessionMessageNotSentError: ${SESSION_HOST_SEND_NOT_SENT_MESSAGE}`
-const TIMED_OUT =
-  "Error invoking remote method 'agent:send-message': LocalSessionClientTimeoutError: Timed out waiting for the Local Session Host."
+/** What main's `GuiSessionMessageUnansweredError` reads as in the window. */
+const UNANSWERED = `Error invoking remote method 'agent:send-message': GuiSessionMessageUnansweredError: ${SESSION_HOST_SEND_UNANSWERED_MESSAGE}`
+const OTHER_FAILURE =
+  "Error invoking remote method 'agent:send-message': Error: Session Control returned the wrong contract."
 
 function userTexts(messages: readonly UIMessage[]) {
   return messages
@@ -51,18 +56,25 @@ async function sendFailingWith(message: string, session: SessionDetail = createS
 describe('useAgentChat send that never reached the Session Host', () => {
   installUseAgentChatTestLifecycle()
 
-  it('drops the message from the transcript and shows why it was not sent', async () => {
-    const { result, failure, optimisticTexts } = await sendFailingWith(NOT_SENT)
+  /*
+   * Review of the unanswered card (P3): it said the message was back in the composer while its row
+   * stayed, so sending it again showed it twice. The transcript shows only what the Host confirms.
+   */
+  it.each([
+    ['was not sent', NOT_SENT],
+    ['may not have been sent', UNANSWERED],
+  ])('drops the message from the transcript and says it %s', async (_label, message) => {
+    const { result, failure, optimisticTexts } = await sendFailingWith(message)
 
     expect(failure).toBeInstanceOf(Error)
     expect(userTexts(result.current.messages)).not.toContain(SEND_PAYLOAD.text)
     expect(optimisticTexts).not.toContain(SEND_PAYLOAD.text)
     expect(result.current.status).toBe('error')
-    expect(result.current.error?.message).toBe(NOT_SENT)
+    expect(result.current.error?.message).toBe(message)
   })
 
-  it('keeps a message whose send may have reached the Host', async () => {
-    const { result } = await sendFailingWith(TIMED_OUT)
+  it('keeps the message of a send that failed some other way', async () => {
+    const { result } = await sendFailingWith(OTHER_FAILURE)
 
     expect(userTexts(result.current.messages)).toContain(SEND_PAYLOAD.text)
     expect(result.current.status).toBe('error')
