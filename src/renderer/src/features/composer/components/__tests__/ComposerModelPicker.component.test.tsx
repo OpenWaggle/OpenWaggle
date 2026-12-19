@@ -104,6 +104,7 @@ function renderComposerModelControls() {
         })}
         voiceError={null}
         onClearVoiceError={vi.fn()}
+        onRetryVoice={null}
       />
       <ComposerModelPicker />
     </QueryClientProvider>,

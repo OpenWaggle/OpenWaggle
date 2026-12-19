@@ -29,7 +29,7 @@ Each line names a topic file and when to load it:
 - [`cli`](.agents/memory/cli.md): touching the `openwaggle` CLI, CLI profiles and credentials, or CLI exit and error kinds.
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: composer, sidebar, Summary, focus, shortcuts, React Compiler.
-- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock and its edits, or attachment intake (progress chips, caret return).
+- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock and its edits, attachment intake (progress chips, caret return), or voice input and its model download.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu or popover: `Popover`, `useClickOutside`, `useMenuKeyboard`, top-layer panels, or a press outside one.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): touching Git operations, managed worktrees, worktree removal, source control or change requests.
@@ -49,7 +49,7 @@ Each line names a topic file and when to load it:
 - [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
 - [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry error reports, provider attribution or Usage & Cost.
-- [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, the sidebar's sections and pages (ADR 0091, Chats per ADR 0076), naming Pi, Waggle scope.
+- [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, sidebar sections and pages (ADR 0091), naming Pi, Waggle scope.
 - [`windows`](.agents/memory/windows.md): touching how a process starts on Windows (agent bash through Git Bash, `cmd.exe` lines, package runners) or Windows startup paths.
 - [`memory-feature`](.agents/memory/memory-feature.md): touching the Memory feature (#622): Notes, the Memory provider port, Comb, `save_note`, or a Run's opening notes.
 - [`archive`](.agents/memory/archive.md): never by default; only for history of removed code paths.

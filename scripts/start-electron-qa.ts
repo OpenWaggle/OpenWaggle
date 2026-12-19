@@ -75,7 +75,8 @@ export async function prepareQaHome(
  * `OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS=1` keeps those tools so a QA run can drive them.
  * Codemode and tool search load either way. Automation also leaves the project's MCP files out,
  * so the app starts none of their servers (the repository's `.mcp.json` points one at each QA
- * CDP port); `OPENWAGGLE_AUTOMATION_PROJECT_MCP=1` connects them.
+ * CDP port); `OPENWAGGLE_AUTOMATION_PROJECT_MCP=1` connects them. Automation downloads no voice
+ * model at startup; `OPENWAGGLE_AUTOMATION_VOICE_MODEL=1` downloads it as a first launch does.
  */
 export function electronEnvironment(
   lease: Pick<QaLease, 'automationIdentity' | 'metadata'>,
@@ -98,6 +99,9 @@ export function electronEnvironment(
       : {}),
     ...(caller.OPENWAGGLE_AUTOMATION_PROJECT_MCP === '1'
       ? { OPENWAGGLE_AUTOMATION_PROJECT_MCP: '1' }
+      : {}),
+    ...(caller.OPENWAGGLE_AUTOMATION_VOICE_MODEL === '1'
+      ? { OPENWAGGLE_AUTOMATION_VOICE_MODEL: '1' }
       : {}),
     // A QA fixture extension (a fake provider or a router), named explicitly by the caller.
     ...(caller.OPENWAGGLE_AUTOMATION_PI_EXTENSIONS

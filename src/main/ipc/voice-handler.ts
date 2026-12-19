@@ -1,99 +1,31 @@
-import { assertMatching, P } from '@diegogbrisa/ts-match'
 import { AUDIO_RECORDING } from '@shared/constants/audio-config'
 import { DOUBLE_FACTOR } from '@shared/constants/math'
-import { VOICE_TIMEOUT } from '@shared/constants/time'
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { voiceTranscriptionRequestSchema } from '@shared/schemas/voice'
 import {
   VOICE_MODEL_BASE,
-  VOICE_MODEL_TINY,
   type VoiceModel,
   type VoiceTranscriptionResult,
 } from '@shared/types/voice'
 import * as Effect from 'effect/Effect'
 import { defaultVoiceLanguage, type WhisperLanguageCode } from '@shared/voice-languages'
 import { recordUsageStatisticsObservation } from '../application/usage-statistics-recording'
-import { appPaths } from '../desktop-shell/app-paths'
 import { systemIntegration } from '../desktop-shell/system-integration'
+import {
+  loadVoiceTranscriber,
+  prepareVoiceModel,
+  resetVoiceModelForTests,
+  voiceModelStatus,
+} from '../voice/voice-model'
+import {
+  markModelUsed,
+  resetWhisperRuntimeForTests,
+  VOICE_MODEL_CONFIG,
+  type WhisperTranscriberOptions,
+} from '../voice/whisper-runtime'
 import { typedHandle } from './typed-ipc'
-import { platformPath } from '../platform/platform-services'
-import { withFileSystem } from '../platform/platform-file-errors'
 
 const PCM16_SIGNED_NORMALIZATION_FACTOR = 32768
-
-const VOICE_MODEL_CONFIG: Record<VoiceModel, { modelId: string; dtype: 'fp32' | 'q8' }> = {
-  tiny: {
-    modelId: 'Xenova/whisper-tiny.en',
-    dtype: 'q8',
-  },
-  base: {
-    modelId: 'Xenova/whisper-base',
-    dtype: 'fp32',
-  },
-}
-
-type WhisperTranscriber = (
-  audio: Float32Array,
-  options?: WhisperTranscriberOptions,
-) => Promise<unknown>
-
-interface WhisperTranscriberOptions {
-  readonly dtype?: 'fp32' | 'q8'
-  readonly task?: 'transcribe'
-  readonly return_timestamps?: boolean
-  readonly chunk_length_s?: number
-  readonly stride_length_s?: number
-  readonly language?: string
-}
-
-function isWhisperTranscriber(value: unknown): value is WhisperTranscriber {
-  return typeof value === 'function'
-}
-
-interface TransformersEnv {
-  allowLocalModels?: boolean
-  allowRemoteModels?: boolean
-  cacheDir?: string
-  backends?: {
-    onnx?: {
-      logLevel?: 'verbose' | 'info' | 'warning' | 'error' | 'fatal'
-    }
-  }
-}
-
-interface TransformersModule {
-  env: TransformersEnv
-  pipeline: (task: string, model: string, options?: WhisperTranscriberOptions) => Promise<unknown>
-}
-
-const MODEL_IDLE_TIMEOUT = VOICE_TIMEOUT.MODEL_IDLE_MS
-const VOICE_MODELS: readonly VoiceModel[] = [VOICE_MODEL_TINY, VOICE_MODEL_BASE]
-
-const transcriberPromises: Partial<Record<VoiceModel, Promise<WhisperTranscriber>>> = {}
-const lastUsedAt: Partial<Record<VoiceModel, number>> = {}
-const evictionTimers: Partial<Record<VoiceModel, ReturnType<typeof setTimeout>>> = {}
-
-function isTransformersEnv(value: unknown): value is TransformersEnv {
-  return typeof value === 'object' && value !== null
-}
-
-function isTransformersPipeline(value: unknown): value is TransformersModule['pipeline'] {
-  return typeof value === 'function'
-}
-
-function assertTransformersModule(value: unknown): asserts value is TransformersModule {
-  try {
-    assertMatching(
-      {
-        env: P.when(isTransformersEnv),
-        pipeline: P.when(isTransformersPipeline),
-      },
-      value,
-    )
-  } catch {
-    throw new Error('Transformers runtime is unavailable.')
-  }
-}
 
 function pcm16BytesToFloat32(bytes: Uint8Array) {
   const sampleCount = Math.floor(bytes.byteLength / DOUBLE_FACTOR)
@@ -139,42 +71,6 @@ function mapTranscriptionError(error: unknown) {
   return `Local voice transcription failed: ${message}`
 }
 
-async function loadTranscriber(model: VoiceModel) {
-  const path = platformPath()
-  const existing = transcriberPromises[model]
-  if (existing) return existing
-
-  const config = VOICE_MODEL_CONFIG[model]
-  const transcriberPromise = (async () => {
-    const imported: unknown = await import('@huggingface/transformers')
-    assertTransformersModule(imported)
-
-    const cacheDir = path.join(appPaths.userData(), 'models', 'transformers')
-    await withFileSystem((fs) => fs.makeDirectory(cacheDir, { recursive: true }))
-
-    imported.env.allowLocalModels = true
-    imported.env.allowRemoteModels = true
-    imported.env.cacheDir = cacheDir
-    if (imported.env.backends?.onnx) {
-      imported.env.backends.onnx.logLevel = 'error'
-    }
-
-    const transcriber = await imported.pipeline('automatic-speech-recognition', config.modelId, {
-      dtype: config.dtype,
-    })
-    if (!isWhisperTranscriber(transcriber)) {
-      throw new Error('Whisper transcriber could not be created.')
-    }
-    return transcriber
-  })().catch((error: unknown) => {
-    delete transcriberPromises[model]
-    throw error
-  })
-
-  transcriberPromises[model] = transcriberPromise
-  return transcriberPromise
-}
-
 /**
  * An English-only Whisper model (`*.en`) refuses a `task` or `language` option: transformers.js
  * throws "Cannot specify `task` or `language` for an English-only model".
@@ -208,37 +104,15 @@ function transcriptionOptions(model: VoiceModel, language: WhisperLanguageCode |
   return options
 }
 
-function scheduleEviction(model: VoiceModel) {
-  const existingTimer = evictionTimers[model]
-  if (existingTimer) clearTimeout(existingTimer)
-
-  evictionTimers[model] = setTimeout(() => {
-    const last = lastUsedAt[model] ?? 0
-    if (Date.now() - last >= MODEL_IDLE_TIMEOUT) {
-      delete transcriberPromises[model]
-      delete lastUsedAt[model]
-      delete evictionTimers[model]
-    }
-  }, MODEL_IDLE_TIMEOUT)
-}
-
-function markModelUsed(model: VoiceModel) {
-  lastUsedAt[model] = Date.now()
-  scheduleEviction(model)
-}
-
 export function resetVoiceHandlerForTests() {
-  for (const model of VOICE_MODELS) {
-    delete transcriberPromises[model]
-    delete lastUsedAt[model]
-    const timer = evictionTimers[model]
-    if (timer) clearTimeout(timer)
-    delete evictionTimers[model]
-  }
+  resetWhisperRuntimeForTests()
+  resetVoiceModelForTests()
 }
 
 export function registerVoiceHandlers() {
   typedHandle('voice:get-system-language', () => Effect.sync(systemVoiceLanguage))
+  typedHandle('voice:get-model-status', () => Effect.sync(voiceModelStatus))
+  typedHandle('voice:prepare-model', () => Effect.sync(prepareVoiceModel))
   typedHandle('voice:transcribe-local', (_event, rawPayload: unknown) =>
     Effect.gen(function* () {
       const payload = decodeUnknownOrThrow(voiceTranscriptionRequestSchema, rawPayload)
@@ -258,7 +132,7 @@ export function registerVoiceHandlers() {
       const audio = pcm16BytesToFloat32(payload.pcm16)
 
       const transcriber = yield* Effect.tryPromise({
-        try: () => loadTranscriber(model),
+        try: () => loadVoiceTranscriber(model),
         catch: (error) => new Error(mapLoadError(error, model)),
       })
 

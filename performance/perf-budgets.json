@@ -62,7 +62,7 @@
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 27392,
+      "value": 27136,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
@@ -74,7 +74,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 872448,
+      "value": 876544,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {

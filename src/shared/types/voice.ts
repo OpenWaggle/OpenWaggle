@@ -12,3 +12,20 @@ export interface VoiceTranscriptionResult {
   text: string
   model: VoiceModel
 }
+
+/**
+ * Where the voice model stands in the desktop app's main process (#464). It is downloaded in the
+ * background after the first launch; `idle` is before anything checked it, and `failed` waits for
+ * Retry or the next launch.
+ */
+export type VoiceModelStatus =
+  | { readonly state: 'idle' }
+  | { readonly state: 'checking' }
+  | {
+      readonly state: 'downloading'
+      /** Bytes received across every file of the model; `totalBytes` is 0 until it is known. */
+      readonly loadedBytes: number
+      readonly totalBytes: number
+    }
+  | { readonly state: 'ready' }
+  | { readonly state: 'failed'; readonly message: string }
