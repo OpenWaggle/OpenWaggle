@@ -129,7 +129,7 @@ export class DesktopServiceCommandQueue {
     if (completion.outcome === 'failure') {
       entry.settle(
         completion.uncertain
-          ? new DesktopOperationIndeterminateError()
+          ? new DesktopOperationIndeterminateError({ reason: completion.message })
           : new Error(completion.message),
       )
     } else {

@@ -21,6 +21,7 @@ import {
   BrowserPreviewAutomationDocumentChangedError,
   withBrowserPreviewDocumentChangeDetection,
 } from './browser-preview-automation-document-change'
+import { BrowserPreviewAutomationInterruptedError } from './browser-preview-automation-interruption'
 import {
   sendBrowserPreviewAutomationInputCleanup,
   withExpectedBrowserPreviewAutomationInput,
@@ -133,7 +134,7 @@ export class BrowserPreviewAutomationController {
   private assertCurrent(session: ControlSession, epoch: number, documentGeneration: number) {
     assertBrowserPreviewContentsAvailable(session.contents)
     if (session.disposed || session.epoch !== epoch) {
-      throw new Error('Browser preview action was interrupted by human input or tab disposal.')
+      throw new BrowserPreviewAutomationInterruptedError()
     }
     if (session.documentGeneration !== documentGeneration) {
       throw new BrowserPreviewAutomationDocumentChangedError()
@@ -255,7 +256,7 @@ export class BrowserPreviewAutomationController {
       deadline.throwIfAborted()
       assertBrowserPreviewContentsAvailable(session.contents)
       if (session.disposed || session.epoch !== epoch) {
-        throw new Error('Browser preview action was interrupted by human input or tab disposal.')
+        throw new BrowserPreviewAutomationInterruptedError()
       }
       if (!allowDocumentChanges && session.documentGeneration !== documentGeneration) {
         throw new BrowserPreviewAutomationDocumentChangedError()
