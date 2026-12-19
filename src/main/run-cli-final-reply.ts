@@ -98,6 +98,15 @@ export class RunCliReplyGap {
     this.lostSinceReplay = false
   }
 
+  /**
+   * A new stream starts from now, with no replay (`resync-required`). What the lost streams
+   * missed stays missed, and the next loss counts from this stream, so a later replay restores
+   * what this stream saw rather than the state before the first loss.
+   */
+  startedWithoutReplay() {
+    this.lostSinceReplay = false
+  }
+
   observe(payload: SessionHostEventPayload) {
     const event = payload.kind === 'session-transport' ? payload.event : undefined
     if (event?.type === 'message_start' && event.role === 'assistant') this.open = false

@@ -102,4 +102,28 @@ describe('openwaggle run after its event stream drops', () => {
     expect(test.stdout.join('')).toBe('Final answer\n')
     expect(queryOperations(test)).not.toContain('items')
   })
+
+  it('prints the final reply a stream without replay missed, after a later stream is replayed', async () => {
+    const test = harness({ items: [assistantItem('Step 1'), assistantItem('Final answer', 2)] })
+    const { running } = await startedRun(test)
+    await test.emit(textDelta('Step 1'))
+    test.failWatch(new LocalSessionHostConnectionClosedError())
+    await vi.waitFor(() => expect(test.watches).toHaveLength(2))
+    // The Host no longer holds what this command missed: the next stream starts from now.
+    test.endWatch(cursorExpired)
+    await vi.waitFor(() => expect(test.watches).toHaveLength(3))
+    expect(test.watches[2]?.after).toBeUndefined()
+    await test.emit(textDelta(' more'))
+    // That stream drops too, and the one after it replays what it missed.
+    test.failWatch(new LocalSessionHostConnectionClosedError())
+    await vi.waitFor(() => expect(test.watches).toHaveLength(4))
+    expect(test.watches[3]?.after).toBeDefined()
+    await test.emit(settled('completed'))
+
+    expect(await running).toBe(0)
+    // Review 1 of the rev 4 fixes: the replay restored the state from before the first loss, so
+    // the part the stream without replay missed was never printed.
+    expect(test.stderr.join('')).toContain("the Run's final message, from the Session")
+    expect(test.stdout.join('')).toContain('Final answer')
+  })
 })

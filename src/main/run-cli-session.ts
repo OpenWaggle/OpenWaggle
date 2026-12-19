@@ -161,7 +161,7 @@ export class RunCliSession {
    */
   resume(previous: LocalSessionWatchResult | undefined) {
     const after = previous?.status === 'resync-required' ? undefined : this.lastCursor
-    if (!after) return this.watch(() => undefined)
+    if (!after) return this.watch(() => this.replyGap.startedWithoutReplay())
     return this.watch(() => this.replyGap.replayed(), after)
   }
 
