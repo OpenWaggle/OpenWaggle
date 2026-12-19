@@ -279,4 +279,31 @@ describe('Stop on a Host headless browser action', () => {
 
     expect(sent).toEqual(['Runtime.compileScript'])
   })
+
+  it('ends an expression the page is still running when Stop comes', async () => {
+    const stop = new AbortController()
+    const cdp = {
+      send: (method: string) => {
+        if (method === 'Runtime.compileScript') return Promise.resolve({ scriptId: '1' })
+        // The page never answers the run, as with an endless loop; Stop comes meanwhile.
+        stop.abort()
+        return new Promise(() => undefined)
+      },
+    }
+    const tab = fromPartial<HeadlessBrowserTab>({ cdp: Promise.resolve(fromAny(cdp)) })
+    let settled = false
+
+    const evaluating = evaluateInHeadlessBrowserPage(
+      fromPartial<HeadlessBrowserSession>({}),
+      tab,
+      { expression: 'while (true) {}' },
+      stop.signal,
+    ).finally(() => {
+      settled = true
+    })
+    evaluating.catch(() => undefined)
+
+    await vi.waitFor(() => expect(settled).toBe(true))
+    await expect(evaluating).rejects.toThrow()
+  })
 })
