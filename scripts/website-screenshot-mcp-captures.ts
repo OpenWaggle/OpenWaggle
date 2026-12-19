@@ -9,6 +9,7 @@ import {
   MCP_CONNECTED_SERVER,
   MCP_FAILING_SERVER,
   MCP_SECRET_SERVER,
+  removeMcpFixture,
   writeMcpFixture,
 } from './website-screenshot-mcp-fixture'
 import {
@@ -83,6 +84,7 @@ export async function captureMcpServers(context: CaptureContext) {
     unionRegion([heading, addServer, list], CROP_MARGIN_PX),
   )
   await backToApp(page)
+  await removeMcpFixture(context.homeDir)
 }
 
 /** A connected server's page: where it is defined, its switches, exposure and tools. */
@@ -101,6 +103,7 @@ export async function captureMcpServerDetail(context: CaptureContext) {
   )
   await backToServers(page)
   await backToApp(page)
+  await removeMcpFixture(context.homeDir)
 }
 
 /** A local server that exits at start: the connection error and the last lines it printed. */
@@ -119,4 +122,5 @@ export async function captureMcpServerError(context: CaptureContext) {
   )
   await backToServers(page)
   await backToApp(page)
+  await removeMcpFixture(context.homeDir)
 }

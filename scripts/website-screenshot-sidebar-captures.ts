@@ -61,6 +61,12 @@ export async function captureSidebar(context: CaptureContext) {
       const nav = sidebar(page)
       await nav.locator('[data-qa="sidebar-section-pinned"]').waitFor({ timeout: UI_TIMEOUT_MS })
       await nav.locator('[data-qa="sidebar-state-strip"]').waitFor({ timeout: UI_TIMEOUT_MS })
+      // Opening and pinning rows scrolled the lists under the pointer. Each section starts at its
+      // first row, so Projects shows its first project's heading whatever ran before.
+      await nav.locator('.sidebar-scroll').evaluateAll((lists) => {
+        for (const list of lists) list.scrollTop = 0
+      })
+      await waitForUi(page)
       await shootRegion(context, 'sidebar.png', () => regionOf(nav), { hideScrollbars: true })
     })
   } finally {

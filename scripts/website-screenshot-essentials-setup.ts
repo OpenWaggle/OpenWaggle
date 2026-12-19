@@ -172,9 +172,15 @@ async function startLiveSessions(context: CaptureContext) {
     .getByText(/^Thinking\b/)
     .first()
     .waitFor({ timeout: UI_TIMEOUT_MS })
+  const queued = page.getByRole('list', { name: 'Queued messages' })
   for (const followUp of WORKING_FOLLOW_UPS) {
     await sendMessage(page, followUp)
-    await page.getByText(followUp, { exact: true }).first().waitFor({ timeout: UI_TIMEOUT_MS })
+    // In the queue, not only in the composer: the composer keeps the text until the Host
+    // acknowledges it, and the next message typed before then is added to it.
+    await queued
+      .getByRole('button', { name: followUp, exact: true })
+      .waitFor({ timeout: UI_TIMEOUT_MS })
+    await expect(editor(page)).toHaveText('', { timeout: UI_TIMEOUT_MS })
   }
   // A one-line row draws no state label; its hover title starts with the state.
   await expect(

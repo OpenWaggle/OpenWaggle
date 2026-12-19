@@ -84,7 +84,7 @@ Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, an
 
 Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. When nothing matches, the list says **No sessions match**.
 
-![Search with "the" typed, listing chats first, then sessions in jotter and OpenWaggle, then workers named by the session that spawned them](/screenshots/sidebar-search.png)
+![Search with "the" typed, listing chats first, then sessions in jotter and OpenWaggle, with two workers named by the session that spawned them](/screenshots/sidebar-search.png)
 
 While you type in the field:
 
