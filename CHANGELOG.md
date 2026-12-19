@@ -212,6 +212,31 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.57] - 2026-12-19
+
+### Features
+
+- **providers:** show provider usage windows in the Session Summary ([#665](https://github.com/OpenWaggle/OpenWaggle/pull/665))
+- **host:** run the Session Host on Node without Electron ([#640](https://github.com/OpenWaggle/OpenWaggle/pull/640))
+- **hive-panel:** list only running Workers from the header's running count ([#653](https://github.com/OpenWaggle/OpenWaggle/pull/653))
+
+### Fixes
+
+- **voice:** download the voice model in the background on first launch ([#660](https://github.com/OpenWaggle/OpenWaggle/pull/660))
+- **main:** finish Session deletion when its project folder is gone ([#643](https://github.com/OpenWaggle/OpenWaggle/pull/643))
+- **browser-preview:** name the real reason when a preview action fails ([#655](https://github.com/OpenWaggle/OpenWaggle/pull/655))
+- **mcp:** stop requiring MCP tool properties that have a default ([#656](https://github.com/OpenWaggle/OpenWaggle/pull/656))
+- **shared:** tell provider usage limits apart from auth errors ([#642](https://github.com/OpenWaggle/OpenWaggle/pull/642))
+- **project-actions:** say why a script outside the declared workspaces cannot run ([#658](https://github.com/OpenWaggle/OpenWaggle/pull/658))
+- **pi:** honour provider rate-limit waits and share them across a Hive ([#657](https://github.com/OpenWaggle/OpenWaggle/pull/657))
+- **hive:** name each action's accepted values in argument errors and the tool schema ([#652](https://github.com/OpenWaggle/OpenWaggle/pull/652))
+- **voice:** transcribe in a chosen Voice language, defaulting to the system's ([#651](https://github.com/OpenWaggle/OpenWaggle/pull/651))
+- generate Session titles with Sign in with ChatGPT ([#654](https://github.com/OpenWaggle/OpenWaggle/pull/654))
+
+### Performance
+
+- load plist and JSZip on first use and shrink the inlined mark ([#661](https://github.com/OpenWaggle/OpenWaggle/pull/661))
+
 ## [1.0.0-beta.56] - 2026-12-18
 
 ### Features
