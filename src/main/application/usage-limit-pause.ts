@@ -60,12 +60,17 @@ function switchSessionModel(input: UsageLimitPauseInput, model: string) {
   })
 }
 
-function emitWaitStart(input: UsageLimitPauseInput, delayMs: number, errorMessage: string) {
+function emitWaitStart(
+  input: UsageLimitPauseInput,
+  wait: { readonly delayMs: number; readonly retriesAt: number },
+  errorMessage: string,
+) {
   input.onEvent({
     type: 'auto_retry_start',
     attempt: 1,
     maxAttempts: 1,
-    delayMs,
+    delayMs: wait.delayMs,
+    retriesAt: wait.retriesAt,
     errorMessage,
     timestamp: Date.now(),
     model: input.runModel,
@@ -96,7 +101,7 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
     async function waitForReset(paused: PausedLimit, errorMessage: string) {
       const now = (input.now ?? Date.now)()
       const delayMs = Math.max(0, (paused.resetsAt ?? now) - now)
-      emitWaitStart(input, delayMs, errorMessage)
+      emitWaitStart(input, { delayMs, retriesAt: now + delayMs }, errorMessage)
       if (await sleep(delayMs, input.signal)) return RETRY
       emitWaitCancelled(input)
       return CANCELLED
@@ -105,6 +110,7 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
     async function ask(
       paused: PausedLimit,
       errorMessage: string,
+      refusedPick?: string,
     ): Promise<UsageLimitPauseDecision> {
       const [providerName, choices] = await run(
         Effect.all([
@@ -112,7 +118,17 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
           modelChoices(input.projectPath, paused.provider),
         ]),
       )
-      const interaction = pauseInteraction(input, paused, { providerName, choices })
+      // A card asking again says why the last pick was refused, above the provider's own message.
+      const shown =
+        refusedPick === undefined
+          ? paused
+          : {
+              ...paused,
+              providerMessage: [refusedPick, paused.providerMessage]
+                .filter((text) => text !== undefined)
+                .join('\n\n'),
+            }
+      const interaction = pauseInteraction(input, shown, { providerName, choices })
       const response = await requestAgentLoopInteraction({
         interaction,
         onEvent: input.onEvent,
@@ -138,7 +154,7 @@ export function createUsageLimitPause(input: UsageLimitPauseInput) {
         runId: input.runId,
         refusal,
       })
-      return ask(paused, errorMessage)
+      return ask(paused, errorMessage, refusal)
     }
 
     const pause: AgentKernelUsageLimitPause = {

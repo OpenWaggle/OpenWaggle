@@ -1,10 +1,13 @@
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { agentLoopInteractionSchema } from '@shared/schemas/agent-loop-interaction-request'
+import { SessionId } from '@shared/types/brand'
+import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
 import { describe, expect, it } from 'vitest'
 import { usageLimitNotice } from '@shared/utils/desktop-notification-copy'
 import {
   isUsageLimitPauseLimit,
   providerLimitResetAt,
+  usageLimitAnswerRefusal,
   usageLimitModelChoices,
 } from '../usage-limit-pause-request'
 
@@ -99,5 +102,32 @@ describe('the usage-limit pause rules (ADR 0092)', () => {
       },
     }
     expect(decodeUnknownExactOrThrow(agentLoopInteractionSchema, interaction)).toEqual(interaction)
+  })
+
+  it('refuses a usage-limit choice sent to a request that is not a usage-limit pause', () => {
+    const approval: AgentLoopConfirmInteraction = {
+      interactionId: 'approval-1',
+      sessionId: SessionId('session-1'),
+      runId: 'run-1',
+      kind: 'confirm',
+      source: 'pi-ui',
+      createdAt: AT,
+      title: 'Run the command?',
+      message: 'ls',
+      purpose: 'authorization',
+    }
+
+    expect(
+      usageLimitAnswerRefusal({
+        interaction: approval,
+        response: { kind: 'confirm', accepted: true, usageLimit: { choice: 'wait-for-reset' } },
+      }),
+    ).toBe('Only a usage-limit pause takes a usage-limit choice.')
+    expect(
+      usageLimitAnswerRefusal({
+        interaction: approval,
+        response: { kind: 'confirm', accepted: true },
+      }),
+    ).toBeUndefined()
   })
 })

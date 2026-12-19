@@ -1,14 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { retryStatusLabel } from '../../lib/chat-status-row-model'
+import { retryStatusLabel, usageLimitRetryTime } from '../../lib/chat-status-row-model'
 import { StatusRow } from '../AgentLoopStatusRow'
 
 // The status row does not tick, so a usage-limit wait names its clock time (ADR 0092).
-const RESET_WAIT_STARTED_AT = new Date(2026, 11, 18, 14, 0).getTime()
-const RESET_TIME = new Date(RESET_WAIT_STARTED_AT + 33 * 60_000).toLocaleTimeString([], {
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const NOW = new Date(2026, 11, 18, 14, 0).getTime()
+const IN_33_MINUTES = NOW + 33 * 60_000
+const IN_3_DAYS = NOW + 3 * 24 * 60 * 60_000
 
 describe('retry status row', () => {
   it.each([
@@ -27,15 +25,27 @@ describe('retry status row', () => {
       { attempt: 1, maxAttempts: 3, delayMs: 119_000, rateLimitedBy: 'Anthropic' },
       'Rate limited by Anthropic, retrying in 119 s…',
     ],
-    // ADR 0092: the person chose Wait for reset on a usage-limit pause.
+    // ADR 0092: the person chose Wait for reset on a usage-limit pause, however long the wait.
     [
-      { attempt: 1, maxAttempts: 1, delayMs: 33 * 60_000, startedAt: RESET_WAIT_STARTED_AT },
-      `Waiting for the usage limit to reset, retrying at ${RESET_TIME}…`,
+      { attempt: 1, maxAttempts: 1, delayMs: 33 * 60_000, retriesAt: IN_33_MINUTES },
+      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(IN_33_MINUTES, NOW)}…`,
+    ],
+    [
+      { attempt: 1, maxAttempts: 1, delayMs: 60_000, retriesAt: NOW + 60_000 },
+      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(NOW + 60_000, NOW)}…`,
+    ],
+    [
+      { attempt: 1, maxAttempts: 1, delayMs: 0, retriesAt: NOW },
+      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(NOW, NOW)}…`,
+    ],
+    [
+      { attempt: 1, maxAttempts: 1, delayMs: IN_3_DAYS - NOW, retriesAt: IN_3_DAYS },
+      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(IN_3_DAYS, NOW)}…`,
     ],
   ])('renders %o as transcript text without a second Stop control', (retry, label) => {
     render(
       <StatusRow
-        row={{ type: 'retry-status', attempt: retry.attempt, label: retryStatusLabel(retry) }}
+        row={{ type: 'retry-status', attempt: retry.attempt, label: retryStatusLabel(retry, NOW) }}
         extensions={{ registry: null, projectPaths: [] }}
       />,
     )

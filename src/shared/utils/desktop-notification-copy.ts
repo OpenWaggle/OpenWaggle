@@ -67,9 +67,13 @@ export function usageLimitHeadline(input: {
  */
 export function formatUsageLimitReset(at: number, now: number) {
   const reset = new Date(at)
-  const time = reset.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  if (reset.toDateString() === new Date(now).toDateString()) return time
-  return `${reset.toLocaleDateString([], { weekday: 'short' })} ${time}`
+  const today = reset.toDateString() === new Date(now).toDateString()
+  // The locale joins the day and the time: "Mon 14:32", "Mo., 14:32", "14:32 (月)".
+  return reset.toLocaleTimeString([], {
+    weekday: today ? undefined : 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 /**

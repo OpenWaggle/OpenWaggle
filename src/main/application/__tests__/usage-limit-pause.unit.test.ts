@@ -1,160 +1,22 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { hiveNextActor, hivePendingRequestOf } from '@shared/domain/hive-next-actor'
-import type {
-  AgentLoopConfirmInteraction,
-  AgentLoopInteractionResponse,
-} from '@shared/types/agent-loop-interaction'
-import { SessionId, SupportedModelId } from '@shared/types/brand'
-import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
-import type { AgentTransportEvent } from '@shared/types/stream'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { Effect, Layer } from 'effect'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderCapabilities } from '../../ports/provider-service'
-import { ProviderService } from '../../ports/provider-service'
-import type { SessionSettingsRepositoryShape } from '../../ports/session-settings-repository'
-import { SettingsService } from '../../services/settings-service'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
-  clearAgentLoopInteractionBrokerForTests,
-  submitAgentLoopInteractionResponse,
-} from '../agent-loop-interaction-broker'
-import { createUsageLimitPause } from '../usage-limit-pause'
+  CREDITS,
+  FAILED_AT,
+  MINUTE_MS,
+  NO_RESET,
+  RATE_LIMIT,
+  RUN_ID,
+  SESSION_ID,
+  USAGE_LIMIT,
+  answer,
+  failure,
+  pauseWith,
+  waitForCard,
+  resetUsageLimitPauseFixtures,
+} from './usage-limit-pause.fixtures'
 
-const SESSION_ID = SessionId('paused-session')
-const RUN_ID = 'run-1'
-const FAILED_AT = Date.UTC(2026, 11, 18, 12, 0)
-const MINUTE_MS = 60_000
-const USAGE_LIMIT = 'You have hit your ChatGPT usage limit (plus plan). Try again in ~33 min.'
-const NO_RESET =
-  'The ChatGPT user has reached their Subscription Sharing usage limit. Ask the user to try again after their usage limit resets or use an API key instead.'
-const CREDITS = 'Your credit balance is too low to access the Anthropic API.'
-const RATE_LIMIT = '429 Too Many Requests - please try again later'
-
-const directories: string[] = []
-
-afterEach(() => {
-  clearAgentLoopInteractionBrokerForTests()
-  while (directories.length > 0) rmSync(directories.pop() ?? '', { recursive: true, force: true })
-})
-
-function provider(id: string, models: readonly (readonly [string, boolean])[]) {
-  return fromPartial<ProviderCapabilities>({
-    id,
-    displayName: id === 'openai-codex' ? 'ChatGPT' : id,
-    models: models.map(([modelId, available]) => ({ id: `${id}/${modelId}`, modelId, available })),
-  })
-}
-
-const PROVIDERS = [
-  provider('openai-codex', [['gpt-6', true]]),
-  provider('anthropic', [['opus', true]]),
-  provider('blocked', [['m', true]]),
-  provider('google', [
-    ['gemini', true],
-    ['offline', false],
-  ]),
-]
-
-const SETTINGS: Settings = {
-  ...DEFAULT_SETTINGS,
-  enabledModels: [
-    'openai-codex/gpt-6',
-    'google/gemini',
-    'blocked/m',
-    'google/offline',
-    'anthropic/opus',
-  ].map(SupportedModelId),
-  // The project's restriction refuses this provider (ADR 0071).
-  providerRestrictions: { blocked: false },
-}
-
-function services() {
-  return Layer.mergeAll(
-    Layer.succeed(ProviderService, {
-      get: (id) => Effect.succeed(PROVIDERS.find((entry) => entry.id === id)),
-      getAll: () => Effect.succeed(PROVIDERS),
-      getProviderForModel: () => Effect.die(new Error('not used')),
-      isKnownModel: () => Effect.succeed(true),
-    }),
-    Layer.succeed(SettingsService, {
-      get: () => Effect.succeed(SETTINGS),
-      update: () => Effect.void,
-      initialize: () => Effect.void,
-      flushForTests: () => Effect.void,
-    }),
-  )
-}
-
-function projectDirectory() {
-  const directory = mkdtempSync(path.join(tmpdir(), 'openwaggle-usage-limit-project-'))
-  directories.push(directory)
-  return directory
-}
-
-async function pauseWith(options: { readonly controller?: AbortController } = {}) {
-  const events: AgentTransportEvent[] = []
-  const sleeps: number[] = []
-  const controller = options.controller ?? new AbortController()
-  const setModel = vi.fn<SessionSettingsRepositoryShape['setModel']>(() =>
-    Effect.succeed({ changed: true }),
-  )
-  const pause = await Effect.runPromise(
-    createUsageLimitPause({
-      sessionId: SESSION_ID,
-      runId: RUN_ID,
-      projectPath: projectDirectory(),
-      runModel: SupportedModelId('openai-codex/gpt-6'),
-      onEvent: (event) => events.push(event),
-      signal: controller.signal,
-      sessionSettings: { setModel, setThinkingLevel: () => Effect.succeed({ changed: true }) },
-      now: () => FAILED_AT,
-      sleep: (ms, signal) => {
-        sleeps.push(ms)
-        return Promise.resolve(!signal.aborted)
-      },
-    }).pipe(Effect.provide(services())),
-  )
-  return { pause, events, sleeps, setModel, controller }
-}
-
-function pausedCard(events: readonly AgentTransportEvent[]) {
-  const request = events.find(
-    (event): event is Extract<AgentTransportEvent, { type: 'agent_interaction_request' }> =>
-      event.type === 'agent_interaction_request',
-  )
-  if (request?.interaction.kind !== 'confirm') throw new Error('Expected a paused Run')
-  return request.interaction
-}
-
-async function waitForCard(events: readonly AgentTransportEvent[]) {
-  await vi.waitFor(() => pausedCard(events))
-  return pausedCard(events)
-}
-
-function answer(
-  card: AgentLoopConfirmInteraction,
-  response: AgentLoopInteractionResponse,
-  respondent: 'person' | 'automation' = 'person',
-) {
-  return submitAgentLoopInteractionResponse(
-    {
-      sessionId: SESSION_ID,
-      runId: RUN_ID,
-      interactionId: card.interactionId,
-      kind: 'confirm',
-      response,
-    },
-    { respondent, channel: 'response' },
-  )
-}
-
-const failure = (errorMessage: string) => ({
-  errorMessage,
-  model: 'openai-codex/gpt-6',
-  failedAt: FAILED_AT,
-})
+afterEach(resetUsageLimitPauseFixtures)
 
 describe('the usage-limit pause (ADR 0092)', () => {
   it.each([
@@ -254,7 +116,11 @@ describe('the usage-limit pause (ADR 0092)', () => {
     await expect(decision).resolves.toEqual({ kind: 'retry' })
     expect(sleeps).toEqual([33 * MINUTE_MS])
     expect(events).toContainEqual(
-      expect.objectContaining({ type: 'auto_retry_start', delayMs: 33 * MINUTE_MS }),
+      expect.objectContaining({
+        type: 'auto_retry_start',
+        delayMs: 33 * MINUTE_MS,
+        retriesAt: FAILED_AT + 33 * MINUTE_MS,
+      }),
     )
   })
 

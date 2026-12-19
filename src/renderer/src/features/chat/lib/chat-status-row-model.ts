@@ -54,26 +54,42 @@ function withExtensionStatus(rows: ChatRow[], from: number, status: ExtensionSta
   }
 }
 
+/**
+ * The clock time a usage-limit wait retries at, with the day when it is not today: "14:32", or
+ * "Mon 14:32". The same text as `formatUsageLimitReset` (`desktop-notification-copy.ts`), written
+ * out because that module is not in the first load (a test pins the two together).
+ */
+export function usageLimitRetryTime(at: number, now: number) {
+  const retry = new Date(at)
+  const today = retry.toDateString() === new Date(now).toDateString()
+  return retry.toLocaleTimeString([], {
+    weekday: today ? undefined : 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 /** A retry's status text: Pi's own retry, a provider's rate-limit wait (#511), or a usage-limit reset. */
-export function retryStatusLabel(row: {
-  readonly attempt: number
-  readonly maxAttempts: number
-  readonly delayMs: number
-  readonly startedAt?: number
-  readonly rateLimitedBy?: string
-}) {
+export function retryStatusLabel(
+  row: {
+    readonly attempt: number
+    readonly maxAttempts: number
+    readonly delayMs: number
+    readonly rateLimitedBy?: string
+    readonly retriesAt?: number
+  },
+  now = Date.now(),
+) {
   const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
   if (row.rateLimitedBy !== undefined) {
     // Attempt 0: another Run on the connection was told to wait, and this one waits with it.
     const action = row.attempt > 0 ? 'retrying in' : 'continuing in'
     return `Rate limited by ${row.rateLimitedBy}, ${action} ${String(seconds)} s…`
   }
-  // Pi retries after two minutes at most (the rate-limit cap); a longer wait is for a usage limit
-  // to reset, which the person chose (ADR 0092). The row does not tick, so it names the clock time.
-  if (row.delayMs > TIME_UNIT.TWO_MINUTES_MS) {
-    const at = new Date((row.startedAt ?? Date.now()) + row.delayMs)
-    const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    return `Waiting for the usage limit to reset, retrying at ${time}…`
+  // A wait the person chose for a usage limit to reset (ADR 0092). The row does not tick, so it
+  // names the clock time.
+  if (row.retriesAt !== undefined) {
+    return `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(row.retriesAt, now)}…`
   }
   return `Retrying (${String(row.attempt)}/${String(row.maxAttempts)}) in ${String(seconds)}s…`
 }
