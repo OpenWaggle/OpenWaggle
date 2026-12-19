@@ -132,4 +132,23 @@ describe('UsageLimitPauseRibbon (ADR 0092)', () => {
       expect(within(row).getByRole('button', { name: 'Wait for reset' })).toBeDisabled()
     }
   })
+
+  it('names a failed answer for all and lets the person answer again', async () => {
+    const current = pause('root')
+    parkInStore(current)
+    parkInStore(pause('second', { createdAt: CREATED_AT + 1 }))
+    const onRespond = await renderPause(current)
+    onRespond.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Not pending'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not pending')
+    expect(screen.getByRole('button', { name: 'Stop all' })).toBeEnabled()
+    const rows = within(
+      screen.getByRole('list', { name: 'Sessions waiting on this limit' }),
+    ).getAllByRole('listitem')
+    for (const row of rows) {
+      expect(within(row).getByRole('button', { name: 'Stop' })).toBeEnabled()
+    }
+  })
 })
