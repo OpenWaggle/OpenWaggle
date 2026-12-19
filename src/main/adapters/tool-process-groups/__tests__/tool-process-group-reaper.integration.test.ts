@@ -9,6 +9,8 @@ import { writeToolProcessGroupRecord } from '../tool-process-group-records'
 
 const WAIT_STEP_MS = 50
 const WAIT_LIMIT_MS = 10_000
+/** How long a group the reaper spared is watched for a kill. */
+const SPARED_GROUP_WAIT_MS = 500
 
 /** The processes in group `pgid` now, from the real process table. */
 async function groupMembers(pgid: number) {
@@ -93,7 +95,7 @@ describe.skipIf(process.platform === 'win32')(
       expect(await fs.readdir(directory)).toEqual([])
     })
 
-    it('kills what a recorded shell left in its group after the shell itself exited', async () => {
+    it('leaves a recorded group alone once its shell has exited', async () => {
       const directory = await temporaryTestDirectory('ow-tool-groups-')
       const group = await startToolGroup('sleep 60 & exit 0')
       await runPlatformEffect(
@@ -107,10 +109,13 @@ describe.skipIf(process.platform === 'win32')(
         const members = await groupMembers(group.pgid)
         return members.length === 1 && members[0]?.pid !== group.pgid
       })
+      const before = await groupPids(group.pgid)
 
       await reapAsNextHost(directory)
 
-      await waitUntil(async () => (await groupMembers(group.pgid)).length === 0)
+      // The orphaned `sleep` is init's to reap: a killed one leaves the table within this wait.
+      await new Promise((resolve) => setTimeout(resolve, SPARED_GROUP_WAIT_MS))
+      expect(await groupPids(group.pgid)).toEqual(before)
       expect(await fs.readdir(directory)).toEqual([])
     })
 
@@ -132,7 +137,7 @@ describe.skipIf(process.platform === 'win32')(
 
       await reapAsNextHost(directory)
 
-      expect(await exitsWithin(group.shell, 500)).toBe(false)
+      expect(await exitsWithin(group.shell, SPARED_GROUP_WAIT_MS)).toBe(false)
       expect(await groupPids(group.pgid)).toEqual(before)
       expect(await fs.readdir(directory)).toEqual([])
     })

@@ -44,16 +44,17 @@ describe('judging a tool process group a dead Session Host recorded', () => {
     expect(judgeLeftoverToolGroup(record, [member(4242, 4242, null)])).toBe('not-recorded-group')
   })
 
-  it('kills a group whose shell exited when every member started after the record', () => {
+  it('leaves a group alone whose leader has gone, even when every member started after the record', () => {
+    // The recorded shell's leftovers, or the children of a daemon that reused the id and exited.
     const table = [member(5000, 4242, RECORDED_AT + 30_000), member(5001, 4242, RECORDED_AT + 1)]
 
-    expect(judgeLeftoverToolGroup(record, table)).toBe('kill')
+    expect(judgeLeftoverToolGroup(record, table)).toBe('leaderless')
   })
 
   it('leaves a leaderless group alone when a member is older than the record', () => {
     const table = [member(5000, 4242, RECORDED_AT - 600_000)]
 
-    expect(judgeLeftoverToolGroup(record, table)).toBe('not-recorded-group')
+    expect(judgeLeftoverToolGroup(record, table)).toBe('leaderless')
   })
 
   it('finds a group gone when no process is in it, whatever holds the id elsewhere', () => {
