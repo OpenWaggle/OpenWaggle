@@ -112,7 +112,7 @@ OpenWaggle reads the numbers when the Summary opens, and again every 5 minutes w
 
 Other providers have no **Usage** section. That includes **Sign in with ChatGPT** on the OpenAI provider, because OpenAI refuses its sign-in on the Codex usage page and offers no other. OpenWaggle never estimates usage it cannot read.
 
-OpenWaggle reads usage with the sign-in or key Pi already has, and only the numbers reach the window. It never renews a sign-in to read usage. When the sign-in has expired, the section says so, and your next message with that provider renews it. When a provider asks OpenWaggle to wait, the section keeps the last numbers, says when it will ask again, and sends nothing before then. OpenWaggle does not run a key command (a key that starts with `!` in Pi's `auth.json`) to read usage.
+OpenWaggle reads usage with the sign-in or key Pi already has, and only the numbers reach the window. It never renews a sign-in to read usage. When the sign-in has expired, the section says so, and your next message with that provider usually renews it. If it does not, sign in again in **Settings > Connections**. When the provider refuses a sign-in or key, OpenWaggle does not send it again until you sign in again or change the key. When a provider asks OpenWaggle to wait, the section keeps the last numbers, says when it will ask again, and sends nothing before then. OpenWaggle does not run a key command (a key that starts with `!` in Pi's `auth.json`) to read usage.
 
 **Usage** is about your provider plan. The [Usage & Cost page](/docs/using-openwaggle/usage-and-cost) adds up the tokens and costs of your sessions instead.
 

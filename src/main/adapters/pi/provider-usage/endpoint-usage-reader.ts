@@ -64,7 +64,9 @@ export function createUsageCooldowns() {
       now: number,
     ) {
       const asked = providerRateLimitWaitMs({ status: TOO_MANY_REQUESTS, headers, now })
-      const end = now + Math.min(asked ?? policy.fallbackMs, policy.maxMs)
+      // A 429 that asks for no wait still holds the credential as long as Refresh's floor.
+      const wait = Math.max(asked ?? policy.fallbackMs, USAGE_REFRESH_FLOOR_MS)
+      const end = now + Math.min(wait, policy.maxMs)
       until.delete(fingerprint)
       until.set(fingerprint, end)
       if (until.size > MAX_COOLDOWNS) {

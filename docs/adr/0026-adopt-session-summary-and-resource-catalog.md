@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Amended 2026-11-10: the Summary is shown by default and a docked Summary moves the conversation aside (see the Amendment below, #439). Amended 2026-12-02: the desktop app deletes a Queen's Workers before her (ADR 0030 Amendment of that date).
+Amended 2026-11-10: the Summary is shown by default and a docked Summary moves the conversation aside (see the Amendment below, #439). Amended 2026-12-02: the desktop app deletes a Queen's Workers before her (ADR 0030 Amendment of that date). Amended 2026-12-19: a Usage section shows the provider's usage windows, read by the Session Host ([ADR 0091](0091-the-session-host-reads-provider-usage-with-the-stored-credential-and-never-renews-it.md), #511).
 
 OpenWaggle will add a Codex-style Session Summary backed by a durable, session-owned resource catalog. Pi remains the runtime/session authority; SQLite and managed files provide the product read model needed to render Sources, Outputs, and images after restart.
 
@@ -26,7 +26,7 @@ Parity means matching the reference interaction for capabilities OpenWaggle trut
 | Shared image enlargement and gallery navigation | One active-session gallery from transcript, Summary, and Resource Browser |
 | Host-defined sections | Host-owned descriptors plus declarative, isolated extension contributions |
 
-Authorization remains in the composer by product decision. OpenWaggle does not add generic Activity or Usage sections because it owns neither a useful Activity bucket nor a truthful account-quota source.
+Authorization remains in the composer by product decision. OpenWaggle does not add generic Activity or Usage sections because it owns neither a useful Activity bucket nor a truthful account-quota source. (Amended 2026-12-19: ADR 0091 gives a truthful source for some providers, the provider's own usage endpoint or the rate-limit headers of its replies, so a Usage section shows them for the Session's provider, and only for a provider with a reader. There is still no Activity section.)
 ## Context
 
 OpenWaggle currently sends image attachments to Pi but projects Pi image blocks back into transcript text such as `[Image input: image/png]`. Attachment capabilities keep an original path only long enough to hydrate a send. The renderer therefore cannot reopen a shared image after reprojection, restart, or deletion of the original file.
