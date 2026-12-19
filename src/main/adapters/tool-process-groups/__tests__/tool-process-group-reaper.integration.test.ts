@@ -1,0 +1,110 @@
+import { spawn } from 'node:child_process'
+import fs from 'node:fs/promises'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { runPlatformEffect } from '../../../platform/platform-services'
+import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
+import { readProcessGroupTable } from '../process-group-table'
+import { reapToolProcessGroupsLeftByDeadHost } from '../tool-process-group-reaper'
+import { writeToolProcessGroupRecord } from '../tool-process-group-records'
+
+const WAIT_STEP_MS = 50
+const WAIT_LIMIT_MS = 10_000
+
+/** The processes in group `pgid` now, from the real process table. */
+async function groupMembers(pgid: number) {
+  const table = await runPlatformEffect(readProcessGroupTable(Date.now))
+  if (table === null) throw new Error('ps did not answer')
+  return table.filter((member) => member.pgid === pgid)
+}
+
+async function waitUntil(condition: () => Promise<boolean>) {
+  const deadline = Date.now() + WAIT_LIMIT_MS
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error('timed out')
+    await new Promise((resolve) => setTimeout(resolve, WAIT_STEP_MS))
+  }
+}
+
+/**
+ * A shell that leads its own process group, as Pi starts the bash tool's, running `script`. Its
+ * group is killed when the test ends, whatever the test did.
+ */
+async function startToolGroup(script: string) {
+  const shell = spawn('/bin/sh', ['-c', script], { detached: true, stdio: 'ignore' })
+  await new Promise<void>((resolve, reject) => {
+    shell.once('spawn', resolve)
+    shell.once('error', reject)
+  })
+  const pgid = shell.pid
+  if (pgid === undefined) throw new Error('the shell has no pid')
+  onTestFinished(() => {
+    try {
+      process.kill(-pgid, 'SIGKILL')
+    } catch {
+      // Already reaped.
+    }
+  })
+  return { pgid, recordedAt: Date.now() }
+}
+
+/** What the next Host's start does with the folder a dead Host left. */
+function reapAsNextHost(directory: string) {
+  return runPlatformEffect(
+    reapToolProcessGroupsLeftByDeadHost({ directory, platform: process.platform, now: Date.now }),
+  )
+}
+
+// Process groups are POSIX: Windows records none and the reaper does nothing there.
+describe.skipIf(process.platform === 'win32')(
+  'the next Session Host start kills the tool process groups a dead Host left',
+  () => {
+    it('kills a recorded shell and the command it runs', async () => {
+      const directory = await temporaryTestDirectory('ow-tool-groups-')
+      const group = await startToolGroup('sleep 60 & sleep 60; wait')
+      await runPlatformEffect(
+        writeToolProcessGroupRecord(directory, { ...group, hostPid: 999_999 }),
+      )
+      await waitUntil(async () => (await groupMembers(group.pgid)).length >= 3)
+
+      await reapAsNextHost(directory)
+
+      await waitUntil(async () => (await groupMembers(group.pgid)).length === 0)
+      expect(await fs.readdir(directory)).toEqual([])
+    })
+
+    it('kills what a recorded shell left in its group after the shell itself exited', async () => {
+      const directory = await temporaryTestDirectory('ow-tool-groups-')
+      const group = await startToolGroup('sleep 60 & exit 0')
+      await runPlatformEffect(
+        writeToolProcessGroupRecord(directory, { ...group, hostPid: 999_999 }),
+      )
+      await waitUntil(async () => {
+        const members = await groupMembers(group.pgid)
+        return members.length === 1 && members[0]?.pid !== group.pgid
+      })
+
+      await reapAsNextHost(directory)
+
+      await waitUntil(async () => (await groupMembers(group.pgid)).length === 0)
+      expect(await fs.readdir(directory)).toEqual([])
+    })
+
+    it('leaves a running group alone whose leader started long after the record', async () => {
+      const directory = await temporaryTestDirectory('ow-tool-groups-')
+      const group = await startToolGroup('sleep 60')
+      // A record from an hour ago: the live process with this id is not the recorded one.
+      await runPlatformEffect(
+        writeToolProcessGroupRecord(directory, {
+          pgid: group.pgid,
+          recordedAt: group.recordedAt - 3_600_000,
+          hostPid: 999_999,
+        }),
+      )
+
+      await reapAsNextHost(directory)
+
+      expect(await groupMembers(group.pgid)).toHaveLength(1)
+      expect(await fs.readdir(directory)).toEqual([])
+    })
+  },
+)

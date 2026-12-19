@@ -69,3 +69,7 @@ A flex box centred with `items-center` or `justify-center` in an `overflow-auto`
 - A failed launch hides the Run's error row, except for the renderer's own interrupted launch (`isInterruptedFirstSendLaunch`): that card says only "interrupted", and the Run's error (a missing provider sign-in, thrown before the first message is stored) is then the only cause shown. Comparing the two messages instead brought an earlier failure's row back after a refused Retry.
 - A failed run's shown text is `describeErrorForPerson` (a plain Error's message without its "Error: " label; tags and codes kept); the Host log keeps `describeError`.
 - A send the window refuses before asking the Host throws a `MessageNotDelivered` with outcome `refused` (`modelSendRefusal` in `message-delivery.ts` for a model that cannot run), never sets the Session's error and returns: every caller of `sendMessage` reads a return as a send that went (the composer cleared its draft, a diff review was cleared). `refusalSummary` keeps the capital of a model's name after its lead.
+
+## Sends the Session Host never took (PR #663)
+
+- A send that fails `session-host-not-reached` is dropped from the transcript (`forgetFailedSend`) and keeps its card; a timed-out send may have reached the Host and keeps its row. The prompt rail's dashes are not the loading skeleton. `ShownInterruptedRun.hostStopped` only picks the card's wording, and `windowRecord` hides Dismiss on the window's own record.

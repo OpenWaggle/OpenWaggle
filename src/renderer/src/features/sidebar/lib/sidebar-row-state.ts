@@ -1,5 +1,6 @@
 import { runningWorkerCount } from '@shared/domain/running-workers'
 import type { SessionLineageSummary, SessionSummary } from '@shared/types/session'
+import { type HostLostRun, hostLostRunShown } from '@/features/sessions/lib'
 import {
   IDLE_ROW_COLOR_VAR,
   INTERRUPTED_RUN_PILL,
@@ -149,8 +150,12 @@ export function resolveSidebarRowState(input: {
   return state
 }
 
-/** True when any of a session's conversation branches holds an interrupted run. */
-export function sessionHasInterruptedRun(session: SessionSummary) {
+/**
+ * True when any of a session's conversation branches holds an interrupted run, or the window
+ * settled its Run because the Session Host exited (`lostWithHost`) and the Host has no newer record.
+ */
+export function sessionHasInterruptedRun(session: SessionSummary, lostWithHost?: HostLostRun) {
+  if (hostLostRunShown(lostWithHost, session.latestRun)) return true
   if (session.branches?.some((branch) => branch.interruptedRun)) return true
   const status = session.latestRun?.status
   return (

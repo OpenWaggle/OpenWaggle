@@ -1,4 +1,5 @@
 import { SupportedModelId } from '@shared/types/brand'
+import type { JsonValue } from '@shared/types/json'
 import { describe, expect, it } from 'vitest'
 import { RunCliOutput } from '../run-cli-output'
 import { RunCliPresenter, summarizeToolArguments } from '../run-cli-presenter'
@@ -55,6 +56,35 @@ describe('run CLI presenter', () => {
 
     expect(stdout.join('')).toBe('Looking\nDone\n')
     expect(stderr.join('')).toBe('  read failed\n')
+  })
+
+  it("shows a browser tool's notice while it waits, once, and no other tool's output", () => {
+    const { instance, stderr } = presenter()
+    const notice =
+      'The Session Host is downloading Chrome Headless Shell 159.0.8154.6 for its headless browser, which it does once. Browser actions start when it finishes.'
+    const update = (toolCallId: string, toolName: string, partialResult: JsonValue) =>
+      instance.present({
+        kind: 'session-transport',
+        sessionId: 's',
+        event: {
+          type: 'tool_execution_update',
+          timestamp: 1,
+          toolCallId,
+          toolName,
+          args: {},
+          partialResult,
+        },
+      })
+    const browserNotice = {
+      content: [{ type: 'text', text: notice }],
+      details: { kind: 'browser-preview', operation: 'open', result: null },
+    }
+
+    update('t-1', 'preview_open', browserNotice)
+    update('t-1', 'preview_open', browserNotice)
+    update('t-2', 'bash', { content: [{ type: 'text', text: 'partial output' }], details: {} })
+
+    expect(stderr.join('')).toBe(`  ${notice}\n`)
   })
 
   it('reports worktree setup and terminal agent errors', () => {

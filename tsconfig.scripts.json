@@ -42,6 +42,7 @@
     "tests/fixtures/child-process/**/*.ts",
     "tests/fixtures/reused-worker/**/*.ts",
     "tests/fixtures/lazy-external-requires/**/*.ts",
+    "tests/fixtures/lazy-module-source-peers/**/*.ts",
     "tests/fixtures/website-screenshot-mcp/**/*.ts",
     "tests/fixtures/agent-context/**/*.ts",
     "scripts/mcp-conformance-client.mts",

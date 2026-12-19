@@ -2,6 +2,7 @@ import type {
   LocalSessionCommandPayload,
   LocalSessionCommandResult,
 } from '@shared/types/local-session-protocol'
+import { errorCode } from '@shared/utils/node-error'
 import {
   isActiveRunStatus,
   type RunSettlement,
@@ -28,6 +29,18 @@ export type RunLookup =
   | { readonly kind: 'active' }
   | { readonly kind: 'settled'; readonly settlement: RunSettlement }
   | { readonly kind: 'unknown'; readonly reason: string }
+  /** Nothing listens at the Host's endpoint: the Host exited, and its Runs with it. */
+  | { readonly kind: 'host-gone' }
+
+/**
+ * A connect that nothing answered: the endpoint's socket file or pipe is gone, or nothing listens
+ * on it. A Host that is only busy still accepts the connection, and times out instead.
+ */
+export function isNoHostListeningError(error: unknown) {
+  if (!(error instanceof Error) || !('syscall' in error)) return false
+  const code = errorCode(error)
+  return error.syscall === 'connect' && (code === 'ENOENT' || code === 'ECONNREFUSED')
+}
 
 type Execute = (payload: LocalSessionCommandPayload) => Promise<LocalSessionCommandResult>
 
@@ -39,9 +52,14 @@ export async function lookUpRun(execute: Execute, target: RunTarget) {
   let cursor: string | undefined
   for (let page = 0; page < RUN_LOOKUP_PAGE_LIMIT; page += 1) {
     const read = await execute(recentRunsQuery(target, cursor)).then(
-      (result) => ({ result, errorKind: sessionCliResultErrorKind(result) }),
-      (error: unknown) => ({ result: undefined, errorKind: classifySessionsCliError(error) }),
+      (result) => ({ result, errorKind: sessionCliResultErrorKind(result), hostGone: false }),
+      (error: unknown) => ({
+        result: undefined,
+        errorKind: classifySessionsCliError(error),
+        hostGone: isNoHostListeningError(error),
+      }),
     )
+    if (read.hostGone) return { kind: 'host-gone' } satisfies RunLookup
     if (read.errorKind) return lookupForError(read.errorKind, target)
     const result = read.result
     if (!result) return { kind: 'unknown', reason: 'no response' } satisfies RunLookup

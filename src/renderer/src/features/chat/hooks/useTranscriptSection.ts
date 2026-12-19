@@ -32,6 +32,7 @@ import type { PendingSend } from '../model'
 import type { AgentCompactionStatus } from './useAgentChat.types'
 import { useChatRows } from './useChatRows'
 import { useReplacedTranscriptRefresh } from './useReplacedTranscriptRefresh'
+import { useShownInterruptedRun } from './useShownInterruptedRun'
 import { useTurnFailureCard } from './useTurnFailureCard'
 
 /**
@@ -226,11 +227,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
   const lastUserMessage = isHiveWakeRunError(error)
     ? null
     : retryableLastUserMessage(transcriptMessages)
-  const interruptedRun =
-    activeWorkspace?.tree.session.id === activeSessionId
-      ? activeWorkspace.tree.branches.find((branch) => branch.id === activeWorkspace.activeBranchId)
-          ?.interruptedRun
-      : undefined
+  const interruptedRun = useShownInterruptedRun(activeSessionId, activeWorkspace, model)
 
   const chatRows = useChatRows({
     messages: transcriptMessages,

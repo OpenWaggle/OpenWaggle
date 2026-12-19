@@ -1,5 +1,10 @@
 import { createLogger } from '../logger'
-import { LocalSessionClientProtocolError } from './local-session-client-protocol-error'
+import { reportSessionHostReachability } from './gui-session-host-reachability'
+import {
+  LocalSessionClientProtocolError,
+  unavailableSocketCode,
+} from './local-session-client-protocol-error'
+import { SessionHostUnreachableError } from './session-host-unreachable-error'
 
 export interface GuiDesktopServiceLifecycle {
   readonly stop: () => Promise<void>
@@ -76,17 +81,22 @@ export function desktopBridgeDelay(milliseconds: number, signal?: AbortSignal) {
 export async function runDesktopHeartbeat(
   signal: AbortSignal,
   intervalMs: number,
-  beat: () => Promise<void>,
+  /** Sends one heartbeat; false when there was no lease to renew, so nothing was sent. */
+  beat: () => Promise<boolean>,
 ) {
   let drainReported = false
   while (!signal.aborted) {
     await desktopBridgeDelay(intervalMs, signal)
     if (signal.aborted) continue
     try {
-      await beat()
+      if (await beat()) reportSessionHostReachability('desktop-heartbeat', true)
       drainReported = false
     } catch (error) {
-      if (signal.aborted || (isHostDraining(error) && drainReported)) continue
+      if (signal.aborted) continue
+      // A frozen Host keeps the event stream's socket open and sends nothing, so only a
+      // heartbeat's timeout says the window lost it. A refusal, a drain's included, is an answer.
+      reportSessionHostReachability('desktop-heartbeat', !heartbeatMissedHost(error))
+      if (isHostDraining(error) && drainReported) continue
       if (!isHostDraining(error)) {
         logger.warn('Desktop lease heartbeat failed; native fences remain held.')
         continue
@@ -97,6 +107,11 @@ export async function runDesktopHeartbeat(
       drainReported = true
     }
   }
+}
+
+/** A heartbeat that never reached the Host or got no answer, as opposed to one it refused. */
+function heartbeatMissedHost(error: unknown) {
+  return error instanceof SessionHostUnreachableError || unavailableSocketCode(error) !== null
 }
 
 function isHostDraining(error: unknown) {

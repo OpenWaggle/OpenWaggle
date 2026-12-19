@@ -4,11 +4,11 @@ import type {
   BrowserPreviewAutomationController,
   BrowserPreviewAutomationPage,
 } from './browser-preview-automation-control'
-import { browserPreviewPageSnapshot } from './browser-preview-automation-page-functions'
+import { browserPreviewPageSnapshot } from '../../browser-preview/browser-preview-automation-page-functions'
 import {
   boundedBrowserPreviewAccessibilityTree,
   decodeBrowserPreviewPageSnapshot,
-} from './browser-preview-automation-page-results'
+} from '../../browser-preview/browser-preview-automation-page-results'
 import {
   BrowserPreviewCaptureTimeoutError,
   captureBrowserPreviewPage,

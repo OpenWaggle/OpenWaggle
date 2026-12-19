@@ -117,6 +117,36 @@ The agent can open or reuse the session's current tab, go to an address or a loc
 
 When the agent targets an element, it waits for the element to appear and be ready. After the page navigates or reloads, an old target no longer works, so the agent never clicks the same spot on a different page. OpenWaggle tells the agent to work out what went wrong in this preview, rather than quietly opening a separate automation browser after the first failure.
 
+## When the desktop app is not open
+
+The agent's browser tools also work when no desktop app is connected to the Session Host, for example on a server you reach from another machine. The Session Host then runs its own headless browser. It does the same for a session the open app has never shown, such as a run you started with `openwaggle run`, or a Hive worker you have not opened, while the app shows another session. As soon as the app has the session open, the next browser action goes to the app's preview again.
+
+The headless browser works like the preview, with a few differences:
+
+- Nobody sees its tabs. The agent reads them through screenshots and snapshots.
+- Each session gets its own browser data, so sessions share no cookies or logins.
+- It cannot record. Recording needs the desktop app.
+- It closes after 10 minutes without a browser action, and opens again on the next one.
+- A session keeps up to 8 tabs. When a page opens more pop-ups than that, the oldest pop-ups close. The agent's own tabs stay open.
+
+Each browser action still needs your approval, as in the app, unless the session's access mode is **YOLO (Full Access)**. With no desktop app open, the run waits until someone answers. `openwaggle run` asks in its terminal, or prints the [`openwaggle hive approval-respond`](/docs/developer-workflow/hive-cli) command that answers it. The desktop app also shows the approval once it connects. See [approvals and permissions](/docs/configuration/approvals-permissions).
+
+The first time, the Session Host downloads the browser, Chrome Headless Shell, into `host-browser/` in its [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder). It is about 100 MB, and the Session Host downloads it only once, even when Chrome is installed. The version is the one OpenWaggle is tested with. The agent and the tool's row in the transcript both say the download is running, and `openwaggle run` prints the same sentence on stderr under the tool's line. An action waits up to 40 seconds for it, then tells the agent to try again. A download that fails leaves nothing behind, and the next browser action starts it again.
+
+Playwright, the library OpenWaggle drives the browser with, publishes this browser for macOS 14 and later, Windows, and Linux on x64 and arm64. On Windows it is an x64 build, which Windows on Arm runs through emulation. On Linux it builds it for Ubuntu 22.04, 24.04 and 26.04 and Debian 12 and 13. Another Linux distribution gets the Ubuntu 24.04 build, which usually runs once `openwaggle browser setup` has installed its libraries. On older systems, such as Ubuntu 20.04, Debian 11 or macOS 13, and on other processors, there is no build to download, and the first browser action says so.
+
+### Set up a Linux server
+
+Ubuntu 23.10 and later block the sandbox Chrome runs in, and a minimal server often lacks the libraries and fonts a browser needs. Run this once on the machine, as your own user:
+
+```sh
+openwaggle browser setup
+```
+
+The [command line reference](/docs/developer-workflow/command-line#browser-setup) lists what it changes.
+
+The Session Host does not run the browser as root, because Chrome's sandbox cannot start as root. Run OpenWaggle as a regular user. Where the sandbox cannot run at all, as in some containers, set `OPENWAGGLE_HOST_BROWSER_SANDBOX=0` in the Session Host's environment and restart it. That turns Chrome's sandbox off, so do it only where you have to. [Environment variables](/docs/reference/environment-variables#session-host-browser) also lists the download mirror and proxy variables.
+
 ## What pages can and cannot do
 
 Preview pages run in a sandbox without Node.js access. OpenWaggle denies or limits device access, downloads, certificate exceptions, pop-ups, navigation to anything other than HTTP and HTTPS, and clipboard writes started by the page. It checks that each page belongs to the session that controls it. See [Security and privacy](/docs/configuration/security-privacy).

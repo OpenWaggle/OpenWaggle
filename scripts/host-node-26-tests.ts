@@ -13,7 +13,23 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/host-entry-graph.unit.test.ts',
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
+  'src/main/adapters/__tests__/routed-browser-preview-automation-service.unit.test.ts',
   'src/main/adapters/__tests__/stale-lock-takeover.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/headless-browser-action-deadline.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/headless-browser-cdp.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/headless-browser-pool.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/headless-browser-races.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/headless-browser-stop.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-cli.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-directory-live.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-environment.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-install-folder.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-install.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-module.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-preview-automation-live.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-setup.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-headless-browser-launch.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/playwright-browser-installer.unit.test.ts',
   'src/main/boot/__tests__/host-early-quit-signals.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-build-identity.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-child-script-runtime.unit.test.ts',
@@ -39,27 +55,37 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/host-shell/__tests__/host-shell-slot.unit.test.ts',
   'src/main/session-host/__tests__/desktop-relay-handler.unit.test.ts',
   'src/main/session-host/__tests__/session-host-launch-command.unit.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.unit.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/tool-process-group-tracker.unit.test.ts',
   'src/main/test-support/__tests__/host-shell-bindings.unit.test.ts',
 ] as const
 
 export const HOST_NODE_26_INTEGRATION_TESTS = [
+  'src/main/adapters/host-browser/__tests__/headless-browser-launch.integration.test.ts',
+  'src/main/adapters/pi/agent-kernel/__tests__/recorded-process-group-operations.integration.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-download.integration.test.ts',
+  'src/main/adapters/host-browser/__tests__/playwright-browser-installer.integration.test.ts',
   'src/main/session-host/__tests__/appimage-session-host-launch.integration.test.ts',
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.integration.test.ts',
 ] as const
 
 /** The folders whose every test is a Host test. */
 export const HOST_TEST_FOLDERS = [
+  'src/main/adapters/host-browser/__tests__',
   'src/main/adapters/node-host/__tests__',
   'src/main/adapters/secrets/__tests__',
   'src/main/host-shell/__tests__',
+  'src/main/adapters/tool-process-groups/__tests__',
 ] as const
 
 /**
- * Test files elsewhere that test the Host's Node entry, its lifecycle, the desktop relay or the
- * AppImage launcher, by the name of the file they test.
+ * Test files elsewhere that test the Host's Node entry, its lifecycle, the desktop relay, the
+ * AppImage launcher or the routing of the agent's browser tools (ADR 0092), by the name of the file
+ * they test.
  */
 export const HOST_TEST_NAME_PATTERN =
-  /^(?:host-main|host-early-quit-signals|host-entry-graph|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings)[.-]/u
+  /^(?:host-main|host-early-quit-signals|host-entry-graph|host-process-failure-policy|session-host-quit-signals|session-host-run|desktop-relay|gui-desktop-relay|appimage-session-host|session-host-launch-command|host-shell-bindings|routed-browser-preview-automation-service)[.-]/u
 
 const FAILURE_EXIT_CODE = 1
 /** `bun scripts/host-node-26-tests.ts <vitest arguments>`: they follow the runtime and the script. */

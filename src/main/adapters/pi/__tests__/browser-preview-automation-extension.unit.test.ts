@@ -3,6 +3,7 @@ import type {
   ExtensionToolContext,
   ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
+import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId } from '@shared/types/brand'
 import type { BrowserPreviewAutomationSnapshot } from '@shared/types/browser-preview-automation'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -10,6 +11,7 @@ import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserPreviewAutomationServiceShape } from '../../../ports/browser-preview-automation-service'
 import { createBrowserPreviewAutomationExtension } from '../browser-preview-automation-extension'
+import { BROWSER_PREVIEW_NEEDS_APPROVER } from '../browser-preview-automation-tool-support'
 import { createBrowserPreviewRuntimeResources } from '../pi-agent-kernel-run'
 
 const status = {
@@ -44,11 +46,16 @@ const service = fromPartial<BrowserPreviewAutomationServiceShape>({
   snapshot: vi.fn(() => Effect.succeed(snapshot)),
 })
 
+const resolveAuthorizationMode = vi.fn<() => Promise<AgentAuthorizationMode>>(
+  async () => 'ask-for-approval',
+)
+
 async function registeredTools() {
   const tools = new Map<string, ToolDefinition>()
   const factory = createBrowserPreviewAutomationExtension({
     scope: { sessionId: SessionId('session-1'), workingPath: '/project' },
     service,
+    resolveAuthorizationMode,
   })
   await factory(
     fromPartial<ExtensionAPI>({
@@ -93,12 +100,14 @@ describe('Pi browser preview automation extension', () => {
       sessionId: SessionId('session-1'),
       workingPath: '/project',
       service,
+      resolveAuthorizationMode,
     })
     const enabled = createBrowserPreviewRuntimeResources({
       enabled: true,
       sessionId: SessionId('session-1'),
       workingPath: '/project',
       service,
+      resolveAuthorizationMode,
     })
 
     expect(disabled).toEqual({ trustedExtensionFactories: [], systemPromptAppendices: [] })
@@ -151,6 +160,45 @@ describe('Pi browser preview automation extension', () => {
 
     expect(service.click).not.toHaveBeenCalled()
     expect(result).toMatchObject({ isError: true })
+  })
+
+  it('runs an action with no one to approve it when the Session uses YOLO', async () => {
+    resolveAuthorizationMode.mockResolvedValueOnce('yolo')
+    const tools = await registeredTools()
+    const confirm = vi.fn<ExtensionToolContext['ui']['confirm']>()
+    const result = await tools
+      .get('preview_click')
+      ?.execute(
+        'click-1',
+        { locator: 'role=button[name="Save"]' },
+        undefined,
+        undefined,
+        fromPartial<ExtensionToolContext>({ hasUI: false, ui: { confirm } }),
+      )
+
+    expect(service.click).toHaveBeenCalledOnce()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(result).not.toMatchObject({ isError: true })
+  })
+
+  it('refuses an action with no one to approve it when the Session asks for approval', async () => {
+    resolveAuthorizationMode.mockResolvedValueOnce('ask-for-approval')
+    const tools = await registeredTools()
+    const run = tools
+      .get('preview_click')
+      ?.execute(
+        'click-1',
+        { locator: 'role=button[name="Save"]' },
+        undefined,
+        undefined,
+        fromPartial<ExtensionToolContext>({ hasUI: false }),
+      )
+
+    await expect(run).rejects.toThrow(BROWSER_PREVIEW_NEEDS_APPROVER)
+    expect(BROWSER_PREVIEW_NEEDS_APPROVER).toMatch(
+      /^This Session uses Ask for Approval, and this Run has no one to approve/u,
+    )
+    expect(service.click).not.toHaveBeenCalled()
   })
 
   it('returns page inspection metadata and the PNG as native image content', async () => {

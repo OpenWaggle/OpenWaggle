@@ -3,15 +3,9 @@ import type {
   DesktopBrowserCommand,
   DesktopBrowserResult,
 } from '@shared/types/desktop-browser-service'
-import { Effect, Layer } from 'effect'
-import {
-  BrowserPreviewAutomationService,
-  type BrowserPreviewAutomationServiceShape,
-} from '../ports/browser-preview-automation-service'
-import {
-  DesktopServiceBroker,
-  type DesktopServiceBrokerShape,
-} from '../ports/desktop-service-broker'
+import { Effect } from 'effect'
+import type { BrowserPreviewAutomationServiceShape } from '../ports/browser-preview-automation-service'
+import type { DesktopServiceBrokerShape } from '../ports/desktop-service-broker'
 
 const INVALID_BROWSER_RESPONSE = 'Desktop browser service returned an invalid response.'
 
@@ -96,12 +90,3 @@ export function makeRemoteBrowserPreviewAutomationService(broker: DesktopService
   }
   return shape
 }
-
-export const RemoteBrowserPreviewAutomationServiceLive = Layer.effect(
-  BrowserPreviewAutomationService,
-  Effect.gen(function* () {
-    return BrowserPreviewAutomationService.of(
-      makeRemoteBrowserPreviewAutomationService(yield* DesktopServiceBroker),
-    )
-  }),
-)

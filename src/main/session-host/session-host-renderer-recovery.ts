@@ -6,7 +6,14 @@ import { awaitWithSignal } from './await-with-signal'
 import type { watchLocalSessionEvents } from './local-session-client'
 import { LocalSessionClientProtocolError } from './local-session-client-protocol-error'
 import type { ensureLocalSessionHost } from './local-session-host-launcher'
+import { type EndpointListenerProbe, type HostGoneWatch, noticeHostGone } from './session-host-gone'
 import type { LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
+import {
+  probeRecoveryEndpoint,
+  REMOTE_RECOVERY_PROBE_INTERVAL_MS,
+  type RecoveryHostWatch,
+  waitForReconnect,
+} from './session-host-renderer-recovery-wait'
 
 export const REMOTE_RECONNECT_DELAY_MS = 250
 const REMOTE_RECOVERY_MAX_DELAY_MS = 4_000
@@ -48,9 +55,16 @@ export interface RemoteSessionHostRendererBridgeDependencies {
   readonly wait: (milliseconds: number, signal?: AbortSignal) => Promise<void>
   readonly logger: Pick<Logger, 'warn' | 'error'>
   readonly now?: () => number
+  readonly hasNoListener?: EndpointListenerProbe
 }
 
 interface RemoteSessionHostRendererPumpHandlers {
+  /**
+   * Whether the stream reaches the Host: false when a subscription fails or closes, true when the
+   * next one delivers its snapshot. A resync is neither.
+   */
+  readonly onReachability?: (reachable: boolean) => void
+  readonly hostGone?: HostGoneWatch
   readonly onSnapshot: (snapshots: readonly BackgroundRunSnapshot[]) => void
   readonly onResyncRequired: (reason: string) => void
   readonly onEvent: (event: SessionHostEventEnvelope) => void
@@ -91,45 +105,28 @@ export function remoteRecoveryDelay(attempt: number, error: unknown) {
   )
 }
 
-function waitWithTimer(milliseconds: number, signal: AbortSignal) {
-  signal.throwIfAborted()
-  return new Promise<void>((resolve, reject) => {
-    let settled = false
-    const finish = (settle: () => void) => {
-      if (settled) return
-      settled = true
-      signal.removeEventListener('abort', abort)
-      settle()
-    }
-    const timer = setTimeout(() => finish(resolve), milliseconds)
-    const abort = () => {
-      clearTimeout(timer)
-      finish(() => reject(signal.reason))
-    }
-    signal.addEventListener('abort', abort, { once: true })
-    if (signal.aborted) abort()
-  })
-}
-
-async function waitForReconnect(input: {
+/**
+ * What the wait after this attempt probes, when it will be long enough to probe at all. It is
+ * armed when nothing listens before `ensure` runs, so a Host that `ensure` or another client
+ * (`openwaggle run`) starts meanwhile ends the wait at the next probe, and the long backoff
+ * between launches never keeps a window from a Host that is already back.
+ */
+async function recoveryHostWatch(input: {
+  readonly paths: LocalSessionHostPaths
   readonly dependencies: RemoteSessionHostRendererBridgeDependencies
-  readonly delayMs: number
   readonly signal: AbortSignal
-  readonly failureMessage: string
+  readonly error: unknown
+  readonly attempt: number
 }) {
-  try {
-    await awaitWithSignal(input.dependencies.wait(input.delayMs, input.signal), input.signal)
-    return true
-  } catch (error) {
-    if (input.signal.aborted) return false
-    input.dependencies.logger.error(input.failureMessage, { error: errorMessage(error) })
-    try {
-      await waitWithTimer(input.delayMs, input.signal)
-      return true
-    } catch {
-      return false
-    }
+  const { hasNoListener, refreshPaths } = input.dependencies
+  if (!hasNoListener) return undefined
+  if (remoteRecoveryDelay(input.attempt, input.error) <= REMOTE_RECOVERY_PROBE_INTERVAL_MS) {
+    return undefined
   }
+  const endpoint = { paths: input.paths, refreshPaths, hasNoListener }
+  const answer = await probeRecoveryEndpoint(endpoint, input.signal)
+  const watch: RecoveryHostWatch = { ...endpoint, armed: answer === 'nothing-listens' }
+  return watch
 }
 
 async function recoverRemoteRendererConnection(input: {
@@ -146,6 +143,7 @@ async function recoverRemoteRendererConnection(input: {
   // such as a handshake timeout under load non-retryable, an older Host that outlived a GUI update
   // still does, and nothing the launcher reports is permanent for the GUI's own connection.
   // Persistent failures retry slowly instead.
+  const hostWatch = await recoveryHostWatch(input)
   let ensureError: unknown
   try {
     await awaitWithSignal(
@@ -177,6 +175,7 @@ async function recoverRemoteRendererConnection(input: {
     delayMs,
     signal: input.signal,
     failureMessage: 'Remote Session Host renderer recovery delay failed.',
+    ...(hostWatch && delayMs > REMOTE_RECOVERY_PROBE_INTERVAL_MS ? { hostWatch } : {}),
   })
   return { retry, logged }
 }
@@ -226,6 +225,7 @@ export async function runRemoteSessionHostRendererPump(input: {
           signal: input.signal,
           onSnapshot: (snapshots) => {
             markEstablished()
+            input.handlers.onReachability?.(true)
             input.handlers.onSnapshot(snapshots)
             if (!pendingResyncReason) return
             const reason = pendingResyncReason
@@ -257,6 +257,14 @@ export async function runRemoteSessionHostRendererPump(input: {
         throw new RemoteSessionHostSubscriptionClosedError()
       }
     } catch (error) {
+      if (input.signal.aborted) break
+      input.handlers.onReachability?.(false)
+      await noticeHostGone({
+        endpoint: paths.endpoint,
+        probe: input.dependencies.hasNoListener,
+        watch: input.handlers.hostGone,
+        signal: input.signal,
+      })
       if (input.signal.aborted) break
       markHealthyIfLongLived()
       recoveryAttempts += 1

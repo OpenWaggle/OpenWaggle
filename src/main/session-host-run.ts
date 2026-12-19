@@ -135,6 +135,16 @@ export function holdSessionHostQuit(
   }
 }
 
+/**
+ * The shells of the agent's tools lead process groups of their own, which a Host killed with
+ * SIGKILL leaves running; the Host that owns the profile next kills the ones it finds recorded.
+ */
+async function takeOverToolProcessGroups() {
+  // Loaded here, not at module load: the desktop window's entry graph reaches this module.
+  const groups = await import('./adapters/tool-process-groups/tool-process-group-host')
+  await groups.takeOverToolProcessGroups(appPaths.userData())
+}
+
 /** Rotates the endpoint and moves a legacy store into place, under its writer fence if needed. */
 async function prepareSessionHostStore(preparedPaths: LocalSessionHostPaths) {
   const paths = await rotateLocalSessionHostEndpoint(preparedPaths)
@@ -194,6 +204,9 @@ export function runSessionHost(shell: SessionHostProcessShell) {
       // Started once this Host owns the profile, so a Host that exits at once leaves no probe.
       const shellEnvironment = hydrateSessionHostShellEnvironment()
       try {
+        // Before any Run: what a Host that died mid-call left running is this Host's to kill.
+        await takeOverToolProcessGroups()
+        startupMark('host-tool-process-groups-settled')
         const paths = await prepareSessionHostStore(preparedPaths)
         startupMark('host-cutover-settled')
         const [runtime, settings, { startAppSessionHost }] = await importSessionHostStartup()

@@ -220,7 +220,9 @@ export function ChatRowRenderer(props: ChatRowRendererProps) {
         runMode={row.runMode}
         model={row.model}
         interruptedAt={row.interruptedAt}
-        {...(context.actions.onDismissInterruptedRun === undefined
+        hostStopped={row.hostStopped === true}
+        // The window's own record has nothing on the Host to dismiss; the Host's record replaces it.
+        {...(context.actions.onDismissInterruptedRun === undefined || row.windowRecord
           ? {}
           : { onDismiss: context.actions.onDismissInterruptedRun })}
       />

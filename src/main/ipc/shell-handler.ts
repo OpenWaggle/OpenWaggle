@@ -11,6 +11,7 @@ import {
 import { appPaths } from '../desktop-shell/app-paths'
 import { clipboard } from '../desktop-shell/clipboard'
 import { AutomationDesktopUiError, openExternal, openPath, revealPath } from '../desktop-ui'
+import { sessionHostConnectionState } from '../session-host/gui-session-host-reachability'
 import { usageStatisticsEnv } from '../usage-statistics-env'
 import { createLogger } from '../logger'
 import { typedHandle, typedOn } from './typed-ipc'
@@ -96,6 +97,9 @@ export function registerShellHandlers() {
   typedHandle('app:get-logs-path', () => Effect.sync(() => appPaths.logs()))
   // The window's browser half and the Session Host's terminal half (ADR 0079).
   watchDesktopNativeAdmission()
+  typedHandle('app:get-session-host-connection', () =>
+    Effect.sync(() => sessionHostConnectionState()),
+  )
   typedHandle('app:get-native-admission-issue', () =>
     Effect.promise(() => readDesktopNativeAdmissionIssue()),
   )

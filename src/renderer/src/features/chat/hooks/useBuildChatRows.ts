@@ -1,6 +1,5 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { UIMessage } from '@shared/types/chat-ui'
-import type { SessionInterruptedRun } from '@shared/types/session'
 import type { AgentTransportCustomEvent } from '@shared/types/stream'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
 import type { StreamingPhaseState } from '@/features/chat/hooks/useStreamingPhase'
@@ -23,7 +22,7 @@ import {
 import { showsOnlyHiddenSessionsToolCalls } from '../lib/sessions-tool-visibility'
 import { applyTurnFolds, type TurnFoldInput } from '../lib/turn-fold'
 import { markTurnReplies } from '../lib/turn-reply-actions'
-import type { AgentInteractionEvent, ChatRow } from '../lib/types-chat-row'
+import type { AgentInteractionEvent, ChatRow, ShownInterruptedRun } from '../lib/types-chat-row'
 import { groupWaggleTurnRows, withWaggleTurnFailures } from '../lib/waggle-turn-rows'
 import { createWorktreeLaunchRows, isWorktreeCreatedEvent } from '../lib/worktree-launch-row-model'
 import { isInterruptedFirstSendLaunch } from '../state/background-run-launch-model'
@@ -43,7 +42,7 @@ interface BuildChatRowsParams {
   sessionId: string | null
   waggleMetadataLookup: Readonly<Record<string, WaggleMessageMetadata>>
   phase: StreamingPhaseState
-  interruptedRun?: SessionInterruptedRun
+  interruptedRun?: ShownInterruptedRun
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   /** A first send is on its way to a Session that has not started running yet. */
   firstSendPending?: boolean
@@ -83,6 +82,8 @@ function appendInterruptedRunRow(rows: ChatRow[], params: BuildChatRowsParams) {
     runMode: params.interruptedRun.runMode,
     model: params.interruptedRun.model,
     interruptedAt: params.interruptedRun.interruptedAt,
+    ...(params.interruptedRun.hostStopped ? { hostStopped: true } : {}),
+    ...(params.interruptedRun.windowRecord ? { windowRecord: true } : {}),
   })
 }
 

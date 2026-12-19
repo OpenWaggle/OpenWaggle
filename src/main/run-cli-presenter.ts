@@ -1,5 +1,6 @@
 import { matchBy } from '@diegogbrisa/ts-match'
 import { TIME_UNIT } from '@shared/constants/time'
+import { Schema } from '@shared/schema'
 import type { JsonValue } from '@shared/types/json'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import type { AgentTransportEvent } from '@shared/types/stream'
@@ -33,6 +34,22 @@ const SUMMARY_ARGUMENT_KEYS = [
   'query',
 ]
 
+/**
+ * What a browser tool tells the person while it waits, such as the Session Host's first browser
+ * download (ADR 0092): an update with text and no result yet. Other tools' updates are partial
+ * output, which the terminal never shows.
+ */
+const browserToolNoticeSchema = Schema.Struct({
+  content: Schema.Tuple([Schema.Struct({ type: Schema.Literal('text'), text: Schema.String })]),
+  details: Schema.Struct({ kind: Schema.Literal('browser-preview'), result: Schema.Null }),
+})
+
+function browserToolNotice(partialResult: JsonValue) {
+  return Schema.is(browserToolNoticeSchema)(partialResult)
+    ? partialResult.content[0].text
+    : undefined
+}
+
 /** A one-line description of a tool call's arguments for terminal progress output. */
 export function summarizeToolArguments(args: JsonValue | undefined) {
   if (args === undefined || args === null) return ''
@@ -51,6 +68,8 @@ export function summarizeToolArguments(args: JsonValue | undefined) {
  */
 export class RunCliPresenter {
   private stdoutLineOpen = false
+  /** Notices already shown, by tool call, so a repeated one is not shown again. */
+  private readonly shownNotices = new Set<string>()
 
   private readonly output: RunCliPresenterOutput
 
@@ -74,6 +93,13 @@ export class RunCliPresenter {
     if (!this.stdoutLineOpen) return
     this.output.reply('\n')
     this.stdoutLineOpen = false
+  }
+
+  /** A whole reply read from the Session rather than streamed, on lines of its own. */
+  recoveredReply(text: string) {
+    this.endReplyLine()
+    this.reply(text)
+    this.endReplyLine()
   }
 
   started(input: { readonly sessionId: string; readonly projectPath: string }) {
@@ -108,6 +134,13 @@ export class RunCliPresenter {
       .with('tool_execution_start', (start) => {
         const summary = summarizeToolArguments(start.args)
         this.note(`• ${start.toolName}${summary ? ` ${summary}` : ''}`)
+      })
+      .with('tool_execution_update', (update) => {
+        const notice = browserToolNotice(update.partialResult)
+        const key = `${update.toolCallId}\u0000${notice ?? ''}`
+        if (notice === undefined || this.shownNotices.has(key)) return
+        this.shownNotices.add(key)
+        this.note(`  ${notice}`)
       })
       .with('tool_execution_end', (end) => {
         if (end.isError) this.note(`  ${end.toolName} failed`)

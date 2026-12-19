@@ -31,6 +31,7 @@ async function openWaggleTools() {
       createBrowserPreviewAutomationExtension({
         scope: { sessionId: SessionId('session-1'), workingPath: '/project' },
         service: browserPreviewService,
+        resolveAuthorizationMode: async () => 'ask-for-approval',
       }),
     )),
     ...(await collect(

@@ -1,5 +1,6 @@
 import { startAccessCliIfRequested } from './access-cli-entry'
 import { startAgentsCliIfRequested } from './agents-cli-entry'
+import { startBrowserCliIfRequested } from './browser-cli-entry'
 import { startMcpCliIfRequested } from './mcp-cli-entry'
 import { startRecoveryCliIfRequested } from './recovery-cli-entry'
 import { startSchedulesCliIfRequested } from './schedules-cli-entry'
@@ -16,6 +17,7 @@ export function startAppCliIfRequested(argv: readonly string[]) {
     startAgentsCliIfRequested(argv) ||
     startUpdateCliIfRequested(argv) ||
     startRecoveryCliIfRequested(argv) ||
+    startBrowserCliIfRequested(argv) ||
     startMcpCliIfRequested(argv)
   )
 }

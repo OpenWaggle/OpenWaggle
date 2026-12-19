@@ -12,6 +12,7 @@ import {
   lazyModuleStartupFailures,
   MAIN_LAZY_MODULE_FILES,
   mainLazyModuleFailures,
+  sharedModuleCopyFailures,
 } from './main-bundle-lazy-modules'
 import { MAIN_WORKER_FILES, mainWorkerEntryFailures } from './main-bundle-worker-entries'
 import { MAIN_PROCESSES, parseMainChunkManifest, processStartupChunks } from './main-bundle-graph'
@@ -72,12 +73,14 @@ async function main() {
     chunks: chunkFiles,
     read: (file) => readFileSync(path.join(MAIN_OUT_DIRECTORY, file), 'utf8'),
   })
+  const lazyModuleBuild = {
+    emitted: emittedFiles,
+    chunks: manifest,
+    read: (file: string) => readFileSync(path.join(MAIN_OUT_DIRECTORY, file), 'utf8'),
+  }
   failures.push(
-    ...mainLazyModuleFailures({
-      emitted: emittedFiles,
-      chunks: manifest,
-      read: (file) => readFileSync(path.join(MAIN_OUT_DIRECTORY, file), 'utf8'),
-    }),
+    ...mainLazyModuleFailures(lazyModuleBuild),
+    ...sharedModuleCopyFailures(lazyModuleBuild),
   )
   const presentWorkerFiles = [...MAIN_WORKER_FILES, ...MAIN_LAZY_MODULE_FILES].filter((file) =>
     emittedFiles.has(file),

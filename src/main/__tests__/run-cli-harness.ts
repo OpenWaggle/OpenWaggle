@@ -9,6 +9,7 @@ import type {
   SessionHostEventPayload,
   SessionRunTerminalStatus,
 } from '@shared/types/session-host-event'
+import type { SessionItemsOutcome } from '@shared/types/session-query-items'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { RunCliDependencies } from '../run-cli'
@@ -113,6 +114,30 @@ function turnsResult(turns: readonly { readonly runId: string; readonly status: 
   })
 }
 
+function itemsResult(items: SessionItemsOutcome['items']) {
+  return fromPartial<LocalSessionCommandResult>({
+    contract: 'session-query-v2',
+    response: { outcome: { operation: 'items', sessionId: SESSION, items } },
+  })
+}
+
+/** A transcript item of the Run's assistant message saying `text`. */
+export function assistantItem(text: string, createdOrder = 1) {
+  const item: SessionItemsOutcome['items'][number] = {
+    nodeId: `n-${String(createdOrder)}`,
+    parentNodeId: null,
+    role: 'assistant',
+    kind: 'assistant_message',
+    timestampMs: createdOrder,
+    createdOrder,
+    branchHintId: null,
+    runId: RUN,
+    content: { parts: [{ type: 'text', text }], model: 'provider/model' },
+    metadata: {},
+  }
+  return item
+}
+
 export interface Harness {
   readonly dependencies: RunCliDependencies
   readonly stdout: string[]
@@ -120,6 +145,8 @@ export interface Harness {
   /** Both streams in the order they were written, prefixed with `out:` or `err:`. */
   readonly combined: string[]
   readonly commands: LocalSessionCommandPayload[]
+  /** Every subscription the command opened, in order. */
+  readonly watches: WatchInput[]
   /** Deliver an event through the active subscription. */
   emit(event: SessionHostEventEnvelope): Promise<void>
   /** End the active subscription the way the Host would. */
@@ -134,8 +161,12 @@ export interface HarnessOptions {
   readonly launchResult?: LocalSessionCommandResult
   readonly interactive?: boolean
   readonly ask?: RunCliDependencies['ask']
-  /** What a `turns` query reports for the Session's recent Runs. */
-  readonly turns?: readonly { readonly runId: string; readonly status: string }[]
+  /** What a `turns` query reports for the Session's recent Runs, read at each query. */
+  readonly turns?:
+    | readonly { readonly runId: string; readonly status: string }[]
+    | (() => readonly { readonly runId: string; readonly status: string }[])
+  /** What an `items` query reports. */
+  readonly items?: SessionItemsOutcome['items']
   readonly createClientInput?: RunCliDependencies['createClientInput']
   readonly writeStdout?: RunCliDependencies['writeStdout']
 }
@@ -145,6 +176,7 @@ export function harness(options: HarnessOptions = {}) {
   const stderr: string[] = []
   const combined: string[] = []
   const commands: LocalSessionCommandPayload[] = []
+  const watches: WatchInput[] = []
   let watchInput: WatchInput | null = null
   let settleWatch: (result: LocalSessionWatchResult) => void = () => undefined
   let rejectWatch: (error: Error) => void = () => undefined
@@ -164,12 +196,17 @@ export function harness(options: HarnessOptions = {}) {
         return options.launchResult ?? launchedResult()
       }
       if (input.payload.contract === 'session-query-v2') {
-        return turnsResult(options.turns ?? [{ runId: RUN, status: 'active' }])
+        if (input.payload.request.query.operation === 'items') {
+          return itemsResult(options.items ?? [])
+        }
+        const turns = typeof options.turns === 'function' ? options.turns() : options.turns
+        return turnsResult(turns ?? [{ runId: RUN, status: 'active' }])
       }
       return accepted
     },
     watch: (input) => {
       watchInput = input
+      watches.push(input)
       return new Promise((resolve, reject) => {
         settleWatch = resolve
         rejectWatch = reject
@@ -207,6 +244,7 @@ export function harness(options: HarnessOptions = {}) {
     stderr,
     combined,
     commands,
+    watches,
     emit,
     endWatch: (result) => settleWatch(result),
     failWatch: (error) => rejectWatch(error),

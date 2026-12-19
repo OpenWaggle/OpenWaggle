@@ -25,6 +25,7 @@ import {
   type OpenWaggleAgentSessionOptions,
 } from '../pi-session-lifecycle'
 import { piExtensionCommands } from './pi-extension-commands'
+import { recordedProcessGroupOperations } from './recorded-process-group-operations'
 import { offersPowerShellTool } from './powershell-availability'
 import { rememberRunExtensionCommands } from './run-extension-commands'
 
@@ -96,7 +97,12 @@ export async function createPiSessionForRun(input: {
   // Pi 1.10 hands Git Bash on Windows its command in a variable itself (earendil-works/pi#12340,
   // OpenWaggle #583), so the command goes to Pi as the agent wrote it.
   const customTools: ToolDefinition[] = [
-    defineTool(createBashToolDefinition(input.services.cwd, { spawnHook: markAgentRun })),
+    defineTool(
+      createBashToolDefinition(input.services.cwd, {
+        spawnHook: markAgentRun,
+        operations: recordedProcessGroupOperations(),
+      }),
+    ),
     ...(offersPowerShellTool(process.platform)
       ? [
           defineTool(

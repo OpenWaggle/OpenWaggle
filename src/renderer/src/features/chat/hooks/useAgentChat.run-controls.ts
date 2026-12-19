@@ -22,7 +22,7 @@ import {
 } from './useAgentChat.foreground-run'
 import { updateMessagesForSession } from './useAgentChat.message-cache'
 import {
-  forgetIfFailedOutOfView,
+  forgetFailedSend,
   forgetIfRefusedForPiSessionFile,
   forgetRefusedFirstSend,
   type ReportWithoutRun,
@@ -204,7 +204,7 @@ export function createAgentRunControls(params: AgentRunControlParams) {
         void refreshSessionSnapshot(targetSessionId)
         throw refused
       }
-      const outOfView = delivered ? undefined : forgetIfFailedOutOfView(sent, normalizedError)
+      const outOfView = delivered ? undefined : forgetFailedSend(sent, normalizedError)
       if (outOfView) throw outOfView
       const ownsForeground =
         refs.pendingRunWaiterRef.current === null || refs.pendingRunWaiterRef.current === run.waiter

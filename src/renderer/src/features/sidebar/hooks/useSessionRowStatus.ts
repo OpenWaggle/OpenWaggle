@@ -10,7 +10,7 @@ import {
   MessageCircle,
   XCircle,
 } from 'lucide-react'
-import { useSessionStatusStore } from '@/features/sessions/state'
+import { useHostLostRunStore, useSessionStatusStore } from '@/features/sessions/state'
 import { WaggleBeeIcon } from '@/features/waggle/components'
 import {
   isAttentionState,
@@ -56,7 +56,8 @@ export function useSessionRowStatus(sessionId: SessionId, session: SessionSummar
   const visibleStatus = useVisibleStatus(sessionId, session)
   const phase = useSessionStatusStore((s) => s.phases.get(sessionId) ?? null)
   const pill = resolveSessionStatusPill(visibleStatus)
-  const hasInterruptedRun = sessionHasInterruptedRun(session)
+  const lostWithHost = useHostLostRunStore((s) => s.runs.get(sessionId))
+  const hasInterruptedRun = sessionHasInterruptedRun(session, lostWithHost)
   const state = resolveSidebarRowState({ status: visibleStatus, hasInterruptedRun })
   const meta = sidebarRowStateMeta(state)
 
