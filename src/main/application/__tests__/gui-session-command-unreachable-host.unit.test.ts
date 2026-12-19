@@ -3,7 +3,10 @@ import { once } from 'node:events'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { sessionHostFailureHealsByWaiting } from '@shared/domain/session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  sessionHostFailureHealsByWaiting,
+} from '@shared/domain/session-host-unreachable'
 import { decodeScheduledTasksRequest } from '@shared/schemas/scheduled-task'
 import { SCHEDULED_TASKS_CONTRACT_VERSION } from '@shared/types/scheduled-task'
 import * as Effect from 'effect/Effect'
@@ -195,6 +198,40 @@ describe.skipIf(process.platform === 'win32')('a window command to an unreachabl
       `Error invoking remote method '${CHANNEL}': LocalSessionClientTimeoutError: Timed out waiting for the Local Session Host.`,
     )
     expect(sessionHostFailureHealsByWaiting(text)).toBe(true)
+  })
+
+  /*
+   * QA of #663 (Q3): a frozen Host takes the connection and never answers it, so a send's message
+   * never goes out. Its card said the message may have been sent, and kept a row the Host never got.
+   */
+  it('says a send to a frozen Host was not sent', async () => {
+    await attach(await silentHost(), 200)
+    const dispatched = dispatchConfiguredGuiSessionCommand(
+      {
+        caller: { callerId: 'gui:local-user' },
+        payload: {
+          contract: 'session-control-v2',
+          request: {
+            contractVersion: 2,
+            requestId: 'send',
+            idempotencyKey: 'send-key',
+            command: {
+              operation: 'message',
+              sessionId: 'session-1',
+              input: { text: 'hello', attachmentIds: [] },
+            },
+          },
+        },
+      },
+      { ensure: async () => undefined },
+    )
+    if (!dispatched) throw new Error('Expected the configured GUI Session client.')
+
+    const failure = await Effect.runPromise(Effect.flip(dispatched))
+
+    expect(rendererText(failure, 'agent:send-message')).toBe(
+      `Error invoking remote method 'agent:send-message': GuiSessionMessageNotSentError: ${SESSION_HOST_SEND_NOT_SENT_MESSAGE}`,
+    )
   })
 
   it('names a refused socket the same way on a relayed Host-backed call', async () => {

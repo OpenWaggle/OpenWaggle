@@ -45,8 +45,38 @@ const send = {
   },
 }
 
-async function failureOf(dependencies: Partial<GuiSessionCommandDependencies>) {
-  const dispatched = dispatchConfiguredGuiSessionCommand(send, dependencies)
+/** Steering a queued Follow-up into the active Run: it delivers a message too. */
+const steer = {
+  caller: { callerId: 'gui:local-user' as const },
+  payload: {
+    contract: 'session-control-v2' as const,
+    request: {
+      contractVersion: 2 as const,
+      requestId: 'steer',
+      idempotencyKey: 'steer-key',
+      command: {
+        operation: 'promote' as const,
+        sessionId: 'session-1',
+        expectedRunId: 'run-1',
+        followUpId: 'follow-up-1',
+      },
+    },
+  },
+}
+
+/** An attempt that fails, after its command went out to the Host or before. */
+function attempt(failure: unknown, commandWent: boolean) {
+  return vi.fn<GuiSessionCommandDependencies['execute']>(async (input) => {
+    if (commandWent) input.onCommandWrite?.()
+    throw failure
+  })
+}
+
+async function failureOf(
+  dependencies: Partial<GuiSessionCommandDependencies>,
+  command: typeof send | typeof steer = send,
+) {
+  const dispatched = dispatchConfiguredGuiSessionCommand(command, dependencies)
   if (!dispatched) throw new Error('Expected the configured GUI Session client.')
   return Effect.runPromise(Effect.flip(dispatched))
 }
@@ -89,41 +119,63 @@ describe('a window send while the Session Host is unreachable', () => {
     expect(execute).not.toHaveBeenCalled()
   })
 
-  it('says a change may have been made when the send failed after it reached the Host', async () => {
-    configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
-    const ensure = vi.fn(async () => Promise.reject(timedOut))
-    const execute = vi.fn(async () => Promise.reject(socketFailure('ECONNRESET', 'read')))
-    const refreshPaths = vi.fn(async (candidate: LocalSessionHostPaths) => candidate)
-
-    const failure = await failureOf({ ensure, execute, refreshPaths })
-
-    expect(failure).toMatchObject({ name: 'LocalSessionHostSocketError' })
-    expect(failure.message).toContain('may or may not have been made')
-  })
+  const frozenHost = () =>
+    new LocalSessionClientTimeoutError('Timed out waiting for the Local Session Host.')
+  const droppedSocket = () => socketFailure('ECONNRESET', 'read')
 
   /*
-   * QA of #663 (Q3): a frozen Host takes the connection and never answers. The send ended with
-   * "LocalSessionClientTimeoutError: Timed out waiting for the Local Session Host.", which the chat
-   * showed as "Something went wrong" with a Retry that could send the message twice.
+   * QA of #663 (Q3) and its review: a send whose connection dropped after its message went out
+   * said "a change may or may not have been made" on the generic card with Retry, and one the Host
+   * took and never answered read the same as one it never got. A frozen Host never answers the
+   * connection, so its message never goes out: that send was not sent.
    */
-  it('says a send the Host never answered may not have been sent', async () => {
+  it.each([
+    ['the Host took the message and never answered', frozenHost, true, 'Unanswered'],
+    ['the connection dropped after the message went out', droppedSocket, true, 'Unanswered'],
+    ['a frozen Host never answered the connection', frozenHost, false, 'NotSent'],
+    ['the connection dropped before the message went out', droppedSocket, false, 'NotSent'],
+  ])('says what became of a send when %s', async (_label, failure, commandWent, outcome) => {
     configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
-    const ensure = vi.fn(async () => undefined)
-    const execute = vi.fn(async () =>
-      Promise.reject(
-        new LocalSessionClientTimeoutError('Timed out waiting for the Local Session Host.'),
-      ),
-    )
+    const ensure = vi.fn(async () => Promise.reject(timedOut))
+    const execute = attempt(failure(), commandWent)
     const refreshPaths = vi.fn(async (candidate: LocalSessionHostPaths) => candidate)
 
-    const failure = await failureOf({ ensure, execute, refreshPaths })
+    const failed = await failureOf({ ensure, execute, refreshPaths })
 
-    expect(failure).toMatchObject({
-      name: 'GuiSessionMessageUnansweredError',
-      message: SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+    expect(failed).toMatchObject({
+      name: `GuiSessionMessage${outcome}Error`,
+      message:
+        outcome === 'Unanswered'
+          ? SESSION_HOST_SEND_UNANSWERED_MESSAGE
+          : SESSION_HOST_SEND_NOT_SENT_MESSAGE,
     })
-    // A timeout is not a refused socket: nothing waits for a Host and sends the message again.
-    expect(ensure).not.toHaveBeenCalled()
+    // Nothing sends the message again after a timeout: only a dropped socket waits for a Host.
+    expect(ensure).toHaveBeenCalledTimes(failure === droppedSocket ? 1 : 0)
     expect(execute).toHaveBeenCalledOnce()
+  })
+
+  it('says a send may not have been sent when its first attempt went out and the retry did not', async () => {
+    configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
+    const ensure = vi.fn(async () => undefined)
+    const execute = attempt(droppedSocket(), true)
+    execute.mockImplementationOnce(attempt(droppedSocket(), true))
+    execute.mockImplementationOnce(attempt(frozenHost(), false))
+    const refreshPaths = vi.fn(async (candidate: LocalSessionHostPaths) => candidate)
+
+    const failed = await failureOf({ ensure, execute, refreshPaths })
+
+    expect(failed).toMatchObject({ name: 'GuiSessionMessageUnansweredError' })
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+
+  it('says a steer may not have been delivered when the connection dropped after it went out', async () => {
+    configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
+    const ensure = vi.fn(async () => Promise.reject(timedOut))
+    const execute = attempt(droppedSocket(), true)
+    const refreshPaths = vi.fn(async (candidate: LocalSessionHostPaths) => candidate)
+
+    const failed = await failureOf({ ensure, execute, refreshPaths }, steer)
+
+    expect(failed).toMatchObject({ name: 'GuiSessionMessageUnansweredError' })
   })
 })

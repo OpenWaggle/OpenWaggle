@@ -19,7 +19,7 @@ import { executeConfiguredHostUi } from './configured-host-ui-client'
 import {
   GUI_HOST_TAKEOVER_TIMEOUT_MS,
   guiHostNotReachedFailure,
-  guiSendUnansweredFailure,
+  withMessageDeliveryFailure,
 } from './gui-session-host-wait'
 import { isReadOnlyHostUiInvocation } from './host-ui-read-only-invocation'
 import { requiredCapability as scheduledTaskCapability } from './scheduled-task-commands'
@@ -192,7 +192,10 @@ export function dispatchConfiguredGuiSessionCommand(
   }
   const expectedEpoch = guiSessionCommandRouteEpoch
   return Effect.tryPromise({
-    try: () => executeConfiguredGuiSessionCommand(input, dependencies, expectedEpoch),
+    try: () =>
+      withMessageDeliveryFailure(input.payload, dependencies.execute, (execute) =>
+        executeConfiguredGuiSessionCommand(input, { ...dependencies, execute }, expectedEpoch),
+      ),
     catch: (error) => userFacingCommandFailure(error, input.payload),
   })
 }
@@ -212,14 +215,10 @@ function commandMayChange(payload: LocalSessionCommandPayload) {
  * Effect's generic UnknownError message. The text reaches the renderer, so it is redacted and
  * bounded; the original error stays available as the cause for logs and classification. A Host
  * the window cannot reach yet keeps its error's name, which the renderer tells it by
- * (`sessionHostFailureHealsByWaiting`), and a raw socket failure becomes that named error first. A
- * send the Host never answered says its message may not have been sent.
+ * (`sessionHostFailureHealsByWaiting`), and a raw socket failure becomes that named error first.
  */
 function userFacingCommandFailure(error: unknown, payload: LocalSessionCommandPayload) {
-  const named = guiSendUnansweredFailure(
-    namedLocalSessionHostFailure(error, commandMayChange(payload)),
-    payload,
-  )
+  const named = namedLocalSessionHostFailure(error, commandMayChange(payload))
   const detail = userFacingErrorDetail(named instanceof Error ? named.message : String(named))
   const failure = new Error(detail, { cause: named })
   if (named instanceof SessionHostUnreachableError) failure.name = named.name
