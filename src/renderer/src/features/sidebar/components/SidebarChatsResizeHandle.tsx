@@ -34,6 +34,7 @@ export function SidebarChatsResizeHandle({
   const upper = Math.max(minPx, maxPx)
   const clamp = (value: number) => Math.round(Math.min(upper, Math.max(minPx, value)))
   const valueNow = clamp(heightPx)
+  const rows = Math.round(valueNow / rowPx)
 
   return (
     // A focusable separator is a widget: it takes the arrow keys and reports its value.
@@ -44,6 +45,8 @@ export function SidebarChatsResizeHandle({
       aria-valuenow={valueNow}
       aria-valuemin={minPx}
       aria-valuemax={upper}
+      // The value is a height in pixels; a row count is what it means to the person.
+      aria-valuetext={rows === 1 ? '1 row' : `${rows} rows`}
       tabIndex={0}
       data-qa="sidebar-chats-resize"
       className="no-drag relative h-1.5 shrink-0 cursor-row-resize before:absolute before:inset-x-3.5 before:top-1/2 before:h-px before:bg-transparent before:transition-colors hover:before:bg-border-light focus-visible:before:bg-border-light"

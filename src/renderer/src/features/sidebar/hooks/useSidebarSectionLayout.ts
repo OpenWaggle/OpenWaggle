@@ -66,7 +66,8 @@ export function useSidebarSectionLayout(
       count: counts.chats,
       heightPx: chatsHeightPx,
       rowPx: rowPx.chats,
-      handlePx: SIDEBAR_ROW_PX.chatsResizeHandle,
+      // No handle is drawn for a Chats that is only its heading.
+      handlePx: counts.chats === 0 ? 0 : SIDEBAR_ROW_PX.chatsResizeHandle,
     },
     projects: { minRows: SIDEBAR_PROJECTS_MIN_ROWS, rowPx: rowPx.projects },
   })

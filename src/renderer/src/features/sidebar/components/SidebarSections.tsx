@@ -76,18 +76,20 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       renderState={renderState}
     />
   )
-  const handle = (
-    <SidebarChatsResizeHandle
-      key="chats-resize"
-      order={sectionOrder}
-      heightPx={chatsHeightPx}
-      minPx={minChatsPx}
-      // Before the sidebar is measured there is no room to keep, only the stored bound.
-      maxPx={layout.chatsHeightLimitPx ?? CHATS_HEIGHT_STORED_MAX_PX}
-      rowPx={rowPx.chats}
-      onResize={setChatsHeightPx}
-    />
-  )
+  // With no Chat the section is only its heading, and there is no height to drag.
+  const handle =
+    chatCount === 0 ? null : (
+      <SidebarChatsResizeHandle
+        key="chats-resize"
+        order={sectionOrder}
+        heightPx={chatsHeightPx}
+        minPx={minChatsPx}
+        // Before the sidebar is measured there is no room to keep, only the stored bound.
+        maxPx={layout.chatsHeightLimitPx ?? CHATS_HEIGHT_STORED_MAX_PX}
+        rowPx={rowPx.chats}
+        onResize={setChatsHeightPx}
+      />
+    )
   const chats = (
     <SidebarChatsSection
       key="chats"

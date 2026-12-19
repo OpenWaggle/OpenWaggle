@@ -95,7 +95,7 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
         variant="unstyled"
         type="button"
         aria-expanded={!layout.pagesFolded}
-        aria-controls={listId}
+        aria-controls={layout.pagesFolded ? undefined : listId}
         data-qa="sidebar-section-head"
         onClick={() => setPagesFolded(!personFolded)}
         className="flex h-6.5 w-full items-center gap-1.5 px-3.5 font-semibold text-xs text-text-tertiary uppercase tracking-wider hover:text-text-secondary"
