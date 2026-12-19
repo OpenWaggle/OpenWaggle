@@ -1,4 +1,4 @@
-import { SessionId, SupportedModelId } from '@shared/types/brand'
+import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { WaggleAgentColor } from '@shared/types/waggle'
 import { render, screen } from '@testing-library/react'
@@ -82,6 +82,34 @@ function messageRow(message: UIMessage) {
 }
 
 describe('ChatRowRenderer', () => {
+  /*
+   * QA of #663 (Q5): the Host's record of a Run the Session Host lost while the app stayed open
+   * keeps the Host's wording, and stays dismissable; the window's own record has nothing to dismiss.
+   */
+  it.each([
+    ["the Host's record", {}, true],
+    ["the window's own record", { windowRecord: true as const }, false],
+  ])(
+    'says the Session Host stopped on %s of a Run lost with the Host',
+    (_label, record, dismissable) => {
+      const row: ChatRow = {
+        type: 'interrupted-run',
+        runId: 'run-1',
+        branchId: SessionBranchId('branch-main'),
+        runMode: 'classic',
+        model: SupportedModelId('openai/gpt-5.5'),
+        interruptedAt: Date.now(),
+        hostStopped: true,
+        ...record,
+      }
+
+      render(<ChatRowRenderer row={row} onDismissInterruptedRun={vi.fn()} />)
+
+      expect(screen.getByText('The Session Host stopped before this run finished.')).toBeVisible()
+      expect(screen.queryByRole('button', { name: /dismiss/i }) !== null).toBe(dismissable)
+    },
+  )
+
   it('keeps a settled changed-files card visible while a later run is active', () => {
     const row = { ...messageRow(assistantMessage('assistant-1')), isRunActive: true }
     const turn = {

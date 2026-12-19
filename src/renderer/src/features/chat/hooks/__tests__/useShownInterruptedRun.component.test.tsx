@@ -49,16 +49,31 @@ describe('the interrupted Run a transcript shows', () => {
       runId: 'run-1',
       interruptedAt: LOST_AT,
       hostStopped: true,
+      windowRecord: true,
     })
   })
 
-  it("is the Host's own record once the Host that starts next records the Run", () => {
+  /*
+   * QA of #663 (Q5): once the next Host recorded the Run, the card said "OpenWaggle closed before
+   * this standard run finished" though the app had stayed open and only the Session Host stopped.
+   */
+  it("is the Host's own record once the Host that starts next records the Run, still worded for the Host stopping", () => {
     const { result, rerender } = renderHook(
       ({ shown }) => useShownInterruptedRun(SESSION_ID, shown, MODEL),
       { initialProps: { shown: workspace() } },
     )
 
     act(() => rerender({ shown: workspace(hostRecord(LOST_AT + 1)) }))
+
+    expect(result.current).toEqual({ ...hostRecord(LOST_AT + 1), hostStopped: true })
+  })
+
+  it("is the Host's record, worded for the app closing, when this window never saw the Host stop", () => {
+    useHostLostRunStore.setState({ runs: new Map() })
+
+    const { result } = renderHook(() =>
+      useShownInterruptedRun(SESSION_ID, workspace(hostRecord(LOST_AT + 1)), MODEL),
+    )
 
     expect(result.current).toEqual(hostRecord(LOST_AT + 1))
   })

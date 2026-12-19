@@ -12,7 +12,10 @@ interface InterruptedRunNoticeProps {
   readonly runMode: RunMode
   readonly model: SupportedModelId | undefined
   readonly interruptedAt: number
-  /** The window settled the Run because the Session Host exited before it finished. */
+  /**
+   * The Session Host stopped before the Run finished while this window stayed open. Without it, the
+   * Run stopped while the app was closed.
+   */
   readonly hostStopped?: boolean
   readonly onDismiss?: (runId: string, branchId: SessionBranchId) => void
 }

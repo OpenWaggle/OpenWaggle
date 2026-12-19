@@ -83,6 +83,7 @@ function appendInterruptedRunRow(rows: ChatRow[], params: BuildChatRowsParams) {
     model: params.interruptedRun.model,
     interruptedAt: params.interruptedRun.interruptedAt,
     ...(params.interruptedRun.hostStopped ? { hostStopped: true } : {}),
+    ...(params.interruptedRun.windowRecord ? { windowRecord: true } : {}),
   })
 }
 

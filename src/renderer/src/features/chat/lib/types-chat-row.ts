@@ -88,9 +88,14 @@ export interface WaggleTurnChatRow {
 
 /**
  * An interrupted Run the transcript shows: the Host's record of it, or the window's own of a Run
- * it settled because the Session Host exited first (`hostStopped`), until the Host's record comes.
+ * it settled because the Session Host exited first (`windowRecord`), until the Host's record comes.
+ * `hostStopped` says this window saw the Session Host stop under the Run while it stayed open;
+ * without it, the Run stopped while the app was closed.
  */
-export type ShownInterruptedRun = SessionInterruptedRun & { readonly hostStopped?: true }
+export type ShownInterruptedRun = SessionInterruptedRun & {
+  readonly hostStopped?: true
+  readonly windowRecord?: true
+}
 
 // ─── ChatRow Discriminated Union ──────────────────────────
 
@@ -103,6 +108,7 @@ export type ChatRow =
       model: SupportedModelId
       interruptedAt: number
       hostStopped?: true
+      windowRecord?: true
     }
   | MessageChatRow
   | TurnFoldChatRow
