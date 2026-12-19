@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
@@ -44,7 +44,24 @@ async function startToolGroup(script: string) {
       // Already reaped.
     }
   })
-  return { pgid, recordedAt: Date.now() }
+  return { pgid, recordedAt: Date.now(), shell }
+}
+
+/** The ids of the processes in group `pgid`, in order. */
+async function groupPids(pgid: number) {
+  return (await groupMembers(pgid)).map((member) => member.pid).toSorted((a, b) => a - b)
+}
+
+/** Whether `child` exits within `ms`: a group the reaper killed takes its shell along. */
+function exitsWithin(child: ChildProcess, ms: number) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve(true)
+    })
+  })
 }
 
 /** What the next Host's start does with the folder a dead Host left. */
@@ -62,7 +79,11 @@ describe.skipIf(process.platform === 'win32')(
       const directory = await temporaryTestDirectory('ow-tool-groups-')
       const group = await startToolGroup('sleep 60 & sleep 60; wait')
       await runPlatformEffect(
-        writeToolProcessGroupRecord(directory, { ...group, hostPid: 999_999 }),
+        writeToolProcessGroupRecord(directory, {
+          pgid: group.pgid,
+          recordedAt: group.recordedAt,
+          hostPid: 999_999,
+        }),
       )
       await waitUntil(async () => (await groupMembers(group.pgid)).length >= 3)
 
@@ -76,7 +97,11 @@ describe.skipIf(process.platform === 'win32')(
       const directory = await temporaryTestDirectory('ow-tool-groups-')
       const group = await startToolGroup('sleep 60 & exit 0')
       await runPlatformEffect(
-        writeToolProcessGroupRecord(directory, { ...group, hostPid: 999_999 }),
+        writeToolProcessGroupRecord(directory, {
+          pgid: group.pgid,
+          recordedAt: group.recordedAt,
+          hostPid: 999_999,
+        }),
       )
       await waitUntil(async () => {
         const members = await groupMembers(group.pgid)
@@ -91,7 +116,11 @@ describe.skipIf(process.platform === 'win32')(
 
     it('leaves a running group alone whose leader started long after the record', async () => {
       const directory = await temporaryTestDirectory('ow-tool-groups-')
-      const group = await startToolGroup('sleep 60')
+      // A shell that waits on its command, so the group is the shell and `sleep` on every `sh`:
+      // with one command, macOS's bash execs it in place, and Linux CI showed two members.
+      const group = await startToolGroup('sleep 60 & wait')
+      await waitUntil(async () => (await groupMembers(group.pgid)).length === 2)
+      const before = await groupPids(group.pgid)
       // A record from an hour ago: the live process with this id is not the recorded one.
       await runPlatformEffect(
         writeToolProcessGroupRecord(directory, {
@@ -103,7 +132,8 @@ describe.skipIf(process.platform === 'win32')(
 
       await reapAsNextHost(directory)
 
-      expect(await groupMembers(group.pgid)).toHaveLength(1)
+      expect(await exitsWithin(group.shell, 500)).toBe(false)
+      expect(await groupPids(group.pgid)).toEqual(before)
       expect(await fs.readdir(directory)).toEqual([])
     })
   },
