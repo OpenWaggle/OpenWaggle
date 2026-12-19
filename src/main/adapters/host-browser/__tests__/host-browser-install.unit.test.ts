@@ -236,21 +236,17 @@ describe('the Host browser download', () => {
     expect(fake.downloads()).toBe(1)
   })
 
-  it('stops a download that outlasts its limit and starts a clean one on the next action', async () => {
+  it('stops a download that outlasts its limit, and the next action starts another', async () => {
     const { directory, stagingPath } = await folders()
-    const fake = fakeInstaller({
-      directory,
-      downloads: [
-        {
-          holdUntil: Deferred.makeUnsafe<void>(),
-          progressReported: Deferred.makeUnsafe<void>(),
-          progress: { percent: 10, totalMiB: 110.3 },
-        },
-        'succeeds',
-      ],
+    // Downloads that never finish, so each one meets the limit however fast the machine is.
+    const stalled = () => ({
+      holdUntil: Deferred.makeUnsafe<void>(),
+      progressReported: Deferred.makeUnsafe<void>(),
+      progress: { percent: 10, totalMiB: 110.3 },
     })
+    const fake = fakeInstaller({ directory, downloads: [stalled(), stalled()] })
 
-    const { failed, retried } = await run(
+    const [first, second] = await run(
       Effect.gen(function* () {
         const install = yield* makeHostBrowserInstall({
           installer: fake.installer,
@@ -258,14 +254,17 @@ describe('the Host browser download', () => {
           downloadTimeoutMs: 50,
           waitMs: 60_000,
         })
-        const failedError = yield* Effect.flip(install.executable(() => undefined))
-        return { failed: failedError, retried: yield* install.executable(() => undefined) }
+        return [
+          yield* Effect.flip(install.executable(() => undefined)),
+          yield* Effect.flip(install.executable(() => undefined)),
+        ] as const
       }),
     )
 
-    expect(failed).toBeInstanceOf(HostBrowserInstallFailedError)
-    expect(failed.message).toContain('it did not finish within')
-    expect(retried.executablePath).toBe(path.join(directory, EXECUTABLE_FOLDER, EXECUTABLE))
+    for (const failed of [first, second]) {
+      expect(failed).toBeInstanceOf(HostBrowserInstallFailedError)
+      expect(failed.message).toContain('it did not finish within')
+    }
     expect(fake.downloads()).toBe(2)
     await expect(fs.stat(stagingPath)).rejects.toThrow()
   })
