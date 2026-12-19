@@ -127,6 +127,7 @@ The headless browser works like the preview, with a few differences:
 - Each session gets its own browser data, so sessions share no cookies or logins.
 - It cannot record. Recording needs the desktop app.
 - It closes after 10 minutes without a browser action, and opens again on the next one.
+- A session keeps up to 8 tabs. When a page opens more pop-ups than that, the oldest pop-ups close. The agent's own tabs stay open.
 
 Each browser action still needs your approval, as in the app. When nobody can approve it, for example for a run that no desktop app or terminal is watching, the agent can use the browser only if the session's access mode is **YOLO (Full Access)**. Under **Ask for Approval**, the browser tools refuse the action and say why. See [approvals and permissions](/docs/configuration/approvals-permissions).
 

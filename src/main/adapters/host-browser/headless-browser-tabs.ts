@@ -18,11 +18,18 @@ import {
 
 /** The page size of a tab that fills its panel; a headless tab has no panel to fill. */
 export const HEADLESS_FILL_VIEWPORT = { width: 1_280, height: 800 } as const
+/**
+ * The most tabs a Session's headless browser keeps. A page that opens more pops them up, and the
+ * oldest popups past this close; the agent's own tabs stay.
+ */
+export const HEADLESS_TABS_PER_SESSION = 8
 const CONSOLE_TEXT_LENGTH = 2_000
 
 export interface HeadlessBrowserTab {
   readonly id: string
   readonly page: Page
+  /** A page the site opened, which closes first when the Session has too many tabs. */
+  readonly popup: boolean
   /** The tab's CDP session, or the one being opened, which every caller meanwhile shares. */
   cdp: Promise<CDPSession> | null
   loading: boolean
@@ -37,6 +44,8 @@ export interface HeadlessBrowserSession {
   readonly context: BrowserContext
   readonly tabs: Map<string, HeadlessBrowserTab>
   currentTabId: string | null
+  /** Pages the agent asked for that have not opened yet: a page opened meanwhile may be one. */
+  agentPagesOpening: number
 }
 
 function pushBounded<A>(entries: A[], entry: A, limit: number) {
@@ -108,11 +117,32 @@ function trackPage(tab: HeadlessBrowserTab) {
   })
 }
 
+function forgetHeadlessBrowserTab(session: HeadlessBrowserSession, id: string) {
+  session.tabs.delete(id)
+  if (session.currentTabId === id) session.currentTabId = [...session.tabs.keys()].at(-1) ?? null
+}
+
+/** Closes the oldest popups while the Session has more than its tabs. */
+function closePopupsPastLimit(session: HeadlessBrowserSession) {
+  for (const tab of [...session.tabs.values()]) {
+    if (session.tabs.size <= HEADLESS_TABS_PER_SESSION) return
+    if (!tab.popup) continue
+    forgetHeadlessBrowserTab(session, tab.id)
+    void tab.page.close().catch(() => undefined)
+  }
+}
+
 /** Adds `page` to the Session's tabs, as the one a call without a tab id acts on. */
-export function addHeadlessBrowserTab(session: HeadlessBrowserSession, page: Page, id: string) {
+export function addHeadlessBrowserTab(
+  session: HeadlessBrowserSession,
+  page: Page,
+  id: string,
+  options: { readonly popup: boolean },
+) {
   const tab: HeadlessBrowserTab = {
     id,
     page,
+    popup: options.popup,
     cdp: null,
     loading: false,
     viewport: { mode: 'fill' },
@@ -122,12 +152,10 @@ export function addHeadlessBrowserTab(session: HeadlessBrowserSession, page: Pag
     actions: [],
   }
   trackPage(tab)
-  page.on('close', () => {
-    session.tabs.delete(id)
-    if (session.currentTabId === id) session.currentTabId = [...session.tabs.keys()].at(-1) ?? null
-  })
+  page.on('close', () => forgetHeadlessBrowserTab(session, id))
   session.tabs.set(id, tab)
   session.currentTabId = id
+  closePopupsPastLimit(session)
   return tab
 }
 

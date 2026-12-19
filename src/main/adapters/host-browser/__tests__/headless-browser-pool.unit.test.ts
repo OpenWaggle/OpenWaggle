@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { Effect } from 'effect'
 import * as Option from 'effect/Option'
 import { describe, expect, it, vi } from 'vitest'
+import { HEADLESS_TABS_PER_SESSION } from '../headless-browser-tabs'
 import type { HostBrowserInstallShape } from '../host-browser-install'
 import {
   HostBrowserRootError,
@@ -20,6 +21,21 @@ describe('the Host headless browser pool', () => {
     expect(page?.listenerCount('requestfinished')).toBe(1)
     const status = await Effect.runPromise(service.status(scope, {}))
     expect(status.tabId).toBe(opened.tabId)
+  })
+
+  // Review round 2 of #663: a page that kept opening popups grew a Session's tabs without bound.
+  it("closes the oldest popups past the tabs a Session keeps, and keeps the agent's tab", async () => {
+    const { service, browsers } = headlessBrowser()
+    const opened = await Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+    const context = browsers[0]?.contexts[0]
+    const popups = Array.from({ length: HEADLESS_TABS_PER_SESSION + 2 }, () => context?.popup())
+
+    const open = context?.pages.filter((page) => !page.closed) ?? []
+    expect(open).toHaveLength(HEADLESS_TABS_PER_SESSION)
+    expect(popups.slice(0, 3).every((page) => page?.closed)).toBe(true)
+    expect(popups.at(-1)?.closed).toBe(false)
+    const agentTab = await Effect.runPromise(service.status(scope, { tabId: opened.tabId ?? '' }))
+    expect(agentTab.available).toBe(true)
   })
 
   it("waits for the download in each Session at once, not behind another Session's wait", async () => {

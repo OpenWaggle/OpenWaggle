@@ -46,8 +46,15 @@ function tabOf(session: HeadlessBrowserSession, page: Page) {
  * page, so the page has one tab and one set of console and network listeners.
  */
 export async function openHeadlessBrowserTab(session: HeadlessBrowserSession) {
-  const page = await session.context.newPage()
-  return tabOf(session, page) ?? addHeadlessBrowserTab(session, page, newTabId())
+  session.agentPagesOpening += 1
+  try {
+    const page = await session.context.newPage()
+    return (
+      tabOf(session, page) ?? addHeadlessBrowserTab(session, page, newTabId(), { popup: false })
+    )
+  } finally {
+    session.agentPagesOpening -= 1
+  }
 }
 
 /**
@@ -147,10 +154,17 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
         yield* Effect.promise(() => context.close().catch(() => undefined))
         return raced
       }
-      const session: HeadlessBrowserSession = { context, tabs: new Map(), currentTabId: null }
+      const session: HeadlessBrowserSession = {
+        context,
+        tabs: new Map(),
+        currentTabId: null,
+        agentPagesOpening: 0,
+      }
       // Every page is one tab, whether the agent opened it or the site did (a popup).
       context.on('page', (page) => {
-        if (!tabOf(session, page)) addHeadlessBrowserTab(session, page, newTabId())
+        if (tabOf(session, page)) return
+        // A page nobody asked for is one the site opened, a popup.
+        addHeadlessBrowserTab(session, page, newTabId(), { popup: session.agentPagesOpening === 0 })
       })
       sessions.set(key, session)
       return session
