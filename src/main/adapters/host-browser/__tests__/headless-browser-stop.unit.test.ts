@@ -72,6 +72,39 @@ describe('Stop on a Host headless browser action', () => {
     expect(clicks).toBe(0)
   })
 
+  it('lands no click that was still waiting when Stop came', async () => {
+    const stop = new AbortController()
+    let landedAfterStop = 0
+    const land = () => {
+      if (stop.signal.aborted) landedAfterStop += 1
+    }
+    const locator = {
+      click: (options: { readonly trial?: boolean }) => {
+        if (options.trial === true) return Promise.resolve()
+        // Review 2: a click that waits for its element again. Stop comes while it waits, and
+        // Playwright would still click once the element is ready.
+        stop.abort()
+        return new Promise<void>((resolve) =>
+          setTimeout(() => {
+            land()
+            resolve()
+          }, 1),
+        )
+      },
+      boundingBox: () => Promise.resolve({ x: 0, y: 0, width: 10, height: 10 }),
+    }
+    // A mouse click acts as it is called, so it lands after Stop only if called after Stop.
+    const mouse = { click: () => Promise.resolve(land()) }
+    const tab = fromPartial<HeadlessBrowserTab>({
+      page: fromAny({ locator: () => locator, mouse }),
+    })
+
+    await clickHeadlessBrowserPage(tab, { selector: '#ready' }, stop.signal).catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(landedAfterStop).toBe(0)
+  })
+
   it('takes no further typing step after Stop during the first key press', async () => {
     let selected: () => void = () => undefined
     const keys: string[] = []
