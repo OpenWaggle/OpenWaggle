@@ -1,9 +1,10 @@
 import * as NodeStream from '@effect/platform-node/NodeStream'
 import * as Effect from 'effect/Effect'
 import * as Stream from 'effect/Stream'
-import { type Entry, fromBufferPromise } from 'yauzl'
+import type { Entry } from 'yauzl'
 import { platformPath } from '../../../platform/platform-services'
 import { withFileSystem } from '../../../platform/platform-file-errors'
+import { loadYauzl } from '../../yauzl/yauzl'
 
 const MAX_ARCHIVE_ENTRIES = 10_000
 const MAX_ENTRY_BYTES = 128 * 1_024 * 1_024
@@ -76,7 +77,8 @@ function validateEntrySize(entry: Entry, extractedBytes: number) {
 }
 
 export async function extractMcpbArchive(archive: Buffer, destination: string) {
-  const zip = await fromBufferPromise(archive, {
+  const yauzl = await loadYauzl()
+  const zip = await yauzl.fromBufferPromise(archive, {
     autoClose: false,
     decodeStrings: true,
     lazyEntries: true,

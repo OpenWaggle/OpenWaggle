@@ -1,4 +1,4 @@
-import type { KeptChatFolder, OwnedChatFolder } from '@shared/types/chat-folder'
+import type { KeptChatFolder, KeptWorktree, OwnedChatFolder } from '@shared/types/chat-folder'
 
 function filesLabel(count: number) {
   return count === 1 ? '1 file' : `${count.toLocaleString('en-US')} files`
@@ -63,4 +63,17 @@ export function keptChatFoldersNotice(kept: readonly KeptChatFolder[]) {
     return `Deleted, but the chat folder could not be moved to the Trash. It is still at ${first.path}.`
   }
   return `${String(kept.length)} chat folders could not be moved to the Trash and stayed where they were, such as ${first.path}.`
+}
+
+/**
+ * Where the worktrees a deletion kept because their project folder no longer exists are (#634),
+ * or null when none stayed. Git cannot check them without their repository, so the person does.
+ */
+export function keptWorktreesNotice(kept: readonly KeptWorktree[]) {
+  const [first] = kept
+  if (!first) return null
+  if (kept.length === 1) {
+    return `The worktree at ${first.path} was kept because its project folder no longer exists. Delete it yourself once you have checked it.`
+  }
+  return `${String(kept.length)} worktrees were kept because their project folders no longer exist, such as ${first.path}. Delete them yourself once you have checked them.`
 }

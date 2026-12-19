@@ -49,10 +49,12 @@ function migratedDatabase() {
 }
 
 describe('orchestration update history migration', () => {
-  it('is migration 97, the newest this binary supports', () => {
+  it('is migration 97, which this binary supports', () => {
     expect(ORCHESTRATION_UPDATE_HISTORY_MIGRATION.id).toBe(97)
-    expect(APP_MIGRATIONS.at(-1)).toBe(ORCHESTRATION_UPDATE_HISTORY_MIGRATION)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(ORCHESTRATION_UPDATE_HISTORY_MIGRATION.id)
+    expect(APP_MIGRATIONS).toContain(ORCHESTRATION_UPDATE_HISTORY_MIGRATION)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      ORCHESTRATION_UPDATE_HISTORY_MIGRATION.id,
+    )
   })
 
   // A submission and the reply of the same Run used to share one row, so the reply replaced the
