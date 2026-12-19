@@ -25,6 +25,7 @@ export const HOST_BROWSER_PEER_SOURCES = [
   'src/main/adapters/browser-preview/browser-preview-automation-validation.ts',
   'src/main/adapters/browser-preview/browser-preview-automation-effects.ts',
   'src/main/adapters/host-browser/host-browser-install-paths.ts',
+  'src/main/adapters/platform/hashing.ts',
   'src/main/adapters/platform/package-resolution.ts',
   'src/main/cli-error.ts',
   'src/main/host-shell/child-runtime.ts',

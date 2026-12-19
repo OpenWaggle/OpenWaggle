@@ -38,6 +38,7 @@ import * as pageResults from '../browser-preview/browser-preview-automation-page
 import * as validation from '../browser-preview/browser-preview-automation-validation'
 import * as automationEffects from '../browser-preview/browser-preview-automation-effects'
 import type * as HostBrowserApiModule from './host-browser-api'
+import * as hashing from '../platform/hashing'
 import * as packageResolution from '../platform/package-resolution'
 import * as installPaths from './host-browser-install-paths'
 import { HOST_BROWSER_MODULE_FILE_NAME, type HostBrowserPeers } from './host-browser-module-file'
@@ -68,6 +69,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
   'src/main/adapters/browser-preview/browser-preview-automation-validation.ts': validation,
   'src/main/adapters/browser-preview/browser-preview-automation-effects.ts': automationEffects,
   'src/main/adapters/host-browser/host-browser-install-paths.ts': installPaths,
+  'src/main/adapters/platform/hashing.ts': hashing,
   'src/main/adapters/platform/package-resolution.ts': packageResolution,
   'src/main/cli-error.ts': cliError,
   'src/main/host-shell/child-runtime.ts': childRuntime,
@@ -98,6 +100,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
     ignore: Effect.ignore,
     map: Effect.map,
     mapError: Effect.mapError,
+    onInterrupt: Effect.onInterrupt,
     option: Effect.option,
     orElseSucceed: Effect.orElseSucceed,
     promise: Effect.promise,
