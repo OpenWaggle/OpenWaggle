@@ -173,10 +173,8 @@ export async function evaluateInHeadlessBrowserPage(
   const cdp = await untilStopped(signal, headlessBrowserCdp(session, tab))
   throwIfStopped(signal)
   const value = await evaluateBrowserPreviewAgentExpression(
-    async (command) =>
-      command.method === 'Runtime.compileScript'
-        ? cdp.send(command.method, command.params)
-        : cdp.send(command.method, command.params),
+    // `command` pairs each method with its own params, so one call sends either command.
+    async (command) => cdp.send(command.method, command.params),
     input,
     BROWSER_PREVIEW_AUTOMATION_LIMITS.DEFAULT_TIMEOUT_MS,
   )
