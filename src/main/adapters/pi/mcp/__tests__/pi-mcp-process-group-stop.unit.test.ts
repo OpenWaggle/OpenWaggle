@@ -19,4 +19,24 @@ describe.skipIf(process.platform === 'win32')("stopping a stdio server's process
     killPendingMcpProcessGroups()
     expect(kill).not.toHaveBeenCalled()
   })
+
+  it("ends the group's record once it is sent SIGKILL, or at once when it has gone", async () => {
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true)
+    const ended: number[] = []
+
+    await stopMcpProcessGroup(4242, async () => {
+      ended.push(4242)
+    })
+    expect(ended).toEqual([])
+    killPendingMcpProcessGroups()
+    expect(ended).toEqual([4242])
+
+    kill.mockImplementation(() => {
+      throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' })
+    })
+    await stopMcpProcessGroup(5151, async () => {
+      ended.push(5151)
+    })
+    expect(ended).toEqual([4242, 5151])
+  })
 })

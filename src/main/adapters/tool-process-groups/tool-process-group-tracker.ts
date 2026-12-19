@@ -6,7 +6,8 @@
  * (`child-process-spawns.ts`); on POSIX Pi makes that shell the leader of its own group.
  *
  * The Host's other children that lead a group of their own are recorded the same way for as long
- * as they live: each command the platform spawner starts detached (`process-group-spawns.ts`).
+ * as they live: each command the platform spawner starts detached (`process-group-spawns.ts`) and
+ * each stdio MCP server (`pi-mcp-upstream.ts`).
  *
  * Only the Host that owns the profile records, from when it starts (`startRecording`). Windows has
  * no process groups and records nothing: there libuv's job object ends the shell with the Host,
@@ -135,6 +136,14 @@ export function startRecordingToolProcessGroups(directory: string, platform: Nod
 /** Runs one tool call, its shell's group recorded while it runs once recording has started. */
 export function trackToolProcessGroup<T>(call: () => Promise<T>) {
   return active ? active.tracker.track(call) : call()
+}
+
+/**
+ * Records the group `pgid` leads, such as a stdio MCP server's, until the answered function ends
+ * the record; records nothing before recording has started.
+ */
+export function recordHostProcessGroup(pgid: number) {
+  return active ? active.tracker.recordGroup(pgid) : async () => undefined
 }
 
 /** For tests: stops recording. */

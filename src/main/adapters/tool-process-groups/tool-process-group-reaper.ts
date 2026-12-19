@@ -2,9 +2,10 @@
  * Kills the tool process groups a Session Host that died mid-call left running. Pi starts each
  * shell of the agent's bash tool as the leader of its own process group, so a Host killed with
  * SIGKILL takes none of them along: a `sleep` or a dev server keeps running with ppid 1. So does
- * each command Effect's spawner starts for the Host itself, detached by default on POSIX. The Host
- * records each group while it lives (`tool-process-group-tracker.ts`); the next Host, once it
- * owns the profile and before any Run starts, kills every recorded group that still runs.
+ * each command Effect's spawner starts for the Host itself, detached by default on POSIX, and each
+ * stdio MCP server, which pi-mcp starts detached. The Host records each group while it lives
+ * (`tool-process-group-tracker.ts`); the next Host, once it owns the profile and before any Run
+ * starts, kills every recorded group that still runs.
  *
  * A process id can be reused once its process has gone, so a group is killed only while its
  * leader is the recorded shell by its start time, as the Node Host's lock judges its owner. A
