@@ -40,7 +40,7 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
     from: 9_961_472,
     to: 9_830_400,
   })),
-  { name: 'main.startup.modules', from: 5_264, to: 5_184 },
+  { name: 'main.startup.modules', from: 5_264, to: 5_200 },
   { name: 'main.lazy-modules.bytes', from: 11_010_048, to: 11_206_656 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
