@@ -175,6 +175,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * sessionless events exactly and would reject the new kind, and a revision-37 Host does not know
  * the channels, so the window narrows to 38: an older client is refused, and a revision-38 app that
  * finds a revision-37 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 38 also carries the Session Summary's Usage section (`providers:get-usage`, #511,
+ * ADR 0091), added before 38 shipped: how much of a provider's usage allowance is used, as
+ * normalized rows the Host reads with the stored credential.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

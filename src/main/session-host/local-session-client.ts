@@ -44,6 +44,10 @@ function isFirstRunRequest(channel: string) {
 function unsupportedHostUiMessage(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_KEPT_WORKTREES_REVISION) {
+    // Revision 38 also carries the Summary's Usage section.
+    if (request.channel === 'providers:get-usage') {
+      return 'The connected Session Host does not support reading provider usage.'
+    }
     return 'The connected Session Host does not support naming the worktrees a deleted Session kept.'
   }
   if (revision === LOCAL_SESSION_MEMORY_REVISION) {

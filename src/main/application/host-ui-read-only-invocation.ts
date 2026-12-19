@@ -51,6 +51,8 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     'mcp:get-session-enabled',
     'mcp:list-app-catalog',
     'providers:get-models',
+    // One GET to the provider's usage endpoint, bounded at 15 s; it writes nothing (#511).
+    'providers:get-usage',
     'docs:discover',
     'skills:list',
     'skills:get-preview',
