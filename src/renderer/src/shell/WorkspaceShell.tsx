@@ -6,6 +6,7 @@ import {
 } from '@/features/chat/hooks'
 import { ActionPanelLayout } from '@/features/project-actions'
 import { useScheduledTasksMonitor } from '@/features/scheduled-tasks'
+import { useReaderPlaceStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { Sidebar } from '@/features/sidebar/components'
 import { useTerminalActivityMonitor } from '@/features/terminal'
@@ -96,6 +97,11 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   const fullPageOpen = useRouterState({
     select: (state) => FULL_PAGE_PATH.test(state.location.pathname),
   })
+  // The status monitor's handlers run outside a render and cannot ask the router.
+  const setReaderOnFullPage = useReaderPlaceStore((state) => state.setOnFullPage)
+  useEffect(() => {
+    setReaderOnFullPage(fullPageOpen)
+  }, [fullPageOpen, setReaderOnFullPage])
   const chatRoute = useRouterState({
     select: (state) => isRightPanelChatPath(state.location.pathname),
   })
