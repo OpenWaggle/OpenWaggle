@@ -10,12 +10,14 @@ import { sessionControlPayload } from './run-cli-interactions'
 import { RunCliOutput, type RunCliOutputSinks } from './run-cli-output'
 import { RunCliPresenter } from './run-cli-presenter'
 import { RunCliQuestions } from './run-cli-questions'
-import { lookUpRun } from './run-cli-run-lookup'
+import { isNoHostListeningError } from './run-cli-run-lookup'
+import { RunCliRunStatus } from './run-cli-run-status'
 import {
   classifyStateChange,
   RUN_CLI_INTERRUPTED_EXIT,
   type RunSettlement,
   type RunTarget,
+  settlementForHostGone,
   settlementForTerminalEvent,
 } from './run-cli-settlement'
 import { SESSION_CLI_EXIT, sessionCliResultErrorKind } from './session-cli-exit-status'
@@ -37,6 +39,8 @@ export interface RunCliSessionDependencies extends RunCliOutputSinks {
   /** Whether questions can be answered from this terminal. */
   readonly interactive: boolean
   readonly ask: (question: string, signal: AbortSignal) => Promise<string>
+  /** Tests only: replaces `RUN_CLI_HOST_CHECK_INTERVAL_MS`. */
+  readonly streamCheckIntervalMs?: number
 }
 
 function errorMessage(error: unknown) {
@@ -58,8 +62,7 @@ export class RunCliSession {
   private target: RunTarget | null = null
   private interruptRequests = 0
   private interruptDelivery: Promise<boolean> | null = null
-  private reconciling: Promise<void> | null = null
-  private reconcileAgain = false
+  private readonly runStatus: RunCliRunStatus
   private settled = false
   private otherRunId: string | null = null
   /** The Run's final `agent_end`, used when the Host goes away before settling the Run. */
@@ -96,6 +99,15 @@ export class RunCliSession {
       status: (text) => this.status(text),
       onPromptInterrupted: () => this.requestInterrupt(),
     })
+    this.runStatus = new RunCliRunStatus({
+      execute: (payload) => dependencies.execute({ ...clientInput, payload }),
+      settle: (settlement) => this.settle(settlement),
+      isSettled: () => this.settled,
+      status: (text) => this.status(text),
+      ...(dependencies.streamCheckIntervalMs === undefined
+        ? {}
+        : { hostCheckIntervalMs: dependencies.streamCheckIntervalMs }),
+    })
   }
 
   /** Progress for people. JSONL consumers get the same facts in the final record. */
@@ -112,6 +124,7 @@ export class RunCliSession {
       },
       onCursor: onSubscribed,
       onEvent: (event) => {
+        this.runStatus.noteEvent()
         if (this.target) this.handle(event, this.target)
         else this.buffer(event)
       },
@@ -131,10 +144,12 @@ export class RunCliSession {
   stopWatching() {
     this.watchAbort.abort()
     this.questions.cancelAll()
+    this.runStatus.stop()
   }
 
   begin(target: RunTarget, input: { readonly projectPath: string; readonly replayed: boolean }) {
     this.target = target
+    this.runStatus.follow(target)
     if (!this.jsonl) {
       this.presenter.started({ sessionId: target.sessionId, projectPath: input.projectPath })
     }
@@ -201,6 +216,11 @@ export class RunCliSession {
         return false
       })
       .catch((error: unknown) => {
+        // Nothing listens for the interrupt: the Host is gone, and the Run with it.
+        if (isNoHostListeningError(error)) {
+          this.settle(settlementForHostGone())
+          return false
+        }
         this.status(`interrupt failed: ${errorMessage(error)}`)
         return false
       })
@@ -263,39 +283,9 @@ export class RunCliSession {
     this.questions.enqueue(interaction)
   }
 
-  /**
-   * Read the Run's durable status. Replacement, replay, and deletion can end a Run without a
-   * settlement event naming it; this catches those cases.
-   */
+  /** Reads the Run's durable status, which settles the command when the Run has ended. */
   reconcile() {
-    const target = this.target
-    if (!target) return this.reconciling ?? Promise.resolve()
-    if (this.reconciling) {
-      this.reconcileAgain = true
-      return this.reconciling
-    }
-    this.reconciling = this.readRunStatus(target).finally(() => {
-      this.reconciling = null
-      if (this.reconcileAgain) {
-        this.reconcileAgain = false
-        void this.reconcile()
-      }
-    })
-    return this.reconciling
-  }
-
-  private async readRunStatus(target: RunTarget) {
-    try {
-      const execute = (payload: LocalSessionCommandPayload) =>
-        this.dependencies.execute({ ...this.clientInput, payload })
-      const lookup = await lookUpRun(execute, target)
-      if (lookup.kind === 'settled') this.settle(lookup.settlement)
-      if (lookup.kind === 'unknown') {
-        this.status(`could not read the Run's status (${lookup.reason})`)
-      }
-    } catch (error) {
-      this.status(`could not read the Run's status: ${errorMessage(error)}`)
-    }
+    return this.runStatus.reconcile()
   }
 
   finish(settlement: RunSettlement) {

@@ -87,6 +87,15 @@ function launched() {
 
 const never = () => new Promise<never>(() => undefined)
 
+function isLaunch(payload: unknown) {
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    'contract' in payload &&
+    payload.contract === 'session-lifecycle-v2'
+  )
+}
+
 describe('openwaggle run when its Session Host goes away', () => {
   let root = ''
   let runtime: LocalSessionHostRuntime | null = null
@@ -118,17 +127,18 @@ describe('openwaggle run when its Session Host goes away', () => {
       databasePath: paths.databasePath,
       idleGracePeriodMs: 60_000,
       authenticate: createLocalSessionAuthenticator({ localUserCredential: credential }),
-      dispatch: ({ payload }) => (payload.contract === 'session-lifecycle-v2' ? launch() : never()),
+      dispatch: ({ payload }) => (isLaunch(payload) ? launch() : never()),
     })
     return hostProcess(processEndpoint, paths.endpoint)
   }
 
-  function cli(stderr: string[]) {
+  function cli(stderr: string[], options: { readonly streamCheckIntervalMs?: number } = {}) {
     const dependencies: RunCliDependencies = {
       createClientInput: async () => ({
         paths: { ...paths, endpoint: processEndpoint },
         clientKind: 'cli',
         clientVersion: 'test',
+        workingDirectory: process.cwd(),
       }),
       resolveMessageInput: async (_command, arguments_) => ({ arguments: arguments_ }),
       execute: executeLocalSessionCommand,
@@ -141,6 +151,7 @@ describe('openwaggle run when its Session Host goes away', () => {
       interactive: false,
       ask: never,
       onInterrupt: () => () => undefined,
+      ...options,
     }
     return dependencies
   }
@@ -161,6 +172,21 @@ describe('openwaggle run when its Session Host goes away', () => {
     await host.exit()
 
     expect(await running).toBe(8)
+  })
+
+  it('exits 8 when the Host stops listening while its connection stays open', async () => {
+    const host = await startHost(async () => launched())
+    const stderr: string[] = []
+    const running = runRunCli(['hello'], cli(stderr, { streamCheckIntervalMs: 50 }))
+    await started(stderr)
+    await host.stopListening()
+
+    try {
+      expect(await running).toBe(8)
+      expect(stderr.join('')).toContain('the Session Host exited before the Run finished')
+    } finally {
+      host.release()
+    }
   })
 
   it('exits 8 when the Host exits while the launch is in flight', async () => {

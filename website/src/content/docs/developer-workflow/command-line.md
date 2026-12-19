@@ -133,6 +133,7 @@ Text the agent controls, such as tool arguments and approval messages, can conta
 | Ctrl-C again | Stops waiting, while the run may still be finishing in the Session Host |
 | Reader of stdout goes away | Interrupts the run and exits, as with `openwaggle run ... \| head -1` |
 | Run replaced or deleted | Says so and exits instead of waiting |
+| Session Host exits | Exits with status 8. A silent run checks every 30 seconds that the Session Host still listens, and Ctrl-C exits at once when it does not. |
 
 You can answer an approval in the desktop app instead, and the terminal prompt goes away. Without a terminal, the command `run` prints is `openwaggle hive request-respond`, or `openwaggle hive approval-respond` for an approval. A Memory note approval is never asked in the terminal. `run` tells you to answer it in the desktop app, the only place that can.
 
