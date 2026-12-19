@@ -221,6 +221,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **voice:** download the voice model in the background on first launch ([#660](https://github.com/OpenWaggle/OpenWaggle/pull/660))
 - **main:** finish Session deletion when its project folder is gone ([#643](https://github.com/OpenWaggle/OpenWaggle/pull/643))
 - **browser-preview:** name the real reason when a preview action fails ([#655](https://github.com/OpenWaggle/OpenWaggle/pull/655))
 - **mcp:** stop requiring MCP tool properties that have a default ([#656](https://github.com/OpenWaggle/OpenWaggle/pull/656))
