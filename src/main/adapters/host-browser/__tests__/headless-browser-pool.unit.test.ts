@@ -81,6 +81,7 @@ function headlessBrowser(
   input: {
     readonly install?: HostBrowserInstallShape
     readonly canLaunch?: Effect.Effect<void, Error>
+    readonly idleCloseMs?: number
   } = {},
 ) {
   const browsers: FakeBrowser[] = []
@@ -88,6 +89,7 @@ function headlessBrowser(
     install: input.install ?? installedBrowser(),
     settings,
     canLaunch: input.canLaunch ?? Effect.void,
+    ...(input.idleCloseMs === undefined ? {} : { idleCloseMs: input.idleCloseMs }),
     launch: () =>
       Effect.sync(() => {
         const browser = new FakeBrowser()
@@ -119,7 +121,7 @@ describe('the Host headless browser pool', () => {
     let waiting = 0
     const install = fromPartial<HostBrowserInstallShape>({
       installed: Effect.succeed(Option.none()),
-      executable: (notify) =>
+      executable: (notify: (message: string) => void) =>
         Effect.gen(function* () {
           notify('downloading')
           waiting += 1
@@ -161,5 +163,31 @@ describe('the Host headless browser pool', () => {
     expect(refused).toBeInstanceOf(HostBrowserRootError)
     expect(downloads).toBe(0)
     expect(browsers).toHaveLength(0)
+  })
+
+  it('closes a browser no Session used for its idle time, and launches it again on demand', async () => {
+    const { service, browsers } = headlessBrowser({ idleCloseMs: 20 })
+    await Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+
+    await vi.waitFor(() => expect(browsers[0]?.closes).toBe(1))
+
+    const status = await Effect.runPromise(service.status(scope, {}))
+    expect(status.available).toBe(false)
+    await Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+    expect(browsers).toHaveLength(2)
+  })
+
+  it('forgets the tabs of a browser that went away, and launches it again on demand', async () => {
+    const { service, browsers } = headlessBrowser()
+    await Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+
+    const crashed = browsers[0]
+    if (crashed) crashed.connected = false
+    crashed?.emit('disconnected')
+
+    const status = await Effect.runPromise(service.status(scope, {}))
+    expect(status.available).toBe(false)
+    await Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+    expect(browsers).toHaveLength(2)
   })
 })

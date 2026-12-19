@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as NodeServices from '@effect/platform-node/NodeServices'
-import { Deferred, Effect, Option } from 'effect'
+import { Deferred, Effect, Fiber, Option } from 'effect'
 import type * as FileSystem from 'effect/FileSystem'
 import type * as Path from 'effect/Path'
 import type * as Scope from 'effect/Scope'
@@ -233,6 +233,69 @@ describe('the Host browser download', () => {
       `The Session Host is still downloading ${TITLE} for its headless browser (40% of 110.3 MiB). Try the browser action again in a minute.`,
     )
     expect(finished.title).toBe(TITLE)
+    expect(fake.downloads()).toBe(1)
+  })
+
+  it('stops a download that outlasts its limit and starts a clean one on the next action', async () => {
+    const { directory, stagingPath } = await folders()
+    const fake = fakeInstaller({
+      directory,
+      downloads: [
+        {
+          holdUntil: Deferred.makeUnsafe<void>(),
+          progressReported: Deferred.makeUnsafe<void>(),
+          progress: { percent: 10, totalMiB: 110.3 },
+        },
+        'succeeds',
+      ],
+    })
+
+    const { failed, retried } = await run(
+      Effect.gen(function* () {
+        const install = yield* makeHostBrowserInstall({
+          installer: fake.installer,
+          stagingPath,
+          downloadTimeoutMs: 50,
+          waitMs: 60_000,
+        })
+        const failedError = yield* Effect.flip(install.executable(() => undefined))
+        return { failed: failedError, retried: yield* install.executable(() => undefined) }
+      }),
+    )
+
+    expect(failed).toBeInstanceOf(HostBrowserInstallFailedError)
+    expect(failed.message).toContain('it did not finish within')
+    expect(retried.executablePath).toBe(path.join(directory, EXECUTABLE_FOLDER, EXECUTABLE))
+    expect(fake.downloads()).toBe(2)
+    await expect(fs.stat(stagingPath)).rejects.toThrow()
+  })
+
+  it('keeps downloading when the action that started it is cancelled', async () => {
+    const { directory, stagingPath } = await folders()
+    const holdUntil = Deferred.makeUnsafe<void>()
+    const progressReported = Deferred.makeUnsafe<void>()
+    const fake = fakeInstaller({
+      directory,
+      downloads: [{ holdUntil, progressReported, progress: { percent: 10, totalMiB: 110.3 } }],
+    })
+
+    const finished = await run(
+      Effect.gen(function* () {
+        const install = yield* makeHostBrowserInstall({
+          installer: fake.installer,
+          stagingPath,
+          waitMs: 60_000,
+        })
+        // The Run's tool call, cancelled while it waits for the download it started.
+        const action = yield* Effect.forkChild(install.executable(() => undefined))
+        yield* Deferred.await(progressReported)
+        yield* Fiber.interrupt(action)
+        yield* Deferred.succeed(holdUntil, undefined)
+        return yield* install.executable(() => undefined)
+      }),
+    )
+
+    expect(finished.executablePath).toBe(path.join(directory, EXECUTABLE_FOLDER, EXECUTABLE))
     expect(fake.downloads()).toBe(1)
   })
 })
