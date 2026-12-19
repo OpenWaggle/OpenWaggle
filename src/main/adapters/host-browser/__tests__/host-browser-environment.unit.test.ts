@@ -19,7 +19,8 @@ describe("the Host browser children's environment", () => {
     const installer = hostBrowserInstallerEnvironment()
 
     expect(installer.NODE_EXTRA_CA_CERTS).toBe('/etc/ssl/corporate-ca.pem')
-    expect(installer.SSL_CERT_FILE).toBe('/etc/ssl/bundle.pem')
+    // Review 1 of the rev 4 fixes: Node ignores it without --use-openssl-ca, so it is not offered.
+    expect(installer.SSL_CERT_FILE).toBeUndefined()
     expect(Object.values(installer)).not.toContain('sk-secret')
     expect(Object.values(hostBrowserEnvironment())).not.toContain('sk-secret')
   })

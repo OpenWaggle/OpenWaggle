@@ -20,15 +20,15 @@ const HOST_BROWSER_ENVIRONMENT_VARIABLES = [
 
 /**
  * The download mirror Playwright documents, how long it waits to connect, and the certificates a
- * TLS-inspecting proxy or a private mirror is trusted with: Node reads `NODE_EXTRA_CA_CERTS`, and
- * `SSL_CERT_FILE` names the bundle to trust instead of its own.
+ * TLS-inspecting proxy or a private mirror is trusted with: Node and Electron run as Node add the
+ * ones `NODE_EXTRA_CA_CERTS` names. `SSL_CERT_FILE` is not passed: Node reads it only with
+ * `--use-openssl-ca`, which the installer does not run with, so it would change nothing.
  */
 const INSTALLER_ENVIRONMENT_VARIABLES = [
   'PLAYWRIGHT_DOWNLOAD_HOST',
   'PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST',
   'PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT',
   'NODE_EXTRA_CA_CERTS',
-  'SSL_CERT_FILE',
 ] as const
 
 /** The headless browser's environment (host-headless-browser-launch.ts). */
