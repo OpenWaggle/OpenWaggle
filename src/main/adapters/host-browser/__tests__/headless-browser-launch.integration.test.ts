@@ -53,7 +53,7 @@ function testHost() {
     existsSync(USERNS_RESTRICTION_PATH) &&
     readFileSync(USERNS_RESTRICTION_PATH, 'utf8').trim() === '1' &&
     host.userId !== undefined &&
-    !existsSync(hostBrowserAppArmorProfilePath(host.userId))
+    !existsSync(hostBrowserAppArmorProfilePath(host.userId, path.join(BROWSER_CACHE, 'browsers')))
   return host.userId === 0 || restricted ? { ...host, sandboxSetting: '0' } : host
 }
 

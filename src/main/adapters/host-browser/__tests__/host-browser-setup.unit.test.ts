@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { runHostBrowserSetup, type HostBrowserSetupSystem } from '../host-browser-setup'
 import {
   aptOffersPackage,
+  hostBrowserAppArmorProfileName,
+  hostBrowserAppArmorProfilePath,
   missingLibrariesFrom,
   USERNS_RESTRICTION_PATH,
 } from '../host-browser-setup-plan'
@@ -12,8 +14,8 @@ interface FakeHost {
   readonly userId?: number
   readonly sudoUser?: string
   readonly restricted?: boolean
-  /** The users whose AppArmor profile is already in /etc/apparmor.d. */
-  readonly profilesOnDisk?: readonly number[]
+  /** The AppArmor profiles already in /etc/apparmor.d. */
+  readonly profilesOnDisk?: readonly string[]
   readonly apt?: boolean
   /** Packages dpkg reports installed. */
   readonly installed?: readonly string[]
@@ -25,12 +27,14 @@ interface FakeHost {
 }
 
 const BROWSERS_PATH = '/home/ada/.config/OpenWaggle/host-browser/browsers'
-/** The profile of user 1000, the fake host's user unless a test names another. */
-const ADA_PROFILE = '/etc/apparmor.d/openwaggle-chrome-headless-shell-1000'
+const BOB_BROWSERS_PATH = '/home/bob/.config/OpenWaggle/host-browser/browsers'
 
-function profilePath(userId: number) {
-  return `/etc/apparmor.d/openwaggle-chrome-headless-shell-${String(userId)}`
+function profilePath(userId: number, browsersPath = BROWSERS_PATH) {
+  return hostBrowserAppArmorProfilePath(userId, browsersPath)
 }
+
+/** The profile of user 1000's browser folder, the fake host's unless a test names another. */
+const ADA_PROFILE = profilePath(1000)
 
 /** What the host's commands print: fontconfig, dpkg, apt and a downloaded browser. */
 function captured(host: FakeHost, command: string, name: string) {
@@ -58,7 +62,7 @@ function fakeSystem(host: FakeHost) {
     browsersPath: host.browsersPath ?? BROWSERS_PATH,
     exists: (file) =>
       Effect.succeed(
-        (host.profilesOnDisk ?? []).some((userId) => file === profilePath(userId)) ||
+        (host.profilesOnDisk ?? []).includes(file) ||
           (file === '/usr/bin/apt-get' && host.apt !== false),
       ),
     readFile: (file) =>
@@ -139,18 +143,41 @@ describe('openwaggle browser setup', () => {
       restricted: true,
       installed: EVERY_LIBRARY,
       userId: 1001,
-      browsersPath: '/home/bob/.config/OpenWaggle/host-browser/browsers',
-      profilesOnDisk: [1000],
+      browsersPath: BOB_BROWSERS_PATH,
+      profilesOnDisk: [ADA_PROFILE],
     })
+    const name = hostBrowserAppArmorProfileName(1001, BOB_BROWSERS_PATH)
     expect(commands).toEqual([
-      `sudo -- install -m 0644 /tmp/profile ${profilePath(1001)}`,
-      `sudo -- apparmor_parser -r ${profilePath(1001)}`,
+      `sudo -- install -m 0644 /tmp/profile ${profilePath(1001, BOB_BROWSERS_PATH)}`,
+      `sudo -- apparmor_parser -r ${profilePath(1001, BOB_BROWSERS_PATH)}`,
     ])
     expect(temporaryFiles[0]).toContain(
-      'profile openwaggle-chrome-headless-shell-1001 "/home/bob/.config/OpenWaggle/host-browser/browsers/chromium_headless_shell-*/',
+      `profile ${name} "${BOB_BROWSERS_PATH}/chromium_headless_shell-*/`,
     )
-    expect(temporaryFiles[0]).toContain(
-      'include if exists <local/openwaggle-chrome-headless-shell-1001>',
+    expect(temporaryFiles[0]).toContain(`include if exists <local/${name}>`)
+  })
+
+  // Review round 2 of #663: a profile named by user alone made the same user's second app data
+  // folder (a development build, OPENWAGGLE_USER_DATA_DIR) look set up, and its browser then failed.
+  it("writes a profile for the same user's second browser folder beside the first's", async () => {
+    const secondFolder = '/home/ada/.config/OpenWaggle-dev/host-browser/browsers'
+    const { commands, output } = await setup({
+      restricted: true,
+      installed: EVERY_LIBRARY,
+      browsersPath: secondFolder,
+      profilesOnDisk: [ADA_PROFILE],
+    })
+    expect(profilePath(1000, secondFolder)).not.toBe(ADA_PROFILE)
+    expect(commands).toEqual([
+      `sudo -- install -m 0644 /tmp/profile ${profilePath(1000, secondFolder)}`,
+      `sudo -- apparmor_parser -r ${profilePath(1000, secondFolder)}`,
+    ])
+    expect(output[0]).toContain(profilePath(1000, secondFolder))
+  })
+
+  it('names a profile by its user and a short hash of its browser folder', () => {
+    expect(hostBrowserAppArmorProfileName(1000, BROWSERS_PATH)).toMatch(
+      /^openwaggle-chrome-headless-shell-1000-[0-9a-f]{8}$/u,
     )
   })
 
@@ -158,7 +185,7 @@ describe('openwaggle browser setup', () => {
     const { temporaryFiles } = await setup({ restricted: true, installed: EVERY_LIBRARY })
     const attachment = temporaryFiles[0]?.split('\n').find((line) => line.startsWith('profile '))
     expect(attachment).toBe(
-      `profile openwaggle-chrome-headless-shell-1000 "${BROWSERS_PATH}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {`,
+      `profile ${hostBrowserAppArmorProfileName(1000, BROWSERS_PATH)} "${BROWSERS_PATH}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {`,
     )
   })
 
@@ -176,14 +203,14 @@ describe('openwaggle browser setup', () => {
   it('leaves a profile already on disk as it is, and loads it again as root', async () => {
     const asUser = await setup({
       restricted: true,
-      profilesOnDisk: [1000],
+      profilesOnDisk: [ADA_PROFILE],
       installed: EVERY_LIBRARY,
     })
     expect(asUser.commands).toEqual([])
 
     const asRoot = await setup({
       restricted: true,
-      profilesOnDisk: [0],
+      profilesOnDisk: [profilePath(0)],
       installed: EVERY_LIBRARY,
       userId: 0,
       sudoUser: 'ada',

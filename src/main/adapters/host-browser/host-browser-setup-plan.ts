@@ -1,3 +1,5 @@
+import { sha256 } from '../platform/hashing'
+
 /**
  * What `openwaggle browser setup` puts on a Linux host (ADR 0091), modelled on t3code's
  * `t3 browser setup` (MIT, pingdotgg/t3code apps/server/src/preview/PreviewBrowserHost.ts).
@@ -9,18 +11,22 @@ const BROWSER_FOLDER_PREFIX = 'chromium_headless_shell-'
 /** Set on Ubuntu 23.10 and later: an unprivileged user namespace needs an AppArmor profile. */
 export const USERNS_RESTRICTION_PATH = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
 const APPARMOR_PROFILE_PREFIX = 'openwaggle-chrome-headless-shell'
+/** Hex digits of the browser folder's hash in a profile's name. */
+const FOLDER_TAG_LENGTH = 8
 
 /**
- * Each user's profile is named by their user ID, since it covers only that user's browser folder:
- * a second user's setup on the same host writes and loads its own instead of finding the first
- * user's file and loading that.
+ * A profile covers one browser folder of one user, so its name carries both: the user's ID and a
+ * short hash of the folder. A second user's setup, or the same user's for a second app data folder
+ * (a development build, or `OPENWAGGLE_USER_DATA_DIR`), writes and loads its own profile instead of
+ * finding another folder's file and reporting the host ready.
  */
-export function hostBrowserAppArmorProfileName(userId: number) {
-  return `${APPARMOR_PROFILE_PREFIX}-${String(userId)}`
+export function hostBrowserAppArmorProfileName(userId: number, browsersPath: string) {
+  const folderTag = sha256(browsersPath, 'hex').slice(0, FOLDER_TAG_LENGTH)
+  return `${APPARMOR_PROFILE_PREFIX}-${String(userId)}-${folderTag}`
 }
 
-export function hostBrowserAppArmorProfilePath(userId: number) {
-  return `/etc/apparmor.d/${hostBrowserAppArmorProfileName(userId)}`
+export function hostBrowserAppArmorProfilePath(userId: number, browsersPath: string) {
+  return `/etc/apparmor.d/${hostBrowserAppArmorProfileName(userId, browsersPath)}`
 }
 
 /** AppArmor reads these as globbing or quoting in a path; a backslash makes each literal. */
@@ -38,7 +44,7 @@ function appArmorLiteral(path: string) {
  */
 export function hostBrowserAppArmorProfile(browsersPath: string, userId: number) {
   const builds = appArmorLiteral(`${browsersPath}/${BROWSER_FOLDER_PREFIX}`)
-  const name = hostBrowserAppArmorProfileName(userId)
+  const name = hostBrowserAppArmorProfileName(userId, browsersPath)
   return `# Written by \`openwaggle browser setup\`: lets the Session Host's headless browser use Chrome's sandbox.
 abi <abi/4.0>,
 include <tunables/global>

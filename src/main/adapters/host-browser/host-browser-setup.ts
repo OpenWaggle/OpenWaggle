@@ -87,7 +87,7 @@ const setupNeeds = (system: HostBrowserSetupSystem, userId: number) =>
   Effect.gen(function* () {
     const isRoot = userId === ROOT_USER_ID
     const restricted = (yield* system.readFile(USERNS_RESTRICTION_PATH))?.trim() === '1'
-    const profilePath = hostBrowserAppArmorProfilePath(userId)
+    const profilePath = hostBrowserAppArmorProfilePath(userId, system.browsersPath)
     const profileOnDisk = yield* system.exists(profilePath)
     const hasApt = yield* system.exists(APT_GET)
     return {
