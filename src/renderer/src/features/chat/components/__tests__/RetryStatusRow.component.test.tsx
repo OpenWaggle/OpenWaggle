@@ -6,7 +6,6 @@ import { StatusRow } from '../AgentLoopStatusRow'
 // The status row does not tick, so a usage-limit wait names its clock time (ADR 0092).
 const NOW = new Date(2026, 11, 18, 14, 0).getTime()
 const IN_33_MINUTES = NOW + 33 * 60_000
-const IN_3_DAYS = NOW + 3 * 24 * 60 * 60_000
 
 describe('retry status row', () => {
   it.each([
@@ -25,22 +24,11 @@ describe('retry status row', () => {
       { attempt: 1, maxAttempts: 3, delayMs: 119_000, rateLimitedBy: 'Anthropic' },
       'Rate limited by Anthropic, retrying in 119 s…',
     ],
-    // ADR 0092: the person chose Wait for reset on a usage-limit pause, however long the wait.
+    // ADR 0092: the person chose Wait for reset on a usage-limit pause (the day-aware time is
+    // pinned in usage-limit-retry-time.unit.test.ts).
     [
       { attempt: 1, maxAttempts: 1, delayMs: 33 * 60_000, retriesAt: IN_33_MINUTES },
       `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(IN_33_MINUTES, NOW)}…`,
-    ],
-    [
-      { attempt: 1, maxAttempts: 1, delayMs: 60_000, retriesAt: NOW + 60_000 },
-      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(NOW + 60_000, NOW)}…`,
-    ],
-    [
-      { attempt: 1, maxAttempts: 1, delayMs: 0, retriesAt: NOW },
-      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(NOW, NOW)}…`,
-    ],
-    [
-      { attempt: 1, maxAttempts: 1, delayMs: IN_3_DAYS - NOW, retriesAt: IN_3_DAYS },
-      `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(IN_3_DAYS, NOW)}…`,
     ],
   ])('renders %o as transcript text without a second Stop control', (retry, label) => {
     render(

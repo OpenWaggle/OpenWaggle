@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest'
 
 const CHAT = path.resolve(import.meta.dirname, '../../src/renderer/src/features/chat')
 /** Every file of the usage-limit pause card's lazy chunk: its entry and what only that reaches. */
-const CHUNK_FILES = ['components/UsageLimitPauseRibbon.tsx', 'lib/usage-limit-pause-answers.ts']
+const CHUNK_FILES = [
+  'components/UsageLimitPauseRibbon.tsx',
+  'components/UsageLimitPauseRows.tsx',
+  'lib/usage-limit-pause-answers.ts',
+]
 /**
  * Modules the chunk may import: React, which has a chunk of its own, and the notice text, which
  * only lazy Settings chunks load besides this one.
@@ -41,8 +45,8 @@ describe('the usage-limit pause chunk', () => {
   })
 
   it('reads the imports these files write', () => {
-    expect(runtimeImports('components/UsageLimitPauseRibbon.tsx')).toContain(
-      '../lib/usage-limit-pause-answers',
+    expect(runtimeImports('components/UsageLimitPauseRibbon.tsx')).toEqual(
+      expect.arrayContaining(['../lib/usage-limit-pause-answers', './UsageLimitPauseRows']),
     )
   })
 })
