@@ -221,6 +221,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **main:** finish Session deletion when its project folder is gone ([#643](https://github.com/OpenWaggle/OpenWaggle/pull/643))
 - **browser-preview:** name the real reason when a preview action fails ([#655](https://github.com/OpenWaggle/OpenWaggle/pull/655))
 - **mcp:** stop requiring MCP tool properties that have a default ([#656](https://github.com/OpenWaggle/OpenWaggle/pull/656))
 - **shared:** tell provider usage limits apart from auth errors ([#642](https://github.com/OpenWaggle/OpenWaggle/pull/642))
