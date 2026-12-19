@@ -415,6 +415,17 @@ empty arguments for one. The layer rewrites every `tools/list` result (`adaptRes
 OpenWaggle's own tools before Pi's client reads it. Codemode, deferred, and direct tools all get the
 repaired schema; the server still validates the arguments it receives.
 
+Before that repair, a property whose own schema has a `default` is dropped from `required`, for
+every server and in every nested subschema (`properties`, `items`, `anyOf`/`allOf`, `then`/`else`,
+`$defs`, ...; `mcp-tool-schema-defaults.ts`). The repair must never refuse a call the listed schema
+accepts, so it skips `if`, `not`, `oneOf` and `contains`, where a looser subschema can refuse more
+(a second `oneOf` branch matching, for one), and leaves the whole schema as listed when a `$ref`
+sits under one of them, since it may reach a definition the walk would loosen. Pi validates a call against the listed schema and never fills in
+defaults, so a server that both requires and defaults a property (Playwright MCP's
+`browser_take_screenshot` `scale`) had every call that left it out refused (#586). No default is
+inserted; the server applies its own. A default reachable only through a `$ref` is not resolved, so
+that property stays required.
+
 ### MCP Apps
 
 The layer watches `tools/list` results passing through and records, per Session and server, which
@@ -436,7 +447,8 @@ opened for a server that was since replaced is refused.
 through a pool lease, OpenWaggle's hardened fetch, and the connection hooks a Run's connection
 gets: `initialize`, `tools_call`, and `json-schema-2020-12-preservation` (SEP-1613, SEP-2106).
 
-Tool schemas reach Pi's client as the server sent them, except for one deliberate change: the
+Tool schemas reach Pi's client as the server sent them, except for two deliberate changes: a
+property with its own `default` is no longer `required` (see Tool schemas above), and the
 transport rewrites a `tools/list` result whose tool `inputSchema` has a root keyword a provider
 refuses (`mcp-tool-schema-repair.ts`). Bedrock, Anthropic, and OpenAI need an object root without
 `allOf`/`anyOf`/`oneOf`, `$ref`, or `if`/`then`/`else`, so those root keywords are flattened or
