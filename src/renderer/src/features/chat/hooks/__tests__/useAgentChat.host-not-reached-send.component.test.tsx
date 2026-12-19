@@ -1,12 +1,15 @@
 import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
+import type { SessionDetail } from '@shared/types/session'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { useOptimisticUserMessageStore } from '../../state/optimistic-user-message-store'
 import {
   apiMock,
   createSession,
+  createSessionWithMessages,
+  firstSendRecoveryCalls,
   installUseAgentChatTestLifecycle,
   SEND_PAYLOAD,
   useAgentChat,
@@ -26,9 +29,9 @@ function userTexts(messages: readonly UIMessage[]) {
     )
 }
 
-async function sendFailingWith(message: string) {
+async function sendFailingWith(message: string, session: SessionDetail = createSession()) {
   apiMock.sendMessage.mockRejectedValueOnce(new Error(message))
-  const { result } = renderHook(() => useAgentChat(SESSION_ID, createSession(), MODEL))
+  const { result } = renderHook(() => useAgentChat(SESSION_ID, session, MODEL))
   let failure: unknown
   await act(async () => {
     await result.current.sendMessage(SEND_PAYLOAD).catch((error: unknown) => {
@@ -63,5 +66,12 @@ describe('useAgentChat send that never reached the Session Host', () => {
 
     expect(userTexts(result.current.messages)).toContain(SEND_PAYLOAD.text)
     expect(result.current.status).toBe('error')
+  })
+
+  // Kept, the record let a restart or a later Run's end offer Retry for a message the composer holds.
+  it('forgets the recovery of a first message that was never sent', async () => {
+    await sendFailingWith(NOT_SENT, createSessionWithMessages(1, []))
+
+    expect(firstSendRecoveryCalls.at(-1)).toEqual([SESSION_ID, null])
   })
 })
