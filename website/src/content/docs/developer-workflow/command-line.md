@@ -264,6 +264,8 @@ With no desktop app open, the Session Host runs the agent's browser tools in a h
 
 Run it as the user the Session Host runs as, since the profile names that user's browser folder. Each step that needs root runs through `sudo`, which asks for your password. On macOS and Windows it has nothing to do. It reports a machine that is already set up and changes nothing.
 
+`openwaggle browser setup` runs the OpenWaggle program, which is built on Electron. On a Linux server with no display, Electron may not start, and the command then fails before it changes anything. If that happens, run it in a desktop session on that machine.
+
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Says what setup would do and changes nothing |
