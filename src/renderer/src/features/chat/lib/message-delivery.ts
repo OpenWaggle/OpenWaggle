@@ -28,6 +28,14 @@ export function isPiSessionFileRefusal(error: { readonly message: string }) {
   return classifyErrorMessage(error.message).code === 'pi-session-file-deleted'
 }
 
+/**
+ * Whether a send never left the window: no Session Host answered within its wait, so nothing was
+ * sent, and the caller puts the message back in the composer (`session-host-not-reached`).
+ */
+export function isMessageNotSent(error: { readonly message: string }) {
+  return classifyErrorMessage(error.message).code === 'session-host-not-reached'
+}
+
 /** True when the message reached the agent and only the run that followed failed. */
 export function wasMessageDelivered(error: unknown) {
   return error instanceof MessageDeliveredRunFailed
