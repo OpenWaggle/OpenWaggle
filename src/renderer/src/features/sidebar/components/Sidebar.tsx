@@ -113,6 +113,7 @@ function useSidebarSearchList(controller: ReturnType<typeof useSidebarController
       id: listboxId,
       optionId,
       highlightedId: navigation.highlightedId,
+      keepHighlightInView: navigation.highlightedByKey,
       onHighlight: navigation.highlightId,
     },
     field: {

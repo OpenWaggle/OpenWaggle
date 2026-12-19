@@ -132,7 +132,9 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
 - **Pages.** `/pages/<id>` (`routes/pages.$page.tsx`) shows a page in `SidebarPageFrame`, and
   `/settings/<moved tab>`, `/usage`, `/skills` and `/agents` redirect to it. Only `/settings` hides
-  the sidebar (`activeViewFromPathname`). The ids, labels and the count shown are in
+  the sidebar (`activeViewFromPathname`). The chat store still names the Session the reader left
+  for a page, so archiving or deleting that Session from the sidebar forgets it and stays on the
+  page (`leaveRemovedActiveSession`); only a reader viewing the Session is moved to its neighbour. The ids, labels and the count shown are in
   `shared/lib/sidebar-pages.ts`.
 - **Decision 4 as built.** A shown row drags among the shown rows, or onto the More row to go
   behind More first; a page drags out of the More menu onto a shown row, which pushes the last
@@ -147,8 +149,12 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   (`useRemoteSidebarSessions`: three characters, 150ms). A page that lands after rows are on
   screen is ranked among itself and added after them, so nothing moves under the highlight.
   Not in the decisions and chosen while building: no row is highlighted until an arrow is pressed,
-  Enter with none opens the best match, the arrows stop at the ends, opening a row leaves the
-  search open, and pressing the active chip also clears the text.
+  Enter with none opens the best match, the arrows stop at the ends (ArrowUp with no highlight
+  goes to the last row), opening a row leaves the search open, and pressing the active chip also
+  clears the text. When the highlighted Session leaves the list (it finished while a chip's list
+  was open, or was archived), the highlight stays at that place on the row that took it, so Enter
+  never opens the best match in its stead. Only an arrow scrolls a row into view; the pointer
+  highlights without scrolling.
 - **Rows.** A row is one line until its section's "Detailed rows" is on (three view preferences,
   kept with the sort and the collapsed projects). One line shows the state icon, the title, a
   Queen's Worker count (the count that need the person, in the attention colour, while some do), a

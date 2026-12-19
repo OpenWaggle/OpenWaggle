@@ -11,6 +11,12 @@ interface SidebarSearchListbox {
   readonly optionId: (sessionId: string) => string
   /** The row the field's arrows or the pointer last highlighted. */
   readonly highlightedId: string | null
+  /**
+   * An arrow key moved the highlight, so its row is scrolled into view. A row the pointer is over
+   * is already in view; scrolling for it would move the list under the pointer, which highlights
+   * another row and scrolls again.
+   */
+  readonly keepHighlightInView: boolean
   readonly onHighlight: (sessionId: string) => void
 }
 
@@ -35,7 +41,7 @@ function placeLabel(session: SessionSummary, displayProjectName: (path: string) 
  * Host page is read near its end.
  *
  * The rows are the `listbox` of the Search field's combobox. Focus stays in the field, which moves
- * the highlight, so this list only keeps the highlighted row in view.
+ * the highlight, so this list only keeps a row its arrows highlighted in view.
  */
 export function SidebarSearchResults({
   results,
@@ -45,12 +51,12 @@ export function SidebarSearchResults({
   sessionActions,
   paging,
 }: SidebarSearchResultsProps) {
-  const { optionId, highlightedId, onHighlight } = listbox
+  const { optionId, highlightedId, onHighlight, keepHighlightInView } = listbox
   const highlightedOptionId = highlightedId === null ? null : optionId(highlightedId)
   useEffect(() => {
-    if (highlightedOptionId === null) return
+    if (highlightedOptionId === null || !keepHighlightInView) return
     document.getElementById(highlightedOptionId)?.scrollIntoView({ block: 'nearest' })
-  }, [highlightedOptionId])
+  }, [highlightedOptionId, keepHighlightInView])
 
   return (
     <section

@@ -84,7 +84,14 @@ export function SidebarSearchResultRow({
   return (
     <>
       {isEditing ? (
-        <div className="flex h-7 items-center px-2.5">
+        // Still the option the field names, so `aria-activedescendant` keeps pointing at a row.
+        <div
+          id={optionId}
+          role="option"
+          aria-selected={highlighted}
+          tabIndex={-1}
+          className="flex h-7 items-center px-2.5"
+        >
           <SessionTitleInput rename={rename} className="font-medium text-sm leading-normal" />
         </div>
       ) : (
