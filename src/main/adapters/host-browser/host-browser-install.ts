@@ -96,6 +96,18 @@ function findInstalledBrowser(
   }).pipe(Effect.orElseSucceed(() => Option.none<HostBrowserExecutable>()))
 }
 
+/** Playwright names no download for a system it publishes no build for, such as Ubuntu 20.04. */
+function requireBuild(browser: PlaywrightBrowserPlan) {
+  return browser.executableFolder === null
+    ? Effect.fail(
+        new HostBrowserInstallFailedError(
+          'Playwright publishes no Chrome Headless Shell build for this system, so there is nothing to download. The Browser preview guide lists the systems it supports',
+          { missingHostDependencies: false, retries: false },
+        ),
+      )
+    : Effect.succeed(browser)
+}
+
 function removeHostBrowserFolders(fs: FileSystem.FileSystem, folders: readonly string[]) {
   return Effect.forEach(folders, (folder) => fs.remove(folder, { recursive: true, force: true }), {
     discard: true,
@@ -123,6 +135,10 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
     let state: InstallState = { kind: 'idle' }
     let plan: PlaywrightBrowserPlan | null = null
 
+    /**
+     * What Playwright will install. A plan with no download for this system fails here, before a
+     * download that could only fetch FFmpeg and find no browser.
+     */
     const readPlan = Effect.suspend(() =>
       plan === null
         ? input.installer.plan.pipe(
@@ -130,7 +146,7 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
             Effect.mapError(failureOf),
           )
         : Effect.succeed(plan),
-    )
+    ).pipe(Effect.flatMap(requireBuild))
 
     /** Removes what a download left: the browser folder without its marker, and the archive. */
     const removePartialDownload = (browser: PlaywrightBrowserPlan) =>

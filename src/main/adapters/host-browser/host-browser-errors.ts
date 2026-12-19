@@ -36,12 +36,20 @@ function sentence(reason: string) {
 
 /** The download failed; its partial files are gone, and the next browser action starts again. */
 export class HostBrowserInstallFailedError extends BrowserPreviewActionRefusedError {
-  constructor(reason: string, options: { readonly missingHostDependencies: boolean }) {
+  constructor(
+    reason: string,
+    options: {
+      readonly missingHostDependencies: boolean
+      /** False when no later attempt can succeed, as where Playwright has no build to download. */
+      readonly retries?: boolean
+    },
+  ) {
     const setup = options.missingHostDependencies
       ? ` This Linux host is missing libraries the browser needs: run \`${HOST_BROWSER_SETUP_COMMAND}\` on it once.`
       : ''
+    const retry = options.retries === false ? '' : ' The next browser action downloads it again.'
     super(
-      `The Session Host could not download its headless browser: ${sentence(reason)}${setup} The next browser action downloads it again.`,
+      `The Session Host could not download its headless browser: ${sentence(reason)}${setup}${retry}`,
     )
     this.name = 'HostBrowserInstallFailedError'
   }

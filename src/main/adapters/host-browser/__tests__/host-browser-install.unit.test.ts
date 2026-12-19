@@ -28,6 +28,8 @@ async function writeBrowser(directory: string, options: { readonly complete: boo
 
 interface FakeInstallerOptions {
   readonly directory: string
+  /** The folder Playwright's plan names; null where it has no build for this system. */
+  readonly executableFolder?: string | null
   /** Each download in turn: what it does. */
   readonly downloads: readonly (
     | 'succeeds'
@@ -48,7 +50,8 @@ function fakeInstaller(options: FakeInstallerOptions) {
     plan: Effect.succeed({
       title: TITLE,
       directory: options.directory,
-      executableFolder: EXECUTABLE_FOLDER,
+      executableFolder:
+        options.executableFolder === undefined ? EXECUTABLE_FOLDER : options.executableFolder,
     }),
     install: (onProgress) =>
       Effect.gen(function* () {
@@ -91,6 +94,24 @@ function run<A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path
 }
 
 describe('the Host browser download', () => {
+  it('fails before downloading where Playwright has no build for this system', async () => {
+    const { directory, stagingPath } = await folders()
+    const fake = fakeInstaller({ directory, executableFolder: null, downloads: ['succeeds'] })
+
+    const error = await run(
+      Effect.gen(function* () {
+        const install = yield* makeHostBrowserInstall({ installer: fake.installer, stagingPath })
+        return yield* Effect.flip(install.executable(() => undefined))
+      }),
+    )
+
+    // Review 1 of #663's fixes: the download ran in full, fetched no browser and then failed.
+    expect(fake.downloads()).toBe(0)
+    expect(error).toBeInstanceOf(HostBrowserInstallFailedError)
+    expect(error.message).toContain('publishes no Chrome Headless Shell build for this system')
+    expect(error.message).not.toContain('downloads it again')
+  })
+
   it('downloads once for callers that ask together, then answers from disk', async () => {
     const { directory, stagingPath } = await folders()
     const fake = fakeInstaller({ directory, downloads: ['succeeds'] })

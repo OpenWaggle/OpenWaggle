@@ -82,6 +82,18 @@ describe("Playwright's install plan for the Host browser", () => {
     })
   })
 
+  it('names the arm64 Linux folder, the layout of the Chrome for Testing archive', () => {
+    const plan = parsePlaywrightInstallPlan(
+      [
+        TITLE,
+        '  Install location:    /host-browser/browsers/chromium_headless_shell-1255',
+        '  Download url:        https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux-arm64/chrome-headless-shell-linux-arm64.zip',
+      ].join('\n'),
+    )
+
+    expect(plan?.executableFolder).toBe('chrome-headless-shell-linux-arm64')
+  })
+
   it('names no folder where Playwright has no build for this platform', () => {
     const plan = parsePlaywrightInstallPlan(
       `${TITLE}\n  Install location:    /host-browser/browsers/chromium_headless_shell-1255\n\n`,
