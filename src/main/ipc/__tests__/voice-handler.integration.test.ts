@@ -15,23 +15,29 @@ interface TransformersEnvMock {
   }
 }
 
-const { typedHandleMock, getPathMock, mkdirMock, pipelineMock, transformersEnv } = vi.hoisted(
-  () => {
-    const transformersEnv: TransformersEnvMock = {
-      backends: {
-        onnx: {},
-      },
-    }
+const {
+  typedHandleMock,
+  getPathMock,
+  getPreferredSystemLanguagesMock,
+  mkdirMock,
+  pipelineMock,
+  transformersEnv,
+} = vi.hoisted(() => {
+  const transformersEnv: TransformersEnvMock = {
+    backends: {
+      onnx: {},
+    },
+  }
 
-    return {
-      typedHandleMock: vi.fn(),
-      getPathMock: vi.fn(() => '/tmp/openwaggle-user-data'),
-      mkdirMock: vi.fn<FileSystem.FileSystem['makeDirectory']>(() => Effect.void),
-      pipelineMock: vi.fn(),
-      transformersEnv,
-    }
-  },
-)
+  return {
+    typedHandleMock: vi.fn(),
+    getPathMock: vi.fn(() => '/tmp/openwaggle-user-data'),
+    getPreferredSystemLanguagesMock: vi.fn(() => ['en-US']),
+    mkdirMock: vi.fn<FileSystem.FileSystem['makeDirectory']>(() => Effect.void),
+    pipelineMock: vi.fn(),
+    transformersEnv,
+  }
+})
 
 vi.mock('../typed-ipc', () => ({
   typedHandle: typedHandleMock,
@@ -40,6 +46,8 @@ vi.mock('../typed-ipc', () => ({
 vi.mock('electron', () => ({
   app: {
     getPath: getPathMock,
+    getPreferredSystemLanguages: getPreferredSystemLanguagesMock,
+    getSystemLocale: () => '',
   },
 }))
 
@@ -83,6 +91,7 @@ describe('registerVoiceHandlers', () => {
     mkdirMock.mockClear()
     restoreFileSystem = installFileSystemOverrides({ makeDirectory: mkdirMock }).restore
     pipelineMock.mockReset()
+    getPreferredSystemLanguagesMock.mockReturnValue(['en-US'])
     delete transformersEnv.allowLocalModels
     delete transformersEnv.allowRemoteModels
     delete transformersEnv.cacheDir
@@ -155,6 +164,58 @@ describe('registerVoiceHandlers', () => {
 
     expect(pipelineMock).toHaveBeenCalledTimes(1)
     expect(transcriber).toHaveBeenCalledTimes(2)
+  })
+
+  // #512: transformers.js detects no language, so German speech came back as English text.
+  it.each([
+    { name: 'the picked language', payload: { language: 'de' }, system: ['en-US'], language: 'de' },
+    { name: "the system's language", payload: {}, system: ['de-AT', 'en-US'], language: 'de' },
+    {
+      name: 'English for an unsupported system language',
+      payload: {},
+      system: ['ga-IE'],
+      language: 'en',
+    },
+  ])('transcribes with $name on the multilingual model', async ({ payload, system, language }) => {
+    getPreferredSystemLanguagesMock.mockReturnValue(system)
+    const transcriber = vi.fn(async (_audio: Float32Array, _options?: object) => ({ text: 'ok' }))
+    pipelineMock.mockResolvedValue(transcriber)
+
+    registerVoiceHandlers()
+    const handler = registeredHandler('voice:transcribe-local')
+    await handler?.({}, { pcm16: toPcm16([0.1]), sampleRate: 16_000, ...payload })
+
+    expect(transcriber.mock.calls.at(0)?.[1]).toMatchObject({ task: 'transcribe', language })
+  })
+
+  // transformers.js throws "Cannot specify `task` or `language` for an English-only model".
+  it('sends no task or language to the English-only tiny model', async () => {
+    const transcriber = vi.fn(async (_audio: Float32Array, _options?: object) => ({ text: 'ok' }))
+    pipelineMock.mockResolvedValue(transcriber)
+
+    registerVoiceHandlers()
+    const handler = registeredHandler('voice:transcribe-local')
+    await handler?.(
+      {},
+      { pcm16: toPcm16([0.1]), sampleRate: 16_000, model: 'tiny', language: 'de' },
+    )
+
+    expect(pipelineMock).toHaveBeenCalledWith(
+      'automatic-speech-recognition',
+      'Xenova/whisper-tiny.en',
+      { dtype: 'q8' },
+    )
+    const options = transcriber.mock.calls.at(0)?.[1]
+    expect(options).not.toHaveProperty('task')
+    expect(options).not.toHaveProperty('language')
+  })
+
+  it("answers the system's voice language", async () => {
+    getPreferredSystemLanguagesMock.mockReturnValue(['pt-BR'])
+
+    registerVoiceHandlers()
+
+    await expect(registeredHandler('voice:get-system-language')?.({})).resolves.toBe('pt')
   })
 
   it('maps model load failures to a clear first-run message', async () => {

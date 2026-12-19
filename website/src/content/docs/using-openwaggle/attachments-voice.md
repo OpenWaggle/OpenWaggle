@@ -76,9 +76,15 @@ To skip the review, click the send button while recording. OpenWaggle stops, wri
 
 Voice input needs macOS 13.4 or later on a Mac.
 
+### Choose the language you dictate in
+
+OpenWaggle writes out your speech in one language, the one in **Settings > General > Voice input > Voice language**. It does not detect the language you speak. German speech with English selected comes out in English.
+
+Until you pick a language, the setting shows your system's language and uses it. If voice input does not support your system's language, it uses English. Pick another language from the list and OpenWaggle keeps it until you change it. The list has the 99 languages Whisper supports.
+
 ### Where your voice goes
 
-OpenWaggle uses the Whisper base model on your computer, with automatic language detection, and never sends the audio to another service. The first time, it needs an internet connection to download the model. It then keeps the model in the `models/` folder of the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) and unloads it from memory after 5 minutes without use.
+OpenWaggle uses the Whisper base model on your computer and never sends the audio to another service. The first time, it needs an internet connection to download the model. It then keeps the model in the `models/` folder of the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) and unloads it from memory after 5 minutes without use.
 
 The text it writes is an ordinary message. When you send it to a hosted model, that provider gets the text.
 
