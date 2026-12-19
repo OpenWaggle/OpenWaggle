@@ -24,6 +24,16 @@ export interface RecoveryHostWatch {
 
 type EndpointAnswer = 'nothing-listens' | 'answers' | 'unknown'
 
+/** Codes a connect fails with when nothing listens at the endpoint: no socket file, or no pipe. */
+const NOTHING_LISTENS_CODES: ReadonlySet<unknown> = new Set(['ECONNREFUSED', 'ENOENT'])
+
+/** Whether a failed subscription found no Host: its connect was refused or found no socket. */
+export function connectFoundNothingListening(error: unknown) {
+  if (typeof error !== 'object' || error === null) return false
+  if (!('syscall' in error) || error.syscall !== 'connect') return false
+  return 'code' in error && NOTHING_LISTENS_CODES.has(error.code)
+}
+
 /** Whether anything listens at the Host's endpoint now, read again in case it was rotated. */
 export async function probeRecoveryEndpoint(
   watch: Omit<RecoveryHostWatch, 'armed'>,

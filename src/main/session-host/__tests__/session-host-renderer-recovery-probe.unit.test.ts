@@ -35,14 +35,19 @@ function timerWait(milliseconds: number, signal?: AbortSignal) {
 /**
  * A profile whose Host is gone and whose launches all fail, until `startHost` (another client,
  * such as `openwaggle run`) starts one. `frozen` leaves a Host that accepts connections and never
- * answers a subscription, as a stopped process does.
+ * answers a subscription, as a stopped process does. `hostListensAfterWatch` starts the other
+ * client's Host right after that many subscriptions failed, before this window's next launch.
  */
-function hostScenario(options: { readonly frozen?: boolean } = {}) {
+function hostScenario(
+  options: { readonly frozen?: boolean; readonly hostListensAfterWatch?: number } = {},
+) {
   const abortController = new AbortController()
   let listening = options.frozen === true
   let subscribedAt: number | undefined
   const watch = vi.fn(async (input: LocalSessionWatchInput) => {
-    if (!listening || options.frozen) {
+    if (options.frozen) throw new Error('Timed out waiting for the Local Session Host.')
+    if (!listening) {
+      if (watch.mock.calls.length === options.hostListensAfterWatch) listening = true
       throw Object.assign(new Error('connect ENOENT /state/host.sock'), {
         code: 'ENOENT',
         syscall: 'connect',
@@ -112,6 +117,23 @@ describe('a window waiting out its Host launch backoff', () => {
     expect(subscribedAt).toBeDefined()
     expect((subscribedAt ?? Infinity) - hostStartedAt).toBeLessThanOrEqual(2_000)
     expect(scenario.ensure).toHaveBeenCalledTimes(launchesBeforeHost)
+    await scenario.stop()
+  })
+
+  // The other client's Host listened before this window's launch failed for it: nothing had
+  // listened when the subscription failed, so the recovery waits no longer than a probe.
+  it('reconnects soon after a Host that came up while its own launch failed', async () => {
+    const scenario = hostScenario({ hostListensAfterWatch: 10 })
+    await vi.advanceTimersByTimeAsync(BACKOFF_BEFORE_LONG_WAIT_MS)
+    expect(scenario.watch).toHaveBeenCalledTimes(10)
+    const hostListenedAt = Date.now()
+
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    const subscribedAt = scenario.subscribedAt()
+    expect(subscribedAt).toBeDefined()
+    expect((subscribedAt ?? Infinity) - hostListenedAt).toBeLessThanOrEqual(2_000)
+    expect(scenario.ensure).toHaveBeenCalledTimes(10)
     await scenario.stop()
   })
 

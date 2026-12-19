@@ -9,6 +9,7 @@ import type { ensureLocalSessionHost } from './local-session-host-launcher'
 import { type EndpointListenerProbe, type HostGoneWatch, noticeHostGone } from './session-host-gone'
 import type { LocalSessionHostPaths, refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
+  connectFoundNothingListening,
   probeRecoveryEndpoint,
   REMOTE_RECOVERY_PROBE_INTERVAL_MS,
   type RecoveryHostWatch,
@@ -107,9 +108,11 @@ export function remoteRecoveryDelay(attempt: number, error: unknown) {
 
 /**
  * What the wait after this attempt probes, when it will be long enough to probe at all. It is
- * armed when nothing listens before `ensure` runs, so a Host that `ensure` or another client
- * (`openwaggle run`) starts meanwhile ends the wait at the next probe, and the long backoff
- * between launches never keeps a window from a Host that is already back.
+ * armed when nothing listened as this recovery began: the failed subscription's connect found no
+ * Host, or nothing listens before `ensure` runs. A Host that `ensure` or another client
+ * (`openwaggle run`) starts meanwhile then ends the wait at the next probe, even one that came up
+ * while this window's own launch failed, and the long backoff between launches never keeps a
+ * window from a Host that is already back.
  */
 async function recoveryHostWatch(input: {
   readonly paths: LocalSessionHostPaths
@@ -124,8 +127,10 @@ async function recoveryHostWatch(input: {
     return undefined
   }
   const endpoint = { paths: input.paths, refreshPaths, hasNoListener }
-  const answer = await probeRecoveryEndpoint(endpoint, input.signal)
-  const watch: RecoveryHostWatch = { ...endpoint, armed: answer === 'nothing-listens' }
+  const armed =
+    connectFoundNothingListening(input.error) ||
+    (await probeRecoveryEndpoint(endpoint, input.signal)) === 'nothing-listens'
+  const watch: RecoveryHostWatch = { ...endpoint, armed }
   return watch
 }
 
