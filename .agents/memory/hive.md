@@ -125,7 +125,7 @@ bare project Pi resources incorrectly rejects valid managed-extension tools and 
 
 `message` and `start` take `model` beside `thinking` (Local Session revision 34): on an idle Worker the Run they start uses it and it stays the Worker's model, so a Worker whose provider failed its Run keeps its transcript, worktree and Delegation instead of being cancelled and respawned. The guidance line is `sessionSettingsGuideline` in `sessions-tool-guidelines.ts` (help only, not the system prompt). The Hive tool accepts properties an action does not declare, so `refuseRunSettings` in `sessions-tool-control-payload.ts` must refuse every Session setting `follow_up`, `steer` and `replace` cannot carry; before this a `model` there, and on `start`/`message`, was dropped without a word. Rules and the provider-restriction check: providers-and-models.md.
 
-## A Worker paused by a usage limit waits for the person (ADR 0091, December 2026)
+## A Worker paused by a usage limit waits for the person (ADR 0092, December 2026)
 
 A usage limit or exhausted credits pauses a Worker's Run on a request with `respondents: 'person'`, so `hivePendingRequestOf` gives the parent `nextActor: user` (`awaiting-answer`) and the parent's `hive` answer is refused with `interaction-requires-person`. The paused Run keeps its run slot: it still counts against the Worker run ceiling until the person continues or stops it. Restarting the Worker on another model (above) is still the parent's path for other provider failures; for a usage limit only the person picks.
 

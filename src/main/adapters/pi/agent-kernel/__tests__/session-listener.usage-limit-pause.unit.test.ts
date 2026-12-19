@@ -13,7 +13,7 @@ const usage = {
 }
 
 describe('createSessionListener on a Run a usage limit pauses', () => {
-  // ADR 0091: a usage limit pauses the Run for the person, so its attempt does not end the Run.
+  // ADR 0092: a usage limit pauses the Run for the person, so its attempt does not end the Run.
   it.each([
     [
       'a usage limit the pause holds',

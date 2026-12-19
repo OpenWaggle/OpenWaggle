@@ -45,7 +45,7 @@ const SESSIONS = {
   worker: session('worker', { parentSessionId: 'root', parentTitle: 'Title root' }),
 }
 
-describe('the usage-limit notice (ADR 0091)', () => {
+describe('the usage-limit notice (ADR 0092)', () => {
   it('groups every Session one provider’s limit paused under one notification', async () => {
     const { emit, ledger, published } = setup({ sessions: SESSIONS })
     await emit(paused('root', 'i1'))

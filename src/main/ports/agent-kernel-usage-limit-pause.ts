@@ -1,5 +1,5 @@
 /**
- * What a Run's Agent harness gets for the usage-limit pause (ADR 0091), harness-neutral: whether a
+ * What a Run's Agent harness gets for the usage-limit pause (ADR 0092), harness-neutral: whether a
  * failed response pauses the Run, the person's decision, and the end of a Run they stopped.
  */
 import type { SupportedModelId } from '@shared/types/llm'

@@ -74,7 +74,7 @@ export function getAgentEndError(messages: readonly unknown[]) {
 }
 
 /**
- * Whether the failed response that ended an attempt pauses the Run for the person (ADR 0091): its
+ * Whether the failed response that ended an attempt pauses the Run for the person (ADR 0092): its
  * `agent_end` then says the Run goes on, as Pi's own retry does.
  */
 export function agentEndPausesForPerson(

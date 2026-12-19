@@ -16,28 +16,21 @@ function editedNoteText(
 }
 
 /**
- * What the user decided on a note save or removal that waited for them (#622 decision 15), or
- * null for any other confirmation. A save they edited says so, since the row then shows their text.
+ * What the user decided on a note save or removal that waited for them (#622 decision 15), or on a
+ * usage-limit pause (ADR 0092), or null for any other confirmation. A save they edited says so,
+ * since the row then shows their text.
  */
-function noteApprovalOutcome(
+export function settledConfirmationOutcome(
   interaction: Extract<AgentLoopInteraction, { kind: 'confirm' }>,
   response: Extract<AgentLoopInteractionResponse, { kind: 'confirm' }>,
 ) {
-  if (!interaction.note) return null
+  if (!interaction.note) return usageLimitPauseOutcome(interaction, response)
   const edited = editedNoteText(interaction, response) !== undefined
   const labels =
     interaction.note.change === 'save'
       ? { yes: edited ? 'Saved · edited by you' : 'Saved', no: 'Not saved' }
       : { yes: 'Removed', no: 'Not removed' }
   return { accepted: response.accepted, label: response.accepted ? labels.yes : labels.no }
-}
-
-/** The person's decision on a note approval or a usage-limit pause (ADR 0091), or null. */
-export function settledConfirmationOutcome(
-  interaction: Extract<AgentLoopInteraction, { kind: 'confirm' }>,
-  response: Extract<AgentLoopInteractionResponse, { kind: 'confirm' }>,
-) {
-  return noteApprovalOutcome(interaction, response) ?? usageLimitPauseOutcome(interaction, response)
 }
 
 /**

@@ -151,7 +151,7 @@ function runMemoryOption({
 }
 
 /**
- * A usage limit or exhausted credits pauses the Run for the person (ADR 0091). Continue makes the
+ * A usage limit or exhausted credits pauses the Run for the person (ADR 0092). Continue makes the
  * picked model the Session's, so a runtime without the Session settings store gives no pause.
  */
 function usageLimitPauseOption(

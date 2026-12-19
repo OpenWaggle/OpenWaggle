@@ -24,6 +24,7 @@ import { showsOnlyHiddenSessionsToolCalls } from '../lib/sessions-tool-visibilit
 import { applyTurnFolds, type TurnFoldInput } from '../lib/turn-fold'
 import { markTurnReplies } from '../lib/turn-reply-actions'
 import type { AgentInteractionEvent, ChatRow } from '../lib/types-chat-row'
+import { waitsOnUsageLimitPause } from '../lib/usage-limit-pause-model'
 import { groupWaggleTurnRows, withWaggleTurnFailures } from '../lib/waggle-turn-rows'
 import { createWorktreeLaunchRows, isWorktreeCreatedEvent } from '../lib/worktree-launch-row-model'
 import { isInterruptedFirstSendLaunch } from '../state/background-run-launch-model'
@@ -195,7 +196,11 @@ export function buildChatRows(params: BuildChatRowsParams) {
   appendLaunchRows()
   rows.push(...cards.withoutMessages)
   const statusFrom = rows.length
-  appendStatusRows(rows, { ...params, awaitingFirstRun: isAwaitingFirstRun(params, launchRows) })
+  appendStatusRows(rows, {
+    ...params,
+    awaitingFirstRun: isAwaitingFirstRun(params, launchRows),
+    pausedForPerson: waitsOnUsageLimitPause(params.interactionEvents ?? []),
+  })
   // A failed launch's card says why, with Retry, Work locally and Cancel: no second card for the
   // same failure, nor for an earlier one a refused Retry replaced. Only the error row goes; the
   // error still keeps "Finishing" and "Starting session" from showing. A launch the renderer marked

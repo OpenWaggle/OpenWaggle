@@ -3,12 +3,15 @@ import { SessionId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
 import {
   continueOnModel,
-  isUsageLimitPauseRequest,
   pausesOnSameLimit,
   STOP_PAUSED_RUN,
+  WAIT_FOR_RESET,
+} from '../usage-limit-pause-answers'
+import {
+  isUsageLimitPauseRequest,
   type UsageLimitPauseRequest,
   usageLimitPauseOutcome,
-  WAIT_FOR_RESET,
+  waitsOnUsageLimitPause,
 } from '../usage-limit-pause-model'
 
 function pause(sessionId: string, provider: string, createdAt: number) {
@@ -38,7 +41,7 @@ const sessions = (...interactions: AgentLoopInteraction[]) =>
     interactions.map((interaction) => [interaction.sessionId, { interactions: [interaction] }]),
   )
 
-describe('the usage-limit pause rows (ADR 0091)', () => {
+describe('the usage-limit pause rows (ADR 0092)', () => {
   it('puts the Session on screen first, then the same provider’s pauses in the order they came', () => {
     const current = pause('current', 'openai', 30)
     const rows = pausesOnSameLimit({
@@ -67,5 +70,21 @@ describe('the usage-limit pause rows (ADR 0091)', () => {
     })
     expect(usageLimitPauseOutcome(request, WAIT_FOR_RESET)?.label).toBe('Waited for the reset')
     expect(usageLimitPauseOutcome(request, STOP_PAUSED_RUN)?.label).toBe('Stopped')
+  })
+
+  it('keeps the status row quiet only while a pause waits unanswered', () => {
+    const request = pause('a', 'openai', 1)
+    const asked = { type: 'agent_interaction_request', interaction: request, timestamp: 1 } as const
+    const answered = {
+      type: 'agent_interaction_resolved',
+      runId: request.runId,
+      interactionId: request.interactionId,
+      kind: 'confirm',
+      status: 'resolved',
+      timestamp: 2,
+    } as const
+    expect(waitsOnUsageLimitPause([asked])).toBe(true)
+    expect(waitsOnUsageLimitPause([asked, answered])).toBe(false)
+    expect(waitsOnUsageLimitPause([])).toBe(false)
   })
 })

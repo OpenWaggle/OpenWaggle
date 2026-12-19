@@ -29,7 +29,7 @@ export const confirmResponseSchema = Schema.Struct({
   /** A note approval's text as the user edited it before saving; absent when they did not. */
   noteText: Schema.optionalKey(sessionInputTextSchema),
   /**
-   * A usage-limit pause's answer with `accepted: true` (ADR 0091): continue on the model the person
+   * A usage-limit pause's answer with `accepted: true` (ADR 0092): continue on the model the person
    * picked, or wait for the limit to reset. `accepted: false` is Stop.
    */
   usageLimit: Schema.optionalKey(

@@ -9,7 +9,7 @@ import type {
   AgentLoopInteractionSubmitResult,
 } from '@shared/types/agent-loop-interaction'
 import { noteTextIsValid } from './agent-loop-note-approval-response'
-import { usageLimitAnswerRefusal } from './agent-loop-usage-limit-response'
+import { usageLimitAnswerRefusal } from './usage-limit-pause-request'
 
 /**
  * Who answers: a person surface or automation, which the answer's caller decides

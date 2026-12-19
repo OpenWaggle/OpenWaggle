@@ -17,7 +17,7 @@ import {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent'
 import { classifyErrorMessage } from '@shared/domain/error-classifier'
-import { isUsageLimitPauseLimit } from '@shared/domain/usage-limit-pause'
+import { isUsageLimitPauseLimit } from '../../../application/usage-limit-pause-request'
 import { SupportedModelId } from '@shared/types/brand'
 import { Type } from 'typebox'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -126,7 +126,7 @@ function contextOmissions(session: Awaited<ReturnType<typeof createSession>>['se
     )
 }
 
-describe('usage-limit pause extension (ADR 0091)', () => {
+describe('usage-limit pause extension (ADR 0092)', () => {
   it('continues the same step on the picked model without running the tool call again', async () => {
     const pause = pauseDeciding({ kind: 'continue', model: SupportedModelId('other/big') })
     const { session, toolRuns } = await createSession({

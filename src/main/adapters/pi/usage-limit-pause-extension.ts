@@ -1,5 +1,5 @@
 /**
- * The usage-limit pause's Pi adapter (ADR 0091). When a classic Run's last response failed on a
+ * The usage-limit pause's Pi adapter (ADR 0092). When a classic Run's last response failed on a
  * provider's usage limit or exhausted credits, the Run does not settle: before Pi settles it
  * (`agent_before_settle`), this asks the application layer for the person's decision, which can
  * take as long as the person does. Continue switches Pi to the picked model with `setModel`;

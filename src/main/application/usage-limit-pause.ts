@@ -1,5 +1,5 @@
 /**
- * The usage-limit pause (ADR 0091). A Run that a provider's usage limit or exhausted credits
+ * The usage-limit pause (ADR 0092). A Run that a provider's usage limit or exhausted credits
  * stopped does not fail: it waits for the person, as a pending approval does, on a request docked
  * above the composer. The person picks a model to continue on (none is preselected or suggested,
  * and OpenWaggle never switches by itself), waits for the reset when the provider named one, or
@@ -7,7 +7,6 @@
  * the Worker waiting on the person and cannot answer for them. The paused Run keeps its run slot.
  */
 import { classifyErrorMessage } from '@shared/domain/error-classifier'
-import { isUsageLimitPauseLimit } from '@shared/domain/usage-limit-pause'
 import { RunId, SupportedModelId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
@@ -22,6 +21,7 @@ import { requestAgentLoopInteraction } from './agent-loop-interaction-broker'
 import { forgetRefusedContinuation } from './pi-session-refused-continuations'
 import { sessionModelSwitchRefusal } from './project-provider-restriction'
 import {
+  isUsageLimitPauseLimit,
   modelChoices,
   type PausedLimit,
   pausedLimitOf,

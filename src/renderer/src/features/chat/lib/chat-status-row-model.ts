@@ -1,3 +1,5 @@
+import { TIME_UNIT } from '@shared/constants/time'
+import { formatElapsed } from '@/shared/lib/format'
 import type { StreamingPhaseState } from '../hooks/useStreamingPhase'
 import type { AgentCompactionStatus } from './compaction-lifecycle'
 import type { ChatRow } from './types-chat-row'
@@ -27,6 +29,8 @@ interface StatusRowInput {
    */
   readonly awaitingFirstRun?: boolean
   readonly extensionStatus?: ExtensionStatusRowInput
+  /** A usage-limit pause waits for the person: no "Thinking" under its card (ADR 0092). */
+  readonly pausedForPerson?: boolean
 }
 
 /**
@@ -51,6 +55,38 @@ function withExtensionStatus(rows: ChatRow[], from: number, status: ExtensionSta
   }
 }
 
+/** A retry's status text: Pi's own retry, a provider's rate-limit wait (#511), or a usage-limit reset. */
+export function retryStatusLabel(row: {
+  readonly attempt: number
+  readonly maxAttempts: number
+  readonly delayMs: number
+  readonly rateLimitedBy?: string
+}) {
+  const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
+  if (row.rateLimitedBy !== undefined) {
+    // Attempt 0: another Run on the connection was told to wait, and this one waits with it.
+    const action = row.attempt > 0 ? 'retrying in' : 'continuing in'
+    return `Rate limited by ${row.rateLimitedBy}, ${action} ${String(seconds)} s…`
+  }
+  // Pi retries after two minutes at most (the rate-limit cap); a longer wait is for a usage limit
+  // to reset, which the person chose (ADR 0092).
+  if (row.delayMs > TIME_UNIT.TWO_MINUTES_MS) {
+    return `Waiting for the usage limit to reset, retrying in ${formatElapsed(row.delayMs)}…`
+  }
+  return `Retrying (${String(row.attempt)}/${String(row.maxAttempts)}) in ${String(seconds)}s…`
+}
+
+// The phase the Run reports, else "Thinking" while it runs, unless it waits for the person.
+function appendWorkingRow(rows: ChatRow[], input: StatusRowInput) {
+  const { current } = input.phase
+  if (current) {
+    rows.push({ type: 'phase-indicator', label: current.label, elapsedMs: current.elapsedMs })
+    return
+  }
+  if (!input.isLoading || input.pausedForPerson) return
+  rows.push({ type: 'phase-indicator', label: 'Thinking', elapsedMs: input.phase.totalElapsedMs })
+}
+
 // A failed Run shows its error while it settles; a clean one says it is being wrapped up.
 function appendFinishingRow(rows: ChatRow[], input: StatusRowInput) {
   if (!input.isFinishing || input.phase.current || input.isLoading || input.error) return
@@ -65,32 +101,12 @@ export function appendStatusRows(rows: ChatRow[], input: StatusRowInput) {
 
 function appendRunStatusRows(rows: ChatRow[], input: StatusRowInput) {
   if (input.compactionStatus?.type === 'retrying') {
-    rows.push({
-      type: 'retry-status',
-      attempt: input.compactionStatus.attempt,
-      maxAttempts: input.compactionStatus.maxAttempts,
-      delayMs: input.compactionStatus.delayMs,
-      ...(input.compactionStatus.rateLimitedBy === undefined
-        ? {}
-        : { rateLimitedBy: input.compactionStatus.rateLimitedBy }),
-    })
+    const { attempt } = input.compactionStatus
+    rows.push({ type: 'retry-status', attempt, label: retryStatusLabel(input.compactionStatus) })
     return
   }
   if (input.compactionStatus?.type === 'compacting') return
-  if (input.phase.current) {
-    rows.push({
-      type: 'phase-indicator',
-      label: input.phase.current.label,
-      elapsedMs: input.phase.current.elapsedMs,
-    })
-  }
-  if (!input.phase.current && input.isLoading) {
-    rows.push({
-      type: 'phase-indicator',
-      label: 'Thinking',
-      elapsedMs: input.phase.totalElapsedMs,
-    })
-  }
+  appendWorkingRow(rows, input)
   appendFinishingRow(rows, input)
   if (!input.phase.current && !input.isLoading && !input.error && input.awaitingFirstRun) {
     rows.push({ type: 'phase-indicator', label: 'Starting session', elapsedMs: 0 })

@@ -28,7 +28,7 @@ Part C of issue #511. Part A (PR #642) taught OpenWaggle to tell a **Provider us
 - The Host computes the choices and the reset time when the pause opens. The renderer only shows them.
 - In the Pi adapter, an extension on Pi's `agent_before_settle` sees a Run about to settle on a response that failed with a usage limit. It holds the Run there until the person answers. On Continue it calls Pi's `setModel`, appends a `context_edit` that drops the failed response from the model's context (Pi's own retry does the same), and returns `continue: true`, so Pi asks the new model for the same step. Tool results already in the context stay; no tool runs again. Wait for reset does the same on the Run's own model after the wait.
 - While paused, the Run's `agent_end` for the failed response is marked `willRetry`, so the renderer shows no error card until the person stops it.
-- The fields ship in Local Session revision 37, which was unreleased when this landed (beta.55 shipped revision 36).
+- The fields joined Local Session revision 38 before it shipped (beta.56 shipped revision 37). A client and a Host on different revisions are refused at the handshake, so neither meets a field it cannot decode.
 
 ## Considered Options
 

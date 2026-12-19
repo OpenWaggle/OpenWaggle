@@ -86,7 +86,7 @@ export interface AgentKernelRunInput {
   readonly chatInstructions?: string
   /** The Run's Memory (#622): its opening notes and note tools; absent when the Run gets none. */
   readonly memory?: AgentKernelRunMemory
-  /** A classic Run's usage-limit pause (ADR 0091); absent, a usage limit fails the Run. */
+  /** A classic Run's usage-limit pause (ADR 0092); absent, a usage limit fails the Run. */
   readonly usageLimitPause?: AgentKernelUsageLimitPause
   readonly skillToggles?: Readonly<Record<string, boolean>>
   readonly agentDefinitionToggles?: Readonly<Record<string, boolean>>

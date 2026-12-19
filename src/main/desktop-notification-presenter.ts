@@ -120,7 +120,7 @@ export function presentDesktopNotificationEvent(payload: SessionHostEventPayload
     if (standing && standing.revision >= notification.revision) return
     state.outstanding.delete(notification.id)
     state.outstanding.set(notification.id, notification)
-    // One notice per usage limit: a Session joining it updates it without a sound (ADR 0091).
+    // One notice per usage limit: a Session joining it updates it without a sound (ADR 0092).
     present(notification, standing !== undefined && notification.reason === 'usage-limit')
     refreshDesktopNotificationBadge()
     return

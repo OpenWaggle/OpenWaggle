@@ -37,7 +37,7 @@ export function personOnlyRefusalMessage(interaction: RespondentFields) {
     return 'Only a person can answer a note approval; it is waiting in the app.'
   }
   if (interaction.usageLimit !== undefined) {
-    // ADR 0091: only the person picks the model a paused Run continues on, or waits, or stops it.
+    // ADR 0092: only the person picks the model a paused Run continues on, or waits, or stops it.
     return 'Only a person can answer a usage-limit pause; it is waiting in the app.'
   }
   return 'Only a person can answer this request; it is waiting in the app.'

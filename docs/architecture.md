@@ -118,7 +118,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0089-the-main-process-runs-on-effect-platform-services-and-picks-its-runtime-at-the-composition-root.md`
 - `docs/adr/0090-the-session-host-runs-without-electron.md`
 - `docs/adr/0091-the-session-host-reads-provider-usage-with-the-stored-credential-and-never-renews-it.md`
-- `docs/adr/0091-a-run-stopped-by-a-usage-limit-waits-for-the-person.md`
+- `docs/adr/0092-a-run-stopped-by-a-usage-limit-waits-for-the-person.md`
 
 ## Testing
 

@@ -1,5 +1,4 @@
 import { matchBy } from '@diegogbrisa/ts-match'
-import { hivePendingRequestOf } from '@shared/domain/hive-next-actor'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import type { HivePendingRequest } from '@shared/types/hive-next-actor'
 import type {
@@ -21,8 +20,7 @@ import {
   type DesktopNotificationLedger,
   sessionNotificationTarget,
 } from './desktop-notification-ledger'
-import { interactionPreview, needsYouReason } from './interaction-notification-copy'
-import { UsageLimitNotice } from './usage-limit-notice'
+import { NeedsYouNotices } from './needs-you-notices'
 import {
   type CompletedRootRun,
   originOfRun,
@@ -55,14 +53,14 @@ export class DesktopNotificationObserver {
   private readonly lastError = new Map<string, string>()
   private readonly notifiedRuns = new Set<string>()
   private readonly readyToRead: ReadyToReadAfterWorkers
-  private readonly usageLimit: UsageLimitNotice
+  private readonly needsYou: NeedsYouNotices
 
   private readonly dependencies: DesktopNotificationObserverDependencies
 
   constructor(dependencies: DesktopNotificationObserverDependencies) {
     this.dependencies = dependencies
     this.readyToRead = new ReadyToReadAfterWorkers(dependencies)
-    this.usageLimit = new UsageLimitNotice(dependencies.ledger)
+    this.needsYou = new NeedsYouNotices(dependencies)
   }
 
   handle(envelope: SessionHostEventEnvelope) {
@@ -134,7 +132,7 @@ export class DesktopNotificationObserver {
         this.onInteractionRequest(sessionId, request.interaction, occurredAt),
       )
       .with('agent_interaction_resolved', (resolved) =>
-        this.onInteractionResolved(sessionId, resolved.interactionId, occurredAt),
+        this.needsYou.resolved(sessionId, resolved.interactionId, occurredAt),
       )
       .otherwise(() => Effect.void)
   }
@@ -149,36 +147,7 @@ export class DesktopNotificationObserver {
         ? this.onAgentError(sessionId, interaction.runId, interaction.message, occurredAt)
         : Effect.void
     }
-    const request = hivePendingRequestOf(interaction)
-    if (request === null) return Effect.void
-    // A usage-limit pause joins its provider's one notice instead of notifying alone (ADR 0091).
-    const usageLimit = this.usageLimit.owns(interaction)
-      ? this.usageLimit.paused(sessionId, interaction, occurredAt)
-      : null
-    return Effect.gen({ self: this }, function* () {
-      const session = yield* this.dependencies.facts.session(sessionId)
-      if (!session || session.archived) return
-      if (usageLimit !== null) return yield* usageLimit
-      // Needs you notifies for every Session, Workers included, whoever started the Run.
-      yield* this.dependencies.ledger.show({
-        target: sessionNotificationTarget(sessionId),
-        candidate: { category: 'needs-you', reason: needsYouReason(request) },
-        subject: { sessionId, projectPath: session.projectPath },
-        title: session,
-        preview: interactionPreview(interaction),
-        occurredAt,
-      })
-    })
-  }
-
-  private onInteractionResolved(sessionId: string, interactionId: string, occurredAt: number) {
-    const grouped = this.usageLimit.resolved(interactionId, occurredAt)
-    if (grouped !== null) return grouped
-    const target = sessionNotificationTarget(sessionId)
-    const standing = this.dependencies.ledger.get(target)
-    if (standing?.category !== 'needs-you' || standing.reason === 'stuck') return Effect.void
-    if (this.dependencies.pendingRequest(sessionId) !== null) return Effect.void
-    return this.dependencies.ledger.withdraw(target)
+    return this.needsYou.requested(sessionId, interaction, occurredAt)
   }
 
   private onAgentError(sessionId: string, runId: string, message: string, occurredAt: number) {
@@ -305,7 +274,7 @@ export class DesktopNotificationObserver {
       this.readyToRead.drop(payload.sessionId)
       this.lastReply.delete(payload.sessionId)
       this.lastError.delete(payload.sessionId)
-      return this.usageLimit
+      return this.needsYou
         .forgetSession(payload.sessionId, Date.now())
         .pipe(
           Effect.andThen(

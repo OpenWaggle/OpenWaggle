@@ -156,7 +156,7 @@ const failure = (errorMessage: string) => ({
   failedAt: FAILED_AT,
 })
 
-describe('the usage-limit pause (ADR 0091)', () => {
+describe('the usage-limit pause (ADR 0092)', () => {
   it.each([
     ['a usage limit', USAGE_LIMIT, true],
     ['exhausted credits', CREDITS, true],

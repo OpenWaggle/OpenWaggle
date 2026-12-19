@@ -587,7 +587,7 @@ The allowance a provider plan grants over a period, such as a ChatGPT or Claude 
 _Avoid_: quota, rate limit (a usage limit lasts hours, not seconds), credits
 
 **Usage-limit pause**:
-What a Run does when a **Provider usage limit** or exhausted **Provider credits** stops it: it waits for the person instead of failing, keeps its run slot, and only a person answers it. The person picks a model to continue on from an empty picker (the allowed models of other providers), waits for the reset when the provider named one, or stops the Run. Continue retries the failed step on the picked model without repeating a tool call. One notice gathers every Session the same provider's limit paused. A **Provider rate limit** never pauses a Run, and a Waggle Run fails instead (ADR 0091).
+What a Run does when a **Provider usage limit** or exhausted **Provider credits** stops it: it waits for the person instead of failing, keeps its run slot, and only a person answers it. The person picks a model to continue on from an empty picker (the allowed models of other providers), waits for the reset when the provider named one, or stops the Run. Continue retries the failed step on the picked model without repeating a tool call. One notice gathers every Session the same provider's limit paused. A **Provider rate limit** never pauses a Run, and a Waggle Run fails instead (ADR 0092).
 _Avoid_: fallback, auto-switch (OpenWaggle never switches the model), quota pause
 
 **Provider credits**:

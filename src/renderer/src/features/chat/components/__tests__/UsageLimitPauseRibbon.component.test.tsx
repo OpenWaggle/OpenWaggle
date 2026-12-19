@@ -50,6 +50,8 @@ async function renderPause(current: AgentLoopInteraction) {
   await renderInMemoryRouter(
     <AgentInteractionComposerPrompt interactions={[current]} onRespond={onRespond} />,
   )
+  // The card is a lazy chunk (ADR 0092): it shows once loaded.
+  await screen.findByText('Waiting for you')
   return onRespond
 }
 
@@ -59,7 +61,7 @@ afterEach(() => {
   }
 })
 
-describe('UsageLimitPauseRibbon (ADR 0091)', () => {
+describe('UsageLimitPauseRibbon (ADR 0092)', () => {
   it('preselects no model and enables Continue only after the person picks one', async () => {
     const onRespond = await renderPause(pause('root', { resetsAt: CREATED_AT + 60_000 }))
 

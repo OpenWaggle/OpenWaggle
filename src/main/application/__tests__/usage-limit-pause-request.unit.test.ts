@@ -1,19 +1,19 @@
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import { agentLoopInteractionSchema } from '@shared/schemas/agent-loop-interaction-request'
 import { describe, expect, it } from 'vitest'
+import { usageLimitNotice } from '@shared/utils/desktop-notification-copy'
 import {
   isUsageLimitPauseLimit,
   providerLimitResetAt,
   usageLimitModelChoices,
-  usageLimitNotice,
-} from '../usage-limit-pause'
+} from '../usage-limit-pause-request'
 
 const AT = Date.UTC(2026, 11, 18, 12, 0)
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-describe('the usage-limit pause rules (ADR 0091)', () => {
+describe('the usage-limit pause rules (ADR 0092)', () => {
   it.each([
     ['usage-limit-reached', true],
     ['insufficient-credits', true],

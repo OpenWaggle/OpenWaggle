@@ -112,7 +112,7 @@ export function classicRunInlineExtensions(input: ClassicRunExtensionInput) {
     input.sessionsExtensionFactory,
     // The Run's notes in its opening and its note tools (#622); absent when it gets no Memory.
     input.memory ? createMemoryExtension(input.memory) : undefined,
-    // A usage limit or exhausted credits waits for the person before the Run settles (ADR 0091).
+    // A usage limit or exhausted credits waits for the person before the Run settles (ADR 0092).
     input.usageLimitPause ? createUsageLimitPauseExtension(input.usageLimitPause) : undefined,
     ...(input.extensionFactories ?? []),
     ...(input.sessionIdentityContext
