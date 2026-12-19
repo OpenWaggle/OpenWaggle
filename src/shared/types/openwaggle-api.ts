@@ -174,6 +174,9 @@ export interface OpenWaggleApi
   // Voice
   transcribeVoiceLocal: IpcInvokeMethod<'voice:transcribe-local'>
   getSystemVoiceLanguage: IpcInvokeMethod<'voice:get-system-language'>
+  getVoiceModelStatus: IpcInvokeMethod<'voice:get-model-status'>
+  prepareVoiceModel: IpcInvokeMethod<'voice:prepare-model'>
+  onVoiceModelStatus: IpcEventMethod<'voice:model-status-changed'>
 
   getStandardsStatus: IpcInvokeMethod<'standards:get-status'>
   getEffectiveAgents: IpcInvokeMethod<'standards:get-effective-agents'>

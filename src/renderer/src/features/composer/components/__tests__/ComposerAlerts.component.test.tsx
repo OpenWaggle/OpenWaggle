@@ -26,4 +26,23 @@ describe('ComposerAlerts', () => {
     expect(onDismiss).toHaveBeenCalledOnce()
     expect(screen.queryByLabelText('Dismiss message: Branch created.')).toBeNull()
   })
+
+  it('offers the action an alert carries, such as Retry', () => {
+    const onClick = vi.fn()
+    render(
+      <ComposerAlerts
+        alerts={[
+          {
+            id: 'voice-error',
+            message: "Couldn't download the voice model.",
+            action: { label: 'Retry', onClick },
+          },
+        ]}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(onClick).toHaveBeenCalledOnce()
+  })
 })

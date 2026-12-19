@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
+import type { VoiceRecorderMode } from '../hooks/useVoiceCapture'
 import { ComposerAttachButton } from './ComposerAttachButton'
 import { ComposerModelPicker } from './ComposerModelPicker'
 import { type ComposerRunFinishing, ComposerSendControls } from './ComposerSendControls'
@@ -21,7 +22,7 @@ interface ComposerToolbarProps {
     readonly savesEdit?: boolean
   }
   readonly onToggleVoice: () => void
-  readonly voiceMode: 'idle' | 'recording' | 'transcribing'
+  readonly voiceMode: VoiceRecorderMode
   readonly fileInputRef: RefObject<HTMLInputElement | null>
   /**
    * A queued-message edit's bar, in a short chat: it takes the place of the model, thinking and

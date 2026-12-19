@@ -176,6 +176,7 @@ export function Composer({
           attachments={attachments}
           voiceError={voice.error}
           onClearVoiceError={voice.clearError}
+          onRetryVoice={voice.retryModelDownload}
         />
         <ComposerEditorArea
           onSubmit={submit}

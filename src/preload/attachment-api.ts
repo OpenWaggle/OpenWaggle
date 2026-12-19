@@ -16,4 +16,7 @@ export const attachmentApi = {
   onPrepareAttachmentFromTextProgress: on('attachments:prepare-from-text-progress'),
   transcribeVoiceLocal: invoke('voice:transcribe-local'),
   getSystemVoiceLanguage: invoke('voice:get-system-language'),
+  getVoiceModelStatus: invoke('voice:get-model-status'),
+  prepareVoiceModel: invoke('voice:prepare-model'),
+  onVoiceModelStatus: on('voice:model-status-changed'),
 }

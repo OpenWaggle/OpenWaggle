@@ -26,6 +26,7 @@ import type { AgentTransportEvent } from './stream'
 import type { TerminalActivitySnapshot, TerminalWindowEventPayload } from './terminal'
 import type { UpdateStatus } from './updater'
 import type { GitActionProgressEvent } from './vcs'
+import type { VoiceModelStatus } from './voice'
 import type { WaggleStreamMetadata, WaggleTurnEvent } from './waggle'
 import type { WorkspaceFilesChangedEvent } from './workspace-files'
 
@@ -234,5 +235,9 @@ export interface IpcEventChannelMap {
   }
   'updater:status-changed': {
     payload: UpdateStatus
+  }
+  /** The voice model's download moved on (#464); read the current one with `voice:get-model-status`. */
+  'voice:model-status-changed': {
+    payload: VoiceModelStatus
   }
 }
