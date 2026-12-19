@@ -60,6 +60,7 @@ export function makeHostBrowserSetupSystem(
       userId: host.userId,
       sudoUser: readEnvironmentVariables(['SUDO_USER']).SUDO_USER,
       sandboxDisabled: hostBrowserSandboxDisabled(host),
+      browsersPath: browsers,
       exists: (file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)),
       readFile: (file) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => null)),
       writeTemporaryFile: (content) =>

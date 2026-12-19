@@ -1,32 +1,42 @@
-import {
-  HOST_BROWSER_BROWSERS_FOLDER,
-  HOST_BROWSER_DIRECTORY_NAME,
-} from './host-browser-install-paths'
-
 /**
  * What `openwaggle browser setup` puts on a Linux host (ADR 0091), modelled on t3code's
  * `t3 browser setup` (MIT, pingdotgg/t3code apps/server/src/preview/PreviewBrowserHost.ts).
  */
+
+/** Playwright's folder for each Chrome Headless Shell build it installs. */
+const BROWSER_FOLDER_PREFIX = 'chromium_headless_shell-'
 
 /** Set on Ubuntu 23.10 and later: an unprivileged user namespace needs an AppArmor profile. */
 export const USERNS_RESTRICTION_PATH = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
 export const HOST_BROWSER_APPARMOR_PROFILE_NAME = 'openwaggle-chrome-headless-shell'
 export const HOST_BROWSER_APPARMOR_PROFILE_PATH = `/etc/apparmor.d/${HOST_BROWSER_APPARMOR_PROFILE_NAME}`
 
+/** AppArmor reads these as globbing or quoting in a path; a backslash makes each literal. */
+const APPARMOR_SPECIAL_CHARACTERS = /[\\"*?[\]{}^]/gu
+
+/** `path` as part of an AppArmor path that matches only itself. */
+function appArmorLiteral(path: string) {
+  return path.replace(APPARMOR_SPECIAL_CHARACTERS, (character) => `\\${character}`)
+}
+
 /**
  * Ubuntu's own Chrome profile: `unconfined` adds nothing but `userns`, which Chrome's sandbox
- * needs, for the Chrome Headless Shell builds under any Host browser folder.
+ * needs, for the Chrome Headless Shell builds in this Host's browser folder and no other path, so
+ * no other program and no other user's files get user namespaces through it.
  */
-export const HOST_BROWSER_APPARMOR_PROFILE = `# Written by \`openwaggle browser setup\`: lets the Session Host's headless browser use Chrome's sandbox.
+export function hostBrowserAppArmorProfile(browsersPath: string) {
+  const builds = appArmorLiteral(`${browsersPath}/${BROWSER_FOLDER_PREFIX}`)
+  return `# Written by \`openwaggle browser setup\`: lets the Session Host's headless browser use Chrome's sandbox.
 abi <abi/4.0>,
 include <tunables/global>
 
-profile ${HOST_BROWSER_APPARMOR_PROFILE_NAME} /**/${HOST_BROWSER_DIRECTORY_NAME}/${HOST_BROWSER_BROWSERS_FOLDER}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell flags=(unconfined) {
+profile ${HOST_BROWSER_APPARMOR_PROFILE_NAME} "${builds}*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {
   userns,
 
   include if exists <local/${HOST_BROWSER_APPARMOR_PROFILE_NAME}>
 }
 `
+}
 
 /**
  * The libraries Chrome Headless Shell loads. Ubuntu 24.04 and Debian 13 renamed some to a `t64`

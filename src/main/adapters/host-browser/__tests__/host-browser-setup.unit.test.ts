@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { runHostBrowserSetup, type HostBrowserSetupSystem } from '../host-browser-setup'
 import {
   aptOffersPackage,
-  HOST_BROWSER_APPARMOR_PROFILE,
   HOST_BROWSER_APPARMOR_PROFILE_PATH,
   missingLibrariesFrom,
   USERNS_RESTRICTION_PATH,
@@ -22,7 +21,10 @@ interface FakeHost {
   readonly offered?: readonly string[]
   readonly font?: boolean
   readonly browsers?: Readonly<Record<string, { version: string; ldd: string }>>
+  readonly browsersPath?: string
 }
+
+const BROWSERS_PATH = '/home/ada/.config/OpenWaggle/host-browser/browsers'
 
 /** What the host's commands print: fontconfig, dpkg, apt and a downloaded browser. */
 function captured(host: FakeHost, command: string, name: string) {
@@ -47,6 +49,7 @@ function fakeSystem(host: FakeHost) {
     userId: host.userId ?? 1000,
     sudoUser: host.sudoUser,
     sandboxDisabled: false,
+    browsersPath: host.browsersPath ?? BROWSERS_PATH,
     exists: (file) =>
       Effect.succeed(
         (file === HOST_BROWSER_APPARMOR_PROFILE_PATH && host.profileOnDisk === true) ||
@@ -118,11 +121,30 @@ describe('openwaggle browser setup', () => {
       restricted: true,
       installed: EVERY_LIBRARY,
     })
-    expect(temporaryFiles).toEqual([HOST_BROWSER_APPARMOR_PROFILE])
+    expect(temporaryFiles).toHaveLength(1)
     expect(commands).toEqual([
       `sudo -- install -m 0644 /tmp/profile ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`,
       `sudo -- apparmor_parser -r ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`,
     ])
+  })
+
+  it("writes the profile for this Host's browser folder only, not any user's", async () => {
+    const { temporaryFiles } = await setup({ restricted: true, installed: EVERY_LIBRARY })
+    const attachment = temporaryFiles[0]?.split('\n').find((line) => line.startsWith('profile '))
+    expect(attachment).toBe(
+      `profile openwaggle-chrome-headless-shell "${BROWSERS_PATH}/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell" flags=(unconfined) {`,
+    )
+  })
+
+  it("keeps globbing and quotes in the folder's name literal", async () => {
+    const { temporaryFiles } = await setup({
+      restricted: true,
+      installed: EVERY_LIBRARY,
+      browsersPath: '/home/a "b"/{x}*/browsers',
+    })
+    expect(temporaryFiles[0]).toContain(
+      '"/home/a \\"b\\"/\\{x\\}\\*/browsers/chromium_headless_shell-*/',
+    )
   })
 
   it('leaves a profile already on disk as it is, and loads it again as root', async () => {

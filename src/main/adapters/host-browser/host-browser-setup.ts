@@ -2,10 +2,10 @@ import * as Effect from 'effect/Effect'
 import { HOST_BROWSER_SANDBOX_VARIABLE } from './host-headless-browser-launch'
 import {
   aptOffersPackage,
-  HOST_BROWSER_APPARMOR_PROFILE,
   HOST_BROWSER_APPARMOR_PROFILE_PATH,
   HOST_BROWSER_DEBIAN_PACKAGES,
   HOST_BROWSER_FONT_PACKAGES,
+  hostBrowserAppArmorProfile,
   missingLibrariesFrom,
   USERNS_RESTRICTION_PATH,
 } from './host-browser-setup-plan'
@@ -20,6 +20,8 @@ export interface HostBrowserSetupSystem {
   /** `SUDO_USER`: set when a person ran the command through sudo. */
   readonly sudoUser: string | undefined
   readonly sandboxDisabled: boolean
+  /** This Host's browser folder, the only one the AppArmor profile lets use Chrome's sandbox. */
+  readonly browsersPath: string
   readonly exists: (path: string) => Effect.Effect<boolean>
   readonly readFile: (path: string) => Effect.Effect<string | null>
   /** Writes a temporary file the program's scope removes, and returns its path. */
@@ -143,7 +145,9 @@ const installProfile = (system: HostBrowserSetupSystem) =>
   Effect.gen(function* () {
     // A profile already on disk may carry an administrator's edits, so it is loaded as it is.
     if (!(yield* system.exists(HOST_BROWSER_APPARMOR_PROFILE_PATH))) {
-      const written = yield* system.writeTemporaryFile(HOST_BROWSER_APPARMOR_PROFILE)
+      const written = yield* system.writeTemporaryFile(
+        hostBrowserAppArmorProfile(system.browsersPath),
+      )
       yield* runAsRoot(system, `write ${HOST_BROWSER_APPARMOR_PROFILE_PATH}`, 'install', [
         '-m',
         '0644',
