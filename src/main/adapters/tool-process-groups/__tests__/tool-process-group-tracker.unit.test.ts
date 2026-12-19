@@ -120,4 +120,29 @@ describe("recording the process group of each tool call's shell", () => {
     await first
     expect(files.size).toBe(0)
   })
+
+  it('records a long-lived group until its record is ended, and survives a failed write', async () => {
+    const spawns = fakeSpawns()
+    const { files, store } = fakeStore()
+    const tracker = createToolProcessGroupTracker({
+      store,
+      watchSpawns: spawns.watch,
+      now: () => NOW,
+      hostPid: 77,
+    })
+
+    const endRecord = tracker.recordGroup(6060)
+    await Promise.resolve()
+    expect([...files.values()]).toEqual([{ pgid: 6060, recordedAt: NOW, hostPid: 77 }])
+    await endRecord()
+    expect(files.size).toBe(0)
+
+    const failing = createToolProcessGroupTracker({
+      store: { ...store, write: () => Promise.reject(new Error('disk full')) },
+      watchSpawns: spawns.watch,
+      now: () => NOW,
+      hostPid: 77,
+    })
+    await expect(failing.recordGroup(6061)()).resolves.toBeUndefined()
+  })
 })

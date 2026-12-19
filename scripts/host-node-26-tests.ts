@@ -67,6 +67,7 @@ export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/adapters/host-browser/__tests__/playwright-browser-installer.integration.test.ts',
   'src/main/session-host/__tests__/appimage-session-host-launch.integration.test.ts',
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/host-command-process-groups.integration.test.ts',
   'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.integration.test.ts',
 ] as const
 

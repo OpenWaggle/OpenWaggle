@@ -1,8 +1,9 @@
 /**
  * Kills the tool process groups a Session Host that died mid-call left running. Pi starts each
  * shell of the agent's bash tool as the leader of its own process group, so a Host killed with
- * SIGKILL takes none of them along: a `sleep` or a dev server keeps running with ppid 1. The Host
- * records each group while the call runs (`tool-process-group-tracker.ts`); the next Host, once it
+ * SIGKILL takes none of them along: a `sleep` or a dev server keeps running with ppid 1. So does
+ * each command Effect's spawner starts for the Host itself, detached by default on POSIX. The Host
+ * records each group while it lives (`tool-process-group-tracker.ts`); the next Host, once it
  * owns the profile and before any Run starts, kills every recorded group that still runs.
  *
  * A process id can be reused once its process has gone, so a group is killed only while its
@@ -10,8 +11,8 @@
  * group whose leader has gone is left alone: a new process that took the id as its own group and
  * exited, as a daemon's double fork does, leaves members that started after the record just as
  * the recorded shell's would, so nothing tells the two apart. Little escapes: Pi ends a call
- * 100 ms after its shell exits, and its record with it, so a record names a leaderless group only
- * if the Host died in that window.
+ * 100 ms after its shell exits, and its record with it, and Effect stops a command's group when
+ * its scope closes, usually just after the command exits, so a leaderless recorded group is rare.
  */
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'

@@ -5,12 +5,19 @@
  * call runs inside an async context and the first child process created in it is its shell
  * (`child-process-spawns.ts`); on POSIX Pi makes that shell the leader of its own group.
  *
+ * The Host's other children that lead a group of their own are recorded the same way for as long
+ * as they live: each command the platform spawner starts detached (`process-group-spawns.ts`).
+ *
  * Only the Host that owns the profile records, from when it starts (`startRecording`). Windows has
  * no process groups and records nothing: there libuv's job object ends the shell with the Host,
  * though not what the shell started.
  */
 import { createLogger } from '../../logger'
 import { runPlatformEffect } from '../../platform/platform-services'
+import {
+  observeProcessGroupSpawns,
+  type ProcessGroupSpawnObserver,
+} from '../../platform/process-group-spawns'
 import { describeError } from '../../utils/describe-error'
 import { type AsyncContext, makeAsyncContext } from '../platform/async-context'
 import { watchChildProcessSpawns } from '../platform/child-process-spawns'
@@ -25,8 +32,8 @@ const logger = createLogger('session-host/tool-process-groups')
 interface ToolCallScope {
   /** Whether the call's shell has been seen: later children are not group leaders Pi made. */
   claimed: boolean
-  /** The record's file once written; undefined when none was. */
-  record: Promise<string | undefined> | undefined
+  /** Ends the shell's record once it has been started. */
+  endRecord: (() => Promise<void>) | undefined
 }
 
 export interface ToolProcessGroupRecordStore {
@@ -44,6 +51,8 @@ export interface ToolProcessGroupTrackerInput {
 export interface ToolProcessGroupTracker {
   /** Runs one tool call, recording the group of the shell it starts until the call settles. */
   readonly track: <T>(call: () => Promise<T>) => Promise<T>
+  /** Records the group `pgid` leads until the answered function ends the record; never fails. */
+  readonly recordGroup: ProcessGroupSpawnObserver
   readonly stop: () => void
 }
 
@@ -60,7 +69,16 @@ export function createToolProcessGroupTracker(input: ToolProcessGroupTrackerInpu
         })
         return undefined
       })
-    return written
+    return async () => {
+      const file = await written
+      if (file === undefined) return
+      await input.store.remove(file).catch((error: unknown) => {
+        logger.warn('Could not remove a tool process group record', {
+          file,
+          error: describeError(error),
+        })
+      })
+    }
   }
 
   const stopWatching = input.watchSpawns(() => {
@@ -68,44 +86,34 @@ export function createToolProcessGroupTracker(input: ToolProcessGroupTrackerInpu
     if (!scope || scope.claimed) return undefined
     scope.claimed = true
     return (pid) => {
-      scope.record = recordGroup(pid)
+      scope.endRecord = recordGroup(pid)
     }
   })
 
-  async function removeRecord(scope: ToolCallScope) {
-    const file = await scope.record
-    if (file === undefined) return
-    await input.store.remove(file).catch((error: unknown) => {
-      logger.warn('Could not remove a tool process group record', {
-        file,
-        error: describeError(error),
-      })
-    })
-  }
-
   const tracker: ToolProcessGroupTracker = {
     track: async (call) => {
-      const scope: ToolCallScope = { claimed: false, record: undefined }
+      const scope: ToolCallScope = { claimed: false, endRecord: undefined }
       try {
         return await calls.run(scope, call)
       } finally {
-        await removeRecord(scope)
+        await scope.endRecord?.()
       }
     },
+    recordGroup,
     stop: stopWatching,
   }
   return tracker
 }
 
-let active: ToolProcessGroupTracker | undefined
+let active: { readonly tracker: ToolProcessGroupTracker; readonly stop: () => void } | undefined
 
 /**
- * Starts recording the groups of the agent's shells in `directory`, once, for the Host that owns
- * the profile. Nothing on Windows.
+ * Starts recording, in `directory`, the groups of the agent's shells and of the detached commands
+ * the platform spawner starts, once, for the Host that owns the profile. Nothing on Windows.
  */
 export function startRecordingToolProcessGroups(directory: string, platform: NodeJS.Platform) {
   if (platform === 'win32' || active) return
-  active = createToolProcessGroupTracker({
+  const tracker = createToolProcessGroupTracker({
     store: {
       write: (record) => runPlatformEffect(writeToolProcessGroupRecord(directory, record)),
       remove: (file) => runPlatformEffect(removeToolProcessGroupRecord(file)),
@@ -114,11 +122,19 @@ export function startRecordingToolProcessGroups(directory: string, platform: Nod
     now: Date.now,
     hostPid: process.pid,
   })
+  const stopObserving = observeProcessGroupSpawns(tracker.recordGroup)
+  active = {
+    tracker,
+    stop: () => {
+      stopObserving()
+      tracker.stop()
+    },
+  }
 }
 
 /** Runs one tool call, its shell's group recorded while it runs once recording has started. */
 export function trackToolProcessGroup<T>(call: () => Promise<T>) {
-  return active ? active.track(call) : call()
+  return active ? active.tracker.track(call) : call()
 }
 
 /** For tests: stops recording. */

@@ -18,6 +18,7 @@ import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
 import * as Stdio from 'effect/Stdio'
 import * as Terminal from 'effect/Terminal'
 import { fileSystemInSystemWords, spawnerInSystemWords } from './file-system-in-system-words.ts'
+import { spawnerObservingProcessGroups } from './process-group-spawns.ts'
 
 export type PlatformServices =
   | ChildProcessSpawner
@@ -46,7 +47,8 @@ export function installPlatformServices(services: Context.Context<PlatformServic
 /**
  * The installed context with each platform service read out of it, so its type is checked. The
  * file system and the spawner fail in the system's words (`file-system-in-system-words.ts`),
- * whichever ones the root or a test installed.
+ * whichever ones the root or a test installed, and the spawner hands each process group it starts
+ * to the Session Host's record of them (`process-group-spawns.ts`).
  */
 function adoptServices(source: unknown) {
   const services = Context.isContext(source)
@@ -64,7 +66,10 @@ function adoptServices(source: unknown) {
   const { fileSystem, path, spawner, stdio, terminal } = services.value
   return Context.make(FileSystem.FileSystem, fileSystemInSystemWords(fileSystem)).pipe(
     Context.add(Path.Path, path),
-    Context.add(ChildProcessSpawner, spawnerInSystemWords(spawner)),
+    Context.add(
+      ChildProcessSpawner,
+      spawnerObservingProcessGroups(spawnerInSystemWords(spawner), process.platform),
+    ),
     Context.add(Stdio.Stdio, stdio),
     Context.add(Terminal.Terminal, terminal),
   )
