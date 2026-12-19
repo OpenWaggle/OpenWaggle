@@ -225,7 +225,13 @@ export function headlessBrowserCdp(session: HeadlessBrowserSession, tab: Headles
 async function openHeadlessBrowserCdp(session: HeadlessBrowserSession, tab: HeadlessBrowserTab) {
   try {
     const cdp = await session.context.newCDPSession(tab.page)
-    await cdp.send('Runtime.enable')
+    try {
+      await cdp.send('Runtime.enable')
+    } catch (error) {
+      // The next caller opens a session of its own, so this one is let go rather than kept open.
+      await cdp.detach().catch(() => undefined)
+      throw error
+    }
     return cdp
   } catch (error) {
     tab.cdp = null
