@@ -219,6 +219,16 @@ describe('openwaggle browser setup', () => {
     expect(asRoot.commands).toEqual([`apparmor_parser -r ${profilePath(0)}`])
   })
 
+  // Review round 2 of #663: through sudo, setup quietly prepared root's folder.
+  it("warns that sudo sets up root's browser folder, not the person's", async () => {
+    const { output } = await setup({ installed: EVERY_LIBRARY, userId: 0, sudoUser: 'ada' })
+    expect(output[0]).toContain("sets up root's browser folder, not ada's")
+    expect(output[0]).toContain('as ada without sudo')
+
+    const asAda = await setup({ installed: EVERY_LIBRARY })
+    expect(asAda.output.join('\n')).not.toContain('through sudo')
+  })
+
   it('installs the missing libraries under the names apt offers, and the fonts', async () => {
     const { commands } = await setup({
       installed: EVERY_LIBRARY.filter((name) => !['libnss3', 'libasound2t64'].includes(name)),

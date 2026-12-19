@@ -108,6 +108,16 @@ function rootWarning(system: HostBrowserSetupSystem) {
   return `This account is root, and the Session Host's headless browser does not run as root, because Chrome's sandbox cannot start as root. Run OpenWaggle as a regular user, or set ${HOST_BROWSER_SANDBOX_VARIABLE}=0 in the Session Host's environment to turn the sandbox off.`
 }
 
+/**
+ * Through sudo, setup prepares root's app data folder and names its profile for root, not for the
+ * person's own folder, which their Session Host uses.
+ */
+function sudoWarning(system: HostBrowserSetupSystem) {
+  const sudoUser = system.sudoUser
+  if (system.userId !== ROOT_USER_ID || sudoUser === undefined || sudoUser === 'root') return null
+  return `This runs as root through sudo, so it sets up root's browser folder, not ${sudoUser}'s. Run \`openwaggle browser setup\` as ${sudoUser} without sudo: each step that needs root asks for sudo itself.`
+}
+
 /** Runs a step as root: itself as root, through sudo otherwise (sudo asks for the password). */
 const runAsRoot = (
   system: HostBrowserSetupSystem,
@@ -206,6 +216,8 @@ export const runHostBrowserSetup = (
       yield* system.print("Nothing to set up: the Session Host's browser runs as it is here.")
       return
     }
+    const sudoNotice = sudoWarning(system)
+    if (sudoNotice !== null) yield* system.print(sudoNotice)
     const needs = yield* setupNeeds(system, userId)
     const warning = rootWarning(system)
     if (!needs.profile && needs.packages.length === 0 && !needs.fonts) {
