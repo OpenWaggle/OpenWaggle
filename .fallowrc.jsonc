@@ -310,6 +310,13 @@
       "rules": { "unused-class-members": "off" }
     },
     {
+      // The fake Playwright browser, context and page stand in for playwright-core's through
+      // `fromAny`; the headless browser pool calls their members as a Browser's, which fallow
+      // cannot follow to the fakes.
+      "files": ["src/main/adapters/host-browser/__tests__/headless-browser-test-harness.ts"],
+      "rules": { "unused-class-members": "off" }
+    },
+    {
       // `ParseError.toString` is called by `String(error)` and template literals, which log lines
       // use; it keeps Effect 3's ParseError text (the issue tree alone, without the class name).
       "files": ["packages/extension-sdk/src/internal/schema-decode.ts"],
