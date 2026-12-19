@@ -25,6 +25,7 @@ import {
 
 const MAX_KEY_LENGTH = 64
 const WAIT_POLL_INTERVAL_MS = 100
+const HALF = 2
 
 /** The functions below run in the page through Playwright, which sends their own text and data. */
 function scrollWindow(delta: { readonly x: number; readonly y: number }) {
@@ -52,8 +53,10 @@ function viewportSize(page: Page) {
 /**
  * Settles with `work`, or rejects as soon as Stop aborts `signal`. Playwright cannot cancel a call
  * it started, so what it still waits for goes on until its own timeout, but the action never takes
- * its next step: each acting step checks the signal first, and a locator action waits for its
- * element without acting before it acts (the desktop controller's `deadline.race`).
+ * its next step. Only waits run under it: finding an element, a trial click. What acts is a mouse
+ * or keyboard event, or a call on an element already found, none of which waits, and each runs
+ * right after `throwIfStopped`. A locator's own click or fill would wait for its element again
+ * and could land after Stop, so no action uses one.
  */
 function untilStopped<A>(signal: AbortSignal, work: Promise<A>) {
   if (signal.aborted) return Promise.reject(stopReason(signal))
@@ -74,6 +77,18 @@ function throwIfStopped(signal: AbortSignal) {
   if (signal.aborted) throw stopReason(signal)
 }
 
+/** The located element, found without acting on it. One found only after Stop is let go. */
+function locatedElement(page: Page, locator: string, timeout: number, signal: AbortSignal) {
+  const found = page.locator(locator).elementHandle({ timeout })
+  void found.then(
+    (element) => {
+      if (signal.aborted) void element.dispose()
+    },
+    () => undefined,
+  )
+  return untilStopped(signal, found)
+}
+
 export async function clickHeadlessBrowserPage(
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationClickInput,
@@ -83,10 +98,14 @@ export async function clickHeadlessBrowserPage(
   const timeout = validateBrowserPreviewAutomationTimeout(input.timeoutMs)
   const locator = browserPreviewAutomationLocator(input)
   if (locator !== null) {
-    // A trial click waits until the element can take the click, and clicks nothing.
-    await untilStopped(signal, tab.page.locator(locator).click({ timeout, trial: true }))
+    const target = tab.page.locator(locator)
+    // A trial click scrolls the element into view and waits until it can take the click at its
+    // centre, and clicks nothing. The click itself goes to that point, which waits for nothing.
+    await untilStopped(signal, target.click({ timeout, trial: true }))
+    const box = await untilStopped(signal, target.boundingBox({ timeout }))
+    if (box === null) throw new Error('The element to click is no longer visible.')
     throwIfStopped(signal)
-    await tab.page.locator(locator).click({ timeout })
+    await tab.page.mouse.click(box.x + box.width / HALF, box.y + box.height / HALF)
     return
   }
   const x = input.x ?? 0
@@ -100,8 +119,9 @@ export async function clickHeadlessBrowserPage(
 }
 
 /**
- * Types into the located element, or the focused one. `clear` replaces what it holds; otherwise
- * the text goes in at the caret, as typing it would, with one `input` event.
+ * Types into the located element, or the focused one. `clear` replaces what it holds, selecting
+ * it all and deleting it first; otherwise the text goes in at the caret, as typing it would, with
+ * one `input` event.
  */
 export async function typeIntoHeadlessBrowserPage(
   tab: HeadlessBrowserTab,
@@ -114,15 +134,19 @@ export async function typeIntoHeadlessBrowserPage(
   if (locator !== null) {
     const state = input.clear === true ? 'visible' : 'attached'
     await untilStopped(signal, tab.page.locator(locator).first().waitFor({ state, timeout }))
+    const element = await locatedElement(tab.page, locator, timeout, signal)
+    try {
+      if (input.clear === true && !(await untilStopped(signal, element.isEditable()))) {
+        throw new Error('The element to type into is not editable.')
+      }
+      throwIfStopped(signal)
+      await element.focus()
+    } finally {
+      void element.dispose()
+    }
   }
   throwIfStopped(signal)
-  if (locator !== null && input.clear === true) {
-    await tab.page.locator(locator).fill(input.text, { timeout })
-    return
-  }
-  if (locator !== null) await tab.page.locator(locator).focus({ timeout })
-  throwIfStopped(signal)
-  if (locator === null && input.clear === true) {
+  if (input.clear === true) {
     await untilStopped(signal, tab.page.keyboard.press('ControlOrMeta+A'))
     throwIfStopped(signal)
     await untilStopped(signal, tab.page.keyboard.press('Delete'))

@@ -157,7 +157,11 @@ describe.skipIf(!canRunChromium)('the Host headless browser, launched for real',
       expect(opened).toMatchObject({ available: true, visible: false })
 
       await run((browser) =>
-        browser.type(scope, { locator: 'role=textbox[name="Name"]', text: 'Ada' }),
+        browser.type(scope, { locator: 'role=textbox[name="Name"]', text: 'Grace' }),
+      )
+      // Replaces what the field holds: the action selects it all and deletes it first.
+      await run((browser) =>
+        browser.type(scope, { locator: 'role=textbox[name="Name"]', text: 'Ada', clear: true }),
       )
       await run((browser) => browser.click(scope, { locator: 'role=button[name="Greet"]' }))
       await run((browser) => browser.waitFor(scope, { text: 'Hello Ada' }))

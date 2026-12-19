@@ -99,4 +99,82 @@ describe('Stop on a Host headless browser action', () => {
 
     expect(keys).toEqual(['ControlOrMeta+A'])
   })
+
+  it('never clicks once Stop comes after the element was found clickable', async () => {
+    const waits: (() => void)[] = []
+    let clicks = 0
+    /** A Playwright call that waits until the test lets it go, then does `land`. */
+    const waiting = <A>(value: A, land: () => void = () => undefined) =>
+      new Promise<A>((resolve) => {
+        waits.push(() => {
+          land()
+          resolve(value)
+        })
+      })
+    const locator = {
+      click: (options: { readonly trial?: boolean }) =>
+        options.trial === true ? Promise.resolve() : waiting(undefined, () => (clicks += 1)),
+      boundingBox: () => waiting({ x: 0, y: 0, width: 10, height: 10 }),
+    }
+    const mouse = { click: () => Promise.resolve(void (clicks += 1)) }
+    const tab = fromPartial<HeadlessBrowserTab>({
+      page: fromAny({ locator: () => locator, mouse }),
+    })
+    const stop = new AbortController()
+
+    const clicking = clickHeadlessBrowserPage(tab, { selector: '#moving' }, stop.signal)
+    // The element was clickable; the action's next call waits for it again.
+    await vi.waitFor(() => expect(waits).toHaveLength(1))
+    stop.abort()
+    for (const release of waits) release()
+    await expect(clicking).rejects.toThrow()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    // Review 1 of the rev 4 fixes: the locator's own click waited again, outside Stop, and landed.
+    expect(clicks).toBe(0)
+  })
+
+  it('never types into a field once Stop comes after the field was found', async () => {
+    const waits: (() => void)[] = []
+    const landed: string[] = []
+    const waiting = <A>(value: A, land: () => void = () => undefined) =>
+      new Promise<A>((resolve) => {
+        waits.push(() => {
+          land()
+          resolve(value)
+        })
+      })
+    const element = {
+      isEditable: () => Promise.resolve(true),
+      focus: () => Promise.resolve(void landed.push('focus')),
+      dispose: () => Promise.resolve(),
+    }
+    const locator = {
+      first: () => ({ waitFor: () => Promise.resolve() }),
+      fill: (text: string) => waiting(undefined, () => landed.push(`fill:${text}`)),
+      focus: () => waiting(undefined, () => landed.push('focus')),
+      elementHandle: () => waiting(element),
+    }
+    const keyboard = {
+      press: (key: string) => Promise.resolve(void landed.push(key)),
+      insertText: (text: string) => Promise.resolve(void landed.push(`text:${text}`)),
+    }
+    const tab = fromPartial<HeadlessBrowserTab>({
+      page: fromAny({ locator: () => locator, keyboard }),
+    })
+    const stop = new AbortController()
+
+    const typing = typeIntoHeadlessBrowserPage(
+      tab,
+      { selector: '#field', text: 'new', clear: true },
+      stop.signal,
+    )
+    await vi.waitFor(() => expect(waits).toHaveLength(1))
+    stop.abort()
+    for (const release of waits) release()
+    await expect(typing).rejects.toThrow()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(landed).toEqual([])
+  })
 })
