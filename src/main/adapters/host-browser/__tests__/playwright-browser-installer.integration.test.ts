@@ -40,6 +40,7 @@ function isRunning(pid: number) {
   }
 }
 
+// Runs on macOS and Linux. Windows has no SIGTERM for a child to ignore: Node ends it outright.
 describe.skipIf(process.platform === 'win32')("Playwright's installer for the Host browser", () => {
   it(
     'kills an installer that ignores SIGTERM once the download is stopped',
