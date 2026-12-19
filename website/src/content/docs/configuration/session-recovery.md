@@ -116,6 +116,8 @@ If the Session Host exits while a session is running, that session stops showing
 
 A message you send while the app cannot reach the Session Host waits up to 30 seconds for it. If no Session Host answers in that time, OpenWaggle shows "The Session Host could not be reached, so your message was not sent." and puts the message back in the message box. Send it again once the app reaches the Session Host. Other actions wait the same 30 seconds and then say that the Session Host could not be reached.
 
+A Session Host that stops responding without exiting still accepts the message but never answers it. When the app gets no answer for 10 seconds, OpenWaggle shows "The Session Host did not answer, so your message may not have been sent." and puts the message back in the message box. The card has no **Retry** button, because the message may already have arrived. Once the Session Host answers again, check whether the message is in the conversation before you send it again.
+
 On macOS and Linux, the app notices when a Session Host it started exits before it is ready, for example because another Session Host holds your profile. It starts a new one as soon as your profile is free. On Windows the app cannot see that exit, so it can take up to 15 minutes before it starts another Session Host.
 
 ## Archive a session when desktop tools are paused

@@ -133,6 +133,7 @@ A provider outside the catalog makes both `provider` and `model` `custom`.
 | `worktree-preparation-mismatch` | The worktree no longer matches its saved preparation |
 | `workspace-setup-blocked` | The workspace's setup had not finished |
 | `session-host-not-reached` | The app could not reach its Session Host, so the message was not sent |
+| `session-host-unanswered` | The Session Host did not answer the message, so it may not have been sent |
 | `unknown` | Any other failure |
 
 The app sends `run.compacted` when it compacts a conversation's context. Its one field, `mechanism`, is `native` when the model compacts its own context, or `fallback` for the portable summary.

@@ -16,7 +16,11 @@ import { refreshLocalSessionHostEndpoint } from '../session-host/local-session-p
 import { SessionHostUnreachableError } from '../session-host/session-host-unreachable-error'
 import { userFacingErrorDetail } from '../utils/describe-error'
 import { executeConfiguredHostUi } from './configured-host-ui-client'
-import { GUI_HOST_TAKEOVER_TIMEOUT_MS, guiHostNotReachedFailure } from './gui-session-host-wait'
+import {
+  GUI_HOST_TAKEOVER_TIMEOUT_MS,
+  guiHostNotReachedFailure,
+  guiSendUnansweredFailure,
+} from './gui-session-host-wait'
 import { isReadOnlyHostUiInvocation } from './host-ui-read-only-invocation'
 import { requiredCapability as scheduledTaskCapability } from './scheduled-task-commands'
 
@@ -208,10 +212,14 @@ function commandMayChange(payload: LocalSessionCommandPayload) {
  * Effect's generic UnknownError message. The text reaches the renderer, so it is redacted and
  * bounded; the original error stays available as the cause for logs and classification. A Host
  * the window cannot reach yet keeps its error's name, which the renderer tells it by
- * (`sessionHostFailureHealsByWaiting`), and a raw socket failure becomes that named error first.
+ * (`sessionHostFailureHealsByWaiting`), and a raw socket failure becomes that named error first. A
+ * send the Host never answered says its message may not have been sent.
  */
 function userFacingCommandFailure(error: unknown, payload: LocalSessionCommandPayload) {
-  const named = namedLocalSessionHostFailure(error, commandMayChange(payload))
+  const named = guiSendUnansweredFailure(
+    namedLocalSessionHostFailure(error, commandMayChange(payload)),
+    payload,
+  )
   const detail = userFacingErrorDetail(named instanceof Error ? named.message : String(named))
   const failure = new Error(detail, { cause: named })
   if (named instanceof SessionHostUnreachableError) failure.name = named.name

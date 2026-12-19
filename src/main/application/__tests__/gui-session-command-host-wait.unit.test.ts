@@ -1,7 +1,13 @@
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from '@shared/domain/session-host-unreachable'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LocalSessionHostUnavailableError } from '../../session-host/local-session-client-protocol-error'
+import {
+  LocalSessionClientTimeoutError,
+  LocalSessionHostUnavailableError,
+} from '../../session-host/local-session-client-protocol-error'
 import {
   type LocalSessionHostPaths,
   resolveLocalSessionHostPaths,
@@ -93,5 +99,31 @@ describe('a window send while the Session Host is unreachable', () => {
 
     expect(failure).toMatchObject({ name: 'LocalSessionHostSocketError' })
     expect(failure.message).toContain('may or may not have been made')
+  })
+
+  /*
+   * QA of #663 (Q3): a frozen Host takes the connection and never answers. The send ended with
+   * "LocalSessionClientTimeoutError: Timed out waiting for the Local Session Host.", which the chat
+   * showed as "Something went wrong" with a Retry that could send the message twice.
+   */
+  it('says a send the Host never answered may not have been sent', async () => {
+    configureGuiSessionCommandClient({ paths, clientVersion: 'test' })
+    const ensure = vi.fn(async () => undefined)
+    const execute = vi.fn(async () =>
+      Promise.reject(
+        new LocalSessionClientTimeoutError('Timed out waiting for the Local Session Host.'),
+      ),
+    )
+    const refreshPaths = vi.fn(async (candidate: LocalSessionHostPaths) => candidate)
+
+    const failure = await failureOf({ ensure, execute, refreshPaths })
+
+    expect(failure).toMatchObject({
+      name: 'GuiSessionMessageUnansweredError',
+      message: SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+    })
+    // A timeout is not a refused socket: nothing waits for a Host and sends the message again.
+    expect(ensure).not.toHaveBeenCalled()
+    expect(execute).toHaveBeenCalledOnce()
   })
 })

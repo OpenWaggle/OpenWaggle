@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from '@shared/domain/session-host-unreachable'
 import { workspaceSetupBlockedMessage } from '@shared/domain/workspace-setup-messages'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
@@ -85,12 +88,19 @@ describe('ChatErrorDisplay', () => {
    * after 30 s; the card says the message was not sent, and no Retry sends the text the composer
    * holds again.
    */
-  it('says a send that could not reach the Session Host was not sent, and offers no Retry', () => {
+  /*
+   * QA of #663 (Q3): a send to a frozen Host, whose socket takes the connection and never answers,
+   * showed "Something went wrong" with a Retry that could send the message twice.
+   */
+  it.each([
+    ['could not reach the Session Host', 'NotSent', SESSION_HOST_SEND_NOT_SENT_MESSAGE],
+    ['the Session Host never answered', 'Unanswered', SESSION_HOST_SEND_UNANSWERED_MESSAGE],
+  ])('says what became of a send that %s, and offers no Retry', (_label, kind, sentence) => {
     render(
       <ChatErrorDisplay
         error={
           new Error(
-            `Error invoking remote method 'agent:send-message': GuiSessionMessageNotSentError: ${SESSION_HOST_SEND_NOT_SENT_MESSAGE}`,
+            `Error invoking remote method 'agent:send-message': GuiSessionMessage${kind}Error: ${sentence}`,
           )
         }
         lastUserMessage="continue"
@@ -101,7 +111,7 @@ describe('ChatErrorDisplay', () => {
       />,
     )
 
-    expect(screen.getByText(SESSION_HOST_SEND_NOT_SENT_MESSAGE)).toBeInTheDocument()
+    expect(screen.getByText(sentence)).toBeInTheDocument()
     expect(screen.getByText(/Your message is back in the composer/)).toBeInTheDocument()
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()

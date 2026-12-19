@@ -14,6 +14,14 @@ export const SESSION_HOST_SEND_NOT_SENT_MESSAGE =
   'The Session Host could not be reached, so your message was not sent.'
 
 /**
+ * What a send says when the Session Host took the connection and never answered, as a frozen Host
+ * does: the message may have arrived. The chat's error card shows it as written
+ * (`session-host-unanswered`).
+ */
+export const SESSION_HOST_SEND_UNANSWERED_MESSAGE =
+  'The Session Host did not answer, so your message may not have been sent.'
+
+/**
  * The names of the errors a window's main process raises when it cannot reach the Session Host
  * yet: not running, not answering, a handover to a newer version, or its connection or client
  * closed or replaced during the call. Each heals by waiting. A renderer sees them only as text,
@@ -34,6 +42,7 @@ export const SESSION_HOST_UNREACHABLE_ERROR_NAMES = [
   'GuiSessionCommandNotAttachedError',
   'GuiSessionHostClientChangedError',
   'GuiSessionMessageNotSentError',
+  'GuiSessionMessageUnansweredError',
 ] as const
 
 export type SessionHostUnreachableErrorName = (typeof SESSION_HOST_UNREACHABLE_ERROR_NAMES)[number]

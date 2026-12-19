@@ -1,6 +1,12 @@
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from '@shared/domain/session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from '@shared/domain/session-host-unreachable'
 import type { LocalSessionCommandPayload } from '@shared/types/local-session-protocol'
-import { namedLocalSessionHostFailure } from '../session-host/local-session-client-protocol-error'
+import {
+  LocalSessionClientTimeoutError,
+  namedLocalSessionHostFailure,
+} from '../session-host/local-session-client-protocol-error'
 import { SessionHostUnreachableError } from '../session-host/session-host-unreachable-error'
 
 /**
@@ -16,6 +22,17 @@ export class GuiSessionMessageNotSentError extends SessionHostUnreachableError {
   override readonly name = 'GuiSessionMessageNotSentError'
   constructor(cause: unknown) {
     super(SESSION_HOST_SEND_NOT_SENT_MESSAGE, { cause })
+  }
+}
+
+/**
+ * A person's message the Session Host took the connection for and never answered, as a frozen
+ * Host does: it may have arrived, so the window offers no Retry that could send it twice.
+ */
+export class GuiSessionMessageUnansweredError extends SessionHostUnreachableError {
+  override readonly name = 'GuiSessionMessageUnansweredError'
+  constructor(cause: unknown) {
+    super(SESSION_HOST_SEND_UNANSWERED_MESSAGE, { cause })
   }
 }
 
@@ -48,4 +65,11 @@ export function guiHostNotReachedFailure(input: {
   }
   if (isMessageSend(input.payload)) return new GuiSessionMessageNotSentError(input.waitFailure)
   return input.waitFailure
+}
+
+/** The failure a window's send ends with when the Host it reached never answered; else `failure`. */
+export function guiSendUnansweredFailure(failure: unknown, payload: LocalSessionCommandPayload) {
+  return isMessageSend(payload) && failure instanceof LocalSessionClientTimeoutError
+    ? new GuiSessionMessageUnansweredError(failure)
+    : failure
 }

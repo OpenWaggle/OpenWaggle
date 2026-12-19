@@ -5,7 +5,10 @@ import { containsAny, containsStatus } from './error-text-match'
 import { ERROR_CODE_META, type ErrorCodeMeta } from './error-code-meta'
 import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
 import { providerLimitCode } from './provider-limit-classification'
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from './session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from './session-host-unreachable'
 import { WORKSPACE_SETUP_WHERE } from './workspace-setup-messages'
 import { isWorktreePreparationMessage } from './worktree-preparation-messages'
 
@@ -198,6 +201,10 @@ const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
     // Before the provider rules: a window's own wording, never a provider's.
     code: 'session-host-not-reached',
     matches: (lower) => lower.includes(SESSION_HOST_SEND_NOT_SENT_MESSAGE.toLowerCase()),
+  },
+  {
+    code: 'session-host-unanswered',
+    matches: (lower) => lower.includes(SESSION_HOST_SEND_UNANSWERED_MESSAGE.toLowerCase()),
   },
   {
     code: 'pi-session-file-deleted',

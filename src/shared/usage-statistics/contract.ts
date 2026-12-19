@@ -89,6 +89,7 @@ export const USAGE_STATISTICS_FAILURE_CODES = [
   'worktree-preparation-mismatch',
   'workspace-setup-blocked',
   'session-host-not-reached',
+  'session-host-unanswered',
   'unknown',
 ] as const
 export const USAGE_STATISTICS_COMPACTION_MECHANISMS = ['native', 'fallback'] as const

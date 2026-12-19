@@ -1,6 +1,9 @@
 import type { AgentErrorCode } from '../types/errors'
 import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
-import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from './session-host-unreachable'
+import {
+  SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  SESSION_HOST_SEND_UNANSWERED_MESSAGE,
+} from './session-host-unreachable'
 import { WORKSPACE_SETUP_PROBLEM } from './workspace-setup-messages'
 import { WORKTREE_PREPARATION_PROBLEM } from './worktree-preparation-messages'
 
@@ -126,6 +129,14 @@ export const ERROR_CODE_META: Record<AgentErrorCode, ErrorCodeMeta> = {
     // Retry would send the text the composer already holds again.
     retryable: false,
     messageFrom: SESSION_HOST_SEND_NOT_SENT_MESSAGE,
+  },
+  'session-host-unanswered': {
+    userMessage: 'The Session Host did not answer',
+    suggestion:
+      'Your message is back in the composer. Once the Session Host answers again, check whether the message arrived before you send it again.',
+    // The message may have arrived: Retry could send it twice.
+    retryable: false,
+    messageFrom: SESSION_HOST_SEND_UNANSWERED_MESSAGE,
   },
   unknown: {
     userMessage: 'Something went wrong',

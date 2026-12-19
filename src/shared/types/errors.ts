@@ -26,6 +26,7 @@ export type AgentErrorCode =
   | 'worktree-preparation-mismatch'
   | 'workspace-setup-blocked'
   | 'session-host-not-reached'
+  | 'session-host-unanswered'
   | 'unknown'
 
 export interface AgentErrorInfo {
