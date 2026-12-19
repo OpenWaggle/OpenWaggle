@@ -1,0 +1,102 @@
+import { EventEmitter } from 'node:events'
+import { SessionId } from '@shared/types/brand'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { Effect } from 'effect'
+import * as Option from 'effect/Option'
+import type { Browser } from 'playwright-core'
+import { describe, expect, it } from 'vitest'
+import type { SettingsServiceShape } from '../../../services/settings-service'
+import { makeHeadlessBrowserPreviewAutomationService } from '../headless-browser-preview-automation-service'
+import type { HostBrowserInstallShape } from '../host-browser-install'
+
+/** A page as the pool and its tabs use it: events, an address, and nothing rendered. */
+class FakePage extends EventEmitter {
+  address = 'about:blank'
+  url() {
+    return this.address
+  }
+  isClosed() {
+    return false
+  }
+  title() {
+    return Promise.resolve('')
+  }
+  goto(url: string) {
+    this.address = url
+    return Promise.resolve(null)
+  }
+}
+
+/** Emits `page` before `newPage` resolves, as Playwright's context does. */
+class FakeContext extends EventEmitter {
+  readonly pages: FakePage[] = []
+  newPage() {
+    const page = new FakePage()
+    this.pages.push(page)
+    this.emit('page', page)
+    return Promise.resolve(page)
+  }
+}
+
+class FakeBrowser extends EventEmitter {
+  connected = true
+  closes = 0
+  readonly contexts: FakeContext[] = []
+  isConnected() {
+    return this.connected
+  }
+  newContext() {
+    const context = new FakeContext()
+    this.contexts.push(context)
+    return Promise.resolve(context)
+  }
+  close() {
+    this.closes += 1
+    this.connected = false
+    return Promise.resolve()
+  }
+}
+
+const EXECUTABLE = { executablePath: '/host-browser/chrome-headless-shell', title: 'Chrome' }
+
+const settings = fromPartial<SettingsServiceShape>({
+  get: () => Effect.succeed({ ...DEFAULT_SETTINGS, enableAgentBrowserAccess: true }),
+})
+const scope = { sessionId: SessionId('pool-one'), workingPath: '/work' }
+
+function installedBrowser() {
+  return fromPartial<HostBrowserInstallShape>({
+    installed: Effect.succeed(Option.some(EXECUTABLE)),
+    executable: () => Effect.succeed(EXECUTABLE),
+  })
+}
+
+function headlessBrowser(input: { readonly install?: HostBrowserInstallShape } = {}) {
+  const browsers: FakeBrowser[] = []
+  const made = makeHeadlessBrowserPreviewAutomationService({
+    install: input.install ?? installedBrowser(),
+    settings,
+    launch: () =>
+      Effect.sync(() => {
+        const browser = new FakeBrowser()
+        browsers.push(browser)
+        return fromAny<Browser, FakeBrowser>(browser)
+      }),
+  })
+  return { ...made, browsers }
+}
+
+describe('the Host headless browser pool', () => {
+  it('makes one tab of a page the agent opens, with one set of page listeners', async () => {
+    const { service, browsers } = headlessBrowser()
+
+    const opened = await Effect.runPromise(service.open(scope, { url: 'http://127.0.0.1:1/' }))
+
+    const page = browsers[0]?.contexts[0]?.pages[0]
+    expect(page?.listenerCount('console')).toBe(1)
+    expect(page?.listenerCount('requestfinished')).toBe(1)
+    const status = await Effect.runPromise(service.status(scope, {}))
+    expect(status.tabId).toBe(opened.tabId)
+  })
+})

@@ -26,7 +26,6 @@ import {
 } from './headless-browser-page-actions'
 import { captureHeadlessBrowserSnapshot } from './headless-browser-snapshot'
 import {
-  addHeadlessBrowserTab,
   findHeadlessBrowserTab,
   HEADLESS_FILL_VIEWPORT,
   type HeadlessBrowserSession,
@@ -36,6 +35,7 @@ import {
 import {
   type HeadlessBrowserPoolInput,
   makeHeadlessBrowserPool,
+  openHeadlessBrowserTab,
   toError,
 } from './headless-browser-pool'
 
@@ -53,7 +53,7 @@ export interface HeadlessBrowserPreviewAutomationInput extends HeadlessBrowserPo
 }
 
 /** Opens a tab, or brings back and reloads the current one, as the desktop browser does. */
-function openHeadlessBrowserTab(
+function openHeadlessBrowser(
   pool: ReturnType<typeof makeHeadlessBrowserPool>,
   scope: BrowserPreviewAutomationScope,
   openInput: BrowserPreviewAutomationOpenInput,
@@ -75,13 +75,7 @@ function openHeadlessBrowserTab(
     pool.touch()
     return yield* Effect.tryPromise({
       try: async () => {
-        const tab =
-          target ??
-          addHeadlessBrowserTab(
-            session,
-            await session.context.newPage(),
-            `headless-${crypto.randomUUID()}`,
-          )
+        const tab = target ?? (await openHeadlessBrowserTab(session))
         session.currentTabId = tab.id
         if (url !== null) await tab.page.goto(url, { waitUntil: 'domcontentloaded' })
         return headlessBrowserStatus(tab)
@@ -119,7 +113,7 @@ export function makeHeadlessBrowserPreviewAutomationService(
           headlessBrowserStatus(findHeadlessBrowserTab(sessionOf(scope), target)),
         ),
       ),
-    open: (scope, openInput) => withAgentAccess(openHeadlessBrowserTab(pool, scope, openInput)),
+    open: (scope, openInput) => withAgentAccess(openHeadlessBrowser(pool, scope, openInput)),
     navigate: (scope, navigateInput) =>
       withAgentAccess(
         Effect.gen(function* () {

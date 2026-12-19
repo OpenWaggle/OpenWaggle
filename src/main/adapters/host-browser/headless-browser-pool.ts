@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Semaphore from 'effect/Semaphore'
-import type { Browser } from 'playwright-core'
+import type { Browser, Page } from 'playwright-core'
 import {
   BrowserPreviewAutomationNotices,
   type BrowserPreviewAutomationScope,
@@ -29,6 +29,23 @@ export interface HeadlessBrowserPoolInput {
 
 export function toError(cause: unknown) {
   return cause instanceof Error ? cause : new Error(String(cause))
+}
+
+function newTabId() {
+  return `headless-${crypto.randomUUID()}`
+}
+
+function tabOf(session: HeadlessBrowserSession, page: Page) {
+  return [...session.tabs.values()].find((tab) => tab.page === page)
+}
+
+/**
+ * A new tab in the Session's context: the one the context's `page` listener registered for the
+ * page, so the page has one tab and one set of console and network listeners.
+ */
+export async function openHeadlessBrowserTab(session: HeadlessBrowserSession) {
+  const page = await session.context.newPage()
+  return tabOf(session, page) ?? addHeadlessBrowserTab(session, page, newTabId())
 }
 
 /**
@@ -85,11 +102,9 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
         catch: toError,
       })
       const session: HeadlessBrowserSession = { context, tabs: new Map(), currentTabId: null }
+      // Every page is one tab, whether the agent opened it or the site did (a popup).
       context.on('page', (page) => {
-        // A page the site opened (a popup) is a tab the agent can act on, like its own.
-        if (![...session.tabs.values()].some((tab) => tab.page === page)) {
-          addHeadlessBrowserTab(session, page, `headless-${crypto.randomUUID()}`)
-        }
+        if (!tabOf(session, page)) addHeadlessBrowserTab(session, page, newTabId())
       })
       sessions.set(key, session)
       return session
