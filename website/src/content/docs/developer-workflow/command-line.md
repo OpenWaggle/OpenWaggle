@@ -262,9 +262,11 @@ openwaggle browser setup
 
 With no desktop app open, the Session Host runs the agent's browser tools in a headless browser it downloads on first use. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open). On Linux, `browser setup` prepares the machine for it once:
 
-- On Ubuntu 23.10 and later, it writes and loads the AppArmor profile `/etc/apparmor.d/openwaggle-chrome-headless-shell-<uid>-<hash>`, where `<uid>` is your user ID and `<hash>` comes from your Session Host's browser folder. The profile lets Chrome's sandbox start for the browser in that folder and for nothing else. Each user, and each app data folder of one user, gets its own profile, and a profile already there is loaded as it is.
+- On Ubuntu 23.10 and later, it writes and loads the AppArmor profile `/etc/apparmor.d/openwaggle-chrome-headless-shell-<uid>-<hash>`, where `<uid>` is your user ID and `<hash>` comes from your Session Host's browser folder. The profile lets Chrome's sandbox start for the browser in that folder and for no other path. Each user, and each app data folder of one user, gets its own profile, and a profile already there is loaded as it is.
 - It installs the libraries the browser loads, and `fontconfig` and `fonts-liberation` when the machine has no font, with `apt-get`. Where a library has a newer `t64` name, it installs the name your release offers.
 - Without `apt-get`, it names the libraries the downloaded browser is missing, for you to install with your package manager.
+
+AppArmor matches the profile by path, not by program. Any program you place at that path in your browser folder runs unconfined and may create user namespaces, so run `browser setup` only on a machine where you accept that. Otherwise, set `OPENWAGGLE_HOST_BROWSER_SANDBOX=0` in the Session Host's environment, which turns Chrome's sandbox off instead. See [Environment variables](/docs/reference/environment-variables#session-host-browser).
 
 Run it as the user the Session Host runs as, since the profile names that user's browser folder. Each step that needs root runs through `sudo`, which asks for your password. On macOS and Windows it has nothing to do. It reports a machine that is already set up and changes nothing.
 
