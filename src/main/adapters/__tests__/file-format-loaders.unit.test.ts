@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { loadJsZip, loadZipArchive } from '../jszip/jszip'
 import { parseMarkdown } from '../markdown-parser/markdown-parser'
 import { loadPlist } from '../plist/plist'
+import { parseToml } from '../toml/toml'
 import { loadYauzl } from '../yauzl/yauzl'
 
 // Unbuilt, as under test, each loader imports its package; a built app requires the file the main
@@ -48,5 +49,14 @@ describe('the file format loaders', () => {
     for await (const entry of archive.eachEntry()) names.push(entry.fileName)
     archive.close()
     expect(names).toEqual(['a.txt'])
+  })
+
+  it('parse TOML with the package, failing invalid TOML with its error', async () => {
+    await expect(
+      parseToml('[tool.hatch.envs.default.scripts]\ntest = "pytest"\n'),
+    ).resolves.toEqual({
+      tool: { hatch: { envs: { default: { scripts: { test: 'pytest' } } } } },
+    })
+    await expect(parseToml('[tool\n')).rejects.toThrow(/TOML/u)
   })
 })

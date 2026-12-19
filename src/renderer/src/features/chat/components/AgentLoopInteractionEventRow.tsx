@@ -22,7 +22,7 @@ import {
   toExtensionInteractionView,
 } from '../lib/agent-loop-interaction-view'
 import {
-  noteApprovalOutcome,
+  settledConfirmationOutcome,
   settledInteractionMessage,
 } from '../lib/note-approval-interaction-row'
 import type { AgentInteractionTranscriptItem } from '../lib/types-chat-row'
@@ -102,7 +102,7 @@ function confirmStatus(
   interaction: Extract<AgentLoopInteraction, { kind: 'confirm' }>,
   response: Extract<AgentLoopInteractionResponse, { kind: 'confirm' }>,
 ) {
-  const note = noteApprovalOutcome(interaction, response)
+  const note = settledConfirmationOutcome(interaction, response)
   if (note) {
     const view: StatusView = note.accepted
       ? { label: note.label, tone: 'success', icon: CheckCircle2 }

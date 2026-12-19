@@ -1,0 +1,180 @@
+import { matchBy } from '@diegogbrisa/ts-match'
+import { hivePendingRequestOf } from '@shared/domain/hive-next-actor'
+import type {
+  AgentLoopInteraction,
+  AgentLoopUsageLimitPause,
+} from '@shared/types/agent-loop-interaction'
+import type { DesktopNotificationTarget } from '@shared/types/desktop-notification'
+import type { HivePendingRequest } from '@shared/types/hive-next-actor'
+import { usageLimitNotice } from '@shared/utils/desktop-notification-copy'
+import * as Effect from 'effect/Effect'
+import type { DesktopNotificationFactsShape } from '../../ports/desktop-notification-facts'
+import {
+  type DesktopNotificationLedger,
+  sessionNotificationTarget,
+} from './desktop-notification-ledger'
+
+const NEEDS_YOU_USAGE_LIMIT = { category: 'needs-you', reason: 'usage-limit' } as const
+
+interface WaitingSession {
+  readonly sessionId: string
+  readonly interactionId: string
+  readonly createdAt: number
+  readonly pause: AgentLoopUsageLimitPause
+}
+
+/** The preview line of a Needs you notification: what the parked request asks. */
+function interactionPreview(interaction: AgentLoopInteraction) {
+  return matchBy(interaction, 'kind')
+    .with('confirm', (confirm) => [confirm.title, confirm.message].filter(Boolean).join(': '))
+    .with('select', 'input', 'editor', (prompt) => prompt.title)
+    .with('custom', (custom) => custom.customType)
+    .with('notify', (notify) => notify.message)
+    .exhaustive()
+}
+
+function needsYouReason(request: HivePendingRequest) {
+  return request === 'approval' ? ('awaiting-approval' as const) : ('awaiting-answer' as const)
+}
+
+/** A usage-limit pause, the request a Run parks when a provider's limit stopped it (ADR 0092). */
+function usageLimitPauseOf(interaction: AgentLoopInteraction) {
+  return interaction.kind === 'confirm' ? (interaction.usageLimit ?? null) : null
+}
+
+export interface NeedsYouNoticesDependencies {
+  readonly ledger: DesktopNotificationLedger
+  readonly facts: DesktopNotificationFactsShape
+  /** The strongest request a Run has parked for the person on the Session, if any. */
+  readonly pendingRequest: (sessionId: string) => HivePendingRequest | null
+}
+
+/**
+ * Needs you for a request a Run parked for the person (ADR 0062): one notification per Session,
+ * for every Session, Workers included, whoever started the Run, withdrawn once nothing waits there.
+ *
+ * A usage-limit pause is the exception (ADR 0092): every Run the same provider's limit pauses joins
+ * one notification, "OpenAI limit reached, resets 14:32" with "3 Sessions waiting", which counts
+ * each Session as it joins and is withdrawn once none waits. A click opens the Session that waited
+ * first, where the docked card lists the others.
+ */
+export class NeedsYouNotices {
+  /** Waiting Sessions by provider, oldest first, keyed by interaction id. */
+  private readonly waiting = new Map<string, Map<string, WaitingSession>>()
+  private readonly providerOf = new Map<string, string>()
+
+  private readonly dependencies: NeedsYouNoticesDependencies
+  private readonly now: () => number
+
+  constructor(dependencies: NeedsYouNoticesDependencies, now: () => number = Date.now) {
+    this.dependencies = dependencies
+    this.now = now
+  }
+
+  requested(sessionId: string, interaction: AgentLoopInteraction, occurredAt: number) {
+    const request = hivePendingRequestOf(interaction)
+    if (request === null) return Effect.void
+    const pause = usageLimitPauseOf(interaction)
+    return this.dependencies.facts.session(sessionId).pipe(
+      Effect.flatMap((session) => {
+        if (!session || session.archived) return Effect.void
+        if (pause !== null) return this.paused(sessionId, interaction, pause, occurredAt)
+        return this.dependencies.ledger.show({
+          target: sessionNotificationTarget(sessionId),
+          candidate: { category: 'needs-you', reason: needsYouReason(request) },
+          subject: { sessionId, projectPath: session.projectPath },
+          title: session,
+          preview: interactionPreview(interaction),
+          occurredAt,
+        })
+      }),
+    )
+  }
+
+  /** A request was answered, stopped or timed out. */
+  resolved(sessionId: string, interactionId: string, occurredAt: number) {
+    const grouped = this.pauseResolved(interactionId, occurredAt)
+    if (grouped !== null) return grouped
+    const target = sessionNotificationTarget(sessionId)
+    const standing = this.dependencies.ledger.get(target)
+    if (standing?.category !== 'needs-you' || standing.reason === 'stuck') return Effect.void
+    if (this.dependencies.pendingRequest(sessionId) !== null) return Effect.void
+    return this.dependencies.ledger.withdraw(target)
+  }
+
+  private paused(
+    sessionId: string,
+    interaction: AgentLoopInteraction,
+    pause: AgentLoopUsageLimitPause,
+    occurredAt: number,
+  ) {
+    const group = this.waiting.get(pause.provider) ?? new Map<string, WaitingSession>()
+    group.set(interaction.interactionId, {
+      sessionId,
+      interactionId: interaction.interactionId,
+      createdAt: interaction.createdAt,
+      pause,
+    })
+    this.waiting.set(pause.provider, group)
+    this.providerOf.set(interaction.interactionId, pause.provider)
+    return this.show(pause.provider, occurredAt)
+  }
+
+  /** A usage-limit pause was answered; null when the interaction was none. */
+  private pauseResolved(interactionId: string, occurredAt: number) {
+    const provider = this.providerOf.get(interactionId)
+    if (provider === undefined) return null
+    this.providerOf.delete(interactionId)
+    const group = this.waiting.get(provider)
+    group?.delete(interactionId)
+    if (!group || group.size === 0) {
+      this.waiting.delete(provider)
+      return this.dependencies.ledger.withdraw(this.target(provider, null))
+    }
+    return this.show(provider, occurredAt)
+  }
+
+  /** A Session archived or deleted while it waited stops counting. */
+  forgetSession(sessionId: string, occurredAt: number) {
+    const resolutions = [...this.waiting.values()].flatMap((group) =>
+      [...group.values()].filter((entry) => entry.sessionId === sessionId),
+    )
+    return Effect.forEach(
+      resolutions,
+      (entry) => this.pauseResolved(entry.interactionId, occurredAt) ?? Effect.void,
+    ).pipe(Effect.asVoid)
+  }
+
+  private target(provider: string, sessionId: string | null) {
+    return {
+      kind: 'usage-limit',
+      provider,
+      sessionId: sessionId ?? provider,
+    } satisfies DesktopNotificationTarget
+  }
+
+  private show(provider: string, occurredAt: number) {
+    const group = [...(this.waiting.get(provider)?.values() ?? [])].sort(
+      (left, right) => left.createdAt - right.createdAt,
+    )
+    const first = group[0]
+    if (!first) return Effect.void
+    const notice = usageLimitNotice({
+      limit: first.pause.limit,
+      providerName: first.pause.providerName,
+      ...(first.pause.resetsAt === undefined ? {} : { resetsAt: first.pause.resetsAt }),
+      waitingSessions: new Set(group.map((entry) => entry.sessionId)).size,
+      now: this.now(),
+    })
+    return this.dependencies.ledger.show({
+      target: this.target(provider, first.sessionId),
+      candidate: NEEDS_YOU_USAGE_LIMIT,
+      // Needs you is never muted, so no Session's mute applies.
+      subject: { sessionId: null, projectPath: null },
+      title: { title: notice.headline },
+      body: notice.waiting,
+      preview: first.pause.providerMessage ?? null,
+      occurredAt,
+    })
+  }
+}

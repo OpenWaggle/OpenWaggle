@@ -16,6 +16,7 @@ import type { WaggleConfig, WaggleStreamMetadata, WaggleTurnEvent } from '@share
 import { Context, type Effect } from 'effect'
 import type { PreparedEnvironment } from '../domain/prepared-environment'
 import type { AgentKernelRunMemory } from './agent-kernel-memory'
+import type { AgentKernelUsageLimitPause } from './agent-kernel-usage-limit-pause'
 import type {
   PendingDelegationSpecificationUpdate,
   PendingSessionOrchestrationUpdate,
@@ -85,6 +86,8 @@ export interface AgentKernelRunInput {
   readonly chatInstructions?: string
   /** The Run's Memory (#622): its opening notes and note tools; absent when the Run gets none. */
   readonly memory?: AgentKernelRunMemory
+  /** A classic Run's usage-limit pause (ADR 0092); absent, a usage limit fails the Run. */
+  readonly usageLimitPause?: AgentKernelUsageLimitPause
   readonly skillToggles?: Readonly<Record<string, boolean>>
   readonly agentDefinitionToggles?: Readonly<Record<string, boolean>>
   readonly enabledOpenWaggleExtensionPackagePaths?: readonly string[]
