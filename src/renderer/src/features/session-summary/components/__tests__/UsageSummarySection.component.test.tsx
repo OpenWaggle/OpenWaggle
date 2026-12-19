@@ -84,6 +84,24 @@ describe('Session Summary › Usage', () => {
     expect(windowRow('Spend limit').getByText('$150.00 of $150.00')).toBeInTheDocument()
   })
 
+  it('never shows a percent that disagrees with the tag beside it', async () => {
+    mocks.getProviderUsage.mockReturnValue(
+      codexReport({
+        windows: [
+          { id: 'week', label: 'Week', usedPercent: 99.6, resetsAt: null },
+          { id: '5-hours', label: '5 hours', usedPercent: 79.9, resetsAt: null },
+        ],
+      }),
+    )
+    renderWithQueryClient(<UsageSummarySection model="openai-codex/gpt-6.2-sol" />)
+    await screen.findByText('OpenAI Codex · ChatGPT Pro')
+
+    expect(windowRow('Week').getByText('99% used')).toBeInTheDocument()
+    expect(windowRow('Week').getByText('Near limit')).toBeInTheDocument()
+    expect(windowRow('5 hours').getByText('79% used')).toBeInTheDocument()
+    expect(windowRow('5 hours').queryByText(/Near limit|Limit reached/u)).toBeNull()
+  })
+
   it('shows no section for a provider without a reader, or a Session without a model', async () => {
     mocks.getProviderUsage.mockReturnValue(null)
     const { container } = renderWithQueryClient(

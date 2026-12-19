@@ -48,8 +48,12 @@ export function usageUpdatedText(updatedAt: number | null, now: number) {
   return `Updated ${String(Math.floor(age / MS_PER_DAY))} d ago`
 }
 
+/**
+ * Whole percents, rounded down: the tags' thresholds are whole too, so the text always agrees
+ * with the tag. Rounding 99.6 up would read "100% used" beside "Near limit".
+ */
 export function usagePercentText(usedPercent: number) {
-  return `${String(Math.round(usedPercent))}% used`
+  return `${String(Math.floor(usedPercent))}% used`
 }
 
 /** What went wrong with the latest read, as a sentence for the person. */

@@ -151,6 +151,16 @@ function keepsLastRows(problem: ProviderUsageProblem) {
   return problem.kind === 'rate-limited' || problem.kind === 'unavailable'
 }
 
+/**
+ * The provider refused this credential (a 401 or 403). Sending it again would be refused the
+ * same way, so the refusal stands until Pi stores another credential, which has another
+ * fingerprint: a sign-in Pi renews, or a key the person replaces.
+ */
+function refusedCredential(report: ProviderUsageReport) {
+  const kind = report.problem?.kind
+  return kind === 'sign-in-expired' || kind === 'not-allowed'
+}
+
 interface KeptRead {
   readonly fingerprint: string
   readonly at: number
@@ -160,7 +170,8 @@ interface KeptRead {
 /**
  * One provider's usage endpoint as a reader (ADR 0091). It reads the stored credential on every
  * read and never renews it: an expired sign-in is reported and nothing is sent. A 429 starts the
- * credential's cooldown, during which nothing is sent with it. Reads of one credential share the
+ * credential's cooldown, during which nothing is sent with it, and a credential the provider
+ * refused is not sent again until Pi stores another. Reads of one credential share the
  * request in flight, a read the Summary asks for by itself reuses one from the last minute, and
  * a transient failure keeps the last rows read with that credential, marked with the problem.
  */
@@ -257,7 +268,9 @@ export function createEndpointUsageReader<Credential extends EndpointUsageCreden
     }
     const recent = lastAttempt?.fingerprint === fingerprint ? lastAttempt : undefined
     const reuseFor = options.refresh === true ? USAGE_REFRESH_FLOOR_MS : USAGE_REREAD_AFTER_MS
-    if (recent && now - recent.at < reuseFor) return recent.report
+    if (recent && (now - recent.at < reuseFor || refusedCredential(recent.report))) {
+      return recent.report
+    }
     const retryAt = dependencies.cooldowns.active(fingerprint, now)
     if (retryAt !== undefined) {
       return report({ fingerprint, problem: { kind: 'rate-limited', retryAt } })

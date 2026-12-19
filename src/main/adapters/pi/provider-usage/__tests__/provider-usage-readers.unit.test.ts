@@ -128,7 +128,7 @@ describe('provider usage readers', () => {
     expect((await fs.stat(usage.authPath)).mtimeMs).toBe(before.mtimeMs)
   })
 
-  it('reads a 401 as an expired sign-in and asks nothing else, such as a token refresh', async () => {
+  it('reads a 401 as an expired sign-in, asks nothing else, and holds the refused token', async () => {
     const usage = await harness(codexSignIn())
     usage.answer(new Response('{"error":{"type":"token_expired"}}', { status: 401 }))
 
@@ -136,6 +136,21 @@ describe('provider usage readers', () => {
       problem: { kind: 'sign-in-expired' },
     })
     expect(usage.fetch.mock.calls.map(([url]) => url)).toEqual([CODEX_USAGE_URL])
+
+    // The refused token is not sent again, by the Summary's polls or by Refresh.
+    usage.advance(TIME_UNIT.FIVE_MINUTES_MS)
+    await expect(usage.read('openai-codex', true)).resolves.toMatchObject({
+      problem: { kind: 'sign-in-expired' },
+    })
+    expect(usage.fetch).toHaveBeenCalledOnce()
+
+    // A token Pi renews has another fingerprint, so it is read.
+    await fs.writeFile(
+      usage.authPath,
+      JSON.stringify({ 'openai-codex': { ...codexSignIn()['openai-codex'], access: 'renewed' } }),
+    )
+    await expect(usage.read('openai-codex')).resolves.toMatchObject({ planName: 'ChatGPT Pro' })
+    expect(usage.fetch).toHaveBeenCalledTimes(2)
   })
 
   it('reads OpenAI’s access-enforcement 401 as a sign-in that may not read usage', async () => {
@@ -211,7 +226,10 @@ describe('provider usage readers', () => {
     })
     const [url, init] = usage.fetch.mock.calls[0] ?? []
     expect(url).toBe(CLAUDE_USAGE_URL)
-    expect(init).toMatchObject({ redirect: 'error' })
+    expect(init).toMatchObject({
+      redirect: 'error',
+      headers: { Authorization: `Bearer ${CLAUDE_TOKEN}`, 'anthropic-beta': 'oauth-2025-04-20' },
+    })
 
     // Signing in again gives a new credential, which the old one's cooldown does not hold.
     await fs.writeFile(
