@@ -25,7 +25,10 @@ import { PoliteAnnouncer } from './PoliteAnnouncer'
 
 // A usage-limit pause is rare: its card loads only when one happens (ADR 0092).
 const LazyUsageLimitPauseRibbon = lazy(() =>
-  import('./UsageLimitPauseRibbon').then((module) => ({ default: module.UsageLimitPauseRibbon })),
+  import('./UsageLimitPauseRibbon').then((module) => {
+    module.installUsageLimitPauseHost(USAGE_LIMIT_PAUSE_HOST)
+    return { default: module.UsageLimitPauseRibbon }
+  }),
 )
 
 function AgentAuthorizationRibbonContainer({
@@ -143,11 +146,7 @@ export function AgentInteractionComposerPrompt({
       <PoliteAnnouncer message={announcement || null} label="Agent request announcements" />
       {interaction === null ? null : isUsageLimitPauseRequest(interaction) ? (
         <Suspense fallback={null} key={interaction.interactionId}>
-          <LazyUsageLimitPauseRibbon
-            host={USAGE_LIMIT_PAUSE_HOST}
-            interaction={interaction}
-            onRespond={onRespond}
-          />
+          <LazyUsageLimitPauseRibbon interaction={interaction} onRespond={onRespond} />
         </Suspense>
       ) : isNoteApprovalRequest(interaction) ? (
         <NoteApprovalRibbonContainer

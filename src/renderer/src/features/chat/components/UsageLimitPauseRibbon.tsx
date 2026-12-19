@@ -25,12 +25,18 @@ const PICKER_CLASS =
 /** The picker's empty first entry: nothing is preselected (ADR 0092). */
 const NO_PICK = ''
 
-interface HostProps {
-  readonly host: UsageLimitPauseHost
+/**
+ * What the chat surface hands the chunk, installed once by its loader before the card renders. It is
+ * a module binding, not a prop, so the hooks it carries are the same functions on every render.
+ */
+let host: UsageLimitPauseHost
+
+export function installUsageLimitPauseHost(chatSurface: UsageLimitPauseHost) {
+  host = chatSurface
 }
 
 /** A model's name from the catalog, or its reference when the catalog lacks it. */
-function useModelName(host: UsageLimitPauseHost) {
+function useModelName() {
   const providerModels = host.useProviderStore((state) => state.providerModels)
   return (modelRef: string) => {
     for (const group of providerModels) {
@@ -41,7 +47,7 @@ function useModelName(host: UsageLimitPauseHost) {
   }
 }
 
-function OtherSessionLabel({ host, sessionId }: HostProps & { readonly sessionId: string }) {
+function OtherSessionLabel({ sessionId }: { readonly sessionId: string }) {
   const storedTitle = host.useSessionStore((state) => {
     const summary =
       state.sessions.find((session) => session.id === sessionId) ??
@@ -71,18 +77,17 @@ function OtherSessionLabel({ host, sessionId }: HostProps & { readonly sessionId
  * room left; the buttons stay together and wrap below it as one in a narrow transcript.
  */
 function UsageLimitPauseRow({
-  host,
   interaction,
   current,
   onRespond,
-}: HostProps & {
+}: {
   readonly interaction: UsageLimitPauseRequest
   readonly current: boolean
   readonly onRespond: SubmitInteractionResponse
 }) {
   const { busy, error, submit } = host.useResponseSubmission(interaction, onRespond)
   const [pick, setPick] = useState(NO_PICK)
-  const modelName = useModelName(host)
+  const modelName = useModelName()
   const pickerId = useId()
   const displayError = host.useChatDisplayText(error ?? '')
   const { choices } = interaction.usageLimit
@@ -95,7 +100,7 @@ function UsageLimitPauseRow({
       {current ? (
         <span className="text-xs text-text-secondary">This Session</span>
       ) : (
-        <OtherSessionLabel host={host} sessionId={interaction.sessionId} />
+        <OtherSessionLabel sessionId={interaction.sessionId} />
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <label className="sr-only" htmlFor={pickerId}>
@@ -152,10 +157,9 @@ function UsageLimitPauseRow({
 
 /** Wait for reset and Stop for every Session on this limit; there is no shared model pick. */
 function AllPausesActions({
-  host,
   rows,
   onRespond,
-}: HostProps & {
+}: {
   readonly rows: readonly UsageLimitPauseRequest[]
   readonly onRespond: SubmitInteractionResponse
 }) {
@@ -203,10 +207,9 @@ function AllPausesActions({
  * Nothing is preselected or suggested, and no pick applies to more than one Session.
  */
 export function UsageLimitPauseRibbon({
-  host,
   interaction,
   onRespond,
-}: HostProps & {
+}: {
   readonly interaction: UsageLimitPauseRequest
   readonly onRespond: SubmitInteractionResponse
 }) {
@@ -281,7 +284,6 @@ export function UsageLimitPauseRibbon({
         {rows.map((row) => (
           <UsageLimitPauseRow
             current={row.interactionId === interaction.interactionId}
-            host={host}
             interaction={row}
             key={row.interactionId}
             onRespond={onRespond}
@@ -293,9 +295,7 @@ export function UsageLimitPauseRibbon({
           className={cn('gap-2 whitespace-nowrap', layout.pinned && 'order-last mt-1')}
           layout={layout}
         >
-          {rows.length > 1 ? (
-            <AllPausesActions host={host} onRespond={onRespond} rows={rows} />
-          ) : null}
+          {rows.length > 1 ? <AllPausesActions onRespond={onRespond} rows={rows} /> : null}
         </DockedCardActions>
       ) : null}
     </section>
