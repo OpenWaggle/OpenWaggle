@@ -173,6 +173,33 @@ describe('useAgentChat compaction lifecycle', () => {
     })
   })
 
+  it("keeps the provider of a rate-limit wait on the foreground Run's retry", async () => {
+    const { result } = renderHook(() =>
+      useAgentChat(SessionId('session-1'), createSession(), SupportedModelId('claude-sonnet-4-5')),
+    )
+
+    await act(async () => {
+      emitAgentEvent({
+        sessionId: SessionId('session-1'),
+        event: {
+          type: 'auto_retry_start',
+          attempt: 1,
+          maxAttempts: 3,
+          delayMs: 23_000,
+          errorMessage: '429 Rate limit reached for requests',
+          rateLimitedBy: 'Anthropic',
+          timestamp: 1,
+        },
+      })
+    })
+
+    expect(result.current.compactionStatus).toMatchObject({
+      type: 'retrying',
+      delayMs: 23_000,
+      rateLimitedBy: 'Anthropic',
+    })
+  })
+
   it('preserves a completed compaction marker through automatic retry', async () => {
     const { result } = renderHook(() =>
       useAgentChat(SessionId('session-1'), createSession(), SupportedModelId('claude-sonnet-4-5')),

@@ -41,6 +41,21 @@ describe('background compaction lifecycle', () => {
     ).toEqual(completed)
   })
 
+  it("keeps the provider of a rate-limit wait on a background Run's retry", () => {
+    expect(
+      apply(null, {
+        type: 'auto_retry_start',
+        attempt: 0,
+        maxAttempts: 3,
+        delayMs: 23_000,
+        errorMessage:
+          'Rate limited by Anthropic: another Run on this connection was asked to wait.',
+        rateLimitedBy: 'Anthropic',
+        timestamp: 1,
+      }),
+    ).toMatchObject({ type: 'retrying', attempt: 0, delayMs: 23_000, rateLimitedBy: 'Anthropic' })
+  })
+
   it('ends a retry once the retried response starts streaming', () => {
     const retrying = apply(null, {
       type: 'auto_retry_start',
