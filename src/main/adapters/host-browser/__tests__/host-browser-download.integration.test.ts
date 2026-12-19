@@ -64,6 +64,16 @@ async function browserArchive() {
   return zip.generateAsync({ type: 'nodebuffer', platform: 'UNIX' })
 }
 
+/** The folder of this platform's build in playwright-core's registry (`EXECUTABLE_PATHS`). */
+const PLATFORM_FOLDERS: Readonly<Record<string, string>> = {
+  'linux-x64': 'chrome-headless-shell-linux64',
+  'linux-arm64': 'chrome-headless-shell-linux-arm64',
+  'darwin-x64': 'chrome-headless-shell-mac-x64',
+  'darwin-arm64': 'chrome-headless-shell-mac-arm64',
+  'win32-x64': 'chrome-headless-shell-win64',
+  'win32-arm64': 'chrome-headless-shell-win64',
+}
+
 type Mode = 'healthy' | 'server-error' | 'truncated'
 
 async function fakeDownloadServer(archive: Buffer) {
@@ -149,6 +159,10 @@ describe('the Host browser download through playwright-core', () => {
       expect(browserRequests[0]).toContain(`/builds/cft/${version}/`)
       expect(first.title).toContain(`Chrome Headless Shell ${version}`)
       expect(first.executablePath.startsWith(browsersPath)).toBe(true)
+      // The archive holds every platform's folder; the Host must take this platform's.
+      expect(path.basename(path.dirname(first.executablePath))).toBe(
+        PLATFORM_FOLDERS[`${process.platform}-${process.arch}`],
+      )
       expect(second).toEqual(first)
       await expect(fs.readFile(first.executablePath, 'utf8')).resolves.toContain('echo fake')
       await expect(

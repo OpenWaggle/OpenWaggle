@@ -20,7 +20,6 @@ const logger = createLogger('host-browser/install')
 
 /** Playwright writes this file into a browser folder last, once everything is unpacked. */
 export const INSTALLATION_COMPLETE_MARKER = 'INSTALLATION_COMPLETE'
-const EXECUTABLE_FOLDER_PREFIX = 'chrome-headless-shell-'
 const EXECUTABLE_NAME = 'chrome-headless-shell'
 const WINDOWS_EXECUTABLE_NAME = 'chrome-headless-shell.exe'
 /** How long a browser action waits for a download; a tool call should answer within a minute. */
@@ -74,7 +73,11 @@ function failureOf(error: PlaywrightBrowserInstallerError | Error) {
   })
 }
 
-/** The browser a complete download left, or none while its folder lacks Playwright's marker. */
+/**
+ * The browser a complete download left, or none while its folder lacks Playwright's marker. It is
+ * in the folder Playwright names for this platform, never another `chrome-headless-shell-*` folder
+ * the archive may hold: a directory lists its folders in no set order on Linux.
+ */
 function findInstalledBrowser(
   files: { readonly fs: FileSystem.FileSystem; readonly path: Path.Path },
   browser: PlaywrightBrowserPlan,
@@ -82,11 +85,8 @@ function findInstalledBrowser(
   const { fs, path } = files
   return Effect.gen(function* () {
     const marker = path.join(browser.directory, INSTALLATION_COMPLETE_MARKER)
-    if (!(yield* fs.exists(marker))) return Option.none<HostBrowserExecutable>()
-    const folder = (yield* fs.readDirectory(browser.directory)).find((entry) =>
-      entry.startsWith(EXECUTABLE_FOLDER_PREFIX),
-    )
-    if (folder === undefined) return Option.none<HostBrowserExecutable>()
+    const folder = browser.executableFolder
+    if (folder === null || !(yield* fs.exists(marker))) return Option.none<HostBrowserExecutable>()
     const executableName = process.platform === 'win32' ? WINDOWS_EXECUTABLE_NAME : EXECUTABLE_NAME
     const executablePath = path.join(browser.directory, folder, executableName)
     const info = yield* fs.stat(executablePath)

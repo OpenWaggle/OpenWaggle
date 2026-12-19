@@ -45,7 +45,11 @@ interface FakeInstallerOptions {
 function fakeInstaller(options: FakeInstallerOptions) {
   let downloads = 0
   const installer: PlaywrightBrowserInstallerShape = {
-    plan: Effect.succeed({ title: TITLE, directory: options.directory }),
+    plan: Effect.succeed({
+      title: TITLE,
+      directory: options.directory,
+      executableFolder: EXECUTABLE_FOLDER,
+    }),
     install: (onProgress) =>
       Effect.gen(function* () {
         const behaviour = options.downloads[downloads] ?? 'fails'

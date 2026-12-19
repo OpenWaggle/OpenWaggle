@@ -8,6 +8,9 @@ import type { ChildScriptRuntimeShape } from '../../ports/desktop-shell/child-ru
 export const HOST_BROWSER_PLAYWRIGHT_NAME = 'chromium-headless-shell'
 
 const INSTALL_LOCATION = /^\s*Install location:\s+(.+?)\s*$/u
+const DOWNLOAD_URL = /^\s*Download url:\s+(\S+)\s*$/u
+/** The archive's name at the end of its download URL, which is also the folder it unpacks. */
+const ARCHIVE_NAME = /\/([^/?#]+)\.zip(?:[?#].*)?$/u
 const PROGRESS = /(\d{1,3})% of ([\d.]+) MiB/u
 const MISSING_DEPENDENCIES = /Host system is missing dependencies/iu
 const DOWNLOADING_PREFIX = 'Downloading '
@@ -23,6 +26,12 @@ const PERCENT_COMPLETE = 100
 export interface PlaywrightBrowserPlan {
   readonly title: string
   readonly directory: string
+  /**
+   * The folder in `directory` that holds the executable: Playwright downloads this platform's
+   * archive (`chrome-headless-shell-linux64.zip`), which unpacks into a folder of the same name.
+   * None when Playwright has no build for this platform.
+   */
+  readonly executableFolder: string | null
 }
 
 export interface PlaywrightDownloadProgress {
@@ -67,7 +76,9 @@ export function parsePlaywrightInstallPlan(output: string) {
   const directory = INSTALL_LOCATION.exec(lines[locationIndex] ?? '')?.[1]
   const title = lines[locationIndex - 1]?.trim()
   if (directory === undefined || title === undefined || title.length === 0) return null
-  return { title, directory } satisfies PlaywrightBrowserPlan
+  const downloadUrl = DOWNLOAD_URL.exec(lines[locationIndex + 1] ?? '')?.[1]
+  const executableFolder = ARCHIVE_NAME.exec(downloadUrl ?? '')?.[1] ?? null
+  return { title, directory, executableFolder } satisfies PlaywrightBrowserPlan
 }
 
 /** Playwright's progress line when it does not write to a terminal: `|■■■ | 40% of 110.3 MiB`. */

@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import {
   makePlaywrightBrowserInstaller,
+  parsePlaywrightInstallPlan,
   playwrightDownloadHostRefusal,
 } from '../playwright-browser-installer'
 
@@ -55,5 +56,37 @@ describe("Playwright's installer for the Host browser", () => {
     expect(playwrightDownloadHostRefusal({ PLAYWRIGHT_DOWNLOAD_HOST: 'mirror.example' })).toContain(
       'https://',
     )
+  })
+})
+
+describe("Playwright's install plan for the Host browser", () => {
+  const TITLE = 'Chrome Headless Shell 159.0.8154.6 (playwright chromium-headless-shell v1255)'
+
+  it("names the folder this platform's archive unpacks, from its download URL", () => {
+    const plan = parsePlaywrightInstallPlan(
+      [
+        TITLE,
+        '  Install location:    /host-browser/browsers/chromium_headless_shell-1255',
+        '  Download url:        https://mirror.example/builds/cft/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip',
+        '',
+        'FFmpeg (playwright ffmpeg v1013)',
+        '  Install location:    /host-browser/browsers/ffmpeg-1013',
+        '  Download url:        https://cdn.playwright.dev/builds/ffmpeg/1013/ffmpeg-linux.zip',
+      ].join('\n'),
+    )
+
+    expect(plan).toEqual({
+      title: TITLE,
+      directory: '/host-browser/browsers/chromium_headless_shell-1255',
+      executableFolder: 'chrome-headless-shell-linux64',
+    })
+  })
+
+  it('names no folder where Playwright has no build for this platform', () => {
+    const plan = parsePlaywrightInstallPlan(
+      `${TITLE}\n  Install location:    /host-browser/browsers/chromium_headless_shell-1255\n\n`,
+    )
+
+    expect(plan?.executableFolder).toBeNull()
   })
 })
