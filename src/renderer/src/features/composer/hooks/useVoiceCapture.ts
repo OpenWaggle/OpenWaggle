@@ -3,6 +3,7 @@ import { VOICE_MODEL_BASE } from '@shared/types/voice'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useVoiceVisualizer } from 'react-voice-visualizer'
 import { useComposerStore } from '@/features/composer/state/composer-store'
+import { usePreferencesStore } from '@/features/settings/state'
 import { withFinally } from '@/shared/lib/async-outcome'
 import { api } from '@/shared/lib/ipc'
 import {
@@ -73,10 +74,13 @@ async function transcribeRecordedBlob(blob: Blob, input: RecordedBlobTranscripti
       return
     }
 
+    // Whisper detects no language: left out, the main process uses the system's (#512).
+    const language = usePreferencesStore.getState().settings.voiceLanguage
     const result = await api.transcribeVoiceLocal({
       pcm16: toPcm16(trimmedSamples),
       sampleRate: WHISPER_TARGET_SAMPLE_RATE,
       model: VOICE_MODEL_BASE,
+      ...(language === null ? {} : { language }),
     })
     if (!isCurrentDraft()) return
     const transcript = result.text.trim()
