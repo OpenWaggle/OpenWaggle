@@ -20,6 +20,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/host-browser/__tests__/headless-browser-stop.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-cli.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-directory-live.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-environment.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-install-folder.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-install.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-module.unit.test.ts',

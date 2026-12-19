@@ -58,6 +58,7 @@ The Session Host reads these when it runs its own headless browser, with no desk
 | `OPENWAGGLE_HOST_BROWSER_SANDBOX` | Set to `0` to run the browser without Chrome's sandbox, where the sandbox cannot start, as in some containers or as root. Set it in the Session Host's environment and restart the Session Host | Not set, so the sandbox is on |
 | `PLAYWRIGHT_DOWNLOAD_HOST` | Downloads the browser from this mirror instead of `cdn.playwright.dev`. An `https://` address, or `http://` on the same machine | Not set |
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | The proxy the browser download and the browser go through | Not set |
+| `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` | Certificates the browser download trusts, for a proxy that inspects TLS or a mirror with a private certificate | Not set |
 
 Playwright checks only that the browser it downloads has the size the server announced, not a checksum. So the Session Host refuses a plain `http://` mirror on another machine, and the first browser action says why.
 

@@ -18,11 +18,17 @@ const HOST_BROWSER_ENVIRONMENT_VARIABLES = [
   'APPDATA',
 ] as const
 
-/** The download mirror Playwright documents, and how long it waits to connect. */
+/**
+ * The download mirror Playwright documents, how long it waits to connect, and the certificates a
+ * TLS-inspecting proxy or a private mirror is trusted with: Node reads `NODE_EXTRA_CA_CERTS`, and
+ * `SSL_CERT_FILE` names the bundle to trust instead of its own.
+ */
 const INSTALLER_ENVIRONMENT_VARIABLES = [
   'PLAYWRIGHT_DOWNLOAD_HOST',
   'PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST',
   'PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT',
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
 ] as const
 
 /** The headless browser's environment (host-headless-browser-launch.ts). */
