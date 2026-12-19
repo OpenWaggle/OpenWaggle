@@ -42,10 +42,12 @@ export const BROWSER_PREVIEW_NEEDS_APPROVER =
   'This Session uses Ask for Approval, and this Run has no one to approve a browser action, so the action did not run. Set the Session to YOLO (Full Access) to let the agent use the browser without approval.'
 
 /**
- * Whether a browser tool call may run. A Run with a person on the other end asks through the
- * OpenWaggle authorize channel, which lets a YOLO Session through by itself. A Run with no one to
- * ask, such as one on a Session Host no desktop app is connected to, runs the action only when the
- * Session's access lets tools run without an approver, and refuses otherwise.
+ * Whether a browser tool call may run. A Run asks through the OpenWaggle authorize channel, which
+ * lets a YOLO Session through by itself. Every Run OpenWaggle starts has it, with or without a
+ * desktop app: the approval waits in the Session Host for `openwaggle run`'s terminal,
+ * `hive approval-respond` or an app that connects (ADR 0092). A Pi session with no UI to ask
+ * through, which no Run has today, runs the action only when the Session's access lets tools run
+ * without an approver, and refuses otherwise.
  */
 export async function authorizeBrowserPreviewTool(input: {
   readonly resolveAuthorizationMode: BrowserPreviewAuthorizationModeResolver
