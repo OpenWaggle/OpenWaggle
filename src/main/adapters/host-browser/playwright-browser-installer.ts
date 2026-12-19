@@ -78,6 +78,31 @@ export function parsePlaywrightDownloadProgress(line: string) {
   return { percent, totalMiB } satisfies PlaywrightDownloadProgress
 }
 
+/** The download mirror variables Playwright reads for Chrome Headless Shell, most specific first. */
+const DOWNLOAD_HOST_VARIABLES = ['PLAYWRIGHT_CHROMIUM_DOWNLOAD_HOST', 'PLAYWRIGHT_DOWNLOAD_HOST']
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+
+/**
+ * Why the environment's download mirror is refused, or null. Playwright checks only that the
+ * archive has the size the server announced, not a checksum, so the browser comes over https://,
+ * or plain http:// from this machine only, where nobody on the network can change it.
+ */
+export function playwrightDownloadHostRefusal(
+  environment: Readonly<Record<string, string | undefined>>,
+) {
+  for (const name of DOWNLOAD_HOST_VARIABLES) {
+    const value = environment[name]
+    if (value === undefined || value === '') continue
+    const url = URL.parse(value)
+    const secure =
+      url?.protocol === 'https:' || (url?.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
+    if (!secure) {
+      return `${name} is ${value}, and the Session Host downloads its browser only from an https:// address. Change or unset ${name} in the Session Host's environment and restart it.`
+    }
+  }
+  return null
+}
+
 function tail(output: string) {
   return output.length > OUTPUT_TAIL_LENGTH ? output.slice(-OUTPUT_TAIL_LENGTH) : output
 }
@@ -109,6 +134,10 @@ export function makePlaywrightBrowserInstaller(input: PlaywrightBrowserInstaller
     /** Runs the command line, handing each output line to `onLine`; fails with its output. */
     const run = (args: readonly string[], onLine: (line: string) => void) =>
       Effect.gen(function* () {
+        const refusal = playwrightDownloadHostRefusal(input.environment)
+        if (refusal !== null) {
+          return yield* Effect.fail(new PlaywrightBrowserInstallerError(refusal, { output: '' }))
+        }
         let output = ''
         const handle = yield* spawner.spawn(command(args))
         yield* handle.all.pipe(
