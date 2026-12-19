@@ -180,7 +180,14 @@ export async function scrollHeadlessBrowserPage(
     await tab.page.evaluate(scrollWindow, delta)
     return
   }
-  await tab.page.locator(locator).evaluate(scrollElement, delta)
+  const timeout = BROWSER_PREVIEW_AUTOMATION_LIMITS.DEFAULT_TIMEOUT_MS
+  const element = await locatedElement(tab.page, locator, timeout, signal)
+  try {
+    throwIfStopped(signal)
+    await element.evaluate(scrollElement, delta)
+  } finally {
+    void element.dispose()
+  }
 }
 
 /** The agent's own expression, through the one sender of agent code the desktop browser uses. */
@@ -199,8 +206,12 @@ export async function evaluateInHeadlessBrowserPage(
   const cdp = await untilStopped(signal, headlessBrowserCdp(session, tab))
   throwIfStopped(signal)
   const value = await evaluateBrowserPreviewAgentExpression(
-    // `command` pairs each method with its own params, so one call sends either command.
-    async (command) => cdp.send(command.method, command.params),
+    // `command` pairs each method with its own params, so one call sends either command. Stop
+    // between compiling and running the expression runs none of it.
+    async (command) => {
+      throwIfStopped(signal)
+      return untilStopped(signal, cdp.send(command.method, command.params))
+    },
     input,
     BROWSER_PREVIEW_AUTOMATION_LIMITS.DEFAULT_TIMEOUT_MS,
   )

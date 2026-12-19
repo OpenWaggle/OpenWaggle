@@ -5,10 +5,12 @@ import type { Browser } from 'playwright-core'
 import { describe, expect, it, vi } from 'vitest'
 import {
   clickHeadlessBrowserPage,
+  evaluateInHeadlessBrowserPage,
+  scrollHeadlessBrowserPage,
   typeIntoHeadlessBrowserPage,
 } from '../headless-browser-page-actions'
 import { makeHeadlessBrowserPool, openHeadlessBrowserTab } from '../headless-browser-pool'
-import type { HeadlessBrowserTab } from '../headless-browser-tabs'
+import type { HeadlessBrowserSession, HeadlessBrowserTab } from '../headless-browser-tabs'
 import type { HostBrowserInstallShape } from '../host-browser-install'
 import { EXECUTABLE, FakeBrowser, scope } from './headless-browser-test-harness'
 
@@ -176,5 +178,72 @@ describe('Stop on a Host headless browser action', () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(landed).toEqual([])
+  })
+
+  it('never scrolls an element that appears after Stop', async () => {
+    let found: (element: unknown) => void = () => undefined
+    const scrolled: string[] = []
+    const element = {
+      evaluate: () => Promise.resolve(void scrolled.push('element')),
+      dispose: () => Promise.resolve(),
+    }
+    const locator = {
+      elementHandle: () =>
+        new Promise((resolve) => {
+          found = resolve
+        }),
+      evaluate: () =>
+        new Promise<void>((resolve) => {
+          found = () => {
+            scrolled.push('locator')
+            resolve()
+          }
+        }),
+    }
+    const tab = fromPartial<HeadlessBrowserTab>({ page: fromAny({ locator: () => locator }) })
+    const stop = new AbortController()
+
+    const scrolling = scrollHeadlessBrowserPage(
+      tab,
+      { selector: '#later', deltaY: 100 },
+      stop.signal,
+    )
+    stop.abort()
+    // Review 1 of the rev 4 fixes: the scroll waited up to 30 s for its element, outside Stop.
+    await expect(scrolling).rejects.toThrow()
+    found(element)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(scrolled).toEqual([])
+  })
+
+  it('runs none of an expression when Stop comes after it compiled', async () => {
+    const stop = new AbortController()
+    const sent: string[] = []
+    const cdp = {
+      send: (method: string) => {
+        sent.push(method)
+        // Stop arrives while the page answers the compile.
+        if (method === 'Runtime.compileScript') {
+          return Promise.resolve().then(() => {
+            stop.abort()
+            return {}
+          })
+        }
+        return Promise.resolve({ result: { type: 'number', value: 2 } })
+      },
+    }
+    const tab = fromPartial<HeadlessBrowserTab>({ cdp: Promise.resolve(fromAny(cdp)) })
+
+    await expect(
+      evaluateInHeadlessBrowserPage(
+        fromPartial<HeadlessBrowserSession>({}),
+        tab,
+        { expression: '1 + 1' },
+        stop.signal,
+      ),
+    ).rejects.toThrow()
+
+    expect(sent).toEqual(['Runtime.compileScript'])
   })
 })
