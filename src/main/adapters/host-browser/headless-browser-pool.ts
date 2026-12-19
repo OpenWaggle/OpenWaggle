@@ -51,6 +51,34 @@ export async function openHeadlessBrowserTab(session: HeadlessBrowserSession) {
 }
 
 /**
+ * Adds a running entry for `action` to the tab's timeline, bounded as the desktop's is; the
+ * function it returns settles that entry.
+ */
+function recordHeadlessBrowserAction(tab: HeadlessBrowserTab, action: string) {
+  const event = {
+    id: crypto.randomUUID(),
+    action,
+    status: 'running' as const,
+    startedAt: new Date().toISOString(),
+  }
+  tab.actions.push(event)
+  if (tab.actions.length > ACTION_EVENTS) {
+    tab.actions.splice(0, tab.actions.length - ACTION_EVENTS)
+  }
+  return (status: 'succeeded' | 'failed' | 'interrupted', error?: string) => {
+    const index = tab.actions.findIndex((entry) => entry.id === event.id)
+    if (index >= 0) {
+      tab.actions[index] = {
+        ...event,
+        status,
+        completedAt: new Date().toISOString(),
+        ...(error === undefined ? {} : { error }),
+      }
+    }
+  }
+}
+
+/**
  * The Host's one headless browser, launched on first use (downloading it first, ADR 0091) and
  * closed after it sits idle, with one browser context per Session so Sessions share no cookies.
  */
@@ -128,42 +156,36 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
       return session
     })
 
-  /** Runs a page action on the tab, recorded in the tab's action timeline. */
+  /**
+   * Runs a page action on the tab, recorded in the tab's action timeline. Stop interrupts it: the
+   * call ends at once, its entry says so, and `signal` aborts, which keeps the action from taking
+   * its next step on the page (headless-browser-page-actions.ts).
+   */
   const onTab = <A>(
     scope: BrowserPreviewAutomationScope,
     target: { readonly tabId?: string },
     action: string,
-    run: (session: HeadlessBrowserSession, tab: HeadlessBrowserTab) => Promise<A>,
+    run: (
+      session: HeadlessBrowserSession,
+      tab: HeadlessBrowserTab,
+      signal: AbortSignal,
+    ) => Promise<A>,
   ) =>
     Effect.gen(function* () {
       const { session, tab } = yield* browserPreviewAutomationPrecondition(() =>
         requireHeadlessBrowserTab(sessions.get(headlessBrowserSessionKey(scope)), target),
       )
       touch()
-      const event = {
-        id: crypto.randomUUID(),
-        action,
-        status: 'running' as const,
-        startedAt: new Date().toISOString(),
-      }
-      tab.actions.push(event)
-      if (tab.actions.length > ACTION_EVENTS) {
-        tab.actions.splice(0, tab.actions.length - ACTION_EVENTS)
-      }
-      const settle = (status: 'succeeded' | 'failed', error?: string) => {
-        const index = tab.actions.findIndex((entry) => entry.id === event.id)
-        if (index >= 0) {
-          tab.actions[index] = {
-            ...event,
-            status,
-            completedAt: new Date().toISOString(),
-            ...(error === undefined ? {} : { error }),
-          }
-        }
-      }
-      return yield* Effect.tryPromise({ try: () => run(session, tab), catch: toError }).pipe(
+      const settle = recordHeadlessBrowserAction(tab, action)
+      return yield* Effect.tryPromise({
+        try: (signal) => run(session, tab, signal),
+        catch: toError,
+      }).pipe(
         Effect.tap(() => Effect.sync(() => settle('succeeded'))),
         Effect.tapError((error) => Effect.sync(() => settle('failed', error.message))),
+        Effect.onInterrupt(() =>
+          Effect.sync(() => settle('interrupted', 'Stopped before it finished.')),
+        ),
       )
     })
 

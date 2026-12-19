@@ -49,14 +49,43 @@ function viewportSize(page: Page) {
   return page.viewportSize()
 }
 
+/**
+ * Settles with `work`, or rejects as soon as Stop aborts `signal`. Playwright cannot cancel a call
+ * it started, so what it still waits for goes on until its own timeout, but the action never takes
+ * its next step: each acting step checks the signal first, and a locator action waits for its
+ * element without acting before it acts (the desktop controller's `deadline.race`).
+ */
+function untilStopped<A>(signal: AbortSignal, work: Promise<A>) {
+  if (signal.aborted) return Promise.reject(stopReason(signal))
+  return new Promise<A>((resolve, reject) => {
+    const onAbort = () => reject(stopReason(signal))
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
+function stopReason(signal: AbortSignal) {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new Error('The browser action was stopped.')
+}
+
+function throwIfStopped(signal: AbortSignal) {
+  if (signal.aborted) throw stopReason(signal)
+}
+
 export async function clickHeadlessBrowserPage(
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationClickInput,
+  signal: AbortSignal,
 ) {
   validateBrowserPreviewAutomationClick(input)
   const timeout = validateBrowserPreviewAutomationTimeout(input.timeoutMs)
   const locator = browserPreviewAutomationLocator(input)
   if (locator !== null) {
+    // A trial click waits until the element can take the click, and clicks nothing.
+    await untilStopped(signal, tab.page.locator(locator).click({ timeout, trial: true }))
+    throwIfStopped(signal)
     await tab.page.locator(locator).click({ timeout })
     return
   }
@@ -66,6 +95,7 @@ export async function clickHeadlessBrowserPage(
   if (x < 0 || y < 0 || (viewport && (x > viewport.width || y > viewport.height))) {
     throw new Error('Browser preview click coordinates are outside the page viewport.')
   }
+  throwIfStopped(signal)
   await tab.page.mouse.click(x, y)
 }
 
@@ -76,15 +106,22 @@ export async function clickHeadlessBrowserPage(
 export async function typeIntoHeadlessBrowserPage(
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationTypeInput,
+  signal: AbortSignal,
 ) {
   validateBrowserPreviewAutomationType(input)
   const timeout = validateBrowserPreviewAutomationTimeout(input.timeoutMs)
   const locator = browserPreviewAutomationLocator(input)
+  if (locator !== null) {
+    const state = input.clear === true ? 'visible' : 'attached'
+    await untilStopped(signal, tab.page.locator(locator).first().waitFor({ state, timeout }))
+  }
+  throwIfStopped(signal)
   if (locator !== null && input.clear === true) {
     await tab.page.locator(locator).fill(input.text, { timeout })
     return
   }
   if (locator !== null) await tab.page.locator(locator).focus({ timeout })
+  throwIfStopped(signal)
   if (locator === null && input.clear === true) {
     await tab.page.keyboard.press('ControlOrMeta+A')
     await tab.page.keyboard.press('Delete')
@@ -95,20 +132,24 @@ export async function typeIntoHeadlessBrowserPage(
 export async function pressHeadlessBrowserKey(
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationPressInput,
+  signal: AbortSignal,
 ) {
   if (input.key.trim().length === 0 || input.key.length > MAX_KEY_LENGTH) {
     throw new Error('Browser preview key must be a non-empty supported key name.')
   }
+  throwIfStopped(signal)
   await tab.page.keyboard.press([...(input.modifiers ?? []), input.key].join('+'))
 }
 
 export async function scrollHeadlessBrowserPage(
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationScrollInput,
+  signal: AbortSignal,
 ) {
   validateBrowserPreviewAutomationScroll(input)
   const delta = { x: input.deltaX ?? 0, y: input.deltaY ?? 0 }
   const locator = browserPreviewAutomationLocator(input)
+  throwIfStopped(signal)
   if (locator === null) {
     await tab.page.evaluate(scrollWindow, delta)
     return
@@ -121,6 +162,7 @@ export async function evaluateInHeadlessBrowserPage(
   session: HeadlessBrowserSession,
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationEvaluateInput,
+  signal: AbortSignal,
 ) {
   if (input.expression.trim().length === 0) {
     throw new Error('Evaluation expression cannot be blank.')
@@ -128,7 +170,8 @@ export async function evaluateInHeadlessBrowserPage(
   if (input.expression.length > BROWSER_PREVIEW_AUTOMATION_LIMITS.EXPRESSION_LENGTH) {
     throw new Error('Evaluation expression exceeded the 64 KB limit.')
   }
-  const cdp = await headlessBrowserCdp(session, tab)
+  const cdp = await untilStopped(signal, headlessBrowserCdp(session, tab))
+  throwIfStopped(signal)
   const value = await evaluateBrowserPreviewAgentExpression(
     async (command) =>
       command.method === 'Runtime.compileScript'
@@ -150,6 +193,7 @@ export async function evaluateInHeadlessBrowserPage(
 export async function waitForHeadlessBrowserPage(
   tab: HeadlessBrowserTab,
   input: BrowserPreviewAutomationWaitInput,
+  signal: AbortSignal,
 ) {
   validateBrowserPreviewAutomationWait(input)
   const timeout = validateBrowserPreviewAutomationTimeout(input.timeoutMs)
@@ -157,13 +201,19 @@ export async function waitForHeadlessBrowserPage(
   const locator = browserPreviewAutomationLocator(input)
   try {
     if (locator !== null) {
-      await tab.page.locator(locator).first().waitFor({ state: 'attached', timeout })
+      await untilStopped(
+        signal,
+        tab.page.locator(locator).first().waitFor({ state: 'attached', timeout }),
+      )
     }
     if (input.text !== undefined || input.urlIncludes !== undefined) {
-      await tab.page.waitForFunction(
-        pageMatches,
-        { text: input.text ?? null, urlIncludes: input.urlIncludes ?? null },
-        { timeout: Math.max(1, deadline - Date.now()), polling: WAIT_POLL_INTERVAL_MS },
+      await untilStopped(
+        signal,
+        tab.page.waitForFunction(
+          pageMatches,
+          { text: input.text ?? null, urlIncludes: input.urlIncludes ?? null },
+          { timeout: Math.max(1, deadline - Date.now()), polling: WAIT_POLL_INTERVAL_MS },
+        ),
       )
     }
   } catch (error) {

@@ -103,7 +103,11 @@ export function makeHeadlessBrowserPreviewAutomationService(
     scope: BrowserPreviewAutomationScope,
     target: { readonly tabId?: string },
     action: string,
-    run: (session: HeadlessBrowserSession, tab: HeadlessBrowserTab) => Promise<A>,
+    run: (
+      session: HeadlessBrowserSession,
+      tab: HeadlessBrowserTab,
+      signal: AbortSignal,
+    ) => Promise<A>,
   ) => withAgentAccess(onTab(scope, target, action, run))
 
   const shape: BrowserPreviewAutomationServiceShape = {
@@ -157,28 +161,28 @@ export function makeHeadlessBrowserPreviewAutomationService(
         captureHeadlessBrowserSnapshot(session, tab),
       ),
     click: (scope, clickInput) =>
-      guardedOnTab(scope, clickInput, 'click', (_session, tab) =>
-        clickHeadlessBrowserPage(tab, clickInput),
+      guardedOnTab(scope, clickInput, 'click', (_session, tab, signal) =>
+        clickHeadlessBrowserPage(tab, clickInput, signal),
       ),
     type: (scope, typeInput) =>
-      guardedOnTab(scope, typeInput, 'type', (_session, tab) =>
-        typeIntoHeadlessBrowserPage(tab, typeInput),
+      guardedOnTab(scope, typeInput, 'type', (_session, tab, signal) =>
+        typeIntoHeadlessBrowserPage(tab, typeInput, signal),
       ),
     press: (scope, pressInput) =>
-      guardedOnTab(scope, pressInput, 'press', (_session, tab) =>
-        pressHeadlessBrowserKey(tab, pressInput),
+      guardedOnTab(scope, pressInput, 'press', (_session, tab, signal) =>
+        pressHeadlessBrowserKey(tab, pressInput, signal),
       ),
     scroll: (scope, scrollInput) =>
-      guardedOnTab(scope, scrollInput, 'scroll', (_session, tab) =>
-        scrollHeadlessBrowserPage(tab, scrollInput),
+      guardedOnTab(scope, scrollInput, 'scroll', (_session, tab, signal) =>
+        scrollHeadlessBrowserPage(tab, scrollInput, signal),
       ),
     evaluate: (scope, evaluateInput) =>
-      guardedOnTab(scope, evaluateInput, 'evaluate', (session, tab) =>
-        evaluateInHeadlessBrowserPage(session, tab, evaluateInput),
+      guardedOnTab(scope, evaluateInput, 'evaluate', (session, tab, signal) =>
+        evaluateInHeadlessBrowserPage(session, tab, evaluateInput, signal),
       ),
     waitFor: (scope, waitInput) =>
-      guardedOnTab(scope, waitInput, 'wait-for', (_session, tab) =>
-        waitForHeadlessBrowserPage(tab, waitInput),
+      guardedOnTab(scope, waitInput, 'wait-for', (_session, tab, signal) =>
+        waitForHeadlessBrowserPage(tab, waitInput, signal),
       ),
     startRecording: () =>
       withAgentAccess(Effect.fail(new BrowserPreviewActionRefusedError(RECORDING_REFUSAL))),

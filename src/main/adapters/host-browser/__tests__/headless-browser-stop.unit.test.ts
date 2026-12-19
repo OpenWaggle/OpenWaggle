@@ -1,0 +1,69 @@
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { Effect, Fiber } from 'effect'
+import * as Option from 'effect/Option'
+import type { Browser } from 'playwright-core'
+import { describe, expect, it, vi } from 'vitest'
+import { clickHeadlessBrowserPage } from '../headless-browser-page-actions'
+import { makeHeadlessBrowserPool, openHeadlessBrowserTab } from '../headless-browser-pool'
+import type { HeadlessBrowserTab } from '../headless-browser-tabs'
+import type { HostBrowserInstallShape } from '../host-browser-install'
+import { EXECUTABLE, FakeBrowser, scope } from './headless-browser-test-harness'
+
+/*
+ * Review round 2 of #663: Stop did not stop a headless action. It ran on to its own timeout, up to
+ * a minute, and could still click after Stop, while its timeline entry stayed "running".
+ */
+describe('Stop on a Host headless browser action', () => {
+  it('ends the action at once, marks it interrupted, and aborts its signal', async () => {
+    const pool = makeHeadlessBrowserPool({
+      install: fromPartial<HostBrowserInstallShape>({
+        installed: Effect.succeed(Option.some(EXECUTABLE)),
+        executable: () => Effect.succeed(EXECUTABLE),
+      }),
+      canLaunch: Effect.void,
+      launch: () => Effect.sync(() => fromAny<Browser, FakeBrowser>(new FakeBrowser())),
+    })
+    const session = await Effect.runPromise(pool.sessionFor(scope))
+    const tab = await openHeadlessBrowserTab(session)
+    const received: AbortSignal[] = []
+
+    const action = Effect.runFork(
+      pool.onTab(scope, {}, 'click', (_session, _tab, signal) => {
+        received.push(signal)
+        // An element that never becomes clickable: Playwright would wait out its timeout.
+        return new Promise<void>(() => undefined)
+      }),
+    )
+    await vi.waitFor(() => expect(received).toHaveLength(1))
+    await Effect.runPromise(Fiber.interrupt(action))
+
+    expect(tab.actions.at(-1)?.status).toBe('interrupted')
+    expect(received[0]?.aborted).toBe(true)
+  })
+
+  it('never clicks an element that becomes clickable after Stop', async () => {
+    let clickable: () => void = () => undefined
+    let clicks = 0
+    const locator = {
+      click: (options: { readonly trial?: boolean }) => {
+        if (options.trial === true) {
+          return new Promise<void>((resolve) => {
+            clickable = resolve
+          })
+        }
+        clicks += 1
+        return Promise.resolve()
+      },
+    }
+    const tab = fromPartial<HeadlessBrowserTab>({ page: fromAny({ locator: () => locator }) })
+    const stop = new AbortController()
+
+    const clicking = clickHeadlessBrowserPage(tab, { selector: '#later' }, stop.signal)
+    stop.abort()
+    await expect(clicking).rejects.toThrow()
+    clickable()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(clicks).toBe(0)
+  })
+})
