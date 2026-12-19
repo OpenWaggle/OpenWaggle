@@ -2,6 +2,7 @@ import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Semaphore from 'effect/Semaphore'
 import type { Browser, Page } from 'playwright-core'
+import { BROWSER_PREVIEW_ACTION_STOPPED } from '@shared/types/browser-preview-automation'
 import {
   BrowserPreviewAutomationNotices,
   type BrowserPreviewAutomationScope,
@@ -198,7 +199,7 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
         Effect.tap(() => Effect.sync(() => settle('succeeded'))),
         Effect.tapError((error) => Effect.sync(() => settle('failed', error.message))),
         Effect.onInterrupt(() =>
-          Effect.sync(() => settle('interrupted', 'Stopped before it finished.')),
+          Effect.sync(() => settle('interrupted', BROWSER_PREVIEW_ACTION_STOPPED)),
         ),
       )
     })

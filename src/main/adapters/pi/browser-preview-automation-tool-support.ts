@@ -5,7 +5,10 @@ import type {
   ExtensionContext,
 } from '@earendil-works/pi-coding-agent'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
-import { BROWSER_PREVIEW_AUTOMATION_LIMITS } from '@shared/types/browser-preview-automation'
+import {
+  BROWSER_PREVIEW_ACTION_STOPPED,
+  BROWSER_PREVIEW_AUTOMATION_LIMITS,
+} from '@shared/types/browser-preview-automation'
 import { Effect } from 'effect'
 import type { Effect as EffectType } from 'effect/Effect'
 import { BrowserPreviewAutomationNotices } from '../../ports/browser-preview-automation-service'
@@ -110,24 +113,35 @@ export function browserPreviewTextResult(operation: string, result: unknown) {
 
 /**
  * Runs a browser operation. With `update`, what the operation waits for (the Session Host's first
- * browser download, ADR 0092) shows in the tool's row while it runs.
+ * browser download, ADR 0092) shows in the tool's row while it runs. An operation Stop or Ctrl-C
+ * ends fails with the words its action timeline records, not Effect's "All fibers interrupted
+ * without error".
  */
-export function runBrowserPreviewEffect<A>(
+export async function runBrowserPreviewEffect<A>(
   effect: EffectType<A, Error>,
   signal?: AbortSignal,
   update?: { readonly operation: string; readonly send: AgentToolUpdateCallback | undefined },
 ) {
   const send = update?.send
-  if (update === undefined || send === undefined) return runEffectWithAbortSignal(effect, signal)
-  const notices = BrowserPreviewAutomationNotices.of({
-    notify: (message) =>
-      send({
-        content: [{ type: 'text', text: message }],
-        details: { kind: 'browser-preview', operation: update.operation, result: null },
-      }),
-  })
-  return runEffectWithAbortSignal(
-    effect.pipe(Effect.provideService(BrowserPreviewAutomationNotices, notices)),
-    signal,
-  )
+  const run =
+    update === undefined || send === undefined
+      ? effect
+      : effect.pipe(
+          Effect.provideService(
+            BrowserPreviewAutomationNotices,
+            BrowserPreviewAutomationNotices.of({
+              notify: (message) =>
+                send({
+                  content: [{ type: 'text', text: message }],
+                  details: { kind: 'browser-preview', operation: update.operation, result: null },
+                }),
+            }),
+          ),
+        )
+  try {
+    return await runEffectWithAbortSignal(run, signal)
+  } catch (error) {
+    if (signal?.aborted === true) throw new Error(BROWSER_PREVIEW_ACTION_STOPPED, { cause: error })
+    throw error
+  }
 }
