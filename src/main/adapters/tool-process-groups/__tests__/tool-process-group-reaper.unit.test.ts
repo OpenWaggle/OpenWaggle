@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import { runPlatformEffect } from '../../../platform/platform-services'
+import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { type ProcessGroupMember, parseProcessGroupTable } from '../process-group-table'
 import {
@@ -13,6 +13,7 @@ import {
 import {
   parseToolProcessGroupRecord,
   type ToolProcessGroupRecord,
+  toolProcessGroupsDirectory,
   writeToolProcessGroupRecord,
 } from '../tool-process-group-records'
 
@@ -81,6 +82,17 @@ describe("reading ps's process table", () => {
 })
 
 describe('the record of a tool process group', () => {
+  it('lives in the folder the data locations reference names', async () => {
+    const root = path.join(path.sep, 'profile')
+    const folder = path.relative(root, toolProcessGroupsDirectory(root, platformPath()))
+    const reference = await fs.readFile(
+      path.join(process.cwd(), 'website/src/content/docs/reference/data-locations.md'),
+      'utf8',
+    )
+
+    expect(reference).toContain(`| \`${folder.split(path.sep).join('/')}/\` |`)
+  })
+
   it('never reads a group id that would signal the Host or every process', () => {
     for (const pgid of [0, 1, -5, 4242.5]) {
       expect(
