@@ -2,7 +2,8 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownExactOrThrow } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import { ActionCatalogService } from '../../ports/action-catalog-service'
+import type { ActionCatalog } from '@shared/types/action-definitions'
+import { type ActionCatalogScope, ActionCatalogService } from '../../ports/action-catalog-service'
 import { createActionCatalog } from './action-catalog'
 import {
   type ActionStatePersistence,
@@ -16,6 +17,23 @@ interface CatalogRow {
   readonly state_json: string
 }
 const catalogError = (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause)))
+
+/** The task references saved actions and preparation steps run, for discovery to explain. */
+function savedTaskReferences(catalog: ActionCatalog) {
+  return [...catalog.actions, ...catalog.preparation].flatMap(({ definition }) =>
+    definition.invocation.type === 'task' ? [definition.invocation.task] : [],
+  )
+}
+
+/** The workspace's tasks, with the reason for each saved task discovery leaves out on purpose. */
+export async function discoverCatalogTasks(
+  catalog: { readonly read: (scope: ActionCatalogScope) => Promise<ActionCatalog> },
+  scope: ActionCatalogScope,
+) {
+  // A catalog that cannot be read reports that itself; discovery still lists the tasks.
+  const saved = await catalog.read(scope).then(savedTaskReferences, () => [])
+  return discoverProjectTasks(scope.workspacePath, saved)
+}
 
 export function createSqliteActionStatePersistence(sql: SqlClient.SqlClient) {
   return {
@@ -77,8 +95,8 @@ export const SqliteActionCatalogServiceLive = Layer.effect(
           try: () => catalog.restorePreparationReview(scope, granted, previous),
           catch: catalogError,
         }),
-      discover: (workspacePath) =>
-        Effect.tryPromise({ try: () => discoverProjectTasks(workspacePath), catch: catalogError }),
+      discover: (scope) =>
+        Effect.tryPromise({ try: () => discoverCatalogTasks(catalog, scope), catch: catalogError }),
     }
   }),
 )

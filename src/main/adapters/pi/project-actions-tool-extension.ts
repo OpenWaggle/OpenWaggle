@@ -200,9 +200,7 @@ async function execute(
   }
   return match(params)
     .with({ action: 'list' }, () => Effect.runPromise(input.catalog.read(workspace)))
-    .with({ action: 'discover' }, () =>
-      Effect.runPromise(input.catalog.discover(workspace.workspacePath)),
-    )
+    .with({ action: 'discover' }, () => Effect.runPromise(input.catalog.discover(workspace)))
     .with({ action: 'runs' }, () => Effect.runPromise(input.runs.list(workspace.workspaceId)))
     .with({ action: 'output' }, ({ runId, afterOffset }) =>
       Effect.runPromise(input.runs.output(workspace.workspaceId, runId, afterOffset ?? 0)),

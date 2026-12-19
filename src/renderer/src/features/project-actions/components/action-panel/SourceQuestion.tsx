@@ -2,6 +2,7 @@ import type {
   ActionInvocation,
   DiscoveredProjectTask,
   ProjectTaskDiscovery,
+  ProjectTaskRefusal,
 } from '@shared/types/action-definitions'
 import { ACTION_DEFINITION_LIMITS } from '@shared/types/action-definitions'
 import type { ActionManagementScope } from '@shared/types/action-management'
@@ -12,7 +13,8 @@ import { Textarea } from '@/shared/ui/Textarea'
 import { useActionDiscovery } from '../../hooks/useNativeActions'
 import type { ActionPanelSource, DraftActionDefinition } from '../../lib/action-panel-drafts'
 import { rankScripts, scriptCommand, taskReferenceKey } from '../../lib/action-panel-scripts'
-import { findDiscoveredTask } from '../../lib/action-task-availability'
+import { describeProjectTaskRefusal } from '@shared/utils/project-task-refusal'
+import { findDiscoveredTask, findTaskRefusal } from '../../lib/action-task-availability'
 import {
   scriptCommandMemoryKey,
   useScriptCommandMemory,
@@ -38,13 +40,14 @@ function discoveryStatus(query: ReturnType<typeof useActionDiscovery>) {
   return query.error ? ('error' as const) : ('ready' as const)
 }
 
-/** A complete discovery that does not contain the linked script proves it is missing here. */
+/** A complete discovery without the linked script proves it missing; a refusal says why. */
 function linkedScriptMissing(
   invocation: DraftInvocation,
   discovery: ProjectTaskDiscovery | undefined,
 ) {
   if (invocation.type !== 'task' || !discovery) return false
   if (findDiscoveredTask(invocation.task, discovery)) return false
+  if (findTaskRefusal(invocation.task, discovery)) return true
   return (
     discovery.tasks.length < ACTION_DEFINITION_LIMITS.DISCOVERED_TASKS &&
     discovery.diagnostics.length === 0
@@ -125,6 +128,7 @@ function ScriptSource(
         <MissingScriptNotice
           {...props}
           invocation={invocation}
+          refusal={findTaskRefusal(invocation.task, discovery.data)}
           {...((discovery.data?.tasks.length ?? 0) > 0 && !discovery.error
             ? { onPickAnother: focusPicker }
             : {})}
@@ -177,6 +181,8 @@ function LinkedScriptNote(props: {
 function MissingScriptNotice(
   props: SourceQuestionProps & {
     readonly invocation: Extract<ActionInvocation, { type: 'task' }>
+    /** Present when the script exists but discovery leaves it out on purpose. */
+    readonly refusal: ProjectTaskRefusal | undefined
     /** Absent when the workspace has no scripts to pick from. */
     readonly onPickAnother?: () => void
   },
@@ -191,11 +197,19 @@ function MissingScriptNotice(
   if (dismissed) return null
   return (
     <div className="grid gap-3 rounded-xl border border-border-light bg-bg px-4 py-3.5">
-      <p role="status" className="text-sm leading-6 text-text-secondary">
-        The <code className="font-mono">{task.task}</code> script isn’t in this workspace’s{' '}
-        <code className="font-mono">{task.source}</code>, so this action can’t run here. It still
-        works where the script exists. Nothing changes unless you choose.
-      </p>
+      {props.refusal ? (
+        <p role="status" className="text-sm leading-6 text-text-secondary">
+          The <code className="font-mono">{task.task}</code> script in{' '}
+          <code className="font-mono">{task.source}</code> can’t run yet.{' '}
+          {describeProjectTaskRefusal(props.refusal)} Nothing changes unless you choose.
+        </p>
+      ) : (
+        <p role="status" className="text-sm leading-6 text-text-secondary">
+          The <code className="font-mono">{task.task}</code> script isn’t in this workspace’s{' '}
+          <code className="font-mono">{task.source}</code>, so this action can’t run here. It still
+          works where the script exists. Nothing changes unless you choose.
+        </p>
+      )}
       {lastKnown ? null : (
         <p className="text-sm leading-6 text-text-tertiary">
           OpenWaggle hasn’t seen the command this script ran on this computer, so it can’t offer it

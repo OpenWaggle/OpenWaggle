@@ -21,7 +21,11 @@ export interface ProjectActionSessionChange {
 
 const PROJECT_SEGMENT = 1
 const SCOPE_SEGMENT = 2
-/** Task discovery reads the project's files; a Session's state changing does not change them. */
+const KIND_SEGMENT = 3
+/**
+ * Task discovery reads the project's files and the saved task references it is keyed by; a
+ * Session's state changing changes neither.
+ */
 const DISCOVERY_KIND = 'discovery'
 
 /** The Session a Project Actions query is scoped to: its id, or a scope object's `sessionId`. */
@@ -36,14 +40,14 @@ function scopeSessionId(segment: unknown) {
  * changed Session, or to a changed Session's project (its catalog, shortcuts, runs, preparation).
  * When a changed Session's project is unknown, every non-discovery query is. A query scoped to a
  * deleted Session never is. Keys are `['native-actions', projectPath, scope, kind]`; discovery is
- * left to focus and mount.
+ * left to focus, mount and its saved task references changing.
  */
 export function isProjectActionQueryAffected(
   queryKey: QueryKey,
   change: ProjectActionSessionChange,
 ) {
   if (queryKey[0] !== queryKeys.projectActions[0]) return false
-  if (queryKey.at(-1) === DISCOVERY_KIND) return false
+  if (queryKey[KIND_SEGMENT] === DISCOVERY_KIND) return false
   const sessionId = scopeSessionId(queryKey[SCOPE_SEGMENT])
   if (sessionId !== null && change.deletedSessionIds.has(sessionId)) return false
   if (change.unknownProject) return true
