@@ -86,12 +86,13 @@ describe('managed Electron QA launcher', () => {
     expect(release).toHaveBeenCalledWith(lease)
   })
 
-  it('connects project MCP servers only when the caller asks for them', () => {
-    expect(electronEnvironment(lease, {})).not.toHaveProperty('OPENWAGGLE_AUTOMATION_PROJECT_MCP')
-    expect(electronEnvironment(lease, { OPENWAGGLE_AUTOMATION_PROJECT_MCP: '1' })).toMatchObject({
-      OPENWAGGLE_AUTOMATION_PROJECT_MCP: '1',
-    })
-  })
+  it.each(['OPENWAGGLE_AUTOMATION_PROJECT_MCP', 'OPENWAGGLE_AUTOMATION_VOICE_MODEL'])(
+    'passes %s on only when the caller asks for it',
+    (variable) => {
+      expect(electronEnvironment(lease, {})).not.toHaveProperty(variable)
+      expect(electronEnvironment(lease, { [variable]: '1' })).toMatchObject({ [variable]: '1' })
+    },
+  )
 
   it.each([
     ['darwin', ['--use-mock-keychain']],
