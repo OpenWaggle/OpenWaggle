@@ -55,6 +55,8 @@ function createDomainActions(
         void state.navigate({ to: '/sessions/$sessionId', params: { sessionId: String(id) } })
       },
       clearActiveSession: () => useChatStore.getState().setActiveSession(null),
+      // Read when the row's menu acts, from the render that drew the menu.
+      isOnSidebarPage: () => state.activeView === 'page',
     },
     clearTransientDraftContext,
     deleteSession: state.chat.deleteSession,
