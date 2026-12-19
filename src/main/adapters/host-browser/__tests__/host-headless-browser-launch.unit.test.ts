@@ -1,10 +1,28 @@
 import { Effect } from 'effect'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   HostBrowserRootError,
   hostBrowserLaunchFailure,
   launchHostHeadlessBrowser,
 } from '../host-headless-browser-launch'
+
+const launched = vi.hoisted(() => {
+  const options: unknown[] = []
+  return { options }
+})
+vi.mock('playwright-core', () => ({
+  chromium: {
+    launch: (options: unknown) => {
+      launched.options.push(options)
+      return Promise.resolve({})
+    },
+  },
+}))
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  launched.options.length = 0
+})
 
 const linuxUser = { platform: 'linux' as const, userId: 1000, sandboxSetting: undefined }
 const linuxRoot = { ...linuxUser, userId: 0 }
@@ -42,5 +60,28 @@ describe('the Host headless browser launch', () => {
         '\nTimeout 30000ms exceeded.\n',
       ).message,
     ).toContain('did not start: Timeout 30000ms exceeded.')
+  })
+
+  it("gives the browser the proxy and Windows' folders, never the Host's keys", async () => {
+    vi.stubEnv('HTTPS_PROXY', 'http://proxy.example:3128')
+    vi.stubEnv('NO_PROXY', 'localhost')
+    vi.stubEnv('SystemRoot', 'C:\\Windows')
+    vi.stubEnv('LOCALAPPDATA', 'C:\\Users\\ada\\AppData\\Local')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-secret')
+
+    await Effect.runPromise(
+      launchHostHeadlessBrowser({ executablePath: '/shell', host: linuxUser }),
+    )
+
+    expect(launched.options).toHaveLength(1)
+    expect(launched.options[0]).toMatchObject({
+      env: {
+        HTTPS_PROXY: 'http://proxy.example:3128',
+        NO_PROXY: 'localhost',
+        SystemRoot: 'C:\\Windows',
+        LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local',
+      },
+    })
+    expect(JSON.stringify(launched.options[0])).not.toContain('sk-secret')
   })
 })

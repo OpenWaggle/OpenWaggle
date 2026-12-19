@@ -10,7 +10,7 @@ import { temporaryTestDirectory } from '../../../test-support/temporary-test-dir
 import { playwrightCoreCliPath } from '../../platform/playwright-core-cli'
 import { HostBrowserInstallFailedError } from '../host-browser-errors'
 import { INSTALLATION_COMPLETE_MARKER, makeHostBrowserInstall } from '../host-browser-install'
-import { hostBrowserInstallerEnvironment } from '../host-browser-install-live'
+import { hostBrowserInstallerEnvironment } from '../host-browser-environment'
 import { makePlaywrightBrowserInstaller } from '../playwright-browser-installer'
 
 /** Every playwright-core install retries a failed download this many times before it gives up. */

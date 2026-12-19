@@ -13,7 +13,7 @@ import type { SettingsServiceShape } from '../../../services/settings-service'
 import { playwrightCoreCliPath } from '../../platform/playwright-core-cli'
 import { makeHeadlessBrowserPreviewAutomationService } from '../headless-browser-preview-automation-service'
 import { makeHostBrowserInstall } from '../host-browser-install'
-import { hostBrowserInstallerEnvironment } from '../host-browser-install-live'
+import { hostBrowserInstallerEnvironment } from '../host-browser-environment'
 import {
   currentHostBrowserProcess,
   hostBrowserLaunchPrecondition,

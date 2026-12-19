@@ -1,7 +1,8 @@
 import * as Effect from 'effect/Effect'
 import type { Browser } from 'playwright-core'
-import { getSafeChildEnv, readEnvironmentVariables } from '../../env'
+import { readEnvironmentVariables } from '../../env'
 import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-automation-service'
+import { hostBrowserEnvironment } from './host-browser-environment'
 import { HOST_BROWSER_SETUP_COMMAND } from './host-browser-errors'
 
 /** Set to `0` where Chrome's sandbox cannot run (some containers); documented (ADR 0091). */
@@ -98,8 +99,8 @@ export function launchHostHeadlessBrowser(input: {
           executablePath: input.executablePath,
           headless: true,
           chromiumSandbox: sandbox,
-          // The browser gets the safe base, never the Host's own environment and its keys.
-          env: getSafeChildEnv(),
+          // The browser gets the safe base and the proxy, never the Host's own environment and keys.
+          env: hostBrowserEnvironment(),
           handleSIGINT: false,
           handleSIGTERM: false,
           handleSIGHUP: false,
