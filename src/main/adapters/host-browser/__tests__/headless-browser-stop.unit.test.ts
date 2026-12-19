@@ -3,7 +3,10 @@ import { Effect, Fiber } from 'effect'
 import * as Option from 'effect/Option'
 import type { Browser } from 'playwright-core'
 import { describe, expect, it, vi } from 'vitest'
-import { clickHeadlessBrowserPage } from '../headless-browser-page-actions'
+import {
+  clickHeadlessBrowserPage,
+  typeIntoHeadlessBrowserPage,
+} from '../headless-browser-page-actions'
 import { makeHeadlessBrowserPool, openHeadlessBrowserTab } from '../headless-browser-pool'
 import type { HeadlessBrowserTab } from '../headless-browser-tabs'
 import type { HostBrowserInstallShape } from '../host-browser-install'
@@ -65,5 +68,35 @@ describe('Stop on a Host headless browser action', () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(clicks).toBe(0)
+  })
+
+  it('takes no further typing step after Stop during the first key press', async () => {
+    let selected: () => void = () => undefined
+    const keys: string[] = []
+    const keyboard = {
+      press: (key: string) => {
+        keys.push(key)
+        return key === 'ControlOrMeta+A'
+          ? new Promise<void>((resolve) => {
+              selected = resolve
+            })
+          : Promise.resolve()
+      },
+      insertText: (text: string) => {
+        keys.push(`text:${text}`)
+        return Promise.resolve()
+      },
+    }
+    const tab = fromPartial<HeadlessBrowserTab>({ page: fromAny({ keyboard }) })
+    const stop = new AbortController()
+
+    const typing = typeIntoHeadlessBrowserPage(tab, { text: 'new', clear: true }, stop.signal)
+    await vi.waitFor(() => expect(keys).toEqual(['ControlOrMeta+A']))
+    stop.abort()
+    await expect(typing).rejects.toThrow()
+    selected()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(keys).toEqual(['ControlOrMeta+A'])
   })
 })

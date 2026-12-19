@@ -123,8 +123,10 @@ export async function typeIntoHeadlessBrowserPage(
   if (locator !== null) await tab.page.locator(locator).focus({ timeout })
   throwIfStopped(signal)
   if (locator === null && input.clear === true) {
-    await tab.page.keyboard.press('ControlOrMeta+A')
-    await tab.page.keyboard.press('Delete')
+    await untilStopped(signal, tab.page.keyboard.press('ControlOrMeta+A'))
+    throwIfStopped(signal)
+    await untilStopped(signal, tab.page.keyboard.press('Delete'))
+    throwIfStopped(signal)
   }
   if (input.text.length > 0) await tab.page.keyboard.insertText(input.text)
 }
