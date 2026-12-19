@@ -55,15 +55,19 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/host-shell/__tests__/host-shell-slot.unit.test.ts',
   'src/main/session-host/__tests__/desktop-relay-handler.unit.test.ts',
   'src/main/session-host/__tests__/session-host-launch-command.unit.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.unit.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/tool-process-group-tracker.unit.test.ts',
   'src/main/test-support/__tests__/host-shell-bindings.unit.test.ts',
 ] as const
 
 export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/adapters/host-browser/__tests__/headless-browser-launch.integration.test.ts',
+  'src/main/adapters/pi/agent-kernel/__tests__/recorded-process-group-operations.integration.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-download.integration.test.ts',
   'src/main/adapters/host-browser/__tests__/playwright-browser-installer.integration.test.ts',
   'src/main/session-host/__tests__/appimage-session-host-launch.integration.test.ts',
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
+  'src/main/adapters/tool-process-groups/__tests__/tool-process-group-reaper.integration.test.ts',
 ] as const
 
 /** The folders whose every test is a Host test. */
@@ -72,6 +76,7 @@ export const HOST_TEST_FOLDERS = [
   'src/main/adapters/node-host/__tests__',
   'src/main/adapters/secrets/__tests__',
   'src/main/host-shell/__tests__',
+  'src/main/adapters/tool-process-groups/__tests__',
 ] as const
 
 /**
