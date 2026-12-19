@@ -250,7 +250,8 @@ export function beginProjectRemoval(args: readonly unknown[]) {
 
 /**
  * Deletes one session through the Host and forgets its local run state. Returns the Chat folder
- * the Session owned when it stayed on disk instead of moving to the Trash (ADR 0076).
+ * the Session owned when it stayed on disk instead of moving to the Trash (ADR 0076), and its
+ * worktree folder when it stayed because its project folder no longer exists (#634).
  */
 export function deleteSessionWithOptions(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {
@@ -269,6 +270,9 @@ export function deleteSessionWithOptions(sessionId: SessionId, options: SessionD
       cleanupSessionRun(sessionId)
       emitRunCompleted(sessionId)
     })
-    return response.keptChatFolderPath ?? null
+    return {
+      keptChatFolderPath: response.keptChatFolderPath ?? null,
+      keptWorktreePath: response.keptWorktreePath ?? null,
+    }
   })
 }

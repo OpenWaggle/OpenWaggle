@@ -32,6 +32,7 @@ import type { SyntaxAppearanceVariant, SyntaxThemeId } from '@shared/types/synta
 import type { UpdateChannel } from '@shared/types/update-channel'
 import type { AutomaticWorktreeRemovalSettings } from '@shared/types/worktree-inventory'
 import type { WebSearchSettings } from '@shared/types/web-search-settings'
+import type { WhisperLanguageCode } from '@shared/voice-languages'
 
 export interface PreferencesState {
   settings: Settings
@@ -95,6 +96,8 @@ export interface PreferencesState {
   setCacheWarming: (mode: PiCacheWarmingMode) => Promise<void>
   setSessionTitleModel: (model: SessionTitleModelSetting) => Promise<void>
   setChatInstructions: (instructions: string) => Promise<void>
+  /** Settings > General > Voice language (#512): the Whisper language voice input uses. */
+  setVoiceLanguage: (language: WhisperLanguageCode) => Promise<void>
   /** The Memory page (#622): Notes in Chats. */
   setMemoryInChats: (enabled: boolean) => Promise<void>
   /** The Memory page: Use my Personal notes in projects. */

@@ -20,6 +20,7 @@ export const AGENT_ERROR_CODES: ReadonlySet<string> = new Set([
   'api-key-invalid',
   'session-expired',
   'insufficient-credits',
+  'usage-limit-reached',
   'rate-limited',
   'provider-down',
   'model-not-found',

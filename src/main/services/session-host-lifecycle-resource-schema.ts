@@ -13,6 +13,7 @@ export const SESSION_LIFECYCLE_RESOURCE_SCHEMA_STATEMENTS = [
     pi_session_file TEXT,
     staged_pi_session_file TEXT,
     chat_folder_workspace_id TEXT,
+    kept_worktree_path TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )

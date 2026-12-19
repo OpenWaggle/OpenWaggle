@@ -59,6 +59,11 @@ export interface SystemIntegrationShape {
   readonly setAsDefaultProtocolClient: (scheme: string) => boolean
   /** macOS: the system opened a link of a scheme the app claims. */
   readonly onOpenUrl: (listener: (event: CancellableShellEvent, url: string) => void) => Unsubscribe
+  /**
+   * The operating system's preferred languages as BCP 47 tags (`de-DE`), most preferred first;
+   * empty when the system reports none.
+   */
+  readonly preferredSystemLanguages: () => readonly string[]
   /** A renderer or helper process of the shell's engine ended unexpectedly. */
   readonly onProcessGone: (listener: (exit: ShellProcessExit) => void) => Unsubscribe
 }

@@ -491,10 +491,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 37, and the Session Host accepts only revision 37. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 38, and the Session Host accepts only revision 38. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 38 | Naming the worktree folder a session deletion kept because its project folder is gone |
 | 37 | Memory: notes, their approval, and searching chats alone. The welcome dialog's Ollama, sample project and agent definition requests |
 | 36 | A sentence that says why in a rejected outcome, and reports a session has not read yet |
 | 35 | Machine work in the Session Host |
@@ -526,6 +527,8 @@ The current local session protocol revision is 37, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 38 added the worktree folder a session deletion kept. When you delete a session whose project folder no longer exists, Git cannot check its worktree, so the Session Host keeps the folder on disk and finishes the delete. The answer to the delete names the folder, and the desktop app shows it. A deletion the Session Host finishes after a restart is named to the first window that asks. A revision 37 desktop app reads these events strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 37 Session Host to finish its runs and hand over.
 
 Revision 37 added Memory. The desktop app reads and manages notes on the **Memory** page, undoes or restores a saved note from the conversation, and offers to delete the notes a session saved when you delete the session. A request can say that only a person answers it. The Session Host refuses an answer to it from the CLI, an MCP client or an agent with `interaction-requires-person`. A chat's `hive search` looks only at chats and their workers (`chats: true`). A revision 36 client reads these strictly, so the Session Host refuses it when it connects. The desktop app waits for a revision 36 Session Host to finish its runs and hand over. Revision 37 also added the requests the welcome dialog of a new install sends to the Session Host: they look for Ollama on your computer, connect it, and write the sample project. One more looks for the agent definitions you keep for other coding tools, such as Codex or Gemini CLI, and plans how each would be imported.
 

@@ -47,4 +47,35 @@ describe('buildChatRows retry status', () => {
       )?.isStreaming,
     ).toBe(false)
   })
+
+  it('carries the provider of a rate-limit wait to the row', () => {
+    const rows = buildChatRows({
+      messages: [createUserMessage('user-1', 'continue')],
+      isLoading: true,
+      error: undefined,
+      lastUserMessage: 'continue',
+      dismissedError: null,
+      sessionId: 'session-rate-limited',
+      waggleMetadataLookup: {},
+      phase: { current: null, completed: [], totalElapsedMs: 0 },
+      compactionStatus: {
+        type: 'retrying',
+        attempt: 0,
+        maxAttempts: 3,
+        delayMs: 23_000,
+        errorMessage:
+          'Rate limited by Anthropic: another Run on this connection was asked to wait.',
+        rateLimitedBy: 'Anthropic',
+        previousCompactionStatus: null,
+      },
+    })
+
+    expect(rows.find((row) => row.type === 'retry-status')).toEqual({
+      type: 'retry-status',
+      attempt: 0,
+      maxAttempts: 3,
+      delayMs: 23_000,
+      rateLimitedBy: 'Anthropic',
+    })
+  })
 })

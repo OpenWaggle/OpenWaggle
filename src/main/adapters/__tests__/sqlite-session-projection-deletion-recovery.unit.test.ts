@@ -33,6 +33,7 @@ const finished: SessionDeletionRecord = {
   worktreePath: null,
   checkpointRefs: [],
   chatFolderWorkspaceId: null,
+  keptWorktreePath: null,
 }
 
 /*
@@ -96,5 +97,103 @@ describe('recovering pending Session deletions when the Host starts', () => {
 
     expect(releaseHandoffSeeds).toHaveBeenCalledExactlyOnceWith([seed])
     expect(store.abandonSessionDeletion).toHaveBeenCalledWith(PENDING)
+  })
+})
+
+/*
+ * #634: a failed recovery said "Session remains visible" with no phase, though the Session's row
+ * is deleted once the durable delete commits and only its cleanup was left.
+ */
+describe('what a failed recovery logs', () => {
+  const journaled = (phase: SessionDeletionRecord['phase']) => ({ ...finished, phase })
+  const store = {
+    forgetUnboundPendingWorktrees: vi.fn(async () => []),
+    listPendingSessionDeletions: vi.fn(async () => [PENDING]),
+    getSessionDetail: vi.fn<() => Promise<{ readonly piSessionFile: string } | null>>(
+      async () => null,
+    ),
+    getSessionDeletion: vi.fn<() => Promise<SessionDeletionRecord | null>>(async () => null),
+    prepareSessionDeletion: vi.fn(async () => journaled('prepared')),
+    commitSessionDeletion: vi.fn(async () => {
+      throw new Error('database is locked')
+    }),
+    abandonSessionDeletion: vi.fn(async () => undefined),
+  }
+  const deleteCheckpointRefs = vi.fn(async () => {
+    throw new Error(
+      'Could not list turn checkpoint refs for Session x: Git could not run (EACCES).',
+    )
+  })
+  const recover = () =>
+    Effect.runPromise(
+      createSessionProjectionDeletionMethods(
+        fromPartial({
+          store,
+          releaseHandoffSeeds: async () => undefined,
+          pruneSessionWorktree: async () => ({ status: 'ready-for-deletion' }),
+          deleteCheckpointRefs,
+        }),
+      ).recoverPendingDeletions(),
+    )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    logged.lines.length = 0
+  })
+
+  it('says the Session remains when its deletion failed before the durable delete', async () => {
+    store.getSessionDetail.mockResolvedValueOnce({ piSessionFile: '/sessions/pending.jsonl' })
+
+    await recover()
+
+    expect(logged.lines).toEqual([
+      {
+        level: 'error',
+        message: 'Pending Session deletion recovery failed; Session remains visible.',
+        data: { error: 'Error: database is locked', sessionId: PENDING, phase: 'prepared' },
+      },
+    ])
+  })
+
+  it('says the Session is already deleted when only its cleanup failed, and where', async () => {
+    store.getSessionDeletion.mockResolvedValue(journaled('durable-delete-complete'))
+
+    await recover()
+
+    expect(logged.lines).toEqual([
+      {
+        level: 'error',
+        message:
+          'Pending Session deletion cleanup failed; the Session is already deleted, and its cleanup is tried again at the next start.',
+        data: {
+          error:
+            'Error: Could not list turn checkpoint refs for Session x: Git could not run (EACCES).',
+          sessionId: PENDING,
+          phase: 'durable-delete-complete',
+        },
+      },
+    ])
+  })
+
+  it('says so when the journal cannot be read after the failure', async () => {
+    store.getSessionDeletion
+      .mockResolvedValueOnce(journaled('durable-delete-complete'))
+      .mockRejectedValueOnce(new Error('database is locked'))
+
+    await recover()
+
+    expect(logged.lines).toEqual([
+      {
+        level: 'error',
+        message: 'Pending Session deletion recovery failed, and its journal could not be read.',
+        data: {
+          error:
+            'Error: Could not list turn checkpoint refs for Session x: Git could not run (EACCES).',
+          sessionId: PENDING,
+          phase: 'unreadable',
+          journalError: 'Error: database is locked',
+        },
+      },
+    ])
   })
 })

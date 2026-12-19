@@ -59,6 +59,11 @@ export const localUiResponseSchema = Schema.Struct({
    * refused it or another Session works in it (ADR 0076).
    */
   keptChatFolderPath: Schema.optionalKey(Schema.String),
+  /**
+   * For a deleted Session: its managed worktree folder, left on disk because the Session's project
+   * folder no longer exists (#634). Its Workspace is forgotten (ADR 0010).
+   */
+  keptWorktreePath: Schema.optionalKey(Schema.String),
 })
 
 const sessionQueryOutcomeHeaderSchema = Schema.Struct({ operation: Schema.String })

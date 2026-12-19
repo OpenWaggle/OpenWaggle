@@ -15,6 +15,7 @@ Settings apply to the whole app unless the table says otherwise. A section or pa
 | --- | --- | --- | --- |
 | **Chat instructions** | Any text | Empty | What the agent of every chat reads after OpenWaggle's own instructions. Sessions in a project don't get it. Under **Chats**. |
 | **Open web links in** | **System browser**, **OpenWaggle** | **System browser** | Where web links open. Terminal links and detected local ports use it too. |
+| **Voice language** | One of the 99 languages Whisper supports | Your system's language, or English when voice input does not support it | The language voice input writes your speech out in. Under **Voice input**. See [Voice input](/docs/using-openwaggle/attachments-voice#choose-the-language-you-dictate-in). |
 | **Automatic compaction threshold** | 1 to 100 % | 80 % | Compacts before the next model request once context reaches this share of the model's window. |
 | **Pi sessions** | **Ask**, **OpenWaggle**, **pi** (per project) | **Ask** | What happens when you send in a session the `pi` CLI used last. Kept in your app settings, not in the project. |
 | **Codemode** | On, off | On, or your Pi `defaultTools` | Lets the agent write a short script that calls several tools in one step. |

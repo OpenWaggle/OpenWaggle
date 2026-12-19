@@ -8,10 +8,10 @@ export function useActionAvailability(
   actions: ActionCatalog['actions'],
   runs: readonly ActionRun[],
 ) {
-  const discovery = useActionDiscovery(
-    scope,
-    actions.some(({ definition }) => definition.invocation.type === 'task'),
+  const savedTasks = actions.flatMap(({ definition }) =>
+    definition.invocation.type === 'task' ? [definition.invocation.task] : [],
   )
+  const discovery = useActionDiscovery(scope, savedTasks.length > 0, JSON.stringify(savedTasks))
   return (definition: ActionDefinition) => {
     const active = runs.some(
       (run) =>

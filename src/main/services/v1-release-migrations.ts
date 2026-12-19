@@ -3,6 +3,7 @@ import { CHAT_FOLDER_DELETION_MIGRATION } from './chat-folder-deletion-migration
 import { CHAT_FOLDER_WORKSPACE_MIGRATION } from './chat-folder-workspace-migration'
 import type { AppMigration } from './database-migrations'
 import { HIVE_WAKE_CAUSE_MIGRATION } from './hive-wake-cause-migration'
+import { KEPT_WORKTREE_DELETION_MIGRATION } from './kept-worktree-deletion-migration'
 import { ORCHESTRATION_UPDATE_HISTORY_MIGRATION } from './orchestration-update-history-migration'
 import { REPORT_DELIVERY_WAKE_MIGRATION } from './report-delivery-wake-migration'
 import { SCHEDULED_TASK_AUTHORITY_LIMITS_MIGRATION } from './scheduled-task-authority-limits-migration'
@@ -31,4 +32,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   TERMINAL_OWNERSHIP_MIGRATION,
   WORKSPACE_KIND_SETTING_MIGRATION,
   ORCHESTRATION_UPDATE_HISTORY_MIGRATION,
+  KEPT_WORKTREE_DELETION_MIGRATION,
 ]

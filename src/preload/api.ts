@@ -225,11 +225,8 @@ export const api: OpenWaggleApi = {
   configureSourceControl: invoke('source-control:configure'),
   refreshSourceControlStatus: invoke('source-control:refresh-status'),
 
-  // Attachments
+  // Attachments and voice
   ...attachmentApi,
-
-  // Voice
-  transcribeVoiceLocal: invoke('voice:transcribe-local'),
 
   // Standards & Skills
   getStandardsStatus: invoke('standards:get-status'),

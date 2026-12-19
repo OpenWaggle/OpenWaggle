@@ -181,4 +181,23 @@ describe('removing a project that holds a Chat moved there with its Workers', ()
     )
     expect(deps.removeProjectReferences).not.toHaveBeenCalled()
   })
+
+  // #634: a worktree whose project folder is gone is kept, and Remove project says where.
+  it('says where a worktree a deletion kept because its project folder is gone is', async () => {
+    const worktree = '/home/.openwaggle/worktrees/project/workspace-first'
+    api.deleteSession.mockImplementationOnce(async (id: SessionId) => {
+      projectIds = projectIds.filter((listed) => listed !== String(id))
+      return { keptChatFolders: [], keptWorktrees: [{ sessionId: id, path: worktree }] }
+    })
+    const { deps, actions } = setup()
+    actions.remove('/project')
+    await vi.waitFor(() => expect(deps.removeProjectReferences).toHaveBeenCalledWith('/project'))
+
+    expect(deps.showPersistentToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `The worktree at ${worktree} was kept because its project folder no longer exists. Delete it yourself once you have checked it.`,
+        action: expect.objectContaining({ label: 'Reveal in Finder' }),
+      }),
+    )
+  })
 })

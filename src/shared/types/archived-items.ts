@@ -8,7 +8,7 @@ import type {
   archivedItemsRefsQuerySchema,
 } from '@shared/schemas/archived-items'
 import type { SessionId } from './brand'
-import type { KeptChatFolder } from './chat-folder'
+import type { KeptChatFolder, KeptWorktree } from './chat-folder'
 import type { SavedNotesDeletion } from './memory'
 
 /**
@@ -123,6 +123,11 @@ export interface ArchivedSessionsDeletionResult {
   readonly failed: readonly { readonly sessionId: SessionId; readonly message: string }[]
   /** Chat folders of deleted sessions that stayed on disk instead of moving to the Trash. */
   readonly keptChatFolders: readonly KeptChatFolder[]
+  /**
+   * Worktrees of deleted sessions that stayed on disk because their project folder no longer
+   * exists (#634); absent when none.
+   */
+  readonly keptWorktrees?: readonly KeptWorktree[]
   /**
    * What happened to the notes the deleted sessions saved, when the person asked to delete them
    * (#622).

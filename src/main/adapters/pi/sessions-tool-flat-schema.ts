@@ -1,7 +1,8 @@
 import { isMatching, P } from '@diegogbrisa/ts-match'
 import { type TProperties, type TSchema, Type } from 'typebox'
-import { Check, Errors, Value } from 'typebox/value'
+import { Check, Value } from 'typebox/value'
 import { keywordsOf } from './json-schema-object'
+import { invalidHiveArgumentsMessage, literalChoices } from './sessions-tool-argument-errors'
 import { type SessionsToolParameters, sessionsToolParameters } from './sessions-tool-parameters'
 
 /** Loose structural view of a union member for run-time schema surgery. */
@@ -72,10 +73,64 @@ function requiredActionsByProperty(
   return requiredBy
 }
 
-/** Name the actions that need a property, since the flat schema cannot mark it required. */
-function describeRequiredActions(schema: TSchema, actions: readonly string[] | undefined) {
-  if (!actions?.length) return schema
-  const note = `Required for ${actions.join(', ')}.`
+/** Group actions by the values they take, in the order of the first action of each group. */
+function groupedActions(valuesByAction: ReadonlyMap<string, readonly string[]>) {
+  const actionsByValues = new Map<string, string[]>()
+  for (const [action, values] of valuesByAction) {
+    if (values.length === 0) continue
+    const key = values.join('|')
+    actionsByValues.set(key, [...(actionsByValues.get(key) ?? []), action])
+  }
+  return [...actionsByValues].map(([values, actions]) => `${actions.join('/')} ${values}`)
+}
+
+/**
+ * For a property whose accepted strings differ per action, such as `workspace`, the values each
+ * action takes: the flat schema offers their union, and a given action refuses the others (#582).
+ * Read from the variants. To stay short in every request, the values all actions share come
+ * first and each action then lists only its own (`Besides local|new-worktree: create/launch
+ * current|existing, spawn share-parent, …`). Undefined when the actions agree, share no value
+ * or one takes more than fixed strings. With no value shared, such as `outcome`, the values
+ * rarely get crossed between actions and the argument error names each action's own, so a note
+ * would mostly add prompt tokens to every request.
+ */
+function perActionChoicesNote(variants: readonly SessionsToolRuntimeVariant[], key: string) {
+  const valuesByAction = new Map<string, readonly string[]>()
+  for (const variant of variants) {
+    const action = variantActionName(variant)
+    const schema = variant.properties[key]
+    if (action === undefined || schema === undefined) continue
+    const values = literalChoices(schema)
+    if (values.length === 0) return undefined
+    valuesByAction.set(action, values)
+  }
+  const sets = [...valuesByAction.values()]
+  const [first = []] = sets
+  const shared = first.filter((value) => sets.every((values) => values.includes(value)))
+  if (sets.every((values) => values.length === shared.length)) return undefined
+  if (shared.length === 0) return undefined
+  const sharedValues = new Set(shared)
+  const own = new Map(
+    [...valuesByAction].map(([action, values]) => [
+      action,
+      values.filter((value) => !sharedValues.has(value)),
+    ]),
+  )
+  return `Besides ${shared.join('|')}: ${groupedActions(own).join(', ')}.`
+}
+
+/** The per-action values, then the actions that require the property. */
+function propertyNotes(choicesNote: string | undefined, requiredActions: readonly string[] = []) {
+  return [
+    ...(choicesNote === undefined ? [] : [choicesNote]),
+    ...(requiredActions.length === 0 ? [] : [`Required for ${requiredActions.join(', ')}.`]),
+  ]
+}
+
+/** Add sentences to a property's description, keeping the TypeBox markers of the schema. */
+function withDescriptionNotes(schema: TSchema, notes: readonly string[]) {
+  if (notes.length === 0) return schema
+  const note = notes.join(' ')
   const existing = keywordsOf(schema).description
   // Copy with descriptors, not a spread: TypeBox keeps `~kind` and `~optional` non-enumerable,
   // and a spread drops them so `Type.Optional` re-adds `~optional` as a visible key that would
@@ -129,8 +184,12 @@ export function flattenSessionsToolParameters(
     const merged = others.length === 0 ? first : Type.Union(occurrences)
     // Every non-action property is optional in the flat schema because required-ness is
     // per-action and cannot be expressed here. The description names the actions that need
-    // it, and assertSessionsToolActionArguments enforces each variant's contract at run time.
-    properties[key] = Type.Optional(describeRequiredActions(merged, requiredBy.get(key)))
+    // it and, for a merged choice, the values each action takes; assertSessionsToolActionArguments
+    // enforces each variant's contract at run time.
+    const choicesNote = others.length === 0 ? undefined : perActionChoicesNote(variants, key)
+    properties[key] = Type.Optional(
+      withDescriptionNotes(merged, propertyNotes(choicesNote, requiredBy.get(key))),
+    )
   }
   return Type.Unsafe<SessionsToolParameters>({
     type: 'object',
@@ -158,15 +217,8 @@ function checkVariant(
   variant: SessionsToolRuntimeVariant,
   params: unknown,
 ) {
-  const matchesVariant: boolean = Check(variant, params)
-  if (!matchesVariant) {
-    const details = [...Errors(variant, params)]
-      .map((error) => `${error.instancePath || 'arguments'}: ${error.message}`)
-      .join('; ')
-    throw new Error(`Invalid arguments for hive action "${String(action)}": ${details}`)
-  }
-  if (!Check(sessionsToolParameters, params)) {
-    throw new Error(`Invalid arguments for hive action "${String(action)}".`)
+  if (!Check(variant, params) || !Check(sessionsToolParameters, params)) {
+    throw new Error(invalidHiveArgumentsMessage(String(action), variant, params))
   }
 }
 

@@ -33,6 +33,7 @@ type BrowserAndScalarActions = Pick<
   | 'setBrowserAutoShowFloatingPreview'
   | 'setEnableAgentBrowserAccess'
   | 'setWebSearch'
+  | 'setVoiceLanguage'
 >
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -101,5 +102,6 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
       persistSetting('browserAutoShowFloatingPreview', value, set),
     setEnableAgentBrowserAccess: (value) => persistSetting('enableAgentBrowserAccess', value, set),
     setWebSearch: (value) => persistSetting('webSearch', value, set),
+    setVoiceLanguage: (value) => persistSetting('voiceLanguage', value, set),
   } satisfies BrowserAndScalarActions
 }

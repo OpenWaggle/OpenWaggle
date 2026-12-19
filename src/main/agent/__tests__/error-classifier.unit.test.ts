@@ -94,14 +94,15 @@ describe('classifyErrorMessage', () => {
     })
   })
 
-  describe('insufficient credits (Gemini)', () => {
+  // A quota that names no money is a plan's usage limit, not credits (#633).
+  describe('usage limit (Gemini)', () => {
     it.each([
       '429 {"error":{"code":429,"message":"Quota exceeded for quota metric","status":"RESOURCE_EXHAUSTED"}}',
       'RESOURCE_EXHAUSTED: Quota exceeded for project',
       'Quota exceeded for quota metric',
-    ])('classifies Gemini credit error: %s', (message) => {
+    ])('classifies Gemini quota error: %s', (message) => {
       const info = classifyErrorMessage(message)
-      expect(info.code).toBe('insufficient-credits')
+      expect(info.code).toBe('usage-limit-reached')
     })
   })
 
@@ -292,8 +293,8 @@ describe('extractInnerErrorMessage (via classifyErrorMessage)', () => {
     const info = classifyErrorMessage(raw)
     // Display message should NOT contain the [RESOURCE_EXHAUSTED] suffix
     expect(info.message).toBe('Resource limit hit')
-    // But it should still classify as credits thanks to RESOURCE_EXHAUSTED in classifyTarget
-    expect(info.code).toBe('insufficient-credits')
+    // But it should still classify as a usage limit thanks to RESOURCE_EXHAUSTED in classifyTarget
+    expect(info.code).toBe('usage-limit-reached')
   })
 
   it('falls back to raw message when JSON is malformed', () => {

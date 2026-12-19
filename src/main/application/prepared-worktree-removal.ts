@@ -172,3 +172,56 @@ export function removePreparedWorktree<E, R>(
     return result
   })
 }
+
+/**
+ * Forgets the managed worktree's Workspace and leaves its folder exactly as it is: no cleanup
+ * command, no Git, nothing removed. For a deleted Session whose project folder no longer exists
+ * (#634), where Git cannot vouch for the worktree. Runs in that Workspace are stopped first, as a
+ * removal stops them. Answers false when the Host refuses, as it refuses a removal: the Workspace
+ * is changing, or a Session still works in it.
+ */
+export function forgetPreparedWorktree(
+  projectPath: string,
+  workingPath: string,
+  options: { readonly actionFenceHeld: boolean },
+) {
+  const path = platformPath()
+  return Effect.gen(function* () {
+    const workspaces = yield* SessionWorkspaceResourceRepository
+    const actions = yield* ActionRunService
+    const candidates = yield* workspaces.listManagedWorktreeRemovalCandidates()
+    const matches = yield* findRemovalCandidates(workingPath, candidates).pipe(
+      Effect.provide(PlatformServicesLive),
+    )
+    if (matches.length > 1) return false
+    const candidate = matches[0]
+    const workspaceId = candidate?.id ?? `worktree-removal:${globalThis.crypto.randomUUID()}`
+    const operation = Effect.uninterruptible(
+      Effect.acquireUseRelease(
+        workspaces.admitManagedWorktreeRemoval({
+          ...(candidate ? { resourceId: candidate.id } : {}),
+          reservationId: workspaceId,
+          projectPath: path.resolve(projectPath),
+          workingPath: path.resolve(workingPath),
+        }),
+        (admission) =>
+          admission.status === 'unavailable'
+            ? Effect.succeed(false)
+            : actions.stopWorkspaceRuns(admission.resourceId).pipe(Effect.as(true)),
+        (admission, exit) =>
+          admission.status === 'unavailable'
+            ? Effect.void
+            : workspaces
+                .finalizeManagedWorktreeRemoval({
+                  resourceId: admission.resourceId,
+                  createdReservation: admission.createdReservation,
+                  removed: Exit.isSuccess(exit) && exit.value,
+                })
+                .pipe(Effect.andThen(actions.cleanupDeletedWorkspaces), Effect.orDie),
+      ),
+    )
+    return yield* options.actionFenceHeld
+      ? operation
+      : actions.withWorkspaceMutation(workspaceId, operation)
+  })
+}

@@ -30,7 +30,11 @@ export interface ActionCatalogServiceShape {
     granted: PreparationReview,
     previous: PreparationReview | undefined,
   ) => Effect<ActionCatalog, Error>
-  readonly discover: (workspacePath: string) => Effect<ProjectTaskDiscovery, Error>
+  /**
+   * The workspace's tasks. A saved task it leaves out on purpose, such as a script in a folder
+   * that is not a declared workspace package, comes back in `refused` with its reason.
+   */
+  readonly discover: (scope: ActionCatalogScope) => Effect<ProjectTaskDiscovery, Error>
 }
 
 export class ActionCatalogService extends Context.Service<

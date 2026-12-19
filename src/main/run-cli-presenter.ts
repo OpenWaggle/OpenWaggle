@@ -1,4 +1,5 @@
 import { matchBy } from '@diegogbrisa/ts-match'
+import { TIME_UNIT } from '@shared/constants/time'
 import type { JsonValue } from '@shared/types/json'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import type { AgentTransportEvent } from '@shared/types/stream'
@@ -113,7 +114,9 @@ export class RunCliPresenter {
       })
       .with('auto_retry_start', (retry) =>
         this.note(
-          `openwaggle: retrying (attempt ${retry.attempt}/${retry.maxAttempts}): ${truncate(retry.errorMessage)}`,
+          retry.rateLimitedBy !== undefined && retry.attempt === 0
+            ? `openwaggle: rate limited by ${retry.rateLimitedBy}, continuing in ${String(Math.ceil(retry.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND))} s`
+            : `openwaggle: retrying (attempt ${retry.attempt}/${retry.maxAttempts}): ${truncate(retry.errorMessage)}`,
         ),
       )
       .with('compaction_start', () => this.note('openwaggle: compacting context'))

@@ -38,6 +38,11 @@ export interface SessionDeletionRecord {
    * has none.
    */
   readonly chatFolderWorkspaceId: string | null
+  /**
+   * The managed worktree folder kept because the Session's project folder no longer exists
+   * (#634), recorded before its Workspace is forgotten, so it is named whenever the deletion ends.
+   */
+  readonly keptWorktreePath: string | null
 }
 
 export interface SessionDeletionCheckpointRef {
@@ -63,6 +68,7 @@ interface SessionDeletionRow {
   readonly worktree_path: string | null
   readonly checkpoint_refs_json: string | null
   readonly chat_folder_workspace_id: string | null
+  readonly kept_worktree_path: string | null
 }
 
 function deletionRecord(row: SessionDeletionRow, resumed: boolean) {
@@ -76,6 +82,7 @@ function deletionRecord(row: SessionDeletionRow, resumed: boolean) {
     worktreePath: row.worktree_path,
     checkpointRefs: checkpointRefs(row.checkpoint_refs_json),
     chatFolderWorkspaceId: row.chat_folder_workspace_id,
+    keptWorktreePath: row.kept_worktree_path,
   }
   return record
 }
@@ -83,7 +90,8 @@ function deletionRecord(row: SessionDeletionRow, resumed: boolean) {
 function readDeletion(sql: SqlClient.SqlClient, id: SessionId) {
   return sql<SessionDeletionRow>`
     SELECT phase, pi_session_file, staged_pi_session_file, project_path,
-           worktree_project_path, worktree_path, checkpoint_refs_json, chat_folder_workspace_id
+           worktree_project_path, worktree_path, checkpoint_refs_json, chat_folder_workspace_id,
+           kept_worktree_path
     FROM session_deletion_operations WHERE session_id = ${id} LIMIT 1
   `
 }
@@ -183,6 +191,7 @@ export async function prepareSessionDeletion(
             worktreePath: session.worktree_path,
             checkpointRefs: [],
             chatFolderWorkspaceId: session.chat_folder_workspace_id,
+            keptWorktreePath: null,
           } as const
         }),
       )
