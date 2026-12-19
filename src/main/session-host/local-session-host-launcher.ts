@@ -38,6 +38,12 @@ import { makeSharedOperations } from './shared-operations'
 
 export const HOST_TAKEOVER_TIMEOUT_MS = 15 * 60_000
 
+/**
+ * The least time the probe that closes a launch gets: the launched Host can answer the launch's
+ * own wait as the takeover wait runs out, and a probe with no time left would fail it unasked.
+ */
+export const LAUNCHED_HOST_PROBE_FLOOR_MS = 5_000
+
 export type { LaunchedSessionHost }
 
 /**
@@ -297,6 +303,10 @@ export async function ensureLocalSessionHost(
       if (endedLaunches >= MAX_ENDED_HOST_LAUNCHES || remaining() === 0) throw error
       continue
     }
-    return waitForCompatibleHostProbe(input, remaining(), dependencies)
+    return waitForCompatibleHostProbe(
+      input,
+      Math.max(remaining(), LAUNCHED_HOST_PROBE_FLOOR_MS),
+      dependencies,
+    )
   }
 }
