@@ -5,6 +5,8 @@ interface ComposerAlert {
   id: string
   message: string
   onDismiss?: () => void
+  /** A button that acts on the message, such as Retry. */
+  action?: { readonly label: string; readonly onClick: () => void }
 }
 
 interface ComposerAlertsProps {
@@ -19,6 +21,16 @@ export function ComposerAlerts({ alerts }: ComposerAlertsProps) {
       {alerts.map((alert) => (
         <div key={alert.id} className="flex items-start justify-between gap-2">
           <div>{alert.message}</div>
+          {alert.action ? (
+            <Button
+              variant="unstyled"
+              type="button"
+              onClick={alert.action.onClick}
+              className="ml-auto shrink-0 rounded-sm px-1 font-medium text-text-primary underline-offset-2 transition-colors hover:underline"
+            >
+              {alert.action.label}
+            </Button>
+          ) : null}
           {alert.onDismiss ? (
             <Button
               variant="unstyled"

@@ -47,7 +47,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `preparation/` | Worktree setup and other preparation state, for each workspace |
 | `worktree-removal/` | A record of the last 20 automatic worktree removals |
 | `host-browser/` | The headless browser the Session Host downloads the first time an agent uses the browser with no desktop app open, about 100 MB. See [When the desktop app is not open](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open) |
-| `models/transformers/` | The speech model for voice input, downloaded on first use |
+| `models/transformers/` | The speech model for voice input, about 294 MB, downloaded in the background after the app's first start |
 | `models/session-embedding/<revision>/` | The session search model, about 135 MB, downloaded on first use. Each file is checked against its pinned SHA-256 hash when it is downloaded. Each model revision has its own folder |
 | `syntax-resources/` | Syntax themes and grammars you imported in **Settings > Appearance** |
 | `memory/` | Your notes, unless you chose another folder in **Settings > Memory**. See [Memory notes](#memory-notes) |

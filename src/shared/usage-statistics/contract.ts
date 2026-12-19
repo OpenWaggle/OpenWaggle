@@ -180,13 +180,13 @@ const MEMORY_FIELDS = {
 } as const satisfies Record<string, UsageStatisticsFieldSpec>
 
 /**
- * Every event name and the only properties it may carry. Every listed property is required,
- * except those in {@link USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS}: the feature fields of
- * `install.active`, sent only when true or non-empty, its Memory fields, the onboarding answer,
- * and a failed Run's `failure_code`.
+ * `install.active`'s fields. Its spreads are built in a function called with a pure annotation,
+ * because a bundler keeps a spread at the top level of a module even when nothing reads it: the
+ * preload, which imports this module only through `error-report-constants.ts`, would otherwise
+ * carry every list it spreads.
  */
-export const USAGE_STATISTICS_EVENT_FIELDS = {
-  'install.active': {
+function installActiveFields() {
+  return {
     first_this_week: BOOLEAN,
     first_this_month: BOOLEAN,
     install_age: enumField(USAGE_STATISTICS_INSTALL_AGES),
@@ -196,7 +196,17 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
     skills: IDENTIFIER_LIST,
     extensions_enabled: enumField(USAGE_STATISTICS_EXTENSION_BUCKETS),
     ...MEMORY_FIELDS,
-  },
+  } as const satisfies Record<string, UsageStatisticsFieldSpec>
+}
+
+/**
+ * Every event name and the only properties it may carry. Every listed property is required,
+ * except those in {@link USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS}: the feature fields of
+ * `install.active`, sent only when true or non-empty, its Memory fields, the onboarding answer,
+ * and a failed Run's `failure_code`.
+ */
+export const USAGE_STATISTICS_EVENT_FIELDS = {
+  'install.active': /* @__PURE__ */ installActiveFields(),
   'install.new': {},
   'install.onboarding': {
     provider_within_first_day: BOOLEAN,
@@ -224,6 +234,16 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
 
 export type UsageStatisticsEventName = keyof typeof USAGE_STATISTICS_EVENT_FIELDS
 
+/** `install.active`'s optional fields, built in a function for the reason given at {@link installActiveFields}. */
+function installActiveOptionalFields() {
+  return new Set([
+    ...USAGE_STATISTICS_FEATURE_FLAGS,
+    'mcp_servers',
+    'skills',
+    ...Object.keys(MEMORY_FIELDS),
+  ])
+}
+
 /**
  * Fields an event may leave out: `install.active` feature flags and catalog lists, its Memory
  * fields, absent from builds before Memory, on a day no Run read the Memory settings, and (for
@@ -234,12 +254,7 @@ export type UsageStatisticsEventName = keyof typeof USAGE_STATISTICS_EVENT_FIELD
 export const USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS: Readonly<
   Partial<Record<UsageStatisticsEventName, ReadonlySet<string>>>
 > = {
-  'install.active': new Set([
-    ...USAGE_STATISTICS_FEATURE_FLAGS,
-    'mcp_servers',
-    'skills',
-    ...Object.keys(MEMORY_FIELDS),
-  ]),
+  'install.active': /* @__PURE__ */ installActiveOptionalFields(),
   'install.onboarding': new Set(['heard_from']),
   'run.finished': new Set(['failure_code']),
 }

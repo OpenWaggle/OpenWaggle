@@ -124,7 +124,7 @@ export interface BrowserPreviewAutomationServiceShape {
 
 /**
  * Where a browser operation tells the person what it waits for while it runs, such as the Host's
- * first browser download (ADR 0091). The agent tools provide it for each call, so the message
+ * first browser download (ADR 0092). The agent tools provide it for each call, so the message
  * shows in the tool's row as it runs; an operation without it says nothing.
  */
 export class BrowserPreviewAutomationNotices extends Context.Service<

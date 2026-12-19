@@ -84,9 +84,17 @@ Until you pick a language, the setting shows your system's language and uses it.
 
 ### Where your voice goes
 
-OpenWaggle uses the Whisper base model on your computer and never sends the audio to another service. The first time, it needs an internet connection to download the model. It then keeps the model in the `models/` folder of the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) and unloads it from memory after 5 minutes without use.
+OpenWaggle uses the Whisper base model on your computer and never sends the audio to another service. It keeps the model in the `models/` folder of the [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) and unloads it from memory after 5 minutes without use.
 
 The text it writes is an ordinary message. When you send it to a hosted model, that provider gets the text.
+
+### The voice model download
+
+The model is about 294 MB, downloaded from Hugging Face. When it is not on your computer yet, OpenWaggle starts the download in the background 10 seconds after it starts, so the model is usually there before you need it. It downloads the model once. If you quit before the download finishes, it continues the next time you open OpenWaggle and keeps the files it had already finished. There is no setting to turn the download off, so a first start costs those 294 MB of bandwidth and disk space even if you never use voice input.
+
+If you click the microphone before the download is done, the message box shows **Downloading voice model…** with the percentage so far. Recording starts by itself once the model is ready. Click the X to stop waiting. The download carries on in the background.
+
+The download fails when your computer is offline, when it receives nothing for 60 seconds, or when the downloaded model does not load within 5 minutes. OpenWaggle does not retry by itself and says nothing at startup. The error appears above the message box when you next click the microphone. Click **Retry** to start the download again. The next start of OpenWaggle also tries again.
 
 ### When dictation fails
 

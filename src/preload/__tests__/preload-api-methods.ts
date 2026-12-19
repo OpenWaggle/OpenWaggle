@@ -81,6 +81,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'setProviderApiKey',
   // Providers
   'getProviderModels',
+  'getProviderUsage',
   // Project
   'selectProjectFolder',
   'takeOpenProjectRequest',

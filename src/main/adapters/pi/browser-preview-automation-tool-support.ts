@@ -108,7 +108,7 @@ export function browserPreviewTextResult(operation: string, result: unknown) {
 
 /**
  * Runs a browser operation. With `update`, what the operation waits for (the Session Host's first
- * browser download, ADR 0091) shows in the tool's row while it runs.
+ * browser download, ADR 0092) shows in the tool's row while it runs.
  */
 export function runBrowserPreviewEffect<A>(
   effect: EffectType<A, Error>,

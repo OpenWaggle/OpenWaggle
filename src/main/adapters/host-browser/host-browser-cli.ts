@@ -25,7 +25,7 @@ export interface HostBrowserCliIo {
 }
 
 /**
- * `openwaggle browser`: prepares this host for the Session Host's headless browser (ADR 0091).
+ * `openwaggle browser`: prepares this host for the Session Host's headless browser (ADR 0092).
  * Resolves to the exit status.
  */
 export function runBrowserCli(args: readonly string[], io: HostBrowserCliIo) {

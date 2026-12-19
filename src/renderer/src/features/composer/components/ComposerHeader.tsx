@@ -7,18 +7,22 @@ interface ComposerHeaderProps {
   readonly attachments: ComposerAttachmentsController
   readonly voiceError: string | null
   readonly onClearVoiceError: () => void
+  /** Retry for a failed voice model download (#464). */
+  readonly onRetryVoice: (() => void) | null
 }
 
 interface ComposerAlertViewModel {
   readonly id: string
   readonly message: string
   readonly onDismiss?: () => void
+  readonly action?: { readonly label: string; readonly onClick: () => void }
 }
 
 export function ComposerHeader({
   attachments,
   voiceError,
   onClearVoiceError,
+  onRetryVoice,
 }: ComposerHeaderProps) {
   const branchMessage = useComposerActionStore((s) => s.branchMessage)
   const setBranchMessage = useComposerActionStore((s) => s.setBranchMessage)
@@ -27,6 +31,7 @@ export function ComposerHeader({
     clearAttachmentError: attachments.clearAttachmentError,
     voiceError,
     onClearVoiceError,
+    onRetryVoice,
     branchMessage,
     clearBranchMessage: () => setBranchMessage(null),
   })
@@ -51,6 +56,7 @@ interface BuildComposerAlertsInput {
   readonly clearAttachmentError: () => void
   readonly voiceError: string | null
   readonly onClearVoiceError: () => void
+  readonly onRetryVoice: (() => void) | null
   readonly branchMessage: string | null
   readonly clearBranchMessage: () => void
 }
@@ -60,12 +66,18 @@ function buildComposerAlerts({
   clearAttachmentError,
   voiceError,
   onClearVoiceError,
+  onRetryVoice,
   branchMessage,
   clearBranchMessage,
 }: BuildComposerAlertsInput) {
   const alerts: ComposerAlertViewModel[] = []
   appendComposerAlert(alerts, 'attachment-error', attachmentError, clearAttachmentError)
-  appendComposerAlert(alerts, 'voice-error', voiceError, onClearVoiceError)
+  if (voiceError && onRetryVoice) {
+    const action = { label: 'Retry', onClick: onRetryVoice }
+    alerts.push({ id: 'voice-error', message: voiceError, onDismiss: onClearVoiceError, action })
+  } else {
+    appendComposerAlert(alerts, 'voice-error', voiceError, onClearVoiceError)
+  }
   appendComposerAlert(alerts, 'branch-message', branchMessage, clearBranchMessage)
   return alerts
 }

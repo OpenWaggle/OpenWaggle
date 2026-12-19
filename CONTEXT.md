@@ -606,6 +606,10 @@ _Avoid_: project model, project selected model, project preference model
 How long a provider asked OpenWaggle to wait after refusing a request as too many, read from its `Retry-After` or reset headers. Pi's retry of that Run waits exactly that long, and every other Run in the Session Host on the same provider connection, the Queen's or a Worker's, holds its next request until the wait is over. A wait over two minutes is not retried: the Run ends and says when to try again.
 _Avoid_: backoff (Pi's own fixed retry delay), cooldown, quota
 
+**Usage window**:
+One limit a provider counts against a plan or key, as the Session Summary's **Usage** section shows it: a period such as 5 hours or a week, with the percent used and when it resets, or a balance with no limit, such as credits. The Session Host reads usage windows from the provider with the credential Pi already holds, never renewing it, and only the rows reach the window. A window is **Near limit** at 80% used and **Limit reached** at 100%.
+_Avoid_: quota (one window is not the whole allowance), rate limit (a rate limit is one kind of window), usage (alone: ambiguous with **Usage statistics** and the **Usage & Cost view**)
+
 **Run start**:
 An operation that begins a new run from submitted input while the target session is idle.
 _Avoid_: send, resume

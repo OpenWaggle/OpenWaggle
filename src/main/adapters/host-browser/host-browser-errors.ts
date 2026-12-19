@@ -1,7 +1,7 @@
 import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-automation-service'
 import type { PlaywrightDownloadProgress } from './playwright-browser-installer'
 
-/** The setup command a Linux host runs once (ADR 0091). */
+/** The setup command a Linux host runs once (ADR 0092). */
 export const HOST_BROWSER_SETUP_COMMAND = 'openwaggle browser setup'
 
 function progressText(progress: PlaywrightDownloadProgress | null) {

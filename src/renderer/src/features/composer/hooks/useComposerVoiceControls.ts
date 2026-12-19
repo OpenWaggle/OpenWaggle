@@ -34,7 +34,9 @@ export function useComposerVoiceControls({
   // contract by being passed as a value (react-doctor/rules-of-hooks).
   function handleVoiceEnter() {
     if (disabled) return
-    if (voice.mode === 'transcribing') return
+    // Waiting for the voice model is like waiting for a transcript: Enter sends nothing, so a
+    // message never goes out while recording is still about to start (#464).
+    if (voice.mode === 'transcribing' || voice.mode === 'preparing') return
     if (voice.mode === 'recording') {
       voice.stopCapture()
       return

@@ -121,7 +121,7 @@ const TERMINAL_SHELLS_INSTALL_STEP = `      - name: Install terminal integration
           done < <(/bin/zsh -f -c 'autoload -Uz compaudit; compaudit')
           /bin/zsh -f -c 'autoload -Uz compaudit; compaudit'`
 /*
- * The real headless browser launch test (ADR 0091) downloads the Chrome Headless Shell that
+ * The real headless browser launch test (ADR 0092) downloads the Chrome Headless Shell that
  * playwright-core pins, about 100 MB, into node_modules/.cache/openwaggle/host-browser-test. The
  * pin changes only with playwright-core, so its version and the platform key the cache. Every
  * integration job, on Bun and on Node, restores it: Vitest's --shard places the test in a half by

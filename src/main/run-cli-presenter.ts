@@ -36,7 +36,7 @@ const SUMMARY_ARGUMENT_KEYS = [
 
 /**
  * What a browser tool tells the person while it waits, such as the Session Host's first browser
- * download (ADR 0091): an update with text and no result yet. Other tools' updates are partial
+ * download (ADR 0092): an update with text and no result yet. Other tools' updates are partial
  * output, which the terminal never shows.
  */
 const browserToolNoticeSchema = Schema.Struct({
