@@ -9,6 +9,7 @@ import { makeHeadlessBrowserPreviewAutomationService } from './headless-browser-
 import { makeHostBrowserInstallForHost } from './host-browser-install-live'
 import {
   currentHostBrowserProcess,
+  hostBrowserLaunchPrecondition,
   launchHostHeadlessBrowser,
 } from './host-headless-browser-launch'
 
@@ -27,6 +28,7 @@ export function makeHostHeadlessBrowser(input: {
     return makeHeadlessBrowserPreviewAutomationService({
       install,
       settings: input.settings,
+      canLaunch: Effect.suspend(() => hostBrowserLaunchPrecondition(currentHostBrowserProcess())),
       launch: (executablePath) =>
         launchHostHeadlessBrowser({ executablePath, host: currentHostBrowserProcess() }),
     })

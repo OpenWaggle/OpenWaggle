@@ -73,6 +73,16 @@ export function hostBrowserLaunchFailure(host: HostBrowserProcess, output: strin
   )
 }
 
+/**
+ * Refuses a host the browser cannot start on whatever it downloads, before anything downloads:
+ * root with Chrome's sandbox on.
+ */
+export function hostBrowserLaunchPrecondition(host: HostBrowserProcess) {
+  return !hostBrowserSandboxDisabled(host) && host.userId === ROOT_USER_ID
+    ? Effect.fail(new HostBrowserRootError())
+    : Effect.void
+}
+
 /** The Host's headless browser: the downloaded shell, sandboxed unless turned off on purpose. */
 export function launchHostHeadlessBrowser(input: {
   readonly executablePath: string
@@ -80,9 +90,7 @@ export function launchHostHeadlessBrowser(input: {
 }) {
   const sandbox = !hostBrowserSandboxDisabled(input.host)
   return Effect.gen(function* () {
-    if (sandbox && input.host.userId === ROOT_USER_ID) {
-      return yield* Effect.fail(new HostBrowserRootError())
-    }
+    yield* hostBrowserLaunchPrecondition(input.host)
     const { chromium } = yield* Effect.promise(() => import('playwright-core'))
     const browser: Browser = yield* Effect.tryPromise({
       try: () =>

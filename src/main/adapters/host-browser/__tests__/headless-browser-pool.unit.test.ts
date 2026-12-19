@@ -9,6 +9,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SettingsServiceShape } from '../../../services/settings-service'
 import { makeHeadlessBrowserPreviewAutomationService } from '../headless-browser-preview-automation-service'
 import type { HostBrowserInstallShape } from '../host-browser-install'
+import {
+  HostBrowserRootError,
+  hostBrowserLaunchPrecondition,
+} from '../host-headless-browser-launch'
 
 /** A page as the pool and its tabs use it: events, an address, and nothing rendered. */
 class FakePage extends EventEmitter {
@@ -73,11 +77,17 @@ function installedBrowser() {
   })
 }
 
-function headlessBrowser(input: { readonly install?: HostBrowserInstallShape } = {}) {
+function headlessBrowser(
+  input: {
+    readonly install?: HostBrowserInstallShape
+    readonly canLaunch?: Effect.Effect<void, Error>
+  } = {},
+) {
   const browsers: FakeBrowser[] = []
   const made = makeHeadlessBrowserPreviewAutomationService({
     install: input.install ?? installedBrowser(),
     settings,
+    canLaunch: input.canLaunch ?? Effect.void,
     launch: () =>
       Effect.sync(() => {
         const browser = new FakeBrowser()
@@ -126,5 +136,30 @@ describe('the Host headless browser pool', () => {
     await Promise.all([first, second])
 
     expect(browsers).toHaveLength(1)
+  })
+
+  it('refuses a root Host before it downloads anything', async () => {
+    let downloads = 0
+    const install = fromPartial<HostBrowserInstallShape>({
+      installed: Effect.succeed(Option.none()),
+      executable: () =>
+        Effect.sync(() => {
+          downloads += 1
+          return EXECUTABLE
+        }),
+    })
+    const root = { platform: 'linux' as const, userId: 0, sandboxSetting: undefined }
+    const { service, browsers } = headlessBrowser({
+      install,
+      canLaunch: hostBrowserLaunchPrecondition(root),
+    })
+
+    const refused = await Effect.runPromise(
+      Effect.flip(service.open(scope, { url: 'http://127.0.0.1:1/' })),
+    )
+
+    expect(refused).toBeInstanceOf(HostBrowserRootError)
+    expect(downloads).toBe(0)
+    expect(browsers).toHaveLength(0)
   })
 })

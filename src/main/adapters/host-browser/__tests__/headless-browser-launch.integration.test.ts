@@ -16,6 +16,7 @@ import { makeHostBrowserInstall } from '../host-browser-install'
 import { hostBrowserInstallerEnvironment } from '../host-browser-install-live'
 import {
   currentHostBrowserProcess,
+  hostBrowserLaunchPrecondition,
   launchHostHeadlessBrowser,
 } from '../host-headless-browser-launch'
 import {
@@ -127,6 +128,7 @@ describe.skipIf(!canRunChromium)('the Host headless browser, launched for real',
         return makeHeadlessBrowserPreviewAutomationService({
           install,
           settings,
+          canLaunch: hostBrowserLaunchPrecondition(testHost()),
           launch: (executablePath) =>
             launchHostHeadlessBrowser({ executablePath, host: testHost() }),
         })

@@ -23,6 +23,8 @@ const ACTION_EVENTS = 256
 
 export interface HeadlessBrowserPoolInput {
   readonly install: HostBrowserInstallShape
+  /** Fails when this host cannot run the browser at all; checked before anything downloads. */
+  readonly canLaunch: Effect.Effect<void, Error>
   readonly launch: (executablePath: string) => Effect.Effect<Browser, Error>
   readonly idleCloseMs?: number
 }
@@ -91,6 +93,7 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
 
   const runningBrowser = Effect.gen(function* () {
     if (browser?.isConnected()) return browser
+    yield* input.canLaunch
     const notices = yield* Effect.serviceOption(BrowserPreviewAutomationNotices)
     // Each caller waits for the download on its own, outside the launch permit, so a Session
     // waiting for it does not hold back another Session's wait and notice.
