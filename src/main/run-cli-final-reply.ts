@@ -73,8 +73,12 @@ export async function readFinalReply(
  */
 export class RunCliReplyGap {
   private open = false
-  /** {@link open} before the last stream dropped, which a stream that replays it restores. */
+  /**
+   * {@link open} before the first stream that dropped since the last replay, which a stream that
+   * replays it restores. A resume that fails and drops again leaves it as it was.
+   */
   private openBeforeLoss = false
+  private lostSinceReplay = false
 
   /** Events of the Run were dropped. */
   lost() {
@@ -83,13 +87,15 @@ export class RunCliReplyGap {
 
   /** The stream ended first; a Run whose final `agent_end` arrived sent its whole reply before. */
   streamLost(input: { readonly replyComplete: boolean }) {
-    this.openBeforeLoss = this.open
+    if (!this.lostSinceReplay) this.openBeforeLoss = this.open
+    this.lostSinceReplay = true
     if (!input.replyComplete) this.open = true
   }
 
   /** A new stream replays every event since the last one seen. */
   replayed() {
     this.open = this.openBeforeLoss
+    this.lostSinceReplay = false
   }
 
   observe(payload: SessionHostEventPayload) {
