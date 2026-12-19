@@ -34,6 +34,14 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
   })),
   { name: 'main.startup.modules', from: 5_360, to: 5_264 },
   { name: 'main.lazy-modules.bytes', from: 10_747_904, to: 11_010_048 },
+  // remark's Markdown parser and yauzl move into lazy modules (the same file).
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 9_961_472,
+    to: 9_830_400,
+  })),
+  { name: 'main.startup.modules', from: 5_264, to: 5_184 },
+  { name: 'main.lazy-modules.bytes', from: 11_010_048, to: 11_206_656 },
 ]
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 
