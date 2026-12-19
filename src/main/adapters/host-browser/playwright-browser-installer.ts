@@ -12,6 +12,11 @@ const PROGRESS = /(\d{1,3})% of ([\d.]+) MiB/u
 const MISSING_DEPENDENCIES = /Host system is missing dependencies/iu
 const DOWNLOADING_PREFIX = 'Downloading '
 const OUTPUT_TAIL_LENGTH = 2_000
+/**
+ * How long a stopped installer gets after SIGTERM before SIGKILL: without it a child that ignores
+ * SIGTERM keeps the download's timeout, and every browser action behind it, waiting for ever.
+ */
+export const PLAYWRIGHT_INSTALLER_FORCE_KILL_AFTER = '3 seconds'
 const PERCENT_COMPLETE = 100
 
 /** What Playwright said it will install: its own title and the folder it installs into. */
@@ -129,6 +134,7 @@ export function makePlaywrightBrowserInstaller(input: PlaywrightBrowserInstaller
           TEMP: input.stagingPath,
         }),
         extendEnv: false,
+        forceKillAfter: PLAYWRIGHT_INSTALLER_FORCE_KILL_AFTER,
       })
 
     /** Runs the command line, handing each output line to `onLine`; fails with its output. */
