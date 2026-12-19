@@ -70,6 +70,9 @@ function appendRunStatusRows(rows: ChatRow[], input: StatusRowInput) {
       attempt: input.compactionStatus.attempt,
       maxAttempts: input.compactionStatus.maxAttempts,
       delayMs: input.compactionStatus.delayMs,
+      ...(input.compactionStatus.rateLimitedBy === undefined
+        ? {}
+        : { rateLimitedBy: input.compactionStatus.rateLimitedBy }),
     })
     return
   }

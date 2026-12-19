@@ -590,6 +590,10 @@ _Avoid_: selected model, last-used model, global model
 A **Default model** chosen deliberately for one project, which outranks the app-wide **Default model** for new Sessions in that project. It is set either as shared, committed with the project for everyone who opens it, or as personal, kept only for this person on this machine.
 _Avoid_: project model, project selected model, project preference model
 
+**Provider rate-limit wait**:
+How long a provider asked OpenWaggle to wait after refusing a request as too many, read from its `Retry-After` or reset headers. Pi's retry of that Run waits exactly that long, and every other Run in the Session Host on the same provider connection, the Queen's or a Worker's, holds its next request until the wait is over. A wait over two minutes is not retried: the Run ends and says when to try again.
+_Avoid_: backoff (Pi's own fixed retry delay), cooldown, quota
+
 **Run start**:
 An operation that begins a new run from submitted input while the target session is idle.
 _Avoid_: send, resume

@@ -22,6 +22,8 @@ export type AgentCompactionStatus =
       readonly maxAttempts: number
       readonly delayMs: number
       readonly errorMessage: string
+      /** The provider whose rate-limit wait this is (#511). */
+      readonly rateLimitedBy?: string
       readonly previousCompactionStatus: Exclude<
         AgentCompactionStatus,
         { readonly type: 'retrying' }

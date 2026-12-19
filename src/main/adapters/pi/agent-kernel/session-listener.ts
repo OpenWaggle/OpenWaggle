@@ -203,12 +203,14 @@ function emitCompactionEnd(state: SessionListenerState, event: CompactionEndSess
 }
 
 function emitAutoRetryStart(state: SessionListenerState, event: AutoRetryStartSessionEvent) {
+  const rateLimitedBy = state.input.retryRateLimitedBy?.()
   emitEvent(state.input.onEvent, {
     type: 'auto_retry_start',
     attempt: event.attempt,
     maxAttempts: event.maxAttempts,
     delayMs: event.delayMs,
     errorMessage: event.errorMessage,
+    ...(rateLimitedBy === undefined ? {} : { rateLimitedBy }),
     timestamp: Date.now(),
     model: state.input.model,
   })

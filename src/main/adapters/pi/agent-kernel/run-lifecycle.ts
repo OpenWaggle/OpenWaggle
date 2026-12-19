@@ -37,6 +37,10 @@ import {
 } from './runtime-extension-isolation'
 import { createSessionManagerForSession, sessionRootPath } from './session-manager'
 import { projectPiSessionSnapshot } from './session-projection'
+import {
+  createRunProviderRateLimits,
+  type RunProviderRateLimits,
+} from '../provider-rate-limit/provider-rate-limit-extension'
 import { piSessionFileField } from './pi-session-file-field'
 import {
   type CreatePiRunSessionRuntimeInput,
@@ -49,6 +53,8 @@ export { runSystemPromptAppendices } from './run-session-runtime-input'
 export interface PiRunSessionRuntime {
   readonly model: PiModel
   readonly session: AgentSession
+  /** The provider whose rate limit Pi's pending retry waits for; the Run's listener reads it. */
+  readonly retryRateLimitedBy: () => string | undefined
 }
 
 function exposePiRunControl(
@@ -56,14 +62,20 @@ function exposePiRunControl(
   runtime: { readonly model: PiModel; readonly modelFallbackMessage?: string },
   session: AgentSession,
   openWaggleUi: PiInteractionUiContextInput,
+  rateLimits: RunProviderRateLimits,
 ) {
+  rateLimits.attach(() => session.settingsManager)
   notifyModelFallback(openWaggleUi, input, runtime.modelFallbackMessage)
   input.onControlAvailable?.(
     createPiRunControl(session, input.signal, {
       routeThroughInputHook: input.steeringInputHook === true,
     }),
   )
-  const result: PiRunSessionRuntime = { model: runtime.model, session }
+  const result: PiRunSessionRuntime = {
+    model: runtime.model,
+    session,
+    retryRateLimitedBy: rateLimits.retryRateLimitedBy,
+  }
   return result
 }
 
@@ -83,7 +95,15 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
   // Not awaited: Usage statistics never delay a Run. Authorization state belongs to the
   // repository, so this is the Session's project, not the run cwd.
   void notePiRunProjectDefaultForUsageStatistics(input.runId, input.session.projectPath)
-  const runtimeOptions = runtimeIsolationOptions(input)
+  // Every Run honours its provider's rate-limit wait and shares it with the Host's other Runs.
+  const rateLimits = createRunProviderRateLimits({
+    onEvent: input.onEvent,
+    model: input.modelReference,
+  })
+  const runtimeOptions = runtimeIsolationOptions({
+    ...input,
+    extensionFactories: [...(input.extensionFactories ?? []), rateLimits.extension],
+  })
   const selectedRuntime = await createIsolatedPiProjectRuntime({
     operation: 'Pi run session initialization',
     extensionIsolation: input,
@@ -125,7 +145,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
     })
     installIdleCompaction(input.session.id, session)
 
-    return exposePiRunControl(input, selectedRuntime.runtime, session, openWaggleUi)
+    return exposePiRunControl(input, selectedRuntime.runtime, session, openWaggleUi, rateLimits)
   } catch (error) {
     if (selectedRuntime.enabledOpenWaggleExtensionPackagePaths.length === 0) {
       throw error
@@ -149,7 +169,7 @@ export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntime
       ...(input.scratchDirectory ? { scratchDirectory: input.scratchDirectory } : {}),
     })
 
-    return exposePiRunControl(input, fallbackRuntime, session, openWaggleUi)
+    return exposePiRunControl(input, fallbackRuntime, session, openWaggleUi, rateLimits)
   }
 }
 
