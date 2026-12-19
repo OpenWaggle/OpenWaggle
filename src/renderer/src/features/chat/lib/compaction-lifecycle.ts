@@ -21,6 +21,8 @@ export type AgentCompactionStatus =
       readonly attempt: number
       readonly maxAttempts: number
       readonly delayMs: number
+      /** When the wait began, so a long one can say when it ends. */
+      readonly startedAt?: number
       readonly errorMessage: string
       /** The provider whose rate-limit wait this is (#511). */
       readonly rateLimitedBy?: string

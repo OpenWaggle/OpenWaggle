@@ -140,6 +140,7 @@ function handleForegroundAgentStateEvent(
         maxAttempts: value.maxAttempts,
         delayMs: value.delayMs,
         errorMessage: value.errorMessage,
+        startedAt: value.timestamp,
         ...(value.rateLimitedBy === undefined ? {} : { rateLimitedBy: value.rateLimitedBy }),
         previousCompactionStatus:
           context.compactionStatusRef.current?.type === 'retrying'

@@ -1,5 +1,4 @@
 import { TIME_UNIT } from '@shared/constants/time'
-import { formatElapsed } from '@/shared/lib/format'
 import type { StreamingPhaseState } from '../hooks/useStreamingPhase'
 import type { AgentCompactionStatus } from './compaction-lifecycle'
 import type { ChatRow } from './types-chat-row'
@@ -60,6 +59,7 @@ export function retryStatusLabel(row: {
   readonly attempt: number
   readonly maxAttempts: number
   readonly delayMs: number
+  readonly startedAt?: number
   readonly rateLimitedBy?: string
 }) {
   const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
@@ -69,9 +69,11 @@ export function retryStatusLabel(row: {
     return `Rate limited by ${row.rateLimitedBy}, ${action} ${String(seconds)} s…`
   }
   // Pi retries after two minutes at most (the rate-limit cap); a longer wait is for a usage limit
-  // to reset, which the person chose (ADR 0092).
+  // to reset, which the person chose (ADR 0092). The row does not tick, so it names the clock time.
   if (row.delayMs > TIME_UNIT.TWO_MINUTES_MS) {
-    return `Waiting for the usage limit to reset, retrying in ${formatElapsed(row.delayMs)}…`
+    const at = new Date((row.startedAt ?? Date.now()) + row.delayMs)
+    const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return `Waiting for the usage limit to reset, retrying at ${time}…`
   }
   return `Retrying (${String(row.attempt)}/${String(row.maxAttempts)}) in ${String(seconds)}s…`
 }

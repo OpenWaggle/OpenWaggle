@@ -61,7 +61,7 @@ If a model is not in the model selector, check that it is turned on under **Avai
 When a provider's plan limit is used up, or your prepaid credits run out, the run does not fail. It stops where it was and waits for you, with a card above the message box. OpenWaggle never moves your session to another model by itself. You choose what happens:
 
 - **Continue** goes on with a model you pick. The list starts empty, and it offers only the models you turned on that your project allows, never one from the provider that hit its limit. Your session then uses that model. The run picks up at the step that failed, and tools that already ran do not run again.
-- **Wait for reset** keeps the run waiting and tries again on the same model when the limit resets. It shows only when the provider said when that is. The status line under the conversation counts down.
+- **Wait for reset** keeps the run waiting and tries again on the same model when the limit resets. It shows only when the provider said when that is. The status line under the conversation says what time it tries again.
 - **Stop** ends the run and shows the provider's message.
 
 When the same limit stops several sessions, each card lists all of them, so you can pick a model for each one. **Wait for reset for all** and **Stop all** answer every one of them at once. OpenWaggle sends one notification for that provider, not one per session.

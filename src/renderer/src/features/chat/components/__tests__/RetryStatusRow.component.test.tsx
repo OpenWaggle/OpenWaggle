@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { retryStatusLabel } from '../../lib/chat-status-row-model'
 import { StatusRow } from '../AgentLoopStatusRow'
 
+// The status row does not tick, so a usage-limit wait names its clock time (ADR 0092).
+const RESET_WAIT_STARTED_AT = new Date(2026, 11, 18, 14, 0).getTime()
+const RESET_TIME = new Date(RESET_WAIT_STARTED_AT + 33 * 60_000).toLocaleTimeString([], {
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 describe('retry status row', () => {
   it.each([
     [{ attempt: 1, maxAttempts: 2, delayMs: 2_500 }, 'Retrying (1/2) in 3s…'],
@@ -22,8 +29,8 @@ describe('retry status row', () => {
     ],
     // ADR 0092: the person chose Wait for reset on a usage-limit pause.
     [
-      { attempt: 1, maxAttempts: 1, delayMs: 33 * 60_000 },
-      'Waiting for the usage limit to reset, retrying in 33m 0s…',
+      { attempt: 1, maxAttempts: 1, delayMs: 33 * 60_000, startedAt: RESET_WAIT_STARTED_AT },
+      `Waiting for the usage limit to reset, retrying at ${RESET_TIME}…`,
     ],
   ])('renders %o as transcript text without a second Stop control', (retry, label) => {
     render(
