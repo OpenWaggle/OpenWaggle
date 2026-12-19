@@ -74,6 +74,8 @@ function ProjectSessionRows({
         <SidebarDraftRow
           title="New session"
           label={`Draft session in ${projectLabel}`}
+          detailed={detailed}
+          current={state.draftCurrent}
           onSelect={() => onNewSession(group.projectPath)}
         />
       ) : null}

@@ -34,6 +34,7 @@ export function Sidebar() {
     isProjectCollapsed: controller.isProjectCollapsed,
     draftBranch: controller.draftBranch,
     draftSessionProjectPath: controller.draftSessionProjectPath,
+    draftCurrent: !onPage,
     projectPath: controller.projectPath,
     workerAttentionOf: (queenId: string) =>
       queenWorkerAttention(controller.workerAttentionByQueen, queenId),

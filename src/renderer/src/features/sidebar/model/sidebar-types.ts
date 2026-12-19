@@ -58,6 +58,8 @@ export interface SidebarProjectRenderState {
   readonly isProjectCollapsed: (projectPath: string) => boolean
   readonly draftBranch: SidebarDraftBranch | null
   readonly draftSessionProjectPath: string | null
+  /** The draft is what the main area shows; false while a Sidebar page is open over it. */
+  readonly draftCurrent: boolean
   readonly projectPath: string | null
   /** How many of a Queen's hidden Workers need the user, keyed by the Queen's id (ADR 0051). */
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention

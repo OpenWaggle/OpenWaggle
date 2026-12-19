@@ -94,7 +94,11 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
     <SidebarChatsSection
       key="chats"
       chats={controller.sessionGroups.chats}
-      draftChat={{ open: controller.draftChat, onSelect: controller.handleNewChat }}
+      draftChat={{
+        open: controller.draftChat,
+        current: renderState.draftCurrent,
+        onSelect: controller.handleNewChat,
+      }}
       active={active}
       workerAttentionOf={renderState.workerAttentionOf}
       sessionActions={actions.session}

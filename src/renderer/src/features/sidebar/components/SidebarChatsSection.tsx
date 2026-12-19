@@ -16,7 +16,12 @@ interface SidebarChatsActive {
 interface SidebarChatsSectionProps {
   readonly chats: readonly SessionSummary[]
   /** A new Chat is open and not yet sent, and what its row opens. */
-  readonly draftChat: { readonly open: boolean; readonly onSelect: () => void }
+  readonly draftChat: {
+    readonly open: boolean
+    /** False while a Sidebar page is open over the draft. */
+    readonly current: boolean
+    readonly onSelect: () => void
+  }
   /** The open Session, and the Chat whose Worker is open, kept highlighted as a project's Queen is (ADR 0051). */
   readonly active: SidebarChatsActive
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
@@ -63,6 +68,8 @@ export function SidebarChatsSection({
                 <SidebarDraftRow
                   title="New chat"
                   label="Draft chat"
+                  detailed={detailed}
+                  current={draftChat.current}
                   onSelect={draftChat.onSelect}
                 />
               </li>
