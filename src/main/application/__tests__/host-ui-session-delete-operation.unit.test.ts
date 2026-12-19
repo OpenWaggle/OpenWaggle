@@ -21,6 +21,7 @@ vi.mock('../../utils/stream-bridge', () => ({
 
 import { dispatchHostBackedSessionGuiOperation } from '../host-ui-session-operation-dispatcher'
 import { isPiSessionDiscoveryPaused } from '../pi-session-discovery-pauses'
+import { holdKeptWorktreeNotice } from '../../session-host/kept-worktree-notices'
 
 /**
  * `sessions:delete` and `sessions:begin-project-removal` as the desktop app calls them: removing
@@ -34,7 +35,14 @@ const listBySourceSession = vi.fn<MemoryProviderShape['listBySourceSession']>()
 const deleteNotes = vi.fn<MemoryProviderShape['delete']>()
 const memoryProvider = MemoryProvider.of(fromPartial({ listBySourceSession, delete: deleteNotes }))
 
-function dispatch(channel: 'sessions:delete' | 'sessions:begin-project-removal', args: unknown[]) {
+function dispatch(
+  channel:
+    | 'sessions:delete'
+    | 'sessions:begin-project-removal'
+    | 'sessions:claim-kept-worktree-notices'
+    | 'sessions:acknowledge-kept-worktree-notices',
+  args: unknown[],
+) {
   // A Session with no Workers: its deletion is the one Host command.
   const effect = dispatchHostBackedSessionGuiOperation(channel, args).pipe(
     Effect.provideService(
@@ -105,6 +113,49 @@ describe('Host UI Session deletion', () => {
     expect(deletedCommand()).toEqual({ operation: 'delete', sessionId: SESSION_ID })
     expect(listBySourceSession).toHaveBeenCalledWith({ sourceSessionId: SESSION_ID })
     expect(deleteNotes).toHaveBeenCalledWith({ scope: { kind: 'personal' }, ids: ['n_saved'] })
+  })
+
+  // #634: the Host kept the worktree of a Session whose project folder is gone.
+  it('names the worktree the deletion kept, with the Session it was', async () => {
+    dispatchLocalSessionCommandMock.mockReturnValue(
+      Effect.succeed({
+        contract: 'local-ui-v1',
+        response: {
+          requestId: 'request-ui',
+          effect: 'session-deleted',
+          sessionId: 'session-1',
+          keptWorktreePath: '/worktrees/session-1',
+        },
+      }),
+    )
+
+    await expect(dispatch('sessions:delete', [SESSION_ID])).resolves.toEqual({
+      keptChatFolders: [],
+      keptWorktrees: [{ sessionId: SESSION_ID, path: '/worktrees/session-1' }],
+    })
+  })
+
+  it('hands each worktree startup recovery kept to one window, until it says it named them', async () => {
+    holdKeptWorktreeNotice({ sessionId: SESSION_ID, path: '/worktrees/recovered' })
+
+    const claim = await dispatch('sessions:claim-kept-worktree-notices', [])
+    expect(claim).toEqual({
+      claimId: expect.any(String),
+      kept: [{ sessionId: SESSION_ID, path: '/worktrees/recovered' }],
+    })
+    await expect(dispatch('sessions:claim-kept-worktree-notices', [])).resolves.toEqual({
+      claimId: null,
+      kept: [],
+    })
+    const claimId =
+      claim !== null && typeof claim === 'object' ? Reflect.get(claim, 'claimId') : null
+    await expect(dispatch('sessions:acknowledge-kept-worktree-notices', [claimId])).resolves.toBe(
+      true,
+    )
+    await expect(dispatch('sessions:acknowledge-kept-worktree-notices', [claimId])).resolves.toBe(
+      false,
+    )
+    await expect(dispatch('sessions:acknowledge-kept-worktree-notices', [42])).rejects.toThrow()
   })
 
   it('keeps the notes of a Session it could not delete', async () => {

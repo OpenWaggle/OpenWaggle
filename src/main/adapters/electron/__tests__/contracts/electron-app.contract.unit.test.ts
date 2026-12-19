@@ -79,6 +79,7 @@ runContract(systemIntegrationContract, async () => {
       ),
     wakeFromSleep: () => electron.powerMonitor.emit('resume'),
     openUrl: (url) => electron.app.emit('open-url', { preventDefault: () => undefined }, url),
+    systemLanguagesAre: (tags) => void (electron.app.preferredSystemLanguages = [...tags]),
   }
 })
 

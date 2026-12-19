@@ -24,6 +24,12 @@ const DESKTOP_ONLY_EVENTS = [
     workingPath: '/project',
     progress: { phase: 'push', label: 'Pushing', index: 1, total: 2 },
   },
+  // #634: the absolute path of a worktree a Session deletion kept.
+  {
+    kind: 'session-deletion-kept-worktree',
+    deletedSessionId: 'session-1',
+    worktreePath: '/Users/me/.openwaggle/worktrees/project/workspace-1',
+  },
 ] satisfies readonly SessionHostEventEnvelope['payload'][]
 
 function envelope(payload: SessionHostEventEnvelope['payload']) {

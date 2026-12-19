@@ -578,6 +578,18 @@ _Avoid_: provider profile, provider group, permission level, project group
 The Pi providers one project permits its Sessions to use, set at a **Provider scope**. A provider may be enabled or disabled at any scope, so a narrower scope can both withdraw and grant a provider, and no scope seals its descendants. The nearest **Provider scope** that mentions a provider decides that provider. A scope may close itself to only the providers it names, refusing every other provider there, including one an outer scope allows; a provider no scope mentions or closes is allowed. A Session's model must resolve to one of them, so a request that names a model from any other provider is refused rather than having its choice silently replaced. It binds every surface that resolves a model for a new Session in that project, and an existing Session from its next Run, leaving only a Run already in flight untouched; the composer shows those providers' models instead of refusing a pick.
 _Avoid_: model allowlist (the unit is the provider, not the model), provider filter (a picker is filtered, but a named model is refused), enabled provider (OpenWaggle enables no provider individually)
 
+**Provider rate limit**:
+A provider refusing requests for seconds or minutes because too many arrived too fast. Trying again shortly can succeed.
+_Avoid_: quota, usage limit
+
+**Provider usage limit**:
+The allowance a provider plan grants over a period, such as a ChatGPT or Claude subscription's hourly, weekly or monthly use. It resets on its own; until then the person waits or chooses another connection or model. OpenWaggle never switches for them.
+_Avoid_: quota, rate limit (a usage limit lasts hours, not seconds), credits
+
+**Provider credits**:
+The money a pay-as-you-go provider account holds, or the spending cap set on it. When it runs out, only paying, raising the cap or choosing another connection or model lets the Run continue.
+_Avoid_: quota, usage limit (a usage limit resets without payment)
+
 **Enabled model**:
 A model the person has curated into the composer's model picker. OpenWaggle keeps one app-wide list of them, which a project's **Provider restriction** narrows for that project.
 _Avoid_: available model (Pi decides what can run from auth and its catalog), allowed model (the allowed unit is the provider), model allowlist
@@ -589,6 +601,10 @@ _Avoid_: selected model, last-used model, global model
 **Project default model**:
 A **Default model** chosen deliberately for one project, which outranks the app-wide **Default model** for new Sessions in that project. It is set either as shared, committed with the project for everyone who opens it, or as personal, kept only for this person on this machine.
 _Avoid_: project model, project selected model, project preference model
+
+**Provider rate-limit wait**:
+How long a provider asked OpenWaggle to wait after refusing a request as too many, read from its `Retry-After` or reset headers. Pi's retry of that Run waits exactly that long, and every other Run in the Session Host on the same provider connection, the Queen's or a Worker's, holds its next request until the wait is over. A wait over two minutes is not retried: the Run ends and says when to try again.
+_Avoid_: backoff (Pi's own fixed retry delay), cooldown, quota
 
 **Run start**:
 An operation that begins a new run from submitted input while the target session is idle.
@@ -2641,6 +2657,7 @@ _Avoid_: Memory (the feature), notes folder, vault (that is Obsidian's), memory 
 
 ## Flagged ambiguities
 
+- "quota" was used by providers for all three of a **Provider rate limit**, a **Provider usage limit** and **Provider credits** (OpenAI's `insufficient_quota`), and Gemini's `RESOURCE_EXHAUSTED` covers a per-minute quota and a daily cap alike. Resolved: OpenWaggle names the three apart and never says quota; when a provider's wording does not say which, money words decide **Provider credits**, allowance wording or a limit Pi will not retry decides **Provider usage limit**, and any other 429 is a **Provider rate limit**.
 - `openwaggle agents` keeps only Agent-definition authoring (`validate`, `import`, `explain`, and the file edits `create`, `update`, `duplicate`, `delete`, `refresh`), which works on definition files rather than coordinating a **Hive**; discovering definitions is the **Hive CLI**'s `agent-definitions-list` and `agent-definitions-search`, so each action has one command.
 - "sessions" named the agent's coordination tool, its CLI and its MCP tool, which hid that their main job is coordinating Workers and collided with Pi sessions. Resolved: the **Hive tool**, **Hive CLI** and `openwaggle_hive` MCP tool use `hive`, a full beta migration with no old name kept (ADR 0053); a Session stays a Session, and `hive` names the coordination surface over Session Control.
 - "sub-agent" was proposed for the Sessions an agent creates, as Codex and T3 Code say. Resolved: they are **Worker Sessions** everywhere, transcript included (ADR 0054).

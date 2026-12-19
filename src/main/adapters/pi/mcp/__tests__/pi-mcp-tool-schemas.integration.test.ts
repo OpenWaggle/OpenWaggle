@@ -9,6 +9,7 @@ import {
   SessionManager,
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
+import { type ToolCall, validateToolArguments } from '@earendil-works/pi-ai'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it } from 'vitest'
 import { McpSessionConnectionPool } from '../../../mcp/pool/mcp-session-connection-pool'
@@ -38,7 +39,7 @@ async function waitFor<T>(read: () => T | undefined, timeoutMs = 10_000) {
 }
 
 /** Starts a Pi session with the server exposed directly and returns the tool Pi registered. */
-async function registeredFindTool() {
+async function registeredTool(name: 'find' | 'screenshot') {
   const agentDir = mkdtempSync(path.join(tmpdir(), 'ow-mcp-schema-'))
   dirs.push(agentDir)
   const pool = new McpSessionConnectionPool({ hooks: openWaggleMcpConnectionHooks })
@@ -93,7 +94,7 @@ async function registeredFindTool() {
   })
   try {
     await session.bindExtensions({})
-    return await waitFor(() => tools().find((tool) => tool.name === 'mcp__union__find'))
+    return await waitFor(() => tools().find((tool) => tool.name === `mcp__union__${name}`))
   } finally {
     session.dispose()
   }
@@ -101,7 +102,7 @@ async function registeredFindTool() {
 
 describe('MCP tool schemas Pi registers through the transport layer', () => {
   it('reach Bedrock and OpenAI with an object root when the server sends a root anyOf', async () => {
-    const tool = await registeredFindTool()
+    const tool = await registeredTool('find')
     const payloads = await providerToolPayloads([
       fromPartial<ToolDefinition>({
         name: tool.name,
@@ -116,5 +117,18 @@ describe('MCP tool schemas Pi registers through the transport layer', () => {
       type: 'object',
       properties: { id: { type: 'string' }, query: { type: 'string' } },
     })
+  })
+
+  it('let a call leave out a property the server requires but gives a default (#586)', async () => {
+    const tool = await registeredTool('screenshot')
+    const call = (args: ToolCall['arguments']) => () =>
+      validateToolArguments(
+        { name: tool.name, description: 'screenshot', parameters: tool.parameters },
+        { type: 'toolCall', id: 'call-1', name: tool.name, arguments: args },
+      )
+
+    expect(tool.parameters).toMatchObject({ required: ['filename'] })
+    expect(call({ filename: 'page.png' })()).toEqual({ filename: 'page.png' })
+    expect(call({ scale: 'device' })).toThrow(/filename/)
   })
 })

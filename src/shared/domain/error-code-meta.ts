@@ -13,6 +13,11 @@ export interface ErrorCodeMeta {
    * without the `Error:` or wrapper text before it.
    */
   readonly messageFrom?: string
+  /**
+   * The provider's own text is shown under the headline: it says what the headline cannot, such
+   * as when a limit resets ("Try again in ~33 min") or who can raise it.
+   */
+  readonly showsProviderMessage?: boolean
 }
 
 /** What each error code shows: its headline, what to do, and whether a retry can help. */
@@ -33,6 +38,13 @@ export const ERROR_CODE_META: Record<AgentErrorCode, ErrorCodeMeta> = {
     suggestion:
       'Your credit balance is too low. Purchase more credits or try a different provider.',
     retryable: false,
+  },
+  'usage-limit-reached': {
+    userMessage: 'Usage limit reached',
+    suggestion:
+      "Your plan's usage limit with this provider is used up. Wait for it to reset, or choose another connection or model.",
+    retryable: false,
+    showsProviderMessage: true,
   },
   'rate-limited': {
     userMessage: 'Rate limited by provider',

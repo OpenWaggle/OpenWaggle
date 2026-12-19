@@ -4,7 +4,7 @@ import type {
   ArchivedItemsSort,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
-import type { KeptChatFolder } from '@shared/types/chat-folder'
+import type { KeptChatFolder, KeptWorktree } from '@shared/types/chat-folder'
 import type { SavedNotesDeletion } from '@shared/types/memory'
 import {
   infiniteQueryOptions,
@@ -79,6 +79,8 @@ export interface ArchivedSessionsDeletion {
   readonly cleanupFailed: readonly { readonly sessionId: SessionId; readonly message: string }[]
   /** Deleted, but the Chat folder stayed where it was instead of moving to the Trash. */
   readonly keptChatFolders: readonly KeptChatFolder[]
+  /** Deleted, but the worktree stayed because its project folder no longer exists (#634). */
+  readonly keptWorktrees?: readonly KeptWorktree[]
   /** What happened to the notes the deleted sessions saved, when the person asked (#622). */
   readonly savedNotes?: SavedNotesDeletion
 }

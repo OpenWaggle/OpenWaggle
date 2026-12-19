@@ -1,4 +1,7 @@
-import { removePreparedWorktree } from '../application/prepared-worktree-removal'
+import {
+  forgetPreparedWorktree,
+  removePreparedWorktree,
+} from '../application/prepared-worktree-removal'
 import { osShell } from '../host-shell/os-shell'
 import type { ActionRunServiceShape } from '../ports/action-run-service'
 import { ActionRunService } from '../ports/action-run-service'
@@ -15,6 +18,7 @@ import {
   runBoundedGitMutation,
 } from '../services/git/git-mutation-bounds'
 import type { UnusedHandoffSeed } from '../store/session-details/session-row-deletion'
+import { holdKeptWorktreeNotice } from '../session-host/kept-worktree-notices'
 import { loadWorkspaceHandoff } from './git/workspace-handoff-module'
 import { removeGitWorktree, validateGitWorktreeRemoval } from './git/worktree'
 /**
@@ -109,6 +113,28 @@ function createPreparedWorktreeRemover({
 }
 
 /**
+ * What a deletion does with a managed worktree: removes it as Settings would, or, when its project
+ * folder is gone, forgets its Workspace and keeps the folder, held for a window to name (#634).
+ */
+function preparedWorktreeDeletion(services: {
+  readonly actions: ActionRunServiceShape
+  readonly preparation: WorkspacePreparationServiceShape
+  readonly workspaces: SessionWorkspaceResourceRepositoryShape
+}) {
+  return {
+    removeWorktree: createPreparedWorktreeRemover(services),
+    forgetWorktree: (projectPath: string, worktreePath: string, recovering: boolean) =>
+      Effect.runPromise(
+        forgetPreparedWorktree(projectPath, worktreePath, { actionFenceHeld: !recovering }).pipe(
+          Effect.provideService(ActionRunService, services.actions),
+          Effect.provideService(SessionWorkspaceResourceRepository, services.workspaces),
+        ),
+      ),
+    holdKeptWorktreeNotice,
+  }
+}
+
+/**
  * Releases the handoff snapshots that deleted planned worktrees were to start from, as a handoff
  * that is called off releases its own: their rows were all that named them. It never rejects. The
  * rows are deleted by then, so a snapshot that cannot be released is logged and left in the
@@ -159,7 +185,7 @@ export const SqliteSessionProjectionRepositoryLive = Effect.gen(function* () {
     const { deleteSessionTurnCheckpointRefs, restoreSessionTurnCheckpointRefs } = checkpointRefs
     const deletion = {
       store,
-      removeWorktree: createPreparedWorktreeRemover({ actions, preparation, workspaces }),
+      ...preparedWorktreeDeletion({ actions, preparation, workspaces }),
       releaseHandoffSeeds: releaseUnusedHandoffSeeds,
       pruneSessionWorktree,
       deleteCheckpointRefs: deleteSessionTurnCheckpointRefs,

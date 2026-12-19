@@ -117,6 +117,7 @@ A provider outside the catalog makes both `provider` and `model` `custom`.
 | `api-key-invalid` | The provider refused the API key |
 | `session-expired` | The provider credentials expired |
 | `insufficient-credits` | The provider account has too few credits |
+| `usage-limit-reached` | The plan's usage limit with the provider is used up until it resets |
 | `rate-limited` | The provider rate-limited the request |
 | `provider-down` | The provider answered with a server error or said it was overloaded |
 | `model-not-found` | The provider does not have the model |

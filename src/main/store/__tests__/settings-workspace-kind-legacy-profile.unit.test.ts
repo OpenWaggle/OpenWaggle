@@ -112,8 +112,9 @@ describe('default Workspace kind saved by an older release', () => {
 
     const { getSettings } = await loadSettingsModule()
 
-    // 97 rebuilds the orchestration updates (ADR 0030, amended 2026-12-14) on the same profile.
-    await expect(readLedgerIds()).resolves.toEqual([95, 96, 97])
+    // 97 rebuilds the orchestration updates (ADR 0030, amended 2026-12-14) on the same profile,
+    // and 98 journals a kept worktree's path (#634).
+    await expect(readLedgerIds()).resolves.toEqual([95, 96, 97, 98])
     expect(getSettings().defaultWorkspaceKind).toBe('worktree')
     expect(getSettings().updateChannel).toBe('beta')
     expect(getSettings().defaultAuthorizationMode).toBe('ask-for-approval')

@@ -141,7 +141,14 @@ export type ChatRow =
       /** Pi extension status lines (`ctx.ui.setStatus`) for the Run, under the label. */
       details?: readonly { readonly key: string; readonly text: string }[]
     }
-  | { type: 'retry-status'; attempt: number; maxAttempts: number; delayMs: number }
+  | {
+      type: 'retry-status'
+      attempt: number
+      maxAttempts: number
+      delayMs: number
+      /** The provider whose rate-limit wait this is (#511). */
+      rateLimitedBy?: string
+    }
   | {
       type: 'error'
       error: Error

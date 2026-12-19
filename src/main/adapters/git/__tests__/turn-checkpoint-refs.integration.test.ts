@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -102,4 +102,37 @@ describe('deleteSessionTurnCheckpointRefs', { timeout: 15_000 }, () => {
     await expect(deleteSessionTurnCheckpointRefs(repository, 'sess-locked')).rejects.toThrow()
     expect(await listOpenWaggleRefs(repository)).toEqual([first, second])
   }, 15_000)
+
+  /*
+   * #634: a pending deletion failed at every Host start with only "Could not list turn checkpoint
+   * refs for Session <id>." Git never ran there, so it wrote no stderr, and the failure dropped
+   * why it did not run. Its project folder had gone, taking the refs with it.
+   */
+  it('finds no refs to delete when the project folder no longer exists', async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), 'openwaggle-checkpoint-refs-gone-'))
+    repositoryPath = parent
+    const beforeDelete = vi.fn(async () => undefined)
+
+    await expect(
+      deleteSessionTurnCheckpointRefs(path.join(parent, 'moved-away'), 'sess-gone', beforeDelete),
+    ).resolves.toEqual([])
+    expect(beforeDelete).toHaveBeenCalledWith([])
+  })
+
+  // Runs on macOS and Linux as a user other than root: Windows has no mode bits to take away,
+  // and root enters a folder whatever its mode.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'names why Git could not run in a project folder it may not enter',
+    async () => {
+      const repository = await createRepository()
+      await chmod(repository, 0o000)
+      try {
+        await expect(deleteSessionTurnCheckpointRefs(repository, 'sess-shut')).rejects.toThrow(
+          'Could not list turn checkpoint refs for Session sess-shut: Git could not run (EACCES).',
+        )
+      } finally {
+        await chmod(repository, 0o700)
+      }
+    },
+  )
 })

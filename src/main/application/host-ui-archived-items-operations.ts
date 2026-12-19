@@ -18,7 +18,6 @@ import {
   SESSION_NOT_ARCHIVED_MESSAGE,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
-import type { KeptChatFolder } from '@shared/types/chat-folder'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import { SessionRepository } from '../ports/session-repository'
@@ -38,6 +37,7 @@ import {
   requireOptionalArgCount,
 } from './host-ui-session-operation-validation'
 import { deleteSessionSavedNotes } from './memory/session-saved-notes'
+import { keptByDeletion } from './session-deletion-kept'
 
 /** The session IDs, and the options the window may add. */
 const DELETE_ARCHIVED_SESSIONS_MAX_ARGUMENTS = 2
@@ -175,7 +175,7 @@ function deleteIfStillArchived(sessionId: SessionId) {
         return {
           kind: 'deleted',
           sessionIds: outcome.success.sessionIds,
-          keptChatFolders: outcome.success.keptChatFolders,
+          kept: outcome.success,
         } as const
       }
       // Workers a deletion took before it stopped stay deleted, whatever kept the Session.
@@ -229,7 +229,7 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
     const selected = new Set<string>(pending)
     const deletedIds = new Set<string>()
     let failed: { sessionId: SessionId; message: string }[] = []
-    const keptChatFolders: KeptChatFolder[] = []
+    const kept = keptByDeletion()
     while (pending.length > 0) {
       failed = []
       for (const sessionId of pending) {
@@ -240,7 +240,7 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
           deletedIds.add(id)
           if (selected.has(id)) deleted.push(id)
         }
-        if (outcome.kind === 'deleted') keptChatFolders.push(...outcome.keptChatFolders)
+        if (outcome.kind === 'deleted') kept.add(outcome.kept)
         if (outcome.kind === 'kept') skipped.push(sessionId)
         if (outcome.kind === 'missing') missing.push(sessionId)
         if (outcome.kind === 'failed') failed.push({ sessionId, message: outcome.message })
@@ -255,7 +255,7 @@ export function deleteArchivedSessions(args: readonly unknown[]) {
       skipped,
       missing,
       failed,
-      keptChatFolders,
+      ...kept.fields(),
     }
     // Only the notes of sessions that went: a kept or failed one keeps its notes with it.
     if (options.deleteSavedNotes !== true) return result

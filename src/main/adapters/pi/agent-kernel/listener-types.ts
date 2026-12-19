@@ -15,6 +15,8 @@ export interface SessionListenerInput {
   readonly sessionEntries: PiUserMessageEntrySource | null
   /** Maps Pi entry ids reported to the transport to the Session's node ids (ADR 0051). */
   readonly nodeIds?: PiEntryNodeIds
+  /** The provider whose rate limit Pi's pending retry waits for, if it is one (#511). */
+  readonly retryRateLimitedBy?: () => string | undefined
 }
 
 export interface SessionListenerState {

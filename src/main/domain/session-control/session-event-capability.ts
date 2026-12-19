@@ -12,6 +12,7 @@ const EVENT_CAPABILITY = {
   'semantic-discovery-readiness-changed': 'sessions:discover',
   'default-thinking-level-changed': 'sessions:discover',
   'session-title-model-refused': 'sessions:discover',
+  'session-deletion-kept-worktree': 'sessions:discover',
   // A preview can quote a request, a reply or an error.
   'desktop-notification-shown': 'sessions:read',
   'desktop-notification-withdrawn': 'sessions:discover',

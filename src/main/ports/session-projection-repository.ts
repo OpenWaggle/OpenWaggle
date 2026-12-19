@@ -33,10 +33,18 @@ export type SessionDeletionOptions = SessionDeleteOptions
  */
 export interface SessionDeletionOutcome {
   readonly keptChatFolderPath: string | null
+  /**
+   * The managed worktree folder the deletion left on disk because the Session's project folder
+   * no longer exists (#634); its Workspace is forgotten (ADR 0010).
+   */
+  readonly keptWorktreePath: string | null
 }
 
 /** A deletion that left nothing behind. */
-export const NOTHING_KEPT: SessionDeletionOutcome = { keptChatFolderPath: null }
+export const NOTHING_KEPT: SessionDeletionOutcome = {
+  keptChatFolderPath: null,
+  keptWorktreePath: null,
+}
 
 export interface SessionProjectionRepositoryShape {
   /** The Session with its active path's messages, their tool output whole unless `read` bounds it. */

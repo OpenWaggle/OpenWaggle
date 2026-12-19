@@ -115,6 +115,16 @@ export type SessionHostEventPayload =
     }
   | {
       /**
+       * Deleting a Session kept its worktree folder because the Session's project folder no
+       * longer exists (#634). Startup recovery holds it too, for the next window to claim through
+       * `sessions:claim-kept-worktree-notices`, since none is subscribed while recovery runs.
+       */
+      readonly kind: 'session-deletion-kept-worktree'
+      readonly deletedSessionId: string
+      readonly worktreePath: string
+    }
+  | {
+      /**
        * The Session Host decided a Desktop notification is due (ADR 0062). It replaces the
        * notification standing under the same `id`; `presentedBy` says whether the desktop app
        * shows it or the Host already did.
@@ -161,6 +171,7 @@ export type SessionlessHostEventPayload = Extract<
       | 'semantic-discovery-readiness-changed'
       | 'default-thinking-level-changed'
       | 'session-title-model-refused'
+      | 'session-deletion-kept-worktree'
       | 'desktop-notification-shown'
       | 'desktop-notification-withdrawn'
       | 'client-request'
@@ -176,6 +187,7 @@ export function isSessionlessHostEvent(
     payload.kind === 'semantic-discovery-readiness-changed' ||
     payload.kind === 'default-thinking-level-changed' ||
     payload.kind === 'session-title-model-refused' ||
+    payload.kind === 'session-deletion-kept-worktree' ||
     payload.kind === 'desktop-notification-shown' ||
     payload.kind === 'desktop-notification-withdrawn' ||
     payload.kind === 'client-request' ||
@@ -189,13 +201,15 @@ const DESKTOP_APP_CALLER_ID = 'gui:local-user'
 
 /**
  * Sessionless events only the desktop app receives (ADR 0079), not `openwaggle hive watch`: sign-in
- * links, device codes, open-URL requests and machine progress. The one list event admission and
+ * links, device codes, open-URL requests, machine progress, and the absolute path of a worktree a
+ * Session deletion kept (#634). The one list event admission and
  * authorization both read; adding a kind is a foundation change.
  */
 export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'client-request',
   'provider-sign-in-status',
   'git-operation-progress',
+  'session-deletion-kept-worktree',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)

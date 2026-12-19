@@ -33,6 +33,7 @@ import type {
 import type { TurnCheckpointSummary, TurnDiff, TurnDiffFileSummary } from './turn-diff'
 import type { UpdateChannel } from './update-channel'
 import type { UpdateStatus } from './updater'
+import type { WhisperLanguageCode } from '../voice-languages'
 import type { VoiceTranscriptionRequest, VoiceTranscriptionResult } from './voice'
 import type { WaggleConfig, WagglePreset } from './waggle'
 
@@ -66,6 +67,11 @@ export interface IpcIntegrationInvokeChannelMap
   'voice:transcribe-local': {
     args: [payload: VoiceTranscriptionRequest]
     return: VoiceTranscriptionResult
+  }
+  /** The voice language before the person picks one: the system's, when Whisper supports it. */
+  'voice:get-system-language': {
+    args: []
+    return: WhisperLanguageCode
   }
   'standards:get-status': {
     args: [projectPath: string]

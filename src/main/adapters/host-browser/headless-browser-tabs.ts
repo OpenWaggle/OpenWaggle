@@ -182,9 +182,16 @@ export async function headlessBrowserStatus(tab: HeadlessBrowserTab | undefined)
   } satisfies BrowserPreviewAutomationStatus
 }
 
-/** The tab's CDP session, opened on first use and kept for the page's life. */
+/**
+ * The tab's CDP session, opened on first use and kept for the page's life. Its Runtime domain is on,
+ * as in the desktop browser's debugger: the agent's script is compiled before it runs, and
+ * `Runtime.compileScript` answers only then.
+ */
 export async function headlessBrowserCdp(session: HeadlessBrowserSession, tab: HeadlessBrowserTab) {
-  tab.cdp ??= await session.context.newCDPSession(tab.page)
+  if (tab.cdp) return tab.cdp
+  const cdp = await session.context.newCDPSession(tab.page)
+  await cdp.send('Runtime.enable')
+  tab.cdp ??= cdp
   return tab.cdp
 }
 

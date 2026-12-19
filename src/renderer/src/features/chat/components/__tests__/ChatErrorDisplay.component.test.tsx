@@ -106,4 +106,35 @@ describe('ChatErrorDisplay', () => {
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
   })
+
+  // #633: a ChatGPT usage limit showed "Invalid API key". The card names the limit, says to wait
+  // or switch, keeps the provider's reset time in view, and offers no Retry.
+  it('shows a usage limit with the provider text that says when it resets, and offers no Retry', () => {
+    render(
+      <ChatErrorDisplay
+        error={
+          new Error(
+            'OpenAI API error (429): {"message":"The ChatGPT user has reached their Subscription Sharing usage limit. Ask the user to try again after their usage limit resets or use an API key instead.","code":"subscription_sharing_usage_limit_exceeded"}\nCheck your ChatGPT usage: https://chatgpt.com/settings/usage',
+          )
+        }
+        lastUserMessage="continue"
+        dismissedError={null}
+        sessionId={null}
+        onDismiss={vi.fn()}
+        onRetry={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Usage limit reached')).toBeInTheDocument()
+    expect(
+      screen.getByText(/^The ChatGPT user has reached their Subscription Sharing usage limit\./),
+    ).toHaveTextContent('Check your ChatGPT usage: https://chatgpt.com/settings/usage')
+    expect(
+      screen.getByText(/Wait for it to reset, or choose another connection or model\./),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Invalid API key')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /open settings/i })).not.toBeInTheDocument()
+  })
 })

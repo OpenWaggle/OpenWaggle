@@ -106,6 +106,11 @@ const eventPayloadSchema = Schema.Union([
     reason: Schema.String,
     retryAt: Schema.Number,
   }),
+  Schema.Struct({
+    kind: Schema.Literal('session-deletion-kept-worktree'),
+    deletedSessionId: Schema.String,
+    worktreePath: Schema.String,
+  }),
   Schema.Struct({ kind: Schema.Literal('client-request'), request: clientRequestExactSchema }),
   Schema.Struct({
     kind: Schema.Literal('provider-sign-in-status'),

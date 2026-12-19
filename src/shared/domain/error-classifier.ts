@@ -1,8 +1,10 @@
 import type { AgentErrorCode } from '../types/errors'
 import { isCorruptedConnectionError } from './corrupted-connection-error'
 import { extractInnerErrorMessage } from './error-message-extraction'
+import { containsAny, containsStatus } from './error-text-match'
 import { ERROR_CODE_META, type ErrorCodeMeta } from './error-code-meta'
 import { PI_SESSION_FILE_PROBLEM } from './pi-session-file-messages'
+import { providerLimitCode } from './provider-limit-classification'
 import { SESSION_HOST_SEND_NOT_SENT_MESSAGE } from './session-host-unreachable'
 import { WORKSPACE_SETUP_WHERE } from './workspace-setup-messages'
 import { isWorktreePreparationMessage } from './worktree-preparation-messages'
@@ -23,52 +25,40 @@ function shownMessage(meta: ErrorCodeMeta, message: string) {
 }
 
 /**
+ * The provider's own words, without the JSON body and status a provider SDK wraps them in. None
+ * when all there is is the headline itself, as for a Run the Host settled as failed without the
+ * provider's error reaching this window: the card would say it twice.
+ */
+function providerMessage(meta: ErrorCodeMeta, message: string) {
+  if (!meta.showsProviderMessage) return undefined
+  const text = (extractInnerErrorMessage(message)?.message ?? message).trim()
+  return text === '' || text === meta.userMessage ? undefined : text
+}
+
+/**
  * Build an `AgentErrorInfo` from a known error code and raw message.
  */
 export function makeErrorInfo(code: AgentErrorCode, message: string) {
   const meta = ERROR_CODE_META[code]
+  const fromProvider = providerMessage(meta, message)
   return {
     code,
     message,
     userMessage: shownMessage(meta, message),
     ...(meta.suggestion ? { suggestion: meta.suggestion } : {}),
+    ...(fromProvider === undefined ? {} : { providerMessage: fromProvider }),
     retryable: meta.retryable,
   }
 }
 
-function containsAny(message: string, patterns: readonly string[]) {
-  return patterns.some((pattern) => message.includes(pattern))
-}
-
 /**
- * An HTTP status as a standalone token. A bare substring match classified
- * `connect ECONNREFUSED 127.0.0.1:5000` as a provider 500, and matched ports, ids, and counts
- * generally. A status must not be part of a longer number.
+ * Advice to switch to an API key ("or use a Gemini API key", "use your own API key"). It names a
+ * key without saying the one in use was refused, so it never decides the category (#633).
  */
-function containsStatus(message: string, statuses: readonly string[]) {
-  return statuses.some((status) => new RegExp(`(?<![\\d.])${status}(?!\\d)`).test(message))
-}
+const USE_AN_API_KEY_ADVICE = /\buse (?:an?|your(?: own)?) (?:[\w-]+ ){0,2}?api key\b/g
 
-function isInsufficientCreditsError(lower: string) {
-  return (
-    containsAny(lower, [
-      'credit balance',
-      'insufficient_quota',
-      'insufficient credits',
-      'exceeded your current quota',
-      'quota exceeded',
-      'resource_exhausted',
-      'purchase credits',
-      'spending limit',
-      'out of credits',
-      'requires more credits',
-    ]) ||
-    (lower.includes('payment required') && !lower.includes('subscription')) ||
-    (lower.includes('billing') && !lower.includes('billing address'))
-  )
-}
-
-function isAuthError(lower: string) {
+function isAuthError(message: string) {
+  const lower = message.replace(USE_AN_API_KEY_ADVICE, '')
   return (
     containsStatus(lower, ['401', '403']) ||
     containsAny(lower, [
@@ -107,10 +97,6 @@ function isRuntimePackageManagerError(lower: string) {
   return containsAny(lower, ['failed to run npm', 'invalid npmcommand', 'npm root -g'])
 }
 
-function isRateLimitedError(lower: string) {
-  return containsStatus(lower, ['429']) || containsAny(lower, ['rate limit', 'too many requests'])
-}
-
 function isProviderDownError(lower: string) {
   return (
     containsStatus(lower, ['500', '502', '503', '529']) ||
@@ -146,6 +132,11 @@ const MODEL_NOT_FOUND_CODES = ['model_not_found', 'model_not_in_accessible_catal
  * supported") stays unknown.
  */
 const MODEL_NOT_SUPPORTED = /\bmodel(?:\s+['"`]?[\w./:@-]+['"`]?)?\s+is not supported\b/
+
+/** Pi's hint for a model the Google AI Ultra plan does not include, sent as a 429. */
+function isModelNotOnPlanError(lower: string) {
+  return /is not available on the .*\bplan\b/.test(lower)
+}
 
 function isModelNotFoundError(lower: string) {
   return (
@@ -217,8 +208,23 @@ const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
     matches: isCorruptedConnectionError,
   },
   {
+    // Before the limits: Pi's text for a model outside the Google AI Ultra plan rides on a 429.
+    code: 'model-not-found',
+    matches: isModelNotOnPlanError,
+  },
+  // Provider limits run before the credential rules: their text often says "use an API key
+  // instead", which the authentication rule read as an invalid key (#633).
+  {
     code: 'insufficient-credits',
-    matches: isInsufficientCreditsError,
+    matches: (lower) => providerLimitCode(lower) === 'insufficient-credits',
+  },
+  {
+    code: 'usage-limit-reached',
+    matches: (lower) => providerLimitCode(lower) === 'usage-limit-reached',
+  },
+  {
+    code: 'rate-limited',
+    matches: (lower) => providerLimitCode(lower) === 'rate-limited',
   },
   {
     code: 'session-expired',
@@ -231,10 +237,6 @@ const ERROR_CLASSIFICATION_RULES: readonly ErrorClassificationRule[] = [
   {
     code: 'runtime-package-manager-unavailable',
     matches: isRuntimePackageManagerError,
-  },
-  {
-    code: 'rate-limited',
-    matches: isRateLimitedError,
   },
   {
     code: 'provider-down',

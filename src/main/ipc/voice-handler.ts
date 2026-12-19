@@ -11,22 +11,20 @@ import {
   type VoiceTranscriptionResult,
 } from '@shared/types/voice'
 import * as Effect from 'effect/Effect'
+import { defaultVoiceLanguage, type WhisperLanguageCode } from '@shared/voice-languages'
 import { recordUsageStatisticsObservation } from '../application/usage-statistics-recording'
 import { appPaths } from '../desktop-shell/app-paths'
+import { systemIntegration } from '../desktop-shell/system-integration'
 import { typedHandle } from './typed-ipc'
 import { platformPath } from '../platform/platform-services'
 import { withFileSystem } from '../platform/platform-file-errors'
 
 const PCM16_SIGNED_NORMALIZATION_FACTOR = 32768
 
-const VOICE_MODEL_CONFIG: Record<
-  VoiceModel,
-  { modelId: string; dtype: 'fp32' | 'q8'; language?: string }
-> = {
+const VOICE_MODEL_CONFIG: Record<VoiceModel, { modelId: string; dtype: 'fp32' | 'q8' }> = {
   tiny: {
     modelId: 'Xenova/whisper-tiny.en',
     dtype: 'q8',
-    language: 'en',
   },
   base: {
     modelId: 'Xenova/whisper-base',
@@ -177,6 +175,39 @@ async function loadTranscriber(model: VoiceModel) {
   return transcriberPromise
 }
 
+/**
+ * An English-only Whisper model (`*.en`) refuses a `task` or `language` option: transformers.js
+ * throws "Cannot specify `task` or `language` for an English-only model".
+ */
+function isEnglishOnlyModel(model: VoiceModel) {
+  return VOICE_MODEL_CONFIG[model].modelId.endsWith('.en')
+}
+
+/** The voice language before the person picks one: the system's, when Whisper supports it. */
+function systemVoiceLanguage() {
+  return defaultVoiceLanguage(systemIntegration.preferredSystemLanguages())
+}
+
+/**
+ * The options of one transcription. A multilingual model gets the language to transcribe as,
+ * since transformers.js detects none and would otherwise transcribe every language as English
+ * (#512).
+ */
+function transcriptionOptions(model: VoiceModel, language: WhisperLanguageCode | undefined) {
+  const chunking = {
+    return_timestamps: false,
+    chunk_length_s: AUDIO_RECORDING.CHUNK_LENGTH_S,
+    stride_length_s: AUDIO_RECORDING.STRIDE_LENGTH_S,
+  }
+  if (isEnglishOnlyModel(model)) return chunking
+  const options: WhisperTranscriberOptions = {
+    ...chunking,
+    task: 'transcribe',
+    language: language ?? systemVoiceLanguage(),
+  }
+  return options
+}
+
 function scheduleEviction(model: VoiceModel) {
   const existingTimer = evictionTimers[model]
   if (existingTimer) clearTimeout(existingTimer)
@@ -207,6 +238,7 @@ export function resetVoiceHandlerForTests() {
 }
 
 export function registerVoiceHandlers() {
+  typedHandle('voice:get-system-language', () => Effect.sync(systemVoiceLanguage))
   typedHandle('voice:transcribe-local', (_event, rawPayload: unknown) =>
     Effect.gen(function* () {
       const payload = decodeUnknownOrThrow(voiceTranscriptionRequestSchema, rawPayload)
@@ -230,17 +262,9 @@ export function registerVoiceHandlers() {
         catch: (error) => new Error(mapLoadError(error, model)),
       })
 
-      const modelConfig = VOICE_MODEL_CONFIG[model]
-      const language = payload.language ?? modelConfig.language
+      const options = transcriptionOptions(model, payload.language)
       const rawResult = yield* Effect.tryPromise({
-        try: () =>
-          transcriber(audio, {
-            task: 'transcribe',
-            return_timestamps: false,
-            chunk_length_s: AUDIO_RECORDING.CHUNK_LENGTH_S,
-            stride_length_s: AUDIO_RECORDING.STRIDE_LENGTH_S,
-            ...(language === undefined ? {} : { language }),
-          }),
+        try: () => transcriber(audio, options),
         catch: (error) => new Error(mapTranscriptionError(error)),
       })
       markModelUsed(model)

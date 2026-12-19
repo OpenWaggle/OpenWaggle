@@ -69,7 +69,8 @@ export const PACKAGE_RUNNER_SCRIPT = {
  *
  * - `whoami`: lists `whoami`, which answers the server's pid, with instructions.
  * - `whoami-ignoring-stdin-close`: the same, and only a process-group kill stops it.
- * - `union`: lists `find`, whose input schema is a root `anyOf`; a call answers its arguments.
+ * - `union`: lists `find`, whose input schema is a root `anyOf`, and `screenshot`, which lists its
+ *   defaulted `scale` as required (#586); a call answers its arguments.
  * - `search-and-app`: lists `search` and `show`, which opens an MCP App; a call answers `ok`.
  * - `count`: lists `count`, which answers how many calls reached the process.
  * - `environment`: a call answers the process's `TOKEN` and `OW_ONLY_IN_LOGIN_SHELL`.

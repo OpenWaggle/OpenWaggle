@@ -1,8 +1,11 @@
-import type { DesktopServiceCommand } from '@shared/types/desktop-service'
+import { DESKTOP_SERVICE_LIMITS, type DesktopServiceCommand } from '@shared/types/desktop-service'
 import { Effect } from 'effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isReadOnlyDesktopCommand } from '../../application/desktop-service-read-only'
-import { BrowserPreviewActionRefusedError } from '../../ports/browser-preview-automation-service'
+import {
+  BrowserPreviewActionNotPerformedError,
+  BrowserPreviewActionRefusedError,
+} from '../../ports/browser-preview-automation-service'
 import {
   browserClickCommand,
   browserCommand,
@@ -66,28 +69,73 @@ describe('GUI desktop executor failures', () => {
     )
   })
 
-  it('keeps a failed action uncertain, since it may have acted before it failed', async () => {
+  // #581: every uncertain failure used to reach the agent as the same generic text, though the
+  // desktop log named the reason. It stays uncertain (never replayed) but keeps its reason.
+  it.each<[string, DesktopServiceCommand]>([
+    ['Open', { ...browserCommand, operation: 'open', input: { url: 'localhost:5173' } }],
+    ['Navigate', { ...browserCommand, operation: 'navigate', input: { url: 'localhost:5173' } }],
+    ['Resize', { ...browserCommand, operation: 'resize', input: { mode: 'fill' } }],
+    [
+      'Set appearance',
+      { ...browserCommand, operation: 'setAppearance', input: { colorScheme: 'dark' } },
+    ],
+    ['Click', browserClickCommand],
+    ['Type', { ...browserCommand, operation: 'type', input: { text: 'hello' } }],
+    ['Key press', { ...browserCommand, operation: 'press', input: { key: 'Enter' } }],
+    ['Scroll', { ...browserCommand, operation: 'scroll', input: { deltaY: 200 } }],
+    ['Evaluate', evaluateCommand],
+    ['Start recording', { ...browserCommand, operation: 'startRecording', input: {} }],
+    ['Stop recording', { ...browserCommand, operation: 'stopRecording', input: {} }],
+  ])('keeps a failed %s uncertain, named with its reason', async (label, command) => {
+    const reason = 'Browser preview action timed out within 15000 ms.'
     const instance = executorHarness({
-      browser: { click: () => Effect.fail(new Error('Element detached mid-click.')) },
+      browser: { [command.operation]: () => Effect.fail(new Error(reason)) },
+    })
+
+    const completion = await instance.executor.execute(envelope(command), 'lease-one')
+
+    expect(completion).toEqual({
+      commandId: 'command-one',
+      outcome: 'failure',
+      uncertain: true,
+      message: `${label} failed: ${reason}`,
+    })
+    expect(warn).toHaveBeenCalledWith(
+      'A desktop operation failed',
+      expect.objectContaining({ operation: command.operation, error: reason }),
+    )
+  })
+
+  it('bounds an uncertain failure reason to the desktop error length', async () => {
+    const instance = executorHarness({
+      browser: { click: () => Effect.fail(new Error('x'.repeat(5_000))) },
     })
 
     const completion = await instance.executor.execute(envelope(browserClickCommand), 'lease-one')
 
     expect(completion).toMatchObject({ outcome: 'failure', uncertain: true })
-    expect(warn).toHaveBeenCalledWith(
-      'A desktop operation failed',
-      expect.objectContaining({ operation: 'click', error: 'Element detached mid-click.' }),
+    expect(completion.outcome === 'failure' && completion.message).toHaveLength(
+      DESKTOP_SERVICE_LIMITS.errorLength,
     )
   })
 
-  it('keeps a failed page evaluation uncertain: page code can change the page', async () => {
+  it('keeps an interrupted action uncertain and says it was interrupted', async () => {
+    const started = Promise.withResolvers<void>()
     const instance = executorHarness({
-      browser: { evaluate: () => Effect.fail(new Error('Evaluation threw.')) },
+      browser: {
+        click: () => Effect.sync(() => started.resolve()).pipe(Effect.andThen(Effect.never)),
+      },
     })
+    const running = instance.executor.execute(envelope(browserClickCommand), 'lease-one')
+    await started.promise
+    instance.executor.cancel('command-one')
 
-    const completion = await instance.executor.execute(envelope(evaluateCommand), 'lease-one')
-
-    expect(completion).toMatchObject({ outcome: 'failure', uncertain: true })
+    expect(await running).toEqual({
+      commandId: 'command-one',
+      outcome: 'failure',
+      uncertain: true,
+      message: 'Click was interrupted before it finished.',
+    })
   })
 })
 
@@ -108,6 +156,24 @@ describe('GUI desktop executor refusals', () => {
     const completion = await instance.executor.execute(envelope(command), 'lease-one')
 
     expect(completion).toEqual({ commandId: 'command-one', outcome: 'failure', message: refusal })
+  })
+
+  // #581: an action that failed at a step before its first effect fails plainly with its reason.
+  it.each<[DesktopServiceCommand['operation'], DesktopServiceCommand]>([
+    ['evaluate', evaluateCommand],
+    ['click', browserClickCommand],
+    ['navigate', { ...browserCommand, operation: 'navigate', input: { url: 'localhost:5173' } }],
+  ])('fails a %s that did not act plainly with its reason', async (operation, command) => {
+    const reason = 'Nothing happened, for this reason.'
+    const instance = executorHarness({
+      browser: {
+        [operation]: () => Effect.fail(new BrowserPreviewActionNotPerformedError(reason)),
+      },
+    })
+
+    const completion = await instance.executor.execute(envelope(command), 'lease-one')
+
+    expect(completion).toEqual({ commandId: 'command-one', outcome: 'failure', message: reason })
   })
 
   it('keeps an action uncertain when the refusal is only the cause of a later failure', async () => {

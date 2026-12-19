@@ -130,6 +130,8 @@ so OpenWaggle repairs MCP input schemas in its transport layer instead: `tools/l
 rewritten with `providerToolParameters` before Pi's MCP client sees them (the server still
 validates the arguments; the old call-time re-validation in `provider-tool-parameter-relaxation.ts`
 is gone). `providerToolParameters` also repairs MCP sampling tools, which Pi does not validate.
+Pi's validation never inserts a schema `default`, so the MCP repair first makes a required property
+that has its own `default` optional (`mcp-tool-schema-defaults.ts`, #586).
 
 ## A moved Chat's Pi file (December 2026, issue #577 slice 6)
 

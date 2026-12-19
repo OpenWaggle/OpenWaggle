@@ -15,6 +15,7 @@ import { CliAvailabilityNotice } from './CliAvailabilityNotice'
 import { PiSessionContinuationSetting } from './PiSessionContinuationSetting'
 import { UpdateChannelSetting } from './UpdateChannelSetting'
 import { UsageStatisticsSetting } from './UsageStatisticsSetting'
+import { VoiceLanguageSetting } from './VoiceLanguageSetting'
 import { getStatusRow } from './update-status-row'
 
 const logger = createRendererLogger('settings')
@@ -148,6 +149,8 @@ export function GeneralSection() {
       <ChatInstructionsSetting />
 
       <BrowserLinkTargetSettings />
+
+      <VoiceLanguageSetting />
 
       <CompactionThresholdSetting />
 

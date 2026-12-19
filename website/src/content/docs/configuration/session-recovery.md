@@ -26,6 +26,12 @@ If a run ends with **Provider credentials expired**, renew the credentials and s
 
 When an Amazon Bedrock request fails on expired credentials, OpenWaggle tries it once more after 2 seconds before it ends the run. That way a token another request refreshed in the meantime still works. The retry reads your AWS credentials and config files again, so temporary keys that a login tool such as saml2aws replaced while OpenWaggle was running work without a restart. If AWS refuses an access key you have already replaced, for example after a key rotation, that request fails and your next message uses the new key.
 
+### Rate limited by the provider
+
+A provider that gets too many requests at once refuses some of them for a while and usually says how long to wait. OpenWaggle waits that long before it retries, and the status row under the reply says so: **Rate limited by Anthropic, retrying in 23 s…**. Your other sessions on the same provider, including the workers of a Hive, hold their next request until the wait is over instead of being refused too. Their row reads **Rate limited by Anthropic, continuing in 23 s…**. **Stop** ends the wait.
+
+When the provider asks for a wait longer than 2 minutes, OpenWaggle does not retry. The run ends with the error, followed by a line such as **Rate limited by Anthropic: try again in ~45 min (at 14:32).** Send your message again after that time, or choose another model in the meantime. OpenWaggle never retries a used-up plan limit, an empty credit balance or a rejected key. Wait for the limit to reset, add credits, or fix the key in **Settings > Connections**.
+
 ### The connection to the provider dropped
 
 A run that ends with **The connection to the provider dropped** reached the provider, but the connection closed or stopped answering before the reply finished. This usually follows a network change, such as your computer waking from sleep or a VPN reconnecting, or a provider that is slow to answer. OpenWaggle retries the request on a new connection first and shows the error only when every retry failed. Send your message again. If it keeps happening while a model thinks for a long time before it answers, raise `httpIdleTimeoutMs` in Pi's global `settings.json` (see [Data locations](/docs/reference/data-locations)). It defaults to 300000, which is 5 minutes.

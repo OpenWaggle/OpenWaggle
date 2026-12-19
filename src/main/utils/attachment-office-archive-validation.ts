@@ -1,9 +1,10 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { Entry, ZipFile } from 'yauzl'
+import { loadYauzl } from '../adapters/yauzl/yauzl'
 import { attachmentExtractionTimeoutError } from './attachment-extraction-scheduler'
 
 async function openOfficeArchive(buffer: Buffer) {
-  const yauzl = await import('yauzl')
+  const yauzl = await loadYauzl()
   return await new Promise<ZipFile>((resolve, reject) => {
     yauzl.fromBuffer(
       buffer,

@@ -8,7 +8,10 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { Effect, Exit } from 'effect'
 import * as Scope from 'effect/Scope'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { BrowserPreviewActionRefusedError } from '../../../ports/browser-preview-automation-service'
+import {
+  BrowserPreviewActionNotPerformedError,
+  BrowserPreviewActionRefusedError,
+} from '../../../ports/browser-preview-automation-service'
 import type { SettingsServiceShape } from '../../../services/settings-service'
 import { playwrightCoreCliPath } from '../../platform/playwright-core-cli'
 import { makeHeadlessBrowserPreviewAutomationService } from '../headless-browser-preview-automation-service'
@@ -164,9 +167,20 @@ describe.skipIf(!canRunChromium)('the Host headless browser, launched for real',
         browser.evaluate(scope, { expression: "document.querySelector('#out').textContent" }),
       )
       expect(JSON.stringify(evaluated)).toContain('Hello Ada')
+      // #581, through the evaluation the desktop shares: a script that does not parse ran none of it.
+      const unparsed = await Effect.runPromise(
+        Effect.flip(
+          service?.evaluate(scope, {
+            expression: "document.querySelector('#out').textContent = 'changed'; (",
+          }) ?? Effect.die('no service'),
+        ),
+      )
+      expect(unparsed).toBeInstanceOf(BrowserPreviewActionNotPerformedError)
+      expect(unparsed.message).toContain('did not parse, so none of it ran')
 
       const snapshot = await run((browser) => browser.snapshot(scope, {}))
       expect(snapshot.visibleText).toContain('Hello Ada')
+      expect(snapshot.visibleText).not.toContain('changed')
       expect(snapshot.screenshot?.mimeType).toBe('image/png')
       expect(snapshot.consoleEntries.map((entry) => entry.text)).toContain('greeted')
     },

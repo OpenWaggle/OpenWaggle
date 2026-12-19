@@ -20,6 +20,7 @@ import {
   PI_CACHE_WARMING_MODES,
 } from '@shared/types/settings'
 import { UPDATE_CHANNELS } from '@shared/types/update-channel'
+import { WHISPER_LANGUAGE_CODES } from '@shared/voice-languages'
 import { desktopNotificationSettingsSchema } from './desktop-notification'
 import { providerRestrictionScopeSchema } from './provider-restriction-scope'
 import {
@@ -205,6 +206,12 @@ export const settingsWireFields = {
   enableAgentBrowserAccess: Schema.Boolean,
   /** Settings > Web search (ADR 0077): on by default, app-wide. Keys are not here. */
   webSearch: webSearchSettingsSchema,
+  /**
+   * Settings > General > Voice language (#512): the Whisper language code voice input transcribes
+   * as. `null` until the person picks one: voice input then uses the operating system's language
+   * when Whisper supports it, otherwise English.
+   */
+  voiceLanguage: Schema.NullOr(Schema.Literals(WHISPER_LANGUAGE_CODES)),
   /** User overrides layered above the active Appearance package defaults. */
   appearancePreferences: appearancePreferencesSchema,
   ...sourceControlSettingsFields,

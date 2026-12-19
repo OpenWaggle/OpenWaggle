@@ -170,11 +170,12 @@ export function ChatErrorDisplay({
   const isAuthError = info.code === 'api-key-invalid' || info.code === 'session-expired'
   const details = formatErrorDetails(error, info)
   const displayUserMessage = formatDisplayText(info.userMessage)
+  const displayProviderMessage = formatDisplayText(info.providerMessage ?? '')
   const displaySuggestion = formatDisplayText(info.suggestion ?? '')
   const displayDetails = formatDisplayText(details)
 
   function handleCopy() {
-    const text = `${info.userMessage}${info.suggestion ? `\n${info.suggestion}` : ''}\n\nRaw: ${info.message}`
+    const text = `${info.userMessage}${info.providerMessage ? `\n${info.providerMessage}` : ''}${info.suggestion ? `\n${info.suggestion}` : ''}\n\nRaw: ${info.message}`
     api.copyToClipboard(text)
     setCopied(true)
     setTimeout(() => setCopied(false), DELAY_MS)
@@ -191,6 +192,11 @@ export function ChatErrorDisplay({
         <AlertCircle className="size-4 shrink-0 text-error mt-0.5" />
         <div className="flex-1 min-w-0">
           <p className="text-sm text-error-text">{displayUserMessage}</p>
+          {displayProviderMessage && (
+            <p className="text-sm text-text-secondary mt-1 whitespace-pre-line break-words">
+              {displayProviderMessage}
+            </p>
+          )}
           {displaySuggestion && (
             <p className="text-sm text-text-tertiary mt-1">{displaySuggestion}</p>
           )}

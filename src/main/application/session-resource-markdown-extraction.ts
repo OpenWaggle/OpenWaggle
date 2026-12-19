@@ -1,7 +1,6 @@
 import { isRecord } from '@shared/utils/validation'
 import * as Effect from 'effect/Effect'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
+import { parseMarkdown } from '../adapters/markdown-parser/markdown-parser'
 import {
   type CapturedImage,
   type CapturedLink,
@@ -16,7 +15,6 @@ import { platformPath } from '../platform/platform-services'
 const HTTP_URL_PATTERN = /^https?:\/\//iu
 /** `/screenshots/x.png`, but not a protocol-relative `//host/x.png`. */
 const ROOT_RELATIVE_PATH_PATTERN = /^\/(?!\/)/u
-const markdownParser = unified().use(remarkParse)
 
 /**
  * The mdast node members the walk reads, each still unchecked: the parser's tree is walked as
@@ -236,7 +234,7 @@ function imageOriginKey(imageOrigin: MarkdownImageOrigin) {
 }
 
 function parseMarkdownCandidates(text: string, imageOrigin: MarkdownImageOrigin) {
-  const root = markdownParser.parse(text)
+  const root = parseMarkdown(text)
   const knownDefinitions = definitions(root)
   const candidates: MarkdownResourceCandidate[] = []
   const pending: unknown[] = [root]

@@ -148,9 +148,34 @@ export interface DiscoveredProjectTask {
   readonly unavailableReason?: string
 }
 
+/**
+ * Why a saved task whose source file and script both exist still cannot run (ADR 0035). Only the
+ * project root and its declared workspace packages count, so a `package.json` in any other folder
+ * is refused on purpose.
+ */
+export interface ProjectTaskRefusal {
+  readonly type: 'not-a-workspace'
+  /** The package folder, relative to the project root. */
+  readonly directory: string
+  /**
+   * The file to change: the one the excluding pattern comes from; else pnpm-workspace.yaml when it
+   * exists, package.json when it lists workspaces, otherwise the file the project's runner reads.
+   */
+  readonly declaredIn: 'package.json' | 'pnpm-workspace.yaml'
+  /** The `!` pattern that leaves the folder out, when one does. */
+  readonly excludedBy?: string
+}
+
+export interface RefusedProjectTask {
+  readonly reference: ProjectTaskReference
+  readonly refusal: ProjectTaskRefusal
+}
+
 export interface ProjectTaskDiscovery {
   readonly tasks: readonly DiscoveredProjectTask[]
   readonly diagnostics: readonly { readonly source: string; readonly message: string }[]
+  /** Saved task references discovery left out on purpose, each with its reason. */
+  readonly refused?: readonly RefusedProjectTask[]
 }
 
 export type ResolvedActionInvocation =

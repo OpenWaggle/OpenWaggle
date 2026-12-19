@@ -46,6 +46,11 @@ function CoreStatusIndicator({
 
 function retryLabel(row: Extract<StatusChatRow, { readonly type: 'retry-status' }>) {
   const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
+  if (row.rateLimitedBy !== undefined) {
+    // Attempt 0: another Run on the connection was told to wait, and this one waits with it.
+    const action = row.attempt > 0 ? 'retrying in' : 'continuing in'
+    return `Rate limited by ${row.rateLimitedBy}, ${action} ${String(seconds)} s…`
+  }
   return `Retrying (${String(row.attempt)}/${String(row.maxAttempts)}) in ${String(seconds)}s…`
 }
 

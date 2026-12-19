@@ -112,6 +112,28 @@ describe('ArchivedSection Chat folders', () => {
     )
   })
 
+  // #634: an archived Session of a project folder that is gone keeps its worktree.
+  it('says where a worktree stayed because its project folder no longer exists', async () => {
+    api.deleteArchivedSessions.mockResolvedValue({
+      deleted: [SessionId('session-settings')],
+      skipped: [],
+      missing: [],
+      failed: [],
+      keptChatFolders: [],
+      keptWorktrees: [{ sessionId: SessionId('session-settings'), path: '/worktrees/settings' }],
+    })
+    renderWithQueryClient(<ArchivedSection />)
+    await screen.findByText('Migrate settings to Effect Schema')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Migrate settings to Effect Schema permanently' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The worktree at /worktrees/settings was kept because its project folder no longer exists. Delete it yourself once you have checked it.',
+    )
+  })
+
   it.each([
     [2, ' 2 chat folders move to the Trash with them.'],
     [1, ' 1 chat folder moves to the Trash with them.'],

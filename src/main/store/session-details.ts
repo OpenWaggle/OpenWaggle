@@ -19,6 +19,7 @@ export {
   prepareSessionDeletion,
   prepareSessionPiFileCleanup,
 } from './session-details/session-deletion-journal'
+export { recordSessionDeletionKeptWorktree } from './session-details/session-deletion-kept-worktree'
 export type { BoundWorkspaceResource } from './session-details/session-mutations'
 export {
   archiveSession,

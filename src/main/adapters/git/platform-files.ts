@@ -9,7 +9,7 @@
 import * as Effect from 'effect/Effect'
 import type * as FileSystem from 'effect/FileSystem'
 import { systemFailure } from '../../platform/file-system-in-system-words.ts'
-import { withFileSystem } from '../../platform/platform-file-errors.ts'
+import { isNotFound, withFileSystem } from '../../platform/platform-file-errors.ts'
 import { realPathAsStored } from '../filesystem/real-path-as-stored.ts'
 import { runPlatformEffect } from '../../platform/platform-services.ts'
 
@@ -39,6 +39,20 @@ export function pathExists(target: string) {
   return withFileSystem((fs) => fs.access(target)).then(
     () => true,
     () => false,
+  )
+}
+
+/**
+ * Whether nothing is at `target` (`NotFound`). Unlike `pathExists`, any other failure to look, such
+ * as a folder this process may not read, rejects: it says nothing about whether `target` is there.
+ */
+export function pathNotFound(target: string) {
+  return withFileSystem((fs) => fs.lstat(target)).then(
+    () => false,
+    (error: unknown) => {
+      if (isNotFound(error)) return true
+      throw error
+    },
   )
 }
 

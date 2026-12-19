@@ -1,6 +1,10 @@
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import { describe, expect, it } from 'vitest'
 import { loadJsZip, loadZipArchive } from '../jszip/jszip'
+import { parseMarkdown } from '../markdown-parser/markdown-parser'
 import { loadPlist } from '../plist/plist'
+import { loadYauzl } from '../yauzl/yauzl'
 
 // Unbuilt, as under test, each loader imports its package; a built app requires the file the main
 // build emits instead (scripts/__tests__/file-format-lazy-modules.integration.test.ts).
@@ -22,5 +26,27 @@ describe('the file format loaders', () => {
     expect(await loadJsZip()).toBe(JSZip)
     const archive = await loadZipArchive(await zip.generateAsync({ type: 'uint8array' }))
     expect(await archive.file('a.txt')?.async('string')).toBe('a')
+  })
+
+  it('parse Markdown synchronously to the tree remark makes', () => {
+    const text = '![shot](/tmp/a.png) [ref][r]\n\n[r]: https://example.com'
+
+    expect(parseMarkdown(text)).toEqual(unified().use(remarkParse).parse(text))
+  })
+
+  it('load yauzl once and open an archive with it', async () => {
+    const JSZip = await loadJsZip()
+    const zip = new JSZip()
+    zip.file('a.txt', 'a')
+    const yauzl = await loadYauzl()
+
+    expect(await loadYauzl()).toBe(yauzl)
+    const archive = await yauzl.fromBufferPromise(await zip.generateAsync({ type: 'nodebuffer' }), {
+      lazyEntries: true,
+    })
+    const names: string[] = []
+    for await (const entry of archive.eachEntry()) names.push(entry.fileName)
+    archive.close()
+    expect(names).toEqual(['a.txt'])
   })
 })
