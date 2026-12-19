@@ -15,12 +15,15 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',
   'src/main/adapters/__tests__/routed-browser-preview-automation-service.unit.test.ts',
   'src/main/adapters/__tests__/stale-lock-takeover.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/headless-browser-pool.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-cli.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-directory-live.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-install.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-module.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/host-browser-preview-automation-live.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-setup.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/host-headless-browser-launch.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/playwright-browser-installer.unit.test.ts',
   'src/main/boot/__tests__/host-early-quit-signals.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-build-identity.unit.test.ts',
   'src/main/adapters/node-host/__tests__/node-child-script-runtime.unit.test.ts',
@@ -52,6 +55,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
 export const HOST_NODE_26_INTEGRATION_TESTS = [
   'src/main/adapters/host-browser/__tests__/headless-browser-launch.integration.test.ts',
   'src/main/adapters/host-browser/__tests__/host-browser-download.integration.test.ts',
+  'src/main/adapters/host-browser/__tests__/playwright-browser-installer.integration.test.ts',
   'src/main/session-host/__tests__/appimage-session-host-launch.integration.test.ts',
   'src/main/session-host/__tests__/desktop-relay.integration.test.ts',
 ] as const
