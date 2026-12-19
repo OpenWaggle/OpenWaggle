@@ -10,6 +10,7 @@ import type {
   BrowserPreviewNavigationWaitInput,
   BrowserPreviewNavigationWebContents,
 } from './browser-preview-automation-navigation'
+import { connectionFailureBeforeRequest } from './browser-preview-navigation-connection-failure'
 
 const ABORTED_NAVIGATION_ERROR_CODE = -3
 
@@ -233,7 +234,9 @@ class BrowserPreviewNavigationWait {
       if (!this.redirected) this.finish(navigationSuperseded())
       return
     }
-    this.finish(cause instanceof Error ? cause : new Error(String(cause)))
+    // A redirect means a server answered first, so the navigation already reached one.
+    const beforeRequest = this.redirected ? null : connectionFailureBeforeRequest(cause)
+    this.finish(beforeRequest ?? (cause instanceof Error ? cause : new Error(String(cause))))
   }
 
   private readonly onStarted = (
@@ -293,8 +296,11 @@ class BrowserPreviewNavigationWait {
             code: 'ERR_ABORTED',
             errno: errorCode,
           })
-        : new Error(
-            `Browser preview navigation failed (${String(errorCode)}): ${errorDescription}`,
+        : Object.assign(
+            new Error(
+              `Browser preview navigation failed (${String(errorCode)}): ${errorDescription}`,
+            ),
+            { errno: errorCode },
           ),
     )
   }

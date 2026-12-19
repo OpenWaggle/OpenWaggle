@@ -16,15 +16,14 @@ import { desktopCommandTouchesFence } from '../application/desktop-service-polic
 import { isReadOnlyDesktopCommand } from '../application/desktop-service-read-only'
 import { createLogger } from '../logger'
 import {
-  BrowserPreviewActionRefusedError,
   type BrowserPreviewAutomationServiceShape,
+  BrowserPreviewDefiniteFailureError,
 } from '../ports/browser-preview-automation-service'
 import { executeDesktopBrowserCommand } from './desktop-browser-executor'
+import { desktopCommandLabel } from './desktop-command-labels'
 import { makeGuiDesktopMutationFences } from './gui-desktop-mutation-fences'
 
 const logger = createLogger('session-host/desktop-executor')
-const UNCERTAIN_FAILURE_MESSAGE =
-  'The desktop operation failed or was interrupted. Inspect the desktop before retrying.'
 const INTERRUPTED_READ_MESSAGE = 'The desktop read was interrupted before it finished.'
 
 function causeMessage(cause: Cause.Cause<Error>) {
@@ -34,8 +33,9 @@ function causeMessage(cause: Cause.Cause<Error>) {
 
 /**
  * A read that failed changed nothing, so it fails plainly with its reason, as does an operation the
- * desktop refused before acting. Any other operation may have acted before it failed, so the Host
- * keeps it uncertain and never replays it.
+ * desktop showed failed before acting (`BrowserPreviewDefiniteFailureError`). Any other operation
+ * may have acted before it failed, so the Host keeps it uncertain and never replays it; it still
+ * names the operation and its reason, the same reason the desktop log shows (#581).
  */
 function failedCompletion(
   commandId: string,
@@ -44,20 +44,24 @@ function failedCompletion(
 ) {
   const interrupted = Cause.hasInterruptsOnly(cause)
   const reason = interrupted ? 'interrupted' : causeMessage(cause)
-  // The desktop refused before it acted, so even an action changed nothing.
-  const refused = !interrupted && Cause.squash(cause) instanceof BrowserPreviewActionRefusedError
+  // The desktop showed it failed before it acted, so even an action changed nothing.
+  const definite = !interrupted && Cause.squash(cause) instanceof BrowserPreviewDefiniteFailureError
   logger.warn('A desktop operation failed', {
     service: command.service,
     operation: command.operation,
     interrupted,
     error: reason,
   })
-  if (!refused && !isReadOnlyDesktopCommand(command)) {
+  if (!definite && !isReadOnlyDesktopCommand(command)) {
+    const label = desktopCommandLabel(command)
+    const message = interrupted
+      ? `${label} was interrupted before it finished.`
+      : `${label} failed: ${reason}`
     return {
       commandId,
       outcome: 'failure',
       uncertain: true,
-      message: UNCERTAIN_FAILURE_MESSAGE,
+      message: message.slice(0, DESKTOP_SERVICE_LIMITS.errorLength),
     } satisfies DesktopCompletion
   }
   const message = interrupted ? INTERRUPTED_READ_MESSAGE : reason
