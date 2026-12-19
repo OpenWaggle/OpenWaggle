@@ -35,9 +35,14 @@ describe('ShowSidebarButton', () => {
       </>,
     )
 
+    const hide = screen.getByRole('button', { name: 'Hide sidebar' })
+    const focus = vi.spyOn(hide, 'focus')
+
     fireEvent.click(await screen.findByRole('button', { name: 'Show sidebar' }))
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Hide sidebar' })).toHaveFocus())
+    await waitFor(() => expect(hide).toHaveFocus())
+    // The sidebar is still opening from no width, and a scrolling focus would shift it.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
   })
 
   it('says an update is waiting in the hidden sidebar', async () => {

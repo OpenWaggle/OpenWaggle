@@ -81,9 +81,10 @@ export function SessionRowLines({
 
 /**
  * What a one-line Session row shows after its title (ADR 0091, decision 13): a Queen's Worker
- * count, a mark while the Session is popped out, then the compact time. Everything else the second
- * line carries (state, phase, branch, Git, provenance, the Pinned shortcut) is in the row's
- * accessible description instead (`useSessionRowDescription`).
+ * count, a mark while the Session is popped out, then the compact time. What else the second line
+ * carries (state, phase, branch, Git, provenance) is in the row's accessible description instead
+ * (`useSessionRowDescription`). The Pinned shortcut's badge is not: it was never read out, and a
+ * one-line Pinned row does not show it, though the shortcut still opens the row.
  *
  * Nothing here takes the pointer: the title's stretched hit area lies over it, so a press anywhere
  * on the row opens the Session.

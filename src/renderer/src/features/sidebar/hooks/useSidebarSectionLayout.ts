@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { SIDEBAR_PAGE_IDS, SIDEBAR_PAGES_SHOWN } from '@/shared/lib/sidebar-pages'
 import {
   SIDEBAR_PINNED_MAX_ROWS,
@@ -10,16 +10,23 @@ import { sidebarSectionLayout } from '../lib/sidebar-section-layout'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 
 /**
- * The height an element is given, as its `ResizeObserver` reports it. `null` until the first
- * report, and for a zero height, so a layout before measuring squeezes nothing.
+ * The height an element is given, as its `ResizeObserver` reports it. `null` until it is
+ * measured, and for a zero height, so a layout before measuring squeezes nothing.
+ *
+ * It is measured once before the first paint as well: the sections unmount while the search list
+ * is open, and waiting for the observer's first report drew them at full size for a frame when
+ * they came back in a short window.
  */
 function useObservedHeight() {
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState<number | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current
-    if (element === null || typeof ResizeObserver === 'undefined') return
+    if (element === null) return
+    const mounted = element.getBoundingClientRect().height
+    if (mounted > 0) setHeight(Math.floor(mounted))
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver((entries) => {
       const next = entries.at(-1)?.contentRect.height
       if (next === undefined) return

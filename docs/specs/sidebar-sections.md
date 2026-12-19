@@ -134,7 +134,10 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   `/settings/<moved tab>`, `/usage`, `/skills` and `/agents` redirect to it. Only `/settings` hides
   the sidebar (`activeViewFromPathname`). The chat store still names the Session the reader left
   for a page, so archiving or deleting that Session from the sidebar forgets it and stays on the
-  page (`leaveRemovedActiveSession`); only a reader viewing the Session is moved to its neighbour. The ids, labels and the count shown are in
+  page (`leaveRemovedActiveSession`); only a reader viewing the Session is moved to its neighbour.
+  Archiving a project's Sessions, removing a project and archiving a branch follow the same rule,
+  and all read where the reader is when the removal settles (`isOnSidebarPage`). A Run that ends
+  in that Session while a page or Settings is open is not marked seen, so its row shows Done. The ids, labels and the count shown are in
   `shared/lib/sidebar-pages.ts`.
 - **Decision 4 as built.** A shown row drags among the shown rows, or onto the More row to go
   behind More first; a page drags out of the More menu onto a shown row, which pushes the last
@@ -159,7 +162,9 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   kept with the sort and the collapsed projects). One line shows the state icon, the title, a
   Queen's Worker count (the count that need the person, in the attention colour, while some do), a
   mark while the Session is popped out, and the time; the rest is in the row's accessible
-  description. The layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
+  description, except a Pinned row's ⌘1–9 badge, which a one-line row does not show (the shortcut
+  still opens the row). A draft row is the height of its section's rows, one line saying "Draft"
+  or two with "Detailed rows", and is not marked current while a page is open. The layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
   Pinned is sized in rows and Chats by a dragged height, so a section that turns two-line shows
   fewer Sessions at the same size. The default Chats height is five one-line rows.
 - **Title bar strip.** 44px, kept in fullscreen and on Windows and Linux. The 80px left inset is
@@ -168,12 +173,13 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   now. Hide sidebar and Show sidebar hand focus to each other.
 - **Empty sections.** An empty Chats or Projects shows only its heading, so "No chats yet", "No
   projects yet" and "N chats pinned above" are gone.
-- **Not built.** In a window too short for even the squeezed sections (under about 374px for
+- **Not built.** In a window too short for even the squeezed sections (under about 384px for
   them), Projects gets less than its minimum. When Pages is folded only for lack of room, its
   heading still toggles the person's own fold, with nothing to see until the window grows. A row
   of the search list opens its menu (pin, rename, archive and the rest) only from a right-click:
   the row is an option of the field's list, not a focus stop, and the shared `ContextMenu` does
-  not take focus when it opens, so a key on the field would open a menu the keyboard cannot use.
+  not take focus when it opens, so a key on the field would open a menu the keyboard cannot use
+  (#664).
   From the keyboard, Enter opens the Session and its row in the sections has the menu button.
 
 ## Open

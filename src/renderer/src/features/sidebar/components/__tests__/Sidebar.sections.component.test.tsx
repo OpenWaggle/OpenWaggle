@@ -126,6 +126,7 @@ const resizeHandle = () => screen.getByRole('separator', { name: 'Resize Chats' 
 
 describe('Sidebar sections (ADR 0091)', () => {
   beforeEach(resetStores)
+  afterEach(() => vi.restoreAllMocks())
 
   it('puts the lockup and Hide sidebar in the title bar strip, and Hide sidebar hides it', () => {
     render(<Sidebar />)
@@ -162,7 +163,6 @@ describe('Sidebar sections (ADR 0091)', () => {
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Macintosh; Intel Mac OS X')
     render(<Sidebar />)
     expect(qa('sidebar-titlebar')[0]).toHaveClass('pl-20')
-    vi.restoreAllMocks()
   })
 
   it('lists the first five pages in order and keeps the rest behind More', () => {

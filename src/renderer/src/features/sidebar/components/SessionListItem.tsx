@@ -1,4 +1,3 @@
-import { isChatSession } from '@shared/domain/chat-session'
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useId, useState } from 'react'
@@ -7,7 +6,7 @@ import { useSessionTitleRename } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
-import { directWorkerCount } from '../lib/session-lineage'
+import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import { NO_QUEEN_WORKER_ATTENTION, type QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
@@ -156,20 +155,6 @@ function useRowContextMenu() {
       setMenuPos({ x: rect.left, y: rect.bottom })
       setMenuOpen(true)
     },
-  }
-}
-
-function sessionRowMenuState(session: SessionSummary, isPinned: boolean) {
-  const chat = isChatSession(session)
-  return {
-    isPinned,
-    directWorkerCount: directWorkerCount(session),
-    chat,
-    title: session.title,
-    // A Chat's Worker shares its folder and stays there; only the Chat itself moves (ADR 0076).
-    ...(chat && session.lineage?.role !== 'worker'
-      ? { movableChat: { title: session.title } }
-      : {}),
   }
 }
 

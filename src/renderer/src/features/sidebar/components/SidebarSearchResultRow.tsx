@@ -1,4 +1,3 @@
-import { isChatSession } from '@shared/domain/chat-session'
 import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useState } from 'react'
@@ -8,7 +7,7 @@ import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
-import { directWorkerCount } from '../lib/session-lineage'
+import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import type { SidebarSessionActions } from '../model'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
@@ -25,21 +24,6 @@ interface SidebarSearchResultRowProps {
   readonly placeLabel: string
   readonly actions: SidebarSessionActions
   readonly onHighlight: () => void
-}
-
-/** What the row's menu needs to know, as a row in the sections tells it. */
-function searchRowMenuState(session: SessionSummary, isPinned: boolean) {
-  const chat = isChatSession(session)
-  return {
-    isPinned,
-    directWorkerCount: directWorkerCount(session),
-    chat,
-    title: session.title,
-    // A Chat's Worker shares its folder and stays there; only the Chat itself moves (ADR 0076).
-    ...(chat && session.lineage?.role !== 'worker'
-      ? { movableChat: { title: session.title } }
-      : {}),
-  }
 }
 
 /** A Worker names its parent, so it is never mistaken for an ordinary Session (ADR 0051). */
@@ -156,7 +140,7 @@ export function SidebarSearchResultRow({
         open={menuPosition !== null}
         position={menuPosition ?? { x: 0, y: 0 }}
         sessionId={sessionId}
-        state={searchRowMenuState(session, isPinned)}
+        state={sessionRowMenuState(session, isPinned)}
         actions={actions}
         commands={{ rename: startRename }}
         onClose={() => setMenuPosition(null)}
