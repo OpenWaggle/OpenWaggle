@@ -1,7 +1,8 @@
 import { decodeUnknownOrThrow } from '@shared/schema'
 import type { SyntaxImportFormat, SyntaxResourceScope } from '@shared/types/syntax-resources'
-import JSZip from 'jszip'
+import type JSZip from 'jszip'
 import { platformPath, platformPathFor } from '../platform/platform-services'
+import { loadZipArchive } from './jszip/jszip'
 import { normalizedLanguage } from './syntax-language-normalization'
 import {
   ARCHIVE_ENTRY_LIMIT,
@@ -187,7 +188,7 @@ async function importExtensionGrammars(
       const source = await reader.readText(resourcePath)
       const grammar = resourcePath.toLowerCase().endsWith('.json')
         ? parseJsonText(source)
-        : parseTextMatePlist(source)
+        : await parseTextMatePlist(source)
       const languageId = decodeUnknownOrThrow(
         grammarDeclarationSourceSchema,
         rawDeclaration,
@@ -277,7 +278,7 @@ export async function parseVsixSyntaxExtension(
   readBudget?: SyntaxReadBudget,
 ) {
   const posix = platformPathFor('posix')
-  const archive = await JSZip.loadAsync(await readBoundedFile(filePath, undefined, readBudget))
+  const archive = await loadZipArchive(await readBoundedFile(filePath, undefined, readBudget))
   const entries = Object.values(archive.files)
   if (entries.length > ARCHIVE_ENTRY_LIMIT) {
     throw new Error('Theme archive contains too many files.')
