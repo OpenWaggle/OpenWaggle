@@ -3,7 +3,9 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
+import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import type { SessionLifecycleResponse } from '@shared/types/session-lifecycle'
+import type { SessionQueryResponse } from '@shared/types/session-query'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type RunCliDependencies, runRunCli } from '../run-cli'
 import { createLocalSessionAuthenticator } from '../session-host/local-session-authenticator'
@@ -64,6 +66,11 @@ async function hostProcess(endpoint: string, runtimeEndpoint: string) {
     release: () => {
       for (const socket of sockets) socket.destroy()
     },
+    /** Closes the open connections and keeps listening, as a Host that drops a reader does. */
+    dropConnections: () => {
+      for (const socket of sockets) socket.destroy()
+      sockets.clear()
+    },
   }
 }
 
@@ -86,6 +93,44 @@ function launched() {
 }
 
 const never = () => new Promise<never>(() => undefined)
+
+function activeRun() {
+  const response: SessionQueryResponse = {
+    contractVersion: 2,
+    requestId: 'turns',
+    outcome: {
+      operation: 'turns',
+      sessionId: 'session-1',
+      turns: [{ runId: 'run-1', status: 'active', createdAt: 1, updatedAt: 1, nodeCount: 1 }],
+    },
+  }
+  const result: LocalSessionCommandResult = { contract: 'session-query-v2', response }
+  return result
+}
+
+function isQuery(payload: unknown) {
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    'contract' in payload &&
+    payload.contract === 'session-query-v2'
+  )
+}
+
+function textDelta(delta: string) {
+  const payload: SessionHostEventPayload = {
+    kind: 'session-transport',
+    sessionId: 'session-1',
+    event: {
+      type: 'message_update',
+      timestamp: 1,
+      messageId: 'm-1',
+      role: 'assistant',
+      assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta },
+    },
+  }
+  return payload
+}
 
 function isLaunch(payload: unknown) {
   return (
@@ -120,19 +165,30 @@ describe('openwaggle run when its Session Host goes away', () => {
   })
 
   /** A Host runtime that answers a launch with `launch` and leaves every other command waiting. */
-  async function startHost(launch: () => Promise<LocalSessionCommandResult>) {
+  async function startHost(
+    launch: () => Promise<LocalSessionCommandResult>,
+    options: { readonly answersQueries?: boolean } = {},
+  ) {
     const credential = await ensureLocalUserCredential(paths.credentialPath)
     runtime = await startLocalSessionHost({
       endpoint: paths.endpoint,
       databasePath: paths.databasePath,
       idleGracePeriodMs: 60_000,
       authenticate: createLocalSessionAuthenticator({ localUserCredential: credential }),
-      dispatch: ({ payload }) => (isLaunch(payload) ? launch() : never()),
+      dispatch: async ({ payload }) => {
+        if (isLaunch(payload)) return launch()
+        if (isQuery(payload) && options.answersQueries) return activeRun()
+        return never()
+      },
     })
     return hostProcess(processEndpoint, paths.endpoint)
   }
 
-  function cli(stderr: string[], options: { readonly streamCheckIntervalMs?: number } = {}) {
+  function cli(
+    stderr: string[],
+    options: { readonly streamCheckIntervalMs?: number } = {},
+    stdout: string[] = [],
+  ) {
     const dependencies: RunCliDependencies = {
       createClientInput: async () => ({
         paths: { ...paths, endpoint: processEndpoint },
@@ -143,7 +199,9 @@ describe('openwaggle run when its Session Host goes away', () => {
       resolveMessageInput: async (_command, arguments_) => ({ arguments: arguments_ }),
       execute: executeLocalSessionCommand,
       watch: watchLocalSessionEvents,
-      writeStdout: async () => undefined,
+      writeStdout: async (text) => {
+        stdout.push(text)
+      },
       writeStderr: (text) => {
         stderr.push(text)
       },
@@ -156,13 +214,15 @@ describe('openwaggle run when its Session Host goes away', () => {
     return dependencies
   }
 
-  async function started(stderr: string[]) {
+  async function waitFor(condition: () => boolean) {
     for (let attempt = 0; attempt < 500; attempt += 1) {
-      if (stderr.join('').includes('started Session')) return
+      if (condition()) return
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
-    throw new Error('The Run did not start.')
+    throw new Error('Timed out waiting for the command.')
   }
+
+  const started = (stderr: string[]) => waitFor(() => stderr.join('').includes('started Session'))
 
   it('exits 8 when the Host exits while the Run streams', async () => {
     const host = await startHost(async () => launched())
@@ -187,6 +247,32 @@ describe('openwaggle run when its Session Host goes away', () => {
     } finally {
       host.release()
     }
+  })
+
+  it('replays what it missed when the Host drops its connection and the Run goes on', async () => {
+    const host = await startHost(async () => launched(), { answersQueries: true })
+    const stderr: string[] = []
+    const stdout: string[] = []
+    const running = runRunCli(['hello'], cli(stderr, {}, stdout))
+    await started(stderr)
+    const hub = runtime?.eventHub
+    hub?.publish(textDelta('Step 1.'))
+    await waitFor(() => stdout.join('').includes('Step 1.'))
+    host.dropConnections()
+    // Published while the command has no stream: the Host replays it once the command is back.
+    hub?.publish(textDelta(' Step 2.'))
+    await waitFor(() => stderr.join('').includes('following the Run again'))
+    hub?.publish({
+      kind: 'session-state-changed',
+      sessionId: 'session-1',
+      stateRevision: 2,
+      operation: 'run-settled',
+      runId: 'run-1',
+      terminalStatus: 'completed',
+    })
+
+    expect(await running).toBe(0)
+    expect(stdout.join('')).toContain(' Step 2.')
   })
 
   it('exits 8 when the Host exits while the launch is in flight', async () => {

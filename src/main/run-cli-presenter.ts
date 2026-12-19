@@ -75,6 +75,13 @@ export class RunCliPresenter {
     this.stdoutLineOpen = false
   }
 
+  /** A whole reply read from the Session rather than streamed, on lines of its own. */
+  recoveredReply(text: string) {
+    this.endReplyLine()
+    this.reply(text)
+    this.endReplyLine()
+  }
+
   started(input: { readonly sessionId: string; readonly projectPath: string }) {
     this.note(`openwaggle: started Session ${input.sessionId} in ${input.projectPath}`)
   }
