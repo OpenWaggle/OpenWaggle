@@ -127,6 +127,18 @@ describe('settings shell components', () => {
     })
   })
 
+  it.each([
+    ['macOS, whose window buttons are drawn over it', 'Macintosh; Intel Mac OS X', true],
+    ['Windows, which draws its own title bar', 'Windows NT 10.0; Win64; x64', false],
+  ])('insets its header for the window buttons on %s', (_platform, userAgent, inset) => {
+    const agent = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    renderWithQueryClient(<SettingsPage activeTab="permissions" />)
+
+    const header = screen.getByRole('button', { name: /Back to app/ }).parentElement
+    expect(header?.classList.contains('pl-20')).toBe(inset)
+    agent.mockRestore()
+  })
+
   it('renders the tab the route names', () => {
     renderWithQueryClient(<SettingsPage activeTab="permissions" />)
 
