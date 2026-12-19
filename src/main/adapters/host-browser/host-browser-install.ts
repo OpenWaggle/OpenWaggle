@@ -102,6 +102,10 @@ function removeHostBrowserFolders(fs: FileSystem.FileSystem, folders: readonly s
   })
 }
 
+function downloadTimedOut(timeoutMs: number) {
+  return new Error(`it did not finish within ${String(timeoutMs / MS_PER_MINUTE)} minutes.`)
+}
+
 /**
  * Downloads the Host's browser once (ADR 0091): never a browser that was already on the machine,
  * always the Chrome Headless Shell build the installed playwright-core pins, into the Host's own
@@ -109,10 +113,6 @@ function removeHostBrowserFolders(fs: FileSystem.FileSystem, folders: readonly s
  * it. A folder without Playwright's completion marker is never used: it is removed before a
  * download starts and after one fails, so the next action downloads it again from the start.
  */
-function downloadTimedOut(timeoutMs: number) {
-  return new Error(`it did not finish within ${String(timeoutMs / MS_PER_MINUTE)} minutes.`)
-}
-
 export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
