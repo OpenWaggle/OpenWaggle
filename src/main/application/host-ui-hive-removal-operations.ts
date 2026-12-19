@@ -5,7 +5,7 @@ import {
   SESSION_NOT_ARCHIVED_MESSAGE,
 } from '@shared/types/archived-items'
 import type { SessionId } from '@shared/types/brand'
-import type { KeptChatFolder, SessionDeletionResult } from '@shared/types/chat-folder'
+import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { SessionDeleteOptions, SessionDeleteRequestOptions } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
@@ -17,6 +17,7 @@ import {
 import { describeError, errorCauseChain, userFacingErrorDetail } from '../utils/describe-error'
 import { deleteSessionSavedNotes } from './memory/session-saved-notes'
 import { deleteSessionWithOptions, organizeSession } from './host-ui-session-lifecycle-operations'
+import { keptByDeletion } from './session-deletion-kept'
 import {
   decodeSessionOperationArgument,
   requireOptionalArgCount,
@@ -220,25 +221,22 @@ function alreadyDeleted(error: unknown) {
  * 0076). They go with it, each deletion still made as part of removing the project, unless the
  * Session or one of them is still at work (`refuseBusyHive`): then nothing is archived or deleted.
  *
- * Returns every Session it deleted, and the Chat folders they owned that stayed on disk instead
- * of moving to the Trash (ADR 0076).
+ * Returns every Session it deleted, the Chat folders they owned that stayed on disk instead of
+ * moving to the Trash (ADR 0076), and the worktrees kept because their project folder is gone.
  */
 export function deleteSessionWithHive(sessionId: SessionId, options: SessionDeleteOptions) {
   return Effect.gen(function* () {
     const repository = yield* SessionRepository
-    const keptChatFolders: KeptChatFolder[] = []
+    const kept = keptByDeletion()
     const deleteOne = (id: SessionId) =>
       deleteSessionWithOptions(id, options).pipe(
-        Effect.tap((path) =>
-          Effect.sync(() => {
-            if (path !== null) keptChatFolders.push({ sessionId: id, path })
-          }),
-        ),
+        Effect.tap((outcome) => Effect.sync(() => kept.record(id, outcome))),
       )
+    const deletedWith = (sessionIds: readonly SessionId[]) => ({ sessionIds, ...kept.fields() })
     const before = yield* repository.listHiveSubtree(sessionId)
     if (workersOf(before).length === 0) {
       yield* deleteOne(sessionId)
-      return { sessionIds: [sessionId], keptChatFolders }
+      return deletedWith([sessionId])
     }
     if (options.removingProject) yield* refuseBusyHive(before)
     if (!options.requireArchived) {
@@ -283,7 +281,7 @@ export function deleteSessionWithHive(sessionId: SessionId, options: SessionDele
           ),
       ),
     )
-    return { sessionIds: [...deleted, sessionId], keptChatFolders }
+    return deletedWith([...deleted, sessionId])
   })
 }
 
@@ -304,12 +302,12 @@ export function deleteSession(args: readonly unknown[]) {
     yield* requireOptionalArgCount(args, 1, TWO_ARGUMENTS)
     const sessionId = yield* validateSessionId(args[0])
     const { removingProject, deleteSavedNotes } = yield* validateDeleteOptions(args[1])
-    const { keptChatFolders } = yield* deleteSessionWithHive(sessionId, {
+    const { sessionIds: _deleted, ...kept } = yield* deleteSessionWithHive(sessionId, {
       removingProject: removingProject === true,
     })
     // Only once the Session is gone: a deletion that failed keeps its notes with it.
-    if (deleteSavedNotes !== true) return { keptChatFolders } satisfies SessionDeletionResult
+    if (deleteSavedNotes !== true) return kept satisfies SessionDeletionResult
     const savedNotes = yield* deleteSessionSavedNotes([sessionId])
-    return { keptChatFolders, savedNotes } satisfies SessionDeletionResult
+    return { ...kept, savedNotes } satisfies SessionDeletionResult
   })
 }

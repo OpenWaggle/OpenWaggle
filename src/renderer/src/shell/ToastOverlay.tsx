@@ -22,7 +22,9 @@ export function ToastOverlay() {
 
   const isSuccess = toastData.variant === 'success'
   const isError = toastData.variant === 'error'
-  const displayMessage = formatDisplayPathsInText(toastData.message, [worktreePath, projectPath])
+  const displayMessage = toastData.literalPaths
+    ? toastData.message
+    : formatDisplayPathsInText(toastData.message, [worktreePath, projectPath])
 
   return (
     <div

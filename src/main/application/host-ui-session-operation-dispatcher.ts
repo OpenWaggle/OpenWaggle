@@ -43,6 +43,10 @@ import {
   searchSessionTree,
 } from './host-ui-session-data-operations'
 import { readChatFolderFiles } from './host-ui-chat-folder-files'
+import {
+  acknowledgeKeptWorktreeNotices,
+  claimKeptWorktreeNotices,
+} from './host-ui-kept-worktree-notices'
 import { moveChatToProjectFromDesktop } from './host-ui-chat-move-operation'
 import {
   countOwnedChatFolders,
@@ -162,6 +166,8 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:list-hive-page', () => listHiveSessionCatalogPage(args))
     .with('sessions:list-hive-tree-page', () => listHiveTreeSessionCatalogPage(args))
     .with('sessions:list-pending-reports', () => listSessionPendingReports(args))
+    .with('sessions:claim-kept-worktree-notices', () => claimKeptWorktreeNotices(args))
+    .with('sessions:acknowledge-kept-worktree-notices', () => acknowledgeKeptWorktreeNotices(args))
     .with('sessions:note-change-state', () => readSessionNoteChangeState(args))
     .with('sessions:revert-note-change', () => revertSessionNoteChange(args))
     .with('sessions:list-archived-branches', () => listArchivedSessionBranchCatalogPage(args))
