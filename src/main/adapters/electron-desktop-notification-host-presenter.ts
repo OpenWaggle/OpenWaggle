@@ -1,4 +1,7 @@
-import type { DesktopNotification } from '@shared/types/desktop-notification'
+import {
+  type DesktopNotification,
+  desktopNotificationSessionId,
+} from '@shared/types/desktop-notification'
 import { sessionLink } from '@shared/utils/session-link'
 import * as Layer from 'effect/Layer'
 import {
@@ -23,8 +26,8 @@ export function nativeNotificationBody(notification: DesktopNotification) {
  * running app through the single-instance lock (ADR 0056).
  */
 function openNotificationSession(notification: DesktopNotification) {
-  const link =
-    notification.target.kind === 'session' ? sessionLink(notification.target.sessionId) : null
+  const sessionId = desktopNotificationSessionId(notification.target)
+  const link = sessionId === null ? null : sessionLink(sessionId)
   void openDesktopApp(link).catch((error: unknown) => {
     logger.warn('Could not open the desktop app from a notification', describeError(error))
   })

@@ -37,8 +37,7 @@ describe('buildChatRows retry status', () => {
     expect(rows.find((row) => row.type === 'retry-status')).toEqual({
       type: 'retry-status',
       attempt: 1,
-      maxAttempts: 2,
-      delayMs: 2_500,
+      label: 'Retrying (1/2) in 3s…',
     })
     expect(rows.some((row) => row.type === 'phase-indicator')).toBe(false)
     expect(
@@ -48,7 +47,7 @@ describe('buildChatRows retry status', () => {
     ).toBe(false)
   })
 
-  it('carries the provider of a rate-limit wait to the row', () => {
+  it('names the provider of a rate-limit wait on the row', () => {
     const rows = buildChatRows({
       messages: [createUserMessage('user-1', 'continue')],
       isLoading: true,
@@ -73,9 +72,7 @@ describe('buildChatRows retry status', () => {
     expect(rows.find((row) => row.type === 'retry-status')).toEqual({
       type: 'retry-status',
       attempt: 0,
-      maxAttempts: 3,
-      delayMs: 23_000,
-      rateLimitedBy: 'Anthropic',
+      label: 'Rate limited by Anthropic, continuing in 23 s…',
     })
   })
 })

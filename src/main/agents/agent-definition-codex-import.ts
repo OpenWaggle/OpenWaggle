@@ -1,5 +1,5 @@
 import type { AgentDefinitionImportFieldPlan } from '@shared/types/agent-definition-management'
-import { parse } from 'smol-toml'
+import { parseToml } from '../adapters/toml/toml'
 import { mapImportedCapabilities } from './agent-definition-import-capabilities'
 import { IMPORT_REASONING_LEVELS, mapImportedModel } from './agent-definition-import-model'
 import type { AgentDefinitionSemanticCatalog } from './agent-definition-semantic-validation'
@@ -42,7 +42,7 @@ interface CodexImportInput {
 
 async function selectedRecord(input: CodexImportInput, content: string) {
   const path = platformPath()
-  const root = record(parse(content)) ?? {}
+  const root = record(await parseToml(content)) ?? {}
   const rootFields: CodexAgentFields = root
   const agents = record(rootFields.agents)
   if (!agents) return { selected: root, name: input.sourceName, additionalSources: [] }
@@ -71,7 +71,7 @@ async function selectedRecord(input: CodexImportInput, content: string) {
     sourcePath: configFile,
     containingDirectory: path.dirname(input.sourcePath),
   })
-  const config = record(parse(nestedSource.content)) ?? {}
+  const config = record(await parseToml(nestedSource.content)) ?? {}
   return {
     selected: { ...selected, ...config },
     name: selectedName,

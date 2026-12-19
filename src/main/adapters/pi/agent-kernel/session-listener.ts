@@ -2,8 +2,6 @@ import { matchBy } from '@diegogbrisa/ts-match'
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent'
 import type { JsonValue } from '@shared/types/json'
 import type { AgentTransportUserMessage } from '@shared/types/stream'
-import { classifyAgentError } from '../../../agent/error-classifier'
-import { userFacingErrorDetail } from '../../../utils/describe-error'
 import { createStreamingMessageId, toJsonValue } from '../pi-message-mapper'
 import {
   observePiAssistantMessageForUsageStatistics,
@@ -11,7 +9,13 @@ import {
   observePiToolResultForUsageStatistics,
   observePiToolUseForUsageStatistics,
 } from '../pi-usage-statistics'
-import { getAgentEndError, getAgentEndReason, getAgentEndUsage } from './agent-end-events'
+import {
+  agentEndPausesForPerson,
+  classifiedAgentEndError,
+  getAgentEndError,
+  getAgentEndReason,
+  getAgentEndUsage,
+} from './agent-end-events'
 import { handleMessageStart, handleMessageUpdate } from './assistant-events'
 import type {
   AgentEndSessionEvent,
@@ -229,19 +233,11 @@ function emitAutoRetryEnd(state: SessionListenerState, event: AutoRetryEndSessio
   })
 }
 
-/**
- * The error a failed `agent_end` carries, classified as the Host classifies a terminal error: this
- * event is the Run's only terminal failure event, so it names the code and a redacted detail.
- */
-function classifiedAgentEndError(messages: AgentEndSessionEvent['messages']) {
-  const error = getAgentEndError(messages)
-  if (!error) return undefined
-  const classified = classifyAgentError(new Error(error.message))
-  return { message: userFacingErrorDetail(classified.message), code: classified.code }
-}
-
 function emitAgentEnd(state: SessionListenerState, event: AgentEndSessionEvent) {
   const reason = getAgentEndReason(event.messages)
+  const willRetry =
+    event.willRetry ||
+    (reason === 'error' && agentEndPausesForPerson(event.messages, state.input.pausesOnError))
   const error =
     reason === 'error'
       ? classifiedAgentEndError(event.messages)
@@ -253,7 +249,7 @@ function emitAgentEnd(state: SessionListenerState, event: AgentEndSessionEvent) 
     type: 'agent_end',
     runId: state.runId,
     reason,
-    ...(event.willRetry ? { willRetry: true } : {}),
+    ...(willRetry ? { willRetry: true } : {}),
     ...(usage ? { usage } : {}),
     ...(error ? { error } : {}),
     timestamp: Date.now(),
