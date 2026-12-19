@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **providers:** show provider usage windows in the Session Summary ([#665](https://github.com/OpenWaggle/OpenWaggle/pull/665))
 - **host:** run the Session Host on Node without Electron ([#640](https://github.com/OpenWaggle/OpenWaggle/pull/640))
 - **hive-panel:** list only running Workers from the header's running count ([#653](https://github.com/OpenWaggle/OpenWaggle/pull/653))
 
