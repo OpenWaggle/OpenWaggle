@@ -23,7 +23,8 @@ const CONSOLE_TEXT_LENGTH = 2_000
 export interface HeadlessBrowserTab {
   readonly id: string
   readonly page: Page
-  cdp: CDPSession | null
+  /** The tab's CDP session, or the one being opened, which every caller meanwhile shares. */
+  cdp: Promise<CDPSession> | null
   loading: boolean
   viewport: BrowserPreviewViewport
   appearance: BrowserPreviewAppearance
@@ -185,14 +186,23 @@ export async function headlessBrowserStatus(tab: HeadlessBrowserTab | undefined)
 /**
  * The tab's CDP session, opened on first use and kept for the page's life. Its Runtime domain is on,
  * as in the desktop browser's debugger: the agent's script is compiled before it runs, and
- * `Runtime.compileScript` answers only then.
+ * `Runtime.compileScript` answers only then. Callers that ask while it opens share the one being
+ * opened, so a tab never has two; one that failed to open is opened again by the next caller.
  */
-export async function headlessBrowserCdp(session: HeadlessBrowserSession, tab: HeadlessBrowserTab) {
-  if (tab.cdp) return tab.cdp
-  const cdp = await session.context.newCDPSession(tab.page)
-  await cdp.send('Runtime.enable')
-  tab.cdp ??= cdp
+export function headlessBrowserCdp(session: HeadlessBrowserSession, tab: HeadlessBrowserTab) {
+  tab.cdp ??= openHeadlessBrowserCdp(session, tab)
   return tab.cdp
+}
+
+async function openHeadlessBrowserCdp(session: HeadlessBrowserSession, tab: HeadlessBrowserTab) {
+  try {
+    const cdp = await session.context.newCDPSession(tab.page)
+    await cdp.send('Runtime.enable')
+    return cdp
+  } catch (error) {
+    tab.cdp = null
+    throw error
+  }
 }
 
 export function headlessBrowserSessionKey(scope: BrowserPreviewAutomationScope) {

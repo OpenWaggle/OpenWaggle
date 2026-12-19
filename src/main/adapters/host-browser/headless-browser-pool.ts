@@ -113,6 +113,12 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
         try: () => running.newContext({ viewport: HEADLESS_FILL_VIEWPORT, acceptDownloads: false }),
         catch: toError,
       })
+      // Another call for the Session made its context meanwhile: keep that one, close this one.
+      const raced = sessions.get(key)
+      if (raced) {
+        yield* Effect.promise(() => context.close().catch(() => undefined))
+        return raced
+      }
       const session: HeadlessBrowserSession = { context, tabs: new Map(), currentTabId: null }
       // Every page is one tab, whether the agent opened it or the site did (a popup).
       context.on('page', (page) => {
