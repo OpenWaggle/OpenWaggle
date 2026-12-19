@@ -185,11 +185,13 @@ describe('VoiceRecorder', () => {
     percent: string | null
   }[])(
     'shows "$label" while voice input waits for the model',
-    ({ modelStatus, label, percent }) => {
+    async ({ modelStatus, label, percent }) => {
       const voice = createVoiceController({ mode: 'preparing', modelStatus })
       render(<VoiceRecorder fileInputRef={createFileInputRef()} voice={voice} />)
 
-      expect(screen.getByText(label)).toBeInTheDocument()
+      // The progress is a lazy chunk: the Cancel button is there before it loads.
+      expect(screen.getByRole('button', { name: 'Cancel voice input' })).toBeInTheDocument()
+      expect(await screen.findByText(label)).toBeInTheDocument()
       expect(screen.getByText('Recording starts when it is ready.')).toBeInTheDocument()
       const progress = screen.getByRole('progressbar', { name: 'Voice model download' })
       if (percent === null) expect(progress).not.toHaveAttribute('aria-valuenow')

@@ -1,13 +1,25 @@
 import { ArrowUp, Loader2, Square, X } from 'lucide-react'
-import type { RefObject } from 'react'
+import { lazy, type RefObject, Suspense } from 'react'
 import { VoiceVisualizer } from 'react-voice-visualizer'
 import { useAppearanceName } from '@/shared/hooks/useAppearanceName'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { RenderErrorBoundary } from '@/shared/ui/RenderErrorBoundary'
 import type { VoiceCaptureController } from '../hooks/useVoiceCapture'
 import { formatVoiceDuration } from '../hooks/useVoiceCapture'
 import { ComposerAttachButton } from './ComposerAttachButton'
-import { VoiceModelDownloadProgress } from './VoiceModelDownloadProgress'
+
+/**
+ * The download's progress shows only while voice input waits for the voice model (#464), so it is
+ * no part of the chat surface's first load (`renderer.chat-surface.bytes`).
+ */
+const LazyVoiceModelDownloadProgress = lazy(() =>
+  import('./VoiceModelDownloadProgress').then((module) => ({
+    default: module.VoiceModelDownloadProgress,
+  })),
+)
+
+const PROGRESS_PLACEHOLDER = <div className="min-w-0 flex-1" />
 
 const INLINE_WAVEFORM_BAR_GAP_PX = 1
 const INLINE_WAVEFORM_BAR_WIDTH_PX = 2
@@ -37,7 +49,13 @@ export function VoiceRecorder({ fileInputRef, voice, disabled }: VoiceRecorderPr
         />
 
         {preparing ? (
-          <VoiceModelDownloadProgress status={voice.modelStatus} />
+          // A chunk that fails to load (an update swapped the hashed chunks) leaves the Cancel
+          // button, and the space the progress takes keeps it in place meanwhile.
+          <RenderErrorBoundary name="Voice model download" fallback={PROGRESS_PLACEHOLDER}>
+            <Suspense fallback={PROGRESS_PLACEHOLDER}>
+              <LazyVoiceModelDownloadProgress status={voice.modelStatus} />
+            </Suspense>
+          </RenderErrorBoundary>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
             <div className="relative flex h-9 flex-1 items-center overflow-hidden">
