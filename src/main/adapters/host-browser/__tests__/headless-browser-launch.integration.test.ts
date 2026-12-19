@@ -25,7 +25,10 @@ import {
 } from '../host-browser-setup-plan'
 import { makePlaywrightBrowserInstaller } from '../playwright-browser-installer'
 
-/** The platforms Chrome for Testing publishes a headless shell for, which playwright-core pins. */
+/**
+ * The platforms and processors Playwright downloads a headless shell for (ADR 0091). It also needs a
+ * recent enough system (macOS 14, Ubuntu 22.04, Debian 12), which this list does not check.
+ */
 const HEADLESS_SHELL_PLATFORMS = new Set([
   'darwin-arm64',
   'darwin-x64',
@@ -99,8 +102,8 @@ function run<A>(effect: (browser: NonNullable<typeof service>) => Effect.Effect<
   return Effect.runPromise(effect(service))
 }
 
-// A headless shell exists only for these platforms (Chrome for Testing publishes no other), so
-// elsewhere, such as Windows on Arm or FreeBSD, there is no Chromium to launch.
+// A headless shell exists only for these platforms and processors, so elsewhere, such as Windows
+// on Arm or FreeBSD, there is no Chromium to launch.
 describe.skipIf(!canRunChromium)('the Host headless browser, launched for real', () => {
   beforeAll(async () => {
     site = await serve()
