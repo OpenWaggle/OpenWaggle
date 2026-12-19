@@ -4,6 +4,7 @@ import { useNavigateBackToApp } from '@/features/chat/hooks'
 import { ProjectActionsSettings } from '@/features/project-actions/components'
 import { useFullProviderCatalog } from '@/features/providers/hooks'
 import { cn } from '@/shared/lib/cn'
+import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { Button } from '@/shared/ui/Button'
 import type { SettingsTab } from '@/shell/ui-store'
 import { useFullscreen } from '@/shell/useFullscreen'
@@ -33,7 +34,7 @@ export function SettingsPage({ activeTab }: SettingsPageProps) {
       <div
         className={cn(
           'drag-region flex shrink-0 items-center gap-3 border-b border-border px-4 h-12',
-          !isFullscreen && 'pl-20',
+          windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
         <Button
