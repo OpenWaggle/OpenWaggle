@@ -221,6 +221,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **pi:** honour provider rate-limit waits and share them across a Hive ([#657](https://github.com/OpenWaggle/OpenWaggle/pull/657))
 - **hive:** name each action's accepted values in argument errors and the tool schema ([#652](https://github.com/OpenWaggle/OpenWaggle/pull/652))
 - **voice:** transcribe in a chosen Voice language, defaulting to the system's ([#651](https://github.com/OpenWaggle/OpenWaggle/pull/651))
 - generate Session titles with Sign in with ChatGPT ([#654](https://github.com/OpenWaggle/OpenWaggle/pull/654))
