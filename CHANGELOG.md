@@ -221,6 +221,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **mcp:** stop requiring MCP tool properties that have a default ([#656](https://github.com/OpenWaggle/OpenWaggle/pull/656))
 - **shared:** tell provider usage limits apart from auth errors ([#642](https://github.com/OpenWaggle/OpenWaggle/pull/642))
 - **project-actions:** say why a script outside the declared workspaces cannot run ([#658](https://github.com/OpenWaggle/OpenWaggle/pull/658))
 - **pi:** honour provider rate-limit waits and share them across a Hive ([#657](https://github.com/OpenWaggle/OpenWaggle/pull/657))
