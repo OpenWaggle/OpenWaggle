@@ -8,7 +8,8 @@ import { type HostBrowserApi, makeLazyHostHeadlessBrowser } from './host-browser
 
 /**
  * The agent's browser tools in the Session Host (ADR 0092): the desktop app's browser tabs through
- * the reverse bridge while an app is connected, the Host's own headless browser otherwise, which
+ * the reverse bridge while an app is connected and has the Session's Browser preview registered,
+ * the Host's own headless browser otherwise, which
  * downloads into the Host browser folder and closes with the caller's scope. `load` replaces the
  * browser module in a test.
  */
@@ -24,6 +25,17 @@ export function makeHostBrowserPreviewAutomation(load?: () => Promise<HostBrowse
     yield* Effect.addFinalizer(() => headless.close)
     return makeRoutedBrowserPreviewAutomationService({
       desktopAttached: broker.desktopAttached,
+      desktopHasSession: (scope) =>
+        broker
+          .execute({ service: 'browser', operation: 'inspectOwner', ownerKey: scope.sessionId })
+          .pipe(
+            Effect.map(
+              (result) =>
+                result.service === 'browser' &&
+                result.operation === 'inspectOwner' &&
+                result.value.registered,
+            ),
+          ),
       desktop: makeRemoteBrowserPreviewAutomationService(broker),
       headless: headless.service,
     })

@@ -119,7 +119,7 @@ When the agent targets an element, it waits for the element to appear and be rea
 
 ## When the desktop app is not open
 
-The agent's browser tools also work when no desktop app is connected to the Session Host, for example on a server you reach from another machine, or for a run you started with `openwaggle run`. The Session Host then runs its own headless browser. As soon as the desktop app connects, the next browser action goes to the app's preview again.
+The agent's browser tools also work when no desktop app is connected to the Session Host, for example on a server you reach from another machine. The Session Host then runs its own headless browser. It does the same for a session the open app has never shown, such as a run you started with `openwaggle run`, or a Hive worker you have not opened, while the app shows another session. As soon as the app has the session open, the next browser action goes to the app's preview again.
 
 The headless browser works like the preview, with a few differences:
 

@@ -1,5 +1,6 @@
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { SessionId } from '@shared/types/brand'
+import type { DesktopServiceCommand } from '@shared/types/desktop-service'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
@@ -29,7 +30,20 @@ const HEADLESS_STATUS = {
 /** The Host's browser tools over a fake broker and browser module, as the Host wires them. */
 function wiring() {
   const roots: string[] = []
-  const seen = { attached: false, roots, headlessCalls: 0, closes: 0 }
+  const seen: {
+    attached: boolean
+    /** What the app answers to `inspectOwner`; undefined fails the question. */
+    registered: boolean | undefined
+    roots: string[]
+    headlessCalls: number
+    closes: number
+  } = {
+    attached: false,
+    registered: undefined,
+    roots,
+    headlessCalls: 0,
+    closes: 0,
+  }
   const headless = fromPartial<BrowserPreviewAutomationServiceShape>({
     status: () =>
       Effect.sync(() => {
@@ -49,7 +63,16 @@ function wiring() {
   })
   const broker = fromPartial<DesktopServiceBrokerShape>({
     desktopAttached: () => seen.attached,
-    execute: () => Effect.fail(new Error('the desktop app answered')),
+    execute: (command: DesktopServiceCommand) =>
+      command.service === 'browser' &&
+      command.operation === 'inspectOwner' &&
+      seen.registered !== undefined
+        ? Effect.succeed({
+            service: 'browser' as const,
+            operation: 'inspectOwner' as const,
+            value: { registered: seen.registered, previews: 0 },
+          })
+        : Effect.fail(new Error('the desktop app answered')),
   })
   const program = <A, E>(
     use: (browser: BrowserPreviewAutomationServiceShape) => Effect.Effect<A, E>,
@@ -89,6 +112,30 @@ describe("the Session Host's browser tools", () => {
 
     expect(error.message).toBe('the desktop app answered')
     expect(seen.roots).toEqual([])
+    expect(seen.headlessCalls).toBe(0)
+  })
+
+  it('use the headless browser for a Session the connected app has no window for', async () => {
+    const { seen, program } = wiring()
+    seen.attached = true
+    seen.registered = false
+
+    const status = await Effect.runPromise(program((browser) => browser.status(scope, {})))
+
+    expect(status).toEqual(HEADLESS_STATUS)
+    expect(seen.headlessCalls).toBe(1)
+  })
+
+  it("use the app's browser for a Session the connected app has a window for", async () => {
+    const { seen, program } = wiring()
+    seen.attached = true
+    seen.registered = true
+
+    const error = await Effect.runPromise(
+      program((browser) => Effect.flip(browser.status(scope, {}))),
+    )
+
+    expect(error.message).toBe('the desktop app answered')
     expect(seen.headlessCalls).toBe(0)
   })
 
