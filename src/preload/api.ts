@@ -5,6 +5,7 @@ import { browserPreviewApi } from './browser-preview-api'
 import { desktopNotificationsApi } from './desktop-notifications-api'
 import { invoke, on, send } from './electron-transport'
 import { onboardingApi } from './onboarding-api'
+import { providersApi } from './providers-api'
 import { scheduledTasksApi } from './scheduled-tasks-api'
 import { sessionCreationApi } from './session-creation-api'
 import { sessionDataApi } from './session-data-api'
@@ -96,8 +97,7 @@ export const api: OpenWaggleApi = {
   getUsageCostView: invoke('usage-cost:get-view'),
   getUsageCostSessions: invoke('usage-cost:get-sessions'),
 
-  // Providers
-  getProviderModels: invoke('providers:get-models'),
+  ...providersApi,
 
   // Project
   selectProjectFolder: invoke('project:select-folder'),

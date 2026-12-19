@@ -24,9 +24,7 @@ import {
 } from './session-summary-hub.test-harness'
 
 describe('SessionSummaryHub', () => {
-  beforeEach(() => {
-    setupSessionSummaryHubHarness()
-  })
+  beforeEach(setupSessionSummaryHubHarness)
 
   it('routes its terminal action through the session-owned terminal commands', () => {
     renderHub()
@@ -40,6 +38,7 @@ describe('SessionSummaryHub', () => {
       'workspace',
       'actions',
       'scheduled',
+      'usage',
       'preparation',
       'change-requests',
       'extensions-context',
