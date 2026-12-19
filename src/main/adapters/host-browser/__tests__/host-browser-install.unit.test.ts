@@ -33,7 +33,12 @@ interface FakeInstallerOptions {
     | 'succeeds'
     | 'fails'
     | 'fails-missing-libraries'
-    | { readonly holdUntil: Deferred.Deferred<void>; readonly progress: PlaywrightDownloadProgress }
+    | {
+        readonly holdUntil: Deferred.Deferred<void>
+        readonly progress: PlaywrightDownloadProgress
+        /** Done once the download has reported its progress. */
+        readonly progressReported: Deferred.Deferred<void>
+      }
   )[]
 }
 
@@ -57,6 +62,7 @@ function fakeInstaller(options: FakeInstallerOptions) {
         }
         if (behaviour !== 'succeeds') {
           onProgress(behaviour.progress)
+          yield* Deferred.succeed(behaviour.progressReported, undefined)
           yield* Deferred.await(behaviour.holdUntil)
         }
         yield* Effect.promise(() => writeBrowser(options.directory, { complete: true }))
@@ -189,9 +195,10 @@ describe('the Host browser download', () => {
   it('answers that the download is still running, with its progress, and finishes it anyway', async () => {
     const { directory, stagingPath } = await folders()
     const holdUntil = Deferred.makeUnsafe<void>()
+    const progressReported = Deferred.makeUnsafe<void>()
     const fake = fakeInstaller({
       directory,
-      downloads: [{ holdUntil, progress: { percent: 40, totalMiB: 110.3 } }],
+      downloads: [{ holdUntil, progressReported, progress: { percent: 40, totalMiB: 110.3 } }],
     })
 
     const { waiting, finished } = await run(
@@ -201,6 +208,10 @@ describe('the Host browser download', () => {
           stagingPath,
           waitMs: 20,
         })
+        // The first call starts the download, and may give up before it reports any progress on
+        // a loaded machine; the call after the download reported it answers with it.
+        yield* Effect.flip(install.executable(() => undefined))
+        yield* Deferred.await(progressReported)
         const waitingError = yield* Effect.flip(install.executable(() => undefined))
         yield* Deferred.succeed(holdUntil, undefined)
         // The released download still writes the browser and settles; each call waits 20 ms for
