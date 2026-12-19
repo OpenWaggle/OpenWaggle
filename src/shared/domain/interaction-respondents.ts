@@ -15,6 +15,7 @@ export type InteractionRespondent = 'person' | 'automation'
 
 type RespondentFields = Pick<AgentLoopInteraction, 'respondents'> & {
   readonly note?: unknown
+  readonly usageLimit?: unknown
 }
 
 /** Whether only a person may answer the interaction. */
@@ -32,7 +33,12 @@ export function respondentMayAnswer(
 
 /** The sentence an answer from anywhere but a person surface is refused with. */
 export function personOnlyRefusalMessage(interaction: RespondentFields) {
-  return interaction.note === undefined
-    ? 'Only a person can answer this request; it is waiting in the app.'
-    : 'Only a person can answer a note approval; it is waiting in the app.'
+  if (interaction.note !== undefined) {
+    return 'Only a person can answer a note approval; it is waiting in the app.'
+  }
+  if (interaction.usageLimit !== undefined) {
+    // ADR 0092: only the person picks the model a paused Run continues on, or waits, or stops it.
+    return 'Only a person can answer a usage-limit pause; it is waiting in the app.'
+  }
+  return 'Only a person can answer this request; it is waiting in the app.'
 }

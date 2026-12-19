@@ -20,6 +20,7 @@ import type {
   agentLoopNoteApprovalSchema,
   agentLoopNotifyLevelSchema,
   agentLoopSelectInteractionSchema,
+  agentLoopUsageLimitPauseSchema,
 } from '@shared/schemas/agent-loop-interaction-request'
 
 /* Inferred from the schemas in `@shared/schemas/agent-loop-interaction-request` and `-interaction`. */
@@ -30,6 +31,7 @@ export type AgentLoopInteractionBase = SchemaType<typeof agentLoopInteractionBas
 export type AgentLoopConfirmPurpose = SchemaType<typeof agentLoopConfirmPurposeSchema>
 export type AgentLoopConfirmInteraction = SchemaType<typeof agentLoopConfirmInteractionSchema>
 export type AgentLoopNoteApproval = SchemaType<typeof agentLoopNoteApprovalSchema>
+export type AgentLoopUsageLimitPause = SchemaType<typeof agentLoopUsageLimitPauseSchema>
 export type AgentLoopSelectInteraction = SchemaType<typeof agentLoopSelectInteractionSchema>
 export type AgentLoopInputInteraction = SchemaType<typeof agentLoopInputInteractionSchema>
 export type AgentLoopEditorInteraction = SchemaType<typeof agentLoopEditorInteractionSchema>

@@ -1,5 +1,5 @@
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
-import { useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { useChatSurfaceSize } from '@/shared/hooks/useChatSurfaceSize'
 import { useDockedCardFold } from '@/shared/hooks/useDockedCardFold'
 import { useDockedCardTopInView } from '@/shared/hooks/useDockedCardTopInView'
@@ -14,12 +14,22 @@ import {
   isPromptInteraction,
   queuedRequestCount,
 } from '../lib/agent-authorization-ribbon-model'
+import { USAGE_LIMIT_PAUSE_HOST } from '../lib/usage-limit-pause-host'
+import { isUsageLimitPauseRequest } from '../lib/usage-limit-pause-model'
 import { AgentAuthorizationRibbon } from './AgentAuthorizationRibbon'
 import { AgentQuestionRibbon } from './AgentQuestionRibbon'
 import { useChatDisplayText } from './ChatDisplayPathContext'
 import { FoldedRequestLine, REQUEST_FOLD_LABELS, useFoldedRequestInView } from './FoldedRequestLine'
 import { NOTE_APPROVAL_REQUESTER, NoteApprovalRibbon } from './NoteApprovalRibbon'
 import { PoliteAnnouncer } from './PoliteAnnouncer'
+
+// A usage-limit pause is rare: its card loads only when one happens (ADR 0092).
+const LazyUsageLimitPauseRibbon = lazy(() =>
+  import('./UsageLimitPauseRibbon').then((module) => {
+    module.installUsageLimitPauseHost(USAGE_LIMIT_PAUSE_HOST)
+    return { default: module.UsageLimitPauseRibbon }
+  }),
+)
 
 function AgentAuthorizationRibbonContainer({
   interaction,
@@ -134,7 +144,11 @@ export function AgentInteractionComposerPrompt({
   return (
     <>
       <PoliteAnnouncer message={announcement || null} label="Agent request announcements" />
-      {interaction === null ? null : isNoteApprovalRequest(interaction) ? (
+      {interaction === null ? null : isUsageLimitPauseRequest(interaction) ? (
+        <Suspense fallback={null} key={interaction.interactionId}>
+          <LazyUsageLimitPauseRibbon interaction={interaction} onRespond={onRespond} />
+        </Suspense>
+      ) : isNoteApprovalRequest(interaction) ? (
         <NoteApprovalRibbonContainer
           interaction={interaction}
           key={interaction.interactionId}

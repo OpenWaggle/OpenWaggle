@@ -56,6 +56,18 @@ The same model can appear under several providers. Pick the one you connected. E
 
 If a model is not in the model selector, check that it is turned on under **Available Models** and that its provider has working credentials in the project you have open. If a connected model fails, read the error before you change settings. A bad key, a missing plan, billing, rate limits and network trouble each need a different fix.
 
+## When a usage limit or your credits run out
+
+When a provider's plan limit is used up, or your prepaid credits run out, the run does not fail. It stops where it was and waits for you, with a card above the message box. OpenWaggle never moves your session to another model by itself. You choose what happens:
+
+- **Continue** goes on with a model you pick. The list starts empty, and it offers only the models you turned on that your project allows, never one from the provider that hit its limit. Your session then uses that model. The run picks up at the step that failed, and tools that already ran do not run again.
+- **Wait for reset** keeps the run waiting and tries again on the same model when the limit resets. It shows only when the provider said when that is. The status line under the conversation says what time it tries again.
+- **Stop** ends the run and shows the provider's message.
+
+When the same limit stops several sessions, each card lists all of them, so you can pick a model for each one. **Wait for reset for all** and **Stop all** answer every one of them at once. OpenWaggle sends one notification for that provider, not one per session.
+
+Only you can answer the card. An agent in a [Hive](/docs/using-openwaggle/hives-and-sessions) sees that its worker is waiting for you, and it cannot choose a model in your place. While a run waits, it still counts as running. A short rate limit is different: OpenWaggle retries it after a few seconds without asking. A Waggle run that hits a limit fails as before.
+
 Your conversation history stays on your computer, but requests to a hosted model leave it. They can include your messages, file contents and tool output. See [Security and privacy](/docs/configuration/security-privacy).
 
 OpenWaggle takes its provider and model list from Pi, so the providers on offer can change with an app update or your own configuration. For provider-specific setup, see Pi's documentation:

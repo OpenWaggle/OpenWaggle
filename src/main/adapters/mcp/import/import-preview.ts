@@ -4,7 +4,7 @@
  */
 import { isRecord } from '@shared/utils/validation'
 import { type ParseError, parse as parseJsonc } from 'jsonc-parser'
-import { parse as parseToml } from 'smol-toml'
+import { parseToml } from '../../toml/toml'
 import {
   importFingerprint,
   isEarlierImportOf,
@@ -44,7 +44,7 @@ function readTextFromDisk(filePath: string) {
   return runPlatformEffect(fileTextIfPresent(filePath))
 }
 
-function parseSourceFile(importPath: McpImportPath, text: string) {
+async function parseSourceFile(importPath: McpImportPath, text: string) {
   if (importPath.format === 'toml') return parseToml(text)
   const errors: ParseError[] = []
   const parsed: unknown = parseJsonc(text, errors, { allowTrailingComma: true })
@@ -64,7 +64,7 @@ async function readSourceFile(
   try {
     const text = await readText(importPath.path)
     if (text === undefined) return { kind: 'missing' } satisfies SourceFileRead
-    const parsed = parseSourceFile(importPath, text)
+    const parsed = await parseSourceFile(importPath, text)
     if (!isRecord(parsed)) {
       return {
         kind: 'error',

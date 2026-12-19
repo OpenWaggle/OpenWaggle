@@ -178,3 +178,5 @@ Composer draft hydration must finish before editing or sending becomes available
 ## The inlined mark (December 2026)
 
 `openwaggle-mark.png?inline` (base64 in the first load, on purpose: `performance.md`, startup frame) was re-encoded at zlib 9 with its `gAMA`/`cHRM` chunks kept and metadata dropped: identical decoded pixels, -4,248 B `renderer.initial.bytes`. sharp's `effort`/`quality`/`colours` turn on lossy palette quantization.
+
+`openwaggle-lockup.png` (sidebar and startup skeleton, a hashed asset) followed for #511 part C: rewritten with every row unfiltered (filter 0) at zlib 9, which beat each other filter and the per-row minimum-sum heuristic, 174,005 to 151,167 B of `renderer.assets.bytes`. `scripts/__tests__/renderer-lockup-encoding.unit.test.ts` pins the SHA-256 of its decoded RGBA through sharp. The favicons gain under 25 B each that way. No PNG optimizer (oxipng, zopflipng) is installed; Node's `zlib` and a small filter/re-encode script do the job.
