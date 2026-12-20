@@ -59,7 +59,14 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
     chats: sidebarChatRowPx(detailedRows.chats),
     projects: sidebarSessionRowPx(detailedRows.projects),
   }
-  const chatCount = controller.sessionGroups.chats.length + (controller.draftChat ? 1 : 0)
+  const projectsFolded = useSidebarViewStore((state) => state.projectsFolded)
+  // Folded Projects hides its "Load more sessions" row, so Chats draws one, counted as a row.
+  const chatsLoadMore =
+    projectsFolded && controller.hasMoreSessions ? controller.loadMoreSessions : null
+  const chatCount =
+    controller.sessionGroups.chats.length +
+    (controller.draftChat ? 1 : 0) +
+    (chatsLoadMore === null ? 0 : 1)
   const { ref, layout } = useSidebarSectionLayout(
     { pinned: controller.pinnedRows.length, chats: chatCount },
     rowPx,
@@ -104,7 +111,11 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       active={active}
       workerAttentionOf={renderState.workerAttentionOf}
       sessionActions={actions.session}
-      scroll={{ maxHeightPx: layout.chatsBodyPx, onNearEnd: controller.loadMoreSessions }}
+      scroll={{
+        maxHeightPx: layout.chatsBodyPx,
+        onNearEnd: controller.loadMoreSessions,
+        loadMore: chatsLoadMore,
+      }}
     />
   )
 

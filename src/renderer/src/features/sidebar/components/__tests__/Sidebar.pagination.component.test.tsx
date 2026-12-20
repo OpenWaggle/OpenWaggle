@@ -1,7 +1,7 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionCatalogPage, SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
@@ -96,7 +96,12 @@ function resetStores() {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState(useSidebarFilterStore.getInitialState())
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    projectsFolded: false,
+    chatsFolded: false,
+  })
 }
 
 describe('Sidebar catalog pagination', () => {
@@ -121,5 +126,24 @@ describe('Sidebar catalog pagination', () => {
     expect(ipc.listSessionCatalogPage).toHaveBeenCalledWith(false, expect.any(Number), 'cursor-2')
     // The last page has no cursor, so the button goes away.
     expect(screen.queryByRole('button', { name: 'Load more sessions' })).toBeNull()
+  })
+
+  it('keeps the next page reachable from Chats while Projects is folded', async () => {
+    useSidebarViewStore.setState({ projectsFolded: true })
+    await renderInMemoryRouter(
+      <QueryClientProvider client={createRendererQueryClient()}>
+        <Sidebar />
+      </QueryClientProvider>,
+    )
+    // The project list, and the row at its end, are not drawn; Chats has none of its own rows.
+    expect(screen.queryByText('Newest session')).toBeNull()
+    const chats = screen.getByRole('region', { name: 'Chats' })
+
+    await userEvent.click(within(chats).getByRole('button', { name: 'Load more sessions' }))
+
+    expect(ipc.listSessionCatalogPage).toHaveBeenCalledWith(false, expect.any(Number), 'cursor-2')
+    expect(await within(chats).findByRole('button', { name: 'Chats, 0' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load more sessions' })).toBeNull()
+    expect(useSidebarViewStore.getState().projectsFolded).toBe(true)
   })
 })

@@ -190,7 +190,10 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   the decision 9 order), a folded Chats is its heading, and `chatsResizable` says when the handle
   is drawn. Not in the decision and chosen while building: a folded section never unfolds on its
   own, not even when a search opens one of its Sessions (the State chips still count its Runs);
-  and an empty section still shows only its heading, whatever its fold.
+  and an empty section still shows only its heading, whatever its fold. "Load more sessions" ends
+  the Projects list, so while Projects is folded and the catalog has more, Chats ends with that row
+  instead, counted as one Chat row: a Chats list that fits never scrolls, so scrolling alone could
+  not reach older Chats.
 - **Empty sections.** An empty Chats or Projects shows only its heading, so "No chats yet", "No
   projects yet" and "N chats pinned above" are gone.
 - **Not built.** In a window too short for even the squeezed sections (under about 384px for

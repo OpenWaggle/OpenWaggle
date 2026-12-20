@@ -1,5 +1,6 @@
 import type { SessionSummary } from '@shared/types/session'
 import { useId } from 'react'
+import { Button } from '@/shared/ui/Button'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
@@ -27,8 +28,16 @@ interface SidebarChatsSectionProps {
   readonly active: SidebarChatsActive
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
   readonly sessionActions: SidebarSessionActions
-  /** How tall the list grows before it scrolls, and the next catalog page near its end. */
-  readonly scroll: { readonly maxHeightPx: number; readonly onNearEnd: () => void }
+  /**
+   * How tall the list grows before it scrolls, and the next catalog page near its end. `loadMore`
+   * is set while Projects is folded and the catalog has more: its "Load more sessions" row is then
+   * out of reach, and a list that fits never scrolls, so Chats gets the row (one Chat row tall).
+   */
+  readonly scroll: {
+    readonly maxHeightPx: number
+    readonly onNearEnd: () => void
+    readonly loadMore: (() => void) | null
+  }
 }
 
 function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
@@ -59,7 +68,7 @@ export function SidebarChatsSection({
   const folded = useSidebarViewStore((state) => state.chatsFolded)
   const setFolded = useSidebarViewStore((state) => state.setChatsFolded)
   const listId = useId()
-  const listShown = !folded && (chats.length > 0 || draftChat.open)
+  const listShown = !folded && (chats.length > 0 || draftChat.open || scroll.loadMore !== null)
   return (
     <section aria-label="Chats" data-qa="sidebar-section-chats" className="shrink-0">
       <SidebarSectionHead
@@ -95,9 +104,26 @@ export function SidebarChatsSection({
                 workerAttention={workerAttentionOf(String(chat.id))}
               />
             ))}
+            {scroll.loadMore === null ? null : <ChatsLoadMoreRow loadMore={scroll.loadMore} />}
           </ul>
         </SidebarScroller>
       ) : null}
     </section>
+  )
+}
+
+/** "Load more sessions" as the last Chats row: 30px plus the list's 2px gap, a one-line Chat row. */
+function ChatsLoadMoreRow({ loadMore }: { readonly loadMore: () => void }) {
+  return (
+    <li className="px-2">
+      <Button
+        type="button"
+        variant="unstyled"
+        onClick={() => loadMore()}
+        className="h-7.5 w-full rounded-md px-2 text-left text-xs font-medium text-accent hover:bg-bg-hover"
+      >
+        Load more sessions
+      </Button>
+    </li>
   )
 }
