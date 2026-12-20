@@ -63,3 +63,17 @@ export function useShownInterruptedRun(
   }
   return run
 }
+
+/**
+ * Whether the Session's latest Run is one its Session Host lost (`interrupted-by-host-loss`), with
+ * or without its interrupted card: dismissing the card clears the Host's record, not the Run's
+ * status, and the turn still reads "Interrupted". A Run the person stopped is not counted.
+ */
+export function useLatestRunLostWithHost(sessionId: SessionId | null) {
+  return useSessionStore(
+    (state) =>
+      sessionId !== null &&
+      state.sessions.find((session) => String(session.id) === String(sessionId))?.latestRun
+        ?.status === 'interrupted-by-host-loss',
+  )
+}

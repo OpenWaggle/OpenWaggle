@@ -32,7 +32,7 @@ import type { PendingSend } from '../model'
 import type { AgentCompactionStatus } from './useAgentChat.types'
 import { useChatRows } from './useChatRows'
 import { useReplacedTranscriptRefresh } from './useReplacedTranscriptRefresh'
-import { useShownInterruptedRun } from './useShownInterruptedRun'
+import { useLatestRunLostWithHost, useShownInterruptedRun } from './useShownInterruptedRun'
 import { useTurnFailureCard } from './useTurnFailureCard'
 
 /**
@@ -228,6 +228,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     ? null
     : retryableLastUserMessage(transcriptMessages)
   const interruptedRun = useShownInterruptedRun(activeSessionId, activeWorkspace, model)
+  const latestRunLostWithHost = useLatestRunLostWithHost(activeSessionId)
 
   const chatRows = useChatRows({
     messages: transcriptMessages,
@@ -244,6 +245,7 @@ export function useTranscriptSection(params: TranscriptSectionParams) {
     waggleMetadataLookup,
     phase,
     interruptedRun,
+    latestRunLostWithHost,
     worktreeLaunch,
     firstSendPending,
     compactionStatus,

@@ -123,7 +123,8 @@ function waggleTurnUnits(rows: readonly ChatRow[]) {
 
 /**
  * An interrupted turn is a Run OpenWaggle or its Session Host lost before it finished (the
- * branch's interrupted Run), never one the person stopped: a stop settles the Run.
+ * branch's interrupted Run, or the Session's latest Run lost with its Host once its card is
+ * dismissed), never one the person stopped: a stop settles the Run.
  */
 function foldLabel(interrupted: boolean, durationMs: number | null) {
   if (interrupted) {

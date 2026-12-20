@@ -23,6 +23,7 @@ export function useChatRows(inputs: {
   waggleMetadataLookup: Readonly<Record<string, WaggleMessageMetadata>>
   phase: ReturnType<typeof useStreamingPhase>
   interruptedRun: ShownInterruptedRun | undefined
+  latestRunLostWithHost?: boolean
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   firstSendPending?: boolean
   compactionStatus?: AgentCompactionStatus | null
@@ -48,6 +49,9 @@ export function useChatRows(inputs: {
     waggleMetadataLookup: inputs.waggleMetadataLookup,
     phase: inputs.phase,
     ...(inputs.interruptedRun === undefined ? {} : { interruptedRun: inputs.interruptedRun }),
+    ...(inputs.latestRunLostWithHost === undefined
+      ? {}
+      : { latestRunLostWithHost: inputs.latestRunLostWithHost }),
     ...(inputs.worktreeLaunch === undefined ? {} : { worktreeLaunch: inputs.worktreeLaunch }),
     ...(inputs.firstSendPending === undefined ? {} : { firstSendPending: inputs.firstSendPending }),
     ...(inputs.compactionStatus === undefined ? {} : { compactionStatus: inputs.compactionStatus }),

@@ -153,7 +153,23 @@ describe('buildChatRows compaction summaries', () => {
 })
 
 describe('buildChatRows interrupted runs', () => {
-  it('marks the settled fold row as interrupted instead of appending a notice row', () => {
+  const interruptedRecord = {
+    runId: 'run-interrupted-1',
+    sessionId: SessionId('session-interrupted'),
+    branchId: SessionBranchId('session-interrupted:main'),
+    runMode: 'classic',
+    model: SupportedModelId('openai/gpt-5.4'),
+    interruptedAt: 1000,
+  } as const
+
+  /*
+   * QA of #663 (Q5): dismissing the interrupted card turned the turn's "Interrupted after 15s" into
+   * "Worked for 15s". Dismiss hides the card; the Session's latest Run is still one the Host lost.
+   */
+  it.each([
+    ['its card is shown', { interruptedRun: interruptedRecord }, 'interrupted-run'],
+    ['its card was dismissed', { latestRunLostWithHost: true }, undefined],
+  ])('marks the settled fold row as interrupted when %s', (_label, interruption, cardRow) => {
     const rows = buildChatRows({
       messages: [
         createUserMessage('user-1', 'continue from last run'),
@@ -179,14 +195,7 @@ describe('buildChatRows interrupted runs', () => {
       sessionId: 'session-interrupted',
       waggleMetadataLookup: {},
       phase: { current: null, completed: [], totalElapsedMs: 4000 },
-      interruptedRun: {
-        runId: 'run-interrupted-1',
-        sessionId: SessionId('session-interrupted'),
-        branchId: SessionBranchId('session-interrupted:main'),
-        runMode: 'classic',
-        model: SupportedModelId('openai/gpt-5.4'),
-        interruptedAt: 1000,
-      },
+      ...interruption,
     })
 
     expect(rows[1]).toMatchObject({
@@ -194,6 +203,7 @@ describe('buildChatRows interrupted runs', () => {
       interrupted: true,
       label: 'Interrupted after 4s',
     })
+    expect(rows.find((row) => row.type === 'interrupted-run')?.type).toBe(cardRow)
   })
 })
 

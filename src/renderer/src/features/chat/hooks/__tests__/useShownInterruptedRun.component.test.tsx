@@ -4,7 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useHostLostRunStore, useSessionStore } from '@/features/sessions/state'
-import { useShownInterruptedRun } from '../useShownInterruptedRun'
+import { useLatestRunLostWithHost, useShownInterruptedRun } from '../useShownInterruptedRun'
 
 const SESSION_ID = SessionId('session-lost')
 const BRANCH_ID = SessionBranchId('branch-main')
@@ -107,5 +107,22 @@ describe('the interrupted Run a transcript shows', () => {
     const { result } = renderHook(() => useShownInterruptedRun(SESSION_ID, workspace(), MODEL))
 
     expect(result.current).toBeUndefined()
+  })
+})
+
+// QA of #663 (Q5): a dismissed card took the turn's "Interrupted" with it.
+describe("whether the Session's latest Run was lost with its Host", () => {
+  it.each([
+    ['interrupted-by-host-loss', true],
+    ['interrupted', false],
+    ['completed', false],
+  ] as const)('is %s → %s, whether or not its card shows', (status, lost) => {
+    useSessionStore.setState({
+      sessions: [fromPartial({ id: SESSION_ID, latestRun: { status, updatedAt: 1 } })],
+    })
+
+    const { result } = renderHook(() => useLatestRunLostWithHost(SESSION_ID))
+
+    expect(result.current).toBe(lost)
   })
 })

@@ -43,6 +43,8 @@ interface BuildChatRowsParams {
   waggleMetadataLookup: Readonly<Record<string, WaggleMessageMetadata>>
   phase: StreamingPhaseState
   interruptedRun?: ShownInterruptedRun
+  /** The Session's latest Run was lost with its Host, even with its card dismissed. */
+  latestRunLostWithHost?: boolean
   worktreeLaunch?: WorktreeLaunchSnapshot | null
   /** A first send is on its way to a Session that has not started running yet. */
   firstSendPending?: boolean
@@ -94,7 +96,9 @@ function toTurnFoldInput(params: BuildChatRowsParams) {
     settledRunDurationMs:
       params.isLoading || params.phase.totalElapsedMs <= 0 ? null : params.phase.totalElapsedMs,
     turnDurationsByAnchorMessageId: params.turnDurationsByAnchorMessageId ?? new Map(),
-    interrupted: !params.isLoading && params.interruptedRun !== undefined,
+    interrupted:
+      !params.isLoading &&
+      (params.interruptedRun !== undefined || params.latestRunLostWithHost === true),
     expandedTurnKeys: params.expandedTurnKeys ?? new Set(),
   }
   return input
