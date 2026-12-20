@@ -12,9 +12,15 @@ vi.mock('proper-lockfile', () => ({
   default: { lock: lockMock },
 }))
 
+const logger = vi.hoisted(() => ({ warn: vi.fn() }))
+vi.mock('../../../logger', () => ({
+  createLogger: () => ({ error: vi.fn(), warn: logger.warn, info: vi.fn(), debug: vi.fn() }),
+}))
+
 beforeEach(() => {
   lockMock.mockReset()
   releaseMock.mockClear()
+  logger.warn.mockClear()
 })
 
 describe('withProcessFileLock wait policy', () => {
@@ -62,5 +68,47 @@ describe('withProcessFileLock wait policy', () => {
     ).rejects.toThrow('still held by another process')
 
     expect(operation).not.toHaveBeenCalled()
+  })
+})
+
+describe('withProcessFileLock when its lock is compromised', () => {
+  it('logs it and lets the operation end without releasing a lock it lost', async () => {
+    // As proper-lockfile does: its update timer finds the lock folder gone and calls
+    // onCompromised, whose default throws; a release after that rejects with ERELEASED.
+    let compromise = () => {}
+    lockMock.mockImplementation(
+      async (_target: string, options: { onCompromised?: (error: Error) => void }) => {
+        let lost = false
+        compromise = () => {
+          lost = true
+          const error = Object.assign(new Error('lock folder is gone'), { code: 'ECOMPROMISED' })
+          const onCompromised =
+            options.onCompromised ??
+            ((thrown: Error) => {
+              throw thrown
+            })
+          onCompromised(error)
+        }
+        return async () => {
+          if (lost) {
+            throw Object.assign(new Error('Lock is already released'), { code: 'ERELEASED' })
+          }
+          await releaseMock()
+        }
+      },
+    )
+
+    await expect(
+      withProcessFileLock(path.join(tmpdir(), 'openwaggle-lock-compromised'), async () => {
+        compromise()
+        return 'completed'
+      }),
+    ).resolves.toBe('completed')
+
+    expect(releaseMock).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('lost'),
+      expect.objectContaining({ error: 'lock folder is gone' }),
+    )
   })
 })

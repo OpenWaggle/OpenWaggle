@@ -118,6 +118,11 @@ export const recordLockHolder = (
     yield* fs.writeFileString(holderFileOf(targetPath), recordText(holder.pid, identity, place))
   }).pipe(Effect.ignore)
 
+/** Forgets that this process holds `targetPath`'s lock, lost to another: its record is left. */
+export function dropLockHolderMark(targetPath: string) {
+  heldInProcess.delete(targetPath)
+}
+
 /** Removes this process's record before the lock is released, so no later holder's is removed. */
 export const forgetLockHolder = (targetPath: string) =>
   Effect.gen(function* () {

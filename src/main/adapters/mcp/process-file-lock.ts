@@ -1,10 +1,12 @@
 import * as Effect from 'effect/Effect'
 import lockfile from 'proper-lockfile'
+import { createLogger } from '../../logger'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { withFileSystem } from '../../platform/platform-file-errors'
 import { readProcessStartTime } from '../node-host/node-process-start-time'
 import {
   currentHolderPlace,
+  dropLockHolderMark,
   forgetLockHolder,
   type LockHolderJudge,
   recordLockHolder,
@@ -23,6 +25,8 @@ interface ProcessFileLockOptions {
   /** With `waitUntilAvailable`, how long to wait before failing; unbounded when omitted. */
   readonly maxWaitMs?: number
 }
+
+const logger = createLogger('process-file-lock')
 
 const waitQueues = new Map<string, Promise<void>>()
 
@@ -71,10 +75,19 @@ async function runWithProcessFileLock<T>(
   await withFileSystem((fs) =>
     fs.makeDirectory(platformPath().dirname(targetPath), { recursive: true }),
   )
+  // proper-lockfile's default throws from a timer callback: an uncaught error that ends the process.
+  let compromised = false
   const lockOptions = {
     realpath: false,
     stale: LOCK_STALE_MS,
     update: LOCK_UPDATE_MS,
+    onCompromised: (error: Error) => {
+      compromised = true
+      logger.warn('A file lock was lost while its operation ran; the operation goes on unlocked', {
+        targetPath,
+        error: error.message,
+      })
+    },
   } as const
   const acquireOnce = () => lockfile.lock(targetPath, lockOptions)
   // Records already judged live, so a long wait reads each holder's start time once.
@@ -126,8 +139,13 @@ async function runWithProcessFileLock<T>(
   try {
     return await operation()
   } finally {
-    await runPlatformEffect(forgetLockHolder(targetPath))
-    await release()
+    // A lost lock may be another process's now, with its record: neither is this one's to remove.
+    if (compromised) {
+      dropLockHolderMark(targetPath)
+    } else {
+      await runPlatformEffect(forgetLockHolder(targetPath))
+      await release()
+    }
   }
 }
 
@@ -149,7 +167,9 @@ function isLockContention(error: unknown) {
  * directory and refreshes it while the transaction is running. The holder's process id is
  * recorded beside it, so a lock whose holder is gone is taken over at once rather than after
  * `LOCK_STALE_MS`, its age rule, which still applies to a holder that is alive or that cannot be
- * judged (`process-file-lock-holder.ts`).
+ * judged (`process-file-lock-holder.ts`). A lock found compromised while the operation runs (its
+ * folder removed, or its mtime changed by another process) is logged, and the operation ends
+ * normally without taking the lock again or releasing a lock that may be another holder's.
  */
 export async function withProcessFileLock<T>(
   targetPath: string,

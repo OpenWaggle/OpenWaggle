@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
@@ -12,6 +12,8 @@ import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-fil
 /** Far below the 120 s age rule, so only a takeover by holder can finish in time. */
 const WAIT_MS = 3000
 const HOUR_MS = 3_600_000
+/** proper-lockfile's refresh interval in `process-file-lock.ts`, and a little over. */
+const LOCK_REFRESH_MS = 31_000
 
 /** A process that has exited: its id names no process now. */
 async function deadProcessId() {
@@ -136,5 +138,30 @@ describe.skipIf(process.platform === 'win32')('a process file lock left by its h
     await leftLock(target, await deadProcessId(), { place: 'none' })
 
     await expect(lockAndRun(target)).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+  })
+})
+
+describe('a process file lock lost while its operation runs', () => {
+  it('ends the operation normally and leaves the lock folder to whoever has it', async () => {
+    // proper-lockfile refreshes the lock every 30 s; fake setTimeout reaches that refresh now.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
+
+    const result = await withProcessFileLock(target, async () => {
+      // Another process judged the lock stale and took it: the folder is now its.
+      await fs.rm(`${target}.lock`, { recursive: true })
+      await fs.mkdir(`${target}.lock`)
+      await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS)
+      // The refresh's stat answers on a real I/O turn.
+      await new Promise((resolve) => setImmediate(resolve))
+      await vi.advanceTimersByTimeAsync(1)
+      return 'ran'
+    })
+
+    expect(result).toBe('ran')
+    expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
   })
 })
