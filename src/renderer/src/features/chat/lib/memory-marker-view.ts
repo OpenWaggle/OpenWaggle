@@ -57,12 +57,12 @@ export function notesChangedEntries(marker: Marker<'changed'>) {
   })
 }
 
-/** Where the changes came from: another Chat, Settings, or both. */
+/** Where the changes came from: another Chat, the Memory page, or both. */
 function changedWhere(entries: readonly NotesChangedEntry[]) {
   const fromSession = entries.some((entry) => entry.origin.kind === 'session')
   const fromSettings = entries.some((entry) => entry.origin.kind === 'settings')
   if (fromSession && !fromSettings) return 'in another Chat'
-  if (fromSettings && !fromSession) return 'in Settings'
+  if (fromSettings && !fromSession) return 'on the Memory page'
   return 'elsewhere'
 }
 
@@ -82,7 +82,7 @@ export function noteOriginLabel(
   origin: NoteChangeOrigin,
   titles: ReadonlyMap<string, string> | null,
 ) {
-  if (origin.kind === 'settings') return 'From Settings'
+  if (origin.kind === 'settings') return 'From the Memory page'
   if (origin.kind === 'unknown') return null
   if (titles === null) return null
   const title = titles.get(origin.sessionId)

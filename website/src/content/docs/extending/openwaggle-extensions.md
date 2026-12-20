@@ -33,7 +33,7 @@ my-project/
           README.md
 ```
 
-The folder name must match the manifest's `id`. A global extension lives in the `extensions/` folder of OpenWaggle's [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) instead. A global extension can affect every project where it is enabled, so manage it through **Settings > Extensions** or through the approved package workflow described in [Let an agent write an extension](#let-an-agent-write-an-extension).
+The folder name must match the manifest's `id`. A global extension lives in the `extensions/` folder of OpenWaggle's [app data folder](/docs/reference/data-locations#what-is-in-the-app-data-folder) instead. A global extension can affect every project where it is enabled, so manage it through the [**Extensions** page](/docs/using-openwaggle/sidebar#open-a-page) or through the approved package workflow described in [Let an agent write an extension](#let-an-agent-write-an-extension).
 
 Write the manifest first. This one adds a settings section, a side panel, and a Session Summary section, and asks for project storage:
 
@@ -125,7 +125,7 @@ export async function mount(context: OpenWaggleExtensionMountContext) {
 
 ## Load it in OpenWaggle
 
-1. Open **Settings > Extensions** and click **Refresh**, so OpenWaggle finds the new package.
+1. Open the **Extensions** page and click **Refresh**, so OpenWaggle finds the new package.
 2. Check what the package card shows: the package path, SDK range, content hash, install source, build command, capabilities, network origins, trusted local code, runtime requirements, docs topics, Pi resource folders, and any diagnostics.
 3. If the package has a local build, approve and run it with **Approve and build**. See [Add a build step](#add-a-build-step).
 4. Click **Trust**. Trust records the package as it is now: its version, SDK range, the permissions you granted, and its content hash.
@@ -154,7 +154,7 @@ Choose where the extension shows up by what it does, not by the framework you re
 
 OpenWaggle owns each container: where it goes, its frame, size, docking, what shows when the extension fails, and what it remembers. Your extension owns what it draws inside. Extensions add to OpenWaggle's screens. They cannot replace the main layout or the global navigation, and they cannot install themes for the whole app.
 
-The [development fixture](#test-with-the-development-fixture) uses most of these. Once trusted, enabled, and reloaded, its **GitHub Issues Overview** side panel opens from its icon on the Panel rail, with **Extension side panel** in the header above the panel's title. The icon of its second side panel carries a dot until you open that panel or **All panels**. A **GitHub Issues Transcript Summary** card sits at the end of the transcript, and the **GitHub Issues Status** widget sits above the composer. Settings sections do not appear here. They are in **Settings > Extensions**, under **Extension settings** (see [Install extensions](/docs/extending/plugins#review-and-enable-a-package)).
+The [development fixture](#test-with-the-development-fixture) uses most of these. Once trusted, enabled, and reloaded, its **GitHub Issues Overview** side panel opens from its icon on the Panel rail, with **Extension side panel** in the header above the panel's title. The icon of its second side panel carries a dot until you open that panel or **All panels**. A **GitHub Issues Transcript Summary** card sits at the end of the transcript, and the **GitHub Issues Status** widget sits above the composer. Settings sections do not appear here. They are on the **Extensions** page, under **Extension settings** (see [Install extensions](/docs/extending/plugins#review-and-enable-a-package)).
 
 ![A session with the GitHub Issues Overview extension, its side panel open on the right, a transcript summary card, and a status widget above the composer](/screenshots/extensions-surfaces.png)
 
@@ -179,7 +179,7 @@ A side panel can set `icon`, which OpenWaggle shows on the Panel rail and in **A
 
 OpenWaggle uses only the shape of the icon and paints it in the rail's own colors, so it ignores colors and gradients in the file. Draw one shape in a single color on a transparent background, with a `viewBox`. 24 × 24 matches Lucide. Keep the file under 32 KiB. The SVG file is package content, so editing it changes the package's content hash.
 
-If the icon is missing, names an unknown Lucide icon, or points to a file OpenWaggle cannot use, the panel shows a tile with the first letter of its title. **Settings > Extensions** then lists a `panel-icon-invalid` warning under the contribution registry diagnostics. The [manifest reference](/docs/extending/extension-manifest#side-panel-icons) has the path rules and what OpenWaggle strips from an SVG.
+If the icon is missing, names an unknown Lucide icon, or points to a file OpenWaggle cannot use, the panel shows a tile with the first letter of its title. The **Extensions** page then lists a `panel-icon-invalid` warning under the contribution registry diagnostics. The [manifest reference](/docs/extending/extension-manifest#side-panel-icons) has the path rules and what OpenWaggle strips from an SVG.
 
 ## Write the mount function
 
@@ -413,7 +413,7 @@ A side panel registered this way can use a Lucide icon, or an SVG file that a si
 
 To update an extension, replace the package with the new version and raise its `version`. OpenWaggle sees that the content hash changed and treats it as an update. Approve it with **Approve update**, then enable and reload the extension again if the update turned it off. An update never swaps in silently. Editing the manifest, source files, built files, or the build plan all change the hash.
 
-To stop an extension without deleting it, click **Disable** in **Settings > Extensions**. OpenWaggle removes all its contributions, closes its sandboxed frames and runtime subscriptions as their surfaces unmount, blocks its module access, and marks it as not reloaded. For a global extension, use the project availability controls to turn it off in one project only.
+To stop an extension without deleting it, click **Disable** on the **Extensions** page. OpenWaggle removes all its contributions, closes its sandboxed frames and runtime subscriptions as their surfaces unmount, blocks its module access, and marks it as not reloaded. For a global extension, use the project availability controls to turn it off in one project only.
 
 To delete an extension, click **Remove** and confirm. OpenWaggle removes its contributions, ends its runtime and module access, deletes its trust and enablement records, and deletes the package folder:
 
@@ -450,7 +450,7 @@ The review shows what the extension may do: run visual modules, run trusted code
 
 A broken extension never stops OpenWaggle from starting.
 
-- An invalid manifest, a missing file, an incompatible SDK range, a missing runtime requirement, a failed build, or a stale trust record becomes a diagnostic in **Settings > Extensions**, and keeps the package or contribution out of the registry.
+- An invalid manifest, a missing file, an incompatible SDK range, a missing runtime requirement, a failed build, or a stale trust record becomes a diagnostic on the **Extensions** page, and keeps the package or contribution out of the registry.
 - When one contribution fails to register, other extensions' contributions still load.
 - When a contribution fails to mount, the failure stays in its own container where possible.
 - Standard Pi questions keep OpenWaggle's fallback UI, so a tool does not hang when a custom renderer is missing. A `custom` question with no renderer shows an unsupported-question fallback with a reject button.
@@ -506,7 +506,7 @@ This uses the visible debug app. Agents must not run it unless the maintainer ap
    curl -s http://127.0.0.1:9222/json/version
    ```
 
-4. Open **Settings > Extensions** and click **Refresh**.
+4. Open the **Extensions** page and click **Refresh**.
 5. Trust **GitHub Issues Overview**, enable it, then click **Reload**.
 6. Check that **GitHub Issues Settings** appears under **Extension settings**, and that the frame titled `Extension module: GitHub Issues Settings` shows the fixture's form.
 7. Save the configuration from inside the frame, to prove that storage through the SDK works.

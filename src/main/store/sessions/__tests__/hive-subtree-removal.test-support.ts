@@ -60,7 +60,7 @@ export function archiveStates(sql: SqlClient.SqlClient) {
   })
 }
 
-/** Settings > Archived items reading every listed Session as archived. */
+/** The Archived items page reading every listed Session as archived. */
 export function withArchivedItemStates<A, E, R>(
   sessionIds: readonly string[],
   effect: Effect.Effect<A, E, R>,

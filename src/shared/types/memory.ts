@@ -125,7 +125,7 @@ export interface ProjectMemorySettings {
 }
 
 /**
- * The folders the user chose for Comb in Settings > Memory. A scope with none keeps its notes in
+ * The folders the user chose for Comb on the Memory page. A scope with none keeps its notes in
  * OpenWaggle's user data. Changing a folder does not move the notes already saved: the old folder
  * keeps them, and the new one starts with the notes it already holds.
  */

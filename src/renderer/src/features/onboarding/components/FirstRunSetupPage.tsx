@@ -127,7 +127,7 @@ function AgentDefinitions({ setup }: { readonly setup: FirstRunSetup }) {
       </ul>
       <p className="text-xs text-text-tertiary">
         Agents are translated to OpenWaggle's format and installed for every project. One that needs
-        review starts unchecked; you can edit it later in Settings › Agents.
+        review starts unchecked; you can edit it later on the Agents page.
       </p>
     </Group>
   )

@@ -16,7 +16,7 @@ A new install of OpenWaggle starts with **Ask for Approval** as the default. If 
 2. Set **Default access mode** to **Ask for Approval** or **YOLO (Full Access)**. Every project, chat and session that has not chosen its own mode uses it.
 3. To give one repository a different mode, pick it in the project picker. Then, under **Selected project**, choose its mode, or **Use default** to go back to the default.
 
-![Settings > Permissions for the OpenWaggle project, with Default access mode set to YOLO (Full Access), Selected project on Use default, and no saved approvals](/screenshots/settings-permissions.png)
+![Settings > Permissions for the OpenWaggle project, with Default access mode set to Ask for Approval, Selected project on Use default, and no saved approvals](/screenshots/settings-permissions.png)
 
 The project picker only chooses whose permissions you are looking at. It does not move your conversation to that project. A project's mode is saved in its `.openwaggle/settings.json`.
 

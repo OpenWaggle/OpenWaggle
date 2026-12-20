@@ -10,7 +10,7 @@ import {
 } from './hive-subtree-removal.test-support'
 
 /**
- * Settings > Archived items deletes an archived Session with the archived Workers under it, and
+ * The Archived items page deletes an archived Session with the archived Workers under it, and
  * deletes none of them when one was restored since it was selected.
  */
 

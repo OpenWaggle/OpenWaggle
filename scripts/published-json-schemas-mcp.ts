@@ -34,7 +34,7 @@ const secretReference = {
       type: 'string',
       minLength: 1,
       description:
-        'Name of a secret saved in Settings > MCP > Secrets. It replaces the whole value.',
+        'Name of a secret saved under Secrets on the MCP page. It replaces the whole value.',
     },
   },
   additionalProperties: false,

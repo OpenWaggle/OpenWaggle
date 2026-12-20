@@ -80,7 +80,7 @@ export function openWaggleMcpConnectionHooks(
   const hooks: McpConnectionHooks = {
     augmentInitializeParams: withOpenWaggleClientCapabilities,
     // Pi drops a tool's `_meta`, where an MCP App names its `ui://` resource, so it is read here.
-    // The same listing is what Settings > MCP shows for the server without connecting to it.
+    // The same listing is what the MCP page shows for the server without connecting to it.
     observeResult: (method, params, result, context) => {
       if (method !== 'tools/list') return
       recordMcpAppTools(sessionId, serverName, result)

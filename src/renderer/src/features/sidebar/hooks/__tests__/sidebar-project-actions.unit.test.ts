@@ -57,6 +57,7 @@ function deps() {
     startDraftSession: vi.fn(),
     clearActiveSession: vi.fn(),
     getActiveSessionId: () => null,
+    isOnSidebarPage: () => false,
   })
 }
 
@@ -293,9 +294,10 @@ describe('bulk archive and the open session', () => {
   })
 
   it.each([
-    ['still open in the archived project', 'bulk-a', true],
-    ['opened elsewhere while the archives ran', 'elsewhere', false],
-  ])('checks the live open session: %s', async (_case, liveActive, leaves) => {
+    ['still open in the archived project', 'bulk-a', false, true, true],
+    ['left for a Sidebar page, which stays open', 'bulk-a', true, true, false],
+    ['opened elsewhere while the archives ran', 'elsewhere', false, false, false],
+  ])('checks the live open session: %s', async (_case, liveActive, onPage, forgets, leaves) => {
     pageOf([SessionId('bulk-a'), SessionId('bulk-b')])
     const showToast = vi.fn()
     const projectDeps = {
@@ -303,6 +305,7 @@ describe('bulk archive and the open session', () => {
       showToast,
       activeSessionId: 'bulk-a',
       getActiveSessionId: () => liveActive,
+      isOnSidebarPage: () => onPage,
       queryClient: new QueryClient(),
     }
     const actions = createSidebarProjectActions(projectDeps)
@@ -310,9 +313,10 @@ describe('bulk archive and the open session', () => {
     actions.archiveSessions(PROJECT_PATH, [])
 
     await vi.waitFor(() => expect(apiMocks.archiveSession).toHaveBeenCalledTimes(2))
-    await vi.waitFor(() => expect(projectDeps.navigate).toHaveBeenCalledTimes(leaves ? 1 : 0))
+    await vi.waitFor(() => expect(projectDeps.loadChatSessions).toHaveBeenCalled())
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(projectDeps.clearActiveSession).toHaveBeenCalledTimes(leaves ? 1 : 0)
+    expect(projectDeps.clearActiveSession).toHaveBeenCalledTimes(forgets ? 1 : 0)
+    expect(projectDeps.navigate).toHaveBeenCalledTimes(leaves ? 1 : 0)
     expect(showToast.mock.calls).toEqual([])
     expect(projectDeps.startDraftSession).not.toHaveBeenCalled()
   })

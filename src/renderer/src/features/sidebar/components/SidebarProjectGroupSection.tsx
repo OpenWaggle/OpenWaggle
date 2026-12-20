@@ -8,6 +8,7 @@ import type {
   SidebarProjectRenderState,
   SidebarSessionActions,
 } from '../model'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
 import { SidebarBranchRows } from './SidebarBranchRows'
 import { SidebarDraftRow } from './SidebarDraftRow'
@@ -53,6 +54,8 @@ function ProjectSessionRows({
   readonly branchActions: SidebarBranchActions
   readonly onNewSession: (path: string) => void
 }) {
+  // "Detailed rows" in Projects changes its Session rows; a project's own heading stays as it is.
+  const detailed = useSidebarViewStore((state) => state.detailedRows.projects)
   const showDraftSession = state.draftSessionProjectPath === group.projectPath
 
   if (group.sessions.length === 0 && !showDraftSession) {
@@ -71,6 +74,8 @@ function ProjectSessionRows({
         <SidebarDraftRow
           title="New session"
           label={`Draft session in ${projectLabel}`}
+          detailed={detailed}
+          current={state.draftCurrent}
           onSelect={() => onNewSession(group.projectPath)}
         />
       ) : null}
@@ -81,6 +86,7 @@ function ProjectSessionRows({
           state={state}
           sessionActions={sessionActions}
           branchActions={branchActions}
+          detailed={detailed}
         />
       ))}
     </div>
@@ -101,11 +107,13 @@ function ProjectSessionRow({
   state,
   sessionActions,
   branchActions,
+  detailed,
 }: {
   readonly session: SessionSummary
   readonly state: SidebarProjectRenderState
   readonly sessionActions: SidebarSessionActions
   readonly branchActions: SidebarBranchActions
+  readonly detailed: boolean
 }) {
   const disclosure = sessionBranchDisclosure(session, state)
   const branchRows = buildSidebarBranchRows({
@@ -125,13 +133,13 @@ function ProjectSessionRow({
         highlight={projectRowHighlight(session, state)}
         variant="project"
         actions={sessionActions}
+        detailed={detailed}
         branchDisclosure={{
           visible: disclosure.hasDisclosure,
           collapsed: disclosure.rowsCollapsed,
           onToggle: () => branchActions.toggle(session.id, !disclosure.rowsCollapsed),
         }}
         workerAttention={state.workerAttentionOf(String(session.id))}
-        showLineageParent={state.narrowed && session.lineage?.role === 'worker'}
       />
       <SidebarBranchRows sessionId={String(session.id)} rows={branchRows} actions={branchActions} />
     </div>

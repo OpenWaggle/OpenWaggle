@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { useOpenScheduledTasksSettings } from '../hooks/useShowScheduledTasks'
+import { useOpenScheduledTasksPage } from '../hooks/useShowScheduledTasks'
 import { scheduledTaskPlaces, shownScheduledTasksView } from '../lib/scheduled-tasks-view'
 import {
   showScheduledTasksView,
@@ -85,7 +85,7 @@ function PanelList({
   readonly projectPath: string | null
 }) {
   const tasksQuery = useQuery(scheduledTasksListQueryOptions())
-  const openSettings = useOpenScheduledTasksSettings()
+  const openPage = useOpenScheduledTasksPage()
   const chat = projectPath === null
   const create = () =>
     showScheduledTasksView('panel', {
@@ -128,9 +128,11 @@ function PanelList({
         />
       ) : null}
       <p className="px-2 pt-2 text-xs text-text-muted">
-        {chat ? 'Tasks in projects and other chats are in' : 'Tasks in other projects are in'}{' '}
-        <Button variant="link" size="none" onClick={() => openSettings()}>
-          Settings › Scheduled tasks
+        {chat
+          ? 'Tasks in projects and other chats are on the'
+          : 'Tasks in other projects are on the'}{' '}
+        <Button variant="link" size="none" onClick={() => openPage()}>
+          Scheduled tasks page
         </Button>
       </p>
     </div>

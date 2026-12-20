@@ -3,7 +3,7 @@ import {
   CROP_MARGIN_PX,
   regionOf,
   shootRegion,
-  shootSettingsContent,
+  shootPageContent,
   spanRegion,
   unionRegion,
 } from './website-screenshot-capture-kit'
@@ -18,9 +18,9 @@ import {
 } from './website-screenshot-memory-scenarios'
 import {
   type CaptureContext,
-  leaveSettings,
+  backToApp,
   openSession,
-  openSettingsSection,
+  openSidebarPage,
   UI_TIMEOUT_MS,
   waitForUi,
   withWindowSize,
@@ -29,8 +29,8 @@ import {
 /** Below the last reply: its timestamp row starts a few pixels lower. */
 const REPLY_BOTTOM_PAD_PX = 6
 
-/** Settings > Memory reads at the size of the other Settings images. */
-const SETTINGS_WINDOW = { width: 1280, height: 1100 } as const
+/** The Memory page reads at the size of the other page images: Settings' window and the sidebar. */
+const PAGE_WINDOW = { width: 1380, height: 1100 } as const
 
 function transcriptText(page: Page, text: string) {
   return page.getByRole('log').getByText(text, { exact: true }).first()
@@ -105,17 +105,17 @@ export async function captureMemoryChatMarkers(context: CaptureContext) {
   )
 }
 
-/** Settings > Memory with the Personal notes the Chats saved. */
-export async function captureMemorySettings(context: CaptureContext) {
+/** The Memory page with the Personal notes the Chats saved. */
+export async function captureMemoryPage(context: CaptureContext) {
   const { page } = context
   await ensureMemoryChats(context)
-  await withWindowSize(context, SETTINGS_WINDOW, async () => {
-    await openSettingsSection(page, 'Memory', 'Memory')
+  await withWindowSize(context, PAGE_WINDOW, async () => {
+    await openSidebarPage(page, 'memory')
     const onDemand = page.getByRole('region', { name: 'On demand' })
     await onDemand.getByRole('listitem').first().waitFor({ timeout: UI_TIMEOUT_MS })
     const box = await regionOf(onDemand)
-    await shootSettingsContent(context, 'memory-settings.png', box.y + box.height + CROP_MARGIN_PX)
-    await leaveSettings(page)
+    await shootPageContent(context, 'memory-page.png', box.y + box.height + CROP_MARGIN_PX)
+    await backToApp(page)
   })
 }
 

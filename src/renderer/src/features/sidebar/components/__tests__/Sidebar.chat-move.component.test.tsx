@@ -3,7 +3,7 @@ import type { OwnedChatFolder } from '@shared/types/chat-folder'
 import type { SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
@@ -15,6 +15,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
 const ipc = vi.hoisted(() => ({
@@ -116,7 +117,11 @@ function resetStores(sessions: readonly SessionSummary[] = [PROJECT_SESSION, CHA
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState({ activeState: null, query: '' })
-  useSidebarViewStore.setState({ sessionSortMode: 'recent', projectExpandedByPath: {} })
+  useSidebarViewStore.setState({
+    sessionSortMode: 'recent',
+    projectExpandedByPath: {},
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 function renderSidebar(initialPath?: string) {
@@ -215,8 +220,10 @@ describe('Moving a Chat to a project from the sidebar', () => {
   })
 
   it("never offers it for a Chat's Worker, which stays in the Chat folder", async () => {
+    // Workers live in the Hive panel; the search list is where the sidebar lists one.
     useSidebarFilterStore.setState({ query: 'login query' })
-    await openRowMenu(CHAT_WORKER.title)
+    await renderSidebar()
+    fireEvent.contextMenu(screen.getByRole('option', { name: new RegExp(CHAT_WORKER.title) }))
     expect(screen.getByText('Rename session')).toBeInTheDocument()
     expect(moveItem()).toBeNull()
   })
@@ -230,6 +237,8 @@ describe('A Chat moved to a project, in the sidebar', () => {
       lineage: { ...CHAT_WORKER.lineage, delegationState: 'ready_for_review' },
     } satisfies SessionSummary
     resetStores([PROJECT_SESSION, moved, waiting])
+    // The Queen's waiting Workers are named on the second line.
+    useSidebarViewStore.getState().toggleDetailedRows('projects')
     await renderSidebar()
 
     const chats = screen.getByRole('region', { name: 'Chats' })

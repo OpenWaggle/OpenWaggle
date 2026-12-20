@@ -1,12 +1,10 @@
 import type { Page } from '@playwright/test'
+import { CROP_MARGIN_PX, regionOf, shootRegion } from './website-screenshot-capture-kit'
 import {
-  CROP_MARGIN_PX,
-  regionOf,
-  shootRegion,
-  unionRegion,
-} from './website-screenshot-capture-kit'
-import {
+  backToApp,
   type CaptureContext,
+  openSidebarPage,
+  sidebarPageBody,
   UI_TIMEOUT_MS,
   waitForUi,
   withWindowSize,
@@ -21,13 +19,13 @@ import { writeUsageCostSessions } from './website-screenshot-usage-cost-fixture'
 
 /**
  * Tall enough for the cards, the daily chart, both breakdowns and the first sessions; just wide
- * enough that By model and By project stay side by side.
+ * enough, beside the sidebar, that By model and By project stay side by side.
  */
-const USAGE_WINDOW = { width: 1040, height: 1600 } as const
+const USAGE_WINDOW = { width: 1360, height: 1600 } as const
 /** The image ends after this many Sessions rows: the rest of the list looks the same. */
 const SESSION_ROWS_SHOWN = 5
-/** Above and below the sidebar's footer row. */
-const FOOTER_ROW_PAD_PX = 8
+/** Above the Pages section. */
+const SECTION_PAD_PX = 8
 /** The first fixture prompt, the newest session, which leads the Sessions list. */
 const NEWEST_SESSION_TITLE = 'Stop retrying 4xx uploads'
 
@@ -41,23 +39,19 @@ function writeSessionsOnce(context: CaptureContext) {
   return next
 }
 
-function usageButton(page: Page) {
-  return page.locator('[data-qa="sidebar-usage-cost"]')
+function usageHeading(page: Page) {
+  return sidebarPageBody(page).getByRole('heading', { name: 'Usage & Cost', exact: true })
 }
 
 async function openUsagePage(context: CaptureContext) {
   const { page } = context
   await writeSessionsOnce(context)
-  await usageButton(page).click()
-  await page
-    .getByRole('heading', { name: 'Usage & Cost', exact: true })
+  await openSidebarPage(page, 'usage')
+  await usageHeading(page).waitFor({ timeout: UI_TIMEOUT_MS })
+  await sidebarPageBody(page)
+    .getByText(NEWEST_SESSION_TITLE)
+    .first()
     .waitFor({ timeout: UI_TIMEOUT_MS })
-  await page.getByText(NEWEST_SESSION_TITLE).first().waitFor({ timeout: UI_TIMEOUT_MS })
-  await waitForUi(page)
-}
-
-async function leaveUsagePage(page: Page) {
-  await page.getByRole('button', { name: 'Back to app' }).first().click()
   await waitForUi(page)
 }
 
@@ -69,8 +63,11 @@ export async function captureUsageCostPage(context: CaptureContext) {
   const { page } = context
   await withWindowSize(context, USAGE_WINDOW, async () => {
     await openUsagePage(context)
-    const title = page.getByRole('heading', { name: 'Usage & Cost', exact: true })
-    const sessions = page.getByRole('list').filter({ hasText: NEWEST_SESSION_TITLE }).last()
+    const title = usageHeading(page)
+    const sessions = sidebarPageBody(page)
+      .getByRole('list')
+      .filter({ hasText: NEWEST_SESSION_TITLE })
+      .last()
     const lastRow = sessions.locator('li').nth(SESSION_ROWS_SHOWN - 1)
     await shootRegion(
       context,
@@ -90,22 +87,35 @@ export async function captureUsageCostPage(context: CaptureContext) {
       },
       { hideScrollbars: true },
     )
-    await leaveUsagePage(page)
+    await backToApp(page)
   })
 }
 
-/** The sidebar's footer row: Settings, and Usage & Cost at its right edge, outlined. */
-export async function captureUsageCostSidebarButton(context: CaptureContext) {
+/**
+ * The Pages section with the Usage & Cost row outlined, showing today's spend. The row reads the
+ * spend every 5 minutes, so the window reloads to read the fixture sessions written just before.
+ */
+export async function captureUsageCostSidebarRow(context: CaptureContext) {
   const { page } = context
-  const button = usageButton(page)
-  const settings = page.locator('[data-qa="sidebar-settings"]')
-  const row = button.locator('xpath=..')
-  const rowBox = await regionOf(row)
-  const buttonBox = await regionOf(button)
+  await writeSessionsOnce(context)
+  await backToApp(page)
+  await page.reload()
+  await page
+    .getByRole('button', { name: 'New session' })
+    .first()
+    .waitFor({ timeout: UI_TIMEOUT_MS })
+  const pages = page
+    .getByRole('navigation', { name: 'Sidebar' })
+    .locator('[data-qa="sidebar-pages"]')
+  const row = pages.locator('[data-qa="sidebar-page-row"][data-page="usage"]')
+  await row.locator('[data-qa="sidebar-page-spend"]').waitFor({ timeout: UI_TIMEOUT_MS })
+  await waitForUi(page)
+  const section = await regionOf(pages)
   await shootRegion(
     context,
-    'usage-cost-sidebar-button.png',
-    unionRegion([rowBox, await regionOf(settings)], { x: 0, y: FOOTER_ROW_PAD_PX }),
-    { outline: buttonBox },
+    'usage-cost-sidebar-row.png',
+    // Padded above only: the next section's heading starts right below Pages.
+    { ...section, y: section.y - SECTION_PAD_PX, height: section.height + SECTION_PAD_PX },
+    { outline: await regionOf(row) },
   )
 }

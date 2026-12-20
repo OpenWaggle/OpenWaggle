@@ -1,5 +1,5 @@
 /**
- * The local counts Settings > Memory shows for the last 30 days (#622 decision 18): notes the
+ * The local counts the Memory page shows for the last 30 days (#622 decision 18): notes the
  * agent saved, saves undone in the conversation, and notes the person deleted or edited in
  * Settings. Each change is recorded by kind, time and note ID only, never by its text.
  */

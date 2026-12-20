@@ -58,3 +58,12 @@ export async function writeMcpFixture(homeDir: string) {
     'utf8',
   )
 }
+
+/**
+ * Takes the fixture's file away once an MCP capture is done. Every Run reads the global MCP file,
+ * so with a failing server and a missing secret left in it each later capture's conversation
+ * began with a "MCP servers need attention" warning and its toast.
+ */
+export async function removeMcpFixture(homeDir: string) {
+  await fs.rm(path.join(homeDir, '.openwaggle', 'mcp.json'), { force: true })
+}

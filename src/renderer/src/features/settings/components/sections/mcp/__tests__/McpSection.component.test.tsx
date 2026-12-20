@@ -25,7 +25,7 @@ vi.mock('@/features/settings/hooks/useResourceProject', () => ({
 
 import { McpSection } from '../../McpSection'
 
-describe('Settings > MCP', () => {
+describe('The MCP page', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpConfiguration.mockResolvedValue(mcpView([mcpServer('docs')]))

@@ -1,5 +1,5 @@
 /**
- * Requests and results of the Settings > MCP and `openwaggle mcp` operations. They travel
+ * Requests and results of the MCP page and `openwaggle mcp` operations. They travel
  * through the Session Host (Host UI protocol revision 24) and are decoded by the schemas in
  * `src/shared/schemas/mcp-configuration.ts`.
  */

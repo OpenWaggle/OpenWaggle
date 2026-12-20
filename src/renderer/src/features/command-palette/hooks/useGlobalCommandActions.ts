@@ -167,14 +167,7 @@ export function useGlobalCommandActions() {
       void navigate({ to: '/settings' })
       return
     }
-    if (target === 'skills') {
-      void navigate({ to: '/settings/$tab', params: { tab: 'skills' } })
-      return
-    }
-    void navigate({
-      to: '/settings/$tab',
-      params: { tab: target === 'waggle' ? 'waggle' : 'extensions' },
-    })
+    void navigate({ to: '/pages/$page', params: { page: target } })
   }
 
   const actions: CoreCommandActions = {

@@ -205,7 +205,7 @@ export interface IpcSessionInvokeChannelMap {
     args: [limit: number, cursor?: string]
     return: SessionCatalogPage
   }
-  /** One page of Settings > Archived items, with its Archive facet counts. */
+  /** One page of the Archived items page, with its Archive facet counts. */
   'sessions:query-archived-items': { args: [query: ArchivedItemsQuery]; return: ArchivedItemsPage }
   /** The Archived items a filter matches, for Select all. */
   'sessions:list-archived-item-refs': {

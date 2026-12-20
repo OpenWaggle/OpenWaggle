@@ -36,7 +36,7 @@ function session(id: string) {
   } satisfies SessionSummary
 }
 
-function setup() {
+function setup(onSidebarPage = false) {
   const deps = {
     activeSessionId: null,
     displayProjectName: () => 'Project',
@@ -56,6 +56,7 @@ function setup() {
     startDraftSession: vi.fn(),
     clearActiveSession: vi.fn(),
     getActiveSessionId: () => null,
+    isOnSidebarPage: () => onSidebarPage,
     clearTransientDraftContext: vi.fn(),
   } satisfies Parameters<typeof createSidebarProjectActions>[0]
   return { deps, actions: createSidebarProjectActions(deps) }
@@ -102,6 +103,17 @@ describe('project removal preflight and failure recovery', () => {
     // second picks what to delete.
     const deletionListing = api.querySessionControl.mock.invocationCallOrder[2]
     expect(api.beginProjectRemoval.mock.invocationCallOrder[0]).toBeLessThan(deletionListing ?? 0)
+  })
+
+  it.each([
+    ['returns to the empty home', false, 1],
+    ['stays on a Sidebar page the reader has open', true, 0],
+  ])('drops the removed open project and %s', async (_case, onPage, navigations) => {
+    const { deps, actions } = setup(onPage)
+    actions.remove('/project')
+    await vi.waitFor(() => expect(deps.startDraftSession).toHaveBeenCalledWith(null))
+
+    expect(deps.navigate).toHaveBeenCalledTimes(navigations)
   })
 
   it('keeps the project when a Session was added to it during the removal', async () => {

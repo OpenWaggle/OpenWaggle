@@ -1,5 +1,5 @@
 /**
- * Settings > Memory's notes page (#622 decisions 16, 18, 20, 21 and 23): what the Session Host
+ * The Memory page's notes page (#622 decisions 16, 18, 20, 21 and 23): what the Session Host
  * sends the page for one set of notes, the changes the page asks for, and the local counts of the
  * last 30 days.
  */
@@ -126,8 +126,8 @@ export interface MemoryActivityCounts {
   readonly saved: number
   /** Saves undone in the conversation. */
   readonly undone: number
-  /** Notes deleted from Settings > Memory. */
+  /** Notes deleted from the Memory page. */
   readonly deleted: number
-  /** Notes edited in Settings > Memory. */
+  /** Notes edited on the Memory page. */
   readonly edited: number
 }

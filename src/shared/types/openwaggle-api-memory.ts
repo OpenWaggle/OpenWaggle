@@ -1,6 +1,6 @@
 import type { IpcInvokeMethod } from './ipc-api-methods'
 
-/** Renderer-facing Settings > Memory API (#622). */
+/** The Memory page API the renderer calls (#622). */
 export interface OpenWaggleMemoryApi {
   listMemoryNotes: IpcInvokeMethod<'memory:list-notes'>
   manageMemoryNotes: IpcInvokeMethod<'memory:manage-notes'>

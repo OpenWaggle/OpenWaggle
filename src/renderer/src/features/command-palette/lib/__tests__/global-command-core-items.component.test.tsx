@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { SIDEBAR_PAGE_IDS, SIDEBAR_PAGE_LABELS } from '@/shared/lib/sidebar-pages'
 import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import {
   type CoreCommandActions,
@@ -95,6 +96,18 @@ describe('global command core items', () => {
     expect(hint(new Set())).toBe(
       formatShortcutBinding(DEFAULT_SETTINGS.shortcutBindings['session.copyLink']),
     )
+  })
+
+  it('offers every Sidebar page under Open, named as its row is', () => {
+    const commandActions = actions()
+    const items = createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions)
+    const open = items.filter((item) => item.section === 'Open').map((item) => item.label)
+
+    expect(open).toEqual(['Settings', ...SIDEBAR_PAGE_IDS.map((page) => SIDEBAR_PAGE_LABELS[page])])
+    expect(new Set(items.map((item) => item.id)).size).toBe(items.length)
+
+    items.find((item) => item.label === 'Scheduled tasks')?.action()
+    expect(commandActions.navigateTo).toHaveBeenCalledExactlyOnceWith('scheduled')
   })
 
   it('offers Session Summary as a view command', () => {

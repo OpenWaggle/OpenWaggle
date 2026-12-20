@@ -26,7 +26,7 @@ function SwitchRow({ title, description, checked, onCheckedChange }: SwitchRowPr
 /**
  * Offers Memory once to a person who had Sessions before it shipped (#622 decision 17): notes
  * stay off until they choose. Both switches start on; Turn on saves them, and Not now or closing
- * the dialog leaves notes off. Either answer is final: Settings > Memory changes it later.
+ * the dialog leaves notes off. Either answer is final: the Memory page changes it later.
  */
 export function MemorySetupDialog() {
   const headingId = useId()
@@ -65,7 +65,7 @@ export function MemorySetupDialog() {
         />
         <p className="text-xs text-text-tertiary">
           Notes stay on this computer and are sent to the model you use, like the rest of the
-          conversation. You can see, edit and delete them in Settings &gt; Memory.
+          conversation. You can see, edit and delete them on the Memory page.
         </p>
         <div className="mt-1 flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={() => void answerMemorySetup(null)}>

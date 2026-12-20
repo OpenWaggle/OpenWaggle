@@ -42,6 +42,7 @@ function sidebarActions(deleted: Awaited<ReturnType<Deps['deleteSession']>>) {
         isSessionListed: () => true,
         selectSession: vi.fn(),
         clearActiveSession: vi.fn(),
+        isOnSidebarPage: () => false,
       },
       matchingActiveSessionTree: null,
       matchingActiveWorkspace: null,

@@ -78,7 +78,7 @@ const PROJECT_FILES: Readonly<Record<string, string>> = {
 }
 
 /**
- * Project instructions, two skills and two agent definitions for Settings > Skills and Agents.
+ * Project instructions, two skills and two agent definitions for the Skills and Agents pages.
  * Committed, so the Changes panel still shows only the fixture's README edit.
  */
 export async function addFeatureProjectFiles(project: ScreenshotProject, homeDir: string) {

@@ -20,7 +20,7 @@ export interface PendingArchivedDelete extends ArchivedDeleteQuestion {
 }
 
 /**
- * Asks before Settings > Archived items deletes sessions. Sessions that saved no notes get the
+ * Asks before the Archived items page deletes sessions. Sessions that saved no notes get the
  * native confirmation, as before; ones that did get the app's own dialog, which lists the notes
  * and offers to delete them too, off by default (#622 decision 9). One choice covers every
  * selected session: deleting several sessions' notes one by one would ask a question per session.

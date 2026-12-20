@@ -1,10 +1,10 @@
 # Memory (the feature)
 
 The Memory feature of issue #622: Notes, the Memory provider port, Comb, the note tools, how a
-Run's notes reach the agent, and the conversation rows, Settings > Memory and Session deletion.
+Run's notes reach the agent, and the conversation rows, the Memory page and Session deletion.
 Not the repository's own `MEMORY.md` and `.agents/memory/`, which are contributor documentation.
 Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-extension.ts`,
-`save_note`, note rows in the chat, Settings > Memory, or the delete-Session dialogs.
+`save_note`, note rows in the chat, the Memory page, or the delete-Session dialogs.
 
 ## Where it lives (December 2026)
 
@@ -35,7 +35,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   read-only guidance appended to `search_notes`' description. A Worker works where its parent
   does. `run-memory.ts` passes `projectNotes: false` until stage 7, so only Personal notes load.
 - Settings: `memoryInChats` (on by default since slice 12) and `memoryAskBeforeSaving` (off, its
-  switch on Settings > Memory) in `chat-instructions-settings.ts`; `memoryFirstSaveExplanation` in
+  switch on the Memory page) in `chat-instructions-settings.ts`; `memoryFirstSaveExplanation` in
   `memory-first-save-settings.ts`; `memoryPersonalNotesInProjects` (on by default since slice 12),
   `memoryAlwaysLoadedLimit` (400/800/1600/3000, 800), `memoryByProject` (`usePersonalNotes` on,
   `keepProjectNotes` off; `projectMemorySettings` in `shared/domain`) in
@@ -70,7 +70,7 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   `memory_projects`, `memory_provider` (the port's `MemoryProviderShape.kind`), `memory_notes`
   (Personal notes, expired included, bucketed), and `memory_saves` / `memory_saves_undone`: the
   activity log's 30-day `saved` and `undone` counts (`readMemoryActivityCounts`, the same numbers
-  Settings > Memory shows), both left out when the log is missing or unreadable. Saves use the
+  the Memory page shows), both left out when the log is missing or unreadable. Saves use the
   notes buckets (`0`, `1-5`, `6-20`, `21-100`, `>100`), undone `0`, `1`, `2-5`, `>5`; the pair gives
   decision 18's share of saves undone across installs. Every `MemoryProviderShape` wrapper
   (`withSecretScrubbing` spreads the provider) and test fake must carry `kind`.
@@ -245,7 +245,7 @@ rewrites a hand-edited note. Logs name kinds only.
   quiet tags: "approved by you" or "edited by you", and "N secrets removed" (kinds counted, never
   a value). With an approval the save row (the note, its state and Undo) comes first and the
   settled card under it (never folded) keeps the question, why it asked and the answer.
-- Settings > Memory reads its notes and counts again each time it opens (`refetchOnMount:
+- The Memory page reads its notes and counts again each time it opens (`refetchOnMount:
   'always'`): saves, Undo and Session deletion change them while it is closed.
 - Undo and Restore (`note-change-revert.ts`, channels `sessions:note-change-state` and
   `sessions:revert-note-change`) run outside any Run, on `NoteChange` (saved or removed, never
@@ -282,7 +282,7 @@ rewrites a hand-edited note. Logs name kinds only.
   (`.memory-icon-*` in `globals.css`), not drawn on a disc, so it reads on any background.
   OpenWaggle ships only the dark Appearance (ADR 0015); light QA injects light tokens.
 
-## Settings > Memory (slice 10)
+## The Memory page (slice 10)
 
 - Host UI channels (revision 37): `memory:list-notes` and `memory:activity-counts` (read-only,
   admitted while draining) and `memory:manage-notes` (`host-ui-memory-dispatcher.ts`);
@@ -320,7 +320,7 @@ rewrites a hand-edited note. Logs name kinds only.
 - `noteSourcesOf(sessionIds)` (`application/memory/note-sources.ts`) maps each source Session ID to
   `NoteSource`: `{kind: 'session', title, chat}` or `{kind: 'deleted-session'}`; the notes page
   reads it for "From a deleted Chat".
-- Renderer: `SessionDeleteDialog` (sidebar and Hive rows) and Settings > Archived items show
+- Renderer: `SessionDeleteDialog` (sidebar and Hive rows) and the Archived items page show
   `SavedNotesDeleteOption` (`features/sessions/components`) only when the Sessions saved notes;
   Archived items then swaps its native confirm for `ArchivedDeleteDialog`, one checkbox for the
   whole selection. Every single and archived delete confirmation adds

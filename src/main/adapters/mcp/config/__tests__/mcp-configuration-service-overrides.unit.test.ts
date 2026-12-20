@@ -99,7 +99,7 @@ describe('MCP overrides', () => {
   it('removes the project switch when it is turned back to what the files below give', async () => {
     const projectOw = path.join(projectPath, '.openwaggle', 'mcp.json')
     write(piGlobal(), { mcpServers: { fs: { command: 'fs-mcp' } } })
-    // Off for this project, then on again with the server's own switch, as Settings > MCP does.
+    // Off for this project, then on again with the server's own switch, as the MCP page does.
     await Effect.runPromise(
       service().setServerEnabled({ projectPath, name: 'fs', enabled: false, target: 'project' }),
     )

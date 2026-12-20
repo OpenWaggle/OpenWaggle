@@ -9,9 +9,15 @@ import {
   MCP_CONNECTED_SERVER,
   MCP_FAILING_SERVER,
   MCP_SECRET_SERVER,
+  removeMcpFixture,
   writeMcpFixture,
 } from './website-screenshot-mcp-fixture'
-import { type CaptureContext, leaveSettings, UI_TIMEOUT_MS } from './website-screenshot-ui'
+import {
+  backToApp,
+  type CaptureContext,
+  openSidebarPage,
+  UI_TIMEOUT_MS,
+} from './website-screenshot-ui'
 
 const CHECK_TIMEOUT_MS = 60_000
 
@@ -23,15 +29,11 @@ function serverRow(page: Page, name: string) {
   return serverList(page).getByRole('button', { name: new RegExp(`^Open ${name}\\b`) })
 }
 
-/** Settings > MCP with the fixture servers listed; Refresh rereads the files written meanwhile. */
-async function openMcpSettings(context: CaptureContext) {
+/** The MCP page with the fixture servers listed; Refresh rereads the files written meanwhile. */
+async function openMcpPage(context: CaptureContext) {
   const { page } = context
   await writeMcpFixture(context.homeDir)
-  const back = page.getByRole('button', { name: 'Back to app' })
-  if ((await back.count()) === 0) {
-    await page.getByRole('button', { name: 'Settings' }).first().click()
-  }
-  await page.getByRole('button', { name: 'MCP', exact: true }).first().click()
+  await openSidebarPage(page, 'mcp')
   const allServers = page.getByRole('button', { name: 'All servers' })
   if ((await allServers.count()) > 0) await allServers.click()
   await page.getByRole('button', { name: 'Refresh' }).click()
@@ -64,7 +66,7 @@ async function ensureChecked(page: Page, name: string, status: 'Connected' | 'Fa
 }
 
 async function checkFixtureServers(context: CaptureContext) {
-  await openMcpSettings(context)
+  await openMcpPage(context)
   await ensureChecked(context.page, MCP_CONNECTED_SERVER, 'Connected')
   await ensureChecked(context.page, MCP_FAILING_SERVER, 'Failed')
 }
@@ -81,7 +83,8 @@ export async function captureMcpServers(context: CaptureContext) {
     'mcp-servers.png',
     unionRegion([heading, addServer, list], CROP_MARGIN_PX),
   )
-  await leaveSettings(page)
+  await backToApp(page)
+  await removeMcpFixture(context.homeDir)
 }
 
 /** A connected server's page: where it is defined, its switches, exposure and tools. */
@@ -99,7 +102,8 @@ export async function captureMcpServerDetail(context: CaptureContext) {
     unionRegion([top, check, remove], CROP_MARGIN_PX),
   )
   await backToServers(page)
-  await leaveSettings(page)
+  await backToApp(page)
+  await removeMcpFixture(context.homeDir)
 }
 
 /** A local server that exits at start: the connection error and the last lines it printed. */
@@ -117,5 +121,6 @@ export async function captureMcpServerError(context: CaptureContext) {
     unionRegion([top, check, await regionOf(output)], CROP_MARGIN_PX),
   )
   await backToServers(page)
-  await leaveSettings(page)
+  await backToApp(page)
+  await removeMcpFixture(context.homeDir)
 }

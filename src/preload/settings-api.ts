@@ -1,7 +1,7 @@
 import { invoke, on } from './electron-transport'
 import { memoryApi } from './memory-api'
 
-/** Settings, Pi's tree preferences, Settings > Web search keys (ADR 0077) and Settings > Memory. */
+/** Settings, Pi's tree preferences, Settings > Web search keys (ADR 0077) and the Memory page. */
 export const settingsApi = {
   ...memoryApi,
   getSettings: invoke('settings:get'),

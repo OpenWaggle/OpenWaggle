@@ -81,7 +81,7 @@ async function kernelInputWith(
   return runs[0]
 }
 
-describe('a Chat Run and Settings > Memory for Chats', () => {
+describe('a Chat Run and the Memory page for Chats', () => {
   it.each([
     ['a Chat Run', {}, ['save_note', 'search_notes']],
     ["a Chat's Worker, which may not save", { worker: true }, ['search_notes']],

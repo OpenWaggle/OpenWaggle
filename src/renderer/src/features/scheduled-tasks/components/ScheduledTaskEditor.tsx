@@ -33,7 +33,8 @@ function EditorSection({
 }
 
 /**
- * Create or edit one Scheduled task in place, in the Right panel or Settings (never a modal).
+ * Create or edit one Scheduled task in place, in the Right panel or the Scheduled tasks page (never a
+ * modal).
  * Its order follows what a person decides: what to send, where it runs, when, then the rest.
  */
 export function ScheduledTaskEditor({

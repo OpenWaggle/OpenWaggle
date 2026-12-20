@@ -10,7 +10,7 @@ import { prepareEssentials, TIGHT_PAD_PX } from './website-screenshot-essentials
 import {
   type CaptureContext,
   GIT_READY_TIMEOUT_MS,
-  leaveSettings,
+  backToApp,
   openSettingsSection,
   UI_TIMEOUT_MS,
   waitForUi,
@@ -53,7 +53,7 @@ export async function captureSettingsConnections(context: CaptureContext) {
       bottomPad: TIGHT_PAD_PX,
     })
   })
-  await leaveSettings(page)
+  await backToApp(page)
 }
 
 const API_KEY_WINDOW = { width: 1200, height: 1000 } as const
@@ -100,7 +100,7 @@ export async function captureSettingsApiKeyProviders(context: CaptureContext) {
   await field.fill('')
   await anthropic.click()
   await setProviderGroup(page, 'API Key Providers', false)
-  await leaveSettings(page)
+  await backToApp(page)
 }
 
 /** OAuth Providers opened: every sign-in provider with its connection switch. */
@@ -119,5 +119,5 @@ export async function captureSettingsOAuthProviders(context: CaptureContext) {
     unionRegion([await regionOf(toggle), await regionOf(list)], CROP_MARGIN_PX),
   )
   await setProviderGroup(page, 'OAuth Providers', false)
-  await leaveSettings(page)
+  await backToApp(page)
 }

@@ -61,7 +61,7 @@ export interface NoteMutationApprovalInput {
   readonly runId: string
   /** The Run's outside content so far, read when the mutation is asked for. */
   readonly outsideContent: () => OutsideContent | null
-  /** Settings > Memory, "Ask me before saving". */
+  /** The Memory page, "Ask me before saving". */
   readonly askEverySave: boolean
   /** The Run's event stream, which records the card in the transcript. */
   readonly onEvent: (event: AgentTransportEvent) => void

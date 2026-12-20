@@ -2,8 +2,9 @@ import { useNavigate } from '@tanstack/react-router'
 import { useChat } from './useChat'
 
 /**
- * "Back to app" for full-page routes (Settings, Usage & Cost) that hide the sidebar and header:
- * return to the active session, or to the start view when none is open.
+ * "Back to app" for Settings, the full-page route that hides the sidebar and header: return to
+ * the active session, or to the start view when none is open. A Sidebar page keeps the sidebar, so
+ * it has no such button.
  */
 export function useNavigateBackToApp() {
   const navigate = useNavigate()

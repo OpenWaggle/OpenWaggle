@@ -11,12 +11,16 @@ import {
   LayoutList,
   Link,
   MessageSquarePlus,
-  PackageOpen,
   PanelLeft,
   Settings as SettingsIcon,
-  Waypoints,
 } from 'lucide-react'
 import { projectName } from '@/shared/lib/format'
+import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
+import {
+  SIDEBAR_PAGE_IDS,
+  SIDEBAR_PAGE_LABELS,
+  type SidebarPageId,
+} from '@/shared/lib/sidebar-pages'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import type { CommandPaletteItem } from '../model'
@@ -47,7 +51,7 @@ export interface CoreCommandActions {
   readonly splitTerminalVertical: () => void
   readonly toggleSidePanelMaximized: () => void
   readonly closeActiveTerminal: () => Promise<void>
-  readonly navigateTo: (target: 'extensions' | 'settings' | 'skills' | 'waggle') => void
+  readonly navigateTo: (target: 'settings' | SidebarPageId) => void
 }
 
 /** Whether the open Session is a Chat, whose files are in its own folder (ADR 0076). */
@@ -230,27 +234,17 @@ function createViewAndOpenItems(settings: Settings, actions: CoreCommandActions)
       section: 'Open',
       action: () => actions.finish(() => actions.navigateTo('settings')),
     },
-    {
-      id: 'skills',
-      label: 'Skills',
-      icon: <PackageOpen className="size-3.5" />,
-      section: 'Open',
-      action: () => actions.finish(() => actions.navigateTo('skills')),
-    },
-    {
-      id: 'waggle',
-      label: 'Waggle settings',
-      icon: <Waypoints className="size-3.5" />,
-      section: 'Open',
-      action: () => actions.finish(() => actions.navigateTo('waggle')),
-    },
-    {
-      id: 'extensions',
-      label: 'Extensions',
-      icon: <PackageOpen className="size-3.5" />,
-      section: 'Open',
-      action: () => actions.finish(() => actions.navigateTo('extensions')),
-    },
+    // Every Sidebar page (ADR 0093), so a page behind More is one search away.
+    ...SIDEBAR_PAGE_IDS.map((page) => {
+      const Icon = SIDEBAR_PAGE_ICONS[page]
+      return {
+        id: page,
+        label: SIDEBAR_PAGE_LABELS[page],
+        icon: <Icon className="size-3.5" />,
+        section: 'Open',
+        action: () => actions.finish(() => actions.navigateTo(page)),
+      } satisfies CommandPaletteItem
+    }),
     {
       id: 'feedback',
       label: 'Report an issue',

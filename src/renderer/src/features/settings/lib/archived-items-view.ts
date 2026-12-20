@@ -4,7 +4,7 @@ import type {
   ArchivedWithinFilter,
 } from '@shared/types/archived-items'
 
-/** What Settings > Archived items shows: the search, the three Archive facets, and the sort. */
+/** What the Archived items page shows: the search, the three Archive facets, and the sort. */
 export interface ArchivedItemsView {
   readonly text: string
   /** `undefined` is every project; `null` is the sessions that have no project. */

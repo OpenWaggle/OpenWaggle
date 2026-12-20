@@ -8,13 +8,13 @@ import {
   GitFork,
   GitPullRequest,
   type LucideIcon,
-  Settings,
   Shield,
   ShieldAlert,
   Swords,
   User,
 } from 'lucide-react'
 import { BUILT_IN_COMPOSER_SLASH_COMMAND } from '@/features/composer/commands'
+import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { COMMAND_PALETTE } from '../constants/command-palette'
 import type {
   CommandPaletteActionHandlers,
@@ -230,8 +230,8 @@ export function createConfigureWaggleItem(lowerQuery: string, configureWaggle: (
     {
       id: 'configure-waggle',
       label: 'Configure Waggle Mode...',
-      description: 'Open Waggle Mode settings',
-      icon: <Settings className="size-3.5" />,
+      description: 'Open the Waggle Mode page',
+      icon: <SIDEBAR_PAGE_ICONS.waggle className="size-3.5" />,
       section: 'configure',
       action: configureWaggle,
     },

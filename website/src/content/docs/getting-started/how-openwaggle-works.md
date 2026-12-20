@@ -9,11 +9,11 @@ OpenWaggle is a desktop app for an AI coding agent. The agent itself is [Pi](htt
 
 ## Projects
 
-A project is a folder on your computer, usually a Git repository, that you opened in OpenWaggle. The sidebar groups sessions by project, apart from chats, which have their own section. Project settings, saved actions and instructions for the agent live in the folder, in `.openwaggle/` and `AGENTS.md`, so they travel with the repository.
+A project is a folder on your computer, usually a Git repository, that you opened in OpenWaggle. The [sidebar](/docs/using-openwaggle/sidebar) groups sessions by project, apart from chats, which have their own section. Project settings, saved actions and instructions for the agent live in the folder, in `.openwaggle/` and `AGENTS.md`, so they travel with the repository.
 
 ## Chats
 
-A chat is a conversation that belongs to no project, for a question, a file or a plan that has no repository yet. The sidebar lists chats under **Chats**, above **Projects**. OpenWaggle gives each chat its own folder in `~/.openwaggle/chats/` and tells the agent to work there, but the folder is not a sandbox. The agent can read and change files anywhere your user account can, as it can in a project. A chat uses your app-wide settings, and you can move it into a project later. See [Chats](/docs/using-openwaggle/chats).
+A chat is a conversation that belongs to no project, for a question, a file or a plan that has no repository yet. The sidebar lists chats under **Chats**, below **Projects** unless you swap the two. OpenWaggle gives each chat its own folder in `~/.openwaggle/chats/` and tells the agent to work there, but the folder is not a sandbox. The agent can read and change files anywhere your user account can, as it can in a project. A chat uses your app-wide settings, and you can move it into a project later. See [Chats](/docs/using-openwaggle/chats).
 
 ## Sessions and branches
 
@@ -53,7 +53,9 @@ Browser previews are the exception. They belong to the desktop app and close wit
 
 ## The main window and the pop-out
 
-The desktop app has one main window. It shows a session in one place at a time. If you pop a session out, its chat moves into a small window that floats above other apps, the session reads **Popped out** in the sidebar, and the main window no longer shows it until you return it. Only one session is popped out at a time. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
+The desktop app has one main window. The sidebar on its left lists your sessions and holds pages such as **Scheduled tasks**, **Memory** and **Usage & Cost**, which open beside it. **Settings** holds the preferences you set once, and covers the sidebar while it is open. See [The sidebar](/docs/using-openwaggle/sidebar).
+
+The main window shows a session in one place at a time. If you pop a session out, its chat moves into a small window that floats above other apps, the session's row in the sidebar shows the pop-out icon, and the main window no longer shows it until you return it. Only one session is popped out at a time. See the [session pop-out guide](/docs/using-openwaggle/session-pop-out).
 
 ## Pi underneath
 

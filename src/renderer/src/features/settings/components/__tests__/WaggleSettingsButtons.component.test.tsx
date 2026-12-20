@@ -10,8 +10,8 @@ import { createPreset, PROVIDER_MODELS } from './WaggleSection.test-utils'
 
 vi.mock('@/features/providers/components', () => ({ ModelSelector: () => null }))
 
-/* QA round 2: Settings > Waggle had icon-only controls with no accessible name. */
-describe('Settings > Waggle icon-only buttons', () => {
+/* QA round 2: the Waggle Mode page had icon-only controls with no accessible name. */
+describe('The Waggle Mode page icon-only buttons', () => {
   it('names the preset its delete button deletes, without selecting the preset', () => {
     const onDeletePreset = vi.fn(async () => {})
     const onLoadPreset = vi.fn()

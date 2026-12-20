@@ -1,7 +1,7 @@
 # Session search and discovery
 
 Finding Sessions: discovered Pi CLI sessions (ADR 0051), transcript-term and semantic
-discovery (FTS5, vectors, backfill and ranking), and Settings > Archived items search.
+discovery (FTS5, vectors, backfill and ranking), and the Archived items page search.
 Load when touching `pi-session-discovery*`, `sqlite-session-*search*`, semantic projection,
 or the archived-items query.
 
@@ -12,7 +12,7 @@ or the archived-items query.
 - The multi-word search used to find "the first message holding every word" with a correlated `rowid + MATCH` probe per message of every matching Session: 2 to 5 seconds per search on an 85,000-message Host, invisible while full-transcript search was opt-in. It is gone; only a quoted phrase still needs a message (its first, from the initial FTS scan). `sqlite-session-phrase-search-plan.unit.test.ts` guards both plans.
 - Word matching only: a Session matches when it has every word, so natural-language questions miss (stage-0 questions: 7 of 12 in the top 3 as sentences, 10 of 12 as keywords). The guideline tells the agent to search a few distinctive words.
 
-## Settings > Archived items search (October 2026)
+## The Archived items page search (October 2026)
 
 - The page reads one Host query (`sessions:query-archived-items`, Local Session revision 25) that returns a page, the total, and every Archive facet count in one SQLite statement: a MATERIALIZED `matched` CTE of archived sessions plus archived branches of active sessions, a `facets` row LEFT JOINed to the page (an empty page still brings one row of NULL item columns). Each facet counts with the other facets applied but not its own.
 - Transcript search must not scan the transcript corpus. Each search word is matched as a prefix against `session_transcript_terms` through its `(session_id, term)` index, one archived session at a time, so cost follows the archive size; sessions without a `session_transcript_term_documents` row are stale (ADR 0037) and skipped. The excerpt reads the concrete indexed word and its `first_node_id` from that index, then runs one FTS5 `snippet()` with the exact quoted word on that row (`rowid = … AND MATCH "word"`). Never MATCH a prefix (`"f"*`): a `rowid` bound does not stop FTS5 merging the doclist of every word with that prefix, about a second per snippet on a large index, which blocks the Host's synchronous connection. The performance test covers a one-letter query over an 800,000-token index.

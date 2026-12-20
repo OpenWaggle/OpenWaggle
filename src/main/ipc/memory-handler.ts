@@ -8,7 +8,7 @@ const FOLDER_DIALOG: OpenDialogRequest = {
   properties: ['openDirectory'],
 }
 
-/** Settings > Memory (#622): the notes page the Session Host serves, and the window's dialog. */
+/** The Memory page (#622): the notes page the Session Host serves, and the window's dialog. */
 export function registerMemoryHandlers() {
   hostHandle('memory:list-notes')
   hostHandle('memory:manage-notes')

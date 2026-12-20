@@ -5,7 +5,7 @@ import { SESSION_ARCHIVE_TIME_MIGRATION_ID } from './session-host-schema-identit
 
 /**
  * Archive time (CONTEXT.md) as its own column. Archiving used to leave only `archived = 1` and an
- * `updated_at` it had overwritten, so Settings > Archived items could not tell when an archived
+ * `updated_at` it had overwritten, so the Archived items page could not tell when an archived
  * session was archived once anything else touched it. Sessions archived before this migration get
  * their `updated_at` as the best record there is.
  *

@@ -61,7 +61,7 @@ function actions() {
 function renderItem(target: SessionSummary) {
   return render(
     <ul>
-      <SessionListItem session={target} actions={actions()} />
+      <SessionListItem session={target} actions={actions()} detailed />
     </ul>,
   )
 }

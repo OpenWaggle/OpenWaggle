@@ -119,6 +119,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0090-the-session-host-runs-without-electron.md`
 - `docs/adr/0091-the-session-host-reads-provider-usage-with-the-stored-credential-and-never-renews-it.md`
 - `docs/adr/0092-a-run-stopped-by-a-usage-limit-waits-for-the-person.md`
+- `docs/adr/0093-the-sidebar-is-sections-that-each-scroll-and-pages-leave-settings.md`
 
 ## Testing
 

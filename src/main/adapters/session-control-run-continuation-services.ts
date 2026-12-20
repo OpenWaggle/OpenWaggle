@@ -17,7 +17,7 @@ import { ThinkingLevelDefaultService } from '../ports/thinking-level-default-ser
  * A runtime without discovery runs without them, as the refresh skips itself. Memory's provider
  * and Environment identity likewise: a runtime without them gives its Runs no Memory (#622), and
  * one without the record of what each Session was shown gives them no live note updates, and
- * one without Settings > Memory's record of note changes does not count their saves, nor one
+ * one without the Memory page's record of note changes does not count their saves, nor one
  * without the record of replaced notes keeps their corrections' replaced notes.
  */
 export function captureRunContinuationServices() {

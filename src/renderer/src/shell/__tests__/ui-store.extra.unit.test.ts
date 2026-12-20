@@ -8,7 +8,6 @@ describe('useUIStore — extra coverage', () => {
       sidebarOpen: true,
       terminalOpen: false,
       activeView: 'chat',
-      activeSettingsTab: 'general',
       diffRefreshKey: 0,
       toastMessage: null,
       toastData: null,

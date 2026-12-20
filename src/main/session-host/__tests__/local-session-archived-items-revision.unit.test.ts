@@ -18,7 +18,7 @@ function hostUiCommand(channel: string) {
 }
 
 describe('Local Session Archived items protocol revision', () => {
-  it('ships the Settings > Archived items channels', () => {
+  it('ships the Archived items page channels', () => {
     expect(HOST_UI_REVISION_25_REQUIRED_CHANNELS).toEqual([
       'sessions:query-archived-items',
       'sessions:list-archived-item-refs',

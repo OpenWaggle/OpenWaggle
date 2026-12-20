@@ -254,15 +254,15 @@ describe('save_note rows (Memory)', () => {
     expect(screen.queryByText('The agent can now keep notes')).toBeNull()
   })
 
-  it('opens Settings > Memory from See my notes', async () => {
+  it('opens the Memory page from See my notes', async () => {
     settleSettings({ toolCallId: 'tc-1', dismissed: false })
     renderCall(SAVE_NOTE_TOOL_NAME, SAVED)
 
     fireEvent.click(await screen.findByRole('button', { name: 'See my notes' }))
 
     expect(mocks.navigate).toHaveBeenCalledWith({
-      to: '/settings/$tab',
-      params: { tab: 'memory' },
+      to: '/pages/$page',
+      params: { page: 'memory' },
     })
   })
 })

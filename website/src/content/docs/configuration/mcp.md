@@ -16,7 +16,7 @@ Exact field lists, command options, and limits are on the [MCP reference](/docs/
 
 ## Add a server
 
-1. Open **Settings > MCP** and choose **Add server**.
+1. Open the [**MCP** page](/docs/using-openwaggle/sidebar#open-a-page) and choose **Add server**.
 2. Enter a **Name**. Use letters, digits, `-`, and `_`. The name must not be used by another server in any of the [five MCP files](#where-servers-are-configured). Names that differ only in `-` and `_`, such as `my-docs` and `my_docs`, count as the same name, because their tools would get the same name.
 3. Under **Connects with**, choose **A command (stdio)** for a local server and enter the **Command** and its arguments, for example `npx` with `-y @modelcontextprotocol/server-filesystem .`. For a remote server, choose **A URL (HTTP)** and enter its **URL**.
 4. Under **Use in**, choose **All projects** or **This project**, then choose the file under **Save to** and click **Add server**.
@@ -27,13 +27,13 @@ The server connects the next time you send a message. To skip the form for two c
 
 ## Install a server from the MCP Registry
 
-The [MCP Registry](https://registry.modelcontextprotocol.io) lists published servers. Under **MCP Registry** in **Settings > MCP**, search by name, pick **All projects** or **This project**, and choose **Install**. When a server can run more than one way, for example as a hosted server at a URL or from an npm package, pick one first.
+The [MCP Registry](https://registry.modelcontextprotocol.io) lists published servers. Under **MCP Registry** on the **MCP** page, search by name, pick **All projects** or **This project**, and choose **Install**. When a server can run more than one way, for example as a hosted server at a URL or from an npm package, pick one first.
 
 Installing adds an ordinary entry to OpenWaggle's file, so the server then works like any other. OpenWaggle pins the exact version the Registry lists. If the server needs an API key or a token, the new entry reads it from a [secret](#keep-a-token-in-a-secret), and OpenWaggle tells you which secrets to add. The server does not start until they exist. [Registry installs](/docs/configuration/mcp-reference#registry-installs) lists how OpenWaggle handles packages, bundles, and optional secrets.
 
 ## Import servers from another app
 
-Choose **Import** in **Settings > MCP**. OpenWaggle reads the MCP settings of Codex, Claude's desktop and command-line apps, Cursor, VS Code, OpenCode, Zed, and Windsurf, shows the servers it found, and adds the ones you pick to OpenWaggle's file. Choose where they go under **Import into**, and what happens to a name already in use under **If the name is in use**. You do not need to import servers you set up for Pi. OpenWaggle reads Pi's files directly.
+Choose **Import** on the **MCP** page. OpenWaggle reads the MCP settings of Codex, Claude's desktop and command-line apps, Cursor, VS Code, OpenCode, Zed, and Windsurf, shows the servers it found, and adds the ones you pick to OpenWaggle's file. Choose where they go under **Import into**, and what happens to a name already in use under **If the name is in use**. You do not need to import servers you set up for Pi. OpenWaggle reads Pi's files directly.
 
 The import never copies a password, token, or API key it recognizes. It replaces each one with a reference to a secret, named after the server and the field, such as `GITHUB_AUTHORIZATION`, or leaves it out with a warning. OpenWaggle then lists the secrets to add. Warnings name the field or flag, never the value. Variables the other app fills in, such as `${env:NAME}` in Cursor, become `${NAME}` where Pi fills variables in.
 
@@ -91,7 +91,7 @@ An entry with only `enabled`, `exposure`, or `toolExposure` changes a server def
 
 ## Keep a token in a secret
 
-In OpenWaggle's own files, you can keep a value in OpenWaggle's encrypted secret store instead of writing it in the file. Add the secret under **Settings > MCP > Secrets**, then refer to it by name:
+In OpenWaggle's own files, you can keep a value in OpenWaggle's encrypted secret store instead of writing it in the file. Add the secret under **Secrets** on the **MCP** page, then refer to it by name:
 
 ```json
 {
@@ -108,13 +108,13 @@ A secret replaces the whole value, so `github-authorization` holds `Bearer <toke
 
 Secret references only work in `~/.openwaggle/mcp.json` and `.openwaggle/mcp.json`. Pi and other tools read the other files and would not understand them.
 
-Until you add a secret a server needs, OpenWaggle leaves that server out of your sessions. **Settings > MCP** shows **Needs secret** and the secret's name on the server, and **Add in Secrets** on the server's page opens **Secrets** with the name filled in. OpenWaggle lists a secret that another OpenWaggle version saved and this one cannot read, but cannot use it. The server reports it when a session starts. Saving the secret again fixes it.
+Until you add a secret a server needs, OpenWaggle leaves that server out of your sessions. The **MCP** page shows **Needs secret** and the secret's name on the server, and **Add in Secrets** on the server's page opens **Secrets** with the name filled in. OpenWaggle lists a secret that another OpenWaggle version saved and this one cannot read, but cannot use it. The server reports it when a session starts. Saving the secret again fixes it.
 
 On Linux, unlock your keyring before you first save a secret in a new OpenWaggle version. If the keyring is locked, OpenWaggle cannot read the secrets an older version saved, and leaves them behind when the new version saves its first secret.
 
 ## Turn a server on or off
 
-Select a server in **Settings > MCP** to see where it is defined, whether it is connected, its tools, and any error, including the last lines a local server printed. From there you can turn it on or off, choose how its tools reach the agent, sign in or out, or remove it.
+Select a server on the **MCP** page to see where it is defined, whether it is connected, its tools, and any error, including the last lines a local server printed. From there you can turn it on or off, choose how its tools reach the agent, sign in or out, or remove it.
 
 ![The settings page of the connected release-notes server, with its On switch, the Codemode and Hidden exposure choices, and its three tools](/screenshots/mcp-server-detail.png)
 
@@ -134,7 +134,7 @@ If an entry like that is left in a project OpenWaggle no longer lists, OpenWaggl
 
 ## Choose how tools reach the agent
 
-Each server's **Exposure** decides how the agent can use its tools. Tool names look like `mcp__<server>__<tool>`. In **Settings > MCP** you choose one of two:
+Each server's **Exposure** decides how the agent can use its tools. Tool names look like `mcp__<server>__<tool>`. On the **MCP** page you choose one of two:
 
 | Exposure | What the agent sees |
 | --- | --- |
@@ -149,11 +149,11 @@ In **Ask for Approval** mode, every MCP tool call asks for your approval, includ
 
 ## Sign in to a server
 
-Remote servers that use OAuth, such as Sentry or Figma, need no credentials in the file. When one needs you to sign in, its row in **Settings > MCP** says **Needs sign-in**. Choose **Sign in** and finish in your browser.
+Remote servers that use OAuth, such as Sentry or Figma, need no credentials in the file. When one needs you to sign in, its row on the **MCP** page says **Needs sign-in**. Choose **Sign in** and finish in your browser.
 
-OpenWaggle keeps sign-ins in its encrypted store. If you already signed in to a server with the `pi` command, you are signed in in OpenWaggle too. A sign-in you make in a terminal while **Settings > MCP** is open shows when you switch back to OpenWaggle. Signing out in OpenWaggle does not change Pi's sign-in file.
+OpenWaggle keeps sign-ins in its encrypted store. If you already signed in to a server with the `pi` command, you are signed in in OpenWaggle too. A sign-in you make in a terminal while the **MCP** page is open shows when you switch back to OpenWaggle. Signing out in OpenWaggle does not change Pi's sign-in file.
 
-A server that a Pi extension adds is not in **Settings > MCP**, so you cannot sign in to it there. It signs in when a run first uses it, by opening the sign-in page in your browser.
+A server that a Pi extension adds is not on the **MCP** page, so you cannot sign in to it there. It signs in when a run first uses it, by opening the sign-in page in your browser.
 
 The Session Host runs MCP sign-in, and the desktop app opens the sign-in page for it. The app opens only an `https` address, or an `http` address on `127.0.0.1` or `localhost`. For any other address, or when the app is closed, as in a scheduled task, the Session Host opens the page in your default browser itself.
 
@@ -179,9 +179,9 @@ When more than three sessions have servers running, the servers of the session u
 
 ## Check a server's connection
 
-Opening **Settings > MCP** starts no server. Each server shows what is already known: the state of a session connected to it, or else the result of the last check, or else **Not checked yet**. Turning a server off or on, or saving one of its secrets again, clears the result of an earlier check.
+Opening the **MCP** page starts no server. Each server shows what is already known: the state of a session connected to it, or else the result of the last check, or else **Not checked yet**. Turning a server off or on, or saving one of its secrets again, clears the result of an earlier check.
 
-![The Servers list in Settings > MCP with three servers, marked Needs secret, Failed, and Connected with 3 tools](/screenshots/mcp-servers.png)
+![The Servers list on the MCP page with three servers, marked Needs secret, Failed, and Connected with 3 tools](/screenshots/mcp-servers.png)
 
 Choose **Check connection** on a server to connect to it, list its tools, and disconnect. A check always goes through the package runner, such as `npx`, so it also picks up a new version of an `@latest` server. `openwaggle mcp list` checks every enabled server the same way.
 
@@ -195,11 +195,11 @@ A server can do more than answer tool calls:
 
 ## When something fails
 
-Open **Settings > MCP** and select the server. Its error and the last lines it printed usually say what is wrong: a missing program, a wrong URL, or an expired sign-in. Fix the configuration, then choose **Check connection**.
+Open the **MCP** page and select the server. Its error and the last lines it printed usually say what is wrong: a missing program, a wrong URL, or an expired sign-in. Fix the configuration, then choose **Check connection**.
 
 ![A failed local server's page, showing the error MCP connection closed and its last printed line, ISSUE_TRACKER_URL is not set](/screenshots/mcp-server-error.png)
 
-**Settings > MCP** lists files it cannot read, and entries that are not valid, at the top. The other servers keep working.
+The **MCP** page lists files it cannot read, and entries that are not valid, at the top. The other servers keep working.
 
 To check everything from a terminal, run:
 
@@ -218,7 +218,7 @@ The first time a new version starts, OpenWaggle converts its older MCP files and
 If the conversion cannot finish for a file, MCP servers stay off until it does, for that project, or for every project when the file is `~/.openwaggle/mcp.json`. That way a server you had turned off does not start. Until then OpenWaggle refuses changes to those servers, and the message says what to do:
 
 - "Try again shortly" means another OpenWaggle window or the command line was converting the same files. Make the change again in a moment. OpenWaggle also retries on your next change, when Settings opens, and with your next message.
-- "Fix" followed by a file means the file cannot be read, for example because its JSON is broken, or it links to a folder that is not there, such as a dotfiles folder that is not mounted. Fix or restore the file, then open **Settings > MCP** again.
+- "Fix" followed by a file means the file cannot be read, for example because its JSON is broken, or it links to a folder that is not there, such as a dotfiles folder that is not mounted. Fix or restore the file, then open the **MCP** page again.
 
 A new install has nothing to convert, so nothing waits.
 
@@ -244,11 +244,11 @@ To see every server and check that it connects, run:
 openwaggle mcp list
 ```
 
-New servers go to `~/.openwaggle/mcp.json`, or to `.openwaggle/mcp.json` in the current project with `--local`. `openwaggle mcp disable --in-project docs` turns a global server off in the current project only, like **Turn off in this project** in Settings. The project must already be open in OpenWaggle. The [command line reference](/docs/configuration/mcp-reference#command-line) lists every command and option, including `import`, `registry`, `login`, and `--exposure`.
+New servers go to `~/.openwaggle/mcp.json`, or to `.openwaggle/mcp.json` in the current project with `--local`. `openwaggle mcp disable --in-project docs` turns a global server off in the current project only, like **Turn off in this project** on the **MCP** page. The project must already be open in OpenWaggle. The [command line reference](/docs/configuration/mcp-reference#command-line) lists every command and option, including `import`, `registry`, `login`, and `--exposure`.
 
 ## OpenWaggle as an MCP server
 
-You can also go the other way and let another MCP client, such as a different agent tool, work with your OpenWaggle sessions. This is separate from the servers in Settings, and it does not start with the desktop app.
+You can also go the other way and let another MCP client, such as a different agent tool, work with your OpenWaggle sessions. This is separate from the servers on the **MCP** page, and it does not start with the desktop app.
 
 `openwaggle mcp serve` starts the server. It serves one tool, `openwaggle_hive`, with the same operations as the [`openwaggle hive`](/docs/developer-workflow/hive-cli) command. You decide who the client acts as and what it may reach:
 
