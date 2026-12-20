@@ -10,15 +10,19 @@ export type SessionHostReachabilitySource = 'event-stream' | 'desktop-heartbeat'
 
 const CONNECTED: SessionHostConnectionState = { status: 'connected' }
 
-const lostSince = new Map<SessionHostReachabilitySource, number>()
+const lostSources = new Set<SessionHostReachabilitySource>()
+/**
+ * When the current outage began: the first source lost while every source reached the Host. It
+ * holds until every source reaches it again. Following the earliest source still lost moved it
+ * when the first lost source came back before the other, and the notice read the moved `since`
+ * as a new loss: it hid, then showed again at once, a flicker on every reconnect (QA of #663).
+ */
+let outageSince: number | null = null
 let published: SessionHostConnectionState = CONNECTED
 
 function currentState() {
-  if (lostSince.size === 0) return CONNECTED
-  const state: SessionHostConnectionState = {
-    status: 'unreachable',
-    since: Math.min(...lostSince.values()),
-  }
+  if (outageSince === null) return CONNECTED
+  const state: SessionHostConnectionState = { status: 'unreachable', since: outageSince }
   return state
 }
 
@@ -39,8 +43,10 @@ export function reportSessionHostReachability(
   reachable: boolean,
   now: () => number = Date.now,
 ) {
-  if (reachable) lostSince.delete(source)
-  if (!reachable && !lostSince.has(source)) lostSince.set(source, now())
+  if (reachable) lostSources.delete(source)
+  else lostSources.add(source)
+  if (lostSources.size === 0) outageSince = null
+  else outageSince ??= now()
   publish()
 }
 
@@ -51,6 +57,7 @@ export function sessionHostConnectionState() {
 
 /** The window detached from its Host on purpose (quit, update): nothing is lost any more. */
 export function resetSessionHostReachability() {
-  lostSince.clear()
+  lostSources.clear()
+  outageSince = null
   publish()
 }
