@@ -17,6 +17,7 @@ Issue #622 records the design review of 15 December 2026, its 23 decisions and s
 - **Every agent sees the same two tools**, `save_note` and `search_notes`, whichever provider is active.
 - **One provider is active at a time.** The built-in one is **Comb** (ADR 0085). An installed provider replaces Comb; it does not run beside it. Switching offers to copy the existing Notes across. The contract has "list everything" and "save" so that nobody is locked in.
 - **A provider sees little.** It receives the Notes that are saved, requests to list or delete, and the searches the agent chooses to make through `search_notes`. It never receives the user's messages automatically. When a Session starts, OpenWaggle asks only for the Notes that are always loaded.
+- **A provider owns how it stores Notes.** Once `delete` reports a Note as deleted, or a save reports it in `replaced`, no list, search or list by source Session returns it. Whether older versions stay in storage is the provider's choice: Comb erases them (ADR 0085), and a provider that keeps revisions may keep them. A Note carries the Session it was saved from, absent for one the person wrote in Settings, and the provider stores it as given. A correction is a new Note owned by the Session that made it.
 - **The rules hold whatever the provider returns.** OpenWaggle enforces the size limit on the always-loaded set itself. It scrubs secrets from Notes and search words before they reach a provider. A cloud provider's consent screen lists saved Notes and the agent's search words, and nothing else.
 - **A provider arrives as an OpenWaggle extension package or as an existing MCP server.** An MCP server is mapped onto the five operations by a preset, one per known server, stored as data. The first presets are basic-memory and `@modelcontextprotocol/server-memory`.
 - **The provider's MCP server is hidden from Runs.** The agent reaches Notes only through OpenWaggle's two tools, so it cannot save around the rules.
@@ -38,6 +39,7 @@ Issue #622 records the design review of 15 December 2026, its 23 decisions and s
 ## Consequences
 
 - Sessions run directly from the `pi` command get no Notes in the first version.
+- Erasing a deleted or corrected Note's text is Comb's guarantee, not every provider's. With a provider that keeps revisions, deleting a Note, or the Notes of a deleted Session, leaves the old text in that provider's history. That is the provider's behaviour.
 - Providers built around taking in whole conversations, such as Mem0 or Honcho, get less than they are designed for.
 - The first release, for Chats, ships Comb alone. Extension-package and MCP providers, the consent screen, copying between providers, import from other tools, and the published contract with a template and catalogue arrive in stage 8 of #622.
 - OpenWaggle does not adopt the Open Memory Protocol yet, but keeps the five operations close to what it is converging on and reviews it at its 1.0 (decision 8 of #622). It offers to import `MEMORY.md` and `USER.md` files from Hermes Agent, OpenClaw and Anthropic's coding agent.
