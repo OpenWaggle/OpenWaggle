@@ -1,8 +1,8 @@
 /**
  * When the migration could not run at all (another process kept its lock past the wait or took it
- * while it ran, or its record or the old state could not be read), OpenWaggle's files it has not migrated yet must not
- * load: in the old format, without the `enabled` overrides, servers the old OpenWaggle had off
- * would start. Each such file is gated as failed until a later run migrates it
+ * while it ran, or its record or the old state could not be read), OpenWaggle's files it has not
+ * migrated yet must not load: in the old format, without the `enabled` overrides, servers the old
+ * OpenWaggle had off would start. Each such file is gated as failed until a later run migrates it
  * (`migration-health.ts`). A managed worktree's file is never one: the migration never handles it,
  * so nothing would clear its gate. The caller logs the failure.
  */
