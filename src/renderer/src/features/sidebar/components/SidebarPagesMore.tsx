@@ -1,5 +1,5 @@
 import { ListOrdered, MoreHorizontal } from 'lucide-react'
-import { type RefObject, useState } from 'react'
+import { lazy, type RefObject, Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
@@ -7,7 +7,7 @@ import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import type { SidebarPageDrag } from '../hooks/useSidebarPageDrag'
-import { SidebarArrangePagesDialog } from './SidebarArrangePagesDialog'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import {
   PAGE_DRAG_CLASS,
   PAGE_ROW_CLASS,
@@ -16,6 +16,35 @@ import {
   type SidebarPageFigures,
   SidebarPageFigure,
 } from './SidebarPageParts'
+
+/** Arrange pages loads on first use; opening the More menu starts the load, so it is there in time. */
+const loadArrangePagesDialog = () => import('./SidebarArrangePagesDialog')
+const LazyArrangePagesDialog = lazy(() =>
+  loadArrangePagesDialog().then((module) => ({ default: module.SidebarArrangePagesDialog })),
+)
+
+/** The dialog over the whole window. It gets the order as props: see `SidebarArrangePagesDialog`. */
+function ArrangePagesPortal({
+  onClose,
+  returnFocusTo,
+}: {
+  readonly onClose: () => void
+  readonly returnFocusTo: RefObject<HTMLElement | null>
+}) {
+  const pageOrder = useSidebarViewStore((state) => state.pageOrder)
+  const setPageOrder = useSidebarViewStore((state) => state.setPageOrder)
+  return createPortal(
+    <Suspense fallback={null}>
+      <LazyArrangePagesDialog
+        pageOrder={pageOrder}
+        setPageOrder={setPageOrder}
+        onClose={onClose}
+        returnFocusTo={returnFocusTo}
+      />
+    </Suspense>,
+    document.body,
+  )
+}
 
 function moreRowLabel(pages: readonly SidebarPageId[], figures: SidebarPageFigures) {
   const label = `More pages, ${String(pages.length)}`
@@ -52,8 +81,12 @@ export function SidebarPagesMore({
   readonly triggerRef: RefObject<HTMLButtonElement | null>
   readonly onOpen: (page: SidebarPageId) => void
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuOpen, setMenuOpenState] = useState(false)
   const [arranging, setArranging] = useState(false)
+  const setMenuOpen = (open: boolean) => {
+    if (open) void loadArrangePagesDialog()
+    setMenuOpenState(open)
+  }
   const holdsActive = activePage !== null && pages.includes(activePage)
 
   return (
@@ -137,15 +170,9 @@ export function SidebarPagesMore({
           <span className="flex-1">Arrange pages…</span>
         </Button>
       </Popover>
-      {arranging
-        ? createPortal(
-            <SidebarArrangePagesDialog
-              onClose={() => setArranging(false)}
-              returnFocusTo={triggerRef}
-            />,
-            document.body,
-          )
-        : null}
+      {arranging ? (
+        <ArrangePagesPortal onClose={() => setArranging(false)} returnFocusTo={triggerRef} />
+      ) : null}
     </>
   )
 }

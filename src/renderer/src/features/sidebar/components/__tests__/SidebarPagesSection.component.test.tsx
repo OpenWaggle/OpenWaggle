@@ -138,13 +138,14 @@ describe('moving page rows from the keyboard (ADR 0093, decision 4)', () => {
 })
 
 describe('Arrange pages (ADR 0093, decision 4)', () => {
-  function openArrange() {
+  /** The dialog loads on first use, so it is awaited. */
+  async function openArrange() {
     const menu = openMore()
     const items = within(menu).getAllByRole('menuitem')
     const arrange = items.at(-1)
     expect(arrange).toHaveTextContent('Arrange pages…')
     fireEvent.click(arrange ?? document.body)
-    return screen.getByRole('dialog', { name: 'Arrange pages' })
+    return screen.findByRole('dialog', { name: 'Arrange pages' })
   }
   const button = (name: string) => screen.getByRole('button', { name })
   /** A click as Chromium gives it: the button takes focus, then the click lands. */
@@ -153,9 +154,9 @@ describe('Arrange pages (ADR 0093, decision 4)', () => {
     fireEvent.click(button(name))
   }
 
-  it('lists every page in order with the line after the fifth, and disables the ends', () => {
+  it('lists every page in order with the line after the fifth, and disables the ends', async () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
-    const dialog = openArrange()
+    const dialog = await openArrange()
 
     const rows = [...dialog.querySelectorAll('[data-qa="sidebar-arrange-page"]')]
     expect(rows.map((item) => item.getAttribute('data-page'))).toEqual(SIDEBAR_PAGE_IDS)
@@ -169,9 +170,9 @@ describe('Arrange pages (ADR 0093, decision 4)', () => {
     expect(button('Move Waggle Mode down')).toBeDisabled()
   })
 
-  it('applies each move at once, keeps focus on the pressed button and announces it', () => {
+  it('applies each move at once, keeps focus on the pressed button and announces it', async () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
-    const dialog = openArrange()
+    const dialog = await openArrange()
     const status = within(dialog).getByRole('status')
 
     press('Move Archived items up')
@@ -203,10 +204,10 @@ describe('Arrange pages (ADR 0093, decision 4)', () => {
     expect(status).toHaveTextContent('Skills, 9 of 9')
   })
 
-  it('puts back the default order with Reset order', () => {
+  it('puts back the default order with Reset order', async () => {
     useSidebarViewStore.setState({ pageOrder: orderWithLast(['scheduled', 'memory']) })
     render(<SidebarPagesSection layout={LAYOUT} />)
-    const dialog = openArrange()
+    const dialog = await openArrange()
 
     fireEvent.click(button('Reset order'))
 
@@ -214,15 +215,15 @@ describe('Arrange pages (ADR 0093, decision 4)', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent('Default order restored')
   })
 
-  it('returns focus to the More row when it closes, by Done or by Escape', () => {
+  it('returns focus to the More row when it closes, by Done or by Escape', async () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
-    openArrange()
+    await openArrange()
     fireEvent.click(button('Done'))
     expect(screen.queryByRole('dialog', { name: 'Arrange pages' })).toBeNull()
     expect(moreRow()).toHaveFocus()
 
-    const dialog = openArrange()
+    const dialog = await openArrange()
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('dialog', { name: 'Arrange pages' })).toBeNull()
     expect(moreRow()).toHaveFocus()

@@ -108,7 +108,7 @@ const DEFERRED_SHELL_SURFACES = [
   'shell/right-panel/WorkspaceScheduledTasksSurface.tsx',
   // The Sidebar pages' bodies (ADR 0093): the sidebar reads `@/features/usage-cost` and
   // `@/features/scheduled-tasks` eagerly, and the pages load with `lazy()` when they open.
-  'routes/-sidebar-page-content.tsx',
+  'features/settings/components/SidebarPageContent.tsx',
   'features/usage-cost/components/UsageCostPage.tsx',
   'features/scheduled-tasks/components/ScheduledTasksPage.tsx',
   'features/settings/components/sections/MemorySection.tsx',

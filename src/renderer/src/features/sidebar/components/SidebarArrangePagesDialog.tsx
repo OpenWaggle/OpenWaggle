@@ -10,7 +10,6 @@ import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { movePageTo, pagePositionAnnouncement } from '../lib/sidebar-page-order'
-import { useSidebarViewStore } from '../state/sidebar-view-store'
 
 type MoveDirection = 'up' | 'down'
 
@@ -20,18 +19,24 @@ type MoveDirection = 'up' | 'down'
  * on the pressed button, or on its opposite when the move disabled it, and is announced politely.
  * The line after the fifth says where the sidebar stops and More begins at full height; a short
  * window moves more into More without changing the order.
+ *
+ * It loads on first use (`SidebarPagesMore`), so the order comes in as props: reading the sidebar's
+ * store here would tie this chunk to the startup modules behind it and split them into more chunks.
  */
 export function SidebarArrangePagesDialog({
+  pageOrder,
+  setPageOrder,
   onClose,
   returnFocusTo,
 }: {
+  /** Every page in the person's order: the first five show, the rest are behind More. */
+  readonly pageOrder: readonly SidebarPageId[]
+  readonly setPageOrder: (order: readonly SidebarPageId[]) => void
   readonly onClose: () => void
   /** The More row. The dialog makes the rest of the window inert, so focus returns once it is gone. */
   readonly returnFocusTo: RefObject<HTMLElement | null>
 }) {
   const headingId = useId()
-  const pageOrder = useSidebarViewStore((state) => state.pageOrder)
-  const setPageOrder = useSidebarViewStore((state) => state.setPageOrder)
   const [announcement, setAnnouncement] = useState('')
   const listRef = useRef<HTMLOListElement>(null)
 

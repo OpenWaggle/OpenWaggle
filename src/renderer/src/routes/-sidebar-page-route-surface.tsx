@@ -3,10 +3,13 @@ import { useFullProviderCatalog } from '@/features/providers/hooks'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 import { SidebarPageFrame } from '@/shell'
 
-// One chunk for every page body, as Settings had one: a chunk per page split the modules the
-// startup graph shares with them into ten more startup requests.
+// Every page body loads with the Settings view's own import: a chunk per page split the modules
+// the startup graph shares with them into ten more startup requests, and a chunk of their own
+// split the modules they share with Settings into more lazy chunks.
 const LazySidebarPageContent = lazy(() =>
-  import('./-sidebar-page-content').then((module) => ({ default: module.SidebarPageContent })),
+  import('@/features/settings/components').then((module) => ({
+    default: module.SidebarPageContent,
+  })),
 )
 
 /** A Sidebar page in its frame, beside the sidebar (ADR 0093). */

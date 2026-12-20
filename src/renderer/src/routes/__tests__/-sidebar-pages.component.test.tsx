@@ -10,7 +10,8 @@ import { SidebarPageRouteSurface } from '../-sidebar-page-route-surface'
 
 /*
  * The Sidebar pages (ADR 0093) in the real route tree of the main window, and each page in its
- * frame. The pages' own bodies have their own tests; here a stand-in names the body that loaded.
+ * frame. Which body each page shows is `SidebarPageContent`'s test; here a stand-in names the page
+ * whose body loaded.
  */
 const mocks = vi.hoisted(() => ({
   getProviderModels: vi.fn(async () => []),
@@ -26,21 +27,11 @@ vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi(mocks),
 }))
 
-function body(name: string) {
-  return () => <section aria-label="Page body">{name}</section>
-}
-
 vi.mock('@/features/settings/components', () => ({
-  AgentsSettingsSection: body('agents'),
-  ArchivedSection: body('archived'),
-  ExtensionsSection: body('extensions'),
-  McpSection: body('mcp'),
-  MemorySection: body('memory'),
-  WaggleSection: body('waggle'),
+  SidebarPageContent: ({ page }: { readonly page: string }) => (
+    <section aria-label="Page body">{page}</section>
+  ),
 }))
-vi.mock('@/features/scheduled-tasks/components', () => ({ ScheduledTasksPage: body('scheduled') }))
-vi.mock('@/features/skills/components', () => ({ SkillsPanel: body('skills') }))
-vi.mock('@/features/usage-cost/components', () => ({ UsageCostPageView: body('usage') }))
 
 /** ADR 0093: eight Settings tabs and three old routes became Sidebar pages. */
 const MOVED_TABS = [
