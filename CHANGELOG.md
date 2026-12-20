@@ -216,6 +216,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **sidebar:** give each section its own scroll and move nine pages out of Settings ([#662](https://github.com/OpenWaggle/OpenWaggle/pull/662))
 - **hive:** report a session's model and thinking level in read and status ([#669](https://github.com/OpenWaggle/OpenWaggle/pull/669))
 - pause a Run stopped by a usage limit for the person to pick a model ([#666](https://github.com/OpenWaggle/OpenWaggle/pull/666))
 - **providers:** show provider usage windows in the Session Summary ([#665](https://github.com/OpenWaggle/OpenWaggle/pull/665))
