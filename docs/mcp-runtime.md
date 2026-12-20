@@ -305,7 +305,9 @@ save that fails leaves `tokens()` answering with what the store held before it.
   still moves it.
 - **Writes** take the store's cross-process lock (`withProcessFileLock`, 2 s wait), read
   the encrypted layer again, and apply only what the caller changed, so a sign-in the CLI or
-  another Host saved meanwhile is kept. The decoded layer is cached while the file's inode, size,
+  another Host saved meanwhile is kept. A write whose lock was lost while it ran (another process
+  judged it stale and took it, `ProcessFileLockLostError`) is applied once more over the layer
+  read again, and fails if the lock is lost again. The decoded layer is cached while the file's inode, size,
   and mtime stay the same, so the token read on every MCP request does not decrypt each time.
 - **Writes** go to the encrypted layer only. Removing a key that exists only in Pi's file writes
   a tombstone holding the hash of Pi's value; the tombstone hides that value until Pi's file
@@ -715,8 +717,8 @@ build left next to a project file is still read as the old content. An OpenWaggl
 not loaded for a Run or an MCP App until a later run migrates it (`migration-health.ts`): it still
 has the old format, without the `enabled` overrides that keep old-off servers off. The error is
 shown in Settings > MCP and in the Run's MCP notice. That includes a run that could not take the
-migration lock within its wait: the files it has not recorded as migrated are gated the same way
-(`migration-gate.ts`), except a managed worktree's, which no run migrates. At Host start, after
+migration lock within its wait, or lost it while it ran: the files it has not recorded as migrated
+are gated the same way (`migration-gate.ts`), as waiting, except a managed worktree's, which no run migrates. At Host start, after
 one such wait the scopes left are gated at once for the usual retry, not waited for in turn.
 While old on/off state waits to be applied (OpenWaggle had an MCP setup, or that is not decided
 yet), no server of the scope connects at all, fail-closed: the overrides the migration writes

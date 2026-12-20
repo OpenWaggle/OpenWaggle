@@ -10,7 +10,11 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { runPlatformEffect } from '../../../platform/platform-services'
 import { installFileSystemOverrides } from '../../../test-support/platform-file-system'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
-import { ProcessFileLockTimeoutError, withProcessFileLock } from '../process-file-lock'
+import {
+  ProcessFileLockLostError,
+  ProcessFileLockTimeoutError,
+  withProcessFileLock,
+} from '../process-file-lock'
 import {
   forgetLockHolder,
   recordLockHolder,
@@ -165,30 +169,30 @@ describe.skipIf(process.platform === 'win32')('a process file lock left by its h
 })
 
 describe('a process file lock lost while its operation runs', () => {
-  it('ends the operation normally and leaves the lock folder to whoever has it', async () => {
+  it('lets the operation end, leaves the folder to whoever has it, and says it was lost', async () => {
     // proper-lockfile refreshes the lock every 30 s; fake setTimeout reaches that refresh now.
-    logger.warn.mockClear()
+    logger.warn.mockReset()
+    const lostLogged = new Promise<void>((resolve) => {
+      logger.warn.mockImplementationOnce(() => resolve())
+    })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     onTestFinished(() => {
       vi.useRealTimers()
     })
     const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
 
-    const result = await withProcessFileLock(target, async () => {
+    const lost = await withProcessFileLock(target, async () => {
       // Another process judged the lock stale and took it: the folder is now its.
       await fs.rm(`${target}.lock`, { recursive: true })
       await fs.mkdir(`${target}.lock`)
       await vi.advanceTimersByTimeAsync(LOCK_REFRESH_MS)
-      // The refresh's stat answers on a real I/O turn, which a loaded machine delays: before it
-      // finds the lock lost, a release would remove the other process's folder.
-      for (let turn = 0; turn < 500 && logger.warn.mock.calls.length === 0; turn += 1) {
-        await new Promise((resolve) => setImmediate(resolve))
-        await vi.advanceTimersByTimeAsync(1)
-      }
+      // The refresh's stat answers on a real I/O turn, as late as a loaded machine makes it.
+      await lostLogged
       return 'ran'
-    })
+    }).catch((error: unknown) => error)
 
-    expect(result).toBe('ran')
+    expect(lost).toBeInstanceOf(ProcessFileLockLostError)
+    expect(lost).toMatchObject({ result: 'ran' })
     expect(logger.warn).toHaveBeenCalledOnce()
     expect(await fs.readdir(path.dirname(target))).toContain('migration.json.lock')
   })

@@ -24,6 +24,24 @@ const keychain = vi.hoisted(() => {
   }
 })
 
+/** `lose()`, during a migration, does what another process taking the migration lock does. */
+const lockLoss = vi.hoisted(() => ({ lose: () => {} }))
+vi.mock('proper-lockfile', async (importOriginal) => {
+  const { rmSync } = await import('node:fs')
+  const actual = (await importOriginal<{ default: typeof import('proper-lockfile') }>()).default
+  const lock: typeof actual.lock = async (file, options) => {
+    const release = await actual.lock(file, options)
+    lockLoss.lose = () => {
+      // It judged the lock stale and removed it; this holder's next refresh finds it gone.
+      rmSync(`${file}.lock`, { recursive: true, force: true })
+      const lost = Object.assign(new Error('lock folder is gone'), { code: 'ECOMPROMISED' })
+      options?.onCompromised?.(lost)
+    }
+    return release
+  }
+  return { default: { ...actual, lock } }
+})
+
 // The shared setup gives this file a temporary HOME; the real entry point runs here.
 vi.unmock('../openwaggle-mcp-migration')
 vi.mock('../../../mcp/migration/migrate-openwaggle-mcp-files', () => ({
@@ -142,6 +160,28 @@ describe('the MCP file migration within one Host process', () => {
     await migrateOpenWaggleMcpFilesOnce('/projects/flaky')
 
     expect(migrate).toHaveBeenCalledTimes(3)
+  })
+
+  it('tries again after another process took its lock while it migrated', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    migrate
+      .mockImplementationOnce(async () => {
+        lockLoss.lose()
+        return OK
+      })
+      .mockResolvedValue(OK)
+
+    await expect(migrateOpenWaggleMcpFilesOnce('/projects/lock-lost')).resolves.toBeUndefined()
+    expect(logged.error).toHaveBeenCalledWith(
+      expect.stringContaining('MCP migration failed'),
+      expect.objectContaining({ projectPath: '/projects/lock-lost' }),
+    )
+    await migrateOpenWaggleMcpFilesOnce('/projects/lock-lost')
+    expect(migrate).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(MCP_MIGRATION_RETRY_MS)
+    await expect(migrateOpenWaggleMcpFilesOnce('/projects/lock-lost')).resolves.toEqual(OK)
+    expect(migrate).toHaveBeenCalledTimes(2)
   })
 
   it('logs a migration that throws, with its project, and tries it again later', async () => {

@@ -176,7 +176,9 @@ async function runMigration(
   readOld?: ReadOldSignIn,
 ) {
   // Two Hosts (another channel, or one starting while an old one drains) must not migrate at
-  // the same time: both would read the same record and write the same files.
+  // the same time: both would read the same record and write the same files. A migration whose
+  // lock was lost (ProcessFileLockLostError) may have written over the other's, or under it, so
+  // it fails like one that could not run, and a later call migrates again.
   const report = await withProcessFileLock(
     migrationRecordPath(homeDirectory()),
     () => migrateOnce(projectPath, readOld),

@@ -77,12 +77,14 @@ async function runWithProcessFileLock<T>(
   )
   // proper-lockfile's default throws from a timer callback: an uncaught error that ends the process.
   let compromised = false
+  let lostBecause: Error | undefined
   const lockOptions = {
     realpath: false,
     stale: LOCK_STALE_MS,
     update: LOCK_UPDATE_MS,
     onCompromised: (error: Error) => {
       compromised = true
+      lostBecause = error
       logger.warn('A file lock was lost while its operation ran; the operation goes on unlocked', {
         targetPath,
         error: error.message,
@@ -136,8 +138,9 @@ async function runWithProcessFileLock<T>(
     ? Effect.runPromise(acquireFrom(0))
     : acquireWithRetries().catch(afterContention))
   await runPlatformEffect(recordLockHolder(targetPath, holderJudge))
+  let result: T
   try {
-    return await operation()
+    result = await operation()
   } finally {
     // A lost lock may be another process's now, with its record: neither is this one's to remove.
     // The refresh that finds it lost can land at any await here, so a release it beat is not an
@@ -150,6 +153,47 @@ async function runWithProcessFileLock<T>(
         if (!compromised) throw error
       })
     }
+  }
+  // Another process may have changed the target meanwhile: what the operation did may be lost.
+  if (compromised) throw new ProcessFileLockLostError(targetPath, result, lostBecause)
+  return result
+}
+
+/**
+ * The lock was lost while the operation ran, which then finished without it: another process may
+ * have changed the target meanwhile, over this change or under it. `result` is what the operation
+ * returned.
+ */
+export class ProcessFileLockLostError extends Error {
+  readonly result: unknown
+
+  constructor(targetPath: string, result: unknown, cause: unknown) {
+    super(
+      `The lock on ${targetPath} was lost while it was being changed, so another process may have changed it too.`,
+      { cause },
+    )
+    this.name = 'ProcessFileLockLostError'
+    this.result = result
+  }
+}
+
+/**
+ * Runs `run`, a `withProcessFileLock` whose operation reads what it changes under the lock, and
+ * once more when the lock was lost while it ran, so the change is made again over what another
+ * process wrote. A second loss rejects. `merge` makes one result of the lost run's and the retry's.
+ */
+export async function retryOnceWhenProcessFileLockLost<T>(
+  run: () => Promise<T>,
+  merge: (lost: unknown, retried: T) => T = (_lost, retried) => retried,
+) {
+  try {
+    return await run()
+  } catch (error) {
+    if (!(error instanceof ProcessFileLockLostError)) throw error
+    logger.warn('Making a change again, as its file lock was lost while it was made', {
+      error: error.message,
+    })
+    return merge(error.result, await run())
   }
 }
 
@@ -172,8 +216,10 @@ function isLockContention(error: unknown) {
  * recorded beside it, so a lock whose holder is gone is taken over at once rather than after
  * `LOCK_STALE_MS`, its age rule, which still applies to a holder that is alive or that cannot be
  * judged (`process-file-lock-holder.ts`). A lock found compromised while the operation runs (its
- * folder removed, or its mtime changed by another process) is logged, and the operation ends
- * normally without taking the lock again or releasing a lock that may be another holder's.
+ * folder removed, or its mtime changed by another process) is logged, and the operation finishes
+ * without taking the lock again or releasing a lock that may be another holder's; then the call
+ * rejects with {@link ProcessFileLockLostError}, which carries the operation's result, so the
+ * caller can make its change again ({@link retryOnceWhenProcessFileLockLost}) or report it.
  */
 export async function withProcessFileLock<T>(
   targetPath: string,

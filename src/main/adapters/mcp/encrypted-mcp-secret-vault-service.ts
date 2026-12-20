@@ -26,7 +26,7 @@ import {
   withSecret,
   writeVault,
 } from './mcp-vault-file'
-import { withProcessFileLock } from './process-file-lock'
+import { retryOnceWhenProcessFileLockLost, withProcessFileLock } from './process-file-lock'
 import { platformPath } from '../../platform/platform-services'
 
 function validateSecretName(name: string) {
@@ -140,15 +140,17 @@ export function createEncryptedMcpSecretVault(
     return { version: 1 as const, secrets: await ownLegacySecrets(legacy, encryption) }
   }
 
-  /** Saves what `update` returns; when it returns the vault it was given, nothing is written. */
+  /** Saves what `update` returns, nothing when it is the vault it got; again if the lock was lost. */
   async function mutate(update: (vault: VaultFile) => VaultFile | Promise<VaultFile>) {
     const mutation = writeQueue.then(() =>
-      withProcessFileLock(filePath, async () => {
-        const current = await vaultToChange()
-        const next = await update(current)
-        if (next !== current) await writeVault(filePath, next)
-        return summaries(next)
-      }),
+      retryOnceWhenProcessFileLockLost(() =>
+        withProcessFileLock(filePath, async () => {
+          const current = await vaultToChange()
+          const next = await update(current)
+          if (next !== current) await writeVault(filePath, next)
+          return summaries(next)
+        }),
+      ),
     )
     writeQueue = mutation.then(
       () => undefined,

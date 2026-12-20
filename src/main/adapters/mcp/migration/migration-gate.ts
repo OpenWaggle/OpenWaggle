@@ -1,6 +1,6 @@
 /**
- * When the migration could not run at all (another process kept its lock past the wait, or its
- * record or the old state could not be read), OpenWaggle's files it has not migrated yet must not
+ * When the migration could not run at all (another process kept its lock past the wait or took it
+ * while it ran, or its record or the old state could not be read), OpenWaggle's files it has not migrated yet must not
  * load: in the old format, without the `enabled` overrides, servers the old OpenWaggle had off
  * would start. Each such file is gated as failed until a later run migrates it
  * (`migration-health.ts`). A managed worktree's file is never one: the migration never handles it,
@@ -8,7 +8,7 @@
  */
 
 import { settledValue } from '@shared/utils/all-in-order'
-import { ProcessFileLockTimeoutError } from '../process-file-lock'
+import { ProcessFileLockLostError, ProcessFileLockTimeoutError } from '../process-file-lock'
 import { type McpMigrationFs, nodeMcpMigrationFs } from './migration-fs'
 import { recordMcpFileMigrationOutcome } from './migration-health'
 import { globalMcpPaths, isInside, managedWorktreesRoot, projectMcpPaths } from './migration-paths'
@@ -49,7 +49,12 @@ export async function gateUnmigratedMcpFiles(input: {
   const error = input.error instanceof Error ? input.error.message : String(input.error)
   const fs = input.fs ?? nodeMcpMigrationFs
   const record = await McpMigrationRecord.load(fs, homeDir).catch(() => undefined)
-  const cause = input.error instanceof ProcessFileLockTimeoutError ? 'wait' : 'content'
+  // Both pass by themselves: the next run takes the lock and finishes.
+  const cause =
+    input.error instanceof ProcessFileLockTimeoutError ||
+    input.error instanceof ProcessFileLockLostError
+      ? 'wait'
+      : 'content'
   const projects = input.projectPaths.filter((projectPath) => projectPath !== null)
   const worktrees = managedWorktreesRoot(homeDir)
   const scopes = [null, ...projects.filter((projectPath) => !isInside(projectPath, worktrees))]

@@ -1,6 +1,6 @@
 import * as Equal from 'effect/Equal'
 import { isRecord } from '@shared/utils/validation'
-import { withProcessFileLock } from '../process-file-lock'
+import { retryOnceWhenProcessFileLockLost, withProcessFileLock } from '../process-file-lock'
 import { setAsideStoreOfLostKey } from './mcp-oauth-lost-key'
 import { keychainAnswer } from './mcp-oauth-keychain'
 import { isMissing, type OwnLayer, OwnLayerFile } from './mcp-oauth-store-file'
@@ -144,7 +144,8 @@ export function createMcpOAuthStateBackend(options: McpOAuthStateBackendOptions)
 
   /**
    * Saves what the caller changed. Under the store's cross-process lock, the layer is read again
-   * and only the changes are applied, so a sign-in another process saved meanwhile is kept.
+   * and only the changes are applied, so a sign-in another process saved meanwhile is kept; a
+   * commit whose lock was lost applies them once more over the layer read again.
    */
   async function commit(encrypted: boolean, pi: States, merged: States, next: string) {
     if (!encrypted) {
@@ -153,24 +154,29 @@ export function createMcpOAuthStateBackend(options: McpOAuthStateBackendOptions)
       applyChanges(pi, memoryLayer, merged, next)
       return
     }
-    await withProcessFileLock(
-      options.storePath,
-      async () => {
-        let layer = await file.read()
-        // A store whose key is gone can never be read again; anything else may be read later.
-        if (!layer && (await setAsideStoreOfLostKey(options.storePath, options.encryption, warn))) {
-          layer = await file.read()
-        }
-        // Writing now would replace sign-ins this process cannot read.
-        if (!layer) {
-          throw new Error(
-            'OpenWaggle MCP sign-ins cannot be decrypted right now, so this change was not saved.',
-          )
-        }
-        applyChanges(pi, layer, merged, next)
-        await file.write(layer)
-      },
-      { waitUntilAvailable: true, maxWaitMs: options.lockWaitMs ?? STORE_LOCK_WAIT_MS },
+    await retryOnceWhenProcessFileLockLost(() =>
+      withProcessFileLock(
+        options.storePath,
+        async () => {
+          let layer = await file.read()
+          // A store whose key is gone can never be read again; anything else may be read later.
+          if (
+            !layer &&
+            (await setAsideStoreOfLostKey(options.storePath, options.encryption, warn))
+          ) {
+            layer = await file.read()
+          }
+          // Writing now would replace sign-ins this process cannot read.
+          if (!layer) {
+            throw new Error(
+              'OpenWaggle MCP sign-ins cannot be decrypted right now, so this change was not saved.',
+            )
+          }
+          applyChanges(pi, layer, merged, next)
+          await file.write(layer)
+        },
+        { waitUntilAvailable: true, maxWaitMs: options.lockWaitMs ?? STORE_LOCK_WAIT_MS },
+      ),
     )
   }
 
