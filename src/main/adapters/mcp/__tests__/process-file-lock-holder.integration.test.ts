@@ -184,6 +184,7 @@ describe('a process file lock lost while its operation runs', () => {
   })
 })
 
+// POSIX, as above: the dead holder is a shell child.
 describe.skipIf(process.platform === 'win32')('taking over an abandoned lock', () => {
   it('leaves a lock folder replaced after the holder was judged gone', async () => {
     const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
@@ -228,6 +229,7 @@ function lockFoldersWithoutBirthTime() {
   onTestFinished(restore)
 }
 
+// POSIX, as above: the dead holder is a shell child. Windows file systems have birth times.
 describe.skipIf(process.platform === 'win32')('a lock folder without a birth time', () => {
   it('gets no holder record, since its inode alone can be reused', async () => {
     lockFoldersWithoutBirthTime()
@@ -249,7 +251,7 @@ describe.skipIf(process.platform === 'win32')('a lock folder without a birth tim
   })
 })
 
-describe.skipIf(process.platform === 'win32')('forgetting a lock holder', () => {
+describe('forgetting a lock holder', () => {
   it('leaves a record another holding wrote', async () => {
     const target = path.join(await temporaryTestDirectory('ow-file-lock-'), 'migration.json')
     await fs.mkdir(`${target}.lock`)
