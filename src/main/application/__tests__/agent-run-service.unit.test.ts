@@ -17,6 +17,7 @@ import {
   SessionRepository,
 } from '../../ports/session-repository'
 import { SettingsService } from '../../services/settings-service'
+import { runActivityOf } from '../agent-run/run-activity'
 import { executeAgentRun, reconcileInterruptedAgentRuns } from '../agent-run-service'
 import {
   runServiceBranchId,
@@ -178,8 +179,10 @@ describe('executeAgentRun', () => {
 
   it('records and clears the durable active run around a Pi standard run', async () => {
     let rowsDuringRun: unknown[] = []
+    let activityDuringRun: unknown
     runMock.mockImplementationOnce(() => {
       rowsDuringRun = [...activeRunRows.values()]
+      activityDuringRun = runActivityOf('run-standard-1')
     })
     const result = await Effect.runPromise(
       executeAgentRun({
@@ -203,6 +206,9 @@ describe('executeAgentRun', () => {
     })
     expect(persistSnapshotMock).toHaveBeenCalledOnce()
     expect(activeRunRows.size).toBe(0)
+    // #667: `turns` reads the Run's live progress only while it runs.
+    expect(activityDuringRun).toMatchObject({ assistantMessages: 0, toolCalls: 0 })
+    expect(runActivityOf('run-standard-1')).toBeUndefined()
   })
 
   it("hands Pi the Session's stored thinking level, not one from the message", async () => {
@@ -242,6 +248,7 @@ describe('executeAgentRun', () => {
     )
 
     expect(result).toEqual({ outcome: 'aborted' })
+    expect(runActivityOf('run-cancelled-worktree')).toBeUndefined()
     expect(activeRunRows.size).toBe(0)
   })
 
