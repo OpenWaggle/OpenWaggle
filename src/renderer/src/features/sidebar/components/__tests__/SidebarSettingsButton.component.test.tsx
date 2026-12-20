@@ -15,7 +15,7 @@ describe('SidebarSettingsButton', () => {
     expect(onOpenSettings).toHaveBeenCalledOnce()
   })
 
-  // Usage & Cost is a row in Pages now (ADR 0091).
+  // Usage & Cost is a row in Pages now (ADR 0093).
   it('has no Usage & Cost button', () => {
     render(<SidebarSettingsButton onOpenSettings={vi.fn()} />)
 

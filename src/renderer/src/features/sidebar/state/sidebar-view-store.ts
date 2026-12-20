@@ -27,7 +27,7 @@ export const DEFAULT_SESSION_SORT_MODE: SidebarSessionSortMode = 'recent'
  * Sidebar view state that outlives a launch.
  *
  * Only preferences the user authored by hand live here: the sort, collapsed projects, and the
- * section preferences of ADR 0091 (`sidebar-view-fields.ts`). Collapsing nine projects to focus
+ * section preferences of ADR 0093 (`sidebar-view-fields.ts`). Collapsing nine projects to focus
  * on one is work, and losing it on restart threw that work away. Sidebar search and its State
  * chip are deliberately absent: a search left over from three days ago would open the app on a
  * list of results with no memory of why. Sorting and collapsing rearrange, and rearrangement is
@@ -43,7 +43,7 @@ interface SidebarViewState {
    * the same project and there is no correct way to resolve that.
    */
   readonly projectExpandedByPath: Readonly<Record<string, boolean>>
-  /** Which of Projects and Chats comes first (ADR 0091). Every other section keeps its place. */
+  /** Which of Projects and Chats comes first (ADR 0093). Every other section keeps its place. */
   readonly sectionOrder: SidebarSectionOrder
   /** The most Chats grows to before it scrolls, set by dragging its edge. */
   readonly chatsHeightPx: number

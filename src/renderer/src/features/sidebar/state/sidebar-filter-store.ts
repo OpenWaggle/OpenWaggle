@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { SidebarRowState } from '../lib/sidebar-row-state'
 
 /**
- * Sidebar search (ADR 0091, decisions 11 and 12): the text in the Search field and the State chip
+ * Sidebar search (ADR 0093, decisions 11 and 12): the text in the Search field and the State chip
  * that limits the search list to one state.
  *
  * The file keeps its old name; nothing in the sidebar filters any more. While a query or a chip
@@ -27,13 +27,13 @@ interface SidebarSearchState {
    */
   readonly focusRequest: number
   /**
-   * The Search row has become the field (ADR 0091). The field also stays while it holds a query or
+   * The Search row has become the field (ADR 0093). The field also stays while it holds a query or
    * a chip is active, whatever this says, so a search is never open with nowhere to type.
    */
   readonly searchOpen: boolean
   /**
    * A chip opens the search list limited to its state, with the field focused; the same chip
-   * again closes the search and brings the sections back (ADR 0091, decision 12).
+   * again closes the search and brings the sections back (ADR 0093, decision 12).
    */
   readonly toggleState: (state: SidebarRowState) => void
   readonly setQuery: (query: string) => void

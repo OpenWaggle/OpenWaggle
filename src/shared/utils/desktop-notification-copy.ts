@@ -1,3 +1,4 @@
+import type { AgentLoopUsageLimitPause } from '../types/agent-loop-interaction'
 import type { DesktopNotificationReason } from '../types/desktop-notification'
 
 /** A preview is one line: enough to recognise the request or reply, never a transcript. */
@@ -14,6 +15,8 @@ export const DESKTOP_NOTIFICATION_BODIES: Readonly<Record<DesktopNotificationRea
   'host-loss': 'Interrupted — can be resumed',
   'agent-error': 'Agent error',
   'scheduled-task-attention': 'Scheduled task needs attention',
+  // The grouped usage-limit notice names its waiting Sessions instead (ADR 0092).
+  'usage-limit': 'Waiting for you to pick a model',
 }
 
 /** The last path segment, as the sidebar names a project without a display name. */
@@ -45,4 +48,52 @@ export function desktopNotificationPreview(text: string | null | undefined) {
   return line.length > DESKTOP_NOTIFICATION_PREVIEW_MAX_LENGTH
     ? `${line.slice(0, DESKTOP_NOTIFICATION_PREVIEW_MAX_LENGTH - 1)}…`
     : line
+}
+
+// The grouped notice of a usage-limit pause (ADR 0092), in the app's card and the notification.
+
+/** "OpenAI limit reached" or "OpenAI credits ran out". */
+export function usageLimitHeadline(input: {
+  readonly limit: AgentLoopUsageLimitPause['limit']
+  readonly providerName: string
+}) {
+  return input.limit === 'insufficient-credits'
+    ? `${input.providerName} credits ran out`
+    : `${input.providerName} limit reached`
+}
+
+/**
+ * When a limit resets, in the reader's clock: "14:32" today, "Mon 14:32" on a later day.
+ */
+export function formatUsageLimitReset(at: number, now: number) {
+  const reset = new Date(at)
+  const today = reset.toDateString() === new Date(now).toDateString()
+  // The locale joins the day and the time: "Mon 14:32", "Mo., 14:32", "14:32 (月)".
+  return reset.toLocaleTimeString([], {
+    weekday: today ? undefined : 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+/**
+ * The grouped notice for one provider's limit, in two parts: "OpenAI limit reached, resets 14:32"
+ * and "3 Sessions waiting". `text` joins them: "OpenAI limit reached, resets 14:32: 3 Sessions
+ * waiting".
+ */
+export function usageLimitNotice(input: {
+  readonly limit: AgentLoopUsageLimitPause['limit']
+  readonly providerName: string
+  readonly resetsAt?: number
+  readonly waitingSessions: number
+  readonly now: number
+}) {
+  const resets =
+    input.resetsAt === undefined
+      ? ''
+      : `, resets ${formatUsageLimitReset(input.resetsAt, input.now)}`
+  const headline = `${usageLimitHeadline(input)}${resets}`
+  const waiting =
+    input.waitingSessions === 1 ? '1 Session waiting' : `${input.waitingSessions} Sessions waiting`
+  return { headline, waiting, text: `${headline}: ${waiting}` }
 }

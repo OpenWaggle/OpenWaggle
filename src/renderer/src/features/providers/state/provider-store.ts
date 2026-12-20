@@ -143,7 +143,7 @@ function withProviderCredential(
 /** Settles older catalog loads after a newer one started, so a slow startup load cannot win. */
 let latestCatalogLoad = 0
 
-interface ProviderState {
+export interface ProviderState {
   baseProviderModels: ProviderInfo[]
   providerModels: ProviderInfo[]
   /**

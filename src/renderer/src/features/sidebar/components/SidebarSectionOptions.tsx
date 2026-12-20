@@ -13,7 +13,7 @@ const SECTION_LABEL: Readonly<Record<SidebarDetailedRowsSection, string>> = {
 }
 
 /**
- * "Detailed rows" on a section heading (ADR 0091, decision 19): gives that section's Session rows
+ * "Detailed rows" on a section heading (ADR 0093, decision 19): gives that section's Session rows
  * their second line, and only that section's. A toggle, so it says whether it is on, and its name
  * says which section it changes, since all three headings have one.
  */
@@ -79,7 +79,7 @@ function sectionOrderMove(section: 'projects' | 'chats', order: SidebarSectionOr
 }
 
 /**
- * The Section order item in the Projects and Chats menus (ADR 0091, decision 14). It says where
+ * The Section order item in the Projects and Chats menus (ADR 0093, decision 14). It says where
  * the section goes, so the result shows as it is chosen. Picking it closes the menu and swaps the
  * two; the menu gives focus back to its trigger, which moved with its section.
  */
@@ -115,7 +115,7 @@ export function SidebarSectionOrderItem({
 }
 
 /**
- * The Chats heading's controls (ADR 0091, decisions 15 and 19): "Detailed rows", "New chat", and a
+ * The Chats heading's controls (ADR 0093, decisions 15 and 19): "Detailed rows", "New chat", and a
  * menu holding the Section order item. Chats has no sort of its own; the Projects sort orders it.
  */
 export function SidebarChatsHeadActions({ onNewChat }: { readonly onNewChat: () => void }) {

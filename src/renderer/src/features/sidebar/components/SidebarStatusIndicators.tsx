@@ -24,7 +24,7 @@ function StateIcon({
 }
 
 /**
- * State chips across the whole sidebar, in the State strip above Settings (ADR 0091, decision 12).
+ * State chips across the whole sidebar, in the State strip above Settings (ADR 0093, decision 12).
  *
  * They exist so a state can be reached without hunting through projects: one click opens Sidebar
  * search limited to that state, every failing session wherever it lives, with the field focused so

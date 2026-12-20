@@ -31,7 +31,7 @@ interface SidebarBranchActionDeps {
   readonly defaultModel: SupportedModelId
   readonly sessions: readonly SessionSummary[]
   readonly showToast: (message: string) => void
-  /** A Sidebar page is open (ADR 0091), read when an archive settles: the reader stays on it. */
+  /** A Sidebar page is open (ADR 0093), read when an archive settles: the reader stays on it. */
   readonly isOnSidebarPage: () => boolean
 }
 

@@ -124,7 +124,7 @@ const sectionHeads = () =>
   qa('sidebar-section-head').map((head) => head.firstElementChild?.textContent)
 const resizeHandle = () => screen.getByRole('separator', { name: 'Resize Chats' })
 
-describe('Sidebar sections (ADR 0091)', () => {
+describe('Sidebar sections (ADR 0093)', () => {
   beforeEach(resetStores)
   afterEach(() => vi.restoreAllMocks())
 

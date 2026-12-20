@@ -79,7 +79,7 @@ describe('a Run that ends in the active Session', () => {
     expect(endRunInActiveSession(false)).toBeGreaterThan(0)
   })
 
-  it('is not seen while Settings or a Sidebar page is open over it (ADR 0091)', () => {
+  it('is not seen while Settings or a Sidebar page is open over it (ADR 0093)', () => {
     expect(endRunInActiveSession(true)).toBeUndefined()
   })
 })

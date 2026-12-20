@@ -5,7 +5,19 @@ import type { IpcInvokeChannel } from './ipc'
  * longer exists, which a window claims, names, then acknowledges. Revision 37 shipped in beta.56
  * without them, so a revision-37 Host would refuse them as unknown.
  */
-export const HOST_UI_REVISION_38_REQUIRED_CHANNELS = [
+const HOST_UI_REVISION_38_KEPT_WORKTREE_CHANNELS = [
   'sessions:claim-kept-worktree-notices',
   'sessions:acknowledge-kept-worktree-notices',
+] as const satisfies readonly IpcInvokeChannel[]
+/**
+ * The Session Summary's Usage section ships with revision 38 too, added before 38 shipped (#511,
+ * ADR 0091): how much of a provider's usage allowance is used, read by the Session Host with the
+ * provider's stored credential, which never leaves it.
+ */
+const HOST_UI_REVISION_38_PROVIDER_USAGE_CHANNELS = [
+  'providers:get-usage',
+] as const satisfies readonly IpcInvokeChannel[]
+export const HOST_UI_REVISION_38_REQUIRED_CHANNELS = [
+  ...HOST_UI_REVISION_38_KEPT_WORKTREE_CHANNELS,
+  ...HOST_UI_REVISION_38_PROVIDER_USAGE_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

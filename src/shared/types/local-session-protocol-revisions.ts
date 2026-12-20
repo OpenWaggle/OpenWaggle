@@ -175,6 +175,14 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * sessionless events exactly and would reject the new kind, and a revision-37 Host does not know
  * the channels, so the window narrows to 38: an older client is refused, and a revision-38 app that
  * finds a revision-37 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 38 also carries the Session Summary's Usage section (`providers:get-usage`, #511,
+ * ADR 0091), added before 38 shipped: how much of a provider's usage allowance is used, as
+ * normalized rows the Host reads with the stored credential.
+ * Revision 38 also carries the usage-limit pause (#511, ADR 0092), added before 38 shipped: a
+ * person-only confirm interaction's `usageLimit` (the limit, the offered model choices, the reset
+ * time), the confirm response's `usageLimit` choice (continue on a model or wait for the reset),
+ * `auto_retry_start`'s `retriesAt` for the wait the person chose, and the desktop notification
+ * target kind and reason `usage-limit` for the one notice per provider.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

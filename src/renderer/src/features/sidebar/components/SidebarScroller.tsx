@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 const SESSION_LOAD_MORE_THRESHOLD_PX = 240
 
 /**
- * The list area of one sidebar section, which scrolls inside itself (ADR 0091).
+ * The list area of one sidebar section, which scrolls inside itself (ADR 0093).
  *
  * Pinned, Chats and Projects each have one, and no two lists of Sessions share one. They used to
  * share a single scroll area, because when only the project list scrolled, nine Pinned rows pushed

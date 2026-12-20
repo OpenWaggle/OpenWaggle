@@ -28,7 +28,7 @@ function moreHoldsAttention(pages: readonly SidebarPageId[], figures: SidebarPag
 
 /**
  * The More row: the count of the pages it holds, and a menu that opens them and ends with
- * "Arrange pages…" (ADR 0091, decision 4). A page in the menu keeps its figure, and the row shows
+ * "Arrange pages…" (ADR 0093, decision 4). A page in the menu keeps its figure, and the row shows
  * the attention dot while Scheduled tasks sits behind it, so folding rows into More never hides
  * that something needs the person.
  *

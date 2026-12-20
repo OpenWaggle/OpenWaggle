@@ -50,7 +50,7 @@ beforeEach(() => {
   archiveSession.mockClear()
 })
 
-describe('the sidebar beside a Sidebar page (ADR 0091)', () => {
+describe('the sidebar beside a Sidebar page (ADR 0093)', () => {
   it('archives the Session the reader left for the page and stays on the page', async () => {
     archiveTheSessionLeftAt('/pages/memory')
 

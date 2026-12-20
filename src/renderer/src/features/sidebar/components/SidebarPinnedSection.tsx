@@ -57,7 +57,7 @@ interface SidebarPinnedSectionProps {
   readonly onReorder: (sessionId: SessionId, targetIndex: number) => void
 }
 
-/** The Pinned heading's menu (ADR 0091, decision 21): the Pinned sort. A pick closes it. */
+/** The Pinned heading's menu (ADR 0093, decision 21): the Pinned sort. A pick closes it. */
 function PinnedOptionsMenu({ sort }: { readonly sort: PinnedSortControlState }) {
   const { mode: sortMode, menuOpen: sortMenuOpen, onSetMenuOpen, onSetMode } = sort
   return (
@@ -88,7 +88,7 @@ function PinnedOptionsMenu({ sort }: { readonly sort: PinnedSortControlState }) 
 /**
  * The Pinned section: every Pinned session, in the active Pinned sort, between Pages and the
  * two lists. Rendered only when something is pinned, so an unused feature costs no space. It shows
- * up to five rows and scrolls inside itself (ADR 0091), fewer in a short window.
+ * up to five rows and scrolls inside itself (ADR 0093), fewer in a short window.
  *
  * Reordering is drag-and-drop and only offered in Manual order — the derived sorts are
  * computed from session data, so dragging within them would have nothing to write.

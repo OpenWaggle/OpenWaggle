@@ -2,7 +2,7 @@ import { SIDEBAR_PAGE_IDS, type SidebarPageId, isSidebarPageId } from '@/shared/
 import { SIDEBAR_ROW_PX } from '../constants/sidebar-layout'
 
 /**
- * The sidebar view preferences ADR 0091 added: the order of Projects and Chats, the height of
+ * The sidebar view preferences ADR 0093 added: the order of Projects and Chats, the height of
  * Chats, the order and fold of Pages, and "Detailed rows" per section. Each is read through a
  * sanitiser, so a hand-edited or half-written entry falls back to its default.
  */

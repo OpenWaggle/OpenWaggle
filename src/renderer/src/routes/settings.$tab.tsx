@@ -6,7 +6,7 @@ import { SettingsRouteSurface } from './-settings-route-surface'
 
 export const Route = createFileRoute('/settings/$tab')({
   beforeLoad: ({ params }) => {
-    // Eight tabs left Settings for Sidebar pages (ADR 0091); a saved link lands on the page.
+    // Eight tabs left Settings for Sidebar pages (ADR 0093); a saved link lands on the page.
     if (isSidebarPageId(params.tab)) {
       redirect({ to: '/pages/$page', params: { page: params.tab }, replace: true, throw: true })
     }

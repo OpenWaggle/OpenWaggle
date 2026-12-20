@@ -47,7 +47,7 @@ describe('useActiveParentWorkerVisit (ADR 0065)', () => {
     expect(markVisited).toHaveBeenCalledWith(QUEEN)
   })
 
-  it('leaves the parent unseen while Settings or a Sidebar page is open over her (ADR 0091)', () => {
+  it('leaves the parent unseen while Settings or a Sidebar page is open over her (ADR 0093)', () => {
     const markVisited = vi.fn()
     useSessionStatusStore.setState({ markVisited })
     useChatStore.setState({ activeSessionId: QUEEN })

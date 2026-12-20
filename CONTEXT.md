@@ -318,7 +318,7 @@ _Avoid_: automatic prompt injection, eager definition loading, foreign-agent dis
 
 **Agents page**:
 The **Sidebar page** for listing, validating, creating, editing, duplicating, importing, and deleting project- and user-scoped Agent definition documents while leaving their Markdown files canonical.
-_Avoid_: Agent definitions settings surface (it left Settings in ADR 0091), session sidebar section, Agent role picker, proprietary definition database
+_Avoid_: Agent definitions settings surface (it left Settings in ADR 0093), session sidebar section, Agent role picker, proprietary definition database
 
 **Parent concurrency limit**:
 The user-configurable maximum number of child sessions that one parent session may have running concurrently.
@@ -583,8 +583,12 @@ A provider refusing requests for seconds or minutes because too many arrived too
 _Avoid_: quota, usage limit
 
 **Provider usage limit**:
-The allowance a provider plan grants over a period, such as a ChatGPT or Claude subscription's hourly, weekly or monthly use. It resets on its own; until then the person waits or chooses another connection or model. OpenWaggle never switches for them.
+The allowance a provider plan grants over a period, such as a ChatGPT or Claude subscription's hourly, weekly or monthly use. It resets on its own; until then the person waits or chooses another connection or model. OpenWaggle never switches for them. A Run it stops takes a **Usage-limit pause**.
 _Avoid_: quota, rate limit (a usage limit lasts hours, not seconds), credits
+
+**Usage-limit pause**:
+What a Run does when a **Provider usage limit** or exhausted **Provider credits** stops it: it waits for the person instead of failing, keeps its run slot, and only a person answers it. The person picks a model to continue on from an empty picker (the allowed models of other providers), waits for the reset when the provider named one, or stops the Run. Continue retries the failed step on the picked model without repeating a tool call. One notice gathers every Session the same provider's limit paused. A **Provider rate limit** never pauses a Run, and a Waggle Run fails instead (ADR 0092).
+_Avoid_: fallback, auto-switch (OpenWaggle never switches the model), quota pause
 
 **Provider credits**:
 The money a pay-as-you-go provider account holds, or the spending cap set on it. When it runs out, only paying, raising the cap or choosing another connection or model lets the Run continue.
@@ -605,6 +609,10 @@ _Avoid_: project model, project selected model, project preference model
 **Provider rate-limit wait**:
 How long a provider asked OpenWaggle to wait after refusing a request as too many, read from its `Retry-After` or reset headers. Pi's retry of that Run waits exactly that long, and every other Run in the Session Host on the same provider connection, the Queen's or a Worker's, holds its next request until the wait is over. A wait over two minutes is not retried: the Run ends and says when to try again.
 _Avoid_: backoff (Pi's own fixed retry delay), cooldown, quota
+
+**Usage window**:
+One limit a provider counts against a plan or key, as the Session Summary's **Usage** section shows it: a period such as 5 hours or a week, with the percent used and when it resets, or a balance with no limit, such as credits. The Session Host reads usage windows from the provider with the credential Pi already holds, never renewing it, and only the rows reach the window. A window is **Near limit** at 80% used and **Limit reached** at 100%.
+_Avoid_: quota (one window is not the whole allowance), rate limit (a rate limit is one kind of window), usage (alone: ambiguous with **Usage statistics** and the **Usage & Cost view**)
 
 **Run start**:
 An operation that begins a new run from submitted input while the target session is idle.
@@ -1545,7 +1553,7 @@ _Avoid_: pinned pages (a Pinned session is something else), favourites, quick li
 
 **Archived items**:
 The **Sidebar page** that lists every archived session and archived branch in one searchable list, so a session archived by mistake is found again by what the user remembers about it: words from its title or transcript, its project, or roughly when it was archived. The sidebar's own lists never show archived sessions.
-_Avoid_: trash, recycle bin, archive library, Settings > Archived items (it left Settings in ADR 0091)
+_Avoid_: trash, recycle bin, archive library, Settings > Archived items (it left Settings in ADR 0093)
 
 **Archive time**:
 When a session or branch was archived; archiving an already archived item keeps it. It is its own fact, separate from the session's `updated_at`, and it drives the Today / Yesterday / This week grouping and the Archived date filter in **Archived items**.
@@ -1646,7 +1654,7 @@ Sidebar state the user authored and expects to survive a relaunch: the session s
 _Avoid_: sidebar settings (it is not in Settings), layout state (window geometry is a different thing)
 
 **Sidebar filter**:
-A narrowing of the sidebar that hides sessions in place. The sidebar has none since ADR 0091: the text field became **Sidebar search** and a **State chip** opens that search. Kept as the name of what search is not. A filter is never persisted, because one that subtracts sessions should not outlive the intent behind it.
+A narrowing of the sidebar that hides sessions in place. The sidebar has none since ADR 0093: the text field became **Sidebar search** and a **State chip** opens that search. Kept as the name of what search is not. A filter is never persisted, because one that subtracts sessions should not outlive the intent behind it.
 _Avoid_: search (that is **Sidebar search**, which lists results instead of narrowing in place), sidebar view preference (that persists; this does not)
 
 **Sidebar search**:
@@ -3015,7 +3023,7 @@ _Avoid_: automations panel, scheduler sidebar
 
 **Scheduled tasks page**:
 The **Sidebar page** that lists every **Scheduled task** in every project beside one task's detail, with the same detail, actions and editor as the **Scheduled panel**, and holds **Background start**.
-_Avoid_: Scheduled tasks settings (it left Settings in ADR 0091), automations page, inbox, scheduler dashboard
+_Avoid_: Scheduled tasks settings (it left Settings in ADR 0093), automations page, inbox, scheduler dashboard
 
 **Scheduled summary section**:
 The Session Summary section that lists the **Heartbeats** that run in the open Session, or the **Launch schedule** that started it, each opening its task and offering Run now, Pause, Edit and Delete from its menu, as Codex's thread summary does.
@@ -3101,8 +3109,9 @@ _Avoid_: snooze, do not disturb (the operating system's), silence
 A notification delivered to another device, such as a phone, through a hosted relay; OpenWaggle v1 has none.
 _Avoid_: Desktop notification (that one stays on this computer)
 
-- A **Desktop notification** belongs to exactly one Session; a newer one for the same Session replaces the older one rather than stacking.
+- A **Desktop notification** belongs to exactly one Session, except a **Usage-limit pause**'s, which belongs to one provider's limit (below); a newer one for the same Session or limit replaces the older one rather than stacking.
 - **Needs you** notifies for any Session, Workers included: a Run that parked an approval or a question for the person, or a Worker that became **Stuck**. A Stuck Worker notifies once, and again only after it stops being Stuck and becomes Stuck again.
+- A **Usage-limit pause** notifies once per provider, not once per Session: one **Needs you** notification names the limit, the reset time when known and how many Sessions wait, updates without a sound as more Sessions pause on it, and opens the Session that waited first.
 - Ready to read notifies when the work the person asked a root Session for is finished, once per request. A message sent while nothing below the Session is running is answered when the Session's Run has completed and no **Running Workers** remain, whichever ends last: the Session's own Run or the last Worker Run, the moment its row becomes **Done below**. A message sent while Workers are already running is a question about work in progress, so its reply notifies as soon as that Run completes. A Hive wake Run, or a Run whose Workers are still running, does not notify on its own. Needs you and Failed or interrupted never wait for Workers.
 - Failed or interrupted notifies when a root Session's Run fails, stops waiting for an answer that never came, or is interrupted by losing the **Session Host**, except when the Host was stopped to install an update. A Run the person interrupted never notifies.
 - A Worker's completion, failure, review request or request for help never notifies the person, because its **Next actor** is its parent; pinning a Worker to the sidebar does not change that.

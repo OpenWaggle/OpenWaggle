@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 interface ReaderPlaceState {
   /**
-   * Settings or a Sidebar page fills the main area (ADR 0091). The chat store still names the
+   * Settings or a Sidebar page fills the main area (ADR 0093). The chat store still names the
    * Session the reader left for it, but they are not looking at that Session, so a Run that ends
    * in it is not seen.
    */

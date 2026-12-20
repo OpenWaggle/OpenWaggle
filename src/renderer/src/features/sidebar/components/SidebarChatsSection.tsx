@@ -40,7 +40,7 @@ function chatHighlight(chat: SessionSummary, active: SidebarChatsActive) {
  * folder and are Chats too; like a project Queen's, they live in the Hive panel, and the Chat's
  * row reports the ones that need you.
  *
- * Its own section (ADR 0091): as tall as its rows up to the height the person dragged it to, then
+ * Its own section (ADR 0093): as tall as its rows up to the height the person dragged it to, then
  * it scrolls. With nothing to list it shows only its heading, whose controls stay: "Detailed rows",
  * "New chat" and the menu with the Section order item.
  */

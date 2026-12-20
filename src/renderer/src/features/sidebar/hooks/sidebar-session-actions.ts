@@ -35,7 +35,7 @@ export interface SidebarRemovalNavigation {
   /** Leave every session without creating a new draft session. */
   readonly clearActiveSession: () => void
   /**
-   * A Sidebar page is open (ADR 0091), read at settle time. The chat store still names the
+   * A Sidebar page is open (ADR 0093), read at settle time. The chat store still names the
    * Session the reader left for it, but they are not viewing that Session.
    */
   readonly isOnSidebarPage: () => boolean

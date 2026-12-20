@@ -37,7 +37,7 @@ export interface SidebarSearchFieldModel {
 }
 
 /**
- * The Search action row, which becomes the text field in place (ADR 0091, decision 10).
+ * The Search action row, which becomes the text field in place (ADR 0093, decision 10).
  *
  * The row, Mod+F or a State chip opens the field and focuses it. Escape clears the query and the
  * chip, closes the field and puts the row back with focus on it, which brings the sections back.

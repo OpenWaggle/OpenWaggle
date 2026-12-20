@@ -20,7 +20,7 @@ export function todaySpendLabel(view: UsageCostView, now: Date) {
 }
 
 /**
- * Today's spend for the Usage & Cost row in the sidebar (ADR 0091 decision 7), as `$41.80`, or
+ * Today's spend for the Usage & Cost row in the sidebar (ADR 0093 decision 7), as `$41.80`, or
  * null while it is unknown or zero. It reads the page's view through the same query, and rendering
  * it is the sidebar's job.
  */

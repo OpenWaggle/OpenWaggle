@@ -68,7 +68,7 @@ export interface SidebarProjectActionDeps {
   readonly clearActiveSession: () => void
   /** The live active session, read after the confirmation and the archives settle. */
   readonly getActiveSessionId: () => string | null
-  /** A Sidebar page is open (ADR 0091), read when a removal settles: the reader stays on it. */
+  /** A Sidebar page is open (ADR 0093), read when a removal settles: the reader stays on it. */
   readonly isOnSidebarPage: () => boolean
   readonly clearTransientDraftContext: () => void
 }

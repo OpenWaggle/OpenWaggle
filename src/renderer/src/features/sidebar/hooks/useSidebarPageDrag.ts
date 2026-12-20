@@ -21,7 +21,7 @@ function clearDropTarget(event: DragEvent<HTMLElement>) {
 }
 
 /**
- * Drag and drop for the Pages section (ADR 0091, decision 4): among the shown rows, from a shown row
+ * Drag and drop for the Pages section (ADR 0093, decision 4): among the shown rows, from a shown row
  * onto More, and from a More item onto a shown row, where the last shown row goes behind More. It
  * works as the Pinned rows do (native drag and drop under a custom type, feedback written to the
  * nodes), with the drop line drawn on the edge the page lands on.

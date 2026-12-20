@@ -7,7 +7,7 @@ export const PAGE_ROW_CLASS =
   'no-drag flex h-7 w-full gap-2 px-2 font-normal text-sm text-text-secondary'
 
 /**
- * The figures a page row shows after its name (ADR 0091, decision 7): only the two that move while
+ * The figures a page row shows after its name (ADR 0093, decision 7): only the two that move while
  * the person works. Read once for the whole section, so the sidebar holds one spend query.
  */
 export interface SidebarPageFigures {

@@ -9,7 +9,7 @@ const LazySidebarPageContent = lazy(() =>
   import('./-sidebar-page-content').then((module) => ({ default: module.SidebarPageContent })),
 )
 
-/** A Sidebar page in its frame, beside the sidebar (ADR 0091). */
+/** A Sidebar page in its frame, beside the sidebar (ADR 0093). */
 export function SidebarPageRouteSurface({ page }: { readonly page: SidebarPageId }) {
   // Waggle and Agents choose models from every provider, as they did in Settings.
   useFullProviderCatalog()

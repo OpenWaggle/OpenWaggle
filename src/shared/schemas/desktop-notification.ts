@@ -81,11 +81,18 @@ const notificationIdSchema = Schema.String.pipe(
 
 /**
  * What a Desktop notification is about. Almost always one Session; a Launch schedule that needs
- * attention has no Session, so its notification belongs to the Scheduled task.
+ * attention has no Session, so its notification belongs to the Scheduled task. A provider's usage
+ * limit that paused several Sessions is one notification for all of them (ADR 0092), which opens
+ * the Session that waited first.
  */
 export const desktopNotificationTargetSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('session'), sessionId: notificationIdSchema }),
   Schema.Struct({ kind: Schema.Literal('scheduled-task'), taskId: notificationIdSchema }),
+  Schema.Struct({
+    kind: Schema.Literal('usage-limit'),
+    provider: notificationIdSchema,
+    sessionId: notificationIdSchema,
+  }),
 ])
 
 /** A Desktop notification as the Session Host publishes and lists it. */

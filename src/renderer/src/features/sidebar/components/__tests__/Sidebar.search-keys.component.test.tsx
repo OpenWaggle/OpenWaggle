@@ -59,7 +59,7 @@ beforeEach(() => {
   navigateMock.mockReset()
 })
 
-describe('the search list’s highlight (ADR 0091, decision 11)', () => {
+describe('the search list’s highlight (ADR 0093, decision 11)', () => {
   it('stops at the last row on ArrowDown and at the first on ArrowUp', () => {
     searchAudit()
 

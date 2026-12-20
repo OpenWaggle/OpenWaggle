@@ -70,7 +70,7 @@ function SortMenuItem({
 }
 
 /**
- * The Projects heading's menu (ADR 0091, decision 16): the Projects sort, a Sort by group (date or
+ * The Projects heading's menu (ADR 0093, decision 16): the Projects sort, a Sort by group (date or
  * name) and an Order group for that field, then the Section order item. The sort orders Chats too
  * (decision 22), so it has no menu of its own there.
  *

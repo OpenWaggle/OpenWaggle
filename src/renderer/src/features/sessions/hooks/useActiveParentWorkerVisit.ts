@@ -22,7 +22,7 @@ function workersLastRunEndedAt(sessions: readonly SessionSummary[], sessionId: s
  * stays open counts, so marking the open Session unread is not undone.
  *
  * The chat store still names the parent while Settings or a Sidebar page is open over it
- * (ADR 0091). It is not on screen then, so a Worker Run that ends meanwhile is not seen and the
+ * (ADR 0093). It is not on screen then, so a Worker Run that ends meanwhile is not seen and the
  * parent's row shows Done; going back to her is the visit.
  */
 export function useActiveParentWorkerVisit() {

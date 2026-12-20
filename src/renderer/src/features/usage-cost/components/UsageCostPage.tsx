@@ -61,7 +61,7 @@ function formatTierSummary(totals: UsageCostBucket) {
 
 /**
  * The Usage & Cost page's body. It opens in the Sidebar page frame, which names it and holds the
- * window's drag region (ADR 0091).
+ * window's drag region (ADR 0093).
  */
 export function UsageCostPage({ state }: UsageCostPageProps) {
   return (

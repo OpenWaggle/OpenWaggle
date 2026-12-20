@@ -11,7 +11,7 @@ import {
 } from '../state/scheduled-tasks-navigation-store'
 import { useOpenChatSessionId } from './useOpenChatSessionId'
 
-/** The Scheduled tasks page, a Sidebar page (ADR 0091). */
+/** The Scheduled tasks page, a Sidebar page (ADR 0093). */
 const SCHEDULED_TASKS_PAGE = { to: '/pages/$page', params: { page: 'scheduled' } } as const
 
 function isChatPath(pathname: string) {

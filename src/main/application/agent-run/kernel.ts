@@ -2,6 +2,7 @@ import type { AgentSendPayload, HydratedAgentSendPayload } from '@shared/types/a
 import type { SessionDetail } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
 import type { AgentKernelRunMemory } from '../../ports/agent-kernel-memory'
+import type { AgentKernelUsageLimitPause } from '../../ports/agent-kernel-usage-limit-pause'
 import { type AgentKernelRunInput, AgentKernelService } from '../../ports/agent-kernel-service'
 import { hydratePayloadAttachments } from '../run-handler-utils'
 import type { AgentRunInput } from './types'
@@ -11,6 +12,7 @@ interface AgentRunKernelPreflight {
   readonly compactionThresholdPercent: number
   readonly chatInstructions?: string
   readonly memory?: AgentKernelRunMemory
+  readonly usageLimitPause?: AgentKernelUsageLimitPause
   readonly skillToggles?: Record<string, boolean>
   readonly agentDefinitionToggles?: Record<string, boolean>
   readonly enabledOpenWaggleExtensionPackagePaths?: readonly string[]
@@ -91,6 +93,7 @@ function preflightOptions(preflight: AgentRunKernelPreflight) {
   return {
     ...(preflight.chatInstructions ? { chatInstructions: preflight.chatInstructions } : {}),
     ...(preflight.memory ? { memory: preflight.memory } : {}),
+    ...(preflight.usageLimitPause ? { usageLimitPause: preflight.usageLimitPause } : {}),
     ...(preflight.skillToggles ? { skillToggles: preflight.skillToggles } : {}),
     ...(preflight.agentDefinitionToggles
       ? { agentDefinitionToggles: preflight.agentDefinitionToggles }

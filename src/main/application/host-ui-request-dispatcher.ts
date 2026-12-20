@@ -42,7 +42,7 @@ import {
   TWO_ARGUMENTS,
   twoInputs,
 } from './host-ui-operation-validation'
-import { getHostUiProviderModels } from './host-ui-provider-operation'
+import { getHostUiProviderModels, getHostUiProviderUsage } from './host-ui-provider-operation'
 import { raceHostUiRequestWithSignal } from './host-ui-request-cancellation'
 import {
   dispatchHostBackedSessionGuiOperation,
@@ -216,6 +216,7 @@ function dispatchHostUiChannel(
         )
       }),
     )
+    .with('providers:get-usage', () => getHostUiProviderUsage(args))
     .with('project-config:set-preferences', () => twoInputs(args, setProjectPreferencesOperation))
     .with('project-config:remove-project-model', () =>
       oneOrTwoInputs(args, removeProjectModelOperation),

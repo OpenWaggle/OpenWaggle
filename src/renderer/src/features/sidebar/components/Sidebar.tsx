@@ -61,7 +61,7 @@ export function Sidebar() {
          */
         className={`flex h-full ${SIDEBAR_LAYOUT.WIDTH_CLASS} shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal`}
       >
-        {/* The whole sidebar never scrolls: each section scrolls inside itself (ADR 0091). */}
+        {/* The whole sidebar never scrolls: each section scrolls inside itself (ADR 0093). */}
         <div className="flex min-h-0 flex-1 flex-col">
           <SidebarTitleBar isFullscreen={controller.isFullscreen} />
           <SidebarPrimaryActions
@@ -69,7 +69,7 @@ export function Sidebar() {
             onNewChat={controller.handleNewChat}
             search={search.field}
           />
-          {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0091). */}
+          {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0093). */}
           {controller.search.active ? (
             <SidebarSearchResults
               results={controller.search.results}

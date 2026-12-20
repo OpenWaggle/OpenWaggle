@@ -59,7 +59,7 @@ function actionsWith(place: { onSidebarPage: boolean }) {
   return { actions, navigate, selectSession, clearActiveSession }
 }
 
-describe('removing the Session the reader left for a Sidebar page (ADR 0091)', () => {
+describe('removing the Session the reader left for a Sidebar page (ADR 0093)', () => {
   it('archives it and stays on the page, forgetting the Session', async () => {
     const { actions, navigate, selectSession, clearActiveSession } = actionsWith({
       onSidebarPage: true,

@@ -148,7 +148,7 @@ describe('archiving the branch that is open in a Session', () => {
     )
   })
 
-  it('leaves a reader on a Sidebar page where they are (ADR 0091)', async () => {
+  it('leaves a reader on a Sidebar page where they are (ADR 0093)', async () => {
     const navigate = archiveOpenBranch(true)
 
     await vi.waitFor(() => expect(apiMock.archiveSessionBranch).toHaveBeenCalled())

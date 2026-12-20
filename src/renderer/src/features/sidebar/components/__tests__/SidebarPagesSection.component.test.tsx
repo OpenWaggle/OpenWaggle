@@ -42,7 +42,7 @@ beforeEach(() => {
   useSidebarViewStore.setState({ pageOrder: SIDEBAR_PAGE_IDS, pagesFolded: false })
 })
 
-describe('page row figures (ADR 0091, decision 7)', () => {
+describe('page row figures (ADR 0093, decision 7)', () => {
   it('shows today’s spend after Usage & Cost and the dot on Scheduled tasks', () => {
     figures.todaySpend = '$41.80'
     figures.needsAttention = true
@@ -88,7 +88,7 @@ describe('page row figures (ADR 0091, decision 7)', () => {
   })
 })
 
-describe('moving page rows from the keyboard (ADR 0091, decision 4)', () => {
+describe('moving page rows from the keyboard (ADR 0093, decision 4)', () => {
   it('moves the focused row with Alt+ArrowUp and Alt+ArrowDown, keeping focus and announcing', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
@@ -137,7 +137,7 @@ describe('moving page rows from the keyboard (ADR 0091, decision 4)', () => {
   })
 })
 
-describe('Arrange pages (ADR 0091, decision 4)', () => {
+describe('Arrange pages (ADR 0093, decision 4)', () => {
   function openArrange() {
     const menu = openMore()
     const items = within(menu).getAllByRole('menuitem')

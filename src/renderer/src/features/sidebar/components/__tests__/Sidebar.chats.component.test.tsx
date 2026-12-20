@@ -148,7 +148,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
     ipc.listPinnedSessions.mockResolvedValue([])
   })
 
-  // Projects comes first by default (ADR 0091, amending ADR 0076).
+  // Projects comes first by default (ADR 0093, amending ADR 0076).
   it('lists Chats under Chats, below Projects', async () => {
     await renderSidebar()
 
@@ -213,7 +213,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
     },
   )
 
-  // A section with nothing to list shows only its heading (ADR 0091).
+  // A section with nothing to list shows only its heading (ADR 0093).
   it('shows only its heading when there are no Chats', async () => {
     resetStores([PROJECT_SESSION])
     await renderSidebar()

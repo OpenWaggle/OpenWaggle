@@ -27,7 +27,7 @@ interface SidebarDraftRowProps {
 /**
  * The unsaved session a project, or a new Chat, is about to start.
  *
- * It is the height of the Session rows around it (ADR 0091, decision 13), so the section's layout
+ * It is the height of the Session rows around it (ADR 0093, decision 13), so the section's layout
  * counts it as one of them: one line with "Draft" where a row's time goes, or with "Detailed
  * rows" two lines, the second saying "Draft" where a state word goes and "unsaved" where a
  * timestamp goes. A row of another height made the one row that is not yet a session look like a

@@ -15,7 +15,7 @@ import { useSidebarViewStore } from '../state/sidebar-view-store'
 type MoveDirection = 'up' | 'down'
 
 /**
- * "Arrange pages…" (ADR 0091, decision 4): every page in the person's order, with Move up and Move
+ * "Arrange pages…" (ADR 0093, decision 4): every page in the person's order, with Move up and Move
  * down for the keyboard and for anyone who does not drag. A move applies at once and keeps focus
  * on the pressed button, or on its opposite when the move disabled it, and is announced politely.
  * The line after the fifth says where the sidebar stops and More begins at full height; a short

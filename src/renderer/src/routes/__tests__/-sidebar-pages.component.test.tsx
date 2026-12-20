@@ -9,7 +9,7 @@ import { routeTree } from '../../routeTree.gen'
 import { SidebarPageRouteSurface } from '../-sidebar-page-route-surface'
 
 /*
- * The Sidebar pages (ADR 0091) in the real route tree of the main window, and each page in its
+ * The Sidebar pages (ADR 0093) in the real route tree of the main window, and each page in its
  * frame. The pages' own bodies have their own tests; here a stand-in names the body that loaded.
  */
 const mocks = vi.hoisted(() => ({
@@ -42,7 +42,7 @@ vi.mock('@/features/scheduled-tasks/components', () => ({ ScheduledTasksPage: bo
 vi.mock('@/features/skills/components', () => ({ SkillsPanel: body('skills') }))
 vi.mock('@/features/usage-cost/components', () => ({ UsageCostPageView: body('usage') }))
 
-/** ADR 0091: eight Settings tabs and three old routes became Sidebar pages. */
+/** ADR 0093: eight Settings tabs and three old routes became Sidebar pages. */
 const MOVED_TABS = [
   'waggle',
   'extensions',

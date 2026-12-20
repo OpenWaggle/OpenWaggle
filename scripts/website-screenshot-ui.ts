@@ -173,7 +173,7 @@ export async function openSettingsSection(page: Page, section: string, heading?:
   await waitForUi(page)
 }
 
-/** The frame a Sidebar page opens in, beside the sidebar (ADR 0091). */
+/** The frame a Sidebar page opens in, beside the sidebar (ADR 0093). */
 export function sidebarPageFrame(page: Page) {
   return page.locator('[data-sidebar-page-frame]')
 }

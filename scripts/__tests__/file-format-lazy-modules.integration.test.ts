@@ -9,6 +9,8 @@ import { parseMarkdown as parseMarkdownUnbuilt } from '../../src/main/adapters/m
 import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../../src/main/adapters/markdown-parser/markdown-parser-module-file'
 import { loadPlistModule } from '../../src/main/adapters/plist/plist'
 import { PLIST_MODULE_FILE_NAME } from '../../src/main/adapters/plist/plist-module-file'
+import { loadTomlModule } from '../../src/main/adapters/toml/toml'
+import { TOML_MODULE_FILE_NAME } from '../../src/main/adapters/toml/toml-module-file'
 import { loadYauzlModule } from '../../src/main/adapters/yauzl/yauzl'
 import { YAUZL_MODULE_FILE_NAME } from '../../src/main/adapters/yauzl/yauzl-module-file'
 import { FILE_FORMAT_LAZY_MODULES } from '../vite/file-format-lazy-modules'
@@ -58,6 +60,7 @@ describe('the file format lazy modules', () => {
       JSZIP_MODULE_FILE_NAME,
       MARKDOWN_PARSER_MODULE_FILE_NAME,
       YAUZL_MODULE_FILE_NAME,
+      TOML_MODULE_FILE_NAME,
     ])
     expect(MAIN_LAZY_MODULES).toEqual(expect.arrayContaining([...FILE_FORMAT_LAZY_MODULES]))
   })
@@ -117,6 +120,15 @@ describe('the file format lazy modules', () => {
     read.close()
 
     expect(names).toEqual(['manifest.json', 'server/', 'server/index.js'])
+  })
+
+  it('parses a Cargo config through the TOML file and fails invalid TOML as the package does', () => {
+    const { parse } = loadTomlModule(path.join(outDir, TOML_MODULE_FILE_NAME), NODE)
+
+    expect(parse('[alias]\nb = "build"\nt = ["test", "--all"]\n')).toEqual({
+      alias: { b: 'build', t: ['test', '--all'] },
+    })
+    expect(() => parse('[alias\n')).toThrow(/TOML/u)
   })
 
   it('refuses a file that is not the module the build emits', () => {

@@ -1,5 +1,5 @@
 /**
- * How tall each sidebar section may be (ADR 0091, decision 9 of `docs/specs/sidebar-sections.md`).
+ * How tall each sidebar section may be (ADR 0093, decision 9 of `docs/specs/sidebar-sections.md`).
  *
  * Projects takes the spare height and keeps a minimum: its heading and `projects.minRows` rows.
  * When the sections do not fit with that minimum, space is taken in a fixed order, a row at a

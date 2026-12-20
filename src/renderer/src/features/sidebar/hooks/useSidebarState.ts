@@ -105,7 +105,7 @@ export function useSidebarState() {
     projectDisplayNames,
   })
 
-  // A Pinned shortcut is positional over the whole section, which no search narrows (ADR 0091).
+  // A Pinned shortcut is positional over the whole section, which no search narrows (ADR 0093).
   const pinnedRows = buildPinnedSessionRows({
     pins,
     sessions: sessions.sessions,

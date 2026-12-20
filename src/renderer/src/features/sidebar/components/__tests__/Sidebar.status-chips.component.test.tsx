@@ -178,7 +178,7 @@ describe('Sidebar status chips and project pips', () => {
 
   /**
    * The point of the chips: one click lists a state wherever it lives, including in projects the
-   * user has not expanded (ADR 0091, decision 12).
+   * user has not expanded (ADR 0093, decision 12).
    */
   it('opens the search list limited to its state, across every project', () => {
     seedStatuses()

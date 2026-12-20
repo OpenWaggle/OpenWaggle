@@ -101,7 +101,7 @@ const toast = () => useUIStore.getState().toastData
 describe('useGlobalCommandActions', () => {
   it.each([
     ['settings', { to: '/settings' }],
-    // ADR 0091: these left Settings and open as Sidebar pages.
+    // ADR 0093: these left Settings and open as Sidebar pages.
     ['skills', { to: '/pages/$page', params: { page: 'skills' } }],
     ['waggle', { to: '/pages/$page', params: { page: 'waggle' } }],
     ['extensions', { to: '/pages/$page', params: { page: 'extensions' } }],

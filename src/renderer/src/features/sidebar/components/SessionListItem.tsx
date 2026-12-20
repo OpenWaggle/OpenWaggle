@@ -84,7 +84,7 @@ interface SessionListItemProps {
   readonly workerAttention?: QueenWorkerAttention
   /** Name the Worker's parent on line two: which Pinned rows do, since Pinned lists a Worker without its Queen. */
   readonly showLineageParent?: boolean
-  /** The section's "Detailed rows" is on: draw the second line (ADR 0091, decision 19). */
+  /** The section's "Detailed rows" is on: draw the second line (ADR 0093, decision 19). */
   readonly detailed?: boolean
   /**
    * Extra props for the row element itself, so a caller can make the row a drag source
@@ -160,7 +160,7 @@ function useRowContextMenu() {
 
 /**
  * A session row: status glyph, then the title line, and the detail line when its section's
- * "Detailed rows" is on (ADR 0091, decisions 13 and 19).
+ * "Detailed rows" is on (ADR 0093, decisions 13 and 19).
  *
  * One line by default: the glyph, the title, a Queen's Worker count and the time. What the second
  * line says is then the title control's accessible description, so a screen reader loses nothing.

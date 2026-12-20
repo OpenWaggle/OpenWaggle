@@ -32,6 +32,8 @@ flowchart LR
 
 [Web search](/docs/using-openwaggle/web-search) sends each question the agent writes to a search service. With **Automatic**, that is OpenAI's own search when the session's model runs on a ChatGPT sign-in, and otherwise Exa, then DuckDuckGo when Exa is at its limit or down. Your computer fetches the pages the agent reads. **Settings > Web search** shows the service in use, and turns web search off.
 
+While the Session Summary shows [**Usage**](/docs/using-openwaggle/session-summary#check-your-provider-usage), OpenWaggle asks the provider of the session's model how much of your plan or key is used, with the sign-in or key Pi already has. That request carries no conversation, and it goes to OpenAI for OpenAI Codex, Anthropic for a Claude sign-in, and OpenRouter for an OpenRouter key.
+
 A local model endpoint can keep the model requests on your machine. Tools, web search, extensions, browser pages and MCP servers can still reach the network, so a local model alone does not make your work offline. OpenWaggle itself also contacts the network, as described in [Usage statistics and update checks](#usage-statistics-and-update-checks) and [The session search model](#the-session-search-model).
 
 ## Before you work on sensitive code

@@ -30,7 +30,7 @@ Load when touching `src/main/adapters/mcp/`, the MCP page or `bun run test:mcp:c
 
 ## An agent in OpenWaggle reads Pi's MCP wording rewritten
 
-`forOpenWaggleMcpSurface` runs `withOpenWaggleMcpGuidance` on every tool result of every Run, the agent's own `bash` and `read` output included. An agent that reads `mcp-openwaggle-surface.ts`, its tests or Pi's `extensions/mcp/index.js` through a tool sees Pi's `/mcp` and `/login` sentences already replaced, so `replaceAll(<Pi's sentence>, <OpenWaggle's>)` looks like it replaces a string with itself. Read the real bytes with `od -c`, or edit those files with a script that matches the file, not the tool output (ADR 0091 wording change, December 2026).
+`forOpenWaggleMcpSurface` runs `withOpenWaggleMcpGuidance` on every tool result of every Run, the agent's own `bash` and `read` output included. An agent that reads `mcp-openwaggle-surface.ts`, its tests or Pi's `extensions/mcp/index.js` through a tool sees Pi's `/mcp` and `/login` sentences already replaced, so `replaceAll(<Pi's sentence>, <OpenWaggle's>)` looks like it replaces a string with itself. Read the real bytes with `od -c`, or edit those files with a script that matches the file, not the tool output (ADR 0093 wording change, December 2026).
 
 ## MCP sign-in pages open through the desktop app (ADR 0079)
 
