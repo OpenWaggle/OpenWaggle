@@ -73,6 +73,7 @@ import {
   testApiKeyOperation,
   updateSettingsOperation,
 } from './settings-operations'
+import { interruptSessionRunsForUpdate } from './update-run-interruption'
 import { authorizeHostUiWorkspaceProject } from './workspace-project-authorization'
 
 const THREE_ARGUMENTS = 3
@@ -192,6 +193,13 @@ function dispatchHostUiChannel(
       Effect.gen(function* () {
         yield* requireHostUiArgCount(args, 0)
         return yield* listHostUiActiveActivities()
+      }),
+    )
+    .with('agent:interrupt-runs-for-update', () =>
+      Effect.gen(function* () {
+        yield* requireHostUiArgCount(args, 0)
+        yield* interruptSessionRunsForUpdate()
+        return undefined
       }),
     )
     .with('agent:get-context-usage', () =>

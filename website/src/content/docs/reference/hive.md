@@ -65,6 +65,20 @@ A run is one turn of the agent working in a session, from your message to its fi
 
 When you stop or interrupt a run before the agent wrote anything, the transcript gets no empty reply. Whatever the agent had already written stays.
 
+The transcript names who stopped a run, under the turn it stopped:
+
+| Stopped by | Transcript line |
+| --- | --- |
+| You, in the app or from your own CLI | **Stopped by you** |
+| **Restart now** on an update | **Stopped by the app update** |
+| The Hive's Queen | **Interrupted by the Queen** |
+| Another session's agent | **Interrupted by** and that session's title |
+| An access profile or an MCP client | **Interrupted by** and the profile's name, or **Interrupted by a CLI or MCP client** |
+
+A run lost when OpenWaggle or the Session Host closed keeps its **Run interrupted** notice instead. The Session Host also logs every stop with the session, the run, the caller and the run's state before it.
+
+Before an agent stops a run that looks stuck, it should check the run's progress and who started it, as [Check a run's progress](#check-a-runs-progress) describes. The `hive` tool's `help` says so for `interrupt`, `interrupt_descendants` and `replace`. A run you started in a worker yourself is yours: an agent should not stop it unless you ask. The Session Host does not refuse the stop.
+
 ## Manage sessions
 
 | Action | Capability | What it does |
@@ -132,6 +146,20 @@ The CLI and the MCP tool keep the narrower defaults. These options change what t
 Without options, `list` leaves archived sessions out, and so does `search` from the CLI or MCP. `delegations_list` returns delegations in every state, newest first. Every listed or read session reports its `depth` in its Hive, `0` for the top-level session.
 
 `search` matches words. A session matches when it contains every word you search for, anywhere in it. A transcript match carries a `snippet` from its best matching message, the one with the most of your words, and the most recent of those. Its `transcriptMatch` names that message's `nodeId`, `runId` and `createdOrder`, so `items` with `afterCreatedOrder` can read what came after it.
+
+### Check a run's progress
+
+A run saves its transcript when it ends. Until then `turns` reports `nodeCount: 0` for it, however long it has worked, and its `updatedAt` stays close to `createdAt`. Read its progress from these fields instead. The Session Host keeps them in memory while it runs the run, so they start at zero after the Session Host restarts.
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `activity` | each active entry of `turns` | The run's live progress. Finished runs have none and keep their saved values. |
+| `activeRunActivity` | `status`, and `runtime` of `read` | The same for the session's active run. |
+| `lastActivityAt` | in both | When the run last did anything: streamed text, a tool call or a tool's output. |
+| `assistantMessages` | in both | Replies the run has finished so far. |
+| `toolCalls` | in both | Tool calls it has finished so far. Calls a tool makes itself are not counted. |
+| `runningTool` | in both | The tool call still running, with its `name` and `startedAt`. A long call that prints nothing, or a `wait`, sends no events for minutes. |
+| `activeRunStartedBy` | `status`, and `runtime` of `read` | Who started the active run: `kind` is `user` (you, in the app or from your own CLI), `session-agent` (another session's agent, with its `sessionId`), `client` (an access profile or MCP client) or `other`, with the `callerId`. `hiveWake: true` marks a run OpenWaggle started on a parent for its workers' results. |
 
 `agent_definitions_list` and `agent_definitions_search` read the caller's own project. With `projectPath` they read another project, which needs `sessions:create` and `sessions:discover`. A worker cannot read another project (`capability_denied`). A top-level session that cannot reach that project gets `target_scope_denied`. They refuse a folder that does not exist, or that is neither open in OpenWaggle nor has a session there.
 

@@ -5,6 +5,7 @@ import type {
   LocalSessionProfileManagementRequest,
 } from '@shared/types/local-session-profile-management'
 import * as Effect from 'effect/Effect'
+import { createLogger } from '../logger'
 import { AgentRunInterruptionService } from '../ports/agent-run-interruption-service'
 import { LocalSessionProfileRepository } from '../ports/local-session-profile-repository'
 import {
@@ -28,11 +29,19 @@ import {
 import { withLocalSessionProfileMutationLock } from './local-session-profile-mutation-lock'
 
 const PROFILE_REVOCATION_INTERRUPTION_CONCURRENCY = 8
+const logger = createLogger('session-host/run-interruption')
 
 function interruptRevokedRuns(outcome: LocalSessionProfileManagementOutcome, replayed: boolean) {
   if (replayed || outcome.effect !== 'profile-revoked') return Effect.void
   return Effect.gen(function* () {
     const interruption = yield* AgentRunInterruptionService
+    // Every stop is logged with its cause (#667); these Runs end because their profile went.
+    for (const run of outcome.interruptedRuns) {
+      logger.info('Run stopped by a profile revocation', {
+        ...run,
+        callerId: `profile:${outcome.profile.id}`,
+      })
+    }
     yield* Effect.forEach(outcome.interruptedRuns, (run) => interruption.interrupt(run), {
       concurrency: PROFILE_REVOCATION_INTERRUPTION_CONCURRENCY,
       discard: true,

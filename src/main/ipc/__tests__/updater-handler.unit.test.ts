@@ -12,7 +12,6 @@ const mockShowMessageBoxOptions: { readonly message?: string }[] = []
 const mockShowMessageBoxOwners: unknown[] = []
 const senderWindows = new Map<unknown, DesktopWindow>()
 const mockShowMessageBox = vi.fn(() => Promise.resolve({ response: 2 }))
-const mockInterruptSessionRun = vi.fn((_sessionId: string) => Effect.void)
 const handlers = new Map<string, (...args: unknown[]) => unknown>()
 
 vi.mock('electron', () => ({
@@ -47,7 +46,10 @@ vi.mock('../../update-status', () => ({
 vi.mock('../../application/gui-session-command-router', () => ({
   invokeConfiguredHostUi: (channel: string) => {
     mockHostChannels.push(channel)
-    return Promise.resolve({ handled: true, result: mockListActiveRuns() })
+    return Promise.resolve({
+      handled: true,
+      result: channel === 'agent:list-active-runs' ? mockListActiveRuns() : undefined,
+    })
   },
 }))
 vi.mock('../../application/host-ui-agent-operation', () => ({
@@ -60,10 +62,6 @@ vi.mock('../../desktop-ui', () => ({
     mockShowMessageBoxOptions.push(options)
     return mockShowMessageBox()
   },
-}))
-vi.mock('../../application/session-run-interruption-command', () => ({
-  interruptSessionRunThrough: (_dispatch: unknown, sessionId: string) =>
-    mockInterruptSessionRun(sessionId),
 }))
 
 vi.mock('../../logger', () => ({
@@ -128,7 +126,7 @@ describe('updater-handler', () => {
       mockListActiveRuns.mockReset()
       mockListActiveRuns.mockReturnValue([])
       mockShowMessageBox.mockClear()
-      mockInterruptSessionRun.mockClear()
+      mockHostChannels.length = 0
       senderWindows.clear()
     })
 
@@ -166,9 +164,9 @@ describe('updater-handler', () => {
       expect(mockShowMessageBoxOptions.at(-1)?.message).toBe('1 agent run is still working.')
     })
 
-    it('stops active runs before installing on Restart now', async () => {
+    // The Session Host stops them as the app's update, so their transcripts say so (#667).
+    it('asks the Session Host to stop active runs for the update before installing on Restart now', async () => {
       mockListActiveRuns
-        .mockReturnValueOnce([{ activity: 'agent-run', sessionId: 'session-1' }])
         .mockReturnValueOnce([{ activity: 'agent-run', sessionId: 'session-1' }])
         .mockReturnValueOnce([{ activity: 'agent-run', sessionId: 'session-1' }])
         .mockReturnValue([])
@@ -177,7 +175,7 @@ describe('updater-handler', () => {
 
       await handlers.get('updater:install')?.({})
 
-      expect(mockInterruptSessionRun).toHaveBeenCalledWith('session-1')
+      expect(mockHostChannels).toContain('agent:interrupt-runs-for-update')
       expect(mockInstallUpdate).toHaveBeenCalledOnce()
     })
 
@@ -209,7 +207,6 @@ describe('updater-handler', () => {
         await vi.advanceTimersByTimeAsync(3_000)
         expect(mockListActiveRuns).toHaveBeenCalledTimes(4)
         expect(mockInstallUpdate).toHaveBeenCalledOnce()
-        expect(mockInterruptSessionRun).not.toHaveBeenCalled()
         expect(new Set(mockHostChannels)).toEqual(new Set(['agent:list-active-runs']))
       } finally {
         vi.useRealTimers()
@@ -240,18 +237,15 @@ describe('updater-handler', () => {
     it('stops active runs and installs without asking', async () => {
       mockGetUpdateStatus.mockReturnValue({ type: 'downloaded', version: '1.0.0' })
       const activeRun = { activity: 'agent-run', sessionId: 'session-1' }
-      mockListActiveRuns
-        .mockReturnValueOnce([activeRun])
-        .mockReturnValueOnce([activeRun])
-        .mockReturnValue([])
+      mockListActiveRuns.mockReturnValueOnce([activeRun]).mockReturnValue([])
       mockShowMessageBox.mockClear()
-      mockInterruptSessionRun.mockClear()
+      mockHostChannels.length = 0
       registerUpdaterHandlers()
 
       await handlers.get('updater:install-now')?.({})
 
       expect(mockShowMessageBox).not.toHaveBeenCalled()
-      expect(mockInterruptSessionRun).toHaveBeenCalledWith('session-1')
+      expect(mockHostChannels).toContain('agent:interrupt-runs-for-update')
       expect(mockInstallUpdate).toHaveBeenCalledOnce()
     })
   })

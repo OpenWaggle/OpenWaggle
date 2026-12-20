@@ -5,10 +5,13 @@ import * as Effect from 'effect/Effect'
 import type { SessionControlRunIntent } from '../domain/session-control/message-aggregate'
 import { replaceWithExternalSessionRun } from '../domain/session-control/run-lifecycle'
 import { SessionControlRepositoryError } from '../errors'
+import { createLogger } from '../logger'
 import type { SessionControlRunLifecycleRepositoryShape } from '../ports/session-control-run-lifecycle-repository'
 import { loadSessionControlState, persistSessionControlState } from './sqlite-session-control-state'
 import { reservedFollowUpIds } from './sqlite-session-follow-up-reservation'
 import { workerRunAdmissionRefusal } from './sqlite-worker-run-admission'
+
+const logger = createLogger('session-host/run-interruption')
 
 function repositoryError(operation: string, cause: unknown) {
   return new SessionControlRepositoryError({ operation, cause })
@@ -74,6 +77,13 @@ export function replaceWithExternal(
             UPDATE session_runs SET status = ${'interrupted'}, updated_at = ${now}
             WHERE id = ${state.run.runId} AND session_id = ${input.sessionId}
           `
+          // Every stop is logged with its cause (#667).
+          logger.info('Run replaced by an external Run', {
+            sessionId: input.sessionId,
+            runId: state.run.runId,
+            callerId: input.intent.callerId,
+            previousState: state.run.state,
+          })
         }
         yield* persistSessionControlState(sql, replaced.state, now)
         return {

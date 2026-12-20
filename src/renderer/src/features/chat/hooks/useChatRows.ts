@@ -3,6 +3,7 @@ import type { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionInterruptedRun } from '@shared/types/session'
+import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
 import type { useStreamingPhase } from '@/features/chat/hooks/useStreamingPhase'
 import type { AgentCompactionStatus } from './useAgentChat.types'
@@ -28,6 +29,7 @@ export function useChatRows(inputs: {
   compactionStatus?: AgentCompactionStatus | null
   compactionAnchorMessages?: readonly UIMessage[]
   turnDurationsByAnchorMessageId: ReadonlyMap<string, number> | undefined
+  runStoppersByAnchorMessageId?: ReadonlyMap<string, SessionRunStopper>
   expandedTurnKeys?: ReadonlySet<string>
   extensionStatus?: Parameters<typeof buildChatRows>[0]['extensionStatus']
   movedFromChat?: Parameters<typeof buildChatRows>[0]['movedFromChat']
@@ -57,6 +59,9 @@ export function useChatRows(inputs: {
     ...(inputs.turnDurationsByAnchorMessageId === undefined
       ? {}
       : { turnDurationsByAnchorMessageId: inputs.turnDurationsByAnchorMessageId }),
+    ...(inputs.runStoppersByAnchorMessageId === undefined
+      ? {}
+      : { runStoppersByAnchorMessageId: inputs.runStoppersByAnchorMessageId }),
     ...(inputs.expandedTurnKeys === undefined ? {} : { expandedTurnKeys: inputs.expandedTurnKeys }),
     ...(inputs.extensionStatus === undefined ? {} : { extensionStatus: inputs.extensionStatus }),
     ...(inputs.movedFromChat === undefined ? {} : { movedFromChat: inputs.movedFromChat }),

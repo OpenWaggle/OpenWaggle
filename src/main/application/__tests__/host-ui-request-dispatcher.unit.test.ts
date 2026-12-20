@@ -8,6 +8,7 @@ import { McpSecretVaultService } from '../../ports/mcp-secret-vault-service'
 import { ProviderService } from '../../ports/provider-service'
 import { SettingsService } from '../../services/settings-service'
 import { dispatchHostUiRequest } from '../host-ui-request-dispatcher'
+import { registerUpdateRunInterruption } from '../update-run-interruption'
 
 const settingsService = SettingsService.of({
   get: () => Effect.succeed(DEFAULT_SETTINGS),
@@ -23,7 +24,10 @@ const mcpSecretVaultService = McpSecretVaultService.of({
   remove: () => Effect.succeed([]),
 })
 
-function request(channel: 'settings:get' | 'providers:get-models', args: readonly unknown[] = []) {
+function request(
+  channel: 'settings:get' | 'providers:get-models' | 'agent:interrupt-runs-for-update',
+  args: readonly unknown[] = [],
+) {
   return {
     contractVersion: 1,
     requestId: 'request-host-ui',
@@ -217,6 +221,24 @@ describe('Host UI request dispatcher', () => {
       response: { result: { value: [{ provider: 'openai', models: [{ id: 'openai/gpt-5' }] }] } },
     })
     await expect(dispatch([null, 'everything'])).rejects.toThrow('Provider catalog scope')
+  })
+
+  // #667: Restart now stops Runs in the Host, as the app's update rather than as the person.
+  it('stops Runs for an update through the Host the bootstrap registered', async () => {
+    const stops: string[] = []
+    registerUpdateRunInterruption(async () => {
+      stops.push('stopped')
+    })
+
+    const result = await runWithoutRequirements(
+      dispatchHostUiRequest({
+        caller: { callerId: 'gui:local-user' },
+        request: request('agent:interrupt-runs-for-update'),
+      }),
+    )
+
+    expect(stops).toEqual(['stopped'])
+    expect(result.response.result).toEqual({ kind: 'undefined' })
   })
 
   it('validates the Host transport argument count before executing an operation', async () => {

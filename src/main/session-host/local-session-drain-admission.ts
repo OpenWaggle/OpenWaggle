@@ -61,9 +61,11 @@ const SETTLING_CONTROL_OPERATIONS: ReadonlySet<string> = new Set([
 ])
 const SETTLING_ACTION_OPERATIONS: ReadonlySet<string> = new Set(['stop', 'stop-setup', 'output'])
 /** Host UI channels that change state but start no work, as each area of machine work lists. */
-const SETTLING_HOST_UI_CHANNELS: ReadonlySet<string> = new Set(
-  HOST_UI_REVISION_35_SETTLING_CHANNELS,
-)
+const SETTLING_HOST_UI_CHANNELS: ReadonlySet<string> = new Set([
+  ...HOST_UI_REVISION_35_SETTLING_CHANNELS,
+  // Stops Runs for an update the person chose to install now: it ends the work a drain waits for.
+  'agent:interrupt-runs-for-update',
+])
 
 function field(value: unknown, key: string) {
   const result: unknown =

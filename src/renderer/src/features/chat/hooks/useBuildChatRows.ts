@@ -1,6 +1,7 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { SessionInterruptedRun } from '@shared/types/session'
+import type { SessionRunStopper } from '@shared/types/session-run-activity'
 import type { AgentTransportCustomEvent } from '@shared/types/stream'
 import type { WaggleMessageMetadata } from '@shared/types/waggle'
 import type { StreamingPhaseState } from '@/features/chat/hooks/useStreamingPhase'
@@ -20,6 +21,7 @@ import {
   movedToProjectDividerIndex,
   movedToProjectRow,
 } from '../lib/moved-to-project-row'
+import { runStoppedRowsByMessageIndex } from '../lib/run-stopped-row'
 import { showsOnlyHiddenSessionsToolCalls } from '../lib/sessions-tool-visibility'
 import { applyTurnFolds, type TurnFoldInput } from '../lib/turn-fold'
 import { markTurnReplies } from '../lib/turn-reply-actions'
@@ -56,6 +58,8 @@ interface BuildChatRowsParams {
   compactionAnchorMessages?: readonly UIMessage[]
   /** Durable per-turn durations keyed by terminal assistant message id (turn checkpoints). */
   turnDurationsByAnchorMessageId?: ReadonlyMap<string, number>
+  /** Who stopped each interrupted turn, keyed by its last assistant message id (#667). */
+  runStoppersByAnchorMessageId?: ReadonlyMap<string, SessionRunStopper>
   /** Turn keys the user expanded in this session (fold state is in-memory). */
   expandedTurnKeys?: ReadonlySet<string>
   /** What the Run's Pi extensions say they are doing, shown on its status row. */
@@ -146,14 +150,21 @@ export function buildChatRows(params: BuildChatRowsParams) {
   const cards = placeCards(params)
   const hasPlacedCards = cards.afterMessageIndex.size > 0
   const movedDivider = movedToProjectDivider(params)
+  const stoppedRows = runStoppedRowsByMessageIndex(
+    params.messages,
+    params.runStoppersByAnchorMessageId,
+  )
   const appendCardsAfter = (index: number) => {
-    // Rows are rebuilt on every streamed delta: a transcript with neither allocates nothing here.
-    if (!hasPlacedCards && movedDivider === null) return
+    // Rows are rebuilt on every streamed delta: a transcript with none allocates nothing here.
+    if (!hasPlacedCards && movedDivider === null && stoppedRows.size === 0) return
     const divider = movedDivider?.index === index ? [movedDivider.row] : []
     const placed = hasPlacedCards ? (cards.afterMessageIndex.get(index) ?? []) : []
+    // A turn's stop line closes it: after the cards its Run placed there.
+    const stopped = stoppedRows.get(index)
+    const closing = stopped ? [...placed, stopped] : placed
     // Cards after a message came before the move; before the first message, after it.
     rows.push(
-      ...(index === BEFORE_FIRST_MESSAGE ? [...divider, ...placed] : [...placed, ...divider]),
+      ...(index === BEFORE_FIRST_MESSAGE ? [...divider, ...closing] : [...closing, ...divider]),
     )
   }
   const lastMessage = params.messages[params.messages.length - 1]

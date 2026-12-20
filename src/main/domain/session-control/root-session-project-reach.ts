@@ -23,8 +23,18 @@ type ReachScope = Pick<LocalSessionProfileScope, 'all'>
  */
 export const HOST_SHUTDOWN_CALLER_ID = 'local-user:host-shutdown'
 
-/** Who may stop a Run in-process: the desktop user, or the Host as it shuts down. */
-export type InProcessInterruptCallerId = 'gui:local-user' | typeof HOST_SHUTDOWN_CALLER_ID
+/**
+ * The desktop app stopping Runs for an update the person chose to install now (Restart now, #667).
+ * It acts with the desktop user's authority (`local-user:`), so a Worker it stops still wakes its
+ * parent, and the transcript names the update as what stopped the Run.
+ */
+export const APP_UPDATE_CALLER_ID = 'local-user:app-update'
+
+/** Who may stop a Run in-process: the desktop user, the app's update, or the Host shutting down. */
+export type InProcessInterruptCallerId =
+  | 'gui:local-user'
+  | typeof APP_UPDATE_CALLER_ID
+  | typeof HOST_SHUTDOWN_CALLER_ID
 
 export function isProfileCallerId(callerId: string) {
   return callerId.startsWith(PROFILE_CALLER_PREFIX)

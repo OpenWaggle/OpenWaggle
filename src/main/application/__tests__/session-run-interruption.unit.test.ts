@@ -26,8 +26,14 @@ vi.mock('../../logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }))
 
-import { HOST_SHUTDOWN_CALLER_ID } from '../../domain/session-control/root-session-project-reach'
-import { interruptAllSessionRuns } from '../session-run-interruption'
+import {
+  APP_UPDATE_CALLER_ID,
+  HOST_SHUTDOWN_CALLER_ID,
+} from '../../domain/session-control/root-session-project-reach'
+import {
+  interruptAllSessionRuns,
+  interruptAllSessionRunsForUpdate,
+} from '../session-run-interruption'
 
 // The dispatcher is mocked, so the services its type names are never used.
 function runWithoutRequirements(effect: Effect.Effect<void, unknown, unknown>) {
@@ -111,6 +117,24 @@ describe('interrupting every Run at a drain deadline', () => {
         },
       },
     })
+  })
+
+  // #667: Restart now stopped Runs as the person, so their transcripts said "Stopped by you".
+  it('stops every Run as the app update for Restart now', async () => {
+    mocks.activities.mockReturnValue([{ sessionId: 'session-a' }])
+    mocks.dispatch.mockImplementation(({ payload }) =>
+      contract(payload) === 'session-query-v2'
+        ? statusResponse('run-a')
+        : { contract: 'session-control-v2', response: {} },
+    )
+
+    await runWithoutRequirements(interruptAllSessionRunsForUpdate())
+
+    const callers = mocks.dispatch.mock.calls
+      .map(([input]) => input)
+      .filter((input) => contract(input.payload) === 'session-control-v2')
+      .map((input) => input.caller)
+    expect(callers).toEqual([{ callerId: APP_UPDATE_CALLER_ID }])
   })
 
   it('cancels a standalone compaction when the Session has no active Run', async () => {
