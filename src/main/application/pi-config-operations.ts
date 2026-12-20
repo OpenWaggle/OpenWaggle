@@ -41,7 +41,7 @@ export function listWagglePresetsOperation(rawProjectPath?: unknown) {
 }
 
 /**
- * Settings > Waggle > New Custom Preset sends the form with an empty id, as it always has; the
+ * New Custom Preset on the Waggle Mode page sends the form with an empty id, as it always has; the
  * Session Host gives the new preset its id. Any other id must name a preset.
  */
 function withNewPresetId(rawPreset: unknown) {

@@ -6,7 +6,7 @@ export function useScheduledTaskLaunchedBy(sessionId: string) {
   return useScheduledTaskIndexStore((state) => state.launchedBy[sessionId] ?? null)
 }
 
-/** Whether any Scheduled task needs attention, for the Settings tab's dot. */
+/** Whether any Scheduled task needs attention, for the dot on the Scheduled tasks row. */
 export function useScheduledTasksNeedAttention() {
   return useScheduledTaskIndexStore((state) => state.attentionCount > 0)
 }

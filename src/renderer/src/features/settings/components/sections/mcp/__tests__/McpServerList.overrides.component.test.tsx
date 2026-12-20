@@ -19,7 +19,7 @@ const OPENWAGGLE_GLOBAL = {
 } as const
 const PROJECT_PI = { fileId: 'project-pi', path: `${PROJECT}/.pi/mcp.json` } as const
 
-describe('Settings > MCP list rows', () => {
+describe('The MCP page list rows', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.getMcpServerStatuses.mockResolvedValue([])

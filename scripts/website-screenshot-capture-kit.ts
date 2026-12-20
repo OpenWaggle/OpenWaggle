@@ -4,7 +4,12 @@ import type { Locator, Page } from '@playwright/test'
 import sharp from 'sharp'
 import type { ScreenshotFile, WebsiteScreenshot } from './website-screenshot-manifest'
 import { drawOutline, type Region } from './website-screenshot-outline'
-import { blurFocusedControl, type CaptureContext, UI_TIMEOUT_MS } from './website-screenshot-ui'
+import {
+  blurFocusedControl,
+  type CaptureContext,
+  sidebarPageBody,
+  UI_TIMEOUT_MS,
+} from './website-screenshot-ui'
 
 /**
  * The one crop, outline and image-writing kit every website capture uses. Regions are CSS pixels
@@ -223,6 +228,24 @@ export async function shootSettingsContent(
       width: view.width - left,
       height: (bottom ?? view.height) - navigation.y,
     },
+    { maxWidth: SETTINGS_MAX_WIDTH_PX, hideScrollbars: true },
+  )
+}
+
+/**
+ * A Sidebar page's body beside the sidebar, below the bar that names the page, down to `bottom`
+ * (CSS pixels), scaled like the Settings images. The bar only repeats the page's own heading.
+ */
+export async function shootPageContent(
+  context: CaptureContext,
+  file: WebsiteScreenshot,
+  bottom?: number,
+) {
+  const body = await regionOf(sidebarPageBody(context.page))
+  await shootRegion(
+    context,
+    file,
+    { ...body, height: (bottom ?? body.y + body.height) - body.y },
     { maxWidth: SETTINGS_MAX_WIDTH_PX, hideScrollbars: true },
   )
 }

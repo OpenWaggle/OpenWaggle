@@ -28,7 +28,7 @@ export function resolveAgentsChainForPath(projectPath: string, targetPath: strin
   return runPlatformEffect(agentsChainForPath(projectPath, targetPath))
 }
 
-/** The project's root AGENTS.md as a resolution with no directory scopes, for Settings > Skills. */
+/** The project's root AGENTS.md as a resolution with no directory scopes, for the Skills page. */
 export function resolveProjectRootAgents(projectPath: string) {
   return runPlatformEffect(
     Effect.gen(function* () {

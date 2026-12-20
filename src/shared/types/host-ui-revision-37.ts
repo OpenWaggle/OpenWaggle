@@ -13,7 +13,7 @@ export const HOST_UI_REVISION_37_FIRST_RUN_CHANNELS = [
 ] as const satisfies readonly IpcInvokeChannel[]
 /**
  * Memory ships with revision 37 (#622): Undo and Restore of a `save_note` change from its row in
- * the conversation and the read of where it stands; Settings > Memory's notes page (one set of
+ * the conversation and the read of where it stands; the Memory page's notes page (one set of
  * notes, the changes the page makes, and the local counts); and the notes Sessions saved, which
  * their delete confirmation offers to delete too.
  */

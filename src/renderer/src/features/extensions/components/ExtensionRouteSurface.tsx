@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { usePreferences } from '@/features/settings/hooks'
 import { extensionContributionsQueryOptions } from '@/queries/extensions'
 import { cn } from '@/shared/lib/cn'
+import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { formatDisplayPath, formatDisplayPathsInText } from '@/shared/lib/display-path'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -47,12 +48,12 @@ function ExtensionRouteShell({
       <header
         className={cn(
           'drag-region flex h-12 shrink-0 items-center gap-3 border-b border-border px-4',
-          !isFullscreen && 'pl-20',
+          windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
         <Button
           className="no-drag inline-flex h-8 items-center gap-2 rounded-md px-2 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
-          onClick={() => void navigate({ to: '/settings/$tab', params: { tab: 'extensions' } })}
+          onClick={() => void navigate({ to: '/pages/$page', params: { page: 'extensions' } })}
           type="button"
           variant="unstyled"
         >

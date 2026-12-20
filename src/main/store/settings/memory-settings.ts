@@ -1,5 +1,5 @@
 /**
- * Settings > Memory's rules (#622 decisions 10, 16 and 17), beside `memoryInChats`:
+ * The Memory page's rules (#622 decisions 10, 16 and 17), beside `memoryInChats`:
  * `memoryPersonalNotesInProjects` ("Use my Personal notes in projects"), `memoryAlwaysLoadedLimit`
  * (tokens, 800 by default), `memoryByProject` (each project's "Use my Personal notes here" and
  * "Keep notes for this project") and `memoryExistingUserSetup` (whether the dialog that offers

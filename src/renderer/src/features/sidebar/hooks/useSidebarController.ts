@@ -55,6 +55,7 @@ function createDomainActions(
         void state.navigate({ to: '/sessions/$sessionId', params: { sessionId: String(id) } })
       },
       clearActiveSession: () => useChatStore.getState().setActiveSession(null),
+      isOnSidebarPage: state.isOnSidebarPage,
     },
     clearTransientDraftContext,
     deleteSession: state.chat.deleteSession,
@@ -86,6 +87,7 @@ function createDomainActions(
     defaultModel: state.preferences.defaultModel,
     sessions: state.sessions.sessions,
     showToast: state.showToast,
+    isOnSidebarPage: state.isOnSidebarPage,
   })
   const project = createSidebarProjectActions({
     activeSessionId: state.activeSessionId ? String(state.activeSessionId) : null,
@@ -112,6 +114,7 @@ function createDomainActions(
       const active = useChatStore.getState().activeSessionId
       return active === null ? null : String(active)
     },
+    isOnSidebarPage: state.isOnSidebarPage,
   })
 
   return { branch, project, session }
@@ -150,9 +153,6 @@ function buildControllerOutput(
     handleOpenProjectInFinder: actions.project.openInFinder,
     handleOpenSettings: () => {
       void state.navigate({ to: '/settings' })
-    },
-    handleOpenUsageCost: () => {
-      void state.navigate({ to: '/usage' })
     },
     handleRemoveProject: actions.project.remove,
     handleRenameBranch: actions.branch.rename,

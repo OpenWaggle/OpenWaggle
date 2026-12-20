@@ -28,7 +28,7 @@ flowchart LR
 
 OpenWaggle comes with three presets, **Code Review**, **Debate** and **Red Team**. You can edit them or add your own.
 
-1. Open **Settings > Waggle Mode**.
+1. Open the [**Waggle Mode** page](/docs/using-openwaggle/sidebar#open-a-page).
 2. Pick a preset, or choose **New Custom Preset**.
 3. For **Agent A** and **Agent B**, set a **Label**, a **Model**, a **Role description** and a **Color**. Use models you have connected and turned on.
 4. Under **Collaboration**, choose **Consensus** or **Manual** for **Stop when**, and set **Max turns** between 4 and 20. The turn limit applies in both modes, so a Waggle never runs forever.
@@ -36,7 +36,7 @@ OpenWaggle comes with three presets, **Code Review**, **Debate** and **Red Team*
 
 When you change a preset, it shows **Edited** until you save. **New Custom Preset** saves the form as a new preset instead of changing the one you started from.
 
-![Settings > Waggle Mode with the Code Review preset marked Edited, its two agents, and Collaboration set to stop on Consensus within 8 turns](/screenshots/settings-waggle-mode.png)
+![The Waggle Mode page with the Code Review preset marked Edited, its two agents, and Collaboration set to stop on Consensus within 8 turns](/screenshots/waggle-mode-page.png)
 
 ## Start a Waggle
 
@@ -71,9 +71,9 @@ When both agents edit the same file, the Waggle bar can show a warning that name
 
 ## Share presets with your team
 
-Settings saves your presets as JSON. With a project open, they go to `.pi/waggle-presets.json` in the project, so you can commit them for your team. Without a project, they go to `~/.pi/agent/waggle-presets.json`.
+The **Waggle Mode** page saves your presets as JSON. With a project open, they go to `.pi/waggle-presets.json` in the project, so you can commit them for your team. Without a project, they go to `~/.pi/agent/waggle-presets.json`.
 
-The list in Settings and in the `/` menu combines the built-in presets, your user file and the project file. A preset with the same `id` as a built-in or user preset replaces it, and the project file wins.
+The list on the **Waggle Mode** page and in the `/` menu combines the built-in presets, your user file and the project file. A preset with the same `id` as a built-in or user preset replaces it, and the project file wins.
 
 ```json
 {
@@ -115,12 +115,12 @@ The list in Settings and in the `/` menu combines the built-in presets, your use
 - `config.agents` holds Agent A and Agent B, in turn order. `model` is `$inherit` for the session's model, or a `provider/model` id. `color` is `blue`, `amber`, `emerald` or `violet`.
 - `stop.primary` is `consensus` for **Consensus** or `user-stop` for **Manual**. `stop.maxTurnsSafety` is the turn limit, from 1 to 100 in the file.
 - `mode` is always `sequential`.
-- `isBuiltIn`, `createdAt` and `updatedAt` are required. Use `false` for `isBuiltIn`. `createdAt` and `updatedAt` are times in milliseconds since 1970, and Settings sets `updatedAt` each time it saves the preset.
+- `isBuiltIn`, `createdAt` and `updatedAt` are required. Use `false` for `isBuiltIn`. `createdAt` and `updatedAt` are times in milliseconds since 1970, and OpenWaggle sets `updatedAt` each time it saves the preset.
 - `hiddenBuiltInPresetIds` hides built-in presets by id: `code-review`, `debate` or `red-team`.
 
-Settings skips a preset that does not match this format, without an error. It also removes that preset from the file the next time it saves or deletes a preset in that file, because it writes back only the presets it could read. A JSON syntax error hides every preset in the file, and saving a preset to that file fails until you fix it. After you edit the file by hand, check the list in **Settings > Waggle Mode**.
+The **Waggle Mode** page skips a preset that does not match this format, without an error. It also removes that preset from the file the next time it saves or deletes a preset in that file, because it writes back only the presets it could read. A JSON syntax error hides every preset in the file, and saving a preset to that file fails until you fix it. After you edit the file by hand, check the list on the **Waggle Mode** page.
 
-The format has a JSON Schema, [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json). Settings rewrites the file without a `"$schema"` key, so associate the schema in your editor instead, as [Per-project configuration](/docs/configuration/per-project-config#json-schemas-for-editors) shows.
+The format has a JSON Schema, [`waggle-presets.schema.json`](https://openwaggle.ai/schemas/waggle-presets.schema.json). The **Waggle Mode** page rewrites the file without a `"$schema"` key, so associate the schema in your editor instead, as [Per-project configuration](/docs/configuration/per-project-config#json-schemas-for-editors) shows.
 
 ## Hand a task to Waggle from an agent
 

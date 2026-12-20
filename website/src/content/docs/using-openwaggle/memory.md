@@ -6,7 +6,7 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-Memory lets the agent keep short notes about you, such as "answers in Spanish" or "the tax spreadsheet is in Documents/2026", and use them in your next chats. Without it, every new chat starts knowing nothing about the last one. You see every note the agent saves, right in the conversation, and you can undo it there or change it later in **Settings > Memory**.
+Memory lets the agent keep short notes about you, such as "answers in Spanish" or "the tax spreadsheet is in Documents/2026", and use them in your next chats. Without it, every new chat starts knowing nothing about the last one. You see every note the agent saves, right in the conversation, and you can undo it there or change it later on the [**Memory** page](/docs/using-openwaggle/sidebar#open-a-page).
 
 A note is one line of up to 300 characters, with optional details of up to 4,000. Notes hold lasting facts, not a record of what you talked about. For that, the agent searches your past conversations, as [Find what an earlier chat said](#find-what-an-earlier-chat-said) explains.
 
@@ -34,7 +34,7 @@ The agent saves a note when you ask it to remember something, when you state a l
 
 Each save shows as a row in the conversation, such as **Saved to Personal notes** followed by the note, with **Undo** at the end. The row comes from the saved note itself, never from the agent's words, so a row means the note is really there. A save that waited for your approval adds **approved by you**, or **edited by you** if you changed the text first.
 
-The first save also explains Memory under its row, with **Got it**, **See my notes**, which opens **Settings > Memory**, and **Turn off Memory**, which turns off **Notes in Chats**.
+The first save also explains Memory under its row, with **Got it**, **See my notes**, which opens the **Memory** page, and **Turn off Memory**, which turns off **Notes in Chats**.
 
 ![A Saved to Personal notes row with Undo, and under it the first-save explanation with Got it, See my notes and Turn off Memory](/screenshots/memory-saved-row.png)
 
@@ -57,23 +57,23 @@ A note loads into every chat after it, so it is a good place to plant an instruc
 
 Listing sessions or checking their status does not count. A correction and a removal wait the same way as a save.
 
-The agent waits on a card labeled **Needs decision** above the message box. It shows the note, any longer details the agent saves with it under **Details**, the notes a correction replaces, and why it asks, such as "This turn read a web page, so a save needs your OK." Choose **Don’t save**, **Edit…** to change the text first, or **Save note**. A removal offers **Don’t remove** and **Remove note** and cannot be edited. A note you approve is marked **Confirmed by you** in Settings. A change you turn down shows as **Not saved** or **Not removed**, and nothing changes. If you stop the run without answering, nothing is saved either. If a note the card names changes or is deleted before you answer, for example in **Settings > Memory**, approving changes nothing, and OpenWaggle tells the agent why. Until you answer, the conversation shows the save as **Saving a note · waiting for you**.
+The agent waits on a card labeled **Needs decision** above the message box. It shows the note, any longer details the agent saves with it under **Details**, the notes a correction replaces, and why it asks, such as "This turn read a web page, so a save needs your OK." Choose **Don’t save**, **Edit…** to change the text first, or **Save note**. A removal offers **Don’t remove** and **Remove note** and cannot be edited. A note you approve is marked **Confirmed by you** on the **Memory** page. A change you turn down shows as **Not saved** or **Not removed**, and nothing changes. If you stop the run without answering, nothing is saved either. If a note the card names changes or is deleted before you answer, for example on the **Memory** page, approving changes nothing, and OpenWaggle tells the agent why. Until you answer, the conversation shows the save as **Saving a note · waiting for you**.
 
 ![A Needs decision card asking Save this note? because the agent read a web page, with Don’t save, Edit… and Save note](/screenshots/memory-approval-card.png)
 
 Only you can answer the card, in the app. The `openwaggle` command line and MCP clients cannot answer it, and **YOLO (Full Access)** does not approve it for you. Agents, a Queen included, see it as waiting for you.
 
-To approve every save yourself, whatever the agent read, turn on **Ask me before saving** in **Settings > Memory**. The card then says "You asked to approve every save."
+To approve every save yourself, whatever the agent read, turn on **Ask me before saving** on the **Memory** page. The card then says "You asked to approve every save."
 
 ## See and edit your notes
 
-Open **Settings > Memory**. Under **Personal notes**, the page groups your notes the way sessions load them:
+Open the **Memory** page. Under **Personal notes**, the page groups your notes the way sessions load them:
 
 - **Always loaded** notes are at the start of every session. A meter beside the heading shows how much of the **Always-loaded limit** they take, such as `220 / 800 tokens`.
 - **On demand** notes stay out of that list. The agent finds them when it searches your notes.
 - **Expired** notes have passed their end date. Sessions no longer load them and searches no longer find them.
 
-![Settings > Memory with its switches, the notes folder card, and Personal notes grouped into Always loaded and On demand](/screenshots/memory-settings.png)
+![The Memory page with its switches, the notes folder card, and Personal notes grouped into Always loaded and On demand](/screenshots/memory-page.png)
 
 Each note shows where it came from: a link to the chat that saved it, **From a deleted Chat**, or **Written by you** for a note no chat saved. It also shows whether the agent saved it or you edited it, and how long ago.
 
@@ -95,7 +95,7 @@ A note with an **Until** date applies through the end of that day, in your compu
 
 **Undo** on a save row deletes the note. The row then reads **Removed**, with **Restore** to save it again. Undo on a correction brings the old note back and reads **Undone**. Undo on a removal brings the notes back and reads **Brought back**, with **Remove again**.
 
-Undo checks your notes as they are now, so it still works after you restart OpenWaggle. If the note changed since, in another chat or in Settings, the row reads **Changed since**, or **Replaced** when a later correction replaced it, and offers no button. Change the note in **Settings > Memory** instead.
+Undo checks your notes as they are now, so it still works after you restart OpenWaggle. If the note changed since, in another chat or on the **Memory** page, the row reads **Changed since**, or **Replaced** when a later correction replaced it, and offers no button. Change the note on the **Memory** page instead.
 
 The old text of a corrected or removed note is kept only in the chat where the change happened, which is how **Undo** can bring it back. Delete that chat and the old text is gone for good.
 
@@ -103,13 +103,13 @@ The old text of a corrected or removed note is kept only in the chat where the c
 
 A line at the top of a chat says how many notes it started with, such as **3 Personal notes loaded**. Click it to see them.
 
-A chat keeps the notes it started with, so the provider can keep reusing the start of the conversation it already has. When a note changes in another chat or in Settings, the change arrives with the next message you send, and a divider marks where, such as **Notes changed in another Chat · 1 added**. Click it to see what changed.
+A chat keeps the notes it started with, so the provider can keep reusing the start of the conversation it already has. When a note changes in another chat or on the **Memory** page, the change arrives with the next message you send, and a divider marks where, such as **Notes changed in another Chat · 1 added**. Click it to see what changed.
 
 ![A chat with the 3 Personal notes loaded line open at the top and a Notes changed in another Chat · 1 added divider open below](/screenshots/memory-chat-markers.png)
 
 A run that is already working does not see the change until the next message. When the conversation is compacted, the chat starts again from your current notes.
 
-If OpenWaggle cannot reach your notes, for example because their folder is missing, the agent still replies. A warning above the reply says **Notes weren’t loaded for this message.** and why, with **Open Memory settings**.
+If OpenWaggle cannot reach your notes, for example because their folder is missing, the agent still replies. A warning above the reply says **Notes weren’t loaded for this message.** and why, with **Open Memory**.
 
 A search of your notes shows as a row, such as **Searched notes** followed by the words searched and how many notes it found. Click it to see them.
 
@@ -131,7 +131,7 @@ Notes survive the chat that saved them. Their source then reads **From a deleted
 
 ## Turn Memory off
 
-Open **Settings > Memory**:
+Open the **Memory** page:
 
 - **Notes in Chats** off means chats neither read nor save notes.
 - **Use my Personal notes in projects** off means sessions in projects read no notes.
@@ -143,13 +143,13 @@ An [agent definition](/docs/extending/agent-definitions#notes-and-tools) can tur
 
 ## The first time
 
-On a new install, Memory starts on in chats and in projects. If you used OpenWaggle before Memory arrived, it stays off until you choose. A dialog, **The agent can now keep notes**, asks once, with **Notes in Chats** and **Use my Personal notes in projects** both on. **Turn on** saves those two switches. **Not now**, pressing Escape or clicking outside leaves Memory off. You can change either later in **Settings > Memory**.
+On a new install, Memory starts on in chats and in projects. If you used OpenWaggle before Memory arrived, it stays off until you choose. A dialog, **The agent can now keep notes**, asks once, with **Notes in Chats** and **Use my Personal notes in projects** both on. **Turn on** saves those two switches. **Not now**, pressing Escape or clicking outside leaves Memory off. You can change either later on the **Memory** page.
 
 ![The dialog The agent can now keep notes, with Notes in Chats and Use my Personal notes in projects on, and Not now and Turn on](/screenshots/memory-setup-dialog.png)
 
 ## Where notes are kept and who sees them
 
-Notes stay on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** in **Settings > Memory** shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
+Notes stay on your computer, in a folder of Markdown files, one file per note. Personal notes are in `memory/personal/` in the [app data folder](/docs/reference/data-locations#memory-notes) unless you chose another folder. **Open folder** on the **Memory** page shows it. **Change folder…** picks another one, such as a folder you sync or a notes vault you already use. Changing the folder does not move your notes. The notes already saved stay in the old folder, and the agent reads the notes the new one holds.
 
 Notes are sent to the model you use, like the rest of the conversation. The always-loaded notes are part of the start of every session, and a search of your notes adds the notes it finds. [Security and privacy](/docs/configuration/security-privacy#memory-notes) says more. Usage statistics include a few counts about Memory, never the text of a note. [Usage statistics fields](/docs/reference/usage-statistics-fields#memory-fields) lists them.
 

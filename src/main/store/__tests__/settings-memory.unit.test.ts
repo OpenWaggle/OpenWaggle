@@ -5,7 +5,7 @@ import {
   writeRawSetting,
 } from './settings-test-harness'
 
-/** Settings > Memory's rules (#622 decisions 10 and 16). */
+/** The Memory page's rules (#622 decisions 10 and 16). */
 describe('Memory settings', () => {
   installSettingsStoreTestLifecycle()
 

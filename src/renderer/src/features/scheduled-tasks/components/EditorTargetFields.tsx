@@ -24,7 +24,7 @@ const CHAT_KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] 
   { value: 'launch', label: 'New chat each time' },
 ]
 
-/** A task with no project made outside a Chat, from Settings' Chats filter. */
+/** A task with no project made outside a Chat, from the Scheduled tasks page's Chats filter. */
 const NO_PROJECT_KIND_OPTIONS: readonly { value: ScheduledTaskKind; label: string }[] = [
   { value: 'heartbeat', label: 'Into a Session' },
   { value: 'launch', label: 'New chat each time' },

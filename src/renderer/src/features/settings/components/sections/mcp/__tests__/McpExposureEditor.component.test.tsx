@@ -27,7 +27,7 @@ function optionsOf(select: HTMLElement) {
     .map((option) => option.textContent)
 }
 
-describe('Settings > MCP exposure editor', () => {
+describe('The MCP page exposure editor', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     api.setMcpServerExposure.mockResolvedValue(mcpView([DIRECT_SERVER]))

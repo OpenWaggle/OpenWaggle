@@ -176,7 +176,7 @@ describe('Pinned sort', () => {
     resetStores([pin(PINNED_ID, 'i')])
     render(<Sidebar />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sort pinned sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pinned options' }))
 
     for (const label of ['Manual', 'Recent', 'Oldest', 'Name (A->Z)']) {
       expect(screen.getByText(label)).toBeTruthy()
@@ -196,11 +196,11 @@ describe('Pinned sort', () => {
 
     expect(rowTitles()).toStrictEqual([String(PLAIN_ID), String(PINNED_ID)])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sort pinned sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pinned options' }))
     fireEvent.click(screen.getByText('Name (A->Z)'))
     expect(rowTitles()).toStrictEqual([String(PINNED_ID), String(PLAIN_ID)])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sort pinned sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pinned options' }))
     fireEvent.click(screen.getByText('Manual'))
     expect(rowTitles()).toStrictEqual([String(PLAIN_ID), String(PINNED_ID)])
   })
@@ -210,7 +210,7 @@ describe('Pinned sort', () => {
     usePinnedSessionsStore.setState({ sortMode: 'oldest' })
     render(<Sidebar />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sort pinned sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pinned options' }))
 
     const active = screen.getByText('Oldest').closest('button')
     expect(active?.className).toContain('text-accent')

@@ -4,7 +4,7 @@ import { ProjectPicker } from '@/shared/ui/ProjectPicker'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { McpServersPanel } from './mcp/McpServersPanel'
 
-/** Settings > MCP: a view over Pi's MCP files and servers, read and changed through the Host. */
+/** The MCP page: a view over Pi's MCP files and servers, read and changed through the Host. */
 export function McpSection() {
   const project = useResourceProject()
   return (

@@ -1,5 +1,5 @@
 /**
- * Settings > Memory's local counts (#622 decision 18): every write path that the counts name
+ * The Memory page's local counts (#622 decision 18): every write path that the counts name
  * records here, and the page reads the last 30 days. Recording never fails the change it counts:
  * a lost entry only makes a count low.
  */

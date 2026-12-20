@@ -17,4 +17,16 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },
+  /**
+   * The sidebar's startup modules in one chunk, with the page frame and the small modules the
+   * sidebar shares with the lazy Sidebar pages and the palette: the page list and icons, and the
+   * Usage & Cost query and format behind today's spend (ADR 0093). Each of those shared modules
+   * was otherwise a chunk of its own, and the frame sat in the entry file.
+   */
+  {
+    name: 'sidebar',
+    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|routes[\\/]-sidebar-page-route-surface\.tsx|shell[\\/]SidebarPageFrame\.tsx)/,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
 ]

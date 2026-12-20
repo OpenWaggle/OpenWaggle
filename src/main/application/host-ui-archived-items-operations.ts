@@ -49,7 +49,7 @@ function decodeArgument<A, I>(schema: Schema.Codec<A, I>, value: unknown, label:
     : invalid(`${label} is invalid: ${decoded.issues.join('; ')}`)
 }
 
-/** `[query]`: one page of Settings > Archived items with its Archive facet counts. */
+/** `[query]`: one page of the Archived items page with its Archive facet counts. */
 export function queryArchivedItems(args: readonly unknown[]) {
   return Effect.gen(function* () {
     yield* requireArgCount(args, 1)

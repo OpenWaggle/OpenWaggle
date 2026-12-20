@@ -32,7 +32,7 @@ describe('whether an MCP server is signed in', () => {
   it('is unknown while the store cannot be read, without failing the caller', async () => {
     mocks.readTokens.mockRejectedValueOnce(new Error('The system keychain did not answer in time.'))
 
-    // Settings > MCP lists every server's status: one keychain stall must not blank all of them.
+    // The MCP page lists every server's status: one keychain stall must not blank all of them.
     await expect(mcpSignedIn(server('docs'))).resolves.toBeUndefined()
   })
 })

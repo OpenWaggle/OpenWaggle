@@ -85,7 +85,7 @@ export function wagglePresetsJsonSchema() {
       fileName: WAGGLE_PRESETS_SCHEMA_FILE,
       title: 'OpenWaggle Waggle presets',
       description:
-        'Waggle presets in <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. Settings > Waggle Mode writes this file.',
+        'Waggle presets in <project>/.pi/waggle-presets.json or ~/.pi/agent/waggle-presets.json. The Waggle Mode page writes this file.',
     },
     jsonSchemaFromEffect(wagglePresetsFileSchema(), WAGGLE_OVERLAY),
   )

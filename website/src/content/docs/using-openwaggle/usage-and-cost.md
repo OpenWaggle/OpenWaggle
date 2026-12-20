@@ -9,11 +9,11 @@ The Usage & Cost page shows how many tokens your sessions used and roughly what 
 
 ## Open Usage & Cost
 
-Click the chart button at the right of **Settings**, at the bottom of the sidebar:
+Choose **Usage & Cost** under **Pages** in the sidebar. Its row shows what your sessions spent today, once they have spent something, so you can keep an eye on it without opening the page. The figure is the same estimated spend the page shows for today, by your computer's clock, and it updates every 5 minutes. If you moved the page into **More**, open it from there. See [Open a page](/docs/using-openwaggle/sidebar#open-a-page).
 
-![The bottom of the sidebar, with the Usage & Cost chart button outlined beside Settings](/screenshots/usage-cost-sidebar-button.png)
+![The sidebar's Pages section with the Usage & Cost row outlined, showing today's spend](/screenshots/usage-cost-sidebar-row.png)
 
-The page fills the window. Choose **Back to app** at the top left to return.
+The page opens beside the sidebar. Open a session in the sidebar to go back to it.
 
 ![The Usage & Cost page with its summary cards, the Daily spending chart, and the By model and By project lists](/screenshots/usage-cost-page.png)
 

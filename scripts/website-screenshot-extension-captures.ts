@@ -17,16 +17,18 @@ import {
 import { HIVE_QUEEN_TITLE } from './website-screenshot-hive-fixture'
 import type { WebsiteScreenshot } from './website-screenshot-manifest'
 import {
+  backToApp,
   type CaptureContext,
   closeRightPanel,
   openSession,
+  openSidebarPage,
   showRailSurface,
   UI_TIMEOUT_MS,
   waitForUi,
 } from './website-screenshot-ui'
 
 const HTTP_OK = 200
-/** Settings > Extensions titles its page with an h2 and each package card with an h3. */
+/** The Extensions page titles its section with an h2 and each package card with an h3. */
 const PAGE_HEADING_LEVEL = 2
 const PACKAGE_HEADING_LEVEL = 3
 /** Space kept between the crop's bottom edge and the Save button it leaves out. */
@@ -64,7 +66,7 @@ async function useFixtureRepository(page: Page) {
   await form.getByText(/^Configuration saved\./).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
-/** The package's card in Settings > Extensions. */
+/** The package's card on the Extensions page. */
 function packageCard(page: Page) {
   return page
     .locator('div')
@@ -88,15 +90,13 @@ function extensionsHeading(page: Page) {
   return page.getByRole('heading', { name: 'Extensions', level: PAGE_HEADING_LEVEL })
 }
 
-async function openExtensionsSettings(page: Page) {
-  const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
-  await sidebar.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: 'Extensions', exact: true }).click()
+async function openExtensionsPage(page: Page) {
+  await openSidebarPage(page, 'extensions')
   await extensionsHeading(page).waitFor({ timeout: UI_TIMEOUT_MS })
 }
 
-async function backToApp(page: Page) {
-  await page.getByRole('button', { name: 'Back to app' }).click()
+async function leaveExtensionsPage(page: Page) {
+  await backToApp(page)
   await page
     .getByRole('button', { name: 'New session' })
     .first()
@@ -123,11 +123,11 @@ async function answerGithubWithFixture(page: Page) {
   )
 }
 
-/** Installs the development fixture in the project and shows its card in Settings > Extensions. */
+/** Installs the development fixture in the project and shows its card on the Extensions page. */
 async function installAndDiscover(page: Page) {
   await answerGithubWithFixture(page)
   await installFixtureExtension(await projectPath(page))
-  await openExtensionsSettings(page)
+  await openExtensionsPage(page)
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await packageCard(page).waitFor({ timeout: UI_TIMEOUT_MS })
 }
@@ -143,13 +143,13 @@ async function loadFixtureExtension(page: Page) {
 }
 
 /**
- * Leaves no extension behind for later captures. Settings' Remove asks through a native dialog a
+ * Leaves no extension behind for later captures. The page's Remove asks through a native dialog a
  * hidden capture cannot answer, so this disables the package, deletes its scratch copy, and
  * refreshes discovery.
  */
 async function uninstall(page: Page) {
   if (!(await extensionsHeading(page).isVisible())) {
-    await openExtensionsSettings(page)
+    await openExtensionsPage(page)
   }
   if (await packageButton(page, 'Disable').isVisible()) {
     // Disabling revokes module access, so a settings frame still importing its modules would
@@ -167,7 +167,7 @@ async function uninstall(page: Page) {
   await deleteFixtureExtension(await projectPath(page))
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await packageCard(page).waitFor({ state: 'detached', timeout: UI_TIMEOUT_MS })
-  await backToApp(page)
+  await leaveExtensionsPage(page)
 }
 
 async function withFixtureExtension(page: Page, run: () => Promise<void>) {
@@ -187,7 +187,7 @@ async function shootElement(context: CaptureContext, element: Locator, file: Web
   await writeScreenshot(context, file, image)
 }
 
-/** A newly discovered package in Settings > Extensions, waiting for review before Trust. */
+/** A newly discovered package on the Extensions page, waiting for review before Trust. */
 export async function captureExtensionReview(context: CaptureContext) {
   const { page } = context
   await withFixtureExtension(page, async () => {
@@ -231,7 +231,7 @@ export async function captureExtensionSurfaces(context: CaptureContext) {
   await withFixtureExtension(page, async () => {
     await loadFixtureExtension(page)
     await useFixtureRepository(page)
-    await backToApp(page)
+    await leaveExtensionsPage(page)
     const sidePanel = page.getByRole('complementary').filter({ hasText: 'Extension side panel' })
     const transcriptCard = page
       .locator('[data-chat-content-frame="transcript-extensions"] > *')
@@ -243,10 +243,10 @@ export async function captureExtensionSurfaces(context: CaptureContext) {
     await extensionFrame(sidePanel, FIXTURE_EXTENSION_NAME)
       .getByText(FIRST_ISSUE_TEXT)
       .waitFor({ timeout: UI_TIMEOUT_MS })
-    // A round trip through Settings mounts the transcript card and status widget again, now with
+    // A round trip through the Extensions page mounts the transcript card and status widget again, now with
     // the stored issues. Switching Sessions alone does not always remount the status widget.
-    await openExtensionsSettings(page)
-    await backToApp(page)
+    await openExtensionsPage(page)
+    await leaveExtensionsPage(page)
     await openSession(page, HIVE_QUEEN_TITLE)
     await showRailSurface(page, FIXTURE_EXTENSION_NAME)
     await extensionFrame(transcriptCard, 'GitHub Issues Transcript Summary')

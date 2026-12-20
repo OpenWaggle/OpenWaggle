@@ -57,7 +57,7 @@ function setMemoryCombFolder(
   return persist({ memoryCombFolders: { ...current, projects } }, set)
 }
 
-/** Settings > Memory's switches, limit and folders (#622 decision 20). */
+/** The Memory page's switches, limit and folders (#622 decision 20). */
 export function createMemoryPreferencesActions(set: PreferencesSet, get: PreferencesGet) {
   return {
     setMemoryInChats: (enabled) => setMemorySetting('memoryInChats', enabled, set),

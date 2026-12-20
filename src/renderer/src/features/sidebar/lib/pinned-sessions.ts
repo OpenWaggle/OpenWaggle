@@ -25,9 +25,8 @@ export interface PinnedSessionRow {
   /**
    * Position in the whole Pinned section, which is what a Pinned shortcut resolves against.
    *
-   * Assigned before any filtering, so a badge and its shortcut cannot disagree. Indexing the
-   * rendered rows instead meant that with a state chip or a text filter active, the row wearing
-   * the second badge was not the row the second shortcut opened.
+   * Assigned over every pin, so a badge and its shortcut cannot disagree whatever the section
+   * draws.
    */
   readonly position: number
 }

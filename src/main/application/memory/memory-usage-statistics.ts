@@ -1,7 +1,7 @@
 /**
  * Memory's anonymous usage statistics (#622 decision 18): whether notes are on in Chats and in
  * projects, how many Personal notes exist, how many notes were saved and undone in the last 30
- * days (the counts Settings > Memory shows, from the activity log), and which kind of provider
+ * days (the counts the Memory page shows, from the activity log), and which kind of provider
  * keeps them. Only numbers and on/off states leave this module; never note text, titles or search
  * words. Counting reads the store and the log, so it runs only while statistics are on, at most
  * once a day per process, and a store or log that cannot be read sends no count.

@@ -1,5 +1,4 @@
 import type { SessionSummary } from '@shared/types/session'
-import { Folder } from 'lucide-react'
 import type { SidebarProjectGroups } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
 import type {
@@ -30,15 +29,7 @@ export function SidebarProjectList({
   sessionActions,
   branchActions,
 }: SidebarProjectListProps) {
-  if (sessionGroups.projects.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-        <Folder className="size-5 text-text-muted/75" />
-        <p className="text-sm text-text-muted">No projects yet</p>
-      </div>
-    )
-  }
-
+  // With no project the section shows only its heading (ADR 0093).
   return sessionGroups.projects.map((group) => (
     <SidebarProjectGroupSection
       key={group.projectPath}

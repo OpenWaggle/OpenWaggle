@@ -41,12 +41,12 @@ Pi, the agent runtime inside OpenWaggle, reads the frontmatter. It acts on these
 
 | Field | Required | What it does |
 | --- | --- | --- |
-| `name` | Yes, for **Settings > Skills** | The skill's name and its `/skill:name` command. Use lowercase letters, digits, and single hyphens, up to 64 characters. |
+| `name` | Yes, for the **Skills** page | The skill's name and its `/skill:name` command. Use lowercase letters, digits, and single hyphens, up to 64 characters. |
 | `description` | Yes | When the agent should use the skill, up to 1024 characters. |
 | `disable-model-invocation` | No | `true` leaves the skill out of the agent's list. |
 
 - A `name` or `description` that breaks the limits gets a warning from Pi, and the skill still loads.
-- Without a `name`, Pi uses the folder name, but **Settings > Skills** reports the skill as an error.
+- Without a `name`, Pi uses the folder name, but the [**Skills** page](/docs/using-openwaggle/sidebar#open-a-page) reports the skill as an error.
 - Without a `description`, Pi skips the skill.
 - In the agent's list of skills, OpenWaggle shortens each description to about 160 characters, and keeps a "Use when…" sentence whole when it can.
 - With `disable-model-invocation: true`, the agent never loads the skill by itself. Type `/skill:name` to use it.
@@ -61,9 +61,9 @@ Pi also registers every loaded skill as a `/skill:name` command.
 
 ## Turn skills on or off for a project
 
-Open **Settings > Skills** and choose the project in the header. Select a skill to preview its instructions, then turn it on or off for that project. The panel also shows whether the project has a root `AGENTS.md`.
+Open the **Skills** page and choose the project in the header. Select a skill to preview its instructions, then turn it on or off for that project. The panel also shows whether the project has a root `AGENTS.md`.
 
-![Settings > Skills with AGENTS.md marked Found, two skills switched on, and the review-change skill's instructions in the preview](/screenshots/settings-skills.png)
+![The Skills page with AGENTS.md marked Found, two skills switched on, and the review-change skill's instructions in the preview](/screenshots/skills-page.png)
 
 The project picker lists recent projects and projects with sessions, and can browse to another folder. Choosing a project here does not change the project selected beside the message box.
 
@@ -85,6 +85,6 @@ OpenWaggle looks for project skills in these folders, in this order. When two sk
 - Pi also loads your user skills, the ones for every project, and `.agents/skills/` folders above the project.
 - A [chat](/docs/using-openwaggle/chats) has no project, so it gets your user skills and none of a project's.
 
-**Settings > Skills** only scans `.openwaggle/skills/` and the project's root `.agents/skills/`, so it does not list every skill Pi can load. Its switches still reach the others. For skills in those two folders, a switch matches the skill's folder name. For every other skill Pi loads, it matches the skill's name. So turning off `review-change` in a project also turns off a user skill or a `.pi/skills/` skill named `review-change` there.
+The **Skills** page only scans `.openwaggle/skills/` and the project's root `.agents/skills/`, so it does not list every skill Pi can load. Its switches still reach the others. For skills in those two folders, a switch matches the skill's folder name. For every other skill Pi loads, it matches the skill's name. So turning off `review-change` in a project also turns off a user skill or a `.pi/skills/` skill named `review-change` there.
 
-To configure skill folders beyond what Settings shows, see Pi's [customization reference](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/README.md#customization).
+To configure skill folders beyond what the **Skills** page shows, see Pi's [customization reference](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/README.md#customization).

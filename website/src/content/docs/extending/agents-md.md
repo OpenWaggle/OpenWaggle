@@ -33,7 +33,7 @@ Start with a short file. This one covers the three things agents most often get 
 
 Replace the paths and commands with ones that exist in your repository. Commit the file if you want your team to share the instructions.
 
-To check that OpenWaggle found the file, open **Settings > Skills** and choose the project. The panel shows whether the root `AGENTS.md` is there.
+To check that OpenWaggle found the file, open the [**Skills** page](/docs/using-openwaggle/sidebar#open-a-page) and choose the project. The panel shows whether the root `AGENTS.md` is there.
 
 ## Decide what to include
 

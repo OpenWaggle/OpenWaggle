@@ -133,7 +133,7 @@ export const sessionDeleteOptionsSchema = Schema.Struct({
       message: 'Session delete option removingProject must be a boolean.',
     }),
   ),
-  /** Only while still archived (Settings > Archived items); see `SESSION_NOT_ARCHIVED_MESSAGE`. */
+  /** Only while still archived (the Archived items page); see `SESSION_NOT_ARCHIVED_MESSAGE`. */
   requireArchived: Schema.optionalKey(Schema.Boolean),
 }).annotate({ message: 'Session delete options are invalid.' })
 

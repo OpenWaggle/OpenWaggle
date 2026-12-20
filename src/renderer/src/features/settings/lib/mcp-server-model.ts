@@ -19,7 +19,7 @@ import {
   openWaggleMcpExposure,
 } from '@shared/utils/mcp-exposure'
 
-/** What Settings > MCP says about Pi's MCP data. Copy follows Pi's `docs/mcp.md`. */
+/** What the MCP page says about Pi's MCP data. Copy follows Pi's `docs/mcp.md`. */
 
 /**
  * The exposure Settings shows for a configured one. OpenWaggle runs a file's `direct` as codemode

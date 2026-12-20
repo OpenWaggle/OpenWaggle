@@ -29,7 +29,7 @@ export type { McpCliHost } from './mcp-cli-management-context'
 /**
  * `openwaggle mcp add|remove|list|enable|disable|login|logout|import`, mirroring `pi mcp`, plus
  * `registry` and `doctor`. Every command runs in the Session Host through the MCP Host UI
- * channels, so the CLI and Settings > MCP change the same files the same way.
+ * channels, so the CLI and the MCP page change the same files the same way.
  */
 
 function scopeOf(destination: McpWriteDestination) {

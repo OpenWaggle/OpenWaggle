@@ -12,12 +12,12 @@ An agent definition is a reusable role, such as a code reviewer, saved as a Mark
 
 1. Create `.openwaggle/agents/code-reviewer.md` in your project.
 2. Copy in the [Pi-style example](#pi-style-format) below and change the instructions for your project.
-3. Open **Settings > Agents**, choose the project, and select the definition to preview it. Leave its switch on so agents can use it.
+3. Open the [**Agents** page](/docs/using-openwaggle/sidebar#open-a-page), choose the project, and select the definition to preview it. Leave its switch on so agents can use it.
 4. Ask your agent to use the `code-reviewer` definition when it creates a worker. Include the task and the files the worker needs.
 
-![Settings > Agents with two enabled definitions, code-reviewer and release-verifier, and release-verifier's file in the preview](/screenshots/settings-agents.png)
+![The Agents page with two enabled definitions, code-reviewer and release-verifier, and release-verifier's file in the preview](/screenshots/agents-page.png)
 
-To change a role, edit its Markdown file. Settings shows the file but has no editor. A change applies to sessions created after it, not to a session that already uses the definition.
+To change a role, edit its Markdown file. The **Agents** page shows the file but has no editor. A change applies to sessions created after it, not to a session that already uses the definition.
 
 A role has nothing to do with a session's place in a Hive. The Queen and its workers can each use any available definition, or none. A definition can take permissions away, but it cannot add any.
 
@@ -124,7 +124,7 @@ When Memory is on, a session gets your notes by the rules for its kind. A worker
 
 ## Turn a definition off
 
-**Settings > Agents** lists the definitions in effect for a project. Use the project picker at the top of the list to browse recent projects or projects with sessions, or to open another folder. Browsing here does not change the project in the composer. Select a row to see its whole Markdown file, frontmatter included.
+The **Agents** page lists the definitions in effect for a project. Use the project picker at the top of the list to browse recent projects or projects with sessions, or to open another folder. Browsing here does not change the project in the composer. Select a row to see its whole Markdown file, frontmatter included.
 
 The switch on a row turns that name off for new sessions and workers in the project shown in the picker. It does not delete or change the file, and it does not affect a session that already uses the definition. Agents can still create workers without a definition. If the same name exists in more than one place, Settings shows the file that wins, and the switch applies to the name, not to one file.
 

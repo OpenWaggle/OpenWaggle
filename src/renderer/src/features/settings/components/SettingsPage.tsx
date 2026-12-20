@@ -3,26 +3,19 @@ import { ArrowLeft } from 'lucide-react'
 import { useNavigateBackToApp } from '@/features/chat/hooks'
 import { ProjectActionsSettings } from '@/features/project-actions/components'
 import { useFullProviderCatalog } from '@/features/providers/hooks'
-import { ScheduledTasksSettings } from '@/features/scheduled-tasks/components'
-import { SkillsPanel } from '@/features/skills/components'
 import { cn } from '@/shared/lib/cn'
+import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { Button } from '@/shared/ui/Button'
 import type { SettingsTab } from '@/shell/ui-store'
 import { useFullscreen } from '@/shell/useFullscreen'
 import { SettingsNav } from './SettingsNav'
-import { AgentsSettingsSection } from './sections/AgentsSettingsSection'
 import { AppearanceSection } from './sections/AppearanceSection'
-import { ArchivedSection } from './sections/ArchivedSection'
 import { BrowserProfilesSection } from './sections/BrowserProfilesSection'
 import { ConnectionsSection } from './sections/ConnectionsSection'
-import { ExtensionsSection } from './sections/ExtensionsSection'
 import { GeneralSection } from './sections/GeneralSection'
-import { McpSection } from './sections/McpSection'
-import { MemorySection } from './sections/MemorySection'
 import { NotificationsSection } from './sections/NotificationsSection'
 import { PermissionsSection } from './sections/PermissionsSection'
 import { ShortcutsSection } from './sections/ShortcutsSection'
-import { WaggleSection } from './sections/WaggleSection'
 import { WebSearchSection } from './sections/WebSearchSection'
 import { WorktreesSection } from './sections/WorktreesSection'
 
@@ -41,7 +34,7 @@ export function SettingsPage({ activeTab }: SettingsPageProps) {
       <div
         className={cn(
           'drag-region flex shrink-0 items-center gap-3 border-b border-border px-4 h-12',
-          !isFullscreen && 'pl-20',
+          windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
         <Button
@@ -79,16 +72,8 @@ function SettingsTabContent({ tab }: { readonly tab: SettingsTab }) {
     .with('actions', () => <ProjectActionsSettings />)
     .with('shortcuts', () => <ShortcutsSection />)
     .with('appearance', () => <AppearanceSection />)
-    .with('waggle', () => <WaggleSection />)
-    .with('extensions', () => <ExtensionsSection />)
-    .with('skills', () => <SkillsPanel />)
-    .with('agents', () => <AgentsSettingsSection />)
-    .with('memory', () => <MemorySection />)
-    .with('scheduled', () => <ScheduledTasksSettings />)
     .with('permissions', () => <PermissionsSection />)
-    .with('mcp', () => <McpSection />)
     .with('worktrees', () => <WorktreesSection />)
     .with('connections', () => <ConnectionsSection />)
-    .with('archived', () => <ArchivedSection />)
-    .otherwise(() => <GeneralSection />)
+    .exhaustive()
 }

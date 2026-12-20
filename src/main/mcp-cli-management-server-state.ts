@@ -11,7 +11,7 @@ import type {
  */
 export const MCP_NEEDS_SECRET_STATE = 'needs-secret'
 
-export const MCP_NEEDS_SECRET_HINT = 'add the secret under Settings > MCP > Secrets'
+export const MCP_NEEDS_SECRET_HINT = 'add the secret under Secrets on the MCP page'
 
 export function mcpCliServerState(
   server: McpConfiguredServerView,

@@ -19,7 +19,7 @@ const OPENWAGGLE_GLOBAL = {
   path: '/Users/me/.openwaggle/mcp.json',
 } as const
 
-describe('Settings > MCP for a server whose vault secret is missing', () => {
+describe('The MCP page for a server whose vault secret is missing', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     // Imported with a credential the import could not copy: it reads a secret nobody added yet.

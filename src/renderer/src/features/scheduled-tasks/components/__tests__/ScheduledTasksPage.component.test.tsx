@@ -24,7 +24,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 
 import { usePreferencesStore } from '@/features/settings/state'
 import { useScheduledTasksNavigationStore } from '../../state/scheduled-tasks-navigation-store'
-import { ScheduledTasksSettings } from '../ScheduledTasksSettings'
+import { ScheduledTasksPage } from '../ScheduledTasksPage'
 
 const LAUNCH = scheduledTask({
   lastRun: scheduledTaskRun({ status: 'failed', reason: 'model-unavailable' }),
@@ -43,7 +43,7 @@ function createCommand() {
   return mocks.execute.mock.calls.find(([command]) => command.operation === 'create')?.[0]
 }
 
-describe('Settings › Scheduled tasks', () => {
+describe('The Scheduled tasks page', () => {
   beforeEach(() => {
     mocks.execute.mockReset()
     mocks.execute.mockImplementation(async (command) => {
@@ -65,14 +65,14 @@ describe('Settings › Scheduled tasks', () => {
         message: 'No such task.',
       }
     })
-    useScheduledTasksNavigationStore.setState({ settings: { kind: 'list' } })
+    useScheduledTasksNavigationStore.setState({ page: { kind: 'list' } })
     usePreferencesStore.setState((state) => ({
       settings: { ...state.settings, projectPath: '/projects/alpha' },
     }))
   })
 
   it('lists every project’s tasks and shows attention instead of the switch', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     const alpha = await screen.findByRole('region', { name: 'alpha' })
     expect(within(alpha).getByText('Morning triage')).toBeInTheDocument()
@@ -84,7 +84,7 @@ describe('Settings › Scheduled tasks', () => {
   })
 
   it('opens a task’s detail beside the list, and its editor in the same place', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     fireEvent.click(await screen.findByRole('button', { name: /Morning triage/ }))
     expect(await screen.findByRole('heading', { name: 'Morning triage' })).toBeInTheDocument()
@@ -97,7 +97,7 @@ describe('Settings › Scheduled tasks', () => {
   })
 
   it('states the minimum interval only for interval schedules, for the kind chosen', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
     const form = await screen.findByRole('form', { name: 'New Scheduled task' })
@@ -114,7 +114,7 @@ describe('Settings › Scheduled tasks', () => {
   })
 
   it('creates a task in place with a name taken from its prompt and a preview of runs', async () => {
-    renderWithQueryClient(<ScheduledTasksSettings />)
+    renderWithQueryClient(<ScheduledTasksPage />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
     const form = await screen.findByRole('form', { name: 'New Scheduled task' })

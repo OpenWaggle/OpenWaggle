@@ -17,8 +17,8 @@ export interface GuardedLocation {
  * What the pop-out does with a navigation (`docs/specs/session-pop-out.md`, "Renderer: the
  * pop-out"): it stays for its own Session at a branch or node; it gives its Session back with the
  * location open for a panel, a diff, a file or a resource it cannot show (decision 7); and it
- * sends anything else, another Session, Settings, the home screen or a new session, to the main
- * window and stays.
+ * sends anything else, another Session, Settings, a Sidebar page, the home screen or a new
+ * session, to the main window and stays.
  */
 export type PopOutNavigationDecision =
   | { readonly kind: 'stay' }

@@ -20,7 +20,7 @@ export type MemoryRunLocation =
 /** What decides a Run's Memory: where its Session runs and who started the Run (decision 4). */
 export interface MemoryRunFacts {
   readonly location: MemoryRunLocation
-  /** Settings > Memory's "Notes in Chats". */
+  /** The Memory page's "Notes in Chats". */
   readonly notesInChats: boolean
   /** The Session's Agent definition leaves notes on; `memory: false` turns them off. */
   readonly agentDefinitionMemory: boolean
