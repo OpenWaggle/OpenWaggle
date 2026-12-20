@@ -33,6 +33,12 @@
  * assumes no host's clock runs that far behind this one's and no waiting process is suspended
  * that long between two tries; one that is loses its intent, and its next try writes it again
  * before it can make the lock folder.
+ *
+ * An intent naming this process is judged by `liveIntents`, this module's own record. That assumes
+ * one copy of the module per process, on its main thread: a worker thread or a second bundle that
+ * took a lock would judge this copy's intents gone. Only the Electron main bundle (`index.js`,
+ * which the MCP CLI runs too) and the Session Host's (`host-main.js`) include it, each in its own
+ * process; no worker-thread entry or lazy module imports it.
  */
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
