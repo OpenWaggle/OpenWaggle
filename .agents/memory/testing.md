@@ -220,3 +220,4 @@ No test runs JavaScript from a string (`node -e`, `new Worker(source, { eval: tr
 - `pi-main-bundle:smoke` runs a real DuckDuckGo search; after a bot check DuckDuckGo refuses for 18 minutes, so a 'rate limited' failure is an outside flake: wait and rerun it alone.
 - A test that a Run start "settles" or "waits" checks the call it waits on with `vi.waitFor` and gives settling seconds, not a 20 ms race: the start reads files, and a loaded pre-push run stalls them.
 - `bun scripts/host-node-26-tests.ts` runs about 37 Host test files at once on Node 26, so a Host test with a single millisecond wait can pass alone on Bun and fail there: retry on the "still working" answer instead of waiting once.
+- Never sync an Effect test on a wall-clock sleep: forked fibers cross several `setImmediate` turns (fork, permit, timeout race), so a 10 ms timer loses on a loaded machine; wait on a Deferred the awaited step completes.
