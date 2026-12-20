@@ -86,7 +86,7 @@ describe.skipIf(process.platform === 'win32')('a process file lock with no recor
   })
 })
 
-describe.skipIf(process.platform === 'win32')('a holder killed while writing its record', () => {
+describe('a holder killed while writing its record', () => {
   it('leaves no empty record', async () => {
     // The kill lands once the file is made, before a byte of it is written.
     const { restore } = installFileSystemOverrides((node) => ({
