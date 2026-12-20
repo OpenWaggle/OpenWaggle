@@ -34,7 +34,7 @@ This ADR records decisions 7 and 23 of issue #622, with decision 7's amendment a
 - **`index.md` as the always-loaded set alone.** Rejected after reading OKF 0.3, whose `index.md` lists every note. One index with two sections keeps the bundle conformant.
 - **`stale_after` for expiry.** Rejected. Other OKF tools would read it as "check again" and keep using the Note.
 - **Deleting expired Notes automatically.** Rejected. It would be a deletion the user did not ask for.
-- **Keeping a corrected or removed Note as `status: deprecated` with `superseded_by`**, forever or for 30 days. Rejected. Text the user asked the agent to forget would stay on disk, which goes against deleting a Session's Notes (ADR 0084).
+- **Keeping a corrected or removed Note as `status: deprecated` with `superseded_by`**, forever or for 30 days. Rejected for Comb. Text the user asked the agent to forget would stay on disk, which goes against deleting a Session's Notes (ADR 0084). Other providers decide this for themselves (ADR 0083).
 - **A nested `openwaggle:` map for OpenWaggle's fields.** Rejected. Obsidian hides nested properties, so the user could not see or edit them.
 - **The Open Memory Protocol for the files.** Not a match. It describes how an agent talks to a store, which is the provider contract (ADR 0083), not what the files look like. The two can work together.
 
