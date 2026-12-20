@@ -74,15 +74,14 @@ async function intentTimesWhile(target: string, trying: Promise<unknown>) {
   return times
 }
 
-/** What `read` gives once it gives something, polled until the wait is over; undefined then. */
+/** What `read` gives once it gives something, polled with no deadline but the test's. */
 async function polledFor<T>(read: () => Promise<T | undefined>) {
-  const until = Date.now() + WAIT_MS
-  while (Date.now() < until) {
-    const value = await read()
-    if (value !== undefined) return value
+  let value = await read()
+  while (value === undefined) {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+    value = await read()
   }
-  return undefined
+  return value
 }
 
 /** The text of an intent file and when it was dated, or undefined while there is none. */
@@ -158,23 +157,26 @@ describe.skipIf(process.platform === 'win32')("a contender's intent", () => {
   it('is written again, the same, at the next try once another process removed it', async () => {
     // A process that takes the lock sweeps an intent it cannot judge once it is old: one from a
     // host whose clock runs far behind, or from a waiter suspended between two tries.
+    // The call waits with no deadline, so a busy machine cannot end its tries before the test has
+    // seen one; the test ends the wait by removing the live holder's lock.
     const target = await lockTarget()
     await lockFolder(target)
     await liveHolderRecord(target)
-    const trying = lockAndRun(target)
+    const trying = withProcessFileLock(target, async () => 'ran', { waitUntilAvailable: true })
     const intent = await polledFor(async () => {
       const names = await fs.readdir(path.dirname(target))
       const name = names.find((entry) => entry.includes('.lock.intent-'))
       return name === undefined ? undefined : path.join(path.dirname(target), name)
     })
-    if (intent === undefined) throw new Error('The waiting call wrote no intent')
     const written = await seenIntent(intent)
     await fs.rm(intent)
 
     // As it first appears again, before a later try dates it once more.
     const writtenAgain = await polledFor(() => seenIntent(intent))
+    await fs.rm(`${target}.lock.holder`)
+    await fs.rm(`${target}.lock`, { recursive: true })
 
-    await expect(trying).rejects.toBeInstanceOf(ProcessFileLockTimeoutError)
+    await expect(trying).resolves.toBe('ran')
     expect(written?.text).toMatch(/^\d+ \S+ \S+ \S+\n$/)
     expect(writtenAgain?.text).toBe(written?.text)
     // Dated now: an intent dated before the sweep would leave a folder's window at once.
