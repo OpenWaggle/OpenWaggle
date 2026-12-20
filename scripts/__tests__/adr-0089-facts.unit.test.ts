@@ -48,7 +48,7 @@ const LATER_CHANGES: readonly { name: string; from: number; to: number }[] = [
  * the value the changes left it at, and the last change is the budget's value.
  */
 const ADRS_AFTER_CHANGES = [
-  'docs/adr/0092-the-session-host-runs-a-headless-browser-it-downloads-once.md',
+  'docs/adr/0093-the-session-host-runs-a-headless-browser-it-downloads-once.md',
 ].map((file) => readFileSync(path.join(ROOT, file), 'utf8'))
 const SYNC_HOOKS = 'src/main/adapters/pi-sync-hooks/'
 

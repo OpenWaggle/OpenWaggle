@@ -36,6 +36,8 @@ export interface DesktopNotificationShowInput {
   readonly subject: DesktopNotificationSubject
   readonly title: { readonly title: string; readonly parentTitle?: string | null }
   readonly preview?: string | null
+  /** What happened, when the reason's own words do not say enough (the grouped usage-limit notice). */
+  readonly body?: string
   /** When the event happened; a visit at or after it means the person already saw it. */
   readonly occurredAt: number
 }
@@ -104,7 +106,7 @@ export class DesktopNotificationLedger {
           projectName: projectNameOf(settings, input.subject.projectPath),
           parentTitle: input.title.parentTitle ?? null,
         }),
-        body: DESKTOP_NOTIFICATION_BODIES[reason],
+        body: input.body ?? DESKTOP_NOTIFICATION_BODIES[reason],
         ...(preview ? { preview } : {}),
         createdAt: input.occurredAt,
         presentedBy: this.dependencies.desktopAppConnected() ? 'desktop' : 'host',
@@ -113,10 +115,9 @@ export class DesktopNotificationLedger {
       this.outstanding.set(id, notification)
       this.dependencies.publish({ kind: 'desktop-notification-shown', notification })
       if (notification.presentedBy === 'host') {
-        this.dependencies.hostPresenter.show(
-          notification,
-          preferences.sounds[category] === 'none' ? 'none' : 'system',
-        )
+        // A grouped usage-limit notice that counts one more Session updates without a sound.
+        const quiet = preferences.sounds[category] === 'none' || standing?.reason === 'usage-limit'
+        this.dependencies.hostPresenter.show(notification, quiet ? 'none' : 'system')
       }
     })
   }

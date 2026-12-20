@@ -86,7 +86,7 @@ function openHeadlessBrowser(
 }
 
 /**
- * The agent's browser tools when no desktop app is connected (ADR 0092): a headless Chrome the
+ * The agent's browser tools when no desktop app is connected (ADR 0093): a headless Chrome the
  * Session Host owns, one browser context per Session so Sessions share no cookies, and tabs the
  * agent opens and reads as it would in the desktop app's browser. Nobody sees these tabs, and
  * they do not record.

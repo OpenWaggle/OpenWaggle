@@ -1,5 +1,5 @@
 /**
- * The Session Host browser's place in a built app (ADR 0092). The headless browser that serves the
+ * The Session Host browser's place in a built app (ADR 0093). The headless browser that serves the
  * agent's browser tools with no desktop app connected, its download through playwright-core's
  * installer, and `openwaggle browser setup` are code no process needs at startup, and most never
  * need. The main build keeps them out of the main bundle, which the desktop app, the Session Host

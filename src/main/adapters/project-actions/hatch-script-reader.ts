@@ -4,7 +4,7 @@ import {
   type DiscoveredProjectTask,
   type ProjectTaskReference,
 } from '@shared/types/action-definitions'
-import { parse } from 'smol-toml'
+import { parseToml } from '../toml/toml'
 import {
   isInvocableTaskName,
   limitDiscoveredTasks,
@@ -121,7 +121,7 @@ async function list(workspace: string, requested?: ProjectTaskReference) {
       raw = await readTaskSource(workspace, source)
     }
     if (raw === null) return { tasks, diagnostics }
-    const data: unknown = parse(raw)
+    const data = await parseToml(raw)
     const config =
       source === 'hatch.toml'
         ? decodeUnknownOrThrow(hatchSchema, data)

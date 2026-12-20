@@ -35,6 +35,7 @@ export const DESKTOP_NOTIFICATION_REASONS = [
   'host-loss',
   'agent-error',
   'scheduled-task-attention',
+  'usage-limit',
 ] as const
 export type DesktopNotificationReason = SchemaType<typeof desktopNotificationReasonSchema>
 
@@ -100,9 +101,14 @@ export type DesktopNotificationTarget = SchemaType<typeof desktopNotificationTar
 export type DesktopNotification = SchemaType<typeof desktopNotificationSchema>
 
 export function desktopNotificationIdFor(target: DesktopNotificationTarget) {
-  return target.kind === 'session'
-    ? `session:${target.sessionId}`
-    : `scheduled-task:${target.taskId}`
+  if (target.kind === 'session') return `session:${target.sessionId}`
+  if (target.kind === 'usage-limit') return `usage-limit:${target.provider}`
+  return `scheduled-task:${target.taskId}`
+}
+
+/** The Session a click on the notification opens, or null for a Scheduled task's. */
+export function desktopNotificationSessionId(target: DesktopNotificationTarget) {
+  return target.kind === 'scheduled-task' ? null : target.sessionId
 }
 
 /** A Needs you notification is never displaced by a later, less urgent one while it stands. */

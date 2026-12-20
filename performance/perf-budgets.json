@@ -54,7 +54,7 @@
       "quantum": 16
     },
     "main.startup.package-modules": {
-      "value": 2000,
+      "value": 1984,
       "quantum": 16
     },
     "main.workers.bytes": {
@@ -74,7 +74,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 876544,
+      "value": 880640,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {
@@ -94,7 +94,7 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 18284544,
+      "value": 18219008,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {

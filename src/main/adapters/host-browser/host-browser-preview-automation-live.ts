@@ -7,7 +7,7 @@ import { makeRoutedBrowserPreviewAutomationService } from '../routed-browser-pre
 import { type HostBrowserApi, makeLazyHostHeadlessBrowser } from './host-browser-module'
 
 /**
- * The agent's browser tools in the Session Host (ADR 0092): the desktop app's browser tabs through
+ * The agent's browser tools in the Session Host (ADR 0093): the desktop app's browser tabs through
  * the reverse bridge while an app is connected and has the Session's Browser preview registered,
  * the Host's own headless browser otherwise, which
  * downloads into the Host browser folder and closes with the caller's scope. `load` replaces the

@@ -150,10 +150,8 @@ export type ChatRow =
   | {
       type: 'retry-status'
       attempt: number
-      maxAttempts: number
-      delayMs: number
-      /** The provider whose rate-limit wait this is (#511). */
-      rateLimitedBy?: string
+      /** What the row says (`retryStatusLabel`). */
+      label: string
     }
   | {
       type: 'error'

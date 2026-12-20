@@ -48,8 +48,8 @@ export const agentLoopConfirmPurposeSchema = Schema.Literals([
  * agent's tool input. Absent, any caller holding the capability may answer (`sessions:respond`,
  * or `sessions:approve` for an authorization). `person`: only a person, from the desktop app's
  * window (later also a Paired client); the Host refuses an answer from a Session agent, the CLI,
- * an MCP client or itself, so no Authorization mode answers it either. Only note approvals ask
- * for a person today (ADR 0088, amended 2026-12-16). Revision 37.
+ * an MCP client or itself, so no Authorization mode answers it either. Note approvals (ADR 0088,
+ * amended 2026-12-16) and usage-limit pauses (ADR 0092, revision 38) ask for a person. Revision 37.
  */
 export const agentLoopInteractionRespondentsSchema = Schema.Literal('person')
 
@@ -85,6 +85,23 @@ export const agentLoopNoteApprovalSchema = Schema.Struct({
   details: Schema.optionalKey(Schema.String),
 })
 
+/**
+ * A Run a provider's usage limit or exhausted credits stopped, waiting for the person (ADR 0092).
+ * `provider` and `model` name the limited provider and the model that hit it; `choices` are the
+ * models the person may continue on (`usageLimitModelChoices`), none preselected; `resetsAt` is
+ * when the provider said the limit resets, absent when it did not say, which hides Wait for
+ * reset; `providerMessage` is the provider's own text.
+ */
+export const agentLoopUsageLimitPauseSchema = Schema.Struct({
+  limit: Schema.Literals(['usage-limit-reached', 'insufficient-credits']),
+  provider: Schema.String,
+  providerName: Schema.String,
+  model: Schema.String,
+  choices: Schema.Array(Schema.String),
+  resetsAt: Schema.optionalKey(Schema.Number),
+  providerMessage: Schema.optionalKey(Schema.String),
+})
+
 export const agentLoopConfirmInteractionSchema = Schema.Struct({
   ...agentLoopInteractionBaseFields,
   kind: Schema.Literal('confirm'),
@@ -95,6 +112,8 @@ export const agentLoopConfirmInteractionSchema = Schema.Struct({
   scopeKey: Schema.optionalKey(authorizationScopeKeySchema),
   /** Present only for a note mutation's approval, with the `user-input` purpose (revision 37). */
   note: Schema.optionalKey(agentLoopNoteApprovalSchema),
+  /** Present only for a usage-limit pause, with the `user-input` purpose (revision 38). */
+  usageLimit: Schema.optionalKey(agentLoopUsageLimitPauseSchema),
 })
 
 export const agentLoopSelectInteractionSchema = Schema.Struct({
