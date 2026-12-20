@@ -137,3 +137,7 @@ that has its own `default` optional (`mcp-tool-schema-defaults.ts`, #586).
 
 After a Chat moves to a project, `resolveSessionWorkingPath` returns the project (the file header's cwd is the Chat folder, outside the project, so `resolveLocalWorkingPath` falls back to the checkout), and `createSessionManagerForSession` opens the recorded file with `SessionManager.open(file, undefined, projectPath)`. Pi keeps the same file, session id and entries, so the agent sees the earlier conversation; it appends to that file in the Chat folder's Pi directory and never rewrites its header, so `pi --resume` lists it from the Chat folder, not the project. Each Run builds a fresh runtime, so the project's context files, skills, extensions and MCP load from the next Run. Pinned by `agent-kernel/__tests__/pi-session-moved-chat.integration.test.ts`. The Run tells the agent where the earlier files are in the `openwaggle_session_directories` section (`moved-chat-folder-prompt.ts`), every Run after the move.
 - `installPiRuntimeIntegration()` is async and memoized: it awaits `followPiUserAppSettingsFile()`, which resolves after its latest read, so each entry awaits it before its first Pi runtime.
+
+## The docs bundle path (PR #663)
+
+- The docs bundle path comes from the app, never `process.cwd()` (a Host inherits the cwd of whatever started it): unpackaged `<appRoot>/build/openwaggle-docs`, packaged `process.resourcesPath` (or `dirname(appRoot)`) + `openwaggle-docs`.

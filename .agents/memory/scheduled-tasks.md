@@ -38,4 +38,4 @@ A Heartbeat into a Chat records no project. Moving the Chat sets `scheduled_task
 
 ## Testing several firings of one task
 
-- Scheduled-task runs are ordered by `fired_at` then a random id. Production `lastStartedRun` breaks ties with `id DESC`, but `runOfSessionRun` (`sqlite-scheduled-task-run-store.ts`) and the Heartbeat test helper `recordSessionRun` (`scheduled-task-heartbeat.test-support.ts`) have no tiebreak, so a test that fires one task several times must give each firing its own millisecond (two firings in one millisecond made the outcome test flake).
+- `runOfSessionRun` and `lastStartedRun` break `fired_at` ties with `id DESC`; the Heartbeat test helper `recordSessionRun` (`scheduled-task-heartbeat.test-support.ts`) does not, so a test that fires one task several times gives each firing its own millisecond (two firings in one millisecond made the outcome test flake).
