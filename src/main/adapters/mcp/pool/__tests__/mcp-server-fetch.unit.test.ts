@@ -7,7 +7,6 @@ const SERVER = 'https://mcp.internal.example:8443/mcp'
 const PRIVATE_TOKEN_ENDPOINT = 'https://10.20.30.40/realms/x/protocol/openid-connect/token'
 const PLAIN_TOKEN_ENDPOINT = 'http://10.20.30.40/realms/x/protocol/openid-connect/token'
 const NETWORK_REFUSAL = /private|forbidden|not allowed|require/i
-const CLOSE_MARGIN_MS = 1_000
 
 /** Stands in for the network: a request that passes the checks is answered here, not sent. */
 function answered() {
@@ -27,6 +26,7 @@ let server: Server | undefined
 const sockets = new Set<Socket>()
 
 afterEach(async () => {
+  vi.useRealTimers()
   for (const socket of sockets) socket.destroy()
   sockets.clear()
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()))
@@ -74,8 +74,16 @@ describe("the fetch of an MCP server's HTTP transport", () => {
   )
 
   it('closes without waiting out a connection that never answers', async () => {
+    // On a clock only the test moves, undici's connect timeout (10 s) never ends the request, and
+    // the close's grace ends when the test says, however busy the machine is.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let connected = () => {}
+    const connection = new Promise<void>((resolve) => (connected = resolve))
     // Accepts the connection and never answers the TLS handshake, like a stuck network.
-    server = createServer((socket) => sockets.add(socket))
+    server = createServer((socket) => {
+      sockets.add(socket)
+      connected()
+    })
     await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : 0
@@ -83,15 +91,16 @@ describe("the fetch of an MCP server's HTTP transport", () => {
     const request = fetch(`https://127.0.0.1:${String(port)}/mcp`, { method: 'POST' }).catch(
       () => 'failed',
     )
-    await vi.waitFor(() => expect(sockets.size).toBe(1))
+    await connection
 
-    const started = Date.now()
-    await fetch.close()
+    const closing = fetch.close().then(() => 'closed')
+    await vi.advanceTimersByTimeAsync(MCP_FETCH_CLOSE_GRACE_MS - 1)
+    await expect(Promise.race([closing, Promise.resolve('waiting')])).resolves.toBe('waiting')
+    await vi.advanceTimersByTimeAsync(1)
 
-    expect(Date.now() - started).toBeLessThan(MCP_FETCH_CLOSE_GRACE_MS + CLOSE_MARGIN_MS)
+    // Ended with the close, once its grace is over: no other timer has run.
+    await expect(closing).resolves.toBe('closed')
     await expect(request).resolves.toBe('failed')
-    // The request is ended with the close, not by the connect timeout (10 s).
-    expect(Date.now() - started).toBeLessThan(MCP_FETCH_CLOSE_GRACE_MS + CLOSE_MARGIN_MS)
   })
 
   it("ends a streaming body it no longer waits for, even without the caller's signal", async () => {
@@ -113,12 +122,14 @@ describe("the fetch of an MCP server's HTTP transport", () => {
       () => 'ended',
       () => 'ended',
     )
+    // The close's grace ends when the test says, however busy the machine is.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
-    const started = Date.now()
-    await fetch.close()
+    const closing = fetch.close()
+    await vi.advanceTimersByTimeAsync(MCP_FETCH_CLOSE_GRACE_MS)
+    await closing
 
     await expect(rest).resolves.toBe('ended')
-    expect(Date.now() - started).toBeLessThan(MCP_FETCH_CLOSE_GRACE_MS + CLOSE_MARGIN_MS)
     // Nothing reaches the server once the fetch is closed.
     const connections = sockets.size
     await expect(fetch(`${url}/mcp`, { method: 'POST' })).rejects.toThrow('closed')
