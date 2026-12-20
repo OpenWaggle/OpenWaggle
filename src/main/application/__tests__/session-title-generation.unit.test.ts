@@ -25,6 +25,7 @@ describe('generateTitle', () => {
     const result = await Effect.runPromise(
       Effect.gen(function* () {
         const release = yield* Deferred.make<void>()
+        const threeRunning = yield* Deferred.make<void>()
         let running = 0
         let peak = 0
         const generator = SessionTitleGenerator.of({
@@ -32,6 +33,7 @@ describe('generateTitle', () => {
             Effect.gen(function* () {
               running += 1
               peak = Math.max(peak, running)
+              if (running === 3) yield* Deferred.succeed(threeRunning, undefined)
               yield* Deferred.await(release)
               running -= 1
               return { text: '{"title":"Done"}', modelRef: SupportedModelId('a/b') }
@@ -60,7 +62,9 @@ describe('generateTitle', () => {
           ),
         )
         const user = yield* Effect.forkChild(request('user'))
-        yield* Effect.yieldNow
+        // Waits for the three that may run, as the next test waits for its two, then gives a
+        // fourth the time to start, which only a broken queue lets it do.
+        yield* Deferred.await(threeRunning)
         yield* Effect.sleep('10 millis')
         const runningBeforeRelease = running
         yield* Deferred.succeed(release, undefined)
@@ -75,16 +79,23 @@ describe('generateTitle', () => {
     expect(result.peak).toBe(3)
   })
 
+  /*
+   * It waited 10 ms of wall time for two requests to take their permits and was flaky under load
+   * (pre-push verify: sent 0). Each request crosses several scheduler turns before it is sent, so a
+   * slow turn let the Title model go Off before any was. It now waits until both were sent.
+   */
   it('sends no queued request once the Title model is turned Off', async () => {
     const result = await Effect.runPromise(
       Effect.gen(function* () {
         const release = yield* Deferred.make<void>()
+        const bothPermitsSent = yield* Deferred.make<void>()
         let sent = 0
         let settings = DEFAULT_SETTINGS
         const generator = SessionTitleGenerator.of({
           generate: () =>
             Effect.gen(function* () {
               sent += 1
+              if (sent === 2) yield* Deferred.succeed(bothPermitsSent, undefined)
               yield* Deferred.await(release)
               return { text: '{"title":"Done"}', modelRef: SupportedModelId('a/b') }
             }),
@@ -101,7 +112,7 @@ describe('generateTitle', () => {
         const fibers = yield* Effect.forkChild(
           Effect.all([request, request, request, request], { concurrency: 'unbounded' }),
         )
-        yield* Effect.sleep('10 millis')
+        yield* Deferred.await(bothPermitsSent)
         settings = { ...DEFAULT_SETTINGS, sessionTitleModel: 'off' }
         yield* Deferred.succeed(release, undefined)
         const outcomes = yield* Fiber.join(fibers)
