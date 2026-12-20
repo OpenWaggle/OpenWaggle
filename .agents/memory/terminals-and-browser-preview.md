@@ -134,7 +134,7 @@ A cold replay drew the first key of each zsh command twice ("eecho", "cclear"), 
 
 A pane sizes its PTY through `terminalPtyDimensions`: xterm's fit addon proposes as little as 2 columns by 1 row for a squeezed panel, and the Host's terminal schema refuses fewer than 2 rows. The Host's terminal operations decode through `decodeTerminalRequest`, so a bad argument fails as `TerminalRequestInvalidError`, never as Effect's "An error occurred in Effect.try".
 
-## The Host browser with no app connected (PR #663, ADR 0093)
+## The Host browser with no app connected (PR #663, ADR 0094)
 
 - Every headless page is one tab: the context's `page` listener registers it and `openHeadlessBrowserTab` reuses that tab. The pool checks `canLaunch` (root with the sandbox on) before any download and waits for the download outside its launch permit.
 - Playwright checks only the size of the browser archive, not a checksum, and downloads Chrome Headless Shell from cdn.playwright.dev; the installer refuses a non-https `PLAYWRIGHT_(CHROMIUM_)DOWNLOAD_HOST` except loopback http. The browser launch and the installer share one environment allowlist (`host-browser-environment.ts`: proxies and the Windows system variables).
