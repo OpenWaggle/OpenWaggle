@@ -212,10 +212,11 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.57] - 2026-12-19
+## [1.0.0-beta.57] - 2026-12-20
 
 ### Features
 
+- **hive:** report a session's model and thinking level in read and status ([#669](https://github.com/OpenWaggle/OpenWaggle/pull/669))
 - pause a Run stopped by a usage limit for the person to pick a model ([#666](https://github.com/OpenWaggle/OpenWaggle/pull/666))
 - **providers:** show provider usage windows in the Session Summary ([#665](https://github.com/OpenWaggle/OpenWaggle/pull/665))
 - **host:** run the Session Host on Node without Electron ([#640](https://github.com/OpenWaggle/OpenWaggle/pull/640))
