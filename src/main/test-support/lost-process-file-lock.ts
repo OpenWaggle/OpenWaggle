@@ -3,12 +3,13 @@ import type * as ProcessFileLock from '../adapters/mcp/process-file-lock'
 
 /**
  * `process-file-lock` for a `vi.mock` factory, whose next `losses.count` locks are lost while
- * their operation runs: another process took the lock and wrote the target back as it read it
- * before the operation, so the operation's change is gone, and the call rejects as lost.
+ * their operation runs, and the call rejects as lost. Another process took the lock and wrote the
+ * target back as it read it before the operation, so the operation's change is gone; with
+ * `losses.changeLands`, it took the lock without writing, so the change stays.
  */
 export function withLostProcessFileLocks(
   actual: typeof ProcessFileLock,
-  losses: { count: number },
+  losses: { count: number; changeLands?: boolean },
 ) {
   const withProcessFileLock: typeof actual.withProcessFileLock = async (
     targetPath,
@@ -26,8 +27,10 @@ export function withLostProcessFileLocks(
       },
       options,
     )
-    if (before === undefined) await rm(targetPath, { force: true })
-    else await writeFile(targetPath, before)
+    if (losses.changeLands !== true) {
+      if (before === undefined) await rm(targetPath, { force: true })
+      else await writeFile(targetPath, before)
+    }
     throw new actual.ProcessFileLockLostError(
       targetPath,
       result,

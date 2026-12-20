@@ -201,14 +201,14 @@ export function createEncryptedMcpSecretVault(
     },
     /**
      * Saves a secret the desktop app moved from an older version's keychain-sealed vault (ADR
-     * 0090): see `withImportedSecret`. True when it saved it.
+     * 0090): see `withImportedSecret`. True when it saved it, in either run of a lost lock's retry.
      */
     async importSecret(name: string, value: string, replaceUnchangedSince?: number) {
       const { normalized, encryptedValue } = await sealSecret(encryption, name, value)
       let imported = false
       await mutate((vault) => {
         const next = withImportedSecret(vault, normalized, encryptedValue, replaceUnchangedSince)
-        imported = next !== vault
+        imported ||= next !== vault
         return next
       })
       return imported
