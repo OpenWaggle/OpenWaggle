@@ -29,7 +29,7 @@ export function useChatRows(inputs: {
   compactionStatus?: AgentCompactionStatus | null
   compactionAnchorMessages?: readonly UIMessage[]
   turnDurationsByAnchorMessageId: ReadonlyMap<string, number> | undefined
-  runStoppersByAnchorMessageId?: ReadonlyMap<string, SessionRunStopper>
+  runStoppersByAnchorMessageId: ReadonlyMap<string, SessionRunStopper> | undefined
   expandedTurnKeys?: ReadonlySet<string>
   extensionStatus?: Parameters<typeof buildChatRows>[0]['extensionStatus']
   movedFromChat?: Parameters<typeof buildChatRows>[0]['movedFromChat']
