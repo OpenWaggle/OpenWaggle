@@ -73,3 +73,4 @@ A flex box centred with `items-center` or `justify-center` in an `overflow-auto`
 ## Sends the Session Host never took (PR #663)
 
 - A send that fails `session-host-not-reached` is dropped from the transcript (`forgetFailedSend`) and keeps its card; a timed-out send may have reached the Host and keeps its row. The prompt rail's dashes are not the loading skeleton. `ShownInterruptedRun.hostStopped` only picks the card's wording, and `windowRecord` hides Dismiss on the window's own record.
+- The interrupted card says the Session Host stopped when the Host's record is at or after `min(lostAt, watchedSince)` (`watchedSince` is renderer memory, so a reload falls back to "OpenWaggle closed"). The turn header reads the catalog's `latestRun.status === 'interrupted-by-host-loss'`, so Dismiss hides only the card. A preview tool that Stop ends fails with `BROWSER_PREVIEW_ACTION_STOPPED` ("Stopped before it finished.").
