@@ -1,6 +1,7 @@
 import type { SessionQueryResponse } from '@shared/types/session-query'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { afterEach, describe, expect, it } from 'vitest'
+import { requestedWaggleRunId } from '../../domain/session-control/root-session-project-reach'
 import { runActivityOf, trackRunActivity } from '../agent-run/run-activity'
 import { withLiveRunActivity } from '../session-query-run-activity'
 
@@ -75,6 +76,18 @@ describe('run activity', () => {
       lastActivityAt: 150,
       assistantMessages: 1,
       toolCalls: 1,
+    })
+  })
+
+  // Review of #670: an agent-requested Waggle runs under a derived id with no session_runs row.
+  it('records a requested Waggle under the classic Run it continues', () => {
+    const waggle = tracked(requestedWaggleRunId('run-classic'), [10, 20])
+    waggle.observe(assistantEnd)
+
+    expect(runActivityOf('run-classic')).toEqual({
+      lastActivityAt: 20,
+      assistantMessages: 1,
+      toolCalls: 0,
     })
   })
 

@@ -1,5 +1,6 @@
 import type { SessionRunActivity } from '@shared/types/session-run-activity'
 import type { AgentTransportEvent } from '@shared/types/stream'
+import { durableSessionRunId } from '../../domain/session-control/root-session-project-reach'
 
 interface RunningTool {
   readonly name: string
@@ -38,9 +39,11 @@ function observe(activity: TrackedRunActivity, event: AgentTransportEvent, now: 
 
 /**
  * Starts recording one Run's activity. The run observers feed it every event the Run reports;
- * `dispose` drops it when the Run settles.
+ * `dispose` drops it when the Run settles. A requested Waggle records under the classic Run it
+ * continues, whose `session_runs` row `turns` and `status` read.
  */
-export function trackRunActivity(runId: string, clock: () => number = Date.now) {
+export function trackRunActivity(trackedRunId: string, clock: () => number = Date.now) {
+  const runId = durableSessionRunId(trackedRunId)
   const activity: TrackedRunActivity = {
     lastActivityAt: clock(),
     assistantMessages: 0,
